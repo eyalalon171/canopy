@@ -17,8 +17,10 @@ interface Props {
   /** The window's key for this session: one start per key. */
   readonly sessionKey: string;
   readonly repoPath: string;
+  /** The repo's own folder or one of its worktrees. */
+  readonly folder: string;
   readonly active: boolean;
-  readonly onStarted: (sessionId: string) => void;
+  readonly onStarted: (sessionId: string, branch: string | undefined) => void;
   readonly onFailed: (reason: string) => void;
 }
 
@@ -28,16 +30,16 @@ interface Props {
  */
 const starts = new Map<string, Promise<StartSessionResult>>();
 
-function startOnce(key: string, repoPath: string, cols: number, rows: number) {
+function startOnce(key: string, repoPath: string, folder: string, cols: number, rows: number) {
   let start = starts.get(key);
   if (start === undefined) {
-    start = window.canopy.startSession({ repoPath, cols, rows });
+    start = window.canopy.startSession({ repoPath, folder, cols, rows });
     starts.set(key, start);
   }
   return start;
 }
 
-export function TerminalPane({ sessionKey, repoPath, active, onStarted, onFailed }: Props) {
+export function TerminalPane({ sessionKey, repoPath, folder, active, onStarted, onFailed }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const terminal = useRef<Terminal>(undefined);
   // The parent's callbacks change identity on every render; the effect must still run once per mount.
@@ -91,7 +93,7 @@ export function TerminalPane({ sessionKey, repoPath, active, onStarted, onFailed
       if (sessionId !== undefined) window.canopy.resize(sessionId, cols, rows);
     });
 
-    void startOnce(sessionKey, repoPath, term.cols, term.rows).then((result) => {
+    void startOnce(sessionKey, repoPath, folder, term.cols, term.rows).then((result) => {
       if (disposed) return;
       if (result.kind === 'failed') {
         starts.delete(sessionKey);
@@ -103,7 +105,7 @@ export function TerminalPane({ sessionKey, repoPath, active, onStarted, onFailed
       early.clear();
       // The pane may have been resized between measuring and the start.
       window.canopy.resize(sessionId, term.cols, term.rows);
-      started(sessionId);
+      started(sessionId, result.branch);
     });
 
     return () => {
@@ -116,7 +118,7 @@ export function TerminalPane({ sessionKey, repoPath, active, onStarted, onFailed
       offExit();
       term.dispose();
     };
-  }, [sessionKey, repoPath]);
+  }, [sessionKey, repoPath, folder]);
 
   useEffect(() => {
     if (active) terminal.current?.focus();

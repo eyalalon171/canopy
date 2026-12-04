@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  ageText,
+  agoText,
   initialModel,
   labelFromPrompt,
   lightOf,
   reduce,
+  runningIn,
+  sessionDetail,
   sessionLabel,
+  stamp,
+  whereText,
   type Action,
   type Model,
 } from './model';
@@ -212,6 +218,122 @@ describe('sessions', () => {
       { type: 'repoAdded', repo: REPO },
     );
     expect(model.repos).toEqual([REPO]);
+  });
+});
+
+describe('folders and worktrees', () => {
+  const WT = '/r/app-fix';
+
+  it('runs a session in the repo folder by default, or in the folder asked for', () => {
+    const model = apply(oneSession(), {
+      type: 'sessionRequested',
+      repoPath: REPO.path,
+      folder: WT,
+    });
+    expect(model.sessions.map((s) => [s.key, s.repoPath, s.folder])).toEqual([
+      ['s1', REPO.path, REPO.path],
+      ['s2', REPO.path, WT],
+    ]);
+  });
+
+  it('notes a shared folder only when another session runs in that same folder', () => {
+    const model = apply(
+      oneSession(),
+      { type: 'sessionRequested', repoPath: REPO.path, folder: WT },
+      { type: 'sessionRequested', repoPath: REPO.path, folder: WT },
+      { type: 'sessionRequested', repoPath: REPO.path },
+    );
+    expect(model.sessions.map((s) => s.sharesFolder)).toEqual([false, false, true, true]);
+    expect(runningIn(model, WT).map((s) => s.key)).toEqual(['s2', 's3']);
+  });
+
+  it('numbers sessions per repo across its folders', () => {
+    const model = apply(oneSession(), {
+      type: 'sessionRequested',
+      repoPath: REPO.path,
+      folder: WT,
+    });
+    expect(model.sessions.map((s) => s.number)).toEqual([1, 2]);
+  });
+
+  it('keeps the branch from the start and from later notices, and knows detached from unknown', () => {
+    let model = apply(
+      initialModel,
+      { type: 'repoAdded', repo: REPO },
+      { type: 'sessionRequested', repoPath: REPO.path, folder: WT },
+    );
+    const entry = () => model.sessions[0] ?? fail();
+    expect(whereText(entry())).toBe('app-fix');
+    model = apply(model, { type: 'sessionStarted', key: 's1', id: 'id1', branch: 'fix' });
+    expect(whereText(entry())).toBe('fix · app-fix');
+    model = apply(model, { type: 'branch', id: 'id1', branch: undefined });
+    expect(whereText(entry())).toBe('detached · app-fix');
+    model = apply(model, { type: 'branch', id: 'id1', branch: 'other' });
+    expect(whereText(entry())).toBe('other · app-fix');
+    // Started without a branch given (unknown): neither a branch nor "detached".
+    expect(whereText(oneSession().sessions[0] ?? fail())).toBe('');
+  });
+
+  it("changes a repo's worktree choice", () => {
+    const model = apply(oneSession(), {
+      type: 'repoChanged',
+      repo: { ...REPO, worktrees: 'always' },
+    });
+    expect(model.repos[0]?.worktrees).toBe('always');
+  });
+});
+
+describe('age of the light', () => {
+  const at = (model: Model, action: Action, now: number) =>
+    stamp(model, reduce(model, action), now);
+
+  it('stamps a new session, then only when its light changes', () => {
+    let model = at(
+      apply(initialModel, { type: 'repoAdded', repo: REPO }),
+      {
+        type: 'sessionRequested',
+        repoPath: REPO.path,
+      },
+      1000,
+    );
+    expect(model.sessions[0]?.since).toBe(1000);
+    model = at(model, { type: 'sessionStarted', key: 's1', id: 'id1' }, 2000);
+    expect(model.sessions[0]?.since).toBe(2000); // starting → idle
+    model = at(model, { type: 'prompt', id: 'id1', text: 'hello' }, 3000);
+    expect(model.sessions[0]?.since).toBe(2000); // the label changed, not the light
+    model = at(model, { type: 'state', id: 'id1', state: 'working' }, 4000);
+    model = at(model, { type: 'state', id: 'id1', state: 'working' }, 5000);
+    expect(model.sessions[0]?.since).toBe(4000);
+  });
+
+  it('leaves other sessions alone', () => {
+    let model = at(oneSession(), { type: 'sessionRequested', repoPath: OTHER.path }, 1000);
+    model = at(model, { type: 'state', id: 'id1', state: 'working' }, 2000);
+    expect(model.sessions.map((s) => s.since)).toEqual([2000, 1000]);
+  });
+
+  it('shows the age on the row, after where the session runs', () => {
+    const model = apply(
+      oneSession(),
+      { type: 'sessionRequested', repoPath: REPO.path, folder: '/r/app-fix' },
+      { type: 'sessionStarted', key: 's2', id: 'id2', branch: 'fix' },
+    );
+    const stamped = stamp(initialModel, model, 0 + 1);
+    const [first, second] = stamped.sessions;
+    expect(sessionDetail(first ?? fail(), 1 + 4 * 60_000)).toBe('4 min');
+    expect(sessionDetail(second ?? fail(), 1 + 90 * 60_000)).toBe('fix · app-fix · 1 h');
+  });
+
+  it('writes ages short', () => {
+    expect([0, 59_999, 60_000, 3_599_999, 3_600_000, 86_400_000 * 3].map(ageText)).toEqual([
+      'now',
+      'now',
+      '1 min',
+      '59 min',
+      '1 h',
+      '3 d',
+    ]);
+    expect([agoText(0), agoText(120_000)]).toEqual(['just now', '2 min ago']);
   });
 });
 

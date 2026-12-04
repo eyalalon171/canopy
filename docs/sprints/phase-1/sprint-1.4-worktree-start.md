@@ -115,6 +115,12 @@ issues: []
   worktrees, and a new worktree's base must be a full commit id (the one the dialog showed). Sessions now start only
   in a listed repo. A session's branch is re-read at each `turn_ended`; a repo can't be removed while a session runs
   in any of its folders. Adding a folder says when it was a worktree or already listed.
+- 2026-12-04 — step 3, the window: the New session dialog (`NewSessionDialog.tsx`, an HTML `<dialog>`, so Esc
+  cancels), the *Second session* choice under each repo (shown on hover, or always when not *Ask*), each session's
+  folder, branch and light age on its row (`stamp` keeps the clock out of the reducer), and the folder and branch in
+  the pane header. The 1.2 end-to-end test now goes through the dialog for its shared-folder session. Checked in the
+  built app with the fake `claude` against a throwaway repo with an origin and worktrees: defaults, a bad name, a
+  new worktree from `origin/main`, an existing worktree, and the note when a worktree's folder is added.
 
 ## Close
 

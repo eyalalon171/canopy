@@ -249,3 +249,121 @@ body,
   margin: auto;
   color: #888;
 }
+
+.notice {
+  color: #9cdcfe;
+}
+
+/* The repo's "Second session" choice (sprint 1.4, P4): shown on hover or focus, and always when not the default. */
+.repo-setting {
+  display: block;
+  font-size: 11px;
+  color: #888;
+  padding: 0 0 4px;
+  visibility: hidden;
+}
+
+.repo:hover .repo-setting,
+.repo-setting:focus-within,
+.repo-setting.set {
+  visibility: visible;
+}
+
+.repo-setting select {
+  font-size: 11px;
+}
+
+/* A session row: label, and a second line with branch, worktree and age (P7). */
+.session-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.session-detail {
+  font-size: 11px;
+  color: #888;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session-detail:empty {
+  display: none;
+}
+
+.pane-where {
+  color: #9cdcfe;
+}
+
+/* The New session dialog (P1–P3). */
+.new-session-dialog {
+  width: 440px;
+  padding: 16px 20px;
+  color: #ccc;
+  background: #252526;
+  border: 1px solid #454545;
+  border-radius: 6px;
+}
+
+.new-session-dialog::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+
+.new-session-dialog h2 {
+  font-size: 14px;
+  margin: 0 0 12px;
+}
+
+.new-session-dialog .choice {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 10px 0 4px;
+}
+
+.new-session-dialog .choice > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.new-session-dialog .choice-detail {
+  margin: 4px 0 8px 24px;
+}
+
+.new-session-dialog .worktree-list {
+  list-style: none;
+  padding: 0;
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+.new-session-dialog .worktree-list label {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 2px 0;
+}
+
+.new-session-dialog input[type='text'] {
+  width: 220px;
+  font: inherit;
+}
+
+.new-session-dialog .hint {
+  font-size: 12px;
+  color: #888;
+  margin: 4px 0 0;
+}
+
+.new-session-dialog .problem {
+  color: #f48771;
+}
+
+.new-session-dialog .buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}

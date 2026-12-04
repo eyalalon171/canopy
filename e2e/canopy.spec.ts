@@ -96,11 +96,18 @@ test('sessions, lights, switching, stop and quit, and repos kept across a restar
   await page.getByRole('button', { name: 'Add repository…' }).click();
   await expect(page.locator('.repo-name')).toHaveText(['demo-repo']);
 
-  // Two sessions in the same repo; the second one says it shares the folder.
+  // Two sessions in the same folder: the second asks where to run (sprint 1.4), and, started in the repo's own
+  // folder anyway, says it shares it. This repo has no commits, so a new worktree isn't offered.
   await page.getByRole('button', { name: 'New session' }).click();
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
   await expect(terminal(page, 's1').locator('.xterm-rows')).toContainText('fake agent ready');
   await page.getByRole('button', { name: 'New session' }).click();
+  const where = page.getByRole('dialog', { name: 'New session in demo-repo' });
+  await expect(where.getByRole('radio', { name: /New worktree/ })).toBeDisabled();
+  await expect(where.getByText('A session is already running there')).toBeVisible();
+  await where.getByRole('radio', { name: /repo's own folder/ }).check();
+  await where.getByRole('button', { name: 'Start' }).click();
+  await expect(where).toBeHidden();
   await expect(session(page, 's2')).toHaveAttribute('data-light', 'idle');
   await expect(page.locator('.pane-header .note')).toContainText(
     'Another session is running in this folder',
