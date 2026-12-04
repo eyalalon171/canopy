@@ -4,7 +4,7 @@ argument-hint: "[<phase>.<n>] [slug] | [free-text description]"
 ---
 
 Open a new sprint. **Each sprint runs on its own branch** `sprint-<phase>.<n>-<slug>`, cut from `main` (or stacked on
-a dependency's branch) and merged into `main` through a squash-merged PR (`CLAUDE.md` → *Branches, worktrees and
+a dependency's branch) and merged into `main` through a PR with a merge commit (`CLAUDE.md` → *Branches, worktrees and
 commits*).
 
 To continue an open sprint use `/sprint-resume`; for a one-off task `/task`; to plan without starting `/sprint-plan`;

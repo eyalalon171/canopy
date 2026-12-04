@@ -32,7 +32,8 @@ Other scripts: `pnpm test`, `pnpm lint`, `pnpm format` (writes formatting), `pnp
 - Branch from `main`; keep a PR to one change.
 - `pnpm check` must pass. Add or update tests for behaviour you change.
 - Fill in the PR template: the linked issue and how you tested it.
-- PRs are squash-merged by the maintainer.
+- The maintainer merges: contributor PRs are squash-merged into one commit, so your branch's commit history doesn't
+  need to be tidy.
 
 ### Commit messages
 
@@ -44,12 +45,12 @@ Other scripts: `pnpm test`, `pnpm lint`, `pnpm format` (writes formatting), `pnp
 | `docs:` | Documentation |
 | `adr NNNN:` | Adding or amending an ADR |
 | `roadmap:` | `docs/roadmap.md` |
-| `sprint <id> open\|close\|amend:` | A sprint file itself |
+| `sprint <id> open\|plan\|close\|amend:` | A sprint file itself |
 | `brief:` | A design brief |
 | `meta:` | How the project is run: `CLAUDE.md`, `.claude/commands/`, templates, CI, tooling config |
 | `chore:` | Dependencies, lockfile, formatting-only |
 
-For a squash-merged PR, the PR title follows the same format.
+The PR title becomes the commit title on `main`, so it follows the same format.
 
 ## How the maintainer works (you don't have to)
 

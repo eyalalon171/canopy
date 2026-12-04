@@ -23,7 +23,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 
 | # | Sprint | Status | Notes |
 |---|---|---|---|
-| 1 | [0.1 foundation](sprints/phase-0/sprint-0.1-foundation.md) | 🟡 | Repo files, commands, roadmap, ADRs 0001–0005, toolchain, CI |
+| 1 | [0.1 foundation](sprints/phase-0/sprint-0.1-foundation.md) | 🟢 | Repo files, commands, roadmap, ADRs 0001–0005, toolchain, CI |
 | 2 | [0.2 status-spike](sprints/phase-0/sprint-0.2-status-spike.md) | ⚪ | E1: can hooks injected per session report every state within 2 s? Criteria in the brief; depends on 0.1 |
 | 3 | Phase 1 sprints | ⚪ | Split when 0.2 closes |
 
@@ -33,7 +33,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 
 | Sprint | Status | Focus |
 |---|---|---|
-| [0.1 foundation](sprints/phase-0/sprint-0.1-foundation.md) | 🟡 | LICENSE, README, CONTRIBUTING, Code of Conduct, SECURITY, GitHub templates; `CLAUDE.md`, roadmap, sprint template, adapted commands; ADRs 0001–0005; pnpm + TypeScript + ESLint + Prettier + Vitest; CI |
+| [0.1 foundation](sprints/phase-0/sprint-0.1-foundation.md) | 🟢 | LICENSE, README, CONTRIBUTING, Code of Conduct, SECURITY, GitHub templates; `CLAUDE.md`, roadmap, sprint template, adapted commands; ADRs 0001–0005; pnpm + TypeScript + ESLint + Prettier + Vitest; CI |
 | [0.2 status-spike](sprints/phase-0/sprint-0.2-status-spike.md) | ⚪ | Pre-registered experiment E1 (brief): hook signals per state, the `AskUserQuestion` gap, `--settings` merge behaviour, stuck lights; verdict decides ADR 0003 |
 
 **Tasks**
@@ -89,6 +89,9 @@ a sprint here.
 | Extracting the workflow commands into a shared plugin | The first time a command fix has to be applied by hand in two repos |
 
 ## Changelog
+
+### 2026-12-04 — sprint 0.1 close
+- no downstream changes
 
 ### 2026-12-04 — sprint 0.1 open
 - add: roadmap created from the design brief; phases 0–4, sprints 0.1 (🟡) and 0.2 (⚪), task T4-1, deferred list

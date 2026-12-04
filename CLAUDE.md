@@ -34,10 +34,12 @@ strangers will read. No personal data, no paths from the maintainer's machine, n
 ## Branches, worktrees and commits
 
 - **Every sprint runs on its own branch** `sprint-<phase>.<n>-<slug>`, cut from `main` by `/sprint-start`, and reaches
-  `main` through a **squash-merged pull request** the maintainer merges.
-- **Squash merges mean `git branch --no-merged` lies**: it lists merged sprint branches as open. A sprint branch is
-  merged when its PR is (`gh pr list --state merged --head <branch>`); fall back to `git branch --no-merged` only
-  when `gh` is unavailable, and say so.
+  `main` through a pull request the maintainer merges.
+- **Merge style** (maintainer, 2026-12-04, sprint 0.1 close): **sprint PRs get a merge commit**, which keeps their
+  commits — written as logical commits per plan area — on `main`; **contributor PRs are squashed** into one commit.
+  Either way the PR title becomes the commit title, so it follows the commit format. Rebase merging is off.
+- **A branch is merged when its PR is** (`gh pr list --state merged --head <branch>`). `git branch --merged` sees
+  merge-commit merges but not squashed ones, so use it only when `gh` is unavailable, and say so.
 - **Reading state means reading every open branch**, not just the checkout: `/task list` and `/sprint-resume` look at
   `main` plus each unmerged `sprint-*` branch (`git show <branch>:<path>`).
 - **Each sprint edits only its own roadmap rows**, so merge conflicts stay in the Changelog and shared tables.

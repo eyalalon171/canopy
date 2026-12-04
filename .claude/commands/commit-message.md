@@ -31,7 +31,7 @@ or `git push`. If the maintainer then says to commit, commit with the drafted me
 <the Co-Authored-By line the harness specifies>
 ```
 
-The first line is what `git log --oneline` and a squash-merged PR show — keep it scannable, soft cap ~72 chars.
+The first line is what `git log --oneline` shows — keep it scannable, soft cap ~72 chars.
 Bullets explain the non-obvious *what* and, where useful, *why*. Omit them for trivial changes.
 
 ## Prefixes

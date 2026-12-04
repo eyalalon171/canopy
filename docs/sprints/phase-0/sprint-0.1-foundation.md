@@ -2,10 +2,10 @@
 sprint: "0.1"
 phase: 0
 title: Foundation
-status: in-progress          # planned (by /sprint-plan) · in-progress · closed
+status: closed               # planned (by /sprint-plan) · in-progress · closed
 planned:
 opened: 2026-12-04
-closed:
+closed: 2026-12-04
 branch: sprint-0.1-foundation
 base: main
 depends_on: []
@@ -68,8 +68,8 @@ touches: ["/ (root files)", ".claude/commands/", ".github/", "docs/", "package.j
 - [x] `pnpm check` passes locally and in CI on the sprint PR. *(local and [CI on #1](https://github.com/eyalalon171/canopy/pull/1), 2026-12-04)*
 
 ### Manual verification
-- [ ] The maintainer reads README and CONTRIBUTING as a stranger would: clear what Canopy is and how to help.
-- [ ] In a fresh Claude session on this branch: `/task list` reads the roadmap, and `/sprint-resume 0.1` finds this
+- [x] The maintainer reads README and CONTRIBUTING as a stranger would: clear what Canopy is and how to help.
+- [x] In a fresh Claude session on this branch: `/task list` reads the roadmap, and `/sprint-resume 0.1` finds this
   sprint.
 
 ## Open questions
@@ -97,14 +97,28 @@ touches: ["/ (root files)", ".claude/commands/", ".github/", "docs/", "package.j
 
 ## Close
 
-- **Outcome:**
-- **Retro:**
-- **Deferred:**
+- **Outcome:** the repo is ready for contributors to read: license, README, CONTRIBUTING, Code of Conduct, SECURITY,
+  templates; `CLAUDE.md`, roadmap, sprint template and eight commands; ADRs 0001–0005; TypeScript toolchain and CI.
+  [PR #1](https://github.com/eyalalon171/canopy/pull/1). Repo settings applied at close: private vulnerability
+  reporting, Dependabot alerts and security fixes, a *Protect main* ruleset (no force-push, no deletion), description
+  and topics, Wiki and Projects off, rebase merging off, PR title as the merge commit title. Secret scanning and push
+  protection were already on.
+- **Tests:** `pnpm check` passes locally; CI green on PR #1.
+- **Manual verification:** both confirmed by the maintainer (README and CONTRIBUTING read as a stranger; `/task list`
+  and `/sprint-resume 0.1` work in a fresh session).
+- **ADRs written:** 0001, 0002, 0003 (Proposed until E1), 0004, 0005.
+- **Retro:** nothing to change in how the sprint ran. Two decisions made at close:
+  - **Merge style:** sprint PRs get a merge commit (keeping their per-area commits), contributor PRs are squashed;
+    applied to `CLAUDE.md`, CONTRIBUTING, `sprint-start`, `sprint-close`, `sprint-worktree`, `commit-message`.
+  - **Public-content scan at close:** keep scanning before publishing — for anything sensitive, not only private
+    names (a scan during this sprint caught a private project name in this file). Added to `/sprint-close` step 7.
+- **Deferred:** none.
 - **Deviations:**
   ```yaml
-  - action:
+  - action: none
     target:
     change:
-    rationale:
+    rationale: Phase 0 continues with 0.2 as planned; the merge-style change is process, recorded in CLAUDE.md.
   ```
-- **Next hint:**
+- **Next hint:** start 0.2 with `/sprint-start 0.2`; settle its two open questions (model cost, light-state
+  meanings) first.

@@ -77,7 +77,7 @@ Run after the sprint's PR is merged.
    to copy it to the main folder first; if it exists there with different content, show the diff and ask. Never
    overwrite silently.
 4. `git worktree remove <wt>`. Never `--force` without the maintainer's explicit yes. Never `rm -rf` a worktree.
-5. Leave the branch (it records the sprint); ask before `git branch -D` (a squash-merged branch needs `-D`, since git
-   doesn't see it as merged).
+5. Leave the branch (it records the sprint); ask before `git branch -d` (`-D` only for a squash-merged branch,
+   which git doesn't see as merged).
 
 Arguments: $ARGUMENTS

@@ -40,6 +40,13 @@ Close is already filled, ask whether to overwrite or stop.
    - **Docs:** README, CONTRIBUTING and `CLAUDE.md` still describe reality? List the sections the diff touches
      conceptually and fix what's stale.
    - **Brief:** did the sprint change a brief decision? Amend the brief with a dated note rather than let it drift.
+   - **Public-content scan** (the repo is public; maintainer, 2026-12-04, sprint 0.1 retro): scan everything this
+     sprint adds — `git diff main...HEAD` plus uncommitted changes — for anything sensitive, using the full list in
+     `/commit-message` → *Rules*: secrets and tokens, personal data (emails, phone numbers, home-directory paths),
+     names of the maintainer's private projects, and code copied from projects whose license forbids it. A per-commit
+     scan misses what was committed without `/commit-message`; this one doesn't. Report each hit with file and line,
+     and fix it before the close is committed. Scrubbing something already pushed means rewriting history: say so,
+     and the maintainer decides.
 
 8. **Retro — one batched question:** what surprised us vs the plan; what to do differently; any judgment call that
    should become durable (an ADR, a `CLAUDE.md` line, a command edit). Each durable item names its destination; the
@@ -70,7 +77,8 @@ Close is already filled, ask whether to overwrite or stop.
     Commit only if the maintainer asks (prefix `sprint <id> close:`).
 
 14. **Merge is the maintainer's.** Offer to push and open (or update) the PR (`gh pr create`; title in the commit
-    format, body linking the sprint file and closing its `issues`). The maintainer squash-merges it. Name any open
+    format, body linking the sprint file and closing its `issues`). The maintainer merges it with a **merge commit**
+    (sprint PRs keep their commits — `CLAUDE.md` → *Branches, worktrees and commits*). Name any open
     sprint stacked on this one: after the merge it should bring `main` in. After the merge, if the sprint has a
     worktree, `/sprint-worktree remove <id>`; deleting the branch is asked, not assumed.
 
