@@ -4,7 +4,8 @@
 
 > **Status: pre-alpha.** There is nothing to install yet. You can build it from source
 > ([CONTRIBUTING.md](CONTRIBUTING.md#development-setup)) and run several Claude Code sessions in it, listed by repo
-> with their lights; notifications, worktrees and reopening sessions come next. Follow the
+> with their lights, a second session on a repo in its own git worktree; notifications and reopening sessions come
+> next. Follow the
 > [roadmap](docs/roadmap.md) to see where things stand.
 
 ## The problem

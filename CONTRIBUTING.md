@@ -40,7 +40,9 @@ The code: `src/main/` is Electron's main process (windows, sessions and their PT
 `src/preload/` the bridge that exposes `window.canopy`, `src/renderer/` the React UI, and `src/shared/` the types both
 sides use. Agent-specific code lives in `src/main/agents/<agent>/` behind the `AgentAdapter` interface
 ([ADR 0004](docs/adr/0004-agent-adapter-boundary.md)); a lint rule keeps the rest of Canopy out of those folders.
-Canopy's own data follows [ADR 0008](docs/adr/0008-app-data-on-disk.md).
+Canopy's own data follows [ADR 0008](docs/adr/0008-app-data-on-disk.md); worktrees are created as
+[ADR 0009](docs/adr/0009-creating-worktrees.md) describes. Code that runs git is tested against real git in temporary
+repos (`src/main/test-git.ts`), with your own git config kept out.
 
 `pnpm e1 …` runs the [status-detection harness](tools/e1-harness/README.md). It starts real Claude Code sessions on
 your account, so it isn't part of `pnpm check`; run it when you change how Canopy reads session state.

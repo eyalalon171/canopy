@@ -96,6 +96,8 @@ strangers will read. No personal data, no paths from the maintainer's machine, n
 - **Driving the app, stub native dialogs first** (maintainer, 2026-12-04, sprint 1.1 retro): when Claude clicks
   through Canopy's window, it checks that each native dialog (folder picker, message boxes) is stubbed before the
   click — an unstubbed one opens on the maintainer's screen.
+- **Look at a UI change in the built app before handing it over** (maintainer, 2026-12-04, sprint 1.4 retro): drive
+  it with the e2e fake `claude` and stubbed dialogs, take screenshots and check them, then ask the maintainer to test.
 - **Test against the real external tool, not a mock** (same retro): the real `nc` on CI's Linux runner caught a
   forwarder that hung on every event; a mock would have passed. Keep tests that run the actual command.
 - **A new signal gets a one-session trial before it drives a light** (maintainer, 2026-12-04, sprint 1.2 retro).
