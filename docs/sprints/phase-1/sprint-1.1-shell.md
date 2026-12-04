@@ -2,10 +2,10 @@
 sprint: "1.1"
 phase: 1
 title: Electron shell and one Claude session
-status: in-progress          # planned (by /sprint-plan) · in-progress · closed
+status: closed               # planned (by /sprint-plan) · in-progress · closed
 planned: 2026-12-04
 opened: 2026-12-04
-closed:
+closed: 2026-12-04
 branch: sprint-1.1-shell
 base: main
 depends_on: ["0.2"]
@@ -57,12 +57,12 @@ issues: []
   terminal and Canopy sends no keys to it; the user answers it. Hooks start arriving only after they accept.
 - [x] **P8 Exit.** When `claude` exits (`/exit`, Ctrl-C twice, or killed), the pane says it exited with its code and
   offers "Start again". Closing the window ends the session's process; none is left running.
-- [ ] **P9 CI:** `pnpm check` on Ubuntu and macOS, and `pnpm build` on macOS.
+- [x] **P9 CI:** `pnpm check` on Ubuntu and macOS, and `pnpm build` on macOS.
 
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally and in CI on the sprint PR (both runners)
+- [x] `pnpm check` passes locally and in CI on the sprint PR (both runners)
 - [x] Hook settings builder: the generated file has an async command hook per observed event and nothing that
   returns a decision
 - [x] PTY session wrapper, driven with a shell instead of `claude`: start, write, resize, exit code, kill
@@ -77,7 +77,7 @@ issues: []
 ## Open questions
 
 - ~~The forwarder each hook runs~~ — settled 2026-12-04: `nc -U` (Log).
-- **An end-to-end test** of the window (Playwright's Electron support) now, or once the session list exists (1.2)?
+- ~~An end-to-end test of the window~~ — moved to sprint 1.2 (maintainer, 2026-12-04, at close).
 
 ## Log
 
@@ -123,17 +123,33 @@ issues: []
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
-- **Retro:**
+- **Outcome:** Canopy runs: `pnpm dev` / `pnpm build` give an Electron + React app with a sandboxed window; add a repo,
+  start a Claude Code session in it in an xterm.js terminal, with hooks injected per session and forwarded by
+  `nc -U` to a private socket; exit and Start again. [PR #3](https://github.com/eyalalon171/canopy/pull/3);
+  `src/main/`, `src/preload/`, `src/renderer/`, `src/shared/`, `scripts/fix-spawn-helper.ts`.
+- **Tests:** `pnpm check` passes (46 tests: hook settings, socket listener incl. the real `nc`, PTY wrapper); CI green
+  on Ubuntu and macOS, app build on macOS. The first Ubuntu run caught the hanging-`nc` bug, fixed in `496acf8`.
+- **Manual verification:** confirmed by the maintainer — a real session in one of their repos (incl. a question from
+  Claude), resizing, `/exit`; the trust prompt waits for them in a fresh folder.
+- **ADRs written:** 0007 (app structure and security baseline); 0006 amended (`nc -U` forwarder, connection
+  closing).
+- **Retro:** two `CLAUDE.md` lines (*Working together*): stub native dialogs before Claude clicks through the app;
+  test against the real external tool, not a mock.
 - **Deferred:**
+  - End-to-end window test → sprint 1.2 seed (roadmap row).
+  - Drop `electron@45.6.1` from `minimumReleaseAgeExclude` once it's past the age limit → task T1-5.
+  - Linux needs OpenBSD `netcat` for the forwarder → already in ADR 0006 for the Phase 4 Linux build.
+  - The debug line is temporary → replaced by 1.2's lights.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: add
+    target: Phase 1 Tasks
+    change: T1-5 drop the electron@45.6.1 release-age exemption once it's past the limit
+    rationale: keep pnpm's supply-chain guard covering Electron; the exemption was automatic.
+  - action: reshape
+    target: sprint 1.2 row
+    change: add an end-to-end window test (Playwright's Electron support) and replacing the debug line with the lights
+    rationale: 1.1's open question, moved by the maintainer; 1.2 has the UI worth guarding.
   ```
-- **Next hint:**
+- **Next hint:** 1.2 builds `AgentAdapter` around `src/main/agents/claude/`, ports `state.ts` and `combinedTimeline`
+  from the harness (T1-3), and reads the registry by the pid Canopy already has.

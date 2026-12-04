@@ -89,6 +89,11 @@ strangers will read. No personal data, no paths from the maintainer's machine, n
   the signal.
 - **Trial before any full run that spends tokens or time** (same retro): the smallest version first. Two one-round
   trials in sprint 0.2 found the trust-prompt default, auto mode and the registry fallback cheaply.
+- **Driving the app, stub native dialogs first** (maintainer, 2026-12-04, sprint 1.1 retro): when Claude clicks
+  through Canopy's window, it checks that each native dialog (folder picker, message boxes) is stubbed before the
+  click — an unstubbed one opens on the maintainer's screen.
+- **Test against the real external tool, not a mock** (same retro): the real `nc` on CI's Linux runner caught a
+  forwarder that hung on every event; a mock would have passed. Keep tests that run the actual command.
 - Dates are absolute (`YYYY-MM-DD`).
 - When the maintainer corrects a repeated kind of mistake, propose a fix to this file or a command rather than just
   noting it.
