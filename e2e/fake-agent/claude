@@ -1,0 +1,60 @@
+#!/bin/sh
+# A stand-in for `claude` in Canopy's end-to-end test. It takes the same arguments Canopy passes
+# (--settings <file> --session-id <id>), draws a prompt, and sends real hook payloads through the real
+# forwarder (`nc -U "$CANOPY_HOOK_SOCKET"`, ADR 0006) — so everything from the socket to the light is
+# exercised, without a Claude login. Each line typed is a command:
+#
+#   work      UserPromptSubmit           → working
+#   ask       PermissionRequest (Bash)   → needs you
+#   allow     PostToolUse (Bash)         → working
+#   done      Stop                       → turn ended
+#   later     Stop, 1.5 s from now (so the test can look away first)
+#   busy      registry status busy (no hook)
+#   interrupt registry status idle (no hook): what Esc looks like
+#   scroll    prints 300 numbered lines
+#   /exit     SessionEnd, then exits 0
+set -u
+
+session=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --session-id) session="$2"; shift 2 ;;
+    --settings) shift 2 ;;
+    *) shift ;;
+  esac
+done
+
+registry="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/sessions"
+
+hook() {
+  # $1: event name, $2: extra JSON fields (with a leading comma) or empty
+  printf '{"session_id":"%s","hook_event_name":"%s"%s}' "$session" "$1" "${2:-}" | nc -U "$CANOPY_HOOK_SOCKET"
+}
+
+status() {
+  mkdir -p "$registry"
+  printf '{"pid":%s,"sessionId":"%s","status":"%s"}' "$$" "$session" "$1" > "$registry/$$.json.tmp"
+  mv "$registry/$$.json.tmp" "$registry/$$.json"
+}
+
+trap 'rm -f "$registry/$$.json"; exit 129' HUP
+
+echo "fake agent ready (session $session)"
+status idle
+hook SessionStart ',"source":"startup"'
+printf '> '
+while IFS= read -r line; do
+  case "$line" in
+    work) hook UserPromptSubmit ',"prompt":"work on the fake task"' ;;
+    ask) hook PermissionRequest ',"tool_name":"Bash"' ;;
+    allow) hook PostToolUse ',"tool_name":"Bash"' ;;
+    done) hook Stop ;;
+    later) (sleep 1.5; hook Stop) & ;;
+    busy) status busy ;;
+    interrupt) status idle ;;
+    scroll) i=1; while [ $i -le 300 ]; do printf 'line %03d\n' $i; i=$((i + 1)); done ;;
+    /exit) hook SessionEnd ',"reason":"prompt_input_exit"'; rm -f "$registry/$$.json"; exit 0 ;;
+  esac
+  printf '> '
+done
+rm -f "$registry/$$.json"

@@ -28,6 +28,14 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
-      - name: Build the app
+      # Builds the app and drives it with Playwright and a fake claude (sprint 1.2). macOS only: Linux ships in Phase 4.
+      - name: Build the app and run the end-to-end test
         if: runner.os == 'macOS'
-        run: pnpm build
+        run: pnpm e2e
+      - name: Keep the end-to-end test's traces
+        if: failure() && runner.os == 'macOS'
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-results
+          path: test-results/
+          retention-days: 7

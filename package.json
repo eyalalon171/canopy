@@ -23,12 +23,14 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
+    "e2e": "electron-vite build && playwright test",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
     "e1": "node tools/e1-harness/src/run.ts",
     "postinstall": "node scripts/fix-spawn-helper.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^24.19.4",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
