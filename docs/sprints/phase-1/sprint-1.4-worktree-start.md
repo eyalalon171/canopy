@@ -130,6 +130,15 @@ issues: []
   and `repos.json` keeps the choice. The fake `claude` gained `where` (prints its folder) and `newbranch` (real `git
   switch` within a turn). Stable over three repeat runs (~2 s for the new test).
 - 2026-12-04 — maintainer's manual checks all passed. Closed.
+- 2026-12-04 — after the close, CI's macOS end-to-end run failed: the dialog's Start button "not stable" for 30 s.
+  Cause, reproduced locally by forcing classic scrollbars (the kind that take space, as on a machine with no
+  trackpad) and shrinking the window: a terminal's fixed-size screen stuck out of a pane a few pixels, the page grew
+  scrollbars, the terminals shrank and refitted, the scrollbars went, and so on every frame — everything centred,
+  like the dialog, shook. Present since 1.2 at some window sizes; the dialog made it visible. Fix: the page never
+  scrolls and each terminal clips its screen (`styles.css`); measured stable over 40 frames at six window sizes.
+- 2026-12-04 — so a local run sees what CI sees (maintainer): the end-to-end test now draws classic scrollbars, and a
+  third test checks the window holds still at five sizes (it fails without the fix, at 900×600); `pnpm ci:local` runs
+  CI's steps. CI no longer runs on draft PRs: on ready PRs, pushes to `main` and on demand.
 
 ## Close
 
@@ -140,7 +149,8 @@ issues: []
   removed. [PR #5](https://github.com/eyalalon171/canopy/pull/5); code in `src/main/{git,worktrees,repos}.ts`,
   `src/main/repo-store.ts`, `src/renderer/src/NewSessionDialog.tsx`; ADR 0009.
 - **Tests:** `pnpm check` passes (148 tests, git operations against real git); `pnpm e2e` passes, 2 tests, stable over
-  repeat runs. CI on PR #5: Linux ✅, macOS (with the end-to-end tests) see the PR.
+  repeat runs. CI on PR #5: Linux ✅; macOS first failed on a layout loop with classic scrollbars, fixed (Log), then
+  see the PR.
 - **Manual verification:** confirmed by the maintainer (2026-12-04): two sessions on one of their repos, the second in
   a new worktree, each branch in the list; a `/sprint-worktree` worktree picked from the dialog; *always* and *never*
   skip the dialog and survive a restart.

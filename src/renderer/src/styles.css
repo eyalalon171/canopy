@@ -15,6 +15,9 @@ body,
 #root {
   height: 100%;
   margin: 0;
+  /* A full-window layout: the page itself never scrolls. Where scrollbars take space (no trackpad), a page scrollbar
+     shrinks the terminals, they refit, the scrollbar goes, and the layout flickers every frame (sprint 1.4 Log). */
+  overflow: hidden;
 }
 
 .app {
@@ -233,6 +236,8 @@ body,
   inset: 0;
   padding: 4px 0 0 8px;
   background: #1e1e1e;
+  /* Until it refits, xterm's fixed-size screen can stick out of a pane that just shrank. */
+  overflow: hidden;
 }
 
 .session-terminal.hidden {

@@ -77,8 +77,16 @@ async function launch(data = join(work, 'data'), pick = repo): Promise<Run> {
     };
   }, pick);
   const page = await app.firstWindow();
+  // Scrollbars that take space, as on CI's Mac and any Mac without a trackpad, so a local run sees what CI sees.
+  // Floating ones hid a layout loop until CI found it (sprint 1.4 Log).
+  await page.waitForLoadState('domcontentloaded');
+  await page.addStyleTag({ content: CLASSIC_SCROLLBARS });
   return { app, page };
 }
+
+/** Styling a scrollbar makes Chromium draw a classic one, which takes layout space, whatever the system setting. */
+const CLASSIC_SCROLLBARS =
+  '::-webkit-scrollbar { width: 15px; height: 15px; background: #2b2b2b; }';
 
 const asked = (app: ElectronApplication) =>
   app.evaluate(() => (globalThis as unknown as { __asked: string[] }).__asked);
@@ -354,4 +362,50 @@ test('worktrees: a second session gets its own folder and branch, and nothing is
   ]);
   const saved = JSON.parse(readFileSync(join(work, 'data-wt', 'repos.json'), 'utf8')) as unknown;
   expect(saved).toEqual({ version: 2, repos: [{ path: shop, name: 'shop', worktrees: 'never' }] });
+});
+
+/**
+ * Runs in the window (as a string: the test's own types have no DOM). Over 30 frames, the distinct
+ * `[page scrolls, terminal area width, height]` seen: one means the layout held still.
+ */
+const DISTINCT_LAYOUTS_OVER_30_FRAMES = `(async () => {
+  const seen = new Set();
+  const root = document.documentElement;
+  for (let i = 0; i < 30; i++) {
+    await new Promise((done) => requestAnimationFrame(done));
+    const pane = document.querySelector('.terminals')?.getBoundingClientRect();
+    seen.add(JSON.stringify([
+      root.scrollWidth > root.clientWidth || root.scrollHeight > root.clientHeight,
+      pane?.width,
+      pane?.height,
+    ]));
+  }
+  return [...seen];
+})()`;
+
+test('the window holds still at any size, where scrollbars take space', async () => {
+  const { app, page } = await launch(join(work, 'data-size'));
+  await page.getByRole('button', { name: 'Add repository…' }).click();
+  await page.getByRole('button', { name: 'New session' }).click();
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
+  // 900×600 and 700×420 shook before the fix: a terminal stuck out, the page grew scrollbars, the terminals refitted.
+  for (const [width, height] of [
+    [1200, 800],
+    [1024, 700],
+    [900, 600],
+    [800, 500],
+    [700, 420],
+  ] as const) {
+    await app.evaluate(
+      ({ BrowserWindow }, size) => {
+        BrowserWindow.getAllWindows()[0]?.setSize(size.width, size.height);
+      },
+      { width, height },
+    );
+    await page.waitForTimeout(400);
+    const frames = await page.evaluate<string[]>(DISTINCT_LAYOUTS_OVER_30_FRAMES);
+    expect(frames, `${String(width)}×${String(height)}`).toHaveLength(1);
+    expect((JSON.parse(frames[0] ?? '[]') as unknown[])[0], 'the page scrolls').toBe(false);
+  }
+  await app.close();
 });
