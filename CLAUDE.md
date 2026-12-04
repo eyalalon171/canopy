@@ -74,6 +74,10 @@ strangers will read. No personal data, no paths from the maintainer's machine, n
 - Node (see `.nvmrc`) and pnpm (pinned in `package.json` → `packageManager`).
 - `pnpm check` = typecheck + lint + format check + tests; CI runs the same. Run it before saying work is done, and
   report failures with their output.
+- **`pnpm ci:local` before anything that runs CI** (maintainer, 2026-12-04, sprint 1.4): it runs CI's steps
+  (`pnpm check && pnpm e2e`), and the end-to-end test uses CI's kind of scrollbars, so a local pass means CI should
+  pass. CI runs only on ready (not draft) PRs, pushes to `main` and on demand: keep a sprint PR draft until it's
+  wanted. (`pnpm ci` is pnpm's own clean install, not this.)
 - Tests: Vitest, next to the code (`*.test.ts`). `pnpm e2e` drives the built window with Playwright and a fake
   `claude` (`e2e/`); CI runs it on macOS.
 - **Changing the state rule** (`src/main/agents/claude/state.ts`) means re-running `pnpm e1 analyze` on a saved E1 run

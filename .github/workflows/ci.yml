@@ -1,9 +1,14 @@
 name: CI
 
+# Not on every push (maintainer, 2026-12-04): a draft PR runs nothing; CI runs when a PR is opened ready or marked
+# ready, on each push to a ready PR, on pushes to main, and on demand (`gh workflow run CI --ref <branch>`). Run
+# `pnpm ci:local` first: the same steps, on your machine.
 on:
   pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,6 +19,7 @@ concurrency:
 
 jobs:
   check:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     strategy:
       fail-fast: false
       matrix:
