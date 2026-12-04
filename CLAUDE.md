@@ -48,7 +48,8 @@ strangers will read. No personal data, no paths from the maintainer's machine, n
 - **Commits:** Claude commits — on any branch, `main` included — **when the maintainer asks**, and otherwise leaves
   changes uncommitted. `/commit-message` drafts the message. Prefixes are in `CONTRIBUTING.md`. End commit messages
   with the Co-Authored-By line the harness specifies.
-- **Push and open PRs when asked.** Never merge a PR; the maintainer merges.
+- **Push, open PRs and merge them only when the maintainer asks** (maintainer, 2026-12-04). Merge with the style above
+  (`gh pr merge --merge` for a sprint PR, `--squash` for a contributor's), after CI is green. Never merge on your own.
 - Switch branches only with a clean tree. Never stash, discard, reset or force-push the maintainer's work without
   asking.
 

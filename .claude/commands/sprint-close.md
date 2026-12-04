@@ -1,5 +1,5 @@
 ---
-description: Close a sprint — bring main in, check the Plan against commits, run tests and CI, walk manual checks, ADR and drift checks, a short retro, fill Close, apply Deviations to the roadmap and its Changelog. Never merges.
+description: Close a sprint — bring main in, check the Plan against commits, run tests and CI, walk manual checks, ADR and drift checks, a short retro, fill Close, apply Deviations to the roadmap and its Changelog. Merges only when asked.
 argument-hint: "[<phase>.<n> | name]"
 ---
 
@@ -76,12 +76,13 @@ Close is already filled, ask whether to overwrite or stop.
 13. **Show the diff** (sprint file, roadmap, any ADR or doc edits) with the Deviations and Changelog side by side.
     Commit only if the maintainer asks (prefix `sprint <id> close:`).
 
-14. **Merge is the maintainer's.** Offer to push and open (or update) the PR (`gh pr create`; title in the commit
-    format, body linking the sprint file and closing its `issues`). The maintainer merges it with a **merge commit**
-    (sprint PRs keep their commits — `CLAUDE.md` → *Branches, worktrees and commits*). Name any open
+14. **Merge only when asked.** Offer to push and open (or update) the PR (`gh pr create`; title in the commit
+    format, body linking the sprint file and closing its `issues`). The maintainer merges it, or asks Claude to (`gh pr merge
+    --merge` once CI is green) — always a **merge commit** for a sprint PR (`CLAUDE.md` → *Branches, worktrees and
+    commits*). Name any open
     sprint stacked on this one: after the merge it should bring `main` in. After the merge, if the sprint has a
     worktree, `/sprint-worktree remove <id>`; deleting the branch is asked, not assumed.
 
-Never merge.
+Never merge without the maintainer asking.
 
 Arguments: $ARGUMENTS
