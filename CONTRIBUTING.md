@@ -17,15 +17,23 @@ By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Development setup
 
-Requirements: Node.js (version in [`.nvmrc`](.nvmrc)) and [pnpm](https://pnpm.io), pinned in `package.json` →
-`packageManager` (with Corepack: `corepack enable`).
+Requirements: macOS or Linux, Node.js (version in [`.nvmrc`](.nvmrc)), [pnpm](https://pnpm.io) pinned in
+`package.json` → `packageManager` (with Corepack: `corepack enable`), and
+[Claude Code](https://code.claude.com) installed as `claude` to start sessions. Hooks reach Canopy through `nc -U`
+(built into macOS; on Linux, the OpenBSD `netcat`).
 
 ```bash
 pnpm install
+pnpm dev        # the app, with hot reload
 pnpm check      # typecheck, lint, format check and tests — CI runs the same
 ```
 
-Other scripts: `pnpm test`, `pnpm lint`, `pnpm format` (writes formatting), `pnpm typecheck`.
+Other scripts: `pnpm build` (to `out/`), `pnpm start` (runs the build), `pnpm test`, `pnpm lint`, `pnpm format`
+(writes formatting), `pnpm typecheck`.
+
+The code: `src/main/` is Electron's main process (windows, PTYs, the hook socket), `src/preload/` the bridge that
+exposes `window.canopy`, `src/renderer/` the React UI, and `src/shared/` the types both sides use. Agent-specific code
+lives in `src/main/agents/<agent>/` ([ADR 0004](docs/adr/0004-agent-adapter-boundary.md)).
 
 `pnpm e1 …` runs the [status-detection harness](tools/e1-harness/README.md). It starts real Claude Code sessions on
 your account, so it isn't part of `pnpm check`; run it when you change how Canopy reads session state.

@@ -2,8 +2,9 @@
 
 **One window for all your parallel Claude Code sessions.**
 
-> **Status: pre-alpha.** There is nothing to install yet. The design is settled and the foundation is being laid;
-> follow the [roadmap](docs/roadmap.md) to see where things stand.
+> **Status: pre-alpha.** There is nothing to install yet. You can build it from source and start one Claude Code
+> session in it ([CONTRIBUTING.md](CONTRIBUTING.md#development-setup)); the session list and lights come next. Follow
+> the [roadmap](docs/roadmap.md) to see where things stand.
 
 ## The problem
 

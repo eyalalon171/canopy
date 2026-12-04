@@ -33,5 +33,10 @@ can't make a decision or disturb the session if Canopy isn't listening.
 
 - One process start per event. The harness's forwarder is a Node script; Phase 1 should use something lighter if
   per-event cost shows up (a compiled helper, or a shell one-liner), keeping the same contract.
+- *Amended 2026-12-04 (sprint 1.1):* the forwarder is **`nc -U "$CANOPY_HOOK_SOCKET"`**, and each connection
+  carries one event (the payload is everything sent before the connection closes; no line framing). Measured per
+  event: `nc` ~5 ms, a compiled C helper ~9 ms, a Node script ~29 ms, Electron's binary as Node ~109 ms; all
+  delivered every event. `nc` ships with macOS and needs no Node on the user's machine. On Linux it needs the OpenBSD
+  `netcat` (the Phase 4 Linux build checks for it).
 - Unix sockets mean the Windows port (deferred) needs a named pipe instead.
 - Revisit if Claude Code gains an async HTTP hook or a push channel for session state.

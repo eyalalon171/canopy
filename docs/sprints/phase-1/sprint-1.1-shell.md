@@ -35,27 +35,27 @@ issues: []
 
 ## Plan
 
-- [ ] **P1 Scaffold.** An electron-vite app with main, preload and a React renderer replaces the `src/index.ts`
+- [x] **P1 Scaffold.** An electron-vite app with main, preload and a React renderer replaces the `src/index.ts`
   placeholder. `pnpm dev` opens a window titled Canopy with hot reload; `pnpm build` writes `out/`. `pnpm check`
   typechecks and lints all three parts (browser globals in the renderer, Node in main).
-- [ ] **P2 ADR 0007 — app structure:** React for the renderer, electron-vite for the build, and the security baseline:
+- [x] **P2 ADR 0007 — app structure:** React for the renderer, electron-vite for the build, and the security baseline:
   `contextIsolation` on, `sandbox` on, `nodeIntegration` off, a typed IPC surface exposed only through the preload,
   no remote content loaded.
-- [ ] **P3 node-pty in the main process**, built for Electron's Node ABI. On a fresh clone, `pnpm install` then
+- [x] **P3 node-pty in the main process**, built for Electron's Node ABI. On a fresh clone, `pnpm install` then
   `pnpm dev` starts a terminal without `posix_spawnp failed`: the install restores `spawn-helper`'s execute bit
   (**T1-2**) and says so if it can't.
-- [ ] **P4 Add a repo.** A button opens the native folder picker; a folder that isn't a git repository is refused with
+- [x] **P4 Add a repo.** A button opens the native folder picker; a folder that isn't a git repository is refused with
   a message. The repo stays in the window for the app's lifetime (saving it across restarts is sprint 1.2).
-- [ ] **P5 Start a session.** "New session" on the repo starts `claude --settings <canopy hooks> --session-id <uuid>`
+- [x] **P5 Start a session.** "New session" on the repo starts `claude --settings <canopy hooks> --session-id <uuid>`
   in the repo folder, in a PTY shown with xterm.js: typing, colours, Unicode, copy/paste and resizing with the window
   all work. No `--permission-mode` is passed — the user's own settings decide (**T1-4**, maintainer 2026-12-04).
   `~/.claude/settings.json` is never written.
-- [ ] **P6 Hook plumbing (ADRs 0003, 0006).** Canopy listens on a Unix socket in a private per-user folder; the hook
+- [x] **P6 Hook plumbing (ADRs 0003, 0006).** Canopy listens on a Unix socket in a private per-user folder; the hook
   settings it writes per session use async command hooks that forward to it. A debug line under the terminal shows the
   last hook event and its age. A `UserPromptSubmit` shows there within 1 s of pressing Enter.
-- [ ] **P7 Trust prompt (T1-1).** In a folder Claude hasn't been told to trust, the trust prompt appears in the
+- [x] **P7 Trust prompt (T1-1).** In a folder Claude hasn't been told to trust, the trust prompt appears in the
   terminal and Canopy sends no keys to it; the user answers it. Hooks start arriving only after they accept.
-- [ ] **P8 Exit.** When `claude` exits (`/exit`, Ctrl-C twice, or killed), the pane says it exited with its code and
+- [x] **P8 Exit.** When `claude` exits (`/exit`, Ctrl-C twice, or killed), the pane says it exited with its code and
   offers "Start again". Closing the window ends the session's process; none is left running.
 - [ ] **P9 CI:** `pnpm check` on Ubuntu and macOS, and `pnpm build` on macOS.
 
@@ -63,23 +63,20 @@ issues: []
 
 ### Automated tests
 - [ ] `pnpm check` passes locally and in CI on the sprint PR (both runners)
-- [ ] Hook settings builder: the generated file has an async command hook per observed event and nothing that
+- [x] Hook settings builder: the generated file has an async command hook per observed event and nothing that
   returns a decision
-- [ ] PTY session wrapper, driven with a shell instead of `claude`: start, write, resize, exit code, kill
-- [ ] Socket listener: a forwarded payload arrives parsed; malformed lines are dropped without crashing
+- [x] PTY session wrapper, driven with a shell instead of `claude`: start, write, resize, exit code, kill
+- [x] Socket listener: a forwarded payload arrives parsed; malformed lines are dropped without crashing
 
 ### Manual verification
-- [ ] The maintainer runs `pnpm dev`, adds one of their repos, starts a session, does a small real task in it
+- [x] The maintainer runs `pnpm dev`, adds one of their repos, starts a session, does a small real task in it
   (including one permission prompt), resizes the window, and `/exit`s — the terminal behaves like their usual one and
   the debug line tracks each prompt.
-- [ ] Same in a fresh folder: the trust prompt appears and waits for them.
+- [x] Same in a fresh folder: the trust prompt appears and waits for them.
 
 ## Open questions
 
-- **The forwarder each hook runs** (ADR 0006 consequence): users may have no `node` on their PATH (Claude Code's
-  native installer doesn't need it). Candidates: `nc -U` (ships with macOS; Linux varies), Electron's own binary with
-  `ELECTRON_RUN_AS_NODE` (always there, slower start), or a tiny compiled helper. Measure per-event cost at start and
-  decide; amend ADR 0006 if it changes.
+- ~~The forwarder each hook runs~~ — settled 2026-12-04: `nc -U` (Log).
 - **An end-to-end test** of the window (Playwright's Electron support) now, or once the session list exists (1.2)?
 
 ## Log
@@ -90,6 +87,34 @@ issues: []
 - 2026-12-04 — opened (planned 2026-12-04). Environment: macOS 27 arm64, Xcode tools present, `claude` 2.1.336,
   local Node 25 (`.nvmrc` and CI: 24; `engines` allows both). Latest at opening: Electron 45.6, electron-vite 6.0
   (Vite 8), React 19.3, node-pty 1.1, @xterm/xterm 6.0.
+- 2026-12-04 — **Forwarder (open question 1) settled: `nc -U`.** 50 events each into a Unix socket: `nc -U` 4.8 ms,
+  compiled C helper 9.2 ms, Node script 29 ms, Electron's binary with `ELECTRON_RUN_AS_NODE` 109 ms; every event
+  delivered by each. The listener now takes one event per connection (no line framing), so multi-line JSON is fine
+  and the command is just `nc -U "$CANOPY_HOOK_SOCKET"`. ADR 0006 amended.
+- 2026-12-04 — Environment finding (maintainer's machine, not Canopy): Xcode 26.5's linker rejects the macOS 27 SDK
+  that Command Line Tools 27 makes the default (`tapi error: … unknown architecture arm64e.x1-macos`). node-pty
+  needs no compiling here (prebuilds), so it didn't block; a native build would. Fix: update Xcode, or point
+  `SDKROOT` at Xcode's SDK.
+- 2026-12-04 — Install notes: Electron 45 downloads its binary on first use, not at install. pnpm 11 holds back
+  packages younger than its minimum release age; `electron@45.6.1` was added to `minimumReleaseAgeExclude`
+  automatically — drop the entry once it's older.
+- 2026-12-04 — **P1–P6, P8 built and checked by Claude** in the built app, driven through Chrome DevTools with the
+  folder picker stubbed: a non-git folder is refused with a message; the repo is added; "New session" starts
+  `claude` in it at the pane's size; the screen draws (logo, `❯` prompt, auto-mode footer); the debug line shows
+  `SessionStart` ~0.2 s after start; resizing the window resizes the terminal; `/exit` typed through xterm shows
+  "exited with code 0", "Start again", and `SessionEnd`. The window has no `require` or `process` (sandbox). `pnpm dev`
+  runs with hot reload and no CSP errors. Fixed on the way: a black strip around the terminal (xterm.css paints its
+  viewport black) and a blank debug line after exit.
+- 2026-12-04 — T1-2: `pnpm install` runs `scripts/fix-spawn-helper.ts`; with the bit removed by hand it restored it
+  and said so; a second run is silent.
+- 2026-12-04 — P7 (trust prompt) not yet seen in the app: this repo is already trusted. Canopy never writes to a
+  session it didn't receive keys for, so it can't answer the prompt; the maintainer's manual check covers it.
+- 2026-12-04 — Maintainer's manual check 1 (a repo of theirs, a real exchange including an `AskUserQuestion`,
+  `/exit`): header "exited with code 0", debug line `SessionEnd`. Finding: xterm's cursor kept blinking after the
+  exit, so the pane looked typeable. Fixed: on exit the cursor hides, input stops, and `[session ended]` is printed.
+- 2026-12-04 — Manual checks done by the maintainer: resizing reflows the terminal; in a fresh `git init` folder the
+  trust prompt appeared and waited for them (**P7 / T1-1 confirmed**). Finding: the debug line is easy to miss
+  (small grey text) — fine for a temporary line; 1.2's lights replace it.
 
 ## Close
 
