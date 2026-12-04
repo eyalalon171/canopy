@@ -14,8 +14,11 @@ concurrency:
 
 jobs:
   check:
-    # macOS joins the matrix when the Electron app lands (Phase 1, ADR 0002).
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -25,3 +28,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      - name: Build the app
+        if: runner.os == 'macOS'
+        run: pnpm build

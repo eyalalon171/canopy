@@ -1,0 +1,96 @@
+import { execFile } from 'node:child_process';
+import { mkdtempSync, rmSync, statSync } from 'node:fs';
+import { connect } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { FORWARD_COMMAND, SOCKET_ENV } from './agents/claude/hooks';
+import { listenForHooks, parsePayload, type HookListener, type HookPayload } from './hook-listener';
+
+const run = promisify(execFile);
+
+describe('parsePayload', () => {
+  it('accepts an object with a session id and an event name', () => {
+    expect(parsePayload('{"session_id":"s","hook_event_name":"Stop","x":1}')).toEqual({
+      session_id: 's',
+      hook_event_name: 'Stop',
+      x: 1,
+    });
+  });
+
+  it.each([
+    '',
+    'not json',
+    '[]',
+    'null',
+    '{"session_id":"s"}',
+    '{"session_id":1,"hook_event_name":"Stop"}',
+  ])('drops %j', (text) => {
+    expect(parsePayload(text)).toBeUndefined();
+  });
+});
+
+describe('listenForHooks', () => {
+  let dir = '';
+  let listener: HookListener | undefined;
+
+  afterEach(async () => {
+    await listener?.close();
+    listener = undefined;
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  async function start(received: HookPayload[]): Promise<string> {
+    // Short base path: Unix socket paths are limited to ~104 bytes.
+    dir = mkdtempSync(join(tmpdir(), 'cnp-'));
+    listener = await listenForHooks(join(dir, 'run', 'h.sock'), (p) => received.push(p));
+    return listener.socketPath;
+  }
+
+  function send(socketPath: string, text: string): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const socket = connect(socketPath, () => {
+        socket.end(text);
+      });
+      socket.on('close', () => {
+        resolve();
+      });
+      socket.on('error', reject);
+    });
+  }
+
+  it('delivers a payload sent through the real forwarder command, multi-line JSON included', async () => {
+    const received: HookPayload[] = [];
+    const socketPath = await start(received);
+    const payload = JSON.stringify({ session_id: 's1', hook_event_name: 'PreToolUse' }, null, 2);
+    await run('/bin/sh', ['-c', `printf '%s' '${payload}' | ${FORWARD_COMMAND}`], {
+      env: { ...process.env, [SOCKET_ENV]: socketPath },
+    });
+    await expect
+      .poll(() => received)
+      .toEqual([{ session_id: 's1', hook_event_name: 'PreToolUse' }]);
+  });
+
+  it('drops malformed payloads and keeps listening', async () => {
+    const received: HookPayload[] = [];
+    const socketPath = await start(received);
+    await send(socketPath, 'garbage');
+    await send(socketPath, '{"session_id":"s2","hook_event_name":"Stop"}');
+    await expect.poll(() => received.map((p) => p.session_id)).toEqual(['s2']);
+  });
+
+  it('keeps its folder and socket private to the user', async () => {
+    const socketPath = await start([]);
+    expect(statSync(join(dir, 'run')).mode & 0o777).toBe(0o700);
+    expect(statSync(socketPath).mode & 0o777).toBe(0o600);
+  });
+
+  it('refuses a socket path too long for macOS', async () => {
+    await expect(listenForHooks(`/tmp/${'x'.repeat(120)}.sock`, () => undefined)).rejects.toThrow(
+      /too long/,
+    );
+  });
+});

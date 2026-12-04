@@ -2,3 +2,7 @@ packages:
   - tools/*
 allowBuilds:
   node-pty: true
+  electron: true
+  esbuild: true
+minimumReleaseAgeExclude:
+  - electron@45.6.1
