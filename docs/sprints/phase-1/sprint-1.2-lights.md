@@ -1,0 +1,131 @@
+---
+sprint: "1.2"
+phase: 1
+title: Several sessions, a list grouped by repo, and status lights
+status: planned              # planned (by /sprint-plan) · in-progress · closed
+planned: 2026-12-04
+opened:
+closed:
+branch: sprint-1.2-lights
+base:
+depends_on: ["1.1"]
+touches:
+  - src/main/
+  - src/preload/
+  - src/shared/
+  - src/renderer/
+  - tools/e1-harness/
+  - e2e/
+  - package.json
+  - pnpm-lock.yaml
+  - eslint.config.js
+  - tsconfig*.json
+  - .github/workflows/ci.yml
+  - docs/adr/
+  - CONTRIBUTING.md
+issues: []
+---
+
+# Sprint 1.2 — Several sessions, a list grouped by repo, and status lights
+
+- **Phase:** 1 — Radar
+- **Artifact:** Canopy runs several Claude sessions at once, listed under their repos, each with a light that says
+  *working*, *needs you*, *finished*, *idle* or *exited*; switching between them keeps each terminal's scrollback;
+  repos are remembered across restarts; an end-to-end test drives the window in CI.
+- **Goal:** the first version the maintainer can use day to day instead of a VS Code window per session.
+- **Seed:** roadmap Phase 1, sprint 1.2 row; sprint 1.1 Close → Next hint; ADRs 0003, 0004, 0007; task T1-3.
+
+## Plan
+
+- [ ] **P1 `AgentAdapter` (ADR 0004).** An interface in `src/main/agents/` covering how to launch a session (command,
+  arguments, environment, per-session config such as the hook settings file) and how its signals become Canopy's
+  states. The Claude adapter in `src/main/agents/claude/` implements it with what 1.1 built. A lint rule
+  (`no-restricted-imports`) stops code outside `src/main/agents/` from importing `agents/claude/` directly; `pnpm lint`
+  fails if it does.
+- [ ] **P2 The ADR 0003 rule in the adapter (T1-3).** A pure function maps hook events, registry changes and the
+  PTY's exit to a state, ported from the harness's `state.ts` and `combinedTimeline` with their tests. The rule has
+  one copy: the harness imports it from the adapter, and `pnpm e1 merge` on the sprint 0.2 data still passes every
+  criterion.
+- [ ] **P3 Registry, read-only.** While a session is *working*, Canopy polls `~/.claude/sessions/<pid>.json` (the
+  PTY's pid) every 250 ms, reads only `sessionId` and `status`, and ignores the file if `sessionId` isn't the
+  session's. A *change* of `status` to `idle` ends a turn the hooks still show as working. Pressing Esc mid-turn turns
+  the light from *working* to *finished* within 1 s. No `.key` file is opened.
+- [ ] **P4 Several sessions.** "New session" works on any repo at any time, including one that already has a running
+  session: both run in the repo's folder (worktrees come in 1.4), and the second shows a one-line note saying so. Each
+  session has its own PTY, terminal and hook stream.
+- [ ] **P5 Session list grouped by repo.** The sidebar lists repos, each with its sessions under it. A session's label
+  is the opening words of its first prompt, or "Session N" until there is one. Clicking a session shows its terminal.
+- [ ] **P6 Lights.** Each session shows one light, replacing 1.1's debug line:
+  - *working* — after a prompt or a tool call;
+  - *needs you* — a permission prompt, a question (`AskUserQuestion`), or an error (`StopFailure`), within 2 s;
+  - *finished* — the turn ended and the session hasn't been looked at since;
+  - *idle* — finished and looked at (selected while the window is focused), or started with no prompt yet;
+  - *exited* — the process ended, whatever the hooks last said: a killed session never stays *working*.
+
+  Each state has its own colour and shape, readable without colour (e.g. a pulse for *working*, a ring for *idle*),
+  and a tooltip naming it.
+- [ ] **P7 Scrollback across switches.** Switching sessions keeps each terminal and its scrollback (10,000 lines per
+  session) and redraws in under 300 ms; output that arrives while a session is hidden is there when it's shown.
+- [ ] **P8 Stop and remove.** A running session can be stopped from the list after a confirm ("End this session? Its
+  conversation can be resumed later."), which ends `claude` as closing the window does. An exited session can be
+  removed from the list. A repo can be removed from the list when it has no running session; its folder is never
+  touched.
+- [ ] **P9 Repos saved.** Repos are kept in a versioned JSON file in Canopy's app data and come back after a
+  restart, in the same order. A repo whose folder is gone shows as missing and can't start sessions. A corrupt file is
+  set aside (renamed, not deleted) and Canopy starts with an empty list. Where Canopy keeps its own data and in what
+  format → **ADR 0008**.
+- [ ] **P10 End-to-end test.** `pnpm e2e` builds the app and drives it with Playwright's Electron support, with its
+  own temporary app data and a fake `claude` first on `PATH` — a script that draws a prompt and sends real hook
+  payloads through the real `nc` to Canopy's socket. The folder picker is stubbed in the main process before any
+  click. It covers: add a repo; start two sessions; lights go *working* → *needs you* → *working* → *finished* →
+  *idle* on selection; scrollback survives a switch; stop with confirm → *exited*; the repo is still listed after a
+  relaunch. CI runs it on macOS.
+
+## Testing
+
+### Automated tests
+- [ ] `pnpm check` passes locally and in CI on the sprint PR (both runners); `pnpm e2e` passes on macOS
+- [ ] State rule (P2): the harness's cases plus interrupts, a stale registry `idle` at turn start (no false end),
+  `SessionEnd` missing on a kill, events after exit ignored
+- [ ] Registry reader (P3): wrong `sessionId`, missing file, unreadable JSON, unknown `status`
+- [ ] Repo store (P9): round trip, missing folder, corrupt file set aside, unknown future version refused without
+  overwriting
+- [ ] Lint rule (P1): a deliberate import of `agents/claude/` from outside fails
+
+### Manual verification
+- [ ] The maintainer runs three real sessions across two repos (two on one repo) for real work, and checks that the
+  lights match what each terminal shows: a permission prompt and a question turn *needs you*, Esc mid-turn turns
+  *finished*, and looking at a finished session turns it *idle*.
+- [ ] Switching between sessions feels instant and each keeps its history; quitting and reopening Canopy keeps the
+  repos.
+- [ ] The maintainer reacts to the light colours and shapes; changes are made in the sprint.
+
+## Open questions
+
+- Quitting Canopy with a session *working* or *needs you* ends it without asking (as in 1.1). Ask first, or leave it
+  until 1.5 brings `--resume`?
+- Whether the list shows anything beyond label and light (branch, age of the last change) — decide from the
+  maintainer's use, not up front.
+
+## Log
+
+- 2026-12-04 — planned; seed: sprint 1.1 Close → Next hint and roadmap row 1.2. Maintainer chose: a second session
+  on a repo runs in the same folder until 1.4; the end-to-end test uses a fake `claude` on `PATH` and runs in CI on
+  macOS only; a running session can be stopped from the list after a confirm.
+
+## Close
+
+- **Outcome:**
+- **Tests:**
+- **Manual verification:**
+- **ADRs written:**
+- **Retro:**
+- **Deferred:**
+- **Deviations:**
+  ```yaml
+  - action:
+    target:
+    change:
+    rationale:
+  ```
+- **Next hint:**
