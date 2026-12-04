@@ -1,0 +1,174 @@
+# Canopy — design brief
+
+- **Produced by:** `/interview` (run by hand from the maintainer's existing command set), 2026-12-04, 4 rounds.
+- **Subject:** Canopy, a local, open-source desktop app that gives visibility and control over several Claude Code
+  sessions running in parallel, across repos and git worktrees, without one VS Code window per session.
+- **Seed:** the maintainer works in several VS Code windows, one per worktree, each running the `claude` CLI in the
+  integrated terminal. Canopy replaces that with one window: a session list with status lights, and a light
+  workspace (Claude's terminal, files, git, shell) for the selected session.
+- **Next step:** `/sprint-start 0.1 foundation` with this brief as seed (see *Roadmap implications*).
+
+## Terrain (what is physically here)
+
+- Empty repo on `main`, no commits. Public on GitHub when first pushed.
+- Maintainer's machine: macOS, Claude Code 2.1.336, Node 25, pnpm, Rust/cargo, VS Code and Cursor installed.
+- Typical load: **3–4 sessions at once, across 1–2 repos.**
+- Claude Code signals available today:
+  - **Hooks** (documented): `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Notification`
+    (`permission_prompt`, `idle_prompt` ~60 s after a turn), `Stop`, `SessionEnd`.
+  - **Known gaps:** a question asked through `AskUserQuestion` reportedly fires no hook
+    ([#13024](https://github.com/anthropics/claude-code/issues/13024)); the idle notification doesn't fire in the
+    VS Code extension ([#59718](https://github.com/anthropics/claude-code/issues/59718)) — irrelevant here, since
+    Canopy runs the CLI.
+  - **Session registry** (undocumented): each interactive session writes `~/.claude/sessions/<pid>.json` with
+    `sessionId`, `cwd`, `name` and `status` (e.g. `busy`). Free to read, but may change without notice.
+- Neighbouring tools (none tried yet; see *Inspiration*): Conductor, Superset/Paradev, Claude Squad, Muxara,
+  Vibe Kanban, Para, CCManager. **None wraps each session in an editor-grade workspace** — that is Canopy's niche.
+
+## Decisions
+
+1. **The CLI only.** Sessions are always the `claude` CLI in a terminal. Canopy's Claude pane is a terminal
+   (xterm.js), not a chat UI.
+2. **Canopy starts the sessions** and owns their PTYs, so any session can be typed into from Canopy. Watching
+   sessions started elsewhere is deferred.
+3. **Status: "needs you"** covers a permission prompt, a question from Claude, a finished turn, and an error or
+   limit. Signals: **lights**, **macOS notifications** (can be reduced or turned off), and a **Dock badge** with the
+   count of sessions waiting on the user.
+4. **Worktrees only when two sessions share a repo.** The first session on a repo runs in the repo's own folder.
+   A second one makes Canopy offer a worktree: a sibling folder `<repo>-<slug>` on a new branch. A per-repo setting
+   can force *always* or *never*. An optional per-repo setup script (e.g. `.canopy/setup.sh`) installs dependencies,
+   links `.env`-style files (links, never copies) and assigns ports.
+5. **Safe worktree removal**, in order:
+   1. nothing uncommitted, and the branch is merged — **squash merges included** (`git branch --no-merged` lists a
+      squash-merged branch as unmerged; detect it some other way, e.g. by PR state or tree comparison);
+   2. **files only this worktree has**: untracked and git-ignored files the main folder lacks or has with different
+      content, excluding rebuildable paths (a per-repo list of throwaway globs: `node_modules/`, build output) and
+      links back to the main folder;
+   3. **carry-over, file by file**, chosen by the user; an existing file in the main folder shows a diff and asks —
+      never a silent overwrite;
+   4. a warning that the worktree's Claude history stays under `~/.claude/projects/` (it's keyed by folder path, so
+      `--resume` from the main folder won't list it);
+   5. `git worktree remove`. Never `--force` without the user's yes; never `rm -rf`.
+6. **A light workspace, not embedded VS Code.** Per session: a file tree (open, move, rename, new, delete), a Monaco
+   editor (view, copy, light edits), a git panel, Claude's terminal plus extra shell terminals, and **Open in VS
+   Code** for heavy work. No debugger, extensions or language servers.
+7. **Electron + TypeScript** (xterm.js, node-pty, Monaco — the parts VS Code itself is built from; native
+   notifications and Dock badge).
+8. **Platforms:** macOS first, then Linux; Windows only if a contributor takes it on.
+9. **Claude first, behind an adapter.** Status detection sits behind a small interface (`AgentAdapter`: how to
+   launch, how to read state). Only the Claude adapter is built; others can be contributed.
+10. **License: MIT.**
+11. **Project workflow** (carried from the maintainer's existing command set, adapted to a code project):
+    - Committed and public: `CLAUDE.md`, `docs/roadmap.md` (phases, sprints, tasks, Changelog — the single source of
+      truth for the maintainer's plan), sprint files, `docs/research/briefs/`, and **ADRs** in `docs/adr/`.
+    - **GitHub Issues are the inbox** for bugs and requests from others; a roadmap task links to its issue when it
+      has one.
+    - Commands: `/interview`, `/sprint-plan`, `/sprint-start`, `/sprint-resume`, `/sprint-close`,
+      `/sprint-worktree`, `/commit-message`, `/task`.
+    - Contributors follow `CONTRIBUTING.md` (issues and pull requests), not the sprint ceremony.
+12. **Commits:** Claude commits on any branch, `main` included, **when the maintainer asks**. Contributors go
+    through pull requests; the maintainer merges.
+13. **Shared workflow repo: not yet.** Canopy's commands are committed in Canopy (contributors can't install a
+    private plugin). Extraction is deferred with a trigger (see *Deferred*).
+14. **Sessions don't survive a Canopy quit or crash** (for now). On restart Canopy offers to reopen each one with
+    `claude --resume <sessionId>`; a turn in progress is lost.
+15. **Distribution:** unsigned builds plus build-from-source at first (a right-click *Open* on first launch).
+16. **Order of work:** Foundation → Radar → Workspace → Worktree lifecycle → Public release (see *Roadmap
+    implications*).
+
+## Accepted defaults (stated with veto; not vetoed)
+
+- **Hooks are injected per session, not installed globally.** Canopy launches `claude --settings <canopy-hooks.json>`
+  with a `CANOPY_SESSION_ID` in the environment; the hooks report to Canopy over a local channel. The user's
+  `~/.claude/settings.json` is never modified, and sessions started outside Canopy are unaffected. (Whether
+  `--settings` hooks add to the user's own hooks rather than replace them is checked in E1.)
+- **Fallback signal:** the session registry in `~/.claude/sessions/`, read-only, treated as unstable.
+- **Notifications:** only "needs you" events (permission prompt, question) notify; a finished turn only changes the
+  light. No notification for the session on screen. Per-session mute. Follows macOS Focus.
+- **Git panel v1:** diff, stage/unstage, commit, push, pull, switch branch. Out of v1: creating PRs, rebase,
+  conflict resolution (terminal or VS Code handles them).
+- **Sizing:** comfortable at up to ~8 sessions.
+- **Name:** Canopy, checked for clashes on GitHub, npm and Homebrew before the first public release.
+
+## Carried lessons (from the maintainer's other projects — keep these mechanisms)
+
+- A worktree only when two sessions work at once; one session switches branches instead.
+- Never stash, discard or force anything of the user's without asking.
+- Squash-merged branches look unmerged to `git branch --no-merged`: detect merges another way.
+- Shared local files are linked into a worktree, never copied, so there is one copy.
+- Reading state means reading every open branch, not just the checkout.
+- Plan items are independently checkable; a deferral always names its trigger.
+
+## Pre-registered empirical questions
+
+### E1 — Status detection accuracy (sprint 0.x spike, before Phase 1 builds on it)
+
+Setup: 3 sessions launched the way Canopy will launch them, ~20 scripted transitions per state.
+
+| Criterion | Pass |
+|---|---|
+| Permission prompt → "needs you" | 100%, within 2 s |
+| `AskUserQuestion` question → "needs you" | 100%, within 2 s (hypothesis: a `PreToolUse` hook matching that tool closes the known gap) |
+| Working / finished light correct | ≥ 95% of transitions, within 2 s |
+| Stuck lights | none: an exited or crashed session never stays "working" |
+| `--settings` hooks | add to the user's own hooks; the user's hooks still fire |
+
+A failed criterion triggers diagnosis (try the session registry, then terminal-output heuristics) and a discussion
+with the maintainer — not automatic abandonment.
+
+## Deferred pile (each with a named trigger)
+
+| Item | Trigger |
+|---|---|
+| Watching sessions started outside Canopy (read-only) | The maintainer still starts sessions elsewhere after Phase 1, or a contributor asks |
+| Sessions surviving a Canopy restart (background daemon or tmux) | A lost in-progress turn actually costs the maintainer work |
+| Embedding real VS Code (openvscode-server) | The light workspace forces the maintainer back to VS Code for something other than heavy edits, more than occasionally. Gets its own pre-registered spike |
+| Adapters for other agents (Codex, Gemini CLI…) | A contributor offers one |
+| Windows support | A contributor takes it on |
+| Signed and notarized macOS builds (Apple Developer, $99/yr, CI secrets) | Outside users ask for them |
+| PR creation, rebase and conflict resolution in the git panel | Needed weekly in practice |
+| Extracting the workflow commands into a private plugin repo | The first time a command fix has to be applied by hand in two repos |
+
+## Open questions (small, not blocking Phase 0)
+
+- Hook transport: Unix socket vs localhost HTTP (decide in E1; an ADR).
+- Light states and colours: proposed *working*, *needs you*, *finished — unseen* (until the session is viewed),
+  *idle*, *exited/error*. Confirm in Phase 1.
+- Terminal scrollback size per session.
+- Where repos are registered (a list in Canopy's app data) and how a repo is added (folder picker, drag in).
+
+## Inspiration (to try before or during Phase 1)
+
+| Tool | Look at | Reuse |
+|---|---|---|
+| Conductor (macOS, closed) | Workspace per worktree, diff review, how it shows state | None (check it still accepts new users) |
+| Superset / Paradev | How much editor it builds and where it stops | ELv2: learn, don't copy |
+| Claude Squad (TUI over tmux) | Minimal "owns the sessions"; state detection from terminal | AGPL: don't copy |
+| Muxara (macOS) | Light accuracy and latency | MIT: reusable with attribution |
+| Vibe Kanban (optional) | Task board vs session list as the centre | Apache-2.0: reusable with attribution |
+
+Notes to bring back: what annoys, what to steal, which light was wrong and when.
+
+## Touchpoints (what the build must change on purpose, not drift from)
+
+- `CLAUDE.md` records decisions 4, 5, 11 and 12 and the carried lessons as rules.
+- ADRs for: Electron stack (D7), per-session hook injection (accepted default), agent adapter boundary (D9),
+  hook transport (open question), worktree removal safety (D5).
+- `CONTRIBUTING.md` states the contributor path (D11) and the license (D10).
+
+## Roadmap implications
+
+| Phase | Ships | Done when |
+|---|---|---|
+| 0 Foundation | `LICENSE` (MIT), `README`, `CONTRIBUTING`, `CLAUDE.md`, `docs/roadmap.md`, sprint template, adapted commands, `docs/adr/`, CI; **E1 spike** | E1 has a verdict; repo is ready for contributors to read |
+| 1 Radar | Electron shell; add a repo; start a session in the repo folder or a new worktree (D4); session list grouped by repo with lights; per-session Claude terminal keeping scrollback across switches; notifications, Dock badge, mute; reopen with `--resume` after restart (D14) | The maintainer stops opening VS Code windows to run sessions |
+| 2 Workspace | File tree, Monaco, git panel, extra terminals, Open in VS Code | The maintainer stops opening them to look at the work |
+| 3 Worktree lifecycle | Per-repo setup script, merge detection (squash-aware), safe removal (D5) | Worktrees are created and removed without leaving Canopy |
+| 4 Public release | Builds, docs, screenshots, issue templates, name check | A stranger can install it and start a session from the README |
+
+## Success measures (after two weeks of daily use)
+
+- 3–4 sessions at once with **at most one** VS Code window open, and only for heavy edits.
+- No "needs you" missed that the maintainer noticed.
+- Switching sessions takes under 300 ms and keeps each terminal's scrollback.
+- Canopy itself uses under 800 MB with 4 sessions open (excluding the `claude` processes).
