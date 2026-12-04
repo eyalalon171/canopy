@@ -1,6 +1,6 @@
 /**
  * Claude Code specifics for hooks (ADR 0003, ADR 0006): the settings file passed with `--settings`, and the launch
- * arguments. Lives behind the adapter boundary (ADR 0004); sprint 1.2 wraps it in the `AgentAdapter` interface.
+ * arguments. Used by the Claude adapter (`index.ts`) behind the boundary of ADR 0004.
  */
 
 /** Events Canopy observes. Those that take a matcher get `*`. */

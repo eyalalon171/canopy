@@ -1,6 +1,6 @@
 /**
  * Receives hook payloads on a Unix socket (ADR 0006): one connection per event carrying one JSON object. Anything
- * that isn't a JSON object with a `session_id` and a `hook_event_name` is dropped.
+ * that isn't a JSON object is dropped; which session a payload belongs to is the agent adapter's call (ADR 0004).
  *
  * Canopy closes each connection itself as soon as the JSON is complete: Linux's OpenBSD `nc` doesn't close on end of
  * input and would otherwise wait forever (macOS's does). A connection idle for `IDLE_TIMEOUT_MS` is dropped, so a
@@ -10,11 +10,8 @@ import { chmodSync, mkdirSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:net';
 import { dirname } from 'node:path';
 
-export interface HookPayload {
-  readonly session_id: string;
-  readonly hook_event_name: string;
-  readonly [field: string]: unknown;
-}
+/** A JSON object as it arrived; nothing about its fields is checked here. */
+export type HookPayload = Readonly<Record<string, unknown>>;
 
 /** Payloads larger than this are cut off and dropped; real ones are a few KB. */
 const MAX_PAYLOAD_BYTES = 1024 * 1024;
@@ -33,11 +30,7 @@ export function parsePayload(text: string): HookPayload | undefined {
     return undefined;
   }
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
-  const record = value as Record<string, unknown>;
-  if (typeof record['session_id'] !== 'string' || typeof record['hook_event_name'] !== 'string') {
-    return undefined;
-  }
-  return record as HookPayload;
+  return value as HookPayload;
 }
 
 function isCompleteJson(text: string): boolean {

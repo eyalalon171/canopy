@@ -13,7 +13,7 @@ import { listenForHooks, parsePayload, type HookListener, type HookPayload } fro
 const run = promisify(execFile);
 
 describe('parsePayload', () => {
-  it('accepts an object with a session id and an event name', () => {
+  it('accepts any JSON object', () => {
     expect(parsePayload('{"session_id":"s","hook_event_name":"Stop","x":1}')).toEqual({
       session_id: 's',
       hook_event_name: 'Stop',
@@ -21,14 +21,7 @@ describe('parsePayload', () => {
     });
   });
 
-  it.each([
-    '',
-    'not json',
-    '[]',
-    'null',
-    '{"session_id":"s"}',
-    '{"session_id":1,"hook_event_name":"Stop"}',
-  ])('drops %j', (text) => {
+  it.each(['', 'not json', '[]', 'null', '"Stop"', '42'])('drops %j', (text) => {
     expect(parsePayload(text)).toBeUndefined();
   });
 });
@@ -93,7 +86,7 @@ describe('listenForHooks', () => {
       }, 2000);
     });
     expect(closedByServer).toBe(true);
-    expect(received.map((p) => p.session_id)).toEqual(['s3']);
+    expect(received.map((p) => p['session_id'])).toEqual(['s3']);
   });
 
   it('drops malformed payloads and keeps listening', async () => {
@@ -101,7 +94,7 @@ describe('listenForHooks', () => {
     const socketPath = await start(received);
     await send(socketPath, 'garbage');
     await send(socketPath, '{"session_id":"s2","hook_event_name":"Stop"}');
-    await expect.poll(() => received.map((p) => p.session_id)).toEqual(['s2']);
+    await expect.poll(() => received.map((p) => p['session_id'])).toEqual(['s2']);
   });
 
   it('keeps its folder and socket private to the user', async () => {

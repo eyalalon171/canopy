@@ -37,12 +37,12 @@ issues: []
 
 ## Plan
 
-- [ ] **P1 `AgentAdapter` (ADR 0004).** An interface in `src/main/agents/` covering how to launch a session (command,
+- [x] **P1 `AgentAdapter` (ADR 0004).** An interface in `src/main/agents/` covering how to launch a session (command,
   arguments, environment, per-session config such as the hook settings file) and how its signals become Canopy's
   states. The Claude adapter in `src/main/agents/claude/` implements it with what 1.1 built. A lint rule
   (`no-restricted-imports`) stops code outside `src/main/agents/` from importing `agents/claude/` directly; `pnpm lint`
   fails if it does.
-- [ ] **P2 The ADR 0003 rule in the adapter (T1-3).** A pure function maps hook events, registry changes and the
+- [x] **P2 The ADR 0003 rule in the adapter (T1-3).** A pure function maps hook events, registry changes and the
   PTY's exit to a state, ported from the harness's `state.ts` and `combinedTimeline` with their tests. The rule has
   one copy: the harness imports it from the adapter, and `pnpm e1 merge` on the sprint 0.2 data still passes every
   criterion.
@@ -86,12 +86,12 @@ issues: []
 
 ### Automated tests
 - [ ] `pnpm check` passes locally and in CI on the sprint PR (both runners); `pnpm e2e` passes on macOS
-- [ ] State rule (P2): the harness's cases plus interrupts, a stale registry `idle` at turn start (no false end),
+- [x] State rule (P2): the harness's cases plus interrupts, a stale registry `idle` at turn start (no false end),
   `SessionEnd` missing on a kill, events after exit ignored
-- [ ] Registry reader (P3): wrong `sessionId`, missing file, unreadable JSON, unknown `status`
+- [x] Registry reader (P3): wrong `sessionId`, missing file, unreadable JSON, unknown `status`
 - [ ] Repo store (P9): round trip, missing folder, corrupt file set aside, unknown future version refused without
   overwriting
-- [ ] Lint rule (P1): a deliberate import of `agents/claude/` from outside fails
+- [x] Lint rule (P1): a deliberate import of `agents/claude/` from outside fails
 
 ### Manual verification
 - [ ] The maintainer runs three real sessions across two repos (two on one repo) for real work, and checks that the
@@ -114,6 +114,18 @@ issues: []
 - 2026-12-04 — opened (planned 2026-12-04). Plan unchanged except one open question settled by the maintainer:
   quitting asks first when a session is *working* or *needs you* (added to P8). Environment: macOS 27 arm64,
   `claude` 2.1.336, Node 25 locally (CI: 24), pnpm 11.29.0; latest Playwright 1.65.
+
+- 2026-12-04 — **P1, P2 done.** `src/main/agents/adapter.ts` is the interface (prepare, launch, `sessionOf`, watch); the
+  Claude adapter (`agents/claude/index.ts`) wraps 1.1's hooks code, the rule (`state.ts`) and a registry reader. The
+  hook listener now passes on any JSON object and the adapter decides whose it is, so the listener knows no Claude
+  field names. `no-restricted-imports` keeps code outside `src/main/agents/` out of an adapter's folder; a test lints
+  probe imports with the real config. The harness re-exports the adapter's rule (one copy, run by Node's type
+  stripping, so `state.ts` has no imports); re-scoring the sprint 0.2 run gives a verdict identical to the original.
+  One change in meaning: `StopFailure` is *needs you*, not a separate *error* (brief decision 3); E1 saw none.
+- 2026-12-04 — Registry details (P3, wiring to come): polled only while *working*; the first read is a baseline, so
+  the registry's stale `idle` just after a prompt (it trails the hooks by 0.1–0.3 s) can't end the turn; an entry
+  with another `sessionId` is ignored; `CLAUDE_CONFIG_DIR` is honoured. Known edge: a turn interrupted before the
+  first read (under 250 ms) shows *working* until the next hook — to watch for in the manual check.
 
 ## Close
 

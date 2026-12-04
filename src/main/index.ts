@@ -2,14 +2,13 @@
  * Canopy's main process: owns the window, the session PTYs and the hook socket. Security baseline in ADR 0007.
  */
 import { randomUUID } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { app, BrowserWindow, dialog, ipcMain, session, type IpcMainInvokeEvent } from 'electron';
 
 import { CHANNELS, type StartSessionRequest, type StartSessionResult } from '../shared/api';
-import { buildHookSettings, claudeArgs, claudeEnv } from './agents/claude/hooks';
+import { defaultAdapter } from './agents';
 import { findExecutable } from './find-executable';
 import { listenForHooks, type HookListener } from './hook-listener';
 import { PtySession } from './pty-session';
@@ -18,7 +17,7 @@ import { checkRepo } from './repos';
 const sessions = new Map<string, PtySession>();
 let window: BrowserWindow | undefined;
 let hooks: HookListener | undefined;
-let hookSettingsPath = '';
+const adapter = defaultAdapter();
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -68,20 +67,21 @@ async function startSession(request: StartSessionRequest): Promise<StartSessionR
   const repo = await checkRepo(request.repoPath);
   if (repo.kind !== 'picked')
     return { kind: 'failed', reason: `${request.repoPath} isn't a git repository.` };
-  const claude = await findExecutable('claude');
-  if (claude === undefined) {
+  const executable = await findExecutable(adapter.command);
+  if (executable === undefined) {
     return {
       kind: 'failed',
-      reason: "Couldn't find `claude` on your PATH. Is Claude Code installed?",
+      reason: `Couldn't find \`${adapter.command}\` on your PATH. Is ${adapter.name} installed?`,
     };
   }
   const sessionId = randomUUID();
+  const launch = adapter.launch(sessionId, process.env);
   const pty = new PtySession(
     {
-      file: claude,
-      args: claudeArgs(hookSettingsPath, sessionId),
+      file: executable,
+      args: launch.args,
       cwd: repo.repo.path,
-      env: claudeEnv(process.env, hooks.socketPath),
+      env: { ...launch.env },
       cols: request.cols,
       rows: request.rows,
     },
@@ -138,15 +138,16 @@ async function main(): Promise<void> {
 
   const runDir = join(app.getPath('userData'), 'run');
   hooks = await listenForHooks(join(runDir, `hooks-${String(process.pid)}.sock`), (payload) => {
-    if (!sessions.has(payload.session_id)) return;
+    const sessionId = adapter.sessionOf(payload);
+    if (sessionId === undefined || !sessions.has(sessionId)) return;
+    const eventName = payload['hook_event_name'];
     send(CHANNELS.hookEvent, {
-      sessionId: payload.session_id,
-      eventName: payload.hook_event_name,
+      sessionId,
+      eventName: typeof eventName === 'string' ? eventName : '?',
       receivedAt: Date.now(),
     });
   });
-  hookSettingsPath = join(runDir, 'claude-hooks.json');
-  writeFileSync(hookSettingsPath, JSON.stringify(buildHookSettings(), null, 2), { mode: 0o600 });
+  await adapter.prepare({ runDir, socketPath: hooks.socketPath });
 
   registerIpc();
   window = createWindow();

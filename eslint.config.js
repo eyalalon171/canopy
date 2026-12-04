@@ -21,6 +21,26 @@ export default defineConfig(
     },
   },
   {
+    // ADR 0004: agent-specific code stays behind the adapter. Outside `src/main/agents/`, import `agents` (its
+    // index) or `agents/adapter`, never an adapter's own folder. Tests of shared plumbing may use a real adapter.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/main/agents/**', 'src/**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '(^|/)agents/(?!index$|adapter$)[^/]+',
+              message:
+                "Import from 'agents' (ADR 0004): agent-specific code stays behind the adapter.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['src/renderer/**/*.{ts,tsx}'],
     languageOptions: { globals: globals.browser },
     extends: [reactHooks.configs.flat.recommended],

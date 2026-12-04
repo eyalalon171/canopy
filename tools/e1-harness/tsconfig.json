@@ -18,5 +18,10 @@
     "emitDeclarationOnly": true,
     "outDir": "../../node_modules/.cache/tsc/e1-harness"
   },
-  "include": ["src"]
+  "include": ["src"],
+  "references": [
+    {
+      "path": "../../tsconfig.node.json"
+    }
+  ]
 }

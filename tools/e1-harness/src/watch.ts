@@ -10,15 +10,13 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 import type { Listener } from './listener.ts';
-import { registryState } from './registry.ts';
-import { nextState, type SignalState } from './state.ts';
+import { combinedState, nextState, registryState, type SignalState } from './state.ts';
 
 const DOTS: Record<SignalState, string> = {
   idle: '⚪ idle',
   working: '🔵 working',
   needs_you: '🔴 needs you',
   turn_ended: '🟢 finished',
-  error: '🟠 error',
   exited: '⚫ exited',
 };
 
@@ -77,9 +75,11 @@ export function watch(listener: Listener, settingsPath: string, socketPath: stri
     for (const [id, status] of registry) {
       if (!states.has(id) || lastRegistry.get(id) === status) continue;
       lastRegistry.set(id, status);
-      if (registryState(status) === 'turn_ended' && states.get(id) === 'working') {
-        show(id, 'turn_ended', `registry ${status} (no hook: an interrupt)`);
-      }
+      const current = states.get(id) ?? 'idle';
+      const proposed = registryState(status);
+      if (proposed === undefined) continue;
+      const next = combinedState(current, 'registry', proposed);
+      if (next !== current) show(id, next, `registry ${status} (no hook: an interrupt)`);
     }
     for (const id of states.keys()) {
       if (!registry.has(id) && lastRegistry.has(id) && states.get(id) !== 'exited') {

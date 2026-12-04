@@ -8,7 +8,6 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 import { now } from './clock.ts';
-import type { SignalState } from './state.ts';
 
 export interface RegistryRecord {
   readonly at: number;
@@ -55,20 +54,5 @@ export function watchRegistry(
   };
 }
 
-/** How a registry status maps to a light, where it says anything. Unknown values say nothing. */
-export function registryState(status: string): SignalState | undefined {
-  switch (status) {
-    case 'busy':
-      return 'working';
-    case 'idle':
-      return 'turn_ended';
-    case 'waiting':
-    case 'needs_input':
-    case 'blocked':
-      return 'needs_you';
-    case 'missing':
-      return 'exited';
-    default:
-      return undefined;
-  }
-}
+/** How a registry status maps to a light, where it says anything: the adapter's mapping. */
+export { registryState } from './state.ts';
