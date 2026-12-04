@@ -27,8 +27,8 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 2 | [0.2 status-spike](sprints/phase-0/sprint-0.2-status-spike.md) | 🟢 | E1: can hooks injected per session report every state within 2 s? Criteria in the brief; depends on 0.1 |
 | 3 | [1.1 shell](sprints/phase-1/sprint-1.1-shell.md) | 🟢 | Electron + React + electron-vite; one Claude session in a terminal with hooks injected; T1-1, T1-2, T1-4 |
 | 4 | [1.2 lights](sprints/phase-1/sprint-1.2-lights.md) | 🟢 | Claude adapter (ADR 0004) with the ADR 0003 rule; several sessions, list grouped by repo with six lights (incl. *background*); stop with confirm; scrollback across switches; repos saved (ADR 0008); end-to-end window test; quitting asks while sessions run; T1-3 |
-| 5 | 1.3 notify | ⚪ | macOS notifications for "needs you", Dock badge, per-session mute, Focus. Not yet planned |
-| 6 | 1.4 worktree-start | ⚪ | A second session on a repo offers a worktree (brief D4); the list may show each session's branch (from 1.2). Not yet planned |
+| 5 | [1.4 worktree-start](sprints/phase-1/sprint-1.4-worktree-start.md) | ⚪ | A second session on a repo offers a new worktree (from the default branch) or an existing one (brief D4); list rows show branch and age; ADR 0009. Planned; moved ahead of 1.3 (maintainer, 2026-12-04) |
+| 6 | 1.3 notify | ⚪ | macOS notifications for "needs you", Dock badge, per-session mute, Focus. Not yet planned |
 | 7 | 1.5 resume | ⚪ | Reopen sessions with `--resume` after a restart (brief D14). Not yet planned |
 
 ## Phases
@@ -52,7 +52,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | [1.1 shell](sprints/phase-1/sprint-1.1-shell.md) | 🟢 | Electron shell, add a repo, one Claude session in xterm.js with hooks over the socket; ADR 0007 (React, electron-vite, security baseline) |
 | [1.2 lights](sprints/phase-1/sprint-1.2-lights.md) | 🟢 | Claude adapter and the ADR 0003 rule; several sessions, list grouped by repo, lights (replacing 1.1's debug line); repos saved; an end-to-end window test |
 | 1.3 notify | ⚪ | Notifications, Dock badge, mute |
-| 1.4 worktree-start | ⚪ | Offer a worktree for a second session on a repo; decide whether the list shows more than label and light (branch, age of the last change) |
+| [1.4 worktree-start](sprints/phase-1/sprint-1.4-worktree-start.md) | ⚪ | Offer a new or existing worktree for a second session on a repo; list rows show branch and age of the last change |
 | 1.5 resume | ⚪ | Reopen with `--resume` after restart |
 
 **Tasks**
@@ -105,6 +105,10 @@ a sprint here.
 | Extracting the workflow commands into a shared plugin | The first time a command fix has to be applied by hand in two repos |
 
 ## Changelog
+
+### 2026-12-04 — sprint 1.4 plan
+- plan: a worktree for a second session — new (from the default branch) or existing; list rows show branch and age
+- reorder: 1.4 before 1.3 (maintainer: parallel sessions on one repo shouldn't share a folder)
 
 ### 2026-12-04 — sprint 1.2 close
 - reshape: sprint 1.2 gained a sixth light, *background* (maintainer's testing); ADR 0003 amended, brief noted
