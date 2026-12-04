@@ -1,0 +1,58 @@
+---
+description: Add, update, finish or list one-off tasks in the roadmap — routes bigger work to a sprint and links GitHub issues.
+argument-hint: "add <what> | update <id> <change> | done <id> | list [phase|issues]"
+---
+
+Quick handling of one-off tasks in `docs/roadmap.md`. Read `CLAUDE.md` (*Where things go*, *Branches, worktrees and
+commits*) and the roadmap first. Natural language is fine: `/task fix the typo in the README` is an `add`.
+
+## Which branch
+
+**Tasks live on `main`.** Check the branch first (`git branch --show-current`):
+
+- On `main` → write there.
+- On a sprint branch, and the task **belongs to that sprint** → write it on the branch.
+- On a sprint branch, and the task is unrelated:
+  - tree clean → say so, `git switch main`, write the task, and offer to switch back;
+  - tree dirty → don't switch. Ask: commit the sprint work first, or record the task on this branch for now (it
+    reaches `main` with the sprint; `/task list` still sees it).
+
+Never stash or discard uncommitted work on your own.
+
+## add
+
+1. **Understand the task:** what, where it came from (`#<issue>`, `maintainer`, `sprint <id>`, `brief <section>`),
+   any due date.
+2. **Route it** (say where it went and why, in one line):
+   - More than ~2 steps or needs a running log → offer `/sprint-plan` instead. If declined, add it as a task anyway.
+   - A deferred item from the brief whose trigger fired → move its row out of `## Deferred` into the phase's Tasks.
+   - A bug or request a contributor might pick up → offer to open a GitHub issue too (`gh issue create`), and link it.
+   - Otherwise → a row in its phase's **Tasks** table. Phase from the content; ask only if genuinely ambiguous.
+3. **The row:** `Id` = `T<phase>-<n>`, `n` one more than the highest id ever used in that phase (never reuse); `Task`
+   one line; `Status` ⚪ (or 🟡 if started); `Source`; `Next step` concrete; `Due` if any.
+4. Show the added row. Commit only if asked (`task:` or `roadmap:` prefix).
+
+## update `<id>` `<change>`
+
+Edit the row: status, next step, due date, source. 🟡 needs a next step. If the task has grown (more steps, needs
+notes), offer promotion to a sprint (`/sprint-plan` seeded with the task). Show the changed row.
+
+## done `<id>`
+
+Status 🟢, next step "Done <date>" with a pointer (commit, PR). If it has a linked issue, offer to close it with a
+comment pointing at the commit or PR. If finishing it creates a follow-up, offer to add that. Done rows stay until a
+tidy-up; nothing is deleted without the maintainer's OK.
+
+## list `[phase | issues]`
+
+Read-only. **Read `main` plus every open sprint branch** (`git show <branch>:docs/roadmap.md`), and mark rows that
+exist only on a branch with that branch's sprint id. Default: every open task (⚪/🟡) grouped by phase, due-dated
+first. `issues`: open GitHub issues (`gh issue list`) with whether a roadmap row or sprint covers each. Keep it short:
+id · task · next step · due.
+
+## Rules
+
+- Before marking anything done, check the evidence (a commit, a merged PR, the code); say what was checked.
+- The repo is public: no personal data in rows.
+
+Arguments: $ARGUMENTS
