@@ -2,12 +2,12 @@
 sprint: "0.2"
 phase: 0
 title: Status spike (E1)
-status: planned              # planned (by /sprint-plan) · in-progress · closed
+status: in-progress          # planned (by /sprint-plan) · in-progress · closed
 planned: 2026-12-04
-opened:
+opened: 2026-12-04
 closed:
 branch: sprint-0.2-status-spike
-base:
+base: main
 depends_on: ["0.1"]
 touches: ["tools/e1-harness/ (new)", "docs/adr/0003-per-session-hook-injection.md", "docs/adr/ (new ADR for hook transport)", "package.json scripts"]
 issues: []
@@ -41,12 +41,15 @@ with the maintainer — not automatic abandonment.
 ## Plan
 
 - [ ] **P1** Harness (`tools/e1-harness/`): launches N `claude` sessions in node-pty, each with
-  `--settings <generated hooks file>` and its own `CANOPY_SESSION_ID`; every hook event reaches one local listener
-  and is logged as JSONL with a timestamp, the session id and the event.
+  `--settings <generated hooks file>`, `--session-id <uuid chosen by the harness>` (so the id is known before the
+  first hook fires) and `--model` set to Haiku; every hook event reaches one local listener and is logged as JSONL
+  with a timestamp, the session id and the event.
 - [ ] **P2** Scenarios that drive each transition ~20 times across 3 sessions: prompt → working; a tool call needing
   permission → needs you; an `AskUserQuestion` → needs you; turn ends → finished; no input → idle; `/exit` and a
   killed process → exited. Ground truth is recorded by the harness (when it sent the input, when the screen changed).
 - [ ] **P3** A verdict table in the Log: each criterion with its measured rate and latency (median and worst).
+- [ ] **P3a** Also measured, not pass/fail: how fast "needs you" clears after the prompt or question is answered
+  (median and worst), so Phase 1 knows whether a light can get stuck on red.
 - [ ] **P4** The `--settings` merge test runs against a throwaway config (a temp project with its own
   `.claude/settings.json` hook) — **never the user's real `~/.claude/settings.json`** — and shows whether both hooks
   fire.
@@ -64,17 +67,19 @@ with the maintainer — not automatic abandonment.
 ### Manual verification
 - [ ] The maintainer watches one live run: the harness's state per session matches what the terminals show.
 
-## Open questions
-
-- **Cost:** scenarios run real sessions. Use a small model (`--model` with the cheapest current model) for every
-  scenario that doesn't need a strong one; estimate tokens before the full run.
-- **Ground truth for "finished" vs "idle":** finished = a turn ended and the user hasn't looked; idle = the
-  `idle_prompt` notification fired. Confirm the states with the maintainer before P2 (brief, open question on light
-  states).
-
 ## Log
 
 - 2026-12-04 — planned; seed: brief E1, ADR 0003.
+- 2026-12-04 — opened (planned 2026-12-04). Decided with the maintainer at start:
+  - **Model:** every scenario session runs on Haiku 5.5 — the test measures hook signals, not answer quality.
+  - **Light states** (settles the brief's open question): *working* — from a prompt until the turn ends; *needs you*
+    — a permission prompt or a question is waiting; *finished* — the turn ended and the user hasn't viewed the
+    session since; *idle* — finished and viewed, or nothing started; *exited* — the process ended. E1 measures the
+    signals behind working, needs you, turn ended and exited; finished vs idle is Canopy's own "viewed" flag.
+  - **Plan additions:** `--session-id` chosen by the harness (P1), which may make ADR 0003's `CANOPY_SESSION_ID`
+    unnecessary — settle in P6; P3a measures how fast "needs you" clears.
+  - Environment: Claude Code 2.1.336 (has `--settings`, `--session-id`, `--setting-sources`, `--model`), Xcode for
+    node-pty's native build, Node 25 locally / 24 in CI.
 
 ## Close
 
