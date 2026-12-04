@@ -50,10 +50,10 @@ issues: []
   PTY's pid) every 250 ms, reads only `sessionId` and `status`, and ignores the file if `sessionId` isn't the
   session's. A *change* of `status` to `idle` ends a turn the hooks still show as working. Pressing Esc mid-turn turns
   the light from *working* to *finished* within 1 s. No `.key` file is opened.
-- [ ] **P4 Several sessions.** "New session" works on any repo at any time, including one that already has a running
+- [x] **P4 Several sessions.** "New session" works on any repo at any time, including one that already has a running
   session: both run in the repo's folder (worktrees come in 1.4), and the second shows a one-line note saying so. Each
   session has its own PTY, terminal and hook stream.
-- [ ] **P5 Session list grouped by repo.** The sidebar lists repos, each with its sessions under it. A session's label
+- [x] **P5 Session list grouped by repo.** The sidebar lists repos, each with its sessions under it. A session's label
   is the opening words of its first prompt, or "Session N" until there is one. Clicking a session shows its terminal.
 - [ ] **P6 Lights.** Each session shows one light, replacing 1.1's debug line:
   - *working* — after a prompt or a tool call;
@@ -126,6 +126,22 @@ issues: []
   the registry's stale `idle` just after a prompt (it trails the hooks by 0.1–0.3 s) can't end the turn; an entry
   with another `sessionId` is ignored; `CLAUDE_CONFIG_DIR` is honoured. Known edge: a turn interrupted before the
   first read (under 250 ms) shows *working* until the next hook — to watch for in the manual check.
+- 2026-12-04 — **P4–P6 built, P7 and most of P8 too** (they share the code). Main: a `Sessions` class runs every
+  session (PTY + adapter watcher) and knows nothing about Claude; hook payloads go to the adapter's watcher. Window: a
+  pure reducer (`renderer/src/model.ts`) holds sessions and lights — *finished* turns *idle* when the session is
+  selected while the window has focus, and a turn that ends while the user is looking goes straight to *idle*. Every
+  terminal stays mounted (stacked, `visibility: hidden`), so scrollback and hidden output survive switches. Each
+  session is started once per window key, so React's development double-mount can't start a second `claude` (1.1
+  could, in `pnpm dev`). Stop asks first (native dialog) and the pane then says "stopped" rather than the hang-up's
+  exit code 129; exited sessions can be removed. Quitting or closing the window asks first when a session is
+  *working* or *needs you*. Light shapes: pulsing dot (working), dot with a halo (needs you), solid dot (finished),
+  ring (idle), dashed ring (exited); colours from the harness's `watch` output (blue, red, green, grey).
+- 2026-12-04 — Checked by Claude in the built app, dialogs stubbed first: two sessions in this repo both reach *idle*
+  from *starting* after `SessionStart`; the second shows the shared-folder note; switching takes ~23 ms to the second
+  frame and the first session's screen is intact; Stop asks "End this session?", then *exited* and "stopped"; Remove
+  selects the neighbour; quitting with no busy session doesn't ask; no `claude` left running. Found on the way:
+  xterm gives its own element the class `terminal`, so the pane class is `session-terminal`. Real prompts (working,
+  needs you, finished, Esc) are left to the maintainer's check — they spend tokens.
 
 ## Close
 

@@ -1,0 +1,27 @@
+/**
+ * A session's light. Each state has its own colour *and* shape, so it reads without colour too: a pulsing dot for
+ * working, a dot with a halo for needs you, a solid dot for finished, a ring for idle, a dashed ring for exited.
+ */
+import type { Light as LightState } from './model';
+
+export const LIGHT_NAMES: Readonly<Record<LightState, string>> = {
+  starting: 'Starting',
+  working: 'Working',
+  needs_you: 'Needs you',
+  finished: 'Finished',
+  idle: 'Idle',
+  exited: 'Exited',
+};
+
+export function Light({ light }: { readonly light: LightState }) {
+  const name = LIGHT_NAMES[light];
+  return (
+    <span
+      className={`light light-${light}`}
+      role="img"
+      aria-label={name}
+      title={name}
+      data-light={light}
+    />
+  );
+}

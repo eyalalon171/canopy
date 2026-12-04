@@ -1,0 +1,229 @@
+/**
+ * The window's model of its sessions, as a pure reducer so the light rules are testable without a DOM.
+ *
+ * Lights (sprint 1.2): *working*, *needs you* and *exited* come straight from the adapter; a turn that ended is
+ * *finished* until the user looks at the session (selected while the window has focus), then *idle*.
+ */
+import type { Repo, SessionExit, SessionState } from '../../shared/api';
+
+export type Light = 'starting' | 'working' | 'needs_you' | 'finished' | 'idle' | 'exited';
+
+export interface SessionEntry {
+  /** The window's own key, known before the session has an id. */
+  readonly key: string;
+  readonly repoPath: string;
+  /** 1, 2, … per repo, for the "Session N" label. */
+  readonly number: number;
+  /** Another session was running in the same folder when this one started (worktrees come in sprint 1.4). */
+  readonly sharesFolder: boolean;
+  readonly id?: string;
+  readonly label?: string;
+  readonly state?: SessionState;
+  /** The last turn ended and the user hasn't looked since. */
+  readonly unseen: boolean;
+  readonly exit?: SessionExit;
+  /** The user ended it with Stop, so its exit code says nothing worth showing. */
+  readonly stopped?: boolean;
+}
+
+export interface Model {
+  readonly repos: readonly Repo[];
+  readonly sessions: readonly SessionEntry[];
+  readonly selected: string | undefined;
+  readonly focused: boolean;
+  /** States and prompts that arrived before their session's id was known. */
+  readonly early: Readonly<Record<string, { state?: SessionState; label?: string }>>;
+  readonly nextKey: number;
+}
+
+export const initialModel: Model = {
+  repos: [],
+  sessions: [],
+  selected: undefined,
+  focused: true,
+  early: {},
+  nextKey: 1,
+};
+
+export type Action =
+  | { readonly type: 'repoAdded'; readonly repo: Repo }
+  | { readonly type: 'sessionRequested'; readonly repoPath: string }
+  | { readonly type: 'sessionStarted'; readonly key: string; readonly id: string }
+  | { readonly type: 'sessionFailed'; readonly key: string }
+  | { readonly type: 'state'; readonly id: string; readonly state: SessionState }
+  | { readonly type: 'prompt'; readonly id: string; readonly text: string }
+  | { readonly type: 'exited'; readonly exit: SessionExit }
+  | { readonly type: 'stopping'; readonly key: string; readonly stopping: boolean }
+  | { readonly type: 'select'; readonly key: string }
+  | { readonly type: 'remove'; readonly key: string }
+  | { readonly type: 'focus'; readonly focused: boolean };
+
+const LABEL_MAX = 40;
+
+/** A session's label from its first prompt: one line, cut at a word near `LABEL_MAX` characters. */
+export function labelFromPrompt(text: string): string | undefined {
+  const line = text.replace(/\s+/g, ' ').trim();
+  if (line === '') return undefined;
+  if (line.length <= LABEL_MAX) return line;
+  const cut = line.slice(0, LABEL_MAX);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > LABEL_MAX / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
+export function lightOf(entry: SessionEntry): Light {
+  if (entry.exit !== undefined) return 'exited';
+  switch (entry.state) {
+    case undefined:
+      return entry.id === undefined ? 'starting' : 'idle';
+    case 'turn_ended':
+      return entry.unseen ? 'finished' : 'idle';
+    default:
+      return entry.state;
+  }
+}
+
+export function sessionLabel(entry: SessionEntry): string {
+  return entry.label ?? `Session ${String(entry.number)}`;
+}
+
+/** Whether the user is looking at `key` right now. */
+function looking(model: Model, key: string): boolean {
+  return model.focused && model.selected === key;
+}
+
+/** Marks the selected session as seen, if the user is looking at it. */
+function see(model: Model): Model {
+  if (!model.focused || model.selected === undefined) return model;
+  const key = model.selected;
+  if (!model.sessions.some((s) => s.key === key && s.unseen)) return model;
+  return {
+    ...model,
+    sessions: model.sessions.map((s) => (s.key === key ? { ...s, unseen: false } : s)),
+  };
+}
+
+function withState(model: Model, entry: SessionEntry, state: SessionState): SessionEntry {
+  return {
+    ...entry,
+    state,
+    unseen: state === 'turn_ended' ? !looking(model, entry.key) : false,
+  };
+}
+
+function update(model: Model, id: string, change: (entry: SessionEntry) => SessionEntry): Model {
+  return {
+    ...model,
+    sessions: model.sessions.map((s) => (s.id === id ? change(s) : s)),
+  };
+}
+
+export function reduce(model: Model, action: Action): Model {
+  switch (action.type) {
+    case 'repoAdded':
+      return model.repos.some((r) => r.path === action.repo.path)
+        ? model
+        : { ...model, repos: [...model.repos, action.repo] };
+
+    case 'sessionRequested': {
+      const mine = model.sessions.filter((s) => s.repoPath === action.repoPath);
+      const key = `s${String(model.nextKey)}`;
+      const entry: SessionEntry = {
+        key,
+        repoPath: action.repoPath,
+        number: Math.max(0, ...mine.map((s) => s.number)) + 1,
+        sharesFolder: mine.some((s) => s.exit === undefined),
+        unseen: false,
+      };
+      return {
+        ...model,
+        sessions: [...model.sessions, entry],
+        selected: key,
+        nextKey: model.nextKey + 1,
+      };
+    }
+
+    case 'sessionStarted': {
+      const { [action.id]: early, ...rest } = model.early;
+      const next: Model = {
+        ...model,
+        early: rest,
+        sessions: model.sessions.map((s) => (s.key === action.key ? { ...s, id: action.id } : s)),
+      };
+      if (early === undefined) return next;
+      const { label, state } = early;
+      const labelled =
+        label === undefined ? next : update(next, action.id, (s) => ({ ...s, label }));
+      return state === undefined
+        ? labelled
+        : update(labelled, action.id, (s) => withState(labelled, s, state));
+    }
+
+    case 'sessionFailed': {
+      const sessions = model.sessions.filter((s) => s.key !== action.key);
+      return {
+        ...model,
+        sessions,
+        selected: model.selected === action.key ? sessions.at(-1)?.key : model.selected,
+      };
+    }
+
+    case 'state': {
+      if (!model.sessions.some((s) => s.id === action.id)) {
+        return {
+          ...model,
+          early: {
+            ...model.early,
+            [action.id]: { ...model.early[action.id], state: action.state },
+          },
+        };
+      }
+      return update(model, action.id, (s) => withState(model, s, action.state));
+    }
+
+    case 'prompt': {
+      const label = labelFromPrompt(action.text);
+      if (label === undefined) return model;
+      if (!model.sessions.some((s) => s.id === action.id)) {
+        const early = model.early[action.id];
+        if (early?.label !== undefined) return model;
+        return { ...model, early: { ...model.early, [action.id]: { ...early, label } } };
+      }
+      return update(model, action.id, (s) => (s.label === undefined ? { ...s, label } : s));
+    }
+
+    case 'exited':
+      return update(model, action.exit.sessionId, (s) => ({
+        ...s,
+        exit: action.exit,
+        state: 'exited',
+        unseen: false,
+      }));
+
+    case 'stopping':
+      return {
+        ...model,
+        sessions: model.sessions.map((s) =>
+          s.key === action.key && s.exit === undefined ? { ...s, stopped: action.stopping } : s,
+        ),
+      };
+
+    case 'select':
+      return see({ ...model, selected: action.key });
+
+    case 'remove': {
+      const entry = model.sessions.find((s) => s.key === action.key);
+      // Only an exited session can be removed; a running one is stopped first.
+      if (entry?.exit === undefined) return model;
+      const sessions = model.sessions.filter((s) => s.key !== action.key);
+      const index = model.sessions.indexOf(entry);
+      const selected =
+        model.selected === action.key
+          ? sessions[Math.min(index, sessions.length - 1)]?.key
+          : model.selected;
+      return see({ ...model, sessions, selected });
+    }
+
+    case 'focus':
+      return see({ ...model, focused: action.focused });
+  }
+}

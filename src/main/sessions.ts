@@ -1,0 +1,131 @@
+/**
+ * The sessions Canopy runs: one PTY and one adapter watcher each. Knows nothing agent-specific — the adapter launches
+ * them and turns their signals into states (ADR 0004).
+ */
+import { randomUUID } from 'node:crypto';
+
+import type { SessionExit, SessionState, StartSessionResult } from '../shared/api';
+import type { AgentAdapter, SessionWatcher } from './agents';
+import { PtySession } from './pty-session';
+
+/** Where a session's output and changes go: the window, in the app. */
+export interface SessionSink {
+  data(sessionId: string, data: string): void;
+  state(sessionId: string, state: SessionState): void;
+  prompt(sessionId: string, text: string): void;
+  exit(exit: SessionExit): void;
+}
+
+interface Running {
+  readonly pty: PtySession;
+  readonly watcher: SessionWatcher;
+  state: SessionState;
+}
+
+export interface StartOptions {
+  readonly cwd: string;
+  readonly cols: number;
+  readonly rows: number;
+}
+
+export class Sessions {
+  readonly #running = new Map<string, Running>();
+
+  constructor(
+    private readonly adapter: AgentAdapter,
+    private readonly sink: SessionSink,
+    private readonly findExecutable: (command: string) => Promise<string | undefined>,
+    private readonly baseEnv: Readonly<Record<string, string | undefined>> = process.env,
+  ) {}
+
+  async start(options: StartOptions): Promise<StartSessionResult> {
+    const executable = await this.findExecutable(this.adapter.command);
+    if (executable === undefined) {
+      return {
+        kind: 'failed',
+        reason: `Couldn't find \`${this.adapter.command}\` on your PATH. Is ${this.adapter.name} installed?`,
+      };
+    }
+    const sessionId = randomUUID();
+    const launch = this.adapter.launch(sessionId, this.baseEnv);
+    let pty: PtySession;
+    try {
+      pty = new PtySession(
+        {
+          file: executable,
+          args: launch.args,
+          cwd: options.cwd,
+          env: { ...launch.env },
+          cols: options.cols,
+          rows: options.rows,
+        },
+        (data) => {
+          this.sink.data(sessionId, data);
+        },
+      );
+    } catch (error) {
+      return {
+        kind: 'failed',
+        reason: `Couldn't start ${this.adapter.name}: ${error instanceof Error ? error.message : String(error)}`,
+      };
+    }
+    const session: Running = {
+      pty,
+      state: 'idle',
+      watcher: this.adapter.watch(sessionId, pty.pid, {
+        state: (state) => {
+          session.state = state;
+          this.sink.state(sessionId, state);
+        },
+        prompt: (text) => {
+          this.sink.prompt(sessionId, text);
+        },
+      }),
+    };
+    this.#running.set(sessionId, session);
+    void pty.exited.then(({ exitCode, signal }) => {
+      // The exit is final whatever the hooks last said: a killed session never stays "working".
+      session.watcher.exit();
+      session.watcher.dispose();
+      this.#running.delete(sessionId);
+      this.sink.exit({ sessionId, exitCode, signal });
+    });
+    return { kind: 'started', sessionId };
+  }
+
+  /** A hook payload from the socket; dropped unless it belongs to a running session. */
+  hook(payload: Readonly<Record<string, unknown>>): void {
+    const sessionId = this.adapter.sessionOf(payload);
+    if (sessionId !== undefined) this.#running.get(sessionId)?.watcher.hook(payload);
+  }
+
+  write(sessionId: string, data: string): void {
+    this.#running.get(sessionId)?.pty.write(data);
+  }
+
+  resize(sessionId: string, cols: number, rows: number): void {
+    this.#running.get(sessionId)?.pty.resize(cols, rows);
+  }
+
+  has(sessionId: string): boolean {
+    return this.#running.has(sessionId);
+  }
+
+  /** How many running sessions are mid-turn or waiting on the user: what quitting would interrupt. */
+  busyCount(): number {
+    let count = 0;
+    for (const session of this.#running.values()) {
+      if (session.state === 'working' || session.state === 'needs_you') count += 1;
+    }
+    return count;
+  }
+
+  /** Ends one session's process, as closing its terminal would. */
+  async stop(sessionId: string): Promise<void> {
+    await this.#running.get(sessionId)?.pty.kill();
+  }
+
+  async stopAll(): Promise<void> {
+    await Promise.all([...this.#running.values()].map((s) => s.pty.kill()));
+  }
+}

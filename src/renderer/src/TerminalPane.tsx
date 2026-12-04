@@ -1,27 +1,48 @@
 /**
  * One session's terminal. It measures itself first, then starts the session at that size, so the first screen
  * `claude` draws already fits. Keys go to the PTY untouched: Canopy never types into a session on its own (T1-1).
+ *
+ * Every session's pane stays mounted while others are shown, so its scrollback and any output that arrives while
+ * hidden are there when it's selected again (sprint 1.2, P7). Hidden panes keep their size (`visibility`, not
+ * `display`), so they keep fitting the window.
  */
 import { FitAddon } from '@xterm/addon-fit';
 import { Unicode11Addon } from '@xterm/addon-unicode11';
 import { Terminal } from '@xterm/xterm';
 import { useEffect, useEffectEvent, useRef } from 'react';
 
-import type { SessionExit } from '../../shared/api';
+import type { StartSessionResult } from '../../shared/api';
 
 interface Props {
+  /** The window's key for this session: one start per key. */
+  readonly sessionKey: string;
   readonly repoPath: string;
+  readonly active: boolean;
   readonly onStarted: (sessionId: string) => void;
   readonly onFailed: (reason: string) => void;
-  readonly onExit: (exit: SessionExit) => void;
 }
 
-export function TerminalPane({ repoPath, onStarted, onFailed, onExit }: Props) {
+/**
+ * Starts are remembered per key, so a remount (React's development double-mount, or a future re-render path) reuses
+ * the session instead of starting a second `claude`.
+ */
+const starts = new Map<string, Promise<StartSessionResult>>();
+
+function startOnce(key: string, repoPath: string, cols: number, rows: number) {
+  let start = starts.get(key);
+  if (start === undefined) {
+    start = window.canopy.startSession({ repoPath, cols, rows });
+    starts.set(key, start);
+  }
+  return start;
+}
+
+export function TerminalPane({ sessionKey, repoPath, active, onStarted, onFailed }: Props) {
   const host = useRef<HTMLDivElement>(null);
+  const terminal = useRef<Terminal>(undefined);
   // The parent's callbacks change identity on every render; the effect must still run once per mount.
   const started = useEffectEvent(onStarted);
   const failed = useEffectEvent(onFailed);
-  const exited = useEffectEvent(onExit);
 
   useEffect(() => {
     const element = host.current;
@@ -41,6 +62,7 @@ export function TerminalPane({ repoPath, onStarted, onFailed, onExit }: Props) {
     term.unicode.activeVersion = '11';
     term.open(element);
     fit.fit();
+    terminal.current = term;
 
     let sessionId: string | undefined;
     let disposed = false;
@@ -57,7 +79,6 @@ export function TerminalPane({ repoPath, onStarted, onFailed, onExit }: Props) {
       term.options.cursorBlink = false;
       term.options.disableStdin = true;
       term.write('\x1b[?25l\r\n\x1b[2m[session ended]\x1b[0m\r\n');
-      exited(exit);
     });
     const input = term.onData((data) => {
       if (sessionId !== undefined) window.canopy.write(sessionId, data);
@@ -70,23 +91,24 @@ export function TerminalPane({ repoPath, onStarted, onFailed, onExit }: Props) {
       if (sessionId !== undefined) window.canopy.resize(sessionId, cols, rows);
     });
 
-    void window.canopy
-      .startSession({ repoPath, cols: term.cols, rows: term.rows })
-      .then((result) => {
-        if (disposed) return;
-        if (result.kind === 'failed') {
-          failed(result.reason);
-          return;
-        }
-        sessionId = result.sessionId;
-        for (const chunk of early.get(sessionId) ?? []) term.write(chunk);
-        early.clear();
-        started(sessionId);
-        term.focus();
-      });
+    void startOnce(sessionKey, repoPath, term.cols, term.rows).then((result) => {
+      if (disposed) return;
+      if (result.kind === 'failed') {
+        starts.delete(sessionKey);
+        failed(result.reason);
+        return;
+      }
+      sessionId = result.sessionId;
+      for (const chunk of early.get(sessionId) ?? []) term.write(chunk);
+      early.clear();
+      // The pane may have been resized between measuring and the start.
+      window.canopy.resize(sessionId, term.cols, term.rows);
+      started(sessionId);
+    });
 
     return () => {
       disposed = true;
+      terminal.current = undefined;
       observer.disconnect();
       resize.dispose();
       input.dispose();
@@ -94,7 +116,17 @@ export function TerminalPane({ repoPath, onStarted, onFailed, onExit }: Props) {
       offExit();
       term.dispose();
     };
-  }, [repoPath]);
+  }, [sessionKey, repoPath]);
 
-  return <div className="terminal" ref={host} />;
+  useEffect(() => {
+    if (active) terminal.current?.focus();
+  }, [active]);
+
+  return (
+    <div
+      className={active ? 'session-terminal' : 'session-terminal hidden'}
+      ref={host}
+      data-session-key={sessionKey}
+    />
+  );
 }

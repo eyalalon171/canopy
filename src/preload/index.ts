@@ -24,9 +24,12 @@ const api: CanopyApi = {
   resize: (sessionId, cols, rows) => {
     ipcRenderer.send(CHANNELS.resize, sessionId, cols, rows);
   },
+  stopSession: (sessionId) =>
+    ipcRenderer.invoke(CHANNELS.stopSession, sessionId) as ReturnType<CanopyApi['stopSession']>,
   onData: (listener) => subscribe(CHANNELS.data, listener),
+  onState: (listener) => subscribe(CHANNELS.state, listener),
+  onPrompt: (listener) => subscribe(CHANNELS.prompt, listener),
   onExit: (listener) => subscribe(CHANNELS.exit, listener),
-  onHookEvent: (listener) => subscribe(CHANNELS.hookEvent, listener),
 };
 
 contextBridge.exposeInMainWorld('canopy', api);
