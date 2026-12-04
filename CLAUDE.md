@@ -18,6 +18,7 @@ strangers will read. No personal data, no paths from the maintainer's machine, n
 | `docs/research/briefs/` | Design briefs from `/interview` |
 | `.claude/commands/` | The maintainer's workflow commands |
 | `src/` | The Electron app: `main/` (process, PTYs, hook socket; agents in `main/agents/<agent>/`), `preload/`, `renderer/` (React), `shared/` (ADR 0007) |
+| `e2e/` | End-to-end test of the built app (`pnpm e2e`), with a fake `claude` in `e2e/fake-agent/` |
 | `tools/e1-harness/` | The status-detection harness (`pnpm e1`), a regression check after Claude Code upgrades |
 | `.github/` | CI, issue and PR templates |
 
@@ -73,7 +74,8 @@ strangers will read. No personal data, no paths from the maintainer's machine, n
 - Node (see `.nvmrc`) and pnpm (pinned in `package.json` → `packageManager`).
 - `pnpm check` = typecheck + lint + format check + tests; CI runs the same. Run it before saying work is done, and
   report failures with their output.
-- Tests: Vitest, next to the code (`*.test.ts`).
+- Tests: Vitest, next to the code (`*.test.ts`). `pnpm e2e` drives the built window with Playwright and a fake
+  `claude` (`e2e/`); CI runs it on macOS.
 - `pnpm dev` runs the app with hot reload. The window is sandboxed (ADR 0007): anything it needs from the machine is
   added to `CanopyApi` in `src/shared/api.ts` and validated in main.
 

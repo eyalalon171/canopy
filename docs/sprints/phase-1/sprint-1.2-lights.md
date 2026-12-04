@@ -75,7 +75,7 @@ issues: []
   restart, in the same order. A repo whose folder is gone shows as missing and can't start sessions. A corrupt file is
   set aside (renamed, not deleted) and Canopy starts with an empty list. Where Canopy keeps its own data and in what
   format → **ADR 0008**.
-- [ ] **P10 End-to-end test.** `pnpm e2e` builds the app and drives it with Playwright's Electron support, with its
+- [x] **P10 End-to-end test.** `pnpm e2e` builds the app and drives it with Playwright's Electron support, with its
   own temporary app data and a fake `claude` first on `PATH` — a script that draws a prompt and sends real hook
   payloads through the real `nc` to Canopy's socket. The folder picker and message boxes are stubbed in the main
   process before any click. It covers: add a repo; start two sessions; lights go *working* → *needs you* → *working* → *finished* →
@@ -151,6 +151,15 @@ issues: []
   `CANOPY_USER_DATA_DIR` points an unpackaged Canopy at another data folder, for tests and checks. Checked by Claude
   in the built app with a temporary data folder: a repo added in one run is listed in the next; a corrupt file is
   set aside with its content and the message shows.
+- 2026-12-04 — **P10 done.** `pnpm e2e` builds the app and runs `e2e/canopy.spec.ts` with Playwright 1.65's
+  Electron support. A fake `claude` (`e2e/fake-agent/claude`, a shell script) takes Canopy's real arguments and
+  sends real hook payloads through `nc`; it can also write registry entries, so the test covers an interrupt with no
+  hook (P3) end to end. The test covers: add a repo; two sessions (shared-folder note); *working* → *needs you* →
+  *working* → *finished* while looking away → *idle* on selection; registry `busy` → `idle` ends a turn; 300 lines
+  of scrollback survive a switch; Stop asks, then *exited* / "stopped"; Remove; quitting while *working* asks, Cancel
+  keeps Canopy open and Quit ends it; the repo is listed after a relaunch. ~7 s; passed four runs in a row; no fake
+  agent left running. Native dialogs are stubbed in `electron.launch`'s first step. CI runs it on macOS, with the
+  traces uploaded on failure. Found: xterm scrolls a few lines per wheel event, so the test scrolls in steps.
 
 ## Close
 
