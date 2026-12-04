@@ -1,0 +1,65 @@
+/**
+ * Builds the settings object passed to `claude --settings` (ADR 0003: hooks are injected per session; the user's
+ * own settings are never written).
+ *
+ * Two transports are compared in E1 (sprint 0.2, P5):
+ * - `http`: Claude Code POSTs the payload to a local URL. No process per event, but the hook is synchronous.
+ * - `command`: an async command hook runs a small script that forwards the payload to a Unix socket. Never blocks
+ *   Claude, but starts a process per event.
+ *
+ * Every hook here only observes: it must never return a decision (allow, deny, block), so the listener answers `{}`
+ * and the command script prints nothing.
+ */
+
+/** Events that take a matcher: `*` matches every tool, notification type or reason. */
+const MATCHER_EVENTS = [
+  'SessionStart',
+  'PreToolUse',
+  'PermissionRequest',
+  'PostToolUse',
+  'PostToolUseFailure',
+  'Notification',
+  'StopFailure',
+  'SessionEnd',
+] as const;
+
+/** Events without matcher support. */
+const PLAIN_EVENTS = ['UserPromptSubmit', 'Stop'] as const;
+
+export const OBSERVED_EVENTS: readonly string[] = [...MATCHER_EVENTS, ...PLAIN_EVENTS];
+
+export type Transport =
+  | { readonly kind: 'http'; readonly url: string; readonly timeoutSeconds: number }
+  | { readonly kind: 'command'; readonly command: string };
+
+type Handler =
+  | { type: 'http'; url: string; timeout: number }
+  | { type: 'command'; command: string; async: true };
+
+interface MatcherGroup {
+  matcher?: string;
+  hooks: Handler[];
+}
+
+export interface HookSettings {
+  hooks: Record<string, MatcherGroup[]>;
+}
+
+function handlerFor(transport: Transport): Handler {
+  return transport.kind === 'http'
+    ? { type: 'http', url: transport.url, timeout: transport.timeoutSeconds }
+    : { type: 'command', command: transport.command, async: true };
+}
+
+export function buildHookSettings(transport: Transport): HookSettings {
+  const handler = handlerFor(transport);
+  const hooks: Record<string, MatcherGroup[]> = {};
+  for (const event of MATCHER_EVENTS) hooks[event] = [{ matcher: '*', hooks: [handler] }];
+  for (const event of PLAIN_EVENTS) hooks[event] = [{ hooks: [handler] }];
+  return { hooks };
+}
+
+/** Quotes a string for a POSIX shell. */
+export function shellQuote(value: string): string {
+  return `'${value.replaceAll("'", `'\\''`)}'`;
+}

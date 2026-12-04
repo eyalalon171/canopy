@@ -40,7 +40,7 @@ with the maintainer — not automatic abandonment.
 
 ## Plan
 
-- [ ] **P1** Harness (`tools/e1-harness/`): launches N `claude` sessions in node-pty, each with
+- [x] **P1** Harness (`tools/e1-harness/`): launches N `claude` sessions in node-pty, each with
   `--settings <generated hooks file>`, `--session-id <uuid chosen by the harness>` (so the id is known before the
   first hook fires) and `--model` set to Haiku; every hook event reaches one local listener and is logged as JSONL
   with a timestamp, the session id and the event.
@@ -62,7 +62,7 @@ with the maintainer — not automatic abandonment.
 
 ### Automated tests
 - [ ] `pnpm check` passes locally and in CI on the sprint PR
-- [ ] Unit tests for the harness's event parsing and the state mapping (no `claude` needed)
+- [x] Unit tests for the harness's event parsing and the state mapping (no `claude` needed)
 
 ### Manual verification
 - [ ] The maintainer watches one live run: the harness's state per session matches what the terminals show.
@@ -80,6 +80,25 @@ with the maintainer — not automatic abandonment.
     unnecessary — settle in P6; P3a measures how fast "needs you" clears.
   - Environment: Claude Code 2.1.336 (has `--settings`, `--session-id`, `--setting-sources`, `--model`), Xcode for
     node-pty's native build, Node 25 locally / 24 in CI.
+- 2026-12-04 — hooks reference read before building (code.claude.com/docs/en/hooks): **`PermissionRequest` fires
+  at once, while `Notification`/`permission_prompt` comes ~6 s later** — the state mapping uses the former, or the
+  2 s criterion couldn't pass. **`Stop` doesn't fire on a user interrupt (Esc)**: P2 adds an interrupt scenario under
+  the stuck-lights criterion. `StopFailure` reports API errors. Hooks are held back until folder trust is accepted.
+  `type: "http"` hooks exist, so P5 compares them with async command hooks.
+- 2026-12-04 — P1 done: `pnpm e1 smoke` runs two sessions at once (one per transport), each with `--settings`,
+  `--session-id` and `--model haiku`; events land in one listener and `runs/<ts>/events.jsonl`. First smoke:
+  - prompt typed → `UserPromptSubmit`: 259 ms (command), 202 ms (http); a one-word turn → `Stop` ~1.1–1.3 s later;
+    `/exit` → `SessionEnd` ~0.7 s, process exit ~1.4 s. Both transports deliver these.
+  - **`SessionStart` arrives only over the command transport**; http hooks never deliver it, while every other
+    event observed so far arrives over both — so it's specific to that event.
+  - **The folder-trust prompt defaults to "No, exit"**: an early Enter could quit the session. The harness moves to
+    "Yes, I trust this folder" and checks it's selected before confirming — Canopy will need the same care for new
+    worktrees (Phase 1).
+  - **The maintainer's sessions start in auto mode**, which approves most tool calls without asking: permission
+    scenarios must pass `--permission-mode default`.
+  - node-pty's macOS prebuild ships `spawn-helper` without the execute bit (spawn fails with "posix_spawnp
+    failed"); the harness restores it before the first spawn. Canopy's Phase 1 packaging must do the same.
+  - The input box draws `❯` followed by a non-breaking space; screen checks must allow for it.
 
 ## Close
 
