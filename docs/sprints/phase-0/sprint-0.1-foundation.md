@@ -55,7 +55,7 @@ touches: ["/ (root files)", ".claude/commands/", ".github/", "docs/", "package.j
 - [x] **P10** pnpm + TypeScript (strict) + ESLint + Prettier + Vitest at the root; Node version pinned
   (`.nvmrc`, `engines`); one placeholder module with a test; `pnpm check` runs typecheck, lint, format check and
   tests, and passes.
-- [ ] **P11** GitHub Actions CI: on PRs and pushes to `main`, runs `pnpm check` on Ubuntu (macOS added when
+- [x] **P11** GitHub Actions CI: on PRs and pushes to `main`, runs `pnpm check` on Ubuntu (macOS added when
   Electron lands in Phase 1). Green on this sprint's PR.
 
 ### Next
@@ -65,7 +65,7 @@ touches: ["/ (root files)", ".claude/commands/", ".github/", "docs/", "package.j
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally and in CI on the sprint PR. *(local: passes 2026-12-04; CI: on the PR)*
+- [x] `pnpm check` passes locally and in CI on the sprint PR. *(local and [CI on #1](https://github.com/eyalalon171/canopy/pull/1), 2026-12-04)*
 
 ### Manual verification
 - [ ] The maintainer reads README and CONTRIBUTING as a stranger would: clear what Canopy is and how to help.
@@ -91,6 +91,7 @@ touches: ["/ (root files)", ".claude/commands/", ".github/", "docs/", "package.j
   - ESLint 10 (flat config with `defineConfig`, `strictTypeChecked`), Prettier 3 (Markdown excluded: tables are
     wrapped by hand), Vitest 5, Node 24 LTS in `.nvmrc`.
 - 2026-12-04 — P11 workflow written (`.github/workflows/ci.yml`, Ubuntu, `pnpm check`); green-on-PR pending the push.
+- 2026-12-04 — PR #1 opened; CI green on its first run (24 s).
 - 2026-12-04 — P12: sprint 0.2 planned following `sprint-plan.md` by hand (the new commands load in the next
   session); roadmap rows link it.
 
