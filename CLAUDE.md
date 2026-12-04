@@ -57,6 +57,8 @@ strangers will read. No personal data, no paths from the maintainer's machine, n
 
 - **Never modify the user's Claude Code settings** (`~/.claude/settings.json`). Canopy passes its hooks per session
   (ADR 0003).
+- **Read Claude Code's own files read-only, and only what an ADR names** — today the `status` and `sessionId` of
+  `~/.claude/sessions/<pid>.json` (ADR 0003). Never the `.key` files beside them.
 - **Nothing leaves the user's machine.** No telemetry, no network calls except those the user asks for (e.g. git push).
 - **Never destroy user work.** No `git worktree remove --force`, `rm -rf`, `reset --hard` or branch deletion without
   the user's explicit yes in the UI; worktree removal follows ADR 0005.
@@ -79,6 +81,11 @@ strangers will read. No personal data, no paths from the maintainer's machine, n
 - **Questions with a small set of answers go through `AskUserQuestion`**, recommended option first.
 - **Spike before deciding** when an answer is easier to react to than to describe (UI layout, a status signal's
   behaviour): a throwaway prototype in the scratchpad, never merged.
+- **Read the reference before building on an external tool's behaviour** (maintainer, 2026-12-04, sprint 0.2
+  retro). The hooks reference showed the permission notification arrives ~6 s late — enough to fail E1 had it been
+  the signal.
+- **Trial before any full run that spends tokens or time** (same retro): the smallest version first. Two one-round
+  trials in sprint 0.2 found the trust-prompt default, auto mode and the registry fallback cheaply.
 - Dates are absolute (`YYYY-MM-DD`).
 - When the maintainer corrects a repeated kind of mistake, propose a fix to this file or a command rather than just
   noting it.

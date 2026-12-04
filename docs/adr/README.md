@@ -28,6 +28,7 @@ Not for: choices a later refactor can undo cheaply, style, or anything the code 
 |---|---|---|
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
 | [0002](0002-electron-and-typescript.md) | Electron and TypeScript | Accepted |
-| [0003](0003-per-session-hook-injection.md) | Inject status hooks per session, never globally | Proposed (until E1) |
+| [0003](0003-per-session-hook-injection.md) | Session state from hooks injected per session, plus the session registry | Accepted |
 | [0004](0004-agent-adapter-boundary.md) | Agent adapter boundary | Accepted |
 | [0005](0005-worktree-removal-safety.md) | Worktree removal safety | Accepted |
+| [0006](0006-hook-transport.md) | Hook transport: async command hooks to a Unix socket | Accepted |

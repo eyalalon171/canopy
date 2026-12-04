@@ -78,6 +78,8 @@
 
 ## Accepted defaults (stated with veto; not vetoed)
 
+- *(Amended 2026-12-04, sprint 0.2: the session id is chosen by Canopy with `--session-id`; the registry is part of
+  the rule, not only a fallback — see ADR 0003.)*
 - **Hooks are injected per session, not installed globally.** Canopy launches `claude --settings <canopy-hooks.json>`
   with a `CANOPY_SESSION_ID` in the environment; the hooks report to Canopy over a local channel. The user's
   `~/.claude/settings.json` is never modified, and sessions started outside Canopy are unaffected. (Whether
@@ -116,6 +118,11 @@ Setup: 3 sessions launched the way Canopy will launch them, ~20 scripted transit
 A failed criterion triggers diagnosis (try the session registry, then terminal-output heuristics) and a discussion
 with the maintainer — not automatic abandonment.
 
+**Verdict (2026-12-04, [sprint 0.2](../../sprints/phase-0/sprint-0.2-status-spike.md)):** hooks passed C1–C3 and the
+`--settings` test, and failed the stuck-lights criterion — Esc fires no hook. The registry caught every interrupt.
+Decided with the maintainer: hooks + registry + process exit, which passes every criterion
+([ADR 0003](../../adr/0003-per-session-hook-injection.md)); transport [ADR 0006](../../adr/0006-hook-transport.md).
+
 ## Deferred pile (each with a named trigger)
 
 | Item | Trigger |
@@ -131,9 +138,9 @@ with the maintainer — not automatic abandonment.
 
 ## Open questions (small, not blocking Phase 0)
 
-- Hook transport: Unix socket vs localhost HTTP (decide in E1; an ADR).
-- Light states and colours: proposed *working*, *needs you*, *finished — unseen* (until the session is viewed),
-  *idle*, *exited/error*. Confirm in Phase 1.
+- ~~Hook transport~~ — settled 2026-12-04: async command hooks to a Unix socket (ADR 0006).
+- ~~Light states~~ — settled 2026-12-04 (sprint 0.2): *working*, *needs you*, *finished* (turn ended, not yet
+  viewed), *idle* (viewed, or nothing started), *exited*; colours are Phase 1's.
 - Terminal scrollback size per session.
 - Where repos are registered (a list in Canopy's app data) and how a repo is added (folder picker, drag in).
 

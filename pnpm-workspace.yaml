@@ -1,0 +1,4 @@
+packages:
+  - tools/*
+allowBuilds:
+  node-pty: true

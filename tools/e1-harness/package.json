@@ -1,0 +1,12 @@
+{
+  "name": "@canopy/e1-harness",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Experiment E1: measures how well Claude Code hooks report session state (sprint 0.2).",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@xterm/headless": "^6.0.0",
+    "node-pty": "^1.1.0"
+  }
+}

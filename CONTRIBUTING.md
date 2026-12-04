@@ -27,6 +27,9 @@ pnpm check      # typecheck, lint, format check and tests — CI runs the same
 
 Other scripts: `pnpm test`, `pnpm lint`, `pnpm format` (writes formatting), `pnpm typecheck`.
 
+`pnpm e1 …` runs the [status-detection harness](tools/e1-harness/README.md). It starts real Claude Code sessions on
+your account, so it isn't part of `pnpm check`; run it when you change how Canopy reads session state.
+
 ## Pull requests
 
 - Branch from `main`; keep a PR to one change.
