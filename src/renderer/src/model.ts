@@ -46,7 +46,9 @@ export const initialModel: Model = {
 };
 
 export type Action =
+  | { readonly type: 'reposLoaded'; readonly repos: readonly Repo[] }
   | { readonly type: 'repoAdded'; readonly repo: Repo }
+  | { readonly type: 'repoRemoved'; readonly path: string }
   | { readonly type: 'sessionRequested'; readonly repoPath: string }
   | { readonly type: 'sessionStarted'; readonly key: string; readonly id: string }
   | { readonly type: 'sessionFailed'; readonly key: string }
@@ -119,6 +121,24 @@ function update(model: Model, id: string, change: (entry: SessionEntry) => Sessi
 
 export function reduce(model: Model, action: Action): Model {
   switch (action.type) {
+    case 'reposLoaded':
+      return { ...model, repos: action.repos };
+
+    case 'repoRemoved': {
+      // Only once nothing runs there (main refuses otherwise); its exited sessions go with it.
+      if (model.sessions.some((s) => s.repoPath === action.path && s.exit === undefined))
+        return model;
+      const sessions = model.sessions.filter((s) => s.repoPath !== action.path);
+      return {
+        ...model,
+        repos: model.repos.filter((r) => r.path !== action.path),
+        sessions,
+        selected: sessions.some((s) => s.key === model.selected)
+          ? model.selected
+          : sessions.at(-1)?.key,
+      };
+    }
+
     case 'repoAdded':
       return model.repos.some((r) => r.path === action.repo.path)
         ? model

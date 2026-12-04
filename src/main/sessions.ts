@@ -17,6 +17,7 @@ export interface SessionSink {
 }
 
 interface Running {
+  readonly cwd: string;
   readonly pty: PtySession;
   readonly watcher: SessionWatcher;
   state: SessionState;
@@ -70,6 +71,7 @@ export class Sessions {
       };
     }
     const session: Running = {
+      cwd: options.cwd,
       pty,
       state: 'idle',
       watcher: this.adapter.watch(sessionId, pty.pid, {
@@ -105,6 +107,12 @@ export class Sessions {
 
   resize(sessionId: string, cols: number, rows: number): void {
     this.#running.get(sessionId)?.pty.resize(cols, rows);
+  }
+
+  /** Whether any session runs in folder `cwd`. */
+  runningIn(cwd: string): boolean {
+    for (const session of this.#running.values()) if (session.cwd === cwd) return true;
+    return false;
   }
 
   has(sessionId: string): boolean {

@@ -169,6 +169,31 @@ describe('sessions', () => {
     expect(model.selected).toBeUndefined();
   });
 
+  it('removes a repo with its exited sessions, but not while one runs there', () => {
+    let model = apply(
+      oneSession(),
+      { type: 'repoAdded', repo: OTHER },
+      { type: 'sessionRequested', repoPath: OTHER.path },
+      { type: 'sessionStarted', key: 's2', id: 'id2' },
+      { type: 'repoRemoved', path: REPO.path },
+    );
+    expect(model.repos.map((r) => r.name)).toEqual(['app', 'lib']);
+    model = apply(
+      model,
+      { type: 'exited', exit: { sessionId: 'id1', exitCode: 0, signal: undefined } },
+      { type: 'select', key: 's1' },
+      { type: 'repoRemoved', path: REPO.path },
+    );
+    expect(model.repos.map((r) => r.name)).toEqual(['lib']);
+    expect(model.sessions.map((s) => s.key)).toEqual(['s2']);
+    expect(model.selected).toBe('s2');
+  });
+
+  it('shows the saved repos on load', () => {
+    const model = apply(initialModel, { type: 'reposLoaded', repos: [REPO, OTHER] });
+    expect(model.repos).toEqual([REPO, OTHER]);
+  });
+
   it('adds each repo once', () => {
     const model = apply(
       initialModel,

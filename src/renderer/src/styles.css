@@ -69,6 +69,25 @@ body,
   white-space: nowrap;
 }
 
+.repo-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.repo-name.missing {
+  color: #888;
+  font-style: italic;
+}
+
+.repo-remove {
+  font-size: 11px;
+  visibility: hidden;
+}
+
+.repo-row:hover .repo-remove {
+  visibility: visible;
+}
+
 .session {
   border-radius: 4px;
 }

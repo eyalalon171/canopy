@@ -14,15 +14,28 @@ import {
   type IpcMainInvokeEvent,
 } from 'electron';
 
-import { CHANNELS, type StartSessionRequest, type StartSessionResult } from '../shared/api';
+import {
+  CHANNELS,
+  type PickRepoResult,
+  type RepoList,
+  type StartSessionRequest,
+  type StartSessionResult,
+} from '../shared/api';
 import { defaultAdapter } from './agents';
 import { findExecutable } from './find-executable';
 import { listenForHooks, type HookListener } from './hook-listener';
+import { RepoStore } from './repo-store';
 import { checkRepo } from './repos';
 import { Sessions } from './sessions';
 
+// Tests and development runs can keep their data apart from the user's (sprint 1.2, P10). Ignored when packaged.
+const dataDir = process.env['CANOPY_USER_DATA_DIR'];
+if (dataDir !== undefined && dataDir !== '' && !app.isPackaged) app.setPath('userData', dataDir);
+
 let window: BrowserWindow | undefined;
 let hooks: HookListener | undefined;
+let repos: RepoStore | undefined;
+let loadedRepos: Promise<RepoList> | undefined;
 
 function send(channel: string, ...args: unknown[]): void {
   if (window !== undefined && !window.isDestroyed()) window.webContents.send(channel, ...args);
@@ -112,7 +125,15 @@ async function confirmStop(sessionId: string): Promise<boolean> {
 }
 
 function registerIpc(): void {
-  ipcMain.handle(CHANNELS.pickRepo, async (event) => {
+  ipcMain.handle(CHANNELS.listRepos, async (event): Promise<RepoList> => {
+    if (!fromOurWindow(event) || repos === undefined || loadedRepos === undefined) {
+      return { repos: [] };
+    }
+    // Re-list so a reload of the window sees folders that went missing since.
+    const loaded = await loadedRepos;
+    return { ...loaded, repos: await repos.list() };
+  });
+  ipcMain.handle(CHANNELS.pickRepo, async (event): Promise<PickRepoResult> => {
     if (!fromOurWindow(event) || window === undefined) return { kind: 'cancelled' };
     const picked = await dialog.showOpenDialog(window, {
       title: 'Add a repository',
@@ -120,7 +141,15 @@ function registerIpc(): void {
     });
     const folder = picked.filePaths[0];
     if (picked.canceled || folder === undefined) return { kind: 'cancelled' };
-    return checkRepo(folder);
+    const result = await checkRepo(folder);
+    if (result.kind === 'picked') await repos?.add(result.repo);
+    return result;
+  });
+  ipcMain.handle(CHANNELS.removeRepo, async (event, path: unknown) => {
+    if (!fromOurWindow(event) || typeof path !== 'string' || repos === undefined) return false;
+    if (sessions.runningIn(path)) return false;
+    await repos.remove(path);
+    return true;
   });
   ipcMain.handle(CHANNELS.startSession, async (event, request: unknown) => {
     if (!fromOurWindow(event) || !isStartRequest(request)) {
@@ -155,6 +184,11 @@ async function main(): Promise<void> {
     sessions.hook(payload);
   });
   await adapter.prepare({ runDir, socketPath: hooks.socketPath });
+  repos = new RepoStore(join(app.getPath('userData'), 'repos.json'));
+  loadedRepos = repos.load().catch((error: unknown) => ({
+    repos: [],
+    warning: `Couldn't load the saved repos: ${error instanceof Error ? error.message : String(error)}`,
+  }));
 
   registerIpc();
   window = createWindow();

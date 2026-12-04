@@ -6,6 +6,14 @@
 export interface Repo {
   readonly path: string;
   readonly name: string;
+  /** The folder is gone (moved or deleted since it was added); no session can start in it. */
+  readonly missing?: true;
+}
+
+export interface RepoList {
+  readonly repos: readonly Repo[];
+  /** Something the user should know about the saved list (set aside, or from a newer Canopy). */
+  readonly warning?: string;
 }
 
 export type PickRepoResult =
@@ -48,7 +56,12 @@ export interface SessionPromptNotice {
 export type Unsubscribe = () => void;
 
 export interface CanopyApi {
+  /** The saved repos (ADR 0008), each checked for a folder that's gone. */
+  listRepos(): Promise<RepoList>;
+  /** Picks a folder and, if it's a git repository, saves it. */
   pickRepo(): Promise<PickRepoResult>;
+  /** Removes a repo from the list; its folder is never touched. Refused while a session runs in it. */
+  removeRepo(path: string): Promise<boolean>;
   startSession(request: StartSessionRequest): Promise<StartSessionResult>;
   write(sessionId: string, data: string): void;
   resize(sessionId: string, cols: number, rows: number): void;
@@ -62,7 +75,9 @@ export interface CanopyApi {
 
 /** IPC channel names, shared by main and preload so they can't drift apart. */
 export const CHANNELS = {
+  listRepos: 'repo:list',
   pickRepo: 'repo:pick',
+  removeRepo: 'repo:remove',
   startSession: 'session:start',
   write: 'session:write',
   resize: 'session:resize',

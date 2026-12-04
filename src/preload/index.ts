@@ -15,7 +15,10 @@ function subscribe(channel: string, listener: (...args: never[]) => void) {
 }
 
 const api: CanopyApi = {
+  listRepos: () => ipcRenderer.invoke(CHANNELS.listRepos) as ReturnType<CanopyApi['listRepos']>,
   pickRepo: () => ipcRenderer.invoke(CHANNELS.pickRepo) as ReturnType<CanopyApi['pickRepo']>,
+  removeRepo: (path) =>
+    ipcRenderer.invoke(CHANNELS.removeRepo, path) as ReturnType<CanopyApi['removeRepo']>,
   startSession: (request) =>
     ipcRenderer.invoke(CHANNELS.startSession, request) as ReturnType<CanopyApi['startSession']>,
   write: (sessionId, data) => {

@@ -32,6 +32,10 @@ export function App() {
     const onBlur = () => {
       dispatch({ type: 'focus', focused: false });
     };
+    void window.canopy.listRepos().then(({ repos, warning }) => {
+      dispatch({ type: 'reposLoaded', repos });
+      if (warning !== undefined) setMessage(warning);
+    });
     window.addEventListener('focus', onFocus);
     window.addEventListener('blur', onBlur);
     dispatch({ type: 'focus', focused: document.hasFocus() });
@@ -50,6 +54,10 @@ export function App() {
     if (result.kind !== 'picked') return;
     setMessage(undefined);
     dispatch({ type: 'repoAdded', repo: result.repo });
+  };
+
+  const removeRepo = async (path: string) => {
+    if (await window.canopy.removeRepo(path)) dispatch({ type: 'repoRemoved', path });
   };
 
   const stop = async (entry: SessionEntry) => {
@@ -73,73 +81,100 @@ export function App() {
         </button>
         {message !== undefined && <p className="message">{message}</p>}
         <ul className="repos">
-          {model.repos.map((repo) => (
-            <li key={repo.path} className="repo" data-repo={repo.path}>
-              <div className="repo-row" title={repo.path}>
-                <span className="repo-name">{repo.name}</span>
-                <button
-                  type="button"
-                  className="new-session"
-                  title={`New session in ${repo.name}`}
-                  onClick={() => {
-                    setMessage(undefined);
-                    dispatch({ type: 'sessionRequested', repoPath: repo.path });
-                  }}
+          {model.repos.map((repo) => {
+            const busy = model.sessions.some(
+              (s) => s.repoPath === repo.path && s.exit === undefined,
+            );
+            return (
+              <li key={repo.path} className="repo" data-repo={repo.path}>
+                <div
+                  className="repo-row"
+                  title={repo.missing === true ? `${repo.path} — folder not found` : repo.path}
                 >
-                  New session
-                </button>
-              </div>
-              <ul className="sessions">
-                {model.sessions
-                  .filter((s) => s.repoPath === repo.path)
-                  .map((entry) => {
-                    const light = lightOf(entry);
-                    return (
-                      <li
-                        key={entry.key}
-                        className={entry.key === model.selected ? 'session selected' : 'session'}
-                        data-session-key={entry.key}
-                        data-light={light}
-                      >
-                        <button
-                          type="button"
-                          className="session-select"
-                          title={`${sessionLabel(entry)} · ${LIGHT_NAMES[light]}`}
-                          onClick={() => {
-                            dispatch({ type: 'select', key: entry.key });
-                          }}
+                  <span className={repo.missing === true ? 'repo-name missing' : 'repo-name'}>
+                    {repo.name}
+                    {repo.missing === true && ' (missing)'}
+                  </span>
+                  <button
+                    type="button"
+                    className="repo-remove"
+                    title={
+                      busy
+                        ? 'Stop its sessions first'
+                        : `Remove ${repo.name} from the list (the folder isn't touched)`
+                    }
+                    disabled={busy}
+                    onClick={() => void removeRepo(repo.path)}
+                  >
+                    Remove
+                  </button>
+                  <button
+                    type="button"
+                    className="new-session"
+                    title={
+                      repo.missing === true ? 'The folder is gone' : `New session in ${repo.name}`
+                    }
+                    disabled={repo.missing === true}
+                    onClick={() => {
+                      setMessage(undefined);
+                      dispatch({ type: 'sessionRequested', repoPath: repo.path });
+                    }}
+                  >
+                    New session
+                  </button>
+                </div>
+                <ul className="sessions">
+                  {model.sessions
+                    .filter((s) => s.repoPath === repo.path)
+                    .map((entry) => {
+                      const light = lightOf(entry);
+                      return (
+                        <li
+                          key={entry.key}
+                          className={entry.key === model.selected ? 'session selected' : 'session'}
+                          data-session-key={entry.key}
+                          data-light={light}
                         >
-                          <Light light={light} />
-                          <span className="session-label">{sessionLabel(entry)}</span>
-                        </button>
-                        {entry.exit === undefined ? (
                           <button
                             type="button"
-                            className="session-action"
-                            title="End this session"
-                            disabled={entry.id === undefined}
-                            onClick={() => void stop(entry)}
-                          >
-                            Stop
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            className="session-action"
-                            title="Remove from the list"
+                            className="session-select"
+                            title={`${sessionLabel(entry)} · ${LIGHT_NAMES[light]}`}
                             onClick={() => {
-                              dispatch({ type: 'remove', key: entry.key });
+                              dispatch({ type: 'select', key: entry.key });
                             }}
                           >
-                            Remove
+                            <Light light={light} />
+                            <span className="session-label">{sessionLabel(entry)}</span>
                           </button>
-                        )}
-                      </li>
-                    );
-                  })}
-              </ul>
-            </li>
-          ))}
+                          {entry.exit === undefined ? (
+                            <button
+                              type="button"
+                              className="session-action"
+                              title="End this session"
+                              disabled={entry.id === undefined}
+                              onClick={() => void stop(entry)}
+                            >
+                              Stop
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="session-action"
+                              title="Remove from the list"
+                              onClick={() => {
+                                dispatch({ type: 'remove', key: entry.key });
+                              }}
+                            >
+                              Remove
+                            </button>
+                          )}
+                        </li>
+                      );
+                    })}
+                </ul>
+              </li>
+            );
+          })}
         </ul>
       </aside>
       <main className="pane">

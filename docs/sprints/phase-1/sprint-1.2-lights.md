@@ -66,12 +66,12 @@ issues: []
   and a tooltip naming it.
 - [ ] **P7 Scrollback across switches.** Switching sessions keeps each terminal and its scrollback (10,000 lines per
   session) and redraws in under 300 ms; output that arrives while a session is hidden is there when it's shown.
-- [ ] **P8 Stop and remove.** A running session can be stopped from the list after a confirm ("End this session? Its
+- [x] **P8 Stop and remove.** A running session can be stopped from the list after a confirm ("End this session? Its
   conversation can be resumed later."), which ends `claude` as closing the window does. An exited session can be
   removed from the list. A repo can be removed from the list when it has no running session; its folder is never
   touched. Quitting Canopy while any session is *working* or *needs you* asks first ("N sessions are still running.
   Quit and end them?"); with none, it quits without asking.
-- [ ] **P9 Repos saved.** Repos are kept in a versioned JSON file in Canopy's app data and come back after a
+- [x] **P9 Repos saved.** Repos are kept in a versioned JSON file in Canopy's app data and come back after a
   restart, in the same order. A repo whose folder is gone shows as missing and can't start sessions. A corrupt file is
   set aside (renamed, not deleted) and Canopy starts with an empty list. Where Canopy keeps its own data and in what
   format → **ADR 0008**.
@@ -89,7 +89,7 @@ issues: []
 - [x] State rule (P2): the harness's cases plus interrupts, a stale registry `idle` at turn start (no false end),
   `SessionEnd` missing on a kill, events after exit ignored
 - [x] Registry reader (P3): wrong `sessionId`, missing file, unreadable JSON, unknown `status`
-- [ ] Repo store (P9): round trip, missing folder, corrupt file set aside, unknown future version refused without
+- [x] Repo store (P9): round trip, missing folder, corrupt file set aside, unknown future version refused without
   overwriting
 - [x] Lint rule (P1): a deliberate import of `agents/claude/` from outside fails
 
@@ -142,6 +142,15 @@ issues: []
   selects the neighbour; quitting with no busy session doesn't ask; no `claude` left running. Found on the way:
   xterm gives its own element the class `terminal`, so the pane class is `session-terminal`. Real prompts (working,
   needs you, finished, Esc) are left to the maintainer's check — they spend tokens.
+- 2026-12-04 — **P8, P9 done.** `RepoStore` keeps `repos.json` (version 1) in the app data folder: atomic writes
+  (temporary file + rename), mode 0600, order kept; a folder that's gone shows the repo as *missing* and blocks new
+  sessions; a corrupt file is renamed `repos.json.corrupt-<time>` and the window says so; a file whose `version` is
+  newer is left alone and nothing is saved over it — checked *before* its shape, so a newer format is never mistaken
+  for a corrupt one (caught while writing the tests). A repo can be removed when nothing runs in it (main checks
+  too); its exited sessions go with it. **ADR 0008** (accepted by the maintainer) records the rules for all of Canopy's own data.
+  `CANOPY_USER_DATA_DIR` points an unpackaged Canopy at another data folder, for tests and checks. Checked by Claude
+  in the built app with a temporary data folder: a repo added in one run is listed in the next; a corrupt file is
+  set aside with its content and the message shows.
 
 ## Close
 
