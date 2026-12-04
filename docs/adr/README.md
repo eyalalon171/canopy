@@ -33,3 +33,4 @@ Not for: choices a later refactor can undo cheaply, style, or anything the code 
 | [0005](0005-worktree-removal-safety.md) | Worktree removal safety | Accepted |
 | [0006](0006-hook-transport.md) | Hook transport: async command hooks to a Unix socket | Accepted |
 | [0007](0007-app-structure-and-security-baseline.md) | App structure: React, electron-vite, and a sandboxed window | Accepted |
+| [0008](0008-app-data-on-disk.md) | Canopy's own data on disk | Accepted |

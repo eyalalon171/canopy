@@ -1,0 +1,49 @@
+# 0008 — Canopy's own data on disk
+
+- **Status:** Accepted (2026-12-04, maintainer)
+- **Date:** 2026-12-04
+- **Sprint / PR:** [1.2](../sprints/phase-1/sprint-1.2-lights.md)
+
+## Context
+
+From sprint 1.2 Canopy remembers things across restarts, starting with the repos the user added. Later phases add
+more: sessions to reopen with `--resume` (1.5), per-repo settings such as the worktree mode and setup script (Phase
+3), and the user's preferences. Whatever format is chosen first is read by every later version, so it is hard to
+change once released. The files hold folder paths, which are personal, and must never block Canopy from starting.
+
+## Decision
+
+- **Where:** Electron's per-user app data folder (`app.getPath('userData')`; on macOS
+  `~/Library/Application Support/Canopy/`). Nothing is written inside the user's repos, and Claude Code's files are
+  only read (ADR 0003).
+- **Format:** one JSON file per kind of data (`repos.json` first), each with a top-level integer `version`. Paths are
+  absolute; nothing else personal is stored.
+- **Writing:** to a temporary file in the same folder, then renamed over the old one, so a crash never leaves half a
+  file. Files are created readable only by the user (0600) and the folder 0700.
+- **Reading:**
+  - a missing file means empty;
+  - a file that isn't valid JSON of the expected shape is **set aside** (renamed `<name>.corrupt-<time>`, never
+    deleted) and Canopy starts empty, telling the user;
+  - a file with a **newer `version`** than this Canopy knows is left alone: Canopy runs with an empty list and saves
+    nothing over it, telling the user. A downgrade never destroys a newer version's data.
+- **Runtime files** (the hook socket and hook settings, ADR 0006) live in `run/` inside the same folder; they are
+  recreated each start and are not data.
+- **Migrations:** a version that changes a file's shape reads the old version and writes the new one; the old reader
+  stays until a major release says otherwise.
+
+## Alternatives considered
+
+- **SQLite** — robust for larger data, but a native module and a schema for what is today a short list; worth
+  revisiting if session history or search arrives.
+- **electron-store or similar** — convenient, but hides the write strategy and migration behaviour this ADR wants
+  explicit, and adds a dependency for ~60 lines.
+- **A `.canopy/` folder in each repo** — puts personal state into the user's repos, where it could be committed.
+  Per-repo *shared* config (the setup script, brief decision 4) may still live there; that's a separate decision.
+
+## Consequences
+
+- Each new kind of data gets its own small file and loader with the same rules (version, atomic write, set aside,
+  newer left alone).
+- A user can read, back up or delete the files by hand; deleting one only empties that list.
+- Revisit if the data grows large or relational (session history, search), or if several Canopy windows or processes
+  must write the same file at once — today one process owns it.

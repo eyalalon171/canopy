@@ -169,9 +169,20 @@ describe('combinedTimeline', () => {
       { at: 50, state: 'needs_you' as const },
     ];
     const registry = [
-      { at: 60, state: 'turn_ended' as const },
-      { at: 70, state: 'working' as const },
+      { at: 60, state: 'working' as const },
+      { at: 70, state: 'needs_you' as const },
     ];
     expect(combinedTimeline(hooks, registry)).toEqual(hooks);
+  });
+
+  it('lets the registry end a prompt dismissed with Esc (sprint 1.2)', () => {
+    const hooks = [
+      { at: 10, state: 'working' as const },
+      { at: 50, state: 'needs_you' as const },
+    ];
+    expect(combinedTimeline(hooks, [{ at: 60, state: 'turn_ended' as const }])).toEqual([
+      ...hooks,
+      { at: 60, state: 'turn_ended' },
+    ]);
   });
 });

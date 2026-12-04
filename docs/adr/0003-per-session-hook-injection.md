@@ -38,6 +38,18 @@ Canopy derives each session's state from three signals:
    beside it.
 3. **Process exit**, from the PTY Canopy owns, is authoritative for *exited*.
 
+- *Amended 2026-12-04 (sprint 1.2, maintainer):* a sixth state, **background** — the turn ended but work Claude
+  started (a background shell, a monitor, a background agent) is still running and will wake it. Measured on Claude
+  Code 2.1.337 with one session: `Stop` lists the running shell in `background_tasks` and the registry's `status` is
+  `shell`; when the shell ends, Claude is woken by a `UserPromptSubmit` whose prompt is a `<task-notification>`, and
+  the next `Stop` lists nothing. So a `Stop` with running `background_tasks` means *background*; the registry, besides
+  ending an interrupted turn, also ends background work that finished without waking Claude (its `status` changes to
+  `idle`); prompts that are `<task-notification>`s aren't the user's. Still read: only `status` and `sessionId`.
+- *Amended 2026-12-04 (sprint 1.2):* Esc on a question or a permission prompt also fires no hook (the maintainer saw
+  a red light stay red). Measured on 2.1.337: the registry goes `waiting` → `idle` within 0.2 s, while answering makes
+  it `busy`. So the registry also ends *needs you*, and Canopy reads it while a session is *working*, *background* or
+  *needs you*.
+
 The mapping from signals to states lives in the Claude Code adapter ([ADR 0004](0004-agent-adapter-boundary.md)).
 Its reference implementation and the measurements are in `tools/e1-harness/`; re-scoring the E1 run with this exact
 rule passes every criterion.

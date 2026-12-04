@@ -1,24 +1,65 @@
 /**
- * Canopy's main process: owns the window, the session PTYs and the hook socket. Security baseline in ADR 0007.
+ * Canopy's main process: owns the window, the sessions and the hook socket. Security baseline in ADR 0007.
  */
-import { randomUUID } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { app, BrowserWindow, dialog, ipcMain, session, type IpcMainInvokeEvent } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  session,
+  type IpcMainEvent,
+  type IpcMainInvokeEvent,
+} from 'electron';
 
-import { CHANNELS, type StartSessionRequest, type StartSessionResult } from '../shared/api';
-import { buildHookSettings, claudeArgs, claudeEnv } from './agents/claude/hooks';
+import {
+  CHANNELS,
+  type PickRepoResult,
+  type RepoList,
+  type StartSessionRequest,
+  type StartSessionResult,
+} from '../shared/api';
+import { defaultAdapter } from './agents';
 import { findExecutable } from './find-executable';
 import { listenForHooks, type HookListener } from './hook-listener';
-import { PtySession } from './pty-session';
+import { RepoStore } from './repo-store';
 import { checkRepo } from './repos';
+import { Sessions } from './sessions';
 
-const sessions = new Map<string, PtySession>();
+// Tests and development runs can keep their data apart from the user's (sprint 1.2, P10). Ignored when packaged.
+const dataDir = process.env['CANOPY_USER_DATA_DIR'];
+if (dataDir !== undefined && dataDir !== '' && !app.isPackaged) app.setPath('userData', dataDir);
+
 let window: BrowserWindow | undefined;
 let hooks: HookListener | undefined;
-let hookSettingsPath = '';
+let repos: RepoStore | undefined;
+let loadedRepos: Promise<RepoList> | undefined;
+
+function send(channel: string, ...args: unknown[]): void {
+  if (window !== undefined && !window.isDestroyed()) window.webContents.send(channel, ...args);
+}
+
+const adapter = defaultAdapter();
+const sessions = new Sessions(
+  adapter,
+  {
+    data: (sessionId, data) => {
+      send(CHANNELS.data, sessionId, data);
+    },
+    state: (sessionId, state) => {
+      send(CHANNELS.state, { sessionId, state });
+    },
+    prompt: (sessionId, text) => {
+      send(CHANNELS.prompt, { sessionId, text });
+    },
+    exit: (exit) => {
+      send(CHANNELS.exit, exit);
+    },
+  },
+  findExecutable,
+);
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -45,12 +86,8 @@ function createWindow(): BrowserWindow {
 }
 
 /** Only our own window may call in. */
-function fromOurWindow(event: IpcMainInvokeEvent | Electron.IpcMainEvent): boolean {
+function fromOurWindow(event: IpcMainInvokeEvent | IpcMainEvent): boolean {
   return window !== undefined && event.sender === window.webContents;
-}
-
-function send(channel: string, ...args: unknown[]): void {
-  if (window !== undefined && !window.isDestroyed()) window.webContents.send(channel, ...args);
 }
 
 function isStartRequest(value: unknown): value is StartSessionRequest {
@@ -66,39 +103,37 @@ function isStartRequest(value: unknown): value is StartSessionRequest {
 async function startSession(request: StartSessionRequest): Promise<StartSessionResult> {
   if (hooks === undefined) return { kind: 'failed', reason: 'The hook listener is not running.' };
   const repo = await checkRepo(request.repoPath);
-  if (repo.kind !== 'picked')
+  if (repo.kind !== 'picked') {
     return { kind: 'failed', reason: `${request.repoPath} isn't a git repository.` };
-  const claude = await findExecutable('claude');
-  if (claude === undefined) {
-    return {
-      kind: 'failed',
-      reason: "Couldn't find `claude` on your PATH. Is Claude Code installed?",
-    };
   }
-  const sessionId = randomUUID();
-  const pty = new PtySession(
-    {
-      file: claude,
-      args: claudeArgs(hookSettingsPath, sessionId),
-      cwd: repo.repo.path,
-      env: claudeEnv(process.env, hooks.socketPath),
-      cols: request.cols,
-      rows: request.rows,
-    },
-    (data) => {
-      send(CHANNELS.data, sessionId, data);
-    },
-  );
-  sessions.set(sessionId, pty);
-  void pty.exited.then(({ exitCode, signal }) => {
-    sessions.delete(sessionId);
-    send(CHANNELS.exit, { sessionId, exitCode, signal });
+  return sessions.start({ cwd: repo.repo.path, cols: request.cols, rows: request.rows });
+}
+
+async function confirmStop(sessionId: string): Promise<boolean> {
+  if (window === undefined || !sessions.has(sessionId)) return false;
+  const { response } = await dialog.showMessageBox(window, {
+    type: 'question',
+    buttons: ['End Session', 'Cancel'],
+    defaultId: 0,
+    cancelId: 1,
+    message: 'End this session?',
+    detail: 'Its conversation can be resumed later.',
   });
-  return { kind: 'started', sessionId };
+  if (response !== 0) return false;
+  await sessions.stop(sessionId);
+  return true;
 }
 
 function registerIpc(): void {
-  ipcMain.handle(CHANNELS.pickRepo, async (event) => {
+  ipcMain.handle(CHANNELS.listRepos, async (event): Promise<RepoList> => {
+    if (!fromOurWindow(event) || repos === undefined || loadedRepos === undefined) {
+      return { repos: [] };
+    }
+    // Re-list so a reload of the window sees folders that went missing since.
+    const loaded = await loadedRepos;
+    return { ...loaded, repos: await repos.list() };
+  });
+  ipcMain.handle(CHANNELS.pickRepo, async (event): Promise<PickRepoResult> => {
     if (!fromOurWindow(event) || window === undefined) return { kind: 'cancelled' };
     const picked = await dialog.showOpenDialog(window, {
       title: 'Add a repository',
@@ -106,7 +141,15 @@ function registerIpc(): void {
     });
     const folder = picked.filePaths[0];
     if (picked.canceled || folder === undefined) return { kind: 'cancelled' };
-    return checkRepo(folder);
+    const result = await checkRepo(folder);
+    if (result.kind === 'picked') await repos?.add(result.repo);
+    return result;
+  });
+  ipcMain.handle(CHANNELS.removeRepo, async (event, path: unknown) => {
+    if (!fromOurWindow(event) || typeof path !== 'string' || repos === undefined) return false;
+    if (sessions.runningIn(path)) return false;
+    await repos.remove(path);
+    return true;
   });
   ipcMain.handle(CHANNELS.startSession, async (event, request: unknown) => {
     if (!fromOurWindow(event) || !isStartRequest(request)) {
@@ -114,19 +157,19 @@ function registerIpc(): void {
     }
     return startSession(request);
   });
+  ipcMain.handle(CHANNELS.stopSession, async (event, sessionId: unknown) => {
+    if (!fromOurWindow(event) || typeof sessionId !== 'string') return false;
+    return confirmStop(sessionId);
+  });
   ipcMain.on(CHANNELS.write, (event, sessionId: unknown, data: unknown) => {
     if (!fromOurWindow(event) || typeof sessionId !== 'string' || typeof data !== 'string') return;
-    sessions.get(sessionId)?.write(data);
+    sessions.write(sessionId, data);
   });
   ipcMain.on(CHANNELS.resize, (event, sessionId: unknown, cols: unknown, rows: unknown) => {
     if (!fromOurWindow(event) || typeof sessionId !== 'string') return;
     if (typeof cols !== 'number' || typeof rows !== 'number') return;
-    sessions.get(sessionId)?.resize(cols, rows);
+    sessions.resize(sessionId, cols, rows);
   });
-}
-
-async function killAll(): Promise<void> {
-  await Promise.all([...sessions.values()].map((pty) => pty.kill()));
 }
 
 async function main(): Promise<void> {
@@ -138,38 +181,79 @@ async function main(): Promise<void> {
 
   const runDir = join(app.getPath('userData'), 'run');
   hooks = await listenForHooks(join(runDir, `hooks-${String(process.pid)}.sock`), (payload) => {
-    if (!sessions.has(payload.session_id)) return;
-    send(CHANNELS.hookEvent, {
-      sessionId: payload.session_id,
-      eventName: payload.hook_event_name,
-      receivedAt: Date.now(),
-    });
+    sessions.hook(payload);
   });
-  hookSettingsPath = join(runDir, 'claude-hooks.json');
-  writeFileSync(hookSettingsPath, JSON.stringify(buildHookSettings(), null, 2), { mode: 0o600 });
+  await adapter.prepare({ runDir, socketPath: hooks.socketPath });
+  repos = new RepoStore(join(app.getPath('userData'), 'repos.json'));
+  loadedRepos = repos.load().catch((error: unknown) => ({
+    repos: [],
+    warning: `Couldn't load the saved repos: ${error instanceof Error ? error.message : String(error)}`,
+  }));
 
   registerIpc();
   window = createWindow();
+  window.on('close', (event) => {
+    if (quitting) return;
+    event.preventDefault();
+    requestQuit();
+  });
   window.on('closed', () => {
     window = undefined;
   });
 }
 
-// Closing the window ends every session: Canopy owns their processes, and none may outlive it.
+// Canopy owns its sessions' processes, and none may outlive it: with the window gone, quit.
 app.on('window-all-closed', () => {
   app.quit();
 });
 
+/** Asks before quitting while a session is mid-turn or waiting on the user. */
+async function confirmQuit(): Promise<boolean> {
+  const busy = sessions.busyCount();
+  if (busy === 0) return true;
+  const options = {
+    type: 'question' as const,
+    buttons: ['Quit', 'Cancel'],
+    defaultId: 1,
+    cancelId: 1,
+    message:
+      busy === 1
+        ? '1 session is still running. Quit and end it?'
+        : `${String(busy)} sessions are still running. Quit and end them?`,
+    detail: 'Their conversations can be resumed later.',
+  };
+  const { response } =
+    window === undefined
+      ? await dialog.showMessageBox(options)
+      : await dialog.showMessageBox(window, options);
+  return response === 0;
+}
+
 let quitting = false;
+let asking = false;
+
+/** Quitting and closing the window are the same thing in Canopy: both ask first, then end every session. */
+function requestQuit(): void {
+  if (asking) return;
+  asking = true;
+  void confirmQuit()
+    .then(async (quit) => {
+      asking = false;
+      if (!quit) return;
+      quitting = true;
+      await sessions.stopAll();
+      await hooks?.close();
+      app.quit();
+    })
+    .catch(() => {
+      asking = false;
+    });
+}
+
 app.on('before-quit', (event) => {
   if (quitting) return;
-  quitting = true;
   event.preventDefault();
-  void killAll()
-    .then(() => hooks?.close())
-    .finally(() => {
-      app.quit();
-    });
+  requestQuit();
 });
 
 void main();

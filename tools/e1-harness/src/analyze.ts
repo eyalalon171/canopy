@@ -3,8 +3,8 @@
  * `events.jsonl` and `truths.jsonl`.
  */
 import type { ReceivedEvent } from './listener.ts';
-import { registryState, type RegistryRecord } from './registry.ts';
-import { nextState, type SignalState } from './state.ts';
+import type { RegistryRecord } from './registry.ts';
+import { combinedState, nextState, registryState, type SignalState } from './state.ts';
 
 /** A source of state: one hook transport, or Claude Code's session registry. */
 export type Transport = ReceivedEvent['transport'] | 'registry' | 'command+registry';
@@ -237,9 +237,7 @@ export function combinedTimeline(
   const points: StatePoint[] = [];
   let state: SignalState = 'idle';
   for (const point of merged) {
-    let next: SignalState = state;
-    if (point.source === 'hook') next = point.state;
-    else if (point.state === 'turn_ended' && state === 'working') next = 'turn_ended';
+    const next = combinedState(state, point.source, point.state);
     if (next !== state) points.push({ at: point.at, state: next });
     state = next;
   }
