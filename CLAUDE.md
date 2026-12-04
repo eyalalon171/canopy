@@ -17,7 +17,8 @@ strangers will read. No personal data, no paths from the maintainer's machine, n
 | `docs/adr/` | Architecture decision records. `README.md` is the index and says when to write one |
 | `docs/research/briefs/` | Design briefs from `/interview` |
 | `.claude/commands/` | The maintainer's workflow commands |
-| `src/` | Source (TypeScript). The Electron app arrives in Phase 1 |
+| `src/` | The Electron app: `main/` (process, PTYs, hook socket; agents in `main/agents/<agent>/`), `preload/`, `renderer/` (React), `shared/` (ADR 0007) |
+| `tools/e1-harness/` | The status-detection harness (`pnpm e1`), a regression check after Claude Code upgrades |
 | `.github/` | CI, issue and PR templates |
 
 ## Where things go
@@ -73,6 +74,8 @@ strangers will read. No personal data, no paths from the maintainer's machine, n
 - `pnpm check` = typecheck + lint + format check + tests; CI runs the same. Run it before saying work is done, and
   report failures with their output.
 - Tests: Vitest, next to the code (`*.test.ts`).
+- `pnpm dev` runs the app with hot reload. The window is sandboxed (ADR 0007): anything it needs from the machine is
+  added to `CanopyApi` in `src/shared/api.ts` and validated in main.
 
 ## Working together
 
@@ -86,6 +89,11 @@ strangers will read. No personal data, no paths from the maintainer's machine, n
   the signal.
 - **Trial before any full run that spends tokens or time** (same retro): the smallest version first. Two one-round
   trials in sprint 0.2 found the trust-prompt default, auto mode and the registry fallback cheaply.
+- **Driving the app, stub native dialogs first** (maintainer, 2026-12-04, sprint 1.1 retro): when Claude clicks
+  through Canopy's window, it checks that each native dialog (folder picker, message boxes) is stubbed before the
+  click — an unstubbed one opens on the maintainer's screen.
+- **Test against the real external tool, not a mock** (same retro): the real `nc` on CI's Linux runner caught a
+  forwarder that hung on every event; a mock would have passed. Keep tests that run the actual command.
 - Dates are absolute (`YYYY-MM-DD`).
 - When the maintainer corrects a repeated kind of mistake, propose a fix to this file or a command rather than just
   noting it.

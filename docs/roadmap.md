@@ -12,7 +12,7 @@ a session).
 | # | Phase | Ships | Done when | Status |
 |---|---|---|---|---|
 | 0 | Foundation | Public-repo files, maintainer workflow, toolchain and CI; the status-detection spike (E1) | E1 has a verdict; a stranger can read the repo and contribute | 🟢 |
-| 1 | Radar | Electron shell; repos; start sessions in the repo folder or a new worktree; session list with status lights; per-session Claude terminal; notifications, Dock badge, mute; reopen with `--resume` after restart | The maintainer stops opening VS Code windows to run sessions | ⚪ |
+| 1 | Radar | Electron shell; repos; start sessions in the repo folder or a new worktree; session list with status lights; per-session Claude terminal; notifications, Dock badge, mute; reopen with `--resume` after restart | The maintainer stops opening VS Code windows to run sessions | 🟡 |
 | 2 | Workspace | File tree, editor (Monaco), git panel, extra terminals, Open in VS Code | The maintainer stops opening them to look at the work | ⚪ |
 | 3 | Worktree lifecycle | Per-repo setup script, squash-aware merge detection, safe removal with carry-over (ADR 0005) | Worktrees are created and removed without leaving Canopy | ⚪ |
 | 4 | Public release | Builds, docs, screenshots, name check | A stranger can install Canopy and start a session from the README | ⚪ |
@@ -25,8 +25,8 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 |---|---|---|---|
 | 1 | [0.1 foundation](sprints/phase-0/sprint-0.1-foundation.md) | 🟢 | Repo files, commands, roadmap, ADRs 0001–0005, toolchain, CI |
 | 2 | [0.2 status-spike](sprints/phase-0/sprint-0.2-status-spike.md) | 🟢 | E1: can hooks injected per session report every state within 2 s? Criteria in the brief; depends on 0.1 |
-| 3 | [1.1 shell](sprints/phase-1/sprint-1.1-shell.md) | ⚪ | Electron + React + electron-vite; one Claude session in a terminal with hooks injected; T1-1, T1-2, T1-4 |
-| 4 | 1.2 lights | ⚪ | Claude adapter (ADR 0004) with the ADR 0003 rule; session list grouped by repo with lights; scrollback across switches; repos saved; T1-3. Not yet planned |
+| 3 | [1.1 shell](sprints/phase-1/sprint-1.1-shell.md) | 🟢 | Electron + React + electron-vite; one Claude session in a terminal with hooks injected; T1-1, T1-2, T1-4 |
+| 4 | 1.2 lights | ⚪ | Claude adapter (ADR 0004) with the ADR 0003 rule; session list grouped by repo with lights; scrollback across switches; repos saved; end-to-end window test; T1-3. Not yet planned |
 | 5 | 1.3 notify | ⚪ | macOS notifications for "needs you", Dock badge, per-session mute, Focus. Not yet planned |
 | 6 | 1.4 worktree-start | ⚪ | A second session on a repo offers a worktree (brief D4). Not yet planned |
 | 7 | 1.5 resume | ⚪ | Reopen sessions with `--resume` after a restart (brief D14). Not yet planned |
@@ -49,8 +49,8 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 
 | Sprint | Status | Focus |
 |---|---|---|
-| [1.1 shell](sprints/phase-1/sprint-1.1-shell.md) | ⚪ | Electron shell, add a repo, one Claude session in xterm.js with hooks over the socket; ADR 0007 (React, electron-vite, security baseline) |
-| 1.2 lights | ⚪ | Claude adapter and the ADR 0003 rule; several sessions, list grouped by repo, lights; repos saved |
+| [1.1 shell](sprints/phase-1/sprint-1.1-shell.md) | 🟢 | Electron shell, add a repo, one Claude session in xterm.js with hooks over the socket; ADR 0007 (React, electron-vite, security baseline) |
+| 1.2 lights | ⚪ | Claude adapter and the ADR 0003 rule; several sessions, list grouped by repo, lights (replacing 1.1's debug line); repos saved; an end-to-end window test |
 | 1.3 notify | ⚪ | Notifications, Dock badge, mute |
 | 1.4 worktree-start | ⚪ | Offer a worktree for a second session on a repo |
 | 1.5 resume | ⚪ | Reopen with `--resume` after restart |
@@ -59,10 +59,11 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 
 | Id | Task | Status | Source | Next step | Due |
 |---|---|---|---|---|---|
-| T1-1 | Answer Claude Code's folder-trust prompt safely: it defaults to "No, exit"; Canopy must never confirm it blindly (ask the user, or select "Yes" and verify before confirming) | → sprint 1.1 (planned) | sprint 0.2 Log | Canopy sends no keys; the user answers in the terminal | |
-| T1-2 | Packaging: restore node-pty's `spawn-helper` execute bit (macOS prebuilds ship without it; spawns fail with "posix_spawnp failed") | → sprint 1.1 (planned) | sprint 0.2 Log | Fold into the Electron build or a postinstall check | |
+| T1-1 | Answer Claude Code's folder-trust prompt safely: it defaults to "No, exit"; Canopy must never confirm it blindly (ask the user, or select "Yes" and verify before confirming) | 🟢 sprint 1.1 | sprint 0.2 Log | Canopy sends no keys; the user answers in the terminal | |
+| T1-2 | Packaging: restore node-pty's `spawn-helper` execute bit (macOS prebuilds ship without it; spawns fail with "posix_spawnp failed") | 🟢 sprint 1.1 | sprint 0.2 Log | Fold into the Electron build or a postinstall check | |
 | T1-3 | Interrupt handling in the Claude adapter: Esc fires no hook; Esc before any output restores the prompt with no "Interrupted" line — the registry rule covers both | → sprint 1.2 | sprint 0.2 Log, ADR 0003 | Port `combinedTimeline` from the harness into the adapter, with its tests | |
-| T1-4 | Permission mode: sessions may start in auto mode (fewer prompts); decide whether Canopy passes `--permission-mode`, shows the mode, or leaves it to the user's settings | → sprint 1.1 (planned) | sprint 0.2 Log | Decided 2026-12-04: leave it to the user's settings; no `--permission-mode` passed | |
+| T1-4 | Permission mode: sessions may start in auto mode (fewer prompts); decide whether Canopy passes `--permission-mode`, shows the mode, or leaves it to the user's settings | 🟢 sprint 1.1 | sprint 0.2 Log | Decided 2026-12-04: leave it to the user's settings; no `--permission-mode` passed | |
+| T1-5 | Drop `electron@45.6.1` from `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` once it's past pnpm's age limit | ⚪ | sprint 1.1 close | Check at the next dependency update | |
 
 ### 2 — Workspace
 
@@ -103,6 +104,13 @@ a sprint here.
 | Extracting the workflow commands into a shared plugin | The first time a command fix has to be applied by hand in two repos |
 
 ## Changelog
+
+### 2026-12-04 — sprint 1.1 close
+- add: T1-5 drop the Electron release-age exemption once it's past the limit
+- reshape: sprint 1.2 also adds an end-to-end window test and replaces the debug line with the lights
+
+### 2026-12-04 — sprint 1.1 open
+- open: Electron shell and one Claude session; T1-1, T1-2, T1-4 → sprint 1.1
 
 ### 2026-12-04 — Phase 1 planned
 - split: Phase 1 into sprints 1.1 shell, 1.2 lights, 1.3 notify, 1.4 worktree-start, 1.5 resume; 1.1 planned in full
