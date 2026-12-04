@@ -143,8 +143,9 @@ Decided with the maintainer: hooks + registry + process exit, which passes every
   viewed), *idle* (viewed, or nothing started), *exited*; colours are Phase 1's. *Amended 2026-12-04 (sprint 1.2,
   maintainer):* plus *background* — the turn ended but a background shell, monitor or agent Claude started is still
   running (ADR 0003). It isn't "needs you" and doesn't notify.
-- Terminal scrollback size per session.
-- Where repos are registered (a list in Canopy's app data) and how a repo is added (folder picker, drag in).
+- ~~Terminal scrollback size per session~~ — settled 2026-12-04 (sprint 1.2): 10,000 lines.
+- ~~Where repos are registered~~ — settled 2026-12-04 (sprint 1.2): `repos.json` in Canopy's app data (ADR 0008),
+  added with the folder picker; drag-in can come later.
 
 ## Inspiration (to try before or during Phase 1)
 

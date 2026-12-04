@@ -76,6 +76,8 @@ strangers will read. No personal data, no paths from the maintainer's machine, n
   report failures with their output.
 - Tests: Vitest, next to the code (`*.test.ts`). `pnpm e2e` drives the built window with Playwright and a fake
   `claude` (`e2e/`); CI runs it on macOS.
+- **Changing the state rule** (`src/main/agents/claude/state.ts`) means re-running `pnpm e1 analyze` on a saved E1 run
+  and checking the verdict didn't change (maintainer, 2026-12-04, sprint 1.2 retro).
 - `pnpm dev` runs the app with hot reload. The window is sandboxed (ADR 0007): anything it needs from the machine is
   added to `CanopyApi` in `src/shared/api.ts` and validated in main.
 
@@ -96,6 +98,11 @@ strangers will read. No personal data, no paths from the maintainer's machine, n
   click — an unstubbed one opens on the maintainer's screen.
 - **Test against the real external tool, not a mock** (same retro): the real `nc` on CI's Linux runner caught a
   forwarder that hung on every event; a mock would have passed. Keep tests that run the actual command.
+- **A new signal gets a one-session trial before it drives a light** (maintainer, 2026-12-04, sprint 1.2 retro).
+  Both lights the maintainer found wrong in 1.2 (a background shell; Esc on a question) were cases E1 never tried; a
+  one-prompt trial settled each in minutes.
+- **The e2e fake `claude` replays sequences measured from the real one** (same retro), cited in its comments — never
+  invented ones.
 - Dates are absolute (`YYYY-MM-DD`).
 - When the maintainer corrects a repeated kind of mistake, propose a fix to this file or a command rather than just
   noting it.

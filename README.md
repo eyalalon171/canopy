@@ -2,9 +2,10 @@
 
 **One window for all your parallel Claude Code sessions.**
 
-> **Status: pre-alpha.** There is nothing to install yet. You can build it from source and start one Claude Code
-> session in it ([CONTRIBUTING.md](CONTRIBUTING.md#development-setup)); the session list and lights come next. Follow
-> the [roadmap](docs/roadmap.md) to see where things stand.
+> **Status: pre-alpha.** There is nothing to install yet. You can build it from source
+> ([CONTRIBUTING.md](CONTRIBUTING.md#development-setup)) and run several Claude Code sessions in it, listed by repo
+> with their lights; notifications, worktrees and reopening sessions come next. Follow the
+> [roadmap](docs/roadmap.md) to see where things stand.
 
 ## The problem
 
@@ -18,7 +19,8 @@ prompt or an answer.
 A local desktop app (macOS first, then Linux) with two parts:
 
 - **A session list with status lights.** Every Claude Code session Canopy runs, grouped by repo, with a light for
-  its state: *working*, *needs you*, *finished*, *idle*, *exited*. macOS notifications (which you can turn down or
+  its state: *working*, *background* (a shell or monitor Claude started is still running), *needs you*, *finished*,
+  *idle*, *exited*. macOS notifications (which you can turn down or
   off) and a Dock badge count the sessions waiting on you.
 - **A light workspace for the selected session.** Claude's own terminal, a file tree, an editor for viewing and
   light edits, a git panel (diff, stage, commit, push, pull, switch branch), extra shell terminals, and an

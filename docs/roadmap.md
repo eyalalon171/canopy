@@ -26,9 +26,9 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 1 | [0.1 foundation](sprints/phase-0/sprint-0.1-foundation.md) | 🟢 | Repo files, commands, roadmap, ADRs 0001–0005, toolchain, CI |
 | 2 | [0.2 status-spike](sprints/phase-0/sprint-0.2-status-spike.md) | 🟢 | E1: can hooks injected per session report every state within 2 s? Criteria in the brief; depends on 0.1 |
 | 3 | [1.1 shell](sprints/phase-1/sprint-1.1-shell.md) | 🟢 | Electron + React + electron-vite; one Claude session in a terminal with hooks injected; T1-1, T1-2, T1-4 |
-| 4 | [1.2 lights](sprints/phase-1/sprint-1.2-lights.md) | 🟡 | Claude adapter (ADR 0004) with the ADR 0003 rule; several sessions, list grouped by repo with lights; stop with confirm; scrollback across switches; repos saved (ADR 0008); end-to-end window test; quitting asks while sessions run; T1-3 |
+| 4 | [1.2 lights](sprints/phase-1/sprint-1.2-lights.md) | 🟢 | Claude adapter (ADR 0004) with the ADR 0003 rule; several sessions, list grouped by repo with six lights (incl. *background*); stop with confirm; scrollback across switches; repos saved (ADR 0008); end-to-end window test; quitting asks while sessions run; T1-3 |
 | 5 | 1.3 notify | ⚪ | macOS notifications for "needs you", Dock badge, per-session mute, Focus. Not yet planned |
-| 6 | 1.4 worktree-start | ⚪ | A second session on a repo offers a worktree (brief D4). Not yet planned |
+| 6 | 1.4 worktree-start | ⚪ | A second session on a repo offers a worktree (brief D4); the list may show each session's branch (from 1.2). Not yet planned |
 | 7 | 1.5 resume | ⚪ | Reopen sessions with `--resume` after a restart (brief D14). Not yet planned |
 
 ## Phases
@@ -50,9 +50,9 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | Sprint | Status | Focus |
 |---|---|---|
 | [1.1 shell](sprints/phase-1/sprint-1.1-shell.md) | 🟢 | Electron shell, add a repo, one Claude session in xterm.js with hooks over the socket; ADR 0007 (React, electron-vite, security baseline) |
-| [1.2 lights](sprints/phase-1/sprint-1.2-lights.md) | 🟡 | Claude adapter and the ADR 0003 rule; several sessions, list grouped by repo, lights (replacing 1.1's debug line); repos saved; an end-to-end window test |
+| [1.2 lights](sprints/phase-1/sprint-1.2-lights.md) | 🟢 | Claude adapter and the ADR 0003 rule; several sessions, list grouped by repo, lights (replacing 1.1's debug line); repos saved; an end-to-end window test |
 | 1.3 notify | ⚪ | Notifications, Dock badge, mute |
-| 1.4 worktree-start | ⚪ | Offer a worktree for a second session on a repo |
+| 1.4 worktree-start | ⚪ | Offer a worktree for a second session on a repo; decide whether the list shows more than label and light (branch, age of the last change) |
 | 1.5 resume | ⚪ | Reopen with `--resume` after restart |
 
 **Tasks**
@@ -61,9 +61,10 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 |---|---|---|---|---|---|
 | T1-1 | Answer Claude Code's folder-trust prompt safely: it defaults to "No, exit"; Canopy must never confirm it blindly (ask the user, or select "Yes" and verify before confirming) | 🟢 sprint 1.1 | sprint 0.2 Log | Canopy sends no keys; the user answers in the terminal | |
 | T1-2 | Packaging: restore node-pty's `spawn-helper` execute bit (macOS prebuilds ship without it; spawns fail with "posix_spawnp failed") | 🟢 sprint 1.1 | sprint 0.2 Log | Fold into the Electron build or a postinstall check | |
-| T1-3 | Interrupt handling in the Claude adapter: Esc fires no hook; Esc before any output restores the prompt with no "Interrupted" line — the registry rule covers both | → sprint 1.2 | sprint 0.2 Log, ADR 0003 | Port `combinedTimeline` from the harness into the adapter, with its tests | |
+| T1-3 | Interrupt handling in the Claude adapter: Esc fires no hook; Esc before any output restores the prompt with no "Interrupted" line — the registry rule covers both | 🟢 sprint 1.2 | sprint 0.2 Log, ADR 0003 | Ported: `src/main/agents/claude/state.ts`, shared with the harness | |
 | T1-4 | Permission mode: sessions may start in auto mode (fewer prompts); decide whether Canopy passes `--permission-mode`, shows the mode, or leaves it to the user's settings | 🟢 sprint 1.1 | sprint 0.2 Log | Decided 2026-12-04: leave it to the user's settings; no `--permission-mode` passed | |
 | T1-5 | Drop `electron@45.6.1` from `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` once it's past pnpm's age limit | ⚪ | sprint 1.1 close | Check at the next dependency update | |
+| T1-6 | Esc within ~250 ms of sending a prompt, before Canopy's first registry read, can leave the light *working* until the next hook | ⚪ | sprint 1.2 Log | Fix if anyone hits it: e.g. a registry still `idle` 2 s after a prompt, with no hook since, ends the turn | |
 
 ### 2 — Workspace
 
@@ -104,6 +105,11 @@ a sprint here.
 | Extracting the workflow commands into a shared plugin | The first time a command fix has to be applied by hand in two repos |
 
 ## Changelog
+
+### 2026-12-04 — sprint 1.2 close
+- reshape: sprint 1.2 gained a sixth light, *background* (maintainer's testing); ADR 0003 amended, brief noted
+- add: T1-6 Esc within ~250 ms of a prompt can leave the light *working*
+- reshape: sprint 1.4 also decides whether the list shows more than label and light (1.2's open question)
 
 ### 2026-12-04 — sprint 1.2 open
 - open: several sessions, list grouped by repo, status lights; T1-3 → sprint 1.2

@@ -2,10 +2,10 @@
 sprint: "1.2"
 phase: 1
 title: Several sessions, a list grouped by repo, and status lights
-status: in-progress          # planned (by /sprint-plan) · in-progress · closed
+status: closed               # planned (by /sprint-plan) · in-progress · closed
 planned: 2026-12-04
 opened: 2026-12-04
-closed:
+closed: 2026-12-04
 branch: sprint-1.2-lights
 base: main
 depends_on: ["1.1"]
@@ -46,7 +46,7 @@ issues: []
   PTY's exit to a state, ported from the harness's `state.ts` and `combinedTimeline` with their tests. The rule has
   one copy: the harness imports it from the adapter, and `pnpm e1 merge` on the sprint 0.2 data still passes every
   criterion.
-- [ ] **P3 Registry, read-only.** While a session is *working*, Canopy polls `~/.claude/sessions/<pid>.json` (the
+- [x] **P3 Registry, read-only.** While a session is *working*, Canopy polls `~/.claude/sessions/<pid>.json` (the
   PTY's pid) every 250 ms, reads only `sessionId` and `status`, and ignores the file if `sessionId` isn't the
   session's. A *change* of `status` to `idle` ends a turn the hooks still show as working. Pressing Esc mid-turn turns
   the light from *working* to *finished* within 1 s. No `.key` file is opened.
@@ -55,7 +55,7 @@ issues: []
   session has its own PTY, terminal and hook stream.
 - [x] **P5 Session list grouped by repo.** The sidebar lists repos, each with its sessions under it. A session's label
   is the opening words of its first prompt, or "Session N" until there is one. Clicking a session shows its terminal.
-- [ ] **P6 Lights.** Each session shows one light, replacing 1.1's debug line:
+- [x] **P6 Lights.** Each session shows one light, replacing 1.1's debug line:
   - *working* — after a prompt or a tool call;
   - *background* — the turn ended but a background shell, monitor or agent is still running (added 2026-12-04, Log);
   - *needs you* — a permission prompt, a question (`AskUserQuestion`), or an error (`StopFailure`), within 2 s;
@@ -65,7 +65,7 @@ issues: []
 
   Each state has its own colour and shape, readable without colour (e.g. a pulse for *working*, a ring for *idle*),
   and a tooltip naming it.
-- [ ] **P7 Scrollback across switches.** Switching sessions keeps each terminal and its scrollback (10,000 lines per
+- [x] **P7 Scrollback across switches.** Switching sessions keeps each terminal and its scrollback (10,000 lines per
   session) and redraws in under 300 ms; output that arrives while a session is hidden is there when it's shown.
 - [x] **P8 Stop and remove.** A running session can be stopped from the list after a confirm ("End this session? Its
   conversation can be resumed later."), which ends `claude` as closing the window does. An exited session can be
@@ -86,7 +86,7 @@ issues: []
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally and in CI on the sprint PR (both runners); `pnpm e2e` passes on macOS
+- [x] `pnpm check` passes locally and in CI on the sprint PR (both runners); `pnpm e2e` passes on macOS
 - [x] State rule (P2): the harness's cases plus interrupts, a stale registry `idle` at turn start (no false end),
   `SessionEnd` missing on a kill, events after exit ignored
 - [x] Registry reader (P3): wrong `sessionId`, missing file, unreadable JSON, unknown `status`
@@ -95,17 +95,17 @@ issues: []
 - [x] Lint rule (P1): a deliberate import of `agents/claude/` from outside fails
 
 ### Manual verification
-- [ ] The maintainer runs three real sessions across two repos (two on one repo) for real work, and checks that the
+- [x] The maintainer runs three real sessions across two repos (two on one repo) for real work, and checks that the
   lights match what each terminal shows: a permission prompt and a question turn *needs you*, Esc mid-turn turns
   *finished*, and looking at a finished session turns it *idle*.
-- [ ] Switching between sessions feels instant and each keeps its history; quitting and reopening Canopy keeps the
+- [x] Switching between sessions feels instant and each keeps its history; quitting and reopening Canopy keeps the
   repos.
-- [ ] The maintainer reacts to the light colours and shapes; changes are made in the sprint.
+- [x] The maintainer reacts to the light colours and shapes; changes are made in the sprint.
 
 ## Open questions
 
-- Whether the list shows anything beyond label and light (branch, age of the last change) — decide from the
-  maintainer's use, not up front.
+- ~~Whether the list shows anything beyond label and light~~ — moved to sprint 1.4 (maintainer, 2026-12-04, at
+  close), where each session's branch matters.
 
 ## Log
 
@@ -178,20 +178,53 @@ issues: []
   within 0.2 s. The registry now also ends *needs you* and is read during it; answering makes it `busy`, never
   `idle`, so it can't end a prompt the user is answering. ADR 0003 amended; the E1 verdict is unchanged; unit and
   end-to-end tests cover Esc on a prompt.
+- 2026-12-04 — **Manual checks done by the maintainer** with real sessions (two on one repo): lights match the
+  terminals — permission prompts and questions turn *needs you*, Esc turns *finished*/*idle*, background work shows
+  *background*, looking at a finished session turns it *idle*; switching is instant and keeps history; repos come
+  back after a restart; the colours and shapes are fine as they are.
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+- **Outcome:** Canopy runs several Claude Code sessions at once, listed under their repos, each with a light —
+  *working*, *background*, *needs you*, *finished*, *idle*, *exited* — from hooks, the session registry and the
+  process exit (ADR 0003, amended). Claude Code sits behind `AgentAdapter` (ADR 0004), with a lint rule guarding the
+  boundary and one copy of the state rule shared with the E1 harness (T1-3). Terminals keep their scrollback across
+  switches; Stop and quitting ask first; repos are saved (ADR 0008). [PR #4](https://github.com/eyalalon171/canopy/pull/4);
+  `src/main/agents/`, `src/main/sessions.ts`, `src/main/repo-store.ts`, `src/renderer/src/model.ts`, `e2e/`.
+- **Tests:** `pnpm check` passes (107 tests); `pnpm e2e` passes locally (~9 s) and in CI on macOS (~28 s); CI green
+  on Ubuntu and macOS ([run](https://github.com/eyalalon171/canopy/actions/runs/47419374149)). Re-scoring the sprint
+  0.2 run with the adapter's rule gives the original verdict after every rule change.
+- **Manual verification:** confirmed by the maintainer — several real sessions (two on one repo), every light
+  including *background* and Esc on a prompt, switching, repos after a restart, the colours and shapes.
+- **ADRs written:** 0008 (Canopy's own data on disk); 0003 amended twice (the *background* state; the registry also
+  ends *needs you* after Esc).
 - **Retro:**
+  - Surprises: the maintainer found two wrong lights in an hour of use, both cases E1 never tried — a background
+    shell after the turn, and Esc on a question. One-prompt trials settled each in minutes and gave the fake agent
+    real sequences to replay. Also: xterm gives its own element the class `terminal`; React's development double
+    mount could start a second `claude` (fixed).
+  - Durable, applied (`CLAUDE.md`): a new signal gets a one-session trial before it drives a light; changing the
+    state rule means re-scoring a saved E1 run; the e2e fake `claude` replays measured sequences only.
 - **Deferred:**
+  - Esc within ~250 ms of a prompt can leave *working* → task T1-6.
+  - What the list shows beyond label and light → sprint 1.4 (roadmap row).
+  - Sessions don't survive a restart → sprint 1.5 (already planned).
+  - Scheduled `/loop` runs (`session_crons`) don't count as background work → recorded in the Log; revisit if it
+    misleads.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: reshape
+    target: sprint 1.2 (P6)
+    change: a sixth light, background — the turn ended but a shell, monitor or agent Claude started still runs
+    rationale: the maintainer saw a session with a background shell show idle; measured in a one-session trial.
+  - action: add
+    target: Phase 1 Tasks
+    change: T1-6 Esc within ~250 ms of a prompt can leave the light working until the next hook
+    rationale: a known gap in the registry baseline; neither E1 nor the maintainer hit it.
+  - action: reshape
+    target: sprint 1.4 row
+    change: also decide whether the list shows more than label and light (branch, age of the last change)
+    rationale: 1.2's open question, moved by the maintainer; branches matter once worktrees arrive.
   ```
-- **Next hint:**
+- **Next hint:** 1.3's notifications fire on *needs you* only — never on *background* or *finished* (brief) — and the
+  Dock badge counts *needs you*; the window model's lights are the source.
