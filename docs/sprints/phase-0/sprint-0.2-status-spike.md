@@ -2,10 +2,10 @@
 sprint: "0.2"
 phase: 0
 title: Status spike (E1)
-status: in-progress          # planned (by /sprint-plan) · in-progress · closed
+status: closed               # planned (by /sprint-plan) · in-progress · closed
 planned: 2026-12-04
 opened: 2026-12-04
-closed:
+closed: 2026-12-04
 branch: sprint-0.2-status-spike
 base: main
 depends_on: ["0.1"]
@@ -61,11 +61,11 @@ with the maintainer — not automatic abandonment.
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally and in CI on the sprint PR
+- [x] `pnpm check` passes locally and in CI on the sprint PR
 - [x] Unit tests for the harness's event parsing and the state mapping (no `claude` needed)
 
 ### Manual verification
-- [ ] The maintainer runs `pnpm e1 watch`, drives a real session with the printed command (prompt, approve a tool,
+- [x] The maintainer runs `pnpm e1 watch`, drives a real session with the printed command (prompt, approve a tool,
   answer a question, Esc mid-turn, `/exit`), and the light matches what the terminal shows at each step.
 
 ## Log
@@ -143,20 +143,32 @@ with the maintainer — not automatic abandonment.
   `pnpm e1 watch` instead prints the light live, by the ADR 0003 rule, for a session the maintainer drives
   themselves. Dry run by Claude: idle → working → needs you (permission) → working → finished → working → finished
   after Esc (via the registry) → exited.
+- 2026-12-04 — Manual check confirmed by the maintainer: `pnpm e1 watch` on a session they drove showed every step
+  right — including a permission prompt for an MCP tool (not Bash), so the rule isn't Bash-specific.
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
-- **Retro:**
-- **Deferred:**
+- **Outcome:** E1 has a verdict. `tools/e1-harness/` runs real sessions against screen ground truth
+  (`pnpm e1 smoke | run | merge | analyze | watch`); [ADR 0003](../../adr/0003-per-session-hook-injection.md) is
+  Accepted (hooks + registry + process exit) and [ADR 0006](../../adr/0006-hook-transport.md) sets the transport.
+  [PR #2](https://github.com/eyalalon171/canopy/pull/2).
+- **Tests:** `pnpm check` passes (24 unit tests); CI green on PR #2. Full E1 run: hooks alone pass C1–C3 and P4,
+  fail C4 (interrupts 0/20); the chosen rule passes all criteria.
+- **Manual verification:** confirmed — `pnpm e1 watch` matched every step of a session the maintainer drove.
+- **ADRs written:** 0003 (accepted, rewritten from Proposed), 0006.
+- **Retro:** two durable lessons, applied to `CLAUDE.md` → *Working together*: read an external tool's reference
+  before building on its behaviour; trial any experiment that spends tokens or time before the full run.
+- **Deferred:** none dropped. Findings Phase 1 must handle became roadmap tasks T1-1 to T1-4.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: add
+    target: Phase 1 Tasks
+    change: T1-1 trust prompt, T1-2 node-pty packaging, T1-3 interrupts in the adapter, T1-4 permission mode
+    rationale: E1 findings that Phase 1 must handle; kept out of the Log-only pile so they aren't lost.
+  - action: reshape
+    target: Phase 0 / Phase 1 rows
+    change: Phase 0 done; Phase 1 sprints are split at its planning, seeded by ADRs 0003 and 0006 and T1-1 to T1-4
+    rationale: 0.2 was the last Phase 0 sprint; the roadmap said Phase 1 would be split when it closed.
   ```
-- **Next hint:**
+- **Next hint:** plan Phase 1 with `/sprint-plan` — likely an Electron shell + one session first, then the list and
+  lights; Phase 1's first sprint ports `state.ts` and `combinedTimeline` into the Claude adapter.

@@ -11,7 +11,7 @@ a session).
 
 | # | Phase | Ships | Done when | Status |
 |---|---|---|---|---|
-| 0 | Foundation | Public-repo files, maintainer workflow, toolchain and CI; the status-detection spike (E1) | E1 has a verdict; a stranger can read the repo and contribute | 🟡 |
+| 0 | Foundation | Public-repo files, maintainer workflow, toolchain and CI; the status-detection spike (E1) | E1 has a verdict; a stranger can read the repo and contribute | 🟢 |
 | 1 | Radar | Electron shell; repos; start sessions in the repo folder or a new worktree; session list with status lights; per-session Claude terminal; notifications, Dock badge, mute; reopen with `--resume` after restart | The maintainer stops opening VS Code windows to run sessions | ⚪ |
 | 2 | Workspace | File tree, editor (Monaco), git panel, extra terminals, Open in VS Code | The maintainer stops opening them to look at the work | ⚪ |
 | 3 | Worktree lifecycle | Per-repo setup script, squash-aware merge detection, safe removal with carry-over (ADR 0005) | Worktrees are created and removed without leaving Canopy | ⚪ |
@@ -24,8 +24,8 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | # | Sprint | Status | Notes |
 |---|---|---|---|
 | 1 | [0.1 foundation](sprints/phase-0/sprint-0.1-foundation.md) | 🟢 | Repo files, commands, roadmap, ADRs 0001–0005, toolchain, CI |
-| 2 | [0.2 status-spike](sprints/phase-0/sprint-0.2-status-spike.md) | 🟡 | E1: can hooks injected per session report every state within 2 s? Criteria in the brief; depends on 0.1 |
-| 3 | Phase 1 sprints | ⚪ | Split when 0.2 closes |
+| 2 | [0.2 status-spike](sprints/phase-0/sprint-0.2-status-spike.md) | 🟢 | E1: can hooks injected per session report every state within 2 s? Criteria in the brief; depends on 0.1 |
+| 3 | Phase 1 sprints | ⚪ | Next: plan with `/sprint-plan`, seeded by ADRs 0003, 0006 and T1-1 to T1-4 |
 
 ## Phases
 
@@ -34,7 +34,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | Sprint | Status | Focus |
 |---|---|---|
 | [0.1 foundation](sprints/phase-0/sprint-0.1-foundation.md) | 🟢 | LICENSE, README, CONTRIBUTING, Code of Conduct, SECURITY, GitHub templates; `CLAUDE.md`, roadmap, sprint template, adapted commands; ADRs 0001–0005; pnpm + TypeScript + ESLint + Prettier + Vitest; CI |
-| [0.2 status-spike](sprints/phase-0/sprint-0.2-status-spike.md) | 🟡 | Pre-registered experiment E1 (brief): hook signals per state, the `AskUserQuestion` gap, `--settings` merge behaviour, stuck lights; verdict decides ADR 0003 |
+| [0.2 status-spike](sprints/phase-0/sprint-0.2-status-spike.md) | 🟢 | Pre-registered experiment E1 (brief): hook signals per state, the `AskUserQuestion` gap, `--settings` merge behaviour, stuck lights; verdict decides ADR 0003 |
 
 **Tasks**
 
@@ -43,12 +43,17 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 
 ### 1 — Radar
 
-Sprints are split from the phase focus when 0.2 closes.
+Sprints are split from the phase focus at Phase 1 planning (`/sprint-plan`), seeded by ADRs 0003 and 0006 and the
+tasks below.
 
 **Tasks**
 
 | Id | Task | Status | Source | Next step | Due |
 |---|---|---|---|---|---|
+| T1-1 | Answer Claude Code's folder-trust prompt safely: it defaults to "No, exit"; Canopy must never confirm it blindly (ask the user, or select "Yes" and verify before confirming) | ⚪ | sprint 0.2 Log | Design with the session-start flow | |
+| T1-2 | Packaging: restore node-pty's `spawn-helper` execute bit (macOS prebuilds ship without it; spawns fail with "posix_spawnp failed") | ⚪ | sprint 0.2 Log | Fold into the Electron build or a postinstall check | |
+| T1-3 | Interrupt handling in the Claude adapter: Esc fires no hook; Esc before any output restores the prompt with no "Interrupted" line — the registry rule covers both | ⚪ | sprint 0.2 Log, ADR 0003 | Port `combinedTimeline` from the harness into the adapter, with its tests | |
+| T1-4 | Permission mode: sessions may start in auto mode (fewer prompts); decide whether Canopy passes `--permission-mode`, shows the mode, or leaves it to the user's settings | ⚪ | sprint 0.2 Log | Decide at Phase 1 planning | |
 
 ### 2 — Workspace
 
@@ -89,6 +94,10 @@ a sprint here.
 | Extracting the workflow commands into a shared plugin | The first time a command fix has to be applied by hand in two repos |
 
 ## Changelog
+
+### 2026-12-04 — sprint 0.2 close
+- add: Phase 1 tasks T1-1 to T1-4 from E1's findings (trust prompt, node-pty packaging, interrupts, permission mode)
+- reshape: Phase 0 done; Phase 1 sprints are split at its planning, seeded by ADRs 0003 and 0006
 
 ### 2026-12-04 — sprint 0.2 open
 - no downstream changes; light-state meanings settled (see the sprint Log)
