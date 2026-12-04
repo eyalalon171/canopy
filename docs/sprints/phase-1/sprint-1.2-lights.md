@@ -2,12 +2,12 @@
 sprint: "1.2"
 phase: 1
 title: Several sessions, a list grouped by repo, and status lights
-status: planned              # planned (by /sprint-plan) · in-progress · closed
+status: in-progress          # planned (by /sprint-plan) · in-progress · closed
 planned: 2026-12-04
-opened:
+opened: 2026-12-04
 closed:
 branch: sprint-1.2-lights
-base:
+base: main
 depends_on: ["1.1"]
 touches:
   - src/main/
@@ -69,16 +69,17 @@ issues: []
 - [ ] **P8 Stop and remove.** A running session can be stopped from the list after a confirm ("End this session? Its
   conversation can be resumed later."), which ends `claude` as closing the window does. An exited session can be
   removed from the list. A repo can be removed from the list when it has no running session; its folder is never
-  touched.
+  touched. Quitting Canopy while any session is *working* or *needs you* asks first ("N sessions are still running.
+  Quit and end them?"); with none, it quits without asking.
 - [ ] **P9 Repos saved.** Repos are kept in a versioned JSON file in Canopy's app data and come back after a
   restart, in the same order. A repo whose folder is gone shows as missing and can't start sessions. A corrupt file is
   set aside (renamed, not deleted) and Canopy starts with an empty list. Where Canopy keeps its own data and in what
   format → **ADR 0008**.
 - [ ] **P10 End-to-end test.** `pnpm e2e` builds the app and drives it with Playwright's Electron support, with its
   own temporary app data and a fake `claude` first on `PATH` — a script that draws a prompt and sends real hook
-  payloads through the real `nc` to Canopy's socket. The folder picker is stubbed in the main process before any
-  click. It covers: add a repo; start two sessions; lights go *working* → *needs you* → *working* → *finished* →
-  *idle* on selection; scrollback survives a switch; stop with confirm → *exited*; the repo is still listed after a
+  payloads through the real `nc` to Canopy's socket. The folder picker and message boxes are stubbed in the main
+  process before any click. It covers: add a repo; start two sessions; lights go *working* → *needs you* → *working* → *finished* →
+  *idle* on selection; scrollback survives a switch; stop with confirm → *exited*; quitting with a session *working* asks first; the repo is still listed after a
   relaunch. CI runs it on macOS.
 
 ## Testing
@@ -102,8 +103,6 @@ issues: []
 
 ## Open questions
 
-- Quitting Canopy with a session *working* or *needs you* ends it without asking (as in 1.1). Ask first, or leave it
-  until 1.5 brings `--resume`?
 - Whether the list shows anything beyond label and light (branch, age of the last change) — decide from the
   maintainer's use, not up front.
 
@@ -112,6 +111,9 @@ issues: []
 - 2026-12-04 — planned; seed: sprint 1.1 Close → Next hint and roadmap row 1.2. Maintainer chose: a second session
   on a repo runs in the same folder until 1.4; the end-to-end test uses a fake `claude` on `PATH` and runs in CI on
   macOS only; a running session can be stopped from the list after a confirm.
+- 2026-12-04 — opened (planned 2026-12-04). Plan unchanged except one open question settled by the maintainer:
+  quitting asks first when a session is *working* or *needs you* (added to P8). Environment: macOS 27 arm64,
+  `claude` 2.1.336, Node 25 locally (CI: 24), pnpm 11.29.0; latest Playwright 1.65.
 
 ## Close
 
