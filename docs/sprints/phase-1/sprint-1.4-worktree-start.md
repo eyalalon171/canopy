@@ -2,12 +2,12 @@
 sprint: "1.4"
 phase: 1
 title: A worktree for a second session
-status: planned              # planned (by /sprint-plan) · in-progress · closed
+status: in-progress          # planned (by /sprint-plan) · in-progress · closed
 planned: 2026-12-04
-opened:
+opened: 2026-12-04
 closed:
 branch: sprint-1.4-worktree-start
-base:
+base: main
 depends_on: ["1.2"]
 touches:
   - src/main/
@@ -25,17 +25,19 @@ issues: []
 - **Phase:** 1 — Radar
 - **Artifact:** "New session" on a repo that already has a session offers a new git worktree — a sibling folder on a
   new branch — or one of the repo's existing worktrees, so parallel sessions stop sharing a folder. Each session's row
-  shows its branch and how long since its light last changed.
+  shows its branch and how long since its light last changed. Each repo can be set to ask, always or never use a
+  worktree.
 - **Goal:** two sessions on one repo can no longer overwrite each other's edits, without leaving Canopy.
 - **Seed:** brief decision 4; roadmap rows 1.4 (incl. 1.2's open question on the list); ADR 0005 (removal, Phase 3);
   maintainer's choices 2026-12-04 (Log).
 
 ## Plan
 
-- [ ] **P1 When to offer.** "New session" on a repo with no session running in it, and no other worktrees, starts in
-  the repo's folder at once, as in 1.2. Otherwise it opens a dialog in the window with three choices: **new worktree**
-  (the default), **an existing worktree**, or **the repo's own folder** — the last with 1.2's warning when a session
-  already runs there. Esc or Cancel starts nothing.
+- [ ] **P1 When to offer** (repo set to *ask*, the default). "New session" on a repo with no session running in it,
+  and no other worktrees, starts in the repo's folder at once, as in 1.2. Otherwise it opens a dialog in the window
+  with three choices: **new worktree**, **an existing worktree**, or **the repo's own folder** — the last with 1.2's
+  warning when a session already runs there. The repo's folder is pre-selected when no session runs in it (brief
+  decision 4: the first session runs there), otherwise *new worktree*. Esc or Cancel starts nothing.
 - [ ] **P2 New worktree.** One name field, pre-filled (`session-<n>`), checked with `git check-ref-format --branch`.
   The folder is `<repo>-<name>` beside the repo and the branch is `<name>`, started from the **repo's default branch**
   — `origin/HEAD`'s target (e.g. `origin/main`), else a local `main` or `master`, else the main folder's HEAD — with no
@@ -45,17 +47,28 @@ issues: []
 - [ ] **P3 Existing worktrees.** The dialog lists the repo's linked worktrees from `git worktree list --porcelain`
   (folder name and branch; detached HEAD shown as such). Picking one starts the session there; nothing is created. A
   worktree whose folder is gone shows as missing and can't be picked.
-- [ ] **P4 Sessions in worktrees.** A worktree session sits under its repo in the list and runs `claude` in the
+- [ ] **P4 Per-repo setting** (brief decision 4). Each repo's row has a *Worktrees* choice: **ask** (default, P1),
+  **always** (a second session goes straight into a new worktree with the pre-filled name; the dialog opens only if
+  that name is taken) or **never** (always the repo's folder, as in 1.2). Saved in `repos.json`, which becomes
+  version 2: a version-1 file is read and upgraded on the next save; a newer version is still never overwritten
+  (ADR 0008).
+- [ ] **P5 Adding a worktree's folder.** Adding a folder that is a linked worktree of another repo adds that repo
+  (the main folder from `git worktree list --porcelain`) and says so ("Added canopy; canopy-fix-login is one of its
+  worktrees"); if the repo is already listed, nothing is added and the message says so. The worktree then shows in
+  that repo's dialog (P3). On load, a saved entry that is a linked worktree is folded into its repo the same way (or
+  dropped if the repo is already listed). When the main folder is gone or the repo is bare, the worktree stays a repo
+  of its own, as in 1.2.
+- [ ] **P6 Sessions in worktrees.** A worktree session sits under its repo in the list and runs `claude` in the
   worktree folder, with Canopy's hooks as any other. The pane header names the folder and branch. In a new folder
   Claude Code asks to trust it; the user answers in the terminal (T1-1).
-- [ ] **P5 List rows (1.2's open question).** Under each session's label, a second line: its branch, the worktree's
+- [ ] **P7 List rows (1.2's open question).** Under each session's label, a second line: its branch, the worktree's
   folder name when it isn't the repo's own, and the time since its light last changed ("4 min"). The branch is read
   at start and at the end of each turn (Claude can switch branches); the age updates every 30 s.
-- [ ] **P6 Nothing is removed.** Ending or removing a session leaves its worktree and branch on disk; Canopy deletes
+- [ ] **P8 Nothing is removed.** Ending or removing a session leaves its worktree and branch on disk; Canopy deletes
   no folder and no branch in this sprint. Safe removal is Phase 3 (ADR 0005).
-- [ ] **P7 ADR 0009 — creating worktrees:** where they go, how they're named, the base branch and why there's no
+- [ ] **P9 ADR 0009 — creating worktrees:** where they go, how they're named, the base branch and why there's no
   fetch or upstream, and that creation never overwrites.
-- [ ] **P8 End-to-end test.** A second session on a repo opens the dialog; a new worktree is created from the
+- [ ] **P10 End-to-end test.** A second session on a repo opens the dialog; a new worktree is created from the
   default branch of a local bare "origin" and the session runs in it (the fake `claude` prints its folder); the list
   shows the branch; a name that exists is refused; an existing worktree can be picked; nothing is deleted.
 
@@ -65,17 +78,19 @@ issues: []
 - [ ] `pnpm check` passes locally and in CI on the sprint PR (both runners); `pnpm e2e` passes on macOS
 - [ ] Git operations against real git in temporary repos: default-branch resolution (origin/HEAD, no remote,
   detached), worktree listing, creation, refusal of an existing folder, branch or bad name, no upstream set
-- [ ] Window model: dialog choices, worktree sessions under their repo, row details and age
+- [ ] Window model: dialog choices and default, worktree sessions under their repo, row details and age
+- [ ] Repo store: setting saved and loaded; a version-1 file is read and upgraded; a newer version is not overwritten
+- [ ] Adding a worktree's folder resolves to its repo (real git): already listed, main folder gone, bare repo; a saved
+  worktree entry is folded on load
 
 ### Manual verification
 - [ ] The maintainer starts two sessions on one of their repos: the second goes into a new worktree, both work
   without touching each other's files, and the list shows each branch.
+- [ ] Setting a repo to *always* skips the dialog; *never* starts in the repo folder; both survive a restart.
 - [ ] A worktree made with `/sprint-worktree` shows in the dialog and a session starts in it.
 
 ## Open questions
 
-- The brief's per-repo setting to force *always* or *never* a worktree: add it in this sprint (a field in
-  `repos.json`, so a version change under ADR 0008), or wait until the dialog has been used?
 - Sprint 1.5 reopens sessions after a restart: it must save each session's folder (worktree or not). Nothing to do
   here beyond keeping the folder on the session.
 
@@ -84,6 +99,11 @@ issues: []
 - 2026-12-04 — planned; seed: roadmap row 1.4, brief decision 4, sprint 1.2 close. Maintainer chose: 1.4 before 1.3;
   the new branch starts from the repo's default branch; the name is typed (pre-filled); the dialog lists existing
   worktrees; list rows show the branch and the age of the light.
+- 2026-12-04 — opened (planned 2026-12-04). Maintainer settled the open question: the per-repo *ask / always /
+  never* setting comes in this sprint (P4, `repos.json` version 2). P1 refined: the dialog pre-selects the repo's
+  folder when no session runs there. Plan items renumbered P1–P9.
+- 2026-12-04 — added P5 (maintainer): adding a linked worktree's folder adds its main repo instead, and saved worktree
+  entries are folded into their repo on load. Items renumbered P1–P10.
 
 ## Close
 
