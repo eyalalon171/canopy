@@ -26,6 +26,7 @@ import { findExecutable } from './find-executable';
 import { listenForHooks, type HookListener } from './hook-listener';
 import { RepoStore } from './repo-store';
 import { checkRepo } from './repos';
+import { resolveRepo } from './worktrees';
 import { Sessions } from './sessions';
 
 // Tests and development runs can keep their data apart from the user's (sprint 1.2, P10). Ignored when packaged.
@@ -102,11 +103,12 @@ function isStartRequest(value: unknown): value is StartSessionRequest {
 
 async function startSession(request: StartSessionRequest): Promise<StartSessionResult> {
   if (hooks === undefined) return { kind: 'failed', reason: 'The hook listener is not running.' };
-  const repo = await checkRepo(request.repoPath);
-  if (repo.kind !== 'picked') {
+  const resolved = await resolveRepo(request.repoPath);
+  if (resolved === undefined) {
     return { kind: 'failed', reason: `${request.repoPath} isn't a git repository.` };
   }
-  return sessions.start({ cwd: repo.repo.path, cols: request.cols, rows: request.rows });
+  const cwd = resolved.worktree ?? resolved.repo.path;
+  return sessions.start({ cwd, cols: request.cols, rows: request.rows });
 }
 
 async function confirmStop(sessionId: string): Promise<boolean> {
@@ -142,8 +144,10 @@ function registerIpc(): void {
     const folder = picked.filePaths[0];
     if (picked.canceled || folder === undefined) return { kind: 'cancelled' };
     const result = await checkRepo(folder);
-    if (result.kind === 'picked') await repos?.add(result.repo);
-    return result;
+    if (result.kind !== 'picked' || repos === undefined) return result;
+    await repos.add(result.repo);
+    // As saved: a repo listed already keeps its own choice.
+    return { kind: 'picked', repo: (await repos.get(result.repo.path)) ?? result.repo };
   });
   ipcMain.handle(CHANNELS.removeRepo, async (event, path: unknown) => {
     if (!fromOurWindow(event) || typeof path !== 'string' || repos === undefined) return false;
@@ -184,7 +188,10 @@ async function main(): Promise<void> {
     sessions.hook(payload);
   });
   await adapter.prepare({ runDir, socketPath: hooks.socketPath });
-  repos = new RepoStore(join(app.getPath('userData'), 'repos.json'));
+  repos = new RepoStore(join(app.getPath('userData'), 'repos.json'), async (path) => {
+    const resolved = await resolveRepo(path);
+    return resolved?.worktree === undefined ? undefined : resolved.repo;
+  });
   loadedRepos = repos.load().catch((error: unknown) => ({
     repos: [],
     warning: `Couldn't load the saved repos: ${error instanceof Error ? error.message : String(error)}`,

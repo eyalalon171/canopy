@@ -104,6 +104,11 @@ issues: []
   folder when no session runs there. Plan items renumbered P1–P9.
 - 2026-12-04 — added P5 (maintainer): adding a linked worktree's folder adds its main repo instead, and saved worktree
   entries are folded into their repo on load. Items renumbered P1–P10.
+- 2026-12-04 — step 1, git and storage in main: `git.ts` (local git only, repo-redirecting `GIT_*` variables
+  dropped), `worktrees.ts` (default base, list, resolve a worktree's repo, name check and suggestion, create) and
+  `repos.json` version 2 (choice per repo, saved worktrees folded on load), all tested against real git. Found: a
+  worktree whose repo folder was moved is unreadable to git itself (its `.git` file points nowhere), so it's refused
+  like any non-repo; git orders linked worktrees itself, so only the repo's own folder is promised first.
 
 ## Close
 

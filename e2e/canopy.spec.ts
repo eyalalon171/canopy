@@ -189,8 +189,14 @@ test('sessions, lights, switching, stop and quit, and repos kept across a restar
   // The repo is still listed after a restart; nothing else was saved.
   const saved = JSON.parse(readFileSync(join(work, 'data', 'repos.json'), 'utf8')) as unknown;
   expect(saved).toEqual({
-    version: 1,
-    repos: [{ path: expect.stringContaining('demo-repo') as unknown, name: 'demo-repo' }],
+    version: 2,
+    repos: [
+      {
+        path: expect.stringContaining('demo-repo') as unknown,
+        name: 'demo-repo',
+        worktrees: 'ask',
+      },
+    ],
   });
   const second = await launch();
   await expect(second.page.locator('.repo-name')).toHaveText(['demo-repo']);

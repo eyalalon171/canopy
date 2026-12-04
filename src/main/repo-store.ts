@@ -2,35 +2,68 @@
  * The repos the user added, kept across restarts in `repos.json` in Canopy's app data (ADR 0008): a versioned JSON
  * file, written atomically and readable only by the user. A corrupt file is set aside, never deleted; a file from a
  * newer Canopy is left alone and nothing is saved over it.
+ *
+ * Version 2 (sprint 1.4) adds each repo's `worktrees` choice. A version-1 file is read as `ask` for every repo and
+ * written as version 2 on the next save.
  */
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 
-import type { Repo, RepoList } from '../shared/api';
+import type { Repo, RepoList, WorktreeChoice } from '../shared/api';
 
-const VERSION = 1;
+const VERSION = 2;
+
+const CHOICES: readonly unknown[] = ['ask', 'always', 'never'] satisfies WorktreeChoice[];
+
+export function isWorktreeChoice(value: unknown): value is WorktreeChoice {
+  return CHOICES.includes(value);
+}
+
+interface SavedRepo {
+  readonly path: string;
+  readonly name: string;
+  readonly worktrees: WorktreeChoice;
+}
 
 interface RepoFile {
   readonly version: number;
-  readonly repos: readonly { readonly path: string; readonly name: string }[];
+  /** `worktrees` is absent in version 1. */
+  readonly repos: readonly (Omit<SavedRepo, 'worktrees'> & {
+    readonly worktrees?: WorktreeChoice;
+  })[];
+}
+
+function isSavedRepo(value: unknown, version: number): boolean {
+  if (typeof value !== 'object' || value === null) return false;
+  const r = value as Record<string, unknown>;
+  return (
+    typeof r['path'] === 'string' &&
+    typeof r['name'] === 'string' &&
+    (version < 2 ? true : isWorktreeChoice(r['worktrees']))
+  );
 }
 
 function isRepoFile(value: unknown): value is RepoFile {
   if (typeof value !== 'object' || value === null) return false;
   const v = value as Record<string, unknown>;
+  const version = v['version'];
   return (
-    typeof v['version'] === 'number' &&
+    typeof version === 'number' &&
+    Number.isInteger(version) &&
+    version >= 1 &&
     Array.isArray(v['repos']) &&
-    v['repos'].every(
-      (r: unknown) =>
-        typeof r === 'object' &&
-        r !== null &&
-        typeof (r as Record<string, unknown>)['path'] === 'string' &&
-        typeof (r as Record<string, unknown>)['name'] === 'string',
-    )
+    v['repos'].every((r: unknown) => isSavedRepo(r, version))
   );
 }
+
+/**
+ * For a saved folder that is a linked worktree, the repo it belongs to; otherwise undefined. Saved worktrees are
+ * folded into their repo on load (sprint 1.4, P5).
+ */
+export type RepoOfWorktree = (
+  path: string,
+) => Promise<{ readonly path: string; readonly name: string } | undefined>;
 
 async function isFolder(path: string): Promise<boolean> {
   try {
@@ -41,13 +74,16 @@ async function isFolder(path: string): Promise<boolean> {
 }
 
 export class RepoStore {
-  #repos: { path: string; name: string }[] = [];
+  #repos: SavedRepo[] = [];
   /** False when the file on disk came from a newer Canopy: it is never overwritten. */
   #writable = true;
   /** Saves run one at a time, in order. */
   #saving: Promise<void> = Promise.resolve();
 
-  constructor(private readonly file: string) {}
+  constructor(
+    private readonly file: string,
+    private readonly repoOfWorktree: RepoOfWorktree = () => Promise.resolve(undefined),
+  ) {}
 
   async load(): Promise<RepoList> {
     let text: string;
@@ -81,8 +117,39 @@ export class RepoStore {
         warning: `${basename(this.file)} couldn't be read, so it was set aside as ${basename(aside)}.`,
       };
     }
-    this.#repos = data.repos.map((r) => ({ path: r.path, name: r.name }));
+    const saved = data.repos.map((r) => ({
+      path: r.path,
+      name: r.name,
+      worktrees: r.worktrees ?? 'ask',
+    }));
+    const { repos, changed } = await this.fold(saved);
+    this.#repos = repos;
+    if (changed) await this.save();
     return { repos: await this.list() };
+  }
+
+  /**
+   * Replaces each saved linked worktree by its repo, keeping its place and choice — or drops it when the repo is
+   * listed already. A folder that's gone, or that git can't read, stays as it is.
+   */
+  private async fold(
+    saved: readonly SavedRepo[],
+  ): Promise<{ repos: SavedRepo[]; changed: boolean }> {
+    const repos: SavedRepo[] = [];
+    let changed = false;
+    for (const entry of saved) {
+      const repo = (await isFolder(entry.path))
+        ? await this.repoOfWorktree(entry.path).catch(() => undefined)
+        : undefined;
+      if (repo === undefined) {
+        repos.push(entry);
+        continue;
+      }
+      changed = true;
+      const listed = [...saved, ...repos].some((r) => r.path === repo.path);
+      if (!listed) repos.push({ path: repo.path, name: repo.name, worktrees: entry.worktrees });
+    }
+    return { repos, changed };
   }
 
   /** The repos, in the order they were added, each checked for a folder that's gone. */
@@ -94,10 +161,29 @@ export class RepoStore {
     );
   }
 
-  async add(repo: Repo): Promise<void> {
-    if (this.#repos.some((r) => r.path === repo.path)) return;
-    this.#repos.push({ path: repo.path, name: repo.name });
+  /** One repo, as `list` gives it; undefined when it isn't listed. */
+  async get(path: string): Promise<Repo | undefined> {
+    return (await this.list()).find((r) => r.path === path);
+  }
+
+  /** Adds a repo, asking about worktrees by default. False when it was listed already. */
+  async add(repo: { readonly path: string; readonly name: string }): Promise<boolean> {
+    if (this.#repos.some((r) => r.path === repo.path)) return false;
+    this.#repos.push({ path: repo.path, name: repo.name, worktrees: 'ask' });
     await this.save();
+    return true;
+  }
+
+  /** Sets a repo's worktree choice. False when the repo isn't listed. */
+  async setWorktrees(path: string, worktrees: WorktreeChoice): Promise<boolean> {
+    const index = this.#repos.findIndex((r) => r.path === path);
+    const repo = this.#repos[index];
+    if (repo === undefined) return false;
+    if (repo.worktrees !== worktrees) {
+      this.#repos[index] = { ...repo, worktrees };
+      await this.save();
+    }
+    return true;
   }
 
   async remove(path: string): Promise<void> {

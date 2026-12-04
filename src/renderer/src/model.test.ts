@@ -10,8 +10,8 @@ import {
   type Model,
 } from './model';
 
-const REPO = { path: '/r/app', name: 'app' };
-const OTHER = { path: '/r/lib', name: 'lib' };
+const REPO = { path: '/r/app', name: 'app', worktrees: 'ask' } as const;
+const OTHER = { path: '/r/lib', name: 'lib', worktrees: 'ask' } as const;
 
 function apply(model: Model, ...actions: Action[]): Model {
   return actions.reduce(reduce, model);

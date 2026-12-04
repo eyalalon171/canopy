@@ -3,9 +3,13 @@
  * call goes through a named IPC channel the main process validates.
  */
 
+/** Whether a second session on a repo gets a worktree: ask each time, always, or never (brief decision 4). */
+export type WorktreeChoice = 'ask' | 'always' | 'never';
+
 export interface Repo {
   readonly path: string;
   readonly name: string;
+  readonly worktrees: WorktreeChoice;
   /** The folder is gone (moved or deleted since it was added); no session can start in it. */
   readonly missing?: true;
 }
