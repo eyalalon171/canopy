@@ -1,0 +1,3 @@
+# Prose is wrapped by hand; Prettier's table padding makes long rows unreadable in diffs.
+*.md
+pnpm-lock.yaml

@@ -1,0 +1,63 @@
+# Contributing to Canopy
+
+Thanks for your interest. Canopy is early, so the most useful contributions right now are ideas, design feedback and
+bug reports against the plan — code contributions open up as the app takes shape (see the [roadmap](docs/roadmap.md)).
+
+By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Before you start
+
+- **Small fixes** (typos, docs, an obvious bug): open a pull request directly.
+- **Anything bigger** (a feature, a new dependency, a change to how something works): open an issue first, so we can
+  agree on the approach before you spend time on it.
+- **Architectural changes** are recorded as [ADRs](docs/adr/README.md). If your change reverses or amends one, say
+  so in the issue.
+- The [design brief](docs/research/briefs/canopy-design-brief.md) explains what Canopy is and isn't trying to be,
+  and lists deferred features with the trigger that would bring each one back.
+
+## Development setup
+
+Requirements: Node.js (version in [`.nvmrc`](.nvmrc)) and [pnpm](https://pnpm.io), pinned in `package.json` →
+`packageManager` (with Corepack: `corepack enable`).
+
+```bash
+pnpm install
+pnpm check      # typecheck, lint, format check and tests — CI runs the same
+```
+
+Other scripts: `pnpm test`, `pnpm lint`, `pnpm format` (writes formatting), `pnpm typecheck`.
+
+## Pull requests
+
+- Branch from `main`; keep a PR to one change.
+- `pnpm check` must pass. Add or update tests for behaviour you change.
+- Fill in the PR template: the linked issue and how you tested it.
+- The maintainer merges: contributor PRs are squash-merged into one commit, so your branch's commit history doesn't
+  need to be tidy.
+
+### Commit messages
+
+`<prefix>: <summary in imperative present tense>`, optionally followed by bullets. Prefixes:
+
+| Prefix | For |
+|---|---|
+| `feat:` / `fix:` / `refactor:` / `test:` | Code |
+| `docs:` | Documentation |
+| `adr NNNN:` | Adding or amending an ADR |
+| `roadmap:` | `docs/roadmap.md` |
+| `sprint <id> open\|plan\|close\|amend:` | A sprint file itself |
+| `brief:` | A design brief |
+| `meta:` | How the project is run: `CLAUDE.md`, `.claude/commands/`, templates, CI, tooling config |
+| `chore:` | Dependencies, lockfile, formatting-only |
+
+The PR title becomes the commit title on `main`, so it follows the same format.
+
+## How the maintainer works (you don't have to)
+
+The maintainer plans work in [sprints](docs/sprints/) tracked in the roadmap, using Claude Code commands in
+[`.claude/commands/`](.claude/commands/) (`/interview`, `/sprint-start`, `/sprint-close`, …). It's all in the repo
+for transparency. Contributors don't need to follow it: an issue and a pull request are enough.
+
+## License
+
+By contributing, you agree that your contributions are licensed under the [MIT License](LICENSE).

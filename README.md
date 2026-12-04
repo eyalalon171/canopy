@@ -1,0 +1,50 @@
+# Canopy
+
+**One window for all your parallel Claude Code sessions.**
+
+> **Status: pre-alpha.** There is nothing to install yet. The design is settled and the foundation is being laid;
+> follow the [roadmap](docs/roadmap.md) to see where things stand.
+
+## The problem
+
+Running several [Claude Code](https://code.claude.com) sessions at once — one per git worktree — usually means one
+VS Code window per session, so you can see each session's terminal, files and git state. With three or four of them
+open you lose track of which one is working, which one finished, and which one is waiting on you for a permission
+prompt or an answer.
+
+## What Canopy will be
+
+A local desktop app (macOS first, then Linux) with two parts:
+
+- **A session list with status lights.** Every Claude Code session Canopy runs, grouped by repo, with a light for
+  its state: *working*, *needs you*, *finished*, *idle*, *exited*. macOS notifications (which you can turn down or
+  off) and a Dock badge count the sessions waiting on you.
+- **A light workspace for the selected session.** Claude's own terminal, a file tree, an editor for viewing and
+  light edits, a git panel (diff, stage, commit, push, pull, switch branch), extra shell terminals, and an
+  *Open in VS Code* button for heavy work.
+
+Canopy starts the `claude` CLI itself, so you can type into any session from one window. When a second session opens
+on a repo that already has one, Canopy offers a git worktree for it, and when the branch is merged it removes the
+worktree safely — after offering to carry over any untracked or ignored files that only exist there.
+
+Your Claude Code settings are never modified: Canopy passes its status hooks to each session it starts. Nothing
+leaves your machine; there is no telemetry.
+
+Canopy is built for Claude Code first. Status detection sits behind an adapter so support for other agents can be
+contributed.
+
+## Design
+
+- [Design brief](docs/research/briefs/canopy-design-brief.md) — the decisions, what is deferred and why, and how
+  success is measured.
+- [Roadmap](docs/roadmap.md) — phases and sprints.
+- [Architecture decision records](docs/adr/README.md).
+
+## Contributing
+
+Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Please read the
+[Code of Conduct](CODE_OF_CONDUCT.md) first, and report security issues as described in [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE). Canopy is an independent project and is not affiliated with or endorsed by Anthropic.

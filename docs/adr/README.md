@@ -1,0 +1,33 @@
+# Architecture decision records
+
+An ADR records one technical decision that is hard to reverse or that other work builds on: what was decided, why,
+and what it costs. They're short, numbered and never deleted — a changed decision gets a new ADR that supersedes the
+old one.
+
+## When to write one
+
+- Adding a runtime dependency that shapes the architecture (a framework, a native module, a protocol).
+- Choosing a process boundary, data format, file layout on the user's disk, or IPC mechanism.
+- A security or safety rule (what Canopy may touch on the user's machine).
+- Reversing or amending an earlier ADR or a decision in the [design brief](../research/briefs/canopy-design-brief.md).
+
+Not for: choices a later refactor can undo cheaply, style, or anything the code makes obvious.
+
+## How
+
+1. Copy [`template.md`](template.md) to `NNNN-short-title.md` with the next number.
+2. Status starts as **Proposed**; it becomes **Accepted** when the maintainer agrees (in the sprint that needs it, or
+   in review of a contributor's PR). A decision waiting on evidence stays Proposed and names the evidence.
+3. Superseding: the new ADR says `Supersedes NNNN`; the old one's status becomes `Superseded by NNNN`. Nothing else
+   in the old file changes.
+4. Add it to the index below. Commit prefix: `adr NNNN:`.
+
+## Index
+
+| # | Title | Status |
+|---|---|---|
+| [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
+| [0002](0002-electron-and-typescript.md) | Electron and TypeScript | Accepted |
+| [0003](0003-per-session-hook-injection.md) | Inject status hooks per session, never globally | Proposed (until E1) |
+| [0004](0004-agent-adapter-boundary.md) | Agent adapter boundary | Accepted |
+| [0005](0005-worktree-removal-safety.md) | Worktree removal safety | Accepted |

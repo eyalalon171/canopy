@@ -1,0 +1,83 @@
+# Canopy
+
+A local, open-source desktop app for running several Claude Code sessions in parallel from one window: a session
+list with status lights, and a light workspace (Claude's terminal, files, git, shell) for the selected session. The
+design is in [`docs/research/briefs/canopy-design-brief.md`](docs/research/briefs/canopy-design-brief.md); read it
+before changing what Canopy does or how the project is run.
+
+**This repo is public.** Write every committed line — code, docs, sprint logs, commit messages — as something
+strangers will read. No personal data, no paths from the maintainer's machine, no names of private projects.
+
+## Repo map
+
+| Path | What |
+|---|---|
+| `docs/roadmap.md` | **Single source of truth** for the plan: phases, Execution queue, sprints, Tasks, Changelog |
+| `docs/sprints/phase-<n>/sprint-<n>.<m>-<slug>.md` | One file per sprint. `_template.md` is the shape |
+| `docs/adr/` | Architecture decision records. `README.md` is the index and says when to write one |
+| `docs/research/briefs/` | Design briefs from `/interview` |
+| `.claude/commands/` | The maintainer's workflow commands |
+| `src/` | Source (TypeScript). The Electron app arrives in Phase 1 |
+| `.github/` | CI, issue and PR templates |
+
+## Where things go
+
+- **One-off task** → a row in its phase's Tasks table (`/task`). Link the GitHub issue if there is one.
+- **More than ~2 steps, or needs a running log** → a sprint (`/sprint-plan`, `/sprint-start`).
+- **A hard-to-reverse or cross-cutting technical decision** (a dependency, a process boundary, a data format, a
+  protocol, a security rule) → an ADR, written in the sprint that makes it.
+- **A decision-dense change to what Canopy is** → `/interview` first, then a brief.
+- **Bugs and requests from others** → GitHub Issues. They become roadmap rows only when the maintainer schedules them.
+- **Claude Code auto-memory** holds only notes on how to work with the maintainer, never project facts — those
+  belong in the repo, where contributors can see them.
+
+## Branches, worktrees and commits
+
+- **Every sprint runs on its own branch** `sprint-<phase>.<n>-<slug>`, cut from `main` by `/sprint-start`, and reaches
+  `main` through a pull request the maintainer merges.
+- **Merge style** (maintainer, 2026-12-04, sprint 0.1 close): **sprint PRs get a merge commit**, which keeps their
+  commits — written as logical commits per plan area — on `main`; **contributor PRs are squashed** into one commit.
+  Either way the PR title becomes the commit title, so it follows the commit format. Rebase merging is off.
+- **A branch is merged when its PR is** (`gh pr list --state merged --head <branch>`). `git branch --merged` sees
+  merge-commit merges but not squashed ones, so use it only when `gh` is unavailable, and say so.
+- **Reading state means reading every open branch**, not just the checkout: `/task list` and `/sprint-resume` look at
+  `main` plus each unmerged `sprint-*` branch (`git show <branch>:<path>`).
+- **Each sprint edits only its own roadmap rows**, so merge conflicts stay in the Changelog and shared tables.
+- **Worktrees only when two Claude sessions work at the same time** (`/sprint-worktree`). One session switches
+  branches instead.
+- **Commits:** Claude commits — on any branch, `main` included — **when the maintainer asks**, and otherwise leaves
+  changes uncommitted. `/commit-message` drafts the message. Prefixes are in `CONTRIBUTING.md`. End commit messages
+  with the Co-Authored-By line the harness specifies.
+- **Push and open PRs when asked.** Never merge a PR; the maintainer merges.
+- Switch branches only with a clean tree. Never stash, discard, reset or force-push the maintainer's work without
+  asking.
+
+## Product rules (from the brief — changing one needs an ADR or a brief amendment)
+
+- **Never modify the user's Claude Code settings** (`~/.claude/settings.json`). Canopy passes its hooks per session
+  (ADR 0003).
+- **Nothing leaves the user's machine.** No telemetry, no network calls except those the user asks for (e.g. git push).
+- **Never destroy user work.** No `git worktree remove --force`, `rm -rf`, `reset --hard` or branch deletion without
+  the user's explicit yes in the UI; worktree removal follows ADR 0005.
+- **Claude first, behind an adapter** (ADR 0004). Agent-specific code lives in its adapter.
+- **Third-party code:** MIT, Apache-2.0, BSD and ISC code may be reused with its license notice kept. Never copy code
+  from AGPL, GPL, ELv2 or other copyleft or source-available projects (e.g. Claude Squad, Superset/Paradev) — read
+  them for ideas only.
+
+## Toolchain
+
+- Node (see `.nvmrc`) and pnpm (pinned in `package.json` → `packageManager`).
+- `pnpm check` = typecheck + lint + format check + tests; CI runs the same. Run it before saying work is done, and
+  report failures with their output.
+- Tests: Vitest, next to the code (`*.test.ts`).
+
+## Working together
+
+- **Propose, then act.** For multi-step work, state the plan and wait for a go-ahead. Edits inside the repo are fine
+  once the work is approved.
+- **Questions with a small set of answers go through `AskUserQuestion`**, recommended option first.
+- **Spike before deciding** when an answer is easier to react to than to describe (UI layout, a status signal's
+  behaviour): a throwaway prototype in the scratchpad, never merged.
+- Dates are absolute (`YYYY-MM-DD`).
+- When the maintainer corrects a repeated kind of mistake, propose a fix to this file or a command rather than just
+  noting it.
