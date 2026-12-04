@@ -121,6 +121,14 @@ issues: []
   the pane header. The 1.2 end-to-end test now goes through the dialog for its shared-folder session. Checked in the
   built app with the fake `claude` against a throwaway repo with an origin and worktrees: defaults, a bad name, a
   new worktree from `origin/main`, an existing worktree, and the note when a worktree's folder is added.
+- 2026-12-04 — step 4: ADR 0009 accepted. Step 5, end to end: a second test drives a repo cloned from a local bare
+  "origin" and one commit ahead of it, with a worktree made by git. Covered: adding the worktree's folder adds the repo
+  with its note; the first session's dialog pre-selects the repo folder; the second's defaults to a new worktree
+  `session-2` from `origin/main` (not the local `main`), refuses a taken branch, and runs in `shop-feat-search` with
+  no upstream; a branch switched during a turn shows at its end; an existing worktree can be picked; Esc starts
+  nothing; *always* and *never* skip the dialog; after Stop and quit every worktree folder and branch is still there
+  and `repos.json` keeps the choice. The fake `claude` gained `where` (prints its folder) and `newbranch` (real `git
+  switch` within a turn). Stable over three repeat runs (~2 s for the new test).
 
 ## Close
 
