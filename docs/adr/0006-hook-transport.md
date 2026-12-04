@@ -1,0 +1,37 @@
+# 0006 — Hook transport: async command hooks to a Unix socket
+
+- **Status:** Accepted
+- **Date:** 2026-12-04
+- **Sprint / PR:** [0.2](../sprints/phase-0/sprint-0.2-status-spike.md), from E1's measurements, with the maintainer
+
+## Context
+
+Canopy's hooks ([ADR 0003](0003-per-session-hook-injection.md)) must reach the Canopy process. Claude Code offers
+two handler types that can do it, and E1 ran both on every event of the same 21 sessions:
+
+| | `type: "http"` to a local URL | `type: "command"`, `async: true`, forwarding to a Unix socket |
+|---|---|---|
+| Latency (median, vs the screen) | permission −12 ms, prompt 165 ms, turn end −24 ms | permission 50 ms, prompt 230 ms, turn end 40 ms |
+| Every timing criterion | met | met |
+| Blocks Claude? | yes: synchronous, up to its timeout if Canopy is slow or stuck | never |
+| `SessionStart` | never delivered | delivered |
+| Cost | none per event | one short process per event |
+
+## Decision
+
+Canopy's hooks are **async command hooks**: each runs a small forwarder that writes the payload, as one JSON line,
+to a Unix socket Canopy listens on. The socket path reaches the hook through an environment variable Canopy sets on
+the session (`CANOPY_HOOK_SOCKET` in the harness). The forwarder never prints to stdout and always exits 0, so it
+can't make a decision or disturb the session if Canopy isn't listening.
+
+## Alternatives considered
+
+- **HTTP hooks** — faster by ~50–60 ms and no process per event, but a slow or hung Canopy would stall every tool
+  call up to the hook timeout, and `SessionStart` never arrives.
+
+## Consequences
+
+- One process start per event. The harness's forwarder is a Node script; Phase 1 should use something lighter if
+  per-event cost shows up (a compiled helper, or a shell one-liner), keeping the same contract.
+- Unix sockets mean the Windows port (deferred) needs a named pipe instead.
+- Revisit if Claude Code gains an async HTTP hook or a push channel for session state.

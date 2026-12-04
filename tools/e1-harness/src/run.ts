@@ -1,19 +1,38 @@
 /**
  * E1 harness entry point: `pnpm e1 <command>`.
  *
- *   smoke   One short turn per transport: start, accept folder trust, one prompt, wait for the turn to end, /exit.
- *           Proves the plumbing (P1) before the scenarios (P2) spend tokens.
+ *   smoke                         One short turn per transport: proves the plumbing (P1).
+ *   run [--rounds N] [--sessions M]
+ *                                 The scenarios (P2): M sessions in parallel, N rounds each; every round is a fresh
+ *                                 session driving a plain turn, a permission prompt, a question, an interrupt and an
+ *                                 exit. Writes events.jsonl, truths.jsonl and verdict.md to the run folder (P3).
+ *   merge                         P4: do hooks passed with --settings add to a project's own hooks, or replace them?
+ *                                 Uses a throwaway project with its own .claude/settings.json — never the user's.
+ *   analyze <run dir>             Re-scores a finished run.
+ *   watch                         The light, live, for sessions you start yourself (manual verification).
  */
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
+import { evaluate, exitHookCoverage, renderVerdict, type Truth } from './analyze.ts';
+import type { RegistryRecord } from './registry.ts';
 import { now } from './clock.ts';
 import { buildHookSettings, shellQuote, type Transport } from './hooks-config.ts';
 import { Listener, type ReceivedEvent } from './listener.ts';
+import { EXIT_METHODS, runRound, waitReady } from './scenarios.ts';
 import { delay, PtySession } from './session.ts';
+import { watch } from './watch.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MODEL = 'haiku';
@@ -37,41 +56,22 @@ function workspaceFor(slot: string): string {
   return dir;
 }
 
-const TRUST_PROMPT = /Yes, I trust this folder/;
-
-/** The input box is drawn and no dialog covers it. */
-const READY = (screen: string): boolean =>
-  /^❯[ \u00a0]/m.test(screen) && !TRUST_PROMPT.test(screen);
-
-/**
- * Waits until the session is ready for input, accepting the folder-trust prompt if it appears. Readiness is read
- * from the screen, not from SessionStart: whether SessionStart reaches us is one of the things being measured.
- */
-async function startSession(session: PtySession): Promise<void> {
-  await session.waitForScreen((s) => TRUST_PROMPT.test(s) || READY(s), 30_000);
-  if (TRUST_PROMPT.test(session.screen())) {
-    // The prompt defaults to "No, exit": move to "Yes, I trust this folder" and confirm it's selected first.
-    console.log(`[${session.label}] folder-trust prompt shown; accepting`);
-    await delay(500);
-    session.press('\x1b[B');
-    await session.waitForScreen((s) => /❯ Yes, I trust/.test(s), 5_000);
-    session.press('\r');
-    await session.waitForScreen(READY, 30_000);
-  }
-  await delay(1000); // let the input box settle
+interface Run {
+  readonly dir: string;
+  readonly listener: Listener;
+  readonly socketPath: string;
+  readonly transports: readonly Transport[];
+  readonly t0: number;
 }
 
-async function smoke(): Promise<void> {
-  const runDir = join(HERE, '..', 'runs', new Date().toISOString().replaceAll(':', '-'));
-  mkdirSync(runDir, { recursive: true });
+async function startRun(): Promise<Run> {
+  const dir = join(HERE, '..', 'runs', new Date().toISOString().replaceAll(':', '-'));
+  mkdirSync(dir, { recursive: true });
   const socketPath = join(tmpdir(), `canopy-e1-${String(process.pid)}.sock`);
   rmSync(socketPath, { force: true });
-
-  const listener = new Listener(join(runDir, 'events.jsonl'), socketPath);
+  const listener = new Listener(join(dir, 'events.jsonl'), socketPath);
   const url = await listener.start();
-  const t0 = now();
-  console.log(`run dir: ${runDir}\nhttp hook: ${url}\nsocket: ${socketPath}`);
-
+  console.log(`run dir: ${dir}`);
   const transports: Transport[] = [
     { kind: 'http', url, timeoutSeconds: 2 },
     {
@@ -79,35 +79,45 @@ async function smoke(): Promise<void> {
       command: `${shellQuote(process.execPath)} ${shellQuote(join(HERE, 'emit.ts'))}`,
     },
   ];
+  return { dir, listener, socketPath, transports, t0: now() };
+}
 
+async function endRun(run: Run): Promise<void> {
+  await run.listener.stop();
+  rmSync(run.socketPath, { force: true });
+}
+
+async function smoke(): Promise<void> {
+  const run = await startRun();
   await Promise.all(
-    transports.map(async (transport) => {
+    run.transports.map(async (transport) => {
       const label = transport.kind;
-      const settingsPath = join(runDir, `hooks-${label}.json`);
+      const settingsPath = join(run.dir, `hooks-${label}.json`);
       writeFileSync(settingsPath, JSON.stringify(buildHookSettings(transport), null, 2));
       const sessionId = randomUUID();
       const session = new PtySession({
         label,
         cwd: workspaceFor(`smoke-${label}`),
         args: ['--settings', settingsPath, '--session-id', sessionId, '--model', MODEL],
-        env: sessionEnv(socketPath),
+        env: sessionEnv(run.socketPath),
       });
       const mine = (name: string) => (e: ReceivedEvent) =>
         e.payload.session_id === sessionId && e.payload.hook_event_name === name;
-
       try {
-        await startSession(session);
+        await waitReady(session, (m) => {
+          console.log(`[${label}] ${m}`);
+        });
         const typedAt = now();
         await session.type('Reply with just the word hi.');
-        const submit = await listener.waitFor(mine('UserPromptSubmit'), 10_000, typedAt);
-        const stop = await listener.waitFor(mine('Stop'), 90_000, typedAt);
+        const submit = await run.listener.waitFor(mine('UserPromptSubmit'), 10_000, typedAt);
+        const stop = await run.listener.waitFor(mine('Stop'), 90_000, typedAt);
         console.log(
           `[${label}] prompt→UserPromptSubmit ${(submit.at - typedAt).toFixed(0)} ms; turn took ${(stop.at - submit.at).toFixed(0)} ms`,
         );
         const exitTypedAt = now();
         await session.type('/exit');
         const exitedAt = await session.waitForExit(15_000);
-        const end = await listener
+        const end = await run.listener
           .waitFor(mine('SessionEnd'), 3_000, exitTypedAt)
           .catch(() => undefined);
         console.log(
@@ -122,27 +132,213 @@ async function smoke(): Promise<void> {
       }
     }),
   );
-
-  await listener.stop();
-  rmSync(socketPath, { force: true });
+  await endRun(run);
   console.log('\ntimeline (ms since start):');
-  for (const e of listener.events) {
-    const detail =
-      e.payload.tool_name ??
-      e.payload.notification_type ??
-      e.payload.reason ??
-      e.payload.source ??
-      '';
+  for (const e of run.listener.events) {
+    const p = e.payload;
+    const detail = p.tool_name ?? p.notification_type ?? p.reason ?? p.source ?? '';
     console.log(
-      `${(e.at - t0).toFixed(0).padStart(7)}  ${e.transport.padEnd(7)}  ${e.payload.hook_event_name} ${detail}`,
+      `${(e.at - run.t0).toFixed(0).padStart(7)}  ${e.transport.padEnd(7)}  ${p.hook_event_name} ${detail}`,
     );
   }
 }
 
-const command = process.argv[2] ?? 'smoke';
+/**
+ * P4: a throwaway project whose own `.claude/settings.json` has hooks that append to a marker file, run with
+ * Canopy's hooks passed by `--settings`. Both sets must fire.
+ */
+async function merge(): Promise<void> {
+  const run = await startRun();
+  const commandTransport = run.transports.find((t) => t.kind === 'command');
+  if (commandTransport === undefined) throw new Error('no command transport');
+  const settingsPath = join(run.dir, 'hooks.json');
+  writeFileSync(settingsPath, JSON.stringify(buildHookSettings(commandTransport), null, 2));
+
+  const project = workspaceFor('merge');
+  const marker = join(project, 'project-hook-fired.log');
+  rmSync(marker, { force: true });
+  const projectHook = (name: string) => ({
+    hooks: [{ type: 'command', command: `echo ${name} >> ${shellQuote(marker)}` }],
+  });
+  mkdirSync(join(project, '.claude'), { recursive: true });
+  writeFileSync(
+    join(project, '.claude', 'settings.json'),
+    JSON.stringify(
+      {
+        hooks: { UserPromptSubmit: [projectHook('UserPromptSubmit')], Stop: [projectHook('Stop')] },
+      },
+      null,
+      2,
+    ),
+  );
+
+  const sessionId = randomUUID();
+  const session = new PtySession({
+    label: 'merge',
+    cwd: project,
+    args: ['--settings', settingsPath, '--session-id', sessionId, '--model', MODEL],
+    env: sessionEnv(run.socketPath),
+  });
+  const mine = (name: string) => (e: ReceivedEvent) =>
+    e.payload.session_id === sessionId && e.payload.hook_event_name === name;
+  try {
+    await waitReady(session, (m) => {
+      console.log(`[merge] ${m}`);
+    });
+    const typedAt = now();
+    await session.type('Reply with just the word ok.');
+    const canopySubmit = await run.listener.waitFor(mine('UserPromptSubmit'), 10_000, typedAt);
+    const canopyStop = await run.listener.waitFor(mine('Stop'), 90_000, typedAt);
+    await delay(1000);
+    const projectFired = existsSync(marker)
+      ? readFileSync(marker, 'utf8')
+          .split('\n')
+          .filter((l) => l !== '')
+      : [];
+    const lines = [
+      "# P4 — `--settings` hooks and a project's own hooks",
+      '',
+      `- Canopy's hooks (--settings): UserPromptSubmit ${canopySubmit.payload.hook_event_name === 'UserPromptSubmit' ? 'fired' : 'missing'}, Stop ${canopyStop.payload.hook_event_name === 'Stop' ? 'fired' : 'missing'}`,
+      `- The project's own hooks (.claude/settings.json): ${projectFired.length > 0 ? projectFired.join(', ') : 'none fired'}`,
+      `- Verdict: ${projectFired.includes('UserPromptSubmit') && projectFired.includes('Stop') ? 'PASS — both sets fire; --settings adds hooks' : 'FAIL — the project hooks did not both fire'}`,
+      '',
+    ];
+    writeFileSync(join(run.dir, 'merge.md'), lines.join('\n'));
+    console.log(lines.join('\n'));
+    await session.type('/exit');
+    await session.waitForExit(15_000);
+  } catch (error) {
+    console.error(
+      `[merge] FAILED: ${error instanceof Error ? error.message : String(error)}\n${session.screen()}`,
+    );
+    process.exitCode = 1;
+    session.kill();
+  }
+  await endRun(run);
+}
+
+function readJsonl<T>(path: string): T[] {
+  return readFileSync(path, 'utf8')
+    .split('\n')
+    .filter((line) => line.trim() !== '')
+    .map((line) => JSON.parse(line) as T);
+}
+
+function report(dir: string): void {
+  const events = readJsonl<ReceivedEvent>(join(dir, 'events.jsonl'));
+  const truths = readJsonl<Truth>(join(dir, 'truths.jsonl'));
+  const registryPath = join(dir, 'registry.jsonl');
+  const registry = existsSync(registryPath) ? readJsonl<RegistryRecord>(registryPath) : [];
+  const statuses = [...new Set(registry.map((r) => r.status))].sort();
+  const results = evaluate(
+    events,
+    truths,
+    registry.length > 0 ? ['command', 'http', 'registry', 'command+registry'] : ['command', 'http'],
+    registry,
+  );
+  const coverage = (['command', 'http'] as const).map(
+    (transport) =>
+      `- ${transport}: ${Object.entries(exitHookCoverage(events, truths, transport))
+        .map(([method, c]) => `${method} ${String(c.hooked)}/${String(c.n)}`)
+        .join(', ')}`,
+  );
+  const sessions = new Set(truths.map((t) => t.sessionId)).size;
+  const verdict = [
+    `# E1 verdict — ${String(truths.length)} transitions, ${String(sessions)} sessions`,
+    '',
+    renderVerdict(results),
+    '',
+    'Exits signalled by a hook (SessionEnd), by exit method — C4 counts the PTY exit, which Canopy sees directly:',
+    ...coverage,
+    '',
+    `Registry \`status\` values seen: ${statuses.length > 0 ? statuses.join(', ') : 'none'} (C4 exits count the PTY exit for the registry too).`,
+    '',
+  ].join('\n');
+  writeFileSync(join(dir, 'verdict.md'), verdict);
+  console.log(`\n${verdict}`);
+}
+
+async function scenarios(rounds: number, sessions: number): Promise<void> {
+  const run = await startRun();
+  const settingsPath = join(run.dir, 'hooks.json');
+  writeFileSync(settingsPath, JSON.stringify(buildHookSettings(run.transports), null, 2));
+  const truthsPath = join(run.dir, 'truths.jsonl');
+  writeFileSync(truthsPath, '');
+  const registryPath = join(run.dir, 'registry.jsonl');
+  writeFileSync(registryPath, '');
+  const env = sessionEnv(run.socketPath);
+  const failures: string[] = [];
+
+  await Promise.all(
+    Array.from({ length: sessions }, async (_, index) => {
+      const label = `s${String(index + 1)}`;
+      for (let round = 1; round <= rounds; round++) {
+        try {
+          await runRound({
+            label,
+            round,
+            cwd: workspaceFor(label),
+            settingsPath,
+            model: MODEL,
+            env,
+            exitMethod: EXIT_METHODS[(index + round) % EXIT_METHODS.length] ?? 'slash-exit',
+            record: (truth) => {
+              appendFileSync(truthsPath, `${JSON.stringify(truth)}\n`);
+            },
+            recordRegistry: (record) => {
+              appendFileSync(registryPath, `${JSON.stringify(record)}\n`);
+            },
+            log: (message) => {
+              console.log(`[${label}] ${message}`);
+            },
+          });
+        } catch (error) {
+          const message = `${label}#${String(round)}: ${error instanceof Error ? error.message : String(error)}`;
+          failures.push(message);
+          console.error(`[${label}] round ${String(round)} FAILED\n${message}`);
+        }
+      }
+    }),
+  );
+
+  await endRun(run);
+  if (failures.length > 0) {
+    writeFileSync(join(run.dir, 'failures.txt'), failures.join('\n\n'));
+    console.error(`\n${String(failures.length)} round(s) failed; see failures.txt`);
+    process.exitCode = 1;
+  }
+  report(run.dir);
+}
+
+const { positionals, values } = parseArgs({
+  allowPositionals: true,
+  options: {
+    rounds: { type: 'string', default: '1' },
+    sessions: { type: 'string', default: '1' },
+  },
+});
+const command = positionals[0] ?? 'smoke';
 if (command === 'smoke') {
   await smoke();
+} else if (command === 'run') {
+  await scenarios(Number(values.rounds), Number(values.sessions));
+} else if (command === 'watch') {
+  const run = await startRun();
+  const commandTransport = run.transports.find((t) => t.kind === 'command');
+  if (commandTransport === undefined) throw new Error('no command transport');
+  const settingsPath = join(run.dir, 'hooks.json');
+  writeFileSync(settingsPath, JSON.stringify(buildHookSettings(commandTransport), null, 2));
+  watch(run.listener, settingsPath, run.socketPath);
+  process.on('SIGINT', () => {
+    void endRun(run).then(() => process.exit(0));
+  });
+} else if (command === 'merge') {
+  await merge();
+} else if (command === 'analyze' && positionals[1] !== undefined) {
+  report(positionals[1]);
 } else {
-  console.error(`unknown command: ${command} (try: smoke)`);
+  console.error(
+    'usage: pnpm e1 smoke | run [--rounds N] [--sessions M] | merge | analyze <run dir> | watch',
+  );
   process.exitCode = 2;
 }

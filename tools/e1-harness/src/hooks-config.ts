@@ -51,11 +51,16 @@ function handlerFor(transport: Transport): Handler {
     : { type: 'command', command: transport.command, async: true };
 }
 
-export function buildHookSettings(transport: Transport): HookSettings {
-  const handler = handlerFor(transport);
+/**
+ * Settings that send every observed event over each given transport. With both transports in one file, every event
+ * arrives twice — once per transport — so the two can be compared on the same events.
+ */
+export function buildHookSettings(transports: Transport | readonly Transport[]): HookSettings {
+  const list: readonly Transport[] = Array.isArray(transports) ? transports : [transports];
+  const handlers = list.map(handlerFor);
   const hooks: Record<string, MatcherGroup[]> = {};
-  for (const event of MATCHER_EVENTS) hooks[event] = [{ matcher: '*', hooks: [handler] }];
-  for (const event of PLAIN_EVENTS) hooks[event] = [{ hooks: [handler] }];
+  for (const event of MATCHER_EVENTS) hooks[event] = [{ matcher: '*', hooks: [...handlers] }];
+  for (const event of PLAIN_EVENTS) hooks[event] = [{ hooks: [...handlers] }];
   return { hooks };
 }
 

@@ -1,40 +1,61 @@
-# 0003 — Inject status hooks per session, never globally
+# 0003 — Session state from hooks injected per session, plus the session registry
 
-- **Status:** Proposed — becomes Accepted or is revised when experiment E1 (sprint 0.2) has a verdict
+- **Status:** Accepted (2026-12-04, after experiment E1)
 - **Date:** 2026-12-04
-- **Sprint / PR:** 0.1 foundation; brief accepted defaults
+- **Sprint / PR:** proposed in 0.1; decided in [0.2](../sprints/phase-0/sprint-0.2-status-spike.md) from E1's
+  results, with the maintainer
 
 ## Context
 
 Canopy shows each session's state (working, needs you, finished, idle, exited). Claude Code reports state through
-hooks (`UserPromptSubmit`, `PreToolUse`, `Notification` with `permission_prompt` / `idle_prompt`, `Stop`,
-`SessionEnd`, …), configured in settings files. The usual way to add hooks is to edit `~/.claude/settings.json`,
-which would change every Claude Code session on the machine, including ones Canopy doesn't run, and risks breaking
-the user's own configuration. Known gaps: a question asked through `AskUserQuestion` reportedly fires no hook.
+hooks configured in settings files. Adding hooks to `~/.claude/settings.json` would change every session on the
+machine and risk the user's own configuration.
+
+Experiment E1 (sprint 0.2) ran 21 real sessions and 271 scripted transitions against screen ground truth, with the
+criteria registered in the design brief before the run:
+
+- Hooks passed with `--settings` **add to** a project's own hooks; both fire (P4).
+- Permission prompts: `PermissionRequest` fires at once (median ~50 ms after the dialog draws). The
+  `Notification`/`permission_prompt` hook comes ~6 s later, too late for the 2 s criterion.
+- Questions: `PreToolUse` for `AskUserQuestion` (and a `PermissionRequest`) — 21/21 within 61 ms.
+- Working / turn ended: `UserPromptSubmit` / `Stop` — 147/147 within 268 ms.
+- **Interrupts (Esc) fire no hook at all** — 0/20; a hooks-only light stays on *working*.
+- `SessionEnd` arrives for `/exit` and double Ctrl-C, never for a killed process.
+- Claude Code's **session registry** (`~/.claude/sessions/<pid>.json`, field `status`: `busy`, `idle`, `waiting`,
+  then the file disappears) passed every criterion on its own, 0.1–0.3 s behind the hooks, and caught all 20
+  interrupts within 0.2 s. It is undocumented.
 
 ## Decision
 
-Canopy launches each session as `claude --settings <canopy-hooks.json>` with a `CANOPY_SESSION_ID` in its
-environment. The hooks in that file report events to Canopy over a local channel (Unix socket or localhost HTTP —
-decided in E1). **Canopy never writes to the user's Claude Code settings.** The session registry Claude Code keeps
-in `~/.claude/sessions/` is a read-only fallback and treated as unstable. Process exit (from the PTY Canopy owns) is
-the authoritative signal for *exited*.
+Canopy derives each session's state from three signals:
 
-## Evidence that decides it (pre-registered in the brief, E1)
+1. **Hooks, injected per session.** Canopy launches `claude --settings <canopy-hooks.json> --session-id <uuid>`;
+   it chooses the session id, so every hook payload's `session_id` maps straight to a Canopy session. The hooks
+   only observe: they never return a decision. Transport: [ADR 0006](0006-hook-transport.md). Hooks drive the light.
+   **Canopy never writes the user's Claude Code settings.**
+2. **The session registry, read-only, for one thing:** when it says `idle` while the hooks still say *working*, the
+   turn has ended (an interrupt). Canopy reads only `<pid>.json` and its `status` field — never the `.key` files
+   beside it.
+3. **Process exit**, from the PTY Canopy owns, is authoritative for *exited*.
 
-Permission prompts and `AskUserQuestion` questions show *needs you* within 2 s every time; working and finished are
-right in ≥ 95% of transitions within 2 s; no stuck lights; hooks passed with `--settings` **add to** the user's own
-hooks rather than replace them. A failed criterion triggers diagnosis (registry, then terminal-output heuristics) and
-a discussion before this ADR changes.
+The mapping from signals to states lives in the Claude Code adapter ([ADR 0004](0004-agent-adapter-boundary.md)).
+Its reference implementation and the measurements are in `tools/e1-harness/`; re-scoring the E1 run with this exact
+rule passes every criterion.
 
 ## Alternatives considered
 
 - **Install hooks into `~/.claude/settings.json`** — affects sessions Canopy doesn't own; must merge and undo cleanly.
-- **Parse terminal output** — no setup, but brittle across Claude Code versions.
-- **Session registry only** — free, but undocumented and too coarse (no *needs you*).
+- **Hooks only** — fails the no-stuck-lights criterion on every interrupt.
+- **Registry only** — passes everything alone, but an undocumented file is the only source; one Claude Code update
+  could break every light silently.
+- **Screen reading** (the `esc to interrupt` footer) — Canopy owns the terminal, so it's possible, but it depends on
+  on-screen text that changes between versions.
 
 ## Consequences
 
-Sessions started outside Canopy show no status (consistent with brief decision 2). Canopy depends on the `--settings`
-flag and hook semantics; a Claude Code upgrade that changes them is caught by the E1 test harness, kept as a
-regression test.
+- The `--settings` and `--session-id` flags and the hook semantics are dependencies. If the registry changes, only
+  interrupt detection degrades. The E1 harness (`pnpm e1 run`, `pnpm e1 merge`) is the regression check to run
+  after Claude Code upgrades.
+- Sessions started outside Canopy show no state (brief decision 2).
+- Hooks only take effect after the folder-trust prompt is accepted. That prompt defaults to "No, exit", so Canopy
+  must never answer it blindly (Phase 1).

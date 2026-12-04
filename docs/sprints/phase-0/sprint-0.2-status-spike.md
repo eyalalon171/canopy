@@ -44,18 +44,18 @@ with the maintainer — not automatic abandonment.
   `--settings <generated hooks file>`, `--session-id <uuid chosen by the harness>` (so the id is known before the
   first hook fires) and `--model` set to Haiku; every hook event reaches one local listener and is logged as JSONL
   with a timestamp, the session id and the event.
-- [ ] **P2** Scenarios that drive each transition ~20 times across 3 sessions: prompt → working; a tool call needing
+- [x] **P2** Scenarios that drive each transition ~20 times across 3 sessions: prompt → working; a tool call needing
   permission → needs you; an `AskUserQuestion` → needs you; turn ends → finished; no input → idle; `/exit` and a
   killed process → exited. Ground truth is recorded by the harness (when it sent the input, when the screen changed).
-- [ ] **P3** A verdict table in the Log: each criterion with its measured rate and latency (median and worst).
-- [ ] **P3a** Also measured, not pass/fail: how fast "needs you" clears after the prompt or question is answered
+- [x] **P3** A verdict table in the Log: each criterion with its measured rate and latency (median and worst).
+- [x] **P3a** Also measured, not pass/fail: how fast "needs you" clears after the prompt or question is answered
   (median and worst), so Phase 1 knows whether a light can get stuck on red.
-- [ ] **P4** The `--settings` merge test runs against a throwaway config (a temp project with its own
+- [x] **P4** The `--settings` merge test runs against a throwaway config (a temp project with its own
   `.claude/settings.json` hook) — **never the user's real `~/.claude/settings.json`** — and shows whether both hooks
   fire.
-- [ ] **P5** Hook transport decided (Unix socket vs localhost HTTP) from what the harness used, recorded as ADR 0006.
-- [ ] **P6** ADR 0003 → Accepted, or revised to the signal mix the verdict supports (with the maintainer).
-- [ ] **P7** The harness stays as a local regression check (`pnpm e1`), documented in its README; excluded from CI
+- [x] **P5** Hook transport decided (Unix socket vs localhost HTTP) from what the harness used, recorded as ADR 0006.
+- [x] **P6** ADR 0003 → Accepted, or revised to the signal mix the verdict supports (with the maintainer).
+- [x] **P7** The harness stays as a local regression check (`pnpm e1`), documented in its README; excluded from CI
   (it needs a signed-in `claude` and uses tokens).
 
 ## Testing
@@ -65,7 +65,8 @@ with the maintainer — not automatic abandonment.
 - [x] Unit tests for the harness's event parsing and the state mapping (no `claude` needed)
 
 ### Manual verification
-- [ ] The maintainer watches one live run: the harness's state per session matches what the terminals show.
+- [ ] The maintainer runs `pnpm e1 watch`, drives a real session with the printed command (prompt, approve a tool,
+  answer a question, Esc mid-turn, `/exit`), and the light matches what the terminal shows at each step.
 
 ## Log
 
@@ -99,6 +100,49 @@ with the maintainer — not automatic abandonment.
   - node-pty's macOS prebuild ships `spawn-helper` without the execute bit (spawn fails with "posix_spawnp
     failed"); the harness restores it before the first spawn. Canopy's Phase 1 packaging must do the same.
   - The input box draws `❯` followed by a non-breaking space; screen checks must allow for it.
+- 2026-12-04 — screens read for ground truth (Claude Code 2.1.336): footer `esc to interrupt` while working,
+  `? for shortcuts` when ready; `Do you want to proceed?` for a permission prompt; `Enter to select · ↑/↓ to
+  navigate` for a question. Two trial rounds, then the registry was added as a third source (below).
+- 2026-12-04 — **P2/P3 full run**: 3 sessions × 7 rounds, each round a fresh session (plain turn, permission,
+  question, interrupt, exit by `/exit`, double Ctrl-C or SIGKILL in rotation); every event delivered over both
+  transports at once; the registry sampled every 200 ms. 271 transitions; 20 of 21 rounds completed.
+
+  | Criterion | command hooks | http hooks | registry |
+  |---|---|---|---|
+  | C1 permission → needs you (100% ≤ 2 s) | **PASS** 21/21, median 50 ms, worst 111 ms | **PASS** 21/21, −12 ms (beats the screen) | PASS 21/21, worst 196 ms |
+  | C2 question → needs you (100% ≤ 2 s) | **PASS** 21/21, worst 61 ms | **PASS** 21/21, −29 ms | PASS 21/21, worst 201 ms |
+  | C3 working / finished (≥ 95% ≤ 2 s) | **PASS** 147/147, worst 268 ms | **PASS** 147/147, worst 205 ms | PASS 147/147, worst 396 ms |
+  | C4 no stuck lights (100%) | **FAIL**: interrupts 0/20 (exits 20/20 via PTY) | **FAIL**: interrupts 0/20 | PASS: interrupts 20/20, worst 190 ms |
+  | P3a needs-you clears after answering | worst 211 ms | worst 89 ms | worst 185 ms |
+
+  - **C4 fails for hooks: Esc fires no hook at all** — nothing arrives from the Esc until the session ends, so a
+    hooks-only light stays on *working*. Pre-registered diagnosis: the **session registry** (`status`: `busy`,
+    `idle`, `waiting`, `missing`) goes `idle` 0.1–0.2 s after every Esc and passes every criterion on its own,
+    ~0.1–0.3 s behind the hooks (partly the 200 ms polling). To be discussed with the maintainer (P6).
+  - **Exits:** `SessionEnd` arrives for `/exit` (7/7) and double Ctrl-C (7/7) but never for SIGKILL (0/6); the PTY
+    exit, which Canopy sees directly, covers all 20.
+  - `AskUserQuestion` also fires `PermissionRequest`, so it reads as *needs you* through either event.
+  - The failed round was ground truth, not a signal: **Esc before any output puts the prompt back in the input box
+    and shows no "Interrupted" line**, so the harness's screen check timed out. The hooks were silent there too; the
+    registry went `idle` ~0.1 s after the Esc. Interrupt ground truth is now "the working indicator went away".
+- 2026-12-04 — **P4 PASS** (`pnpm e1 merge`): in a throwaway project whose own `.claude/settings.json` has
+  `UserPromptSubmit` and `Stop` hooks, run with Canopy's hooks via `--settings`, both sets fired. `--settings` adds
+  hooks; it doesn't replace them.
+- 2026-12-04 — **Discussed the C4 failure with the maintainer** (the pre-registered step). Decisions:
+  - **Signals: hooks + registry + process exit.** Hooks drive the light; the registry only ends a turn the hooks
+    still show as working (an interrupt); the PTY's process exit is authoritative for *exited*. Re-scoring the full
+    run with exactly this rule (`command+registry`) passes every criterion: C1 21/21 (worst 111 ms), C2 21/21
+    (61 ms), C3 147/147 (268 ms), C4 40/40 (interrupts worst 190 ms).
+  - **Transport: async command hooks to a Unix socket** — never block Claude, deliver every event incl.
+    `SessionStart`; ~50–60 ms slower than http hooks, well inside the criteria.
+- 2026-12-04 — P5: [ADR 0006](../../adr/0006-hook-transport.md). P6: [ADR 0003](../../adr/0003-per-session-hook-injection.md)
+  rewritten and **Accepted** — `--session-id` replaces a separate Canopy session id; the socket path still travels in
+  an environment variable. P7: harness README documents `pnpm e1 run | merge | analyze` and its use as a regression
+  check after Claude Code upgrades; excluded from CI.
+- 2026-12-04 — Manual check reshaped (amend): the scenario sessions run headless, so there is nothing to watch.
+  `pnpm e1 watch` instead prints the light live, by the ADR 0003 rule, for a session the maintainer drives
+  themselves. Dry run by Claude: idle → working → needs you (permission) → working → finished → working → finished
+  after Esc (via the registry) → exited.
 
 ## Close
 

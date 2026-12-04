@@ -36,3 +36,13 @@ describe('shellQuote', () => {
     expect(shellQuote("/a b/it's")).toBe(`'/a b/it'\\''s'`);
   });
 });
+
+describe('buildHookSettings with both transports', () => {
+  it('puts one handler per transport in each group', () => {
+    const settings = buildHookSettings([
+      { kind: 'http', url: 'http://127.0.0.1:1/hook', timeoutSeconds: 2 },
+      { kind: 'command', command: 'node emit.ts' },
+    ]);
+    expect(settings.hooks['Stop']?.[0]?.hooks.map((h) => h.type)).toEqual(['http', 'command']);
+  });
+});
