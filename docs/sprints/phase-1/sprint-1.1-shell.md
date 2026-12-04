@@ -2,12 +2,12 @@
 sprint: "1.1"
 phase: 1
 title: Electron shell and one Claude session
-status: planned              # planned (by /sprint-plan) · in-progress · closed
+status: in-progress          # planned (by /sprint-plan) · in-progress · closed
 planned: 2026-12-04
-opened:
+opened: 2026-12-04
 closed:
 branch: sprint-1.1-shell
-base:
+base: main
 depends_on: ["0.2"]
 touches:
   - package.json
@@ -87,6 +87,9 @@ issues: []
 - 2026-12-04 — planned; seed: Phase 1 planning. Maintainer chose five sprints (1.1 shell + one session → 1.2 adapter,
   list and lights → 1.3 notifications, Dock badge, mute → 1.4 worktree on a second session → 1.5 reopen with
   `--resume`), React, electron-vite, and leaving permission mode to the user's settings (T1-4).
+- 2026-12-04 — opened (planned 2026-12-04). Environment: macOS 27 arm64, Xcode tools present, `claude` 2.1.336,
+  local Node 25 (`.nvmrc` and CI: 24; `engines` allows both). Latest at opening: Electron 45.6, electron-vite 6.0
+  (Vite 8), React 19.3, node-pty 1.1, @xterm/xterm 6.0.
 
 ## Close
 
