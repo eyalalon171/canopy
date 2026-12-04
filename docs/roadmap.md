@@ -25,7 +25,11 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 |---|---|---|---|
 | 1 | [0.1 foundation](sprints/phase-0/sprint-0.1-foundation.md) | 🟢 | Repo files, commands, roadmap, ADRs 0001–0005, toolchain, CI |
 | 2 | [0.2 status-spike](sprints/phase-0/sprint-0.2-status-spike.md) | 🟢 | E1: can hooks injected per session report every state within 2 s? Criteria in the brief; depends on 0.1 |
-| 3 | Phase 1 sprints | ⚪ | Next: plan with `/sprint-plan`, seeded by ADRs 0003, 0006 and T1-1 to T1-4 |
+| 3 | [1.1 shell](sprints/phase-1/sprint-1.1-shell.md) | ⚪ | Electron + React + electron-vite; one Claude session in a terminal with hooks injected; T1-1, T1-2, T1-4 |
+| 4 | 1.2 lights | ⚪ | Claude adapter (ADR 0004) with the ADR 0003 rule; session list grouped by repo with lights; scrollback across switches; repos saved; T1-3. Not yet planned |
+| 5 | 1.3 notify | ⚪ | macOS notifications for "needs you", Dock badge, per-session mute, Focus. Not yet planned |
+| 6 | 1.4 worktree-start | ⚪ | A second session on a repo offers a worktree (brief D4). Not yet planned |
+| 7 | 1.5 resume | ⚪ | Reopen sessions with `--resume` after a restart (brief D14). Not yet planned |
 
 ## Phases
 
@@ -43,17 +47,22 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 
 ### 1 — Radar
 
-Sprints are split from the phase focus at Phase 1 planning (`/sprint-plan`), seeded by ADRs 0003 and 0006 and the
-tasks below.
+| Sprint | Status | Focus |
+|---|---|---|
+| [1.1 shell](sprints/phase-1/sprint-1.1-shell.md) | ⚪ | Electron shell, add a repo, one Claude session in xterm.js with hooks over the socket; ADR 0007 (React, electron-vite, security baseline) |
+| 1.2 lights | ⚪ | Claude adapter and the ADR 0003 rule; several sessions, list grouped by repo, lights; repos saved |
+| 1.3 notify | ⚪ | Notifications, Dock badge, mute |
+| 1.4 worktree-start | ⚪ | Offer a worktree for a second session on a repo |
+| 1.5 resume | ⚪ | Reopen with `--resume` after restart |
 
 **Tasks**
 
 | Id | Task | Status | Source | Next step | Due |
 |---|---|---|---|---|---|
-| T1-1 | Answer Claude Code's folder-trust prompt safely: it defaults to "No, exit"; Canopy must never confirm it blindly (ask the user, or select "Yes" and verify before confirming) | ⚪ | sprint 0.2 Log | Design with the session-start flow | |
-| T1-2 | Packaging: restore node-pty's `spawn-helper` execute bit (macOS prebuilds ship without it; spawns fail with "posix_spawnp failed") | ⚪ | sprint 0.2 Log | Fold into the Electron build or a postinstall check | |
-| T1-3 | Interrupt handling in the Claude adapter: Esc fires no hook; Esc before any output restores the prompt with no "Interrupted" line — the registry rule covers both | ⚪ | sprint 0.2 Log, ADR 0003 | Port `combinedTimeline` from the harness into the adapter, with its tests | |
-| T1-4 | Permission mode: sessions may start in auto mode (fewer prompts); decide whether Canopy passes `--permission-mode`, shows the mode, or leaves it to the user's settings | ⚪ | sprint 0.2 Log | Decide at Phase 1 planning | |
+| T1-1 | Answer Claude Code's folder-trust prompt safely: it defaults to "No, exit"; Canopy must never confirm it blindly (ask the user, or select "Yes" and verify before confirming) | → sprint 1.1 (planned) | sprint 0.2 Log | Canopy sends no keys; the user answers in the terminal | |
+| T1-2 | Packaging: restore node-pty's `spawn-helper` execute bit (macOS prebuilds ship without it; spawns fail with "posix_spawnp failed") | → sprint 1.1 (planned) | sprint 0.2 Log | Fold into the Electron build or a postinstall check | |
+| T1-3 | Interrupt handling in the Claude adapter: Esc fires no hook; Esc before any output restores the prompt with no "Interrupted" line — the registry rule covers both | → sprint 1.2 | sprint 0.2 Log, ADR 0003 | Port `combinedTimeline` from the harness into the adapter, with its tests | |
+| T1-4 | Permission mode: sessions may start in auto mode (fewer prompts); decide whether Canopy passes `--permission-mode`, shows the mode, or leaves it to the user's settings | → sprint 1.1 (planned) | sprint 0.2 Log | Decided 2026-12-04: leave it to the user's settings; no `--permission-mode` passed | |
 
 ### 2 — Workspace
 
@@ -94,6 +103,10 @@ a sprint here.
 | Extracting the workflow commands into a shared plugin | The first time a command fix has to be applied by hand in two repos |
 
 ## Changelog
+
+### 2026-12-04 — Phase 1 planned
+- split: Phase 1 into sprints 1.1 shell, 1.2 lights, 1.3 notify, 1.4 worktree-start, 1.5 resume; 1.1 planned in full
+- decided: React + electron-vite (ADR 0007 in 1.1); permission mode left to the user's settings (T1-4)
 
 ### 2026-12-04 — sprint 0.2 close
 - add: Phase 1 tasks T1-1 to T1-4 from E1's findings (trust prompt, node-pty packaging, interrupts, permission mode)
