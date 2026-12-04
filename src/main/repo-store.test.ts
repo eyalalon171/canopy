@@ -39,15 +39,15 @@ describe('RepoStore', () => {
   it('keeps repos across a restart, in the order they were added, privately', async () => {
     const store = new RepoStore(file);
     await store.load();
-    await store.add({ path: lib, name: 'lib' });
-    await store.add({ path: app, name: 'app' });
-    await store.add({ path: lib, name: 'lib' });
+    expect(await store.add({ path: lib, name: 'lib' })).toBe(true);
+    expect(await store.add({ path: app, name: 'app' })).toBe(true);
+    expect(await store.add({ path: lib, name: 'lib' })).toBe(false);
     expect(statSync(file).mode & 0o777).toBe(0o600);
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({
-      version: 1,
+      version: 2,
       repos: [
-        { path: lib, name: 'lib' },
-        { path: app, name: 'app' },
+        { path: lib, name: 'lib', worktrees: 'ask' },
+        { path: app, name: 'app', worktrees: 'ask' },
       ],
     });
 
@@ -72,7 +72,7 @@ describe('RepoStore', () => {
     await store.add({ path: app, name: 'app' });
     rmSync(app, { recursive: true });
     expect((await new RepoStore(file).load()).repos).toEqual([
-      { path: app, name: 'app', missing: true },
+      { path: app, name: 'app', worktrees: 'ask', missing: true },
     ]);
   });
 
@@ -93,10 +93,107 @@ describe('RepoStore', () => {
     expect((await new RepoStore(file).load()).warning).toMatch(/set aside/);
   });
 
+  it('treats a version-2 repo without a valid worktree choice as corrupt', async () => {
+    mkdirSync(join(dir, 'data'));
+    writeFileSync(
+      file,
+      JSON.stringify({ version: 2, repos: [{ path: app, name: 'app', worktrees: 'sometimes' }] }),
+    );
+    expect((await new RepoStore(file).load()).warning).toMatch(/set aside/);
+  });
+
+  it('reads a version-1 file as "ask", and writes version 2 on the next save', async () => {
+    mkdirSync(join(dir, 'data'));
+    const v1 = JSON.stringify({ version: 1, repos: [{ path: app, name: 'app' }] });
+    writeFileSync(file, v1);
+    const store = new RepoStore(file);
+    expect((await store.load()).repos).toEqual([{ path: app, name: 'app', worktrees: 'ask' }]);
+    // Loading alone changes nothing on disk.
+    expect(readFileSync(file, 'utf8')).toBe(v1);
+    await store.add({ path: lib, name: 'lib' });
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({
+      version: 2,
+      repos: [
+        { path: app, name: 'app', worktrees: 'ask' },
+        { path: lib, name: 'lib', worktrees: 'ask' },
+      ],
+    });
+  });
+
+  it("keeps each repo's worktree choice across a restart", async () => {
+    const store = new RepoStore(file);
+    await store.load();
+    await store.add({ path: app, name: 'app' });
+    await store.add({ path: lib, name: 'lib' });
+    expect(await store.setWorktrees(app, 'always')).toBe(true);
+    expect(await store.setWorktrees(lib, 'never')).toBe(true);
+    expect(await store.setWorktrees(join(dir, 'unknown'), 'never')).toBe(false);
+    const again = new RepoStore(file);
+    await again.load();
+    expect((await again.list()).map((r) => [r.name, r.worktrees])).toEqual([
+      ['app', 'always'],
+      ['lib', 'never'],
+    ]);
+    expect(await again.get(lib)).toEqual({ path: lib, name: 'lib', worktrees: 'never' });
+  });
+
+  it('folds a saved worktree into its repo on load, keeping its place and choice', async () => {
+    const wtA = join(dir, 'app-fix');
+    const wtB = join(dir, 'app-docs');
+    const other = join(dir, 'other-wt');
+    for (const folder of [wtA, wtB, other]) mkdirSync(folder);
+    mkdirSync(join(dir, 'data'));
+    writeFileSync(
+      file,
+      JSON.stringify({
+        version: 2,
+        repos: [
+          { path: wtA, name: 'app-fix', worktrees: 'always' },
+          { path: lib, name: 'lib', worktrees: 'ask' },
+          // A second worktree of the same repo, and one whose repo is listed already: both go.
+          { path: wtB, name: 'app-docs', worktrees: 'never' },
+          { path: other, name: 'other-wt', worktrees: 'ask' },
+        ],
+      }),
+    );
+    const worktreeOf: Record<string, { path: string; name: string }> = {
+      [wtA]: { path: app, name: 'app' },
+      [wtB]: { path: app, name: 'app' },
+      [other]: { path: lib, name: 'lib' },
+    };
+    const store = new RepoStore(file, (path) => Promise.resolve(worktreeOf[path]));
+    expect((await store.load()).repos).toEqual([
+      { path: app, name: 'app', worktrees: 'always' },
+      { path: lib, name: 'lib', worktrees: 'ask' },
+    ]);
+    // Saved at once, and the worktree folders are untouched.
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({
+      version: 2,
+      repos: [{ path: app }, { path: lib }],
+    });
+    for (const folder of [wtA, wtB, other]) expect(statSync(folder).isDirectory()).toBe(true);
+  });
+
+  it('leaves a saved folder that is gone, without asking git about it', async () => {
+    const store = new RepoStore(file, () => Promise.reject(new Error('not asked')));
+    await store.load();
+    await store.add({ path: app, name: 'app' });
+    rmSync(app, { recursive: true });
+    const seen: string[] = [];
+    const again = new RepoStore(file, (path) => {
+      seen.push(path);
+      return Promise.resolve(undefined);
+    });
+    expect((await again.load()).repos).toEqual([
+      { path: app, name: 'app', worktrees: 'ask', missing: true },
+    ]);
+    expect(seen).toEqual([]);
+  });
+
   it('never overwrites a file from a newer Canopy', async () => {
     mkdirSync(join(dir, 'data'));
     // A newer shape that this version can't read must still be left alone, not set aside.
-    const future = JSON.stringify({ version: 2, repositories: { a: 1 } });
+    const future = JSON.stringify({ version: 3, repositories: { a: 1 } });
     writeFileSync(file, future);
     const store = new RepoStore(file);
     const loaded = await store.load();

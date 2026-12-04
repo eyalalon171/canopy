@@ -16,17 +16,28 @@ import {
 
 import {
   CHANNELS,
+  type CreateWorktreeResult,
   type PickRepoResult,
   type RepoList,
   type StartSessionRequest,
   type StartSessionResult,
+  type WorktreeOptions,
 } from '../shared/api';
 import { defaultAdapter } from './agents';
 import { findExecutable } from './find-executable';
 import { listenForHooks, type HookListener } from './hook-listener';
-import { RepoStore } from './repo-store';
-import { checkRepo } from './repos';
+import { currentBranch } from './git';
+import { isWorktreeChoice, RepoStore } from './repo-store';
+import {
+  addFromFolder,
+  checkWorktreeName,
+  createWorktreeFor,
+  isCreateWorktreeRequest,
+  sessionFolder,
+  worktreeOptions,
+} from './repos';
 import { Sessions } from './sessions';
+import { resolveRepo } from './worktrees';
 
 // Tests and development runs can keep their data apart from the user's (sprint 1.2, P10). Ignored when packaged.
 const dataDir = process.env['CANOPY_USER_DATA_DIR'];
@@ -41,6 +52,19 @@ function send(channel: string, ...args: unknown[]): void {
   if (window !== undefined && !window.isDestroyed()) window.webContents.send(channel, ...args);
 }
 
+/** Each running session's repo and folder, and the branch last read there. */
+const running = new Map<string, { repoPath: string; folder: string; branch: string | undefined }>();
+
+/** Re-reads a session's branch (Claude can switch branches during a turn) and tells the window if it changed. */
+async function refreshBranch(sessionId: string): Promise<void> {
+  const entry = running.get(sessionId);
+  if (entry === undefined) return;
+  const branch = await currentBranch(entry.folder);
+  if (running.get(sessionId) !== entry || branch === entry.branch) return;
+  entry.branch = branch;
+  send(CHANNELS.branch, { sessionId, branch });
+}
+
 const adapter = defaultAdapter();
 const sessions = new Sessions(
   adapter,
@@ -50,11 +74,13 @@ const sessions = new Sessions(
     },
     state: (sessionId, state) => {
       send(CHANNELS.state, { sessionId, state });
+      if (state === 'turn_ended') void refreshBranch(sessionId);
     },
     prompt: (sessionId, text) => {
       send(CHANNELS.prompt, { sessionId, text });
     },
     exit: (exit) => {
+      running.delete(exit.sessionId);
       send(CHANNELS.exit, exit);
     },
   },
@@ -95,6 +121,7 @@ function isStartRequest(value: unknown): value is StartSessionRequest {
   const v = value as Record<string, unknown>;
   return (
     typeof v['repoPath'] === 'string' &&
+    (v['folder'] === undefined || typeof v['folder'] === 'string') &&
     typeof v['cols'] === 'number' &&
     typeof v['rows'] === 'number'
   );
@@ -102,11 +129,21 @@ function isStartRequest(value: unknown): value is StartSessionRequest {
 
 async function startSession(request: StartSessionRequest): Promise<StartSessionResult> {
   if (hooks === undefined) return { kind: 'failed', reason: 'The hook listener is not running.' };
-  const repo = await checkRepo(request.repoPath);
-  if (repo.kind !== 'picked') {
-    return { kind: 'failed', reason: `${request.repoPath} isn't a git repository.` };
-  }
-  return sessions.start({ cwd: repo.repo.path, cols: request.cols, rows: request.rows });
+  if (repos === undefined) return { kind: 'failed', reason: 'The repo list is not loaded.' };
+  const place = await sessionFolder(repos, request.repoPath, request.folder);
+  if (place.kind === 'refused') return { kind: 'failed', reason: place.reason };
+  const started = await sessions.start({
+    cwd: place.folder,
+    cols: request.cols,
+    rows: request.rows,
+  });
+  if (started.kind !== 'started') return started;
+  running.set(started.sessionId, {
+    repoPath: request.repoPath,
+    folder: place.folder,
+    branch: place.branch,
+  });
+  return { ...started, folder: place.folder, branch: place.branch };
 }
 
 async function confirmStop(sessionId: string): Promise<boolean> {
@@ -141,16 +178,47 @@ function registerIpc(): void {
     });
     const folder = picked.filePaths[0];
     if (picked.canceled || folder === undefined) return { kind: 'cancelled' };
-    const result = await checkRepo(folder);
-    if (result.kind === 'picked') await repos?.add(result.repo);
-    return result;
+    if (repos === undefined) return { kind: 'refused', reason: 'The repo list is not loaded.' };
+    return addFromFolder(repos, folder);
   });
   ipcMain.handle(CHANNELS.removeRepo, async (event, path: unknown) => {
     if (!fromOurWindow(event) || typeof path !== 'string' || repos === undefined) return false;
-    if (sessions.runningIn(path)) return false;
+    // Not while a session runs in the repo's folder or one of its worktrees.
+    if (sessions.runningIn(path) || [...running.values()].some((s) => s.repoPath === path)) {
+      return false;
+    }
     await repos.remove(path);
     return true;
   });
+  ipcMain.handle(CHANNELS.setWorktrees, async (event, path: unknown, choice: unknown) => {
+    if (!fromOurWindow(event) || typeof path !== 'string' || !isWorktreeChoice(choice))
+      return false;
+    return repos?.setWorktrees(path, choice) ?? false;
+  });
+  ipcMain.handle(
+    CHANNELS.worktreeOptions,
+    async (event, path: unknown): Promise<WorktreeOptions | undefined> => {
+      if (!fromOurWindow(event) || typeof path !== 'string' || repos === undefined)
+        return undefined;
+      return worktreeOptions(repos, path);
+    },
+  );
+  ipcMain.handle(CHANNELS.checkWorktreeName, async (event, path: unknown, name: unknown) => {
+    if (!fromOurWindow(event) || typeof path !== 'string' || typeof name !== 'string') {
+      return 'Bad request.';
+    }
+    if (repos === undefined) return 'The repo list is not loaded.';
+    return checkWorktreeName(repos, path, name);
+  });
+  ipcMain.handle(
+    CHANNELS.createWorktree,
+    async (event, request: unknown): Promise<CreateWorktreeResult> => {
+      if (!fromOurWindow(event) || !isCreateWorktreeRequest(request) || repos === undefined) {
+        return { kind: 'refused', reason: 'Bad request.' };
+      }
+      return createWorktreeFor(repos, request);
+    },
+  );
   ipcMain.handle(CHANNELS.startSession, async (event, request: unknown) => {
     if (!fromOurWindow(event) || !isStartRequest(request)) {
       return { kind: 'failed', reason: 'Bad request.' };
@@ -184,7 +252,10 @@ async function main(): Promise<void> {
     sessions.hook(payload);
   });
   await adapter.prepare({ runDir, socketPath: hooks.socketPath });
-  repos = new RepoStore(join(app.getPath('userData'), 'repos.json'));
+  repos = new RepoStore(join(app.getPath('userData'), 'repos.json'), async (path) => {
+    const resolved = await resolveRepo(path);
+    return resolved?.worktree === undefined ? undefined : resolved.repo;
+  });
   loadedRepos = repos.load().catch((error: unknown) => ({
     repos: [],
     warning: `Couldn't load the saved repos: ${error instanceof Error ? error.message : String(error)}`,

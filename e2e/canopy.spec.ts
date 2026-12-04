@@ -1,10 +1,18 @@
 /**
- * Canopy end to end (sprint 1.2, P10): the built app, its own temporary app data, and a fake `claude`
+ * Canopy end to end (sprint 1.2, P10; worktrees, sprint 1.4, P10): the built app, its own temporary app data, and a fake `claude`
  * (`e2e/fake-agent/claude`) first on PATH that sends real hook payloads through the real `nc` forwarder.
  * Native dialogs are stubbed in the main process before anything is clicked.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
 
@@ -38,7 +46,8 @@ test.afterAll(() => {
   rmSync(work, { recursive: true, force: true });
 });
 
-async function launch(): Promise<Run> {
+/** Launches the built app with its own app data, a fake `claude` first on PATH, and the folder picker answering `pick`. */
+async function launch(data = join(work, 'data'), pick = repo): Promise<Run> {
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) {
     if (value !== undefined && key !== 'CLAUDECODE' && !key.startsWith('CLAUDE_CODE_'))
@@ -50,7 +59,7 @@ async function launch(): Promise<Run> {
     env: {
       ...env,
       PATH: `${FAKE_AGENT}${delimiter}${env['PATH'] ?? ''}`,
-      CANOPY_USER_DATA_DIR: join(work, 'data'),
+      CANOPY_USER_DATA_DIR: data,
       CLAUDE_CONFIG_DIR: join(work, 'claude-config'),
     },
   });
@@ -66,10 +75,18 @@ async function launch(): Promise<Run> {
       g.__asked.push(options?.message ?? '');
       return Promise.resolve({ response: g.__answers.shift() ?? 0, checkboxChecked: false });
     };
-  }, repo);
+  }, pick);
   const page = await app.firstWindow();
+  // Scrollbars that take space, as on CI's Mac and any Mac without a trackpad, so a local run sees what CI sees.
+  // Floating ones hid a layout loop until CI found it (sprint 1.4 Log).
+  await page.waitForLoadState('domcontentloaded');
+  await page.addStyleTag({ content: CLASSIC_SCROLLBARS });
   return { app, page };
 }
+
+/** Styling a scrollbar makes Chromium draw a classic one, which takes layout space, whatever the system setting. */
+const CLASSIC_SCROLLBARS =
+  '::-webkit-scrollbar { width: 15px; height: 15px; background: #2b2b2b; }';
 
 const asked = (app: ElectronApplication) =>
   app.evaluate(() => (globalThis as unknown as { __asked: string[] }).__asked);
@@ -96,11 +113,18 @@ test('sessions, lights, switching, stop and quit, and repos kept across a restar
   await page.getByRole('button', { name: 'Add repository…' }).click();
   await expect(page.locator('.repo-name')).toHaveText(['demo-repo']);
 
-  // Two sessions in the same repo; the second one says it shares the folder.
+  // Two sessions in the same folder: the second asks where to run (sprint 1.4), and, started in the repo's own
+  // folder anyway, says it shares it. This repo has no commits, so a new worktree isn't offered.
   await page.getByRole('button', { name: 'New session' }).click();
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
   await expect(terminal(page, 's1').locator('.xterm-rows')).toContainText('fake agent ready');
   await page.getByRole('button', { name: 'New session' }).click();
+  const where = page.getByRole('dialog', { name: 'New session in demo-repo' });
+  await expect(where.getByRole('radio', { name: /New worktree/ })).toBeDisabled();
+  await expect(where.getByText('A session is already running there')).toBeVisible();
+  await where.getByRole('radio', { name: /repo's own folder/ }).check();
+  await where.getByRole('button', { name: 'Start' }).click();
+  await expect(where).toBeHidden();
   await expect(session(page, 's2')).toHaveAttribute('data-light', 'idle');
   await expect(page.locator('.pane-header .note')).toContainText(
     'Another session is running in this folder',
@@ -189,11 +213,199 @@ test('sessions, lights, switching, stop and quit, and repos kept across a restar
   // The repo is still listed after a restart; nothing else was saved.
   const saved = JSON.parse(readFileSync(join(work, 'data', 'repos.json'), 'utf8')) as unknown;
   expect(saved).toEqual({
-    version: 1,
-    repos: [{ path: expect.stringContaining('demo-repo') as unknown, name: 'demo-repo' }],
+    version: 2,
+    repos: [
+      {
+        path: expect.stringContaining('demo-repo') as unknown,
+        name: 'demo-repo',
+        worktrees: 'ask',
+      },
+    ],
   });
   const second = await launch();
   await expect(second.page.locator('.repo-name')).toHaveText(['demo-repo']);
   await expect(second.page.locator('.session')).toHaveCount(0);
   await second.app.close();
+});
+
+/** git for the test's own setup, with a fixed identity and none of the user's config. */
+function git(cwd: string, ...args: string[]): string {
+  return execFileSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    stdio: 'pipe',
+    env: {
+      ...process.env,
+      GIT_CONFIG_GLOBAL: '/dev/null',
+      GIT_CONFIG_NOSYSTEM: '1',
+      GIT_AUTHOR_NAME: 'Test',
+      GIT_AUTHOR_EMAIL: 'test@example.com',
+      GIT_COMMITTER_NAME: 'Test',
+      GIT_COMMITTER_EMAIL: 'test@example.com',
+    },
+  }).trim();
+}
+
+function commitFile(cwd: string, file: string): void {
+  writeFileSync(join(cwd, file), file);
+  git(cwd, 'add', file);
+  git(cwd, 'commit', '-q', '-m', file);
+}
+
+test('worktrees: a second session gets its own folder and branch, and nothing is deleted', async () => {
+  // A repo cloned from a local "origin" (so origin/HEAD is set), one commit ahead of it, with a worktree already.
+  const seed = join(work, 'seed');
+  mkdirSync(seed);
+  git(seed, 'init', '-q', '-b', 'main');
+  commitFile(seed, 'first');
+  git(work, 'clone', '-q', '--bare', seed, join(work, 'origin.git'));
+  git(work, 'clone', '-q', join(work, 'origin.git'), join(work, 'shop'));
+  const shop = realpathSync(join(work, 'shop'));
+  const originMain = git(shop, 'rev-parse', 'origin/main');
+  commitFile(shop, 'local-only');
+  git(shop, 'worktree', 'add', '-q', '-b', 'old', join(work, 'shop-old'));
+  // git and the fake agent report real paths; macOS reaches its temporary folder through a link.
+  const sibling = (name: string) => join(realpathSync(work), name);
+
+  // Adding the worktree's folder adds its repo, and says so (P5).
+  const { app, page } = await launch(join(work, 'data-wt'), join(work, 'shop-old'));
+  await page.getByRole('button', { name: 'Add repository…' }).click();
+  await expect(page.locator('.repo-name')).toHaveText(['shop']);
+  await expect(page.locator('.notice')).toHaveText('Added shop; shop-old is one of its worktrees.');
+
+  // The repo has a worktree, so even the first session asks; its own folder is pre-selected (P1).
+  const dialog = page.getByRole('dialog', { name: 'New session in shop' });
+  await page.getByRole('button', { name: 'New session' }).click();
+  await expect(dialog.getByRole('radio', { name: /repo's own folder/ })).toBeChecked();
+  await dialog.getByRole('button', { name: 'Start' }).click();
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
+  await expect(session(page, 's1').locator('.session-detail')).toHaveText(/^main · /);
+
+  // The second defaults to a new worktree from origin/main, not the local main (P2); a taken name is refused.
+  await page.getByRole('button', { name: 'New session' }).click();
+  await expect(dialog.getByRole('radio', { name: /New worktree/ })).toBeChecked();
+  await expect(dialog).toContainText(`from origin/main at ${originMain.slice(0, 7)}`);
+  const name = dialog.locator('input[name="worktree-name"]');
+  await expect(name).toHaveValue('session-2');
+  await name.fill('old');
+  await expect(dialog.getByRole('status')).toHaveText('A branch named “old” already exists.');
+  await expect(dialog.getByRole('button', { name: 'Start' })).toBeDisabled();
+  await name.fill('feat/search');
+  await expect(dialog.getByRole('status')).toHaveText('Folder: shop-feat-search');
+  await dialog.getByRole('button', { name: 'Start' }).click();
+  await expect(session(page, 's2')).toHaveAttribute('data-light', 'idle');
+  await type(page, 's2', 'where');
+  await expect(terminal(page, 's2').locator('.xterm-rows')).toContainText(
+    `cwd: ${sibling('shop-feat-search')}`,
+  );
+  await expect(session(page, 's2').locator('.session-detail')).toHaveText(
+    /^feat\/search · shop-feat-search · /,
+  );
+  expect(git(sibling('shop-feat-search'), 'rev-parse', 'HEAD')).toBe(originMain);
+  expect(() => git(shop, 'rev-parse', '--abbrev-ref', 'feat/search@{upstream}')).toThrow();
+
+  // Claude switching branches shows at the end of the turn (P7).
+  await type(page, 's2', 'newbranch');
+  await expect(session(page, 's2').locator('.session-detail')).toHaveText(
+    /^from-claude · shop-feat-search · /,
+  );
+
+  // An existing worktree can be picked (P3).
+  await page.getByRole('button', { name: 'New session' }).click();
+  await dialog.getByRole('radio', { name: /Existing worktree/ }).check();
+  await dialog.getByRole('radio', { name: /shop-old/ }).check();
+  await dialog.getByRole('button', { name: 'Start' }).click();
+  await type(page, 's3', 'where');
+  await expect(terminal(page, 's3').locator('.xterm-rows')).toContainText(
+    `cwd: ${sibling('shop-old')}`,
+  );
+
+  // Esc closes the dialog and starts nothing.
+  await page.getByRole('button', { name: 'New session' }).click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('.session')).toHaveCount(3);
+
+  // "Always" goes straight into a new worktree; "never" straight into the repo's folder (P4).
+  const setting = page.locator('.repo-setting select');
+  await page.locator('.repo-row').hover();
+  await setting.selectOption('always');
+  await page.getByRole('button', { name: 'New session' }).click();
+  await expect(session(page, 's4').locator('.session-detail')).toHaveText(
+    /^session-2 · shop-session-2 · /,
+  );
+  await expect(dialog).toBeHidden();
+  await setting.selectOption('never');
+  await page.getByRole('button', { name: 'New session' }).click();
+  await expect(session(page, 's5').locator('.session-detail')).toHaveText(/^main · /);
+  await expect(page.locator('.pane-header .note')).toContainText(
+    'Another session is running in this folder',
+  );
+  await expect(dialog).toBeHidden();
+
+  // Ending a session and quitting leave every worktree and branch in place (P8), and the choice is saved.
+  await session(page, 's2').locator('.session-select').click();
+  await answerNext(app, 0);
+  await session(page, 's2').getByRole('button', { name: 'Stop' }).click();
+  await expect(session(page, 's2')).toHaveAttribute('data-light', 'exited');
+  await app.close();
+  for (const folder of ['shop-feat-search', 'shop-old', 'shop-session-2']) {
+    expect(statSync(sibling(folder)).isDirectory(), folder).toBe(true);
+  }
+  expect(git(shop, 'branch', '--format=%(refname:short)').split('\n').sort()).toEqual([
+    'feat/search',
+    'from-claude',
+    'main',
+    'old',
+    'session-2',
+  ]);
+  const saved = JSON.parse(readFileSync(join(work, 'data-wt', 'repos.json'), 'utf8')) as unknown;
+  expect(saved).toEqual({ version: 2, repos: [{ path: shop, name: 'shop', worktrees: 'never' }] });
+});
+
+/**
+ * Runs in the window (as a string: the test's own types have no DOM). Over 30 frames, the distinct
+ * `[page scrolls, terminal area width, height]` seen: one means the layout held still.
+ */
+const DISTINCT_LAYOUTS_OVER_30_FRAMES = `(async () => {
+  const seen = new Set();
+  const root = document.documentElement;
+  for (let i = 0; i < 30; i++) {
+    await new Promise((done) => requestAnimationFrame(done));
+    const pane = document.querySelector('.terminals')?.getBoundingClientRect();
+    seen.add(JSON.stringify([
+      root.scrollWidth > root.clientWidth || root.scrollHeight > root.clientHeight,
+      pane?.width,
+      pane?.height,
+    ]));
+  }
+  return [...seen];
+})()`;
+
+test('the window holds still at any size, where scrollbars take space', async () => {
+  const { app, page } = await launch(join(work, 'data-size'));
+  await page.getByRole('button', { name: 'Add repository…' }).click();
+  await page.getByRole('button', { name: 'New session' }).click();
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
+  // 900×600 and 700×420 shook before the fix: a terminal stuck out, the page grew scrollbars, the terminals refitted.
+  for (const [width, height] of [
+    [1200, 800],
+    [1024, 700],
+    [900, 600],
+    [800, 500],
+    [700, 420],
+  ] as const) {
+    await app.evaluate(
+      ({ BrowserWindow }, size) => {
+        BrowserWindow.getAllWindows()[0]?.setSize(size.width, size.height);
+      },
+      { width, height },
+    );
+    await page.waitForTimeout(400);
+    const frames = await page.evaluate<string[]>(DISTINCT_LAYOUTS_OVER_30_FRAMES);
+    expect(frames, `${String(width)}×${String(height)}`).toHaveLength(1);
+    expect((JSON.parse(frames[0] ?? '[]') as unknown[])[0], 'the page scrolls').toBe(false);
+  }
+  await app.close();
 });

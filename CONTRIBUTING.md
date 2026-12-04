@@ -26,6 +26,7 @@ Requirements: macOS or Linux, Node.js (version in [`.nvmrc`](.nvmrc)), [pnpm](ht
 pnpm install
 pnpm dev        # the app, with hot reload
 pnpm check      # typecheck, lint, format check and tests — CI runs the same
+pnpm ci:local   # everything CI runs: pnpm check, then the end-to-end test
 ```
 
 Other scripts: `pnpm build` (to `out/`), `pnpm start` (runs the build), `pnpm test`, `pnpm lint`, `pnpm format`
@@ -33,14 +34,20 @@ Other scripts: `pnpm build` (to `out/`), `pnpm start` (runs the build), `pnpm te
 
 `pnpm e2e` builds the app and drives its window with Playwright ([`e2e/`](e2e/)): its own temporary app data, and a
 fake `claude` ([`e2e/fake-agent/claude`](e2e/fake-agent/claude)) that sends real hook payloads, so it needs no Claude
-login. CI runs it on macOS. To keep a development run's data apart from your own, set `CANOPY_USER_DATA_DIR` to
-another folder (ignored by a packaged build).
+login. It draws scrollbars that take space, as on a Mac without a trackpad, whatever your own setting, so it behaves
+as it does on CI's Mac. To keep a development run's data apart from your own, set `CANOPY_USER_DATA_DIR` to another
+folder (ignored by a packaged build).
+
+CI runs on pull requests that are ready for review (not drafts), on pushes to `main`, and on demand; the end-to-end
+test runs on macOS only. Run `pnpm ci:local` before marking a pull request ready.
 
 The code: `src/main/` is Electron's main process (windows, sessions and their PTYs, the hook socket, saved data),
 `src/preload/` the bridge that exposes `window.canopy`, `src/renderer/` the React UI, and `src/shared/` the types both
 sides use. Agent-specific code lives in `src/main/agents/<agent>/` behind the `AgentAdapter` interface
 ([ADR 0004](docs/adr/0004-agent-adapter-boundary.md)); a lint rule keeps the rest of Canopy out of those folders.
-Canopy's own data follows [ADR 0008](docs/adr/0008-app-data-on-disk.md).
+Canopy's own data follows [ADR 0008](docs/adr/0008-app-data-on-disk.md); worktrees are created as
+[ADR 0009](docs/adr/0009-creating-worktrees.md) describes. Code that runs git is tested against real git in temporary
+repos (`src/main/test-git.ts`), with your own git config kept out.
 
 `pnpm e1 …` runs the [status-detection harness](tools/e1-harness/README.md). It starts real Claude Code sessions on
 your account, so it isn't part of `pnpm check`; run it when you change how Canopy reads session state.

@@ -1,8 +1,36 @@
 import { useEffect, useReducer, useState } from 'react';
 
+import type { Repo, WorktreeChoice, WorktreeOptions } from '../../shared/api';
 import { Light, LIGHT_NAMES } from './Light';
-import { initialModel, lightOf, reduce, sessionLabel, type SessionEntry } from './model';
+import {
+  initialModel,
+  lightOf,
+  reduce,
+  runningIn,
+  sessionDetail,
+  sessionLabel,
+  stamp,
+  whereText,
+  type Action,
+  type Model,
+  type SessionEntry,
+} from './model';
+import { NewSessionDialog } from './NewSessionDialog';
 import { TerminalPane } from './TerminalPane';
+
+/** The reducer, with each light change stamped with the time (for the row's age). */
+function reduceNow(model: Model, action: Action): Model {
+  return stamp(model, reduce(model, action), Date.now());
+}
+
+/** How often the rows' ages are redrawn. */
+const AGE_TICK_MS = 30_000;
+
+const WORKTREE_CHOICES: readonly { value: WorktreeChoice; label: string }[] = [
+  { value: 'ask', label: 'Ask' },
+  { value: 'always', label: 'New worktree' },
+  { value: 'never', label: 'Repo folder' },
+];
 
 function exitText(entry: SessionEntry): string | undefined {
   if (entry.exit === undefined) return undefined;
@@ -13,8 +41,21 @@ function exitText(entry: SessionEntry): string | undefined {
 }
 
 export function App() {
-  const [model, dispatch] = useReducer(reduce, initialModel);
+  const [model, dispatch] = useReducer(reduceNow, initialModel);
   const [message, setMessage] = useState<string>();
+  /** Information rather than a problem, e.g. that a picked folder was a worktree. */
+  const [notice, setNotice] = useState<string>();
+  const [now, setNow] = useState(() => Date.now());
+  const [dialog, setDialog] = useState<{ repo: Repo; options: WorktreeOptions }>();
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNow(Date.now());
+    }, AGE_TICK_MS);
+    return () => {
+      clearInterval(timer);
+    };
+  }, []);
 
   useEffect(() => {
     const offState = window.canopy.onState(({ sessionId, state }) => {
@@ -25,6 +66,9 @@ export function App() {
     });
     const offExit = window.canopy.onExit((exit) => {
       dispatch({ type: 'exited', exit });
+    });
+    const offBranch = window.canopy.onBranch(({ sessionId, branch }) => {
+      dispatch({ type: 'branch', id: sessionId, branch });
     });
     const onFocus = () => {
       dispatch({ type: 'focus', focused: true });
@@ -43,6 +87,7 @@ export function App() {
       offState();
       offPrompt();
       offExit();
+      offBranch();
       window.removeEventListener('focus', onFocus);
       window.removeEventListener('blur', onBlur);
     };
@@ -50,10 +95,66 @@ export function App() {
 
   const addRepo = async () => {
     const result = await window.canopy.pickRepo();
+    setNotice(undefined);
     if (result.kind === 'refused') setMessage(result.reason);
     if (result.kind !== 'picked') return;
     setMessage(undefined);
+    setNotice(result.note);
     dispatch({ type: 'repoAdded', repo: result.repo });
+  };
+
+  const setWorktrees = async (repo: Repo, worktrees: WorktreeChoice) => {
+    if (await window.canopy.setWorktrees(repo.path, worktrees)) {
+      dispatch({ type: 'repoChanged', repo: { ...repo, worktrees } });
+    }
+  };
+
+  const startIn = (repo: Repo, folder: string) => {
+    setDialog(undefined);
+    dispatch({ type: 'sessionRequested', repoPath: repo.path, folder });
+  };
+
+  /**
+   * New session (sprint 1.4, P1, P4): straight into the repo's folder when nothing else is going on in the repo (or
+   * the repo is set to *never*); straight into a new worktree when the repo's folder is taken and it's set to
+   * *always*; otherwise the dialog.
+   */
+  const newSession = async (repo: Repo) => {
+    setMessage(undefined);
+    setNotice(undefined);
+    if (repo.worktrees === 'never') {
+      startIn(repo, repo.path);
+      return;
+    }
+    const repoBusy = runningIn(model, repo.path).length > 0;
+    const anyRunning = model.sessions.some((s) => s.repoPath === repo.path && s.exit === undefined);
+    const options = await window.canopy.worktreeOptions(repo.path);
+    if (options === undefined) {
+      setMessage(`${repo.name} isn't available: its folder may be gone.`);
+      return;
+    }
+    const others = options.worktrees.some((w) => w.missing !== true);
+    if (repo.worktrees === 'always') {
+      if (!repoBusy) {
+        startIn(repo, repo.path);
+        return;
+      }
+      if (options.base !== undefined) {
+        const result = await window.canopy.createWorktree({
+          repoPath: repo.path,
+          name: options.suggestedName,
+          baseCommit: options.base.commit,
+        });
+        if (result.kind === 'created') {
+          startIn(repo, result.worktree.path);
+          return;
+        }
+      }
+    } else if (!anyRunning && !others) {
+      startIn(repo, repo.path);
+      return;
+    }
+    setDialog({ repo, options });
   };
 
   const removeRepo = async (path: string) => {
@@ -80,6 +181,7 @@ export function App() {
           Add repository…
         </button>
         {message !== undefined && <p className="message">{message}</p>}
+        {notice !== undefined && <p className="notice">{notice}</p>}
         <ul className="repos">
           {model.repos.map((repo) => {
             const busy = model.sessions.some(
@@ -115,14 +217,29 @@ export function App() {
                       repo.missing === true ? 'The folder is gone' : `New session in ${repo.name}`
                     }
                     disabled={repo.missing === true}
-                    onClick={() => {
-                      setMessage(undefined);
-                      dispatch({ type: 'sessionRequested', repoPath: repo.path });
-                    }}
+                    onClick={() => void newSession(repo)}
                   >
                     New session
                   </button>
                 </div>
+                <label
+                  className={repo.worktrees === 'ask' ? 'repo-setting' : 'repo-setting set'}
+                  title="Where a second session on this repo runs"
+                >
+                  Second session:{' '}
+                  <select
+                    value={repo.worktrees}
+                    onChange={(event) =>
+                      void setWorktrees(repo, event.target.value as WorktreeChoice)
+                    }
+                  >
+                    {WORKTREE_CHOICES.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 <ul className="sessions">
                   {model.sessions
                     .filter((s) => s.repoPath === repo.path)
@@ -144,7 +261,10 @@ export function App() {
                             }}
                           >
                             <Light light={light} />
-                            <span className="session-label">{sessionLabel(entry)}</span>
+                            <span className="session-text">
+                              <span className="session-label">{sessionLabel(entry)}</span>
+                              <span className="session-detail">{sessionDetail(entry, now)}</span>
+                            </span>
                           </button>
                           {entry.exit === undefined ? (
                             <button
@@ -184,14 +304,18 @@ export function App() {
           <header className="pane-header">
             <Light light={lightOf(selected)} />
             <span>{selectedRepo?.name}</span>
+            {whereText(selected) !== '' && (
+              <span className="pane-where" title={selected.folder}>
+                {whereText(selected)}
+              </span>
+            )}
             <span className="pane-label">{sessionLabel(selected)}</span>
             {exitText(selected) !== undefined && (
               <span className="exited">{exitText(selected)}</span>
             )}
             {selected.sharesFolder && selected.exit === undefined && (
               <span className="note">
-                Another session is running in this folder; both edit the same files. Worktrees come
-                in a later version.
+                Another session is running in this folder; both edit the same files.
               </span>
             )}
           </header>
@@ -202,9 +326,10 @@ export function App() {
               key={entry.key}
               sessionKey={entry.key}
               repoPath={entry.repoPath}
+              folder={entry.folder}
               active={entry.key === model.selected}
-              onStarted={(id) => {
-                dispatch({ type: 'sessionStarted', key: entry.key, id });
+              onStarted={(id, branch) => {
+                dispatch({ type: 'sessionStarted', key: entry.key, id, branch });
               }}
               onFailed={(reason) => {
                 setMessage(reason);
@@ -214,6 +339,22 @@ export function App() {
           ))}
         </div>
       </main>
+      {dialog !== undefined && (
+        <NewSessionDialog
+          repo={dialog.repo}
+          options={dialog.options}
+          busyFolders={
+            new Set(model.sessions.filter((s) => s.exit === undefined).map((s) => s.folder))
+          }
+          now={now}
+          onStart={(folder) => {
+            startIn(dialog.repo, folder);
+          }}
+          onCancel={() => {
+            setDialog(undefined);
+          }}
+        />
+      )}
     </div>
   );
 }

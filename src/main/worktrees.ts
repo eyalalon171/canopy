@@ -1,0 +1,234 @@
+/**
+ * A repo's git worktrees (sprint 1.4, ADR 0009): listing them, finding the repo a worktree belongs to, the base a new
+ * one starts from, and creating one. Creation never overwrites a folder or a branch, and nothing here removes
+ * anything: removal is Phase 3 (ADR 0005).
+ */
+import { lstat, stat } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
+
+import { currentBranch, git, gitMaybe } from './git';
+
+export interface Worktree {
+  readonly path: string;
+  /** The branch checked out, short name; undefined when HEAD is detached (or for a bare repo). */
+  readonly branch: string | undefined;
+  /** The commit checked out; undefined for a bare repo or a branch with no commits yet. */
+  readonly head: string | undefined;
+  /** The first entry: the repo's own folder (or its bare git folder). */
+  readonly main: boolean;
+  readonly bare: boolean;
+  /** The folder is gone (moved or deleted without `git worktree remove`). */
+  readonly missing: boolean;
+}
+
+async function exists(path: string): Promise<boolean> {
+  try {
+    await lstat(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function isFolder(path: string): Promise<boolean> {
+  try {
+    return (await stat(path)).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/** Parses `git worktree list --porcelain -z`: attributes end with NUL, and an empty one ends each worktree. */
+export function parseWorktreeList(output: string): Omit<Worktree, 'missing' | 'main'>[] {
+  const worktrees: Omit<Worktree, 'missing' | 'main'>[] = [];
+  let current: { path?: string; branch?: string; head?: string; bare: boolean } = { bare: false };
+  const flush = () => {
+    if (current.path !== undefined) {
+      worktrees.push({
+        path: current.path,
+        branch: current.branch,
+        head: current.head,
+        bare: current.bare,
+      });
+    }
+    current = { bare: false };
+  };
+  for (const field of output.split('\0')) {
+    if (field === '') {
+      flush();
+      continue;
+    }
+    const space = field.indexOf(' ');
+    const key = space === -1 ? field : field.slice(0, space);
+    const value = space === -1 ? '' : field.slice(space + 1);
+    if (key === 'worktree') current.path = value;
+    else if (key === 'HEAD') current.head = value;
+    else if (key === 'branch') current.branch = value.replace(/^refs\/heads\//, '');
+    else if (key === 'bare') current.bare = true;
+  }
+  flush();
+  return worktrees;
+}
+
+/** The repo's worktrees, its own folder first. */
+export async function listWorktrees(repoPath: string): Promise<Worktree[]> {
+  const output = await git(repoPath, ['worktree', 'list', '--porcelain', '-z']);
+  return Promise.all(
+    parseWorktreeList(output).map(async (w, index) => ({
+      ...w,
+      main: index === 0,
+      missing: !(await isFolder(w.path)),
+    })),
+  );
+}
+
+export interface RepoRef {
+  readonly path: string;
+  readonly name: string;
+}
+
+export interface Resolved {
+  readonly repo: RepoRef;
+  /** Set when the folder given is a linked worktree of `repo`: that worktree's folder. */
+  readonly worktree?: string;
+}
+
+/**
+ * The repo a folder belongs to: its top folder, or — for a linked worktree — the repo's own folder, so a repo appears
+ * once in the list however it was added (sprint 1.4, P5). A worktree whose repo has no folder of its own (a bare repo)
+ * stays a repo by itself. Undefined when the folder isn't in a git working tree — which includes a worktree whose
+ * repo folder was moved or deleted, since its `.git` file then points nowhere.
+ */
+export async function resolveRepo(folder: string): Promise<Resolved | undefined> {
+  const top = (await gitMaybe(folder, ['rev-parse', '--show-toplevel']))?.trim();
+  if (!top) return undefined;
+  const self: Resolved = { repo: { path: top, name: basename(top) } };
+  const dirs = await gitMaybe(top, [
+    'rev-parse',
+    '--path-format=absolute',
+    '--git-dir',
+    '--git-common-dir',
+  ]);
+  const [gitDir, commonDir] = (dirs ?? '').split('\n');
+  if (gitDir === undefined || commonDir === undefined || gitDir === commonDir) return self;
+
+  const main = (await listWorktrees(top).catch(() => []))[0];
+  if (main === undefined || main.bare || main.missing) return self;
+  // git's own spelling of the main folder, as `--show-toplevel` gives it for any repo added directly.
+  const mainTop = (await gitMaybe(main.path, ['rev-parse', '--show-toplevel']))?.trim();
+  if (!mainTop || mainTop === top) return self;
+  return { repo: { path: mainTop, name: basename(mainTop) }, worktree: top };
+}
+
+export interface Base {
+  /** What the user sees: `origin/main`, `main`, `master`, or the main folder's branch (or `HEAD` when detached). */
+  readonly label: string;
+  readonly commit: string;
+  readonly short: string;
+  /** Committer time, seconds since 1970. */
+  readonly time: number;
+}
+
+async function commitOf(repoPath: string, ref: string): Promise<Omit<Base, 'label'> | undefined> {
+  const out = await gitMaybe(repoPath, [
+    'log',
+    '-1',
+    '--format=%H%n%h%n%ct',
+    '--end-of-options',
+    ref,
+    '--',
+  ]);
+  const [commit, short, time] = (out ?? '').trim().split('\n');
+  if (!commit || !short || !time) return undefined;
+  return { commit, short, time: Number(time) };
+}
+
+/**
+ * Where a new worktree's branch starts: the repo's default branch as git last heard it from `origin` (`origin/HEAD`),
+ * else a local `main` or `master`, else whatever the repo's folder has checked out. Nothing is fetched (ADR 0009).
+ * Undefined when the repo has no commits.
+ */
+export async function defaultBase(repoPath: string): Promise<Base | undefined> {
+  const originHead = (
+    await gitMaybe(repoPath, ['symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD'])
+  )?.trim();
+  const candidates: [ref: string, label: string][] = [];
+  if (originHead?.startsWith('refs/remotes/')) {
+    candidates.push([originHead, originHead.slice('refs/remotes/'.length)]);
+  }
+  candidates.push(['refs/heads/main', 'main'], ['refs/heads/master', 'master']);
+  candidates.push(['HEAD', (await currentBranch(repoPath)) ?? 'HEAD']);
+  for (const [ref, label] of candidates) {
+    const commit = await commitOf(repoPath, ref);
+    if (commit !== undefined) return { label, ...commit };
+  }
+  return undefined;
+}
+
+/** The folder a worktree named `name` gets: `<repo>-<name>` beside the repo, with `/` in the name made `-`. */
+export function worktreeFolder(repoPath: string, name: string): string {
+  return join(dirname(repoPath), `${basename(repoPath)}-${name.replaceAll('/', '-')}`);
+}
+
+async function branchExists(repoPath: string, name: string): Promise<boolean> {
+  return (
+    (await gitMaybe(repoPath, ['rev-parse', '--verify', '--quiet', `refs/heads/${name}`])) !==
+    undefined
+  );
+}
+
+/** Why `name` can't be used for a new worktree and its branch, or undefined when it can. */
+export async function checkName(repoPath: string, name: string): Promise<string | undefined> {
+  if (name.trim() === '') return 'Enter a name.';
+  // `--branch` expands `@{-1}` and the like instead of checking them; a leading `-` would read as an option.
+  const formatted =
+    name.startsWith('-') || name.includes('@{')
+      ? undefined
+      : await gitMaybe(repoPath, ['check-ref-format', '--branch', name]);
+  if (formatted?.trim() !== name) return `“${name}” can't be a branch name.`;
+  if (await branchExists(repoPath, name)) return `A branch named “${name}” already exists.`;
+  const folder = worktreeFolder(repoPath, name);
+  if (await exists(folder))
+    return `A folder named “${basename(folder)}” already exists beside the repo.`;
+  return undefined;
+}
+
+/** The first `session-<n>` (from 2: the repo's own folder holds the first session) free as both branch and folder. */
+export async function suggestName(repoPath: string): Promise<string> {
+  for (let n = 2; ; n++) {
+    const name = `session-${String(n)}`;
+    if ((await checkName(repoPath, name)) === undefined) return name;
+  }
+}
+
+export type CreateResult =
+  | { readonly kind: 'created'; readonly path: string; readonly branch: string }
+  | { readonly kind: 'refused'; readonly reason: string };
+
+/**
+ * Creates a worktree `<repo>-<name>` on a new branch `<name>` at `baseCommit`, with no upstream, so a later push can't
+ * go to the base's branch by mistake. Refused, with nothing changed, when the name is taken; git itself also refuses
+ * an existing branch or a non-empty folder, so a race can't overwrite either.
+ */
+export async function createWorktree(
+  repoPath: string,
+  name: string,
+  baseCommit: string,
+): Promise<CreateResult> {
+  const reason = await checkName(repoPath, name);
+  if (reason !== undefined) return { kind: 'refused', reason };
+  const folder = worktreeFolder(repoPath, name);
+  try {
+    await git(
+      repoPath,
+      ['worktree', 'add', '--no-track', '-b', name, '--end-of-options', folder, baseCommit],
+      120_000,
+    );
+  } catch (error) {
+    return {
+      kind: 'refused',
+      reason: `Couldn't create the worktree: ${(error as { stderr?: string }).stderr || String(error)}`,
+    };
+  }
+  return { kind: 'created', path: folder, branch: name };
+}

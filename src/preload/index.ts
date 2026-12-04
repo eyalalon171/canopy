@@ -19,6 +19,20 @@ const api: CanopyApi = {
   pickRepo: () => ipcRenderer.invoke(CHANNELS.pickRepo) as ReturnType<CanopyApi['pickRepo']>,
   removeRepo: (path) =>
     ipcRenderer.invoke(CHANNELS.removeRepo, path) as ReturnType<CanopyApi['removeRepo']>,
+  setWorktrees: (repoPath, choice) =>
+    ipcRenderer.invoke(CHANNELS.setWorktrees, repoPath, choice) as ReturnType<
+      CanopyApi['setWorktrees']
+    >,
+  worktreeOptions: (repoPath) =>
+    ipcRenderer.invoke(CHANNELS.worktreeOptions, repoPath) as ReturnType<
+      CanopyApi['worktreeOptions']
+    >,
+  checkWorktreeName: (repoPath, name) =>
+    ipcRenderer.invoke(CHANNELS.checkWorktreeName, repoPath, name) as ReturnType<
+      CanopyApi['checkWorktreeName']
+    >,
+  createWorktree: (request) =>
+    ipcRenderer.invoke(CHANNELS.createWorktree, request) as ReturnType<CanopyApi['createWorktree']>,
   startSession: (request) =>
     ipcRenderer.invoke(CHANNELS.startSession, request) as ReturnType<CanopyApi['startSession']>,
   write: (sessionId, data) => {
@@ -32,6 +46,7 @@ const api: CanopyApi = {
   onData: (listener) => subscribe(CHANNELS.data, listener),
   onState: (listener) => subscribe(CHANNELS.state, listener),
   onPrompt: (listener) => subscribe(CHANNELS.prompt, listener),
+  onBranch: (listener) => subscribe(CHANNELS.branch, listener),
   onExit: (listener) => subscribe(CHANNELS.exit, listener),
 };
 

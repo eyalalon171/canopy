@@ -25,6 +25,7 @@
     "test": "vitest run",
     "e2e": "electron-vite build && playwright test",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
+    "ci:local": "pnpm check && pnpm e2e",
     "e1": "node tools/e1-harness/src/run.ts",
     "postinstall": "node scripts/fix-spawn-helper.ts"
   },

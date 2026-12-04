@@ -3,6 +3,9 @@
  *
  * Lights (sprint 1.2): *working*, *background*, *needs you* and *exited* come straight from the adapter; a turn that
  * ended is *finished* until the user looks at the session (selected while the window has focus), then *idle*.
+ *
+ * Folders (sprint 1.4): a session runs in its repo's own folder or in one of the repo's worktrees; its row shows the
+ * branch, the worktree and how long since its light last changed (`stamp`).
  */
 import type { Repo, SessionExit, SessionState } from '../../shared/api';
 
@@ -13,10 +16,17 @@ export interface SessionEntry {
   /** The window's own key, known before the session has an id. */
   readonly key: string;
   readonly repoPath: string;
+  /** Where it runs: the repo's own folder or one of its worktrees. */
+  readonly folder: string;
   /** 1, 2, … per repo, for the "Session N" label. */
   readonly number: number;
-  /** Another session was running in the same folder when this one started (worktrees come in sprint 1.4). */
+  /** Another session was running in the same folder when this one started. */
   readonly sharesFolder: boolean;
+  /** The branch checked out in its folder, once known; undefined when unknown or detached (see `detached`). */
+  readonly branch: string | undefined;
+  readonly detached: boolean;
+  /** When its light last changed, in ms since 1970 (0 until stamped). */
+  readonly since: number;
   readonly id?: string;
   readonly label?: string;
   readonly state?: SessionState;
@@ -50,8 +60,15 @@ export type Action =
   | { readonly type: 'reposLoaded'; readonly repos: readonly Repo[] }
   | { readonly type: 'repoAdded'; readonly repo: Repo }
   | { readonly type: 'repoRemoved'; readonly path: string }
-  | { readonly type: 'sessionRequested'; readonly repoPath: string }
-  | { readonly type: 'sessionStarted'; readonly key: string; readonly id: string }
+  | { readonly type: 'repoChanged'; readonly repo: Repo }
+  | { readonly type: 'sessionRequested'; readonly repoPath: string; readonly folder?: string }
+  | {
+      readonly type: 'sessionStarted';
+      readonly key: string;
+      readonly id: string;
+      readonly branch?: string | undefined;
+    }
+  | { readonly type: 'branch'; readonly id: string; readonly branch: string | undefined }
   | { readonly type: 'sessionFailed'; readonly key: string }
   | { readonly type: 'state'; readonly id: string; readonly state: SessionState }
   | { readonly type: 'prompt'; readonly id: string; readonly text: string }
@@ -87,6 +104,68 @@ export function lightOf(entry: SessionEntry): Light {
 
 export function sessionLabel(entry: SessionEntry): string {
   return entry.label ?? `Session ${String(entry.number)}`;
+}
+
+/** The last part of a path: a folder's name. */
+export function folderName(path: string): string {
+  return path.slice(path.lastIndexOf('/') + 1);
+}
+
+/** Whether the session runs in one of its repo's worktrees rather than the repo's own folder. */
+export function inWorktree(entry: SessionEntry): boolean {
+  return entry.folder !== entry.repoPath;
+}
+
+/** A short age: "now", "4 min", "2 h", "3 d". */
+export function ageText(ms: number): string {
+  const minutes = Math.floor(Math.max(0, ms) / 60_000);
+  if (minutes < 1) return 'now';
+  if (minutes < 60) return `${String(minutes)} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${String(hours)} h`;
+  return `${String(Math.floor(hours / 24))} d`;
+}
+
+/** "just now", "4 min ago". */
+export function agoText(ms: number): string {
+  const age = ageText(ms);
+  return age === 'now' ? 'just now' : `${age} ago`;
+}
+
+/** Where a session runs: its branch (or "detached"), and the worktree's folder when it isn't the repo's own. */
+export function whereText(entry: SessionEntry): string {
+  const parts: string[] = [];
+  if (entry.branch !== undefined) parts.push(entry.branch);
+  else if (entry.detached) parts.push('detached');
+  if (inWorktree(entry)) parts.push(folderName(entry.folder));
+  return parts.join(' · ');
+}
+
+/** The session row's second line (sprint 1.4, P7): where it runs, and how long since its light changed. */
+export function sessionDetail(entry: SessionEntry, now: number): string {
+  const where = whereText(entry);
+  if (entry.since === 0) return where;
+  return where === '' ? ageText(now - entry.since) : `${where} · ${ageText(now - entry.since)}`;
+}
+
+/** Sessions still running in `folder`. */
+export function runningIn(model: Model, folder: string): SessionEntry[] {
+  return model.sessions.filter((s) => s.folder === folder && s.exit === undefined);
+}
+
+/**
+ * The reducer with the time: each session whose light changed (or that is new) gets `since = now`. Kept apart so
+ * `reduce` stays free of the clock.
+ */
+export function stamp(before: Model, after: Model, now: number): Model {
+  if (before === after) return after;
+  const old = new Map(before.sessions.map((s) => [s.key, lightOf(s)]));
+  const stale = (s: SessionEntry) => old.get(s.key) !== lightOf(s) || s.since === 0;
+  if (!after.sessions.some(stale)) return after;
+  return {
+    ...after,
+    sessions: after.sessions.map((s) => (stale(s) ? { ...s, since: now } : s)),
+  };
 }
 
 /** Whether the user is looking at `key` right now. */
@@ -145,15 +224,26 @@ export function reduce(model: Model, action: Action): Model {
         ? model
         : { ...model, repos: [...model.repos, action.repo] };
 
+    case 'repoChanged':
+      return {
+        ...model,
+        repos: model.repos.map((r) => (r.path === action.repo.path ? action.repo : r)),
+      };
+
     case 'sessionRequested': {
       const mine = model.sessions.filter((s) => s.repoPath === action.repoPath);
+      const folder = action.folder ?? action.repoPath;
       const key = `s${String(model.nextKey)}`;
       const entry: SessionEntry = {
         key,
         repoPath: action.repoPath,
+        folder,
         number: Math.max(0, ...mine.map((s) => s.number)) + 1,
-        sharesFolder: mine.some((s) => s.exit === undefined),
+        sharesFolder: runningIn(model, folder).length > 0,
+        branch: undefined,
+        detached: false,
         unseen: false,
+        since: 0,
       };
       return {
         ...model,
@@ -165,10 +255,17 @@ export function reduce(model: Model, action: Action): Model {
 
     case 'sessionStarted': {
       const { [action.id]: early, ...rest } = model.early;
+      // `branch: undefined` given means detached; no `branch` at all means not known.
+      const branch = {
+        branch: action.branch,
+        detached: 'branch' in action && action.branch === undefined,
+      };
       const next: Model = {
         ...model,
         early: rest,
-        sessions: model.sessions.map((s) => (s.key === action.key ? { ...s, id: action.id } : s)),
+        sessions: model.sessions.map((s) =>
+          s.key === action.key ? { ...s, id: action.id, ...branch } : s,
+        ),
       };
       if (early === undefined) return next;
       const { label, state } = early;
@@ -211,6 +308,13 @@ export function reduce(model: Model, action: Action): Model {
       }
       return update(model, action.id, (s) => (s.label === undefined ? { ...s, label } : s));
     }
+
+    case 'branch':
+      return update(model, action.id, (s) => ({
+        ...s,
+        branch: action.branch,
+        detached: action.branch === undefined,
+      }));
 
     case 'exited':
       return update(model, action.exit.sessionId, (s) => ({

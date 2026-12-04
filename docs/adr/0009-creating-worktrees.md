@@ -1,0 +1,74 @@
+# 0009 — Creating worktrees
+
+- **Status:** Accepted (2026-12-04, maintainer)
+- **Date:** 2026-12-04
+- **Sprint / PR:** [1.4](../sprints/phase-1/sprint-1.4-worktree-start.md)
+
+## Context
+
+Two Claude sessions in one folder edit the same files. The brief (decision 4) gives a second session on a repo its
+own git worktree: a sibling folder `<repo>-<slug>` on a new branch, while the first session keeps the repo's own
+folder. A per-repo setting can force *always* or *never*.
+
+Creating a worktree is the first thing Canopy does that changes the user's disk outside its own app data (ADR 0008):
+it makes a folder beside the repo, a branch, and git's bookkeeping under the repo's `.git/worktrees/`. Where the
+folder goes and how the branch is named are what the user will see in their file manager, their editor and `git
+branch` for as long as the worktree lives, and what Phase 3's safe removal (ADR 0005) will have to work with. So it
+must be predictable, must never overwrite anything, and must not reach the network on its own.
+
+## Decision
+
+- **Only when the user asks.** A worktree is created from the New session dialog (or, for a repo set to *always*, by
+  New session itself when the repo's folder is taken). Canopy never creates one in the background.
+- **Where:** a folder `<repo>-<name>` in the repo folder's parent, with each `/` in the name turned into `-`, so
+  `feat/login` in repo `shop` makes `shop-feat-login`. One level, beside the repo, where `/sprint-worktree`-style
+  tools and people already put them.
+- **Name:** typed by the user, pre-filled with the first free `session-<n>` (from 2). The same name is the branch, so
+  folder and branch match. It must pass `git check-ref-format --branch`, must not start with `-` or contain `@{`.
+- **Base:** the repo's default branch as git last heard it from `origin` (`refs/remotes/origin/HEAD`, e.g.
+  `origin/main`); else a local `main` or `master`; else whatever the repo's folder has checked out. **Nothing is
+  fetched**: the dialog names the base, its short commit and the commit's age, so a stale `origin/main` is visible,
+  and the user can fetch in a terminal first. The window passes back the full commit id it showed, and the branch
+  starts exactly there.
+- **No upstream:** `git worktree add --no-track -b <name> <folder> <commit>`. A new branch tracking `origin/main`
+  would let a later bare `git push` or `git pull` act on `main`; the user sets an upstream when they first push.
+- **Never overwrite:** an existing branch, or anything at the folder's path (file, folder or link), refuses with a
+  message and changes nothing. git itself also refuses an existing branch or a non-empty folder, so a race between
+  the check and the command can't overwrite either.
+- **Nothing is removed** by Canopy in Phase 1: ending a session or removing a repo from the list leaves its worktrees
+  and branches. Removal is Phase 3 and follows ADR 0005.
+- **One repo, however it's added:** adding a folder that is a linked worktree adds the repo it belongs to, and saved
+  worktree entries are folded into their repo on load. A worktree of a bare repo has no repo folder to add, so it
+  stays a repo of its own.
+- **git as a command**, run with `-C <folder>` and with variables that redirect git to another repo (`GIT_DIR`,
+  `GIT_WORK_TREE`, `GIT_INDEX_FILE`, …) removed from its environment. The user's own git config and hooks apply, as
+  they would in a terminal.
+
+ADR 0008's "nothing is written inside the user's repos" is about Canopy's own data and still holds: Canopy stores
+nothing in a repo. The worktree folder, the branch and `.git/worktrees/` are git's, made at the user's request.
+
+## Alternatives considered
+
+- **Fetch before creating, to start from the newest `origin/main`** — a network call the user didn't ask for (brief:
+  nothing leaves the machine except what the user asks), slow or failing offline, and it can prompt for credentials.
+  Showing the base and its age gives the same safety without it.
+- **Start from the repo folder's current HEAD** — predictable, but the repo's folder is often on a feature branch, and
+  a second session usually wants a fresh start from the default branch (maintainer, 2026-12-04).
+- **Track the base branch** (`--track`, git's default for a remote-tracking start point) — pushes and pulls would
+  aim at `main`.
+- **Automatic names only** (`<repo>-2`, branch `canopy/session-2`) — no typing, but the branches mean nothing in
+  `git branch` and PRs. Pre-filling keeps it one keystroke for those who don't care.
+- **A folder inside the repo** (e.g. `.canopy/worktrees/<name>` or `.worktrees/`) — needs an ignore entry in every
+  repo, nests repos inside repos for tools that walk folders, and writes Canopy's layout into the user's repo.
+- **A folder under Canopy's app data** — hidden from the user's file manager and editor, and lost from sight when
+  Canopy is uninstalled while the branch lives on.
+
+## Consequences
+
+- Worktrees sit beside the repo and stay until the user removes them (by hand, or with Phase 3's removal). A repo
+  used with many sessions gathers sibling folders; that is the cost of never deleting anything in Phase 1.
+- A new worktree has no `node_modules`, `.env` or other ignored files: the per-repo setup script and linked local
+  files come in Phase 3 (brief decision 4).
+- Claude Code asks to trust each new folder; the user answers in the terminal (T1-1).
+- Sprint 1.5 (resume) must save each session's folder, since a session may run in a worktree.
+- Revisit if users want worktrees somewhere else (a per-repo folder setting), or ask Canopy to fetch first.
