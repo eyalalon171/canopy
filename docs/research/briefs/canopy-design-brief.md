@@ -140,7 +140,9 @@ Decided with the maintainer: hooks + registry + process exit, which passes every
 
 - ~~Hook transport~~ — settled 2026-12-04: async command hooks to a Unix socket (ADR 0006).
 - ~~Light states~~ — settled 2026-12-04 (sprint 0.2): *working*, *needs you*, *finished* (turn ended, not yet
-  viewed), *idle* (viewed, or nothing started), *exited*; colours are Phase 1's.
+  viewed), *idle* (viewed, or nothing started), *exited*; colours are Phase 1's. *Amended 2026-12-04 (sprint 1.2,
+  maintainer):* plus *background* — the turn ended but a background shell, monitor or agent Claude started is still
+  running (ADR 0003). It isn't "needs you" and doesn't notify.
 - Terminal scrollback size per session.
 - Where repos are registered (a list in Canopy's app data) and how a repo is added (folder picker, drag in).
 

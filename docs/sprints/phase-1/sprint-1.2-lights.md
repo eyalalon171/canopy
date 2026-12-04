@@ -57,6 +57,7 @@ issues: []
   is the opening words of its first prompt, or "Session N" until there is one. Clicking a session shows its terminal.
 - [ ] **P6 Lights.** Each session shows one light, replacing 1.1's debug line:
   - *working* — after a prompt or a tool call;
+  - *background* — the turn ended but a background shell, monitor or agent is still running (added 2026-12-04, Log);
   - *needs you* — a permission prompt, a question (`AskUserQuestion`), or an error (`StopFailure`), within 2 s;
   - *finished* — the turn ended and the session hasn't been looked at since;
   - *idle* — finished and looked at (selected while the window is focused), or started with no prompt yet;
@@ -160,6 +161,23 @@ issues: []
   keeps Canopy open and Quit ends it; the repo is listed after a relaunch. ~7 s; passed four runs in a row; no fake
   agent left running. Native dialogs are stubbed in `electron.launch`'s first step. CI runs it on macOS, with the
   traces uploaded on failure. Found: xterm scrolls a few lines per wheel event, so the test scrolls in steps.
+- 2026-12-04 — **Maintainer finding while testing: a session with a background shell showed *idle*.** The hooks
+  reference documents `background_tasks` on `Stop` (shells, monitors, background agents, …; "empty when nothing is in
+  flight") but no event for a background task ending. One-session trial on Claude Code 2.1.337 (haiku, `sleep 20` in
+  the background): `Stop` at 4.6 s listed the running shell and the registry said `shell`; at 23.3 s the shell ended
+  and Claude was woken by a `UserPromptSubmit` whose prompt was a `<task-notification>` (registry `busy`); at 24.4 s
+  `Stop` listed nothing (registry `idle`). Maintainer chose a **sixth light, *background*** (a pulsing blue ring).
+  Built: `Stop` with running `background_tasks` → *background*; the registry is read during *background* too and
+  its change to `idle` ends it when no wake-up comes (e.g. the user stopped the task); `<task-notification>` prompts
+  never label a session; quitting asks while a session has background work. ADR 0003 amended, brief open question
+  amended. `session_crons` (scheduled `/loop` runs) don't count as background work — a session with a loop would
+  never look done. The E1 verdict is unchanged; the end-to-end test covers *background* and the wake-up.
+- 2026-12-04 — **Maintainer finding: Esc on a question left the light red; and sessions are gone after restarting
+  `pnpm dev`.** The second is expected until 1.5 (`--resume`). The first: a trial (one session, haiku) showed Esc on
+  an `AskUserQuestion` and on a Bash permission prompt fires no hook, while the registry goes `waiting` → `idle`
+  within 0.2 s. The registry now also ends *needs you* and is read during it; answering makes it `busy`, never
+  `idle`, so it can't end a prompt the user is answering. ADR 0003 amended; the E1 verdict is unchanged; unit and
+  end-to-end tests cover Esc on a prompt.
 
 ## Close
 
