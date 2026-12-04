@@ -115,6 +115,11 @@ issues: []
 - 2026-12-04 — Manual checks done by the maintainer: resizing reflows the terminal; in a fresh `git init` folder the
   trust prompt appeared and waited for them (**P7 / T1-1 confirmed**). Finding: the debug line is easy to miss
   (small grey text) — fine for a temporary line; 1.2's lights replace it.
+- 2026-12-04 — First CI run: macOS passes; **Ubuntu failed the real-forwarder test**. OpenBSD `nc` (Linux) doesn't
+  close the connection when its input ends — it waits for the other side — while Canopy waited for the close, so each
+  event would have left an `nc` hanging. macOS's `-N` means something else (and broke delivery), so no single flag
+  works on both. Fixed in the listener: it closes the connection as soon as the JSON object is complete, and drops
+  any connection idle for 5 s. A test reproduces the waiting `nc`. ADR 0006's amendment updated.
 
 ## Close
 

@@ -74,6 +74,28 @@ describe('listenForHooks', () => {
       .toEqual([{ session_id: 's1', hook_event_name: 'PreToolUse' }]);
   });
 
+  it('closes the connection itself once the JSON is complete, for an nc that waits (OpenBSD nc on Linux)', async () => {
+    const received: HookPayload[] = [];
+    const socketPath = await start(received);
+    const closedByServer = await new Promise<boolean>((resolve) => {
+      const socket = connect(socketPath, () => {
+        // Write without ending our side, as OpenBSD nc does after its input ends.
+        socket.write('{"session_id":"s3",');
+        socket.write('"hook_event_name":"Stop"}');
+      });
+      socket.on('end', () => {
+        socket.end();
+        resolve(true);
+      });
+      setTimeout(() => {
+        socket.destroy();
+        resolve(false);
+      }, 2000);
+    });
+    expect(closedByServer).toBe(true);
+    expect(received.map((p) => p.session_id)).toEqual(['s3']);
+  });
+
   it('drops malformed payloads and keeps listening', async () => {
     const received: HookPayload[] = [];
     const socketPath = await start(received);
