@@ -109,6 +109,12 @@ issues: []
   `repos.json` version 2 (choice per repo, saved worktrees folded on load), all tested against real git. Found: a
   worktree whose repo folder was moved is unreadable to git itself (its `.git` file points nowhere), so it's refused
   like any non-repo; git orders linked worktrees itself, so only the repo's own folder is promised first.
+- 2026-12-04 — step 2, main ↔ window: `CanopyApi` gains `setWorktrees`, `worktreeOptions`, `checkWorktreeName`,
+  `createWorktree` and `onBranch`; `startSession` takes a `folder` and returns it with its branch. Main checks every
+  call (`repos.ts`): the repo must be listed and there, a session folder must be the repo's own or one of its
+  worktrees, and a new worktree's base must be a full commit id (the one the dialog showed). Sessions now start only
+  in a listed repo. A session's branch is re-read at each `turn_ended`; a repo can't be removed while a session runs
+  in any of its folders. Adding a folder says when it was a worktree or already listed.
 
 ## Close
 

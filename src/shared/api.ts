@@ -21,19 +21,73 @@ export interface RepoList {
 }
 
 export type PickRepoResult =
-  | { readonly kind: 'picked'; readonly repo: Repo }
+  | {
+      readonly kind: 'picked';
+      readonly repo: Repo;
+      /** Something to tell the user: the folder was a worktree of `repo`, or `repo` was listed already. */
+      readonly note?: string;
+    }
   | { readonly kind: 'cancelled' }
   | { readonly kind: 'refused'; readonly reason: string };
 
 export interface StartSessionRequest {
   readonly repoPath: string;
+  /** Where to run: the repo's own folder (the default) or one of its worktrees. */
+  readonly folder?: string;
   readonly cols: number;
   readonly rows: number;
 }
 
 export type StartSessionResult =
-  | { readonly kind: 'started'; readonly sessionId: string }
+  | {
+      readonly kind: 'started';
+      readonly sessionId: string;
+      readonly folder: string;
+      /** The branch checked out in `folder`; undefined when HEAD is detached. */
+      readonly branch: string | undefined;
+    }
   | { readonly kind: 'failed'; readonly reason: string };
+
+/** One of a repo's linked worktrees (sprint 1.4). */
+export interface WorktreeInfo {
+  readonly path: string;
+  /** The folder's name. */
+  readonly name: string;
+  /** Undefined when HEAD is detached. */
+  readonly branch: string | undefined;
+  /** The folder is gone; no session can start in it. */
+  readonly missing?: true;
+}
+
+/** Where a new worktree's branch starts (ADR 0009): shown in the dialog, and passed back to create it. */
+export interface WorktreeBase {
+  /** `origin/main`, `main`, `master`, or the repo folder's branch (`HEAD` when detached). */
+  readonly label: string;
+  readonly commit: string;
+  readonly short: string;
+  /** Committer time, seconds since 1970. */
+  readonly time: number;
+}
+
+export interface WorktreeOptions {
+  /** The repo's linked worktrees, in git's order (the repo's own folder is not among them). */
+  readonly worktrees: readonly WorktreeInfo[];
+  /** Undefined when the repo has no commits, so no worktree can be made. */
+  readonly base?: WorktreeBase;
+  /** A free `session-<n>`, for the name field. */
+  readonly suggestedName: string;
+}
+
+export interface CreateWorktreeRequest {
+  readonly repoPath: string;
+  readonly name: string;
+  /** The base commit the dialog showed. */
+  readonly baseCommit: string;
+}
+
+export type CreateWorktreeResult =
+  | { readonly kind: 'created'; readonly worktree: WorktreeInfo }
+  | { readonly kind: 'refused'; readonly reason: string };
 
 export interface SessionExit {
   readonly sessionId: string;
@@ -58,15 +112,32 @@ export interface SessionPromptNotice {
   readonly text: string;
 }
 
+/** The branch a session's folder has checked out, re-read at the end of each turn (Claude can switch branches). */
+export interface SessionBranchNotice {
+  readonly sessionId: string;
+  readonly branch: string | undefined;
+}
+
 export type Unsubscribe = () => void;
 
 export interface CanopyApi {
   /** The saved repos (ADR 0008), each checked for a folder that's gone. */
   listRepos(): Promise<RepoList>;
-  /** Picks a folder and, if it's a git repository, saves it. */
+  /** Picks a folder and, if it's in a git repository, saves that repo (a worktree's repo, for a worktree). */
   pickRepo(): Promise<PickRepoResult>;
-  /** Removes a repo from the list; its folder is never touched. Refused while a session runs in it. */
+  /**
+   * Removes a repo from the list; its folder and worktrees are never touched. Refused while a session runs in it or
+   * one of its worktrees.
+   */
   removeRepo(path: string): Promise<boolean>;
+  /** Sets whether a second session on the repo gets a worktree. False when the repo isn't listed. */
+  setWorktrees(repoPath: string, choice: WorktreeChoice): Promise<boolean>;
+  /** What the New session dialog offers for a listed repo; undefined when it isn't listed or its folder is gone. */
+  worktreeOptions(repoPath: string): Promise<WorktreeOptions | undefined>;
+  /** Why a name can't be used for a new worktree, or undefined when it can. */
+  checkWorktreeName(repoPath: string, name: string): Promise<string | undefined>;
+  /** Creates a worktree beside the repo on a new branch. Never overwrites a folder or a branch. */
+  createWorktree(request: CreateWorktreeRequest): Promise<CreateWorktreeResult>;
   startSession(request: StartSessionRequest): Promise<StartSessionResult>;
   write(sessionId: string, data: string): void;
   resize(sessionId: string, cols: number, rows: number): void;
@@ -75,6 +146,7 @@ export interface CanopyApi {
   onData(listener: (sessionId: string, data: string) => void): Unsubscribe;
   onState(listener: (notice: SessionStateNotice) => void): Unsubscribe;
   onPrompt(listener: (notice: SessionPromptNotice) => void): Unsubscribe;
+  onBranch(listener: (notice: SessionBranchNotice) => void): Unsubscribe;
   onExit(listener: (exit: SessionExit) => void): Unsubscribe;
 }
 
@@ -83,6 +155,10 @@ export const CHANNELS = {
   listRepos: 'repo:list',
   pickRepo: 'repo:pick',
   removeRepo: 'repo:remove',
+  setWorktrees: 'repo:set-worktrees',
+  worktreeOptions: 'worktree:options',
+  checkWorktreeName: 'worktree:check-name',
+  createWorktree: 'worktree:create',
   startSession: 'session:start',
   write: 'session:write',
   resize: 'session:resize',
@@ -90,5 +166,6 @@ export const CHANNELS = {
   data: 'session:data',
   state: 'session:state',
   prompt: 'session:prompt',
+  branch: 'session:branch',
   exit: 'session:exit',
 } as const;

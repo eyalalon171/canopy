@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import type { SessionExit, SessionState, StartSessionResult } from '../shared/api';
+import type { SessionExit, SessionState } from '../shared/api';
 import type { AgentAdapter, SessionWatcher } from './agents';
 import { PtySession } from './pty-session';
 
@@ -23,6 +23,10 @@ interface Running {
   state: SessionState;
 }
 
+export type StartResult =
+  | { readonly kind: 'started'; readonly sessionId: string }
+  | { readonly kind: 'failed'; readonly reason: string };
+
 export interface StartOptions {
   readonly cwd: string;
   readonly cols: number;
@@ -39,7 +43,7 @@ export class Sessions {
     private readonly baseEnv: Readonly<Record<string, string | undefined>> = process.env,
   ) {}
 
-  async start(options: StartOptions): Promise<StartSessionResult> {
+  async start(options: StartOptions): Promise<StartResult> {
     const executable = await this.findExecutable(this.adapter.command);
     if (executable === undefined) {
       return {

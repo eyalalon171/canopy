@@ -1,15 +1,12 @@
-/**
- * Against real git in temporary folders (CLAUDE.md: test against the real tool). The user's own git config is kept
- * out, so their hooks or default branch can't change the result.
- */
+/** Against real git in temporary folders, with the user's own git config kept out (`test-git.ts`). */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { currentBranch } from './git';
+import { commit, sh, useTempRepo } from './test-git';
 import {
   checkName,
   createWorktree,
@@ -21,44 +18,11 @@ import {
   worktreeFolder,
 } from './worktrees';
 
-const saved = { ...process.env };
-beforeAll(() => {
-  const empty = join(mkdtempSync(join(tmpdir(), 'canopy-gitconfig-')), 'config');
-  writeFileSync(empty, '');
-  process.env['GIT_CONFIG_GLOBAL'] = empty;
-  process.env['GIT_CONFIG_NOSYSTEM'] = '1';
-  process.env['GIT_AUTHOR_NAME'] = 'Test';
-  process.env['GIT_AUTHOR_EMAIL'] = 'test@example.com';
-  process.env['GIT_COMMITTER_NAME'] = 'Test';
-  process.env['GIT_COMMITTER_EMAIL'] = 'test@example.com';
-});
-afterAll(() => {
-  process.env = saved;
-});
-
-function sh(cwd: string, ...args: string[]): string {
-  return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe' }).trim();
-}
-
-function commit(cwd: string, file: string): string {
-  writeFileSync(join(cwd, file), file);
-  sh(cwd, 'add', file);
-  sh(cwd, 'commit', '-q', '-m', file);
-  return sh(cwd, 'rev-parse', 'HEAD');
-}
-
+const paths = useTempRepo();
 let dir = '';
 let repo = '';
-
 beforeEach(() => {
-  dir = realpathSync(mkdtempSync(join(tmpdir(), 'canopy-wt-')));
-  repo = join(dir, 'app');
-  mkdirSync(repo);
-  sh(repo, 'init', '-q', '-b', 'main');
-  commit(repo, 'one');
-});
-afterEach(() => {
-  rmSync(dir, { recursive: true, force: true });
+  ({ dir, repo } = paths);
 });
 
 /** A clone of `repo` through a bare "origin", so `origin/HEAD` is set as `git clone` sets it. */
