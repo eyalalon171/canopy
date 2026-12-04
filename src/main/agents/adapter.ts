@@ -6,10 +6,11 @@
 
 /**
  * A session's state, in Canopy's terms. An adapter that can't detect a state must never report it rather than guess
- * (ADR 0004). The *finished* and *idle* lights both come from `turn_ended` and `idle`, split by whether the user has
+ * (ADR 0004). `background`: the turn ended, but work the agent started (a background shell, a monitor, a background
+ * agent) is still running and will wake it. The *finished* and *idle* lights both come from `turn_ended` and `idle`, split by whether the user has
  * looked at the session — Canopy's flag, not the agent's.
  */
-export type AgentState = 'idle' | 'working' | 'needs_you' | 'turn_ended' | 'exited';
+export type AgentState = 'idle' | 'working' | 'background' | 'needs_you' | 'turn_ended' | 'exited';
 
 /** What Canopy gives an adapter once, before any session starts. */
 export interface AgentContext {
@@ -29,7 +30,7 @@ export interface LaunchSpec {
 export interface SessionEvents {
   /** The state changed. Called only on a change. */
   state(state: AgentState): void;
-  /** The user submitted a prompt; Canopy labels a session with its first one. */
+  /** The user submitted a prompt (not one the agent submitted itself); Canopy labels a session with its first one. */
   prompt(text: string): void;
 }
 

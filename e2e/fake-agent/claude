@@ -5,12 +5,16 @@
 # exercised, without a Claude login. Each line typed is a command:
 #
 #   work      UserPromptSubmit           → working
-#   ask       PermissionRequest (Bash)   → needs you
+#   ask       PermissionRequest (Bash), registry "waiting" → needs you
+#   escape    registry status idle (no hook): Esc on a question or permission prompt
 #   allow     PostToolUse (Bash)         → working
 #   done      Stop                       → turn ended
 #   later     Stop, 1.5 s from now (so the test can look away first)
 #   busy      registry status busy (no hook)
 #   interrupt registry status idle (no hook): what Esc looks like
+#   bg        the turn ends with a background shell running: registry "shell", Stop listing it
+#   bgdone    the shell ends and wakes the session: a <task-notification> prompt, then Stop with nothing left
+#             (the sequence measured on Claude Code 2.1.337, sprint 1.2 Log)
 #   scroll    prints 300 numbered lines
 #   /exit     SessionEnd, then exits 0
 set -u
@@ -46,12 +50,22 @@ printf '> '
 while IFS= read -r line; do
   case "$line" in
     work) hook UserPromptSubmit ',"prompt":"work on the fake task"' ;;
-    ask) hook PermissionRequest ',"tool_name":"Bash"' ;;
+    ask) status waiting; hook PermissionRequest ',"tool_name":"Bash"' ;;
+    escape) status idle ;;
     allow) hook PostToolUse ',"tool_name":"Bash"' ;;
     done) hook Stop ;;
     later) (sleep 1.5; hook Stop) & ;;
     busy) status busy ;;
     interrupt) status idle ;;
+    bg)
+      status shell
+      hook Stop ',"background_tasks":[{"id":"t1","type":"shell","status":"running","command":"sleep 20"}]' ;;
+    bgdone)
+      status busy
+      hook UserPromptSubmit ',"prompt":"<task-notification>\\n<status>completed</status>\\n</task-notification>"'
+      sleep 0.3
+      status idle
+      hook Stop ',"background_tasks":[]' ;;
     scroll) i=1; while [ $i -le 300 ]; do printf 'line %03d\n' $i; i=$((i + 1)); done ;;
     /exit) hook SessionEnd ',"reason":"prompt_input_exit"'; rm -f "$registry/$$.json"; exit 0 ;;
   esac

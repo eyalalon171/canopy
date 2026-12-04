@@ -129,6 +129,22 @@ test('sessions, lights, switching, stop and quit, and repos kept across a restar
   await type(page, 's1', 'interrupt');
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle', { timeout: 2_000 });
 
+  // Esc on a permission prompt fires no hook: the registry going waiting → idle ends it.
+  await type(page, 's1', 'work');
+  await type(page, 's1', 'ask');
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'needs_you');
+  await page.waitForTimeout(600);
+  await type(page, 's1', 'escape');
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle', { timeout: 2_000 });
+
+  // Background work after the turn: its own light; the wake-up prompt isn't the user's, so the label stays.
+  await type(page, 's1', 'work');
+  await type(page, 's1', 'bg');
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'background');
+  await type(page, 's1', 'bgdone');
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
+  await expect(session(page, 's1').locator('.session-label')).toHaveText('work on the fake task');
+
   // Scrollback survives a switch: 300 lines, switch away and back, scroll to the top.
   await type(page, 's1', 'scroll');
   await expect(terminal(page, 's1').locator('.xterm-rows')).toContainText('line 300');

@@ -70,6 +70,35 @@ describe('Claude adapter', () => {
     expect(prompts).toEqual(['fix the login bug']);
   });
 
+  it("doesn't report prompts Claude Code submits itself (a background task waking it)", () => {
+    hook('UserPromptSubmit', { prompt: '<task-notification>\n<status>completed</status>' });
+    hook('UserPromptSubmit', { prompt: 'the real one' });
+    expect(prompts).toEqual(['the real one']);
+  });
+
+  it('keeps reading the registry while background work runs, and ends it on idle', async () => {
+    registry('busy');
+    hook('UserPromptSubmit', { prompt: 'go' });
+    await new Promise((r) => setTimeout(r, 30));
+    registry('shell');
+    hook('Stop', { background_tasks: [{ type: 'shell', status: 'running' }] });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(states).toEqual(['working', 'background']);
+    registry('idle');
+    await expect.poll(() => states).toEqual(['working', 'background', 'turn_ended']);
+  });
+
+  it('reads the registry at a question, so Esc (no hook) ends it', async () => {
+    registry('busy');
+    hook('UserPromptSubmit', { prompt: 'ask me' });
+    hook('PreToolUse', { tool_name: 'AskUserQuestion' });
+    registry('waiting');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(states).toEqual(['working', 'needs_you']);
+    registry('idle');
+    await expect.poll(() => states).toEqual(['working', 'needs_you', 'turn_ended']);
+  });
+
   it("ignores another session's payloads", () => {
     watcher?.hook({ session_id: 'other', hook_event_name: 'UserPromptSubmit' });
     expect(states).toEqual([]);

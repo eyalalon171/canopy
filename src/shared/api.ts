@@ -41,7 +41,8 @@ export interface SessionExit {
  * A session's state as its agent adapter reports it (ADR 0003, ADR 0004). The window splits `turn_ended` into the
  * *finished* and *idle* lights by whether the user has looked at the session since.
  */
-export type SessionState = 'idle' | 'working' | 'needs_you' | 'turn_ended' | 'exited';
+export type SessionState =
+  'idle' | 'working' | 'background' | 'needs_you' | 'turn_ended' | 'exited';
 
 export interface SessionStateNotice {
   readonly sessionId: string;

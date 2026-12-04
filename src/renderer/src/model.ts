@@ -1,12 +1,13 @@
 /**
  * The window's model of its sessions, as a pure reducer so the light rules are testable without a DOM.
  *
- * Lights (sprint 1.2): *working*, *needs you* and *exited* come straight from the adapter; a turn that ended is
- * *finished* until the user looks at the session (selected while the window has focus), then *idle*.
+ * Lights (sprint 1.2): *working*, *background*, *needs you* and *exited* come straight from the adapter; a turn that
+ * ended is *finished* until the user looks at the session (selected while the window has focus), then *idle*.
  */
 import type { Repo, SessionExit, SessionState } from '../../shared/api';
 
-export type Light = 'starting' | 'working' | 'needs_you' | 'finished' | 'idle' | 'exited';
+export type Light =
+  'starting' | 'working' | 'background' | 'needs_you' | 'finished' | 'idle' | 'exited';
 
 export interface SessionEntry {
   /** The window's own key, known before the session has an id. */

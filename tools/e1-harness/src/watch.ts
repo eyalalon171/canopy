@@ -15,6 +15,7 @@ import { combinedState, nextState, registryState, type SignalState } from './sta
 const DOTS: Record<SignalState, string> = {
   idle: '⚪ idle',
   working: '🔵 working',
+  background: '🔷 background',
   needs_you: '🔴 needs you',
   turn_ended: '🟢 finished',
   exited: '⚫ exited',

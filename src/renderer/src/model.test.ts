@@ -66,6 +66,17 @@ describe('lights', () => {
     expect(lightOfKey(model, 's1')).toBe('idle');
   });
 
+  it('shows background work, then finished once it ends unseen', () => {
+    let model = apply(
+      oneSession(),
+      { type: 'sessionRequested', repoPath: OTHER.path },
+      { type: 'state', id: 'id1', state: 'background' },
+    );
+    expect(lightOfKey(model, 's1')).toBe('background');
+    model = apply(model, { type: 'state', id: 'id1', state: 'turn_ended' });
+    expect(lightOfKey(model, 's1')).toBe('finished');
+  });
+
   it('a turn that ends while the user is looking goes straight to idle', () => {
     const model = apply(oneSession(), { type: 'state', id: 'id1', state: 'turn_ended' });
     expect(lightOfKey(model, 's1')).toBe('idle');

@@ -8,9 +8,9 @@ import { join } from 'node:path';
 import type { AgentAdapter, AgentContext, SessionEvents, SessionWatcher } from '../adapter';
 import { buildHookSettings, claudeArgs, claudeEnv } from './hooks';
 import { readRegistryStatus, registryDir } from './registry';
-import { asHookPayload, nextState, type AgentState, type Signal } from './state';
+import { asHookPayload, isUserPrompt, nextState, type AgentState, type Signal } from './state';
 
-/** How often the registry is read while a session is working. E1 polled at 200 ms and caught every interrupt. */
+/** How often the registry is read while it can end a state (working, background, needs you). E1 polled at 200 ms. */
 const REGISTRY_POLL_MS = 250;
 
 export interface ClaudeAdapterOptions {
@@ -37,7 +37,11 @@ class ClaudeWatcher implements SessionWatcher {
   hook(payload: Readonly<Record<string, unknown>>): void {
     const hook = asHookPayload(payload);
     if (hook === undefined || hook.session_id !== this.sessionId) return;
-    if (hook.hook_event_name === 'UserPromptSubmit' && typeof hook.prompt === 'string') {
+    if (
+      hook.hook_event_name === 'UserPromptSubmit' &&
+      typeof hook.prompt === 'string' &&
+      isUserPrompt(hook.prompt)
+    ) {
       this.events.prompt(hook.prompt);
     }
     this.apply({ source: 'hook', payload: hook });
@@ -55,8 +59,9 @@ class ClaudeWatcher implements SessionWatcher {
     const next = nextState(this.state, signal);
     if (next === this.state) return;
     this.state = next;
-    // The registry only matters while the hooks say working (ADR 0003): poll then, and only then.
-    if (next === 'working') this.startPolling();
+    // The registry only matters while it can end the state (ADR 0003): poll then, and only then. The baseline is
+    // kept across working ↔ background ↔ needs you, so the change that ends one isn't mistaken for a baseline.
+    if (next === 'working' || next === 'background' || next === 'needs_you') this.startPolling();
     else this.stopPolling();
     this.events.state(next);
   }

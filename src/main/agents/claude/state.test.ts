@@ -4,6 +4,7 @@ import {
   asHookPayload,
   combinedState,
   hookState,
+  isUserPrompt,
   nextState,
   registryState,
   type AgentState,
@@ -68,6 +69,22 @@ describe('hookState', () => {
     ).toBe('turn_ended');
   });
 
+  it('runs in the background when the turn ends with work still in flight', () => {
+    const shell = { type: 'shell', status: 'running' };
+    expect(hookState('working', event('Stop', { background_tasks: [shell] }))).toBe('background');
+    expect(hookState('working', event('Stop', { background_tasks: [] }))).toBe('turn_ended');
+    expect(
+      hookState(
+        'working',
+        event('Stop', { background_tasks: [{ type: 'shell', status: 'completed' }] }),
+      ),
+    ).toBe('turn_ended');
+    // A status Claude Code doesn't document yet counts as still running.
+    expect(hookState('working', event('Stop', { background_tasks: [{ type: 'monitor' }] }))).toBe(
+      'background',
+    );
+  });
+
   it('needs you when the turn fails (an API error or a limit)', () => {
     expect(hookState('working', event('StopFailure'))).toBe('needs_you');
   });
@@ -85,9 +102,19 @@ describe('hookState', () => {
   });
 });
 
+describe('isUserPrompt', () => {
+  it("tells the user's prompts from the ones Claude Code submits to wake itself", () => {
+    expect(isUserPrompt('fix the bug')).toBe(true);
+    expect(
+      isUserPrompt('<task-notification>\n<status>completed</status>\n</task-notification>'),
+    ).toBe(false);
+  });
+});
+
 describe('registryState', () => {
   it('maps the statuses E1 saw, and says nothing about unknown ones', () => {
     expect(registryState('busy')).toBe('working');
+    expect(registryState('shell')).toBe('background');
     expect(registryState('idle')).toBe('turn_ended');
     expect(registryState('waiting')).toBe('needs_you');
     expect(registryState('missing')).toBe('exited');
@@ -99,7 +126,8 @@ describe('combinedState', () => {
   it('lets hooks set the state and the registry only end a working turn', () => {
     expect(combinedState('turn_ended', 'hook', 'working')).toBe('working');
     expect(combinedState('working', 'registry', 'turn_ended')).toBe('turn_ended');
-    expect(combinedState('needs_you', 'registry', 'turn_ended')).toBe('needs_you');
+    expect(combinedState('needs_you', 'registry', 'turn_ended')).toBe('turn_ended');
+    expect(combinedState('needs_you', 'registry', 'working')).toBe('needs_you');
     expect(combinedState('turn_ended', 'registry', 'working')).toBe('turn_ended');
     expect(combinedState('exited', 'hook', 'working')).toBe('exited');
   });
@@ -112,6 +140,63 @@ describe('nextState (the ADR 0003 rule)', () => {
       'working',
       'turn_ended',
     ]);
+  });
+
+  it('follows background work: Stop with a running shell, the wake-up turn, the final Stop (measured sequence)', () => {
+    const shell = { type: 'shell', status: 'running' };
+    expect(
+      run('idle', [
+        hook('UserPromptSubmit', { prompt: 'run it in the background' }),
+        registry('busy'),
+        hook('PreToolUse', { tool_name: 'Bash' }),
+        hook('PostToolUse', { tool_name: 'Bash' }),
+        registry('shell'),
+        hook('Stop', { background_tasks: [shell] }),
+        registry('busy'),
+        hook('UserPromptSubmit', { prompt: '<task-notification>…</task-notification>' }),
+        registry('idle'),
+        hook('Stop', { background_tasks: [] }),
+      ]),
+    ).toEqual([
+      'working',
+      'working',
+      'working',
+      'working',
+      'working',
+      'background',
+      'background',
+      'working',
+      'turn_ended',
+      'turn_ended',
+    ]);
+  });
+
+  it('ends background work the registry says is over, when no hook comes (e.g. the user stopped it)', () => {
+    expect(
+      run('working', [
+        hook('Stop', { background_tasks: [{ type: 'shell', status: 'running' }] }),
+        registry('idle'),
+      ]),
+    ).toEqual(['background', 'turn_ended']);
+  });
+
+  it('ends a question or permission prompt dismissed with Esc: no hook, the registry goes waiting → idle', () => {
+    expect(
+      run('idle', [
+        hook('UserPromptSubmit'),
+        registry('busy'),
+        hook('PreToolUse', { tool_name: 'AskUserQuestion' }),
+        registry('waiting'),
+        registry('idle'),
+      ]),
+    ).toEqual(['working', 'working', 'needs_you', 'needs_you', 'turn_ended']);
+    expect(
+      run('working', [
+        hook('PermissionRequest', { tool_name: 'Bash' }),
+        registry('waiting'),
+        registry('idle'),
+      ]),
+    ).toEqual(['needs_you', 'needs_you', 'turn_ended']);
   });
 
   it('ignores registry changes that would contradict the hooks', () => {

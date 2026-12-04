@@ -10,7 +10,7 @@
  */
 
 /** Canopy's session states (`AgentState` in `../adapter.ts`, repeated here because this file has no imports). */
-export type AgentState = 'idle' | 'working' | 'needs_you' | 'turn_ended' | 'exited';
+export type AgentState = 'idle' | 'working' | 'background' | 'needs_you' | 'turn_ended' | 'exited';
 
 /** The fields of a hook payload the rule reads. Claude Code sends more; they're ignored. */
 export interface HookPayload {
@@ -21,6 +21,8 @@ export interface HookPayload {
   readonly prompt?: string;
   readonly reason?: string;
   readonly source?: string;
+  /** On `Stop`: shells, monitors, background agents and the like still in flight when the turn ended. */
+  readonly background_tasks?: readonly { readonly type?: string; readonly status?: string }[];
 }
 
 /** A signal about one session. A registry signal is a *change* of `status`, never a re-read of the same value. */
@@ -28,6 +30,40 @@ export type Signal =
   | { readonly source: 'hook'; readonly payload: HookPayload }
   | { readonly source: 'registry'; readonly status: string }
   | { readonly source: 'exit' };
+
+/** Background task statuses that mean it's over. Claude Code doesn't list them; anything else counts as running. */
+const FINISHED_TASK = new Set([
+  'completed',
+  'failed',
+  'killed',
+  'stopped',
+  'cancelled',
+  'canceled',
+]);
+
+/**
+ * Whether a `Stop` leaves work running that will wake Claude again (a background shell, a monitor, a background
+ * agent). Measured 2026-12-04 (sprint 1.2): `Stop` lists a running shell in `background_tasks`; when it ends, Claude
+ * is woken by a `UserPromptSubmit` carrying a `<task-notification>`, and the next `Stop` lists nothing.
+ */
+export function hasBackgroundWork(event: HookPayload): boolean {
+  // The payload is untrusted JSON: check each entry's shape.
+  const tasks: unknown = event.background_tasks;
+  if (!Array.isArray(tasks)) return false;
+  return (tasks as unknown[]).some((task) => {
+    if (typeof task !== 'object' || task === null) return false;
+    const status = (task as { status?: unknown }).status;
+    return typeof status !== 'string' || !FINISHED_TASK.has(status);
+  });
+}
+
+/**
+ * Whether a submitted prompt was typed by the user. Claude Code also submits prompts itself, e.g. to wake the
+ * session when a background task ends.
+ */
+export function isUserPrompt(prompt: string): boolean {
+  return !prompt.trimStart().startsWith('<task-notification>');
+}
 
 /** Tools that put a question to the user and wait for the answer. */
 const QUESTION_TOOLS = new Set(['AskUserQuestion']);
@@ -54,7 +90,7 @@ export function hookState(prev: AgentState, event: HookPayload): AgentState {
       // permission_prompt arrives ~6 s after PermissionRequest; it only confirms a state we already hold.
       return event.notification_type === 'permission_prompt' ? 'needs_you' : prev;
     case 'Stop':
-      return 'turn_ended';
+      return hasBackgroundWork(event) ? 'background' : 'turn_ended';
     case 'StopFailure':
       // An API error or a limit ended the turn: the user has to act (brief decision 3).
       return 'needs_you';
@@ -70,6 +106,9 @@ export function registryState(status: string): AgentState | undefined {
   switch (status) {
     case 'busy':
       return 'working';
+    case 'shell':
+      // Seen while a background shell runs after the turn ended (sprint 1.2).
+      return 'background';
     case 'idle':
       return 'turn_ended';
     case 'waiting':
@@ -83,9 +122,14 @@ export function registryState(status: string): AgentState | undefined {
   }
 }
 
+/** States the registry may end. Measured: Esc fires no hook — mid-turn (E1), or on a question or a permission prompt
+ * (sprint 1.2) — while the registry goes to `idle` within 0.2 s. Answering a prompt makes it `busy`, never `idle`. */
+const ENDED_BY_REGISTRY = new Set<AgentState>(['working', 'background', 'needs_you']);
+
 /**
- * Combines one source's view with the current state: hooks set it; the registry only ends a turn the hooks still
- * show as working. `exited` is final.
+ * Combines one source's view with the current state: hooks set it; the registry only ends what no hook ends — a turn
+ * interrupted with Esc (while working, or at a question or permission prompt), or background work that finished
+ * without waking Claude (e.g. the user stopped it). `exited` is final.
  */
 export function combinedState(
   current: AgentState,
@@ -94,7 +138,7 @@ export function combinedState(
 ): AgentState {
   if (current === 'exited') return 'exited';
   if (source === 'hook') return proposed;
-  return proposed === 'turn_ended' && current === 'working' ? 'turn_ended' : current;
+  return proposed === 'turn_ended' && ENDED_BY_REGISTRY.has(current) ? 'turn_ended' : current;
 }
 
 /** The state after `signal`, given the state before it. */

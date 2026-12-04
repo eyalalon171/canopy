@@ -119,11 +119,17 @@ export class Sessions {
     return this.#running.has(sessionId);
   }
 
-  /** How many running sessions are mid-turn or waiting on the user: what quitting would interrupt. */
+  /** How many sessions are mid-turn, have background work, or wait on the user: what quitting would interrupt. */
   busyCount(): number {
     let count = 0;
     for (const session of this.#running.values()) {
-      if (session.state === 'working' || session.state === 'needs_you') count += 1;
+      if (
+        session.state === 'working' ||
+        session.state === 'background' ||
+        session.state === 'needs_you'
+      ) {
+        count += 1;
+      }
     }
     return count;
   }
