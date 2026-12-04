@@ -1,0 +1,25 @@
+name: Feature request
+description: Suggest something Canopy should do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do, and what gets in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you'd like
+      description: How you imagine it working. Sketches welcome.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you've considered
+  - type: markdown
+    attributes:
+      value: >-
+        Check the deferred list in the [design brief](https://github.com/eyalalon171/canopy/blob/main/docs/research/briefs/canopy-design-brief.md#deferred-pile-each-with-a-named-trigger)
+        first — if your idea is there, say which trigger you think has fired.
