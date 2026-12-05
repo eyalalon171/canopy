@@ -773,3 +773,131 @@ body,
   position: absolute;
   inset: 0;
 }
+
+/* The *Files* tab (sprint 2.3): the tree on the left, the open file on the right, as *Changes* lays out. */
+.tree {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 0 8px;
+}
+
+.tree-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+  padding-right: 10px;
+  white-space: nowrap;
+  cursor: pointer;
+  color: #ccc;
+}
+
+.tree-row:hover {
+  background: #2a2d2e;
+}
+
+.tree-row[aria-selected='true'] {
+  background: #37373d;
+  color: #fff;
+}
+
+.tree-row:focus-visible {
+  outline: 1px solid #3794ff;
+  outline-offset: -1px;
+}
+
+.tree-chevron {
+  width: 10px;
+  flex: none;
+  color: #888;
+  font-size: 10px;
+}
+
+.tree-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Ignored by git: dimmed, as VS Code shows it. */
+.tree-row[data-ignored='true'] .tree-name {
+  color: #6b6b6b;
+}
+
+/* Changed, with the *Changes* letter colours (sprint 2.2). */
+.tree-row[data-tint='M'] .tree-name,
+.tree-row[data-tint='R'] .tree-name,
+.tree-row[data-tint='C'] .tree-name,
+.tree-row[data-tint='T'] .tree-name,
+.tree-row[data-tint='folder'] .tree-name {
+  color: #e2c08d;
+}
+
+.tree-row[data-tint='A'] .tree-name,
+.tree-row[data-tint='U'] .tree-name {
+  color: #73c991;
+}
+
+.tree-row[data-tint='D'] .tree-name {
+  color: #c74e39;
+}
+
+.tree-row[data-tint='!'] .tree-name {
+  color: #e4676b;
+}
+
+.tree-link {
+  color: #888;
+  font-size: 11px;
+}
+
+.tree-note {
+  padding-top: 2px;
+  padding-bottom: 2px;
+  color: #777;
+  font-size: 12px;
+}
+
+.tree-input input {
+  width: 100%;
+  font: inherit;
+  color: #ccc;
+  background: #3c3c3c;
+  border: 1px solid #3794ff;
+  padding: 1px 4px;
+}
+
+.files-problem {
+  margin: 6px 10px 0;
+  color: #f48771;
+  font-size: 12px;
+}
+
+/* Unsaved edits: on the file's row, its header and the *Files* tab. */
+.unsaved-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 4px;
+  border-radius: 50%;
+  background: #ccc;
+  flex: none;
+}
+
+.file-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: #4b3d13;
+  color: #e8d7a4;
+  font-size: 12px;
+  border-bottom: 1px solid #333;
+}
+
+.code-view {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}

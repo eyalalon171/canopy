@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useReducer, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useReducer, useState } from 'react';
 
 import type {
   ChangedFile,
@@ -13,6 +13,7 @@ import {
   canReopen,
   CHANGES_TAB,
   CLAUDE_TAB,
+  FILES_TAB,
   goneAtClose,
   initialModel,
   isRunning,
@@ -35,11 +36,14 @@ import {
 } from './model';
 import { changeCount } from './changes-view';
 import { ChangesPane } from './ChangesPane';
+import { changeTints, isDirty, nameOf } from './files-view';
+import { EMPTY_FILES, FilesPane, type FilesState } from './FilesPane';
 import { NewSessionDialog } from './NewSessionDialog';
 import { ShellPane } from './ShellPane';
 import { UsageBar } from './UsageBar';
 import { TerminalPane } from './TerminalPane';
 import { useChangeList } from './useChangeList';
+import { useFolders } from './useFolders';
 
 /** The reducer, with each light change stamped with the time (for the row's age). */
 function reduceNow(model: Model, action: Action): Model {
@@ -97,6 +101,8 @@ export function App() {
   const [ignoreWhitespace, setIgnoreWhitespace] = useState(true);
   /** Each session's open diff in *Changes*, by its row's key. */
   const [changeRows, setChangeRows] = useState<Readonly<Record<string, ChangedFile>>>({});
+  /** Each session's *Files* tab: open folders and the open file with its unsaved text (sprint 2.3). */
+  const [filesStates, setFilesStates] = useState<Readonly<Record<string, FilesState>>>({});
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -241,8 +247,24 @@ export function App() {
     }
   };
 
+  /** Asks about a session's unsaved file before it'd be lost (sprint 2.3, P6); true when it's fine to go on. */
+  const settleFiles = async (entry: SessionEntry): Promise<boolean> => {
+    const file = filesStates[entry.key]?.file;
+    if (file === undefined || !isDirty(file) || entry.id === undefined) return true;
+    const choice = await window.canopy.askUnsaved(nameOf(file.path));
+    if (choice !== 'save') return choice === 'discard';
+    const saved = await window.canopy.saveFile({
+      sessionId: entry.id,
+      path: file.path,
+      text: file.buffer,
+      baseHash: file.base?.hash ?? null,
+    });
+    return saved.kind === 'saved';
+  };
+
   /** Removes an ended or closed row, and forgets its saved session. */
-  const removeSession = (entry: SessionEntry) => {
+  const removeSession = async (entry: SessionEntry) => {
+    if (!(await settleFiles(entry))) return;
     dispatch({ type: 'remove', key: entry.key });
     if (entry.id !== undefined) void window.canopy.forgetSession(entry.id);
   };
@@ -304,7 +326,34 @@ export function App() {
   };
 
   const selected = model.sessions.find((s) => s.key === model.selected);
-  const changes = useChangeList(selected?.id, selected?.state, selected?.tab === CHANGES_TAB);
+  const changes = useChangeList(
+    selected?.id,
+    selected?.state,
+    selected?.tab === CHANGES_TAB || selected?.tab === FILES_TAB,
+  );
+  const tints = useMemo(() => changeTints(changes.list), [changes.list]);
+  const selectedKey = selected?.key;
+  const selectedFiles =
+    (selectedKey === undefined ? undefined : filesStates[selectedKey]) ?? EMPTY_FILES;
+  const updateFiles = (update: (files: FilesState) => FilesState) => {
+    if (selectedKey === undefined) return;
+    setFilesStates((all) => ({ ...all, [selectedKey]: update(all[selectedKey] ?? EMPTY_FILES) }));
+  };
+  const folders = useFolders(
+    selected?.id,
+    selectedFiles.open,
+    selected?.state,
+    selected?.tab === FILES_TAB,
+  );
+  // Main asks before a quit loses unsaved edits (sprint 2.3, P6).
+  const unsavedNames = model.sessions.flatMap((entry) => {
+    const file = filesStates[entry.key]?.file;
+    return file !== undefined && isDirty(file) ? [nameOf(file.path)] : [];
+  });
+  const unsavedKey = unsavedNames.join('\0');
+  useEffect(() => {
+    window.canopy.setUnsaved(unsavedKey === '' ? [] : unsavedKey.split('\0'));
+  }, [unsavedKey]);
   const changed = changeCount(changes.list);
   const limits = limitParts(model.limits, now);
   const selectedRepo = model.repos.find((r) => r.path === selected?.repoPath);
@@ -462,7 +511,7 @@ export function App() {
                                   aria-label="Remove"
                                   title="Remove from the list (its conversation stays with Claude Code)"
                                   onClick={() => {
-                                    removeSession(entry);
+                                    void removeSession(entry);
                                   }}
                                 >
                                   ×
@@ -580,6 +629,19 @@ export function App() {
                 </>
               )}
             </button>
+            <button
+              type="button"
+              role="tab"
+              className="tab"
+              aria-selected={selected.tab === FILES_TAB}
+              title="The session's folder: browse and lightly edit its files"
+              onClick={() => {
+                dispatch({ type: 'tab', key: selected.key, tab: FILES_TAB });
+              }}
+            >
+              Files
+              {isDirty(selectedFiles.file) && <span className="unsaved-dot" aria-label="unsaved" />}
+            </button>
             {selected.shells.map((shell) => (
               <span
                 key={shell.key}
@@ -629,7 +691,7 @@ export function App() {
           </div>
         )}
         <div className="terminals">
-          {selected?.closed === true && selected.tab !== CHANGES_TAB && (
+          {selected?.closed === true && selected.tab === CLAUDE_TAB && (
             <div className="closed-note">
               <p>
                 {selected.openAtClose
@@ -666,6 +728,21 @@ export function App() {
               ignoreWhitespace={ignoreWhitespace}
               onIgnoreWhitespace={setIgnoreWhitespace}
               onRefresh={changes.refresh}
+            />
+          )}
+          {selected?.tab === FILES_TAB && selected.id !== undefined && (
+            <FilesPane
+              key={selected.key}
+              sessionId={selected.id}
+              files={selectedFiles}
+              onFiles={updateFiles}
+              listings={folders.listings}
+              onRefresh={() => {
+                folders.refresh();
+                changes.refresh();
+              }}
+              tints={tints}
+              sessionState={selected.state}
             />
           )}
           {model.sessions

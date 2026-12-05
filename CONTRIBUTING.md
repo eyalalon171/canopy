@@ -51,7 +51,9 @@ Canopy's own data follows [ADR 0008](docs/adr/0008-app-data-on-disk.md); worktre
 [ADR 0010](docs/adr/0010-reopening-sessions.md) describes. The *Changes* tab reads a session's folder only as
 [ADR 0013](docs/adr/0013-what-the-window-may-read.md) allows (`src/main/changes.ts`), and shows diffs in Monaco, loaded
 from the app's own files on first use ([ADR 0012](docs/adr/0012-monaco-from-the-apps-own-files.md),
-`src/renderer/src/monaco.ts`). Code that runs git is tested against real git in temporary
+`src/renderer/src/monaco.ts`). The *Files* tab reads and writes in a session's folder only as
+[ADR 0014](docs/adr/0014-what-canopy-may-write.md) allows (`src/main/files.ts`): never over a file that changed on
+disk without asking, and deleting only to the Trash; its end-to-end test stubs the Trash. Code that runs git is tested against real git in temporary
 repos (`src/main/test-git.ts`), with your own git config kept out.
 
 `pnpm e1 …` runs the [status-detection harness](tools/e1-harness/README.md). It starts real Claude Code sessions on

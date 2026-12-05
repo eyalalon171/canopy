@@ -79,6 +79,21 @@ const api: CanopyApi = {
     ipcRenderer.invoke(CHANNELS.listChanges, sessionId) as ReturnType<CanopyApi['listChanges']>,
   fileDiff: (request) =>
     ipcRenderer.invoke(CHANNELS.fileDiff, request) as ReturnType<CanopyApi['fileDiff']>,
+  listFolder: (sessionId, path) =>
+    ipcRenderer.invoke(CHANNELS.listFolder, sessionId, path) as ReturnType<CanopyApi['listFolder']>,
+  readFile: (sessionId, path) =>
+    ipcRenderer.invoke(CHANNELS.readFile, sessionId, path) as ReturnType<CanopyApi['readFile']>,
+  saveFile: (request) =>
+    ipcRenderer.invoke(CHANNELS.saveFile, request) as ReturnType<CanopyApi['saveFile']>,
+  changeFile: (change) =>
+    ipcRenderer.invoke(CHANNELS.changeFile, change) as ReturnType<CanopyApi['changeFile']>,
+  askUnsaved: (name) =>
+    ipcRenderer.invoke(CHANNELS.askUnsaved, name) as ReturnType<CanopyApi['askUnsaved']>,
+  setUnsaved: (names) => {
+    ipcRenderer.send(CHANNELS.setUnsaved, names);
+  },
+  popupMenu: (items) =>
+    ipcRenderer.invoke(CHANNELS.popupMenu, items) as ReturnType<CanopyApi['popupMenu']>,
 };
 
 contextBridge.exposeInMainWorld('canopy', api);

@@ -1,6 +1,6 @@
 /**
  * Canopy end to end (sprint 1.2, P10; worktrees, sprint 1.4, P10; reopening, sprint 1.5, P8; shells and usage, sprint
- * 2.1; changes, sprint 2.2):
+ * 2.1; changes, sprint 2.2; files, sprint 2.3):
  * the built app, its own temporary app data, and a fake `claude`
  * (`e2e/fake-agent/claude`) first on PATH that sends real hook payloads through the real `nc` forwarder.
  * Native dialogs are stubbed in the main process before anything is clicked.
@@ -69,11 +69,19 @@ async function launch(data = join(work, 'data'), pick = repo): Promise<Run> {
     },
   });
   // Stub every native dialog before any click; record what they asked. Answers come from `__answers`.
-  await app.evaluate(({ dialog }, folder) => {
+  await app.evaluate(({ dialog, shell }, folder) => {
     const g = globalThis as unknown as { __asked: string[]; __answers: number[] };
     g.__asked = [];
     g.__answers = [];
     dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [folder] });
+    // Nothing a test deletes reaches the user's Trash (sprint 2.3): the file is removed and recorded instead.
+    const trashed: string[] = [];
+    (globalThis as unknown as { __trashed: string[] }).__trashed = trashed;
+    shell.trashItem = (path: string) => {
+      trashed.push(path);
+      process.getBuiltinModule('node:fs').rmSync(path, { recursive: true, force: true });
+      return Promise.resolve();
+    };
     dialog.showMessageBox = (...args: unknown[]) => {
       const options = args.find((a) => typeof a === 'object' && a !== null && 'message' in a) as
         { message: string } | undefined;
@@ -697,8 +705,8 @@ test('shells: in the session folder, kept across tabs, asked before ending a com
   await tab(/Claude/).click();
   await expect(shell1).toHaveClass(/hidden/);
   await expect(terminal(page, 's1')).not.toHaveClass(/hidden/);
-  // ⌘2 is *Changes* (sprint 2.2), so the first shell is ⌘3.
-  await menu(app, 'Tab 3');
+  // ⌘2 is *Changes* (sprint 2.2) and ⌘3 *Files* (2.3), so the first shell is ⌘4.
+  await menu(app, 'Tab 4');
   await expect(shell1).not.toHaveClass(/hidden/);
   await expect(shell1.locator('.xterm-rows')).toContainText(`in ${realpathSync(repo)}`);
 
@@ -897,7 +905,7 @@ test('changes: the session’s uncommitted files, grouped, with a diff, whitespa
   // The tab comes right after Claude and counts the changed files.
   const tabs = page.getByRole('tablist', { name: 'Session tabs' }).getByRole('tab');
   await page.getByRole('tab', { name: /^Changes/ }).click();
-  await expect(tabs).toHaveText([/Claude/, 'Changes 4']);
+  await expect(tabs).toHaveText([/Claude/, 'Changes 4', 'Files']);
   const list = page.getByLabel('Changed files');
   await expect(list.getByRole('region', { name: 'Staged' }).getByRole('button')).toHaveText([
     'notes.mdM',
@@ -926,6 +934,123 @@ test('changes: the session’s uncommitted files, grouped, with a diff, whitespa
   // While the tab is shown, the list follows the folder.
   writeFileSync(join(changesRepo, 'later.txt'), 'later\n');
   await expect(tabs.nth(1)).toHaveText('Changes 5');
+
+  expect(problems).toEqual([]);
+  await app.close();
+});
+
+/**
+ * A right-click menu's item, picked as the user would: native menus can't be clicked from Playwright, so the next menu
+ * that opens clicks `label` itself.
+ */
+async function pickFromNextMenu(app: ElectronApplication, label: string): Promise<void> {
+  await app.evaluate(({ Menu }, wanted) => {
+    const proto = Menu.prototype;
+    const own = Object.getOwnPropertyDescriptor(proto, 'popup');
+    proto.popup = function (this: Electron.Menu, options?: Electron.PopupOptions) {
+      if (own === undefined) Reflect.deleteProperty(proto, 'popup');
+      else Object.defineProperty(proto, 'popup', own);
+      const item = this.items.find((i) => i.label === wanted);
+      if (item === undefined) throw new Error(`no menu item ${wanted}`);
+      (item.click as () => void)();
+      options?.callback?.();
+    };
+  }, label);
+}
+
+test('files: a tree of the session’s folder, edits saved with ⌘S, and new, rename and delete', async () => {
+  const filesRepo = join(work, 'files-repo');
+  mkdirSync(join(filesRepo, 'src'), { recursive: true });
+  mkdirSync(join(filesRepo, 'build'));
+  git(filesRepo, 'init', '-q', '-b', 'main');
+  writeFileSync(join(filesRepo, '.gitignore'), 'build\n');
+  writeFileSync(join(filesRepo, 'build', 'out.js'), '');
+  writeFileSync(join(filesRepo, 'src', 'app.ts'), 'const a = 1;\n');
+  writeFileSync(join(filesRepo, 'notes.md'), '# Notes\n');
+  git(filesRepo, 'add', '.');
+  git(filesRepo, 'commit', '-q', '-m', 'first');
+  const real = realpathSync(filesRepo);
+
+  const { app, page } = await launch(join(work, 'data-files'), filesRepo);
+  const problems: string[] = [];
+  page.on('pageerror', (error) => problems.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(message.text());
+  });
+  await page.getByRole('button', { name: 'Add repository…' }).click();
+  await page.getByRole('button', { name: 'New session' }).click();
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
+
+  // The tab comes after Changes; the tree lists folders first, the ignored one dimmed, and no .git.
+  const tabs = page.getByRole('tablist', { name: 'Session tabs' }).getByRole('tab');
+  await expect(tabs).toHaveText([/Claude/, 'Changes', 'Files']);
+  await tabs.nth(2).click();
+  const tree = page.getByRole('tree', { name: 'Files' });
+  // A row's name is the file's, then its Changes letter when it has one.
+  const item = (name: string) =>
+    tree.getByRole('treeitem', {
+      name: new RegExp(`^${name.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&')}( [A-Z!])?$`),
+    });
+  await expect(tree.getByRole('treeitem')).toHaveText(['▸build', '▸src', '.gitignore', 'notes.md']);
+  await expect(item('build')).toHaveAttribute('data-ignored', 'true');
+
+  // Open a file, edit it, ⌘S: the dot goes, the disk has it, and Changes counts it.
+  await item('src').click();
+  await item('app.ts').click();
+  const editor = page.locator('.code-view[data-loaded="true"]');
+  await expect(editor.locator('.view-lines')).toContainText(/const\s+a\s+=\s+1;/);
+  await editor.locator('.view-lines').click();
+  await page.keyboard.press('Meta+ArrowDown');
+  await page.keyboard.type('const b = 2;');
+  await expect(tabs.nth(2).getByLabel('unsaved')).toBeVisible();
+  await page.keyboard.press('Meta+s');
+  await expect(tabs.nth(2).getByLabel('unsaved')).toHaveCount(0);
+  expect(readFileSync(join(filesRepo, 'src', 'app.ts'), 'utf8')).toBe('const a = 1;\nconst b = 2;');
+  await expect(tabs.nth(1)).toHaveText('Changes 1');
+
+  // Changed on disk with no edits: reloaded in place. With edits: a bar, and Reload takes the disk's version.
+  writeFileSync(join(filesRepo, 'src', 'app.ts'), 'const c = 3;\n');
+  await expect(editor.locator('.view-lines')).toContainText(/const\s+c\s+=\s+3;/);
+  await editor.locator('.view-lines').click();
+  await page.keyboard.type('// mine ');
+  writeFileSync(join(filesRepo, 'src', 'app.ts'), 'const d = 4;\n');
+  const bar = page.locator('.file-bar');
+  await expect(bar).toContainText('Changed on disk.');
+  await expect(editor.locator('.view-lines')).toContainText('// mine');
+  await bar.getByRole('button', { name: 'Reload' }).click();
+  await expect(editor.locator('.view-lines')).toContainText(/const\s+d\s+=\s+4;/);
+  await expect(tabs.nth(2).getByLabel('unsaved')).toHaveCount(0);
+
+  // New file from the toolbar: created and opened.
+  await page.getByRole('button', { name: 'New File' }).click();
+  await page.getByLabel('File name').fill('todo.md');
+  await page.getByLabel('File name').press('Enter');
+  await expect(item('todo.md')).toBeVisible();
+  await expect(page.locator('.diff-path')).toHaveText('todo.md');
+  expect(existsSync(join(filesRepo, 'todo.md'))).toBe(true);
+
+  // Rename from the right-click menu.
+  await pickFromNextMenu(app, 'Rename…');
+  await item('notes.md').click({ button: 'right' });
+  await page.getByLabel('New name').fill('notes-2.md');
+  await page.getByLabel('New name').press('Enter');
+  await expect(item('notes-2.md')).toBeVisible();
+  expect(existsSync(join(filesRepo, 'notes-2.md'))).toBe(true);
+  expect(existsSync(join(filesRepo, 'notes.md'))).toBe(false);
+
+  // Delete: asked in main, then to the Trash (stubbed here); a No leaves it.
+  await answerNext(app, 1);
+  await item('todo.md').focus();
+  await page.keyboard.press('Meta+Backspace');
+  await expect.poll(() => asked(app)).toContain('Move “todo.md” to the Trash?');
+  expect(existsSync(join(filesRepo, 'todo.md'))).toBe(true);
+  await answerNext(app, 0);
+  await item('todo.md').focus();
+  await page.keyboard.press('Meta+Backspace');
+  await expect(item('todo.md')).toHaveCount(0);
+  expect(
+    await app.evaluate(() => (globalThis as unknown as { __trashed: string[] }).__trashed),
+  ).toEqual([join(real, 'todo.md')]);
 
   expect(problems).toEqual([]);
   await app.close();

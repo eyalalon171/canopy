@@ -6,6 +6,7 @@ import {
   canReopen,
   CHANGES_TAB,
   CLAUDE_TAB,
+  FILES_TAB,
   shellLabel,
   goneAtClose,
   agoText,
@@ -590,7 +591,9 @@ describe('tabs and shells', () => {
     expect(entryOf(model).tab).toBe(CLAUDE_TAB);
     model = apply(model, { type: 'tabAt', index: 1 });
     expect(entryOf(model).tab).toBe(CHANGES_TAB);
-    model = apply(model, { type: 'tabAt', index: 3 });
+    model = apply(model, { type: 'tabAt', index: 2 });
+    expect(entryOf(model).tab).toBe(FILES_TAB);
+    model = apply(model, { type: 'tabAt', index: 4 });
     expect(entryOf(model).tab).toBe(b);
     expect(apply(model, { type: 'tabAt', index: 5 })).toBe(model);
     model = apply(model, { type: 'tabStep', delta: 1 });

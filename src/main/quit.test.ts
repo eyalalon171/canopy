@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { quitQuestion } from './quit';
+import { quitQuestion, withUnsaved } from './quit';
 
 describe('quitQuestion', () => {
   it('asks nothing when nothing would be interrupted', () => {
@@ -29,5 +29,26 @@ describe('quitQuestion', () => {
     expect(quitQuestion(2, 2)?.message).toBe(
       '2 sessions are still running, and commands in 2 shells. Quit and end them?',
     );
+  });
+});
+
+describe('withUnsaved', () => {
+  it('asks about unsaved files even when nothing runs', () => {
+    expect(withUnsaved(undefined, [])).toBeUndefined();
+    expect(withUnsaved(undefined, ['a.ts'])).toEqual({
+      message: '“a.ts” has unsaved changes. Quit and lose them?',
+    });
+    expect(withUnsaved(undefined, ['a.ts', 'b.md'])).toEqual({
+      message: '2 files have unsaved changes. Quit and lose them?',
+      detail: 'a.ts, b.md',
+    });
+  });
+
+  it('adds them to a question about running sessions', () => {
+    expect(withUnsaved(quitQuestion(1, 0), ['a.ts'])).toEqual({
+      message: '1 session is still running. Quit and end it?',
+      detail:
+        'Unsaved changes to “a.ts” are lost. You can reopen the session the next time you open Canopy.',
+    });
   });
 });
