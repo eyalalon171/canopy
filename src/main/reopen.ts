@@ -68,7 +68,7 @@ export async function checkReopen(deps: ReopenDeps, sessionId: string): Promise<
   // Its own folder only: the repo's, or one of its worktrees, still there (P5).
   const place = await sessionFolder(deps.repos, session.repoPath, session.folder);
   if (place.kind === 'refused') return place;
-  if ((await deps.openElsewhere(sessionId)) === true) {
+  if ((await deps.openElsewhere(session.conversationId ?? session.id)) === true) {
     return {
       kind: 'refused',
       reason: `${name} is open in another terminal. Close it there first.`,

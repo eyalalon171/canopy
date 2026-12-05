@@ -51,10 +51,13 @@ describe("Canopy's status line script, against the real sh and nc", () => {
     const out = await runScript(join(dir, 'sl.sh'), STATUS, {
       PATH: '/usr/bin:/bin',
       CANOPY_HOOK_SOCKET: join(dir, 'h.sock'),
+      CANOPY_SESSION: 'k1',
       [USER_STATUSLINE_ENV]: 'read -r json; echo "mine: $json"',
     });
     expect(out).toBe(`mine: ${STATUS}\n`);
-    await expect.poll(() => received).toEqual([{ canopy_status: JSON.parse(STATUS) as unknown }]);
+    await expect
+      .poll(() => received)
+      .toEqual([{ canopy_session: 'k1', canopy_status: JSON.parse(STATUS) as unknown }]);
   });
 
   it('prints nothing without a user status line, and never fails without a socket', async () => {

@@ -8,19 +8,27 @@ import { Sessions } from './sessions';
  * A stand-in adapter that runs /bin/sh and turns `{"session_id", "state"}` payloads into states, so the session
  * plumbing is tested without `claude`.
  */
-function fakeAdapter(): AgentAdapter & { exits: string[]; launches: [string, boolean][] } {
+function fakeAdapter(): AgentAdapter & {
+  exits: string[];
+  launches: [string, string | undefined][];
+  watched: [string, string | undefined][];
+  events: Map<string, SessionEvents>;
+} {
   const exits: string[] = [];
-  const launches: [string, boolean][] = [];
+  const launches: [string, string | undefined][] = [];
+  const watched: [string, string | undefined][] = [];
   const watchers = new Map<string, SessionEvents>();
   return {
     exits,
     launches,
+    watched,
+    events: watchers,
     id: 'fake',
     name: 'Fake Agent',
     command: 'sh',
     prepare: () => Promise.resolve(),
     launch: (sessionId, _env, options) => {
-      launches.push([sessionId, options?.resume === true]);
+      launches.push([sessionId, options?.resume]);
       return {
         args: ['-c', 'echo ready; read line; echo "got $line"; exit 3'],
         env: { PATH: '/bin:/usr/bin' },
@@ -29,8 +37,9 @@ function fakeAdapter(): AgentAdapter & { exits: string[]; launches: [string, boo
     openElsewhere: () => Promise.resolve(false),
     sessionOf: (payload) =>
       typeof payload['session_id'] === 'string' ? payload['session_id'] : undefined,
-    watch: (sessionId, _pid, events) => {
+    watch: (sessionId, _pid, events, conversationId) => {
       watchers.set(sessionId, events);
+      watched.push([sessionId, conversationId]);
       return {
         hook: (payload) => {
           if (typeof payload['state'] === 'string') events.state(payload['state'] as SessionState);
@@ -52,6 +61,7 @@ function recorder() {
     states: [] as [string, SessionState][],
     prompts: [] as [string, string][],
     exits: [] as SessionExit[],
+    conversations: [] as [string, string][],
   };
   return {
     log,
@@ -60,6 +70,7 @@ function recorder() {
       state: (id: string, s: SessionState) => log.states.push([id, s]),
       prompt: (id: string, t: string) => log.prompts.push([id, t]),
       usage: () => undefined,
+      conversation: (id: string, c: string) => log.conversations.push([id, c]),
       exit: (e: SessionExit) => log.exits.push(e),
     },
   };
@@ -119,8 +130,22 @@ describe('Sessions', () => {
       reason: 'That session is already running.',
     });
     await sessions.start({ cwd: '/', cols: 80, rows: 24 });
-    expect(adapter.launches.map(([, resume]) => resume)).toEqual([true, false]);
+    expect(adapter.launches.map(([, resume]) => resume)).toEqual([id, undefined]);
     expect(adapter.launches[0]?.[0]).toBe(id);
+    await sessions.stopAll();
+  });
+
+  it('reopens the conversation a session switched to, under its own id, and passes on later switches (P13)', async () => {
+    const adapter = fakeAdapter();
+    const { log, sink } = recorder();
+    const sessions = new Sessions(adapter, sink, () => Promise.resolve('/bin/sh'));
+    const id = '33333333-3333-4333-8333-333333333333';
+    const other = '55555555-5555-4555-8555-555555555555';
+    await sessions.start({ cwd: '/', cols: 80, rows: 24, resumeId: id, conversationId: other });
+    expect(adapter.launches).toEqual([[id, other]]);
+    expect(adapter.watched).toEqual([[id, other]]);
+    adapter.events.get(id)?.conversation('66666666-6666-4666-8666-666666666666');
+    expect(log.conversations).toEqual([[id, '66666666-6666-4666-8666-666666666666']]);
     await sessions.stopAll();
   });
 

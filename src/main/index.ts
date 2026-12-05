@@ -124,6 +124,9 @@ const sessions = new Sessions(
       send(CHANNELS.usage, { sessionId, usage });
       if (limits !== undefined) send(CHANNELS.limits, limits);
     },
+    conversation: (sessionId, conversationId) => {
+      remember(saved?.conversation(sessionId, conversationId));
+    },
     prompt: (sessionId, text) => {
       send(CHANNELS.prompt, { sessionId, text });
       remember(saved?.prompted(sessionId, text, Date.now()));
@@ -239,6 +242,9 @@ async function reopenSession(request: ReopenSessionRequest): Promise<StartSessio
     cols: request.cols,
     rows: request.rows,
     resumeId: check.session.id,
+    ...(check.session.conversationId === undefined
+      ? {}
+      : { conversationId: check.session.conversationId }),
   });
   if (started.kind !== 'started') return started;
   running.set(started.sessionId, {

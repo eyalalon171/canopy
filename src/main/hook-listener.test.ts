@@ -7,7 +7,7 @@ import { promisify } from 'node:util';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { FORWARD_COMMAND, SOCKET_ENV } from './agents/claude/hooks';
+import { FORWARD_COMMAND, SESSION_ENV, SOCKET_ENV } from './agents/claude/hooks';
 import { listenForHooks, parsePayload, type HookListener, type HookPayload } from './hook-listener';
 
 const run = promisify(execFile);
@@ -55,16 +55,18 @@ describe('listenForHooks', () => {
     });
   }
 
-  it('delivers a payload sent through the real forwarder command, multi-line JSON included', async () => {
+  it("delivers a payload sent through the real forwarder command, wrapped with Canopy's id, multi-line JSON included", async () => {
     const received: HookPayload[] = [];
     const socketPath = await start(received);
     const payload = JSON.stringify({ session_id: 's1', hook_event_name: 'PreToolUse' }, null, 2);
-    await run('/bin/sh', ['-c', `printf '%s' '${payload}' | ${FORWARD_COMMAND}`], {
-      env: { ...process.env, [SOCKET_ENV]: socketPath },
+    await run('/bin/sh', ['-c', `printf '%s\n' '${payload}' | ${FORWARD_COMMAND}`], {
+      env: { ...process.env, [SOCKET_ENV]: socketPath, [SESSION_ENV]: 'k1' },
     });
     await expect
       .poll(() => received)
-      .toEqual([{ session_id: 's1', hook_event_name: 'PreToolUse' }]);
+      .toEqual([
+        { canopy_session: 'k1', hook: { session_id: 's1', hook_event_name: 'PreToolUse' } },
+      ]);
   });
 
   it('closes the connection itself once the JSON is complete, for an nc that waits (OpenBSD nc on Linux)', async () => {

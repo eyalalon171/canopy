@@ -91,6 +91,15 @@ describe('checkReopen', () => {
     });
   });
 
+  it('checks the conversation it would resume, not its first, for another process (P13)', async () => {
+    await save(repo);
+    await deps.saved.conversation(ID, 'c-later');
+    elsewhere.add(ID);
+    expect(await checkReopen(deps, ID)).toMatchObject({ kind: 'ok' });
+    elsewhere.add('c-later');
+    expect(await checkReopen(deps, ID)).toMatchObject({ kind: 'refused' });
+  });
+
   it('refuses a folder that is gone, or no longer one of the repo’s worktrees, or a repo not listed', async () => {
     const made = await createWorktree(repo, 'feat', commit(repo, 'b.txt'));
     if (made.kind !== 'created') throw new Error(made.reason);

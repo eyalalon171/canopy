@@ -124,6 +124,21 @@ issues: []
   - **Expired windows:** a window whose reset time has passed is dropped, as Claude Code drops it.
   - **No line** until a session reports limits. API-key users never get them.
   - **Shape:** each window has "5-hour · resets 15:30" and its % on one line, and a full-width bar below.
+*Amended 2026-12-05 (maintainer): a session that switches conversation, found while testing usage. Trial in the Log.*
+
+- [x] **P13 Following `/resume` and `/clear`.** Inside a session, both switch Claude Code to another conversation id
+  (trial). Canopy must keep following the session: its light, its usage, and what Reopen resumes.
+  - **Canopy's own key on every report:** each `claude` gets `CANOPY_SESSION=<Canopy's session id>`. The hook
+    forwarder and the status line wrap what they send as `{"canopy_session": …, "hook": …}` and
+    `{"canopy_session": …, "canopy_status": …}`. Main routes by that key, not by Claude's id (ADR 0006 amended).
+  - **The adapter follows the id:** a `SessionStart` with a new id makes it the session's conversation. The registry
+    is then read for that id, and reports from the old one are ignored.
+  - **The light carries on:** a `SessionEnd` whose `reason` is `resume` or `clear` doesn't end the session (the state
+    rule; E1 re-scored).
+  - **Reopen resumes the latest conversation:** a saved session records the conversation it switched to, at once for
+    `/resume`, and at the first prompt after `/clear` (until then the new id has nothing to resume). Its row and
+    Canopy's id stay the same (ADR 0003 and 0010 amended).
+  - **Usage** follows: after `/resume`, the resumed conversation's; after `/clear`, none until the next reply.
 - [x] **P12 Docs.** ADR 0011 and the ADR index, CLAUDE.md's product rules, README.
 
 ## Testing
@@ -142,6 +157,11 @@ issues: []
   - finding the user's `statusLine` across settings files;
   - turning the JSON into usage;
   - the usage lines in the model, expired windows included.
+- [x] Unit tests for P13: the forwarder and status line wrap with Canopy's key (real `nc` and `sh`); the adapter
+  follows a new id, its registry reads and its reports; the state rule ignores a switch's `SessionEnd`; the store
+  saves the conversation to resume; Reopen resumes it
+- [x] e2e for P13: the fake `claude` replays the measured `/clear` and `/resume` sequences; the light and the usage
+  follow, and Reopen after a restart resumes the switched-to conversation
 - [x] e2e for usage: the fake `claude` runs the status line command after each reply, with JSON shaped like the
   trial's; the session line and the limits line show it
 - [x] e2e, with the fake `claude` and `SHELL=/bin/sh`:
@@ -162,6 +182,9 @@ issues: []
 - [x] After a reply, the session's usage line updates; the sidebar's limits match `/usage`
 - [x] A user status line still shows at the bottom of Claude's terminal in Canopy
 - [x] The usage bars read well: colours at each level, and the row's bar beside the Stop button
+- [x] `/resume` to another conversation, then a prompt: the light and the usage line follow; after a restart, Reopen
+  opens that conversation
+- [x] `/clear`, then a prompt: the light goes on working, and the usage line starts again
 
 ## Log
 
@@ -244,6 +267,29 @@ issues: []
   - the % stays beside each bar, so the colour is never the only sign; the bars are `meter`s with their value;
   - the bar colours are softer than the lights' blue and red, so a bar isn't read as a status light;
   - screenshots in the built app at 10%, 65%, 82%, 93% and 96% show each colour.
+- 2026-12-05 — The maintainer accepted ADR 0011; usage committed. Then, testing it: after `/resume` inside Session 1,
+  no usage line appeared, and the light stayed on *starting* through a reply. Cause: Canopy routes reports by Claude's
+  session id, and `/resume` changes it. The gap dates from sprint 1.2; usage made it visible. The maintainer added
+  the fix to this sprint (P13).
+  - **Trials** on 2.1.337, Canopy-like hooks and status line, in a throwaway folder:
+    - **`/resume <id>`:** `SessionEnd` for the old id with `reason: "resume"`, then `SessionStart` with
+      `source: "resume"` and the resumed id. The registry entry's `sessionId` changes to it. Every later hook and
+      status report carries it. The status line at once reports that conversation's context and cost, and the plan's
+      limits.
+    - **`/clear`:** the same, with `reason: "clear"`, `source: "clear"` and a brand-new id. The status line reports
+      context null and cost 0, with the plan's limits.
+    - **A real exit** after either: `SessionEnd` with the new id and `reason: "other"`.
+  - **E1 baseline** before changing the state rule: the latest complete run re-scored, saved for comparison.
+- 2026-12-05 — P13 built (ADRs 0003, 0006, 0010 and 0011 amended):
+  - **E1:** re-scoring the same run with the changed state rule gives a report identical to the baseline.
+  - **A switch leaves the light idle,** even from *finished*: the user typed the command, so the turn was seen.
+  - **Reports can lead the switch:** hooks are async, so the status line's report for the new conversation may arrive
+    before its `SessionStart` (seen at startup in the trials). The adapter keeps the latest such report and applies
+    it when the switch comes.
+  - **The fake `claude` now sends its hooks through the hook command in its `--settings` file**, as Claude Code does,
+    so every e2e test goes through Canopy's real forwarder and its wrapping. New commands `clear` and `resume <id>`
+    replay the measured sequences.
+  - **Saved file:** `conversationId` is optional, so `sessions.json` stays version 1.
 
 ## Close
 

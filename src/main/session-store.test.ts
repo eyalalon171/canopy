@@ -182,6 +182,27 @@ describe('SessionStore', () => {
     ]);
   });
 
+  it('records the conversation a session switched to, for reopening (sprint 2.1, P13)', async () => {
+    const store = new SessionStore(file);
+    await store.load();
+    // Switched before its first prompt (a /resume at once): kept until the session is saved.
+    await store.started(start(A));
+    await store.conversation(A, 'c-resumed');
+    await store.prompted(A, 'go on', 1500);
+    // Switched after it was saved; switching back to its own id drops the field.
+    await store.started(start(B));
+    await store.prompted(B, 'first', 1500);
+    await store.conversation(B, 'c-cleared');
+    await store.flush();
+    expect(store.get(A)?.conversationId).toBe('c-resumed');
+    expect(store.get(B)?.conversationId).toBe('c-cleared');
+    const again = new SessionStore(file);
+    await again.load();
+    expect(again.get(B)).toMatchObject({ id: B, conversationId: 'c-cleared', label: 'first' });
+    await again.conversation(B, B);
+    expect(again.get(B)).not.toHaveProperty('conversationId');
+  });
+
   it('forgets a session, or every session of a repo', async () => {
     const store = new SessionStore(file);
     await store.load();

@@ -27,6 +27,7 @@ describe('Claude adapter', () => {
   let states: AgentState[] = [];
   let prompts: string[] = [];
   let usages: [SessionUsage, PlanLimits | undefined][] = [];
+  let conversations: string[] = [];
 
   beforeEach(async () => {
     dir = mkdtempSync(join(tmpdir(), 'canopy-adapter-'));
@@ -35,10 +36,12 @@ describe('Claude adapter', () => {
     states = [];
     prompts = [];
     usages = [];
+    conversations = [];
     watcher = adapter.watch(SESSION, PID, {
       state: (s) => states.push(s),
       prompt: (t) => prompts.push(t),
       usage: (u, l) => usages.push([u, l]),
+      conversation: (c) => conversations.push(c),
     });
   });
 
@@ -47,14 +50,26 @@ describe('Claude adapter', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  const registry = (status: string | undefined): void => {
+  const registry = (status: string | undefined, sessionId = SESSION): void => {
     const file = join(dir, `${String(PID)}.json`);
     if (status === undefined) unlinkSync(file);
-    else writeFileSync(file, JSON.stringify({ sessionId: SESSION, status }));
+    else writeFileSync(file, JSON.stringify({ sessionId, status }));
   };
-  const hook = (hook_event_name: string, extra: Record<string, unknown> = {}): void => {
-    watcher?.hook({ session_id: SESSION, hook_event_name, ...extra });
+  /** A hook as the forwarder sends it: wrapped with Canopy's id (P13). */
+  const hook = (
+    hook_event_name: string,
+    extra: Record<string, unknown> = {},
+    conversation = SESSION,
+  ): void => {
+    watcher?.hook({
+      canopy_session: SESSION,
+      hook: { session_id: conversation, hook_event_name, ...extra },
+    });
   };
+  const statusReport = (conversation: string, body: Record<string, unknown>) => ({
+    canopy_session: SESSION,
+    canopy_status: { session_id: conversation, ...body },
+  });
 
   it("writes each session's settings privately and launches claude with them and the session id", () => {
     const launch = adapter.launch(SESSION, { PATH: '/bin', CLAUDECODE: '1' });
@@ -71,6 +86,13 @@ describe('Claude adapter', () => {
     expect(launch.env).toMatchObject({ PATH: '/bin', CANOPY_HOOK_SOCKET: join(dir, 'h.sock') });
     expect(launch.env).not.toHaveProperty('CLAUDECODE');
     expect(launch.env).not.toHaveProperty('CANOPY_USER_STATUSLINE');
+    expect(launch.env['CANOPY_SESSION']).toBe(SESSION);
+    expect(adapter.launch(SESSION, {}, { resume: 'other-conversation' }).args).toEqual([
+      '--settings',
+      settings,
+      '--resume',
+      'other-conversation',
+    ]);
   });
 
   it("passes on the user's own status line, with its padding and refresh, for the session's folder", () => {
@@ -106,10 +128,7 @@ describe('Claude adapter', () => {
   });
 
   it("reports the status line's usage and limits, without changing the state", () => {
-    const status = (body: Record<string, unknown>) => ({
-      canopy_status: { session_id: SESSION, ...body },
-    });
-    expect(adapter.sessionOf(status({}))).toBe(SESSION);
+    const status = (body: Record<string, unknown>) => statusReport(SESSION, body);
     watcher?.hook(
       status({ context_window: { used_percentage: null }, cost: { total_cost_usd: 0 } }),
     );
@@ -120,7 +139,7 @@ describe('Claude adapter', () => {
         rate_limits: { five_hour: { used_percentage: 65, resets_at: 1000 } },
       }),
     );
-    watcher?.hook({ canopy_status: { session_id: 'someone-else', cost: { total_cost_usd: 9 } } });
+    watcher?.hook(statusReport('someone-else', { cost: { total_cost_usd: 9 } }));
     expect(usages).toEqual([
       [{ costUsd: 0 }, undefined],
       [
@@ -131,10 +150,60 @@ describe('Claude adapter', () => {
     expect(states).toEqual([]);
   });
 
-  it('matches payloads to sessions by session_id', () => {
-    expect(adapter.sessionOf({ session_id: SESSION, hook_event_name: 'Stop' })).toBe(SESSION);
-    expect(adapter.sessionOf({ hook_event_name: 'Stop' })).toBeUndefined();
-    expect(adapter.sessionOf({ session_id: 7, hook_event_name: 'Stop' })).toBeUndefined();
+  it("matches payloads to sessions by Canopy's id, not Claude Code's (P13)", () => {
+    expect(adapter.sessionOf({ canopy_session: 'k1', hook: { session_id: 'c9' } })).toBe('k1');
+    expect(adapter.sessionOf(statusReport('c9', {}))).toBe(SESSION);
+    expect(adapter.sessionOf({ session_id: SESSION, hook_event_name: 'Stop' })).toBeUndefined();
+    expect(adapter.sessionOf({ canopy_session: '', hook: {} })).toBeUndefined();
+    expect(adapter.sessionOf({ canopy_session: 7, hook: {} })).toBeUndefined();
+  });
+
+  // The sequences measured on 2.1.337 (sprint 2.1 Log).
+  const RESUMED = 'aaaaaaaa-1111-4111-8111-000000000001';
+  const CLEARED = 'cccccccc-3333-4333-8333-000000000003';
+
+  it('follows /resume: the light carries on, the resumed conversation is the one to reopen', async () => {
+    hook('SessionStart', { source: 'startup' });
+    hook('UserPromptSubmit', { prompt: 'first' });
+    hook('Stop');
+    hook('SessionEnd', { reason: 'resume' });
+    hook('SessionStart', { source: 'resume' }, RESUMED);
+    expect(conversations).toEqual([RESUMED]);
+    watcher?.hook(statusReport(RESUMED, { context_window: { used_percentage: 4 } }));
+    hook('UserPromptSubmit', { prompt: 'go on' }, RESUMED);
+    // Late reports from the conversation it left count for nothing.
+    hook('Stop', {}, SESSION);
+    watcher?.hook(statusReport(SESSION, { context_window: { used_percentage: 50 } }));
+    registry('busy', RESUMED);
+    await new Promise((r) => setTimeout(r, 30));
+    registry('idle', RESUMED);
+    // The switch itself leaves the session idle: the user typed it, so the finished turn was seen.
+    await expect
+      .poll(() => states)
+      .toEqual(['working', 'turn_ended', 'idle', 'working', 'turn_ended']);
+    expect(prompts).toEqual(['first', 'go on']);
+    expect(usages).toEqual([[{ contextPercent: 4 }, undefined]]);
+  });
+
+  it('follows /clear: the new conversation is the one to reopen only once it has a prompt', () => {
+    hook('UserPromptSubmit', { prompt: 'first' });
+    hook('Stop');
+    hook('SessionEnd', { reason: 'clear' });
+    // Hooks are async: the status line's report can arrive before the SessionStart that switches.
+    watcher?.hook(statusReport(CLEARED, { cost: { total_cost_usd: 0 } }));
+    hook('SessionStart', { source: 'clear' }, CLEARED);
+    expect(usages).toEqual([[{ costUsd: 0 }, undefined]]);
+    expect(conversations).toEqual([]);
+    hook('UserPromptSubmit', { prompt: 'fresh start' }, CLEARED);
+    expect(conversations).toEqual([CLEARED]);
+    expect(states).toEqual(['working', 'turn_ended', 'idle', 'working']);
+  });
+
+  it('still ends on a real exit after a switch', () => {
+    hook('SessionEnd', { reason: 'clear' });
+    hook('SessionStart', { source: 'clear' }, CLEARED);
+    hook('SessionEnd', { reason: 'other' }, CLEARED);
+    expect(states).toEqual(['exited']);
   });
 
   it('reports state changes only, and each prompt', () => {
@@ -177,8 +246,9 @@ describe('Claude adapter', () => {
     await expect.poll(() => states).toEqual(['working', 'needs_you', 'turn_ended']);
   });
 
-  it("ignores another session's payloads", () => {
-    watcher?.hook({ session_id: 'other', hook_event_name: 'UserPromptSubmit' });
+  it("ignores payloads that aren't wrapped, and a conversation's reports before it switches to it", () => {
+    watcher?.hook({ session_id: SESSION, hook_event_name: 'UserPromptSubmit' });
+    hook('UserPromptSubmit', {}, 'other');
     expect(states).toEqual([]);
   });
 

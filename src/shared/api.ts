@@ -101,8 +101,13 @@ export type CreateWorktreeResult =
  * open. Kept in `sessions.json` (ADR 0008).
  */
 export interface SavedSession {
-  /** The agent's session id, which is also Canopy's. */
+  /** Canopy's id for the session: also the agent's id for its first conversation. */
   readonly id: string;
+  /**
+   * The conversation to resume, when the session switched to another (`/resume` or `/clear` inside Claude Code;
+   * sprint 2.1, P13). Absent: `id`.
+   */
+  readonly conversationId?: string;
   /** The adapter that ran it, e.g. `claude`. */
   readonly agent: string;
   readonly repoPath: string;

@@ -7,7 +7,9 @@
  * - it's written again at each turn's end (its branch and age) and when it ends;
  * - an ended session is kept, marked not `open`, until the user removes it;
  * - when Canopy quits, its open sessions stay `open`: the ends that quitting causes don't count. A crash leaves them
- *   `open` too, as of their last turn's end.
+ *   `open` too, as of their last turn's end;
+ * - a session that switches conversation records the one to resume (sprint 2.1, P13). The field is optional, so the
+ *   file stays version 1: an older Canopy reads it and resumes the first conversation, as before.
  */
 import type { SavedSession, SavedSessionList } from '../shared/api';
 import { labelFromPrompt } from '../shared/label';
@@ -29,6 +31,7 @@ function isSavedSession(value: unknown): value is SavedSession {
     typeof s['repoPath'] === 'string' &&
     typeof s['folder'] === 'string' &&
     typeof s['label'] === 'string' &&
+    (s['conversationId'] === undefined || typeof s['conversationId'] === 'string') &&
     (s['branch'] === undefined || typeof s['branch'] === 'string') &&
     typeof s['startedAt'] === 'number' &&
     typeof s['since'] === 'number' &&
@@ -56,13 +59,26 @@ export interface StartedSession {
   readonly folder: string;
   readonly branch: string | undefined;
   readonly startedAt: number;
+  /** The conversation it switched to before its first prompt, if any (sprint 2.1, P13). */
+  readonly conversationId?: string;
+}
+
+type Editable = { -readonly [K in keyof SavedSession]: SavedSession[K] };
+
+/** `session` with conversation `conversationId`: no field when that is its own id. */
+function withConversation(session: SavedSession, conversationId: string | undefined): SavedSession {
+  const copy: Editable = { ...session };
+  if (conversationId === undefined || conversationId === session.id) delete copy.conversationId;
+  else copy.conversationId = conversationId;
+  return copy;
 }
 
 /** `session` on `branch`; no `branch` field when it's undefined (detached or unknown). */
 function withBranch(session: SavedSession, branch: string | undefined): SavedSession {
-  const { id, agent, repoPath, folder, label, startedAt, since, open } = session;
-  const base = { id, agent, repoPath, folder, label, startedAt, since, open };
-  return branch === undefined ? base : { ...base, branch };
+  const copy: Editable = { ...session };
+  if (branch === undefined) delete copy.branch;
+  else copy.branch = branch;
+  return copy;
 }
 
 export class SessionStore {
@@ -147,21 +163,37 @@ export class SessionStore {
     const label = labelFromPrompt(text);
     if (label === undefined) return;
     this.#unsaved.delete(id);
-    const saved: SavedSession = withBranch(
-      {
-        id,
-        agent: pending.agent,
-        repoPath: pending.repoPath,
-        folder: pending.folder,
-        label,
-        startedAt: pending.startedAt,
-        since: at,
-        open: true,
-      },
-      pending.branch,
+    const saved: SavedSession = withConversation(
+      withBranch(
+        {
+          id,
+          agent: pending.agent,
+          repoPath: pending.repoPath,
+          folder: pending.folder,
+          label,
+          startedAt: pending.startedAt,
+          since: at,
+          open: true,
+        },
+        pending.branch,
+      ),
+      pending.conversationId,
     );
     this.#sessions = [...this.#sessions, saved].sort((a, b) => a.startedAt - b.startedAt);
     await this.save();
+  }
+
+  /**
+   * The session now holds another conversation, which reopening it resumes (sprint 2.1, P13). Before its first prompt
+   * it's kept for when the session is saved.
+   */
+  async conversation(id: string, conversationId: string): Promise<void> {
+    const pending = this.#unsaved.get(id);
+    if (pending !== undefined) {
+      this.#unsaved.set(id, { ...pending, conversationId });
+      return;
+    }
+    await this.change(id, (s) => withConversation(s, conversationId));
   }
 
   /** A turn ended: its age, and its branch as just read. */

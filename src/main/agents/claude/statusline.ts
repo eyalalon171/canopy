@@ -21,7 +21,7 @@ import type { PlanLimit, PlanLimits, SessionUsage } from '../../../shared/api';
 /** The environment variable that carries the user's own status line command to Canopy's. */
 export const USER_STATUSLINE_ENV = 'CANOPY_USER_STATUSLINE';
 
-/** The key Canopy's status line wraps the JSON in, on the hook socket. */
+/** The key Canopy's status line wraps the JSON in, on the hook socket, beside `canopy_session` (sprint 2.1, P13). */
 export const STATUS_KEY = 'canopy_status';
 
 /**
@@ -32,7 +32,7 @@ export const STATUS_KEY = 'canopy_status';
 export const STATUSLINE_SCRIPT = `#!/bin/sh
 # Canopy's status line (ADR 0011): forwards Claude Code's status JSON to Canopy, then shows the user's own.
 input=$(cat)
-( printf '{"${STATUS_KEY}":%s}' "$input" | nc -U "$CANOPY_HOOK_SOCKET" >/dev/null 2>&1 & )
+( printf '{"canopy_session":"%s","${STATUS_KEY}":%s}' "$CANOPY_SESSION" "$input" | nc -U "$CANOPY_HOOK_SOCKET" >/dev/null 2>&1 & )
 if [ -n "\${${USER_STATUSLINE_ENV}:-}" ]; then
   printf '%s' "$input" | sh -c "$${USER_STATUSLINE_ENV}"
 fi

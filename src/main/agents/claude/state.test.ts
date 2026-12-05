@@ -95,6 +95,12 @@ describe('hookState', () => {
     expect(hookState(exited, event('UserPromptSubmit'))).toBe('exited');
   });
 
+  it("doesn't end the session when /resume or /clear switch its conversation (sprint 2.1, P13)", () => {
+    expect(hookState('turn_ended', event('SessionEnd', { reason: 'resume' }))).toBe('turn_ended');
+    expect(hookState('idle', event('SessionEnd', { reason: 'clear' }))).toBe('idle');
+    expect(hookState('idle', event('SessionEnd', { reason: 'other' }))).toBe('exited');
+  });
+
   it('keeps an in-flight state across SessionStart (e.g. a resume) and ignores unknown events', () => {
     expect(hookState('working', event('SessionStart', { source: 'resume' }))).toBe('working');
     expect(hookState('turn_ended', event('SessionStart', { source: 'startup' }))).toBe('idle');

@@ -6,6 +6,7 @@ import {
   claudeEnv,
   FORWARD_COMMAND,
   OBSERVED_EVENTS,
+  SESSION_ENV,
   SOCKET_ENV,
 } from './hooks';
 
@@ -22,8 +23,9 @@ describe('buildHookSettings', () => {
     }
   });
 
-  it('reads the socket from the environment, never a decision-returning handler', () => {
-    expect(FORWARD_COMMAND).toBe(`nc -U "$${SOCKET_ENV}"`);
+  it("reads the socket and Canopy's id from the environment, never a decision-returning handler", () => {
+    expect(FORWARD_COMMAND).toContain(`nc -U "$${SOCKET_ENV}"`);
+    expect(FORWARD_COMMAND).toContain(`"$${SESSION_ENV}"`);
     const json = JSON.stringify(settings);
     expect(json).not.toMatch(/decision|permissionDecision|"http"/);
   });
@@ -40,11 +42,20 @@ describe('claudeArgs', () => {
   });
 
   it('resumes a saved conversation by its id, which keeps the id (sprint 1.5)', () => {
-    expect(claudeArgs('/s.json', 'abc', true)).toEqual([
+    expect(claudeArgs('/s.json', 'abc', 'abc')).toEqual([
       '--settings',
       '/s.json',
       '--resume',
       'abc',
+    ]);
+  });
+
+  it('resumes the conversation the session switched to, not its first (sprint 2.1, P13)', () => {
+    expect(claudeArgs('/s.json', 'abc', 'def')).toEqual([
+      '--settings',
+      '/s.json',
+      '--resume',
+      'def',
     ]);
   });
 });
@@ -60,6 +71,7 @@ describe('claudeEnv', () => {
         EMPTY: undefined,
       },
       '/run/h.sock',
+      'k1',
     );
     expect(env).toEqual({
       PATH: '/bin',
@@ -68,6 +80,7 @@ describe('claudeEnv', () => {
       COLORTERM: 'truecolor',
       CLAUDE_CODE_AUTO_CONNECT_IDE: 'false',
       [SOCKET_ENV]: '/run/h.sock',
+      [SESSION_ENV]: 'k1',
     });
   });
 
@@ -82,9 +95,11 @@ describe('claudeEnv', () => {
         CLAUDE_CODE_AUTO_CONNECT_IDE: 'true',
       },
       '/run/h.sock',
+      'k1',
     );
     expect(Object.keys(env).sort()).toEqual([
       'CANOPY_HOOK_SOCKET',
+      'CANOPY_SESSION',
       'CLAUDE_CODE_AUTO_CONNECT_IDE',
       'COLORTERM',
       'PATH',
@@ -95,7 +110,7 @@ describe('claudeEnv', () => {
 
   it("passes the user's own status line, never one inherited from an enclosing session", () => {
     const base = { PATH: '/bin', CANOPY_USER_STATUSLINE: 'inherited' };
-    expect(claudeEnv(base, '/s')).not.toHaveProperty('CANOPY_USER_STATUSLINE');
-    expect(claudeEnv(base, '/s', 'mine')['CANOPY_USER_STATUSLINE']).toBe('mine');
+    expect(claudeEnv(base, '/s', 'k1')).not.toHaveProperty('CANOPY_USER_STATUSLINE');
+    expect(claudeEnv(base, '/s', 'k1', 'mine')['CANOPY_USER_STATUSLINE']).toBe('mine');
   });
 });
