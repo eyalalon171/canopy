@@ -490,6 +490,8 @@ test('worktrees: a second session gets its own folder and branch, and nothing is
   await dialog.getByRole('radio', { name: /Existing worktree/ }).check();
   await dialog.getByRole('radio', { name: /shop-old/ }).check();
   await dialog.getByRole('button', { name: 'Start' }).click();
+  // Keys typed before the session has started are dropped (#12), so wait for it as for s2.
+  await expect(session(page, 's3')).toHaveAttribute('data-light', 'idle');
   await type(page, 's3', 'where');
   await expect(terminal(page, 's3').locator('.xterm-rows')).toContainText(
     `cwd: ${sibling('shop-old')}`,
