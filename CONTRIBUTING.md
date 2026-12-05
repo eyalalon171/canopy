@@ -38,8 +38,9 @@ conversations the way Claude Code does, so it needs no Claude login. It draws sc
 Mac without a trackpad, whatever your own setting, so it behaves as it does on CI's Mac. To keep a development run's
 data apart from your own, set `CANOPY_USER_DATA_DIR` to another folder (ignored by a packaged build).
 
-CI runs on pull requests that are ready for review (not drafts), on pushes to `main`, and on demand; the end-to-end
-test runs on macOS only. Run `pnpm ci:local` before marking a pull request ready.
+CI runs when a pull request is opened ready for review or marked ready (not for drafts), and on demand; pushes don't
+run it, so a maintainer re-runs it after you push changes to a ready pull request. The end-to-end test runs on macOS
+only. Run `pnpm ci:local` before marking a pull request ready.
 
 The code: `src/main/` is Electron's main process (windows, sessions and their PTYs, the hook socket, saved data),
 `src/preload/` the bridge that exposes `window.canopy`, `src/renderer/` the React UI, and `src/shared/` the types both

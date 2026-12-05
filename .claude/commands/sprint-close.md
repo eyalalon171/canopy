@@ -80,10 +80,12 @@ Close is already filled, ask whether to overwrite or stop.
 14. **CI once, then merge only when asked.** Offer to push and open (or update) the PR as a draft (`gh pr create
     --draft`; title in the commit format, body linking the sprint file and closing its `issues`). Once the close is
     committed and pushed, mark it ready (`gh pr ready`): CI runs once, on the finished branch (maintainer, 2026-12-05,
-    sprint 1.5 retro). The maintainer merges it, or asks Claude to (`gh pr merge --merge` once CI is green) — always
-    a **merge commit** for a sprint PR (`CLAUDE.md` → *Branches, worktrees and commits*). Name any open sprint
-    stacked on this one: after the merge it should bring `main` in. After the merge, if the sprint has a
-    worktree, `/sprint-worktree remove <id>`; deleting the branch is asked, not assumed.
+    sprint 1.5 retro). No push runs CI (`CLAUDE.md` → *Toolchain*): a commit pushed after that needs
+    `gh workflow run CI --ref <branch>` before the merge. The maintainer merges it, or asks Claude to (`gh pr merge
+    --merge` once CI is green on the last commit) — always a **merge commit** for a sprint PR (`CLAUDE.md` →
+    *Branches, worktrees and commits*). Name any open sprint stacked on this one: after the merge it should bring
+    `main` in. After the merge, if the sprint has a worktree, `/sprint-worktree remove <id>`; deleting the branch is
+    asked, not assumed.
 
 Never merge without the maintainer asking.
 

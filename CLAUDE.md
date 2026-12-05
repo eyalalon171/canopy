@@ -76,8 +76,10 @@ strangers will read. No personal data, no paths from the maintainer's machine, n
   report failures with their output.
 - **`pnpm ci:local` before anything that runs CI** (maintainer, 2026-12-04, sprint 1.4): it runs CI's steps
   (`pnpm check && pnpm e2e`), and the end-to-end test uses CI's kind of scrollbars, so a local pass means CI should
-  pass. CI runs only on ready (not draft) PRs, pushes to `main` and on demand: a sprint PR stays a draft until
-  `/sprint-close` is committed, then is marked ready, so CI runs once (sprint 1.5 retro). (`pnpm ci` is pnpm's own
+  pass. **No push runs CI** (maintainer, 2026-12-05), not to `main` and not to a PR: it runs when a PR is opened
+  ready or marked ready, and on demand (`gh workflow run CI --ref <branch>`). A sprint PR stays a draft until
+  `/sprint-close` is committed, then is marked ready, so CI runs once (sprint 1.5 retro). A push to a ready PR
+  after that needs a run on demand before the PR merges. (`pnpm ci` is pnpm's own
   clean install, not this.)
 - Tests: Vitest, next to the code (`*.test.ts`). `pnpm e2e` drives the built window with Playwright and a fake
   `claude` (`e2e/`); CI runs it on macOS.

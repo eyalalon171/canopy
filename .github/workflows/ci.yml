@@ -1,13 +1,11 @@
 name: CI
 
-# Not on every push (maintainer, 2026-12-04): a draft PR runs nothing; CI runs when a PR is opened ready or marked
-# ready, on each push to a ready PR, on pushes to main, and on demand (`gh workflow run CI --ref <branch>`). Run
-# `pnpm ci:local` first: the same steps, on your machine.
+# Only when we mean it (maintainer, 2026-12-05): no push runs CI, not to main and not to a PR. It runs when a PR is
+# opened ready or marked ready, and on demand (`gh workflow run CI --ref <branch>`), e.g. after pushing a fix to a
+# ready PR. A draft PR runs nothing. Run `pnpm ci:local` first: the same steps, on your machine.
 on:
   pull_request:
-    types: [opened, reopened, synchronize, ready_for_review]
-  push:
-    branches: [main]
+    types: [opened, reopened, ready_for_review]
   workflow_dispatch:
 
 permissions:
