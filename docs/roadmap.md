@@ -85,8 +85,10 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | T2-1 | Trial `/compact` inside a session with Canopy's hooks: does it keep the session id and send no `SessionEnd`? Canopy assumes so (ADR 0003, amended) | ⚪ | sprint 2.1 close | A one-session trial; it spends tokens on the compaction, so it wasn't run in 2.1 | |
 | T2-2 | Run 2.2's manual checks of *Changes* with a real Claude session: the count follows Claude's edits; a worktree session shows that worktree's changes; narrowing switches the diff to one column, and copy works; a binary and a renamed file show sensibly | 🟢 sprint 2.3 | sprint 2.2 close | Done: all four passed with a real Claude session (maintainer, 2026-12-05, sprint 2.3) | |
 | T2-3 | Fix a race in the e2e tests: the reopen and restart tests quit as soon as the light was *idle*, which a session already is before its prompt reaches Canopy, so `sessions.json` could be missing (failed once on CI's macOS, likely 2.1's flaky run too). A `turn` helper now waits for the prompt's label first | 🟢 | sprint 2.2 CI run | Done; watch the next CI runs | |
-| T2-4 | Clear GitHub's two DOMPurify alerts (high, medium): DOMPurify comes in through Monaco (since 2.2). The bypass needs `SAFE_FOR_TEMPLATES`, which Monaco never sets, so Canopy isn't affected, but the alerts stay open | ⚪ | sprint 2.3 close | Pin a patched DOMPurify with a pnpm override, or take Monaco's next release; check the alerts close | |
+| T2-4 | Clear GitHub's two DOMPurify alerts (high, medium): DOMPurify comes in through Monaco (since 2.2). The bypass needs `SAFE_FOR_TEMPLATES`, which Monaco never sets, so Canopy isn't affected, but the alerts stay open | 🟢 | sprint 2.3 close | Done in #11: Monaco 0.58.0 still pins 3.4.17, so a pnpm override pins 3.5.1 (`pnpm-workspace.yaml`); check the alerts close after the merge, and drop the override once Monaco ships a patched DOMPurify | |
 | T2-5 | Make the lights' meanings easy to recall: the maintainer forgot that green means *finished, not seen yet* (sprint 2.3). A small legend, or clearer tooltips | ⚪ | sprint 2.3 close | Decide where a legend goes (sidebar footer, or a hover on the light) | |
+| T2-6 | Fix what a fresh setup hit: `pnpm dev` failed with "Electron uninstall" on every fresh clone (Electron 45 downloads its binary lazily, and electron-vite doesn't trigger it), so `postinstall` runs `install-electron`; CONTRIBUTING covers getting the `.nvmrc` Node and pnpm (Node 25+ has no Corepack); an e2e race (typing into a session before it started); and e2e runs with the window hidden (`CANOPY_HIDE_WINDOW=1`), so it no longer takes the screen and keyboard | 🟢 | maintainer | Done in #11 | |
+| T2-7 | Keys typed into a session before it has started are dropped: `TerminalPane` forwards input only once the session's id is known. Hold them and send them once it is, as early output already is | ⚪ | #12 | A fix in `TerminalPane.tsx` and an e2e test that types straight after *Start* | |
 
 ### 3 — Worktree lifecycle
 
@@ -121,6 +123,11 @@ a sprint here.
 | Notifications, Dock badge, per-session mute, Focus (sprint 1.3, on hold 2026-12-05) | The maintainer misses a session waiting on them, or users ask for it |
 
 ## Changelog
+
+### 2026-12-05 — T2-4, T2-6, T2-7
+- add: T2-6 fresh-setup fixes — Electron's binary on install, Node and pnpm setup docs, an e2e race, e2e with the window hidden (done, #11)
+- add: T2-7 keys typed before a session has started are dropped (#12)
+- reshape: T2-4 🟢, a pnpm override pins DOMPurify 3.5.1, since Monaco 0.58.0 still pins 3.4.17 (#11)
 
 ### 2026-12-05 — sprint 2.3 close
 - reshape: T2-2 🟢, its four manual checks of *Changes* passed in sprint 2.3
