@@ -1,7 +1,7 @@
 ---
 sprint: "2.1"
 phase: 2
-title: A workspace for each session — tabs, shells, Open in VS Code
+title: A workspace for each session — tabs, shells, usage, Open in VS Code
 status: in-progress          # planned (by /sprint-plan) · in-progress · closed
 planned: 2026-12-05
 opened: 2026-12-05
@@ -15,17 +15,21 @@ touches:
   - src/shared/
   - src/renderer/
   - e2e/
+  - docs/adr/
+  - CLAUDE.md
   - README.md
   - CONTRIBUTING.md
 issues: []
 ---
 
-# Sprint 2.1 — A workspace for each session: tabs, shells, Open in VS Code
+# Sprint 2.1 — A workspace for each session: tabs, shells, usage, Open in VS Code
 
 - **Phase:** 2 — Workspace
 - **Artifact:** the selected session's pane has a tab strip: *Claude* first, then any number of shell tabs, each a
   shell in the session's folder, and a *+* to open another. 2.2 adds *Changes* and 2.3 adds *Files* to the same
-  strip. An *Open in VS Code* button in the pane's header opens the session's folder in VS Code.
+  strip. An *Open in VS Code* button in the pane's header opens the session's folder in VS Code. Each session shows
+  its context use and cost, and the bottom of the sidebar shows the plan's 5-hour and weekly limits (amended
+  2026-12-05).
 - **Goal:** the shell work and the "let me look in VS Code" moments of a session happen from Canopy's window, one
   click from Claude's terminal.
 - **Seed:** brief decision 6 (Claude's terminal plus extra shell terminals, Open in VS Code); roadmap Phase 2;
@@ -33,7 +37,7 @@ issues: []
 
 ## Plan
 
-- [ ] **P1 Tabs per session.**
+- [x] **P1 Tabs per session.**
   - **The strip:** a selected session's pane shows a tab strip under its header: *Claude* first, then its shells,
     then *+*. *Claude* can't be closed.
   - **Lights on the strip:** the *Claude* tab carries the session's light, so *needs you* shows while another tab
@@ -42,12 +46,12 @@ issues: []
     reopened session opens on *Claude*.
   - **Closed rows:** a closed row (from an earlier run, not reopened) shows only *Claude*, with the reopen note as
     today.
-- [ ] **P2 Nothing is lost on a switch.** Every terminal (Claude's and each shell) stays mounted while hidden, as
+- [x] **P2 Nothing is lost on a switch.** Every terminal (Claude's and each shell) stays mounted while hidden, as
   Claude's does since 1.2.
   - Output that arrives while a tab or a session is hidden is there when it's shown.
   - Scrollback is kept (10,000 lines each).
   - A hidden terminal keeps fitting the window.
-- [ ] **P3 Shells.** *+* opens *Shell 1*, *Shell 2*, … (numbers aren't reused within a session). Each is the user's
+- [x] **P3 Shells.** *+* opens *Shell 1*, *Shell 2*, … (numbers aren't reused within a session). Each is the user's
   login shell (`$SHELL -l`; `/bin/sh` if unset), run in the session's folder: the repo's own, or its worktree.
   - **Look:** same font and scrollback as Claude's terminal.
   - **Environment:** Canopy's own, minus what would tie the shell to another program: an enclosing Claude Code
@@ -60,18 +64,18 @@ issues: []
   - **Tab label:** while a program runs in it, the tab shows its name: "Shell 1 · node". At the prompt it's just
     "Shell 1". node-pty's foreground process is read about once a second while shells are open (maintainer,
     2026-12-05).
-- [ ] **P4 Closing a shell.**
+- [x] **P4 Closing a shell.**
   - **The ×:** the tab's × ends the shell (a hang-up, as closing a terminal does).
   - **Busy shell:** if a command is running in it, Canopy asks first: "`<command>` is running in Shell 2. Close
     it?". A command is running when the terminal's foreground process group isn't the shell's own (`ps`'s
     `tpgid`; trials 2026-12-05).
   - **`exit`:** a shell that exits on its own closes its tab, and the strip shows the tab to its left.
-- [ ] **P5 Shells end with their session** (maintainer, 2026-12-05).
+- [x] **P5 Shells end with their session** (maintainer, 2026-12-05).
   - **Stop:** Stop's question names the session's open shells ("…and its 2 shells") and ends them with it.
   - **Removing a row** ends its shells.
   - **Quitting** ends every shell. The quit question (1.2) also counts shells that are running a command.
   - **Not reopened:** shells aren't saved or reopened after a restart.
-- [ ] **P6 Open in VS Code.** A header button opens the session's folder (the worktree, for a worktree session) in
+- [x] **P6 Open in VS Code.** A header button opens the session's folder (the worktree, for a worktree session) in
   VS Code.
   - **macOS:** the app is found with Electron's `getApplicationInfoForProtocol('vscode://')` and opened with
     `open -a <app> <folder>`. No `code` CLI is needed: it isn't on every Mac's PATH (trial 2026-12-05).
@@ -80,7 +84,7 @@ issues: []
   - **Arguments:** main takes a session id, never a path from the window, and uses that session's folder. Arguments
     go to `execFile`, never through a shell.
   - **No IDE link:** opening VS Code doesn't link the Claude session to it (sprint 1.5 fix).
-- [ ] **P7 Keyboard.** A *Session* menu in the app menu, which keeps the standard *Edit* menu, so copy and paste
+- [x] **P7 Keyboard.** A *Session* menu in the app menu, which keeps the standard *Edit* menu, so copy and paste
   still work in the terminals:
   - *New Shell* ⌘T;
   - *Claude* ⌘1, and the next tabs ⌘2…⌘9;
@@ -88,20 +92,56 @@ issues: []
   - *Close Tab* ⌘W closes the current shell tab, asking first as P4 does. On *Claude* it does nothing, so it never
     quits Canopy; quitting stays ⌘Q (maintainer, 2026-12-05).
 
-  On Linux, Ctrl stands in for ⌘.
-- [ ] **P8 Docs.** README status line and feature list; CONTRIBUTING's code map names the shells' module.
+  On Linux, Ctrl+Shift+T and Ctrl+Shift+W, and Alt+1…9: Ctrl+W and Ctrl+T belong to the shell there (Log).
+- [x] **P8 Docs.** README status line and feature list; CONTRIBUTING's code map names the shells' module.
+
+*Amended 2026-12-05 (maintainer): usage, added to this sprint. Trial in the Log.*
+
+- [ ] **P9 Usage from a status line** (ADR 0011).
+  - **Where it comes from:** each session's `--settings` file adds a `statusLine` command beside the hooks. Claude
+    Code runs it after each reply with a JSON object that holds the session's context use and cost and, for
+    subscribers, the plan's limits (`rate_limits.five_hour`, `rate_limits.seven_day`).
+  - **Forwarding:** the command sends that JSON to Canopy's hook socket, wrapped so it can't be taken for a hook
+    (`{"canopy_status": …}`). It's tested against the real `nc` and `sh`, as the hook forwarder is.
+  - **Your status line stays** (maintainer, 2026-12-05). A `statusLine` passed with `--settings` replaces the user's
+    own (trial). So Canopy reads the user's `statusLine` setting read-only, from Claude Code's user, project and
+    local settings files in Claude Code's order, when the session starts. Its command then runs with the same
+    input, and its output is what the terminal shows. Its `padding` and `refreshInterval` are kept. With no status
+    line of the user's, nothing is printed.
+  - **Agent-neutral:** the adapter turns the JSON into Canopy's own usage: context %, estimated cost, and each plan
+    window's % used and reset time (ADR 0004). An adapter that can't tell reports nothing.
+  - **Product rules:** settings are still never modified. Reading the `statusLine` key is added to CLAUDE.md's list
+    of what Canopy reads.
+- [ ] **P10 A usage line per session.** Once a session's first reply arrives, its row has a third line, and its
+  header shows the same: "context 10% · $0.16".
+  - **Context** is Claude Code's own `used_percentage` (of the auto-compact limit), as its status line shows.
+  - **Cost:** the tooltip says it's an estimate at list price, and not what a subscription bills.
+  - **Ended and closed rows:** an exited session keeps its last values. A closed row from an earlier run shows none.
+- [ ] **P11 The plan's limits** at the bottom of the sidebar: "5-hour 65% · resets 15:30 · week 9% · resets Tue".
+  - **Source:** the most recent report from any session.
+  - **Expired windows:** a window whose reset time has passed is dropped, as Claude Code drops it.
+  - **No line** until a session reports limits. API-key users never get them.
+- [ ] **P12 Docs.** ADR 0011 and the ADR index, CLAUDE.md's product rules, README.
 
 ## Testing
 
 ### Automated tests
 - [ ] `pnpm ci:local` passes before the PR is marked ready, and CI passes on the sprint PR
-- [ ] Unit tests:
+- [x] Unit tests:
   - the tab model: per-session tabs, the remembered tab, shell numbering, a closed tab's neighbour shown;
   - the shell environment (VS Code and Claude Code variables dropped);
   - the shell manager, against a real `/bin/sh`: start, write, foreground process while `sleep` runs, end on
     session stop;
   - the VS Code command built for each platform.
-- [ ] e2e, with the fake `claude` and `SHELL=/bin/sh`:
+- [ ] Unit tests for usage:
+  - the status line command, against the real `nc` and `sh`: the wrapped JSON reaches the socket, and the user's
+    command's output is printed;
+  - finding the user's `statusLine` across settings files;
+  - turning the JSON into usage;
+  - the usage lines in the model, expired windows included.
+- [ ] e2e for usage: the fake `claude` runs the status line command after each reply, with JSON shaped like the
+  trial's; the session line and the limits line show it
+- [x] e2e, with the fake `claude` and `SHELL=/bin/sh`:
   - open a shell and see `echo` output;
   - switch to *Claude* and back: the shell's output is still there;
   - close a shell running `sleep` (the stubbed question appears) and an idle one (no question);
@@ -109,13 +149,15 @@ issues: []
   - *Open in VS Code* is present. The e2e doesn't click it: it would open VS Code on the maintainer's screen.
 
 ### Manual verification
-- [ ] The maintainer opens two shells in a worktree session, runs commands, switches sessions and back: each tab is
+- [x] The maintainer opens two shells in a worktree session, runs commands, switches sessions and back: each tab is
   as left
-- [ ] Closing a shell that runs a long command asks first; closing an idle one doesn't
-- [ ] Stop on a session with shells names them and ends them
-- [ ] *Open in VS Code* on a worktree session opens that worktree's folder in VS Code, and the session's header
+- [x] Closing a shell that runs a long command asks first; closing an idle one doesn't
+- [x] Stop on a session with shells names them and ends them
+- [x] *Open in VS Code* on a worktree session opens that worktree's folder in VS Code, and the session's header
   doesn't show an IDE link
-- [ ] ⌘T, ⌘1–⌘9 and ⌃Tab work while a terminal has focus
+- [x] ⌘T, ⌘1–⌘9 and ⌃Tab work while a terminal has focus
+- [ ] After a reply, the session's usage line updates; the sidebar's limits match `/usage`
+- [ ] A user status line still shows at the bottom of Claude's terminal in Canopy
 
 ## Log
 
@@ -140,6 +182,42 @@ issues: []
   - **Names still come from node-pty,** for the tab label (`sleep`, `vim`).
   - **If `ps` can't be read,** every shell counts as busy, so closing one asks rather than ending a command unasked.
   - **A folder that's gone** is refused before spawning: node-pty doesn't throw, the shell just exits 1.
+
+- 2026-12-05 — Steps 2–7 built: the API and preload; the tab model (`model.ts`) and strip; `ShellPane`; Stop,
+  remove and quit with shells; *Open in VS Code* (`src/main/editor.ts`); the *Session* menu (`src/main/menu.ts`);
+  an e2e test of shells. Choices made while building:
+  - **"Seen" needs the Claude tab.** A finished turn turns *idle* only once *Claude* is shown, not while a shell tab
+    of the selected session is open: the *Claude* tab keeps its *finished* light until looked at.
+  - **Linux shortcuts:** P7 said Ctrl stands in for ⌘, but Ctrl+W and Ctrl+T delete a word and swap two letters in a
+    shell. Linux gets Ctrl+Shift+T and Ctrl+Shift+W, and Alt+1…9, as Linux terminals do. No File menu and no window
+    *close* item, so nothing else takes ⌘W (Ctrl+W).
+  - **Main keeps each session's folder for the run**, until its row is removed, so an exited session still gets
+    shells and *Open in VS Code*.
+  - **The quit question** names busy sessions, shells running a command, or both (`src/main/quit.ts`).
+  - **Menu shortcuts in e2e** are clicked as menu items: synthesized keys reach the page, not the app menu. The keys
+    themselves are a manual check.
+  - **A flaky run:** one `pnpm ci:local` run failed in the first e2e test (a `toHaveAttribute` about 6 s in); its
+    report was overwritten before it was read. The next nine runs (three `pnpm e2e`, five of that test alone, two
+    `pnpm ci:local`) passed. To watch on CI.
+- 2026-12-05 — The maintainer tested P1–P7 by hand: all fine. Then asked for usage (amended into this sprint):
+  - **Choices:**
+    - each session shows its context use and cost, and one account-wide line shows the plan's 5-hour and weekly
+      limits;
+    - that line goes at the bottom of the sidebar;
+    - usage goes in this sprint, before 2.2;
+    - the user's own status line is kept.
+  - **Reference** ([status line docs](https://code.claude.com/docs/en/statusline)):
+    - the command gets `context_window`, `cost` and `rate_limits` (`five_hour`, `seven_day`: `used_percentage`,
+      `resets_at`);
+    - `rate_limits` comes only for Pro, Max and Ultra subscribers, after the first reply;
+    - it runs at start and after each reply, debounced 300 ms; `refreshInterval` is optional.
+  - **Trial** on 2.1.337, one prompt in a throwaway folder whose project settings had their own `statusLine`:
+    - **Replaces the other:** the `--settings` status line ran three times; the folder's never ran.
+    - **Before the reply:** cost 0, `used_percentage` null, no `rate_limits`.
+    - **After it:** context 10% (39,147 tokens of 1,000,000; the % is of the auto-compact limit), cost $0.16,
+      `rate_limits` 5-hour 65% and 7-day 9% with reset times.
+  - **ADR numbers:** usage takes ADR 0011; 2.2's planned ADRs move to 0012 (Monaco) and 0013 (what the window may
+    read).
 
 ## Close
 

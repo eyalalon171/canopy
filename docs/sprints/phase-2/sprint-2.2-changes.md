@@ -28,8 +28,9 @@ issues: []
 - **Phase:** 2 — Workspace
 - **Artifact:** a *Changes* tab beside *Claude* in each session's strip (2.1), with a count of changed files. It
   lists the session's uncommitted changes: staged, unstaged and untracked files, against `HEAD`. Clicking a file
-  shows its diff in Monaco's diff view, read-only, with syntax colours. Monaco enters Canopy here (ADR 0011), and so
-  does a rule for what the window may read of a session's folder (ADR 0012).
+  shows its diff in Monaco's diff view, read-only, with syntax colours. Monaco enters Canopy here (ADR 0012), and so
+  does a rule for what the window may read of a session's folder (ADR 0013). *(Renumbered 2026-12-05: 2.1
+  took ADR 0011 for usage.)*
 - **Goal:** the maintainer reviews what Claude changed without opening VS Code. This is the read half of the brief's
   git panel; staging and committing come in 2.4.
 - **Seed:** brief decision 6 and Accepted defaults → *Git panel v1* (diff); roadmap Phase 2; the Monaco trial while
@@ -37,7 +38,7 @@ issues: []
 
 ## Plan
 
-- [ ] **P1 Monaco, from the app's own files** (ADR 0011).
+- [ ] **P1 Monaco, from the app's own files** (ADR 0012).
   - **Package:** `monaco-editor` (MIT), pinned to an exact version. The ESM editor, with the features viewing needs
     and the basic language definitions for colours. No language services.
   - **Loading:** its worker is bundled by Vite and loaded from the app's files. Nothing comes from a CDN, so no
@@ -46,7 +47,7 @@ issues: []
   - **Startup cost:** Monaco is loaded the first time a *Changes* tab opens. The window's startup script stays about
     today's size (~1.1 MB in the trial build; the full Monaco bundle was ~8 MB). The build output shows both.
   - **Licence:** its licence and third-party notices are kept for packaging (Phase 4).
-- [ ] **P2 What the window may read** (ADR 0012).
+- [ ] **P2 What the window may read** (ADR 0013).
   - **Session id, not a path:** the window asks by session id. Main uses that session's own folder, never a folder
     path from the window.
   - **Paths in the folder:** a file path must be one the status list returned. It must be relative, with no `..`,
@@ -80,7 +81,7 @@ issues: []
 - [ ] **P6 Memory.** With 4 sessions (fake `claude`) and a diff open, the app's memory (`app.getAppMetrics()`) is
   measured and logged. Brief success measure: under 800 MB without the `claude` processes. Monaco with one diff
   added ~84 MB to the window in the trial.
-- [ ] **P7 Docs.** ADRs 0011 and 0012 and the ADR index; README feature list; CONTRIBUTING's code map.
+- [ ] **P7 Docs.** ADRs 0012 and 0013 and the ADR index; README feature list; CONTRIBUTING's code map.
 
 ## Testing
 
