@@ -135,6 +135,18 @@ async function type(page: Page, key: string, line: string): Promise<void> {
   await page.keyboard.press('Enter');
 }
 
+/**
+ * A prompt and its turn, waiting until Canopy has the prompt: the row takes it as its label in the same step that
+ * saves the session. A session starts *idle*, so waiting for *idle* alone can pass before the prompt arrives, and a
+ * quit then leaves nothing saved (T2-3: the reopen test failed so on CI).
+ */
+async function turn(page: Page, key: string): Promise<void> {
+  await type(page, key, 'work');
+  await expect(session(page, key).locator('.session-label')).toHaveText('work on the fake task');
+  await type(page, key, 'done');
+  await expect(session(page, key)).not.toHaveAttribute('data-light', 'working');
+}
+
 test('sessions, lights, switching, stop and quit, and repos and sessions kept across a restart', async () => {
   const first = await launch();
   const { app, page } = first;
@@ -309,8 +321,7 @@ test('reopen: a saved session resumes under its id, not while open elsewhere, an
   await first.page.getByRole('button', { name: 'Add repository…' }).click();
   await first.page.getByRole('button', { name: 'New session' }).click();
   await expect(session(first.page, 's1')).toHaveAttribute('data-light', 'idle');
-  await type(first.page, 's1', 'work');
-  await type(first.page, 's1', 'done');
+  await turn(first.page, 's1');
   await expect(session(first.page, 's1')).toHaveAttribute('data-light', 'idle');
   const closed = first.app.waitForEvent('close');
   await first.app.evaluate(({ app: electronApp }) => {
@@ -545,16 +556,14 @@ test('restart: sessions come back in their own folders, a worktree included, and
   const first = await launch(data, cafe);
   await first.page.getByRole('button', { name: 'Add repository…' }).click();
   await first.page.getByRole('button', { name: 'New session' }).click();
-  await type(first.page, 's1', 'work');
-  await type(first.page, 's1', 'done');
+  await turn(first.page, 's1');
   const dialog = first.page.getByRole('dialog', { name: 'New session in cafe' });
   await first.page.getByRole('button', { name: 'New session' }).click();
   await dialog.getByRole('button', { name: 'Start' }).click();
   await expect(session(first.page, 's2').locator('.session-detail')).toHaveText(
     /^session-2 · cafe-session-2 · /,
   );
-  await type(first.page, 's2', 'work');
-  await type(first.page, 's2', 'done');
+  await turn(first.page, 's2');
   await first.page.getByRole('button', { name: 'New session' }).click();
   await dialog.getByRole('button', { name: 'Start' }).click();
   await expect(session(first.page, 's3')).toHaveAttribute('data-light', 'idle');

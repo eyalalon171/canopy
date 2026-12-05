@@ -82,6 +82,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 |---|---|---|---|---|---|
 | T2-1 | Trial `/compact` inside a session with Canopy's hooks: does it keep the session id and send no `SessionEnd`? Canopy assumes so (ADR 0003, amended) | ⚪ | sprint 2.1 close | A one-session trial; it spends tokens on the compaction, so it wasn't run in 2.1 | |
 | T2-2 | Run 2.2's manual checks of *Changes* with a real Claude session: the count follows Claude's edits; a worktree session shows that worktree's changes; narrowing switches the diff to one column, and copy works; a binary and a renamed file show sensibly | ⚪ | sprint 2.2 close | The next Phase 2 sprint opens with it (deferred by the maintainer at close) | |
+| T2-3 | Fix a race in the e2e tests: the reopen and restart tests quit as soon as the light was *idle*, which a session already is before its prompt reaches Canopy, so `sessions.json` could be missing (failed once on CI's macOS, likely 2.1's flaky run too). A `turn` helper now waits for the prompt's label first | 🟢 | sprint 2.2 CI run | Done; watch the next CI runs | |
 
 ### 3 — Worktree lifecycle
 
@@ -116,6 +117,9 @@ a sprint here.
 | Notifications, Dock badge, per-session mute, Focus (sprint 1.3, on hold 2026-12-05) | The maintainer misses a session waiting on them, or users ask for it |
 
 ## Changelog
+
+### 2026-12-05 — T2-3
+- add: T2-3 fix the e2e race between a prompt and quitting (done)
 
 ### 2026-12-05 — sprint 2.2 close
 - add: T2-2 run 2.2's manual checks of *Changes*; the next Phase 2 sprint opens with them
