@@ -2,10 +2,10 @@
 sprint: "1.5"
 phase: 1
 title: Sessions come back after a restart
-status: in-progress          # planned (by /sprint-plan) · in-progress · closed
+status: closed               # planned (by /sprint-plan) · in-progress · closed
 planned: 2026-12-05
 opened: 2026-12-05
-closed:
+closed: 2026-12-05
 branch: sprint-1.5-resume
 base: main
 depends_on: ["1.4"]
@@ -234,17 +234,42 @@ issues: []
 
 ## Close
 
-- **Outcome:**
+- **Outcome:** Canopy remembers each session that had a prompt in `sessions.json` (repo, folder, label, branch,
+  open or ended). After a quit or crash those sessions are back as *closed* rows, with a bar offering Reopen all and
+  Dismiss. Any closed or ended row can be reopened: `claude --resume <id>` runs in its own folder, a worktree
+  included, under the same id, so its light works. Main refuses a session that runs already, here or in another
+  terminal (Claude's registry, `sessionId` only), or isn't in its own folder. A folder that's gone shows "folder
+  gone" and offers only Remove. [PR #6](https://github.com/eyalalon171/canopy/pull/6); code in
+  `src/main/{session-store,json-file,reopen}.ts`, the adapter's `resume` and `openElsewhere`, and the window's closed
+  rows.
 - **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+  - `pnpm ci:local` passes: 182 unit tests and 5 end-to-end tests, the new "reopen" and "restart" among them. The
+    end-to-end suite passed three runs in a row.
+  - CI runs once, when the PR is marked ready after this close.
+- **Manual verification:** all four confirmed by the maintainer with the real `claude` (2026-12-05).
+- **ADRs written:** 0010 (reopening sessions, Accepted). 0003 amended (`--resume`; the registry's `sessionId` read
+  to find a conversation open elsewhere).
 - **Retro:**
+  - **Surprises:**
+    - `--resume` by id works from any folder. A choice in the plan had been asked on the opposite belief; the
+      choice stayed and only its reason changed.
+    - A second `--resume` of a running session starts silently, under the same id. That added P4's registry check.
+  - **To do differently:**
+    - Trial an external tool's behaviour while planning, when the plan's choices rest on it.
+    - Keep the PR a draft through the close, so CI runs once.
+  - **Made durable:**
+    - `CLAUDE.md` (trial while planning; draft until the close) and the commands: `/sprint-plan` step 5,
+      `/sprint-close` steps 4 and 14.
+    - Roadmap task T1-7: the resume trial in the E1 harness.
 - **Deferred:**
+  - **Resume regression check:** T1-7, see Deviations.
+  - **Not tracked (cosmetic):** a refused reopen resets that row's age to "now".
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: add
+    target: Phase 1 Tasks
+    change: T1-7 — add the --resume trial (id kept, unknown id exits 1, a second resume runs silently) to `pnpm e1`
+    rationale: Canopy now depends on --resume keeping the id (ADR 0010); re-check it after Claude Code upgrades, like the state rule
   ```
-- **Next hint:**
+- **Next hint:** 1.3 notify is the last Phase 1 sprint. A reopened session's *needs you* should notify like any other;
+  closed rows never do.

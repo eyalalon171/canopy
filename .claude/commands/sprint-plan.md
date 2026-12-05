@@ -29,7 +29,8 @@ Questions with a small set of answers go through `AskUserQuestion` (recommended 
 
 5. **Open questions** as `/sprint-start` step 5 — recommend `/interview` for decision-dense work with no brief;
    otherwise options with a recommendation for each choice that shapes the Plan. Questions that can wait until the
-   sprint starts go in the file under `## Open questions`.
+   sprint starts go in the file under `## Open questions`. A choice that rests on how an external tool behaves (a CLI
+   flag, a file it writes) gets a small trial first, before the maintainer is asked (`CLAUDE.md`, sprint 1.5 retro).
 
 6. **Write the sprint file** at `docs/sprints/phase-<phase>/sprint-<phase>.<n>-<slug>.md` from
    `docs/sprints/_template.md`, on the **current branch**:

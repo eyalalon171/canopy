@@ -33,10 +33,10 @@ Other scripts: `pnpm build` (to `out/`), `pnpm start` (runs the build), `pnpm te
 (writes formatting), `pnpm typecheck`.
 
 `pnpm e2e` builds the app and drives its window with Playwright ([`e2e/`](e2e/)): its own temporary app data, and a
-fake `claude` ([`e2e/fake-agent/claude`](e2e/fake-agent/claude)) that sends real hook payloads, so it needs no Claude
-login. It draws scrollbars that take space, as on a Mac without a trackpad, whatever your own setting, so it behaves
-as it does on CI's Mac. To keep a development run's data apart from your own, set `CANOPY_USER_DATA_DIR` to another
-folder (ignored by a packaged build).
+fake `claude` ([`e2e/fake-agent/claude`](e2e/fake-agent/claude)) that sends real hook payloads and resumes
+conversations the way Claude Code does, so it needs no Claude login. It draws scrollbars that take space, as on a
+Mac without a trackpad, whatever your own setting, so it behaves as it does on CI's Mac. To keep a development run's
+data apart from your own, set `CANOPY_USER_DATA_DIR` to another folder (ignored by a packaged build).
 
 CI runs on pull requests that are ready for review (not drafts), on pushes to `main`, and on demand; the end-to-end
 test runs on macOS only. Run `pnpm ci:local` before marking a pull request ready.
@@ -46,7 +46,8 @@ The code: `src/main/` is Electron's main process (windows, sessions and their PT
 sides use. Agent-specific code lives in `src/main/agents/<agent>/` behind the `AgentAdapter` interface
 ([ADR 0004](docs/adr/0004-agent-adapter-boundary.md)); a lint rule keeps the rest of Canopy out of those folders.
 Canopy's own data follows [ADR 0008](docs/adr/0008-app-data-on-disk.md); worktrees are created as
-[ADR 0009](docs/adr/0009-creating-worktrees.md) describes. Code that runs git is tested against real git in temporary
+[ADR 0009](docs/adr/0009-creating-worktrees.md) describes, and sessions are saved and reopened as
+[ADR 0010](docs/adr/0010-reopening-sessions.md) describes. Code that runs git is tested against real git in temporary
 repos (`src/main/test-git.ts`), with your own git config kept out.
 
 `pnpm e1 …` runs the [status-detection harness](tools/e1-harness/README.md). It starts real Claude Code sessions on
