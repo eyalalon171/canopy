@@ -6,15 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import type * as Monaco from 'monaco-editor/editor/editor.api';
 
 import type { ChangeGroup } from '../../shared/api';
-
-type MonacoApi = typeof Monaco;
-
-let loading: Promise<MonacoApi> | undefined;
-
-function loadMonaco(): Promise<MonacoApi> {
-  loading ??= import('./monaco').then((module) => module.monaco);
-  return loading;
-}
+import { loadMonaco, type MonacoApi } from './load-monaco';
 
 /** Each side's model address: the file's path gives the language; the side and group keep them apart. */
 function uriOf(monaco: MonacoApi, side: string, group: ChangeGroup, path: string): Monaco.Uri {
