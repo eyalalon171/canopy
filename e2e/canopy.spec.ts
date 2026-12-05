@@ -1,6 +1,6 @@
 /**
  * Canopy end to end (sprint 1.2, P10; worktrees, sprint 1.4, P10; reopening, sprint 1.5, P8; shells and usage, sprint
- * 2.1):
+ * 2.1; changes, sprint 2.2):
  * the built app, its own temporary app data, and a fake `claude`
  * (`e2e/fake-agent/claude`) first on PATH that sends real hook payloads through the real `nc` forwarder.
  * Native dialogs are stubbed in the main process before anything is clicked.
@@ -688,7 +688,8 @@ test('shells: in the session folder, kept across tabs, asked before ending a com
   await tab(/Claude/).click();
   await expect(shell1).toHaveClass(/hidden/);
   await expect(terminal(page, 's1')).not.toHaveClass(/hidden/);
-  await menu(app, 'Tab 2');
+  // ⌘2 is *Changes* (sprint 2.2), so the first shell is ⌘3.
+  await menu(app, 'Tab 3');
   await expect(shell1).not.toHaveClass(/hidden/);
   await expect(shell1.locator('.xterm-rows')).toContainText(`in ${realpathSync(repo)}`);
 
@@ -854,5 +855,69 @@ test('switching conversation: /clear and /resume inside a session keep its light
   await expect(page.locator('.session-label')).toHaveText('work on the fake task');
   await type(page, key, 'work');
   await expect(session(page, key)).toHaveAttribute('data-light', 'working');
+  await app.close();
+});
+
+test('changes: the session’s uncommitted files, grouped, with a diff, whitespace hidden until asked', async () => {
+  const changesRepo = join(work, 'changes-repo');
+  mkdirSync(changesRepo);
+  git(changesRepo, 'init', '-q', '-b', 'main');
+  writeFileSync(join(changesRepo, 'app.ts'), 'const a = 1;\n');
+  writeFileSync(join(changesRepo, 'notes.md'), '# Notes\n');
+  writeFileSync(join(changesRepo, 'spaced.txt'), 'hello\n');
+  git(changesRepo, 'add', '.');
+  git(changesRepo, 'commit', '-q', '-m', 'first');
+
+  const { app, page } = await launch(join(work, 'data-changes'), changesRepo);
+  const problems: string[] = [];
+  page.on('pageerror', (error) => problems.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(message.text());
+  });
+  await page.getByRole('button', { name: 'Add repository…' }).click();
+  await page.getByRole('button', { name: 'New session' }).click();
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
+
+  // A change, a staged change, a new file, and a change only in trailing whitespace.
+  writeFileSync(join(changesRepo, 'app.ts'), 'const a = 1;\nconst added = 2;\n');
+  writeFileSync(join(changesRepo, 'notes.md'), '# Notes\nStaged line\n');
+  git(changesRepo, 'add', 'notes.md');
+  writeFileSync(join(changesRepo, 'new file.txt'), 'fresh\n');
+  writeFileSync(join(changesRepo, 'spaced.txt'), 'hello   \n');
+
+  // The tab comes right after Claude and counts the changed files.
+  const tabs = page.getByRole('tablist', { name: 'Session tabs' }).getByRole('tab');
+  await page.getByRole('tab', { name: /^Changes/ }).click();
+  await expect(tabs).toHaveText([/Claude/, 'Changes 4']);
+  const list = page.getByLabel('Changed files');
+  await expect(list.getByRole('region', { name: 'Staged' }).getByRole('button')).toHaveText([
+    'notes.mdM',
+  ]);
+  await expect(list.getByRole('region', { name: 'Changes' }).getByRole('button')).toHaveText([
+    'app.tsM',
+    'new file.txtU',
+    'spaced.txtM',
+  ]);
+
+  // Clicking a row shows its diff in Monaco, with the new line.
+  await page.getByRole('button', { name: /^app\.ts/ }).click();
+  const diff = page.locator('.diff-view[data-loaded="true"]');
+  await expect(diff.locator('.editor.modified .view-lines')).toContainText(
+    /const\s+added\s+=\s+2;/,
+  );
+  await expect(diff.locator('.editor.modified .line-insert')).toHaveCount(1);
+
+  // A change only in whitespace shows none until *Show whitespace* is on.
+  await page.getByRole('button', { name: /^spaced\.txt/ }).click();
+  await expect(diff.locator('.editor.modified .view-lines')).toContainText('hello');
+  await expect(diff.locator('.line-insert, .line-delete')).toHaveCount(0);
+  await page.getByLabel('Show whitespace').check();
+  await expect(diff.locator('.editor.modified .line-insert')).toHaveCount(1);
+
+  // While the tab is shown, the list follows the folder.
+  writeFileSync(join(changesRepo, 'later.txt'), 'later\n');
+  await expect(tabs.nth(1)).toHaveText('Changes 5');
+
+  expect(problems).toEqual([]);
   await app.close();
 });
