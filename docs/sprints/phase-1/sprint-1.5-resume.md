@@ -1,0 +1,159 @@
+---
+sprint: "1.5"
+phase: 1
+title: Sessions come back after a restart
+status: in-progress          # planned (by /sprint-plan) · in-progress · closed
+planned: 2026-12-05
+opened: 2026-12-05
+closed:
+branch: sprint-1.5-resume
+base: main
+depends_on: ["1.4"]
+touches:
+  - src/main/
+  - src/preload/
+  - src/shared/
+  - src/renderer/
+  - e2e/
+  - docs/adr/
+issues: []
+---
+
+# Sprint 1.5 — Sessions come back after a restart
+
+- **Phase:** 1 — Radar
+- **Artifact:** Canopy remembers each session that has a conversation: its repo, folder, label and branch. After a
+  quit or a crash, those sessions are back in the list under their repos. A bar offers to reopen the ones that were
+  still running when Canopy closed, and any ended session can be reopened from its row. Reopening runs
+  `claude --resume <id>` in the session's own folder (the repo's folder or a worktree).
+- **Goal:** quitting or crashing Canopy loses at most the turn in progress, never the list of sessions or their
+  conversations.
+- **Seed:** brief decision 14; roadmap rows 1.5; sprint 1.4 Close → Next hint (save each session's repo and folder,
+  cope with a worktree that's gone); ADR 0008 (data on disk); maintainer's choices 2026-12-05 (Log).
+
+## Plan
+
+- [ ] **P1 Trial first** (CLAUDE.md: a new signal gets a one-session trial). Run the real `claude` 2.1.337 with
+  Canopy's hooks:
+  - a session with one prompt;
+  - quit it, then run `claude --resume <id>` in the same folder;
+  - write down the hook sequence and the `session_id` it reports, and what the session registry shows;
+  - do the same for an id with no conversation, and for a folder other than the original.
+
+  `claude --help` says `--resume` keeps the original id unless `--fork-session` is passed. The trial confirms that
+  hooks and the registry keep that id, so the session's row and light carry on. The findings go in the Log and in
+  the fake `claude`'s comments. If the id changes, stop and re-plan P3.
+- [ ] **P2 What's saved.** A new `sessions.json` (ADR 0008 rules: `version`, atomic write, 0600, a corrupt file set
+  aside, a newer version left alone).
+  - **Each session gets an entry** once its first prompt arrives. A session with no prompt is never saved: it has
+    nothing to resume.
+  - **The entry holds** its Claude id, agent, repo, folder, label (the first prompt), branch, and when its light last
+    changed. It also records whether the session was **running** or **ended**.
+  - **Writes:** the entry is written when the session gets its first prompt, changes branch, or ends. A crash
+    therefore loses nothing but the current turn.
+  - **Quitting** with sessions running saves them as *running* before it ends them, so the end that quitting causes
+    doesn't mark them *ended*.
+  - **Ended sessions are kept too**, exited or stopped. Their rows stay until the user removes them.
+- [ ] **P3 Rows come back.**
+  - **On launch**, every saved session is a row under its repo, in its saved order. It shows its label, branch,
+    folder and age as in 1.4, and a *closed* light, which is new: a grey ring, distinct from *exited*'s.
+  - **Running at close:** if any saved session was *running* when Canopy closed, a bar at the top says "N sessions
+    were open when Canopy closed" and offers **Reopen all** and **Dismiss**. Dismiss hides the bar and keeps the rows.
+  - **Removing a repo** from the list forgets its saved sessions, and is refused while one of them runs (as in 1.4).
+- [ ] **P4 Reopen.**
+  - **The button:** every closed or exited row has **Reopen** beside Remove. A row from this run that exited or
+    was stopped gets it too.
+  - **What it runs:** `claude --resume <id>` with Canopy's hooks, in the session's saved folder. The row keeps its
+    number and label, and its light follows the session again.
+  - **The adapter:** `launch` gains a resume option behind the adapter (ADR 0004). Nothing in `sessions.ts` names
+    Claude.
+  - **Checks in main** (ADR 0007): main reopens only a saved id that isn't running, in its saved folder, whose repo
+    is listed and whose folder is the repo's own or one of its worktrees (`sessionFolder`).
+  - **When resume fails** (for example, the user deleted Claude's history): Claude's own message stays in the
+    terminal and the row shows *exited* with its code. Nothing is retried.
+- [ ] **P5 A folder that's gone.**
+  - **Folder gone:** a saved session whose folder no longer exists, such as a worktree removed by hand, shows
+    "folder gone" and offers only **Remove**. Reopen All skips it and says how many it skipped. Claude's history is
+    keyed by folder path, so resuming elsewhere wouldn't find it.
+  - **Repo gone:** a repo whose folder is gone (1.2's *missing*) shows its sessions the same way.
+- [ ] **P6 Quitting says so.** The quit question, asked while sessions run, says they can be reopened next time.
+- [ ] **P7 ADR 0010 — reopening sessions:**
+  - what's saved and when;
+  - that Canopy relies on `--resume` keeping the id (from P1);
+  - why sessions with no prompt aren't saved;
+  - why there is no automatic reopen.
+
+  It amends ADR 0003's list of Claude Code flags Canopy depends on, adding `--resume`.
+- [ ] **P8 End-to-end.**
+  - The fake `claude` handles `--resume <id>`, replaying P1's measured sequence.
+  - The end-to-end test:
+    1. starts two sessions, one in a worktree, and sends a prompt to each;
+    2. quits and launches again;
+    3. sees both rows and the bar, then uses Reopen all;
+    4. sees each terminal's working folder and the lights come back;
+    5. removes the worktree folder, restarts, and sees "folder gone".
+  - A session with no prompt is absent after the restart.
+
+## Testing
+
+### Automated tests
+- [ ] `pnpm ci:local` passes before the PR is marked ready; CI passes on the sprint PR.
+- [ ] Session store unit tests:
+  - a round trip;
+  - a missing file;
+  - a corrupt file set aside;
+  - a newer version left alone;
+  - no write without a prompt;
+  - quitting keeps sessions *running*.
+- [ ] Model tests:
+  - saved rows load with the *closed* light;
+  - Reopen keeps the number and label;
+  - a row whose folder is gone can't reopen;
+  - the bar's count, and Dismiss.
+- [ ] Main's reopen check refuses: an unknown id, a running id, an unlisted repo, and a folder that isn't the
+  repo's or one of its worktrees.
+- [ ] The end-to-end test in P8.
+
+### Manual verification
+- [ ] Start two sessions on one repo, one in a worktree, with a prompt each. Quit Canopy and open it again: both
+  rows are back with their labels and the bar. Reopen all: each terminal shows the conversation so far, in its own
+  folder, and the lights work.
+- [ ] Force-quit Canopy (Activity Monitor) while a session is working, then open it again. The session is back and
+  can be reopened; only the interrupted turn is lost.
+- [ ] Stop a session, then press Reopen on its row: the conversation continues.
+- [ ] Remove a worktree folder by hand while Canopy is closed, then open Canopy: its session says "folder gone" and
+  can only be removed.
+
+## Open questions
+
+- Should Reopen check that Claude's conversation still exists before running it? That means reading a file under
+  `~/.claude/projects/`, which only an ADR may allow (CLAUDE.md). The plan lets `claude` say so instead. Revisit if
+  the bare error is confusing.
+- If a session is resumed in a terminal outside Canopy while Canopy reopens it too, two processes write one
+  conversation. That's a rare case; decide at P1 whether the registry can tell.
+
+## Log
+
+- 2026-12-05 — planned; seed: brief decision 14, roadmap 1.5 rows, sprint 1.4 Next hint. Maintainer's choices:
+  - saved sessions come back as rows, with a "Reopen all / Dismiss" bar (not an automatic reopen or a dialog);
+  - ended sessions are kept as well as running ones;
+  - a session with no prompt isn't saved;
+  - a folder that's gone shows "folder gone" with Remove only (no recreating the worktree).
+- 2026-12-05 — opened (planned 2026-12-05); moved ahead of 1.3 (maintainer).
+
+## Close
+
+- **Outcome:**
+- **Tests:**
+- **Manual verification:**
+- **ADRs written:**
+- **Retro:**
+- **Deferred:**
+- **Deviations:**
+  ```yaml
+  - action:
+    target:
+    change:
+    rationale:
+  ```
+- **Next hint:**

@@ -28,8 +28,8 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 3 | [1.1 shell](sprints/phase-1/sprint-1.1-shell.md) | 🟢 | Electron + React + electron-vite; one Claude session in a terminal with hooks injected; T1-1, T1-2, T1-4 |
 | 4 | [1.2 lights](sprints/phase-1/sprint-1.2-lights.md) | 🟢 | Claude adapter (ADR 0004) with the ADR 0003 rule; several sessions, list grouped by repo with six lights (incl. *background*); stop with confirm; scrollback across switches; repos saved (ADR 0008); end-to-end window test; quitting asks while sessions run; T1-3 |
 | 5 | [1.4 worktree-start](sprints/phase-1/sprint-1.4-worktree-start.md) | 🟢 | A second session on a repo offers a new worktree (from the default branch) or an existing one (brief D4); per-repo ask/always/never setting; adding a worktree's folder adds its repo; list rows show branch and age; ADR 0009. Moved ahead of 1.3 (maintainer, 2026-12-04) |
-| 6 | 1.3 notify | ⚪ | macOS notifications for "needs you", Dock badge, per-session mute, Focus. Not yet planned |
-| 7 | 1.5 resume | ⚪ | Reopen sessions with `--resume` after a restart (brief D14), each in its own folder (a worktree included) under its repo. Not yet planned |
+| 6 | [1.5 resume](sprints/phase-1/sprint-1.5-resume.md) | 🟡 | Sessions with a conversation are saved (`sessions.json`) and come back as rows after a quit or crash; "Reopen all" bar and per-row Reopen run `claude --resume <id>` in the session's own folder; a gone folder shows "folder gone"; ADR 0010. Moved ahead of 1.3 (maintainer, 2026-12-05) |
+| 7 | 1.3 notify | ⚪ | macOS notifications for "needs you", Dock badge, per-session mute, Focus. Not yet planned |
 
 ## Phases
 
@@ -53,7 +53,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | [1.2 lights](sprints/phase-1/sprint-1.2-lights.md) | 🟢 | Claude adapter and the ADR 0003 rule; several sessions, list grouped by repo, lights (replacing 1.1's debug line); repos saved; an end-to-end window test |
 | 1.3 notify | ⚪ | Notifications, Dock badge, mute |
 | [1.4 worktree-start](sprints/phase-1/sprint-1.4-worktree-start.md) | 🟢 | Offer a new or existing worktree for a second session on a repo; per-repo ask/always/never setting; a worktree's folder resolves to its repo; list rows show branch and age of the last change |
-| 1.5 resume | ⚪ | Reopen with `--resume` after restart, each session in its own folder (worktree included) |
+| [1.5 resume](sprints/phase-1/sprint-1.5-resume.md) | 🟡 | Reopen with `--resume` after restart, each session in its own folder (worktree included); ended sessions kept too; ADR 0010 |
 
 **Tasks**
 
@@ -105,6 +105,10 @@ a sprint here.
 | Extracting the workflow commands into a shared plugin | The first time a command fix has to be applied by hand in two repos |
 
 ## Changelog
+
+### 2026-12-05 — sprint 1.5 open
+- open: saved sessions come back after a restart and reopen with `--resume` in their own folder
+- reorder: 1.5 before 1.3 (maintainer)
 
 ### 2026-12-04 — sprint 1.4 close
 - reshape: sprint 1.5 reopens each session in its own folder, a worktree included
