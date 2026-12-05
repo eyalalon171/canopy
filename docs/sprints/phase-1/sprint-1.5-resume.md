@@ -91,7 +91,7 @@ issues: []
   - the registry check for a session open elsewhere.
 
   It amends ADR 0003's list of Claude Code flags Canopy depends on, adding `--resume`.
-- [ ] **P8 End-to-end.**
+- [x] **P8 End-to-end.**
   - The fake `claude` handles `--resume <id>`, replaying P1's measured sequence.
   - The end-to-end test:
     1. starts two sessions, one in a worktree, and sends a prompt to each;
@@ -105,30 +105,30 @@ issues: []
 
 ### Automated tests
 - [ ] `pnpm ci:local` passes before the PR is marked ready; CI passes on the sprint PR.
-- [ ] Session store unit tests:
+- [x] Session store unit tests:
   - a round trip;
   - a missing file;
   - a corrupt file set aside;
   - a newer version left alone;
   - no write without a prompt;
   - quitting keeps sessions *running*.
-- [ ] Model tests:
+- [x] Model tests:
   - saved rows load with the *closed* light;
   - Reopen keeps the number and label;
   - a row whose folder is gone can't reopen;
   - the bar's count, and Dismiss.
-- [ ] Main's reopen check refuses: an unknown id, a running id, an id open in another process (a registry entry
+- [x] Main's reopen check refuses: an unknown id, a running id, an id open in another process (a registry entry
   with a live pid), an unlisted repo, and a folder that isn't the repo's or one of its worktrees.
-- [ ] The end-to-end test in P8.
+- [x] The end-to-end test in P8.
 
 ### Manual verification
-- [ ] Start two sessions on one repo, one in a worktree, with a prompt each. Quit Canopy and open it again: both
+- [x] Start two sessions on one repo, one in a worktree, with a prompt each. Quit Canopy and open it again: both
   rows are back with their labels and the bar. Reopen all: each terminal shows the conversation so far, in its own
   folder, and the lights work.
-- [ ] Force-quit Canopy (Activity Monitor) while a session is working, then open it again. The session is back and
+- [x] Force-quit Canopy (Activity Monitor) while a session is working, then open it again. The session is back and
   can be reopened; only the interrupted turn is lost.
-- [ ] Stop a session, then press Reopen on its row: the conversation continues.
-- [ ] Remove a worktree folder by hand while Canopy is closed, then open Canopy: its session says "folder gone" and
+- [x] Stop a session, then press Reopen on its row: the conversation continues.
+- [x] Remove a worktree folder by hand while Canopy is closed, then open Canopy: its session says "folder gone" and
   can only be removed.
 
 ## Log
@@ -220,6 +220,17 @@ issues: []
 - 2026-12-05 — **P7 drafted:** ADR 0010 (Proposed), "Reopening sessions after a restart". ADR 0003 is amended: the
   `--resume` flag, and the registry read to find a conversation open in another process (`sessionId` only). ADR
   0004 already gives the adapter "how to resume", so it's unchanged. Accepted by the maintainer.
+- 2026-12-05 — **P8 done.** A new end-to-end test, "restart":
+  - two sessions with a prompt (the repo's folder and a new worktree) and one without;
+  - quit and relaunch: two closed rows in start order, and the bar;
+  - Reopen all: each shows its earlier prompt, its terminal's `where` gives its own folder, and its light works;
+  - quit while one works (the question is answered);
+  - the worktree's folder removed by hand, then relaunch: "folder gone", no Reopen, the bar says 1 can't be
+    reopened, Reopen all reopens only the other, Remove leaves one entry in `sessions.json`.
+
+  With P2–P4's checks, the end-to-end suite has 5 tests. `pnpm ci:local` passes, and the suite passed three runs in
+  a row. The first run failed on the test's own mistake: it typed into a row it hadn't selected.
+- 2026-12-05 — The maintainer ran the four manual checks with the real `claude`, and all passed.
 
 ## Close
 
