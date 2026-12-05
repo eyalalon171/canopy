@@ -30,6 +30,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 5 | [1.4 worktree-start](sprints/phase-1/sprint-1.4-worktree-start.md) | 🟢 | A second session on a repo offers a new worktree (from the default branch) or an existing one (brief D4); per-repo ask/always/never setting; adding a worktree's folder adds its repo; list rows show branch and age; ADR 0009. Moved ahead of 1.3 (maintainer, 2026-12-04) |
 | 6 | [1.5 resume](sprints/phase-1/sprint-1.5-resume.md) | 🟢 | Sessions with a conversation are saved (`sessions.json`) and come back as rows after a quit or crash; "Reopen all" bar and per-row Reopen run `claude --resume <id>` in the session's own folder; a gone folder shows "folder gone"; ADR 0010. Moved ahead of 1.3 (maintainer, 2026-12-05) |
 | 7 | 1.3 notify | ⏸ | macOS notifications for "needs you", Dock badge, per-session mute, Focus. Not yet planned. On hold (maintainer, 2026-12-05): the lights are enough for now; it comes back when there's demand (Deferred) |
+| 8 | [2.1 tabs](sprints/phase-2/sprint-2.1-tabs.md) | ⚪ | Tabs in each session's pane (Claude, then shells, later Changes and Files); shells in the session's folder that end with it; Open in VS Code; a Session menu with shortcuts |
 
 ## Phases
 
@@ -69,6 +70,10 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 
 ### 2 — Workspace
 
+| Sprint | Status | Focus |
+|---|---|---|
+| [2.1 tabs](sprints/phase-2/sprint-2.1-tabs.md) | ⚪ | Tabs per session (Claude, shells), extra shells in the session's folder, Open in VS Code |
+
 **Tasks**
 
 | Id | Task | Status | Source | Next step | Due |
@@ -107,6 +112,9 @@ a sprint here.
 | Notifications, Dock badge, per-session mute, Focus (sprint 1.3, on hold 2026-12-05) | The maintainer misses a session waiting on them, or users ask for it |
 
 ## Changelog
+
+### 2026-12-05 — sprint 2.1 plan
+- add: 2.1 tabs (tabs per session, shells, Open in VS Code), queued after 1.3. Layout chosen from a prototype: tabs, one view at a time (maintainer)
 
 ### 2026-12-05 — 1.3 notify on hold
 - reshape: 1.3 notify ⏸ (notifications, Dock badge, mute, Focus); the lights are enough for now. A Deferred row names the trigger. Phase 1 stays 🟡 until it resumes
