@@ -33,3 +33,31 @@ export function quitQuestion(
         : 'You can reopen the sessions the next time you open Canopy.',
   };
 }
+
+/**
+ * The quit question with unsaved files in the *Files* tab added (sprint 2.3, P6): asked even when nothing runs,
+ * since quitting loses the edits.
+ */
+export function withUnsaved(
+  question: { message: string; detail?: string } | undefined,
+  unsaved: readonly string[],
+): { message: string; detail?: string } | undefined {
+  if (unsaved.length === 0) return question;
+  const lost =
+    unsaved.length === 1
+      ? `Unsaved changes to “${unsaved[0] ?? ''}” are lost.`
+      : `Unsaved changes to ${String(unsaved.length)} files are lost: ${unsaved.join(', ')}.`;
+  if (question === undefined) {
+    return {
+      message:
+        unsaved.length === 1
+          ? `“${unsaved[0] ?? ''}” has unsaved changes. Quit and lose them?`
+          : `${String(unsaved.length)} files have unsaved changes. Quit and lose them?`,
+      ...(unsaved.length === 1 ? {} : { detail: unsaved.join(', ') }),
+    };
+  }
+  return {
+    message: question.message,
+    detail: question.detail === undefined ? lost : `${lost} ${question.detail}`,
+  };
+}

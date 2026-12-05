@@ -11,6 +11,7 @@ import {
   ipcMain,
   Menu,
   session,
+  shell,
   type IpcMainEvent,
   type IpcMainInvokeEvent,
 } from 'electron';
@@ -19,8 +20,15 @@ import {
   CHANNELS,
   type ChangeList,
   type CreateWorktreeResult,
+  type FileChange,
+  type FileChangeResult,
   type FileDiff,
   type FileDiffRequest,
+  type FileText,
+  type FolderListing,
+  type SaveFileRequest,
+  type SaveFileResult,
+  type UnsavedChoice,
   type OpenShellRequest,
   type OpenShellResult,
   type PickRepoResult,
@@ -34,6 +42,7 @@ import {
 import { defaultAdapter } from './agents';
 import { ChangeReader } from './changes';
 import { findVsCode, launch, vsCodeLaunch, type VsCode } from './editor';
+import { FileWorkspace } from './files';
 import { findExecutable } from './find-executable';
 import { listenForHooks, type HookListener } from './hook-listener';
 import { menuTemplate } from './menu';
@@ -50,7 +59,7 @@ import {
 } from './repos';
 import { SessionStore } from './session-store';
 import { Sessions } from './sessions';
-import { quitQuestion } from './quit';
+import { quitQuestion, withUnsaved } from './quit';
 import { shellEnv, Shells } from './shells';
 import { resolveRepo } from './worktrees';
 
@@ -106,6 +115,117 @@ const folders = new Map<string, string>();
  * one it was saved with. Never a folder the window names.
  */
 const changes = new ChangeReader((id) => folders.get(id) ?? saved?.get(id)?.folder);
+
+/** A native question with `yes` and Cancel, Cancel the default (sprint 2.3). */
+async function ask(question: { message: string; detail?: string; yes: string }): Promise<boolean> {
+  const options = {
+    type: 'question' as const,
+    buttons: [question.yes, 'Cancel'],
+    defaultId: 1,
+    cancelId: 1,
+    message: question.message,
+    ...(question.detail === undefined ? {} : { detail: question.detail }),
+  };
+  const { response } =
+    window === undefined
+      ? await dialog.showMessageBox(options)
+      : await dialog.showMessageBox(window, options);
+  return response === 0;
+}
+
+/**
+ * The *Files* tab's reads and writes (sprint 2.3, ADR 0014), in the same folders as *Changes*. Delete asks here, in
+ * main, and goes to the system Trash.
+ */
+const files = new FileWorkspace({
+  folderOf: (id) => folders.get(id) ?? saved?.get(id)?.folder,
+  confirm: ask,
+  trash: (full) => shell.trashItem(full),
+});
+
+/** The files with unsaved edits in the window, for the quit question (sprint 2.3, P6). */
+let unsaved: readonly string[] = [];
+
+function isSaveFileRequest(value: unknown): value is SaveFileRequest {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return (
+    typeof v['sessionId'] === 'string' &&
+    typeof v['path'] === 'string' &&
+    typeof v['text'] === 'string' &&
+    (typeof v['baseHash'] === 'string' || v['baseHash'] === null)
+  );
+}
+
+function isFileChange(value: unknown): value is FileChange {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Record<string, unknown>;
+  if (typeof v['sessionId'] !== 'string') return false;
+  switch (v['kind']) {
+    case 'newFile':
+    case 'newFolder':
+    case 'trash':
+      return typeof v['path'] === 'string';
+    case 'rename':
+      return typeof v['from'] === 'string' && typeof v['to'] === 'string';
+    default:
+      return false;
+  }
+}
+
+function isMenuItems(value: unknown): value is { id: string; label: string }[] {
+  return (
+    Array.isArray(value) &&
+    value.length <= 20 &&
+    value.every(
+      (item: unknown) =>
+        typeof item === 'object' &&
+        item !== null &&
+        typeof (item as Record<string, unknown>)['id'] === 'string' &&
+        typeof (item as Record<string, unknown>)['label'] === 'string',
+    )
+  );
+}
+
+/** A right-click menu at the pointer; resolves the clicked item's id, or undefined when it closes without one. */
+function popupMenu(items: readonly { id: string; label: string }[]): Promise<string | undefined> {
+  return new Promise((resolve) => {
+    let chosen: string | undefined;
+    const menu = Menu.buildFromTemplate(
+      items.map((item) => ({
+        label: item.label.slice(0, 60),
+        click: () => {
+          chosen = item.id;
+        },
+      })),
+    );
+    menu.popup({
+      ...(window === undefined ? {} : { window }),
+      // Called when the menu closes; a click's handler may run just after.
+      callback: () => {
+        setImmediate(() => {
+          resolve(chosen);
+        });
+      },
+    });
+  });
+}
+
+async function askUnsaved(name: string): Promise<UnsavedChoice> {
+  const options = {
+    type: 'question' as const,
+    buttons: ['Save', 'Don’t Save', 'Cancel'],
+    defaultId: 0,
+    cancelId: 2,
+    message: `Save your changes to “${name}”?`,
+    detail: 'They’re lost if you don’t save them.',
+  };
+  const { response } =
+    window === undefined
+      ? await dialog.showMessageBox(options)
+      : await dialog.showMessageBox(window, options);
+  return response === 0 ? 'save' : response === 1 ? 'discard' : 'cancel';
+}
 
 function isFileDiffRequest(value: unknown): value is FileDiffRequest {
   if (typeof value !== 'object' || value === null) return false;
@@ -515,6 +635,48 @@ function registerIpc(): void {
     }
     return changes.diff(request);
   });
+  ipcMain.handle(
+    CHANNELS.listFolder,
+    async (event, sessionId: unknown, path: unknown): Promise<FolderListing> => {
+      if (!fromOurWindow(event) || typeof sessionId !== 'string' || typeof path !== 'string') {
+        return { kind: 'none', reason: 'refused' };
+      }
+      return files.list(sessionId, path);
+    },
+  );
+  ipcMain.handle(
+    CHANNELS.readFile,
+    async (event, sessionId: unknown, path: unknown): Promise<FileText> => {
+      if (!fromOurWindow(event) || typeof sessionId !== 'string' || typeof path !== 'string') {
+        return { kind: 'none', reason: 'refused' };
+      }
+      return files.read(sessionId, path);
+    },
+  );
+  ipcMain.handle(CHANNELS.saveFile, async (event, request: unknown): Promise<SaveFileResult> => {
+    if (!fromOurWindow(event) || !isSaveFileRequest(request)) {
+      return { kind: 'refused', reason: 'Bad request.' };
+    }
+    return files.save(request);
+  });
+  ipcMain.handle(CHANNELS.changeFile, async (event, change: unknown): Promise<FileChangeResult> => {
+    if (!fromOurWindow(event) || !isFileChange(change)) {
+      return { kind: 'refused', reason: 'Bad request.' };
+    }
+    return files.change(change);
+  });
+  ipcMain.handle(CHANNELS.askUnsaved, async (event, name: unknown): Promise<UnsavedChoice> => {
+    if (!fromOurWindow(event) || typeof name !== 'string') return 'cancel';
+    return askUnsaved(name.slice(0, 200));
+  });
+  ipcMain.on(CHANNELS.setUnsaved, (event, names: unknown) => {
+    if (!fromOurWindow(event) || !Array.isArray(names)) return;
+    unsaved = names.filter((n): n is string => typeof n === 'string').slice(0, 100);
+  });
+  ipcMain.handle(CHANNELS.popupMenu, async (event, items: unknown) => {
+    if (!fromOurWindow(event) || !isMenuItems(items)) return undefined;
+    return popupMenu(items);
+  });
 }
 
 async function main(): Promise<void> {
@@ -575,7 +737,10 @@ app.on('window-all-closed', () => {
 
 /** Asks before quitting while a session is mid-turn or waiting on the user, or a shell runs a command. */
 async function confirmQuit(): Promise<boolean> {
-  const question = quitQuestion(sessions.busyCount(), (await shells.busy()).length);
+  const question = withUnsaved(
+    quitQuestion(sessions.busyCount(), (await shells.busy()).length),
+    unsaved,
+  );
   if (question === undefined) return true;
   const options = {
     type: 'question' as const,

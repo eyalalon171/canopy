@@ -62,9 +62,11 @@ strangers will read. No personal data, no paths from the maintainer's machine, n
 - **Read Claude Code's own files read-only, and only what an ADR names** — today the `status` and `sessionId` of
   `~/.claude/sessions/<pid>.json` (ADR 0003), and the `statusLine` key of the user's and the folder's settings files
   (ADR 0011). Never the `.key` files beside them.
-- **The window reads the user's files only as ADR 0013 allows** (maintainer, 2026-12-05, sprint 2.2 retro): it names
-  a session, never a folder or a path, and a file only as something main listed for that session, checked again in
-  main. Each new kind of read is a named `CanopyApi` call with its own check, never a path passed through.
+- **The window reads and writes the user's files only as ADRs 0013 and 0014 allow** (maintainer, 2026-12-05, sprint
+  2.2 retro; writing, sprint 2.3): it names a session and a path inside its folder, never a folder or an absolute
+  path, checked again in main; *Changes* reads only what main listed. Each new kind of read or write is a named
+  `CanopyApi` call with its own check, never a path passed through. Writes never replace a file changed on disk
+  without asking, and delete only to the Trash after main asks.
 - **Nothing leaves the user's machine.** No telemetry, no network calls except those the user asks for (e.g. git push).
 - **Never destroy user work.** No `git worktree remove --force`, `rm -rf`, `reset --hard` or branch deletion without
   the user's explicit yes in the UI; worktree removal follows ADR 0005.

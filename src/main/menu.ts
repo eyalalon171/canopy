@@ -3,7 +3,7 @@
  * The window does the work; the menu only sends it a `MenuCommand`.
  *
  * Electron's default menu closes the window on ⌘W, which in Canopy means quit. Here ⌘W closes the open shell tab
- * (maintainer, 2026-12-05) and does nothing on *Claude* or *Changes*; quitting stays ⌘Q.
+ * (maintainer, 2026-12-05) and does nothing on *Claude*, *Changes* or *Files*; quitting stays ⌘Q.
  *
  * On Linux, Ctrl+W and Ctrl+T belong to the shell in a terminal (delete a word, swap two letters), so Canopy takes
  * Ctrl+Shift+W and Ctrl+Shift+T, and Alt+1…9 for tabs, as Linux terminals do.
@@ -12,8 +12,8 @@ import type { MenuItemConstructorOptions } from 'electron';
 
 import type { MenuCommand } from '../shared/api';
 
-/** The fixed tabs' names, in strip order (sprint 2.2 adds *Changes*); the rest are shells. */
-const TAB_NAMES = ['Claude', 'Changes'];
+/** The fixed tabs' names, in strip order (sprint 2.2 adds *Changes*, 2.3 *Files*); the rest are shells. */
+const TAB_NAMES = ['Claude', 'Changes', 'Files'];
 
 export function menuTemplate(
   platform: NodeJS.Platform,
