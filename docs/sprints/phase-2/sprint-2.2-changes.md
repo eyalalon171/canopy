@@ -1,0 +1,147 @@
+---
+sprint: "2.2"
+phase: 2
+title: A Changes tab — what the session changed, and its diff
+status: planned              # planned (by /sprint-plan) · in-progress · closed
+planned: 2026-12-05
+opened:
+closed:
+branch: sprint-2.2-changes
+base:
+depends_on: ["2.1"]
+touches:
+  - package.json
+  - pnpm-lock.yaml
+  - src/main/
+  - src/preload/
+  - src/shared/
+  - src/renderer/
+  - e2e/
+  - docs/adr/
+  - README.md
+  - CONTRIBUTING.md
+issues: []
+---
+
+# Sprint 2.2 — A Changes tab: what the session changed, and its diff
+
+- **Phase:** 2 — Workspace
+- **Artifact:** a *Changes* tab beside *Claude* in each session's strip (2.1), with a count of changed files. It
+  lists the session's uncommitted changes: staged, unstaged and untracked files, against `HEAD`. Clicking a file
+  shows its diff in Monaco's diff view, read-only, with syntax colours. Monaco enters Canopy here (ADR 0011), and so
+  does a rule for what the window may read of a session's folder (ADR 0012).
+- **Goal:** the maintainer reviews what Claude changed without opening VS Code. This is the read half of the brief's
+  git panel; staging and committing come in 2.4.
+- **Seed:** brief decision 6 and Accepted defaults → *Git panel v1* (diff); roadmap Phase 2; the Monaco trial while
+  planning (Log).
+
+## Plan
+
+- [ ] **P1 Monaco, from the app's own files** (ADR 0011).
+  - **Package:** `monaco-editor` (MIT), pinned to an exact version. The ESM editor, with the features viewing needs
+    and the basic language definitions for colours. No language services.
+  - **Loading:** its worker is bundled by Vite and loaded from the app's files. Nothing comes from a CDN, so no
+    `@monaco-editor/react` default loader.
+  - **CSP:** unchanged. The trial ran under today's policy with no violation.
+  - **Startup cost:** Monaco is loaded the first time a *Changes* tab opens. The window's startup script stays about
+    today's size (~1.1 MB in the trial build; the full Monaco bundle was ~8 MB). The build output shows both.
+  - **Licence:** its licence and third-party notices are kept for packaging (Phase 4).
+- [ ] **P2 What the window may read** (ADR 0012).
+  - **Session id, not a path:** the window asks by session id. Main uses that session's own folder, never a folder
+    path from the window.
+  - **Paths in the folder:** a file path must be one the status list returned. It must be relative, with no `..`,
+    and once resolved it must be inside the folder; a link that points outside is refused.
+  - **git:** runs with `--` before paths and with the redirecting variables dropped (`git.ts`).
+  - **2.3 builds on it:** the file tree and editing apply the same rule.
+- [ ] **P3 The list.**
+  - **Source:** `git status --porcelain=v2 -z --untracked-files=all` in the session's folder (trial 2026-12-05).
+  - **Groups**, as VS Code's Source Control shows them:
+    - *Staged*: `HEAD` → index;
+    - *Changes*: index → working tree, with untracked files marked U;
+    - *Conflicts*: listed only.
+  - **Each row:** a status letter (M, A, D, R, U), the file's name, and its folder dimmed. A rename shows
+    old → new.
+  - **Count:** the tab shows the number of changed files.
+  - **No list:** "No changes", or "Not a git folder" or "Folder gone" when there's nothing to read.
+  - **A cap:** past 1,000 files, the list shows the first 1,000 and "N more".
+- [ ] **P4 The diff.** Clicking a row shows Monaco's diff view, read-only.
+  - **Which two versions:** `HEAD` against the index for a staged row; the index against the working tree for an
+    unstaged one; empty against the file for an untracked one. A deleted file shows its old text against empty.
+  - **Width:** side by side, and one column when the tab is narrower than ~900 px. Monaco does this itself (trial).
+  - **Colours:** language by file extension; Canopy's dark theme.
+  - **Copy:** text can be selected and copied from either side.
+  - **No text diff:** binary files (git's numstat `-`, or a NUL byte in the first 8 KB) and files over 1 MB on
+    either side show "Binary file" or "Too large to show here" instead.
+- [ ] **P5 Keeping it current.**
+  - **When:** the list is re-read when the tab is shown, when the session's light changes (so the count follows
+    Claude's turns), every 3 s while the tab is shown, and by a *Refresh* button.
+  - **The open diff:** it updates in place and keeps its scroll position. A file that drops off the list leaves "No
+    longer changed".
+- [ ] **P6 Memory.** With 4 sessions (fake `claude`) and a diff open, the app's memory (`app.getAppMetrics()`) is
+  measured and logged. Brief success measure: under 800 MB without the `claude` processes. Monaco with one diff
+  added ~84 MB to the window in the trial.
+- [ ] **P7 Docs.** ADRs 0011 and 0012 and the ADR index; README feature list; CONTRIBUTING's code map.
+
+## Testing
+
+### Automated tests
+- [ ] `pnpm ci:local` passes before the PR is marked ready, and CI passes on the sprint PR
+- [ ] Unit tests, against real git in temporary repos (`test-git.ts`):
+  - parsing porcelain v2: staged, unstaged, both, untracked, deleted, renamed, conflicted, paths with spaces and
+    non-ASCII;
+  - each side's text;
+  - binary and too-large detection;
+  - the path rule: `..`, an absolute path, a path not in the list, and a link out of the folder are all refused.
+- [ ] e2e, with the fake `claude` and its temporary repo:
+  - change a file, add one and stage one; the *Changes* tab shows the count, the groups and the rows;
+  - clicking a row shows the diff with the new line;
+  - no CSP violation or page error in the console.
+
+### Manual verification
+- [ ] During a real Claude session, the maintainer watches the count follow Claude's edits and reads a diff
+  without opening VS Code
+- [ ] A worktree session's *Changes* shows that worktree's changes, not the repo folder's
+- [ ] Narrowing the window switches the diff to one column; copy from the diff works
+- [ ] A binary file and a renamed file show sensibly
+
+## Open questions
+
+- Whitespace-only changes: show them, or hide trailing-whitespace changes as Monaco and VS Code do by default
+  (`ignoreTrimWhitespace`)? Recommendation: show them. A review should see everything Claude changed.
+- Should *Changes* also offer the branch against its base (commits included)? The maintainer chose uncommitted only
+  for now (2026-12-05). It can come back if worktree sessions that commit make it needed.
+
+## Log
+
+- 2026-12-05 — planned; seed: brief decision 6, *Git panel v1*, roadmap Phase 2. Trials and choices while planning:
+  - **Uncommitted changes only** (maintainer), against `HEAD`, grouped as VS Code does.
+  - **Monaco trial** in a throwaway clone (scratchpad, not kept): `monaco-editor` 0.58.0, its diff view in the built
+    app's sandboxed window (`file://`, ADR 0007).
+    - **CSP:** no change needed; no violation or page error.
+    - **Worker and font:** the editor worker (687 KB) and the codicon font load from the app's own files. The diff
+      was computed in ~100 ms.
+    - **Width:** side by side at 1440 px wide, and one column by itself at 1000 px (`useInlineViewWhenSpaceIsLimited`,
+      breakpoint 900).
+    - **Memory:** the window used 198 MB with Monaco and one diff, against 114 MB without.
+    - **Size:** script grew from ~1.1 MB to ~8 MB with every feature and language registered; P1 trims and defers
+      it.
+  - **git status trial:** `--porcelain=v2 -z --untracked-files=all` gives a staged-and-unstaged file as `MM`, a
+    rename as a `2 R.` entry with its old path, untracked files one by one, and a binary file as `-` in
+    `--numstat`.
+
+## Close
+
+- **Outcome:**
+- **Tests:**
+- **Manual verification:**
+- **ADRs written:**
+- **Retro:**
+- **Deferred:**
+- **Deviations:**
+  ```yaml
+  - action:
+    target:
+    change:
+    rationale:
+  ```
+- **Next hint:**
