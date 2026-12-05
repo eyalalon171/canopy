@@ -2,12 +2,12 @@
 sprint: "2.2"
 phase: 2
 title: A Changes tab — what the session changed, and its diff
-status: planned              # planned (by /sprint-plan) · in-progress · closed
+status: in-progress          # planned (by /sprint-plan) · in-progress · closed
 planned: 2026-12-05
-opened:
+opened: 2026-12-05
 closed:
 branch: sprint-2.2-changes
-base:
+base: main
 depends_on: ["2.1"]
 touches:
   - package.json
@@ -26,7 +26,8 @@ issues: []
 # Sprint 2.2 — A Changes tab: what the session changed, and its diff
 
 - **Phase:** 2 — Workspace
-- **Artifact:** a *Changes* tab beside *Claude* in each session's strip (2.1), with a count of changed files. It
+- **Artifact:** a *Changes* tab right after *Claude* in each session's strip (2.1), before the shell tabs, with a
+  count of changed files. It
   lists the session's uncommitted changes: staged, unstaged and untracked files, against `HEAD`. Clicking a file
   shows its diff in Monaco's diff view, read-only, with syntax colours. Monaco enters Canopy here (ADR 0012), and so
   does a rule for what the window may read of a session's folder (ADR 0013). *(Renumbered 2026-12-05: 2.1
@@ -71,6 +72,9 @@ issues: []
   - **Width:** side by side, and one column when the tab is narrower than ~900 px. Monaco does this itself (trial).
   - **Colours:** language by file extension; Canopy's dark theme.
   - **Copy:** text can be selected and copied from either side.
+  - **Whitespace** (maintainer, 2026-12-05): changes only in leading or trailing whitespace are hidden by default,
+    as VS Code does (`ignoreTrimWhitespace`). A *Show whitespace* toggle in the tab shows them; it applies to every
+    diff until Canopy quits and isn't saved.
   - **No text diff:** binary files (git's numstat `-`, or a NUL byte in the first 8 KB) and files over 1 MB on
     either side show "Binary file" or "Too large to show here" instead.
 - [ ] **P5 Keeping it current.**
@@ -96,6 +100,7 @@ issues: []
 - [ ] e2e, with the fake `claude` and its temporary repo:
   - change a file, add one and stage one; the *Changes* tab shows the count, the groups and the rows;
   - clicking a row shows the diff with the new line;
+  - a whitespace-only change shows no difference until *Show whitespace* is on;
   - no CSP violation or page error in the console.
 
 ### Manual verification
@@ -107,10 +112,10 @@ issues: []
 
 ## Open questions
 
-- Whitespace-only changes: show them, or hide trailing-whitespace changes as Monaco and VS Code do by default
-  (`ignoreTrimWhitespace`)? Recommendation: show them. A review should see everything Claude changed.
-- Should *Changes* also offer the branch against its base (commits included)? The maintainer chose uncommitted only
-  for now (2026-12-05). It can come back if worktree sessions that commit make it needed.
+- ~~Whitespace-only changes~~ — settled 2026-12-05 (maintainer): hidden by default, with a *Show whitespace* toggle
+  (P4).
+- ~~The branch against its base~~ — uncommitted only for now (maintainer, 2026-12-05). It can come back if worktree
+  sessions that commit make it needed.
 
 ## Log
 
@@ -129,6 +134,8 @@ issues: []
   - **git status trial:** `--porcelain=v2 -z --untracked-files=all` gives a staged-and-unstaged file as `MM`, a
     rename as a `2 R.` entry with its old path, untracked files one by one, and a binary file as `-` in
     `--numstat`.
+- 2026-12-05 — opened (planned 2026-12-05). Re-checked with the maintainer: the plan as written; *Changes* goes right
+  after *Claude*; whitespace-only changes hidden by default with a toggle. `monaco-editor` is still 0.58.0 (MIT).
 
 ## Close
 
