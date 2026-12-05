@@ -86,6 +86,28 @@ export async function gitBytes(
   }
 }
 
+/**
+ * Like `gitMaybe`, with `input` on git's stdin (sprint 2.3: `check-ignore --stdin -z`, whose `-z` needs it). A failure
+ * means "no".
+ */
+export function gitMaybeWithInput(
+  folder: string,
+  args: readonly string[],
+  input: string,
+): Promise<string | undefined> {
+  return new Promise((resolve) => {
+    const child = execFile(
+      'git',
+      ['-C', folder, ...args],
+      { env: gitEnv(), timeout: 10_000, maxBuffer: 16 * 1024 * 1024 },
+      (error, stdout) => {
+        resolve(error === null ? stdout : undefined);
+      },
+    );
+    child.stdin?.end(input);
+  });
+}
+
 /** Like `git`, but a failure means "no": for commands whose exit code is the answer. */
 export async function gitMaybe(
   folder: string,

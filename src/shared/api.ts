@@ -289,6 +289,78 @@ export type FileDiff =
 /** The largest side, in bytes, shown as text (sprint 2.2, P4). */
 export const DIFF_SIZE_CAP = 1024 * 1024;
 
+/** One entry of a folder in the *Files* tab (sprint 2.3). */
+export interface FolderEntry {
+  readonly name: string;
+  readonly kind: 'file' | 'folder';
+  /** A link: what it points to is `kind`; `outside` when that is outside the session's folder (never followed). */
+  readonly link?: 'inside' | 'outside' | 'broken';
+  /** git ignores it: shown dimmed. */
+  readonly ignored?: true;
+}
+
+/** A folder's entries (sprint 2.3, P2), folders first, then files, by name ignoring case. */
+export type FolderListing =
+  | {
+      readonly kind: 'listed';
+      /** At most `FOLDER_LIST_CAP`. */
+      readonly entries: readonly FolderEntry[];
+      /** How many entries the cap left out. */
+      readonly more: number;
+    }
+  | { readonly kind: 'none'; readonly reason: 'gone' | 'unknown' | 'refused' };
+
+/** The most entries one folder lists (sprint 2.3, P2). */
+export const FOLDER_LIST_CAP = 5000;
+
+/**
+ * A file's text for the editor (sprint 2.3, P3), with the hash of its bytes: a save writes only over the file it
+ * read (ADR 0014). No text for a binary, a non-UTF-8 or a too-large file, or one that's gone.
+ */
+export type FileText =
+  | { readonly kind: 'text'; readonly text: string; readonly hash: string }
+  | {
+      readonly kind: 'none';
+      readonly reason: 'binary' | 'not-utf8' | 'too-large' | 'gone' | 'refused';
+    };
+
+export interface SaveFileRequest {
+  readonly sessionId: string;
+  readonly path: string;
+  readonly text: string;
+  /** The hash of the bytes the editor opened; null for a file that was gone when opened. */
+  readonly baseHash: string | null;
+}
+
+/**
+ * How a save went. `cancelled`: the file had changed or gone on disk, and the user chose not to overwrite or recreate
+ * it when main asked.
+ */
+export type SaveFileResult =
+  | { readonly kind: 'saved'; readonly hash: string }
+  | { readonly kind: 'cancelled' }
+  | { readonly kind: 'refused'; readonly reason: string };
+
+/** Changes to a session's folder from the *Files* tab (sprint 2.3, P5). Paths are relative to the folder. */
+export type FileChange =
+  | { readonly kind: 'newFile' | 'newFolder'; readonly sessionId: string; readonly path: string }
+  | {
+      readonly kind: 'rename';
+      readonly sessionId: string;
+      readonly from: string;
+      readonly to: string;
+    }
+  | { readonly kind: 'trash'; readonly sessionId: string; readonly path: string };
+
+/** `done`, or why not; `cancelled` when the user said no to the Trash. */
+export type FileChangeResult =
+  | { readonly kind: 'done' }
+  | { readonly kind: 'cancelled' }
+  | { readonly kind: 'refused'; readonly reason: string };
+
+/** What to do with unsaved edits before they'd be lost (sprint 2.3, P6). */
+export type UnsavedChoice = 'save' | 'discard' | 'cancel';
+
 export type Unsubscribe = () => void;
 
 export interface CanopyApi {
@@ -358,6 +430,22 @@ export interface CanopyApi {
   listChanges(sessionId: string): Promise<ChangeList>;
   /** A file's two sides, for a row of the session's last list (ADR 0013); `stale` for any other file. */
   fileDiff(request: FileDiffRequest): Promise<FileDiff>;
+  /** A folder of the session's own folder, `''` for its top (sprint 2.3, ADR 0014). */
+  listFolder(sessionId: string, path: string): Promise<FolderListing>;
+  /** A file's text in the session's folder, to edit. */
+  readFile(sessionId: string, path: string): Promise<FileText>;
+  /** Saves the editor's text; if the file changed or went on disk since it was read, main asks the user first. */
+  saveFile(request: SaveFileRequest): Promise<SaveFileResult>;
+  /** New, rename or move, or delete (to the Trash, after main asks). Never overwrites anything. */
+  changeFile(change: FileChange): Promise<FileChangeResult>;
+  /** Asks the user what to do with unsaved edits to `name` (a native dialog in main). */
+  askUnsaved(name: string): Promise<UnsavedChoice>;
+  /** Tells main which sessions have unsaved edits, so quitting can ask (sprint 2.3, P6). */
+  setUnsaved(names: readonly string[]): void;
+  /** A right-click menu of `items` at the pointer; resolves the chosen item's id, or undefined. */
+  popupMenu(
+    items: readonly { readonly id: string; readonly label: string }[],
+  ): Promise<string | undefined>;
 }
 
 /** IPC channel names, shared by main and preload so they can't drift apart. */
@@ -396,4 +484,11 @@ export const CHANNELS = {
   openInVsCode: 'editor:open-vscode',
   listChanges: 'changes:list',
   fileDiff: 'changes:diff',
+  listFolder: 'files:list',
+  readFile: 'files:read',
+  saveFile: 'files:save',
+  changeFile: 'files:change',
+  askUnsaved: 'files:ask-unsaved',
+  setUnsaved: 'files:set-unsaved',
+  popupMenu: 'app:popup-menu',
 } as const;
