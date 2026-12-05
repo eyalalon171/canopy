@@ -66,7 +66,30 @@ describe('claudeEnv', () => {
       HOME: '/h',
       TERM: 'xterm-256color',
       COLORTERM: 'truecolor',
+      CLAUDE_CODE_AUTO_CONNECT_IDE: 'false',
       [SOCKET_ENV]: '/run/h.sock',
     });
+  });
+
+  it("doesn't link a session to an editor: no VS Code terminal variables, IDE auto-connect off", () => {
+    const env = claudeEnv(
+      {
+        PATH: '/bin',
+        TERM_PROGRAM: 'vscode',
+        TERM_PROGRAM_VERSION: '1.0',
+        VSCODE_GIT_IPC_HANDLE: '/x',
+        CLAUDE_CODE_SSE_PORT: '1234',
+        CLAUDE_CODE_AUTO_CONNECT_IDE: 'true',
+      },
+      '/run/h.sock',
+    );
+    expect(Object.keys(env).sort()).toEqual([
+      'CANOPY_HOOK_SOCKET',
+      'CLAUDE_CODE_AUTO_CONNECT_IDE',
+      'COLORTERM',
+      'PATH',
+      'TERM',
+    ]);
+    expect(env['CLAUDE_CODE_AUTO_CONNECT_IDE']).toBe('false');
   });
 });

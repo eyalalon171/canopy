@@ -63,9 +63,21 @@ export function claudeArgs(settingsPath: string, sessionId: string, resume = fal
   return ['--settings', settingsPath, resume ? '--resume' : '--session-id', sessionId];
 }
 
+/** Variables of VS Code's own terminal, inherited when Canopy is started from one. */
+function fromVsCodeTerminal(key: string): boolean {
+  return key === 'TERM_PROGRAM' || key === 'TERM_PROGRAM_VERSION' || key.startsWith('VSCODE_');
+}
+
 /**
  * The environment for a session: the user's, minus variables that would make `claude` think it runs inside another
  * Claude Code session (when Canopy itself was started from one), plus the socket path and terminal capabilities.
+ *
+ * No IDE link (sprint 1.5, maintainer 2026-12-05). Started from a VS Code terminal, Canopy would pass on
+ * `TERM_PROGRAM=vscode`. Claude then believes it runs in VS Code's terminal and connects to whichever VS Code window has
+ * the folder open, showing that window's open file ("In Untitled-2"). So VS Code's terminal variables are dropped,
+ * since Canopy's terminal isn't VS Code's. `CLAUDE_CODE_AUTO_CONNECT_IDE=false` also keeps a user's `autoConnectIde`
+ * setting from linking a Canopy session to an editor; `/ide` in the session still connects on purpose. Checked on
+ * 2.1.337 with `/status`: with either change, Claude makes no attempt to connect.
  */
 export function claudeEnv(
   base: Readonly<Record<string, string | undefined>>,
@@ -74,11 +86,12 @@ export function claudeEnv(
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(base)) {
     if (value === undefined) continue;
-    if (key === 'CLAUDECODE' || key.startsWith('CLAUDE_CODE_')) continue;
+    if (key === 'CLAUDECODE' || key.startsWith('CLAUDE_CODE_') || fromVsCodeTerminal(key)) continue;
     env[key] = value;
   }
   env['TERM'] = 'xterm-256color';
   env['COLORTERM'] = 'truecolor';
+  env['CLAUDE_CODE_AUTO_CONNECT_IDE'] = 'false';
   env[SOCKET_ENV] = socketPath;
   return env;
 }

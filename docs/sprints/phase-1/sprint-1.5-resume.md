@@ -231,6 +231,19 @@ issues: []
   With P2–P4's checks, the end-to-end suite has 5 tests. `pnpm ci:local` passes, and the suite passed three runs in
   a row. The first run failed on the test's own mistake: it typed into a row it hadn't selected.
 - 2026-12-05 — The maintainer ran the four manual checks with the real `claude`, and all passed.
+- 2026-12-05 — **After the close, before CI: sessions no longer link to a VS Code window.**
+  - **The report:** the maintainer saw a Canopy session show "In Untitled-2", a file open in one of their VS
+    Code windows.
+  - **The cause:** Canopy, started from a VS Code terminal, passed `TERM_PROGRAM=vscode` on to `claude`. Claude then
+    believes it runs in VS Code's terminal and auto-connects to the VS Code window with that folder open (read from
+    2.1.337: the auto-connect rule checks `CLAUDE_CODE_AUTO_CONNECT_IDE`, the `autoConnectIde` setting, the terminal
+    and `CLAUDE_CODE_SSE_PORT`).
+  - **Trial** (`/status`, no prompt) in a folder VS Code had open: with Canopy's environment as it was, "✘ Not
+    connected to Visual Studio Code" (it tried). Without VS Code's terminal variables, or with
+    `CLAUDE_CODE_AUTO_CONNECT_IDE=false`, it didn't try.
+  - **The fix (maintainer: both):** `claudeEnv` drops `TERM_PROGRAM`, `TERM_PROGRAM_VERSION` and `VSCODE_*`, and sets
+    `CLAUDE_CODE_AUTO_CONNECT_IDE=false`. `/ide` in a session still connects on purpose. A unit test covers it, and
+    `pnpm ci:local` passes.
 
 ## Close
 
@@ -241,7 +254,7 @@ issues: []
   terminal (Claude's registry, `sessionId` only), or isn't in its own folder. A folder that's gone shows "folder
   gone" and offers only Remove. [PR #6](https://github.com/eyalalon171/canopy/pull/6); code in
   `src/main/{session-store,json-file,reopen}.ts`, the adapter's `resume` and `openElsewhere`, and the window's closed
-  rows.
+  rows. Also, after the close: sessions no longer link themselves to a VS Code window (Log).
 - **Tests:**
   - `pnpm ci:local` passes: 182 unit tests and 5 end-to-end tests, the new "reopen" and "restart" among them. The
     end-to-end suite passed three runs in a row.
