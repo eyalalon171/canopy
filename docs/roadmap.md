@@ -13,7 +13,7 @@ a session).
 |---|---|---|---|---|
 | 0 | Foundation | Public-repo files, maintainer workflow, toolchain and CI; the status-detection spike (E1) | E1 has a verdict; a stranger can read the repo and contribute | 🟢 |
 | 1 | Radar | Electron shell; repos; start sessions in the repo folder or a new worktree; session list with status lights; per-session Claude terminal; notifications, Dock badge, mute; reopen with `--resume` after restart | The maintainer stops opening VS Code windows to run sessions | 🟡 |
-| 2 | Workspace | File tree, editor (Monaco), git panel, extra terminals, Open in VS Code | The maintainer stops opening them to look at the work | ⚪ |
+| 2 | Workspace | File tree, editor (Monaco), git panel, extra terminals, Open in VS Code | The maintainer stops opening them to look at the work | 🟡 |
 | 3 | Worktree lifecycle | Per-repo setup script, squash-aware merge detection, safe removal with carry-over (ADR 0005) | Worktrees are created and removed without leaving Canopy | ⚪ |
 | 4 | Public release | Builds, docs, screenshots, name check | A stranger can install Canopy and start a session from the README | ⚪ |
 
@@ -30,7 +30,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 5 | [1.4 worktree-start](sprints/phase-1/sprint-1.4-worktree-start.md) | 🟢 | A second session on a repo offers a new worktree (from the default branch) or an existing one (brief D4); per-repo ask/always/never setting; adding a worktree's folder adds its repo; list rows show branch and age; ADR 0009. Moved ahead of 1.3 (maintainer, 2026-12-04) |
 | 6 | [1.5 resume](sprints/phase-1/sprint-1.5-resume.md) | 🟢 | Sessions with a conversation are saved (`sessions.json`) and come back as rows after a quit or crash; "Reopen all" bar and per-row Reopen run `claude --resume <id>` in the session's own folder; a gone folder shows "folder gone"; ADR 0010. Moved ahead of 1.3 (maintainer, 2026-12-05) |
 | 7 | 1.3 notify | ⏸ | macOS notifications for "needs you", Dock badge, per-session mute, Focus. Not yet planned. On hold (maintainer, 2026-12-05): the lights are enough for now; it comes back when there's demand (Deferred) |
-| 8 | [2.1 tabs](sprints/phase-2/sprint-2.1-tabs.md) | ⚪ | Tabs in each session's pane (Claude, then shells, later Changes and Files); shells in the session's folder that end with it; Open in VS Code; a Session menu with shortcuts |
+| 8 | [2.1 tabs](sprints/phase-2/sprint-2.1-tabs.md) | 🟡 | Tabs in each session's pane (Claude, then shells, later Changes and Files); shells in the session's folder that end with it; Open in VS Code; a Session menu with shortcuts |
 | 9 | [2.2 changes](sprints/phase-2/sprint-2.2-changes.md) | ⚪ | A Changes tab: uncommitted changes against `HEAD`, grouped as VS Code does, each file's diff in Monaco, read-only; ADRs 0011 (Monaco) and 0012 (what the window may read); depends on 2.1 |
 
 ## Phases
@@ -73,7 +73,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 
 | Sprint | Status | Focus |
 |---|---|---|
-| [2.1 tabs](sprints/phase-2/sprint-2.1-tabs.md) | ⚪ | Tabs per session (Claude, shells), extra shells in the session's folder, Open in VS Code |
+| [2.1 tabs](sprints/phase-2/sprint-2.1-tabs.md) | 🟡 | Tabs per session (Claude, shells), extra shells in the session's folder, Open in VS Code |
 | [2.2 changes](sprints/phase-2/sprint-2.2-changes.md) | ⚪ | The read side of the git panel: changed files and their diff in Monaco |
 
 **Tasks**
@@ -114,6 +114,10 @@ a sprint here.
 | Notifications, Dock badge, per-session mute, Focus (sprint 1.3, on hold 2026-12-05) | The maintainer misses a session waiting on them, or users ask for it |
 
 ## Changelog
+
+### 2026-12-05 — sprint 2.1 open
+- Phase 2 in progress; 2.1 tabs 🟡. ⌘W closes a shell tab, and shell tabs show the program running in them
+  (maintainer)
 
 ### 2026-12-05 — sprints 2.1 and 2.2 plan
 - add: 2.1 tabs (tabs per session, shells, Open in VS Code) and 2.2 changes (uncommitted changes and their diff in Monaco), queued after 1.3. Layout chosen from a prototype: tabs, one view at a time (maintainer)

@@ -2,12 +2,12 @@
 sprint: "2.1"
 phase: 2
 title: A workspace for each session — tabs, shells, Open in VS Code
-status: planned              # planned (by /sprint-plan) · in-progress · closed
+status: in-progress          # planned (by /sprint-plan) · in-progress · closed
 planned: 2026-12-05
-opened:
+opened: 2026-12-05
 closed:
 branch: sprint-2.1-tabs
-base:
+base: main
 depends_on: ["1.5"]
 touches:
   - src/main/
@@ -57,6 +57,9 @@ issues: []
     it after *Reopen*.
   - **Agent-neutral:** shells are main-process code outside `agents/` (ADR 0004); they use `PtySession` as sessions
     do.
+  - **Tab label:** while a program runs in it, the tab shows its name: "Shell 1 · node". At the prompt it's just
+    "Shell 1". node-pty's foreground process is read about once a second while shells are open (maintainer,
+    2026-12-05).
 - [ ] **P4 Closing a shell.**
   - **The ×:** the tab's × ends the shell (a hang-up, as closing a terminal does).
   - **Busy shell:** if a command is running in it, Canopy asks first: "`<command>` is running in Shell 2. Close
@@ -80,7 +83,9 @@ issues: []
   still work in the terminals:
   - *New Shell* ⌘T;
   - *Claude* ⌘1, and the next tabs ⌘2…⌘9;
-  - *Next Tab* and *Previous Tab* ⌃Tab and ⌃⇧Tab.
+  - *Next Tab* and *Previous Tab* ⌃Tab and ⌃⇧Tab;
+  - *Close Tab* ⌘W closes the current shell tab, asking first as P4 does. On *Claude* it does nothing, so it never
+    quits Canopy; quitting stays ⌘Q (maintainer, 2026-12-05).
 
   On Linux, Ctrl stands in for ⌘.
 - [ ] **P8 Docs.** README status line and feature list; CONTRIBUTING's code map names the shells' module.
@@ -111,13 +116,6 @@ issues: []
   doesn't show an IDE link
 - [ ] ⌘T, ⌘1–⌘9 and ⌃Tab work while a terminal has focus
 
-## Open questions
-
-- Should ⌘W close the current shell tab? Electron's default menu uses it to close the window, which in Canopy means
-  quit. Recommendation: ⌘W closes a shell tab, and does nothing on *Claude*.
-- Should a shell tab show its foreground command (e.g. "Shell 1 · pnpm dev")? Recommendation: yes if cheap, since
-  node-pty already reports it.
-
 ## Log
 
 - 2026-12-05 — planned; seed: brief decision 6, roadmap Phase 2. Trials and choices while planning:
@@ -130,6 +128,8 @@ issues: []
     throws for an unknown protocol.
   - **node-pty's `process`** reports the foreground process: `zsh` at the prompt, `sleep` while `sleep 3` runs, `zsh`
     after. P4's "is a command running" rests on it.
+- 2026-12-05 — opened (planned 2026-12-05). Open questions settled by the maintainer: ⌘W closes a shell tab
+  (P7), and a shell tab shows the program running in it (P3).
 
 ## Close
 
