@@ -1,8 +1,8 @@
 #!/bin/sh
 # A stand-in for `claude` in Canopy's end-to-end test. It takes the same arguments Canopy passes
 # (--settings <file> --session-id <id>, or --resume <id>), draws a prompt, and sends real hook payloads through
-# the real forwarder (`nc -U "$CANOPY_HOOK_SOCKET"`, ADR 0006) — so everything from the socket to the light is
-# exercised, without a Claude login.
+# the hook command in the --settings file, as Claude Code does — Canopy's real forwarder (ADR 0006) — so everything
+# from the socket to the light is exercised, without a Claude login.
 #
 # Resuming, as measured on Claude Code 2.1.337 (sprint 1.5 Log): a conversation exists once it has had a prompt
 # (kept here as a file per id under $CLAUDE_CONFIG_DIR/fake-conversations). `--resume <id>` keeps the id: it shows
@@ -12,6 +12,11 @@
 # Status line, as measured on 2.1.337 (sprint 2.1 Log): the `statusLine` command in the --settings file runs once
 # at start (cost 0, context unknown, no plan limits) and after each reply (`done`), with the session's context and
 # cost and the plan's limits. Its output shows as a "status: …" line.
+#
+# Switching conversation inside a session, as measured on 2.1.337 (sprint 2.1 Log): SessionEnd for the old id with
+# reason "resume" or "clear", the registry entry's sessionId changes, SessionStart with the new id and source
+# "resume" or "clear", then the status line for the new conversation: the resumed one's context and cost, or for a
+# cleared one context null and cost 0. Both come with the plan's limits.
 #
 # Each line typed is a command:
 #
@@ -29,6 +34,8 @@
 #   scroll    prints 300 numbered lines
 #   where     prints the folder it runs in (sprint 1.4)
 #   newbranch a turn that switches its folder to a new branch `from-claude` with real git, then ends (Stop)
+#   clear     /clear: a new, empty conversation with a new id
+#   resume <id>  /resume <id>: switches to that conversation (one with earlier prompts)
 #   /exit     SessionEnd, then exits 0
 set -u
 
@@ -44,12 +51,19 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+# The hook command from the settings file (every event has the same one), or plain nc without one.
+hook_command='nc -U "$CANOPY_HOOK_SOCKET"'
+if [ -n "$settings" ]; then
+  hook_command=$(node -e 'const s = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+process.stdout.write(s.hooks.Stop[0].hooks[0].command)' "$settings")
+fi
+
 registry="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/sessions"
 conversations="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/fake-conversations"
 
 hook() {
   # $1: event name, $2: extra JSON fields (with a leading comma) or empty
-  printf '{"session_id":"%s","hook_event_name":"%s"%s}' "$session" "$1" "${2:-}" | nc -U "$CANOPY_HOOK_SOCKET"
+  printf '{"session_id":"%s","hook_event_name":"%s"%s}' "$session" "$1" "${2:-}" | sh -c "$hook_command"
 }
 
 status() {
@@ -82,6 +96,20 @@ statusline_start() {
 statusline_reply() {
   now=$(date +%s)
   statusline "{\"session_id\":\"$session\",\"model\":{\"display_name\":\"Fake\"},\"context_window\":{\"used_percentage\":10,\"total_input_tokens\":39147,\"context_window_size\":1000000},\"cost\":{\"total_cost_usd\":0.15544},\"rate_limits\":{\"five_hour\":{\"used_percentage\":65,\"resets_at\":$((now + 3600))},\"seven_day\":{\"used_percentage\":9,\"resets_at\":$((now + 432000))}}}"
+}
+
+limits() {
+  now=$(date +%s)
+  printf '{"five_hour":{"used_percentage":65,"resets_at":%s},"seven_day":{"used_percentage":9,"resets_at":%s}}' \
+    $((now + 3600)) $((now + 432000))
+}
+
+statusline_cleared() {
+  statusline "{\"session_id\":\"$session\",\"context_window\":{\"used_percentage\":null,\"total_input_tokens\":0},\"cost\":{\"total_cost_usd\":0},\"rate_limits\":$(limits)}"
+}
+
+statusline_resumed() {
+  statusline "{\"session_id\":\"$session\",\"context_window\":{\"used_percentage\":4},\"cost\":{\"total_cost_usd\":0.3355334},\"rate_limits\":$(limits)}"
 }
 
 trap 'rm -f "$registry/$$.json"; exit 129' HUP
@@ -129,6 +157,20 @@ while IFS= read -r line; do
       prompted 'make a branch'
       git switch -q -c from-claude
       hook Stop ;;
+    clear)
+      hook SessionEnd ',"reason":"clear"'
+      session=$(node -e 'process.stdout.write(require("crypto").randomUUID())')
+      status idle
+      hook SessionStart ',"source":"clear"'
+      statusline_cleared ;;
+    resume\ *)
+      hook SessionEnd ',"reason":"resume"'
+      session=${line#resume }
+      echo "fake agent resumed (session $session)"
+      sed 's/^/earlier: /' "$conversations/$session"
+      status idle
+      hook SessionStart ',"source":"resume"'
+      statusline_resumed ;;
     /exit) hook SessionEnd ',"reason":"prompt_input_exit"'; rm -f "$registry/$$.json"; exit 0 ;;
   esac
   printf '> '

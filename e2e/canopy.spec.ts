@@ -803,3 +803,56 @@ test("usage: each session's context and cost, the plan's limits, and the user's 
   await expect(plan.locator('.usage-bar[data-level="ok"]')).toHaveCount(2);
   await app.close();
 });
+
+test('switching conversation: /clear and /resume inside a session keep its light and usage, and Reopen resumes the latest', async () => {
+  const data = join(work, 'data-switch');
+  // A conversation from before, for /resume to switch to.
+  const older = '99999999-9999-4999-8999-999999999999';
+  const conversations = join(work, 'claude-config', 'fake-conversations');
+  mkdirSync(conversations, { recursive: true });
+  writeFileSync(join(conversations, older), 'an older task\n');
+
+  const first = await launch(data);
+  await first.page.getByRole('button', { name: 'Add repository…' }).click();
+  await first.page.getByRole('button', { name: 'New session' }).click();
+  const row = session(first.page, 's1');
+  await expect(row).toHaveAttribute('data-light', 'idle');
+  await type(first.page, 's1', 'work');
+  await type(first.page, 's1', 'done');
+  await expect(row.locator('.session-usage')).toHaveText('ctx10%·$0.16');
+
+  // /clear: the session goes on in a new conversation, and its usage starts again.
+  await type(first.page, 's1', 'clear');
+  await expect(row.locator('.session-usage')).toHaveCount(0);
+  await type(first.page, 's1', 'work');
+  await expect(row).toHaveAttribute('data-light', 'working');
+  await type(first.page, 's1', 'done');
+  await expect(row).toHaveAttribute('data-light', 'idle');
+  await expect(row.locator('.session-usage')).toHaveText('ctx10%·$0.16');
+
+  // /resume: the resumed conversation's usage at once, and the light follows it.
+  await type(first.page, 's1', `resume ${older}`);
+  await expect(row.locator('.session-usage')).toHaveText('ctx4%·$0.34');
+  await type(first.page, 's1', 'work');
+  await expect(row).toHaveAttribute('data-light', 'working');
+  await type(first.page, 's1', 'done');
+  await expect(row).toHaveAttribute('data-light', 'idle');
+  await quit(first.app);
+  const file = JSON.parse(readFileSync(join(data, 'sessions.json'), 'utf8')) as {
+    sessions: { id: string; conversationId?: string }[];
+  };
+  expect(file.sessions).toEqual([expect.objectContaining({ conversationId: older, open: true })]);
+
+  // After a restart, Reopen resumes the conversation it last held, in the same row.
+  const { app, page } = await launch(data);
+  await page.getByRole('button', { name: 'Reopen all' }).click();
+  const key = (await page.locator('.session').getAttribute('data-session-key')) ?? '';
+  await expect(terminal(page, key).locator('.xterm-rows')).toContainText(
+    `fake agent resumed (session ${older})`,
+  );
+  await expect(terminal(page, key).locator('.xterm-rows')).toContainText('earlier: an older task');
+  await expect(page.locator('.session-label')).toHaveText('work on the fake task');
+  await type(page, key, 'work');
+  await expect(session(page, key)).toHaveAttribute('data-light', 'working');
+  await app.close();
+});
