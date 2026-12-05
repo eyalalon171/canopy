@@ -1,9 +1,19 @@
-import { mkdtempSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import type { PlanLimits, SessionUsage } from '../../../shared/api';
 import type { AgentAdapter, AgentState, SessionWatcher } from '../adapter';
 import { createClaudeAdapter } from '.';
 
@@ -16,6 +26,7 @@ describe('Claude adapter', () => {
   let watcher: SessionWatcher | undefined;
   let states: AgentState[] = [];
   let prompts: string[] = [];
+  let usages: [SessionUsage, PlanLimits | undefined][] = [];
 
   beforeEach(async () => {
     dir = mkdtempSync(join(tmpdir(), 'canopy-adapter-'));
@@ -23,9 +34,11 @@ describe('Claude adapter', () => {
     await adapter.prepare({ runDir: dir, socketPath: join(dir, 'h.sock') });
     states = [];
     prompts = [];
+    usages = [];
     watcher = adapter.watch(SESSION, PID, {
       state: (s) => states.push(s),
       prompt: (t) => prompts.push(t),
+      usage: (u, l) => usages.push([u, l]),
     });
   });
 
@@ -43,14 +56,79 @@ describe('Claude adapter', () => {
     watcher?.hook({ session_id: SESSION, hook_event_name, ...extra });
   };
 
-  it('writes its hook settings privately and launches claude with them and the session id', () => {
-    const settings = join(dir, 'claude-hooks.json');
-    expect(statSync(settings).mode & 0o777).toBe(0o600);
-    expect(JSON.parse(readFileSync(settings, 'utf8'))).toHaveProperty('hooks.Stop');
+  it("writes each session's settings privately and launches claude with them and the session id", () => {
     const launch = adapter.launch(SESSION, { PATH: '/bin', CLAUDECODE: '1' });
+    const settings = join(dir, `claude-${SESSION}.json`);
+    expect(statSync(settings).mode & 0o777).toBe(0o600);
+    const written = JSON.parse(readFileSync(settings, 'utf8')) as Record<string, unknown>;
+    expect(written).toHaveProperty('hooks.Stop');
+    expect(written['statusLine']).toEqual({
+      type: 'command',
+      command: `sh "${join(dir, 'canopy-statusline.sh')}"`,
+    });
+    expect(statSync(join(dir, 'canopy-statusline.sh')).mode & 0o777).toBe(0o700);
     expect(launch.args).toEqual(['--settings', settings, '--session-id', SESSION]);
     expect(launch.env).toMatchObject({ PATH: '/bin', CANOPY_HOOK_SOCKET: join(dir, 'h.sock') });
     expect(launch.env).not.toHaveProperty('CLAUDECODE');
+    expect(launch.env).not.toHaveProperty('CANOPY_USER_STATUSLINE');
+  });
+
+  it("passes on the user's own status line, with its padding and refresh, for the session's folder", () => {
+    const folder = join(dir, 'repo');
+    const config = join(dir, 'config');
+    mkdirSync(join(folder, '.claude'), { recursive: true });
+    mkdirSync(config);
+    writeFileSync(
+      join(config, 'settings.json'),
+      JSON.stringify({
+        statusLine: { type: 'command', command: 'user-line', padding: 1, refreshInterval: 5 },
+      }),
+    );
+    const launch = adapter.launch(
+      SESSION,
+      { PATH: '/bin', CLAUDE_CONFIG_DIR: config },
+      { cwd: folder },
+    );
+    expect(launch.env['CANOPY_USER_STATUSLINE']).toBe('user-line');
+    const written = JSON.parse(readFileSync(join(dir, `claude-${SESSION}.json`), 'utf8')) as {
+      statusLine: Record<string, unknown>;
+    };
+    expect(written.statusLine).toMatchObject({ padding: 1, refreshInterval: 5 });
+  });
+
+  it("removes a session's settings file once it ends", () => {
+    adapter.launch(SESSION, { PATH: '/bin' });
+    const settings = join(dir, `claude-${SESSION}.json`);
+    expect(existsSync(settings)).toBe(true);
+    watcher?.exit();
+    watcher?.dispose();
+    expect(existsSync(settings)).toBe(false);
+  });
+
+  it("reports the status line's usage and limits, without changing the state", () => {
+    const status = (body: Record<string, unknown>) => ({
+      canopy_status: { session_id: SESSION, ...body },
+    });
+    expect(adapter.sessionOf(status({}))).toBe(SESSION);
+    watcher?.hook(
+      status({ context_window: { used_percentage: null }, cost: { total_cost_usd: 0 } }),
+    );
+    watcher?.hook(
+      status({
+        context_window: { used_percentage: 10 },
+        cost: { total_cost_usd: 0.16 },
+        rate_limits: { five_hour: { used_percentage: 65, resets_at: 1000 } },
+      }),
+    );
+    watcher?.hook({ canopy_status: { session_id: 'someone-else', cost: { total_cost_usd: 9 } } });
+    expect(usages).toEqual([
+      [{ costUsd: 0 }, undefined],
+      [
+        { contextPercent: 10, costUsd: 0.16 },
+        { fiveHour: { usedPercent: 65, resetsAt: 1_000_000 } },
+      ],
+    ]);
+    expect(states).toEqual([]);
   });
 
   it('matches payloads to sessions by session_id', () => {

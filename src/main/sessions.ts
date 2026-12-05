@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import type { SessionExit, SessionState } from '../shared/api';
+import type { PlanLimits, SessionExit, SessionState, SessionUsage } from '../shared/api';
 import type { AgentAdapter, SessionWatcher } from './agents';
 import { PtySession } from './pty-session';
 
@@ -13,6 +13,7 @@ export interface SessionSink {
   data(sessionId: string, data: string): void;
   state(sessionId: string, state: SessionState): void;
   prompt(sessionId: string, text: string): void;
+  usage(sessionId: string, usage: SessionUsage, limits: PlanLimits | undefined): void;
   exit(exit: SessionExit): void;
 }
 
@@ -60,7 +61,7 @@ export class Sessions {
     const launch = this.adapter.launch(
       sessionId,
       this.baseEnv,
-      options.resumeId === undefined ? {} : { resume: true },
+      options.resumeId === undefined ? { cwd: options.cwd } : { resume: true, cwd: options.cwd },
     );
     let pty: PtySession;
     try {
@@ -94,6 +95,9 @@ export class Sessions {
         },
         prompt: (text) => {
           this.sink.prompt(sessionId, text);
+        },
+        usage: (usage, limits) => {
+          this.sink.usage(sessionId, usage, limits);
         },
       }),
     };

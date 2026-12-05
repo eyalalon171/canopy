@@ -3,6 +3,8 @@
  * arguments. Used by the Claude adapter (`index.ts`) behind the boundary of ADR 0004.
  */
 
+import { USER_STATUSLINE_ENV } from './statusline';
+
 /** Events Canopy observes. Those that take a matcher get `*`. */
 const MATCHER_EVENTS = [
   'SessionStart',
@@ -41,14 +43,16 @@ interface MatcherGroup {
 
 export interface HookSettings {
   hooks: Record<string, MatcherGroup[]>;
+  /** Canopy's status line (sprint 2.1, ADR 0011). */
+  statusLine?: { type: 'command'; command: string; padding?: number; refreshInterval?: number };
 }
 
-export function buildHookSettings(): HookSettings {
+export function buildHookSettings(statusLine?: HookSettings['statusLine']): HookSettings {
   const handler: Handler = { type: 'command', command: FORWARD_COMMAND, async: true };
   const hooks: Record<string, MatcherGroup[]> = {};
   for (const event of MATCHER_EVENTS) hooks[event] = [{ matcher: '*', hooks: [handler] }];
   for (const event of PLAIN_EVENTS) hooks[event] = [{ hooks: [handler] }];
-  return { hooks };
+  return statusLine === undefined ? { hooks } : { hooks, statusLine };
 }
 
 /**
@@ -82,13 +86,18 @@ function fromVsCodeTerminal(key: string): boolean {
 export function claudeEnv(
   base: Readonly<Record<string, string | undefined>>,
   socketPath: string,
+  /** The user's own status line command, which Canopy's runs (sprint 2.1, ADR 0011). */
+  userStatusLine?: string,
 ): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(base)) {
     if (value === undefined) continue;
     if (key === 'CLAUDECODE' || key.startsWith('CLAUDE_CODE_') || fromVsCodeTerminal(key)) continue;
+    // Never one inherited from an enclosing Canopy session: only the user's own, found for this session.
+    if (key === USER_STATUSLINE_ENV) continue;
     env[key] = value;
   }
+  if (userStatusLine !== undefined) env[USER_STATUSLINE_ENV] = userStatusLine;
   env['TERM'] = 'xterm-256color';
   env['COLORTERM'] = 'truecolor';
   env['CLAUDE_CODE_AUTO_CONNECT_IDE'] = 'false';

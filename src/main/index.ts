@@ -120,6 +120,10 @@ const sessions = new Sessions(
       send(CHANNELS.state, { sessionId, state });
       if (state === 'turn_ended') remember(turnEnded(sessionId));
     },
+    usage: (sessionId, usage, limits) => {
+      send(CHANNELS.usage, { sessionId, usage });
+      if (limits !== undefined) send(CHANNELS.limits, limits);
+    },
     prompt: (sessionId, text) => {
       send(CHANNELS.prompt, { sessionId, text });
       remember(saved?.prompted(sessionId, text, Date.now()));

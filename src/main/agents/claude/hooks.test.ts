@@ -92,4 +92,10 @@ describe('claudeEnv', () => {
     ]);
     expect(env['CLAUDE_CODE_AUTO_CONNECT_IDE']).toBe('false');
   });
+
+  it("passes the user's own status line, never one inherited from an enclosing session", () => {
+    const base = { PATH: '/bin', CANOPY_USER_STATUSLINE: 'inherited' };
+    expect(claudeEnv(base, '/s')).not.toHaveProperty('CANOPY_USER_STATUSLINE');
+    expect(claudeEnv(base, '/s', 'mine')['CANOPY_USER_STATUSLINE']).toBe('mine');
+  });
 });

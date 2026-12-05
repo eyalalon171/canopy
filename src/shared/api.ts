@@ -162,6 +162,35 @@ export interface SessionBranchNotice {
   readonly branch: string | undefined;
 }
 
+/**
+ * A session's own usage (sprint 2.1, P10, ADR 0011): how full its context is, as the agent counts it (Claude Code: of
+ * its auto-compact limit), and its estimated cost so far. Absent while unknown, e.g. before the first reply.
+ */
+export interface SessionUsage {
+  readonly contextPercent?: number;
+  /** An estimate at list price; not what a subscription bills. */
+  readonly costUsd?: number;
+}
+
+export interface SessionUsageNotice {
+  readonly sessionId: string;
+  readonly usage: SessionUsage;
+}
+
+/** One of the plan's usage windows. */
+export interface PlanLimit {
+  /** 0–100. */
+  readonly usedPercent: number;
+  /** When the window resets, in ms since 1970. */
+  readonly resetsAt: number;
+}
+
+/** The plan's limits for the whole account (sprint 2.1, P11): the 5-hour window and the week. Each may be absent. */
+export interface PlanLimits {
+  readonly fiveHour?: PlanLimit;
+  readonly week?: PlanLimit;
+}
+
 /** Opens a shell in a session's folder (sprint 2.1). The folder is the session's own: main looks it up. */
 export interface OpenShellRequest {
   readonly sessionId: string;
@@ -251,6 +280,10 @@ export interface CanopyApi {
   onShellExit(listener: (exit: ShellExit) => void): Unsubscribe;
   onShellProgram(listener: (notice: ShellProgramNotice) => void): Unsubscribe;
   onMenu(listener: (command: MenuCommand) => void): Unsubscribe;
+  /** A session's usage changed (sprint 2.1, P10). */
+  onUsage(listener: (notice: SessionUsageNotice) => void): Unsubscribe;
+  /** The plan's limits, as the latest session to report them saw them (sprint 2.1, P11). */
+  onLimits(listener: (limits: PlanLimits) => void): Unsubscribe;
   /** Whether VS Code was found, for *Open in VS Code* (sprint 2.1, P6). */
   hasVsCode(): Promise<boolean>;
   /** Opens a session's folder in VS Code. Resolves false when VS Code isn't found or the session isn't known. */
@@ -287,6 +320,8 @@ export const CHANNELS = {
   shellExit: 'shell:exit',
   shellProgram: 'shell:program',
   menu: 'app:menu',
+  usage: 'session:usage',
+  limits: 'app:limits',
   hasVsCode: 'editor:has-vscode',
   openInVsCode: 'editor:open-vscode',
 } as const;

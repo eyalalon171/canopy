@@ -97,7 +97,7 @@ issues: []
 
 *Amended 2026-12-05 (maintainer): usage, added to this sprint. Trial in the Log.*
 
-- [ ] **P9 Usage from a status line** (ADR 0011).
+- [x] **P9 Usage from a status line** (ADR 0011).
   - **Where it comes from:** each session's `--settings` file adds a `statusLine` command beside the hooks. Claude
     Code runs it after each reply with a JSON object that holds the session's context use and cost and, for
     subscribers, the plan's limits (`rate_limits.five_hour`, `rate_limits.seven_day`).
@@ -112,16 +112,19 @@ issues: []
     window's % used and reset time (ADR 0004). An adapter that can't tell reports nothing.
   - **Product rules:** settings are still never modified. Reading the `statusLine` key is added to CLAUDE.md's list
     of what Canopy reads.
-- [ ] **P10 A usage line per session.** Once a session's first reply arrives, its row has a third line, and its
+- [x] **P10 A usage line per session.** Once a session's first reply arrives, its row has a third line, and its
   header shows the same: "context 10% · $0.16".
   - **Context** is Claude Code's own `used_percentage` (of the auto-compact limit), as its status line shows.
+  - **Bars** (maintainer, 2026-12-05, after the first build): the context % and each plan window are shown as a bar
+    with the % beside it: blue under 75%, yellow up to 90%, red above. The row reads "ctx ▬ 10% · $0.16".
   - **Cost:** the tooltip says it's an estimate at list price, and not what a subscription bills.
   - **Ended and closed rows:** an exited session keeps its last values. A closed row from an earlier run shows none.
-- [ ] **P11 The plan's limits** at the bottom of the sidebar: "5-hour 65% · resets 15:30 · week 9% · resets Tue".
+- [x] **P11 The plan's limits** at the bottom of the sidebar: "5-hour 65% · resets 15:30 · week 9% · resets Tue".
   - **Source:** the most recent report from any session.
   - **Expired windows:** a window whose reset time has passed is dropped, as Claude Code drops it.
   - **No line** until a session reports limits. API-key users never get them.
-- [ ] **P12 Docs.** ADR 0011 and the ADR index, CLAUDE.md's product rules, README.
+  - **Shape:** each window has "5-hour · resets 15:30" and its % on one line, and a full-width bar below.
+- [x] **P12 Docs.** ADR 0011 and the ADR index, CLAUDE.md's product rules, README.
 
 ## Testing
 
@@ -133,13 +136,13 @@ issues: []
   - the shell manager, against a real `/bin/sh`: start, write, foreground process while `sleep` runs, end on
     session stop;
   - the VS Code command built for each platform.
-- [ ] Unit tests for usage:
+- [x] Unit tests for usage:
   - the status line command, against the real `nc` and `sh`: the wrapped JSON reaches the socket, and the user's
     command's output is printed;
   - finding the user's `statusLine` across settings files;
   - turning the JSON into usage;
   - the usage lines in the model, expired windows included.
-- [ ] e2e for usage: the fake `claude` runs the status line command after each reply, with JSON shaped like the
+- [x] e2e for usage: the fake `claude` runs the status line command after each reply, with JSON shaped like the
   trial's; the session line and the limits line show it
 - [x] e2e, with the fake `claude` and `SHELL=/bin/sh`:
   - open a shell and see `echo` output;
@@ -156,8 +159,9 @@ issues: []
 - [x] *Open in VS Code* on a worktree session opens that worktree's folder in VS Code, and the session's header
   doesn't show an IDE link
 - [x] ⌘T, ⌘1–⌘9 and ⌃Tab work while a terminal has focus
-- [ ] After a reply, the session's usage line updates; the sidebar's limits match `/usage`
-- [ ] A user status line still shows at the bottom of Claude's terminal in Canopy
+- [x] After a reply, the session's usage line updates; the sidebar's limits match `/usage`
+- [x] A user status line still shows at the bottom of Claude's terminal in Canopy
+- [x] The usage bars read well: colours at each level, and the row's bar beside the Stop button
 
 ## Log
 
@@ -218,6 +222,28 @@ issues: []
       `rate_limits` 5-hour 65% and 7-day 9% with reset times.
   - **ADR numbers:** usage takes ADR 0011; 2.2's planned ADRs move to 0012 (Monaco) and 0013 (what the window may
     read).
+- 2026-12-05 — P9–P12 built (ADR 0011, accepted by the maintainer the same day):
+  - **Trial of the script itself** on 2.1.337, before wiring it in, with a user status line passed as Canopy will
+    pass it: three reports reached the socket, all wrapped; the third, after the reply, had `rate_limits` and
+    context 10%. The user's line printed each time.
+  - **One settings file per session** (`claude-<id>.json` in the run folder), since the user's `padding` and
+    `refreshInterval` depend on the folder. It's removed when the session ends. The script is written once at
+    startup.
+  - **The script forwards first, in the background**, then runs the user's command, so a slow user line never delays
+    Canopy's usage, and a missing socket never fails the status line.
+  - **An inherited `CANOPY_USER_STATUSLINE`** (Canopy started from a Canopy shell) is dropped, as `CLAUDE_CODE_*`
+    is: only the line found for the session's folder is passed.
+  - **The session line waits for context:** before the first reply Claude Code reports cost 0 and no context, so
+    nothing shows until then.
+  - **The fake `claude`** runs the `statusLine` from its `--settings` file at start and after `done`, with JSON
+    shaped like the trial's, and prints its output as `status: …`. The e2e test gives the repo its own status line
+    and checks it still shows.
+- 2026-12-05 — The maintainer checked usage in `pnpm dev`: the limits match `/usage`, and their own status line
+  shows. They asked for coloured bars instead of bare percentages: blue under 75%, yellow up to 90%, red above, on
+  both the plan's windows and each session's context. Built:
+  - the % stays beside each bar, so the colour is never the only sign; the bars are `meter`s with their value;
+  - the bar colours are softer than the lights' blue and red, so a bar isn't read as a status light;
+  - screenshots in the built app at 10%, 65%, 82%, 93% and 96% show each colour.
 
 ## Close
 

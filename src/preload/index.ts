@@ -70,6 +70,8 @@ const api: CanopyApi = {
   onShellExit: (listener) => subscribe(CHANNELS.shellExit, listener),
   onShellProgram: (listener) => subscribe(CHANNELS.shellProgram, listener),
   onMenu: (listener) => subscribe(CHANNELS.menu, listener),
+  onUsage: (listener) => subscribe(CHANNELS.usage, listener),
+  onLimits: (listener) => subscribe(CHANNELS.limits, listener),
   hasVsCode: () => ipcRenderer.invoke(CHANNELS.hasVsCode) as ReturnType<CanopyApi['hasVsCode']>,
   openInVsCode: (sessionId) =>
     ipcRenderer.invoke(CHANNELS.openInVsCode, sessionId) as ReturnType<CanopyApi['openInVsCode']>,

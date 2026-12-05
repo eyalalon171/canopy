@@ -1,3 +1,5 @@
+import type { PlanLimits, SessionUsage } from '../../shared/api';
+
 /**
  * The boundary between Canopy and a coding agent (ADR 0004). Everything agent-specific — the command, its
  * arguments and environment, injected config, and how its signals become a session's state — sits behind this
@@ -29,6 +31,8 @@ export interface LaunchSpec {
 /** How a session is launched: a new conversation, or the saved one with this id (sprint 1.5). */
 export interface LaunchOptions {
   readonly resume?: boolean;
+  /** The folder it runs in: the adapter may read its settings there (sprint 2.1, ADR 0011). */
+  readonly cwd?: string;
 }
 
 /** What a session's watcher reports. */
@@ -37,6 +41,11 @@ export interface SessionEvents {
   state(state: AgentState): void;
   /** The user submitted a prompt (not one the agent submitted itself); Canopy labels a session with its first one. */
   prompt(text: string): void;
+  /**
+   * The session's usage, and the plan's limits when the agent reports them (sprint 2.1, ADR 0011). An adapter that
+   * can't tell never calls it.
+   */
+  usage(usage: SessionUsage, limits: PlanLimits | undefined): void;
 }
 
 /** Follows one running session's signals. */

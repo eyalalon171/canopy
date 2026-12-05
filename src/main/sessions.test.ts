@@ -59,6 +59,7 @@ function recorder() {
       data: (id: string, d: string) => log.data.set(id, (log.data.get(id) ?? '') + d),
       state: (id: string, s: SessionState) => log.states.push([id, s]),
       prompt: (id: string, t: string) => log.prompts.push([id, t]),
+      usage: () => undefined,
       exit: (e: SessionExit) => log.exits.push(e),
     },
   };
