@@ -49,7 +49,8 @@ describe('menuTemplate', () => {
     const { byLabel, all } = items('linux');
     expect(byLabel('New Shell').accelerator).toBe('Ctrl+Shift+T');
     expect(byLabel('Close Tab').accelerator).toBe('Ctrl+Shift+W');
-    expect(byLabel('Tab 2').accelerator).toBe('Alt+2');
+    expect(byLabel('Changes').accelerator).toBe('Alt+2');
+    expect(byLabel('Tab 3').accelerator).toBe('Alt+3');
     expect(all.some((i) => i.accelerator === 'Ctrl+W' || i.accelerator === 'CmdOrCtrl+W')).toBe(
       false,
     );
