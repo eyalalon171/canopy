@@ -35,7 +35,7 @@ issues: []
 
 ## Plan
 
-- [ ] **P1 What Canopy may write** (ADR 0014, building on ADR 0013).
+- [x] **P1 What Canopy may write** (ADR 0014, building on ADR 0013).
   - **Same shape as reading:** the window names a session and a path relative to its folder, never an absolute path.
     Main checks the path (relative, no `.`, `..` or empty name, no NUL) and that it resolves inside the folder.
   - **`.git` is off limits:** not listed in the tree, and nothing is read or written under it.
@@ -45,7 +45,7 @@ issues: []
     *Rename*, *Move* and *Delete* act on the link itself, never on what it points to.
   - **Delete goes to the system Trash** (`shell.trashItem`), after a confirm that main shows, so the window can't
     skip it. Never a permanent delete (CLAUDE.md: never destroy user work).
-- [ ] **P2 The tree.**
+- [x] **P2 The tree.**
   - **Tab:** *Files*, after *Changes*: *Claude* · *Changes* · *Files* · shells. ⌘3 opens it, and shells start at ⌘4.
   - **Order:** folders first, then files, by name, ignoring case, as VS Code does.
   - **Lazy:** a folder's entries are read when it's first opened. A folder of over 5,000 entries shows the first
@@ -56,30 +56,30 @@ issues: []
   - **Kept current:** open folders are re-read when the tab is shown, when the session's light changes, every 3 s
     while shown, and on *Refresh*, as *Changes* is (2.2, P5).
   - **Kept per session:** each session keeps which folders are open and which file is shown, across switches.
-- [ ] **P3 The editor.**
+- [x] **P3 The editor.**
   - **Opening:** clicking a file opens it in Monaco, with its language by extension and Canopy's dark theme.
   - **Saving:** ⌘S saves. An unsaved file shows a dot on its row and on the *Files* tab.
   - **What works:** copy, find (⌘F), and undo and redo. No language services (ADR 0012); features are added to
     `monaco.ts` by name.
   - **Read only:** binary files and files over 1 MB open read-only with a note, as in *Changes*. A folder that's gone
     says so.
-- [ ] **P4 When the file changes on disk** (Claude edits files all the time).
+- [x] **P4 When the file changes on disk** (Claude edits files all the time).
   - **No edits of mine:** the open file reloads in place and keeps its scroll position.
   - **With unsaved edits:** a bar says "Changed on disk", offering *Reload* (drops my edits) or *Keep mine*. Saving
     after *Keep mine* asks before overwriting.
   - **Deleted on disk:** a bar says so. Saving recreates the file, after asking.
-- [ ] **P5 New, rename, move, delete.**
+- [x] **P5 New, rename, move, delete.**
   - **New file** and **New folder:** in the clicked folder (or the top), named inline. The new file opens.
   - **Rename:** inline, on the row. A name with `/` moves it into another folder in the session's folder.
   - **Move:** drag a row onto a folder.
   - **Delete:** confirm, then Trash (P1).
   - **Where:** each comes from a right-click menu on a row or on the empty tree, and *New file* also from a button.
   - **After each:** the tree re-reads, and an open file follows its rename or move.
-- [ ] **P6 Unsaved edits are never lost silently.**
+- [x] **P6 Unsaved edits are never lost silently.**
   - Opening another file asks *Save*, *Don't save* or *Cancel*. So do removing the session's row and quitting
     Canopy, the last added to the quit question (`quit.ts`).
   - Switching sessions or tabs keeps the unsaved text.
-- [ ] **P7 Docs.** ADR 0014 and the ADR index; ADR 0013 notes that 0014 builds on it; README feature list;
+- [x] **P7 Docs.** ADR 0014 and the ADR index; ADR 0013 notes that 0014 builds on it; README feature list;
   CONTRIBUTING's code map; CLAUDE.md's product rule on reading names writing too.
 - [ ] **P8 Manual checks, last** (maintainer, 2026-12-05: away from the computer until then): 2.2's four (task
   T2-2) and this sprint's, under *Manual verification*. Anything that fails is fixed in this sprint before it closes.
@@ -88,13 +88,13 @@ issues: []
 
 ### Automated tests
 - [ ] `pnpm ci:local` passes before the PR is marked ready, and CI passes on the sprint PR
-- [ ] Unit tests, against real files and real git in temporary folders:
+- [x] Unit tests, against real files and real git in temporary folders:
   - listing a folder: order, ignored, links in and out, the cap, `.git` hidden;
   - saving with the opened hash: written, or refused when the file changed;
   - new, rename, move: written, or refused for an existing name, `..`, an absolute path, a path into `.git`, or a
     link out of the folder;
   - delete calls the Trash (stubbed) only after the confirm says yes.
-- [ ] e2e, with the fake `claude`, and the Trash and dialogs stubbed so nothing reaches the maintainer's Trash:
+- [x] e2e, with the fake `claude`, and the Trash and dialogs stubbed so nothing reaches the maintainer's Trash:
   - open a file, edit it, ⌘S; the dot goes, the file on disk has the edit, and *Changes* counts it;
   - a file changed on disk while open and unedited reloads; with edits, the bar shows;
   - new file, rename, delete;
@@ -107,6 +107,7 @@ issues: []
 - [ ] While a real Claude session edits a file the maintainer has open, its view follows; with unsaved edits, the bar
   shows and nothing is overwritten
 - [ ] A worktree session's *Files* shows that worktree's folder
+- [ ] Dragging a row onto a folder moves it (not in the e2e test: native drag and drop)
 - [ ] A deleted file is in the Trash and can be put back from there
 - [ ] Quitting with an unsaved file asks first
 
@@ -124,3 +125,19 @@ issues: []
   files shown dimmed; one open file at a time.
 - 2026-12-05 — opened (planned 2026-12-05). The maintainer moved the manual checks, T2-2's included, to the end (P8):
   they are away from the computer until then.
+- 2026-12-05 — built P1–P7. `src/main/files.ts` holds the rule (ADR 0014, Proposed), tested against real files, links
+  and git (`files.test.ts`, 8 tests); the window side is `FilesPane.tsx`, `CodeEditor.tsx`, `files-view.ts` (helpers,
+  tested) and `useFolders.ts`. Trial: `git check-ignore -z` needs `--stdin`, so paths go in on stdin
+  (`gitMaybeWithInput`); without it nothing was dimmed.
+- 2026-12-05 — two races found by the e2e test, both fixed: ⌘S straight after typing saved the text before the last
+  keystroke (React hadn't rendered it), so the editor now hands its own text to save; and fast typing lost keystrokes,
+  because a render one keystroke behind replaced the editor's text. The editor now takes text from React only when it
+  comes from disk (`OpenFile.load`). The test passed 5 times out of 5 after.
+- 2026-12-05 — decisions made while building: a file with no editable text (binary, not UTF-8, over 1 MB) shows a
+  note instead of the editor, as *Changes* does, rather than opening read-only; rename with `/` moves within the
+  renamed row's folder, and moving up or across is by dragging (onto a folder, or onto the tree's empty space for
+  the top); keys on a focused row: Enter opens, F2 renames, ⌘⌫ or Delete moves to the Trash, as in VS Code.
+- 2026-12-05 — `pnpm ci:local` passes (278 unit tests, 10 e2e). Looked at the built app with the fake `claude`,
+  switching to a second session and back: the open folders, the open file, its unsaved edit and the "Changed on disk"
+  bar all stayed; a second session has its own tree. Memory with four sessions and a file open: 534 MB (2.2: 568 MB).
+  Left: P8, the manual checks, for when the maintainer is at the computer.
