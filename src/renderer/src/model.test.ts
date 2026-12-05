@@ -2,10 +2,15 @@ import { describe, expect, it } from 'vitest';
 
 import {
   ageText,
+  canOpenShell,
   canReopen,
+  CLAUDE_TAB,
+  shellLabel,
   goneAtClose,
   agoText,
   initialModel,
+  freshestLimit,
+  limitParts,
   labelFromPrompt,
   lightOf,
   openAtClose,
@@ -14,6 +19,8 @@ import {
   sessionDetail,
   sessionLabel,
   stamp,
+  usageLevel,
+  usageParts,
   whereText,
   type Action,
   type Model,
@@ -505,6 +512,271 @@ describe('saved sessions', () => {
     model = apply(model, { type: 'repoRemoved', path: REPO.path });
     expect(model.sessions).toEqual([]);
     expect(model.repos.map((r) => r.name)).toEqual(['lib']);
+  });
+});
+
+describe('tabs and shells', () => {
+  const entryOf = (model: Model, key = 's1') => {
+    const entry = model.sessions.find((s) => s.key === key);
+    if (entry === undefined) throw new Error(`no session ${key}`);
+    return entry;
+  };
+
+  it('opens on Claude, and a new shell opens as Shell 1, Shell 2', () => {
+    let model = oneSession();
+    expect(entryOf(model).tab).toBe(CLAUDE_TAB);
+    model = apply(
+      model,
+      { type: 'shellRequested', key: 's1' },
+      { type: 'shellRequested', key: 's1' },
+    );
+    const entry = entryOf(model);
+    expect(entry.shells.map((sh) => sh.number)).toEqual([1, 2]);
+    expect(entry.tab).toBe(entry.shells[1]?.key);
+    expect(entry.shells.map(shellLabel)).toEqual(['Shell 1', 'Shell 2']);
+  });
+
+  it('never reuses a shell number within a session', () => {
+    let model = apply(oneSession(), { type: 'shellRequested', key: 's1' });
+    const first = entryOf(model).shells[0]?.key ?? '';
+    model = apply(
+      model,
+      { type: 'shellOpened', shellKey: first, id: 'sh1' },
+      { type: 'shellExited', id: 'sh1' },
+      { type: 'shellRequested', key: 's1' },
+    );
+    expect(entryOf(model).shells.map(shellLabel)).toEqual(['Shell 2']);
+  });
+
+  it('opens the tab to the left when the open shell ends, and keeps another open tab', () => {
+    let model = apply(
+      oneSession(),
+      { type: 'shellRequested', key: 's1' },
+      { type: 'shellRequested', key: 's1' },
+    );
+    const [a, b] = entryOf(model).shells.map((sh) => sh.key);
+    model = apply(
+      model,
+      { type: 'shellOpened', shellKey: a ?? '', id: 'sh1' },
+      { type: 'shellOpened', shellKey: b ?? '', id: 'sh2' },
+      { type: 'shellExited', id: 'sh2' },
+    );
+    expect(entryOf(model).tab).toBe(a);
+    model = apply(
+      model,
+      { type: 'shellRequested', key: 's1' },
+      { type: 'tab', key: 's1', tab: a ?? '' },
+    );
+    const c = entryOf(model).shells[1]?.key ?? '';
+    model = apply(
+      model,
+      { type: 'shellOpened', shellKey: c, id: 'sh3' },
+      { type: 'shellExited', id: 'sh3' },
+    );
+    expect(entryOf(model).tab).toBe(a);
+    model = apply(model, { type: 'shellExited', id: 'sh1' });
+    expect(entryOf(model).tab).toBe(CLAUDE_TAB);
+  });
+
+  it('moves between tabs by position and by step, wrapping, in the selected session', () => {
+    let model = apply(
+      oneSession(),
+      { type: 'shellRequested', key: 's1' },
+      { type: 'shellRequested', key: 's1' },
+    );
+    const [a, b] = entryOf(model).shells.map((sh) => sh.key);
+    model = apply(model, { type: 'tabAt', index: 0 });
+    expect(entryOf(model).tab).toBe(CLAUDE_TAB);
+    model = apply(model, { type: 'tabAt', index: 2 });
+    expect(entryOf(model).tab).toBe(b);
+    expect(apply(model, { type: 'tabAt', index: 5 })).toBe(model);
+    model = apply(model, { type: 'tabStep', delta: 1 });
+    expect(entryOf(model).tab).toBe(CLAUDE_TAB);
+    model = apply(model, { type: 'tabStep', delta: -1 });
+    expect(entryOf(model).tab).toBe(b);
+    model = apply(model, { type: 'tabStep', delta: -1 });
+    expect(entryOf(model).tab).toBe(a);
+  });
+
+  it('drops a shell that failed to start', () => {
+    let model = apply(oneSession(), { type: 'shellRequested', key: 's1' });
+    const key = entryOf(model).shells[0]?.key ?? '';
+    model = apply(model, { type: 'shellFailed', shellKey: key });
+    expect(entryOf(model).shells).toEqual([]);
+    expect(entryOf(model).tab).toBe(CLAUDE_TAB);
+  });
+
+  it("remembers each session's tab across switches", () => {
+    let model = apply(oneSession(), { type: 'shellRequested', key: 's1' });
+    const shell = entryOf(model).tab;
+    model = apply(
+      model,
+      { type: 'sessionRequested', repoPath: REPO.path },
+      { type: 'select', key: 's1' },
+    );
+    expect(entryOf(model).tab).toBe(shell);
+    expect(entryOf(model, 's2').tab).toBe(CLAUDE_TAB);
+  });
+
+  it("ignores a tab that isn't the session's", () => {
+    const model = oneSession();
+    expect(apply(model, { type: 'tab', key: 's1', tab: 'nope' })).toBe(model);
+  });
+
+  it('shows the program running in a shell', () => {
+    let model = apply(oneSession(), { type: 'shellRequested', key: 's1' });
+    const key = entryOf(model).shells[0]?.key ?? '';
+    model = apply(
+      model,
+      { type: 'shellOpened', shellKey: key, id: 'sh1' },
+      { type: 'shellProgram', id: 'sh1', program: 'node' },
+    );
+    expect(entryOf(model).shells.map(shellLabel)).toEqual(['Shell 1 · node']);
+    model = apply(model, { type: 'shellProgram', id: 'sh1', program: undefined });
+    expect(entryOf(model).shells.map(shellLabel)).toEqual(['Shell 1']);
+  });
+
+  it('a finished turn is seen only once Claude is shown', () => {
+    let model = apply(oneSession(), { type: 'shellRequested', key: 's1' });
+    model = apply(
+      model,
+      { type: 'state', id: 'id1', state: 'working' },
+      { type: 'state', id: 'id1', state: 'turn_ended' },
+    );
+    expect(lightOfKey(model, 's1')).toBe('finished');
+    model = apply(model, { type: 'tab', key: 's1', tab: CLAUDE_TAB });
+    expect(lightOfKey(model, 's1')).toBe('idle');
+  });
+
+  it('offers shells for a session started in this run, running or exited, not for a closed row', () => {
+    let model = apply(
+      initialModel,
+      { type: 'repoAdded', repo: REPO },
+      { type: 'sessionRequested', repoPath: REPO.path },
+    );
+    expect(canOpenShell(entryOf(model))).toBe(false);
+    model = apply(model, { type: 'sessionStarted', key: 's1', id: 'id1' });
+    expect(canOpenShell(entryOf(model))).toBe(true);
+    model = apply(model, {
+      type: 'exited',
+      exit: { sessionId: 'id1', exitCode: 0, signal: undefined },
+    });
+    expect(canOpenShell(entryOf(model))).toBe(true);
+    const closed = apply(initialModel, {
+      type: 'savedLoaded',
+      sessions: [
+        {
+          id: 'old',
+          agent: 'claude',
+          repoPath: REPO.path,
+          folder: REPO.path,
+          label: 'x',
+          startedAt: 1,
+          since: 1,
+          open: false,
+        },
+      ],
+    });
+    expect(canOpenShell(entryOf(closed))).toBe(false);
+    expect(apply(closed, { type: 'shellRequested', key: 's1' })).toBe(closed);
+  });
+
+  it('keeps the shells of an exited session when it is reopened, on Claude', () => {
+    let model = apply(
+      oneSession(),
+      { type: 'prompt', id: 'id1', text: 'hello' },
+      { type: 'shellRequested', key: 's1' },
+    );
+    const key = entryOf(model).shells[0]?.key ?? '';
+    model = apply(
+      model,
+      { type: 'shellOpened', shellKey: key, id: 'sh1' },
+      { type: 'exited', exit: { sessionId: 'id1', exitCode: 0, signal: undefined } },
+      { type: 'reopenRequested', key: 's1' },
+    );
+    const reopened = model.sessions[0];
+    expect(reopened?.shells.map((sh) => sh.id)).toEqual(['sh1']);
+    expect(reopened?.tab).toBe(CLAUDE_TAB);
+  });
+});
+
+describe('usage', () => {
+  const format = {
+    time: (ms: number) => `t${String(ms)}`,
+    dayAndTime: (ms: number) => `d${String(ms)}`,
+  };
+
+  it("keeps each session's latest usage, and the plan's latest limits", () => {
+    let model = apply(
+      oneSession(),
+      { type: 'usage', id: 'id1', usage: { costUsd: 0 } },
+      { type: 'usage', id: 'id1', usage: { contextPercent: 10, costUsd: 0.155 } },
+      { type: 'limits', limits: { fiveHour: { usedPercent: 65, resetsAt: 5000 } } },
+    );
+    expect(model.sessions[0]?.usage).toEqual({ contextPercent: 10, costUsd: 0.155 });
+    expect(model.limits).toEqual({ fiveHour: { usedPercent: 65, resetsAt: 5000 } });
+    model = apply(model, { type: 'usage', id: 'nobody', usage: { costUsd: 1 } });
+    expect(model.sessions[0]?.usage?.costUsd).toBe(0.155);
+  });
+
+  it("keeps each window's freshest report, never a stale one from an idle session (trial, sprint 2.1 Log)", () => {
+    const window = (usedPercent: number, resetsAt: number) => ({ usedPercent, resetsAt });
+    const model = apply(
+      oneSession(),
+      { type: 'limits', limits: { fiveHour: window(22, 5000), week: window(13, 9000) } },
+      // A busier session's reply: the 5-hour window has grown.
+      { type: 'limits', limits: { fiveHour: window(23, 5000), week: window(13, 9000) } },
+      // The idle session re-sends what it saw at its last reply.
+      { type: 'limits', limits: { fiveHour: window(22, 5000), week: window(13, 9000) } },
+      // A report without the week keeps the week known.
+      { type: 'limits', limits: { fiveHour: window(23, 5000) } },
+    );
+    expect(model.limits).toEqual({ fiveHour: window(23, 5000), week: window(13, 9000) });
+    // A new window (it reset later) wins, though its % is lower; the old window's late report doesn't.
+    expect(freshestLimit(window(90, 5000), window(2, 23000))).toEqual(window(2, 23000));
+    expect(freshestLimit(window(2, 23000), window(90, 5000))).toEqual(window(2, 23000));
+    expect(freshestLimit(undefined, undefined)).toBeUndefined();
+  });
+
+  it('writes the session line once there is something to say', () => {
+    expect(usageParts(undefined)).toBeUndefined();
+    // Before the first reply (measured on 2.1.337): cost 0, no context.
+    expect(usageParts({ costUsd: 0 })).toBeUndefined();
+    expect(usageParts({ contextPercent: 9.6, costUsd: 0.15544 })).toEqual({
+      contextPercent: 9.6,
+      cost: '$0.16',
+    });
+    expect(usageParts({ contextPercent: 0, costUsd: 0 })).toEqual({
+      contextPercent: 0,
+      cost: '$0.00',
+    });
+    expect(usageParts({ costUsd: 2 })).toEqual({ cost: '$2.00' });
+  });
+
+  it('colours a bar blue under 75%, yellow up to 90%, red above', () => {
+    expect([0, 74.9, 75, 90, 90.1, 100].map(usageLevel)).toEqual([
+      'ok',
+      'ok',
+      'high',
+      'high',
+      'critical',
+      'critical',
+    ]);
+  });
+
+  it('writes the plan line, dropping a window whose reset time has passed', () => {
+    const limits = {
+      fiveHour: { usedPercent: 64.6, resetsAt: 2000 },
+      week: { usedPercent: 9, resetsAt: 9000 },
+    };
+    expect(limitParts(limits, 1000, format)).toEqual([
+      { label: '5-hour', percent: 65, resets: 't2000' },
+      { label: 'week', percent: 9, resets: 'd9000' },
+    ]);
+    expect(limitParts(limits, 2000, format)).toEqual([
+      { label: 'week', percent: 9, resets: 'd9000' },
+    ]);
+    expect(limitParts(undefined, 0, format)).toEqual([]);
   });
 });
 

@@ -1,0 +1,59 @@
+/**
+ * The app menu (sprint 2.1, P7): Electron's standard menus, plus a *Session* menu for the selected session's tabs.
+ * The window does the work; the menu only sends it a `MenuCommand`.
+ *
+ * Electron's default menu closes the window on ⌘W, which in Canopy means quit. Here ⌘W closes the open shell tab
+ * (maintainer, 2026-12-05) and does nothing on *Claude*; quitting stays ⌘Q.
+ *
+ * On Linux, Ctrl+W and Ctrl+T belong to the shell in a terminal (delete a word, swap two letters), so Canopy takes
+ * Ctrl+Shift+W and Ctrl+Shift+T, and Alt+1…9 for tabs, as Linux terminals do.
+ */
+import type { MenuItemConstructorOptions } from 'electron';
+
+import type { MenuCommand } from '../shared/api';
+
+export function menuTemplate(
+  platform: NodeJS.Platform,
+  send: (command: MenuCommand) => void,
+): MenuItemConstructorOptions[] {
+  const mac = platform === 'darwin';
+  const item = (label: string, accelerator: string, command: MenuCommand) => ({
+    label,
+    accelerator,
+    click: () => {
+      send(command);
+    },
+  });
+  const tabs = Array.from({ length: 9 }, (_, i) =>
+    item(i === 0 ? 'Claude' : `Tab ${String(i + 1)}`, `${mac ? 'Cmd' : 'Alt'}+${String(i + 1)}`, {
+      kind: 'tabAt',
+      index: i,
+    }),
+  );
+  const session: MenuItemConstructorOptions = {
+    label: 'Session',
+    submenu: [
+      item('New Shell', mac ? 'Cmd+T' : 'Ctrl+Shift+T', { kind: 'newShell' }),
+      item('Close Tab', mac ? 'Cmd+W' : 'Ctrl+Shift+W', { kind: 'closeTab' }),
+      { type: 'separator' },
+      item('Next Tab', 'Ctrl+Tab', { kind: 'tabStep', delta: 1 }),
+      item('Previous Tab', 'Ctrl+Shift+Tab', { kind: 'tabStep', delta: -1 }),
+      { type: 'separator' },
+      ...tabs,
+    ],
+  };
+  // No File menu and no window "close" item: both would put ⌘W (Ctrl+W) back on closing the window.
+  const window: MenuItemConstructorOptions = {
+    label: 'Window',
+    submenu: mac
+      ? [{ role: 'minimize' }, { role: 'zoom' }, { type: 'separator' }, { role: 'front' }]
+      : [{ role: 'minimize' }],
+  };
+  return [
+    ...(mac ? [{ role: 'appMenu' } as const] : []),
+    { role: 'editMenu' },
+    session,
+    { role: 'viewMenu' },
+    window,
+  ];
+}

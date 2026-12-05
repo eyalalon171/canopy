@@ -2,13 +2,22 @@
  * The Claude Code adapter (ADR 0004): launches `claude` with Canopy's hooks (ADR 0003, ADR 0006) and turns hooks,
  * the session registry and the process exit into a session's state with the rule in `state.ts`.
  */
-import { writeFile } from 'node:fs/promises';
+import { rmSync, writeFileSync } from 'node:fs';
+import { chmod, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { AgentAdapter, AgentContext, SessionEvents, SessionWatcher } from '../adapter';
-import { buildHookSettings, claudeArgs, claudeEnv } from './hooks';
+import { buildHookSettings, claudeArgs, claudeEnv, ENVELOPE_SESSION_KEY } from './hooks';
 import { findLiveSession, readRegistryStatus, registryDir } from './registry';
 import { asHookPayload, isUserPrompt, nextState, type AgentState, type Signal } from './state';
+import {
+  settingsFiles,
+  STATUSLINE_SCRIPT,
+  statusLineSetting,
+  statusOf,
+  usageFrom,
+  userStatusLine,
+} from './statusline';
 
 /** How often the registry is read while it can end a state (working, background, needs you). E1 polled at 200 ms. */
 const REGISTRY_POLL_MS = 250;
@@ -19,32 +28,80 @@ export interface ClaudeAdapterOptions {
   readonly pollMs?: number;
 }
 
+/**
+ * Follows one session. Reports arrive wrapped with Canopy's id (sprint 2.1, P13); inside, Claude Code's `session_id`
+ * is the conversation the session holds, which `/resume` and `/clear` change: a `SessionEnd` for the old one (which
+ * the state rule ignores), then a `SessionStart` with the new id. From then on the watcher follows the new id, in the
+ * registry and in reports, and ignores late ones from the old (trial on 2.1.337, sprint 2.1 Log).
+ */
 class ClaudeWatcher implements SessionWatcher {
   private state: AgentState = 'idle';
+  /** A switch to a new, empty conversation (`/clear`): it becomes the one to resume at its first prompt. */
+  private unsavedConversation = false;
+  /** The latest status report for a conversation the session hasn't switched to yet: hooks are async, so it can lead. */
+  private early: ReturnType<typeof statusOf>;
   private timer: NodeJS.Timeout | undefined;
   /** The last registry status read since polling started; undefined until the first read. */
   private lastStatus: string | undefined;
   private reading = false;
 
   constructor(
-    private readonly sessionId: string,
+    /** The conversation it holds now (Claude Code's `session_id`). */
+    private conversation: string,
     private readonly pid: number,
     private readonly events: SessionEvents,
     private readonly dir: string,
     private readonly pollMs: number,
+    /** The session's own settings file, removed once it ends. */
+    private readonly settingsPath: string | undefined,
   ) {}
 
   hook(payload: Readonly<Record<string, unknown>>): void {
-    const hook = asHookPayload(payload);
-    if (hook === undefined || hook.session_id !== this.sessionId) return;
+    // The status line's report (ADR 0011): usage, never a change of state.
+    const status = statusOf(payload);
+    if (status !== undefined) {
+      if (status.sessionId === this.conversation) this.report(status);
+      else this.early = status;
+      return;
+    }
+    const hook = asHookPayload(payload['hook']);
+    if (hook === undefined) return;
+    if (hook.session_id !== this.conversation) {
+      if (hook.hook_event_name !== 'SessionStart') return;
+      this.switchTo(hook.session_id, hook.source);
+    }
     if (
       hook.hook_event_name === 'UserPromptSubmit' &&
       typeof hook.prompt === 'string' &&
       isUserPrompt(hook.prompt)
     ) {
+      if (this.unsavedConversation) {
+        this.unsavedConversation = false;
+        this.events.conversation(this.conversation);
+      }
       this.events.prompt(hook.prompt);
     }
     this.apply({ source: 'hook', payload: hook });
+  }
+
+  private report(status: NonNullable<ReturnType<typeof statusOf>>): void {
+    const { usage, limits } = usageFrom(status.status);
+    this.events.usage(usage, limits);
+  }
+
+  /**
+   * The session switched conversation. A resumed one can be reopened at once; a new one (`/clear`) only once it has a
+   * prompt: until then `--resume` would find nothing (sprint 1.5 trial).
+   */
+  private switchTo(conversation: string, source: string | undefined): void {
+    this.conversation = conversation;
+    // The registry now carries the new id: its next read is a fresh baseline.
+    this.lastStatus = undefined;
+    this.unsavedConversation = source !== 'resume';
+    if (!this.unsavedConversation) this.events.conversation(conversation);
+    const early = this.early;
+    this.early = undefined;
+    if (early?.sessionId === conversation) this.report(early);
   }
 
   exit(): void {
@@ -53,6 +110,7 @@ class ClaudeWatcher implements SessionWatcher {
 
   dispose(): void {
     this.stopPolling();
+    if (this.settingsPath !== undefined) rmSync(this.settingsPath, { force: true });
   }
 
   private apply(signal: Signal): void {
@@ -85,7 +143,7 @@ class ClaudeWatcher implements SessionWatcher {
     if (this.reading) return;
     this.reading = true;
     try {
-      const status = await readRegistryStatus(this.dir, this.pid, this.sessionId);
+      const status = await readRegistryStatus(this.dir, this.pid, this.conversation);
       if (this.timer === undefined || status === undefined) return;
       const previous = this.lastStatus;
       this.lastStatus = status;
@@ -99,8 +157,11 @@ class ClaudeWatcher implements SessionWatcher {
 }
 
 export function createClaudeAdapter(options: ClaudeAdapterOptions = {}): AgentAdapter {
-  let settingsPath: string | undefined;
+  let runDir: string | undefined;
+  let scriptPath: string | undefined;
   let socketPath: string | undefined;
+  /** Each session's own settings file (sprint 2.1): its status line carries the user's padding and refresh. */
+  const settingsOf = (sessionId: string) => join(runDir ?? '', `claude-${sessionId}.json`);
   const dir = options.registryDir ?? registryDir(process.env);
   const pollMs = options.pollMs ?? REGISTRY_POLL_MS;
 
@@ -110,31 +171,52 @@ export function createClaudeAdapter(options: ClaudeAdapterOptions = {}): AgentAd
     command: 'claude',
 
     async prepare(context: AgentContext): Promise<void> {
-      settingsPath = join(context.runDir, 'claude-hooks.json');
+      runDir = context.runDir;
       socketPath = context.socketPath;
-      await writeFile(settingsPath, JSON.stringify(buildHookSettings(), null, 2), { mode: 0o600 });
+      scriptPath = join(context.runDir, 'canopy-statusline.sh');
+      await writeFile(scriptPath, STATUSLINE_SCRIPT, { mode: 0o700 });
+      await chmod(scriptPath, 0o700);
     },
 
-    launch(sessionId, baseEnv, options = {}) {
-      if (settingsPath === undefined || socketPath === undefined) {
+    launch(sessionId, baseEnv, launchOptions = {}) {
+      if (runDir === undefined || scriptPath === undefined || socketPath === undefined) {
         throw new Error('the Claude adapter was not prepared');
       }
+      // The user's own status line, read-only, for the folder the session runs in (ADR 0011).
+      const user =
+        launchOptions.cwd === undefined
+          ? undefined
+          : userStatusLine(settingsFiles(launchOptions.cwd, baseEnv));
+      const settingsPath = settingsOf(sessionId);
+      writeFileSync(
+        settingsPath,
+        JSON.stringify(buildHookSettings(statusLineSetting(scriptPath, user)), null, 2),
+        { mode: 0o600 },
+      );
       return {
-        args: claudeArgs(settingsPath, sessionId, options.resume === true),
-        env: claudeEnv(baseEnv, socketPath),
+        args: claudeArgs(settingsPath, sessionId, launchOptions.resume),
+        env: claudeEnv(baseEnv, socketPath, sessionId, user?.command),
       };
     },
 
-    async openElsewhere(sessionId) {
-      return (await findLiveSession(dir, sessionId)) !== undefined;
+    async openElsewhere(conversationId) {
+      return (await findLiveSession(dir, conversationId)) !== undefined;
     },
 
     sessionOf(payload) {
-      return asHookPayload(payload)?.session_id;
+      const session = payload[ENVELOPE_SESSION_KEY];
+      return typeof session === 'string' && session !== '' ? session : undefined;
     },
 
-    watch(sessionId, pid, events) {
-      return new ClaudeWatcher(sessionId, pid, events, dir, pollMs);
+    watch(sessionId, pid, events, conversationId = sessionId) {
+      return new ClaudeWatcher(
+        conversationId,
+        pid,
+        events,
+        dir,
+        pollMs,
+        runDir === undefined ? undefined : settingsOf(sessionId),
+      );
     },
   };
 }

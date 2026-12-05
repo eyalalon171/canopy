@@ -36,3 +36,4 @@ Not for: choices a later refactor can undo cheaply, style, or anything the code 
 | [0008](0008-app-data-on-disk.md) | Canopy's own data on disk | Accepted |
 | [0009](0009-creating-worktrees.md) | Creating worktrees | Accepted |
 | [0010](0010-reopening-sessions.md) | Reopening sessions after a restart | Accepted |
+| [0011](0011-usage-from-the-status-line.md) | Usage from Claude Code's status line | Accepted |

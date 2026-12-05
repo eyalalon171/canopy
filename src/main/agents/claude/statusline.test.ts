@@ -1,0 +1,179 @@
+import { execFile } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { listenForHooks, type HookListener, type HookPayload } from '../../hook-listener';
+import {
+  settingsFiles,
+  STATUSLINE_SCRIPT,
+  statusLineSetting,
+  statusOf,
+  usageFrom,
+  USER_STATUSLINE_ENV,
+  userStatusLine,
+} from './statusline';
+
+/** Runs `sh <script>` with `input` on stdin, as Claude Code runs a status line command. */
+function runScript(script: string, input: string, env: Record<string, string>): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = execFile('sh', [script], { env, timeout: 5000 }, (error, stdout) => {
+      if (error !== null) reject(new Error(error.message));
+      else resolve(stdout);
+    });
+    child.stdin?.end(input);
+  });
+}
+
+describe("Canopy's status line script, against the real sh and nc", () => {
+  let dir = '';
+  let listener: HookListener | undefined;
+  let received: HookPayload[] = [];
+
+  beforeEach(async () => {
+    // Short: Unix socket paths are limited to ~104 bytes.
+    dir = mkdtempSync(join(tmpdir(), 'cnp-sl-'));
+    received = [];
+    listener = await listenForHooks(join(dir, 'h.sock'), (p) => received.push(p));
+    writeFileSync(join(dir, 'sl.sh'), STATUSLINE_SCRIPT);
+  });
+
+  afterEach(async () => {
+    await listener?.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const STATUS = JSON.stringify({ session_id: 's1', cost: { total_cost_usd: 0.5 } });
+
+  it("sends the status wrapped to Canopy's socket, and prints the user's own line", async () => {
+    const out = await runScript(join(dir, 'sl.sh'), STATUS, {
+      PATH: '/usr/bin:/bin',
+      CANOPY_HOOK_SOCKET: join(dir, 'h.sock'),
+      CANOPY_SESSION: 'k1',
+      [USER_STATUSLINE_ENV]: 'read -r json; echo "mine: $json"',
+    });
+    expect(out).toBe(`mine: ${STATUS}\n`);
+    await expect
+      .poll(() => received)
+      .toEqual([{ canopy_session: 'k1', canopy_status: JSON.parse(STATUS) as unknown }]);
+  });
+
+  it('prints nothing without a user status line, and never fails without a socket', async () => {
+    const env = { PATH: '/usr/bin:/bin', CANOPY_HOOK_SOCKET: join(dir, 'none.sock') };
+    expect(await runScript(join(dir, 'sl.sh'), STATUS, env)).toBe('');
+  });
+});
+
+describe('userStatusLine', () => {
+  let dir = '';
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'canopy-sl-settings-'));
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const write = (path: string, value: unknown) => {
+    mkdirSync(join(path, '..'), { recursive: true });
+    writeFileSync(path, typeof value === 'string' ? value : JSON.stringify(value));
+  };
+  const line = (command: string, extra: Record<string, unknown> = {}) => ({
+    statusLine: { type: 'command', command, ...extra },
+  });
+
+  it("looks in the folder's local, then project, then the user's settings", () => {
+    const folder = join(dir, 'repo');
+    const env = { CLAUDE_CONFIG_DIR: join(dir, 'config') };
+    const [local, project, user] = settingsFiles(folder, env);
+    expect([local, project, user]).toEqual([
+      join(folder, '.claude', 'settings.local.json'),
+      join(folder, '.claude', 'settings.json'),
+      join(dir, 'config', 'settings.json'),
+    ]);
+    const files = settingsFiles(folder, env);
+    expect(userStatusLine(files)).toBeUndefined();
+    write(user ?? '', line('user-line', { padding: 2, refreshInterval: 10 }));
+    expect(userStatusLine(files)).toEqual({
+      command: 'user-line',
+      padding: 2,
+      refreshInterval: 10,
+    });
+    write(project ?? '', line('project-line'));
+    expect(userStatusLine(files)).toEqual({ command: 'project-line' });
+    write(local ?? '', line('local-line'));
+    expect(userStatusLine(files)?.command).toBe('local-line');
+  });
+
+  it('skips files without a statusLine or that are not JSON, and ignores a malformed one', () => {
+    const a = join(dir, 'a.json');
+    const b = join(dir, 'b.json');
+    const c = join(dir, 'c.json');
+    write(a, 'not json');
+    write(b, { model: 'opus' });
+    write(c, line('from-c', { refreshInterval: 0 }));
+    expect(userStatusLine([a, b, c])).toEqual({ command: 'from-c' });
+    write(b, { statusLine: { type: 'static', text: 'x' } });
+    expect(userStatusLine([a, b, c])).toBeUndefined();
+  });
+});
+
+describe('statusLineSetting', () => {
+  it("runs Canopy's script, carrying the user's padding and refresh interval", () => {
+    expect(statusLineSetting('/run/sl.sh', undefined)).toEqual({
+      type: 'command',
+      command: 'sh "/run/sl.sh"',
+    });
+    expect(
+      statusLineSetting('/run/sl.sh', { command: 'x', padding: 0, refreshInterval: 5 }),
+    ).toEqual({ type: 'command', command: 'sh "/run/sl.sh"', padding: 0, refreshInterval: 5 });
+  });
+});
+
+describe('statusOf and usageFrom', () => {
+  it('knows a wrapped status from a hook payload', () => {
+    expect(statusOf({ canopy_status: { session_id: 's1' } })?.sessionId).toBe('s1');
+    expect(statusOf({ session_id: 's1', hook_event_name: 'Stop' })).toBeUndefined();
+    expect(statusOf({ canopy_status: { session_id: 3 } })).toBeUndefined();
+  });
+
+  it('reads nothing but the cost before the first reply (measured on 2.1.337)', () => {
+    expect(
+      usageFrom({
+        context_window: { used_percentage: null, total_input_tokens: 0 },
+        cost: { total_cost_usd: 0 },
+      }),
+    ).toEqual({ usage: { costUsd: 0 }, limits: undefined });
+  });
+
+  it('reads context, cost and the plan windows after it', () => {
+    expect(
+      usageFrom({
+        context_window: { used_percentage: 10 },
+        cost: { total_cost_usd: 0.15544 },
+        rate_limits: {
+          five_hour: { used_percentage: 65, resets_at: 1796464200 },
+          seven_day: { used_percentage: 9, resets_at: 1797033600 },
+        },
+      }),
+    ).toEqual({
+      usage: { contextPercent: 10, costUsd: 0.15544 },
+      limits: {
+        fiveHour: { usedPercent: 65, resetsAt: 1796464200_000 },
+        week: { usedPercent: 9, resetsAt: 1797033600_000 },
+      },
+    });
+  });
+
+  it('drops a window that is missing or malformed', () => {
+    expect(
+      usageFrom({
+        rate_limits: {
+          five_hour: { used_percentage: 'x' },
+          seven_day: { used_percentage: 3, resets_at: 2 },
+        },
+      }).limits,
+    ).toEqual({ week: { usedPercent: 3, resetsAt: 2000 } });
+  });
+});

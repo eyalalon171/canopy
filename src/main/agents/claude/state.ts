@@ -95,7 +95,9 @@ export function hookState(prev: AgentState, event: HookPayload): AgentState {
       // An API error or a limit ended the turn: the user has to act (brief decision 3).
       return 'needs_you';
     case 'SessionEnd':
-      return 'exited';
+      // `/resume` and `/clear` end one conversation and start another in the same process (trial on 2.1.337,
+      // sprint 2.1 Log): the session goes on.
+      return event.reason === 'resume' || event.reason === 'clear' ? prev : 'exited';
     default:
       return prev;
   }

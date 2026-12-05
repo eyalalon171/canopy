@@ -53,7 +53,9 @@
    5. `git worktree remove`. Never `--force` without the user's yes; never `rm -rf`.
 6. **A light workspace, not embedded VS Code.** Per session: a file tree (open, move, rename, new, delete), a Monaco
    editor (view, copy, light edits), a git panel, Claude's terminal plus extra shell terminals, and **Open in VS
-   Code** for heavy work. No debugger, extensions or language servers.
+   Code** for heavy work. No debugger, extensions or language servers. *Amended 2026-12-05 (sprint 2.1,
+   maintainer):* plus usage — each session's context use and estimated cost, and the plan's 5-hour and weekly limits
+   at the bottom of the sidebar, from Claude Code's status line; the user's own status line keeps working (ADR 0011).
 7. **Electron + TypeScript** (xterm.js, node-pty, Monaco — the parts VS Code itself is built from; native
    notifications and Dock badge).
 8. **Platforms:** macOS first, then Linux; Windows only if a contributor takes it on.
@@ -86,6 +88,8 @@
 
 - *(Amended 2026-12-04, sprint 0.2: the session id is chosen by Canopy with `--session-id`; the registry is part of
   the rule, not only a fallback — see ADR 0003.)*
+- *(Amended 2026-12-05, sprint 2.1: reports reach their session by Canopy's id in the environment after all,
+  `CANOPY_SESSION`, because `/resume` and `/clear` change Claude's session id mid-session — see ADR 0006.)*
 - **Hooks are injected per session, not installed globally.** Canopy launches `claude --settings <canopy-hooks.json>`
   with a `CANOPY_SESSION_ID` in the environment; the hooks report to Canopy over a local channel. The user's
   `~/.claude/settings.json` is never modified, and sessions started outside Canopy are unaffected. (Whether

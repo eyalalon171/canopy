@@ -6,12 +6,11 @@
  * hidden are there when it's selected again (sprint 1.2, P7). Hidden panes keep their size (`visibility`, not
  * `display`), so they keep fitting the window.
  */
-import { FitAddon } from '@xterm/addon-fit';
-import { Unicode11Addon } from '@xterm/addon-unicode11';
-import { Terminal } from '@xterm/xterm';
+import type { Terminal } from '@xterm/xterm';
 import { useEffect, useEffectEvent, useRef } from 'react';
 
 import type { StartSessionResult } from '../../shared/api';
+import { openTerminal } from './terminal';
 
 interface Props {
   /** The window's key for this session: one start per key. */
@@ -69,21 +68,7 @@ export function TerminalPane({
   useEffect(() => {
     const element = host.current;
     if (element === null) return;
-    const term = new Terminal({
-      allowProposedApi: true,
-      cursorBlink: true,
-      fontFamily: 'Menlo, Monaco, "SF Mono", monospace',
-      fontSize: 13,
-      macOptionIsMeta: true,
-      scrollback: 10_000,
-      theme: { background: '#1e1e1e' },
-    });
-    const fit = new FitAddon();
-    term.loadAddon(fit);
-    term.loadAddon(new Unicode11Addon());
-    term.unicode.activeVersion = '11';
-    term.open(element);
-    fit.fit();
+    const { term, fit } = openTerminal(element);
     terminal.current = term;
 
     let sessionId: string | undefined;

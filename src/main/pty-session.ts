@@ -1,4 +1,6 @@
 /** One process in a pseudo-terminal Canopy owns (brief decision 2). Agent-neutral: it runs whatever it's given. */
+import { basename } from 'node:path';
+
 import { spawn, type IPty } from 'node-pty';
 
 export interface PtySessionOptions {
@@ -43,6 +45,20 @@ export class PtySession {
 
   get isRunning(): boolean {
     return !this.#exited;
+  }
+
+  /**
+   * The name of the terminal's foreground program, as node-pty reads it (`sleep`, `vim`; the shell itself at its
+   * prompt). Only a name: a login `/bin/sh` on macOS calls itself `bash`, so it can't tell whether a shell is busy
+   * (sprint 2.1 Log). Empty once the process has exited.
+   */
+  get foreground(): string {
+    if (this.#exited) return '';
+    try {
+      return basename(this.#pty.process);
+    } catch {
+      return '';
+    }
   }
 
   write(data: string): void {

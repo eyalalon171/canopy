@@ -1,5 +1,7 @@
 /**
- * Canopy end to end (sprint 1.2, P10; worktrees, sprint 1.4, P10; reopening, sprint 1.5, P8): the built app, its own temporary app data, and a fake `claude`
+ * Canopy end to end (sprint 1.2, P10; worktrees, sprint 1.4, P10; reopening, sprint 1.5, P8; shells and usage, sprint
+ * 2.1):
+ * the built app, its own temporary app data, and a fake `claude`
  * (`e2e/fake-agent/claude`) first on PATH that sends real hook payloads through the real `nc` forwarder.
  * Native dialogs are stubbed in the main process before anything is clicked.
  */
@@ -62,6 +64,8 @@ async function launch(data = join(work, 'data'), pick = repo): Promise<Run> {
       PATH: `${FAKE_AGENT}${delimiter}${env['PATH'] ?? ''}`,
       CANOPY_USER_DATA_DIR: data,
       CLAUDE_CONFIG_DIR: join(work, 'claude-config'),
+      // Shells (sprint 2.1) run the plainest login shell, whatever the user's own.
+      SHELL: '/bin/sh',
     },
   });
   // Stub every native dialog before any click; record what they asked. Answers come from `__answers`.
@@ -99,6 +103,30 @@ const answerNext = (app: ElectronApplication, response: number) =>
 const session = (page: Page, key: string) => page.locator(`.session[data-session-key="${key}"]`);
 const terminal = (page: Page, key: string) =>
   page.locator(`.session-terminal[data-session-key="${key}"]`);
+
+const shellTerminal = (page: Page, shellKey: string) =>
+  page.locator(`.session-terminal[data-shell-key="${shellKey}"]`);
+
+/**
+ * Clicks a menu item by its label, as its shortcut would (sprint 2.1, P7). Synthesized keys reach the page, not the
+ * app menu, so the shortcuts themselves are checked by hand.
+ */
+async function menu(app: ElectronApplication, label: string): Promise<void> {
+  await app.evaluate(({ Menu }, wanted) => {
+    const find = (items: Electron.MenuItem[]): Electron.MenuItem | undefined => {
+      for (const item of items) {
+        if (item.label === wanted) return item;
+        const inner = item.submenu ? find(item.submenu.items) : undefined;
+        if (inner !== undefined) return inner;
+      }
+      return undefined;
+    };
+    const item = find(Menu.getApplicationMenu()?.items ?? []);
+    if (item === undefined) throw new Error(`no menu item ${wanted}`);
+    // Typed as a bare `Function` by Electron; it takes no arguments here.
+    (item.click as () => void)();
+  }, label);
+}
 
 /** Types a line into the selected session's terminal, as the user would. */
 async function type(page: Page, key: string, line: string): Promise<void> {
@@ -637,5 +665,194 @@ test('the window holds still at any size, where scrollbars take space', async ()
     expect(frames, `${String(width)}×${String(height)}`).toHaveLength(1);
     expect((JSON.parse(frames[0] ?? '[]') as unknown[])[0], 'the page scrolls').toBe(false);
   }
+  await app.close();
+});
+
+test('shells: in the session folder, kept across tabs, asked before ending a command, ending with the session', async () => {
+  const { app, page } = await launch(join(work, 'data-shells'));
+  await page.getByRole('button', { name: 'Add repository…' }).click();
+  await page.getByRole('button', { name: 'New session' }).click();
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
+  const tab = (name: string | RegExp) =>
+    page.getByRole('tab', { name, exact: typeof name === 'string' });
+  const closeButton = (n: number) => page.getByRole('button', { name: `Close Shell ${String(n)}` });
+
+  // A shell opens in the session's folder, and its output stays while Claude's tab is shown.
+  await page.getByRole('button', { name: 'New shell' }).click();
+  await expect(tab('Shell 1')).toHaveAttribute('aria-selected', 'true');
+  await expect(closeButton(1)).toBeEnabled();
+  await page.keyboard.type('echo "in $(pwd)"');
+  await page.keyboard.press('Enter');
+  const shell1 = shellTerminal(page, 's1-shell1');
+  await expect(shell1.locator('.xterm-rows')).toContainText(`in ${realpathSync(repo)}`);
+  await tab(/Claude/).click();
+  await expect(shell1).toHaveClass(/hidden/);
+  await expect(terminal(page, 's1')).not.toHaveClass(/hidden/);
+  await menu(app, 'Tab 2');
+  await expect(shell1).not.toHaveClass(/hidden/);
+  await expect(shell1.locator('.xterm-rows')).toContainText(`in ${realpathSync(repo)}`);
+
+  // A running command shows on the tab.
+  await page.keyboard.type('sleep 30');
+  await page.keyboard.press('Enter');
+  await expect(tab('Shell 1 · sleep')).toBeVisible();
+
+  // An idle shell closes without a question (⌘W); ⌘W on Claude does nothing.
+  await menu(app, 'New Shell');
+  await expect(tab('Shell 2')).toHaveAttribute('aria-selected', 'true');
+  await expect(closeButton(2)).toBeEnabled();
+  await menu(app, 'Close Tab');
+  await expect(tab('Shell 2')).toHaveCount(0);
+  await expect(tab('Shell 1 · sleep')).toHaveAttribute('aria-selected', 'true');
+  await menu(app, 'Claude');
+  await menu(app, 'Close Tab');
+  await expect(tab(/Claude/)).toHaveAttribute('aria-selected', 'true');
+  await expect(tab('Shell 1 · sleep')).toBeVisible();
+  expect(await asked(app)).toEqual([]);
+
+  // A busy shell asks first: Cancel keeps it.
+  await answerNext(app, 1);
+  // The × shows on the open tab, or on hover.
+  await tab('Shell 1 · sleep').hover();
+  await closeButton(1).click();
+  await expect.poll(() => asked(app)).toEqual(['sleep is running in Shell 1. Close it?']);
+  await expect(tab('Shell 1 · sleep')).toBeVisible();
+
+  // Stop names the shells and ends them with the session.
+  await answerNext(app, 0);
+  await session(page, 's1').getByRole('button', { name: 'Stop' }).click();
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'exited');
+  expect((await asked(app))[1]).toBe('End this session and its shell?');
+  await expect(tab(/^Shell 1/)).toHaveCount(0);
+
+  // An exited session still gets shells, numbered on; `exit` closes the tab.
+  await page.getByRole('button', { name: 'New shell' }).click();
+  await expect(tab('Shell 3')).toHaveAttribute('aria-selected', 'true');
+  await expect(closeButton(3)).toBeEnabled();
+  await page.keyboard.type('exit');
+  await page.keyboard.press('Enter');
+  await expect(tab('Shell 3')).toHaveCount(0);
+  await expect(tab(/Claude/)).toHaveAttribute('aria-selected', 'true');
+
+  // Quitting with a command running in a shell asks first.
+  await page.getByRole('button', { name: 'New shell' }).click();
+  await expect(closeButton(4)).toBeEnabled();
+  await page.keyboard.type('sleep 30');
+  await page.keyboard.press('Enter');
+  await expect(tab('Shell 4 · sleep')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open in VS Code' })).toBeVisible();
+  const before = (await asked(app)).length;
+  await answerNext(app, 1);
+  await app.evaluate(({ app: electronApp }) => {
+    electronApp.quit();
+  });
+  await expect
+    .poll(async () => (await asked(app)).slice(before))
+    .toEqual(['A command is still running in a shell. Quit and end it?']);
+  await expect(tab('Shell 4 · sleep')).toBeVisible();
+  await answerNext(app, 0);
+  const closed = app.waitForEvent('close');
+  await app.evaluate(({ app: electronApp }) => {
+    electronApp.quit();
+  });
+  await closed;
+});
+
+test("usage: each session's context and cost, the plan's limits, and the user's own status line kept", async () => {
+  // A repo whose project settings have their own status line, which Canopy's must still show (ADR 0011).
+  const usageRepo = join(work, 'usage-repo');
+  execFileSync('git', ['init', '-q', usageRepo]);
+  mkdirSync(join(usageRepo, '.claude'));
+  writeFileSync(
+    join(usageRepo, '.claude', 'settings.json'),
+    JSON.stringify({ statusLine: { type: 'command', command: 'cat > /dev/null; echo MY-STATUS' } }),
+  );
+  const { app, page } = await launch(join(work, 'data-usage'), usageRepo);
+  await page.getByRole('button', { name: 'Add repository…' }).click();
+  await page.getByRole('button', { name: 'New session' }).click();
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
+
+  // Before the first reply there's nothing to show (cost 0, context unknown, no limits).
+  await expect(terminal(page, 's1').locator('.xterm-rows')).toContainText('status: MY-STATUS');
+  await expect(session(page, 's1').locator('.session-usage')).toHaveCount(0);
+  await expect(page.locator('.plan-usage')).toHaveCount(0);
+
+  // After a reply: the session's line, the same in its header, and the plan's limits at the bottom of the sidebar.
+  await type(page, 's1', 'work');
+  await type(page, 's1', 'done');
+  // Each % is a bar beside its number (blue under 75%).
+  const rowUsage = session(page, 's1').locator('.session-usage');
+  await expect(rowUsage).toHaveText('ctx10%·$0.16');
+  await expect(rowUsage.getByRole('meter', { name: 'Context used' })).toHaveAttribute(
+    'aria-valuenow',
+    '10',
+  );
+  await expect(page.locator('.pane-usage')).toHaveText('ctx10%·$0.16');
+  const plan = page.getByLabel('Plan usage');
+  await expect(plan.locator('.plan-limit')).toHaveCount(2);
+  await expect(plan).toContainText('5-hour · resets');
+  await expect(plan).toContainText('week · resets');
+  await expect(plan.getByRole('meter', { name: '5-hour limit used' })).toHaveAttribute(
+    'aria-valuenow',
+    '65',
+  );
+  await expect(plan.getByRole('meter', { name: 'week limit used' })).toHaveAttribute(
+    'aria-valuenow',
+    '9',
+  );
+  await expect(plan.locator('.usage-bar[data-level="ok"]')).toHaveCount(2);
+  await app.close();
+});
+
+test('switching conversation: /clear and /resume inside a session keep its light and usage, and Reopen resumes the latest', async () => {
+  const data = join(work, 'data-switch');
+  // A conversation from before, for /resume to switch to.
+  const older = '99999999-9999-4999-8999-999999999999';
+  const conversations = join(work, 'claude-config', 'fake-conversations');
+  mkdirSync(conversations, { recursive: true });
+  writeFileSync(join(conversations, older), 'an older task\n');
+
+  const first = await launch(data);
+  await first.page.getByRole('button', { name: 'Add repository…' }).click();
+  await first.page.getByRole('button', { name: 'New session' }).click();
+  const row = session(first.page, 's1');
+  await expect(row).toHaveAttribute('data-light', 'idle');
+  await type(first.page, 's1', 'work');
+  await type(first.page, 's1', 'done');
+  await expect(row.locator('.session-usage')).toHaveText('ctx10%·$0.16');
+
+  // /clear: the session goes on in a new conversation, and its usage starts again.
+  await type(first.page, 's1', 'clear');
+  await expect(row.locator('.session-usage')).toHaveCount(0);
+  await type(first.page, 's1', 'work');
+  await expect(row).toHaveAttribute('data-light', 'working');
+  await type(first.page, 's1', 'done');
+  await expect(row).toHaveAttribute('data-light', 'idle');
+  await expect(row.locator('.session-usage')).toHaveText('ctx10%·$0.16');
+
+  // /resume: the resumed conversation's usage at once, and the light follows it.
+  await type(first.page, 's1', `resume ${older}`);
+  await expect(row.locator('.session-usage')).toHaveText('ctx4%·$0.34');
+  await type(first.page, 's1', 'work');
+  await expect(row).toHaveAttribute('data-light', 'working');
+  await type(first.page, 's1', 'done');
+  await expect(row).toHaveAttribute('data-light', 'idle');
+  await quit(first.app);
+  const file = JSON.parse(readFileSync(join(data, 'sessions.json'), 'utf8')) as {
+    sessions: { id: string; conversationId?: string }[];
+  };
+  expect(file.sessions).toEqual([expect.objectContaining({ conversationId: older, open: true })]);
+
+  // After a restart, Reopen resumes the conversation it last held, in the same row.
+  const { app, page } = await launch(data);
+  await page.getByRole('button', { name: 'Reopen all' }).click();
+  const key = (await page.locator('.session').getAttribute('data-session-key')) ?? '';
+  await expect(terminal(page, key).locator('.xterm-rows')).toContainText(
+    `fake agent resumed (session ${older})`,
+  );
+  await expect(terminal(page, key).locator('.xterm-rows')).toContainText('earlier: an older task');
+  await expect(page.locator('.session-label')).toHaveText('work on the fake task');
+  await type(page, key, 'work');
+  await expect(session(page, key)).toHaveAttribute('data-light', 'working');
   await app.close();
 });

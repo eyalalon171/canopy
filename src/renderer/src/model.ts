@@ -8,12 +8,41 @@
  * branch, the worktree and how long since its light last changed (`stamp`).
  *
  * Saved sessions (sprint 1.5): sessions remembered from an earlier run come back as *closed* rows, not running.
+ *
+ * Tabs (sprint 2.1): each session's pane has *Claude* and its shells; the row remembers which is open. A finished turn
+ * is seen only once *Claude* is shown.
+ *
+ * Usage (sprint 2.1, P10-P11): each session's context and cost, and the plan's limits for the whole account, as the
+ * agent's status line last reported them.
  */
-import type { ListedSession, Repo, SessionExit, SessionState } from '../../shared/api';
+import type {
+  ListedSession,
+  PlanLimit,
+  PlanLimits,
+  Repo,
+  SessionExit,
+  SessionState,
+  SessionUsage,
+} from '../../shared/api';
 import { labelFromPrompt } from '../../shared/label';
 
 export type Light =
   'starting' | 'working' | 'background' | 'needs_you' | 'finished' | 'idle' | 'exited' | 'closed';
+
+/** The *Claude* tab's id; a shell tab's id is its shell's key. */
+export const CLAUDE_TAB = 'claude';
+
+/** One of a session's shells (sprint 2.1, P3). */
+export interface ShellTab {
+  /** The window's own key, known before the shell has an id. */
+  readonly key: string;
+  /** 1, 2, … per session, never reused: "Shell N". */
+  readonly number: number;
+  /** Main's id, once it has started. */
+  readonly id?: string;
+  /** The program running in it, or undefined at its prompt. */
+  readonly program?: string;
+}
 
 export interface SessionEntry {
   /** The window's own key, known before the session has an id. */
@@ -46,6 +75,14 @@ export interface SessionEntry {
   readonly resumeId?: string;
   /** Closed, and its folder (or its repo's) is gone, so it can't be reopened (sprint 1.5, P5). */
   readonly gone: boolean;
+  /** Its open shells, in tab order (sprint 2.1). */
+  readonly shells: readonly ShellTab[];
+  /** The open tab: `CLAUDE_TAB` or a shell's key. */
+  readonly tab: string;
+  /** The number the next shell gets. */
+  readonly nextShell: number;
+  /** Its usage as last reported in this run (sprint 2.1, P10). */
+  readonly usage?: SessionUsage;
 }
 
 export interface Model {
@@ -56,6 +93,8 @@ export interface Model {
   /** States and prompts that arrived before their session's id was known. */
   readonly early: Readonly<Record<string, { state?: SessionState; label?: string }>>;
   readonly nextKey: number;
+  /** The plan's limits: each window the freshest any session reported (sprint 2.1, P11). */
+  readonly limits?: PlanLimits;
 }
 
 export const initialModel: Model = {
@@ -91,7 +130,17 @@ export type Action =
   | { readonly type: 'savedLoaded'; readonly sessions: readonly ListedSession[] }
   | { readonly type: 'reopenDismissed' }
   | { readonly type: 'reopenRequested'; readonly key: string }
-  | { readonly type: 'reopenFailed'; readonly key: string };
+  | { readonly type: 'reopenFailed'; readonly key: string }
+  | { readonly type: 'tab'; readonly key: string; readonly tab: string }
+  | { readonly type: 'tabAt'; readonly index: number }
+  | { readonly type: 'usage'; readonly id: string; readonly usage: SessionUsage }
+  | { readonly type: 'limits'; readonly limits: PlanLimits }
+  | { readonly type: 'tabStep'; readonly delta: 1 | -1 }
+  | { readonly type: 'shellRequested'; readonly key: string }
+  | { readonly type: 'shellOpened'; readonly shellKey: string; readonly id: string }
+  | { readonly type: 'shellFailed'; readonly shellKey: string }
+  | { readonly type: 'shellExited'; readonly id: string }
+  | { readonly type: 'shellProgram'; readonly id: string; readonly program: string | undefined };
 
 export { labelFromPrompt };
 
@@ -209,16 +258,160 @@ export function stamp(before: Model, after: Model, now: number): Model {
   };
 }
 
-/** Whether the user is looking at `key` right now. */
-function looking(model: Model, key: string): boolean {
-  return model.focused && model.selected === key;
+/** How full a usage bar is (maintainer, 2026-12-05): under 75% is fine, up to 90% high, above that critical. */
+export type UsageLevel = 'ok' | 'high' | 'critical';
+
+export function usageLevel(percent: number): UsageLevel {
+  if (percent < 75) return 'ok';
+  if (percent <= 90) return 'high';
+  return 'critical';
 }
 
-/** Marks the selected session as seen, if the user is looking at it. */
+/** A session's usage line (sprint 2.1, P10): its context % (shown as a bar) and its cost, e.g. "$0.16". */
+export interface UsageParts {
+  readonly contextPercent?: number;
+  readonly cost?: string;
+}
+
+/**
+ * A session's usage line, or undefined until its first reply, when Claude Code starts reporting context (before it,
+ * the cost is 0 and the context unknown).
+ */
+export function usageParts(usage: SessionUsage | undefined): UsageParts | undefined {
+  if (usage === undefined) return undefined;
+  const context = usage.contextPercent;
+  const cost =
+    usage.costUsd !== undefined && (context !== undefined || usage.costUsd > 0)
+      ? `$${usage.costUsd.toFixed(2)}`
+      : undefined;
+  if (context === undefined && cost === undefined) return undefined;
+  return {
+    ...(context === undefined ? {} : { contextPercent: context }),
+    ...(cost === undefined ? {} : { cost }),
+  };
+}
+
+/** How a reset time is written: a time of day for the 5-hour window, a day and time for the week. */
+export interface ResetFormat {
+  readonly time: (ms: number) => string;
+  readonly dayAndTime: (ms: number) => string;
+}
+
+export const localResetFormat: ResetFormat = {
+  time: (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+  dayAndTime: (ms) =>
+    new Date(ms).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }),
+};
+
+/** One window of the plan line, e.g. { label: '5-hour', percent: 65, resets: '15:30' }. */
+export interface LimitPart {
+  readonly label: string;
+  readonly percent: number;
+  readonly resets: string;
+}
+
+/**
+ * The freshest of two reports of one window. Each session reports the limits as of its own last reply, and re-sends
+ * them unchanged on a refresh or a `/clear` (trial on 2.1.337, sprint 2.1 Log), so the latest report can be stale.
+ * Within a window usage only grows, and a new window resets later: a later reset time wins, then a higher %.
+ */
+export function freshestLimit(
+  known: PlanLimit | undefined,
+  reported: PlanLimit | undefined,
+): PlanLimit | undefined {
+  if (reported === undefined) return known;
+  if (known === undefined || reported.resetsAt > known.resetsAt) return reported;
+  if (reported.resetsAt < known.resetsAt) return known;
+  return reported.usedPercent >= known.usedPercent ? reported : known;
+}
+
+/** The plan's limits after a report: each window the freshest seen (sprint 2.1, P11). */
+export function freshestLimits(known: PlanLimits | undefined, reported: PlanLimits): PlanLimits {
+  const fiveHour = freshestLimit(known?.fiveHour, reported.fiveHour);
+  const week = freshestLimit(known?.week, reported.week);
+  return {
+    ...(fiveHour === undefined ? {} : { fiveHour }),
+    ...(week === undefined ? {} : { week }),
+  };
+}
+
+/**
+ * The plan line's windows (sprint 2.1, P11): the 5-hour window and the week, each with its % used and reset time. A
+ * window whose reset time has passed is dropped, as Claude Code drops it.
+ */
+export function limitParts(
+  limits: PlanLimits | undefined,
+  now: number,
+  format: ResetFormat = localResetFormat,
+): LimitPart[] {
+  const parts: LimitPart[] = [];
+  const add = (label: string, limit: PlanLimit | undefined, resets: (ms: number) => string) => {
+    if (limit === undefined || limit.resetsAt <= now) return;
+    parts.push({ label, percent: Math.round(limit.usedPercent), resets: resets(limit.resetsAt) });
+  };
+  add('5-hour', limits?.fiveHour, format.time);
+  add('week', limits?.week, format.dayAndTime);
+  return parts;
+}
+
+/** A shell tab's label: "Shell 2", or "Shell 2 · node" while a program runs in it (sprint 2.1, P3). */
+export function shellLabel(shell: ShellTab): string {
+  const name = `Shell ${String(shell.number)}`;
+  return shell.program === undefined ? name : `${name} · ${shell.program}`;
+}
+
+/**
+ * Whether a shell can be opened for a session (sprint 2.1, P3): it was started in this run (running or exited), so
+ * main knows its folder. A closed row from an earlier run is reopened first.
+ */
+export function canOpenShell(entry: SessionEntry): boolean {
+  return !entry.closed && entry.id !== undefined;
+}
+
+/** A shell tab with its running program set, or cleared at its prompt. */
+function withProgram(shell: ShellTab, program: string | undefined): ShellTab {
+  const { key, number, id } = shell;
+  return {
+    key,
+    number,
+    ...(id === undefined ? {} : { id }),
+    ...(program === undefined ? {} : { program }),
+  };
+}
+
+/** The session whose shell has this key. */
+function ownerOfShell(model: Model, shellKey: string): SessionEntry | undefined {
+  return model.sessions.find((s) => s.shells.some((sh) => sh.key === shellKey));
+}
+
+/** Removes a shell tab; if it was open, the tab to its left opens (sprint 2.1, P4). */
+function withoutShell(entry: SessionEntry, shellKey: string): SessionEntry {
+  const index = entry.shells.findIndex((sh) => sh.key === shellKey);
+  if (index < 0) return entry;
+  const shells = entry.shells.filter((sh) => sh.key !== shellKey);
+  const tab = entry.tab === shellKey ? (shells[index - 1]?.key ?? CLAUDE_TAB) : entry.tab;
+  return { ...entry, shells, tab };
+}
+
+/** A session's tabs in order: *Claude*, then its shells. */
+export function tabsOf(entry: SessionEntry): string[] {
+  return [CLAUDE_TAB, ...entry.shells.map((sh) => sh.key)];
+}
+
+/** Whether the user is looking at `key`'s Claude terminal right now. */
+function looking(model: Model, key: string): boolean {
+  return (
+    model.focused &&
+    model.selected === key &&
+    model.sessions.some((s) => s.key === key && s.tab === CLAUDE_TAB)
+  );
+}
+
+/** Marks the selected session as seen, if the user is looking at its Claude terminal. */
 function see(model: Model): Model {
   if (!model.focused || model.selected === undefined) return model;
   const key = model.selected;
-  if (!model.sessions.some((s) => s.key === key && s.unseen)) return model;
+  if (!model.sessions.some((s) => s.key === key && s.unseen && s.tab === CLAUDE_TAB)) return model;
   return {
     ...model,
     sessions: model.sessions.map((s) => (s.key === key ? { ...s, unseen: false } : s)),
@@ -287,6 +480,9 @@ export function reduce(model: Model, action: Action): Model {
         closed: false,
         openAtClose: false,
         gone: false,
+        shells: [],
+        tab: CLAUDE_TAB,
+        nextShell: 1,
       };
       return {
         ...model,
@@ -421,6 +617,9 @@ export function reduce(model: Model, action: Action): Model {
           closed: true,
           openAtClose: saved.open,
           gone: saved.gone === true,
+          shells: [],
+          tab: CLAUDE_TAB,
+          nextShell: 1,
         });
         nextKey += 1;
       }
@@ -447,6 +646,10 @@ export function reduce(model: Model, action: Action): Model {
         // Kept, so a refused reopen leaves it offered; it only counts while the row is closed.
         openAtClose: entry.openAtClose,
         gone: false,
+        // A session that exited in this run may have shells open; they stay with it (main keys them by its id).
+        shells: entry.shells,
+        tab: CLAUDE_TAB,
+        nextShell: entry.nextShell,
         resumeId: entry.id,
         ...(entry.label === undefined ? {} : { label: entry.label }),
       };
@@ -470,6 +673,96 @@ export function reduce(model: Model, action: Action): Model {
         }),
       };
     }
+
+    case 'tab': {
+      const entry = model.sessions.find((s) => s.key === action.key);
+      if (entry === undefined || entry.tab === action.tab) return model;
+      if (action.tab !== CLAUDE_TAB && !entry.shells.some((sh) => sh.key === action.tab)) {
+        return model;
+      }
+      return see({
+        ...model,
+        sessions: model.sessions.map((s) => (s === entry ? { ...s, tab: action.tab } : s)),
+      });
+    }
+
+    case 'tabAt':
+    case 'tabStep': {
+      // The selected session's tab by position (⌘1…⌘9), or the next or previous one, wrapping (sprint 2.1, P7).
+      const entry = model.sessions.find((s) => s.key === model.selected);
+      if (entry === undefined) return model;
+      const tabs = tabsOf(entry);
+      const tab =
+        action.type === 'tabAt'
+          ? tabs[action.index]
+          : tabs[(tabs.indexOf(entry.tab) + action.delta + tabs.length) % tabs.length];
+      return tab === undefined ? model : reduce(model, { type: 'tab', key: entry.key, tab });
+    }
+
+    case 'usage':
+      return update(model, action.id, (s) => ({ ...s, usage: action.usage }));
+
+    case 'limits':
+      return { ...model, limits: freshestLimits(model.limits, action.limits) };
+
+    case 'shellRequested': {
+      const entry = model.sessions.find((s) => s.key === action.key);
+      if (entry === undefined || !canOpenShell(entry)) return model;
+      const shellKey = `${entry.key}-shell${String(entry.nextShell)}`;
+      const shell: ShellTab = { key: shellKey, number: entry.nextShell };
+      return {
+        ...model,
+        sessions: model.sessions.map((s) =>
+          s === entry
+            ? { ...s, shells: [...s.shells, shell], tab: shellKey, nextShell: s.nextShell + 1 }
+            : s,
+        ),
+      };
+    }
+
+    case 'shellOpened':
+    case 'shellFailed': {
+      const owner = ownerOfShell(model, action.shellKey);
+      if (owner === undefined) return model;
+      const changed =
+        action.type === 'shellFailed'
+          ? withoutShell(owner, action.shellKey)
+          : {
+              ...owner,
+              shells: owner.shells.map((sh) =>
+                sh.key === action.shellKey ? { ...sh, id: action.id } : sh,
+              ),
+            };
+      return see({
+        ...model,
+        sessions: model.sessions.map((s) => (s === owner ? changed : s)),
+      });
+    }
+
+    case 'shellExited': {
+      const owner = model.sessions.find((s) => s.shells.some((sh) => sh.id === action.id));
+      const shell = owner?.shells.find((sh) => sh.id === action.id);
+      if (owner === undefined || shell === undefined) return model;
+      return see({
+        ...model,
+        sessions: model.sessions.map((s) => (s === owner ? withoutShell(owner, shell.key) : s)),
+      });
+    }
+
+    case 'shellProgram':
+      return {
+        ...model,
+        sessions: model.sessions.map((s) =>
+          s.shells.some((sh) => sh.id === action.id)
+            ? {
+                ...s,
+                shells: s.shells.map((sh) =>
+                  sh.id === action.id ? withProgram(sh, action.program) : sh,
+                ),
+              }
+            : s,
+        ),
+      };
 
     case 'reopenDismissed':
       return {

@@ -42,9 +42,9 @@ CI runs when a pull request is opened ready for review or marked ready (not for 
 run it, so a maintainer re-runs it after you push changes to a ready pull request. The end-to-end test runs on macOS
 only. Run `pnpm ci:local` before marking a pull request ready.
 
-The code: `src/main/` is Electron's main process (windows, sessions and their PTYs, the hook socket, saved data),
-`src/preload/` the bridge that exposes `window.canopy`, `src/renderer/` the React UI, and `src/shared/` the types both
-sides use. Agent-specific code lives in `src/main/agents/<agent>/` behind the `AgentAdapter` interface
+The code: `src/main/` is Electron's main process (windows, sessions and their PTYs, extra shells, the hook socket,
+saved data), `src/preload/` the bridge that exposes `window.canopy`, `src/renderer/` the React UI, and `src/shared/`
+the types both sides use. Agent-specific code lives in `src/main/agents/<agent>/` behind the `AgentAdapter` interface
 ([ADR 0004](docs/adr/0004-agent-adapter-boundary.md)); a lint rule keeps the rest of Canopy out of those folders.
 Canopy's own data follows [ADR 0008](docs/adr/0008-app-data-on-disk.md); worktrees are created as
 [ADR 0009](docs/adr/0009-creating-worktrees.md) describes, and sessions are saved and reopened as

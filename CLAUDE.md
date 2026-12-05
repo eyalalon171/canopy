@@ -60,7 +60,8 @@ strangers will read. No personal data, no paths from the maintainer's machine, n
 - **Never modify the user's Claude Code settings** (`~/.claude/settings.json`). Canopy passes its hooks per session
   (ADR 0003).
 - **Read Claude Code's own files read-only, and only what an ADR names** — today the `status` and `sessionId` of
-  `~/.claude/sessions/<pid>.json` (ADR 0003). Never the `.key` files beside them.
+  `~/.claude/sessions/<pid>.json` (ADR 0003), and the `statusLine` key of the user's and the folder's settings files
+  (ADR 0011). Never the `.key` files beside them.
 - **Nothing leaves the user's machine.** No telemetry, no network calls except those the user asks for (e.g. git push).
 - **Never destroy user work.** No `git worktree remove --force`, `rm -rf`, `reset --hard` or branch deletion without
   the user's explicit yes in the UI; worktree removal follows ADR 0005.
@@ -113,7 +114,9 @@ strangers will read. No personal data, no paths from the maintainer's machine, n
   forwarder that hung on every event; a mock would have passed. Keep tests that run the actual command.
 - **A new signal gets a one-session trial before it drives a light** (maintainer, 2026-12-04, sprint 1.2 retro).
   Both lights the maintainer found wrong in 1.2 (a background shell; Esc on a question) were cases E1 never tried; a
-  one-prompt trial settled each in minutes.
+  one-prompt trial settled each in minutes. **The trial also runs the in-session commands that change a session** —
+  `/resume`, `/clear`, `/compact` (maintainer, 2026-12-05, sprint 2.1 retro): E1 never tried them, and a light that
+  froze after `/resume` went unseen from 1.2 to 2.1.
 - **The e2e fake `claude` replays sequences measured from the real one** (same retro), cited in its comments — never
   invented ones.
 - Dates are absolute (`YYYY-MM-DD`).

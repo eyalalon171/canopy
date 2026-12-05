@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import type { SessionExit, SessionState } from '../shared/api';
+import type { PlanLimits, SessionExit, SessionState, SessionUsage } from '../shared/api';
 import type { AgentAdapter, SessionWatcher } from './agents';
 import { PtySession } from './pty-session';
 
@@ -13,6 +13,9 @@ export interface SessionSink {
   data(sessionId: string, data: string): void;
   state(sessionId: string, state: SessionState): void;
   prompt(sessionId: string, text: string): void;
+  usage(sessionId: string, usage: SessionUsage, limits: PlanLimits | undefined): void;
+  /** The session now holds another conversation: the one to resume (sprint 2.1, P13). */
+  conversation(sessionId: string, conversationId: string): void;
   exit(exit: SessionExit): void;
 }
 
@@ -31,8 +34,10 @@ export interface StartOptions {
   readonly cwd: string;
   readonly cols: number;
   readonly rows: number;
-  /** Reopen this saved conversation, keeping its id, instead of starting a new one (sprint 1.5). */
+  /** Reopen this saved session, keeping Canopy's id for it, instead of starting a new one (sprint 1.5). */
   readonly resumeId?: string;
+  /** The conversation it resumes, when it isn't `resumeId`: the session switched to another (sprint 2.1, P13). */
+  readonly conversationId?: string;
 }
 
 export class Sessions {
@@ -60,7 +65,9 @@ export class Sessions {
     const launch = this.adapter.launch(
       sessionId,
       this.baseEnv,
-      options.resumeId === undefined ? {} : { resume: true },
+      options.resumeId === undefined
+        ? { cwd: options.cwd }
+        : { resume: options.conversationId ?? options.resumeId, cwd: options.cwd },
     );
     let pty: PtySession;
     try {
@@ -87,15 +94,26 @@ export class Sessions {
       cwd: options.cwd,
       pty,
       state: 'idle',
-      watcher: this.adapter.watch(sessionId, pty.pid, {
-        state: (state) => {
-          session.state = state;
-          this.sink.state(sessionId, state);
+      watcher: this.adapter.watch(
+        sessionId,
+        pty.pid,
+        {
+          state: (state) => {
+            session.state = state;
+            this.sink.state(sessionId, state);
+          },
+          prompt: (text) => {
+            this.sink.prompt(sessionId, text);
+          },
+          usage: (usage, limits) => {
+            this.sink.usage(sessionId, usage, limits);
+          },
+          conversation: (conversationId) => {
+            this.sink.conversation(sessionId, conversationId);
+          },
         },
-        prompt: (text) => {
-          this.sink.prompt(sessionId, text);
-        },
-      }),
+        options.resumeId === undefined ? undefined : (options.conversationId ?? options.resumeId),
+      ),
     };
     this.#running.set(sessionId, session);
     void pty.exited.then(({ exitCode, signal }) => {

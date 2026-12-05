@@ -1,3 +1,5 @@
+import type { PlanLimits, SessionUsage } from '../../shared/api';
+
 /**
  * The boundary between Canopy and a coding agent (ADR 0004). Everything agent-specific — the command, its
  * arguments and environment, injected config, and how its signals become a session's state — sits behind this
@@ -26,9 +28,15 @@ export interface LaunchSpec {
   readonly env: Readonly<Record<string, string>>;
 }
 
-/** How a session is launched: a new conversation, or the saved one with this id (sprint 1.5). */
+/** How a session is launched: a new conversation, or a saved one (sprint 1.5). */
 export interface LaunchOptions {
-  readonly resume?: boolean;
+  /**
+   * The conversation to reopen. Canopy's id for the session stays the one `launch` gets: the conversation may differ
+   * once the session has switched to another (sprint 2.1, P13).
+   */
+  readonly resume?: string;
+  /** The folder it runs in: the adapter may read its settings there (sprint 2.1, ADR 0011). */
+  readonly cwd?: string;
 }
 
 /** What a session's watcher reports. */
@@ -37,6 +45,16 @@ export interface SessionEvents {
   state(state: AgentState): void;
   /** The user submitted a prompt (not one the agent submitted itself); Canopy labels a session with its first one. */
   prompt(text: string): void;
+  /**
+   * The session's usage, and the plan's limits when the agent reports them (sprint 2.1, ADR 0011). An adapter that
+   * can't tell never calls it.
+   */
+  usage(usage: SessionUsage, limits: PlanLimits | undefined): void;
+  /**
+   * The session now holds another conversation, which is what reopening it should resume (sprint 2.1, P13): the user
+   * switched with a command such as Claude Code's `/resume` or `/clear`. Canopy's id for the session doesn't change.
+   */
+  conversation(conversationId: string): void;
 }
 
 /** Follows one running session's signals. */
@@ -59,8 +77,8 @@ export interface AgentAdapter {
   /** Writes per-run config (e.g. a hook settings file). Called once at startup. */
   prepare(context: AgentContext): Promise<void>;
   /**
-   * The arguments and environment for a session with Canopy's id `sessionId`: a new one, or with `resume` the
-   * conversation that id already has, which keeps the id (sprint 1.5, P1).
+   * The arguments and environment for a session with Canopy's id `sessionId`: a new conversation, or with `resume` a
+   * saved one (sprint 1.5, P1). Every report the session sends carries `sessionId` (sprint 2.1, P13).
    */
   launch(
     sessionId: string,
@@ -68,12 +86,20 @@ export interface AgentAdapter {
     options?: LaunchOptions,
   ): LaunchSpec;
   /**
-   * Whether a process outside Canopy is running the conversation `sessionId` now: reopening it then would put two
-   * processes on one conversation. Undefined when the adapter can't tell.
+   * Whether a process outside Canopy is running the conversation `conversationId` now: reopening it then would put
+   * two processes on one conversation. Undefined when the adapter can't tell.
    */
-  openElsewhere(sessionId: string): Promise<boolean | undefined>;
-  /** The session a hook payload belongs to, or undefined if it isn't this adapter's. */
+  openElsewhere(conversationId: string): Promise<boolean | undefined>;
+  /** Canopy's id for the session a payload from the socket belongs to, or undefined if it isn't this adapter's. */
   sessionOf(payload: Readonly<Record<string, unknown>>): string | undefined;
-  /** Starts following a session whose process is `pid`. The state starts as `idle`. */
-  watch(sessionId: string, pid: number, events: SessionEvents): SessionWatcher;
+  /**
+   * Starts following a session whose process is `pid`, holding conversation `conversationId` (by default Canopy's
+   * id, as for a new session). The state starts as `idle`.
+   */
+  watch(
+    sessionId: string,
+    pid: number,
+    events: SessionEvents,
+    conversationId?: string,
+  ): SessionWatcher;
 }

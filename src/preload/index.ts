@@ -56,6 +56,25 @@ const api: CanopyApi = {
   onPrompt: (listener) => subscribe(CHANNELS.prompt, listener),
   onBranch: (listener) => subscribe(CHANNELS.branch, listener),
   onExit: (listener) => subscribe(CHANNELS.exit, listener),
+  openShell: (request) =>
+    ipcRenderer.invoke(CHANNELS.openShell, request) as ReturnType<CanopyApi['openShell']>,
+  writeShell: (shellId, data) => {
+    ipcRenderer.send(CHANNELS.writeShell, shellId, data);
+  },
+  resizeShell: (shellId, cols, rows) => {
+    ipcRenderer.send(CHANNELS.resizeShell, shellId, cols, rows);
+  },
+  closeShell: (shellId, label) =>
+    ipcRenderer.invoke(CHANNELS.closeShell, shellId, label) as ReturnType<CanopyApi['closeShell']>,
+  onShellData: (listener) => subscribe(CHANNELS.shellData, listener),
+  onShellExit: (listener) => subscribe(CHANNELS.shellExit, listener),
+  onShellProgram: (listener) => subscribe(CHANNELS.shellProgram, listener),
+  onMenu: (listener) => subscribe(CHANNELS.menu, listener),
+  onUsage: (listener) => subscribe(CHANNELS.usage, listener),
+  onLimits: (listener) => subscribe(CHANNELS.limits, listener),
+  hasVsCode: () => ipcRenderer.invoke(CHANNELS.hasVsCode) as ReturnType<CanopyApi['hasVsCode']>,
+  openInVsCode: (sessionId) =>
+    ipcRenderer.invoke(CHANNELS.openInVsCode, sessionId) as ReturnType<CanopyApi['openInVsCode']>,
 };
 
 contextBridge.exposeInMainWorld('canopy', api);
