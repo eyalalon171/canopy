@@ -19,6 +19,7 @@ import {
   type CreateWorktreeResult,
   type PickRepoResult,
   type RepoList,
+  type SavedSessionList,
   type StartSessionRequest,
   type StartSessionResult,
   type WorktreeOptions,
@@ -257,6 +258,23 @@ function registerIpc(): void {
   ipcMain.handle(CHANNELS.stopSession, async (event, sessionId: unknown) => {
     if (!fromOurWindow(event) || typeof sessionId !== 'string') return false;
     return confirmStop(sessionId);
+  });
+  ipcMain.handle(CHANNELS.listSessions, (event): SavedSessionList => {
+    if (!fromOurWindow(event) || saved === undefined) return { sessions: [] };
+    // Without the running ones: a reloaded window has lost those rows, and they can't be reopened while they run.
+    const sessions = saved.list().filter((s) => !running.has(s.id));
+    return saved.warning === undefined ? { sessions } : { sessions, warning: saved.warning };
+  });
+  ipcMain.handle(CHANNELS.forgetSession, async (event, sessionId: unknown) => {
+    if (!fromOurWindow(event) || typeof sessionId !== 'string' || running.has(sessionId)) {
+      return false;
+    }
+    await saved?.forget(sessionId);
+    return true;
+  });
+  ipcMain.handle(CHANNELS.dismissReopen, async (event) => {
+    if (!fromOurWindow(event)) return;
+    await saved?.dismiss(running.keys());
   });
   ipcMain.on(CHANNELS.write, (event, sessionId: unknown, data: unknown) => {
     if (!fromOurWindow(event) || typeof sessionId !== 'string' || typeof data !== 'string') return;

@@ -170,6 +170,11 @@ body,
   border: 2px dashed #555;
 }
 
+.light-closed {
+  border: 2px solid #666;
+  background: radial-gradient(circle, #888 0 1.5px, transparent 2px);
+}
+
 @keyframes pulse {
   50% {
     opacity: 0.35;
@@ -244,6 +249,21 @@ body,
   visibility: hidden;
 }
 
+/* A closed session's pane (sprint 1.5): no terminal until it's reopened. */
+.closed-status {
+  color: #888;
+}
+
+.closed-note {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  color: #888;
+}
+
 /* xterm.css paints its viewport black; match the theme so no strip shows around the text. */
 .session-terminal .xterm-viewport,
 .session-terminal .xterm-scrollable-element {
@@ -257,6 +277,23 @@ body,
 
 .notice {
   color: #9cdcfe;
+}
+
+/* Sessions left open by the last quit or crash (sprint 1.5, P3). */
+.reopen-bar {
+  margin: 8px 0;
+  padding: 8px;
+  border: 1px solid #3c3c3c;
+  border-radius: 4px;
+  background: #252526;
+}
+
+.reopen-bar p {
+  margin: 0 0 6px;
+}
+
+.reopen-bar button + button {
+  margin-left: 6px;
 }
 
 /* The repo's "Second session" choice (sprint 1.4, P4): shown on hover or focus, and always when not the default. */

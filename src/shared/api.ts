@@ -113,6 +113,13 @@ export interface SavedSession {
   readonly open: boolean;
 }
 
+/** The sessions remembered from earlier runs that aren't running now (sprint 1.5). */
+export interface SavedSessionList {
+  readonly sessions: readonly SavedSession[];
+  /** Why the list may be empty or won't be saved, for the user. */
+  readonly warning?: string;
+}
+
 export interface SessionExit {
   readonly sessionId: string;
   readonly exitCode: number;
@@ -167,6 +174,12 @@ export interface CanopyApi {
   resize(sessionId: string, cols: number, rows: number): void;
   /** Asks the user to confirm, then ends the session. Resolves true if it was ended. */
   stopSession(sessionId: string): Promise<boolean>;
+  /** Sessions remembered from earlier runs (sprint 1.5), oldest first, without those running now. */
+  listSessions(): Promise<SavedSessionList>;
+  /** Forgets a remembered session (its row was removed). Refused while it runs. */
+  forgetSession(sessionId: string): Promise<boolean>;
+  /** The offer to reopen sessions left open by the last quit or crash was dismissed: they count as ended now. */
+  dismissReopen(): Promise<void>;
   onData(listener: (sessionId: string, data: string) => void): Unsubscribe;
   onState(listener: (notice: SessionStateNotice) => void): Unsubscribe;
   onPrompt(listener: (notice: SessionPromptNotice) => void): Unsubscribe;
@@ -187,6 +200,9 @@ export const CHANNELS = {
   write: 'session:write',
   resize: 'session:resize',
   stopSession: 'session:stop',
+  listSessions: 'session:list-saved',
+  forgetSession: 'session:forget',
+  dismissReopen: 'session:dismiss-reopen',
   data: 'session:data',
   state: 'session:state',
   prompt: 'session:prompt',

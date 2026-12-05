@@ -54,7 +54,7 @@ issues: []
   - **Quitting** with sessions running saves them as *running* before it ends them, so the end that quitting causes
     doesn't mark them *ended*.
   - **Ended sessions are kept too**, exited or stopped. Their rows stay until the user removes them.
-- [ ] **P3 Rows come back.**
+- [x] **P3 Rows come back.**
   - **On launch**, every saved session is a row under its repo, in its saved order. It shows its label, branch,
     folder and age as in 1.4, and a *closed* light, which is new: a grey ring, distinct from *exited*'s.
   - **Running at close:** if any saved session was *running* when Canopy closed, a bar at the top says "N sessions
@@ -169,6 +169,21 @@ issues: []
     keeps its age right after a crash.
   - **Tests:** 12 unit tests, and the end-to-end test now reads `sessions.json` after quitting. The stopped session
     is saved as ended and the working one as open.
+- 2026-12-05 — **P3 done.**
+  - **Main:** `listSessions` gives the window the saved sessions that aren't running. `forgetSession` (refused while
+    running) and `dismissReopen` back the row's Remove and the bar's Dismiss.
+  - **The window:** saved sessions load as *closed* rows (a ring around a dot), numbered per repo after the rows
+    already there. They keep their saved age, take no folder, and mount no terminal. `isRunning` replaces the
+    `exit === undefined` checks, so closed rows never count as running.
+  - **What Remove does:** removing any ended or closed row now forgets its saved session. Before, it only left the
+    window.
+  - **Looked at in the built app:** screenshots of three saved rows, the bar, a closed row selected, and after
+    Dismiss. Three fixes came from them:
+    - the empty pane said "Add a repository" while rows were listed;
+    - "not running" showed in the red of an exit error;
+    - a dismissed row said it "ended in an earlier run" when it hadn't. It now says "This session isn't running."
+  - **Tests:** 5 model tests and a store test. The end-to-end test now relaunches twice: the closed row and the bar,
+    Dismiss surviving a restart, and Remove emptying `sessions.json`.
 
 ## Close
 

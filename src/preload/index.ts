@@ -43,6 +43,12 @@ const api: CanopyApi = {
   },
   stopSession: (sessionId) =>
     ipcRenderer.invoke(CHANNELS.stopSession, sessionId) as ReturnType<CanopyApi['stopSession']>,
+  listSessions: () =>
+    ipcRenderer.invoke(CHANNELS.listSessions) as ReturnType<CanopyApi['listSessions']>,
+  forgetSession: (sessionId) =>
+    ipcRenderer.invoke(CHANNELS.forgetSession, sessionId) as ReturnType<CanopyApi['forgetSession']>,
+  dismissReopen: () =>
+    ipcRenderer.invoke(CHANNELS.dismissReopen) as ReturnType<CanopyApi['dismissReopen']>,
   onData: (listener) => subscribe(CHANNELS.data, listener),
   onState: (listener) => subscribe(CHANNELS.state, listener),
   onPrompt: (listener) => subscribe(CHANNELS.prompt, listener),

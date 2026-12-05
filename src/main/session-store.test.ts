@@ -164,6 +164,24 @@ describe('SessionStore', () => {
     });
   });
 
+  it('counts sessions left open as ended once the offer to reopen is dismissed, but not running ones', async () => {
+    const first = new SessionStore(file);
+    await first.load();
+    await first.started(start(A));
+    await first.prompted(A, 'one', 1100);
+    await first.closing([A], 2000);
+
+    const store = new SessionStore(file);
+    await store.load();
+    await store.started(start(B, { startedAt: 3000 }));
+    await store.prompted(B, 'two', 3100);
+    await store.dismiss([B]);
+    expect(store.list().map((s) => [s.id, s.open, s.since])).toEqual([
+      [A, false, 2000],
+      [B, true, 3100],
+    ]);
+  });
+
   it('forgets a session, or every session of a repo', async () => {
     const store = new SessionStore(file);
     await store.load();

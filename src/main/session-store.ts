@@ -9,7 +9,7 @@
  * - when Canopy quits, its open sessions stay `open`: the ends that quitting causes don't count. A crash leaves them
  *   `open` too, as of their last turn's end.
  */
-import type { SavedSession } from '../shared/api';
+import type { SavedSession, SavedSessionList } from '../shared/api';
 import { labelFromPrompt } from '../shared/label';
 import { VersionedFile } from './json-file';
 
@@ -46,12 +46,6 @@ function isSessionFile(value: unknown): value is SessionFile {
     Array.isArray(v['sessions']) &&
     v['sessions'].every(isSavedSession)
   );
-}
-
-export interface SavedSessionList {
-  readonly sessions: readonly SavedSession[];
-  /** Why the list may be empty or won't be saved, for the user. */
-  readonly warning?: string;
 }
 
 /** What main knows about a session when it starts. */
@@ -197,6 +191,19 @@ export class SessionStore {
     if (!this.#sessions.some((s) => ids.has(s.id))) return;
     this.#sessions = this.#sessions.map((s) =>
       ids.has(s.id) ? { ...s, open: true, since: at } : s,
+    );
+    await this.save();
+  }
+
+  /**
+   * The user dismissed the offer to reopen: sessions left open by the last quit or crash count as ended. `running`
+   * is the ids of the sessions running now, which stay open.
+   */
+  async dismiss(running: Iterable<string>): Promise<void> {
+    const ids = new Set(running);
+    if (!this.#sessions.some((s) => s.open && !ids.has(s.id))) return;
+    this.#sessions = this.#sessions.map((s) =>
+      s.open && !ids.has(s.id) ? { ...s, open: false } : s,
     );
     await this.save();
   }

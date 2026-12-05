@@ -106,7 +106,7 @@ async function type(page: Page, key: string, line: string): Promise<void> {
   await page.keyboard.press('Enter');
 }
 
-test('sessions, lights, switching, stop and quit, and repos kept across a restart', async () => {
+test('sessions, lights, switching, stop and quit, and repos and sessions kept across a restart', async () => {
   const first = await launch();
   const { app, page } = first;
 
@@ -210,8 +210,8 @@ test('sessions, lights, switching, stop and quit, and repos kept across a restar
   });
   await closed;
 
-  // Both sessions had a prompt, so both are remembered (sprint 1.5): the stopped one as ended, the one quitting
-  // ended as still open, each with its folder and label.
+  // Sessions with a prompt are remembered (sprint 1.5): the stopped one was removed from the list, so it's
+  // forgotten; the one quitting ended is kept as still open, with its folder and label.
   const sessionsFile = JSON.parse(
     readFileSync(join(work, 'data', 'sessions.json'), 'utf8'),
   ) as unknown;
@@ -226,7 +226,7 @@ test('sessions, lights, switching, stop and quit, and repos kept across a restar
     since: expect.any(Number) as unknown,
     open,
   });
-  expect(sessionsFile).toEqual({ version: 1, sessions: [savedSession(false), savedSession(true)] });
+  expect(sessionsFile).toEqual({ version: 1, sessions: [savedSession(true)] });
 
   // The repo is still listed after a restart.
   const saved = JSON.parse(readFileSync(join(work, 'data', 'repos.json'), 'utf8')) as unknown;
@@ -242,8 +242,35 @@ test('sessions, lights, switching, stop and quit, and repos kept across a restar
   });
   const second = await launch();
   await expect(second.page.locator('.repo-name')).toHaveText(['demo-repo']);
-  await expect(second.page.locator('.session')).toHaveCount(0);
+
+  // The session left open comes back closed, with its label, and the bar offers it (sprint 1.5, P3).
+  const back = second.page.locator('.session');
+  await expect(back).toHaveCount(1);
+  await expect(back).toHaveAttribute('data-light', 'closed');
+  await expect(back.locator('.session-label')).toHaveText('work on the fake task');
+  const bar = second.page.getByRole('region', { name: 'Sessions to reopen' });
+  await expect(bar).toContainText('1 session was open when Canopy closed.');
+  await back.locator('.session-select').click();
+  await expect(second.page.locator('.closed-note')).toHaveText(
+    'This session was open when Canopy closed.',
+  );
+  await expect(second.page.locator('.session-terminal')).toHaveCount(0);
+
+  // Dismiss keeps the row, and the bar stays gone after another restart; Remove forgets the session.
+  await bar.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(bar).toBeHidden();
   await second.app.close();
+  const third = await launch();
+  await expect(third.page.locator('.session')).toHaveAttribute('data-light', 'closed');
+  await expect(third.page.getByRole('region', { name: 'Sessions to reopen' })).toBeHidden();
+  await third.page.locator('.session .session-select').click();
+  await expect(third.page.locator('.closed-note')).toHaveText("This session isn't running.");
+  await third.page.locator('.session').getByRole('button', { name: 'Remove' }).click();
+  await expect(third.page.locator('.session')).toHaveCount(0);
+  await expect
+    .poll(() => JSON.parse(readFileSync(join(work, 'data', 'sessions.json'), 'utf8')) as unknown)
+    .toEqual({ version: 1, sessions: [] });
+  await third.app.close();
 });
 
 /** git for the test's own setup, with a fixed identity and none of the user's config. */

@@ -4,7 +4,9 @@ import type { Repo, WorktreeChoice, WorktreeOptions } from '../../shared/api';
 import { Light, LIGHT_NAMES } from './Light';
 import {
   initialModel,
+  isRunning,
   lightOf,
+  openAtClose,
   reduce,
   runningIn,
   sessionDetail,
@@ -80,6 +82,10 @@ export function App() {
       dispatch({ type: 'reposLoaded', repos });
       if (warning !== undefined) setMessage(warning);
     });
+    void window.canopy.listSessions().then(({ sessions, warning }) => {
+      dispatch({ type: 'savedLoaded', sessions });
+      if (warning !== undefined) setMessage(warning);
+    });
     window.addEventListener('focus', onFocus);
     window.addEventListener('blur', onBlur);
     dispatch({ type: 'focus', focused: document.hasFocus() });
@@ -127,7 +133,7 @@ export function App() {
       return;
     }
     const repoBusy = runningIn(model, repo.path).length > 0;
-    const anyRunning = model.sessions.some((s) => s.repoPath === repo.path && s.exit === undefined);
+    const anyRunning = model.sessions.some((s) => s.repoPath === repo.path && isRunning(s));
     const options = await window.canopy.worktreeOptions(repo.path);
     if (options === undefined) {
       setMessage(`${repo.name} isn't available: its folder may be gone.`);
@@ -170,8 +176,20 @@ export function App() {
     }
   };
 
+  /** Removes an ended or closed row, and forgets its saved session. */
+  const removeSession = (entry: SessionEntry) => {
+    dispatch({ type: 'remove', key: entry.key });
+    if (entry.id !== undefined) void window.canopy.forgetSession(entry.id);
+  };
+
+  const dismissReopen = () => {
+    dispatch({ type: 'reopenDismissed' });
+    void window.canopy.dismissReopen();
+  };
+
   const selected = model.sessions.find((s) => s.key === model.selected);
   const selectedRepo = model.repos.find((r) => r.path === selected?.repoPath);
+  const reopenable = openAtClose(model);
 
   return (
     <div className="app">
@@ -182,11 +200,21 @@ export function App() {
         </button>
         {message !== undefined && <p className="message">{message}</p>}
         {notice !== undefined && <p className="notice">{notice}</p>}
+        {reopenable.length > 0 && (
+          <div className="reopen-bar" role="region" aria-label="Sessions to reopen">
+            <p>
+              {reopenable.length === 1
+                ? '1 session was open when Canopy closed.'
+                : `${String(reopenable.length)} sessions were open when Canopy closed.`}
+            </p>
+            <button type="button" onClick={dismissReopen}>
+              Dismiss
+            </button>
+          </div>
+        )}
         <ul className="repos">
           {model.repos.map((repo) => {
-            const busy = model.sessions.some(
-              (s) => s.repoPath === repo.path && s.exit === undefined,
-            );
+            const busy = model.sessions.some((s) => s.repoPath === repo.path && isRunning(s));
             return (
               <li key={repo.path} className="repo" data-repo={repo.path}>
                 <div
@@ -266,7 +294,7 @@ export function App() {
                               <span className="session-detail">{sessionDetail(entry, now)}</span>
                             </span>
                           </button>
-                          {entry.exit === undefined ? (
+                          {isRunning(entry) ? (
                             <button
                               type="button"
                               className="session-action"
@@ -280,9 +308,9 @@ export function App() {
                             <button
                               type="button"
                               className="session-action"
-                              title="Remove from the list"
+                              title="Remove from the list (its conversation stays with Claude Code)"
                               onClick={() => {
-                                dispatch({ type: 'remove', key: entry.key });
+                                removeSession(entry);
                               }}
                             >
                               Remove
@@ -299,7 +327,11 @@ export function App() {
       </aside>
       <main className="pane">
         {selected === undefined ? (
-          <p className="empty">Add a repository, then start a Claude session in it.</p>
+          <p className="empty">
+            {model.sessions.length > 0
+              ? 'Select a session, or start a new one.'
+              : 'Add a repository, then start a Claude session in it.'}
+          </p>
         ) : (
           <header className="pane-header">
             <Light light={lightOf(selected)} />
@@ -310,10 +342,14 @@ export function App() {
               </span>
             )}
             <span className="pane-label">{sessionLabel(selected)}</span>
-            {exitText(selected) !== undefined && (
-              <span className="exited">{exitText(selected)}</span>
+            {selected.closed ? (
+              <span className="closed-status">not running</span>
+            ) : (
+              exitText(selected) !== undefined && (
+                <span className="exited">{exitText(selected)}</span>
+              )
             )}
-            {selected.sharesFolder && selected.exit === undefined && (
+            {selected.sharesFolder && isRunning(selected) && (
               <span className="note">
                 Another session is running in this folder; both edit the same files.
               </span>
@@ -321,31 +357,38 @@ export function App() {
           </header>
         )}
         <div className="terminals">
-          {model.sessions.map((entry) => (
-            <TerminalPane
-              key={entry.key}
-              sessionKey={entry.key}
-              repoPath={entry.repoPath}
-              folder={entry.folder}
-              active={entry.key === model.selected}
-              onStarted={(id, branch) => {
-                dispatch({ type: 'sessionStarted', key: entry.key, id, branch });
-              }}
-              onFailed={(reason) => {
-                setMessage(reason);
-                dispatch({ type: 'sessionFailed', key: entry.key });
-              }}
-            />
-          ))}
+          {selected?.closed === true && (
+            <p className="closed-note">
+              {selected.openAtClose
+                ? 'This session was open when Canopy closed.'
+                : "This session isn't running."}
+            </p>
+          )}
+          {model.sessions
+            .filter((entry) => !entry.closed)
+            .map((entry) => (
+              <TerminalPane
+                key={entry.key}
+                sessionKey={entry.key}
+                repoPath={entry.repoPath}
+                folder={entry.folder}
+                active={entry.key === model.selected}
+                onStarted={(id, branch) => {
+                  dispatch({ type: 'sessionStarted', key: entry.key, id, branch });
+                }}
+                onFailed={(reason) => {
+                  setMessage(reason);
+                  dispatch({ type: 'sessionFailed', key: entry.key });
+                }}
+              />
+            ))}
         </div>
       </main>
       {dialog !== undefined && (
         <NewSessionDialog
           repo={dialog.repo}
           options={dialog.options}
-          busyFolders={
-            new Set(model.sessions.filter((s) => s.exit === undefined).map((s) => s.folder))
-          }
+          busyFolders={new Set(model.sessions.filter(isRunning).map((s) => s.folder))}
           now={now}
           onStart={(folder) => {
             startIn(dialog.repo, folder);
