@@ -43,7 +43,7 @@ issues: []
   `claude --help` says `--resume` keeps the original id unless `--fork-session` is passed. The trial confirms that
   hooks and the registry keep that id, so the session's row and light carry on. The findings go in the Log and in
   the fake `claude`'s comments. If the id changes, stop and re-plan P3. *Done 2026-12-05: the id survives (Log).*
-- [ ] **P2 What's saved.** A new `sessions.json` (ADR 0008 rules: `version`, atomic write, 0600, a corrupt file set
+- [x] **P2 What's saved.** A new `sessions.json` (ADR 0008 rules: `version`, atomic write, 0600, a corrupt file set
   aside, a newer version left alone).
   - **Each session gets an entry** once its first prompt arrives. A session with no prompt is never saved: it has
     nothing to resume.
@@ -159,6 +159,16 @@ issues: []
     conversation found" message and exit code 1 say it, and nothing under `~/.claude/projects/` is read.
   - **Open in another process:** Reopen refuses when the registry has a live process with that `sessionId` (P4).
   - **A gone folder stays Remove only**, even though resuming from another folder works (P5).
+- 2026-12-05 — **P2 done.**
+  - **The store:** `src/main/session-store.ts` writes `sessions.json` (version 1). The ADR 0008 file rules (atomic
+    write, set aside, newer left alone) moved out of `repo-store.ts` into `json-file.ts`, so both stores share them.
+    `labelFromPrompt` moved to `src/shared/label.ts`, so main saves the label the window shows.
+  - **Main reports each event:** start, prompt, turn end, exit, repo removed, quit. The store decides what's saved.
+    It's loaded before the window opens, so no save can overwrite what's on disk.
+  - **One change from the plan:** a session is written at every turn's end, not only when its branch changes. That
+    keeps its age right after a crash.
+  - **Tests:** 12 unit tests, and the end-to-end test now reads `sessions.json` after quitting. The stopped session
+    is saved as ended and the working one as open.
 
 ## Close
 

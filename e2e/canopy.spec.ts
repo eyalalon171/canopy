@@ -210,7 +210,25 @@ test('sessions, lights, switching, stop and quit, and repos kept across a restar
   });
   await closed;
 
-  // The repo is still listed after a restart; nothing else was saved.
+  // Both sessions had a prompt, so both are remembered (sprint 1.5): the stopped one as ended, the one quitting
+  // ended as still open, each with its folder and label.
+  const sessionsFile = JSON.parse(
+    readFileSync(join(work, 'data', 'sessions.json'), 'utf8'),
+  ) as unknown;
+  const savedSession = (open: boolean) => ({
+    id: expect.any(String) as unknown,
+    agent: 'claude',
+    repoPath: realpathSync(repo),
+    folder: realpathSync(repo),
+    label: 'work on the fake task',
+    branch: expect.any(String) as unknown,
+    startedAt: expect.any(Number) as unknown,
+    since: expect.any(Number) as unknown,
+    open,
+  });
+  expect(sessionsFile).toEqual({ version: 1, sessions: [savedSession(false), savedSession(true)] });
+
+  // The repo is still listed after a restart.
   const saved = JSON.parse(readFileSync(join(work, 'data', 'repos.json'), 'utf8')) as unknown;
   expect(saved).toEqual({
     version: 2,

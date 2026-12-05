@@ -6,11 +6,10 @@
  * Version 2 (sprint 1.4) adds each repo's `worktrees` choice. A version-1 file is read as `ask` for every repo and
  * written as version 2 on the next save.
  */
-import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
-import { basename, dirname, join } from 'node:path';
+import { stat } from 'node:fs/promises';
 
 import type { Repo, RepoList, WorktreeChoice } from '../shared/api';
+import { VersionedFile } from './json-file';
 
 const VERSION = 2;
 
@@ -75,49 +74,37 @@ async function isFolder(path: string): Promise<boolean> {
 
 export class RepoStore {
   #repos: SavedRepo[] = [];
-  /** False when the file on disk came from a newer Canopy: it is never overwritten. */
-  #writable = true;
-  /** Saves run one at a time, in order. */
-  #saving: Promise<void> = Promise.resolve();
+  readonly #file: VersionedFile<RepoFile>;
 
   constructor(
-    private readonly file: string,
+    file: string,
     private readonly repoOfWorktree: RepoOfWorktree = () => Promise.resolve(undefined),
-  ) {}
+  ) {
+    this.#file = new VersionedFile(file, VERSION, isRepoFile);
+  }
 
   async load(): Promise<RepoList> {
-    let text: string;
-    try {
-      text = await readFile(this.file, 'utf8');
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { repos: [] };
-      this.#writable = false;
-      return { repos: [], warning: `Couldn't read ${basename(this.file)}; repos won't be saved.` };
+    const loaded = await this.#file.read();
+    const name = this.#file.name;
+    switch (loaded.kind) {
+      case 'missing':
+        return { repos: [] };
+      case 'unreadable':
+        return { repos: [], warning: `Couldn't read ${name}; repos won't be saved.` };
+      case 'newer':
+        return {
+          repos: [],
+          warning: `${name} is from a newer version of Canopy; repos added now won't be saved.`,
+        };
+      case 'set-aside':
+        return {
+          repos: [],
+          warning: `${name} couldn't be read, so it was set aside as ${loaded.aside}.`,
+        };
+      case 'ok':
+        break;
     }
-    let data: unknown;
-    try {
-      data = JSON.parse(text);
-    } catch {
-      data = undefined;
-    }
-    // The version first: a newer Canopy may have changed the shape, and its file must not be set aside.
-    const version = (data as { version?: unknown } | null)?.version;
-    if (typeof version === 'number' && version > VERSION) {
-      this.#writable = false;
-      return {
-        repos: [],
-        warning: `${basename(this.file)} is from a newer version of Canopy; repos added now won't be saved.`,
-      };
-    }
-    if (!isRepoFile(data)) {
-      const aside = `${this.file}.corrupt-${new Date().toISOString().replace(/[:.]/g, '-')}`;
-      await rename(this.file, aside);
-      return {
-        repos: [],
-        warning: `${basename(this.file)} couldn't be read, so it was set aside as ${basename(aside)}.`,
-      };
-    }
-    const saved = data.repos.map((r) => ({
+    const saved = loaded.data.repos.map((r) => ({
       path: r.path,
       name: r.name,
       worktrees: r.worktrees ?? 'ask',
@@ -193,18 +180,7 @@ export class RepoStore {
   }
 
   private save(): Promise<void> {
-    if (!this.#writable) return Promise.resolve();
     const data: RepoFile = { version: VERSION, repos: this.#repos.map((r) => ({ ...r })) };
-    const text = `${JSON.stringify(data, null, 2)}\n`;
-    const next = this.#saving.then(async () => {
-      // Write a temporary file and rename it over the old one, so a crash never leaves half a file.
-      await mkdir(dirname(this.file), { recursive: true, mode: 0o700 });
-      const temp = join(dirname(this.file), `.${basename(this.file)}.${randomUUID()}.tmp`);
-      await writeFile(temp, text, { mode: 0o600 });
-      await rename(temp, this.file);
-    });
-    // One failed save mustn't block the ones after it.
-    this.#saving = next.catch(() => undefined);
-    return next;
+    return this.#file.write(data);
   }
 }

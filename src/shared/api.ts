@@ -89,6 +89,30 @@ export type CreateWorktreeResult =
   | { readonly kind: 'created'; readonly worktree: WorktreeInfo }
   | { readonly kind: 'refused'; readonly reason: string };
 
+/**
+ * A session Canopy remembers across restarts (sprint 1.5): one that had a prompt, so `--resume` has a conversation to
+ * open. Kept in `sessions.json` (ADR 0008).
+ */
+export interface SavedSession {
+  /** The agent's session id, which is also Canopy's. */
+  readonly id: string;
+  /** The adapter that ran it, e.g. `claude`. */
+  readonly agent: string;
+  readonly repoPath: string;
+  /** Where it ran: the repo's own folder or one of its worktrees. */
+  readonly folder: string;
+  /** From its first prompt (`labelFromPrompt`). */
+  readonly label: string;
+  /** The branch last read in its folder; absent when detached or unknown. */
+  readonly branch?: string;
+  /** When it started, in ms since 1970: the list's order. */
+  readonly startedAt: number;
+  /** When its state last changed as far as the file knows: its last turn's end, its exit, or Canopy closing. */
+  readonly since: number;
+  /** It was running when last saved. After a restart: it was still open when Canopy quit or crashed. */
+  readonly open: boolean;
+}
+
 export interface SessionExit {
   readonly sessionId: string;
   readonly exitCode: number;

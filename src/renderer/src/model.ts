@@ -8,6 +8,7 @@
  * branch, the worktree and how long since its light last changed (`stamp`).
  */
 import type { Repo, SessionExit, SessionState } from '../../shared/api';
+import { labelFromPrompt } from '../../shared/label';
 
 export type Light =
   'starting' | 'working' | 'background' | 'needs_you' | 'finished' | 'idle' | 'exited';
@@ -78,17 +79,7 @@ export type Action =
   | { readonly type: 'remove'; readonly key: string }
   | { readonly type: 'focus'; readonly focused: boolean };
 
-const LABEL_MAX = 40;
-
-/** A session's label from its first prompt: one line, cut at a word near `LABEL_MAX` characters. */
-export function labelFromPrompt(text: string): string | undefined {
-  const line = text.replace(/\s+/g, ' ').trim();
-  if (line === '') return undefined;
-  if (line.length <= LABEL_MAX) return line;
-  const cut = line.slice(0, LABEL_MAX);
-  const space = cut.lastIndexOf(' ');
-  return `${(space > LABEL_MAX / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
-}
+export { labelFromPrompt };
 
 export function lightOf(entry: SessionEntry): Light {
   if (entry.exit !== undefined) return 'exited';

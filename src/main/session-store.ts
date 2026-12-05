@@ -1,0 +1,235 @@
+/**
+ * The sessions Canopy remembers across restarts (sprint 1.5), in `sessions.json` (ADR 0008 rules, via
+ * `VersionedFile`). Main reports what happens to its sessions; this decides what's saved and when:
+ *
+ * - a session is saved once its first prompt gives it a label: before that, `--resume` has no conversation to open
+ *   (the P1 trial: "No conversation found", exit 1);
+ * - it's written again at each turn's end (its branch and age) and when it ends;
+ * - an ended session is kept, marked not `open`, until the user removes it;
+ * - when Canopy quits, its open sessions stay `open`: the ends that quitting causes don't count. A crash leaves them
+ *   `open` too, as of their last turn's end.
+ */
+import type { SavedSession } from '../shared/api';
+import { labelFromPrompt } from '../shared/label';
+import { VersionedFile } from './json-file';
+
+const VERSION = 1;
+
+interface SessionFile {
+  readonly version: number;
+  readonly sessions: readonly SavedSession[];
+}
+
+function isSavedSession(value: unknown): value is SavedSession {
+  if (typeof value !== 'object' || value === null) return false;
+  const s = value as Record<string, unknown>;
+  return (
+    typeof s['id'] === 'string' &&
+    typeof s['agent'] === 'string' &&
+    typeof s['repoPath'] === 'string' &&
+    typeof s['folder'] === 'string' &&
+    typeof s['label'] === 'string' &&
+    (s['branch'] === undefined || typeof s['branch'] === 'string') &&
+    typeof s['startedAt'] === 'number' &&
+    typeof s['since'] === 'number' &&
+    typeof s['open'] === 'boolean'
+  );
+}
+
+function isSessionFile(value: unknown): value is SessionFile {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return (
+    typeof v['version'] === 'number' &&
+    Number.isInteger(v['version']) &&
+    v['version'] >= 1 &&
+    Array.isArray(v['sessions']) &&
+    v['sessions'].every(isSavedSession)
+  );
+}
+
+export interface SavedSessionList {
+  readonly sessions: readonly SavedSession[];
+  /** Why the list may be empty or won't be saved, for the user. */
+  readonly warning?: string;
+}
+
+/** What main knows about a session when it starts. */
+export interface StartedSession {
+  readonly id: string;
+  readonly agent: string;
+  readonly repoPath: string;
+  readonly folder: string;
+  readonly branch: string | undefined;
+  readonly startedAt: number;
+}
+
+/** `session` on `branch`; no `branch` field when it's undefined (detached or unknown). */
+function withBranch(session: SavedSession, branch: string | undefined): SavedSession {
+  const { id, agent, repoPath, folder, label, startedAt, since, open } = session;
+  const base = { id, agent, repoPath, folder, label, startedAt, since, open };
+  return branch === undefined ? base : { ...base, branch };
+}
+
+export class SessionStore {
+  readonly #file: VersionedFile<SessionFile>;
+  #sessions: SavedSession[] = [];
+  /** Running sessions that have had no prompt yet, so aren't saved. */
+  readonly #unsaved = new Map<string, StartedSession>();
+  /** Canopy is quitting: sessions ending now stay `open`. */
+  #closing = false;
+  #warning: string | undefined;
+
+  constructor(file: string) {
+    this.#file = new VersionedFile(file, VERSION, isSessionFile);
+  }
+
+  /** Reads the file. Call it once, before any session starts: saving before then would lose what's on disk. */
+  async load(): Promise<SavedSessionList> {
+    const list = await this.read();
+    this.#warning = list.warning;
+    return list;
+  }
+
+  /** Why the saved list is empty or won't be saved, from `load`, for the user. */
+  get warning(): string | undefined {
+    return this.#warning;
+  }
+
+  private async read(): Promise<SavedSessionList> {
+    const loaded = await this.#file.read();
+    const name = this.#file.name;
+    switch (loaded.kind) {
+      case 'missing':
+        return { sessions: [] };
+      case 'unreadable':
+        return { sessions: [], warning: `Couldn't read ${name}; sessions won't be remembered.` };
+      case 'newer':
+        return {
+          sessions: [],
+          warning: `${name} is from a newer version of Canopy; sessions won't be remembered.`,
+        };
+      case 'set-aside':
+        return {
+          sessions: [],
+          warning: `${name} couldn't be read, so it was set aside as ${loaded.aside}.`,
+        };
+      case 'ok':
+        this.#sessions = [...loaded.data.sessions].sort((a, b) => a.startedAt - b.startedAt);
+        return { sessions: this.list() };
+    }
+  }
+
+  /** The saved sessions, oldest first. */
+  list(): SavedSession[] {
+    return this.#sessions.map((s) => ({ ...s }));
+  }
+
+  get(id: string): SavedSession | undefined {
+    const session = this.#sessions.find((s) => s.id === id);
+    return session === undefined ? undefined : { ...session };
+  }
+
+  /**
+   * A session started. A new one waits for its first prompt; a saved one (reopened) is `open` again at once, in the
+   * folder it was saved with.
+   */
+  async started(session: StartedSession): Promise<void> {
+    if (this.#sessions.some((s) => s.id === session.id)) {
+      await this.change(session.id, (s) => ({
+        ...withBranch(s, session.branch),
+        open: true,
+        since: session.startedAt,
+      }));
+      return;
+    }
+    this.#unsaved.set(session.id, session);
+  }
+
+  /** A prompt the user sent. The first one with any text saves the session. */
+  async prompted(id: string, text: string, at: number): Promise<void> {
+    const pending = this.#unsaved.get(id);
+    if (pending === undefined) return;
+    const label = labelFromPrompt(text);
+    if (label === undefined) return;
+    this.#unsaved.delete(id);
+    const saved: SavedSession = withBranch(
+      {
+        id,
+        agent: pending.agent,
+        repoPath: pending.repoPath,
+        folder: pending.folder,
+        label,
+        startedAt: pending.startedAt,
+        since: at,
+        open: true,
+      },
+      pending.branch,
+    );
+    this.#sessions = [...this.#sessions, saved].sort((a, b) => a.startedAt - b.startedAt);
+    await this.save();
+  }
+
+  /** A turn ended: its age, and its branch as just read. */
+  async turnEnded(id: string, branch: string | undefined, at: number): Promise<void> {
+    if (this.#unsaved.has(id)) {
+      const pending = this.#unsaved.get(id);
+      if (pending !== undefined) this.#unsaved.set(id, { ...pending, branch });
+      return;
+    }
+    await this.change(id, (s) => ({ ...withBranch(s, branch), since: at }));
+  }
+
+  /** Its process ended. Not `open` any more, unless Canopy is quitting. */
+  async exited(id: string, at: number): Promise<void> {
+    this.#unsaved.delete(id);
+    if (this.#closing) return;
+    await this.change(id, (s) => ({ ...s, open: false, since: at }));
+  }
+
+  /**
+   * Canopy is quitting: the sessions running now stay `open`, aged from now, and the ends that follow are ignored.
+   * `running` is the ids of the sessions still running.
+   */
+  async closing(running: Iterable<string>, at: number): Promise<void> {
+    this.#closing = true;
+    const ids = new Set(running);
+    if (!this.#sessions.some((s) => ids.has(s.id))) return;
+    this.#sessions = this.#sessions.map((s) =>
+      ids.has(s.id) ? { ...s, open: true, since: at } : s,
+    );
+    await this.save();
+  }
+
+  /** The user removed its row. */
+  async forget(id: string): Promise<void> {
+    const before = this.#sessions.length;
+    this.#sessions = this.#sessions.filter((s) => s.id !== id);
+    if (this.#sessions.length !== before) await this.save();
+  }
+
+  /** The repo left the list: so do its sessions. */
+  async forgetRepo(repoPath: string): Promise<void> {
+    const before = this.#sessions.length;
+    this.#sessions = this.#sessions.filter((s) => s.repoPath !== repoPath);
+    if (this.#sessions.length !== before) await this.save();
+  }
+
+  /** Resolves once every save started so far has finished. */
+  flush(): Promise<void> {
+    return this.#file.flush();
+  }
+
+  private async change(id: string, update: (session: SavedSession) => SavedSession): Promise<void> {
+    const index = this.#sessions.findIndex((s) => s.id === id);
+    const session = this.#sessions[index];
+    if (session === undefined) return;
+    this.#sessions = this.#sessions.with(index, update(session));
+    await this.save();
+  }
+
+  private save(): Promise<void> {
+    const data: SessionFile = { version: VERSION, sessions: this.list() };
+    return this.#file.write(data);
+  }
+}
