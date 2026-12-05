@@ -4,6 +4,7 @@ import {
   ageText,
   canOpenShell,
   canReopen,
+  CHANGES_TAB,
   CLAUDE_TAB,
   shellLabel,
   goneAtClose,
@@ -587,7 +588,9 @@ describe('tabs and shells', () => {
     const [a, b] = entryOf(model).shells.map((sh) => sh.key);
     model = apply(model, { type: 'tabAt', index: 0 });
     expect(entryOf(model).tab).toBe(CLAUDE_TAB);
-    model = apply(model, { type: 'tabAt', index: 2 });
+    model = apply(model, { type: 'tabAt', index: 1 });
+    expect(entryOf(model).tab).toBe(CHANGES_TAB);
+    model = apply(model, { type: 'tabAt', index: 3 });
     expect(entryOf(model).tab).toBe(b);
     expect(apply(model, { type: 'tabAt', index: 5 })).toBe(model);
     model = apply(model, { type: 'tabStep', delta: 1 });

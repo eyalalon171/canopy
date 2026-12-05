@@ -32,6 +32,9 @@ export type Light =
 /** The *Claude* tab's id; a shell tab's id is its shell's key. */
 export const CLAUDE_TAB = 'claude';
 
+/** The *Changes* tab's id (sprint 2.2): right after *Claude*, before the shells. */
+export const CHANGES_TAB = 'changes';
+
 /** One of a session's shells (sprint 2.1, P3). */
 export interface ShellTab {
   /** The window's own key, known before the shell has an id. */
@@ -77,7 +80,7 @@ export interface SessionEntry {
   readonly gone: boolean;
   /** Its open shells, in tab order (sprint 2.1). */
   readonly shells: readonly ShellTab[];
-  /** The open tab: `CLAUDE_TAB` or a shell's key. */
+  /** The open tab: `CLAUDE_TAB`, `CHANGES_TAB` or a shell's key. */
   readonly tab: string;
   /** The number the next shell gets. */
   readonly nextShell: number;
@@ -393,9 +396,9 @@ function withoutShell(entry: SessionEntry, shellKey: string): SessionEntry {
   return { ...entry, shells, tab };
 }
 
-/** A session's tabs in order: *Claude*, then its shells. */
+/** A session's tabs in order: *Claude*, *Changes*, then its shells. */
 export function tabsOf(entry: SessionEntry): string[] {
-  return [CLAUDE_TAB, ...entry.shells.map((sh) => sh.key)];
+  return [CLAUDE_TAB, CHANGES_TAB, ...entry.shells.map((sh) => sh.key)];
 }
 
 /** Whether the user is looking at `key`'s Claude terminal right now. */
@@ -677,7 +680,7 @@ export function reduce(model: Model, action: Action): Model {
     case 'tab': {
       const entry = model.sessions.find((s) => s.key === action.key);
       if (entry === undefined || entry.tab === action.tab) return model;
-      if (action.tab !== CLAUDE_TAB && !entry.shells.some((sh) => sh.key === action.tab)) {
+      if (!tabsOf(entry).includes(action.tab)) {
         return model;
       }
       return see({

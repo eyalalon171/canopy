@@ -62,6 +62,9 @@ strangers will read. No personal data, no paths from the maintainer's machine, n
 - **Read Claude Code's own files read-only, and only what an ADR names** — today the `status` and `sessionId` of
   `~/.claude/sessions/<pid>.json` (ADR 0003), and the `statusLine` key of the user's and the folder's settings files
   (ADR 0011). Never the `.key` files beside them.
+- **The window reads the user's files only as ADR 0013 allows** (maintainer, 2026-12-05, sprint 2.2 retro): it names
+  a session, never a folder or a path, and a file only as something main listed for that session, checked again in
+  main. Each new kind of read is a named `CanopyApi` call with its own check, never a path passed through.
 - **Nothing leaves the user's machine.** No telemetry, no network calls except those the user asks for (e.g. git push).
 - **Never destroy user work.** No `git worktree remove --force`, `rm -rf`, `reset --hard` or branch deletion without
   the user's explicit yes in the UI; worktree removal follows ADR 0005.
@@ -80,8 +83,9 @@ strangers will read. No personal data, no paths from the maintainer's machine, n
   pass. **No push runs CI** (maintainer, 2026-12-05), not to `main` and not to a PR: it runs when a PR is opened
   ready or marked ready, and on demand (`gh workflow run CI --ref <branch>`). A sprint PR stays a draft until
   `/sprint-close` is committed, then is marked ready, so CI runs once (sprint 1.5 retro). A push to a ready PR
-  after that needs a run on demand before the PR merges. (`pnpm ci` is pnpm's own
-  clean install, not this.)
+  after that needs a run on demand before the PR merges, **unless everything pushed since the last green run is
+  Markdown (`*.md`: no code, config, lockfile or test) and `pnpm check` passes**
+  (maintainer, 2026-12-05, sprint 2.2 close). (`pnpm ci` is pnpm's own clean install, not this.)
 - Tests: Vitest, next to the code (`*.test.ts`). `pnpm e2e` drives the built window with Playwright and a fake
   `claude` (`e2e/`); CI runs it on macOS.
 - **Changing the state rule** (`src/main/agents/claude/state.ts`) means re-running `pnpm e1 analyze` on a saved E1 run
@@ -110,6 +114,8 @@ strangers will read. No personal data, no paths from the maintainer's machine, n
   click — an unstubbed one opens on the maintainer's screen.
 - **Look at a UI change in the built app before handing it over** (maintainer, 2026-12-04, sprint 1.4 retro): drive
   it with the e2e fake `claude` and stubbed dialogs, take screenshots and check them, then ask the maintainer to test.
+  **Switch to another session and back while looking** (maintainer, 2026-12-05, sprint 2.2 retro): that is how 2.2's
+  open diff was found to be lost on a switch.
 - **Test against the real external tool, not a mock** (same retro): the real `nc` on CI's Linux runner caught a
   forwarder that hung on every event; a mock would have passed. Keep tests that run the actual command.
 - **A new signal gets a one-session trial before it drives a light** (maintainer, 2026-12-04, sprint 1.2 retro).

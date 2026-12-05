@@ -48,7 +48,10 @@ the types both sides use. Agent-specific code lives in `src/main/agents/<agent>/
 ([ADR 0004](docs/adr/0004-agent-adapter-boundary.md)); a lint rule keeps the rest of Canopy out of those folders.
 Canopy's own data follows [ADR 0008](docs/adr/0008-app-data-on-disk.md); worktrees are created as
 [ADR 0009](docs/adr/0009-creating-worktrees.md) describes, and sessions are saved and reopened as
-[ADR 0010](docs/adr/0010-reopening-sessions.md) describes. Code that runs git is tested against real git in temporary
+[ADR 0010](docs/adr/0010-reopening-sessions.md) describes. The *Changes* tab reads a session's folder only as
+[ADR 0013](docs/adr/0013-what-the-window-may-read.md) allows (`src/main/changes.ts`), and shows diffs in Monaco, loaded
+from the app's own files on first use ([ADR 0012](docs/adr/0012-monaco-from-the-apps-own-files.md),
+`src/renderer/src/monaco.ts`). Code that runs git is tested against real git in temporary
 repos (`src/main/test-git.ts`), with your own git config kept out.
 
 `pnpm e1 …` runs the [status-detection harness](tools/e1-harness/README.md). It starts real Claude Code sessions on

@@ -1,10 +1,17 @@
 import { useEffect, useEffectEvent, useReducer, useState } from 'react';
 
-import type { MenuCommand, Repo, WorktreeChoice, WorktreeOptions } from '../../shared/api';
+import type {
+  ChangedFile,
+  MenuCommand,
+  Repo,
+  WorktreeChoice,
+  WorktreeOptions,
+} from '../../shared/api';
 import { Light, LIGHT_NAMES } from './Light';
 import {
   canOpenShell,
   canReopen,
+  CHANGES_TAB,
   CLAUDE_TAB,
   goneAtClose,
   initialModel,
@@ -26,10 +33,13 @@ import {
   type SessionEntry,
   type ShellTab,
 } from './model';
+import { changeCount } from './changes-view';
+import { ChangesPane } from './ChangesPane';
 import { NewSessionDialog } from './NewSessionDialog';
 import { ShellPane } from './ShellPane';
 import { UsageBar } from './UsageBar';
 import { TerminalPane } from './TerminalPane';
+import { useChangeList } from './useChangeList';
 
 /** The reducer, with each light change stamped with the time (for the row's age). */
 function reduceNow(model: Model, action: Action): Model {
@@ -83,6 +93,10 @@ export function App() {
   const [now, setNow] = useState(() => Date.now());
   const [dialog, setDialog] = useState<{ repo: Repo; options: WorktreeOptions }>();
   const [hasVsCode, setHasVsCode] = useState(false);
+  /** Hide whitespace-only changes in diffs (maintainer, 2026-12-05): the default, until Canopy quits. */
+  const [ignoreWhitespace, setIgnoreWhitespace] = useState(true);
+  /** Each session's open diff in *Changes*, by its row's key. */
+  const [changeRows, setChangeRows] = useState<Readonly<Record<string, ChangedFile>>>({});
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -290,6 +304,8 @@ export function App() {
   };
 
   const selected = model.sessions.find((s) => s.key === model.selected);
+  const changes = useChangeList(selected?.id, selected?.state, selected?.tab === CHANGES_TAB);
+  const changed = changeCount(changes.list);
   const limits = limitParts(model.limits, now);
   const selectedRepo = model.repos.find((r) => r.path === selected?.repoPath);
   const reopenable = openAtClose(model);
@@ -546,6 +562,24 @@ export function App() {
               <Light light={lightOf(selected)} />
               Claude
             </button>
+            <button
+              type="button"
+              role="tab"
+              className="tab"
+              aria-selected={selected.tab === CHANGES_TAB}
+              title="What this session changed and isn't committed yet"
+              onClick={() => {
+                dispatch({ type: 'tab', key: selected.key, tab: CHANGES_TAB });
+              }}
+            >
+              Changes
+              {changed !== undefined && changed > 0 && (
+                <>
+                  {' '}
+                  <span className="tab-count">{changed.toLocaleString()}</span>
+                </>
+              )}
+            </button>
             {selected.shells.map((shell) => (
               <span
                 key={shell.key}
@@ -595,7 +629,7 @@ export function App() {
           </div>
         )}
         <div className="terminals">
-          {selected?.closed === true && (
+          {selected?.closed === true && selected.tab !== CHANGES_TAB && (
             <div className="closed-note">
               <p>
                 {selected.openAtClose
@@ -619,6 +653,20 @@ export function App() {
                 </button>
               )}
             </div>
+          )}
+          {selected?.tab === CHANGES_TAB && selected.id !== undefined && (
+            <ChangesPane
+              key={selected.key}
+              sessionId={selected.id}
+              list={changes.list}
+              row={changeRows[selected.key]}
+              onRow={(row) => {
+                setChangeRows((rows) => ({ ...rows, [selected.key]: row }));
+              }}
+              ignoreWhitespace={ignoreWhitespace}
+              onIgnoreWhitespace={setIgnoreWhitespace}
+              onRefresh={changes.refresh}
+            />
           )}
           {model.sessions
             .filter((entry) => !entry.closed)

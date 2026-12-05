@@ -228,6 +228,67 @@ export type MenuCommand =
   | { readonly kind: 'tabAt'; readonly index: number }
   | { readonly kind: 'tabStep'; readonly delta: 1 | -1 };
 
+/**
+ * Where a changed file is listed in the *Changes* tab (sprint 2.2), as VS Code's Source Control groups them:
+ * `staged` is `HEAD` against the index, `unstaged` the index against the working tree (untracked files included),
+ * `conflicts` a merge's unresolved files.
+ */
+export type ChangeGroup = 'staged' | 'unstaged' | 'conflicts';
+
+/**
+ * A changed file's letter, as VS Code shows it: Modified, Added, Deleted, Renamed, Copied, Type changed (e.g. a file
+ * became a link), Untracked, and `!` for a conflict.
+ */
+export type ChangeLetter = 'M' | 'A' | 'D' | 'R' | 'C' | 'T' | 'U' | '!';
+
+export interface ChangedFile {
+  readonly group: ChangeGroup;
+  readonly letter: ChangeLetter;
+  /** Relative to the session's folder, `/` between folders. */
+  readonly path: string;
+  /** A rename's or copy's old path. */
+  readonly oldPath?: string;
+  /** A submodule: listed, with no text diff. */
+  readonly submodule?: true;
+}
+
+/** The session's uncommitted changes (sprint 2.2, P3). */
+export type ChangeList =
+  | {
+      readonly kind: 'listed';
+      /** At most `CHANGE_LIST_CAP`, staged first, then unstaged, then conflicts. */
+      readonly files: readonly ChangedFile[];
+      /** How many changed files the cap left out. */
+      readonly more: number;
+    }
+  /** Nothing to list: the folder isn't in git, is gone, or the session isn't known. */
+  | { readonly kind: 'none'; readonly reason: 'not-git' | 'gone' | 'unknown' };
+
+/** The most files the *Changes* tab lists (sprint 2.2, P3). */
+export const CHANGE_LIST_CAP = 1000;
+
+/** Which file's diff: a row of the last list (ADR 0013). */
+export interface FileDiffRequest {
+  readonly sessionId: string;
+  readonly group: ChangeGroup;
+  readonly path: string;
+}
+
+/**
+ * The two sides of a changed file (sprint 2.2, P4). A side that doesn't exist (an added file's old side) is empty.
+ * No text diff for a binary file, a side over `DIFF_SIZE_CAP`, a submodule or a conflict; `stale` when the file is
+ * no longer in the list.
+ */
+export type FileDiff =
+  | { readonly kind: 'text'; readonly original: string; readonly modified: string }
+  | {
+      readonly kind: 'none';
+      readonly reason: 'binary' | 'too-large' | 'submodule' | 'conflict' | 'stale';
+    };
+
+/** The largest side, in bytes, shown as text (sprint 2.2, P4). */
+export const DIFF_SIZE_CAP = 1024 * 1024;
+
 export type Unsubscribe = () => void;
 
 export interface CanopyApi {
@@ -293,6 +354,10 @@ export interface CanopyApi {
   hasVsCode(): Promise<boolean>;
   /** Opens a session's folder in VS Code. Resolves false when VS Code isn't found or the session isn't known. */
   openInVsCode(sessionId: string): Promise<boolean>;
+  /** The session's uncommitted changes, read from git in its own folder (sprint 2.2, ADR 0013). */
+  listChanges(sessionId: string): Promise<ChangeList>;
+  /** A file's two sides, for a row of the session's last list (ADR 0013); `stale` for any other file. */
+  fileDiff(request: FileDiffRequest): Promise<FileDiff>;
 }
 
 /** IPC channel names, shared by main and preload so they can't drift apart. */
@@ -329,4 +394,6 @@ export const CHANNELS = {
   limits: 'app:limits',
   hasVsCode: 'editor:has-vscode',
   openInVsCode: 'editor:open-vscode',
+  listChanges: 'changes:list',
+  fileDiff: 'changes:diff',
 } as const;

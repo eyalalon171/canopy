@@ -23,7 +23,13 @@ const REDIRECTS = [
 ];
 
 function gitEnv(): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...process.env, GIT_TERMINAL_PROMPT: '0' };
+  // No optional locks (sprint 2.2): `git status` otherwise refreshes the index under its lock, and Canopy reads it
+  // every few seconds while Claude or the user may be running git in the same folder.
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    GIT_TERMINAL_PROMPT: '0',
+    GIT_OPTIONAL_LOCKS: '0',
+  };
   for (const name of REDIRECTS) Reflect.deleteProperty(env, name);
   return env;
 }
@@ -55,6 +61,27 @@ export async function git(
   } catch (error) {
     const raw = (error as { stderr?: unknown }).stderr;
     const stderr = typeof raw === 'string' ? raw.trim() : '';
+    throw new GitError(`git ${args[0] ?? ''} failed: ${stderr || String(error)}`, stderr);
+  }
+}
+
+/** Like `git`, but returns the output's bytes: for file contents, which may not be text (sprint 2.2). */
+export async function gitBytes(
+  folder: string,
+  args: readonly string[],
+  timeout = 10_000,
+): Promise<Buffer> {
+  try {
+    const { stdout } = await exec('git', ['-C', folder, ...args], {
+      env: gitEnv(),
+      timeout,
+      maxBuffer: 16 * 1024 * 1024,
+      encoding: 'buffer',
+    });
+    return stdout;
+  } catch (error) {
+    const raw = (error as { stderr?: unknown }).stderr;
+    const stderr = Buffer.isBuffer(raw) ? raw.toString('utf8').trim() : '';
     throw new GitError(`git ${args[0] ?? ''} failed: ${stderr || String(error)}`, stderr);
   }
 }
