@@ -1,6 +1,6 @@
 # 0012 — Monaco, from the app's own files
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-05, maintainer)
 - **Date:** 2026-12-05
 - **Sprint / PR:** [2.2](../sprints/phase-2/sprint-2.2-changes.md)
 

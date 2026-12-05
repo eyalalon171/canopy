@@ -1,6 +1,6 @@
 # 0013 — What the window may read of a session's folder
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-05, maintainer)
 - **Date:** 2026-12-05
 - **Sprint / PR:** [2.2](../sprints/phase-2/sprint-2.2-changes.md)
 

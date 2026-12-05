@@ -37,5 +37,5 @@ Not for: choices a later refactor can undo cheaply, style, or anything the code 
 | [0009](0009-creating-worktrees.md) | Creating worktrees | Accepted |
 | [0010](0010-reopening-sessions.md) | Reopening sessions after a restart | Accepted |
 | [0011](0011-usage-from-the-status-line.md) | Usage from Claude Code's status line | Accepted |
-| [0012](0012-monaco-from-the-apps-own-files.md) | Monaco, from the app's own files | Proposed |
-| [0013](0013-what-the-window-may-read.md) | What the window may read of a session's folder | Proposed |
+| [0012](0012-monaco-from-the-apps-own-files.md) | Monaco, from the app's own files | Accepted |
+| [0013](0013-what-the-window-may-read.md) | What the window may read of a session's folder | Accepted |

@@ -31,7 +31,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 6 | [1.5 resume](sprints/phase-1/sprint-1.5-resume.md) | 🟢 | Sessions with a conversation are saved (`sessions.json`) and come back as rows after a quit or crash; "Reopen all" bar and per-row Reopen run `claude --resume <id>` in the session's own folder; a gone folder shows "folder gone"; ADR 0010. Moved ahead of 1.3 (maintainer, 2026-12-05) |
 | 7 | 1.3 notify | ⏸ | macOS notifications for "needs you", Dock badge, per-session mute, Focus. Not yet planned. On hold (maintainer, 2026-12-05): the lights are enough for now; it comes back when there's demand (Deferred) |
 | 8 | [2.1 tabs](sprints/phase-2/sprint-2.1-tabs.md) | 🟢 | Tabs in each session's pane (Claude, then shells, later Changes and Files); shells in the session's folder that end with it; Open in VS Code; a Session menu with shortcuts; each session's context and cost as bars, and the plan's 5-hour and weekly limits, from a status line (ADR 0011); sessions followed through `/resume` and `/clear` |
-| 9 | [2.2 changes](sprints/phase-2/sprint-2.2-changes.md) | 🟡 | A Changes tab: uncommitted changes against `HEAD`, grouped as VS Code does, each file's diff in Monaco, read-only; ADRs 0012 (Monaco) and 0013 (what the window may read); depends on 2.1 |
+| 9 | [2.2 changes](sprints/phase-2/sprint-2.2-changes.md) | 🟢 | A Changes tab: uncommitted changes against `HEAD`, grouped as VS Code does, each file's diff in Monaco, read-only; ADRs 0012 (Monaco) and 0013 (what the window may read); depends on 2.1 |
 
 ## Phases
 
@@ -74,13 +74,14 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | Sprint | Status | Focus |
 |---|---|---|
 | [2.1 tabs](sprints/phase-2/sprint-2.1-tabs.md) | 🟢 | Tabs per session (Claude, shells), extra shells in the session's folder, Open in VS Code, session and plan usage, following `/resume` and `/clear` |
-| [2.2 changes](sprints/phase-2/sprint-2.2-changes.md) | 🟡 | The read side of the git panel: changed files and their diff in Monaco |
+| [2.2 changes](sprints/phase-2/sprint-2.2-changes.md) | 🟢 | The read side of the git panel: changed files and their diff in Monaco |
 
 **Tasks**
 
 | Id | Task | Status | Source | Next step | Due |
 |---|---|---|---|---|---|
 | T2-1 | Trial `/compact` inside a session with Canopy's hooks: does it keep the session id and send no `SessionEnd`? Canopy assumes so (ADR 0003, amended) | ⚪ | sprint 2.1 close | A one-session trial; it spends tokens on the compaction, so it wasn't run in 2.1 | |
+| T2-2 | Run 2.2's manual checks of *Changes* with a real Claude session: the count follows Claude's edits; a worktree session shows that worktree's changes; narrowing switches the diff to one column, and copy works; a binary and a renamed file show sensibly | ⚪ | sprint 2.2 close | The next Phase 2 sprint opens with it (deferred by the maintainer at close) | |
 
 ### 3 — Worktree lifecycle
 
@@ -115,6 +116,9 @@ a sprint here.
 | Notifications, Dock badge, per-session mute, Focus (sprint 1.3, on hold 2026-12-05) | The maintainer misses a session waiting on them, or users ask for it |
 
 ## Changelog
+
+### 2026-12-05 — sprint 2.2 close
+- add: T2-2 run 2.2's manual checks of *Changes*; the next Phase 2 sprint opens with them
 
 ### 2026-12-05 — sprint 2.2 open
 - 2.2 changes 🟡. *Changes* goes right after *Claude*; whitespace-only changes are hidden by default, with a toggle

@@ -2,10 +2,10 @@
 sprint: "2.2"
 phase: 2
 title: A Changes tab — what the session changed, and its diff
-status: in-progress          # planned (by /sprint-plan) · in-progress · closed
+status: closed               # planned (by /sprint-plan) · in-progress · closed
 planned: 2026-12-05
 opened: 2026-12-05
-closed:
+closed: 2026-12-05
 branch: sprint-2.2-changes
 base: main
 depends_on: ["2.1"]
@@ -157,17 +157,35 @@ issues: []
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+- **Outcome:** each session's strip has a *Changes* tab right after *Claude*, counting its changed files. It lists the
+  uncommitted changes grouped as VS Code does (*Staged*, *Changes*, *Conflicts*), and a clicked file's diff shows in
+  Monaco, read-only, side by side or in one column when narrow, with a line naming what it compares. Whitespace-only
+  changes are hidden until *Show whitespace* is on. The list follows the folder every 3 s while shown and on each
+  light change; each session keeps its open diff. Monaco loads from the app's own files on the first diff. Closed
+  rows have *Changes* too. `src/main/changes.ts`; `src/renderer/src/ChangesPane.tsx`, `DiffView.tsx`, `monaco.ts`,
+  `changes-view.ts`, `useChangeList.ts`; `e2e/`. PR: see the branch's PR.
+- **Tests:** `pnpm ci:local` passes: 262 unit tests (real git in temporary repos for the list, the sides, binary and
+  too-large files and the path rule) and 9 e2e tests (the *Changes* tab with the whitespace toggle and no console
+  error among them). CI runs once the PR is marked ready.
+- **Manual verification:** deferred by the maintainer (on their phone, 2026-12-05) to task T2-2: the count following
+  a real Claude session, a worktree session's changes, one column and copy, a binary and a renamed file. Screenshots
+  of the built app (wide, narrow, rename, binary, four sessions) were checked and shown instead.
+- **ADRs written:** 0012 (Monaco, from the app's own files) and 0013 (what the window may read of a session's
+  folder), both Accepted 2026-12-05.
 - **Retro:**
-- **Deferred:**
+  - **Surprises:** the screenshots found two gaps the plan missed: a rename with no edits showed identical sides and
+    nothing else (now a line above the diff says what it compares), and switching sessions lost the open diff (now
+    kept per session). Git's own behaviour corrected two test expectations.
+  - **Do differently:** picture a rename with no edits and a session switch while planning a view.
+  - **Durable:** two `CLAUDE.md` lines: the window reads the user's files only as ADR 0013 allows (Product rules),
+    and switch sessions while looking at a UI change in the built app.
+- **Deferred:** the four manual checks → T2-2, which the next Phase 2 sprint opens with.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: add
+    target: T2-2
+    change: run 2.2's four manual checks with a real Claude session
+    rationale: the maintainer was away from the machine at close; the next sprint opens with them
   ```
-- **Next hint:**
+- **Next hint:** the next Phase 2 sprint (2.3, *Files*, not yet planned) opens with T2-2's manual checks of
+  *Changes*; its file tree and editor follow ADR 0013 and reuse `monaco.ts` (ADR 0012).
