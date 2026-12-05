@@ -66,6 +66,8 @@ async function launch(data = join(work, 'data'), pick = repo): Promise<Run> {
       CLAUDE_CONFIG_DIR: join(work, 'claude-config'),
       // Shells (sprint 2.1) run the plainest login shell, whatever the user's own.
       SHELL: '/bin/sh',
+      // Hidden, so a run never takes the screen or the keyboard; CANOPY_E2E_SHOW=1 shows it, to watch a test.
+      CANOPY_HIDE_WINDOW: env['CANOPY_E2E_SHOW'] === '1' ? '' : '1',
     },
   });
   // Stub every native dialog before any click; record what they asked. Answers come from `__answers`.

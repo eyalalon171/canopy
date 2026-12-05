@@ -67,6 +67,12 @@ import { resolveRepo } from './worktrees';
 const dataDir = process.env['CANOPY_USER_DATA_DIR'];
 if (dataDir !== undefined && dataDir !== '' && !app.isPackaged) app.setPath('userData', dataDir);
 
+// The end-to-end test runs the window hidden, so it never takes the screen or the keyboard from whoever runs it
+// (no Dock icon on macOS, so the app never becomes active). Playwright drives and screenshots it all the same.
+// Ignored when packaged.
+const hideWindow = process.env['CANOPY_HIDE_WINDOW'] === '1' && !app.isPackaged;
+if (hideWindow && process.platform === 'darwin') app.setActivationPolicy('accessory');
+
 let window: BrowserWindow | undefined;
 let hooks: HookListener | undefined;
 let repos: RepoStore | undefined;
@@ -286,7 +292,10 @@ function createWindow(): BrowserWindow {
     height: 800,
     title: 'Canopy',
     backgroundColor: '#1e1e1e',
+    show: !hideWindow,
     webPreferences: {
+      // A hidden window would otherwise be throttled like one in the background.
+      backgroundThrottling: !hideWindow,
       preload: fileURLToPath(new URL('../preload/index.cjs', import.meta.url)),
       contextIsolation: true,
       sandbox: true,

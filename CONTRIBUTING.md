@@ -39,7 +39,8 @@ Other scripts: `pnpm build` (to `out/`), `pnpm start` (runs the build), `pnpm te
 `pnpm e2e` builds the app and drives its window with Playwright ([`e2e/`](e2e/)): its own temporary app data, and a
 fake `claude` ([`e2e/fake-agent/claude`](e2e/fake-agent/claude)) that sends real hook payloads and resumes
 conversations the way Claude Code does, so it needs no Claude login. It draws scrollbars that take space, as on a
-Mac without a trackpad, whatever your own setting, so it behaves as it does on CI's Mac. To keep a development run's
+Mac without a trackpad, whatever your own setting, so it behaves as it does on CI's Mac. Its window stays hidden, here
+and on CI, so a run never takes your screen or keyboard; set `CANOPY_E2E_SHOW=1` to watch it. To keep a development run's
 data apart from your own, set `CANOPY_USER_DATA_DIR` to another folder (ignored by a packaged build).
 
 CI runs when a pull request is opened ready for review or marked ready (not for drafts), and on demand; pushes don't
