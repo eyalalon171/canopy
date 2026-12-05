@@ -60,7 +60,8 @@ strangers will read. No personal data, no paths from the maintainer's machine, n
 - **Never modify the user's Claude Code settings** (`~/.claude/settings.json`). Canopy passes its hooks per session
   (ADR 0003).
 - **Read Claude Code's own files read-only, and only what an ADR names** — today the `status` and `sessionId` of
-  `~/.claude/sessions/<pid>.json` (ADR 0003). Never the `.key` files beside them.
+  `~/.claude/sessions/<pid>.json` (ADR 0003), and the `statusLine` key of the user's and the folder's settings files
+  (ADR 0011). Never the `.key` files beside them.
 - **Nothing leaves the user's machine.** No telemetry, no network calls except those the user asks for (e.g. git push).
 - **Never destroy user work.** No `git worktree remove --force`, `rm -rf`, `reset --hard` or branch deletion without
   the user's explicit yes in the UI; worktree removal follows ADR 0005.

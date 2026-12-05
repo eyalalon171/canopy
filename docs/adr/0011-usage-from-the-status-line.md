@@ -1,0 +1,74 @@
+# 0011 — Usage from Claude Code's status line
+
+- **Status:** Accepted (2026-12-05, maintainer)
+- **Date:** 2026-12-05
+- **Sprint / PR:** [2.1](../sprints/phase-2/sprint-2.1-tabs.md)
+
+## Context
+
+The maintainer asked for each session's usage (how full its context is, what it has cost) and for the plan's limits
+(the 5-hour window and the week) in Canopy's window. Hooks (ADR 0003) carry neither.
+
+Claude Code's `statusLine` setting runs a command at session start and after each reply, debounced 300 ms, with a
+JSON object on stdin ([status line docs](https://code.claude.com/docs/en/statusline)). The sprint 2.1 trial (real
+`claude` 2.1.337, one prompt; sprint Log) measured:
+
+- **Before the first reply:** `cost.total_cost_usd` is 0, `context_window.used_percentage` is null, and there is no
+  `rate_limits`.
+- **After it:** `used_percentage` 10 (of the auto-compact limit, as Claude Code shows it), a cost, and
+  `rate_limits.five_hour` and `seven_day`, each with `used_percentage` and `resets_at` (seconds since 1970).
+  `rate_limits` comes only for Pro, Max and Ultra subscribers.
+- **One status line wins:** a `statusLine` passed with `--settings` replaces the user's and the project's. The
+  folder's own command never ran.
+
+The maintainer chose to keep the user's own status line (2026-12-05).
+
+## Decision
+
+- **Canopy's status line:** each session's `--settings` file (now one per session, `claude-<id>.json` in Canopy's
+  run folder, removed when the session ends) adds a `statusLine` command beside the hooks. It runs Canopy's script,
+  `canopy-statusline.sh`, written to the run folder at startup.
+- **Forwarding:** the script sends the JSON to the hook socket (ADR 0006) in the background, wrapped as
+  `{"canopy_status": …}` so it can't be taken for a hook, and discards any error. A missing socket never holds up
+  the status line.
+- **The user's own status line stays:** when a session starts, Canopy reads the `statusLine` key, read-only, from
+  Claude Code's settings files in its order: the folder's `.claude/settings.local.json`, then
+  `.claude/settings.json`, then the user's `settings.json` (in `$CLAUDE_CONFIG_DIR`, or `~/.claude`). The first file
+  that has the key wins. Only that key is used; nothing else in those files is read or kept, and none is written.
+  - Its command is passed to the script in `CANOPY_USER_STATUSLINE`. The script runs it with `sh -c` and the same
+    input, and prints its output, so the terminal shows what it shows outside Canopy.
+  - Its `padding` and `refreshInterval` go into Canopy's `statusLine`.
+  - With no status line of the user's, nothing is printed.
+- **Agent-neutral usage** (ADR 0004): the Claude adapter turns the JSON into Canopy's own `SessionUsage` (context %,
+  estimated cost) and `PlanLimits` (each window's % used and reset time), and reports them through
+  `SessionEvents.usage`. Main sends them to the window (`session:usage`, `app:limits`). An adapter that can't tell
+  never calls it.
+- **Shown:** each session's row and header show its context as a bar with its %, and its cost, once it has replied.
+  The bottom of the sidebar shows the latest limits any session reported, each as a bar, dropping a window whose
+  reset time has passed. Bars are blue under 75%, yellow up to 90% and red above, with the % always beside them. Nothing is saved:
+  a closed row from an earlier run shows none.
+- **The cost is labelled an estimate** at list price, not what a subscription bills.
+
+## Alternatives considered
+
+- **Read Claude Code's transcripts** (`~/.claude/projects/`) and count tokens. More of Claude Code's private files
+  to read, a format that isn't documented, and no plan limits.
+- **Run `/usage` or `/cost` in the session.** It would type into the user's conversation.
+- **Call Anthropic's API for the limits.** A network call the user didn't ask for, and a credential Canopy would
+  need (product rule: nothing leaves the machine).
+- **Replace the user's status line with Canopy's.** Simpler, but it takes away something the user set up (maintainer,
+  2026-12-05).
+- **Read the user's status line once at Canopy's start.** Project settings differ per folder, so it's read per
+  session.
+
+## Consequences
+
+- Canopy now reads one more key of Claude Code's files: `statusLine`, in three settings files. CLAUDE.md's product
+  rule lists it. Settings are still never modified.
+- The status line JSON's shape is a dependency, as hooks are. If a release renames a field, the usage lines go
+  blank; the state lights don't depend on it. The fake `claude` in `e2e/` replays the measured JSON, and the trial is
+  quick to repeat after an upgrade (sprint 2.1 Log).
+- A user's status line runs in `sh -c` instead of Claude Code's own shell. A command that relies on something only
+  Claude Code's shell sets up may behave differently; the trial's ran unchanged.
+- A setting changed while a session runs takes effect at its next start, not at once as in Claude Code.
+- A session whose user status line is slow still sends its usage first, so Canopy's lines don't wait on it.
