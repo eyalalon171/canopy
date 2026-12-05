@@ -4,6 +4,7 @@ import type { Repo, WorktreeChoice, WorktreeOptions } from '../../shared/api';
 import { Light, LIGHT_NAMES } from './Light';
 import {
   canReopen,
+  goneAtClose,
   initialModel,
   isRunning,
   lightOf,
@@ -201,6 +202,7 @@ export function App() {
   const selected = model.sessions.find((s) => s.key === model.selected);
   const selectedRepo = model.repos.find((r) => r.path === selected?.repoPath);
   const reopenable = openAtClose(model);
+  const goneOnes = goneAtClose(model);
 
   return (
     <div className="app">
@@ -211,16 +213,22 @@ export function App() {
         </button>
         {message !== undefined && <p className="message">{message}</p>}
         {notice !== undefined && <p className="notice">{notice}</p>}
-        {reopenable.length > 0 && (
+        {reopenable.length + goneOnes.length > 0 && (
           <div className="reopen-bar" role="region" aria-label="Sessions to reopen">
             <p>
-              {reopenable.length === 1
+              {reopenable.length + goneOnes.length === 1
                 ? '1 session was open when Canopy closed.'
-                : `${String(reopenable.length)} sessions were open when Canopy closed.`}
+                : `${String(reopenable.length + goneOnes.length)} sessions were open when Canopy closed.`}
+              {goneOnes.length > 0 &&
+                (goneOnes.length === 1
+                  ? ' 1 can’t be reopened: its folder is gone.'
+                  : ` ${String(goneOnes.length)} can’t be reopened: their folders are gone.`)}
             </p>
-            <button type="button" onClick={reopenAll}>
-              Reopen all
-            </button>
+            {reopenable.length > 0 && (
+              <button type="button" onClick={reopenAll}>
+                Reopen all
+              </button>
+            )}
             <button type="button" onClick={dismissReopen}>
               Dismiss
             </button>
@@ -372,7 +380,7 @@ export function App() {
             )}
             <span className="pane-label">{sessionLabel(selected)}</span>
             {selected.closed ? (
-              <span className="closed-status">not running</span>
+              <span className="closed-status">{selected.gone ? 'folder gone' : 'not running'}</span>
             ) : (
               exitText(selected) !== undefined && (
                 <span className="exited">{exitText(selected)}</span>
@@ -393,6 +401,12 @@ export function App() {
                   ? 'This session was open when Canopy closed.'
                   : "This session isn't running."}
               </p>
+              {selected.gone && (
+                <p>
+                  Its folder is gone, so it can’t be reopened there. Remove it when you no longer
+                  need it in the list.
+                </p>
+              )}
               {canReopen(selected) && (
                 <button
                   type="button"

@@ -9,7 +9,7 @@
  *
  * Saved sessions (sprint 1.5): sessions remembered from an earlier run come back as *closed* rows, not running.
  */
-import type { Repo, SavedSession, SessionExit, SessionState } from '../../shared/api';
+import type { ListedSession, Repo, SessionExit, SessionState } from '../../shared/api';
 import { labelFromPrompt } from '../../shared/label';
 
 export type Light =
@@ -44,6 +44,8 @@ export interface SessionEntry {
   readonly openAtClose: boolean;
   /** Set when the row was reopened: the saved id its terminal resumes, instead of starting a new session. */
   readonly resumeId?: string;
+  /** Closed, and its folder (or its repo's) is gone, so it can't be reopened (sprint 1.5, P5). */
+  readonly gone: boolean;
 }
 
 export interface Model {
@@ -86,7 +88,7 @@ export type Action =
   | { readonly type: 'select'; readonly key: string }
   | { readonly type: 'remove'; readonly key: string }
   | { readonly type: 'focus'; readonly focused: boolean }
-  | { readonly type: 'savedLoaded'; readonly sessions: readonly SavedSession[] }
+  | { readonly type: 'savedLoaded'; readonly sessions: readonly ListedSession[] }
   | { readonly type: 'reopenDismissed' }
   | { readonly type: 'reopenRequested'; readonly key: string }
   | { readonly type: 'reopenFailed'; readonly key: string };
@@ -145,9 +147,14 @@ export function whereText(entry: SessionEntry): string {
   return parts.join(' · ');
 }
 
-/** The session row's second line (sprint 1.4, P7): where it runs, and how long since its light changed. */
+/**
+ * The session row's second line (sprint 1.4, P7): where it runs, and how long since its light changed. A folder
+ * that's gone says so first, where a narrow row doesn't cut it off (sprint 1.5, P5).
+ */
 export function sessionDetail(entry: SessionEntry, now: number): string {
-  const where = whereText(entry);
+  const where = entry.gone
+    ? ['folder gone', whereText(entry)].filter((p) => p !== '').join(' · ')
+    : whereText(entry);
   if (entry.since === 0) return where;
   return where === '' ? ageText(now - entry.since) : `${where} · ${ageText(now - entry.since)}`;
 }
@@ -167,12 +174,20 @@ export function runningIn(model: Model, folder: string): SessionEntry[] {
  * first prompt, which is also what gives it a label.
  */
 export function canReopen(entry: SessionEntry): boolean {
-  return !isRunning(entry) && entry.id !== undefined && entry.label !== undefined;
+  return !isRunning(entry) && !entry.gone && entry.id !== undefined && entry.label !== undefined;
 }
 
-/** Closed sessions that were still open when Canopy last quit or crashed: what the reopen bar offers. */
+/**
+ * Closed sessions that were still open when Canopy last quit or crashed and can be reopened: what the bar's Reopen all
+ * reopens.
+ */
 export function openAtClose(model: Model): SessionEntry[] {
-  return model.sessions.filter((s) => s.closed && s.openAtClose);
+  return model.sessions.filter((s) => s.closed && s.openAtClose && !s.gone);
+}
+
+/** Closed sessions that were open when Canopy closed but whose folder is gone: the bar says Reopen all skips them. */
+export function goneAtClose(model: Model): SessionEntry[] {
+  return model.sessions.filter((s) => s.closed && s.openAtClose && s.gone);
 }
 
 /**
@@ -271,6 +286,7 @@ export function reduce(model: Model, action: Action): Model {
         since: 0,
         closed: false,
         openAtClose: false,
+        gone: false,
       };
       return {
         ...model,
@@ -404,6 +420,7 @@ export function reduce(model: Model, action: Action): Model {
           unseen: false,
           closed: true,
           openAtClose: saved.open,
+          gone: saved.gone === true,
         });
         nextKey += 1;
       }
@@ -429,6 +446,7 @@ export function reduce(model: Model, action: Action): Model {
         closed: false,
         // Kept, so a refused reopen leaves it offered; it only counts while the row is closed.
         openAtClose: entry.openAtClose,
+        gone: false,
         resumeId: entry.id,
         ...(entry.label === undefined ? {} : { label: entry.label }),
       };

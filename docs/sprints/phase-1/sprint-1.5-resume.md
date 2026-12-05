@@ -75,13 +75,13 @@ issues: []
     another terminal". Only `sessionId` is read, plus whether the pid is alive (ADR 0003's fields).
   - **When resume fails** (for example, the user deleted Claude's history): Claude's own message stays in the
     terminal and the row shows *exited* with its code. Nothing is retried.
-- [ ] **P5 A folder that's gone.**
+- [x] **P5 A folder that's gone.**
   - **Folder gone:** a saved session whose folder no longer exists, such as a worktree removed by hand, shows
     "folder gone" and offers only **Remove**. Reopen All skips it and says how many it skipped. Resuming by id
     works from another folder (P1), but the conversation is about the worktree's files and branch. Picking it up
     elsewhere could land edits where another session works (maintainer, 2026-12-05).
   - **Repo gone:** a repo whose folder is gone (1.2's *missing*) shows its sessions the same way.
-- [ ] **P6 Quitting says so.** The quit question, asked while sessions run, says they can be reopened next time.
+- [x] **P6 Quitting says so.** The quit question, asked while sessions run, says they can be reopened next time.
 - [ ] **P7 ADR 0010 — reopening sessions:**
   - what's saved and when;
   - that Canopy relies on `--resume` keeping the id (from P1);
@@ -205,6 +205,18 @@ issues: []
   - **Looked at in the built app:** two buttons on ended rows cut every label short, because hidden buttons still
     took space. Remove is now a compact × (named "Remove" for screen readers), and row buttons are taken out of the
     layout until the row is hovered or selected.
+- 2026-12-05 — **P5 and P6 done.**
+  - **Main:** `savedForWindow` marks a saved session `gone` when its folder, or its repo's folder, no longer exists.
+  - **The window:**
+    - A gone row says "folder gone" first in its detail line, where a narrow row doesn't cut it off. Its header says
+      "folder gone" too, and its pane explains why it can't be reopened. It offers only Remove.
+    - Reopen all reopens only the others. The bar says how many can't be reopened ("1 can't be reopened: its folder
+      is gone") and shows only Dismiss when none can be.
+  - **P6:** the quit question now says "You can reopen it (them) the next time you open Canopy." The Stop dialog's
+    text is unchanged: a session with no prompt can't be reopened.
+  - **Looked at in the built app:** a saved worktree session with its folder removed. "folder gone" was cut off at
+    the end of the row, so it moved to the front; the header now says it; the pane's two lines were spaced too far
+    apart.
 
 ## Close
 

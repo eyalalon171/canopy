@@ -120,9 +120,15 @@ export interface SavedSession {
   readonly open: boolean;
 }
 
+/** A remembered session as the window gets it: with whether it can still be reopened where it ran. */
+export interface ListedSession extends SavedSession {
+  /** Its folder, or its repo's, is gone: it can't be reopened (sprint 1.5, P5). */
+  readonly gone?: true;
+}
+
 /** The sessions remembered from earlier runs that aren't running now (sprint 1.5). */
 export interface SavedSessionList {
-  readonly sessions: readonly SavedSession[];
+  readonly sessions: readonly ListedSession[];
   /** Why the list may be empty or won't be saved, for the user. */
   readonly warning?: string;
 }

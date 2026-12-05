@@ -2,7 +2,9 @@
  * Whether a saved session may be reopened (sprint 1.5, P4), checked in main (ADR 0007): the window names only an id,
  * and everything else comes from what Canopy saved.
  */
-import type { SavedSession } from '../shared/api';
+import { stat } from 'node:fs/promises';
+
+import type { ListedSession, SavedSession, SavedSessionList } from '../shared/api';
 import type { RepoStore } from './repo-store';
 import { sessionFolder } from './repos';
 import type { SessionStore } from './session-store';
@@ -26,6 +28,34 @@ export type ReopenCheck =
       readonly branch: string | undefined;
     }
   | { readonly kind: 'refused'; readonly reason: string };
+
+async function isFolder(path: string): Promise<boolean> {
+  try {
+    return (await stat(path)).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The saved sessions for the window: without those running now (a reloaded window has lost their rows, and they can't
+ * be reopened while they run), each marked `gone` when its folder or its repo's folder no longer exists (P5).
+ */
+export async function savedForWindow(
+  saved: SessionStore,
+  running: (sessionId: string) => boolean,
+): Promise<SavedSessionList> {
+  const sessions = await Promise.all(
+    saved
+      .list()
+      .filter((s) => !running(s.id))
+      .map(async (s): Promise<ListedSession> => {
+        const there = (await isFolder(s.folder)) && (await isFolder(s.repoPath));
+        return there ? s : { ...s, gone: true };
+      }),
+  );
+  return saved.warning === undefined ? { sessions } : { sessions, warning: saved.warning };
+}
 
 export async function checkReopen(deps: ReopenDeps, sessionId: string): Promise<ReopenCheck> {
   const session = deps.saved.get(sessionId);

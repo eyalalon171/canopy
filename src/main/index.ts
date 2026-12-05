@@ -29,7 +29,7 @@ import { defaultAdapter } from './agents';
 import { findExecutable } from './find-executable';
 import { listenForHooks, type HookListener } from './hook-listener';
 import { currentBranch } from './git';
-import { checkReopen } from './reopen';
+import { checkReopen, savedForWindow } from './reopen';
 import { isWorktreeChoice, RepoStore } from './repo-store';
 import {
   addFromFolder,
@@ -319,11 +319,9 @@ function registerIpc(): void {
     if (!fromOurWindow(event) || typeof sessionId !== 'string') return false;
     return confirmStop(sessionId);
   });
-  ipcMain.handle(CHANNELS.listSessions, (event): SavedSessionList => {
+  ipcMain.handle(CHANNELS.listSessions, async (event): Promise<SavedSessionList> => {
     if (!fromOurWindow(event) || saved === undefined) return { sessions: [] };
-    // Without the running ones: a reloaded window has lost those rows, and they can't be reopened while they run.
-    const sessions = saved.list().filter((s) => !running.has(s.id));
-    return saved.warning === undefined ? { sessions } : { sessions, warning: saved.warning };
+    return savedForWindow(saved, (id) => running.has(id));
   });
   ipcMain.handle(CHANNELS.forgetSession, async (event, sessionId: unknown) => {
     if (!fromOurWindow(event) || typeof sessionId !== 'string' || running.has(sessionId)) {
@@ -409,7 +407,11 @@ async function confirmQuit(): Promise<boolean> {
       busy === 1
         ? '1 session is still running. Quit and end it?'
         : `${String(busy)} sessions are still running. Quit and end them?`,
-    detail: 'Their conversations can be resumed later.',
+    // Sprint 1.5: sessions running at quit are offered for reopening at the next start.
+    detail:
+      busy === 1
+        ? 'You can reopen it the next time you open Canopy.'
+        : 'You can reopen them the next time you open Canopy.',
   };
   const { response } =
     window === undefined

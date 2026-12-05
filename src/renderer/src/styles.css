@@ -267,8 +267,12 @@ body,
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 8px;
   color: #888;
+}
+
+.closed-note p {
+  margin: 0;
 }
 
 /* xterm.css paints its viewport black; match the theme so no strip shows around the text. */

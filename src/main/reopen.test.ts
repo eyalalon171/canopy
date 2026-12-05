@@ -4,7 +4,7 @@ import { basename, join } from 'node:path';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { checkReopen, type ReopenDeps } from './reopen';
+import { checkReopen, savedForWindow, type ReopenDeps } from './reopen';
 import { RepoStore } from './repo-store';
 import { SessionStore } from './session-store';
 import { commit, useTempRepo } from './test-git';
@@ -108,5 +108,40 @@ describe('checkReopen', () => {
       kind: 'refused',
       reason: "app isn't in the list, or its folder is gone.",
     });
+  });
+});
+
+describe('savedForWindow', () => {
+  it('lists saved sessions not running now, marking those whose folder is gone', async () => {
+    const made = await createWorktree(repo, 'feat', commit(repo, 'b.txt'));
+    if (made.kind !== 'created') throw new Error(made.reason);
+    const other = '55555555-5555-4555-8555-555555555555';
+    await save(repo);
+    await deps.saved.started({
+      id: other,
+      agent: 'claude',
+      repoPath: repo,
+      folder: made.path,
+      branch: 'feat',
+      startedAt: 5,
+    });
+    await deps.saved.prompted(other, 'in the worktree', 6);
+    rmSync(made.path, { recursive: true });
+
+    const listed = await savedForWindow(deps.saved, () => false);
+    expect(listed.sessions.map((s) => [s.label, s.gone])).toEqual([
+      ['fix the cart', undefined],
+      ['in the worktree', true],
+    ]);
+    expect(listed).not.toHaveProperty('warning');
+    expect((await savedForWindow(deps.saved, (id) => id === ID)).sessions.map((s) => s.id)).toEqual(
+      [other],
+    );
+  });
+
+  it('marks every session of a repo whose folder is gone', async () => {
+    await save(repo);
+    rmSync(repo, { recursive: true });
+    expect((await savedForWindow(deps.saved, () => false)).sessions[0]?.gone).toBe(true);
   });
 });

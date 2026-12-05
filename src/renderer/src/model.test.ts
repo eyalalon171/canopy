@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ageText,
   canReopen,
+  goneAtClose,
   agoText,
   initialModel,
   labelFromPrompt,
@@ -17,7 +18,7 @@ import {
   type Action,
   type Model,
 } from './model';
-import type { SavedSession } from '../../shared/api';
+import type { ListedSession } from '../../shared/api';
 
 const REPO = { path: '/r/app', name: 'app', worktrees: 'ask' } as const;
 const OTHER = { path: '/r/lib', name: 'lib', worktrees: 'ask' } as const;
@@ -341,7 +342,7 @@ describe('age of the light', () => {
 });
 
 describe('saved sessions', () => {
-  const saved = (id: string, extra: Partial<SavedSession> = {}): SavedSession => ({
+  const saved = (id: string, extra: Partial<ListedSession> = {}): ListedSession => ({
     id,
     agent: 'claude',
     repoPath: REPO.path,
@@ -354,7 +355,7 @@ describe('saved sessions', () => {
     ...extra,
   });
 
-  const loaded = (...sessions: SavedSession[]) =>
+  const loaded = (...sessions: ListedSession[]) =>
     apply(
       initialModel,
       { type: 'repoAdded', repo: REPO },
@@ -472,6 +473,28 @@ describe('saved sessions', () => {
     expect(model.sessions.map((s) => [s.key, s.resumeId, lightOf(s)])).toEqual([
       ['s3', 'id1', 'starting'],
       ['s2', undefined, 'exited'],
+    ]);
+  });
+
+  it('whose folder is gone say so, and are neither reopened nor offered', () => {
+    const model = loaded(
+      saved('a'),
+      saved('b', { folder: '/r/app-old', branch: 'old', gone: true }),
+      saved('c', { gone: true, open: false }),
+    );
+    const b = model.sessions[1];
+    if (b === undefined) throw new Error('no row');
+    expect(sessionDetail(b, 5000)).toBe('folder gone · old · app-old · now');
+    expect(model.sessions.map(canReopen)).toEqual([true, false, false]);
+    expect(openAtClose(model).map((s) => s.id)).toEqual(['a']);
+    expect(goneAtClose(model).map((s) => s.id)).toEqual(['b']);
+    expect(apply(model, { type: 'reopenRequested', key: 's2' })).toEqual(model);
+    const dismissed = apply(model, { type: 'reopenDismissed' });
+    expect(goneAtClose(dismissed)).toEqual([]);
+    // Removing it is still allowed.
+    expect(apply(model, { type: 'remove', key: 's2' }).sessions.map((s) => s.id)).toEqual([
+      'a',
+      'c',
     ]);
   });
 
