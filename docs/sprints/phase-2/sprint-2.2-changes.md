@@ -90,7 +90,7 @@ issues: []
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm ci:local` passes before the PR is marked ready, and CI passes on the sprint PR
+- [x] `pnpm ci:local` passes before the PR is marked ready, and CI passes on the sprint PR
 - [x] Unit tests, against real git in temporary repos (`test-git.ts`):
   - parsing porcelain v2: staged, unstaged, both, untracked, deleted, renamed, conflicted, paths with spaces and
     non-ASCII;
@@ -166,7 +166,8 @@ issues: []
   `changes-view.ts`, `useChangeList.ts`; `e2e/`. PR: see the branch's PR.
 - **Tests:** `pnpm ci:local` passes: 262 unit tests (real git in temporary repos for the list, the sides, binary and
   too-large files and the path rule) and 9 e2e tests (the *Changes* tab with the whitespace toggle and no console
-  error among them). CI runs once the PR is marked ready.
+  error among them). CI passed on [#8](https://github.com/eyalalon171/canopy/pull/8), macOS and Linux
+  ([run](https://github.com/eyalalon171/canopy/actions/runs/47550178649)).
 - **Manual verification:** deferred by the maintainer (on their phone, 2026-12-05) to task T2-2: the count following
   a real Claude session, a worktree session's changes, one column and copy, a binary and a renamed file. Screenshots
   of the built app (wide, narrow, rename, binary, four sessions) were checked and shown instead.
