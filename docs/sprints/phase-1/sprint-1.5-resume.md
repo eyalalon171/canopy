@@ -33,7 +33,7 @@ issues: []
 
 ## Plan
 
-- [ ] **P1 Trial first** (CLAUDE.md: a new signal gets a one-session trial). Run the real `claude` 2.1.337 with
+- [x] **P1 Trial first** (CLAUDE.md: a new signal gets a one-session trial). Run the real `claude` 2.1.337 with
   Canopy's hooks:
   - a session with one prompt;
   - quit it, then run `claude --resume <id>` in the same folder;
@@ -42,7 +42,7 @@ issues: []
 
   `claude --help` says `--resume` keeps the original id unless `--fork-session` is passed. The trial confirms that
   hooks and the registry keep that id, so the session's row and light carry on. The findings go in the Log and in
-  the fake `claude`'s comments. If the id changes, stop and re-plan P3.
+  the fake `claude`'s comments. If the id changes, stop and re-plan P3. *Done 2026-12-05: the id survives (Log).*
 - [ ] **P2 What's saved.** A new `sessions.json` (ADR 0008 rules: `version`, atomic write, 0600, a corrupt file set
   aside, a newer version left alone).
   - **Each session gets an entry** once its first prompt arrives. A session with no prompt is never saved: it has
@@ -69,19 +69,26 @@ issues: []
     Claude.
   - **Checks in main** (ADR 0007): main reopens only a saved id that isn't running, in its saved folder, whose repo
     is listed and whose folder is the repo's own or one of its worktrees (`sessionFolder`).
+  - **Not open elsewhere:** the trial showed a second `claude --resume <id>` runs beside the first without a
+    warning, and both send hooks under one id. So before reopening, main looks in Claude Code's registry for an
+    entry of a live process whose `sessionId` matches. If it finds one, Reopen is refused with "<label> is open in
+    another terminal". Only `sessionId` is read, plus whether the pid is alive (ADR 0003's fields).
   - **When resume fails** (for example, the user deleted Claude's history): Claude's own message stays in the
     terminal and the row shows *exited* with its code. Nothing is retried.
 - [ ] **P5 A folder that's gone.**
   - **Folder gone:** a saved session whose folder no longer exists, such as a worktree removed by hand, shows
-    "folder gone" and offers only **Remove**. Reopen All skips it and says how many it skipped. Claude's history is
-    keyed by folder path, so resuming elsewhere wouldn't find it.
+    "folder gone" and offers only **Remove**. Reopen All skips it and says how many it skipped. Resuming by id
+    works from another folder (P1), but the conversation is about the worktree's files and branch. Picking it up
+    elsewhere could land edits where another session works (maintainer, 2026-12-05).
   - **Repo gone:** a repo whose folder is gone (1.2's *missing*) shows its sessions the same way.
 - [ ] **P6 Quitting says so.** The quit question, asked while sessions run, says they can be reopened next time.
 - [ ] **P7 ADR 0010 — reopening sessions:**
   - what's saved and when;
   - that Canopy relies on `--resume` keeping the id (from P1);
   - why sessions with no prompt aren't saved;
-  - why there is no automatic reopen.
+  - why there is no automatic reopen;
+  - why a gone folder isn't reopened elsewhere;
+  - the registry check for a session open elsewhere.
 
   It amends ADR 0003's list of Claude Code flags Canopy depends on, adding `--resume`.
 - [ ] **P8 End-to-end.**
@@ -110,8 +117,8 @@ issues: []
   - Reopen keeps the number and label;
   - a row whose folder is gone can't reopen;
   - the bar's count, and Dismiss.
-- [ ] Main's reopen check refuses: an unknown id, a running id, an unlisted repo, and a folder that isn't the
-  repo's or one of its worktrees.
+- [ ] Main's reopen check refuses: an unknown id, a running id, an id open in another process (a registry entry
+  with a live pid), an unlisted repo, and a folder that isn't the repo's or one of its worktrees.
 - [ ] The end-to-end test in P8.
 
 ### Manual verification
@@ -124,14 +131,6 @@ issues: []
 - [ ] Remove a worktree folder by hand while Canopy is closed, then open Canopy: its session says "folder gone" and
   can only be removed.
 
-## Open questions
-
-- Should Reopen check that Claude's conversation still exists before running it? That means reading a file under
-  `~/.claude/projects/`, which only an ADR may allow (CLAUDE.md). The plan lets `claude` say so instead. Revisit if
-  the bare error is confusing.
-- If a session is resumed in a terminal outside Canopy while Canopy reopens it too, two processes write one
-  conversation. That's a rare case; decide at P1 whether the registry can tell.
-
 ## Log
 
 - 2026-12-05 — planned; seed: brief decision 14, roadmap 1.5 rows, sprint 1.4 Next hint. Maintainer's choices:
@@ -140,6 +139,26 @@ issues: []
   - a session with no prompt isn't saved;
   - a folder that's gone shows "folder gone" with Remove only (no recreating the worktree).
 - 2026-12-05 — opened (planned 2026-12-05); moved ahead of 1.3 (maintainer).
+- 2026-12-05 — **P1 trial**, real `claude` 2.1.337 (Haiku), Canopy's hook settings, one throwaway folder:
+  - **The id survives.** `claude --resume <id>` sends `SessionStart` with `source: "resume"` and the original
+    `session_id`; every later hook and the registry's `sessionId` carry the same id. The screen shows the conversation
+    so far. So a reopened session's hooks match its row with no change to the rule (P3 stands).
+  - **A killed session** (SIGKILL after a finished turn, as in a crash) resumes with that turn; it sends no
+    `SessionEnd`.
+  - **No conversation** (an unknown id, or a session that never had a prompt): `claude` prints "No conversation found
+    with session ID: <id>", sends only `SessionEnd`, and exits with code 1 within a second. P2's "no prompt, not
+    saved" stands, and P4's failure path is just this message and exit.
+  - **Another folder:** resuming by id from a different folder *works* — the conversation opens with the new folder
+    as its working folder (after that folder's trust prompt). Brief decision 5's note that the history is keyed by
+    folder is about the `--resume` picker's list, not resuming by id.
+  - **Twice at once:** a second `claude --resume <id>` while the first still runs starts without a warning, with the
+    same `session_id` in its hooks and the same `sessionId` in its own registry entry: two processes writing one
+    conversation, and their hooks indistinguishable by id.
+- 2026-12-05 — decided after the trial (maintainer):
+  - **The open questions are settled.** Reopen does not check that the conversation exists: `claude`'s own "No
+    conversation found" message and exit code 1 say it, and nothing under `~/.claude/projects/` is read.
+  - **Open in another process:** Reopen refuses when the registry has a live process with that `sessionId` (P4).
+  - **A gone folder stays Remove only**, even though resuming from another folder works (P5).
 
 ## Close
 
