@@ -55,6 +55,17 @@ Canopy derives each session's state from three signals:
   - **A second use of the registry:** before reopening a session, Canopy looks through the `<pid>.json` entries for
     one whose `sessionId` matches and whose process is alive. That's the conversation running in another terminal,
     so the reopen is refused. It reads only `sessionId` from each entry, and still never the `.key` files.
+- *Amended 2026-12-05 (sprint 2.1, P13):* Claude's id for a session isn't fixed. `/resume` and `/clear` inside a
+  session switch it to another conversation, measured on 2.1.337: a `SessionEnd` for the old id with `reason`
+  `resume` or `clear`, then a `SessionStart` with the new id (`source` `resume` or `clear`); the registry entry's
+  `sessionId` changes to it, and every later hook carries it.
+  - **Canopy's own id** for a session is the one it launched with, and stays: hooks reach the session by it
+    ([ADR 0006](0006-hook-transport.md), amended), not by `session_id`.
+  - **The adapter follows the conversation:** a `SessionStart` with a new id makes it the one the session holds. The
+    registry is read for that id, and late reports from the old one are ignored.
+  - **A switch's `SessionEnd`** (`reason` `resume` or `clear`) doesn't end the session; a real exit still does
+    (`reason` `other`). Re-scoring the E1 run with the changed rule gives the same verdict.
+  - **Reopening** resumes the conversation the session last held ([ADR 0010](0010-reopening-sessions.md), amended).
 
 The mapping from signals to states lives in the Claude Code adapter ([ADR 0004](0004-agent-adapter-boundary.md)).
 Its reference implementation and the measurements are in `tools/e1-harness/`; re-scoring the E1 run with this exact

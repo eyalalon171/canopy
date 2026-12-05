@@ -29,7 +29,9 @@ The maintainer chose to keep the user's own status line (2026-12-05).
   run folder, removed when the session ends) adds a `statusLine` command beside the hooks. It runs Canopy's script,
   `canopy-statusline.sh`, written to the run folder at startup.
 - **Forwarding:** the script sends the JSON to the hook socket (ADR 0006) in the background, wrapped as
-  `{"canopy_status": …}` so it can't be taken for a hook, and discards any error. A missing socket never holds up
+  `{"canopy_status": …}` so it can't be taken for a hook, and discards any error. *Amended 2026-12-05 (sprint 2.1,
+  P13):* beside `canopy_session`, Canopy's id for the session (ADR 0006, amended); usage follows the conversation the
+  session holds. A missing socket never holds up
   the status line.
 - **The user's own status line stays:** when a session starts, Canopy reads the `statusLine` key, read-only, from
   Claude Code's settings files in its order: the folder's `.claude/settings.local.json`, then

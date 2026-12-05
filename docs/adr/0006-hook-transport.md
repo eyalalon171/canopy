@@ -39,5 +39,12 @@ can't make a decision or disturb the session if Canopy isn't listening.
   event: `nc` ~5 ms, a compiled C helper ~9 ms, a Node script ~29 ms, Electron's binary as Node ~109 ms; all
   delivered every event. `nc` ships with macOS and needs no Node on the user's machine. On Linux it needs the OpenBSD
   `netcat` (the Phase 4 Linux build checks for it).
+- *Amended 2026-12-05 (sprint 2.1, P13):* **each report carries Canopy's id for its session.** Claude Code's
+  `session_id` changes when the user runs `/resume` or `/clear` inside a session (ADR 0003, amended), so it can't
+  route reports. Canopy sets `CANOPY_SESSION=<its id>` on each `claude`; hook commands inherit it. The forwarder
+  wraps the payload: `{ printf '{"canopy_session":"%s","hook":' "$CANOPY_SESSION"; cat; printf '}'; } | nc -U
+  "$CANOPY_HOOK_SOCKET"`, still one JSON object per connection, still `sh` and `nc` only. The status line sends
+  `{"canopy_session": …, "canopy_status": …}` ([ADR 0011](0011-usage-from-the-status-line.md)). Main routes by
+  `canopy_session`; a payload without it is dropped. Canopy's id is a UUID it made, so it needs no escaping.
 - Unix sockets mean the Windows port (deferred) needs a named pipe instead.
 - Revisit if Claude Code gains an async HTTP hook or a push channel for session state.

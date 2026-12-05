@@ -52,6 +52,13 @@ The sprint 1.5 trial (real `claude` 2.1.337, Canopy's hooks; sprint Log) measure
   `~/.claude/projects/`. If it's gone, `claude`'s own message stays in the terminal and the row shows *exited*
   with code 1.
 
+- *Amended 2026-12-05 (sprint 2.1, P13):* **a session can switch conversation** (`/resume` or `/clear` inside it;
+  ADR 0003, amended). Its saved entry keeps Canopy's id and gains `conversationId`, the conversation to resume, when
+  that differs. A `/resume` records the resumed conversation at once; a `/clear` records its new, empty conversation
+  at its first prompt, since until then `--resume` would find nothing. Reopening runs `--resume <conversationId>`
+  under the session's own id and row, and the check for another process looks for that conversation. The field is
+  optional, so `sessions.json` stays version 1; an older Canopy resumes the session's first conversation instead.
+
 ## Alternatives considered
 
 - **Reopen everything automatically at launch.** Fastest, but it starts several agents, and spends their startup
