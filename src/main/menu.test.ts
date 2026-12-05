@@ -1,0 +1,65 @@
+import type { MenuItemConstructorOptions } from 'electron';
+import { describe, expect, it } from 'vitest';
+
+import type { MenuCommand } from '../shared/api';
+import { menuTemplate } from './menu';
+
+function items(platform: NodeJS.Platform) {
+  const sent: MenuCommand[] = [];
+  const template = menuTemplate(platform, (c) => sent.push(c));
+  const all: MenuItemConstructorOptions[] = [];
+  const walk = (list: MenuItemConstructorOptions[]) => {
+    for (const i of list) {
+      all.push(i);
+      if (Array.isArray(i.submenu)) walk(i.submenu);
+    }
+  };
+  walk(template);
+  const byLabel = (label: string) => {
+    const found = all.find((i) => i.label === label);
+    if (found === undefined) throw new Error(`no ${label}`);
+    return found;
+  };
+  const click = (label: string) => {
+    (byLabel(label).click as () => void)();
+    return sent.at(-1);
+  };
+  return { template, all, byLabel, click };
+}
+
+describe('menuTemplate', () => {
+  it('sends each Session command to the window', () => {
+    const { click } = items('darwin');
+    expect(click('New Shell')).toEqual({ kind: 'newShell' });
+    expect(click('Close Tab')).toEqual({ kind: 'closeTab' });
+    expect(click('Next Tab')).toEqual({ kind: 'tabStep', delta: 1 });
+    expect(click('Previous Tab')).toEqual({ kind: 'tabStep', delta: -1 });
+    expect(click('Claude')).toEqual({ kind: 'tabAt', index: 0 });
+    expect(click('Tab 9')).toEqual({ kind: 'tabAt', index: 8 });
+  });
+
+  it('uses ⌘ on macOS', () => {
+    const { byLabel } = items('darwin');
+    expect(byLabel('New Shell').accelerator).toBe('Cmd+T');
+    expect(byLabel('Close Tab').accelerator).toBe('Cmd+W');
+    expect(byLabel('Claude').accelerator).toBe('Cmd+1');
+  });
+
+  it('leaves Ctrl+W and Ctrl+T to the shell on Linux', () => {
+    const { byLabel, all } = items('linux');
+    expect(byLabel('New Shell').accelerator).toBe('Ctrl+Shift+T');
+    expect(byLabel('Close Tab').accelerator).toBe('Ctrl+Shift+W');
+    expect(byLabel('Tab 2').accelerator).toBe('Alt+2');
+    expect(all.some((i) => i.accelerator === 'Ctrl+W' || i.accelerator === 'CmdOrCtrl+W')).toBe(
+      false,
+    );
+  });
+
+  it('keeps the Edit menu, and has no item that closes the window', () => {
+    for (const platform of ['darwin', 'linux'] as const) {
+      const { template, all } = items(platform);
+      expect(template.some((m) => m.role === 'editMenu')).toBe(true);
+      expect(all.some((i) => i.role === 'close' || i.role === 'fileMenu')).toBe(false);
+    }
+  });
+});

@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { statSync } from 'node:fs';
 import { promisify } from 'node:util';
 
+import type { OpenShellResult, ShellExit } from '../shared/api';
 import { PtySession } from './pty-session';
 
 const run = promisify(execFile);
@@ -20,13 +21,6 @@ export interface ShellSink {
   program(shellId: string, program: string | undefined): void;
 }
 
-export interface ShellExit {
-  readonly shellId: string;
-  readonly sessionId: string;
-  readonly exitCode: number;
-  readonly signal: number | undefined;
-}
-
 export interface OpenShellOptions {
   /** The session it belongs to: it ends with that session. */
   readonly sessionId: string;
@@ -34,10 +28,6 @@ export interface OpenShellOptions {
   readonly cols: number;
   readonly rows: number;
 }
-
-export type OpenShellResult =
-  | { readonly kind: 'opened'; readonly shellId: string }
-  | { readonly kind: 'failed'; readonly reason: string };
 
 /** A command running in a shell. */
 export interface BusyShell {

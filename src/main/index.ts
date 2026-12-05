@@ -9,6 +9,7 @@ import {
   BrowserWindow,
   dialog,
   ipcMain,
+  Menu,
   session,
   type IpcMainEvent,
   type IpcMainInvokeEvent,
@@ -17,6 +18,8 @@ import {
 import {
   CHANNELS,
   type CreateWorktreeResult,
+  type OpenShellRequest,
+  type OpenShellResult,
   type PickRepoResult,
   type ReopenSessionRequest,
   type RepoList,
@@ -26,8 +29,10 @@ import {
   type WorktreeOptions,
 } from '../shared/api';
 import { defaultAdapter } from './agents';
+import { findVsCode, launch, vsCodeLaunch, type VsCode } from './editor';
 import { findExecutable } from './find-executable';
 import { listenForHooks, type HookListener } from './hook-listener';
+import { menuTemplate } from './menu';
 import { currentBranch } from './git';
 import { checkReopen, savedForWindow } from './reopen';
 import { isWorktreeChoice, RepoStore } from './repo-store';
@@ -41,6 +46,8 @@ import {
 } from './repos';
 import { SessionStore } from './session-store';
 import { Sessions } from './sessions';
+import { quitQuestion } from './quit';
+import { shellEnv, Shells } from './shells';
 import { resolveRepo } from './worktrees';
 
 // Tests and development runs can keep their data apart from the user's (sprint 1.2, P10). Ignored when packaged.
@@ -83,6 +90,24 @@ async function turnEnded(sessionId: string): Promise<void> {
   }
   await saved?.turnEnded(sessionId, branch, Date.now());
 }
+
+/**
+ * The folder of each session started or reopened in this run, kept after it exits until its row is removed: shells
+ * open there (sprint 2.1, P3), and *Open in VS Code* opens it.
+ */
+const folders = new Map<string, string>();
+
+const shells = new Shells({
+  data: (shellId, data) => {
+    send(CHANNELS.shellData, shellId, data);
+  },
+  exit: (exit) => {
+    send(CHANNELS.shellExit, exit);
+  },
+  program: (shellId, program) => {
+    send(CHANNELS.shellProgram, { shellId, program });
+  },
+});
 
 const adapter = defaultAdapter();
 const sessions = new Sessions(
@@ -164,6 +189,7 @@ async function startSession(request: StartSessionRequest): Promise<StartSessionR
     folder: place.folder,
     branch: place.branch,
   });
+  folders.set(started.sessionId, place.folder);
   remember(
     saved?.started({
       id: started.sessionId,
@@ -216,6 +242,7 @@ async function reopenSession(request: ReopenSessionRequest): Promise<StartSessio
     folder: check.folder,
     branch: check.branch,
   });
+  folders.set(started.sessionId, check.folder);
   remember(
     saved.started({
       id: started.sessionId,
@@ -229,18 +256,88 @@ async function reopenSession(request: ReopenSessionRequest): Promise<StartSessio
   return { ...started, folder: check.folder, branch: check.branch };
 }
 
+function isOpenShellRequest(value: unknown): value is OpenShellRequest {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return (
+    typeof v['sessionId'] === 'string' &&
+    typeof v['cols'] === 'number' &&
+    typeof v['rows'] === 'number'
+  );
+}
+
+function openShell(request: OpenShellRequest): OpenShellResult {
+  const folder = folders.get(request.sessionId);
+  if (folder === undefined) {
+    return { kind: 'failed', reason: 'Reopen this session to open a shell in its folder.' };
+  }
+  return shells.open({
+    sessionId: request.sessionId,
+    cwd: folder,
+    cols: request.cols,
+    rows: request.rows,
+  });
+}
+
+/** Ends a shell, asking first when a command is running in it (sprint 2.1, P4). */
+async function closeShell(shellId: string, label: string): Promise<boolean> {
+  if (!shells.has(shellId)) return false;
+  const program = await shells.running(shellId);
+  if (program !== undefined && window !== undefined) {
+    const { response } = await dialog.showMessageBox(window, {
+      type: 'question',
+      buttons: ['Close', 'Cancel'],
+      defaultId: 1,
+      cancelId: 1,
+      message: `${program} is running in ${label}. Close it?`,
+      detail: 'Closing the shell ends it.',
+    });
+    if (response !== 0) return false;
+  }
+  await shells.close(shellId);
+  return true;
+}
+
+/** Where VS Code is, looked up once (sprint 2.1, P6). */
+let vsCode: Promise<VsCode> | undefined;
+
+function lookUpVsCode(): Promise<VsCode> {
+  vsCode ??= findVsCode(
+    process.platform,
+    (url) =>
+      app.getApplicationInfoForProtocol(url).then(
+        (info) => info.path,
+        () => undefined,
+      ),
+    findExecutable,
+  );
+  return vsCode;
+}
+
+async function openInVsCode(sessionId: string): Promise<boolean> {
+  const folder = folders.get(sessionId);
+  if (folder === undefined) return false;
+  const command = vsCodeLaunch(process.platform, await lookUpVsCode(), folder);
+  return command === undefined ? false : launch(command, shellEnv(process.env));
+}
+
 async function confirmStop(sessionId: string): Promise<boolean> {
   if (window === undefined || !sessions.has(sessionId)) return false;
+  // Its shells end with it (sprint 2.1, P5, maintainer 2026-12-05).
+  const open = shells.ofSession(sessionId).length;
   const { response } = await dialog.showMessageBox(window, {
     type: 'question',
     buttons: ['End Session', 'Cancel'],
     defaultId: 0,
     cancelId: 1,
-    message: 'End this session?',
+    message:
+      open === 0
+        ? 'End this session?'
+        : `End this session and its ${open === 1 ? 'shell' : `${String(open)} shells`}?`,
     detail: 'Its conversation can be resumed later.',
   });
   if (response !== 0) return false;
-  await sessions.stop(sessionId);
+  await Promise.all([sessions.stop(sessionId), shells.endSession(sessionId)]);
   return true;
 }
 
@@ -328,6 +425,9 @@ function registerIpc(): void {
       return false;
     }
     await saved?.forget(sessionId);
+    // Removing a row ends its shells (sprint 2.1, P5).
+    await shells.endSession(sessionId);
+    folders.delete(sessionId);
     return true;
   });
   ipcMain.handle(CHANNELS.dismissReopen, async (event) => {
@@ -342,6 +442,35 @@ function registerIpc(): void {
     if (!fromOurWindow(event) || typeof sessionId !== 'string') return;
     if (typeof cols !== 'number' || typeof rows !== 'number') return;
     sessions.resize(sessionId, cols, rows);
+  });
+  ipcMain.handle(CHANNELS.openShell, (event, request: unknown): OpenShellResult => {
+    if (!fromOurWindow(event) || !isOpenShellRequest(request)) {
+      return { kind: 'failed', reason: 'Bad request.' };
+    }
+    return openShell(request);
+  });
+  ipcMain.on(CHANNELS.writeShell, (event, shellId: unknown, data: unknown) => {
+    if (!fromOurWindow(event) || typeof shellId !== 'string' || typeof data !== 'string') return;
+    shells.write(shellId, data);
+  });
+  ipcMain.on(CHANNELS.resizeShell, (event, shellId: unknown, cols: unknown, rows: unknown) => {
+    if (!fromOurWindow(event) || typeof shellId !== 'string') return;
+    if (typeof cols !== 'number' || typeof rows !== 'number') return;
+    shells.resize(shellId, cols, rows);
+  });
+  ipcMain.handle(CHANNELS.closeShell, async (event, shellId: unknown, label: unknown) => {
+    if (!fromOurWindow(event) || typeof shellId !== 'string' || typeof label !== 'string') {
+      return false;
+    }
+    return closeShell(shellId, label.slice(0, 80));
+  });
+  ipcMain.handle(CHANNELS.hasVsCode, async (event) => {
+    if (!fromOurWindow(event)) return false;
+    return vsCodeLaunch(process.platform, await lookUpVsCode(), '/') !== undefined;
+  });
+  ipcMain.handle(CHANNELS.openInVsCode, async (event, sessionId: unknown) => {
+    if (!fromOurWindow(event) || typeof sessionId !== 'string') return false;
+    return openInVsCode(sessionId);
   });
 }
 
@@ -378,6 +507,13 @@ async function main(): Promise<void> {
   );
 
   registerIpc();
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate(
+      menuTemplate(process.platform, (command) => {
+        send(CHANNELS.menu, command);
+      }),
+    ),
+  );
   window = createWindow();
   window.on('close', (event) => {
     if (quitting) return;
@@ -394,24 +530,16 @@ app.on('window-all-closed', () => {
   app.quit();
 });
 
-/** Asks before quitting while a session is mid-turn or waiting on the user. */
+/** Asks before quitting while a session is mid-turn or waiting on the user, or a shell runs a command. */
 async function confirmQuit(): Promise<boolean> {
-  const busy = sessions.busyCount();
-  if (busy === 0) return true;
+  const question = quitQuestion(sessions.busyCount(), (await shells.busy()).length);
+  if (question === undefined) return true;
   const options = {
     type: 'question' as const,
     buttons: ['Quit', 'Cancel'],
     defaultId: 1,
     cancelId: 1,
-    message:
-      busy === 1
-        ? '1 session is still running. Quit and end it?'
-        : `${String(busy)} sessions are still running. Quit and end them?`,
-    // Sprint 1.5: sessions running at quit are offered for reopening at the next start.
-    detail:
-      busy === 1
-        ? 'You can reopen it the next time you open Canopy.'
-        : 'You can reopen them the next time you open Canopy.',
+    ...question,
   };
   const { response } =
     window === undefined
@@ -434,7 +562,7 @@ function requestQuit(): void {
       quitting = true;
       // Sessions still running are remembered as open, to offer reopening next time (sprint 1.5).
       await saved?.closing(running.keys(), Date.now()).catch(() => undefined);
-      await sessions.stopAll();
+      await Promise.all([sessions.stopAll(), shells.endAll()]);
       await saved?.flush();
       await hooks?.close();
       app.quit();

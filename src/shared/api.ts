@@ -162,6 +162,38 @@ export interface SessionBranchNotice {
   readonly branch: string | undefined;
 }
 
+/** Opens a shell in a session's folder (sprint 2.1). The folder is the session's own: main looks it up. */
+export interface OpenShellRequest {
+  readonly sessionId: string;
+  readonly cols: number;
+  readonly rows: number;
+}
+
+export type OpenShellResult =
+  | { readonly kind: 'opened'; readonly shellId: string }
+  | { readonly kind: 'failed'; readonly reason: string };
+
+export interface ShellExit {
+  readonly shellId: string;
+  /** The session the shell belonged to. */
+  readonly sessionId: string;
+  readonly exitCode: number;
+  readonly signal: number | undefined;
+}
+
+/** The program running in a shell changed: its name (`node`, `vim`), or undefined at the shell's prompt. */
+export interface ShellProgramNotice {
+  readonly shellId: string;
+  readonly program: string | undefined;
+}
+
+/** A *Session* menu command (sprint 2.1, P7), for the selected session's tabs. */
+export type MenuCommand =
+  | { readonly kind: 'newShell' }
+  | { readonly kind: 'closeTab' }
+  | { readonly kind: 'tabAt'; readonly index: number }
+  | { readonly kind: 'tabStep'; readonly delta: 1 | -1 };
+
 export type Unsubscribe = () => void;
 
 export interface CanopyApi {
@@ -203,6 +235,26 @@ export interface CanopyApi {
   onPrompt(listener: (notice: SessionPromptNotice) => void): Unsubscribe;
   onBranch(listener: (notice: SessionBranchNotice) => void): Unsubscribe;
   onExit(listener: (exit: SessionExit) => void): Unsubscribe;
+  /**
+   * Opens the user's login shell in a session's folder (sprint 2.1). Refused for a session not started in this run
+   * (reopen it first) or whose folder is gone.
+   */
+  openShell(request: OpenShellRequest): Promise<OpenShellResult>;
+  writeShell(shellId: string, data: string): void;
+  resizeShell(shellId: string, cols: number, rows: number): void;
+  /**
+   * Ends a shell. If a command is running in it, asks the user first, naming the command and `label` (the tab's
+   * name, e.g. "Shell 2"). Resolves true if it was ended.
+   */
+  closeShell(shellId: string, label: string): Promise<boolean>;
+  onShellData(listener: (shellId: string, data: string) => void): Unsubscribe;
+  onShellExit(listener: (exit: ShellExit) => void): Unsubscribe;
+  onShellProgram(listener: (notice: ShellProgramNotice) => void): Unsubscribe;
+  onMenu(listener: (command: MenuCommand) => void): Unsubscribe;
+  /** Whether VS Code was found, for *Open in VS Code* (sprint 2.1, P6). */
+  hasVsCode(): Promise<boolean>;
+  /** Opens a session's folder in VS Code. Resolves false when VS Code isn't found or the session isn't known. */
+  openInVsCode(sessionId: string): Promise<boolean>;
 }
 
 /** IPC channel names, shared by main and preload so they can't drift apart. */
@@ -227,4 +279,14 @@ export const CHANNELS = {
   prompt: 'session:prompt',
   branch: 'session:branch',
   exit: 'session:exit',
+  openShell: 'shell:open',
+  writeShell: 'shell:write',
+  resizeShell: 'shell:resize',
+  closeShell: 'shell:close',
+  shellData: 'shell:data',
+  shellExit: 'shell:exit',
+  shellProgram: 'shell:program',
+  menu: 'app:menu',
+  hasVsCode: 'editor:has-vscode',
+  openInVsCode: 'editor:open-vscode',
 } as const;

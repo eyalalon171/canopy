@@ -4,7 +4,8 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { foregroundGroups, shellCommand, shellEnv, Shells, type ShellExit } from './shells';
+import type { ShellExit } from '../shared/api';
+import { foregroundGroups, shellCommand, shellEnv, Shells } from './shells';
 
 describe('shellEnv', () => {
   it("keeps Canopy's environment, minus an enclosing Claude Code session and VS Code's terminal", () => {
