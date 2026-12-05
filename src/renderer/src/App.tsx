@@ -1,9 +1,11 @@
-import { useEffect, useReducer, useState } from 'react';
+import { useEffect, useEffectEvent, useReducer, useState } from 'react';
 
-import type { Repo, WorktreeChoice, WorktreeOptions } from '../../shared/api';
+import type { MenuCommand, Repo, WorktreeChoice, WorktreeOptions } from '../../shared/api';
 import { Light, LIGHT_NAMES } from './Light';
 import {
+  canOpenShell,
   canReopen,
+  CLAUDE_TAB,
   goneAtClose,
   initialModel,
   isRunning,
@@ -13,13 +15,16 @@ import {
   runningIn,
   sessionDetail,
   sessionLabel,
+  shellLabel,
   stamp,
   whereText,
   type Action,
   type Model,
   type SessionEntry,
+  type ShellTab,
 } from './model';
 import { NewSessionDialog } from './NewSessionDialog';
+import { ShellPane } from './ShellPane';
 import { TerminalPane } from './TerminalPane';
 
 /** The reducer, with each light change stamped with the time (for the row's age). */
@@ -51,6 +56,7 @@ export function App() {
   const [notice, setNotice] = useState<string>();
   const [now, setNow] = useState(() => Date.now());
   const [dialog, setDialog] = useState<{ repo: Repo; options: WorktreeOptions }>();
+  const [hasVsCode, setHasVsCode] = useState(false);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -74,6 +80,13 @@ export function App() {
     const offBranch = window.canopy.onBranch(({ sessionId, branch }) => {
       dispatch({ type: 'branch', id: sessionId, branch });
     });
+    const offShellExit = window.canopy.onShellExit(({ shellId }) => {
+      dispatch({ type: 'shellExited', id: shellId });
+    });
+    const offShellProgram = window.canopy.onShellProgram(({ shellId, program }) => {
+      dispatch({ type: 'shellProgram', id: shellId, program });
+    });
+    void window.canopy.hasVsCode().then(setHasVsCode);
     const onFocus = () => {
       dispatch({ type: 'focus', focused: true });
     };
@@ -96,6 +109,8 @@ export function App() {
       offPrompt();
       offExit();
       offBranch();
+      offShellExit();
+      offShellProgram();
       window.removeEventListener('focus', onFocus);
       window.removeEventListener('blur', onBlur);
     };
@@ -197,6 +212,47 @@ export function App() {
   const dismissReopen = () => {
     dispatch({ type: 'reopenDismissed' });
     void window.canopy.dismissReopen();
+  };
+
+  const newShell = (entry: SessionEntry) => {
+    setMessage(undefined);
+    dispatch({ type: 'shellRequested', key: entry.key });
+  };
+
+  /** Asks main to end a shell; it asks the user first if a command runs there. The tab goes when the shell ends. */
+  const closeShell = (shell: ShellTab) => {
+    if (shell.id !== undefined)
+      void window.canopy.closeShell(shell.id, `Shell ${String(shell.number)}`);
+  };
+
+  /** A *Session* menu command (sprint 2.1, P7), for the selected session. */
+  const onMenu = useEffectEvent((command: MenuCommand) => {
+    const entry = model.sessions.find((s) => s.key === model.selected);
+    if (entry === undefined) return;
+    switch (command.kind) {
+      case 'newShell':
+        if (canOpenShell(entry)) newShell(entry);
+        return;
+      case 'closeTab': {
+        // Only a shell tab closes: ⌘W on Claude does nothing, so it never quits Canopy.
+        const shell = entry.shells.find((sh) => sh.key === entry.tab);
+        if (shell !== undefined) closeShell(shell);
+        return;
+      }
+      case 'tabAt':
+        dispatch({ type: 'tabAt', index: command.index });
+        return;
+      case 'tabStep':
+        dispatch({ type: 'tabStep', delta: command.delta });
+        return;
+    }
+  });
+
+  useEffect(() => window.canopy.onMenu(onMenu), []);
+
+  const openInVsCode = async (entry: SessionEntry) => {
+    if (entry.id === undefined) return;
+    if (!(await window.canopy.openInVsCode(entry.id))) setMessage("Couldn't open VS Code.");
   };
 
   const selected = model.sessions.find((s) => s.key === model.selected);
@@ -391,7 +447,85 @@ export function App() {
                 Another session is running in this folder; both edit the same files.
               </span>
             )}
+            <span className="spacer" />
+            <button
+              type="button"
+              className="open-vscode"
+              title={
+                !hasVsCode
+                  ? "VS Code isn't installed"
+                  : canOpenShell(selected)
+                    ? `Open ${selected.folder} in VS Code`
+                    : 'Reopen this session to open its folder'
+              }
+              disabled={!hasVsCode || !canOpenShell(selected)}
+              onClick={() => void openInVsCode(selected)}
+            >
+              Open in VS Code
+            </button>
           </header>
+        )}
+        {selected !== undefined && (
+          <div className="tabs" role="tablist" aria-label="Session tabs">
+            <button
+              type="button"
+              role="tab"
+              className="tab"
+              aria-selected={selected.tab === CLAUDE_TAB}
+              onClick={() => {
+                dispatch({ type: 'tab', key: selected.key, tab: CLAUDE_TAB });
+              }}
+            >
+              <Light light={lightOf(selected)} />
+              Claude
+            </button>
+            {selected.shells.map((shell) => (
+              <span
+                key={shell.key}
+                className={selected.tab === shell.key ? 'tab-shell open' : 'tab-shell'}
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  className="tab"
+                  aria-selected={selected.tab === shell.key}
+                  onClick={() => {
+                    dispatch({ type: 'tab', key: selected.key, tab: shell.key });
+                  }}
+                >
+                  {shellLabel(shell)}
+                </button>
+                <button
+                  type="button"
+                  className="tab-close"
+                  aria-label={`Close Shell ${String(shell.number)}`}
+                  title="Close this shell"
+                  disabled={shell.id === undefined}
+                  onClick={() => {
+                    closeShell(shell);
+                  }}
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+            <button
+              type="button"
+              className="tab-new"
+              aria-label="New shell"
+              title={
+                canOpenShell(selected)
+                  ? `New shell in ${selected.folder}`
+                  : 'Reopen this session to open a shell in its folder'
+              }
+              disabled={!canOpenShell(selected)}
+              onClick={() => {
+                newShell(selected);
+              }}
+            >
+              +
+            </button>
+          </div>
         )}
         <div className="terminals">
           {selected?.closed === true && (
@@ -428,7 +562,7 @@ export function App() {
                 repoPath={entry.repoPath}
                 folder={entry.folder}
                 resumeId={entry.resumeId}
-                active={entry.key === model.selected}
+                active={entry.key === model.selected && entry.tab === CLAUDE_TAB}
                 onStarted={(id, branch) => {
                   dispatch({ type: 'sessionStarted', key: entry.key, id, branch });
                 }}
@@ -441,6 +575,25 @@ export function App() {
                 }}
               />
             ))}
+          {model.sessions.flatMap((entry) =>
+            entry.id === undefined
+              ? []
+              : entry.shells.map((shell) => (
+                  <ShellPane
+                    key={shell.key}
+                    shellKey={shell.key}
+                    sessionId={entry.id ?? ''}
+                    active={entry.key === model.selected && entry.tab === shell.key}
+                    onOpened={(id) => {
+                      dispatch({ type: 'shellOpened', shellKey: shell.key, id });
+                    }}
+                    onFailed={(reason) => {
+                      setMessage(reason);
+                      dispatch({ type: 'shellFailed', shellKey: shell.key });
+                    }}
+                  />
+                )),
+          )}
         </div>
       </main>
       {dialog !== undefined && (

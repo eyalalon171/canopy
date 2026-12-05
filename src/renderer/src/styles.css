@@ -222,6 +222,92 @@ body,
   color: #888;
 }
 
+.pane-header .spacer {
+  flex: 1;
+}
+
+.open-vscode {
+  flex: none;
+  font-size: 12px;
+}
+
+/* Sprint 2.1: Claude and the session's shells, one shown at a time. */
+.tabs {
+  display: flex;
+  align-items: stretch;
+  background: #252526;
+  border-bottom: 1px solid #333;
+  overflow-x: auto;
+  flex: none;
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: #999;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tab[aria-selected='true'] {
+  color: #fff;
+  background: #1e1e1e;
+  box-shadow: inset 0 2px #3794ff;
+}
+
+.tab-shell {
+  display: flex;
+  align-items: center;
+}
+
+.tab-shell .tab {
+  padding-right: 4px;
+}
+
+.tab-shell.open {
+  background: #1e1e1e;
+}
+
+.tab-close,
+.tab-new {
+  border: none;
+  background: transparent;
+  color: #888;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tab-close {
+  padding: 0 8px 0 2px;
+  visibility: hidden;
+}
+
+.tab-shell:hover .tab-close,
+.tab-shell.open .tab-close {
+  visibility: visible;
+}
+
+.tab-close:hover,
+.tab-new:hover:not(:disabled) {
+  color: #fff;
+}
+
+.tab-new {
+  padding: 0 12px;
+}
+
+.tab-new:disabled,
+.tab-close:disabled {
+  color: #555;
+  cursor: default;
+}
+
 .note {
   color: #cca700;
   font-size: 12px;
