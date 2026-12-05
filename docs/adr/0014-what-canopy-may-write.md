@@ -1,6 +1,6 @@
 # 0014 — What Canopy may write in a session's folder
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-05, maintainer)
 - **Date:** 2026-12-05
 - **Sprint / PR:** [2.3](../sprints/phase-2/sprint-2.3-files.md)
 

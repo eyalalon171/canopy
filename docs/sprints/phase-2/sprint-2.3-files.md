@@ -2,10 +2,10 @@
 sprint: "2.3"
 phase: 2
 title: A Files tab — the session's folder as a tree, and light edits in Monaco
-status: in-progress          # planned (by /sprint-plan) · in-progress · closed
+status: closed               # planned (by /sprint-plan) · in-progress · closed
 planned: 2026-12-05
 opened: 2026-12-05
-closed:
+closed: 2026-12-05
 branch: sprint-2.3-files
 base: main
 depends_on: ["2.2"]
@@ -81,7 +81,7 @@ issues: []
   - Switching sessions or tabs keeps the unsaved text.
 - [x] **P7 Docs.** ADR 0014 and the ADR index; ADR 0013 notes that 0014 builds on it; README feature list;
   CONTRIBUTING's code map; CLAUDE.md's product rule on reading names writing too.
-- [ ] **P8 Manual checks, last** (maintainer, 2026-12-05: away from the computer until then): 2.2's four (task
+- [x] **P8 Manual checks, last** (maintainer, 2026-12-05: away from the computer until then): 2.2's four (task
   T2-2) and this sprint's, under *Manual verification*. Anything that fails is fixed in this sprint before it closes.
 
 ## Testing
@@ -101,22 +101,22 @@ issues: []
   - no CSP violation or page error in the console.
 
 ### Manual verification
-- [ ] T2-2, 2.2's four checks of *Changes*: the count follows Claude's edits; a worktree session shows that
+- [x] T2-2, 2.2's four checks of *Changes*: the count follows Claude's edits; a worktree session shows that
   worktree's changes; narrowing switches the diff to one column, and copy works; a binary and a renamed file show
   sensibly
-- [ ] While a real Claude session edits a file the maintainer has open, its view follows; with unsaved edits, the bar
+- [x] While a real Claude session edits a file the maintainer has open, its view follows; with unsaved edits, the bar
   shows and nothing is overwritten
-- [ ] A worktree session's *Files* shows that worktree's folder
-- [ ] Dragging a row onto a folder moves it (not in the e2e test: native drag and drop)
-- [ ] A deleted file is in the Trash and can be put back from there
-- [ ] Quitting with an unsaved file asks first
+- [x] A worktree session's *Files* shows that worktree's folder
+- [x] Dragging a row onto a folder moves it (not in the e2e test: native drag and drop)
+- [x] A deleted file is in the Trash and can be put back from there
+- [x] Quitting with an unsaved file asks first
 
 ## Open questions
 
-- Should *Move* also be offered as a "Move to…" field for those who don't drag? Recommendation: rename with `/`
-  covers it (P5); add a field only if dragging proves awkward.
-- A file renamed by Claude while open: follow it (git's rename detection), or show "Deleted on disk"?
-  Recommendation: "Deleted on disk" for now; following needs a signal Canopy doesn't have.
+Settled at the close (maintainer, 2026-12-05), as recommended:
+
+- *Move to…* field: none. Rename with `/` and dragging cover moves; add a field only if dragging proves awkward.
+- A file Claude renames while open shows "Deleted on disk"; following it needs a signal Canopy doesn't have.
 
 ## Log
 
@@ -141,3 +141,53 @@ issues: []
   switching to a second session and back: the open folders, the open file, its unsaved edit and the "Changed on disk"
   bar all stayed; a second session has its own tree. Memory with four sessions and a file open: 534 MB (2.2: 568 MB).
   Left: P8, the manual checks, for when the maintainer is at the computer.
+- 2026-12-05 — P8: the maintainer ran all ten manual checks with real Claude sessions, T2-2's four included; all
+  passed. They asked whether the light goes stale when a turn ends on *Files*: a run with the fake `claude` showed
+  it turns green (*finished, not seen yet*) and goes to idle on returning to *Claude*, as designed in 2.1; the
+  maintainer had forgotten what green means (task T2-5).
+
+## Close
+
+- **Outcome:** each session's strip has a *Files* tab after *Changes* (⌘3; shells now start at ⌘4). On the left, the
+  session's folder as a tree: folders first, opened on click, capped at 5,000 entries, `.git` hidden, ignored files
+  dimmed, changed files and their folders tinted with their *Changes* letter. On the right, the clicked file in Monaco,
+  saved with ⌘S, with a dot on the row and the tab while unsaved. A file changed on disk reloads in place, or, with
+  unsaved edits, shows a bar with *Reload* and *Keep mine*. New file and folder, rename (a `/` moves), drag to move,
+  and delete to the Trash after main asks, from a right-click menu, a button and keys. Unsaved edits are asked about
+  before opening another file, removing the row and quitting. Canopy writes to the user's files for the first time,
+  under ADR 0014. `src/main/files.ts`; `src/renderer/src/FilesPane.tsx`, `CodeEditor.tsx`, `files-view.ts`,
+  `useFolders.ts`; `e2e/`. PR [#10](https://github.com/eyalalon171/canopy/pull/10).
+- **Tests:** `pnpm ci:local` passes: 278 unit tests (the write rule against real files, links and git in temporary
+  folders; the window's helpers; the quit question) and 10 e2e tests, the *Files* test among them with the Trash and
+  dialogs stubbed (5 of 5 repeated runs). CI: runs once when the PR is marked ready.
+- **Manual verification:** all ten confirmed by the maintainer with real Claude sessions (2026-12-05): T2-2's four
+  checks of *Changes*, and 2.3's six (the open file follows Claude and the bar protects unsaved edits; a worktree
+  session's folder; dragging moves; delete goes to the Trash and back; quitting asks; the look of the tree).
+- **ADRs written:** 0014 (what Canopy may write in a session's folder), Accepted 2026-12-05. ADR 0013 notes it.
+- **Retro:**
+  - **Surprises:** the e2e test caught two races where React rendered a keystroke behind Monaco: ⌘S saved the text
+    before the last keystroke, and fast typing lost keys when an older buffer replaced the editor's text. Both came
+    from React owning text that Monaco edits. A trial showed `git check-ignore -z` needs `--stdin`. GitHub flagged
+    DOMPurify, which Monaco brought in with 2.2.
+  - **Do differently:** with an editor that holds its own text (Monaco, xterm), let it own the text from the start
+    and pass text in only when it comes from outside.
+  - **Durable:** a CONTRIBUTING note that Monaco owns the text it edits (`OpenFile.load`); task T2-5 for the lights'
+    meanings.
+- **Deferred:** none of the plan. New: T2-4 (DOMPurify alerts) and T2-5 (a light legend), both Phase 2 tasks.
+- **Deviations:**
+  ```yaml
+  - action: reshape
+    target: T2-2
+    change: done (🟢); its four manual checks passed in sprint 2.3
+    rationale: run last in 2.3 with real Claude sessions, as the maintainer asked
+  - action: add
+    target: T2-4
+    change: clear the DOMPurify alerts that come in through Monaco
+    rationale: GitHub flagged them on the 2.3 push; Canopy isn't affected, but the alerts stay open until the version changes
+  - action: add
+    target: T2-5
+    change: make the lights' meanings easy to recall (a legend or clearer tooltips)
+    rationale: the maintainer read green (finished, not seen yet) as a stale light
+  ```
+- **Next hint:** Phase 2's remaining work is the git panel's write side (stage, commit, push, pull, switch branch),
+  not yet planned as a sprint; it writes through git rather than files, so it needs its own rule next to ADR 0014.

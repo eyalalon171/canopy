@@ -32,7 +32,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 7 | 1.3 notify | ⏸ | macOS notifications for "needs you", Dock badge, per-session mute, Focus. Not yet planned. On hold (maintainer, 2026-12-05): the lights are enough for now; it comes back when there's demand (Deferred) |
 | 8 | [2.1 tabs](sprints/phase-2/sprint-2.1-tabs.md) | 🟢 | Tabs in each session's pane (Claude, then shells, later Changes and Files); shells in the session's folder that end with it; Open in VS Code; a Session menu with shortcuts; each session's context and cost as bars, and the plan's 5-hour and weekly limits, from a status line (ADR 0011); sessions followed through `/resume` and `/clear` |
 | 9 | [2.2 changes](sprints/phase-2/sprint-2.2-changes.md) | 🟢 | A Changes tab: uncommitted changes against `HEAD`, grouped as VS Code does, each file's diff in Monaco, read-only; ADRs 0012 (Monaco) and 0013 (what the window may read); depends on 2.1 |
-| 10 | [2.3 files](sprints/phase-2/sprint-2.3-files.md) | 🟡 | A Files tab: tree of the session's folder (new, rename, move, delete to the Trash) and light edits in Monaco with ⌘S; ADR 0014 (what Canopy may write); manual checks last, T2-2's included; depends on 2.2 |
+| 10 | [2.3 files](sprints/phase-2/sprint-2.3-files.md) | 🟢 | A Files tab: tree of the session's folder (new, rename, move, delete to the Trash) and light edits in Monaco with ⌘S; ADR 0014 (what Canopy may write); manual checks last, T2-2's included; depends on 2.2 |
 
 ## Phases
 
@@ -76,15 +76,17 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 |---|---|---|
 | [2.1 tabs](sprints/phase-2/sprint-2.1-tabs.md) | 🟢 | Tabs per session (Claude, shells), extra shells in the session's folder, Open in VS Code, session and plan usage, following `/resume` and `/clear` |
 | [2.2 changes](sprints/phase-2/sprint-2.2-changes.md) | 🟢 | The read side of the git panel: changed files and their diff in Monaco |
-| [2.3 files](sprints/phase-2/sprint-2.3-files.md) | 🟡 | A Files tab: the session's folder as a tree (open, new, rename, move, delete to the Trash) and light edits in Monaco, saved with ⌘S; ADR 0014 (what Canopy may write) |
+| [2.3 files](sprints/phase-2/sprint-2.3-files.md) | 🟢 | A Files tab: the session's folder as a tree (open, new, rename, move, delete to the Trash) and light edits in Monaco, saved with ⌘S; ADR 0014 (what Canopy may write) |
 
 **Tasks**
 
 | Id | Task | Status | Source | Next step | Due |
 |---|---|---|---|---|---|
 | T2-1 | Trial `/compact` inside a session with Canopy's hooks: does it keep the session id and send no `SessionEnd`? Canopy assumes so (ADR 0003, amended) | ⚪ | sprint 2.1 close | A one-session trial; it spends tokens on the compaction, so it wasn't run in 2.1 | |
-| T2-2 | Run 2.2's manual checks of *Changes* with a real Claude session: the count follows Claude's edits; a worktree session shows that worktree's changes; narrowing switches the diff to one column, and copy works; a binary and a renamed file show sensibly | → sprint 2.3 | sprint 2.2 close | Last in sprint 2.3, with its own manual checks (maintainer, 2026-12-05) | |
+| T2-2 | Run 2.2's manual checks of *Changes* with a real Claude session: the count follows Claude's edits; a worktree session shows that worktree's changes; narrowing switches the diff to one column, and copy works; a binary and a renamed file show sensibly | 🟢 sprint 2.3 | sprint 2.2 close | Done: all four passed with a real Claude session (maintainer, 2026-12-05, sprint 2.3) | |
 | T2-3 | Fix a race in the e2e tests: the reopen and restart tests quit as soon as the light was *idle*, which a session already is before its prompt reaches Canopy, so `sessions.json` could be missing (failed once on CI's macOS, likely 2.1's flaky run too). A `turn` helper now waits for the prompt's label first | 🟢 | sprint 2.2 CI run | Done; watch the next CI runs | |
+| T2-4 | Clear GitHub's two DOMPurify alerts (high, medium): DOMPurify comes in through Monaco (since 2.2). The bypass needs `SAFE_FOR_TEMPLATES`, which Monaco never sets, so Canopy isn't affected, but the alerts stay open | ⚪ | sprint 2.3 close | Pin a patched DOMPurify with a pnpm override, or take Monaco's next release; check the alerts close | |
+| T2-5 | Make the lights' meanings easy to recall: the maintainer forgot that green means *finished, not seen yet* (sprint 2.3). A small legend, or clearer tooltips | ⚪ | sprint 2.3 close | Decide where a legend goes (sidebar footer, or a hover on the light) | |
 
 ### 3 — Worktree lifecycle
 
@@ -119,6 +121,11 @@ a sprint here.
 | Notifications, Dock badge, per-session mute, Focus (sprint 1.3, on hold 2026-12-05) | The maintainer misses a session waiting on them, or users ask for it |
 
 ## Changelog
+
+### 2026-12-05 — sprint 2.3 close
+- reshape: T2-2 🟢, its four manual checks of *Changes* passed in sprint 2.3
+- add: T2-4 clear the DOMPurify alerts that come in through Monaco
+- add: T2-5 make the lights' meanings easy to recall (a legend or clearer tooltips)
 
 ### 2026-12-05 — sprint 2.3 plan and open
 - add: 2.3 files 🟡 (a Files tab: tree and light edits in Monaco; ADR 0014). Saved with ⌘S, delete to the Trash after a confirm, ignored files dimmed, one open file at a time (maintainer)
