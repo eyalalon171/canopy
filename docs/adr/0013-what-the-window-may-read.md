@@ -31,7 +31,8 @@ The window names **a session, never a folder or an absolute path**, and main dec
 - **Sizes are capped:** at most 1,000 rows, and 1 MB per side. A side over the cap or binary (a NUL in its first
   8,000 bytes, git's own test) comes back as a reason, not bytes.
 - **2.3 applies the same rule** to the file tree and editing: a session id and a path inside its folder, checked in
-  main, never a path the window made up.
+  main, never a path the window made up. (2026-12-05: [ADR 0014](0014-what-canopy-may-write.md) sets it out for the
+  *Files* tab, whose reads aren't limited to listed rows, and for writing.)
 
 ## Alternatives considered
 
