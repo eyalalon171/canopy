@@ -1,5 +1,6 @@
 /**
- * Canopy end to end (sprint 1.2, P10; worktrees, sprint 1.4, P10; reopening, sprint 1.5, P8; shells, sprint 2.1):
+ * Canopy end to end (sprint 1.2, P10; worktrees, sprint 1.4, P10; reopening, sprint 1.5, P8; shells and usage, sprint
+ * 2.1):
  * the built app, its own temporary app data, and a fake `claude`
  * (`e2e/fake-agent/claude`) first on PATH that sends real hook payloads through the real `nc` forwarder.
  * Native dialogs are stubbed in the main process before anything is clicked.
@@ -755,4 +756,50 @@ test('shells: in the session folder, kept across tabs, asked before ending a com
     electronApp.quit();
   });
   await closed;
+});
+
+test("usage: each session's context and cost, the plan's limits, and the user's own status line kept", async () => {
+  // A repo whose project settings have their own status line, which Canopy's must still show (ADR 0011).
+  const usageRepo = join(work, 'usage-repo');
+  execFileSync('git', ['init', '-q', usageRepo]);
+  mkdirSync(join(usageRepo, '.claude'));
+  writeFileSync(
+    join(usageRepo, '.claude', 'settings.json'),
+    JSON.stringify({ statusLine: { type: 'command', command: 'cat > /dev/null; echo MY-STATUS' } }),
+  );
+  const { app, page } = await launch(join(work, 'data-usage'), usageRepo);
+  await page.getByRole('button', { name: 'Add repository…' }).click();
+  await page.getByRole('button', { name: 'New session' }).click();
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
+
+  // Before the first reply there's nothing to show (cost 0, context unknown, no limits).
+  await expect(terminal(page, 's1').locator('.xterm-rows')).toContainText('status: MY-STATUS');
+  await expect(session(page, 's1').locator('.session-usage')).toHaveCount(0);
+  await expect(page.locator('.plan-usage')).toHaveCount(0);
+
+  // After a reply: the session's line, the same in its header, and the plan's limits at the bottom of the sidebar.
+  await type(page, 's1', 'work');
+  await type(page, 's1', 'done');
+  // Each % is a bar beside its number (blue under 75%).
+  const rowUsage = session(page, 's1').locator('.session-usage');
+  await expect(rowUsage).toHaveText('ctx10%·$0.16');
+  await expect(rowUsage.getByRole('meter', { name: 'Context used' })).toHaveAttribute(
+    'aria-valuenow',
+    '10',
+  );
+  await expect(page.locator('.pane-usage')).toHaveText('ctx10%·$0.16');
+  const plan = page.getByLabel('Plan usage');
+  await expect(plan.locator('.plan-limit')).toHaveCount(2);
+  await expect(plan).toContainText('5-hour · resets');
+  await expect(plan).toContainText('week · resets');
+  await expect(plan.getByRole('meter', { name: '5-hour limit used' })).toHaveAttribute(
+    'aria-valuenow',
+    '65',
+  );
+  await expect(plan.getByRole('meter', { name: 'week limit used' })).toHaveAttribute(
+    'aria-valuenow',
+    '9',
+  );
+  await expect(plan.locator('.usage-bar[data-level="ok"]')).toHaveCount(2);
+  await app.close();
 });

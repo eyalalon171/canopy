@@ -9,13 +9,17 @@
 # the earlier prompts and sends SessionStart with source "resume". An id with no conversation prints
 # "No conversation found with session ID: <id>", sends only SessionEnd, and exits 1.
 #
+# Status line, as measured on 2.1.337 (sprint 2.1 Log): the `statusLine` command in the --settings file runs once
+# at start (cost 0, context unknown, no plan limits) and after each reply (`done`), with the session's context and
+# cost and the plan's limits. Its output shows as a "status: …" line.
+#
 # Each line typed is a command:
 #
 #   work      UserPromptSubmit           → working
 #   ask       PermissionRequest (Bash), registry "waiting" → needs you
 #   escape    registry status idle (no hook): Esc on a question or permission prompt
 #   allow     PostToolUse (Bash)         → working
-#   done      Stop                       → turn ended
+#   done      Stop                       → turn ended, then the status line after the reply
 #   later     Stop, 1.5 s from now (so the test can look away first)
 #   busy      registry status busy (no hook)
 #   interrupt registry status idle (no hook): what Esc looks like
@@ -30,11 +34,12 @@ set -u
 
 session=""
 resume=""
+settings=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --session-id) session="$2"; shift 2 ;;
     --resume) session="$2"; resume=1; shift 2 ;;
-    --settings) shift 2 ;;
+    --settings) settings="$2"; shift 2 ;;
     *) shift ;;
   esac
 done
@@ -60,6 +65,25 @@ prompted() {
   hook UserPromptSubmit ",\"prompt\":\"$1\""
 }
 
+# Runs the status line command from the settings file with the JSON in $1, and shows what it prints.
+statusline() {
+  [ -n "$settings" ] || return 0
+  command=$(node -e 'const s = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+process.stdout.write((s.statusLine && s.statusLine.command) || "")' "$settings")
+  [ -n "$command" ] || return 0
+  shown=$(printf '%s' "$1" | sh -c "$command")
+  if [ -n "$shown" ]; then echo "status: $shown"; fi
+}
+
+statusline_start() {
+  statusline "{\"session_id\":\"$session\",\"context_window\":{\"used_percentage\":null,\"total_input_tokens\":0},\"cost\":{\"total_cost_usd\":0}}"
+}
+
+statusline_reply() {
+  now=$(date +%s)
+  statusline "{\"session_id\":\"$session\",\"model\":{\"display_name\":\"Fake\"},\"context_window\":{\"used_percentage\":10,\"total_input_tokens\":39147,\"context_window_size\":1000000},\"cost\":{\"total_cost_usd\":0.15544},\"rate_limits\":{\"five_hour\":{\"used_percentage\":65,\"resets_at\":$((now + 3600))},\"seven_day\":{\"used_percentage\":9,\"resets_at\":$((now + 432000))}}}"
+}
+
 trap 'rm -f "$registry/$$.json"; exit 129' HUP
 
 if [ -n "$resume" ]; then
@@ -72,10 +96,12 @@ if [ -n "$resume" ]; then
   sed 's/^/earlier: /' "$conversations/$session"
   status idle
   hook SessionStart ',"source":"resume"'
+  statusline_start
 else
   echo "fake agent ready (session $session)"
   status idle
   hook SessionStart ',"source":"startup"'
+  statusline_start
 fi
 printf '> '
 while IFS= read -r line; do
@@ -84,7 +110,7 @@ while IFS= read -r line; do
     ask) status waiting; hook PermissionRequest ',"tool_name":"Bash"' ;;
     escape) status idle ;;
     allow) hook PostToolUse ',"tool_name":"Bash"' ;;
-    done) hook Stop ;;
+    done) hook Stop; statusline_reply ;;
     later) (sleep 1.5; hook Stop) & ;;
     busy) status busy ;;
     interrupt) status idle ;;
