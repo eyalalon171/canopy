@@ -46,8 +46,11 @@ The maintainer chose to keep the user's own status line (2026-12-05).
   `SessionEvents.usage`. Main sends them to the window (`session:usage`, `app:limits`). An adapter that can't tell
   never calls it.
 - **Shown:** each session's row and header show its context as a bar with its %, and its cost, once it has replied.
-  The bottom of the sidebar shows the latest limits any session reported, each as a bar, dropping a window whose
-  reset time has passed. Bars are blue under 75%, yellow up to 90% and red above, with the % always beside them. Nothing is saved:
+  The bottom of the sidebar shows the limits, each as a bar, dropping a window whose reset time has passed.
+  *Amended 2026-12-05 (sprint 2.1):* each window shows the freshest report any session sent, not the latest. A
+  session reports the limits as of its own last reply and re-sends them unchanged on a `refreshInterval` or a
+  `/clear` (trial on 2.1.337), so the latest can be stale. Within a window usage only grows, and a new window resets
+  later: the later reset time wins, then the higher %. Bars are blue under 75%, yellow up to 90% and red above, with the % always beside them. Nothing is saved:
   a closed row from an earlier run shows none.
 - **The cost is labelled an estimate** at list price, not what a subscription bills.
 
