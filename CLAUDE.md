@@ -83,8 +83,9 @@ strangers will read. No personal data, no paths from the maintainer's machine, n
   pass. **No push runs CI** (maintainer, 2026-12-05), not to `main` and not to a PR: it runs when a PR is opened
   ready or marked ready, and on demand (`gh workflow run CI --ref <branch>`). A sprint PR stays a draft until
   `/sprint-close` is committed, then is marked ready, so CI runs once (sprint 1.5 retro). A push to a ready PR
-  after that needs a run on demand before the PR merges. (`pnpm ci` is pnpm's own
-  clean install, not this.)
+  after that needs a run on demand before the PR merges, **unless everything pushed since the last green run is
+  Markdown (`*.md`: no code, config, lockfile or test) and `pnpm check` passes**
+  (maintainer, 2026-12-05, sprint 2.2 close). (`pnpm ci` is pnpm's own clean install, not this.)
 - Tests: Vitest, next to the code (`*.test.ts`). `pnpm e2e` drives the built window with Playwright and a fake
   `claude` (`e2e/`); CI runs it on macOS.
 - **Changing the state rule** (`src/main/agents/claude/state.ts`) means re-running `pnpm e1 analyze` on a saved E1 run
