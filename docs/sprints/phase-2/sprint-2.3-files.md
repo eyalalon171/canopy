@@ -87,7 +87,7 @@ issues: []
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm ci:local` passes before the PR is marked ready, and CI passes on the sprint PR
+- [x] `pnpm ci:local` passes before the PR is marked ready, and CI passes on the sprint PR
 - [x] Unit tests, against real files and real git in temporary folders:
   - listing a folder: order, ignored, links in and out, the cap, `.git` hidden;
   - saving with the opened hash: written, or refused when the file changed;
@@ -159,7 +159,8 @@ Settled at the close (maintainer, 2026-12-05), as recommended:
   `useFolders.ts`; `e2e/`. PR [#10](https://github.com/eyalalon171/canopy/pull/10).
 - **Tests:** `pnpm ci:local` passes: 278 unit tests (the write rule against real files, links and git in temporary
   folders; the window's helpers; the quit question) and 10 e2e tests, the *Files* test among them with the Trash and
-  dialogs stubbed (5 of 5 repeated runs). CI: runs once when the PR is marked ready.
+  dialogs stubbed (5 of 5 repeated runs). CI passed on [#10](https://github.com/eyalalon171/canopy/pull/10), macOS
+  and Linux ([run](https://github.com/eyalalon171/canopy/actions/runs/47561633301)).
 - **Manual verification:** all ten confirmed by the maintainer with real Claude sessions (2026-12-05): T2-2's four
   checks of *Changes*, and 2.3's six (the open file follows Claude and the bar protects unsaved edits; a worktree
   session's folder; dragging moves; delete goes to the Trash and back; quitting asks; the look of the tree).
