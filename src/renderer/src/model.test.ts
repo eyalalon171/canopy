@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import {
   ageText,
+  canReopen,
+  goneAtClose,
   agoText,
   initialModel,
   labelFromPrompt,
   lightOf,
+  openAtClose,
   reduce,
   runningIn,
   sessionDetail,
@@ -15,6 +18,7 @@ import {
   type Action,
   type Model,
 } from './model';
+import type { ListedSession } from '../../shared/api';
 
 const REPO = { path: '/r/app', name: 'app', worktrees: 'ask' } as const;
 const OTHER = { path: '/r/lib', name: 'lib', worktrees: 'ask' } as const;
@@ -334,6 +338,173 @@ describe('age of the light', () => {
       '3 d',
     ]);
     expect([agoText(0), agoText(120_000)]).toEqual(['just now', '2 min ago']);
+  });
+});
+
+describe('saved sessions', () => {
+  const saved = (id: string, extra: Partial<ListedSession> = {}): ListedSession => ({
+    id,
+    agent: 'claude',
+    repoPath: REPO.path,
+    folder: REPO.path,
+    label: `task ${id}`,
+    branch: 'main',
+    startedAt: 1000,
+    since: 5000,
+    open: true,
+    ...extra,
+  });
+
+  const loaded = (...sessions: ListedSession[]) =>
+    apply(
+      initialModel,
+      { type: 'repoAdded', repo: REPO },
+      { type: 'repoAdded', repo: OTHER },
+      { type: 'savedLoaded', sessions },
+    );
+
+  it('come back as closed rows with their label, folder, branch and age, numbered per repo', () => {
+    const model = loaded(
+      saved('a'),
+      saved('b', { folder: '/r/app-session-2', branch: 'session-2', open: false }),
+      saved('c', { repoPath: OTHER.path, folder: OTHER.path }),
+    );
+    expect(model.sessions.map((s) => [s.key, s.id, s.number, lightOf(s), s.openAtClose])).toEqual([
+      ['s1', 'a', 1, 'closed', true],
+      ['s2', 'b', 2, 'closed', false],
+      ['s3', 'c', 1, 'closed', true],
+    ]);
+    const b = model.sessions[1];
+    if (b === undefined) throw new Error('no row');
+    expect(sessionLabel(b)).toBe('task b');
+    expect(sessionDetail(b, 5000 + 3 * 60_000)).toBe('session-2 · app-session-2 · 3 min');
+    expect(model.selected).toBeUndefined();
+    // Not running: they don't take their folder, and a new session is numbered after them.
+    expect(runningIn(model, REPO.path)).toEqual([]);
+    const next = apply(model, { type: 'sessionRequested', repoPath: REPO.path });
+    expect(next.sessions.at(-1)).toMatchObject({ key: 's4', number: 3, sharesFolder: false });
+  });
+
+  it('keep the age they were saved with', () => {
+    const before = apply(initialModel, { type: 'repoAdded', repo: REPO });
+    const after = stamp(
+      before,
+      reduce(before, { type: 'savedLoaded', sessions: [saved('a')] }),
+      9000,
+    );
+    expect(after.sessions[0]?.since).toBe(5000);
+  });
+
+  it('are loaded once', () => {
+    const model = apply(loaded(saved('a')), { type: 'savedLoaded', sessions: [saved('a')] });
+    expect(model.sessions).toHaveLength(1);
+  });
+
+  it('offer the ones open at close for reopening, until dismissed', () => {
+    let model = loaded(saved('a'), saved('b', { open: false }), saved('c'));
+    expect(openAtClose(model).map((s) => s.id)).toEqual(['a', 'c']);
+    model = apply(model, { type: 'reopenDismissed' });
+    expect(openAtClose(model)).toEqual([]);
+    expect(model.sessions.map(lightOf)).toEqual(['closed', 'closed', 'closed']);
+  });
+
+  it('reopen in a fresh terminal under their saved id, keeping number and label', () => {
+    let model = loaded(saved('a'), saved('b'));
+    model = apply(model, { type: 'reopenRequested', key: 's2' });
+    const row = model.sessions[1];
+    expect(row).toMatchObject({
+      key: 's3',
+      number: 2,
+      label: 'task b',
+      resumeId: 'b',
+      closed: false,
+    });
+    expect(row?.id).toBeUndefined();
+    expect(model.selected).toBe('s3');
+    expect(lightOfKey(model, 's3')).toBe('starting');
+    // A state that comes before the start resolves waits for it, as for a new session.
+    model = apply(
+      model,
+      { type: 'state', id: 'b', state: 'working' },
+      { type: 'sessionStarted', key: 's3', id: 'b', branch: 'main' },
+    );
+    expect(lightOfKey(model, 's3')).toBe('working');
+    expect(runningIn(model, REPO.path).map((s) => s.key)).toEqual(['s3']);
+    expect(openAtClose(model).map((s) => s.id)).toEqual(['a']);
+  });
+
+  it('go back to closed when reopening is refused', () => {
+    let model = apply(loaded(saved('a')), { type: 'reopenRequested', key: 's1' });
+    model = apply(model, { type: 'reopenFailed', key: 's2' });
+    expect(model.sessions).toHaveLength(1);
+    expect(model.sessions[0]).toMatchObject({
+      key: 's2',
+      id: 'a',
+      closed: true,
+      openAtClose: true,
+    });
+    expect(openAtClose(model)).toHaveLength(1);
+    expect(model.sessions[0]).not.toHaveProperty('resumeId');
+  });
+
+  it('offer Reopen only when not running and there is a conversation', () => {
+    let model = apply(oneSession(), { type: 'sessionRequested', repoPath: REPO.path });
+    model = apply(
+      model,
+      { type: 'sessionStarted', key: 's2', id: 'id2' },
+      { type: 'prompt', id: 'id1', text: 'fix it' },
+    );
+    const row = (key: string) => {
+      const entry = model.sessions.find((s) => s.key === key);
+      if (entry === undefined) throw new Error(key);
+      return entry;
+    };
+    expect(canReopen(row('s1'))).toBe(false);
+    const ended = { sessionId: '', exitCode: 0, signal: undefined };
+    model = apply(
+      model,
+      { type: 'exited', exit: { ...ended, sessionId: 'id1' } },
+      { type: 'exited', exit: { ...ended, sessionId: 'id2' } },
+    );
+    // s1 had a prompt; s2 never did, so there's nothing to resume.
+    expect(canReopen(row('s1'))).toBe(true);
+    expect(canReopen(row('s2'))).toBe(false);
+    model = apply(model, { type: 'reopenRequested', key: 's1' });
+    expect(model.sessions.map((s) => [s.key, s.resumeId, lightOf(s)])).toEqual([
+      ['s3', 'id1', 'starting'],
+      ['s2', undefined, 'exited'],
+    ]);
+  });
+
+  it('whose folder is gone say so, and are neither reopened nor offered', () => {
+    const model = loaded(
+      saved('a'),
+      saved('b', { folder: '/r/app-old', branch: 'old', gone: true }),
+      saved('c', { gone: true, open: false }),
+    );
+    const b = model.sessions[1];
+    if (b === undefined) throw new Error('no row');
+    expect(sessionDetail(b, 5000)).toBe('folder gone · old · app-old · now');
+    expect(model.sessions.map(canReopen)).toEqual([true, false, false]);
+    expect(openAtClose(model).map((s) => s.id)).toEqual(['a']);
+    expect(goneAtClose(model).map((s) => s.id)).toEqual(['b']);
+    expect(apply(model, { type: 'reopenRequested', key: 's2' })).toEqual(model);
+    const dismissed = apply(model, { type: 'reopenDismissed' });
+    expect(goneAtClose(dismissed)).toEqual([]);
+    // Removing it is still allowed.
+    expect(apply(model, { type: 'remove', key: 's2' }).sessions.map((s) => s.id)).toEqual([
+      'a',
+      'c',
+    ]);
+  });
+
+  it('can be removed, and go with their repo', () => {
+    let model = loaded(saved('a'), saved('b'));
+    model = apply(model, { type: 'remove', key: 's1' });
+    expect(model.sessions.map((s) => s.id)).toEqual(['b']);
+    model = apply(model, { type: 'repoRemoved', path: REPO.path });
+    expect(model.sessions).toEqual([]);
+    expect(model.repos.map((r) => r.name)).toEqual(['lib']);
   });
 });
 

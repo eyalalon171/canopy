@@ -18,7 +18,9 @@ import {
   CHANNELS,
   type CreateWorktreeResult,
   type PickRepoResult,
+  type ReopenSessionRequest,
   type RepoList,
+  type SavedSessionList,
   type StartSessionRequest,
   type StartSessionResult,
   type WorktreeOptions,
@@ -27,6 +29,7 @@ import { defaultAdapter } from './agents';
 import { findExecutable } from './find-executable';
 import { listenForHooks, type HookListener } from './hook-listener';
 import { currentBranch } from './git';
+import { checkReopen, savedForWindow } from './reopen';
 import { isWorktreeChoice, RepoStore } from './repo-store';
 import {
   addFromFolder,
@@ -36,6 +39,7 @@ import {
   sessionFolder,
   worktreeOptions,
 } from './repos';
+import { SessionStore } from './session-store';
 import { Sessions } from './sessions';
 import { resolveRepo } from './worktrees';
 
@@ -47,6 +51,15 @@ let window: BrowserWindow | undefined;
 let hooks: HookListener | undefined;
 let repos: RepoStore | undefined;
 let loadedRepos: Promise<RepoList> | undefined;
+/** The sessions remembered across restarts (sprint 1.5). */
+let saved: SessionStore | undefined;
+
+/** Saving a session is best effort: a failed write never stops the session itself. */
+function remember(write: Promise<void> | undefined): void {
+  write?.catch((error: unknown) => {
+    console.error('Canopy: could not save sessions.json:', error);
+  });
+}
 
 function send(channel: string, ...args: unknown[]): void {
   if (window !== undefined && !window.isDestroyed()) window.webContents.send(channel, ...args);
@@ -55,14 +68,20 @@ function send(channel: string, ...args: unknown[]): void {
 /** Each running session's repo and folder, and the branch last read there. */
 const running = new Map<string, { repoPath: string; folder: string; branch: string | undefined }>();
 
-/** Re-reads a session's branch (Claude can switch branches during a turn) and tells the window if it changed. */
-async function refreshBranch(sessionId: string): Promise<void> {
+/**
+ * At a turn's end: re-reads the session's branch (Claude can switch branches during a turn), tells the window if it
+ * changed, and saves the session's branch and age.
+ */
+async function turnEnded(sessionId: string): Promise<void> {
   const entry = running.get(sessionId);
   if (entry === undefined) return;
   const branch = await currentBranch(entry.folder);
-  if (running.get(sessionId) !== entry || branch === entry.branch) return;
-  entry.branch = branch;
-  send(CHANNELS.branch, { sessionId, branch });
+  if (running.get(sessionId) !== entry) return;
+  if (branch !== entry.branch) {
+    entry.branch = branch;
+    send(CHANNELS.branch, { sessionId, branch });
+  }
+  await saved?.turnEnded(sessionId, branch, Date.now());
 }
 
 const adapter = defaultAdapter();
@@ -74,14 +93,16 @@ const sessions = new Sessions(
     },
     state: (sessionId, state) => {
       send(CHANNELS.state, { sessionId, state });
-      if (state === 'turn_ended') void refreshBranch(sessionId);
+      if (state === 'turn_ended') remember(turnEnded(sessionId));
     },
     prompt: (sessionId, text) => {
       send(CHANNELS.prompt, { sessionId, text });
+      remember(saved?.prompted(sessionId, text, Date.now()));
     },
     exit: (exit) => {
       running.delete(exit.sessionId);
       send(CHANNELS.exit, exit);
+      remember(saved?.exited(exit.sessionId, Date.now()));
     },
   },
   findExecutable,
@@ -143,7 +164,69 @@ async function startSession(request: StartSessionRequest): Promise<StartSessionR
     folder: place.folder,
     branch: place.branch,
   });
+  remember(
+    saved?.started({
+      id: started.sessionId,
+      agent: adapter.id,
+      repoPath: request.repoPath,
+      folder: place.folder,
+      branch: place.branch,
+      startedAt: Date.now(),
+    }),
+  );
   return { ...started, folder: place.folder, branch: place.branch };
+}
+
+function isReopenRequest(value: unknown): value is ReopenSessionRequest {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return (
+    typeof v['sessionId'] === 'string' &&
+    typeof v['cols'] === 'number' &&
+    typeof v['rows'] === 'number'
+  );
+}
+
+/** Reopens a saved session with the agent's resume, in its saved folder (sprint 1.5, P4). */
+async function reopenSession(request: ReopenSessionRequest): Promise<StartSessionResult> {
+  if (hooks === undefined) return { kind: 'failed', reason: 'The hook listener is not running.' };
+  if (repos === undefined || saved === undefined) {
+    return { kind: 'failed', reason: 'The saved sessions are not loaded.' };
+  }
+  const check = await checkReopen(
+    {
+      repos,
+      saved,
+      agent: adapter.id,
+      running: (id) => running.has(id) || sessions.has(id),
+      openElsewhere: (id) => adapter.openElsewhere(id),
+    },
+    request.sessionId,
+  );
+  if (check.kind === 'refused') return { kind: 'failed', reason: check.reason };
+  const started = await sessions.start({
+    cwd: check.folder,
+    cols: request.cols,
+    rows: request.rows,
+    resumeId: check.session.id,
+  });
+  if (started.kind !== 'started') return started;
+  running.set(started.sessionId, {
+    repoPath: check.session.repoPath,
+    folder: check.folder,
+    branch: check.branch,
+  });
+  remember(
+    saved.started({
+      id: started.sessionId,
+      agent: adapter.id,
+      repoPath: check.session.repoPath,
+      folder: check.folder,
+      branch: check.branch,
+      startedAt: Date.now(),
+    }),
+  );
+  return { ...started, folder: check.folder, branch: check.branch };
 }
 
 async function confirmStop(sessionId: string): Promise<boolean> {
@@ -188,6 +271,7 @@ function registerIpc(): void {
       return false;
     }
     await repos.remove(path);
+    remember(saved?.forgetRepo(path));
     return true;
   });
   ipcMain.handle(CHANNELS.setWorktrees, async (event, path: unknown, choice: unknown) => {
@@ -225,9 +309,30 @@ function registerIpc(): void {
     }
     return startSession(request);
   });
+  ipcMain.handle(CHANNELS.reopenSession, async (event, request: unknown) => {
+    if (!fromOurWindow(event) || !isReopenRequest(request)) {
+      return { kind: 'failed', reason: 'Bad request.' };
+    }
+    return reopenSession(request);
+  });
   ipcMain.handle(CHANNELS.stopSession, async (event, sessionId: unknown) => {
     if (!fromOurWindow(event) || typeof sessionId !== 'string') return false;
     return confirmStop(sessionId);
+  });
+  ipcMain.handle(CHANNELS.listSessions, async (event): Promise<SavedSessionList> => {
+    if (!fromOurWindow(event) || saved === undefined) return { sessions: [] };
+    return savedForWindow(saved, (id) => running.has(id));
+  });
+  ipcMain.handle(CHANNELS.forgetSession, async (event, sessionId: unknown) => {
+    if (!fromOurWindow(event) || typeof sessionId !== 'string' || running.has(sessionId)) {
+      return false;
+    }
+    await saved?.forget(sessionId);
+    return true;
+  });
+  ipcMain.handle(CHANNELS.dismissReopen, async (event) => {
+    if (!fromOurWindow(event)) return;
+    await saved?.dismiss(running.keys());
   });
   ipcMain.on(CHANNELS.write, (event, sessionId: unknown, data: unknown) => {
     if (!fromOurWindow(event) || typeof sessionId !== 'string' || typeof data !== 'string') return;
@@ -260,6 +365,17 @@ async function main(): Promise<void> {
     repos: [],
     warning: `Couldn't load the saved repos: ${error instanceof Error ? error.message : String(error)}`,
   }));
+  // Loaded before the window opens, so no session can start (and save) before what's on disk is read.
+  const sessionStore = new SessionStore(join(app.getPath('userData'), 'sessions.json'));
+  await sessionStore.load().then(
+    () => {
+      saved = sessionStore;
+    },
+    (error: unknown) => {
+      // Without the file's contents, saving would write over them: run without remembering sessions.
+      console.error('Canopy: could not load sessions.json:', error);
+    },
+  );
 
   registerIpc();
   window = createWindow();
@@ -291,7 +407,11 @@ async function confirmQuit(): Promise<boolean> {
       busy === 1
         ? '1 session is still running. Quit and end it?'
         : `${String(busy)} sessions are still running. Quit and end them?`,
-    detail: 'Their conversations can be resumed later.',
+    // Sprint 1.5: sessions running at quit are offered for reopening at the next start.
+    detail:
+      busy === 1
+        ? 'You can reopen it the next time you open Canopy.'
+        : 'You can reopen them the next time you open Canopy.',
   };
   const { response } =
     window === undefined
@@ -312,7 +432,10 @@ function requestQuit(): void {
       asking = false;
       if (!quit) return;
       quitting = true;
+      // Sessions still running are remembered as open, to offer reopening next time (sprint 1.5).
+      await saved?.closing(running.keys(), Date.now()).catch(() => undefined);
       await sessions.stopAll();
+      await saved?.flush();
       await hooks?.close();
       app.quit();
     })

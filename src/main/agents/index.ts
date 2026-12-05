@@ -9,6 +9,7 @@ export type {
   AgentAdapter,
   AgentContext,
   AgentState,
+  LaunchOptions,
   LaunchSpec,
   SessionEvents,
   SessionWatcher,

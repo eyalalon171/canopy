@@ -38,6 +38,13 @@ export interface StartSessionRequest {
   readonly rows: number;
 }
 
+/** Reopens a saved session with `--resume` in the folder it was saved with (sprint 1.5). */
+export interface ReopenSessionRequest {
+  readonly sessionId: string;
+  readonly cols: number;
+  readonly rows: number;
+}
+
 export type StartSessionResult =
   | {
       readonly kind: 'started';
@@ -89,6 +96,43 @@ export type CreateWorktreeResult =
   | { readonly kind: 'created'; readonly worktree: WorktreeInfo }
   | { readonly kind: 'refused'; readonly reason: string };
 
+/**
+ * A session Canopy remembers across restarts (sprint 1.5): one that had a prompt, so `--resume` has a conversation to
+ * open. Kept in `sessions.json` (ADR 0008).
+ */
+export interface SavedSession {
+  /** The agent's session id, which is also Canopy's. */
+  readonly id: string;
+  /** The adapter that ran it, e.g. `claude`. */
+  readonly agent: string;
+  readonly repoPath: string;
+  /** Where it ran: the repo's own folder or one of its worktrees. */
+  readonly folder: string;
+  /** From its first prompt (`labelFromPrompt`). */
+  readonly label: string;
+  /** The branch last read in its folder; absent when detached or unknown. */
+  readonly branch?: string;
+  /** When it started, in ms since 1970: the list's order. */
+  readonly startedAt: number;
+  /** When its state last changed as far as the file knows: its last turn's end, its exit, or Canopy closing. */
+  readonly since: number;
+  /** It was running when last saved. After a restart: it was still open when Canopy quit or crashed. */
+  readonly open: boolean;
+}
+
+/** A remembered session as the window gets it: with whether it can still be reopened where it ran. */
+export interface ListedSession extends SavedSession {
+  /** Its folder, or its repo's, is gone: it can't be reopened (sprint 1.5, P5). */
+  readonly gone?: true;
+}
+
+/** The sessions remembered from earlier runs that aren't running now (sprint 1.5). */
+export interface SavedSessionList {
+  readonly sessions: readonly ListedSession[];
+  /** Why the list may be empty or won't be saved, for the user. */
+  readonly warning?: string;
+}
+
 export interface SessionExit {
   readonly sessionId: string;
   readonly exitCode: number;
@@ -139,10 +183,21 @@ export interface CanopyApi {
   /** Creates a worktree beside the repo on a new branch. Never overwrites a folder or a branch. */
   createWorktree(request: CreateWorktreeRequest): Promise<CreateWorktreeResult>;
   startSession(request: StartSessionRequest): Promise<StartSessionResult>;
+  /**
+   * Reopens a saved session in its own folder, under its own id. Refused when it isn't saved, runs already (in Canopy
+   * or another terminal), or its folder is gone.
+   */
+  reopenSession(request: ReopenSessionRequest): Promise<StartSessionResult>;
   write(sessionId: string, data: string): void;
   resize(sessionId: string, cols: number, rows: number): void;
   /** Asks the user to confirm, then ends the session. Resolves true if it was ended. */
   stopSession(sessionId: string): Promise<boolean>;
+  /** Sessions remembered from earlier runs (sprint 1.5), oldest first, without those running now. */
+  listSessions(): Promise<SavedSessionList>;
+  /** Forgets a remembered session (its row was removed). Refused while it runs. */
+  forgetSession(sessionId: string): Promise<boolean>;
+  /** The offer to reopen sessions left open by the last quit or crash was dismissed: they count as ended now. */
+  dismissReopen(): Promise<void>;
   onData(listener: (sessionId: string, data: string) => void): Unsubscribe;
   onState(listener: (notice: SessionStateNotice) => void): Unsubscribe;
   onPrompt(listener: (notice: SessionPromptNotice) => void): Unsubscribe;
@@ -160,9 +215,13 @@ export const CHANNELS = {
   checkWorktreeName: 'worktree:check-name',
   createWorktree: 'worktree:create',
   startSession: 'session:start',
+  reopenSession: 'session:reopen',
   write: 'session:write',
   resize: 'session:resize',
   stopSession: 'session:stop',
+  listSessions: 'session:list-saved',
+  forgetSession: 'session:forget',
+  dismissReopen: 'session:dismiss-reopen',
   data: 'session:data',
   state: 'session:state',
   prompt: 'session:prompt',

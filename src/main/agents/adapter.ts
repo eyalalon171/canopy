@@ -26,6 +26,11 @@ export interface LaunchSpec {
   readonly env: Readonly<Record<string, string>>;
 }
 
+/** How a session is launched: a new conversation, or the saved one with this id (sprint 1.5). */
+export interface LaunchOptions {
+  readonly resume?: boolean;
+}
+
 /** What a session's watcher reports. */
 export interface SessionEvents {
   /** The state changed. Called only on a change. */
@@ -53,8 +58,20 @@ export interface AgentAdapter {
   readonly command: string;
   /** Writes per-run config (e.g. a hook settings file). Called once at startup. */
   prepare(context: AgentContext): Promise<void>;
-  /** The arguments and environment for a new session with Canopy's id `sessionId`. */
-  launch(sessionId: string, baseEnv: Readonly<Record<string, string | undefined>>): LaunchSpec;
+  /**
+   * The arguments and environment for a session with Canopy's id `sessionId`: a new one, or with `resume` the
+   * conversation that id already has, which keeps the id (sprint 1.5, P1).
+   */
+  launch(
+    sessionId: string,
+    baseEnv: Readonly<Record<string, string | undefined>>,
+    options?: LaunchOptions,
+  ): LaunchSpec;
+  /**
+   * Whether a process outside Canopy is running the conversation `sessionId` now: reopening it then would put two
+   * processes on one conversation. Undefined when the adapter can't tell.
+   */
+  openElsewhere(sessionId: string): Promise<boolean | undefined>;
   /** The session a hook payload belongs to, or undefined if it isn't this adapter's. */
   sessionOf(payload: Readonly<Record<string, unknown>>): string | undefined;
   /** Starts following a session whose process is `pid`. The state starts as `idle`. */

@@ -6,11 +6,14 @@
  *
  * Folders (sprint 1.4): a session runs in its repo's own folder or in one of the repo's worktrees; its row shows the
  * branch, the worktree and how long since its light last changed (`stamp`).
+ *
+ * Saved sessions (sprint 1.5): sessions remembered from an earlier run come back as *closed* rows, not running.
  */
-import type { Repo, SessionExit, SessionState } from '../../shared/api';
+import type { ListedSession, Repo, SessionExit, SessionState } from '../../shared/api';
+import { labelFromPrompt } from '../../shared/label';
 
 export type Light =
-  'starting' | 'working' | 'background' | 'needs_you' | 'finished' | 'idle' | 'exited';
+  'starting' | 'working' | 'background' | 'needs_you' | 'finished' | 'idle' | 'exited' | 'closed';
 
 export interface SessionEntry {
   /** The window's own key, known before the session has an id. */
@@ -35,6 +38,14 @@ export interface SessionEntry {
   readonly exit?: SessionExit;
   /** The user ended it with Stop, so its exit code says nothing worth showing. */
   readonly stopped?: boolean;
+  /** Remembered from an earlier run and not running in this one (sprint 1.5). */
+  readonly closed: boolean;
+  /** Closed, and it was still open when Canopy last quit or crashed: offered for reopening. */
+  readonly openAtClose: boolean;
+  /** Set when the row was reopened: the saved id its terminal resumes, instead of starting a new session. */
+  readonly resumeId?: string;
+  /** Closed, and its folder (or its repo's) is gone, so it can't be reopened (sprint 1.5, P5). */
+  readonly gone: boolean;
 }
 
 export interface Model {
@@ -76,21 +87,16 @@ export type Action =
   | { readonly type: 'stopping'; readonly key: string; readonly stopping: boolean }
   | { readonly type: 'select'; readonly key: string }
   | { readonly type: 'remove'; readonly key: string }
-  | { readonly type: 'focus'; readonly focused: boolean };
+  | { readonly type: 'focus'; readonly focused: boolean }
+  | { readonly type: 'savedLoaded'; readonly sessions: readonly ListedSession[] }
+  | { readonly type: 'reopenDismissed' }
+  | { readonly type: 'reopenRequested'; readonly key: string }
+  | { readonly type: 'reopenFailed'; readonly key: string };
 
-const LABEL_MAX = 40;
-
-/** A session's label from its first prompt: one line, cut at a word near `LABEL_MAX` characters. */
-export function labelFromPrompt(text: string): string | undefined {
-  const line = text.replace(/\s+/g, ' ').trim();
-  if (line === '') return undefined;
-  if (line.length <= LABEL_MAX) return line;
-  const cut = line.slice(0, LABEL_MAX);
-  const space = cut.lastIndexOf(' ');
-  return `${(space > LABEL_MAX / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
-}
+export { labelFromPrompt };
 
 export function lightOf(entry: SessionEntry): Light {
+  if (entry.closed) return 'closed';
   if (entry.exit !== undefined) return 'exited';
   switch (entry.state) {
     case undefined:
@@ -141,16 +147,47 @@ export function whereText(entry: SessionEntry): string {
   return parts.join(' · ');
 }
 
-/** The session row's second line (sprint 1.4, P7): where it runs, and how long since its light changed. */
+/**
+ * The session row's second line (sprint 1.4, P7): where it runs, and how long since its light changed. A folder
+ * that's gone says so first, where a narrow row doesn't cut it off (sprint 1.5, P5).
+ */
 export function sessionDetail(entry: SessionEntry, now: number): string {
-  const where = whereText(entry);
+  const where = entry.gone
+    ? ['folder gone', whereText(entry)].filter((p) => p !== '').join(' · ')
+    : whereText(entry);
   if (entry.since === 0) return where;
   return where === '' ? ageText(now - entry.since) : `${where} · ${ageText(now - entry.since)}`;
 }
 
+/** Whether a session is running (or starting) in this run: not ended, and not a closed row from an earlier one. */
+export function isRunning(entry: SessionEntry): boolean {
+  return !entry.closed && entry.exit === undefined;
+}
+
 /** Sessions still running in `folder`. */
 export function runningIn(model: Model, folder: string): SessionEntry[] {
-  return model.sessions.filter((s) => s.folder === folder && s.exit === undefined);
+  return model.sessions.filter((s) => s.folder === folder && isRunning(s));
+}
+
+/**
+ * Whether Reopen is offered: the session isn't running and has a conversation to resume. Main saves a session at its
+ * first prompt, which is also what gives it a label.
+ */
+export function canReopen(entry: SessionEntry): boolean {
+  return !isRunning(entry) && !entry.gone && entry.id !== undefined && entry.label !== undefined;
+}
+
+/**
+ * Closed sessions that were still open when Canopy last quit or crashed and can be reopened: what the bar's Reopen all
+ * reopens.
+ */
+export function openAtClose(model: Model): SessionEntry[] {
+  return model.sessions.filter((s) => s.closed && s.openAtClose && !s.gone);
+}
+
+/** Closed sessions that were open when Canopy closed but whose folder is gone: the bar says Reopen all skips them. */
+export function goneAtClose(model: Model): SessionEntry[] {
+  return model.sessions.filter((s) => s.closed && s.openAtClose && s.gone);
 }
 
 /**
@@ -160,7 +197,11 @@ export function runningIn(model: Model, folder: string): SessionEntry[] {
 export function stamp(before: Model, after: Model, now: number): Model {
   if (before === after) return after;
   const old = new Map(before.sessions.map((s) => [s.key, lightOf(s)]));
-  const stale = (s: SessionEntry) => old.get(s.key) !== lightOf(s) || s.since === 0;
+  // A new row is stamped only when it has no time yet: a saved session keeps the one it was saved with.
+  const stale = (s: SessionEntry) => {
+    const was = old.get(s.key);
+    return s.since === 0 || (was !== undefined && was !== lightOf(s));
+  };
   if (!after.sessions.some(stale)) return after;
   return {
     ...after,
@@ -205,9 +246,8 @@ export function reduce(model: Model, action: Action): Model {
       return { ...model, repos: action.repos };
 
     case 'repoRemoved': {
-      // Only once nothing runs there (main refuses otherwise); its exited sessions go with it.
-      if (model.sessions.some((s) => s.repoPath === action.path && s.exit === undefined))
-        return model;
+      // Only once nothing runs there (main refuses otherwise); its ended and closed sessions go with it.
+      if (model.sessions.some((s) => s.repoPath === action.path && isRunning(s))) return model;
       const sessions = model.sessions.filter((s) => s.repoPath !== action.path);
       return {
         ...model,
@@ -244,6 +284,9 @@ export function reduce(model: Model, action: Action): Model {
         detached: false,
         unseen: false,
         since: 0,
+        closed: false,
+        openAtClose: false,
+        gone: false,
       };
       return {
         ...model,
@@ -337,8 +380,8 @@ export function reduce(model: Model, action: Action): Model {
 
     case 'remove': {
       const entry = model.sessions.find((s) => s.key === action.key);
-      // Only an exited session can be removed; a running one is stopped first.
-      if (entry?.exit === undefined) return model;
+      // Only an ended or closed session can be removed; a running one is stopped first.
+      if (entry === undefined || isRunning(entry)) return model;
       const sessions = model.sessions.filter((s) => s.key !== action.key);
       const index = model.sessions.indexOf(entry);
       const selected =
@@ -350,5 +393,88 @@ export function reduce(model: Model, action: Action): Model {
 
     case 'focus':
       return see({ ...model, focused: action.focused });
+
+    case 'savedLoaded': {
+      // Numbered after the repo's rows already there; a session already listed (a second load) is skipped.
+      const numbers = new Map<string, number>();
+      for (const s of model.sessions) {
+        numbers.set(s.repoPath, Math.max(numbers.get(s.repoPath) ?? 0, s.number));
+      }
+      let nextKey = model.nextKey;
+      const added: SessionEntry[] = [];
+      for (const saved of action.sessions) {
+        if (model.sessions.some((s) => s.id === saved.id)) continue;
+        const number = (numbers.get(saved.repoPath) ?? 0) + 1;
+        numbers.set(saved.repoPath, number);
+        added.push({
+          key: `s${String(nextKey)}`,
+          repoPath: saved.repoPath,
+          folder: saved.folder,
+          number,
+          sharesFolder: false,
+          branch: saved.branch,
+          detached: false,
+          since: saved.since,
+          id: saved.id,
+          label: saved.label,
+          unseen: false,
+          closed: true,
+          openAtClose: saved.open,
+          gone: saved.gone === true,
+        });
+        nextKey += 1;
+      }
+      if (added.length === 0) return model;
+      return { ...model, sessions: [...model.sessions, ...added], nextKey };
+    }
+
+    case 'reopenRequested': {
+      const entry = model.sessions.find((s) => s.key === action.key);
+      if (entry === undefined || !canReopen(entry) || entry.id === undefined) return model;
+      // A new key, so the row gets a fresh terminal; the id comes back when the reopened session starts.
+      const key = `s${String(model.nextKey)}`;
+      const reopened: SessionEntry = {
+        key,
+        repoPath: entry.repoPath,
+        folder: entry.folder,
+        number: entry.number,
+        sharesFolder: runningIn(model, entry.folder).length > 0,
+        branch: entry.branch,
+        detached: entry.detached,
+        since: 0,
+        unseen: false,
+        closed: false,
+        // Kept, so a refused reopen leaves it offered; it only counts while the row is closed.
+        openAtClose: entry.openAtClose,
+        gone: false,
+        resumeId: entry.id,
+        ...(entry.label === undefined ? {} : { label: entry.label }),
+      };
+      return see({
+        ...model,
+        sessions: model.sessions.map((s) => (s.key === action.key ? reopened : s)),
+        selected:
+          model.selected === action.key || model.selected === undefined ? key : model.selected,
+        nextKey: model.nextKey + 1,
+      });
+    }
+
+    case 'reopenFailed': {
+      // Back to a closed row, under its saved id.
+      return {
+        ...model,
+        sessions: model.sessions.map((s) => {
+          if (s.key !== action.key || s.resumeId === undefined) return s;
+          const { resumeId, ...rest } = s;
+          return { ...rest, id: resumeId, closed: true };
+        }),
+      };
+    }
+
+    case 'reopenDismissed':
+      return {
+        ...model,
+        sessions: model.sessions.map((s) => (s.openAtClose ? { ...s, openAtClose: false } : s)),
+      };
   }
 }

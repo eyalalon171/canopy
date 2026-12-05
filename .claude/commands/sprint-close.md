@@ -25,8 +25,9 @@ Close is already filled, ask whether to overwrite or stop.
    (propose adding them). For each unchecked item ask: done but not ticked, deferred, or dropped? A deferred item
    becomes a roadmap Task in its phase, a new sprint seed, or a GitHub issue — **nothing is silently dropped.**
 
-4. **Automated tests.** Run `pnpm check` and anything specific the sprint's Testing section lists; report per item.
-   If the sprint has a PR, check its CI (`gh pr checks <branch>`). Any failure → ask: fix now, defer (documented), or
+4. **Automated tests.** Run `pnpm ci:local` and anything specific the sprint's Testing section lists; report per
+   item. A sprint PR stays a draft until the close is committed, so CI hasn't run yet: it runs once, in step 14. If
+   the PR is already ready, check its CI (`gh pr checks <branch>`). Any failure → ask: fix now, defer (documented), or
    known-broken.
 
 5. **Manual verification:** walk each item with the maintainer. Don't close on a "no" or "skipped" unless they
@@ -76,11 +77,12 @@ Close is already filled, ask whether to overwrite or stop.
 13. **Show the diff** (sprint file, roadmap, any ADR or doc edits) with the Deviations and Changelog side by side.
     Commit only if the maintainer asks (prefix `sprint <id> close:`).
 
-14. **Merge only when asked.** Offer to push and open (or update) the PR (`gh pr create`; title in the commit
-    format, body linking the sprint file and closing its `issues`). The maintainer merges it, or asks Claude to (`gh pr merge
-    --merge` once CI is green) — always a **merge commit** for a sprint PR (`CLAUDE.md` → *Branches, worktrees and
-    commits*). Name any open
-    sprint stacked on this one: after the merge it should bring `main` in. After the merge, if the sprint has a
+14. **CI once, then merge only when asked.** Offer to push and open (or update) the PR as a draft (`gh pr create
+    --draft`; title in the commit format, body linking the sprint file and closing its `issues`). Once the close is
+    committed and pushed, mark it ready (`gh pr ready`): CI runs once, on the finished branch (maintainer, 2026-12-05,
+    sprint 1.5 retro). The maintainer merges it, or asks Claude to (`gh pr merge --merge` once CI is green) — always
+    a **merge commit** for a sprint PR (`CLAUDE.md` → *Branches, worktrees and commits*). Name any open sprint
+    stacked on this one: after the merge it should bring `main` in. After the merge, if the sprint has a
     worktree, `/sprint-worktree remove <id>`; deleting the branch is asked, not assumed.
 
 Never merge without the maintainer asking.

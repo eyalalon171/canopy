@@ -7,7 +7,7 @@ import { join } from 'node:path';
 
 import type { AgentAdapter, AgentContext, SessionEvents, SessionWatcher } from '../adapter';
 import { buildHookSettings, claudeArgs, claudeEnv } from './hooks';
-import { readRegistryStatus, registryDir } from './registry';
+import { findLiveSession, readRegistryStatus, registryDir } from './registry';
 import { asHookPayload, isUserPrompt, nextState, type AgentState, type Signal } from './state';
 
 /** How often the registry is read while it can end a state (working, background, needs you). E1 polled at 200 ms. */
@@ -115,11 +115,18 @@ export function createClaudeAdapter(options: ClaudeAdapterOptions = {}): AgentAd
       await writeFile(settingsPath, JSON.stringify(buildHookSettings(), null, 2), { mode: 0o600 });
     },
 
-    launch(sessionId, baseEnv) {
+    launch(sessionId, baseEnv, options = {}) {
       if (settingsPath === undefined || socketPath === undefined) {
         throw new Error('the Claude adapter was not prepared');
       }
-      return { args: claudeArgs(settingsPath, sessionId), env: claudeEnv(baseEnv, socketPath) };
+      return {
+        args: claudeArgs(settingsPath, sessionId, options.resume === true),
+        env: claudeEnv(baseEnv, socketPath),
+      };
+    },
+
+    async openElsewhere(sessionId) {
+      return (await findLiveSession(dir, sessionId)) !== undefined;
     },
 
     sessionOf(payload) {

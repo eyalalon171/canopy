@@ -72,6 +72,10 @@
     private plugin). Extraction is deferred with a trigger (see *Deferred*).
 14. **Sessions don't survive a Canopy quit or crash** (for now). On restart Canopy offers to reopen each one with
     `claude --resume <sessionId>`; a turn in progress is lost.
+    *Built 2026-12-05 (sprint 1.5, [ADR 0010](../../adr/0010-reopening-sessions.md)):*
+    - **Ended sessions are kept too**, and can be reopened.
+    - **Nothing reopens without a click.**
+    - **A session whose folder is gone isn't resumed elsewhere.**
 15. **Distribution:** unsigned builds plus build-from-source at first (a right-click *Open* on first launch).
 16. **Order of work:** Foundation → Radar → Workspace → Worktree lifecycle → Public release (see *Roadmap
     implications*).

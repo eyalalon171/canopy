@@ -1,9 +1,10 @@
 /**
  * Claude Code's session registry, read-only (ADR 0003): each interactive session writes `<config>/sessions/<pid>.json`
  * with its `sessionId` and a `status`. Undocumented, so Canopy reads only those two fields of `<pid>.json` — never the
- * `.key` files beside it — and uses it for one thing: ending a turn the hooks still show as working.
+ * `.key` files beside it — and uses it for two things: ending a turn the hooks still show as working, and (sprint
+ * 1.5) not reopening a conversation that another process is running.
  */
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
@@ -14,6 +15,43 @@ export function registryDir(env: Readonly<Record<string, string | undefined>>): 
     config !== undefined && config !== '' ? config : join(homedir(), '.claude'),
     'sessions',
   );
+}
+
+/** Whether process `pid` is alive. An entry left by a killed process outlives it. */
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    // EPERM: it exists, but belongs to another user.
+    return (error as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
+/**
+ * The pid of a live process whose entry holds `sessionId`, or undefined. Reads only `<pid>.json` files, and only their
+ * `sessionId`. A second `claude --resume <id>` starts without a warning and reports the same id (sprint 1.5 trial), so
+ * this is how Canopy sees one.
+ */
+export async function findLiveSession(dir: string, sessionId: string): Promise<number | undefined> {
+  let names: string[];
+  try {
+    names = await readdir(dir);
+  } catch {
+    return undefined;
+  }
+  for (const name of names) {
+    const match = /^(\d+)\.json$/.exec(name);
+    if (match?.[1] === undefined) continue;
+    const pid = Number(match[1]);
+    try {
+      const data = JSON.parse(await readFile(join(dir, name), 'utf8')) as { sessionId?: unknown };
+      if (data.sessionId === sessionId && alive(pid)) return pid;
+    } catch {
+      // Gone or being rewritten: not this one.
+    }
+  }
+  return undefined;
 }
 
 /**

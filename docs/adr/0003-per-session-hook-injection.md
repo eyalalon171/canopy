@@ -49,6 +49,12 @@ Canopy derives each session's state from three signals:
   a red light stay red). Measured on 2.1.337: the registry goes `waiting` → `idle` within 0.2 s, while answering makes
   it `busy`. So the registry also ends *needs you*, and Canopy reads it while a session is *working*, *background* or
   *needs you*.
+- *Amended 2026-12-05 (sprint 1.5, [ADR 0010](0010-reopening-sessions.md)):*
+  - **Reopening:** Canopy launches `claude --settings <canopy-hooks.json> --resume <id>`, measured on 2.1.337 to keep
+    the id in every hook and in the registry.
+  - **A second use of the registry:** before reopening a session, Canopy looks through the `<pid>.json` entries for
+    one whose `sessionId` matches and whose process is alive. That's the conversation running in another terminal,
+    so the reopen is refused. It reads only `sessionId` from each entry, and still never the `.key` files.
 
 The mapping from signals to states lives in the Claude Code adapter ([ADR 0004](0004-agent-adapter-boundary.md)).
 Its reference implementation and the measurements are in `tools/e1-harness/`; re-scoring the E1 run with this exact
@@ -65,7 +71,7 @@ rule passes every criterion.
 
 ## Consequences
 
-- The `--settings` and `--session-id` flags and the hook semantics are dependencies. If the registry changes, only
+- The `--settings`, `--session-id` and (sprint 1.5) `--resume` flags and the hook semantics are dependencies. If the registry changes, only
   interrupt detection degrades. The E1 harness (`pnpm e1 run`, `pnpm e1 merge`) is the regression check to run
   after Claude Code upgrades.
 - Sessions started outside Canopy show no state (brief decision 2).

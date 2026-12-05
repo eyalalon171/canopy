@@ -8,19 +8,25 @@ import { Sessions } from './sessions';
  * A stand-in adapter that runs /bin/sh and turns `{"session_id", "state"}` payloads into states, so the session
  * plumbing is tested without `claude`.
  */
-function fakeAdapter(): AgentAdapter & { exits: string[] } {
+function fakeAdapter(): AgentAdapter & { exits: string[]; launches: [string, boolean][] } {
   const exits: string[] = [];
+  const launches: [string, boolean][] = [];
   const watchers = new Map<string, SessionEvents>();
   return {
     exits,
+    launches,
     id: 'fake',
     name: 'Fake Agent',
     command: 'sh',
     prepare: () => Promise.resolve(),
-    launch: () => ({
-      args: ['-c', 'echo ready; read line; echo "got $line"; exit 3'],
-      env: { PATH: '/bin:/usr/bin' },
-    }),
+    launch: (sessionId, _env, options) => {
+      launches.push([sessionId, options?.resume === true]);
+      return {
+        args: ['-c', 'echo ready; read line; echo "got $line"; exit 3'],
+        env: { PATH: '/bin:/usr/bin' },
+      };
+    },
+    openElsewhere: () => Promise.resolve(false),
     sessionOf: (payload) =>
       typeof payload['session_id'] === 'string' ? payload['session_id'] : undefined,
     watch: (sessionId, _pid, events) => {
@@ -96,6 +102,25 @@ describe('Sessions', () => {
       kind: 'failed',
       reason: "Couldn't find `sh` on your PATH. Is Fake Agent installed?",
     });
+  });
+
+  it('reopens a saved conversation under its own id, once at a time', async () => {
+    const adapter = fakeAdapter();
+    const { sink } = recorder();
+    const sessions = new Sessions(adapter, sink, () => Promise.resolve('/bin/sh'));
+    const id = '33333333-3333-4333-8333-333333333333';
+    expect(await sessions.start({ cwd: '/', cols: 80, rows: 24, resumeId: id })).toEqual({
+      kind: 'started',
+      sessionId: id,
+    });
+    expect(await sessions.start({ cwd: '/', cols: 80, rows: 24, resumeId: id })).toEqual({
+      kind: 'failed',
+      reason: 'That session is already running.',
+    });
+    await sessions.start({ cwd: '/', cols: 80, rows: 24 });
+    expect(adapter.launches.map(([, resume]) => resume)).toEqual([true, false]);
+    expect(adapter.launches[0]?.[0]).toBe(id);
+    await sessions.stopAll();
   });
 
   it('stops every session', async () => {
