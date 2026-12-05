@@ -63,7 +63,8 @@ issues: []
 - [ ] **P4 Closing a shell.**
   - **The ×:** the tab's × ends the shell (a hang-up, as closing a terminal does).
   - **Busy shell:** if a command is running in it, Canopy asks first: "`<command>` is running in Shell 2. Close
-    it?". A command is running when node-pty's foreground process isn't the shell (trial 2026-12-05).
+    it?". A command is running when the terminal's foreground process group isn't the shell's own (`ps`'s
+    `tpgid`; trials 2026-12-05).
   - **`exit`:** a shell that exits on its own closes its tab, and the strip shows the tab to its left.
 - [ ] **P5 Shells end with their session** (maintainer, 2026-12-05).
   - **Stop:** Stop's question names the session's open shells ("…and its 2 shells") and ends them with it.
@@ -130,6 +131,15 @@ issues: []
     after. P4's "is a command running" rests on it.
 - 2026-12-05 — opened (planned 2026-12-05). Open questions settled by the maintainer: ⌘W closes a shell tab
   (P7), and a shell tab shows the program running in it (P3).
+- 2026-12-05 — Shells in main (`src/main/shells.ts`), tested against the real `/bin/sh` and `ps`. A trial changed
+  P4's busy check:
+  - **node-pty's name isn't enough.** A login `/bin/sh` on macOS calls itself `bash`, and node-pty first reports
+    the shell's full path. So "the foreground name isn't the shell" would call an idle `/bin/sh` busy.
+  - **The process group is.** `ps -o tpgid=` gives the terminal's foreground group: the shell's own pid at its
+    prompt, another while a command runs. A job started with `&` doesn't count. One `ps` call covers every shell.
+  - **Names still come from node-pty,** for the tab label (`sleep`, `vim`).
+  - **If `ps` can't be read,** every shell counts as busy, so closing one asks rather than ending a command unasked.
+  - **A folder that's gone** is refused before spawning: node-pty doesn't throw, the shell just exits 1.
 
 ## Close
 
