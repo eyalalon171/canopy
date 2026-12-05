@@ -27,10 +27,30 @@ body,
 
 .sidebar {
   width: 240px;
-  padding: 12px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
   background: #252526;
   border-right: 1px solid #333;
+}
+
+/* The repos and sessions scroll; the plan line stays at the bottom (sprint 2.1, P11). */
+.sidebar-list {
+  flex: 1;
+  min-height: 0;
+  padding: 12px;
   overflow-y: auto;
+}
+
+.plan-usage {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid #333;
+  font-size: 11px;
+  color: #aaa;
 }
 
 .sidebar h1 {
@@ -429,6 +449,74 @@ body,
 
 .session-detail:empty {
   display: none;
+}
+
+/* A session's context and cost (sprint 2.1, P10). */
+.session-usage,
+.pane-usage {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #888;
+  white-space: nowrap;
+}
+
+.session-usage {
+  font-size: 11px;
+}
+
+.session-usage .usage-bar {
+  width: 40px;
+}
+
+.pane-usage .usage-bar {
+  width: 60px;
+}
+
+/* The plan's windows (sprint 2.1, P11): what and when above, the bar below. */
+.plan-limit {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.plan-limit-text {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/*
+ * Usage bars (maintainer, 2026-12-05): blue under 75%, yellow up to 90%, red above. Softer than the lights' blue
+ * and red, so a bar isn't read as a status light.
+ */
+.usage-bar {
+  display: inline-block;
+  flex: none;
+  height: 4px;
+  border-radius: 2px;
+  background: #3c3c3c;
+  overflow: hidden;
+}
+
+.plan-limit .usage-bar {
+  display: block;
+  width: 100%;
+}
+
+.usage-fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: #4e86c4;
+}
+
+.usage-bar[data-level='high'] .usage-fill {
+  background: #d7ba4a;
+}
+
+.usage-bar[data-level='critical'] .usage-fill {
+  background: #d9665f;
 }
 
 .pane-where {

@@ -9,6 +9,7 @@ import {
   goneAtClose,
   agoText,
   initialModel,
+  limitParts,
   labelFromPrompt,
   lightOf,
   openAtClose,
@@ -17,6 +18,8 @@ import {
   sessionDetail,
   sessionLabel,
   stamp,
+  usageLevel,
+  usageParts,
   whereText,
   type Action,
   type Model,
@@ -693,6 +696,67 @@ describe('tabs and shells', () => {
     const reopened = model.sessions[0];
     expect(reopened?.shells.map((sh) => sh.id)).toEqual(['sh1']);
     expect(reopened?.tab).toBe(CLAUDE_TAB);
+  });
+});
+
+describe('usage', () => {
+  const format = {
+    time: (ms: number) => `t${String(ms)}`,
+    dayAndTime: (ms: number) => `d${String(ms)}`,
+  };
+
+  it("keeps each session's latest usage, and the plan's latest limits", () => {
+    let model = apply(
+      oneSession(),
+      { type: 'usage', id: 'id1', usage: { costUsd: 0 } },
+      { type: 'usage', id: 'id1', usage: { contextPercent: 10, costUsd: 0.155 } },
+      { type: 'limits', limits: { fiveHour: { usedPercent: 65, resetsAt: 5000 } } },
+    );
+    expect(model.sessions[0]?.usage).toEqual({ contextPercent: 10, costUsd: 0.155 });
+    expect(model.limits).toEqual({ fiveHour: { usedPercent: 65, resetsAt: 5000 } });
+    model = apply(model, { type: 'usage', id: 'nobody', usage: { costUsd: 1 } });
+    expect(model.sessions[0]?.usage?.costUsd).toBe(0.155);
+  });
+
+  it('writes the session line once there is something to say', () => {
+    expect(usageParts(undefined)).toBeUndefined();
+    // Before the first reply (measured on 2.1.337): cost 0, no context.
+    expect(usageParts({ costUsd: 0 })).toBeUndefined();
+    expect(usageParts({ contextPercent: 9.6, costUsd: 0.15544 })).toEqual({
+      contextPercent: 9.6,
+      cost: '$0.16',
+    });
+    expect(usageParts({ contextPercent: 0, costUsd: 0 })).toEqual({
+      contextPercent: 0,
+      cost: '$0.00',
+    });
+    expect(usageParts({ costUsd: 2 })).toEqual({ cost: '$2.00' });
+  });
+
+  it('colours a bar blue under 75%, yellow up to 90%, red above', () => {
+    expect([0, 74.9, 75, 90, 90.1, 100].map(usageLevel)).toEqual([
+      'ok',
+      'ok',
+      'high',
+      'high',
+      'critical',
+      'critical',
+    ]);
+  });
+
+  it('writes the plan line, dropping a window whose reset time has passed', () => {
+    const limits = {
+      fiveHour: { usedPercent: 64.6, resetsAt: 2000 },
+      week: { usedPercent: 9, resetsAt: 9000 },
+    };
+    expect(limitParts(limits, 1000, format)).toEqual([
+      { label: '5-hour', percent: 65, resets: 't2000' },
+      { label: 'week', percent: 9, resets: 'd9000' },
+    ]);
+    expect(limitParts(limits, 2000, format)).toEqual([
+      { label: 'week', percent: 9, resets: 'd9000' },
+    ]);
+    expect(limitParts(undefined, 0, format)).toEqual([]);
   });
 });
 

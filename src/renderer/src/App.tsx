@@ -13,10 +13,13 @@ import {
   openAtClose,
   reduce,
   runningIn,
+  limitParts,
   sessionDetail,
   sessionLabel,
   shellLabel,
   stamp,
+  usageParts,
+  type UsageParts,
   whereText,
   type Action,
   type Model,
@@ -25,11 +28,34 @@ import {
 } from './model';
 import { NewSessionDialog } from './NewSessionDialog';
 import { ShellPane } from './ShellPane';
+import { UsageBar } from './UsageBar';
 import { TerminalPane } from './TerminalPane';
 
 /** The reducer, with each light change stamped with the time (for the row's age). */
 function reduceNow(model: Model, action: Action): Model {
   return stamp(model, reduce(model, action), Date.now());
+}
+
+/** What a session's usage line means (sprint 2.1, P10). */
+const USAGE_TITLE =
+  'How full the context is (of the point where Claude Code compacts it), and the estimated cost at list ' +
+  'price: not what a subscription bills.';
+
+/** A session's usage: a context bar with its %, then the cost (sprint 2.1, P10). */
+function SessionUsageLine({ parts, className }: { parts: UsageParts; className: string }) {
+  return (
+    <span className={className} title={USAGE_TITLE}>
+      {parts.contextPercent !== undefined && (
+        <>
+          <span className="usage-label">ctx</span>
+          <UsageBar percent={parts.contextPercent} label="Context used" />
+          <span>{Math.round(parts.contextPercent)}%</span>
+        </>
+      )}
+      {parts.contextPercent !== undefined && parts.cost !== undefined && <span>·</span>}
+      {parts.cost !== undefined && <span>{parts.cost}</span>}
+    </span>
+  );
 }
 
 /** How often the rows' ages are redrawn. */
@@ -86,6 +112,12 @@ export function App() {
     const offShellProgram = window.canopy.onShellProgram(({ shellId, program }) => {
       dispatch({ type: 'shellProgram', id: shellId, program });
     });
+    const offUsage = window.canopy.onUsage(({ sessionId, usage }) => {
+      dispatch({ type: 'usage', id: sessionId, usage });
+    });
+    const offLimits = window.canopy.onLimits((limits) => {
+      dispatch({ type: 'limits', limits });
+    });
     void window.canopy.hasVsCode().then(setHasVsCode);
     const onFocus = () => {
       dispatch({ type: 'focus', focused: true });
@@ -111,6 +143,8 @@ export function App() {
       offBranch();
       offShellExit();
       offShellProgram();
+      offUsage();
+      offLimits();
       window.removeEventListener('focus', onFocus);
       window.removeEventListener('blur', onBlur);
     };
@@ -256,6 +290,7 @@ export function App() {
   };
 
   const selected = model.sessions.find((s) => s.key === model.selected);
+  const limits = limitParts(model.limits, now);
   const selectedRepo = model.repos.find((r) => r.path === selected?.repoPath);
   const reopenable = openAtClose(model);
   const goneOnes = goneAtClose(model);
@@ -263,160 +298,189 @@ export function App() {
   return (
     <div className="app">
       <aside className="sidebar">
-        <h1>Canopy</h1>
-        <button type="button" onClick={() => void addRepo()}>
-          Add repository…
-        </button>
-        {message !== undefined && <p className="message">{message}</p>}
-        {notice !== undefined && <p className="notice">{notice}</p>}
-        {reopenable.length + goneOnes.length > 0 && (
-          <div className="reopen-bar" role="region" aria-label="Sessions to reopen">
-            <p>
-              {reopenable.length + goneOnes.length === 1
-                ? '1 session was open when Canopy closed.'
-                : `${String(reopenable.length + goneOnes.length)} sessions were open when Canopy closed.`}
-              {goneOnes.length > 0 &&
-                (goneOnes.length === 1
-                  ? ' 1 can’t be reopened: its folder is gone.'
-                  : ` ${String(goneOnes.length)} can’t be reopened: their folders are gone.`)}
-            </p>
-            {reopenable.length > 0 && (
-              <button type="button" onClick={reopenAll}>
-                Reopen all
+        <div className="sidebar-list">
+          <h1>Canopy</h1>
+          <button type="button" onClick={() => void addRepo()}>
+            Add repository…
+          </button>
+          {message !== undefined && <p className="message">{message}</p>}
+          {notice !== undefined && <p className="notice">{notice}</p>}
+          {reopenable.length + goneOnes.length > 0 && (
+            <div className="reopen-bar" role="region" aria-label="Sessions to reopen">
+              <p>
+                {reopenable.length + goneOnes.length === 1
+                  ? '1 session was open when Canopy closed.'
+                  : `${String(reopenable.length + goneOnes.length)} sessions were open when Canopy closed.`}
+                {goneOnes.length > 0 &&
+                  (goneOnes.length === 1
+                    ? ' 1 can’t be reopened: its folder is gone.'
+                    : ` ${String(goneOnes.length)} can’t be reopened: their folders are gone.`)}
+              </p>
+              {reopenable.length > 0 && (
+                <button type="button" onClick={reopenAll}>
+                  Reopen all
+                </button>
+              )}
+              <button type="button" onClick={dismissReopen}>
+                Dismiss
               </button>
-            )}
-            <button type="button" onClick={dismissReopen}>
-              Dismiss
-            </button>
-          </div>
-        )}
-        <ul className="repos">
-          {model.repos.map((repo) => {
-            const busy = model.sessions.some((s) => s.repoPath === repo.path && isRunning(s));
-            return (
-              <li key={repo.path} className="repo" data-repo={repo.path}>
-                <div
-                  className="repo-row"
-                  title={repo.missing === true ? `${repo.path} — folder not found` : repo.path}
-                >
-                  <span className={repo.missing === true ? 'repo-name missing' : 'repo-name'}>
-                    {repo.name}
-                    {repo.missing === true && ' (missing)'}
-                  </span>
-                  <button
-                    type="button"
-                    className="repo-remove"
-                    title={
-                      busy
-                        ? 'Stop its sessions first'
-                        : `Remove ${repo.name} from the list (the folder isn't touched)`
-                    }
-                    disabled={busy}
-                    onClick={() => void removeRepo(repo.path)}
+            </div>
+          )}
+          <ul className="repos">
+            {model.repos.map((repo) => {
+              const busy = model.sessions.some((s) => s.repoPath === repo.path && isRunning(s));
+              return (
+                <li key={repo.path} className="repo" data-repo={repo.path}>
+                  <div
+                    className="repo-row"
+                    title={repo.missing === true ? `${repo.path} — folder not found` : repo.path}
                   >
-                    Remove
-                  </button>
-                  <button
-                    type="button"
-                    className="new-session"
-                    title={
-                      repo.missing === true ? 'The folder is gone' : `New session in ${repo.name}`
-                    }
-                    disabled={repo.missing === true}
-                    onClick={() => void newSession(repo)}
+                    <span className={repo.missing === true ? 'repo-name missing' : 'repo-name'}>
+                      {repo.name}
+                      {repo.missing === true && ' (missing)'}
+                    </span>
+                    <button
+                      type="button"
+                      className="repo-remove"
+                      title={
+                        busy
+                          ? 'Stop its sessions first'
+                          : `Remove ${repo.name} from the list (the folder isn't touched)`
+                      }
+                      disabled={busy}
+                      onClick={() => void removeRepo(repo.path)}
+                    >
+                      Remove
+                    </button>
+                    <button
+                      type="button"
+                      className="new-session"
+                      title={
+                        repo.missing === true ? 'The folder is gone' : `New session in ${repo.name}`
+                      }
+                      disabled={repo.missing === true}
+                      onClick={() => void newSession(repo)}
+                    >
+                      New session
+                    </button>
+                  </div>
+                  <label
+                    className={repo.worktrees === 'ask' ? 'repo-setting' : 'repo-setting set'}
+                    title="Where a second session on this repo runs"
                   >
-                    New session
-                  </button>
-                </div>
-                <label
-                  className={repo.worktrees === 'ask' ? 'repo-setting' : 'repo-setting set'}
-                  title="Where a second session on this repo runs"
-                >
-                  Second session:{' '}
-                  <select
-                    value={repo.worktrees}
-                    onChange={(event) =>
-                      void setWorktrees(repo, event.target.value as WorktreeChoice)
-                    }
-                  >
-                    {WORKTREE_CHOICES.map((c) => (
-                      <option key={c.value} value={c.value}>
-                        {c.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <ul className="sessions">
-                  {model.sessions
-                    .filter((s) => s.repoPath === repo.path)
-                    .map((entry) => {
-                      const light = lightOf(entry);
-                      return (
-                        <li
-                          key={entry.key}
-                          className={entry.key === model.selected ? 'session selected' : 'session'}
-                          data-session-key={entry.key}
-                          data-light={light}
-                        >
-                          <button
-                            type="button"
-                            className="session-select"
-                            title={`${sessionLabel(entry)} · ${LIGHT_NAMES[light]}`}
-                            onClick={() => {
-                              dispatch({ type: 'select', key: entry.key });
-                            }}
+                    Second session:{' '}
+                    <select
+                      value={repo.worktrees}
+                      onChange={(event) =>
+                        void setWorktrees(repo, event.target.value as WorktreeChoice)
+                      }
+                    >
+                      {WORKTREE_CHOICES.map((c) => (
+                        <option key={c.value} value={c.value}>
+                          {c.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <ul className="sessions">
+                    {model.sessions
+                      .filter((s) => s.repoPath === repo.path)
+                      .map((entry) => {
+                        const light = lightOf(entry);
+                        return (
+                          <li
+                            key={entry.key}
+                            className={
+                              entry.key === model.selected ? 'session selected' : 'session'
+                            }
+                            data-session-key={entry.key}
+                            data-light={light}
                           >
-                            <Light light={light} />
-                            <span className="session-text">
-                              <span className="session-label">{sessionLabel(entry)}</span>
-                              <span className="session-detail">{sessionDetail(entry, now)}</span>
-                            </span>
-                          </button>
-                          {isRunning(entry) ? (
                             <button
                               type="button"
-                              className="session-action"
-                              title="End this session"
-                              disabled={entry.id === undefined}
-                              onClick={() => void stop(entry)}
+                              className="session-select"
+                              title={`${sessionLabel(entry)} · ${LIGHT_NAMES[light]}`}
+                              onClick={() => {
+                                dispatch({ type: 'select', key: entry.key });
+                              }}
                             >
-                              Stop
+                              <Light light={light} />
+                              <span className="session-text">
+                                <span className="session-label">{sessionLabel(entry)}</span>
+                                <span className="session-detail">{sessionDetail(entry, now)}</span>
+                                {usageParts(entry.usage) !== undefined && (
+                                  <SessionUsageLine
+                                    parts={usageParts(entry.usage) ?? {}}
+                                    className="session-usage"
+                                  />
+                                )}
+                              </span>
                             </button>
-                          ) : (
-                            <>
-                              {canReopen(entry) && (
-                                <button
-                                  type="button"
-                                  className="session-action"
-                                  title="Reopen this session's conversation in its folder"
-                                  onClick={() => {
-                                    reopen(entry);
-                                  }}
-                                >
-                                  Reopen
-                                </button>
-                              )}
+                            {isRunning(entry) ? (
                               <button
                                 type="button"
-                                className="session-action session-remove"
-                                aria-label="Remove"
-                                title="Remove from the list (its conversation stays with Claude Code)"
-                                onClick={() => {
-                                  removeSession(entry);
-                                }}
+                                className="session-action"
+                                title="End this session"
+                                disabled={entry.id === undefined}
+                                onClick={() => void stop(entry)}
                               >
-                                ×
+                                Stop
                               </button>
-                            </>
-                          )}
-                        </li>
-                      );
-                    })}
-                </ul>
-              </li>
-            );
-          })}
-        </ul>
+                            ) : (
+                              <>
+                                {canReopen(entry) && (
+                                  <button
+                                    type="button"
+                                    className="session-action"
+                                    title="Reopen this session's conversation in its folder"
+                                    onClick={() => {
+                                      reopen(entry);
+                                    }}
+                                  >
+                                    Reopen
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  className="session-action session-remove"
+                                  aria-label="Remove"
+                                  title="Remove from the list (its conversation stays with Claude Code)"
+                                  onClick={() => {
+                                    removeSession(entry);
+                                  }}
+                                >
+                                  ×
+                                </button>
+                              </>
+                            )}
+                          </li>
+                        );
+                      })}
+                  </ul>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+        {limits.length > 0 && (
+          <footer
+            className="plan-usage"
+            aria-label="Plan usage"
+            title="Your plan's usage limits, as Claude Code last reported them"
+          >
+            {limits.map((part) => (
+              <span key={part.label} className="plan-limit">
+                <span className="plan-limit-text">
+                  <span>
+                    {part.label} · resets {part.resets}
+                  </span>
+                  <span>{part.percent}%</span>
+                </span>
+                <UsageBar percent={part.percent} label={`${part.label} limit used`} />
+              </span>
+            ))}
+          </footer>
+        )}
       </aside>
       <main className="pane">
         {selected === undefined ? (
@@ -435,6 +499,9 @@ export function App() {
               </span>
             )}
             <span className="pane-label">{sessionLabel(selected)}</span>
+            {usageParts(selected.usage) !== undefined && (
+              <SessionUsageLine parts={usageParts(selected.usage) ?? {}} className="pane-usage" />
+            )}
             {selected.closed ? (
               <span className="closed-status">{selected.gone ? 'folder gone' : 'not running'}</span>
             ) : (

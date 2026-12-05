@@ -11,8 +11,19 @@
  *
  * Tabs (sprint 2.1): each session's pane has *Claude* and its shells; the row remembers which is open. A finished turn
  * is seen only once *Claude* is shown.
+ *
+ * Usage (sprint 2.1, P10-P11): each session's context and cost, and the plan's limits for the whole account, as the
+ * agent's status line last reported them.
  */
-import type { ListedSession, Repo, SessionExit, SessionState } from '../../shared/api';
+import type {
+  ListedSession,
+  PlanLimit,
+  PlanLimits,
+  Repo,
+  SessionExit,
+  SessionState,
+  SessionUsage,
+} from '../../shared/api';
 import { labelFromPrompt } from '../../shared/label';
 
 export type Light =
@@ -70,6 +81,8 @@ export interface SessionEntry {
   readonly tab: string;
   /** The number the next shell gets. */
   readonly nextShell: number;
+  /** Its usage as last reported in this run (sprint 2.1, P10). */
+  readonly usage?: SessionUsage;
 }
 
 export interface Model {
@@ -80,6 +93,8 @@ export interface Model {
   /** States and prompts that arrived before their session's id was known. */
   readonly early: Readonly<Record<string, { state?: SessionState; label?: string }>>;
   readonly nextKey: number;
+  /** The plan's limits, from the latest session to report them (sprint 2.1, P11). */
+  readonly limits?: PlanLimits;
 }
 
 export const initialModel: Model = {
@@ -118,6 +133,8 @@ export type Action =
   | { readonly type: 'reopenFailed'; readonly key: string }
   | { readonly type: 'tab'; readonly key: string; readonly tab: string }
   | { readonly type: 'tabAt'; readonly index: number }
+  | { readonly type: 'usage'; readonly id: string; readonly usage: SessionUsage }
+  | { readonly type: 'limits'; readonly limits: PlanLimits }
   | { readonly type: 'tabStep'; readonly delta: 1 | -1 }
   | { readonly type: 'shellRequested'; readonly key: string }
   | { readonly type: 'shellOpened'; readonly shellKey: string; readonly id: string }
@@ -239,6 +256,77 @@ export function stamp(before: Model, after: Model, now: number): Model {
     ...after,
     sessions: after.sessions.map((s) => (stale(s) ? { ...s, since: now } : s)),
   };
+}
+
+/** How full a usage bar is (maintainer, 2026-12-05): under 75% is fine, up to 90% high, above that critical. */
+export type UsageLevel = 'ok' | 'high' | 'critical';
+
+export function usageLevel(percent: number): UsageLevel {
+  if (percent < 75) return 'ok';
+  if (percent <= 90) return 'high';
+  return 'critical';
+}
+
+/** A session's usage line (sprint 2.1, P10): its context % (shown as a bar) and its cost, e.g. "$0.16". */
+export interface UsageParts {
+  readonly contextPercent?: number;
+  readonly cost?: string;
+}
+
+/**
+ * A session's usage line, or undefined until its first reply, when Claude Code starts reporting context (before it,
+ * the cost is 0 and the context unknown).
+ */
+export function usageParts(usage: SessionUsage | undefined): UsageParts | undefined {
+  if (usage === undefined) return undefined;
+  const context = usage.contextPercent;
+  const cost =
+    usage.costUsd !== undefined && (context !== undefined || usage.costUsd > 0)
+      ? `$${usage.costUsd.toFixed(2)}`
+      : undefined;
+  if (context === undefined && cost === undefined) return undefined;
+  return {
+    ...(context === undefined ? {} : { contextPercent: context }),
+    ...(cost === undefined ? {} : { cost }),
+  };
+}
+
+/** How a reset time is written: a time of day for the 5-hour window, a day and time for the week. */
+export interface ResetFormat {
+  readonly time: (ms: number) => string;
+  readonly dayAndTime: (ms: number) => string;
+}
+
+export const localResetFormat: ResetFormat = {
+  time: (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+  dayAndTime: (ms) =>
+    new Date(ms).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }),
+};
+
+/** One window of the plan line, e.g. { label: '5-hour', percent: 65, resets: '15:30' }. */
+export interface LimitPart {
+  readonly label: string;
+  readonly percent: number;
+  readonly resets: string;
+}
+
+/**
+ * The plan line's windows (sprint 2.1, P11): the 5-hour window and the week, each with its % used and reset time. A
+ * window whose reset time has passed is dropped, as Claude Code drops it.
+ */
+export function limitParts(
+  limits: PlanLimits | undefined,
+  now: number,
+  format: ResetFormat = localResetFormat,
+): LimitPart[] {
+  const parts: LimitPart[] = [];
+  const add = (label: string, limit: PlanLimit | undefined, resets: (ms: number) => string) => {
+    if (limit === undefined || limit.resetsAt <= now) return;
+    parts.push({ label, percent: Math.round(limit.usedPercent), resets: resets(limit.resetsAt) });
+  };
+  add('5-hour', limits?.fiveHour, format.time);
+  add('week', limits?.week, format.dayAndTime);
+  return parts;
 }
 
 /** A shell tab's label: "Shell 2", or "Shell 2 · node" while a program runs in it (sprint 2.1, P3). */
@@ -585,6 +673,12 @@ export function reduce(model: Model, action: Action): Model {
           : tabs[(tabs.indexOf(entry.tab) + action.delta + tabs.length) % tabs.length];
       return tab === undefined ? model : reduce(model, { type: 'tab', key: entry.key, tab });
     }
+
+    case 'usage':
+      return update(model, action.id, (s) => ({ ...s, usage: action.usage }));
+
+    case 'limits':
+      return { ...model, limits: action.limits };
 
     case 'shellRequested': {
       const entry = model.sessions.find((s) => s.key === action.key);
