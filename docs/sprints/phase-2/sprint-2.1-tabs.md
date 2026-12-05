@@ -2,10 +2,10 @@
 sprint: "2.1"
 phase: 2
 title: A workspace for each session — tabs, shells, usage, Open in VS Code
-status: in-progress          # planned (by /sprint-plan) · in-progress · closed
+status: closed          # planned (by /sprint-plan) · in-progress · closed
 planned: 2026-12-05
 opened: 2026-12-05
-closed:
+closed: 2026-12-05
 branch: sprint-2.1-tabs
 base: main
 depends_on: ["1.5"]
@@ -125,6 +125,7 @@ issues: []
   - **Expired windows:** a window whose reset time has passed is dropped, as Claude Code drops it.
   - **No line** until a session reports limits. API-key users never get them.
   - **Shape:** each window has "5-hour · resets 15:30" and its % on one line, and a full-width bar below.
+
 *Amended 2026-12-05 (maintainer): a session that switches conversation, found while testing usage. Trial in the Log.*
 
 - [x] **P13 Following `/resume` and `/clear`.** Inside a session, both switch Claude Code to another conversation id
@@ -304,17 +305,43 @@ issues: []
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+- **Outcome:** each session's pane has tabs: *Claude* with its light, then shells in the session's folder that end
+  with it, asking before ending a running command. *Open in VS Code* opens the session's folder; a *Session* menu
+  gives the shortcuts. Each session shows its context as a coloured bar and its estimated cost; the bottom of the
+  sidebar shows the plan's 5-hour and weekly limits, each window its freshest report. The user's own status line
+  keeps working. A session is followed through `/resume` and `/clear`: its light, its usage, and what Reopen resumes.
+  `src/main/shells.ts`, `editor.ts`, `menu.ts`, `quit.ts`, `agents/claude/statusline.ts`;
+  `src/renderer/src/ShellPane.tsx`, `UsageBar.tsx`; `e2e/`. PR: see the branch's PR.
+- **Tests:** `pnpm ci:local` passes: 245 unit tests and 8 e2e tests (shells, usage, switching conversation among
+  them). E1 re-scored after the state rule changed: the same report. CI runs once the PR is marked ready; the flaky
+  first e2e run in the Log is to watch there.
+- **Manual verification:** confirmed by the maintainer — shells in a worktree session across switches, closing a busy
+  and an idle shell, Stop with shells, *Open in VS Code* on a worktree, the shortcuts, usage against `/usage`, their
+  own status line, the bars, `/resume` and `/clear` with Reopen after a restart.
+- **ADRs written:** 0011 (usage from Claude Code's status line); 0003, 0006, 0010 and 0011 amended (a session can
+  switch conversation; the freshest limits).
 - **Retro:**
-- **Deferred:**
+  - **Surprises:** two amendments grew the sprint — usage, then P13, a gap from 1.2 that usage made visible. A
+    `--settings` status line replaces the user's. `refreshInterval` repeats a reply's numbers. `/bin/sh` calls itself
+    `bash`.
+  - **Do differently:** trial the in-session commands when a feature depends on a session's identity; check which
+    report wins when several sessions report one thing.
+  - **Durable:** CLAUDE.md's one-session-trial rule now includes `/resume`, `/clear` and `/compact`; T1-7 reshaped;
+    T2-1 added; the brief amended (decision 6, and the hooks default).
+- **Deferred:** the `/compact` trial → T2-1. Nothing else.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: reshape
+    target: Phase 2 (Phase overview)
+    change: also ships session and plan usage
+    rationale: added to 2.1 by the maintainer (amendment, 2026-12-05)
+  - action: reshape
+    target: T1-7
+    change: also covers /resume and /clear inside a session, and the status line's JSON
+    rationale: Canopy now depends on both (ADRs 0003, 0010, 0011); re-check after Claude Code upgrades
+  - action: add
+    target: T2-1
+    change: trial /compact inside a session with Canopy's hooks
+    rationale: assumed to keep the session id; untested (it spends tokens)
   ```
-- **Next hint:**
+- **Next hint:** 2.2 as planned; its ADRs are 0012 (Monaco) and 0013 (what the window may read).

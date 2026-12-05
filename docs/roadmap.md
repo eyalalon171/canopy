@@ -13,7 +13,7 @@ a session).
 |---|---|---|---|---|
 | 0 | Foundation | Public-repo files, maintainer workflow, toolchain and CI; the status-detection spike (E1) | E1 has a verdict; a stranger can read the repo and contribute | 🟢 |
 | 1 | Radar | Electron shell; repos; start sessions in the repo folder or a new worktree; session list with status lights; per-session Claude terminal; notifications, Dock badge, mute; reopen with `--resume` after restart | The maintainer stops opening VS Code windows to run sessions | 🟡 |
-| 2 | Workspace | File tree, editor (Monaco), git panel, extra terminals, Open in VS Code | The maintainer stops opening them to look at the work | 🟡 |
+| 2 | Workspace | File tree, editor (Monaco), git panel, extra terminals, Open in VS Code, session and plan usage | The maintainer stops opening them to look at the work | 🟡 |
 | 3 | Worktree lifecycle | Per-repo setup script, squash-aware merge detection, safe removal with carry-over (ADR 0005) | Worktrees are created and removed without leaving Canopy | ⚪ |
 | 4 | Public release | Builds, docs, screenshots, name check | A stranger can install Canopy and start a session from the README | ⚪ |
 
@@ -30,7 +30,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 5 | [1.4 worktree-start](sprints/phase-1/sprint-1.4-worktree-start.md) | 🟢 | A second session on a repo offers a new worktree (from the default branch) or an existing one (brief D4); per-repo ask/always/never setting; adding a worktree's folder adds its repo; list rows show branch and age; ADR 0009. Moved ahead of 1.3 (maintainer, 2026-12-04) |
 | 6 | [1.5 resume](sprints/phase-1/sprint-1.5-resume.md) | 🟢 | Sessions with a conversation are saved (`sessions.json`) and come back as rows after a quit or crash; "Reopen all" bar and per-row Reopen run `claude --resume <id>` in the session's own folder; a gone folder shows "folder gone"; ADR 0010. Moved ahead of 1.3 (maintainer, 2026-12-05) |
 | 7 | 1.3 notify | ⏸ | macOS notifications for "needs you", Dock badge, per-session mute, Focus. Not yet planned. On hold (maintainer, 2026-12-05): the lights are enough for now; it comes back when there's demand (Deferred) |
-| 8 | [2.1 tabs](sprints/phase-2/sprint-2.1-tabs.md) | 🟡 | Tabs in each session's pane (Claude, then shells, later Changes and Files); shells in the session's folder that end with it; Open in VS Code; a Session menu with shortcuts; each session's context and cost, and the plan's 5-hour and weekly limits, from a status line (ADR 0011) |
+| 8 | [2.1 tabs](sprints/phase-2/sprint-2.1-tabs.md) | 🟢 | Tabs in each session's pane (Claude, then shells, later Changes and Files); shells in the session's folder that end with it; Open in VS Code; a Session menu with shortcuts; each session's context and cost as bars, and the plan's 5-hour and weekly limits, from a status line (ADR 0011); sessions followed through `/resume` and `/clear` |
 | 9 | [2.2 changes](sprints/phase-2/sprint-2.2-changes.md) | ⚪ | A Changes tab: uncommitted changes against `HEAD`, grouped as VS Code does, each file's diff in Monaco, read-only; ADRs 0012 (Monaco) and 0013 (what the window may read); depends on 2.1 |
 
 ## Phases
@@ -67,19 +67,20 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | T1-4 | Permission mode: sessions may start in auto mode (fewer prompts); decide whether Canopy passes `--permission-mode`, shows the mode, or leaves it to the user's settings | 🟢 sprint 1.1 | sprint 0.2 Log | Decided 2026-12-04: leave it to the user's settings; no `--permission-mode` passed | |
 | T1-5 | Drop `electron@45.6.1` from `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` once it's past pnpm's age limit | ⚪ | sprint 1.1 close | Check at the next dependency update | |
 | T1-6 | Esc within ~250 ms of sending a prompt, before Canopy's first registry read, can leave the light *working* until the next hook | ⚪ | sprint 1.2 Log | Fix if anyone hits it: e.g. a registry still `idle` 2 s after a prompt, with no hook since, ends the turn | |
-| T1-7 | Add the `--resume` trial to the E1 harness (`pnpm e1`): the id is kept in hooks and registry, an unknown id exits 1, a second resume runs silently under the same id | ⚪ | sprint 1.5 close | Canopy depends on it (ADR 0010); re-check after each Claude Code upgrade, like the state rule | |
+| T1-7 | Add the `--resume` trial to the E1 harness (`pnpm e1`): the id is kept in hooks and registry, an unknown id exits 1, a second resume runs silently under the same id. *Reshaped 2026-12-05 (sprint 2.1 close):* also `/resume` and `/clear` inside a session (`SessionEnd` with `reason`, `SessionStart` with the new id, the registry's id changing), and the status line's JSON (`context_window`, `cost`, `rate_limits`) | ⚪ | sprint 1.5 close; sprint 2.1 close | Canopy depends on them (ADRs 0003, 0010, 0011); re-check after each Claude Code upgrade, like the state rule | |
 
 ### 2 — Workspace
 
 | Sprint | Status | Focus |
 |---|---|---|
-| [2.1 tabs](sprints/phase-2/sprint-2.1-tabs.md) | 🟡 | Tabs per session (Claude, shells), extra shells in the session's folder, Open in VS Code, session and plan usage |
+| [2.1 tabs](sprints/phase-2/sprint-2.1-tabs.md) | 🟢 | Tabs per session (Claude, shells), extra shells in the session's folder, Open in VS Code, session and plan usage, following `/resume` and `/clear` |
 | [2.2 changes](sprints/phase-2/sprint-2.2-changes.md) | ⚪ | The read side of the git panel: changed files and their diff in Monaco |
 
 **Tasks**
 
 | Id | Task | Status | Source | Next step | Due |
 |---|---|---|---|---|---|
+| T2-1 | Trial `/compact` inside a session with Canopy's hooks: does it keep the session id and send no `SessionEnd`? Canopy assumes so (ADR 0003, amended) | ⚪ | sprint 2.1 close | A one-session trial; it spends tokens on the compaction, so it wasn't run in 2.1 | |
 
 ### 3 — Worktree lifecycle
 
@@ -114,6 +115,11 @@ a sprint here.
 | Notifications, Dock badge, per-session mute, Focus (sprint 1.3, on hold 2026-12-05) | The maintainer misses a session waiting on them, or users ask for it |
 
 ## Changelog
+
+### 2026-12-05 — sprint 2.1 close
+- reshape: Phase 2 also ships session and plan usage (sprint 2.1)
+- reshape: T1-7 also covers `/resume` and `/clear` inside a session and the status line's JSON
+- add: T2-1 trial `/compact` inside a session with Canopy's hooks
 
 ### 2026-12-05 — sprint 2.1 amend
 - reshape: 2.1 adds usage: each session's context and cost, and the plan's 5-hour and weekly limits at the bottom of
