@@ -34,6 +34,8 @@
 3. **Status: "needs you"** covers a permission prompt, a question from Claude, a finished turn, and an error or
    limit. Signals: **lights**, **macOS notifications** (can be reduced or turned off), and a **Dock badge** with the
    count of sessions waiting on the user.
+   *On hold 2026-12-05 (maintainer):* the lights alone are enough for now. Notifications, the Dock badge, mute and
+   Focus wait in the deferred pile until there's demand.
 4. **Worktrees only when two sessions share a repo.** The first session on a repo runs in the repo's own folder.
    A second one makes Canopy offer a worktree: a sibling folder `<repo>-<slug>` on a new branch. A per-repo setting
    can force *always* or *never*. An optional per-repo setup script (e.g. `.canopy/setup.sh`) installs dependencies,
@@ -139,6 +141,7 @@ Decided with the maintainer: hooks + registry + process exit, which passes every
 | Signed and notarized macOS builds (Apple Developer, $99/yr, CI secrets) | Outside users ask for them |
 | PR creation, rebase and conflict resolution in the git panel | Needed weekly in practice |
 | Extracting the workflow commands into a private plugin repo | The first time a command fix has to be applied by hand in two repos |
+| Notifications, Dock badge, mute, Focus (decision 3; on hold 2026-12-05) | The maintainer misses a session waiting on them, or users ask for it |
 
 ## Open questions (small, not blocking Phase 0)
 
