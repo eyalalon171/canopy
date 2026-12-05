@@ -35,6 +35,8 @@ const api: CanopyApi = {
     ipcRenderer.invoke(CHANNELS.createWorktree, request) as ReturnType<CanopyApi['createWorktree']>,
   startSession: (request) =>
     ipcRenderer.invoke(CHANNELS.startSession, request) as ReturnType<CanopyApi['startSession']>,
+  reopenSession: (request) =>
+    ipcRenderer.invoke(CHANNELS.reopenSession, request) as ReturnType<CanopyApi['reopenSession']>,
   write: (sessionId, data) => {
     ipcRenderer.send(CHANNELS.write, sessionId, data);
   },

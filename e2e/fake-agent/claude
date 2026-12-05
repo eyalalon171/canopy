@@ -1,8 +1,15 @@
 #!/bin/sh
 # A stand-in for `claude` in Canopy's end-to-end test. It takes the same arguments Canopy passes
-# (--settings <file> --session-id <id>), draws a prompt, and sends real hook payloads through the real
-# forwarder (`nc -U "$CANOPY_HOOK_SOCKET"`, ADR 0006) — so everything from the socket to the light is
-# exercised, without a Claude login. Each line typed is a command:
+# (--settings <file> --session-id <id>, or --resume <id>), draws a prompt, and sends real hook payloads through
+# the real forwarder (`nc -U "$CANOPY_HOOK_SOCKET"`, ADR 0006) — so everything from the socket to the light is
+# exercised, without a Claude login.
+#
+# Resuming, as measured on Claude Code 2.1.337 (sprint 1.5 Log): a conversation exists once it has had a prompt
+# (kept here as a file per id under $CLAUDE_CONFIG_DIR/fake-conversations). `--resume <id>` keeps the id: it shows
+# the earlier prompts and sends SessionStart with source "resume". An id with no conversation prints
+# "No conversation found with session ID: <id>", sends only SessionEnd, and exits 1.
+#
+# Each line typed is a command:
 #
 #   work      UserPromptSubmit           → working
 #   ask       PermissionRequest (Bash), registry "waiting" → needs you
@@ -22,15 +29,18 @@
 set -u
 
 session=""
+resume=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --session-id) session="$2"; shift 2 ;;
+    --resume) session="$2"; resume=1; shift 2 ;;
     --settings) shift 2 ;;
     *) shift ;;
   esac
 done
 
 registry="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/sessions"
+conversations="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/fake-conversations"
 
 hook() {
   # $1: event name, $2: extra JSON fields (with a leading comma) or empty
@@ -43,15 +53,34 @@ status() {
   mv "$registry/$$.json.tmp" "$registry/$$.json"
 }
 
+# A prompt the user sent: the conversation now exists, and remembers it.
+prompted() {
+  mkdir -p "$conversations"
+  printf '%s\n' "$1" >> "$conversations/$session"
+  hook UserPromptSubmit ",\"prompt\":\"$1\""
+}
+
 trap 'rm -f "$registry/$$.json"; exit 129' HUP
 
-echo "fake agent ready (session $session)"
-status idle
-hook SessionStart ',"source":"startup"'
+if [ -n "$resume" ]; then
+  if [ ! -f "$conversations/$session" ]; then
+    echo "No conversation found with session ID: $session"
+    hook SessionEnd ',"reason":"other"'
+    exit 1
+  fi
+  echo "fake agent resumed (session $session)"
+  sed 's/^/earlier: /' "$conversations/$session"
+  status idle
+  hook SessionStart ',"source":"resume"'
+else
+  echo "fake agent ready (session $session)"
+  status idle
+  hook SessionStart ',"source":"startup"'
+fi
 printf '> '
 while IFS= read -r line; do
   case "$line" in
-    work) hook UserPromptSubmit ',"prompt":"work on the fake task"' ;;
+    work) prompted 'work on the fake task' ;;
     ask) status waiting; hook PermissionRequest ',"tool_name":"Bash"' ;;
     escape) status idle ;;
     allow) hook PostToolUse ',"tool_name":"Bash"' ;;
@@ -71,7 +100,7 @@ while IFS= read -r line; do
     scroll) i=1; while [ $i -le 300 ]; do printf 'line %03d\n' $i; i=$((i + 1)); done ;;
     where) echo "cwd: $(pwd -P)" ;;
     newbranch)
-      hook UserPromptSubmit ',"prompt":"make a branch"'
+      prompted 'make a branch'
       git switch -q -c from-claude
       hook Stop ;;
     /exit) hook SessionEnd ',"reason":"prompt_input_exit"'; rm -f "$registry/$$.json"; exit 0 ;;

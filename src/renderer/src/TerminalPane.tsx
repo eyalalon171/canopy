@@ -19,6 +19,8 @@ interface Props {
   readonly repoPath: string;
   /** The repo's own folder or one of its worktrees. */
   readonly folder: string;
+  /** Resume this saved session instead of starting a new one (sprint 1.5). */
+  readonly resumeId: string | undefined;
   readonly active: boolean;
   readonly onStarted: (sessionId: string, branch: string | undefined) => void;
   readonly onFailed: (reason: string) => void;
@@ -30,16 +32,34 @@ interface Props {
  */
 const starts = new Map<string, Promise<StartSessionResult>>();
 
-function startOnce(key: string, repoPath: string, folder: string, cols: number, rows: number) {
+function startOnce(
+  key: string,
+  repoPath: string,
+  folder: string,
+  resumeId: string | undefined,
+  cols: number,
+  rows: number,
+) {
   let start = starts.get(key);
   if (start === undefined) {
-    start = window.canopy.startSession({ repoPath, folder, cols, rows });
+    start =
+      resumeId === undefined
+        ? window.canopy.startSession({ repoPath, folder, cols, rows })
+        : window.canopy.reopenSession({ sessionId: resumeId, cols, rows });
     starts.set(key, start);
   }
   return start;
 }
 
-export function TerminalPane({ sessionKey, repoPath, folder, active, onStarted, onFailed }: Props) {
+export function TerminalPane({
+  sessionKey,
+  repoPath,
+  folder,
+  resumeId,
+  active,
+  onStarted,
+  onFailed,
+}: Props) {
   const host = useRef<HTMLDivElement>(null);
   const terminal = useRef<Terminal>(undefined);
   // The parent's callbacks change identity on every render; the effect must still run once per mount.
@@ -93,7 +113,7 @@ export function TerminalPane({ sessionKey, repoPath, folder, active, onStarted, 
       if (sessionId !== undefined) window.canopy.resize(sessionId, cols, rows);
     });
 
-    void startOnce(sessionKey, repoPath, folder, term.cols, term.rows).then((result) => {
+    void startOnce(sessionKey, repoPath, folder, resumeId, term.cols, term.rows).then((result) => {
       if (disposed) return;
       if (result.kind === 'failed') {
         starts.delete(sessionKey);
@@ -118,7 +138,7 @@ export function TerminalPane({ sessionKey, repoPath, folder, active, onStarted, 
       offExit();
       term.dispose();
     };
-  }, [sessionKey, repoPath, folder]);
+  }, [sessionKey, repoPath, folder, resumeId]);
 
   useEffect(() => {
     if (active) terminal.current?.focus();

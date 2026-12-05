@@ -38,6 +38,13 @@ export interface StartSessionRequest {
   readonly rows: number;
 }
 
+/** Reopens a saved session with `--resume` in the folder it was saved with (sprint 1.5). */
+export interface ReopenSessionRequest {
+  readonly sessionId: string;
+  readonly cols: number;
+  readonly rows: number;
+}
+
 export type StartSessionResult =
   | {
       readonly kind: 'started';
@@ -170,6 +177,11 @@ export interface CanopyApi {
   /** Creates a worktree beside the repo on a new branch. Never overwrites a folder or a branch. */
   createWorktree(request: CreateWorktreeRequest): Promise<CreateWorktreeResult>;
   startSession(request: StartSessionRequest): Promise<StartSessionResult>;
+  /**
+   * Reopens a saved session in its own folder, under its own id. Refused when it isn't saved, runs already (in Canopy
+   * or another terminal), or its folder is gone.
+   */
+  reopenSession(request: ReopenSessionRequest): Promise<StartSessionResult>;
   write(sessionId: string, data: string): void;
   resize(sessionId: string, cols: number, rows: number): void;
   /** Asks the user to confirm, then ends the session. Resolves true if it was ended. */
@@ -197,6 +209,7 @@ export const CHANNELS = {
   checkWorktreeName: 'worktree:check-name',
   createWorktree: 'worktree:create',
   startSession: 'session:start',
+  reopenSession: 'session:reopen',
   write: 'session:write',
   resize: 'session:resize',
   stopSession: 'session:stop',

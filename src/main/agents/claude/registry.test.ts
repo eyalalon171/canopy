@@ -1,10 +1,11 @@
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { readRegistryStatus, registryDir } from './registry';
+import { findLiveSession, readRegistryStatus, registryDir } from './registry';
 
 describe('registryDir', () => {
   it("uses CLAUDE_CONFIG_DIR when set, Claude Code's default otherwise", () => {
@@ -51,5 +52,39 @@ describe('readRegistryStatus', () => {
   it('passes an unknown status through for the rule to ignore', async () => {
     write(47, JSON.stringify({ sessionId: 's1', status: 'something-new' }));
     expect(await readRegistryStatus(dir, 47, 's1')).toBe('something-new');
+  });
+});
+
+describe('findLiveSession', () => {
+  let dir = '';
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'canopy-registry-'));
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  /** A pid that was alive and has exited. */
+  const deadPid = (): number => {
+    const child = spawnSync('/bin/sh', ['-c', 'echo $$'], { encoding: 'utf8' });
+    return Number(child.stdout.trim());
+  };
+
+  it('finds a live process running the conversation', async () => {
+    writeFileSync(join(dir, `${String(process.pid)}.json`), JSON.stringify({ sessionId: 's1' }));
+    expect(await findLiveSession(dir, 's1')).toBe(process.pid);
+    expect(await findLiveSession(dir, 's2')).toBeUndefined();
+  });
+
+  it('ignores an entry a killed process left behind', async () => {
+    writeFileSync(join(dir, `${String(deadPid())}.json`), JSON.stringify({ sessionId: 's1' }));
+    expect(await findLiveSession(dir, 's1')).toBeUndefined();
+  });
+
+  it('reads only <pid>.json entries, and copes with no folder or a half-written entry', async () => {
+    writeFileSync(join(dir, `${String(process.pid)}.key`), JSON.stringify({ sessionId: 's1' }));
+    writeFileSync(join(dir, `${String(process.pid)}.json`), '{"sessionId":"s');
+    expect(await findLiveSession(dir, 's1')).toBeUndefined();
+    expect(await findLiveSession(join(dir, 'none'), 's1')).toBeUndefined();
   });
 });

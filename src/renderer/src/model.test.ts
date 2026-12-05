@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   ageText,
+  canReopen,
   agoText,
   initialModel,
   labelFromPrompt,
@@ -404,6 +405,74 @@ describe('saved sessions', () => {
     model = apply(model, { type: 'reopenDismissed' });
     expect(openAtClose(model)).toEqual([]);
     expect(model.sessions.map(lightOf)).toEqual(['closed', 'closed', 'closed']);
+  });
+
+  it('reopen in a fresh terminal under their saved id, keeping number and label', () => {
+    let model = loaded(saved('a'), saved('b'));
+    model = apply(model, { type: 'reopenRequested', key: 's2' });
+    const row = model.sessions[1];
+    expect(row).toMatchObject({
+      key: 's3',
+      number: 2,
+      label: 'task b',
+      resumeId: 'b',
+      closed: false,
+    });
+    expect(row?.id).toBeUndefined();
+    expect(model.selected).toBe('s3');
+    expect(lightOfKey(model, 's3')).toBe('starting');
+    // A state that comes before the start resolves waits for it, as for a new session.
+    model = apply(
+      model,
+      { type: 'state', id: 'b', state: 'working' },
+      { type: 'sessionStarted', key: 's3', id: 'b', branch: 'main' },
+    );
+    expect(lightOfKey(model, 's3')).toBe('working');
+    expect(runningIn(model, REPO.path).map((s) => s.key)).toEqual(['s3']);
+    expect(openAtClose(model).map((s) => s.id)).toEqual(['a']);
+  });
+
+  it('go back to closed when reopening is refused', () => {
+    let model = apply(loaded(saved('a')), { type: 'reopenRequested', key: 's1' });
+    model = apply(model, { type: 'reopenFailed', key: 's2' });
+    expect(model.sessions).toHaveLength(1);
+    expect(model.sessions[0]).toMatchObject({
+      key: 's2',
+      id: 'a',
+      closed: true,
+      openAtClose: true,
+    });
+    expect(openAtClose(model)).toHaveLength(1);
+    expect(model.sessions[0]).not.toHaveProperty('resumeId');
+  });
+
+  it('offer Reopen only when not running and there is a conversation', () => {
+    let model = apply(oneSession(), { type: 'sessionRequested', repoPath: REPO.path });
+    model = apply(
+      model,
+      { type: 'sessionStarted', key: 's2', id: 'id2' },
+      { type: 'prompt', id: 'id1', text: 'fix it' },
+    );
+    const row = (key: string) => {
+      const entry = model.sessions.find((s) => s.key === key);
+      if (entry === undefined) throw new Error(key);
+      return entry;
+    };
+    expect(canReopen(row('s1'))).toBe(false);
+    const ended = { sessionId: '', exitCode: 0, signal: undefined };
+    model = apply(
+      model,
+      { type: 'exited', exit: { ...ended, sessionId: 'id1' } },
+      { type: 'exited', exit: { ...ended, sessionId: 'id2' } },
+    );
+    // s1 had a prompt; s2 never did, so there's nothing to resume.
+    expect(canReopen(row('s1'))).toBe(true);
+    expect(canReopen(row('s2'))).toBe(false);
+    model = apply(model, { type: 'reopenRequested', key: 's1' });
+    expect(model.sessions.map((s) => [s.key, s.resumeId, lightOf(s)])).toEqual([
+      ['s3', 'id1', 'starting'],
+      ['s2', undefined, 'exited'],
+    ]);
   });
 
   it('can be removed, and go with their repo', () => {

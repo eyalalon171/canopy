@@ -54,9 +54,13 @@ export function buildHookSettings(): HookSettings {
 /**
  * Arguments for `claude`. Canopy picks the session id, so hook payloads map straight to its session. No
  * `--permission-mode`: the user's own settings decide (T1-4, maintainer 2026-12-04).
+ *
+ * Resuming (sprint 1.5): `--resume <id>` opens the saved conversation and keeps its id in every hook and in the
+ * registry, unless `--fork-session` is passed (trial on 2.1.337, sprint 1.5 Log). An id with no conversation prints
+ * "No conversation found with session ID: <id>" and exits with code 1.
  */
-export function claudeArgs(settingsPath: string, sessionId: string): string[] {
-  return ['--settings', settingsPath, '--session-id', sessionId];
+export function claudeArgs(settingsPath: string, sessionId: string, resume = false): string[] {
+  return ['--settings', settingsPath, resume ? '--resume' : '--session-id', sessionId];
 }
 
 /**

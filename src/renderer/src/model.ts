@@ -42,6 +42,8 @@ export interface SessionEntry {
   readonly closed: boolean;
   /** Closed, and it was still open when Canopy last quit or crashed: offered for reopening. */
   readonly openAtClose: boolean;
+  /** Set when the row was reopened: the saved id its terminal resumes, instead of starting a new session. */
+  readonly resumeId?: string;
 }
 
 export interface Model {
@@ -85,7 +87,9 @@ export type Action =
   | { readonly type: 'remove'; readonly key: string }
   | { readonly type: 'focus'; readonly focused: boolean }
   | { readonly type: 'savedLoaded'; readonly sessions: readonly SavedSession[] }
-  | { readonly type: 'reopenDismissed' };
+  | { readonly type: 'reopenDismissed' }
+  | { readonly type: 'reopenRequested'; readonly key: string }
+  | { readonly type: 'reopenFailed'; readonly key: string };
 
 export { labelFromPrompt };
 
@@ -156,6 +160,14 @@ export function isRunning(entry: SessionEntry): boolean {
 /** Sessions still running in `folder`. */
 export function runningIn(model: Model, folder: string): SessionEntry[] {
   return model.sessions.filter((s) => s.folder === folder && isRunning(s));
+}
+
+/**
+ * Whether Reopen is offered: the session isn't running and has a conversation to resume. Main saves a session at its
+ * first prompt, which is also what gives it a label.
+ */
+export function canReopen(entry: SessionEntry): boolean {
+  return !isRunning(entry) && entry.id !== undefined && entry.label !== undefined;
 }
 
 /** Closed sessions that were still open when Canopy last quit or crashed: what the reopen bar offers. */
@@ -397,6 +409,48 @@ export function reduce(model: Model, action: Action): Model {
       }
       if (added.length === 0) return model;
       return { ...model, sessions: [...model.sessions, ...added], nextKey };
+    }
+
+    case 'reopenRequested': {
+      const entry = model.sessions.find((s) => s.key === action.key);
+      if (entry === undefined || !canReopen(entry) || entry.id === undefined) return model;
+      // A new key, so the row gets a fresh terminal; the id comes back when the reopened session starts.
+      const key = `s${String(model.nextKey)}`;
+      const reopened: SessionEntry = {
+        key,
+        repoPath: entry.repoPath,
+        folder: entry.folder,
+        number: entry.number,
+        sharesFolder: runningIn(model, entry.folder).length > 0,
+        branch: entry.branch,
+        detached: entry.detached,
+        since: 0,
+        unseen: false,
+        closed: false,
+        // Kept, so a refused reopen leaves it offered; it only counts while the row is closed.
+        openAtClose: entry.openAtClose,
+        resumeId: entry.id,
+        ...(entry.label === undefined ? {} : { label: entry.label }),
+      };
+      return see({
+        ...model,
+        sessions: model.sessions.map((s) => (s.key === action.key ? reopened : s)),
+        selected:
+          model.selected === action.key || model.selected === undefined ? key : model.selected,
+        nextKey: model.nextKey + 1,
+      });
+    }
+
+    case 'reopenFailed': {
+      // Back to a closed row, under its saved id.
+      return {
+        ...model,
+        sessions: model.sessions.map((s) => {
+          if (s.key !== action.key || s.resumeId === undefined) return s;
+          const { resumeId, ...rest } = s;
+          return { ...rest, id: resumeId, closed: true };
+        }),
+      };
     }
 
     case 'reopenDismissed':

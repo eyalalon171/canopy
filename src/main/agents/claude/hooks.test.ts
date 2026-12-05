@@ -38,6 +38,15 @@ describe('claudeArgs', () => {
   it('passes the settings file and the session id, and no permission mode (T1-4)', () => {
     expect(claudeArgs('/s.json', 'abc')).toEqual(['--settings', '/s.json', '--session-id', 'abc']);
   });
+
+  it('resumes a saved conversation by its id, which keeps the id (sprint 1.5)', () => {
+    expect(claudeArgs('/s.json', 'abc', true)).toEqual([
+      '--settings',
+      '/s.json',
+      '--resume',
+      'abc',
+    ]);
+  });
 });
 
 describe('claudeEnv', () => {

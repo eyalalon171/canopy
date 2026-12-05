@@ -3,8 +3,9 @@
  * (`e2e/fake-agent/claude`) first on PATH that sends real hook payloads through the real `nc` forwarder.
  * Native dialogs are stubbed in the main process before anything is clicked.
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -251,7 +252,7 @@ test('sessions, lights, switching, stop and quit, and repos and sessions kept ac
   const bar = second.page.getByRole('region', { name: 'Sessions to reopen' });
   await expect(bar).toContainText('1 session was open when Canopy closed.');
   await back.locator('.session-select').click();
-  await expect(second.page.locator('.closed-note')).toHaveText(
+  await expect(second.page.locator('.closed-note p')).toHaveText(
     'This session was open when Canopy closed.',
   );
   await expect(second.page.locator('.session-terminal')).toHaveCount(0);
@@ -264,13 +265,95 @@ test('sessions, lights, switching, stop and quit, and repos and sessions kept ac
   await expect(third.page.locator('.session')).toHaveAttribute('data-light', 'closed');
   await expect(third.page.getByRole('region', { name: 'Sessions to reopen' })).toBeHidden();
   await third.page.locator('.session .session-select').click();
-  await expect(third.page.locator('.closed-note')).toHaveText("This session isn't running.");
+  await expect(third.page.locator('.closed-note p')).toHaveText("This session isn't running.");
   await third.page.locator('.session').getByRole('button', { name: 'Remove' }).click();
   await expect(third.page.locator('.session')).toHaveCount(0);
   await expect
     .poll(() => JSON.parse(readFileSync(join(work, 'data', 'sessions.json'), 'utf8')) as unknown)
     .toEqual({ version: 1, sessions: [] });
   await third.app.close();
+});
+
+test('reopen: a saved session resumes under its id, not while open elsewhere, and says when it has no conversation', async () => {
+  const data = join(work, 'data-reopen');
+  const claudeConfig = join(work, 'claude-config');
+  const first = await launch(data);
+  await first.page.getByRole('button', { name: 'Add repository…' }).click();
+  await first.page.getByRole('button', { name: 'New session' }).click();
+  await expect(session(first.page, 's1')).toHaveAttribute('data-light', 'idle');
+  await type(first.page, 's1', 'work');
+  await type(first.page, 's1', 'done');
+  await expect(session(first.page, 's1')).toHaveAttribute('data-light', 'idle');
+  const closed = first.app.waitForEvent('close');
+  await first.app.evaluate(({ app: electronApp }) => {
+    electronApp.quit();
+  });
+  await closed;
+  const file = JSON.parse(readFileSync(join(data, 'sessions.json'), 'utf8')) as {
+    sessions: { id: string }[];
+  };
+  const id = file.sessions[0]?.id ?? '';
+  expect(id).toMatch(/^[0-9a-f-]{36}$/);
+
+  const { app, page } = await launch(data);
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'closed');
+
+  // The same conversation open in a terminal outside Canopy: Reopen all is refused, and the row stays closed.
+  const outside = spawn(join(FAKE_AGENT, 'claude'), ['--resume', id], {
+    env: {
+      ...process.env,
+      CLAUDE_CONFIG_DIR: claudeConfig,
+      CANOPY_HOOK_SOCKET: join(work, 'none'),
+    },
+    stdio: ['pipe', 'ignore', 'ignore'],
+  });
+  const entry = join(claudeConfig, 'sessions', `${String(outside.pid)}.json`);
+  await expect.poll(() => existsSync(entry)).toBe(true);
+  await page.getByRole('button', { name: 'Reopen all' }).click();
+  await expect(page.locator('.message')).toHaveText(
+    '“work on the fake task” is open in another terminal. Close it there first.',
+  );
+  await expect(page.locator('.session')).toHaveAttribute('data-light', 'closed');
+  await expect(page.getByRole('region', { name: 'Sessions to reopen' })).toBeVisible();
+  outside.kill('SIGHUP');
+  await expect.poll(() => existsSync(entry)).toBe(false);
+
+  // Closed there: it reopens with --resume in its folder, under its own id, and its light follows it again.
+  await page.locator('.session .session-select').click();
+  await page.locator('.closed-note').getByRole('button', { name: 'Reopen' }).click();
+  const key = (await page.locator('.session').getAttribute('data-session-key')) ?? '';
+  await expect(terminal(page, key).locator('.xterm-rows')).toContainText(
+    `fake agent resumed (session ${id})`,
+  );
+  await expect(terminal(page, key).locator('.xterm-rows')).toContainText(
+    'earlier: work on the fake task',
+  );
+  await expect(page.getByRole('region', { name: 'Sessions to reopen' })).toBeHidden();
+  await expect(page.locator('.session-label')).toHaveText('work on the fake task');
+  await type(page, key, 'work');
+  await expect(session(page, key)).toHaveAttribute('data-light', 'working');
+  await type(page, key, 'done');
+  await expect(session(page, key)).toHaveAttribute('data-light', 'idle');
+  await expect
+    .poll(
+      () => (JSON.parse(readFileSync(join(data, 'sessions.json'), 'utf8')) as typeof file).sessions,
+    )
+    .toEqual([expect.objectContaining({ id, open: true })]);
+
+  // Stopped, it can be reopened from its row; with its conversation gone, Claude says so and exits with code 1.
+  await answerNext(app, 0);
+  await session(page, key).getByRole('button', { name: 'Stop' }).click();
+  await expect(session(page, key)).toHaveAttribute('data-light', 'exited');
+  rmSync(join(claudeConfig, 'fake-conversations', id));
+  await session(page, key).getByRole('button', { name: 'Reopen' }).click();
+  const again = (await page.locator('.session').getAttribute('data-session-key')) ?? '';
+  expect(again).not.toBe(key);
+  await expect(terminal(page, again).locator('.xterm-rows')).toContainText(
+    `No conversation found with session ID: ${id}`,
+  );
+  await expect(session(page, again)).toHaveAttribute('data-light', 'exited');
+  await expect(page.locator('.pane-header .exited')).toHaveText('exited with code 1');
+  await app.close();
 });
 
 /** git for the test's own setup, with a fixed identity and none of the user's config. */

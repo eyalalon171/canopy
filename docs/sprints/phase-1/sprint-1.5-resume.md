@@ -60,7 +60,7 @@ issues: []
   - **Running at close:** if any saved session was *running* when Canopy closed, a bar at the top says "N sessions
     were open when Canopy closed" and offers **Reopen all** and **Dismiss**. Dismiss hides the bar and keeps the rows.
   - **Removing a repo** from the list forgets its saved sessions, and is refused while one of them runs (as in 1.4).
-- [ ] **P4 Reopen.**
+- [x] **P4 Reopen.**
   - **The button:** every closed or exited row has **Reopen** beside Remove. A row from this run that exited or
     was stopped gets it too.
   - **What it runs:** `claude --resume <id>` with Canopy's hooks, in the session's saved folder. The row keeps its
@@ -184,6 +184,27 @@ issues: []
     - a dismissed row said it "ended in an earlier run" when it hadn't. It now says "This session isn't running."
   - **Tests:** 5 model tests and a store test. The end-to-end test now relaunches twice: the closed row and the bar,
     Dismiss surviving a restart, and Remove emptying `sessions.json`.
+- 2026-12-05 — **P4 done.**
+  - **The adapter:** `launch` takes `{ resume }` (Claude: `--resume <id>` in place of `--session-id <id>`). A new
+    `openElsewhere(id)` asks whether another process runs the conversation. For Claude it looks for a `<pid>.json`
+    registry entry with that `sessionId` whose pid is alive; it reads nothing else, never the `.key` files.
+    `Sessions.start` takes a `resumeId`.
+  - **Main:** `src/main/reopen.ts` runs the checks before a reopen, in this order: saved, not running, same agent,
+    its own folder (`sessionFolder`), not open elsewhere. It's tested against real git.
+  - **The window:**
+    - Reopen gives the row a new key, so it gets a fresh terminal. The row keeps its number, label and open-at-close
+      flag, so a refused reopen goes back to a closed row that's still offered.
+    - Reopen shows on any closed or ended row that had a prompt, and in a closed row's pane. The bar has Reopen all.
+  - **The fake `claude` resumes:** it replays the trial's behaviour. A conversation exists after a prompt;
+    `--resume` sends `SessionStart` with source `resume`; an unknown id prints "No conversation found…" and exits 1.
+  - **A new end-to-end test:**
+    - Reopen is refused while a fake `claude --resume` runs outside Canopy.
+    - Once it's closed, the session resumes under its id and its lights work.
+    - Stop, then Reopen from the row, works.
+    - With the conversation deleted, the row shows "exited with code 1".
+  - **Looked at in the built app:** two buttons on ended rows cut every label short, because hidden buttons still
+    took space. Remove is now a compact × (named "Remove" for screen readers), and row buttons are taken out of the
+    layout until the row is hovered or selected.
 
 ## Close
 

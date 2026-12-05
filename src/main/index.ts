@@ -18,6 +18,7 @@ import {
   CHANNELS,
   type CreateWorktreeResult,
   type PickRepoResult,
+  type ReopenSessionRequest,
   type RepoList,
   type SavedSessionList,
   type StartSessionRequest,
@@ -28,6 +29,7 @@ import { defaultAdapter } from './agents';
 import { findExecutable } from './find-executable';
 import { listenForHooks, type HookListener } from './hook-listener';
 import { currentBranch } from './git';
+import { checkReopen } from './reopen';
 import { isWorktreeChoice, RepoStore } from './repo-store';
 import {
   addFromFolder,
@@ -175,6 +177,58 @@ async function startSession(request: StartSessionRequest): Promise<StartSessionR
   return { ...started, folder: place.folder, branch: place.branch };
 }
 
+function isReopenRequest(value: unknown): value is ReopenSessionRequest {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return (
+    typeof v['sessionId'] === 'string' &&
+    typeof v['cols'] === 'number' &&
+    typeof v['rows'] === 'number'
+  );
+}
+
+/** Reopens a saved session with the agent's resume, in its saved folder (sprint 1.5, P4). */
+async function reopenSession(request: ReopenSessionRequest): Promise<StartSessionResult> {
+  if (hooks === undefined) return { kind: 'failed', reason: 'The hook listener is not running.' };
+  if (repos === undefined || saved === undefined) {
+    return { kind: 'failed', reason: 'The saved sessions are not loaded.' };
+  }
+  const check = await checkReopen(
+    {
+      repos,
+      saved,
+      agent: adapter.id,
+      running: (id) => running.has(id) || sessions.has(id),
+      openElsewhere: (id) => adapter.openElsewhere(id),
+    },
+    request.sessionId,
+  );
+  if (check.kind === 'refused') return { kind: 'failed', reason: check.reason };
+  const started = await sessions.start({
+    cwd: check.folder,
+    cols: request.cols,
+    rows: request.rows,
+    resumeId: check.session.id,
+  });
+  if (started.kind !== 'started') return started;
+  running.set(started.sessionId, {
+    repoPath: check.session.repoPath,
+    folder: check.folder,
+    branch: check.branch,
+  });
+  remember(
+    saved.started({
+      id: started.sessionId,
+      agent: adapter.id,
+      repoPath: check.session.repoPath,
+      folder: check.folder,
+      branch: check.branch,
+      startedAt: Date.now(),
+    }),
+  );
+  return { ...started, folder: check.folder, branch: check.branch };
+}
+
 async function confirmStop(sessionId: string): Promise<boolean> {
   if (window === undefined || !sessions.has(sessionId)) return false;
   const { response } = await dialog.showMessageBox(window, {
@@ -254,6 +308,12 @@ function registerIpc(): void {
       return { kind: 'failed', reason: 'Bad request.' };
     }
     return startSession(request);
+  });
+  ipcMain.handle(CHANNELS.reopenSession, async (event, request: unknown) => {
+    if (!fromOurWindow(event) || !isReopenRequest(request)) {
+      return { kind: 'failed', reason: 'Bad request.' };
+    }
+    return reopenSession(request);
   });
   ipcMain.handle(CHANNELS.stopSession, async (event, sessionId: unknown) => {
     if (!fromOurWindow(event) || typeof sessionId !== 'string') return false;

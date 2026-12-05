@@ -120,14 +120,20 @@ body,
   white-space: nowrap;
 }
 
+/* Shown on hover or selection only, and out of the layout otherwise, so the label has the row's full width. */
 .session-action {
   font-size: 11px;
-  visibility: hidden;
+  display: none;
+}
+
+/* Remove sits beside Reopen on an ended row: a small × keeps room for the label. */
+.session-remove {
+  padding: 0 5px;
 }
 
 .session:hover .session-action,
 .session.selected .session-action {
-  visibility: visible;
+  display: inline-block;
 }
 
 /* Lights: colour and shape both carry the state (P6). */
@@ -258,9 +264,10 @@ body,
   position: absolute;
   inset: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  margin: 0;
+  gap: 4px;
   color: #888;
 }
 

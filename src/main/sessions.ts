@@ -31,6 +31,8 @@ export interface StartOptions {
   readonly cwd: string;
   readonly cols: number;
   readonly rows: number;
+  /** Reopen this saved conversation, keeping its id, instead of starting a new one (sprint 1.5). */
+  readonly resumeId?: string;
 }
 
 export class Sessions {
@@ -51,8 +53,15 @@ export class Sessions {
         reason: `Couldn't find \`${this.adapter.command}\` on your PATH. Is ${this.adapter.name} installed?`,
       };
     }
-    const sessionId = randomUUID();
-    const launch = this.adapter.launch(sessionId, this.baseEnv);
+    const sessionId = options.resumeId ?? randomUUID();
+    if (this.#running.has(sessionId)) {
+      return { kind: 'failed', reason: 'That session is already running.' };
+    }
+    const launch = this.adapter.launch(
+      sessionId,
+      this.baseEnv,
+      options.resumeId === undefined ? {} : { resume: true },
+    );
     let pty: PtySession;
     try {
       pty = new PtySession(

@@ -3,6 +3,7 @@ import { useEffect, useReducer, useState } from 'react';
 import type { Repo, WorktreeChoice, WorktreeOptions } from '../../shared/api';
 import { Light, LIGHT_NAMES } from './Light';
 import {
+  canReopen,
   initialModel,
   isRunning,
   lightOf,
@@ -182,6 +183,16 @@ export function App() {
     if (entry.id !== undefined) void window.canopy.forgetSession(entry.id);
   };
 
+  const reopen = (entry: SessionEntry) => {
+    setMessage(undefined);
+    dispatch({ type: 'reopenRequested', key: entry.key });
+  };
+
+  const reopenAll = () => {
+    setMessage(undefined);
+    for (const entry of openAtClose(model)) dispatch({ type: 'reopenRequested', key: entry.key });
+  };
+
   const dismissReopen = () => {
     dispatch({ type: 'reopenDismissed' });
     void window.canopy.dismissReopen();
@@ -207,6 +218,9 @@ export function App() {
                 ? '1 session was open when Canopy closed.'
                 : `${String(reopenable.length)} sessions were open when Canopy closed.`}
             </p>
+            <button type="button" onClick={reopenAll}>
+              Reopen all
+            </button>
             <button type="button" onClick={dismissReopen}>
               Dismiss
             </button>
@@ -305,16 +319,31 @@ export function App() {
                               Stop
                             </button>
                           ) : (
-                            <button
-                              type="button"
-                              className="session-action"
-                              title="Remove from the list (its conversation stays with Claude Code)"
-                              onClick={() => {
-                                removeSession(entry);
-                              }}
-                            >
-                              Remove
-                            </button>
+                            <>
+                              {canReopen(entry) && (
+                                <button
+                                  type="button"
+                                  className="session-action"
+                                  title="Reopen this session's conversation in its folder"
+                                  onClick={() => {
+                                    reopen(entry);
+                                  }}
+                                >
+                                  Reopen
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                className="session-action session-remove"
+                                aria-label="Remove"
+                                title="Remove from the list (its conversation stays with Claude Code)"
+                                onClick={() => {
+                                  removeSession(entry);
+                                }}
+                              >
+                                ×
+                              </button>
+                            </>
                           )}
                         </li>
                       );
@@ -358,11 +387,23 @@ export function App() {
         )}
         <div className="terminals">
           {selected?.closed === true && (
-            <p className="closed-note">
-              {selected.openAtClose
-                ? 'This session was open when Canopy closed.'
-                : "This session isn't running."}
-            </p>
+            <div className="closed-note">
+              <p>
+                {selected.openAtClose
+                  ? 'This session was open when Canopy closed.'
+                  : "This session isn't running."}
+              </p>
+              {canReopen(selected) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    reopen(selected);
+                  }}
+                >
+                  Reopen
+                </button>
+              )}
+            </div>
           )}
           {model.sessions
             .filter((entry) => !entry.closed)
@@ -372,13 +413,17 @@ export function App() {
                 sessionKey={entry.key}
                 repoPath={entry.repoPath}
                 folder={entry.folder}
+                resumeId={entry.resumeId}
                 active={entry.key === model.selected}
                 onStarted={(id, branch) => {
                   dispatch({ type: 'sessionStarted', key: entry.key, id, branch });
                 }}
                 onFailed={(reason) => {
                   setMessage(reason);
-                  dispatch({ type: 'sessionFailed', key: entry.key });
+                  dispatch({
+                    type: entry.resumeId === undefined ? 'sessionFailed' : 'reopenFailed',
+                    key: entry.key,
+                  });
                 }}
               />
             ))}
