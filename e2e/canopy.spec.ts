@@ -66,6 +66,8 @@ async function launch(data = join(work, 'data'), pick = repo): Promise<Run> {
       CLAUDE_CONFIG_DIR: join(work, 'claude-config'),
       // Shells (sprint 2.1) run the plainest login shell, whatever the user's own.
       SHELL: '/bin/sh',
+      // Hidden, so a run never takes the screen or the keyboard; CANOPY_E2E_SHOW=1 shows it, to watch a test.
+      CANOPY_HIDE_WINDOW: env['CANOPY_E2E_SHOW'] === '1' ? '' : '1',
     },
   });
   // Stub every native dialog before any click; record what they asked. Answers come from `__answers`.
@@ -490,6 +492,8 @@ test('worktrees: a second session gets its own folder and branch, and nothing is
   await dialog.getByRole('radio', { name: /Existing worktree/ }).check();
   await dialog.getByRole('radio', { name: /shop-old/ }).check();
   await dialog.getByRole('button', { name: 'Start' }).click();
+  // Keys typed before the session has started are dropped (#12), so wait for it as for s2.
+  await expect(session(page, 's3')).toHaveAttribute('data-light', 'idle');
   await type(page, 's3', 'where');
   await expect(terminal(page, 's3').locator('.xterm-rows')).toContainText(
     `cwd: ${sibling('shop-old')}`,

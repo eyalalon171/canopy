@@ -18,12 +18,16 @@ By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 ## Development setup
 
 Requirements: macOS or Linux, Node.js (version in [`.nvmrc`](.nvmrc)), [pnpm](https://pnpm.io) pinned in
-`package.json` → `packageManager` (with Corepack: `corepack enable`), and
-[Claude Code](https://code.claude.com) installed as `claude` to start sessions. Hooks reach Canopy through `nc -U`
-(built into macOS; on Linux, the OpenBSD `netcat`).
+`package.json` → `packageManager`, and [Claude Code](https://code.claude.com) installed as `claude` to start
+sessions. Hooks reach Canopy through `nc -U` (built into macOS; on Linux, the OpenBSD `netcat`).
+
+If your Node is another version, a version manager that reads `.nvmrc` gives this folder its own — e.g.
+[fnm](https://github.com/Schniz/fnm) (`fnm install && fnm use`, and `fnm env --use-on-cd` in your shell profile to
+switch on `cd`) or [nvm](https://github.com/nvm-sh/nvm) (`nvm install`). Then `corepack enable` provides the pinned
+pnpm. Node 25 and later no longer ship Corepack; without it, `npm install -g pnpm@<version in packageManager>`.
 
 ```bash
-pnpm install
+pnpm install    # also downloads Electron's binary (Electron 45 no longer does on install)
 pnpm dev        # the app, with hot reload
 pnpm check      # typecheck, lint, format check and tests — CI runs the same
 pnpm ci:local   # everything CI runs: pnpm check, then the end-to-end test
@@ -35,7 +39,8 @@ Other scripts: `pnpm build` (to `out/`), `pnpm start` (runs the build), `pnpm te
 `pnpm e2e` builds the app and drives its window with Playwright ([`e2e/`](e2e/)): its own temporary app data, and a
 fake `claude` ([`e2e/fake-agent/claude`](e2e/fake-agent/claude)) that sends real hook payloads and resumes
 conversations the way Claude Code does, so it needs no Claude login. It draws scrollbars that take space, as on a
-Mac without a trackpad, whatever your own setting, so it behaves as it does on CI's Mac. To keep a development run's
+Mac without a trackpad, whatever your own setting, so it behaves as it does on CI's Mac. Its window stays hidden, here
+and on CI, so a run never takes your screen or keyboard; set `CANOPY_E2E_SHOW=1` to watch it. To keep a development run's
 data apart from your own, set `CANOPY_USER_DATA_DIR` to another folder (ignored by a packaged build).
 
 CI runs when a pull request is opened ready for review or marked ready (not for drafts), and on demand; pushes don't
