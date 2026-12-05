@@ -82,7 +82,7 @@ issues: []
     elsewhere could land edits where another session works (maintainer, 2026-12-05).
   - **Repo gone:** a repo whose folder is gone (1.2's *missing*) shows its sessions the same way.
 - [x] **P6 Quitting says so.** The quit question, asked while sessions run, says they can be reopened next time.
-- [ ] **P7 ADR 0010 — reopening sessions:**
+- [x] **P7 ADR 0010 — reopening sessions:**
   - what's saved and when;
   - that Canopy relies on `--resume` keeping the id (from P1);
   - why sessions with no prompt aren't saved;
@@ -217,6 +217,9 @@ issues: []
   - **Looked at in the built app:** a saved worktree session with its folder removed. "folder gone" was cut off at
     the end of the row, so it moved to the front; the header now says it; the pane's two lines were spaced too far
     apart.
+- 2026-12-05 — **P7 drafted:** ADR 0010 (Proposed), "Reopening sessions after a restart". ADR 0003 is amended: the
+  `--resume` flag, and the registry read to find a conversation open in another process (`sessionId` only). ADR
+  0004 already gives the adapter "how to resume", so it's unchanged. Accepted by the maintainer.
 
 ## Close
 

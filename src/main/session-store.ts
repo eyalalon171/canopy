@@ -1,5 +1,5 @@
 /**
- * The sessions Canopy remembers across restarts (sprint 1.5), in `sessions.json` (ADR 0008 rules, via
+ * The sessions Canopy remembers across restarts (sprint 1.5, ADR 0010), in `sessions.json` (ADR 0008 rules, via
  * `VersionedFile`). Main reports what happens to its sessions; this decides what's saved and when:
  *
  * - a session is saved once its first prompt gives it a label: before that, `--resume` has no conversation to open

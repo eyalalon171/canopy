@@ -1,6 +1,6 @@
 /**
- * Whether a saved session may be reopened (sprint 1.5, P4), checked in main (ADR 0007): the window names only an id,
- * and everything else comes from what Canopy saved.
+ * Whether a saved session may be reopened (sprint 1.5, ADR 0010), checked in main (ADR 0007): the window names only
+ * an id, and everything else comes from what Canopy saved.
  */
 import { stat } from 'node:fs/promises';
 
