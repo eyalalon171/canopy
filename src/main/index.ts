@@ -17,7 +17,10 @@ import {
 
 import {
   CHANNELS,
+  type ChangeList,
   type CreateWorktreeResult,
+  type FileDiff,
+  type FileDiffRequest,
   type OpenShellRequest,
   type OpenShellResult,
   type PickRepoResult,
@@ -29,6 +32,7 @@ import {
   type WorktreeOptions,
 } from '../shared/api';
 import { defaultAdapter } from './agents';
+import { ChangeReader } from './changes';
 import { findVsCode, launch, vsCodeLaunch, type VsCode } from './editor';
 import { findExecutable } from './find-executable';
 import { listenForHooks, type HookListener } from './hook-listener';
@@ -96,6 +100,22 @@ async function turnEnded(sessionId: string): Promise<void> {
  * open there (sprint 2.1, P3), and *Open in VS Code* opens it.
  */
 const folders = new Map<string, string>();
+
+/**
+ * The *Changes* tab's reads (sprint 2.2, ADR 0013): in a session's own folder, this run's or, for a closed row, the
+ * one it was saved with. Never a folder the window names.
+ */
+const changes = new ChangeReader((id) => folders.get(id) ?? saved?.get(id)?.folder);
+
+function isFileDiffRequest(value: unknown): value is FileDiffRequest {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return (
+    typeof v['sessionId'] === 'string' &&
+    typeof v['path'] === 'string' &&
+    (v['group'] === 'staged' || v['group'] === 'unstaged' || v['group'] === 'conflicts')
+  );
+}
 
 const shells = new Shells({
   data: (shellId, data) => {
@@ -438,6 +458,7 @@ function registerIpc(): void {
     // Removing a row ends its shells (sprint 2.1, P5).
     await shells.endSession(sessionId);
     folders.delete(sessionId);
+    changes.forget(sessionId);
     return true;
   });
   ipcMain.handle(CHANNELS.dismissReopen, async (event) => {
@@ -481,6 +502,18 @@ function registerIpc(): void {
   ipcMain.handle(CHANNELS.openInVsCode, async (event, sessionId: unknown) => {
     if (!fromOurWindow(event) || typeof sessionId !== 'string') return false;
     return openInVsCode(sessionId);
+  });
+  ipcMain.handle(CHANNELS.listChanges, async (event, sessionId: unknown): Promise<ChangeList> => {
+    if (!fromOurWindow(event) || typeof sessionId !== 'string') {
+      return { kind: 'none', reason: 'unknown' };
+    }
+    return changes.list(sessionId);
+  });
+  ipcMain.handle(CHANNELS.fileDiff, async (event, request: unknown): Promise<FileDiff> => {
+    if (!fromOurWindow(event) || !isFileDiffRequest(request)) {
+      return { kind: 'none', reason: 'stale' };
+    }
+    return changes.diff(request);
   });
 }
 

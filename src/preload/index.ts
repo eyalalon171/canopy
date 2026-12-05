@@ -75,6 +75,10 @@ const api: CanopyApi = {
   hasVsCode: () => ipcRenderer.invoke(CHANNELS.hasVsCode) as ReturnType<CanopyApi['hasVsCode']>,
   openInVsCode: (sessionId) =>
     ipcRenderer.invoke(CHANNELS.openInVsCode, sessionId) as ReturnType<CanopyApi['openInVsCode']>,
+  listChanges: (sessionId) =>
+    ipcRenderer.invoke(CHANNELS.listChanges, sessionId) as ReturnType<CanopyApi['listChanges']>,
+  fileDiff: (request) =>
+    ipcRenderer.invoke(CHANNELS.fileDiff, request) as ReturnType<CanopyApi['fileDiff']>,
 };
 
 contextBridge.exposeInMainWorld('canopy', api);
