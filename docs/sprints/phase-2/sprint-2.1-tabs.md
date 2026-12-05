@@ -146,7 +146,7 @@ issues: []
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm ci:local` passes before the PR is marked ready, and CI passes on the sprint PR
+- [x] `pnpm ci:local` passes before the PR is marked ready, and CI passes on the sprint PR
 - [x] Unit tests:
   - the tab model: per-session tabs, the remembered tab, shell numbering, a closed tab's neighbour shown;
   - the shell environment (VS Code and Claude Code variables dropped);
@@ -313,8 +313,10 @@ issues: []
   `src/main/shells.ts`, `editor.ts`, `menu.ts`, `quit.ts`, `agents/claude/statusline.ts`;
   `src/renderer/src/ShellPane.tsx`, `UsageBar.tsx`; `e2e/`. PR: see the branch's PR.
 - **Tests:** `pnpm ci:local` passes: 245 unit tests and 8 e2e tests (shells, usage, switching conversation among
-  them). E1 re-scored after the state rule changed: the same report. CI runs once the PR is marked ready; the flaky
-  first e2e run in the Log is to watch there.
+  them). E1 re-scored after the state rule changed: the same report. CI passed on
+  [#7](https://github.com/eyalalon171/canopy/pull/7), macOS and Linux
+  ([run](https://github.com/eyalalon171/canopy/actions/runs/47547160542)); the flaky first e2e run in the Log didn't
+  recur.
 - **Manual verification:** confirmed by the maintainer — shells in a worktree session across switches, closing a busy
   and an idle shell, Stop with shells, *Open in VS Code* on a worktree, the shortcuts, usage against `/usage`, their
   own status line, the bars, `/resume` and `/clear` with Reopen after a restart.
