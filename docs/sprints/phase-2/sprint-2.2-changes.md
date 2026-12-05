@@ -39,7 +39,7 @@ issues: []
 
 ## Plan
 
-- [ ] **P1 Monaco, from the app's own files** (ADR 0012).
+- [x] **P1 Monaco, from the app's own files** (ADR 0012).
   - **Package:** `monaco-editor` (MIT), pinned to an exact version. The ESM editor, with the features viewing needs
     and the basic language definitions for colours. No language services.
   - **Loading:** its worker is bundled by Vite and loaded from the app's files. Nothing comes from a CDN, so no
@@ -48,14 +48,14 @@ issues: []
   - **Startup cost:** Monaco is loaded the first time a *Changes* tab opens. The window's startup script stays about
     today's size (~1.1 MB in the trial build; the full Monaco bundle was ~8 MB). The build output shows both.
   - **Licence:** its licence and third-party notices are kept for packaging (Phase 4).
-- [ ] **P2 What the window may read** (ADR 0013).
+- [x] **P2 What the window may read** (ADR 0013).
   - **Session id, not a path:** the window asks by session id. Main uses that session's own folder, never a folder
     path from the window.
   - **Paths in the folder:** a file path must be one the status list returned. It must be relative, with no `..`,
     and once resolved it must be inside the folder; a link that points outside is refused.
   - **git:** runs with `--` before paths and with the redirecting variables dropped (`git.ts`).
   - **2.3 builds on it:** the file tree and editing apply the same rule.
-- [ ] **P3 The list.**
+- [x] **P3 The list.**
   - **Source:** `git status --porcelain=v2 -z --untracked-files=all` in the session's folder (trial 2026-12-05).
   - **Groups**, as VS Code's Source Control shows them:
     - *Staged*: `HEAD` → index;
@@ -66,7 +66,7 @@ issues: []
   - **Count:** the tab shows the number of changed files.
   - **No list:** "No changes", or "Not a git folder" or "Folder gone" when there's nothing to read.
   - **A cap:** past 1,000 files, the list shows the first 1,000 and "N more".
-- [ ] **P4 The diff.** Clicking a row shows Monaco's diff view, read-only.
+- [x] **P4 The diff.** Clicking a row shows Monaco's diff view, read-only.
   - **Which two versions:** `HEAD` against the index for a staged row; the index against the working tree for an
     unstaged one; empty against the file for an untracked one. A deleted file shows its old text against empty.
   - **Width:** side by side, and one column when the tab is narrower than ~900 px. Monaco does this itself (trial).
@@ -77,27 +77,27 @@ issues: []
     diff until Canopy quits and isn't saved.
   - **No text diff:** binary files (git's numstat `-`, or a NUL byte in the first 8 KB) and files over 1 MB on
     either side show "Binary file" or "Too large to show here" instead.
-- [ ] **P5 Keeping it current.**
+- [x] **P5 Keeping it current.**
   - **When:** the list is re-read when the tab is shown, when the session's light changes (so the count follows
     Claude's turns), every 3 s while the tab is shown, and by a *Refresh* button.
   - **The open diff:** it updates in place and keeps its scroll position. A file that drops off the list leaves "No
     longer changed".
-- [ ] **P6 Memory.** With 4 sessions (fake `claude`) and a diff open, the app's memory (`app.getAppMetrics()`) is
+- [x] **P6 Memory.** With 4 sessions (fake `claude`) and a diff open, the app's memory (`app.getAppMetrics()`) is
   measured and logged. Brief success measure: under 800 MB without the `claude` processes. Monaco with one diff
   added ~84 MB to the window in the trial.
-- [ ] **P7 Docs.** ADRs 0012 and 0013 and the ADR index; README feature list; CONTRIBUTING's code map.
+- [x] **P7 Docs.** ADRs 0012 and 0013 and the ADR index; README feature list; CONTRIBUTING's code map.
 
 ## Testing
 
 ### Automated tests
 - [ ] `pnpm ci:local` passes before the PR is marked ready, and CI passes on the sprint PR
-- [ ] Unit tests, against real git in temporary repos (`test-git.ts`):
+- [x] Unit tests, against real git in temporary repos (`test-git.ts`):
   - parsing porcelain v2: staged, unstaged, both, untracked, deleted, renamed, conflicted, paths with spaces and
     non-ASCII;
   - each side's text;
   - binary and too-large detection;
   - the path rule: `..`, an absolute path, a path not in the list, and a link out of the folder are all refused.
-- [ ] e2e, with the fake `claude` and its temporary repo:
+- [x] e2e, with the fake `claude` and its temporary repo:
   - change a file, add one and stage one; the *Changes* tab shows the count, the groups and the rows;
   - clicking a row shows the diff with the new line;
   - a whitespace-only change shows no difference until *Show whitespace* is on;
@@ -136,6 +136,24 @@ issues: []
     `--numstat`.
 - 2026-12-05 — opened (planned 2026-12-05). Re-checked with the maintainer: the plan as written; *Changes* goes right
   after *Claude*; whitespace-only changes hidden by default with a toggle. `monaco-editor` is still 0.58.0 (MIT).
+- 2026-12-05 — P1–P7 built. What the build settled:
+  - **Size** (P1): the window's startup script stays 1.09 MB. Monaco is its own chunk, 5.6 MB, plus a 0.69 MB worker,
+    a 172 KB stylesheet and the 155 KB icon font, all loaded on the first diff; `index.html` loads none of them.
+    Trimming to the features a read-only diff needs took it from ~8 MB to 5.6 MB.
+  - **Memory** (P6): with 4 sessions (fake `claude`) and a diff open, 568 MB in all: main 183, GPU 97, utility 48,
+    window 240 (`app.getAppMetrics()`, working set). Under the brief's 800 MB. No console error or warning.
+  - **No optional locks:** every git call now runs with `GIT_OPTIONAL_LOCKS=0`. Without it, `git status` refreshes
+    the index under its lock, and Canopy reads it every 3 s while Claude or the user may be running git there.
+  - **Binary test:** a NUL in the first 8,000 bytes of either side, which is git's own test, so no separate
+    `--numstat` run.
+  - **Closed rows:** *Changes* also works for a session from an earlier run, in the folder it was saved with.
+  - **Found looking at the built app** (screenshots): a rename with no edits showed two identical sides and nothing
+    else, so a line above the diff now names the path and what it compares (*HEAD ↔ Index*, *Index ↔ Working Tree*,
+    *Untracked*, and "renamed from …"). And switching sessions dropped the open diff, so each session keeps its own.
+  - **Tabs:** ⌘2 is *Changes* and the menu says so; shells start at ⌘3. Closing the first shell still goes back to
+    *Claude*, as in 2.1, not to *Changes*.
+  - **Tests:** git's own behaviour corrected two of my expectations: a file too unlike its old self after `git mv`
+    is listed as an add and a delete, not a rename; the tests now follow git.
 
 ## Close
 

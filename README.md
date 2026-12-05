@@ -5,8 +5,9 @@
 > **Status: pre-alpha.** There is nothing to install yet. You can build it from source
 > ([CONTRIBUTING.md](CONTRIBUTING.md#development-setup)) and run several Claude Code sessions in it, listed by repo
 > with their lights, a second session on a repo in its own git worktree, and reopen them after a restart. Each
-> session has tabs for Claude and for extra shells in its folder, shows its context use and cost, and opens its folder
-> in VS Code; the sidebar shows your plan's usage limits. Notifications are on hold until there's demand. Follow the [roadmap](docs/roadmap.md) to see where things stand.
+> session has tabs for Claude, for what it changed (each file's diff, uncommitted changes only), and for extra shells
+> in its folder, shows its context use and cost, and opens its folder in VS Code; the sidebar shows your plan's usage
+> limits. Notifications are on hold until there's demand. Follow the [roadmap](docs/roadmap.md) to see where things stand.
 
 ## The problem
 
