@@ -93,7 +93,7 @@ export interface Model {
   /** States and prompts that arrived before their session's id was known. */
   readonly early: Readonly<Record<string, { state?: SessionState; label?: string }>>;
   readonly nextKey: number;
-  /** The plan's limits, from the latest session to report them (sprint 2.1, P11). */
+  /** The plan's limits: each window the freshest any session reported (sprint 2.1, P11). */
   readonly limits?: PlanLimits;
 }
 
@@ -308,6 +308,31 @@ export interface LimitPart {
   readonly label: string;
   readonly percent: number;
   readonly resets: string;
+}
+
+/**
+ * The freshest of two reports of one window. Each session reports the limits as of its own last reply, and re-sends
+ * them unchanged on a refresh or a `/clear` (trial on 2.1.337, sprint 2.1 Log), so the latest report can be stale.
+ * Within a window usage only grows, and a new window resets later: a later reset time wins, then a higher %.
+ */
+export function freshestLimit(
+  known: PlanLimit | undefined,
+  reported: PlanLimit | undefined,
+): PlanLimit | undefined {
+  if (reported === undefined) return known;
+  if (known === undefined || reported.resetsAt > known.resetsAt) return reported;
+  if (reported.resetsAt < known.resetsAt) return known;
+  return reported.usedPercent >= known.usedPercent ? reported : known;
+}
+
+/** The plan's limits after a report: each window the freshest seen (sprint 2.1, P11). */
+export function freshestLimits(known: PlanLimits | undefined, reported: PlanLimits): PlanLimits {
+  const fiveHour = freshestLimit(known?.fiveHour, reported.fiveHour);
+  const week = freshestLimit(known?.week, reported.week);
+  return {
+    ...(fiveHour === undefined ? {} : { fiveHour }),
+    ...(week === undefined ? {} : { week }),
+  };
 }
 
 /**
@@ -678,7 +703,7 @@ export function reduce(model: Model, action: Action): Model {
       return update(model, action.id, (s) => ({ ...s, usage: action.usage }));
 
     case 'limits':
-      return { ...model, limits: action.limits };
+      return { ...model, limits: freshestLimits(model.limits, action.limits) };
 
     case 'shellRequested': {
       const entry = model.sessions.find((s) => s.key === action.key);

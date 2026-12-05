@@ -120,7 +120,8 @@ issues: []
   - **Cost:** the tooltip says it's an estimate at list price, and not what a subscription bills.
   - **Ended and closed rows:** an exited session keeps its last values. A closed row from an earlier run shows none.
 - [x] **P11 The plan's limits** at the bottom of the sidebar: "5-hour 65% · resets 15:30 · week 9% · resets Tue".
-  - **Source:** the most recent report from any session.
+  - **Source:** each window's freshest report from any session: the later reset time, then the higher % (the latest
+    can be stale; trial in the Log).
   - **Expired windows:** a window whose reset time has passed is dropped, as Claude Code drops it.
   - **No line** until a session reports limits. API-key users never get them.
   - **Shape:** each window has "5-hour · resets 15:30" and its % on one line, and a full-width bar below.
@@ -290,6 +291,16 @@ issues: []
     so every e2e test goes through Canopy's real forwarder and its wrapping. New commands `clear` and `resume <id>`
     replay the measured sequences.
   - **Saved file:** `conversationId` is optional, so `sessions.json` stays version 1.
+- 2026-12-05 — The maintainer checked P13 by hand (both switches); committed. They asked how often the plan's bars
+  update. Claude Code reports the limits after each reply (and at a switch), so the bars are as fresh as the latest
+  reply in any session. Whether a `refreshInterval` brings fresher ones while idle was unknown, so a trial:
+  - **Trial** on 2.1.337, two sessions in throwaway folders, `refreshInterval: 5`. A replied once (5-hour 22%,
+    week 13%), then sat idle. B replied once with ~300 words: 23%. Meanwhile A's status line ran every 5 s, 14 times,
+    and reported 22% every time, with its same context and cost. Both reported the same reset time.
+  - **Finding:** a refresh repeats a session's last reply's numbers; only replies bring new ones. Canopy took the
+    latest report from any session, so an idle session's refresh (or its `/clear`) would pull a bar back to its old %.
+  - **Fix** (maintainer): each window keeps the freshest report, the later reset time and then the higher %, as
+    usage only grows within a window. ADR 0011 amended.
 
 ## Close
 

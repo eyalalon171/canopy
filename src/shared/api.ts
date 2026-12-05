@@ -287,7 +287,7 @@ export interface CanopyApi {
   onMenu(listener: (command: MenuCommand) => void): Unsubscribe;
   /** A session's usage changed (sprint 2.1, P10). */
   onUsage(listener: (notice: SessionUsageNotice) => void): Unsubscribe;
-  /** The plan's limits, as the latest session to report them saw them (sprint 2.1, P11). */
+  /** The plan's limits, as one session last saw them: the window keeps the freshest (sprint 2.1, P11). */
   onLimits(listener: (limits: PlanLimits) => void): Unsubscribe;
   /** Whether VS Code was found, for *Open in VS Code* (sprint 2.1, P6). */
   hasVsCode(): Promise<boolean>;

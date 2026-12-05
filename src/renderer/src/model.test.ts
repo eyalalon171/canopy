@@ -9,6 +9,7 @@ import {
   goneAtClose,
   agoText,
   initialModel,
+  freshestLimit,
   limitParts,
   labelFromPrompt,
   lightOf,
@@ -716,6 +717,25 @@ describe('usage', () => {
     expect(model.limits).toEqual({ fiveHour: { usedPercent: 65, resetsAt: 5000 } });
     model = apply(model, { type: 'usage', id: 'nobody', usage: { costUsd: 1 } });
     expect(model.sessions[0]?.usage?.costUsd).toBe(0.155);
+  });
+
+  it("keeps each window's freshest report, never a stale one from an idle session (trial, sprint 2.1 Log)", () => {
+    const window = (usedPercent: number, resetsAt: number) => ({ usedPercent, resetsAt });
+    const model = apply(
+      oneSession(),
+      { type: 'limits', limits: { fiveHour: window(22, 5000), week: window(13, 9000) } },
+      // A busier session's reply: the 5-hour window has grown.
+      { type: 'limits', limits: { fiveHour: window(23, 5000), week: window(13, 9000) } },
+      // The idle session re-sends what it saw at its last reply.
+      { type: 'limits', limits: { fiveHour: window(22, 5000), week: window(13, 9000) } },
+      // A report without the week keeps the week known.
+      { type: 'limits', limits: { fiveHour: window(23, 5000) } },
+    );
+    expect(model.limits).toEqual({ fiveHour: window(23, 5000), week: window(13, 9000) });
+    // A new window (it reset later) wins, though its % is lower; the old window's late report doesn't.
+    expect(freshestLimit(window(90, 5000), window(2, 23000))).toEqual(window(2, 23000));
+    expect(freshestLimit(window(2, 23000), window(90, 5000))).toEqual(window(2, 23000));
+    expect(freshestLimit(undefined, undefined)).toBeUndefined();
   });
 
   it('writes the session line once there is something to say', () => {
