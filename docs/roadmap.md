@@ -15,7 +15,7 @@ a session).
 | 1 | Radar | Electron shell; repos; start sessions in the repo folder or a new worktree; session list with status lights; per-session Claude terminal; notifications, Dock badge, mute; reopen with `--resume` after restart | The maintainer stops opening VS Code windows to run sessions | 🟡 |
 | 2 | Workspace | File tree, editor (Monaco), git panel (its read side; actions on hold), extra terminals, Open in VS Code, session and plan usage, Settings | The maintainer stops opening them to look at the work | 🟡 |
 | 3 | Worktree lifecycle | Per-repo setup script, squash-aware merge detection, safe removal with carry-over (ADR 0005). On hold (maintainer, 2026-12-06; Deferred) | Worktrees are created and removed without leaving Canopy | ⏸ |
-| 4 | Public release | Builds, docs, screenshots, name check | A stranger can install Canopy and start a session from the README | ⚪ |
+| 4 | Public release | Builds, docs, screenshots, name check | A stranger can install Canopy and start a session from the README | 🟡 |
 
 ## Execution queue
 
@@ -37,6 +37,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 12 | [2.5 git history](sprints/phase-2/sprint-2.5-git-history.md) | 🟢 | In the *Changes* tab: whether the branch's commits are pushed (commits to push and to pull, or not published, against the last fetch: nothing is fetched), shown in the tab and a branch line, and the history as a graph under the changes, as VS Code's *Graph* (its *Auto* refs); a commit opens to its files and their diffs. Read-only; ADR 0013 amended |
 | 13 | [2.6 look](sprints/phase-2/sprint-2.6-look.md) | 🟢 | Picked from a prototype: one soft button style across the window (the main action in blue), on colour variables; each repo on a faint tint of its own, from its path; the selected session with its own shade; the lights explained in tooltips and a *?* legend (T2-5); a repo's *New session* as a +, so long names keep their room |
 | 14 | [2.7 harness](sprints/phase-2/sprint-2.7-harness.md) | 🟢 | `pnpm e1 checks`: the E1 harness re-measures every Claude Code behaviour Canopy depends on beyond E1's transitions (`--resume`, `/resume`, `/clear`, `/compact`, the status line's JSON, ADR 0003's amendments) and replays the light-related ones through Canopy's rule; run after each Claude Code upgrade with `run` and `merge`. A compacting session shows *working* (maintainer). T1-7, T2-1 |
+| 16 | [4.2 docs](sprints/phase-4/sprint-4.2-docs.md) | 🟡 | A README that shows Canopy as it is today, with screenshots from a committed script (the hidden built app, the fake `claude` replaying a real Claude screen), install and a first session; a user guide in `docs/guide.md`; T4-1. Runs beside 4.1 build, whose file names fill the install section (a placeholder until it merges) |
 
 ## Phases
 
@@ -116,11 +117,15 @@ script stays here too; sprint 2.4's planning left it out of Settings.
 
 ### 4 — Public release
 
+| Sprint | Status | Focus |
+|---|---|---|
+| [4.2 docs](sprints/phase-4/sprint-4.2-docs.md) | 🟡 | README, screenshots from a script, install and first session, a user guide; T4-1 |
+
 **Tasks**
 
 | Id | Task | Status | Source | Next step | Due |
 |---|---|---|---|---|---|
-| T4-1 | Check the name "Canopy" for clashes on GitHub, npm and Homebrew | ⚪ | brief, accepted defaults | Search before the first public build | |
+| T4-1 | Check the name "Canopy" for clashes on GitHub, npm and Homebrew | 🟢 sprint 4.2 | brief, accepted defaults | Done at 4.2's opening: no Homebrew cask or formula; npm's `canopy` is an unrelated parser and Canopy isn't on npm; nothing on GitHub is a Claude Code session app. Name kept (maintainer) | |
 
 ## Deferred
 
@@ -142,6 +147,10 @@ a sprint here.
 | Notifications, Dock badge, per-session mute, Focus (sprint 1.3, on hold 2026-12-05) | The maintainer misses a session waiting on them, or users ask for it |
 
 ## Changelog
+
+### 2026-12-06 — sprint 4.2 open
+- open: Phase 4 🟡; 4.2 docs 🟡, beside 4.1 build. Screenshots replay a real Claude screen through the fake `claude`, from a committed script under `tools/screenshots/`; *Settings* and the lights legend among them; user docs are the README plus `docs/guide.md` (maintainer)
+- reshape: T4-1 🟢 sprint 4.2; the check ran at opening and the name is kept (maintainer)
 
 ### 2026-12-06 — sprint 2.7 close
 - reshape: 2.7 harness 🟢 (`pnpm e1 checks`, and a compacting session shows *working*); T1-7 and T2-1 🟢
