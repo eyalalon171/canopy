@@ -177,6 +177,52 @@ async function pick(app: ElectronApplication, folder: string): Promise<void> {
   }, folder);
 }
 
+const MINUTE_MS = 60_000;
+
+/**
+ * A month of made-up history for the Usage view (sprint 2.8, P9), in the scene's own `usage.json` (ADR 0017): demo
+ * sessions in the two demo repos, on the days before today. Today's numbers come from the scene's live sessions.
+ */
+function demoUsage(data: string, weather: string, notes: string): void {
+  let seed = 11;
+  const random = () => (seed = (seed * 16_807) % 2_147_483_647) / 2_147_483_647;
+  const past = [
+    { repo: notes, label: 'Sync notes across devices', from: 29, to: 25 },
+    { repo: weather, label: 'Add hourly rain chances', from: 26, to: 22 },
+    { repo: weather, label: 'Cache the forecast API responses', from: 21, to: 18 },
+    { repo: notes, label: 'Speed up search on long notes', from: 17, to: 13 },
+    { repo: weather, label: 'Fix the time zone in the table', from: 12, to: 12 },
+    { repo: notes, label: 'Rename tags everywhere', from: 11, to: 6 },
+    { repo: weather, label: 'Colour the temperatures', from: 7, to: 3 },
+    { repo: notes, label: 'Dark mode for the editor', from: 4, to: 1 },
+  ];
+  const sessions: Record<string, unknown> = {};
+  past.forEach((p, i) => {
+    const days: Record<string, unknown> = {};
+    for (let ago = p.from; ago >= p.to; ago -= 1) {
+      const date = new Date();
+      date.setDate(date.getDate() - ago);
+      const weekend = date.getDay() === 0 || date.getDay() === 6;
+      const f = weekend ? 0.3 : 1;
+      const working = Math.round(f * (40 + random() * 110)) * MINUTE_MS;
+      const day = `${String(date.getFullYear())}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+      days[day] = {
+        costUsd: Math.round((working / 3_600_000) * (0.9 + random() * 0.8) * 100) / 100,
+        working,
+        needs_you: Math.round(f * (2 + random() * 20)) * MINUTE_MS,
+        background: Math.round(f * random() * 25) * MINUTE_MS,
+        idle: Math.round(f * (30 + random() * 120)) * MINUTE_MS,
+      };
+    }
+    sessions[`demo-${String(i)}`] = { repoPath: p.repo, label: p.label, days };
+  });
+  mkdirSync(data, { recursive: true });
+  writeFileSync(
+    join(data, 'usage.json'),
+    JSON.stringify({ version: 1, sessions, conversations: {} }),
+  );
+}
+
 async function shot(page: Page, name: string): Promise<void> {
   // The mouse on the sidebar's empty space, below the sessions: a hovered pane shows its scrollbar.
   await page.mouse.move(110, 620);
@@ -189,6 +235,7 @@ test('screenshots', async () => {
   const weather = weatherCli();
   const notes = notesApp();
   mkdirSync(IMAGES, { recursive: true });
+  demoUsage(join(work, 'data'), weather, notes);
 
   const { app, page } = await launchCanopy({
     data: join(work, 'data'),
@@ -292,6 +339,11 @@ test('screenshots', async () => {
     await files.getByRole('treeitem', { name: /^src/ }).first().click();
     await files.getByRole('treeitem', { name: /^table\.ts/ }).click();
     await shot(page, 'files');
+
+    // Usage: a month of the demo's history, and today's sessions (sprint 2.8, P9).
+    await page.getByRole('button', { name: 'Usage', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'Usage' }).locator('.usage-tile')).toHaveCount(4);
+    await shot(page, 'usage');
 
     // Settings.
     await page.getByRole('button', { name: 'Settings', exact: true }).click();

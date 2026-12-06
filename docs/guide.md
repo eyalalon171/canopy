@@ -44,18 +44,20 @@ sessions show *folder gone*.
 
 ## The lights
 
-Each session has a light. Hover over it for its meaning, or click the **?** beside *Canopy* for all of them.
+Each session has a light: a bar down its row's left edge and a dot, each with its own colour and shape, so they read
+without colour too. The selected session's header names its light on a pill. Hover over a light for its meaning, or
+click the **?** beside *Canopy* for all of them.
 
 ![The lights' legend open over the window](images/lights.png)
 
 | Light | Meaning |
 |---|---|
 | **Starting** | Claude is starting up. |
-| **Working** (blue) | Claude is working on your prompt. |
-| **Running in the background** (blue ring) | The turn ended, but something Claude started is still running: a background shell, a monitor or an agent. |
-| **Needs you** (red) | Waiting for your answer: a permission or a question. |
+| **Working** (blue, pulsing) | Claude is working on your prompt. |
+| **Running in the background** (blue ring, striped bar) | The turn ended, but something Claude started is still running: a background shell, a monitor or an agent. |
+| **Needs you** (red, a wider bar with a glow) | Waiting for your answer: a permission or a question. |
 | **Finished** (green) | The turn ended and you haven't looked at it yet. |
-| **Idle** (grey ring) | You've seen the last turn, or nothing has started. |
+| **Idle** (grey ring, hollow bar) | You've seen the last turn, or nothing has started. |
 | **Exited** | Claude has exited. |
 | **Closed** | From an earlier run. Reopen it to go on. |
 
@@ -120,6 +122,23 @@ header. The bottom of the sidebar shows your plan's 5-hour and weekly limits and
 Claude Code's status line, which Canopy passes to each session after your own: your own status line still shows in
 the terminal. They appear after a session's first reply, and the plan's limits only on plans that have them.
 
+### Over time
+
+**Usage**, above *Settings* in the sidebar, opens a view of what your sessions cost and how their time went, over the
+last 7, 30 or 90 days, or everything recorded:
+
+![The Usage view: spend per day, session time per day by light, and totals per repo and per session](images/usage.png)
+
+- **Spend** is Claude Code's own estimate at list price, the same as each session's cost, not what a subscription
+  bills. Canopy adds what each session spends while it runs: `/clear`, `/resume` and reopening don't count anything
+  twice, and what a conversation cost before Canopy saw it isn't counted.
+- **Session time** is how long each session spent in each light while Canopy ran: working, in the background,
+  needing you, and idle (finished or seen). Time while Canopy is closed or the machine sleeps isn't counted.
+- Totals **per repo** and **per session** follow the charts. Hover over a day's bar for its numbers.
+
+It's kept in `usage.json` in Canopy's app data folder, on your machine only. Deleting the file (with Canopy quit)
+starts it afresh.
+
 ## Open in your editor
 
 *Open in…* in the pane's header opens the session's folder in your editor: VS Code, Cursor, Zed, or a command you
@@ -180,6 +199,7 @@ Code versions. Please [open an issue](https://github.com/eyalalon171/canopy/issu
 session where the work is now.
 
 **Starting over.** Canopy keeps its own data in `~/Library/Application Support/Canopy/`: the repos you added
-(`repos.json`), the sessions it can reopen (`sessions.json`) and your settings (`settings.json`). Quit Canopy before
+(`repos.json`), the sessions it can reopen (`sessions.json`), your settings (`settings.json`) and the Usage view's
+records (`usage.json`). Quit Canopy before
 changing anything there. Deleting the folder resets Canopy; your repos, worktrees and Claude Code's conversations are
 not in it and stay as they are.
