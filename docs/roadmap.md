@@ -39,6 +39,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 14 | [2.7 harness](sprints/phase-2/sprint-2.7-harness.md) | 🟢 | `pnpm e1 checks`: the E1 harness re-measures every Claude Code behaviour Canopy depends on beyond E1's transitions (`--resume`, `/resume`, `/clear`, `/compact`, the status line's JSON, ADR 0003's amendments) and replays the light-related ones through Canopy's rule; run after each Claude Code upgrade with `run` and `merge`. A compacting session shows *working* (maintainer). T1-7, T2-1 |
 | 15 | [4.1 build](sprints/phase-4/sprint-4.1-build.md) | 🟢 | `pnpm dist` and a release workflow: a `v*` tag builds a draft GitHub Release with macOS `.dmg` files (Apple silicon, Intel) and a Linux x64 AppImage, unsigned with an ad-hoc signature, each smoke-tested with the fake `claude`; `pnpm dev` moves to its own `canopy-dev` data folder; the packaged app finds the login shell's PATH; an icon; ADR 0016; T1-5. Beside 4.2 |
 | 16 | [4.2 docs](sprints/phase-4/sprint-4.2-docs.md) | 🟢 | A README that shows Canopy as it is today, with screenshots from a committed script (the hidden built app, the fake `claude` replaying a real Claude screen), install and a first session; a user guide in `docs/guide.md`; T4-1. Runs beside 4.1 build, whose file names fill the install section (a placeholder until it merges) |
+| 17 | [2.8 lights-usage](sprints/phase-2/sprint-2.8-lights-usage.md) | 🟡 | Each session's light as a thick bar down its sidebar row's left edge (spike choice), and a pill naming it in the header; a *Usage* view of spend and session time per day, split by light, with totals per repo and per session, from a new `usage.json` (ADR 0017). Cost is Claude Code's own estimate, its increase counted per conversation so `/clear` and `/resume` don't break it; `pnpm e1 checks` gains `statusline-cost`. Before T4-2 |
 
 ## Phases
 
@@ -88,6 +89,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | [2.5 git history](sprints/phase-2/sprint-2.5-git-history.md) | 🟢 | The branch's push status and a history graph in the *Changes* tab, a commit's files and their diffs; read-only |
 | [2.6 look](sprints/phase-2/sprint-2.6-look.md) | 🟢 | Soft buttons everywhere and a tint per repo in the sidebar, from a prototype; the lights explained (T2-5) |
 | [2.7 harness](sprints/phase-2/sprint-2.7-harness.md) | 🟢 | `pnpm e1 checks`: every measured Claude Code signal Canopy depends on, re-checked after upgrades; a compacting session shows *working*; T1-7, T2-1 |
+| [2.8 lights-usage](sprints/phase-2/sprint-2.8-lights-usage.md) | 🟡 | A light that takes the row (an edge bar) and a header pill; spend and session time over time in a *Usage* view, local only; ADR 0017 |
 
 The git panel's actions (stage, commit, push, pull, switch branch) are on hold (maintainer, 2026-12-06; Deferred).
 
@@ -129,7 +131,7 @@ script stays here too; sprint 2.4's planning left it out of Settings.
 | Id | Task | Status | Source | Next step | Due |
 |---|---|---|---|---|---|
 | T4-1 | Check the name "Canopy" for clashes on GitHub, npm and Homebrew | 🟢 sprint 4.2 | brief, accepted defaults | Done at 4.2's opening: no Homebrew cask or formula; npm's `canopy` is an unrelated parser and Canopy isn't on npm; nothing on GitHub is a Claude Code session app. Name kept (maintainer) | |
-| T4-2 | Tag `v0.1.0`, read the draft release and publish it | ⚪ | sprints 4.1, 4.2 | After 4.2 merges: the tag builds the draft release (ADR 0016); check its files against the README's *Install*, then publish. Phase 4 turns 🟢 with it | |
+| T4-2 | Tag `v0.1.0`, read the draft release and publish it | ⚪ | sprints 4.1, 4.2 | After 2.8 merges (maintainer, 2026-12-06): the tag builds the draft release (ADR 0016); check its files against the README's *Install*, then publish. Phase 4 turns 🟢 with it | |
 | T4-3 | A `pnpm screenshots` script for the README's screenshots | ⚪ | sprint 4.2 | `electron-vite build`, then `playwright test -c tools/screenshots`; CONTRIBUTING's line follows. Left out while 4.1 owned `package.json` | |
 | T4-4 | Recheck the 19 Dependabot alerts dismissed on 2026-12-06 (15 on `tar` 7, 3 on `minimatch` 9 and 10, 1 on `glob` 7): all come in through `electron-builder` 26.18.0 and `node-gyp`, at build time only. The packaged app holds only `out/` and `node-pty` (`npmRebuild: false`), and the build extracts only archives fetched over HTTPS from trusted sources | ⚪ | maintainer | At the next `electron-builder` update: once it takes `tar` 8, update and check that the alerts close; until then nothing to do | |
 
@@ -153,6 +155,11 @@ a sprint here.
 | Notifications, Dock badge, per-session mute, Focus (sprint 1.3, on hold 2026-12-05) | The maintainer misses a session waiting on them, or users ask for it |
 
 ## Changelog
+
+### 2026-12-06 — sprint 2.8 open
+- open: 2.8 lights-usage 🟡, before T4-2. From a spike: the light as a thick edge bar on each sidebar row, the header's dot a pill; a *Usage* view with hand-made SVG charts over a daily-totals `usage.json` (maintainer)
+- the cost trial at opening: `/clear` resets `cost.total_cost_usd` to 0, `/resume <id>` and `--resume` take the conversation's saved total, `/compact` keeps counting; so its increase is counted per conversation (sprint 2.8 Log)
+- reshape: T4-2 waits for 2.8 to merge (maintainer)
 
 ### 2026-12-06 — Dependabot alerts
 - add: T4-4 recheck the 19 dismissed Dependabot alerts (build-time only, through `electron-builder`) once it takes `tar` 8 (maintainer)
