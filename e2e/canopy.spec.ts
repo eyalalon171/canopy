@@ -212,6 +212,18 @@ test('sessions, lights, switching, stop and quit, and repos and sessions kept ac
   await type(page, 's1', 'escape');
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle', { timeout: 2_000 });
 
+  // Approving a slow tool fires no hook until it ends; the registry going waiting → busy turns the light working
+  // (measured on 2.1.337, sprint 2.4 Log, T1-8).
+  await type(page, 's1', 'work');
+  await type(page, 's1', 'ask');
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'needs_you');
+  await page.waitForTimeout(600);
+  await type(page, 's1', 'busy');
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'working', { timeout: 2_000 });
+  await type(page, 's1', 'allow');
+  await type(page, 's1', 'done');
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
+
   // Background work after the turn: its own light; the wake-up prompt isn't the user's, so the label stays.
   await type(page, 's1', 'work');
   await type(page, 's1', 'bg');

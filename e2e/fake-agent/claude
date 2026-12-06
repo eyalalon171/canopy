@@ -27,6 +27,8 @@
 #   done      Stop                       → turn ended, then the status line after the reply
 #   later     Stop, 1.5 s from now (so the test can look away first)
 #   busy      registry status busy (no hook)
+#             After `ask`: the user approved a slow tool. Measured on 2.1.337 (sprint 2.4 Log): the registry goes
+#             waiting → busy 0.15 s after the answer, and no hook comes until the tool ends (`allow`).
 #   interrupt registry status idle (no hook): what Esc looks like
 #   bg        the turn ends with a background shell running: registry "shell", Stop listing it
 #   bgdone    the shell ends and wakes the session: a <task-notification> prompt, then Stop with nothing left

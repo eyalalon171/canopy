@@ -22,7 +22,10 @@ const hook = (name: string, extra: Partial<HookPayload> = {}): Signal => ({
   source: 'hook',
   payload: event(name, extra),
 });
-const registry = (status: string): Signal => ({ source: 'registry', status });
+const registry = (status: string, previous?: string): Signal =>
+  previous === undefined
+    ? { source: 'registry', status }
+    : { source: 'registry', status, previous };
 
 /** Runs signals from `start` and returns every state along the way. */
 function run(start: AgentState, signals: readonly Signal[]): AgentState[] {
@@ -137,9 +140,47 @@ describe('combinedState', () => {
     expect(combinedState('turn_ended', 'registry', 'working')).toBe('turn_ended');
     expect(combinedState('exited', 'hook', 'working')).toBe('exited');
   });
+
+  it('lets the registry end a wait the user answered, and only from needs you (T1-8)', () => {
+    expect(combinedState('needs_you', 'registry', 'working', 'needs_you')).toBe('working');
+    expect(combinedState('needs_you', 'registry', 'working', 'turn_ended')).toBe('needs_you');
+    expect(combinedState('needs_you', 'registry', 'working', undefined)).toBe('needs_you');
+    expect(combinedState('turn_ended', 'registry', 'working', 'needs_you')).toBe('turn_ended');
+  });
 });
 
 describe('nextState (the ADR 0003 rule)', () => {
+  it('turns working when a permission prompt is approved, long before the tool ends (measured, sprint 2.4 Log)', () => {
+    // 2.1.337: PermissionRequest; registry waiting; approved; registry busy 0.15 s later; PostToolUse 10 s later.
+    expect(
+      run('idle', [
+        hook('UserPromptSubmit'),
+        registry('busy', 'idle'),
+        hook('PreToolUse', { tool_name: 'Bash' }),
+        hook('PermissionRequest', { tool_name: 'Bash' }),
+        registry('waiting', 'busy'),
+        registry('busy', 'waiting'),
+        hook('PostToolUse', { tool_name: 'Bash' }),
+        hook('Stop'),
+      ]),
+    ).toEqual([
+      'working',
+      'working',
+      'working',
+      'needs_you',
+      'needs_you',
+      'working',
+      'working',
+      'turn_ended',
+    ]);
+  });
+
+  it('keeps needs you on a busy read that came from before the prompt', () => {
+    expect(
+      run('working', [hook('PermissionRequest', { tool_name: 'Bash' }), registry('busy', 'idle')]),
+    ).toEqual(['needs_you', 'needs_you']);
+  });
+
   it('ends a turn on an interrupt: no hook, the registry goes busy → idle', () => {
     expect(run('idle', [hook('UserPromptSubmit'), registry('busy'), registry('idle')])).toEqual([
       'working',

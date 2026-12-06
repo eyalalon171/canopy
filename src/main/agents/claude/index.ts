@@ -149,7 +149,9 @@ class ClaudeWatcher implements SessionWatcher {
       this.lastStatus = status;
       // The first read is a baseline: the registry trails the hooks by 0.1–0.3 s, so a stale `idle` read just after a
       // prompt must not end the turn. Only a change counts.
-      if (previous !== undefined && status !== previous) this.apply({ source: 'registry', status });
+      if (previous !== undefined && status !== previous) {
+        this.apply({ source: 'registry', status, previous });
+      }
     } finally {
       this.reading = false;
     }
