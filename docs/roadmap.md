@@ -34,7 +34,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 9 | [2.2 changes](sprints/phase-2/sprint-2.2-changes.md) | 🟢 | A Changes tab: uncommitted changes against `HEAD`, grouped as VS Code does, each file's diff in Monaco, read-only; ADRs 0012 (Monaco) and 0013 (what the window may read); depends on 2.1 |
 | 10 | [2.3 files](sprints/phase-2/sprint-2.3-files.md) | 🟢 | A Files tab: tree of the session's folder (new, rename, move, delete to the Trash) and light edits in Monaco with ⌘S; ADR 0014 (what Canopy may write); manual checks last, T2-2's included; depends on 2.2 |
 | 11 | [2.4 settings](sprints/phase-2/sprint-2.4-settings.md) | 🟢 | A Settings view in the main window (⌘, or a gear in the sidebar): worktree defaults, the *Open in…* editor (VS Code, Cursor, Zed or a command), terminal and Monaco text, which `claude` and extra flags; one page per repo with its worktree choice, which leaves the sidebar. `settings.json`, ADR 0015. Folded in at its opening: worktrees found in a repo's git shown greyed in the sidebar until added; T1-8, T2-7, T2-8. Later: repos and worktree groups collapse in the sidebar, remembered across restarts (maintainer) |
-| 12 | [2.5 git history](sprints/phase-2/sprint-2.5-git-history.md) | 🟡 | In the *Changes* tab: whether the branch's commits are pushed (commits to push and to pull, or not published, against the last fetch: nothing is fetched), shown in the tab and a branch line, and the history as a graph under the changes, as VS Code's *Graph* (its *Auto* refs); a commit opens to its files and their diffs. Read-only; ADR 0013 amended |
+| 12 | [2.5 git history](sprints/phase-2/sprint-2.5-git-history.md) | 🟢 | In the *Changes* tab: whether the branch's commits are pushed (commits to push and to pull, or not published, against the last fetch: nothing is fetched), shown in the tab and a branch line, and the history as a graph under the changes, as VS Code's *Graph* (its *Auto* refs); a commit opens to its files and their diffs. Read-only; ADR 0013 amended |
 | 13 | 2.6 look | ⚪ | Softer, more modern buttons, and each repo shaded slightly apart from the sidebar's background (the selected session keeps its own shade). Starts with a prototype of two or three looks for the maintainer to pick. Not yet planned |
 
 ## Phases
@@ -82,7 +82,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | [2.2 changes](sprints/phase-2/sprint-2.2-changes.md) | 🟢 | The read side of the git panel: changed files and their diff in Monaco |
 | [2.3 files](sprints/phase-2/sprint-2.3-files.md) | 🟢 | A Files tab: the session's folder as a tree (open, new, rename, move, delete to the Trash) and light edits in Monaco, saved with ⌘S; ADR 0014 (what Canopy may write) |
 | [2.4 settings](sprints/phase-2/sprint-2.4-settings.md) | 🟢 | Settings, app-wide and per repo, in the main window; the sidebar's worktree choice moves there; ADR 0015 (`settings.json`). Found worktrees in the sidebar, which collapse with their repos; T1-8, T2-7, T2-8 |
-| [2.5 git history](sprints/phase-2/sprint-2.5-git-history.md) | 🟡 | The branch's push status and a history graph in the *Changes* tab, a commit's files and their diffs; read-only |
+| [2.5 git history](sprints/phase-2/sprint-2.5-git-history.md) | 🟢 | The branch's push status and a history graph in the *Changes* tab, a commit's files and their diffs; read-only |
 | 2.6 look | ⚪ | Softer buttons and a shade per repo in the sidebar, from a prototype. Not yet planned |
 
 The git panel's actions (stage, commit, push, pull, switch branch) are on hold (maintainer, 2026-12-06; Deferred).
@@ -139,6 +139,9 @@ a sprint here.
 | Notifications, Dock badge, per-session mute, Focus (sprint 1.3, on hold 2026-12-05) | The maintainer misses a session waiting on them, or users ask for it |
 
 ## Changelog
+
+### 2026-12-06 — sprint 2.5 close
+- reshape: 2.5 git history 🟢: the push status, the *Graph* and a commit's files and diffs, read-only; ADR 0013 amended
 
 ### 2026-12-06 — sprint 2.5 open
 - open: 2.5 git history 🟡. A commit opens to its files and their diffs; the graph shows VS Code's *Auto* refs (the branch, its upstream, the base); the push status counts commits to push and to pull (maintainer)

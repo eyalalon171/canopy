@@ -2,10 +2,10 @@
 sprint: "2.5"
 phase: 2
 title: Git history — push status and a history graph in Changes
-status: in-progress          # planned (by /sprint-plan) · in-progress · closed
+status: closed               # planned (by /sprint-plan) · in-progress · closed
 planned:
 opened: 2026-12-06
-closed:
+closed: 2026-12-06
 branch: sprint-2.5-git-history
 base: main
 depends_on: ["2.2"]
@@ -86,12 +86,12 @@ issues: []
 
 ### Automated tests
 - [ ] `pnpm ci:local` passes (`pnpm check` + `pnpm e2e`), and CI passes on the sprint PR
-- [ ] Push status: each P2 state, with real git and a local bare remote (`src/main/*.test.ts`)
-- [ ] History: P4's histories with real git; paging returns no commit twice and skips none
-- [ ] Lane layout: P5's shapes, as a pure function
-- [ ] ADR 0013's history rule: a hash main didn't list, a path not in the commit's list, `..` and an option-like path
+- [x] Push status: each P2 state, with real git and a local bare remote (`src/main/*.test.ts`)
+- [x] History: P4's histories with real git; paging returns no commit twice and skips none
+- [x] Lane layout: P5's shapes, as a pure function
+- [x] ADR 0013's history rule: a hash main didn't list, a path not in the commit's list, `..` and an option-like path
   are each refused
-- [ ] e2e: P10's flow
+- [x] e2e: P10's flow
 
 ### Manual verification
 - [x] The maintainer opens *Changes* on a sprint branch that isn't pushed and sees *not published*. After a push from
@@ -115,9 +115,8 @@ file yet; each sprint edits only its own roadmap rows.
 
 ## Open questions
 
-- How the changes list and the graph share the left column. Proposed: the changes list takes up to half the column
-  and scrolls, and the graph takes the rest. Each section header collapses its section, as in VS Code. Settled when
-  P5 is first seen in the built app.
+- ~~How the changes list and the graph share the left column~~ — settled 2026-12-06: *Uncommitted* up to half the
+  column, *Graph* the rest, each section folding, as built and checked by the maintainer.
 
 ## Log
 
@@ -188,18 +187,49 @@ file yet; each sprint edits only its own roadmap rows.
   - **A folder that isn't in git:** the window can't reach it, since Canopy doesn't add one as a repo. Main's answer
     (*not-git*) is unit-tested.
 
+## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+- **Outcome:** the *Changes* tab shows whether the session's branch is pushed: `↑2 ↓1` on the tab and a branch line
+  at the top of the pane, *not published* (with its commits no remote has) or *upstream gone*, and when the repo last
+  fetched. Canopy never fetches. Under the uncommitted changes, a *Graph* of VS Code's *Auto* refs (the branch, its
+  upstream, the base) lays the history out as VS Code does, with its *Outgoing* and *Incoming* rows. A commit opens
+  to its files, and a file to its diff in Monaco. All of it is read-only and kept per session across switches. Branch
+  `sprint-2.5-git-history`. The main files are `src/main/history.ts`, `src/renderer/src/history-graph.ts` (adapted
+  from VS Code's, MIT), `HistoryGraph.tsx`, `history-view.ts` and `ChangesPane.tsx`. Also from this sprint, not in
+  its Plan: the `CLAUDE.md` rule that Claude never touches the maintainer's own Canopy (its app data, and the dev
+  server's renderer URL).
+- **Tests:** `pnpm ci:local` passes: 351 unit tests (25 new: 18 for main's reads against real git and a local bare
+  remote, 7 for the lane layout) and 14 e2e tests (one new: history). CI on the PR: pending.
+- **Manual verification:** confirmed by the maintainer: all four checks. Checked by Claude in the built app, window
+  hidden: P8 (a switch and back keeps the scroll, the open commit and its diff; paging) and P9 (a detached HEAD, no
+  commits, a folder gone while shown, a closed session after a restart).
+- **ADRs written:** none new. Amended: 0013 (what the window may read of a branch's history), accepted by the
+  maintainer.
 - **Retro:**
-- **Deferred:**
+  - **Surprises:**
+    - Sessions inside the maintainer's `pnpm dev` Canopy inherit `ELECTRON_RENDERER_URL`, so a Canopy launched from
+      them, `pnpm e2e` included, loads the running dev server's page and not its own build. Sprint 2.6 found it.
+      Data stayed apart, but tests and screenshots would have been of the wrong code.
+    - The minifier dropped VS Code's MIT notice from the built app; the close caught it. It's now a `/*! @license`
+      comment, and the build keeps it.
+    - Each worktree keeps its own `FETCH_HEAD`, while the remote branches it updates are shared, so "fetched" is the
+      newest across the repo's worktrees.
+    - VS Code's lane code drops the lanes beside a root commit. Canopy's keeps them (a repo with two roots).
+    - A scripted edit to this sprint file dropped its *Close* heading in a commit; restored in this close.
+  - **Durable** (applied in this close):
+    - `CLAUDE.md` → *Third-party code*: the notice reaches the built app, in a `/*! @license` comment, checked in
+      `out/`;
+    - `/sprint-close` step 7: build, and check each third-party notice the sprint added is in `out/`.
+    - Earlier in the sprint: `CLAUDE.md` → *Never touch the maintainer's own Canopy*, then extended to
+      `ELECTRON_RENDERER_URL`.
+- **Deferred:** none from the Plan. Dropping `ELECTRON_RENDERER_URL` in the e2e launch itself is sprint 2.6's, on its
+  branch. Until it merges, a run from inside the maintainer's Canopy uses `env -u` (`CLAUDE.md`).
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: reshape
+    target: 2.5 git history
+    change: 🟢, the push status, the Graph and a commit's files and diffs, read-only; ADR 0013 amended
+    rationale: the plan's ten items are done and the maintainer's checks passed
   ```
-- **Next hint:**
+- **Next hint:** 2.6 look restyles the buttons. Whichever of 2.5 and 2.6 merges second checks the graph's *Load
+  more* and the section headers under the new look.
