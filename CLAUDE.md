@@ -126,8 +126,11 @@ strangers will read. No personal data, no paths from the maintainer's machine, n
 - **Never touch the maintainer's own Canopy** (maintainer, 2026-12-06, sprint 2.5): they run it day to day with
   `pnpm dev` from the main checkout. Claude never runs `pnpm dev`, and launches Canopy only with
   `CANOPY_USER_DATA_DIR` set to a temporary folder, as `pnpm e2e` does: every instance otherwise shares the app data
-  folder, and a second one overwrites the first's `repos.json`, `sessions.json` and `settings.json`. In the main
-  checkout, Claude pulls or switches branches only after asking, since its files are what the running Canopy serves.
+  folder, and a second one overwrites the first's `repos.json`, `sessions.json` and `settings.json`. It also launches
+  it with `ELECTRON_RENDERER_URL` removed (`env -u ELECTRON_RENDERER_URL`, `pnpm e2e` included): a session inside the
+  maintainer's Canopy inherits it, and a Canopy started with it loads the running dev server's page, not its own
+  build (sprint 2.6 found it). In the main checkout, Claude pulls or switches branches only after asking, since its
+  files are what the running Canopy serves.
 - **Test against the real external tool, not a mock** (same retro): the real `nc` on CI's Linux runner caught a
   forwarder that hung on every event; a mock would have passed. Keep tests that run the actual command.
 - **A new signal gets a one-session trial before it drives a light** (maintainer, 2026-12-04, sprint 1.2 retro).
