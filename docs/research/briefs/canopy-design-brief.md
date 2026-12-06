@@ -40,8 +40,8 @@
    A second one makes Canopy offer a worktree: a sibling folder `<repo>-<slug>` on a new branch. A per-repo setting
    can force *always* or *never*. An optional per-repo setup script (e.g. `.canopy/setup.sh`) installs dependencies,
    links `.env`-style files (links, never copies) and assigns ports.
-   *Amended 2026-12-06 (maintainer):* the setup script may come early, as a per-repo setting in sprint 2.4
-   (Settings); whether it does is decided at that sprint's planning.
+   *On hold 2026-12-06 (maintainer, sprint 2.4 planning):* the setup script waits with the rest of Phase 3; it
+   was considered for 2.4's Settings and left out.
 5. **Safe worktree removal**, in order:
    1. nothing uncommitted, and the branch is merged — **squash merges included** (`git branch --no-merged` lists a
       squash-merged branch as unmerged; detect it some other way, e.g. by PR state or tree comparison);
@@ -63,8 +63,9 @@
    at the bottom of the sidebar, from Claude Code's status line; the user's own status line keeps working (ADR 0011).
    *Amended 2026-12-06 (maintainer):* the git panel stops at its read side, the uncommitted changes and their diff
    (sprint 2.2); its actions are on hold (see *Git panel v1* below). Plus **Settings**: app-wide and per-repo options
-   in one place, which takes the per-repo worktree choice out of the sidebar; what it holds is decided at sprint
-   2.4's planning.
+   in one place, which takes the per-repo worktree choice out of the sidebar. Sprint 2.4 holds the worktree
+   defaults, the *Open in…* editor (VS Code no longer the only one), terminal and editor text, and which `claude`
+   runs with what extra flags (never a change to the user's Claude Code settings).
 7. **Electron + TypeScript** (xterm.js, node-pty, Monaco — the parts VS Code itself is built from; native
    notifications and Dock badge).
 8. **Platforms:** macOS first, then Linux; Windows only if a contributor takes it on.
@@ -197,7 +198,7 @@ Notes to bring back: what annoys, what to steal, which light was wrong and when.
 | 0 Foundation | `LICENSE` (MIT), `README`, `CONTRIBUTING`, `CLAUDE.md`, `docs/roadmap.md`, sprint template, adapted commands, `docs/adr/`, CI; **E1 spike** | E1 has a verdict; repo is ready for contributors to read |
 | 1 Radar | Electron shell; add a repo; start a session in the repo folder or a new worktree (D4); session list grouped by repo with lights; per-session Claude terminal keeping scrollback across switches; notifications, Dock badge, mute; reopen with `--resume` after restart (D14) | The maintainer stops opening VS Code windows to run sessions |
 | 2 Workspace | File tree, Monaco, git panel, extra terminals, Open in VS Code. *2026-12-06:* the git panel's read side only; plus Settings | The maintainer stops opening them to look at the work |
-| 3 Worktree lifecycle | Per-repo setup script, merge detection (squash-aware), safe removal (D5). *On hold 2026-12-06* (the setup script may move to 2.4) | Worktrees are created and removed without leaving Canopy |
+| 3 Worktree lifecycle | Per-repo setup script, merge detection (squash-aware), safe removal (D5). *On hold 2026-12-06* | Worktrees are created and removed without leaving Canopy |
 | 4 Public release | Builds, docs, screenshots, issue templates, name check | A stranger can install it and start a session from the README |
 
 ## Success measures (after two weeks of daily use)
