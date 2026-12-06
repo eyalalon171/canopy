@@ -1,0 +1,90 @@
+# 0015 — Settings: where they're kept and what each may do
+
+- **Status:** Accepted (2026-12-06, maintainer)
+- **Date:** 2026-12-06
+- **Sprint / PR:** [2.4](../sprints/phase-2/sprint-2.4-settings.md)
+
+## Context
+
+Until sprint 2.4 every option was fixed in the code except one, each repo's *Second session* choice, which was a
+dropdown in the sidebar. The brief (decision 6, amended 2026-12-06) gives Canopy a *Settings* view. The maintainer
+chose what it holds: worktree defaults, the *Open in…* editor, terminal and editor text, and which `claude` runs with
+what extra arguments.
+
+Three of those decide what Canopy runs on the user's machine: an editor command, a path to `claude`, and arguments
+passed to it. They're typed in the window, which is sandboxed (ADR 0007), and saved in a file the user can also edit
+by hand. Canopy also relies on its own flags reaching `claude`: `--settings` carries the hooks behind every light
+(ADR 0003), `--session-id` and `--resume` tie a session to its conversation (ADR 0010). And Canopy must never change
+Claude Code's own settings.
+
+## Decision
+
+- **Where:** `settings.json` in Canopy's app data, under ADR 0008's rules: a `version` (1), atomic writes, readable
+  only by the user, a file that isn't JSON set aside, a newer version's file left alone.
+- **Each value on its own:** a missing or unusable field takes its default, so a first run, or a file edited by hand
+  with one mistake, behaves as Canopy did before 2.4. The defaults are the values the code had fixed.
+- **Shape:** `worktrees` (`newRepoChoice`, `base`), `editor` (`choice`, `command`), `terminal` (`fontFamily`,
+  `fontSize`, `scrollback`, `editorFontSize`) and `agents.claude` (`path`, `args`). An agent's settings sit under its
+  adapter's name (ADR 0004), so another agent's can sit beside them.
+- **Per-repo settings stay in `repos.json`:** the *Second session* choice and what Canopy does with worktrees it finds
+  ([ADR 0009](0009-creating-worktrees.md), amended). Only the place they're changed moved, to the repo's page.
+- **The window changes one named value at a time:** `getSettings`, `setSetting(key, value)` and an event when they
+  change. Main knows every key, and checks each value twice before saving it:
+  1. its type and range: a known choice, a font size from 8 to 32, scrollback from 1,000 to 100,000 lines, text with
+     no control characters;
+  2. what only this machine can say: the editor is found, the program or `claude` path is an executable file, and
+     Claude's arguments split and pass the adapter's check.
+
+  A refused value isn't saved, and its reason shows next to the field. At startup the machine checks run again on
+  saved values. One that fails, such as a program since removed, is replaced by its default for that run, without
+  saving over it, and the window says why.
+- **What each setting may do:**
+  - **Editor:** opens a session's folder when the user clicks *Open in…*, and at no other time. A known editor
+    (VS Code, Cursor, Zed) opens through its app (`open -a` on macOS) or its command. A custom command is a program
+    and its arguments, split with quotes but **never run through a shell**, with the session's folder added last.
+    The program is an absolute path to an executable file or a name found on the login shell's PATH.
+  - **`claude` path:** empty means the one found on the login shell's PATH, as before. Otherwise it must be an
+    absolute path to an executable file, and it's used instead.
+  - **Claude's extra arguments:** split the same way, never through a shell, and placed after Canopy's own flags, for
+    sessions started or reopened from then on. The adapter refuses flags that would break what Canopy relies on, and
+    names the flag:
+    - its own flags;
+    - flags that change the session's id;
+    - flags that leave the terminal or run without one;
+    - flags that stop the conversation being saved;
+    - flags that skip `--settings` hooks. `--bare` and `--safe-mode` were measured to skip them on Claude Code
+      2.1.337, while `--restricted` and `--setting-sources` keep them (sprint 2.4 Log).
+
+    Flags that only change how Claude works (a model, a permission mode) are the user's choice and are allowed. The
+    list lives in the Claude adapter and grows as Claude Code adds flags. It isn't a security boundary: the user can
+    run anything they could type in a terminal. It keeps the lights and *Reopen* working.
+  - **Terminal and editor text:** only how the window draws: font, size and scrollback in Claude's terminal and the
+    shells, and the font size in Monaco. They apply to open panes at once.
+  - **Worktree defaults:** the *Second session* choice a newly added repo starts with, and where a new worktree's
+    branch starts: the repo's default branch, or the branch checked out in the repo's folder (ADR 0009, amended).
+- **Claude Code's settings are never written.** Nothing here is copied into `~/.claude/settings.json` or a project's
+  settings. Extra arguments reach `claude` on its command line, for sessions Canopy starts.
+
+## Alternatives considered
+
+- **Settings in `repos.json`, or one file for everything** — one loader, but a corrupt or newer file would then lose
+  repos and preferences together. ADR 0008 keeps one file per kind of data.
+- **The window saves the whole settings object** — simpler to call, but main would have to diff it to know what to
+  check, and a stale window could write back values it never showed. One key at a time keeps each check next to its
+  value.
+- **Extra arguments as one string run by a shell** — allows `$VAR` and `~`, but quoting, expansion and an injected
+  `;` become Canopy's problem. Arguments split without a shell behave the same everywhere.
+- **Passing Claude's settings through `--settings`** (a model, a permission mode) — Canopy already owns that file for
+  its hooks. Merging the user's choices into it would make Canopy a second place for Claude Code's settings.
+- **electron-store** — rejected in ADR 0008 for the same reasons.
+
+## Consequences
+
+- A new setting is a key in `SETTING_KEYS` with its check, a default, and a field on its page. A setting that runs
+  something or touches the disk also gets a machine check and a line in this ADR.
+- Claude Code adding a flag that breaks one of Canopy's needs means adding it to the adapter's list. Until then a
+  user who passes it gets a session whose light or *Reopen* may not work.
+- Settings apply to sessions started from then on. Running sessions keep the `claude` and arguments they started
+  with.
+- Revisit if settings need to differ per repo beyond the worktree choices (a per-repo base branch, a setup command:
+  Phase 3).

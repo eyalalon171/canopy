@@ -44,6 +44,20 @@ must be predictable, must never overwrite anything, and must not reach the netwo
   `GIT_WORK_TREE`, `GIT_INDEX_FILE`, …) removed from its environment. The user's own git config and hooks apply, as
   they would in a terminal.
 
+- *Amended 2026-12-06 (sprint 2.4, [ADR 0015](0015-settings.md)):*
+  - **A second base**, chosen in *Settings* → *General*: the branch checked out in the repo's own folder, or its
+    commit when detached. The default stays the repo's default branch as above. Either way nothing is fetched, the dialog
+    names the base, and the branch starts at the commit it showed.
+  - **Worktrees Canopy finds:** Canopy reads each listed repo's `git worktree list --porcelain -z` when the window
+    gains focus, every 10 s while it has it, and after a session starts. That's a read: nothing is fetched or changed
+    in the repo. A linked worktree the user hasn't added or dismissed shows greyed under its repo, with *Add* and
+    *Dismiss*. Added and dismissed folders are kept in `repos.json` (ADR 0008, noted). A worktree Canopy creates, or
+    that a session starts in, is added at once. Each repo can instead add found worktrees at once, or not show them.
+  - **Only git's list counts:** the window can mark only a folder git lists as one of the repo's linked worktrees, or
+    hide an added one that's gone, so it can't plant other paths.
+  - **A worktree removed by hand** keeps its row as "folder gone" until the user hides it. Canopy still removes
+    nothing: removal stays Phase 3's (ADR 0005), on hold.
+
 ADR 0008's "nothing is written inside the user's repos" is about Canopy's own data and still holds: Canopy stores
 nothing in a repo. The worktree folder, the branch and `.git/worktrees/` are git's, made at the user's request.
 
