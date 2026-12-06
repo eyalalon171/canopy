@@ -15,7 +15,7 @@ a session).
 | 1 | Radar | Electron shell; repos; start sessions in the repo folder or a new worktree; session list with status lights; per-session Claude terminal; notifications, Dock badge, mute; reopen with `--resume` after restart | The maintainer stops opening VS Code windows to run sessions | 🟡 |
 | 2 | Workspace | File tree, editor (Monaco), git panel (its read side; actions on hold), extra terminals, Open in VS Code, session and plan usage, Settings | The maintainer stops opening them to look at the work | 🟡 |
 | 3 | Worktree lifecycle | Per-repo setup script, squash-aware merge detection, safe removal with carry-over (ADR 0005). On hold (maintainer, 2026-12-06; Deferred) | Worktrees are created and removed without leaving Canopy | ⏸ |
-| 4 | Public release | Builds, docs, screenshots, name check | A stranger can install Canopy and start a session from the README | ⚪ |
+| 4 | Public release | Builds, docs, screenshots, name check | A stranger can install Canopy and start a session from the README | 🟡 |
 
 ## Execution queue
 
@@ -37,6 +37,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 12 | [2.5 git history](sprints/phase-2/sprint-2.5-git-history.md) | 🟢 | In the *Changes* tab: whether the branch's commits are pushed (commits to push and to pull, or not published, against the last fetch: nothing is fetched), shown in the tab and a branch line, and the history as a graph under the changes, as VS Code's *Graph* (its *Auto* refs); a commit opens to its files and their diffs. Read-only; ADR 0013 amended |
 | 13 | [2.6 look](sprints/phase-2/sprint-2.6-look.md) | 🟢 | Picked from a prototype: one soft button style across the window (the main action in blue), on colour variables; each repo on a faint tint of its own, from its path; the selected session with its own shade; the lights explained in tooltips and a *?* legend (T2-5); a repo's *New session* as a +, so long names keep their room |
 | 14 | [2.7 harness](sprints/phase-2/sprint-2.7-harness.md) | 🟢 | `pnpm e1 checks`: the E1 harness re-measures every Claude Code behaviour Canopy depends on beyond E1's transitions (`--resume`, `/resume`, `/clear`, `/compact`, the status line's JSON, ADR 0003's amendments) and replays the light-related ones through Canopy's rule; run after each Claude Code upgrade with `run` and `merge`. A compacting session shows *working* (maintainer). T1-7, T2-1 |
+| 15 | [4.1 build](sprints/phase-4/sprint-4.1-build.md) | 🟡 | `pnpm dist` and a release workflow: a `v*` tag builds a draft GitHub Release with macOS `.dmg` files (Apple silicon, Intel) and a Linux x64 AppImage, unsigned with an ad-hoc signature, each smoke-tested with the fake `claude`; `pnpm dev` moves to its own `canopy-dev` data folder; the packaged app finds the login shell's PATH; an icon; ADR 0016; T1-5. Beside 4.2 |
 
 ## Phases
 
@@ -70,7 +71,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | T1-2 | Packaging: restore node-pty's `spawn-helper` execute bit (macOS prebuilds ship without it; spawns fail with "posix_spawnp failed") | 🟢 sprint 1.1 | sprint 0.2 Log | Fold into the Electron build or a postinstall check | |
 | T1-3 | Interrupt handling in the Claude adapter: Esc fires no hook; Esc before any output restores the prompt with no "Interrupted" line — the registry rule covers both | 🟢 sprint 1.2 | sprint 0.2 Log, ADR 0003 | Ported: `src/main/agents/claude/state.ts`, shared with the harness | |
 | T1-4 | Permission mode: sessions may start in auto mode (fewer prompts); decide whether Canopy passes `--permission-mode`, shows the mode, or leaves it to the user's settings | 🟢 sprint 1.1 | sprint 0.2 Log | Decided 2026-12-04: leave it to the user's settings; no `--permission-mode` passed | |
-| T1-5 | Drop `electron@45.6.1` from `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` once it's past pnpm's age limit | ⚪ | sprint 1.1 close | Check at the next dependency update | |
+| T1-5 | Drop `electron@45.6.1` from `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` once it's past pnpm's age limit | → sprint 4.1 | sprint 1.1 close | Published 2026-12-03, past the limit now | |
 | T1-6 | Esc within ~250 ms of sending a prompt, before Canopy's first registry read, can leave the light *working* until the next hook | ⚪ | sprint 1.2 Log | Fix if anyone hits it: e.g. a registry still `idle` 2 s after a prompt, with no hook since, ends the turn | |
 | T1-7 | Add the `--resume` trial to the E1 harness (`pnpm e1`): the id is kept in hooks and registry, an unknown id exits 1, a second resume runs silently under the same id. *Reshaped 2026-12-05 (sprint 2.1 close):* also `/resume` and `/clear` inside a session (`SessionEnd` with `reason`, `SessionStart` with the new id, the registry's id changing), and the status line's JSON (`context_window`, `cost`, `rate_limits`) | 🟢 sprint 2.7 | sprint 1.5 close; sprint 2.1 close | Done: `pnpm e1 checks`, with every other measured signal; run after each Claude Code upgrade | |
 | T1-8 | After the user answers a question (picking an option) the light can turn red again and stay red while Claude works, until the turn ends. Suspected: the `permission_prompt` notification arrives ~6 s after `PermissionRequest`, so after a quick answer it sets *needs you* again | 🟢 sprint 2.4 | maintainer | Done: the cause was an approved slow tool, not a late notification; the registry's `waiting` → `busy` now ends *needs you* (ADR 0003, amended) | |
@@ -116,6 +117,10 @@ script stays here too; sprint 2.4's planning left it out of Settings.
 
 ### 4 — Public release
 
+| Sprint | Status | Focus |
+|---|---|---|
+| [4.1 build](sprints/phase-4/sprint-4.1-build.md) | 🟡 | Unsigned builds for macOS (both chips) and Linux (AppImage), a tag-driven draft release, a packaged smoke test; ADR 0016 |
+
 **Tasks**
 
 | Id | Task | Status | Source | Next step | Due |
@@ -142,6 +147,11 @@ a sprint here.
 | Notifications, Dock badge, per-session mute, Focus (sprint 1.3, on hold 2026-12-05) | The maintainer misses a session waiting on them, or users ask for it |
 
 ## Changelog
+
+### 2026-12-06 — sprint 4.1 open
+- open: Phase 4 🟡; 4.1 build 🟡, beside 4.2 docs. macOS `.dmg` for Apple silicon and Intel plus a Linux x64 AppImage; a `v*` tag builds a draft release; version 0.1.0 (maintainer)
+- reshape: `pnpm dev` keeps its data in its own `canopy-dev` folder and starts fresh, since a packaged `Canopy` and dev's `canopy` are one folder on a case-insensitive disk (maintainer); the packaged app honours `CANOPY_USER_DATA_DIR` and `CANOPY_HIDE_WINDOW`, so it can be tested safely
+- reshape: T1-5 → sprint 4.1
 
 ### 2026-12-06 — sprint 2.7 close
 - reshape: 2.7 harness 🟢 (`pnpm e1 checks`, and a compacting session shows *working*); T1-7 and T2-1 🟢
