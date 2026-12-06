@@ -1,36 +1,41 @@
 ---
 sprint: "2.4"
 phase: 2
-title: Settings — app-wide and per-repo options in one place
-status: planned              # planned (by /sprint-plan) · in-progress · closed
+title: Settings, found worktrees, and three fixes
+status: in-progress          # planned (by /sprint-plan) · in-progress · closed
 planned: 2026-12-06
-opened:
+opened: 2026-12-06
 closed:
 branch: sprint-2.4-settings
-base:
+base: main
 depends_on: []
 touches:
   - src/main/
+  - src/main/agents/claude/state.ts
   - src/preload/
   - src/shared/
   - src/renderer/
   - e2e/
+  - e2e/fake-agent/
   - docs/adr/
   - README.md
 issues: []
 ---
 
-# Sprint 2.4 — Settings: app-wide and per-repo options in one place
+# Sprint 2.4 — Settings, found worktrees, and three fixes
 
 - **Phase:** 2 — Workspace
 - **Artifact:** a *Settings* view in the main window, opened with ⌘, or a gear at the bottom of the sidebar. Its
   pages are *General* (worktree defaults, the *Open in…* editor), *Terminal* (fonts and scrollback), *Claude* (which
   `claude`, extra arguments) and one page per repo (its worktree choice, which leaves the sidebar). Settings are
-  kept in Canopy's own `settings.json` (ADR 0015). Nothing is written to Claude Code's settings.
-- **Goal:** the options that are fixed in the code today can be changed, and the sidebar holds only repos and
-  sessions.
+  kept in Canopy's own `settings.json` (ADR 0015). Nothing is written to Claude Code's settings. The sidebar also
+  shows worktrees Canopy finds in a repo's git, greyed until the user adds them. Three fixes come along: a light
+  that turns red again after a question is answered (T1-8), Shift+Enter in Claude's tab (T2-8), and keys typed
+  before a session has started (T2-7, #12).
+- **Goal:** the options that are fixed in the code today can be changed, a worktree made outside Canopy is one
+  click from a session, and the three fixes land.
 - **Seed:** brief decision 6, amended 2026-12-06 (Settings); roadmap 2026-12-06. The maintainer chose the scope and
-  layout while planning (Log).
+  layout while planning, and folded in found worktrees and the three fixes at the opening (Log).
 
 ## Plan
 
@@ -85,11 +90,41 @@ issues: []
     - flags that leave the terminal or run without one: `-p`/`--print`, `--bg`, `--desktop`, `--cloud`, `--tmux`,
       `-w`/`--worktree`;
     - flags that break reopening: `--no-session-persistence`;
-    - flags that may skip Canopy's hooks (`--bare`, `--safe-mode`, `--setting-sources`, `--restricted`) are
-      refused or allowed after the trial at the sprint's start (Open questions).
+    - flags that skip Canopy's hooks, and with them the lights: `--bare`, `--safe-mode` (trial, Log 2026-12-06).
+      `--restricted` and `--setting-sources` keep them and are allowed.
   - **The page says** that these settings apply to sessions started from now on, and that Canopy never changes
     `~/.claude/settings.json`.
-- [ ] **P8 Docs.** The README describes Settings. ADR 0015 is written, and ADRs 0008 and 0009 are noted.
+- [ ] **P8 Found worktrees in the sidebar.**
+  - **Finding them:** main lists each repo's worktrees (`git worktree list --porcelain`) when the window gains focus,
+    every 10 s while it has focus, and after Canopy creates one. Nothing is fetched or changed.
+  - **A new one** (on disk, not yet added or dismissed) shows under its repo as a greyed row with its branch, and
+    *Add* and *Dismiss*.
+  - **Added** worktrees are remembered (`repos.json`) and show as normal rows, each with its own *New session*,
+    which starts a session there with no dialog. Worktrees Canopy creates are added at once.
+  - **Dismissed** ones are remembered and not shown again. A repo page in Settings lists them, with *Add* to change
+    your mind.
+  - **A per-repo setting** (repo page): new worktrees are shown greyed (the default), added at once, or not shown.
+  - **A worktree removed by hand** leaves its row as "folder gone", as sessions do (1.5). Canopy still removes
+    nothing (ADR 0009; Phase 3 on hold).
+  - How sessions sit under these rows is decided with the prototype (Open questions).
+- [ ] **P9 The light after a question** (T1-8).
+  - **The bug:** the maintainer picked an option in an `AskUserQuestion`, and the light stayed *needs you* while
+    Claude went on, until the turn ended.
+  - **Suspected cause:** the `permission_prompt` notification arrives ~6 s after `PermissionRequest` (sprint 0.2).
+    An answer given sooner is followed by that late notification, which sets *needs you* again (`state.ts`). A
+    reply with no tool call sends nothing that clears it.
+  - **Trial first** (one session; CLAUDE.md): answer a question and a permission prompt within 2 s, and record the
+    order of hooks and registry changes. The fix follows what it shows. If the cause is confirmed, the late
+    notification stops setting *needs you*.
+  - **Done when:** after a quick answer the light goes to *working* within 2 s and stays there until the turn ends.
+    `pnpm e1 analyze` on a saved run shows the same verdict, and the fake `claude` gains the measured sequence.
+- [ ] **P10 Shift+Enter in Claude's tab** (T2-8). Shift+Enter puts a new line in Claude's prompt instead of
+  submitting it. Canopy sends `ESC CR`, which Claude Code reads as a new line (trial, Log 2026-12-06), as Option+Enter
+  does. Shell tabs keep a plain Enter.
+- [ ] **P11 Keys typed before a session has started** (T2-7, #12) are held and sent once it has, as early output
+  already is. They're no longer dropped.
+- [ ] **P12 Docs.** The README describes Settings and found worktrees. ADR 0015 is written, ADRs 0003 (if P9
+  changes the rule), 0008 and 0009 are noted.
 
 ## Testing
 
@@ -104,19 +139,29 @@ issues: []
 - [ ] e2e: a repo set to *always* in Settings gives the next *New session* a worktree (P3)
 - [ ] e2e: a terminal font size change reaches an open terminal (P6)
 - [ ] e2e: extra arguments reach the fake `claude`, which records the arguments it was started with (P7)
+- [ ] e2e: a worktree made with `git worktree add` shows greyed; *Add* makes it a row whose *New session* starts
+  there; *Dismiss* hides it (P8)
+- [ ] Unit: the state rule with the measured sequence of a quick answer (P9); `pnpm e1 analyze` on a saved run
+- [ ] e2e: answering quickly in the fake `claude` leaves the light *working* (P9)
+- [ ] e2e: Shift+Enter in Claude's tab reaches the fake `claude` as `ESC CR`, Enter as `CR` (P10)
+- [ ] e2e: keys typed straight after *Start* reach the fake `claude` (P11)
 
 ### Manual verification
-- [ ] The maintainer opens Settings, looks at each page, and checks the sidebar now holds only repos and sessions
+- [ ] The maintainer opens Settings, looks at each page, and checks the sidebar no longer has the worktree dropdown
 - [ ] The maintainer picks another installed editor, and *Open in…* opens the session's folder in it
 - [ ] The maintainer changes the terminal font and size with a real Claude session open, and its scrollback stays
 - [ ] The maintainer adds `--model <a model>` and starts a real session, which runs on that model. A reopened
   session also gets it
+- [ ] The maintainer makes a worktree in a terminal, sees it greyed under its repo, adds it, and starts a session in
+  it with one click
+- [ ] The maintainer answers a real question within a couple of seconds, and the light turns *working* and stays
+  there until the turn ends
+- [ ] The maintainer types a two-line prompt with Shift+Enter in a real session
 
 ## Open questions
 
-- **Do `--bare`, `--safe-mode`, `--setting-sources` and `--restricted` skip hooks passed with `--settings`?** A
-  short trial at the sprint's start, one launch each with the e2e hook listener or a real session, decides whether
-  P7 refuses them.
+- **How sessions sit under worktree rows** (P8): nested under their worktree, or listed under the repo as now with
+  the branch shown. The prototype shows the options.
 - **A branch per repo:** some repos branch from `develop`. A per-repo base that overrides *General*'s rule can come
   later if needed. Not in 2.4.
 - **Where worktrees go** stays fixed in 2.4: a sibling folder `<repo>-<name>` (ADR 0009). Phase 3's removal relies
@@ -129,6 +174,17 @@ issues: []
   Not in 2.4: the smaller settings offered (on launch, usage bars, the whitespace default, the shell program) and
   the per-repo setup command, which stays in Phase 3. Settings is a view in the main window, not a separate window
   or a dialog.
+- 2026-12-06 — opened (planned 2026-12-06).
+- 2026-12-06 — trial, Claude Code 2.1.337: one launch per flag with a `SessionStart` hook passed in `--settings`, and
+  no prompt (no tokens spent). The hook fired with no extra flag, with `--restricted`, and with `--setting-sources
+  user` or `user,project,local`. It didn't fire with `--bare` or `--safe-mode`, as their help says (both skip
+  hooks). So P7 refuses those two and allows the other two.
+- 2026-12-06 — trial, Claude Code 2.1.337, no tokens: typed into a real prompt, sent a sequence, typed again, read
+  the screen, quit without submitting. `ESC CR` and `CSI 13;2u` both start a new line; xterm.js sends a plain `CR` for
+  Shift+Enter, which submits. P10 sends `ESC CR`.
+- 2026-12-06 — folded in at the maintainer's request: found worktrees in the sidebar (P8, instead of picking a
+  worktree in New session), and three fixes, T1-8 (P9), T2-8 (P10) and T2-7 (P11). The maintainer's question was an
+  `AskUserQuestion`, answered by picking an option. Title widened; the branch keeps its name.
 
 ## Close
 
