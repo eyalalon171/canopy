@@ -123,12 +123,17 @@ hook payloads and status line JSON carry local folder and transcript paths.
 - **Spike before deciding** when an answer is easier to react to than to describe (UI layout, a status signal's
   behaviour): a throwaway prototype in the scratchpad, never merged. **A UI spike is a static HTML page** with a
   switcher for each choice, rendered to screenshots with Playwright's Chromium (maintainer, 2026-12-06, sprint 2.6
-  retro): 2.6's four choices were settled in one question that way.
+  retro): 2.6's four choices were settled in one question that way. **When the repo's Playwright wants a Chromium
+  that isn't cached, the spike points `executablePath` at a cached one** rather than downloading (maintainer,
+  2026-12-06, sprint 2.8 retro).
 - **Read the reference before building on an external tool's behaviour** (maintainer, 2026-12-04, sprint 0.2
   retro). The hooks reference showed the permission notification arrives ~6 s late — enough to fail E1 had it been
   the signal.
 - **Trial before any full run that spends tokens or time** (same retro): the smallest version first. Two one-round
-  trials in sprint 0.2 found the trust-prompt default, auto mode and the registry fallback cheaply.
+  trials in sprint 0.2 found the trust-prompt default, auto mode and the registry fallback cheaply. **Before a new
+  trial, read the saved runs** (maintainer, 2026-12-06, sprint 2.8 retro): a `pnpm e1 checks` run keeps every
+  scenario's hooks, registry reads and status lines, so a question about them may already be answered with no
+  tokens. 2.8's cost trial was read from that morning's run.
 - **Trial while planning when the plan's choices rest on an external tool's behaviour** (maintainer, 2026-12-05,
   sprint 1.5 retro): run it before asking the maintainer to choose. In 1.5 a choice was asked on the belief that
   `claude --resume` only works in the original folder; the trial at the sprint's start showed otherwise, and the
@@ -148,9 +153,9 @@ hook payloads and status line JSON carry local folder and transcript paths.
 - **Never touch the maintainer's own Canopy** (maintainer, 2026-12-06, sprint 2.5): they run it day to day with
   `pnpm dev` from the main checkout. Claude never runs `pnpm dev`, and launches Canopy only with
   `CANOPY_USER_DATA_DIR` set to a temporary folder, as `pnpm e2e` does: every instance otherwise shares the app data
-  folder, and a second one overwrites the first's `repos.json`, `sessions.json` and `settings.json`. It leaves out
-  `ELECTRON_RENDERER_URL` too, as above. In the main checkout, Claude pulls or switches branches only after asking,
-  since its files are what the running Canopy serves.
+  folder, and a second one overwrites the first's `repos.json`, `sessions.json`, `settings.json` and `usage.json`.
+  It leaves out `ELECTRON_RENDERER_URL` too, as above. In the main checkout, Claude pulls or switches branches only
+  after asking, since its files are what the running Canopy serves.
 - **Test against the real external tool, not a mock** (same retro): the real `nc` on CI's Linux runner caught a
   forwarder that hung on every event; a mock would have passed. Keep tests that run the actual command.
 - **A new signal gets a one-session trial before it drives a light** (maintainer, 2026-12-04, sprint 1.2 retro).
