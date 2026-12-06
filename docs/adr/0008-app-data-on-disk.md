@@ -35,6 +35,8 @@ change once released. The files hold folder paths, which are personal, and must 
   also keeps what Canopy does with worktrees it finds, the worktree folders the user added or dismissed
   ([ADR 0009](0009-creating-worktrees.md), amended), and what is collapsed in the sidebar. Both still hold only paths
   and choices.
+- *Noted 2026-12-06 (sprint 4.1):* an unpackaged run (`pnpm dev`) keeps its data in `canopy-dev`, not `canopy`, which
+  on a case-insensitive disk is the packaged app's `Canopy` ([ADR 0016](0016-packaging-and-releases.md)).
 
 ## Alternatives considered
 
