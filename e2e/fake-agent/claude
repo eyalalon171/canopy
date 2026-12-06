@@ -45,12 +45,16 @@ set -u
 session=""
 resume=""
 settings=""
+extra=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --session-id) session="$2"; shift 2 ;;
     --resume) session="$2"; resume=1; shift 2 ;;
     --settings) settings="$2"; shift 2 ;;
-    *) shift ;;
+    # As the real one prints it (2.1.337), for Settings' Claude page.
+    --version) echo "2.1.337 (Claude Code)"; exit 0 ;;
+    # Anything else came from Settings' extra arguments (sprint 2.4, P7): shown at start, so a test can see it.
+    *) extra="$extra $1"; shift ;;
   esac
 done
 
@@ -124,12 +128,14 @@ if [ -n "$resume" ]; then
     exit 1
   fi
   echo "fake agent resumed (session $session)"
+  [ -n "$extra" ] && echo "extra args:$extra"
   sed 's/^/earlier: /' "$conversations/$session"
   status idle
   hook SessionStart ',"source":"resume"'
   statusline_start
 else
   echo "fake agent ready (session $session)"
+  [ -n "$extra" ] && echo "extra args:$extra"
   status idle
   hook SessionStart ',"source":"startup"'
   statusline_start

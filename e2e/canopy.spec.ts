@@ -312,12 +312,15 @@ test('sessions, lights, switching, stop and quit, and repos and sessions kept ac
   // The repo is still listed after a restart.
   const saved = JSON.parse(readFileSync(join(work, 'data', 'repos.json'), 'utf8')) as unknown;
   expect(saved).toEqual({
-    version: 2,
+    version: 3,
     repos: [
       {
         path: expect.stringContaining('demo-repo') as unknown,
         name: 'demo-repo',
         worktrees: 'ask',
+        found: 'show',
+        added: [],
+        dismissed: [],
       },
     ],
   });
@@ -522,7 +525,6 @@ test('worktrees: a second session gets its own folder and branch, and nothing is
   await dialog.getByRole('radio', { name: /Existing worktree/ }).check();
   await dialog.getByRole('radio', { name: /shop-old/ }).check();
   await dialog.getByRole('button', { name: 'Start' }).click();
-  // Keys typed before the session has started are dropped (#12), so wait for it as for s2.
   await expect(session(page, 's3')).toHaveAttribute('data-light', 'idle');
   await type(page, 's3', 'where');
   await expect(terminal(page, 's3').locator('.xterm-rows')).toContainText(
@@ -536,16 +538,16 @@ test('worktrees: a second session gets its own folder and branch, and nothing is
   await expect(dialog).toBeHidden();
   await expect(page.locator('.session')).toHaveCount(3);
 
-  // "Always" goes straight into a new worktree; "never" straight into the repo's folder (P4).
-  const setting = page.locator('.repo-setting select');
-  await page.locator('.repo-row').hover();
-  await setting.selectOption('always');
+  // "Always" goes straight into a new worktree; "never" straight into the repo's folder (P4). The choice is made on
+  // the repo's page in Settings (sprint 2.4, P3): the sidebar no longer has it.
+  await expect(page.locator('.repo select')).toHaveCount(0);
+  await secondSession(page, 'shop', 'A new worktree');
   await page.getByRole('button', { name: 'New session' }).click();
   await expect(session(page, 's4').locator('.session-detail')).toHaveText(
     /^session-2 · shop-session-2 · /,
   );
   await expect(dialog).toBeHidden();
-  await setting.selectOption('never');
+  await secondSession(page, 'shop', "The repo's own folder");
   await page.getByRole('button', { name: 'New session' }).click();
   await expect(session(page, 's5').locator('.session-detail')).toHaveText(/^main · /);
   await expect(page.locator('.pane-header .note')).toContainText(
@@ -570,8 +572,130 @@ test('worktrees: a second session gets its own folder and branch, and nothing is
     'session-2',
   ]);
   const saved = JSON.parse(readFileSync(join(work, 'data-wt', 'repos.json'), 'utf8')) as unknown;
-  expect(saved).toEqual({ version: 2, repos: [{ path: shop, name: 'shop', worktrees: 'never' }] });
+  // Each worktree a session started in is in the sidebar (sprint 2.4, P8).
+  expect(saved).toEqual({
+    version: 3,
+    repos: [
+      {
+        path: shop,
+        name: 'shop',
+        worktrees: 'never',
+        found: 'show',
+        added: ['feat-search', 'old', 'session-2'].map((n) => sibling(`shop-${n}`)),
+        dismissed: [],
+      },
+    ],
+  });
 });
+
+/** What the window does when it gains focus: it reads each repo's worktrees again (sprint 2.4, P8). */
+async function refocus(page: Page): Promise<void> {
+  // Two tasks: in one, React would batch the two changes into none.
+  // The e2e project has no DOM types: the page's window is reached as a global.
+  for (const type of ['blur', 'focus']) {
+    await page.evaluate((name) => {
+      (globalThis as unknown as EventTarget).dispatchEvent(new Event(name));
+    }, type);
+  }
+}
+
+test('found worktrees: made outside Canopy, shown greyed, added or dismissed, and never deleted', async () => {
+  const found = join(work, 'found');
+  mkdirSync(found);
+  git(found, 'init', '-q', '-b', 'main');
+  commitFile(found, 'first');
+  const sibling = (name: string) => join(realpathSync(work), name);
+  const row = (page: Page, folder: string) =>
+    page.locator(`.worktree[data-worktree="${sibling(folder)}"]`);
+  const { app, page } = await launch(join(work, 'data-found'), found);
+  await page.getByRole('button', { name: 'Add repository…' }).click();
+  await expect(page.locator('.repo-name')).toHaveText(['found']);
+  await expect(page.locator('.worktree')).toHaveCount(0);
+
+  // Two worktrees made in a terminal show greyed under the repo once the window has focus again.
+  git(found, 'worktree', 'add', '-q', '-b', 'fix', sibling('found-fix'));
+  git(found, 'worktree', 'add', '-q', '-b', 'spike', sibling('found-spike'));
+  await refocus(page);
+  await expect(page.locator('.worktree.found .worktree-name')).toHaveText(['fix', 'spike']);
+
+  // Add makes one a row; its + starts a session there with no dialog, nested under it. Dismiss hides the other.
+  await page.getByRole('button', { name: 'Add fix' }).click();
+  await expect(row(page, 'found-fix')).not.toHaveClass(/found/);
+  await page.getByRole('button', { name: 'Dismiss spike' }).click();
+  await expect(page.locator('.worktree.found')).toHaveCount(0);
+  await expect(row(page, 'found-spike')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Start a session in fix' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(row(page, 'found-fix').locator('.session')).toHaveCount(1);
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
+  await type(page, 's1', 'where');
+  await expect(terminal(page, 's1').locator('.xterm-rows')).toContainText(
+    `cwd: ${sibling('found-fix')}`,
+  );
+  // Hide shows on hover, and not while the worktree has sessions.
+  await row(page, 'found-fix').locator('.worktree-row').hover();
+  await expect(row(page, 'found-fix').getByRole('button', { name: 'Hide fix' })).toBeDisabled();
+
+  // The repo's page in Settings lists the dismissed one, with Add; a repo set to add found worktrees adds the next.
+  const settings = page.getByRole('region', { name: 'Settings' });
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await settings
+    .getByRole('navigation', { name: 'Settings pages' })
+    .getByRole('button', { name: 'found', exact: true })
+    .click();
+  const hidden = settings.getByRole('list', { name: 'Worktrees not in the sidebar' });
+  await expect(hidden).toHaveText(/spike/);
+  await hidden.getByRole('button', { name: 'Add spike' }).click();
+  await expect(hidden).toBeHidden();
+  await page.locator('#repo-found').selectOption('add');
+  await page.getByRole('button', { name: 'Close Settings' }).click();
+  await expect(row(page, 'found-spike')).toBeVisible();
+  git(found, 'worktree', 'add', '-q', '-b', 'third', sibling('found-third'));
+  await refocus(page);
+  await expect(row(page, 'found-third')).toBeVisible();
+  await expect(row(page, 'found-third')).not.toHaveClass(/found/);
+
+  // A worktree removed by hand keeps its row as gone, until it's hidden; Canopy removes nothing.
+  rmSync(sibling('found-third'), { recursive: true });
+  await refocus(page);
+  await expect(row(page, 'found-third').locator('.worktree-name')).toHaveText(
+    'third (folder gone)',
+  );
+  await expect(
+    row(page, 'found-third').getByRole('button', { name: 'Start a session in third' }),
+  ).toBeDisabled();
+  await row(page, 'found-third').locator('.worktree-row').hover();
+  await row(page, 'found-third').getByRole('button', { name: 'Hide third' }).click();
+  await expect(row(page, 'found-third')).toHaveCount(0);
+
+  await app.close();
+  for (const folder of ['found-fix', 'found-spike']) {
+    expect(statSync(sibling(folder)).isDirectory(), folder).toBe(true);
+  }
+  const saved = JSON.parse(readFileSync(join(work, 'data-found', 'repos.json'), 'utf8')) as {
+    repos: { found: string; added: string[]; dismissed: string[] }[];
+  };
+  expect(saved.repos[0]).toMatchObject({
+    found: 'add',
+    added: [sibling('found-fix'), sibling('found-spike')],
+    dismissed: [sibling('found-third')],
+  });
+});
+
+/** Sets a repo's *Second session* choice on its page in Settings (sprint 2.4, P3), then closes Settings. */
+async function secondSession(page: Page, repoName: string, choice: string): Promise<void> {
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Settings pages' })
+    .getByRole('button', { name: repoName, exact: true })
+    .click();
+  await page.getByLabel('Second session').selectOption({ label: choice });
+  await expect(page.getByLabel('Second session')).toHaveValue(
+    choice === 'A new worktree' ? 'always' : choice === 'Ask each time' ? 'ask' : 'never',
+  );
+  await page.getByRole('button', { name: 'Close Settings' }).click();
+  await expect(page.getByRole('region', { name: 'Settings' })).toBeHidden();
+}
 
 /** Quits through Canopy's own path, answering `answer` if it asks, and waits until it's gone. */
 async function quit(app: ElectronApplication, answer?: number): Promise<void> {
@@ -792,7 +916,7 @@ test('shells: in the session folder, kept across tabs, asked before ending a com
   await page.keyboard.type('sleep 30');
   await page.keyboard.press('Enter');
   await expect(tab('Shell 4 · sleep')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Open in VS Code' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Open in/ })).toBeVisible();
   const before = (await asked(app)).length;
   await answerNext(app, 1);
   await app.evaluate(({ app: electronApp }) => {
@@ -1088,4 +1212,92 @@ test('files: a tree of the session’s folder, edits saved with ⌘S, and new, r
 
   expect(problems).toEqual([]);
   await app.close();
+});
+
+test('settings: a view over the pane, saved as changed, refused with a reason, and used by sessions', async () => {
+  const data = join(work, 'data-settings');
+  const { app, page } = await launch(data);
+  await page.getByRole('button', { name: 'Add repository…' }).click();
+  await page.getByRole('button', { name: 'New session' }).click();
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
+  await type(page, 's1', 'scroll');
+  const rows = terminal(page, 's1').locator('.xterm-rows');
+  await expect(rows).toContainText('line 300');
+  const settings = page.getByRole('region', { name: 'Settings' });
+  const gear = page.getByRole('button', { name: 'Settings', exact: true });
+  const pageButton = (name: string) =>
+    settings
+      .getByRole('navigation', { name: 'Settings pages' })
+      .getByRole('button', { name, exact: true });
+
+  // ⌘, (the menu item) opens Settings over the pane; Esc closes it, and the session is as it was: its tab and its
+  // terminal's scrollback (P1).
+  const tab = (name: string | RegExp) =>
+    page.getByRole('tab', { name, exact: typeof name === 'string' });
+  await tab('Files').click();
+  await menu(app, 'Settings…');
+  await expect(settings).toBeVisible();
+  await expect(settings.getByRole('heading', { name: 'General' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+  await expect(tab('Files')).toHaveAttribute('aria-selected', 'true');
+  await tab(/Claude/).click();
+  await expect(rows).toContainText('line 300');
+
+  // The terminal's font size: refused out of range, with the reason; saved in range, and the open terminal changes
+  // at once (P6). Clicking a session closes Settings.
+  await gear.click();
+  await pageButton('Terminal').click();
+  const fontSize = page.locator('#setting-terminal-fontSize');
+  await fontSize.fill('99');
+  await fontSize.press('Enter');
+  await expect(settings.getByRole('alert')).toHaveText('The size must be from 8 to 32.');
+  await fontSize.fill('16');
+  await fontSize.press('Enter');
+  await expect(settings.getByRole('alert')).toHaveCount(0);
+  await expect(rows).toHaveCSS('font-size', '16px');
+  await session(page, 's1').locator('.session-select').click();
+  await expect(settings).toBeHidden();
+  await expect(rows).toContainText('line 300');
+
+  // Claude's extra arguments: a flag that skips Canopy's hooks is refused (P7).
+  await gear.click();
+  await pageButton('Claude').click();
+  const args = page.locator('#setting-agents-claude-args');
+  await args.fill('--model sonnet --bare');
+  await args.press('Enter');
+  await expect(settings.getByRole('alert')).toContainText('--bare');
+  await args.fill('--model sonnet');
+  await args.press('Enter');
+  await expect(settings.getByRole('alert')).toHaveCount(0);
+
+  // A custom editor command names the Open in… button (P5).
+  await pageButton('General').click();
+  await page.locator('#setting-editor-choice').selectOption('custom');
+  const command = page.locator('#setting-editor-command');
+  await command.fill('/usr/bin/true');
+  await command.press('Enter');
+  await page.getByRole('button', { name: 'Close Settings' }).click();
+  await expect(settings).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Open in true' })).toBeEnabled();
+
+  // A new session gets the extra arguments.
+  await page.getByRole('button', { name: 'New session' }).click();
+  const where = page.getByRole('dialog', { name: 'New session in demo-repo' });
+  await where.getByRole('radio', { name: /repo's own folder/ }).check();
+  await where.getByRole('button', { name: 'Start' }).click();
+  await expect(session(page, 's2')).toHaveAttribute('data-light', 'idle');
+  await expect(terminal(page, 's2').locator('.xterm-rows')).toContainText(
+    'extra args: --model sonnet',
+  );
+
+  await app.close();
+  const saved = JSON.parse(readFileSync(join(data, 'settings.json'), 'utf8')) as Record<
+    string,
+    Record<string, unknown>
+  >;
+  expect(saved['version']).toBe(1);
+  expect(saved['terminal']).toMatchObject({ fontSize: 16 });
+  expect(saved['editor']).toEqual({ choice: 'custom', command: '/usr/bin/true' });
+  expect(saved['agents']).toEqual({ claude: { path: '', args: '--model sonnet' } });
 });
