@@ -70,6 +70,9 @@
    in one place, which takes the per-repo worktree choice out of the sidebar. Sprint 2.4 holds the worktree
    defaults, the *Open in…* editor (VS Code no longer the only one), terminal and editor text, and which `claude`
    runs with what extra flags (never a change to the user's Claude Code settings).
+   *Amended 2026-12-06 (maintainer, sprint 2.5):* the read side also shows whether the branch is pushed (commits to
+   push and to pull, against the last fetch; Canopy never fetches) and the branch's history as a graph, as VS Code's
+   *Graph*, whose commits open to their files and diffs (ADR 0013, amended). Still read-only.
 7. **Electron + TypeScript** (xterm.js, node-pty, Monaco — the parts VS Code itself is built from; native
    notifications and Dock badge).
 8. **Platforms:** macOS first, then Linux; Windows only if a contributor takes it on.
@@ -113,7 +116,8 @@
   light. No notification for the session on screen. Per-session mute. Follows macOS Focus.
 - **Git panel v1:** diff, stage/unstage, commit, push, pull, switch branch. Out of v1: creating PRs, rebase,
   conflict resolution (terminal or VS Code handles them).
-  *On hold 2026-12-06 (maintainer):* only the diff is built (sprint 2.2). Stage/unstage, commit, push, pull and
+  *On hold 2026-12-06 (maintainer):* only the diff is built (sprint 2.2), plus the push status and a history graph
+  (sprint 2.5). Stage/unstage, commit, push, pull and
   switch branch wait in the deferred pile; Claude, the terminal or VS Code handle them meanwhile.
 - **Sizing:** comfortable at up to ~8 sessions.
 - **Name:** Canopy, checked for clashes on GitHub, npm and Homebrew before the first public release.

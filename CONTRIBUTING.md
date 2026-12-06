@@ -58,7 +58,8 @@ the types both sides use. The window's colours are variables in `:root` at the t
 Canopy's own data follows [ADR 0008](docs/adr/0008-app-data-on-disk.md); worktrees are created as
 [ADR 0009](docs/adr/0009-creating-worktrees.md) describes, and sessions are saved and reopened as
 [ADR 0010](docs/adr/0010-reopening-sessions.md) describes. The *Changes* tab reads a session's folder only as
-[ADR 0013](docs/adr/0013-what-the-window-may-read.md) allows (`src/main/changes.ts`), and shows diffs in Monaco, loaded
+[ADR 0013](docs/adr/0013-what-the-window-may-read.md) allows (`src/main/changes.ts`; its push status and history,
+`src/main/history.ts`), and shows diffs in Monaco, loaded
 from the app's own files on first use ([ADR 0012](docs/adr/0012-monaco-from-the-apps-own-files.md),
 `src/renderer/src/monaco.ts`). The *Files* tab reads and writes in a session's folder only as
 [ADR 0014](docs/adr/0014-what-canopy-may-write.md) allows (`src/main/files.ts`): never over a file that changed on

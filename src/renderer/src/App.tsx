@@ -1,7 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useReducer, useState } from 'react';
 
 import type {
-  ChangedFile,
   FoundWorktrees,
   MenuCommand,
   Repo,
@@ -40,6 +39,7 @@ import {
 } from './model';
 import { changeCount } from './changes-view';
 import { ChangesPane } from './ChangesPane';
+import { NEW_CHANGES_VIEW, pushMark, pushTitle, type ChangesViewState } from './history-view';
 import { changeTints, isDirty, nameOf } from './files-view';
 import { EMPTY_FILES, FilesPane, type FilesState } from './FilesPane';
 import { NewSessionDialog } from './NewSessionDialog';
@@ -49,6 +49,7 @@ import { ShellPane } from './ShellPane';
 import { UsageBar } from './UsageBar';
 import { TerminalPane } from './TerminalPane';
 import { useChangeList } from './useChangeList';
+import { useGitHistory } from './useGitHistory';
 import { useFolders } from './useFolders';
 import { useRepoWorktrees } from './useRepoWorktrees';
 import { folderLabel, groupLight, hiddenWorktrees, rowLabel, worktreeRows } from './worktree-rows';
@@ -137,8 +138,10 @@ export function App() {
   const [settingsPage, setSettingsPage] = useState<SettingsPage>('general');
   /** Hide whitespace-only changes in diffs (maintainer, 2026-12-05): the default, until Canopy quits. */
   const [ignoreWhitespace, setIgnoreWhitespace] = useState(true);
-  /** Each session's open diff in *Changes*, by its row's key. */
-  const [changeRows, setChangeRows] = useState<Readonly<Record<string, ChangedFile>>>({});
+  /** Each session's *Changes* tab: the open diff, open commits, the *Graph*'s scroll and length (sprint 2.5, P8). */
+  const [changeViews, setChangeViews] = useState<Readonly<Record<string, ChangesViewState>>>({});
+  /** Which of *Changes*' sections are open, for every session (sprint 2.5). */
+  const [changeSections, setChangeSections] = useState({ changes: true, graph: true });
   /** Each session's *Files* tab: open folders and the open file with its unsaved text (sprint 2.3). */
   const [filesStates, setFilesStates] = useState<Readonly<Record<string, FilesState>>>({});
   /** Each repo's worktrees as main last listed them, with their marks (sprint 2.4, P8). */
@@ -448,6 +451,15 @@ export function App() {
   );
   const tints = useMemo(() => changeTints(changes.list), [changes.list]);
   const selectedKey = selected?.key;
+  const selectedView =
+    (selectedKey === undefined ? undefined : changeViews[selectedKey]) ?? NEW_CHANGES_VIEW;
+  const git = useGitHistory(
+    selected?.id,
+    selected?.state,
+    selected?.tab === CHANGES_TAB,
+    selectedView.limit,
+  );
+  const pushed = pushMark(git.status);
   const selectedFiles =
     (selectedKey === undefined ? undefined : filesStates[selectedKey]) ?? EMPTY_FILES;
   const updateFiles = (update: (files: FilesState) => FilesState) => {
@@ -878,6 +890,14 @@ export function App() {
                   <span className="tab-count">{changed.toLocaleString()}</span>
                 </>
               )}
+              {pushed !== undefined && (
+                <>
+                  {' '}
+                  <span className="tab-push" title={pushTitle(git.status)}>
+                    {pushed}
+                  </span>
+                </>
+              )}
             </button>
             <button
               type="button"
@@ -972,13 +992,24 @@ export function App() {
               key={selected.key}
               sessionId={selected.id}
               list={changes.list}
-              row={changeRows[selected.key]}
-              onRow={(row) => {
-                setChangeRows((rows) => ({ ...rows, [selected.key]: row }));
+              history={git.history}
+              status={git.status}
+              view={selectedView}
+              onView={(update) => {
+                setChangeViews((views) => ({
+                  ...views,
+                  [selected.key]: update(views[selected.key] ?? NEW_CHANGES_VIEW),
+                }));
               }}
+              sections={changeSections}
+              onSections={setChangeSections}
               ignoreWhitespace={ignoreWhitespace}
               onIgnoreWhitespace={setIgnoreWhitespace}
-              onRefresh={changes.refresh}
+              onRefresh={() => {
+                changes.refresh();
+                git.refresh();
+              }}
+              now={now}
             />
           )}
           {selected?.tab === FILES_TAB && selected.id !== undefined && (

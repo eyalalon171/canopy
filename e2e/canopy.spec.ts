@@ -1,6 +1,6 @@
 /**
  * Canopy end to end (sprint 1.2, P10; worktrees, sprint 1.4, P10; reopening, sprint 1.5, P8; shells and usage, sprint
- * 2.1; changes, sprint 2.2; files, sprint 2.3):
+ * 2.1; changes, sprint 2.2; files, sprint 2.3; history, sprint 2.5):
  * the built app, its own temporary app data, and a fake `claude`
  * (`e2e/fake-agent/claude`) first on PATH that sends real hook payloads through the real `nc` forwarder.
  * Native dialogs are stubbed in the main process before anything is clicked.
@@ -1172,6 +1172,73 @@ test('changes: the session’s uncommitted files, grouped, with a diff, whitespa
   // While the tab is shown, the list follows the folder.
   writeFileSync(join(changesRepo, 'later.txt'), 'later\n');
   await expect(tabs.nth(1)).toHaveText('Changes 5');
+
+  expect(problems).toEqual([]);
+  await app.close();
+});
+
+test('history: the push status on the tab and in the pane, and the graph with a commit’s files and diff', async () => {
+  const historyRepo = join(work, 'history-repo');
+  const remote = join(work, 'history-remote.git');
+  mkdirSync(historyRepo);
+  git(historyRepo, 'init', '-q', '-b', 'main');
+  commitFile(historyRepo, 'first.txt');
+  git(work, 'init', '-q', '--bare', '-b', 'main', remote);
+  git(historyRepo, 'remote', 'add', 'origin', remote);
+  git(historyRepo, 'push', '-q', '-u', 'origin', 'main');
+  git(historyRepo, 'remote', 'set-head', 'origin', 'main');
+
+  const { app, page } = await launch(join(work, 'data-history'), historyRepo);
+  const problems: string[] = [];
+  page.on('pageerror', (error) => problems.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(message.text());
+  });
+  await page.getByRole('button', { name: 'Add repository…' }).click();
+  await page.getByRole('button', { name: 'New session' }).click();
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
+
+  const tabs = page.getByRole('tablist', { name: 'Session tabs' }).getByRole('tab');
+  await page.getByRole('tab', { name: /^Changes/ }).click();
+  const line = page.locator('.branch-line');
+  const graph = page.getByLabel('Graph', { exact: true }).locator('.graph-list');
+
+  // In step with its upstream: no mark on the tab, "up to date" in the pane.
+  await expect(line).toContainText('main');
+  await expect(line).toContainText('→ origin/main');
+  await expect(line).toContainText('up to date');
+  await expect(tabs.nth(1)).toHaveText('Changes');
+
+  // A new branch with a commit isn't published: one commit no remote has.
+  git(historyRepo, 'checkout', '-q', '-b', 'topic');
+  commitFile(historyRepo, 'second.txt');
+  await expect(line).toContainText('not published · ↑1');
+  await expect(tabs.nth(1)).toHaveText('Changes ↑1');
+
+  // Pushed: up to date. Another commit: one to push, and VS Code's Outgoing row above it.
+  git(historyRepo, 'push', '-q', '-u', 'origin', 'topic');
+  await expect(line).toContainText('→ origin/topic');
+  await expect(line).toContainText('up to date');
+  await expect(tabs.nth(1)).toHaveText('Changes');
+  commitFile(historyRepo, 'third.txt');
+  await expect(tabs.nth(1)).toHaveText('Changes ↑1');
+  await expect(graph.locator('.graph-row .graph-subject')).toHaveText([
+    'Outgoing changes ↑1',
+    'third.txt',
+    'second.txt',
+    'first.txt',
+  ]);
+  await expect(graph.locator('.graph-label')).toHaveText(['topic', 'origin/topic', 'origin/main']);
+
+  // A commit opens to its files; a file shows its diff against the commit's parent.
+  await graph.getByRole('button', { name: /^second\.txt/ }).click();
+  await graph
+    .getByLabel('Files in second.txt')
+    .getByRole('button', { name: /^second\.txt/ })
+    .click();
+  const diff = page.locator('.diff-view[data-loaded="true"]');
+  await expect(diff.locator('.editor.modified')).toContainText('second.txt');
+  await expect(page.locator('.diff-sides')).toContainText('↔');
 
   expect(problems).toEqual([]);
   await app.close();

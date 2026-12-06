@@ -96,6 +96,8 @@
     .tab-close,
     .tab-new,
     .change-row,
+    .graph-row,
+    .section-header,
     .settings-nav-item,
     .settings-close
   )
@@ -119,6 +121,8 @@
       .tab-close,
       .tab-new,
       .change-row,
+      .graph-row,
+      .section-header,
       .settings-nav-item,
       .settings-close
     )
@@ -134,6 +138,8 @@
       .tab-close,
       .tab-new,
       .change-row,
+      .graph-row,
+      .section-header,
       .settings-nav-item,
       .settings-close
     )
@@ -165,7 +171,13 @@
 }
 
 /* Full-width rows draw the ring inside, where their list's edge can't clip it. */
-:where(.session-select, .change-row, .settings-nav-item):focus-visible {
+:where(
+  .session-select,
+  .change-row,
+  .graph-row,
+  .section-header,
+  .settings-nav-item
+):focus-visible {
   outline-offset: -2px;
 }
 
@@ -1081,6 +1093,190 @@ body,
 .diff-editor {
   position: absolute;
   inset: 0;
+}
+
+/* Git history in *Changes* (sprint 2.5): the push mark, the branch line, foldable sections and the *Graph*. */
+.tab-push {
+  color: var(--info);
+  font-size: 11px;
+}
+
+.changes-pane .changes-side {
+  width: 340px;
+}
+
+.branch-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.branch-name {
+  color: var(--text-bright);
+  font-weight: 600;
+}
+
+.branch-state[data-state='ahead'] {
+  color: var(--info);
+}
+
+.branch-state[data-state='unpublished'],
+.branch-state[data-state='gone'] {
+  color: var(--warning);
+}
+
+.branch-fetched {
+  margin-left: auto;
+  color: var(--text-faint);
+}
+
+.changes-section {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: none;
+}
+
+/* The changes take what they need, up to half the column; the graph takes the rest. */
+.uncommitted-section[data-open='true'] {
+  flex: 0 1 auto;
+  max-height: 50%;
+}
+
+.changes-side:has(.graph-section[data-open='false']) .uncommitted-section[data-open='true'] {
+  flex: 1 1 auto;
+  max-height: none;
+}
+
+.graph-section[data-open='true'] {
+  flex: 1 1 0;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 4px 8px;
+  border: none;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  color: var(--text-soft);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  text-align: left;
+  cursor: pointer;
+}
+
+.section-arrow {
+  width: 10px;
+  color: var(--text-muted);
+}
+
+.graph-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 8px;
+}
+
+.graph-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 22px;
+  padding: 0 10px 0 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+button.graph-row:hover {
+  background: var(--bg-hover);
+}
+
+.graph-row[aria-expanded='true'] {
+  background: var(--bg-popover);
+}
+
+.graph-lanes {
+  flex: none;
+}
+
+.graph-subject {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.graph-marker .graph-subject {
+  color: var(--text-dim);
+  font-style: italic;
+  cursor: default;
+}
+
+.graph-label {
+  flex: none;
+  max-width: 110px;
+  padding: 0 6px;
+  border-radius: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--bg);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.graph-author,
+.graph-date {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.graph-author {
+  max-width: 80px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.graph-files {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.change-row.graph-file {
+  align-items: center;
+  height: 22px;
+  padding: 0 10px 0 0;
+}
+
+.graph-file-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.graph-more {
+  margin: 6px 10px;
 }
 
 /* The *Files* tab (sprint 2.3): the tree on the left, the open file on the right, as *Changes* lays out. */
