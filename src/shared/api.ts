@@ -194,6 +194,11 @@ export interface SessionUsage {
   readonly contextPercent?: number;
   /** An estimate at list price; not what a subscription bills. */
   readonly costUsd?: number;
+  /**
+   * The conversation `costUsd` counts for (sprint 2.8, ADR 0017): an agent may keep a total per conversation that a
+   * switch (Claude Code's `/clear`, `/resume`) moves up or down, so main counts each one's increase on its own.
+   */
+  readonly conversationId?: string;
 }
 
 export interface SessionUsageNotice {
@@ -213,6 +218,55 @@ export interface PlanLimit {
 export interface PlanLimits {
   readonly fiveHour?: PlanLimit;
   readonly week?: PlanLimit;
+}
+
+/**
+ * The lights a session's time is counted in (sprint 2.8, P5, ADR 0017). Main sees the agent's states, so *idle* holds
+ * both *finished* and *idle*: Claude is waiting either way.
+ */
+export const USAGE_LIGHTS = ['working', 'background', 'needs_you', 'idle'] as const;
+export type UsageLight = (typeof USAGE_LIGHTS)[number];
+
+/** Time in each light, in ms. */
+export type LightTime = Readonly<Record<UsageLight, number>>;
+
+/** How far back the Usage view looks: a number of days up to today, or everything recorded. */
+export type UsageRange = 7 | 30 | 90 | 'all';
+
+/** Spend (an estimate at list price) and time. */
+export interface UsageTotal {
+  readonly costUsd: number;
+  readonly time: LightTime;
+}
+
+/** One local day, `YYYY-MM-DD`. */
+export interface UsageDay extends UsageTotal {
+  readonly day: string;
+}
+
+export interface UsageRepoTotal extends UsageTotal {
+  readonly repoPath: string;
+}
+
+export interface UsageSessionTotal extends UsageTotal {
+  readonly sessionId: string;
+  readonly repoPath: string;
+  /** From its first prompt; absent for a session that never had one. */
+  readonly label?: string;
+  /** The first and last days in the range it has anything on. */
+  readonly firstDay: string;
+  readonly lastDay: string;
+}
+
+/** What the Usage view shows for a range (sprint 2.8, P7, P8), computed in main from `usage.json`. */
+export interface UsageSummary {
+  /** Every day of the range, oldest first, zeros included. */
+  readonly days: readonly UsageDay[];
+  /** Repos and sessions with anything in the range, the costliest first. */
+  readonly repos: readonly UsageRepoTotal[];
+  readonly sessions: readonly UsageSessionTotal[];
+  /** Why nothing is recorded or saved (the file was set aside, or is from a newer Canopy). */
+  readonly warning?: string;
 }
 
 /** Opens a shell in a session's folder (sprint 2.1). The folder is the session's own: main looks it up. */
@@ -578,6 +632,8 @@ export interface CanopyApi {
   setSetting<K extends SettingKey>(key: K, value: SettingValues[K]): Promise<SetSettingResult>;
   /** What Settings shows about this machine: the editors and the `claude` found. */
   settingsInfo(): Promise<SettingsInfo>;
+  /** Spend and session time over `range`, from Canopy's own records (sprint 2.8, P8, ADR 0017). */
+  usageSummary(range: UsageRange): Promise<UsageSummary>;
   /** The settings changed. */
   onSettings(listener: (settings: Settings) => void): Unsubscribe;
   /** The session's uncommitted changes, read from git in its own folder (sprint 2.2, ADR 0013). */
@@ -724,6 +780,7 @@ export const CHANNELS = {
   getSettings: 'settings:get',
   setSetting: 'settings:set',
   settingsInfo: 'settings:info',
+  usageSummary: 'usage:summary',
   settings: 'settings:changed',
   listChanges: 'changes:list',
   fileDiff: 'changes:diff',

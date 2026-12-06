@@ -12,6 +12,7 @@ import {
   dialog,
   ipcMain,
   Menu,
+  powerMonitor,
   session,
   shell,
   type IpcMainEvent,
@@ -45,6 +46,7 @@ import {
   type SetSettingResult,
   type Settings,
   type SettingsInfo,
+  type UsageSummary,
   type StartSessionRequest,
   type StartSessionResult,
   type WorktreeOptions,
@@ -87,7 +89,9 @@ import {
 import { SessionStore } from './session-store';
 import { Sessions, type AgentLaunchSettings } from './sessions';
 import { DEFAULT_SETTINGS, SettingsStore, type MachineCheck } from './settings-store';
+import { labelFromPrompt } from '../shared/label';
 import { quitQuestion, withUnsaved } from './quit';
+import { isUsageRange, UsageStore } from './usage-store';
 import { shellEnv, Shells } from './shells';
 import { resolveRepo } from './worktrees';
 
@@ -120,6 +124,8 @@ let repos: RepoStore | undefined;
 let loadedRepos: Promise<RepoList> | undefined;
 /** The sessions remembered across restarts (sprint 1.5). */
 let saved: SessionStore | undefined;
+/** Spend and session time over time (sprint 2.8, ADR 0017); loaded before the window opens. */
+let usageStore: UsageStore | undefined;
 
 /** Saving a session is best effort: a failed write never stops the session itself. */
 function remember(write: Promise<void> | undefined): void {
@@ -317,10 +323,14 @@ const sessions = new Sessions(
     },
     state: (sessionId, state) => {
       send(CHANNELS.state, { sessionId, state });
+      usageStore?.ledger.state(sessionId, state, Date.now());
       if (state === 'turn_ended') remember(turnEnded(sessionId));
     },
     usage: (sessionId, usage, limits) => {
       send(CHANNELS.usage, { sessionId, usage });
+      if (usage.costUsd !== undefined && usage.conversationId !== undefined) {
+        usageStore?.ledger.cost(sessionId, usage.conversationId, usage.costUsd, Date.now());
+      }
       if (limits !== undefined) send(CHANNELS.limits, limits);
     },
     conversation: (sessionId, conversationId) => {
@@ -329,9 +339,12 @@ const sessions = new Sessions(
     prompt: (sessionId, text) => {
       send(CHANNELS.prompt, { sessionId, text });
       remember(saved?.prompted(sessionId, text, Date.now()));
+      const label = labelFromPrompt(text);
+      if (label !== undefined) usageStore?.ledger.labelled(sessionId, label);
     },
     exit: (exit) => {
       running.delete(exit.sessionId);
+      usageStore?.ledger.ended(exit.sessionId, Date.now());
       send(CHANNELS.exit, exit);
       remember(saved?.exited(exit.sessionId, Date.now()));
     },
@@ -452,6 +465,7 @@ async function startSession(request: StartSessionRequest): Promise<StartSessionR
   });
   if (started.kind !== 'started') return started;
   if (quitting) return endStartedLate(started.sessionId);
+  usageStore?.ledger.started(started.sessionId, request.repoPath, Date.now());
   running.set(started.sessionId, {
     repoPath: request.repoPath,
     folder: place.folder,
@@ -509,6 +523,7 @@ async function reopenSession(request: ReopenSessionRequest): Promise<StartSessio
   });
   if (started.kind !== 'started') return started;
   if (quitting) return endStartedLate(started.sessionId);
+  usageStore?.ledger.started(started.sessionId, check.session.repoPath, Date.now());
   running.set(started.sessionId, {
     repoPath: check.session.repoPath,
     folder: check.folder,
@@ -866,6 +881,12 @@ function registerIpc(): void {
       return result;
     },
   );
+  ipcMain.handle(CHANNELS.usageSummary, (event, range: unknown): UsageSummary => {
+    if (!fromOurWindow(event) || !isUsageRange(range) || usageStore === undefined) {
+      return { days: [], repos: [], sessions: [] };
+    }
+    return usageStore.summary(range);
+  });
   ipcMain.handle(CHANNELS.settingsInfo, async (event): Promise<SettingsInfo> => {
     if (!fromOurWindow(event)) return { editors: [], claude: {} };
     return settingsInfo();
@@ -1002,6 +1023,25 @@ async function main(): Promise<void> {
     },
   );
 
+  // Loaded before any session starts, for the same reason (ADR 0017).
+  const usageFile = new UsageStore(join(app.getPath('userData'), 'usage.json'));
+  await usageFile.load().then(
+    () => {
+      usageStore = usageFile;
+      usageFile.start();
+    },
+    (error: unknown) => {
+      console.error('Canopy: could not load usage.json:', error);
+    },
+  );
+  // Time asleep isn't session time.
+  powerMonitor.on('suspend', () => {
+    usageStore?.ledger.pause(Date.now());
+  });
+  powerMonitor.on('resume', () => {
+    usageStore?.ledger.resume(Date.now());
+  });
+
   registerIpc();
   Menu.setApplicationMenu(
     Menu.buildFromTemplate(
@@ -1063,6 +1103,7 @@ function requestQuit(): void {
       await saved?.closing(running.keys(), Date.now()).catch(() => undefined);
       await Promise.all([sessions.stopAll(), shells.endAll()]);
       await saved?.flush();
+      await usageStore?.close().catch(() => undefined);
       await hooks?.close();
       app.quit();
     })

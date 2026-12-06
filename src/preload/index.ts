@@ -95,6 +95,8 @@ const api: CanopyApi = {
     ipcRenderer.invoke(CHANNELS.setSetting, key, value) as ReturnType<CanopyApi['setSetting']>,
   settingsInfo: () =>
     ipcRenderer.invoke(CHANNELS.settingsInfo) as ReturnType<CanopyApi['settingsInfo']>,
+  usageSummary: (range) =>
+    ipcRenderer.invoke(CHANNELS.usageSummary, range) as ReturnType<CanopyApi['usageSummary']>,
   onSettings: (listener) => subscribe(CHANNELS.settings, listener),
   listChanges: (sessionId) =>
     ipcRenderer.invoke(CHANNELS.listChanges, sessionId) as ReturnType<CanopyApi['listChanges']>,

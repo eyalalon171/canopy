@@ -141,9 +141,9 @@ describe('Claude adapter', () => {
     );
     watcher?.hook(statusReport('someone-else', { cost: { total_cost_usd: 9 } }));
     expect(usages).toEqual([
-      [{ costUsd: 0 }, undefined],
+      [{ costUsd: 0, conversationId: SESSION }, undefined],
       [
-        { contextPercent: 10, costUsd: 0.16 },
+        { contextPercent: 10, costUsd: 0.16, conversationId: SESSION },
         { fiveHour: { usedPercent: 65, resetsAt: 1_000_000 } },
       ],
     ]);
@@ -182,7 +182,7 @@ describe('Claude adapter', () => {
       .poll(() => states)
       .toEqual(['working', 'turn_ended', 'idle', 'working', 'turn_ended']);
     expect(prompts).toEqual(['first', 'go on']);
-    expect(usages).toEqual([[{ contextPercent: 4 }, undefined]]);
+    expect(usages).toEqual([[{ contextPercent: 4, conversationId: RESUMED }, undefined]]);
   });
 
   it('follows /clear: the new conversation is the one to reopen only once it has a prompt', () => {
@@ -192,7 +192,8 @@ describe('Claude adapter', () => {
     // Hooks are async: the status line's report can arrive before the SessionStart that switches.
     watcher?.hook(statusReport(CLEARED, { cost: { total_cost_usd: 0 } }));
     hook('SessionStart', { source: 'clear' }, CLEARED);
-    expect(usages).toEqual([[{ costUsd: 0 }, undefined]]);
+    // Each report names the conversation its cost counts for (sprint 2.8, ADR 0017).
+    expect(usages).toEqual([[{ costUsd: 0, conversationId: CLEARED }, undefined]]);
     expect(conversations).toEqual([]);
     hook('UserPromptSubmit', { prompt: 'fresh start' }, CLEARED);
     expect(conversations).toEqual([CLEARED]);
