@@ -25,7 +25,8 @@ A local desktop app (macOS first, then Linux) with two parts:
 
 - **A session list with status lights.** Every Claude Code session Canopy runs, grouped by repo, with a light for
   its state: *working*, *background* (a shell or monitor Claude started is still running), *needs you*, *finished*,
-  *idle*, *exited*, and *closed* for a session from an earlier run, which you can reopen where it ran. macOS
+  *idle*, *exited*, and *closed* for a session from an earlier run, which you can reopen where it ran; the *?*
+  beside the sidebar's title says what each one means. Each repo is tinted a little apart from the others. macOS
   notifications and a Dock badge for the sessions waiting on you may come later. Each session shows how full its
   context is and its estimated cost, and the sidebar shows your plan's 5-hour and weekly limits.
 - **A light workspace for the selected session**, in tabs: Claude's own terminal, extra shell terminals in the

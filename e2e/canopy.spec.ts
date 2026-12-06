@@ -56,8 +56,15 @@ async function launch(
   extraEnv: Record<string, string> = {},
 ): Promise<Run> {
   const env: Record<string, string> = {};
+  // Run from a terminal inside Canopy's own `pnpm dev`, the environment names its dev server, and the window would
+  // load the running Canopy's page instead of the built one (sprint 2.6 Log): drop it with Claude Code's own.
   for (const [key, value] of Object.entries(process.env)) {
-    if (value !== undefined && key !== 'CLAUDECODE' && !key.startsWith('CLAUDE_CODE_'))
+    if (
+      value !== undefined &&
+      key !== 'CLAUDECODE' &&
+      !key.startsWith('CLAUDE_CODE_') &&
+      key !== 'ELECTRON_RENDERER_URL'
+    )
       env[key] = value;
   }
   const app = await electron.launch({
@@ -211,6 +218,17 @@ test('sessions, lights, switching, stop and quit, and repos and sessions kept ac
   await type(page, 's1', 'later');
   await session(page, 's2').locator('.session-select').click();
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'finished');
+  // Each light's tooltip says what it means, and the ? lists them all; Esc closes it (sprint 2.6, P5, T2-5).
+  await expect(session(page, 's1').locator('.light')).toHaveAttribute(
+    'title',
+    "Finished: the turn ended and you haven't looked at it yet.",
+  );
+  await page.getByRole('button', { name: 'What the lights mean' }).click();
+  const legend = page.getByRole('region', { name: 'What the lights mean' });
+  await expect(legend.locator('li')).toHaveCount(8);
+  await expect(legend).toContainText('Needs you — Waiting for your answer');
+  await page.keyboard.press('Escape');
+  await expect(legend).toBeHidden();
   await session(page, 's1').locator('.session-select').click();
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
 

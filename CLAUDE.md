@@ -104,7 +104,9 @@ strangers will read. No personal data, no paths from the maintainer's machine, n
   once the work is approved.
 - **Questions with a small set of answers go through `AskUserQuestion`**, recommended option first.
 - **Spike before deciding** when an answer is easier to react to than to describe (UI layout, a status signal's
-  behaviour): a throwaway prototype in the scratchpad, never merged.
+  behaviour): a throwaway prototype in the scratchpad, never merged. **A UI spike is a static HTML page** with a
+  switcher for each choice, rendered to screenshots with Playwright's Chromium (maintainer, 2026-12-06, sprint 2.6
+  retro): 2.6's four choices were settled in one question that way.
 - **Read the reference before building on an external tool's behaviour** (maintainer, 2026-12-04, sprint 0.2
   retro). The hooks reference showed the permission notification arrives ~6 s late — enough to fail E1 had it been
   the signal.
@@ -122,7 +124,10 @@ strangers will read. No personal data, no paths from the maintainer's machine, n
   **Switch to another session and back while looking** (maintainer, 2026-12-05, sprint 2.2 retro): that is how 2.2's
   open diff was found to be lost on a switch. **Launch it with `CANOPY_HIDE_WINDOW=1`** (maintainer, 2026-12-05,
   T2-6), as `pnpm e2e` does: a shown window takes the maintainer's screen and keyboard, and keys typed meanwhile reach
-  it. Screenshots of the hidden window work.
+  it. Screenshots of the hidden window work. **And without `ELECTRON_RENDERER_URL`** (maintainer, 2026-12-06,
+  sprint 2.6 retro): Claude's sessions run inside the maintainer's `pnpm dev` Canopy, whose dev-server URL is in
+  their environment, and a Canopy launched with it loads the running Canopy's page instead of the build. `pnpm e2e`
+  drops it; a launch by hand runs under `env -u ELECTRON_RENDERER_URL`.
 - **Test against the real external tool, not a mock** (same retro): the real `nc` on CI's Linux runner caught a
   forwarder that hung on every event; a mock would have passed. Keep tests that run the actual command.
 - **A new signal gets a one-session trial before it drives a light** (maintainer, 2026-12-04, sprint 1.2 retro).
