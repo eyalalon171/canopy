@@ -1,0 +1,2489 @@
+{
+  "background": {
+    "source": "2026-12-06T10-28-49.988Z-checks",
+    "marks": [
+      {
+        "scenario": "background",
+        "key": "startAt",
+        "value": 0.0
+      },
+      {
+        "scenario": "background",
+        "key": "id",
+        "value": "6aa16558-8123-4a83-b3e6-8ca9f2b6451e"
+      },
+      {
+        "scenario": "background",
+        "key": "pid",
+        "value": 59901
+      },
+      {
+        "scenario": "background",
+        "key": "stop1At",
+        "value": 5447.2
+      },
+      {
+        "scenario": "background",
+        "key": "wakeAt",
+        "value": 12927.4
+      },
+      {
+        "scenario": "background",
+        "key": "stop2At",
+        "value": 14004.6
+      },
+      {
+        "scenario": "background",
+        "key": "endAt",
+        "value": 17464.5
+      }
+    ],
+    "events": [
+      {
+        "at": 1383.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "6aa16558-8123-4a83-b3e6-8ca9f2b6451e",
+          "source": "startup"
+        },
+        "tag": "background"
+      },
+      {
+        "at": 3457.8,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "6aa16558-8123-4a83-b3e6-8ca9f2b6451e",
+          "prompt": "Use the Bash tool with run_in_background set to true to run:"
+        },
+        "tag": "background"
+      },
+      {
+        "at": 4760.1,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "6aa16558-8123-4a83-b3e6-8ca9f2b6451e",
+          "tool_name": "Bash"
+        },
+        "tag": "background"
+      },
+      {
+        "at": 4872.2,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "6aa16558-8123-4a83-b3e6-8ca9f2b6451e",
+          "tool_name": "Bash"
+        },
+        "tag": "background"
+      },
+      {
+        "at": 5447.2,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "6aa16558-8123-4a83-b3e6-8ca9f2b6451e",
+          "background_tasks": [
+            {
+              "type": "shell",
+              "status": "running"
+            }
+          ]
+        },
+        "tag": "background"
+      },
+      {
+        "at": 12927.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "6aa16558-8123-4a83-b3e6-8ca9f2b6451e",
+          "prompt": "<task-notification>\n<task-id>bb96kjy6e</task-id>\n<tool-use-i"
+        },
+        "tag": "background"
+      },
+      {
+        "at": 14004.6,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "6aa16558-8123-4a83-b3e6-8ca9f2b6451e",
+          "background_tasks": []
+        },
+        "tag": "background"
+      },
+      {
+        "at": 17282.5,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd",
+          "session_id": "6aa16558-8123-4a83-b3e6-8ca9f2b6451e",
+          "reason": "prompt_input_exit"
+        },
+        "tag": "background"
+      }
+    ],
+    "registry": [
+      {
+        "at": 5.3,
+        "label": "background",
+        "sessionId": "A",
+        "pid": 59901,
+        "status": "missing"
+      },
+      {
+        "at": 1212.7,
+        "label": "background",
+        "sessionId": "A",
+        "pid": 59901,
+        "status": "idle",
+        "entrySessionId": "6aa16558-8123-4a83-b3e6-8ca9f2b6451e"
+      },
+      {
+        "at": 3423.8,
+        "label": "background",
+        "sessionId": "A",
+        "pid": 59901,
+        "status": "busy",
+        "entrySessionId": "6aa16558-8123-4a83-b3e6-8ca9f2b6451e"
+      },
+      {
+        "at": 5432.6,
+        "label": "background",
+        "sessionId": "A",
+        "pid": 59901,
+        "status": "shell",
+        "entrySessionId": "6aa16558-8123-4a83-b3e6-8ca9f2b6451e"
+      },
+      {
+        "at": 12868.4,
+        "label": "background",
+        "sessionId": "A",
+        "pid": 59901,
+        "status": "busy",
+        "entrySessionId": "6aa16558-8123-4a83-b3e6-8ca9f2b6451e"
+      },
+      {
+        "at": 13871.9,
+        "label": "background",
+        "sessionId": "A",
+        "pid": 59901,
+        "status": "idle",
+        "entrySessionId": "6aa16558-8123-4a83-b3e6-8ca9f2b6451e"
+      },
+      {
+        "at": 17089.3,
+        "label": "background",
+        "sessionId": "A",
+        "pid": 59901,
+        "status": "missing"
+      }
+    ],
+    "statuses": [
+      {
+        "at": 1345.5,
+        "tag": "background",
+        "status": {
+          "session_id": "6aa16558-8123-4a83-b3e6-8ca9f2b6451e",
+          "cost": {
+            "total_cost_usd": 0
+          },
+          "context_window": {
+            "used_percentage": null
+          }
+        }
+      },
+      {
+        "at": 1880.7,
+        "tag": "background",
+        "status": {
+          "session_id": "6aa16558-8123-4a83-b3e6-8ca9f2b6451e",
+          "cost": {
+            "total_cost_usd": 0
+          },
+          "context_window": {
+            "used_percentage": null
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 11,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      },
+      {
+        "at": 4343.1,
+        "tag": "background",
+        "status": {
+          "session_id": "6aa16558-8123-4a83-b3e6-8ca9f2b6451e",
+          "cost": {
+            "total_cost_usd": 0.0001282
+          },
+          "context_window": {
+            "used_percentage": null
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 11,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      },
+      {
+        "at": 5232.9,
+        "tag": "background",
+        "status": {
+          "session_id": "6aa16558-8123-4a83-b3e6-8ca9f2b6451e",
+          "cost": {
+            "total_cost_usd": 0.00402322
+          },
+          "context_window": {
+            "used_percentage": 10
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 11,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      },
+      {
+        "at": 5731.1,
+        "tag": "background",
+        "status": {
+          "session_id": "6aa16558-8123-4a83-b3e6-8ca9f2b6451e",
+          "cost": {
+            "total_cost_usd": 0.00450419
+          },
+          "context_window": {
+            "used_percentage": 10
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 11,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      },
+      {
+        "at": 14351.6,
+        "tag": "background",
+        "status": {
+          "session_id": "6aa16558-8123-4a83-b3e6-8ca9f2b6451e",
+          "cost": {
+            "total_cost_usd": 0.00549426
+          },
+          "context_window": {
+            "used_percentage": 11
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 11,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      },
+      {
+        "at": 17120.6,
+        "tag": "background",
+        "status": {
+          "session_id": "6aa16558-8123-4a83-b3e6-8ca9f2b6451e",
+          "cost": {
+            "total_cost_usd": 0.0059943
+          },
+          "context_window": {
+            "used_percentage": 11
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 11,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      }
+    ]
+  },
+  "dialogs": {
+    "source": "2026-12-06T10-28-13.778Z-checks",
+    "marks": [
+      {
+        "scenario": "dialogs",
+        "key": "startAt",
+        "value": 0.0
+      },
+      {
+        "scenario": "dialogs",
+        "key": "id",
+        "value": "afe3a1e5-e8ea-4c10-a80a-010ddf560316"
+      },
+      {
+        "scenario": "dialogs",
+        "key": "pid",
+        "value": 59215
+      },
+      {
+        "scenario": "dialogs",
+        "key": "esc1At",
+        "value": 5493.0
+      },
+      {
+        "scenario": "dialogs",
+        "key": "esc2At",
+        "value": 11193.6
+      },
+      {
+        "scenario": "dialogs",
+        "key": "approveAt",
+        "value": 17118.1
+      },
+      {
+        "scenario": "dialogs",
+        "key": "stopAt",
+        "value": 29171.0
+      },
+      {
+        "scenario": "dialogs",
+        "key": "endAt",
+        "value": 31130.1
+      }
+    ],
+    "events": [
+      {
+        "at": 1352.5,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
+          "source": "startup"
+        },
+        "tag": "dialogs"
+      },
+      {
+        "at": 3463.2,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
+          "prompt": "Use the Bash tool to run: touch e1-esc.txt"
+        },
+        "tag": "dialogs"
+      },
+      {
+        "at": 4593.5,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
+          "tool_name": "Bash"
+        },
+        "tag": "dialogs"
+      },
+      {
+        "at": 4632.9,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PermissionRequest",
+          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
+          "tool_name": "Bash"
+        },
+        "tag": "dialogs"
+      },
+      {
+        "at": 9326.9,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
+          "prompt": "Use the AskUserQuestion tool to ask me: tea or coffee? Optio"
+        },
+        "tag": "dialogs"
+      },
+      {
+        "at": 10340.8,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
+          "tool_name": "AskUserQuestion"
+        },
+        "tag": "dialogs"
+      },
+      {
+        "at": 10381.3,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PermissionRequest",
+          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
+          "tool_name": "AskUserQuestion"
+        },
+        "tag": "dialogs"
+      },
+      {
+        "at": 15032.6,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
+          "prompt": "Use the Bash tool to run: sleep 10 && touch e1-slow.txt"
+        },
+        "tag": "dialogs"
+      },
+      {
+        "at": 16274.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
+          "tool_name": "Bash"
+        },
+        "tag": "dialogs"
+      },
+      {
+        "at": 16315.5,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PermissionRequest",
+          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
+          "tool_name": "Bash"
+        },
+        "tag": "dialogs"
+      },
+      {
+        "at": 27933.2,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
+          "tool_name": "Bash"
+        },
+        "tag": "dialogs"
+      },
+      {
+        "at": 29171.0,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
+          "background_tasks": []
+        },
+        "tag": "dialogs"
+      },
+      {
+        "at": 30951.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd",
+          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
+          "reason": "prompt_input_exit"
+        },
+        "tag": "dialogs"
+      }
+    ],
+    "registry": [
+      {
+        "at": 5.1,
+        "label": "dialogs",
+        "sessionId": "A",
+        "pid": 59215,
+        "status": "missing"
+      },
+      {
+        "at": 1209.9,
+        "label": "dialogs",
+        "sessionId": "A",
+        "pid": 59215,
+        "status": "idle",
+        "entrySessionId": "afe3a1e5-e8ea-4c10-a80a-010ddf560316"
+      },
+      {
+        "at": 3421.1,
+        "label": "dialogs",
+        "sessionId": "A",
+        "pid": 59215,
+        "status": "busy",
+        "entrySessionId": "afe3a1e5-e8ea-4c10-a80a-010ddf560316"
+      },
+      {
+        "at": 4625.1,
+        "label": "dialogs",
+        "sessionId": "A",
+        "pid": 59215,
+        "status": "waiting",
+        "entrySessionId": "afe3a1e5-e8ea-4c10-a80a-010ddf560316"
+      },
+      {
+        "at": 5629.2,
+        "label": "dialogs",
+        "sessionId": "A",
+        "pid": 59215,
+        "status": "idle",
+        "entrySessionId": "afe3a1e5-e8ea-4c10-a80a-010ddf560316"
+      },
+      {
+        "at": 9246.9,
+        "label": "dialogs",
+        "sessionId": "A",
+        "pid": 59215,
+        "status": "busy",
+        "entrySessionId": "afe3a1e5-e8ea-4c10-a80a-010ddf560316"
+      },
+      {
+        "at": 10251.2,
+        "label": "dialogs",
+        "sessionId": "A",
+        "pid": 59215,
+        "status": "waiting",
+        "entrySessionId": "afe3a1e5-e8ea-4c10-a80a-010ddf560316"
+      },
+      {
+        "at": 11456.3,
+        "label": "dialogs",
+        "sessionId": "A",
+        "pid": 59215,
+        "status": "idle",
+        "entrySessionId": "afe3a1e5-e8ea-4c10-a80a-010ddf560316"
+      },
+      {
+        "at": 15073.3,
+        "label": "dialogs",
+        "sessionId": "A",
+        "pid": 59215,
+        "status": "busy",
+        "entrySessionId": "afe3a1e5-e8ea-4c10-a80a-010ddf560316"
+      },
+      {
+        "at": 16279.1,
+        "label": "dialogs",
+        "sessionId": "A",
+        "pid": 59215,
+        "status": "waiting",
+        "entrySessionId": "afe3a1e5-e8ea-4c10-a80a-010ddf560316"
+      },
+      {
+        "at": 17285.3,
+        "label": "dialogs",
+        "sessionId": "A",
+        "pid": 59215,
+        "status": "busy",
+        "entrySessionId": "afe3a1e5-e8ea-4c10-a80a-010ddf560316"
+      },
+      {
+        "at": 29138.6,
+        "label": "dialogs",
+        "sessionId": "A",
+        "pid": 59215,
+        "status": "idle",
+        "entrySessionId": "afe3a1e5-e8ea-4c10-a80a-010ddf560316"
+      },
+      {
+        "at": 30747.4,
+        "label": "dialogs",
+        "sessionId": "A",
+        "pid": 59215,
+        "status": "missing"
+      }
+    ],
+    "statuses": [
+      {
+        "at": 1307.6,
+        "tag": "dialogs",
+        "status": {
+          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
+          "cost": {
+            "total_cost_usd": 0
+          },
+          "context_window": {
+            "used_percentage": null
+          }
+        }
+      },
+      {
+        "at": 1741.2,
+        "tag": "dialogs",
+        "status": {
+          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
+          "cost": {
+            "total_cost_usd": 0
+          },
+          "context_window": {
+            "used_percentage": null
+          }
+        }
+      },
+      {
+        "at": 4390.1,
+        "tag": "dialogs",
+        "status": {
+          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
+          "cost": {
+            "total_cost_usd": 0.0001286
+          },
+          "context_window": {
+            "used_percentage": null
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 11,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      },
+      {
+        "at": 5759.0,
+        "tag": "dialogs",
+        "status": {
+          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
+          "cost": {
+            "total_cost_usd": 0.00401372
+          },
+          "context_window": {
+            "used_percentage": 10
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 11,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      },
+      {
+        "at": 11437.0,
+        "tag": "dialogs",
+        "status": {
+          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
+          "cost": {
+            "total_cost_usd": 0.00455802
+          },
+          "context_window": {
+            "used_percentage": 10
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 11,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      },
+      {
+        "at": 17336.4,
+        "tag": "dialogs",
+        "status": {
+          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
+          "cost": {
+            "total_cost_usd": 0.005126820000000001
+          },
+          "context_window": {
+            "used_percentage": 10
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 11,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      },
+      {
+        "at": 29495.0,
+        "tag": "dialogs",
+        "status": {
+          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
+          "cost": {
+            "total_cost_usd": 0.005648380000000001
+          },
+          "context_window": {
+            "used_percentage": 11
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 11,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      },
+      {
+        "at": 30717.3,
+        "tag": "dialogs",
+        "status": {
+          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
+          "cost": {
+            "total_cost_usd": 0.0062030900000000005
+          },
+          "context_window": {
+            "used_percentage": 11
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 11,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      }
+    ]
+  },
+  "flags": {
+    "source": "2026-12-06T10-27-29.297Z-checks",
+    "marks": [
+      {
+        "scenario": "flags",
+        "key": "startAt",
+        "value": 0.0
+      },
+      {
+        "scenario": "flags",
+        "key": "id:--bare",
+        "value": "db7180ed-498e-41a5-8998-d2ec2493042e"
+      },
+      {
+        "scenario": "flags",
+        "key": "start:--bare",
+        "value": 0.3
+      },
+      {
+        "scenario": "flags",
+        "key": "end:--bare",
+        "value": 7023.0
+      },
+      {
+        "scenario": "flags",
+        "key": "id:--safe-mode",
+        "value": "c435d060-a1ec-4aa2-9e1c-dbd0c31ea0d2"
+      },
+      {
+        "scenario": "flags",
+        "key": "start:--safe-mode",
+        "value": 8300.4
+      },
+      {
+        "scenario": "flags",
+        "key": "end:--safe-mode",
+        "value": 14936.4
+      },
+      {
+        "scenario": "flags",
+        "key": "id:--restricted",
+        "value": "d1cf08e4-7438-4f68-bc22-982b0dd57a41"
+      },
+      {
+        "scenario": "flags",
+        "key": "start:--restricted",
+        "value": 16436.7
+      },
+      {
+        "scenario": "flags",
+        "key": "end:--restricted",
+        "value": 18092.0
+      },
+      {
+        "scenario": "flags",
+        "key": "id:--setting-sources",
+        "value": "34124b11-bc1e-414b-a514-18c10522face"
+      },
+      {
+        "scenario": "flags",
+        "key": "start:--setting-sources",
+        "value": 19779.4
+      },
+      {
+        "scenario": "flags",
+        "key": "end:--setting-sources",
+        "value": 21440.9
+      },
+      {
+        "scenario": "flags",
+        "key": "endAt",
+        "value": 23126.8
+      }
+    ],
+    "events": [
+      {
+        "at": 17169.1,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "d1cf08e4-7438-4f68-bc22-982b0dd57a41",
+          "source": "startup"
+        },
+        "tag": "flags"
+      },
+      {
+        "at": 18699.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd",
+          "session_id": "d1cf08e4-7438-4f68-bc22-982b0dd57a41",
+          "reason": "other"
+        },
+        "tag": "flags"
+      },
+      {
+        "at": 20675.1,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "34124b11-bc1e-414b-a514-18c10522face",
+          "source": "startup"
+        },
+        "tag": "flags"
+      },
+      {
+        "at": 22090.9,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd",
+          "session_id": "34124b11-bc1e-414b-a514-18c10522face",
+          "reason": "other"
+        },
+        "tag": "flags"
+      }
+    ],
+    "registry": [
+      {
+        "at": 5.4,
+        "label": "flags",
+        "sessionId": "--bare",
+        "pid": 58256,
+        "status": "missing"
+      },
+      {
+        "at": 1210.5,
+        "label": "flags",
+        "sessionId": "--bare",
+        "pid": 58256,
+        "status": "idle",
+        "entrySessionId": "db7180ed-498e-41a5-8998-d2ec2493042e"
+      },
+      {
+        "at": 7441.2,
+        "label": "flags",
+        "sessionId": "--bare",
+        "pid": 58256,
+        "status": "missing"
+      },
+      {
+        "at": 8304.5,
+        "label": "flags",
+        "sessionId": "--safe-mode",
+        "pid": 58480,
+        "status": "missing"
+      },
+      {
+        "at": 9108.9,
+        "label": "flags",
+        "sessionId": "--safe-mode",
+        "pid": 58480,
+        "status": "idle",
+        "entrySessionId": "c435d060-a1ec-4aa2-9e1c-dbd0c31ea0d2"
+      },
+      {
+        "at": 15339.9,
+        "label": "flags",
+        "sessionId": "--safe-mode",
+        "pid": 58480,
+        "status": "missing"
+      },
+      {
+        "at": 16441.2,
+        "label": "flags",
+        "sessionId": "--restricted",
+        "pid": 58630,
+        "status": "missing"
+      },
+      {
+        "at": 17245.8,
+        "label": "flags",
+        "sessionId": "--restricted",
+        "pid": 58630,
+        "status": "idle",
+        "entrySessionId": "d1cf08e4-7438-4f68-bc22-982b0dd57a41"
+      },
+      {
+        "at": 18452.0,
+        "label": "flags",
+        "sessionId": "--restricted",
+        "pid": 58630,
+        "status": "missing"
+      },
+      {
+        "at": 19782.5,
+        "label": "flags",
+        "sessionId": "--setting-sources",
+        "pid": 58706,
+        "status": "missing"
+      },
+      {
+        "at": 20586.4,
+        "label": "flags",
+        "sessionId": "--setting-sources",
+        "pid": 58706,
+        "status": "idle",
+        "entrySessionId": "34124b11-bc1e-414b-a514-18c10522face"
+      },
+      {
+        "at": 21791.7,
+        "label": "flags",
+        "sessionId": "--setting-sources",
+        "pid": 58706,
+        "status": "missing"
+      }
+    ],
+    "statuses": [
+      {
+        "at": 1186.9,
+        "tag": "flags",
+        "status": {
+          "session_id": "db7180ed-498e-41a5-8998-d2ec2493042e",
+          "cost": {
+            "total_cost_usd": 0
+          },
+          "context_window": {
+            "used_percentage": null
+          }
+        }
+      },
+      {
+        "at": 17266.7,
+        "tag": "flags",
+        "status": {
+          "session_id": "d1cf08e4-7438-4f68-bc22-982b0dd57a41",
+          "cost": {
+            "total_cost_usd": 0
+          },
+          "context_window": {
+            "used_percentage": null
+          }
+        }
+      },
+      {
+        "at": 17769.9,
+        "tag": "flags",
+        "status": {
+          "session_id": "d1cf08e4-7438-4f68-bc22-982b0dd57a41",
+          "cost": {
+            "total_cost_usd": 0
+          },
+          "context_window": {
+            "used_percentage": null
+          }
+        }
+      },
+      {
+        "at": 20624.3,
+        "tag": "flags",
+        "status": {
+          "session_id": "34124b11-bc1e-414b-a514-18c10522face",
+          "cost": {
+            "total_cost_usd": 0
+          },
+          "context_window": {
+            "used_percentage": null
+          }
+        }
+      },
+      {
+        "at": 21006.4,
+        "tag": "flags",
+        "status": {
+          "session_id": "34124b11-bc1e-414b-a514-18c10522face",
+          "cost": {
+            "total_cost_usd": 0
+          },
+          "context_window": {
+            "used_percentage": null
+          }
+        }
+      }
+    ]
+  },
+  "resume": {
+    "source": "2026-12-06T10-30-20.826Z-checks",
+    "marks": [
+      {
+        "scenario": "resume",
+        "key": "startAt",
+        "value": 0.0
+      },
+      {
+        "scenario": "resume",
+        "key": "idA",
+        "value": "38230e44-60a7-41f5-afa9-b87b0effca23"
+      },
+      {
+        "scenario": "resume",
+        "key": "resumeAt",
+        "value": 5923.7
+      },
+      {
+        "scenario": "resume",
+        "key": "pidB",
+        "value": 75031
+      },
+      {
+        "scenario": "resume",
+        "key": "secondAt",
+        "value": 10073.7
+      },
+      {
+        "scenario": "resume",
+        "key": "pidC",
+        "value": 75064
+      },
+      {
+        "scenario": "resume",
+        "key": "cReadyAt",
+        "value": 12719.0
+      },
+      {
+        "scenario": "resume",
+        "key": "bothAt",
+        "value": 14219.8
+      },
+      {
+        "scenario": "resume",
+        "key": "cRunning",
+        "value": "yes"
+      },
+      {
+        "scenario": "resume",
+        "key": "unknownId",
+        "value": "5b7e015b-2583-415c-a46e-21a491e186e5"
+      },
+      {
+        "scenario": "resume",
+        "key": "unknownAt",
+        "value": 16727.2
+      },
+      {
+        "scenario": "resume",
+        "key": "unknownExitCode",
+        "value": 1
+      },
+      {
+        "scenario": "resume",
+        "key": "endAt",
+        "value": 20372.3
+      }
+    ],
+    "events": [
+      {
+        "at": 1418.9,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "source": "startup"
+        },
+        "tag": "resume"
+      },
+      {
+        "at": 3548.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "prompt": "Reply with just the word ok."
+        },
+        "tag": "resume"
+      },
+      {
+        "at": 4499.8,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "background_tasks": []
+        },
+        "tag": "resume"
+      },
+      {
+        "at": 5368.2,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd",
+          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "reason": "prompt_input_exit"
+        },
+        "tag": "resume"
+      },
+      {
+        "at": 6895.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "source": "resume"
+        },
+        "tag": "resume"
+      },
+      {
+        "at": 9022.9,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "prompt": "Reply with just the word again."
+        },
+        "tag": "resume"
+      },
+      {
+        "at": 10072.8,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "background_tasks": []
+        },
+        "tag": "resume"
+      },
+      {
+        "at": 10942.9,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "source": "resume"
+        },
+        "tag": "resume"
+      },
+      {
+        "at": 14978.0,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd",
+          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "reason": "prompt_input_exit"
+        },
+        "tag": "resume"
+      },
+      {
+        "at": 16336.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd",
+          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "reason": "prompt_input_exit"
+        },
+        "tag": "resume"
+      },
+      {
+        "at": 17975.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd",
+          "session_id": "5b7e015b-2583-415c-a46e-21a491e186e5",
+          "reason": "other"
+        },
+        "tag": "resume"
+      }
+    ],
+    "registry": [
+      {
+        "at": 5.2,
+        "label": "resume",
+        "sessionId": "idA",
+        "pid": 74996,
+        "status": "missing"
+      },
+      {
+        "at": 1412.2,
+        "label": "resume",
+        "sessionId": "idA",
+        "pid": 74996,
+        "status": "idle",
+        "entrySessionId": "38230e44-60a7-41f5-afa9-b87b0effca23"
+      },
+      {
+        "at": 3623.2,
+        "label": "resume",
+        "sessionId": "idA",
+        "pid": 74996,
+        "status": "busy",
+        "entrySessionId": "38230e44-60a7-41f5-afa9-b87b0effca23"
+      },
+      {
+        "at": 4426.9,
+        "label": "resume",
+        "sessionId": "idA",
+        "pid": 74996,
+        "status": "idle",
+        "entrySessionId": "38230e44-60a7-41f5-afa9-b87b0effca23"
+      },
+      {
+        "at": 5030.3,
+        "label": "resume",
+        "sessionId": "idA",
+        "pid": 74996,
+        "status": "missing"
+      },
+      {
+        "at": 5927.2,
+        "label": "resume",
+        "sessionId": "B",
+        "pid": 75031,
+        "status": "missing"
+      },
+      {
+        "at": 6731.0,
+        "label": "resume",
+        "sessionId": "B",
+        "pid": 75031,
+        "status": "idle",
+        "entrySessionId": "38230e44-60a7-41f5-afa9-b87b0effca23"
+      },
+      {
+        "at": 8943.5,
+        "label": "resume",
+        "sessionId": "B",
+        "pid": 75031,
+        "status": "busy",
+        "entrySessionId": "38230e44-60a7-41f5-afa9-b87b0effca23"
+      },
+      {
+        "at": 10076.0,
+        "label": "resume",
+        "sessionId": "C",
+        "pid": 75064,
+        "status": "missing"
+      },
+      {
+        "at": 10149.4,
+        "label": "resume",
+        "sessionId": "B",
+        "pid": 75031,
+        "status": "idle",
+        "entrySessionId": "38230e44-60a7-41f5-afa9-b87b0effca23"
+      },
+      {
+        "at": 10677.6,
+        "label": "resume",
+        "sessionId": "C",
+        "pid": 75064,
+        "status": "unknown",
+        "entrySessionId": "38230e44-60a7-41f5-afa9-b87b0effca23"
+      },
+      {
+        "at": 10879.3,
+        "label": "resume",
+        "sessionId": "C",
+        "pid": 75064,
+        "status": "idle",
+        "entrySessionId": "38230e44-60a7-41f5-afa9-b87b0effca23"
+      },
+      {
+        "at": 14697.6,
+        "label": "resume",
+        "sessionId": "C",
+        "pid": 75064,
+        "status": "missing"
+      },
+      {
+        "at": 16177.9,
+        "label": "resume",
+        "sessionId": "B",
+        "pid": 75031,
+        "status": "missing"
+      },
+      {
+        "at": 16729.0,
+        "label": "resume",
+        "sessionId": "unknown",
+        "pid": 75265,
+        "status": "missing"
+      },
+      {
+        "at": 17331.8,
+        "label": "resume",
+        "sessionId": "unknown",
+        "pid": 75265,
+        "status": "unknown",
+        "entrySessionId": "5b7e015b-2583-415c-a46e-21a491e186e5"
+      },
+      {
+        "at": 17934.7,
+        "label": "resume",
+        "sessionId": "unknown",
+        "pid": 75265,
+        "status": "missing"
+      }
+    ],
+    "statuses": [
+      {
+        "at": 1374.9,
+        "tag": "resume",
+        "status": {
+          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "cost": {
+            "total_cost_usd": 0
+          },
+          "context_window": {
+            "used_percentage": null
+          }
+        }
+      },
+      {
+        "at": 1816.5,
+        "tag": "resume",
+        "status": {
+          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "cost": {
+            "total_cost_usd": 0
+          },
+          "context_window": {
+            "used_percentage": null
+          }
+        }
+      },
+      {
+        "at": 4457.1,
+        "tag": "resume",
+        "status": {
+          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "cost": {
+            "total_cost_usd": 0.000123
+          },
+          "context_window": {
+            "used_percentage": null
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 11,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      },
+      {
+        "at": 5134.1,
+        "tag": "resume",
+        "status": {
+          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "cost": {
+            "total_cost_usd": 0.0039602199999999995
+          },
+          "context_window": {
+            "used_percentage": 10
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 11,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      },
+      {
+        "at": 6846.8,
+        "tag": "resume",
+        "status": {
+          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "cost": {
+            "total_cost_usd": 0.0039602199999999995
+          },
+          "context_window": {
+            "used_percentage": 4
+          }
+        }
+      },
+      {
+        "at": 7235.1,
+        "tag": "resume",
+        "status": {
+          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "cost": {
+            "total_cost_usd": 0.0039602199999999995
+          },
+          "context_window": {
+            "used_percentage": 4
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 11,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      },
+      {
+        "at": 10372.8,
+        "tag": "resume",
+        "status": {
+          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "cost": {
+            "total_cost_usd": 0.00715779
+          },
+          "context_window": {
+            "used_percentage": 10
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 11,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      },
+      {
+        "at": 10898.2,
+        "tag": "resume",
+        "status": {
+          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "cost": {
+            "total_cost_usd": 0.0039602199999999995
+          },
+          "context_window": {
+            "used_percentage": 4
+          }
+        }
+      },
+      {
+        "at": 11313.1,
+        "tag": "resume",
+        "status": {
+          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "cost": {
+            "total_cost_usd": 0.0039602199999999995
+          },
+          "context_window": {
+            "used_percentage": 4
+          }
+        }
+      },
+      {
+        "at": 14849.2,
+        "tag": "resume",
+        "status": {
+          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "cost": {
+            "total_cost_usd": 0.0039602199999999995
+          },
+          "context_window": {
+            "used_percentage": 4
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 11,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      },
+      {
+        "at": 16139.7,
+        "tag": "resume",
+        "status": {
+          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "cost": {
+            "total_cost_usd": 0.00715779
+          },
+          "context_window": {
+            "used_percentage": 10
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 11,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      }
+    ]
+  },
+  "statusline": {
+    "source": "2026-12-06T10-29-13.968Z-checks",
+    "marks": [
+      {
+        "scenario": "statusline",
+        "key": "startAt",
+        "value": 0.0
+      },
+      {
+        "scenario": "statusline",
+        "key": "promptAt",
+        "value": 4630.7
+      },
+      {
+        "scenario": "statusline",
+        "key": "stopAt",
+        "value": 5951.8
+      },
+      {
+        "scenario": "statusline",
+        "key": "idleUntil",
+        "value": 21954.2
+      },
+      {
+        "scenario": "statusline",
+        "key": "folderStatusLineRan",
+        "value": "no"
+      },
+      {
+        "scenario": "statusline",
+        "key": "endAt",
+        "value": 23088.9
+      }
+    ],
+    "events": [
+      {
+        "at": 1365.5,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "92b00663-5426-4abe-8da2-e003c3920d79",
+          "source": "startup"
+        },
+        "tag": "statusline"
+      },
+      {
+        "at": 4943.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "92b00663-5426-4abe-8da2-e003c3920d79",
+          "prompt": "Reply with just the word ok."
+        },
+        "tag": "statusline"
+      },
+      {
+        "at": 5951.8,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "92b00663-5426-4abe-8da2-e003c3920d79",
+          "background_tasks": []
+        },
+        "tag": "statusline"
+      },
+      {
+        "at": 22809.6,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd",
+          "session_id": "92b00663-5426-4abe-8da2-e003c3920d79",
+          "reason": "prompt_input_exit"
+        },
+        "tag": "statusline"
+      }
+    ],
+    "registry": [
+      {
+        "at": 5.1,
+        "label": "statusline",
+        "sessionId": "A",
+        "pid": 60277,
+        "status": "missing"
+      },
+      {
+        "at": 1208.2,
+        "label": "statusline",
+        "sessionId": "A",
+        "pid": 60277,
+        "status": "idle",
+        "entrySessionId": "92b00663-5426-4abe-8da2-e003c3920d79"
+      },
+      {
+        "at": 5025.3,
+        "label": "statusline",
+        "sessionId": "A",
+        "pid": 60277,
+        "status": "busy",
+        "entrySessionId": "92b00663-5426-4abe-8da2-e003c3920d79"
+      },
+      {
+        "at": 6028.3,
+        "label": "statusline",
+        "sessionId": "A",
+        "pid": 60277,
+        "status": "idle",
+        "entrySessionId": "92b00663-5426-4abe-8da2-e003c3920d79"
+      },
+      {
+        "at": 22504.8,
+        "label": "statusline",
+        "sessionId": "A",
+        "pid": 60277,
+        "status": "missing"
+      }
+    ],
+    "statuses": [
+      {
+        "at": 1323.2,
+        "tag": "statusline",
+        "status": {
+          "session_id": "92b00663-5426-4abe-8da2-e003c3920d79",
+          "cost": {
+            "total_cost_usd": 0
+          },
+          "context_window": {
+            "used_percentage": null
+          }
+        }
+      },
+      {
+        "at": 2151.7,
+        "tag": "statusline",
+        "status": {
+          "session_id": "92b00663-5426-4abe-8da2-e003c3920d79",
+          "cost": {
+            "total_cost_usd": 0
+          },
+          "context_window": {
+            "used_percentage": null
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 11,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      },
+      {
+        "at": 5852.0,
+        "tag": "statusline",
+        "status": {
+          "session_id": "92b00663-5426-4abe-8da2-e003c3920d79",
+          "cost": {
+            "total_cost_usd": 0.000123
+          },
+          "context_window": {
+            "used_percentage": null
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 11,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      },
+      {
+        "at": 6545.1,
+        "tag": "statusline",
+        "status": {
+          "session_id": "92b00663-5426-4abe-8da2-e003c3920d79",
+          "cost": {
+            "total_cost_usd": 0.0039608199999999994
+          },
+          "context_window": {
+            "used_percentage": 10
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 11,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      },
+      {
+        "at": 11606.0,
+        "tag": "statusline",
+        "status": {
+          "session_id": "92b00663-5426-4abe-8da2-e003c3920d79",
+          "cost": {
+            "total_cost_usd": 0.0039608199999999994
+          },
+          "context_window": {
+            "used_percentage": 10
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 11,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      },
+      {
+        "at": 16599.5,
+        "tag": "statusline",
+        "status": {
+          "session_id": "92b00663-5426-4abe-8da2-e003c3920d79",
+          "cost": {
+            "total_cost_usd": 0.0039608199999999994
+          },
+          "context_window": {
+            "used_percentage": 10
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 11,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      },
+      {
+        "at": 21597.6,
+        "tag": "statusline",
+        "status": {
+          "session_id": "92b00663-5426-4abe-8da2-e003c3920d79",
+          "cost": {
+            "total_cost_usd": 0.0039608199999999994
+          },
+          "context_window": {
+            "used_percentage": 10
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 11,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      },
+      {
+        "at": 22527.4,
+        "tag": "statusline",
+        "status": {
+          "session_id": "92b00663-5426-4abe-8da2-e003c3920d79",
+          "cost": {
+            "total_cost_usd": 0.0039608199999999994
+          },
+          "context_window": {
+            "used_percentage": 10
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 11,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      }
+    ]
+  },
+  "switch": {
+    "source": "2026-12-06T10-30-46.522Z-checks",
+    "marks": [
+      {
+        "scenario": "switch",
+        "key": "startAt",
+        "value": 0.0
+      },
+      {
+        "scenario": "switch",
+        "key": "idX",
+        "value": "51c1a4f9-fb9f-4a76-87c5-2595b08b9d50"
+      },
+      {
+        "scenario": "switch",
+        "key": "idY",
+        "value": "fe9d9c3a-f2bf-40f6-a3b7-00a329385ac9"
+      },
+      {
+        "scenario": "switch",
+        "key": "pidB",
+        "value": 77385
+      },
+      {
+        "scenario": "switch",
+        "key": "compactAt",
+        "value": 10661.3
+      },
+      {
+        "scenario": "switch",
+        "key": "resumeAt",
+        "value": 19496.0
+      },
+      {
+        "scenario": "switch",
+        "key": "clearAt",
+        "value": 21954.5
+      },
+      {
+        "scenario": "switch",
+        "key": "zPromptAt",
+        "value": 24321.8
+      },
+      {
+        "scenario": "switch",
+        "key": "exitAt",
+        "value": 26312.3
+      },
+      {
+        "scenario": "switch",
+        "key": "endAt",
+        "value": 29300.8
+      }
+    ],
+    "events": [
+      {
+        "at": 1393.5,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "51c1a4f9-fb9f-4a76-87c5-2595b08b9d50",
+          "source": "startup"
+        },
+        "tag": "switch"
+      },
+      {
+        "at": 3502.1,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "51c1a4f9-fb9f-4a76-87c5-2595b08b9d50",
+          "prompt": "Reply with just the word ok."
+        },
+        "tag": "switch"
+      },
+      {
+        "at": 4460.3,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "51c1a4f9-fb9f-4a76-87c5-2595b08b9d50",
+          "background_tasks": []
+        },
+        "tag": "switch"
+      },
+      {
+        "at": 5282.0,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd",
+          "session_id": "51c1a4f9-fb9f-4a76-87c5-2595b08b9d50",
+          "reason": "prompt_input_exit"
+        },
+        "tag": "switch"
+      },
+      {
+        "at": 6671.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "fe9d9c3a-f2bf-40f6-a3b7-00a329385ac9",
+          "source": "startup"
+        },
+        "tag": "switch"
+      },
+      {
+        "at": 8798.2,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "fe9d9c3a-f2bf-40f6-a3b7-00a329385ac9",
+          "prompt": "Reply with just the word ok."
+        },
+        "tag": "switch"
+      },
+      {
+        "at": 9658.8,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "fe9d9c3a-f2bf-40f6-a3b7-00a329385ac9",
+          "background_tasks": []
+        },
+        "tag": "switch"
+      },
+      {
+        "at": 11015.9,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreCompact",
+          "session_id": "fe9d9c3a-f2bf-40f6-a3b7-00a329385ac9",
+          "trigger": "manual"
+        },
+        "tag": "switch"
+      },
+      {
+        "at": 16493.6,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "fe9d9c3a-f2bf-40f6-a3b7-00a329385ac9",
+          "source": "compact"
+        },
+        "tag": "switch"
+      },
+      {
+        "at": 19900.6,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd",
+          "session_id": "fe9d9c3a-f2bf-40f6-a3b7-00a329385ac9",
+          "reason": "resume"
+        },
+        "tag": "switch"
+      },
+      {
+        "at": 19952.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "51c1a4f9-fb9f-4a76-87c5-2595b08b9d50",
+          "source": "resume"
+        },
+        "tag": "switch"
+      },
+      {
+        "at": 22260.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd",
+          "session_id": "51c1a4f9-fb9f-4a76-87c5-2595b08b9d50",
+          "reason": "clear"
+        },
+        "tag": "switch"
+      },
+      {
+        "at": 22320.0,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "9f545b6f-6b31-4023-b9de-06339177bb87",
+          "source": "clear"
+        },
+        "tag": "switch"
+      },
+      {
+        "at": 24681.2,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "9f545b6f-6b31-4023-b9de-06339177bb87",
+          "prompt": "Reply with just the word new."
+        },
+        "tag": "switch"
+      },
+      {
+        "at": 25310.0,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "9f545b6f-6b31-4023-b9de-06339177bb87",
+          "background_tasks": []
+        },
+        "tag": "switch"
+      },
+      {
+        "at": 27097.2,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd",
+          "session_id": "9f545b6f-6b31-4023-b9de-06339177bb87",
+          "reason": "prompt_input_exit"
+        },
+        "tag": "switch"
+      }
+    ],
+    "registry": [
+      {
+        "at": 4.7,
+        "label": "switch",
+        "sessionId": "idX",
+        "pid": 76958,
+        "status": "missing"
+      },
+      {
+        "at": 1212.0,
+        "label": "switch",
+        "sessionId": "idX",
+        "pid": 76958,
+        "status": "unknown",
+        "entrySessionId": "51c1a4f9-fb9f-4a76-87c5-2595b08b9d50"
+      },
+      {
+        "at": 1412.9,
+        "label": "switch",
+        "sessionId": "idX",
+        "pid": 76958,
+        "status": "idle",
+        "entrySessionId": "51c1a4f9-fb9f-4a76-87c5-2595b08b9d50"
+      },
+      {
+        "at": 3421.1,
+        "label": "switch",
+        "sessionId": "idX",
+        "pid": 76958,
+        "status": "busy",
+        "entrySessionId": "51c1a4f9-fb9f-4a76-87c5-2595b08b9d50"
+      },
+      {
+        "at": 4424.7,
+        "label": "switch",
+        "sessionId": "idX",
+        "pid": 76958,
+        "status": "idle",
+        "entrySessionId": "51c1a4f9-fb9f-4a76-87c5-2595b08b9d50"
+      },
+      {
+        "at": 5027.5,
+        "label": "switch",
+        "sessionId": "idX",
+        "pid": 76958,
+        "status": "missing"
+      },
+      {
+        "at": 5839.2,
+        "label": "switch",
+        "sessionId": "B",
+        "pid": 77385,
+        "status": "missing"
+      },
+      {
+        "at": 6644.3,
+        "label": "switch",
+        "sessionId": "B",
+        "pid": 77385,
+        "status": "idle",
+        "entrySessionId": "fe9d9c3a-f2bf-40f6-a3b7-00a329385ac9"
+      },
+      {
+        "at": 8851.3,
+        "label": "switch",
+        "sessionId": "B",
+        "pid": 77385,
+        "status": "busy",
+        "entrySessionId": "fe9d9c3a-f2bf-40f6-a3b7-00a329385ac9"
+      },
+      {
+        "at": 9651.7,
+        "label": "switch",
+        "sessionId": "B",
+        "pid": 77385,
+        "status": "idle",
+        "entrySessionId": "fe9d9c3a-f2bf-40f6-a3b7-00a329385ac9"
+      },
+      {
+        "at": 11056.9,
+        "label": "switch",
+        "sessionId": "B",
+        "pid": 77385,
+        "status": "busy",
+        "entrySessionId": "fe9d9c3a-f2bf-40f6-a3b7-00a329385ac9"
+      },
+      {
+        "at": 16481.3,
+        "label": "switch",
+        "sessionId": "B",
+        "pid": 77385,
+        "status": "idle",
+        "entrySessionId": "fe9d9c3a-f2bf-40f6-a3b7-00a329385ac9"
+      },
+      {
+        "at": 19697.2,
+        "label": "switch",
+        "sessionId": "B",
+        "pid": 77385,
+        "status": "busy",
+        "entrySessionId": "fe9d9c3a-f2bf-40f6-a3b7-00a329385ac9"
+      },
+      {
+        "at": 19898.1,
+        "label": "switch",
+        "sessionId": "B",
+        "pid": 77385,
+        "status": "idle",
+        "entrySessionId": "51c1a4f9-fb9f-4a76-87c5-2595b08b9d50"
+      },
+      {
+        "at": 22310.1,
+        "label": "switch",
+        "sessionId": "B",
+        "pid": 77385,
+        "status": "idle",
+        "entrySessionId": "9f545b6f-6b31-4023-b9de-06339177bb87"
+      },
+      {
+        "at": 24518.8,
+        "label": "switch",
+        "sessionId": "B",
+        "pid": 77385,
+        "status": "busy",
+        "entrySessionId": "9f545b6f-6b31-4023-b9de-06339177bb87"
+      },
+      {
+        "at": 25322.1,
+        "label": "switch",
+        "sessionId": "B",
+        "pid": 77385,
+        "status": "idle",
+        "entrySessionId": "9f545b6f-6b31-4023-b9de-06339177bb87"
+      },
+      {
+        "at": 26726.7,
+        "label": "switch",
+        "sessionId": "B",
+        "pid": 77385,
+        "status": "missing"
+      }
+    ],
+    "statuses": [
+      {
+        "at": 1349.5,
+        "tag": "switch",
+        "status": {
+          "session_id": "51c1a4f9-fb9f-4a76-87c5-2595b08b9d50",
+          "cost": {
+            "total_cost_usd": 0
+          },
+          "context_window": {
+            "used_percentage": null
+          }
+        }
+      },
+      {
+        "at": 1761.1,
+        "tag": "switch",
+        "status": {
+          "session_id": "51c1a4f9-fb9f-4a76-87c5-2595b08b9d50",
+          "cost": {
+            "total_cost_usd": 0
+          },
+          "context_window": {
+            "used_percentage": null
+          }
+        }
+      },
+      {
+        "at": 4420.1,
+        "tag": "switch",
+        "status": {
+          "session_id": "51c1a4f9-fb9f-4a76-87c5-2595b08b9d50",
+          "cost": {
+            "total_cost_usd": 0.000123
+          },
+          "context_window": {
+            "used_percentage": null
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 12,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      },
+      {
+        "at": 5094.4,
+        "tag": "switch",
+        "status": {
+          "session_id": "51c1a4f9-fb9f-4a76-87c5-2595b08b9d50",
+          "cost": {
+            "total_cost_usd": 0.0039602199999999995
+          },
+          "context_window": {
+            "used_percentage": 10
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 12,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      },
+      {
+        "at": 6624.0,
+        "tag": "switch",
+        "status": {
+          "session_id": "fe9d9c3a-f2bf-40f6-a3b7-00a329385ac9",
+          "cost": {
+            "total_cost_usd": 0
+          },
+          "context_window": {
+            "used_percentage": null
+          }
+        }
+      },
+      {
+        "at": 7101.6,
+        "tag": "switch",
+        "status": {
+          "session_id": "fe9d9c3a-f2bf-40f6-a3b7-00a329385ac9",
+          "cost": {
+            "total_cost_usd": 0
+          },
+          "context_window": {
+            "used_percentage": null
+          }
+        }
+      },
+      {
+        "at": 10017.5,
+        "tag": "switch",
+        "status": {
+          "session_id": "fe9d9c3a-f2bf-40f6-a3b7-00a329385ac9",
+          "cost": {
+            "total_cost_usd": 0.00331327
+          },
+          "context_window": {
+            "used_percentage": 10
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 12,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      },
+      {
+        "at": 11062.9,
+        "tag": "switch",
+        "status": {
+          "session_id": "fe9d9c3a-f2bf-40f6-a3b7-00a329385ac9",
+          "cost": {
+            "total_cost_usd": 0.00331327
+          },
+          "context_window": {
+            "used_percentage": 10
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 12,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      },
+      {
+        "at": 16847.6,
+        "tag": "switch",
+        "status": {
+          "session_id": "fe9d9c3a-f2bf-40f6-a3b7-00a329385ac9",
+          "cost": {
+            "total_cost_usd": 0.006129565
+          },
+          "context_window": {
+            "used_percentage": null
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 12,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      },
+      {
+        "at": 20270.5,
+        "tag": "switch",
+        "status": {
+          "session_id": "51c1a4f9-fb9f-4a76-87c5-2595b08b9d50",
+          "cost": {
+            "total_cost_usd": 0.0039602199999999995
+          },
+          "context_window": {
+            "used_percentage": 10
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 12,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      },
+      {
+        "at": 22361.4,
+        "tag": "switch",
+        "status": {
+          "session_id": "9f545b6f-6b31-4023-b9de-06339177bb87",
+          "cost": {
+            "total_cost_usd": 0
+          },
+          "context_window": {
+            "used_percentage": null
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 12,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      },
+      {
+        "at": 25652.0,
+        "tag": "switch",
+        "status": {
+          "session_id": "9f545b6f-6b31-4023-b9de-06339177bb87",
+          "cost": {
+            "total_cost_usd": 0.0034261300000000003
+          },
+          "context_window": {
+            "used_percentage": 10
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 12,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      },
+      {
+        "at": 26921.1,
+        "tag": "switch",
+        "status": {
+          "session_id": "9f545b6f-6b31-4023-b9de-06339177bb87",
+          "cost": {
+            "total_cost_usd": 0.0034261300000000003
+          },
+          "context_window": {
+            "used_percentage": 10
+          },
+          "rate_limits": {
+            "five_hour": {
+              "used_percentage": 12,
+              "resets_at": 1796569200
+            },
+            "seven_day": {
+              "used_percentage": 48,
+              "resets_at": 1796673600
+            }
+          }
+        }
+      }
+    ]
+  }
+}

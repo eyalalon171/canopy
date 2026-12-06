@@ -8,7 +8,10 @@
  *                                 exit. Writes events.jsonl, truths.jsonl and verdict.md to the run folder (P3).
  *   merge                         P4: do hooks passed with --settings add to a project's own hooks, or replace them?
  *                                 Uses a throwaway project with its own .claude/settings.json — never the user's.
- *   analyze <run dir>             Re-scores a finished run.
+ *   checks [--only <name>]        Sprint 2.7: re-checks every other Claude Code behaviour Canopy depends on (resume,
+ *                                 /resume, /clear, /compact, the status line, ADR 0003's amendments); one scenario,
+ *                                 or one check's scenario, with --only. Writes checks.md (checks.ts, checks-run.ts).
+ *   analyze <run dir>             Re-scores a finished run, E1 or checks.
  *   watch                         The light, live, for sessions you start yourself (manual verification).
  */
 import { randomUUID } from 'node:crypto';
@@ -26,10 +29,20 @@ import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
 import { evaluate, exitHookCoverage, renderVerdict, type Truth } from './analyze.ts';
+import {
+  CHECKS,
+  recordings,
+  renderChecks,
+  SCENARIOS,
+  scoreChecks,
+  type MarkRecord,
+  type Scenario,
+} from './checks.ts';
+import { appendJsonl, runScenarios } from './checks-run.ts';
 import type { RegistryRecord } from './registry.ts';
 import { now } from './clock.ts';
 import { buildHookSettings, shellQuote, type Transport } from './hooks-config.ts';
-import { Listener, type ReceivedEvent } from './listener.ts';
+import { Listener, type ReceivedEvent, type ReceivedStatus } from './listener.ts';
 import { EXIT_METHODS, runRound, waitReady } from './scenarios.ts';
 import { delay, PtySession } from './session.ts';
 import { watch } from './watch.ts';
@@ -64,12 +77,16 @@ interface Run {
   readonly t0: number;
 }
 
-async function startRun(): Promise<Run> {
-  const dir = join(HERE, '..', 'runs', new Date().toISOString().replaceAll(':', '-'));
+async function startRun(suffix = ''): Promise<Run> {
+  const dir = join(HERE, '..', 'runs', `${new Date().toISOString().replaceAll(':', '-')}${suffix}`);
   mkdirSync(dir, { recursive: true });
   const socketPath = join(tmpdir(), `canopy-e1-${String(process.pid)}.sock`);
   rmSync(socketPath, { force: true });
-  const listener = new Listener(join(dir, 'events.jsonl'), socketPath);
+  const listener = new Listener(
+    join(dir, 'events.jsonl'),
+    socketPath,
+    join(dir, 'statusline.jsonl'),
+  );
   const url = await listener.start();
   console.log(`run dir: ${dir}`);
   const transports: Transport[] = [
@@ -224,6 +241,70 @@ function readJsonl<T>(path: string): T[] {
     .map((line) => JSON.parse(line) as T);
 }
 
+function readJsonlIfAny<T>(path: string): T[] {
+  return existsSync(path) ? readJsonl<T>(path) : [];
+}
+
+/** Scores a checks run from its files and writes `checks.md`. Returns whether every check passed (WARN counts). */
+function reportChecks(dir: string): boolean {
+  const recs = recordings(
+    readJsonl<MarkRecord>(join(dir, 'marks.jsonl')),
+    readJsonlIfAny<ReceivedEvent>(join(dir, 'events.jsonl')),
+    readJsonlIfAny<RegistryRecord>(join(dir, 'registry.jsonl')),
+    readJsonlIfAny<ReceivedStatus>(join(dir, 'statusline.jsonl')),
+  );
+  const results = scoreChecks(recs);
+  const failed = results.filter((r) => r.verdict === 'FAIL').length;
+  const text = renderChecks(
+    results,
+    `# Checks — ${String(results.length - failed)}/${String(results.length)} passed`,
+  );
+  writeFileSync(join(dir, 'checks.md'), text);
+  console.log(`\n${text}`);
+  return failed === 0;
+}
+
+/** The scenario `--only` names: a scenario, or the scenario a check belongs to. */
+function scenariosFor(only: string | undefined): Scenario[] | undefined {
+  if (only === undefined) return [...SCENARIOS];
+  const scenario =
+    SCENARIOS.find((s) => s === only) ?? CHECKS.find((c) => c.name === only)?.scenario;
+  return scenario === undefined ? undefined : [scenario];
+}
+
+async function checks(only: string | undefined): Promise<void> {
+  const scenarios = scenariosFor(only);
+  if (scenarios === undefined) {
+    console.error(
+      `unknown --only ${String(only)}: a scenario (${SCENARIOS.join(', ')}) or a check (${CHECKS.map((c) => c.name).join(', ')})`,
+    );
+    process.exitCode = 2;
+    return;
+  }
+  const run = await startRun('-checks');
+  const marksPath = join(run.dir, 'marks.jsonl');
+  const registryPath = join(run.dir, 'registry.jsonl');
+  writeFileSync(marksPath, '');
+  writeFileSync(registryPath, '');
+  const failures = await runScenarios(scenarios, {
+    runDir: run.dir,
+    listener: run.listener,
+    env: sessionEnv(run.socketPath),
+    emitPath: join(HERE, 'emit.ts'),
+    model: MODEL,
+    workspaceFor,
+    recordMark: (mark) => {
+      appendJsonl(marksPath, mark);
+    },
+    recordRegistry: (record) => {
+      appendJsonl(registryPath, record);
+    },
+  });
+  await endRun(run);
+  if (failures.length > 0) writeFileSync(join(run.dir, 'failures.txt'), failures.join('\n\n'));
+  if (!reportChecks(run.dir)) process.exitCode = 1;
+}
+
 function report(dir: string): void {
   const events = readJsonl<ReceivedEvent>(join(dir, 'events.jsonl'));
   const truths = readJsonl<Truth>(join(dir, 'truths.jsonl'));
@@ -315,6 +396,7 @@ const { positionals, values } = parseArgs({
   options: {
     rounds: { type: 'string', default: '1' },
     sessions: { type: 'string', default: '1' },
+    only: { type: 'string' },
   },
 });
 const command = positionals[0] ?? 'smoke';
@@ -334,11 +416,17 @@ if (command === 'smoke') {
   });
 } else if (command === 'merge') {
   await merge();
+} else if (command === 'checks') {
+  await checks(values.only);
 } else if (command === 'analyze' && positionals[1] !== undefined) {
-  report(positionals[1]);
+  if (existsSync(join(positionals[1], 'marks.jsonl'))) {
+    if (!reportChecks(positionals[1])) process.exitCode = 1;
+  } else {
+    report(positionals[1]);
+  }
 } else {
   console.error(
-    'usage: pnpm e1 smoke | run [--rounds N] [--sessions M] | merge | analyze <run dir> | watch',
+    'usage: pnpm e1 smoke | run [--rounds N] [--sessions M] | merge | checks [--only <name>] | analyze <run dir> | watch',
   );
   process.exitCode = 2;
 }

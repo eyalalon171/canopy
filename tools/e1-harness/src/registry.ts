@@ -16,22 +16,32 @@ export interface RegistryRecord {
   readonly pid: number;
   /** The raw `status` value, or `missing` when the file is absent or unreadable. */
   readonly status: string;
+  /** The entry's own `sessionId`: the conversation the process holds, which `/resume` and `/clear` change. */
+  readonly entrySessionId?: string;
 }
 
 const SESSIONS_DIR = join(homedir(), '.claude', 'sessions');
 
-function readStatus(pid: number): string {
+/** The entry's `status` and `sessionId` — the only fields read (ADR 0003). */
+function readEntry(pid: number): { status: string; entrySessionId?: string } {
   try {
     const data = JSON.parse(readFileSync(join(SESSIONS_DIR, `${String(pid)}.json`), 'utf8')) as {
       status?: unknown;
+      sessionId?: unknown;
     };
-    return typeof data.status === 'string' ? data.status : 'unknown';
+    const status = typeof data.status === 'string' ? data.status : 'unknown';
+    return typeof data.sessionId === 'string'
+      ? { status, entrySessionId: data.sessionId }
+      : { status };
   } catch {
-    return 'missing';
+    return { status: 'missing' };
   }
 }
 
-/** Polls one session's registry entry and reports every change of `status`. Returns a stop function. */
+/**
+ * Polls one session's registry entry and reports every change of its `status` or `sessionId`. Returns a stop
+ * function.
+ */
 export function watchRegistry(
   pid: number,
   sessionId: string,
@@ -41,10 +51,11 @@ export function watchRegistry(
 ): () => void {
   let last: string | undefined;
   const tick = (): void => {
-    const status = readStatus(pid);
-    if (status !== last) {
-      last = status;
-      onChange({ at: now(), label, sessionId, pid, status });
+    const entry = readEntry(pid);
+    const key = `${entry.status} ${entry.entrySessionId ?? ''}`;
+    if (key !== last) {
+      last = key;
+      onChange({ at: now(), label, sessionId, pid, ...entry });
     }
   };
   tick();

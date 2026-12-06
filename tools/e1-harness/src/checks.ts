@@ -1,0 +1,826 @@
+/**
+ * `pnpm e1 checks` (sprint 2.7): every Claude Code behaviour Canopy depends on beyond E1's transitions, each measured
+ * once in a sprint's trial, re-checked against the real `claude`.
+ *
+ * A **scenario** (`checks-run.ts`) drives one or more short sessions and records hooks, registry reads, status line
+ * reports and **marks** (when the harness acted, which ids and pids it used). A **check** scores a scenario's
+ * recording. Scoring is pure, so a saved run can be re-scored (`pnpm e1 analyze <run dir>`) and every check is
+ * unit-tested against recordings cut from a real run.
+ */
+import type { ReceivedEvent, ReceivedStatus } from './listener.ts';
+import type { RegistryRecord } from './registry.ts';
+import {
+  hasBackgroundWork as hasRunning,
+  signalState,
+  type HookPayload,
+  type SignalState,
+} from './state.ts';
+
+export const SCENARIOS = [
+  'resume',
+  'switch',
+  'statusline',
+  'background',
+  'dialogs',
+  'flags',
+] as const;
+export type Scenario = (typeof SCENARIOS)[number];
+
+export type MarkValue = number | string;
+
+/** One line of `marks.jsonl`. */
+export interface MarkRecord {
+  readonly scenario: string;
+  readonly key: string;
+  readonly value: MarkValue;
+}
+
+/** Everything one scenario recorded. Events are the command transport's (Canopy's), from this scenario only. */
+export interface ScenarioRecording {
+  readonly scenario: string;
+  readonly marks: ReadonlyMap<string, MarkValue>;
+  readonly events: readonly ReceivedEvent[];
+  readonly registry: readonly RegistryRecord[];
+  readonly statuses: readonly ReceivedStatus[];
+}
+
+export type Verdict = 'PASS' | 'WARN' | 'FAIL';
+
+export interface Assertion {
+  readonly what: string;
+  readonly verdict: Verdict;
+  readonly measured: string;
+}
+
+export interface Check {
+  readonly name: string;
+  readonly scenario: Scenario;
+  /** The ADR and sprint the behaviour comes from. */
+  readonly source: string;
+  /** Why Canopy cares, in a line. */
+  readonly why: string;
+  readonly score: (recording: ScenarioRecording) => Assertion[];
+}
+
+export interface CheckResult {
+  readonly check: Check;
+  readonly verdict: Verdict;
+  readonly assertions: readonly Assertion[];
+}
+
+/** E1's criterion for a signal (the brief): within 2 s. */
+export const LIMIT_MS = 2000;
+
+/** Groups a run's files into one recording per scenario. */
+export function recordings(
+  marks: readonly MarkRecord[],
+  events: readonly ReceivedEvent[],
+  registry: readonly RegistryRecord[],
+  statuses: readonly ReceivedStatus[],
+): ScenarioRecording[] {
+  const scenarios = [...new Set(marks.map((m) => m.scenario))];
+  return scenarios.map((scenario) => ({
+    scenario,
+    marks: new Map(marks.filter((m) => m.scenario === scenario).map((m) => [m.key, m.value])),
+    events: events
+      .filter((e) => e.tag === scenario && e.transport === 'command')
+      .sort((a, b) => a.at - b.at),
+    registry: registry.filter((r) => r.label === scenario).sort((a, b) => a.at - b.at),
+    statuses: statuses.filter((s) => s.tag === scenario).sort((a, b) => a.at - b.at),
+  }));
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Helpers
+
+/** A mark the scenario never reached: the check fails with what was missing. */
+class Unreached extends Error {}
+
+function num(rec: ScenarioRecording, key: string): number {
+  const value = rec.marks.get(key);
+  if (typeof value !== 'number') throw new Unreached(key);
+  return value;
+}
+
+function str(rec: ScenarioRecording, key: string): string {
+  const value = rec.marks.get(key);
+  if (typeof value !== 'string') throw new Unreached(key);
+  return value;
+}
+
+const ok = (what: string, pass: boolean, measured: string): Assertion => ({
+  what,
+  verdict: pass ? 'PASS' : 'FAIL',
+  measured,
+});
+
+function hooks(
+  rec: ScenarioRecording,
+  from: number,
+  to = Number.POSITIVE_INFINITY,
+  pred: (p: HookPayload) => boolean = () => true,
+): ReceivedEvent[] {
+  return rec.events.filter((e) => e.at >= from && e.at < to && pred(e.payload));
+}
+
+const named =
+  (name: string, extra: (p: HookPayload) => boolean = () => true) =>
+  (p: HookPayload): boolean =>
+    p.hook_event_name === name && extra(p);
+
+/** A hook as the report shows it: name, short id, and its `source`, `reason` or `trigger`. */
+export function describeHook(e: ReceivedEvent): string {
+  const p = e.payload;
+  const detail = p.source ?? p.reason ?? p.trigger;
+  return `${p.hook_event_name}${detail === undefined ? '' : `(${detail})`} ${short(p.session_id)}`;
+}
+
+function describeHooks(list: readonly ReceivedEvent[]): string {
+  return list.length === 0 ? 'none' : list.map(describeHook).join(', ');
+}
+
+export function short(id: string | undefined): string {
+  return id === undefined ? '—' : id.slice(0, 8);
+}
+
+const ms = (value: number): string => `${value.toFixed(0)} ms`;
+
+function registryOf(rec: ScenarioRecording, pid: number): RegistryRecord[] {
+  return rec.registry.filter((r) => r.pid === pid);
+}
+
+/** The registry's first change from `from` to `to` for one process, at or after `since`. */
+function registryChange(
+  rec: ScenarioRecording,
+  pid: number,
+  from: string,
+  to: string,
+  since: number,
+): RegistryRecord | undefined {
+  const list = registryOf(rec, pid);
+  for (let i = 1; i < list.length; i++) {
+    const prev = list[i - 1];
+    const cur = list[i];
+    if (prev === undefined || cur === undefined) continue;
+    if (cur.at >= since && prev.status === from && cur.status === to) return cur;
+  }
+  return undefined;
+}
+
+function registryIds(rec: ScenarioRecording, pid: number, from: number, to: number): string[] {
+  return [
+    ...new Set(
+      registryOf(rec, pid)
+        .filter((r) => r.at >= from && r.at < to && r.entrySessionId !== undefined)
+        .map((r) => r.entrySessionId ?? ''),
+    ),
+  ];
+}
+
+/** The registry entry as of `at` (the latest record at or before it). */
+function registryAt(rec: ScenarioRecording, pid: number, at: number): RegistryRecord | undefined {
+  return registryOf(rec, pid)
+    .filter((r) => r.at <= at)
+    .at(-1);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The light, as Canopy's adapter would show it
+
+export interface LightPoint {
+  readonly at: number;
+  readonly state: SignalState;
+}
+
+const POLLED = new Set<SignalState>(['working', 'background', 'needs_you']);
+
+/**
+ * Replays one conversation's hooks and its process's registry reads through Canopy's own rule (`state.ts`, via
+ * `signalState`), polling the registry as the adapter does (`src/main/agents/claude/index.ts`): only while the state
+ * is *working*, *background* or *needs you*; the first read after polling starts is a baseline, and only a change
+ * from the last read is a signal. Registry entries for another conversation are ignored, as the adapter ignores them.
+ */
+export function replayLight(
+  events: readonly ReceivedEvent[],
+  registry: readonly RegistryRecord[],
+  sessionId: string,
+  pid: number,
+): LightPoint[] {
+  type Item =
+    | { at: number; kind: 'hook'; payload: HookPayload }
+    | { at: number; kind: 'registry'; status: string };
+  const items: Item[] = [
+    ...events
+      .filter((e) => e.payload.session_id === sessionId)
+      .map((e): Item => ({ at: e.at, kind: 'hook', payload: e.payload })),
+    ...registry
+      .filter((r) => r.pid === pid && r.entrySessionId === sessionId)
+      .map((r): Item => ({ at: r.at, kind: 'registry', status: r.status })),
+  ].sort((a, b) => a.at - b.at);
+
+  const points: LightPoint[] = [];
+  // One object, so the helper's changes are seen by the loop (and by the type checker).
+  const light: { state: SignalState; polling: boolean; baseline?: string; lastRead?: string } = {
+    state: 'idle',
+    polling: false,
+  };
+  const apply = (at: number, next: SignalState): void => {
+    if (next === light.state) return;
+    light.state = next;
+    points.push({ at, state: next });
+    if (!POLLED.has(next)) {
+      light.polling = false;
+      delete light.baseline;
+    } else if (!light.polling) {
+      light.polling = true;
+      if (light.lastRead === undefined) delete light.baseline;
+      else light.baseline = light.lastRead;
+    }
+  };
+  for (const item of items) {
+    if (item.kind === 'hook') {
+      apply(item.at, signalState(light.state, { source: 'hook', payload: item.payload }));
+      continue;
+    }
+    light.lastRead = item.status;
+    if (!light.polling) continue;
+    const previous = light.baseline;
+    light.baseline = item.status;
+    if (previous === undefined || previous === item.status) continue;
+    apply(item.at, signalState(light.state, { source: 'registry', status: item.status, previous }));
+  }
+  return points;
+}
+
+/** The light at `at`: the last point at or before it. */
+export function lightAt(points: readonly LightPoint[], at: number): SignalState {
+  return points.filter((p) => p.at <= at).at(-1)?.state ?? 'idle';
+}
+
+function describeLight(points: readonly LightPoint[], from: number, to: number): string {
+  const inside = points.filter((p) => p.at > from && p.at <= to);
+  const start = lightAt(points, from);
+  return [`${start} at ${ms(0)}`, ...inside.map((p) => `${p.state} at ${ms(p.at - from)}`)].join(
+    ' → ',
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The checks
+
+const isNumber = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value);
+
+function field(object: unknown, ...path: string[]): unknown {
+  let value: unknown = object;
+  for (const key of path) {
+    if (typeof value !== 'object' || value === null) return undefined;
+    value = (value as Record<string, unknown>)[key];
+  }
+  return value;
+}
+
+function windowShape(limits: unknown, name: string): boolean {
+  return (
+    isNumber(field(limits, name, 'used_percentage')) && isNumber(field(limits, name, 'resets_at'))
+  );
+}
+
+export const CHECKS: readonly Check[] = [
+  {
+    name: 'resume-keeps-id',
+    scenario: 'resume',
+    source: 'ADR 0010, sprint 1.5',
+    why: 'A reopened session must keep its id, or its hooks no longer reach its row.',
+    score: (rec) => {
+      const id = str(rec, 'idA');
+      const pidB = num(rec, 'pidB');
+      const from = num(rec, 'resumeAt');
+      const to = num(rec, 'secondAt');
+      const starts = hooks(rec, from, to, named('SessionStart'));
+      const all = hooks(rec, from, to);
+      const prompt = hooks(rec, from, to, named('UserPromptSubmit'));
+      const ids = registryIds(rec, pidB, from, to);
+      return [
+        ok(
+          '`--resume <id>` sends `SessionStart` with `source: resume` and that id',
+          starts.some((e) => e.payload.source === 'resume' && e.payload.session_id === id),
+          describeHooks(starts),
+        ),
+        ok(
+          "the resumed session's hooks all carry the id, a prompt's included",
+          prompt.length > 0 && all.every((e) => e.payload.session_id === id),
+          `ids ${[...new Set(all.map((e) => short(e.payload.session_id)))].join(', ') || 'none'}, ${String(prompt.length)} prompt(s); expected ${short(id)}`,
+        ),
+        ok(
+          "the registry entry's `sessionId` is the id",
+          ids.length === 1 && ids[0] === id,
+          `ids ${ids.map(short).join(', ') || 'none'}`,
+        ),
+      ];
+    },
+  },
+  {
+    name: 'resume-twice',
+    scenario: 'resume',
+    source: 'ADR 0010, sprint 1.5',
+    why: 'Claude Code allows a second resume, so Canopy refuses it itself, finding the first in the registry by `sessionId`.',
+    score: (rec) => {
+      const id = str(rec, 'idA');
+      const at = num(rec, 'bothAt');
+      const b = registryAt(rec, num(rec, 'pidB'), at);
+      const c = registryAt(rec, num(rec, 'pidC'), at);
+      return [
+        ok(
+          'a second `--resume <id>` while the first runs reaches a ready prompt and keeps running',
+          rec.marks.has('cReadyAt') && rec.marks.get('cRunning') === 'yes',
+          `ready: ${rec.marks.has('cReadyAt') ? 'yes' : 'no'}, running: ${String(rec.marks.get('cRunning') ?? 'no')}`,
+        ),
+        ok(
+          'both registry entries carry the same `sessionId`',
+          b?.entrySessionId === id && c?.entrySessionId === id,
+          `first ${short(b?.entrySessionId)}, second ${short(c?.entrySessionId)}; expected ${short(id)}`,
+        ),
+      ];
+    },
+  },
+  {
+    name: 'resume-unknown-id',
+    scenario: 'resume',
+    source: 'ADR 0010, sprint 1.5',
+    why: 'A reopen whose conversation is gone shows as *exited* with code 1, from what `claude` itself does.',
+    score: (rec) => {
+      const id = str(rec, 'unknownId');
+      const from = num(rec, 'unknownAt');
+      const code = rec.marks.get('unknownExitCode');
+      const mine = hooks(rec, from, Number.POSITIVE_INFINITY, (p) => p.session_id === id);
+      return [
+        ok('it exits with code 1', code === 1, `exit code ${String(code ?? 'none')}`),
+        ok(
+          'it sends `SessionEnd` and no `SessionStart`',
+          mine.some((e) => e.payload.hook_event_name === 'SessionEnd') &&
+            !mine.some((e) => e.payload.hook_event_name === 'SessionStart'),
+          describeHooks(mine),
+        ),
+      ];
+    },
+  },
+  {
+    name: 'compact-keeps-id',
+    scenario: 'switch',
+    source: 'ADR 0003 (2.1 amendment), sprint 2.7',
+    why: '`/compact` must not look like a switch or an exit; while it runs the light shows *working* (P8).',
+    score: (rec) => {
+      const id = str(rec, 'idY');
+      const pid = num(rec, 'pidB');
+      const from = num(rec, 'compactAt');
+      const to = num(rec, 'resumeAt');
+      const inWindow = hooks(rec, from, to);
+      const pre = inWindow.find((e) =>
+        named('PreCompact', (p) => p.trigger === 'manual')(e.payload),
+      );
+      const start = inWindow.find((e) =>
+        named('SessionStart', (p) => p.source === 'compact')(e.payload),
+      );
+      const ids = registryIds(rec, pid, from, to);
+      const light = replayLight(rec.events, rec.registry, id, pid);
+      const assertions = [
+        ok(
+          '`PreCompact` (manual), then `SessionStart` with `source: compact`, both with the same id; no `SessionEnd`',
+          pre !== undefined &&
+            start !== undefined &&
+            pre.at <= start.at &&
+            inWindow.every((e) => e.payload.session_id === id) &&
+            !inWindow.some((e) => e.payload.hook_event_name === 'SessionEnd'),
+          `${describeHooks(inWindow)}; expected ${short(id)}`,
+        ),
+        ok(
+          "the registry entry's `sessionId` stays the same",
+          ids.length === 1 && ids[0] === id,
+          `ids ${ids.map(short).join(', ') || 'none'}`,
+        ),
+      ];
+      if (pre !== undefined && start !== undefined) {
+        assertions.push(
+          ok(
+            "Canopy's light: *working* within 2 s of `PreCompact`, and not after 2 s past the compaction's end",
+            light.some(
+              (p) => p.state === 'working' && p.at >= pre.at && p.at <= pre.at + LIMIT_MS,
+            ) && lightAt(light, start.at + LIMIT_MS) !== 'working',
+            describeLight(light, from, start.at + LIMIT_MS),
+          ),
+        );
+      }
+      return assertions;
+    },
+  },
+  {
+    name: 'resume-in-session',
+    scenario: 'switch',
+    source: 'ADR 0003 (2.1 amendment), sprint 2.1',
+    why: 'Canopy follows a session through `/resume` by its `SessionEnd` and `SessionStart`, and reopens what it holds.',
+    score: (rec) => {
+      const x = str(rec, 'idX');
+      const y = str(rec, 'idY');
+      const pid = num(rec, 'pidB');
+      const from = num(rec, 'resumeAt');
+      const to = num(rec, 'clearAt');
+      const inWindow = hooks(rec, from, to);
+      const end = inWindow.find((e) =>
+        named('SessionEnd', (p) => p.reason === 'resume' && p.session_id === y)(e.payload),
+      );
+      const start = inWindow.find((e) =>
+        named('SessionStart', (p) => p.source === 'resume' && p.session_id === x)(e.payload),
+      );
+      const ids = registryIds(rec, pid, from, to);
+      return [
+        ok(
+          '`SessionEnd` (`reason: resume`) for the old id and `SessionStart` (`source: resume`) with the resumed id, in either order (hooks are async)',
+          end !== undefined && start !== undefined,
+          `${describeHooks(inWindow)}; old ${short(y)}, resumed ${short(x)}`,
+        ),
+        ok(
+          "the registry entry's `sessionId` follows to the resumed id",
+          ids.at(-1) === x,
+          `ids ${ids.map(short).join(' → ') || 'none'}`,
+        ),
+      ];
+    },
+  },
+  {
+    name: 'clear-switches',
+    scenario: 'switch',
+    source: 'ADR 0003 (2.1 amendment), sprint 2.1',
+    why: 'Canopy follows a session through `/clear` to its new conversation, and a later exit still ends it.',
+    score: (rec) => {
+      const x = str(rec, 'idX');
+      const y = str(rec, 'idY');
+      const pid = num(rec, 'pidB');
+      const from = num(rec, 'clearAt');
+      const exitAt = num(rec, 'exitAt');
+      const inWindow = hooks(rec, from, exitAt);
+      const end = inWindow.find((e) =>
+        named('SessionEnd', (p) => p.reason === 'clear' && p.session_id === x)(e.payload),
+      );
+      const start = inWindow.find((e) =>
+        named('SessionStart', (p) => p.source === 'clear')(e.payload),
+      );
+      const z = start?.payload.session_id;
+      const fresh = z !== undefined && z !== x && z !== y;
+      const ids = registryIds(rec, pid, from, exitAt);
+      const prompts = hooks(rec, num(rec, 'zPromptAt'), exitAt, named('UserPromptSubmit'));
+      const exits = hooks(rec, exitAt, Number.POSITIVE_INFINITY, named('SessionEnd'));
+      return [
+        ok(
+          '`SessionEnd` (`reason: clear`) for the old id and `SessionStart` (`source: clear`) with a new id, in either order (hooks are async)',
+          end !== undefined && start !== undefined && fresh,
+          `${describeHooks(inWindow)}; old ${short(x)}`,
+        ),
+        ok(
+          "the registry entry's `sessionId` and the next prompt carry the new id",
+          fresh &&
+            ids.at(-1) === z &&
+            prompts.length > 0 &&
+            prompts.every((e) => e.payload.session_id === z),
+          `registry ${ids.map(short).join(' → ') || 'none'}; prompt ${describeHooks(prompts)}`,
+        ),
+        ok(
+          '`/exit` then sends `SessionEnd` with the new id and a reason other than `resume` or `clear`',
+          exits.some(
+            (e) =>
+              e.payload.session_id === z &&
+              e.payload.reason !== 'resume' &&
+              e.payload.reason !== 'clear',
+          ),
+          describeHooks(exits),
+        ),
+      ];
+    },
+  },
+  {
+    name: 'statusline-shape',
+    scenario: 'statusline',
+    source: 'ADR 0011, sprint 2.1',
+    why: "Canopy's context and cost bars and the plan's limits are read from these fields.",
+    score: (rec) => {
+      const promptAt = num(rec, 'promptAt');
+      const stopAt = num(rec, 'stopAt');
+      const before = rec.statuses.filter((s) => s.at < promptAt);
+      const contextOf = (s: ReceivedStatus) => field(s.status, 'context_window', 'used_percentage');
+      const costOf = (s: ReceivedStatus) => field(s.status, 'cost', 'total_cost_usd');
+      // A report can come mid-turn with a cost but no context yet (sprint 2.7 Log): the one Canopy relies on is the
+      // first after the reply with both.
+      const replied = rec.statuses.find(
+        (s) =>
+          s.at >= stopAt - 500 &&
+          isNumber(contextOf(s)) &&
+          isNumber(costOf(s)) &&
+          (costOf(s) as number) > 0,
+      );
+      // The plan's limits don't wait for the context: read them from the same report, or the latest after the prompt.
+      const reply = (replied ?? rec.statuses.filter((s) => s.at >= promptAt).at(-1))?.status;
+      const limits = field(reply, 'rate_limits');
+      const assertions: Assertion[] = [
+        ok(
+          'before the first reply: cost 0 and `context_window.used_percentage` null, so no bar shows yet',
+          before.length > 0 && before.every((s) => costOf(s) === 0 && contextOf(s) === null),
+          before.length === 0
+            ? 'no report before the prompt'
+            : before
+                .map(
+                  (s) =>
+                    `cost ${String(costOf(s))}, context ${String(contextOf(s))}, rate_limits ${field(s.status, 'rate_limits') === undefined ? 'absent' : 'present'}`,
+                )
+                .join('; '),
+        ),
+        ok(
+          "within 2 s of the reply's `Stop`: `used_percentage` a number and a cost above 0",
+          replied !== undefined && replied.at - stopAt <= LIMIT_MS,
+          replied === undefined
+            ? `no such report; after the prompt: ${
+                rec.statuses
+                  .filter((s) => s.at >= promptAt)
+                  .map((s) => `context ${String(contextOf(s))} cost ${String(costOf(s))}`)
+                  .join('; ') || 'none'
+              }`
+            : `after ${ms(replied.at - stopAt)}: context ${String(contextOf(replied))}, cost ${String(costOf(replied))}`,
+        ),
+      ];
+      if (reply !== undefined && limits === undefined) {
+        assertions.push({
+          what: '`rate_limits.five_hour` and `seven_day`, each with `used_percentage` and `resets_at`',
+          verdict: 'WARN',
+          measured: 'absent: sent only to Pro, Max and Ultra subscribers',
+        });
+      } else {
+        assertions.push(
+          ok(
+            '`rate_limits.five_hour` and `seven_day`, each with `used_percentage` and `resets_at`',
+            windowShape(limits, 'five_hour') && windowShape(limits, 'seven_day'),
+            reply === undefined ? 'no report' : JSON.stringify(limits),
+          ),
+        );
+      }
+      return assertions;
+    },
+  },
+  {
+    name: 'statusline-replaces',
+    scenario: 'statusline',
+    source: 'ADR 0011, sprint 2.1',
+    why: "Canopy's status line replaces the user's, so it runs theirs itself; if both ran, theirs would run twice.",
+    score: (rec) => [
+      ok(
+        "the folder's own `statusLine` never runs; the one from `--settings` does",
+        rec.marks.get('folderStatusLineRan') === 'no' && rec.statuses.length > 0,
+        `folder's ran: ${String(rec.marks.get('folderStatusLineRan') ?? 'unknown')}, reports from --settings: ${String(rec.statuses.length)}`,
+      ),
+    ],
+  },
+  {
+    name: 'statusline-refresh',
+    scenario: 'statusline',
+    source: 'ADR 0011 (2.1 amendment), sprint 2.1',
+    why: 'An idle session re-sends stale limits; Canopy keeps the freshest report instead of the latest.',
+    score: (rec) => {
+      const stopAt = num(rec, 'stopAt');
+      const until = num(rec, 'idleUntil');
+      const settled = rec.statuses.filter((s) => s.at < stopAt + 1000).at(-1);
+      const idle = rec.statuses.filter((s) => s.at >= stopAt + 1000 && s.at <= until);
+      const same = (path: string[]) =>
+        idle.every(
+          (s) =>
+            JSON.stringify(field(s.status, ...path)) ===
+            JSON.stringify(field(settled?.status, ...path)),
+        );
+      const assertions = [
+        ok(
+          'with `refreshInterval: 5`, an idle session reports again at least twice in 15 s',
+          idle.length >= 2,
+          `${String(idle.length)} report(s) while idle`,
+        ),
+        ok(
+          'each repeats its context and cost unchanged',
+          idle.length > 0 &&
+            same(['context_window', 'used_percentage']) &&
+            same(['cost', 'total_cost_usd']),
+          `context ${idle.map((s) => String(field(s.status, 'context_window', 'used_percentage'))).join(', ') || '—'}`,
+        ),
+      ];
+      const limits = field(settled?.status, 'rate_limits');
+      if (limits === undefined) {
+        assertions.push({
+          what: 'each repeats its `rate_limits` unchanged',
+          verdict: 'WARN',
+          measured: 'no `rate_limits`: sent only to subscribers',
+        });
+      } else {
+        assertions.push(
+          ok(
+            'each repeats its `rate_limits` unchanged',
+            idle.length > 0 && same(['rate_limits']),
+            `five_hour ${idle.map((s) => String(field(s.status, 'rate_limits', 'five_hour', 'used_percentage'))).join(', ') || '—'}`,
+          ),
+        );
+      }
+      return assertions;
+    },
+  },
+  {
+    name: 'background',
+    scenario: 'background',
+    source: 'ADR 0003 (1.2 amendment), sprint 1.2',
+    why: 'The *background* light: a turn that ended with work still running that will wake Claude.',
+    score: (rec) => {
+      const id = str(rec, 'id');
+      const pid = num(rec, 'pid');
+      const stop1At = num(rec, 'stop1At');
+      const wakeAt = num(rec, 'wakeAt');
+      const stop2At = num(rec, 'stop2At');
+      const stop1 = hooks(rec, stop1At, stop1At + 1, named('Stop'))[0];
+      const stop2 = hooks(rec, stop2At, stop2At + 1, named('Stop'))[0];
+      const wake = hooks(rec, wakeAt, wakeAt + 1, named('UserPromptSubmit'))[0];
+      const tasks = (e: ReceivedEvent | undefined) =>
+        JSON.stringify(e?.payload.background_tasks ?? []);
+      const shell = registryOf(rec, pid).some(
+        (r) => r.status === 'shell' && r.at >= stop1At - 500 && r.at <= wakeAt,
+      );
+      const light = replayLight(rec.events, rec.registry, id, pid);
+      return [
+        ok(
+          "the turn's `Stop` lists the running shell in `background_tasks`",
+          stop1 !== undefined && hasRunning(stop1.payload),
+          tasks(stop1),
+        ),
+        ok(
+          'the registry says `shell` while it runs',
+          shell,
+          registryOf(rec, pid)
+            .filter((r) => r.at >= stop1At - 500 && r.at <= wakeAt)
+            .map((r) => r.status)
+            .join(' → ') || 'no reads',
+        ),
+        ok(
+          'when it ends, a `UserPromptSubmit` whose prompt is a `<task-notification>`; the next `Stop` lists nothing running',
+          wake !== undefined &&
+            (wake.payload.prompt ?? '').trimStart().startsWith('<task-notification>') &&
+            stop2 !== undefined &&
+            !hasRunning(stop2.payload),
+          `prompt ${JSON.stringify((wake?.payload.prompt ?? '').slice(0, 40))}, next Stop ${tasks(stop2)}`,
+        ),
+        ok(
+          "Canopy's light: *background* after the first `Stop`, *finished* after the second",
+          lightAt(light, stop1At + LIMIT_MS) === 'background' &&
+            lightAt(light, stop2At + LIMIT_MS) === 'turn_ended',
+          describeLight(light, stop1At, stop2At + LIMIT_MS),
+        ),
+      ];
+    },
+  },
+  {
+    name: 'esc-on-dialog',
+    scenario: 'dialogs',
+    source: 'ADR 0003 (1.2 amendment), sprint 1.2',
+    why: 'Esc on a question or a permission prompt fires no hook; only the registry ends *needs you*.',
+    score: (rec) => {
+      const id = str(rec, 'id');
+      const pid = num(rec, 'pid');
+      const light = replayLight(rec.events, rec.registry, id, pid);
+      return (
+        [
+          ['a permission prompt', 'esc1At'],
+          ['a question', 'esc2At'],
+        ] as const
+      ).flatMap(([dialog, key]) => {
+        const escAt = num(rec, key);
+        const fired = hooks(rec, escAt, escAt + LIMIT_MS + 500);
+        const change = registryChange(rec, pid, 'waiting', 'idle', escAt - 100);
+        return [
+          ok(`Esc on ${dialog} fires no hook`, fired.length === 0, describeHooks(fired)),
+          ok(
+            `the registry goes \`waiting\` → \`idle\` within 2 s`,
+            change !== undefined && change.at - escAt <= LIMIT_MS,
+            change === undefined ? 'no such change' : `after ${ms(change.at - escAt)}`,
+          ),
+          ok(
+            "Canopy's light: *needs you* before Esc, not 2 s after",
+            lightAt(light, escAt - 1) === 'needs_you' &&
+              lightAt(light, escAt + LIMIT_MS) !== 'needs_you',
+            describeLight(light, escAt - 1, escAt + LIMIT_MS),
+          ),
+        ];
+      });
+    },
+  },
+  {
+    name: 'approved-slow-tool',
+    scenario: 'dialogs',
+    source: 'ADR 0003 (2.4 amendment), sprint 2.4, T1-8',
+    why: 'An approved slow tool fires no hook until it ends; the registry turns *needs you* back to *working*.',
+    score: (rec) => {
+      const id = str(rec, 'id');
+      const pid = num(rec, 'pid');
+      const approveAt = num(rec, 'approveAt');
+      const change = registryChange(rec, pid, 'waiting', 'busy', approveAt - 100);
+      const post = hooks(rec, approveAt, Number.POSITIVE_INFINITY, named('PostToolUse'))[0];
+      const light = replayLight(rec.events, rec.registry, id, pid);
+      return [
+        ok(
+          'approving a 10 s command turns the registry `waiting` → `busy` within 2 s',
+          change !== undefined && change.at - approveAt <= LIMIT_MS,
+          change === undefined ? 'no such change' : `after ${ms(change.at - approveAt)}`,
+        ),
+        ok(
+          '`PostToolUse` arrives only when the command ends (8 s or more after the approval)',
+          post !== undefined && post.at - approveAt >= 8000,
+          post === undefined ? 'none' : `after ${ms(post.at - approveAt)}`,
+        ),
+        ok(
+          "Canopy's light: *needs you* before the approval, *working* 2 s after",
+          lightAt(light, approveAt - 1) === 'needs_you' &&
+            lightAt(light, approveAt + LIMIT_MS) === 'working',
+          describeLight(light, approveAt - 1, approveAt + LIMIT_MS),
+        ),
+      ];
+    },
+  },
+  {
+    name: 'flags-and-hooks',
+    scenario: 'flags',
+    source: 'sprint 2.4, `src/main/agents/claude/args.ts`',
+    why: "Settings refuses `--bare` and `--safe-mode` because they skip Canopy's hooks, and allows the others.",
+    score: (rec) =>
+      (
+        [
+          ['--bare', false],
+          ['--safe-mode', false],
+          ['--restricted', true],
+          ['--setting-sources', true],
+        ] as const
+      ).map(([flag, expected]) => {
+        const id = str(rec, `id:${flag}`);
+        const started = hooks(
+          rec,
+          num(rec, `start:${flag}`),
+          num(rec, `end:${flag}`),
+          named('SessionStart', (p) => p.session_id === id),
+        );
+        const ran = rec.registry.some((r) => r.entrySessionId === id);
+        return ok(
+          `\`${flag}\`: it starts (a registry entry with its id), and ${expected ? 'a `SessionStart` arrives' : 'no `SessionStart` arrives'}`,
+          ran && rec.marks.get(`ready:${flag}`) !== 'no' && started.length > 0 === expected,
+          `${ran ? 'started' : 'never started'}, ${started.length > 0 ? 'SessionStart received' : 'no SessionStart'}${rec.marks.get(`ready:${flag}`) === 'no' ? ', no ready prompt seen' : ''}`,
+        );
+      }),
+  },
+];
+
+/** Scores every check whose scenario was recorded. */
+export function scoreChecks(recs: readonly ScenarioRecording[]): CheckResult[] {
+  const results: CheckResult[] = [];
+  for (const check of CHECKS) {
+    const rec = recs.find((r) => r.scenario === check.scenario);
+    if (rec === undefined) continue;
+    let assertions: Assertion[];
+    try {
+      assertions = check.score(rec);
+    } catch (error) {
+      if (!(error instanceof Unreached)) throw error;
+      const failed = rec.marks.get('error');
+      assertions = [
+        {
+          what: 'the scenario reached this check',
+          verdict: 'FAIL',
+          measured: `never reached \`${error.message}\`${typeof failed === 'string' ? `: ${failed.split('\n')[0] ?? ''}` : ''}`,
+        },
+      ];
+    }
+    const verdict: Verdict = assertions.some((a) => a.verdict === 'FAIL')
+      ? 'FAIL'
+      : assertions.some((a) => a.verdict === 'WARN')
+        ? 'WARN'
+        : 'PASS';
+    results.push({ check, verdict, assertions });
+  }
+  return results;
+}
+
+/** `checks.md`. */
+export function renderChecks(results: readonly CheckResult[], header: string): string {
+  const lines = [
+    header,
+    '',
+    '| Check | Verdict | Source | Why Canopy cares |',
+    '|---|---|---|---|',
+    ...results.map(
+      (r) => `| \`${r.check.name}\` | ${r.verdict} | ${r.check.source} | ${r.check.why} |`,
+    ),
+    '',
+  ];
+  for (const r of results) {
+    lines.push(`## \`${r.check.name}\` — ${r.verdict}`, '');
+    for (const a of r.assertions) lines.push(`- ${a.verdict}: ${a.what}. Measured: ${a.measured}.`);
+    lines.push('');
+  }
+  return lines.join('\n');
+}

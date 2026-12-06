@@ -13,20 +13,32 @@ export interface ReceivedEvent {
   readonly at: number;
   readonly transport: 'http' | 'command';
   readonly payload: HookPayload;
+  /** The scenario that sent it, for `pnpm e1 checks` (`emit.ts <tag>`). */
+  readonly tag?: string;
+}
+
+/** A status line's JSON (ADR 0011), forwarded by `emit.ts <tag> status`. */
+export interface ReceivedStatus {
+  readonly at: number;
+  readonly tag: string;
+  readonly status: Readonly<Record<string, unknown>>;
 }
 
 export class Listener {
   readonly events: ReceivedEvent[] = [];
+  readonly statuses: ReceivedStatus[] = [];
   private readonly subscribers = new Set<(event: ReceivedEvent) => void>();
   private http: HttpServer | undefined;
   private socket: NetServer | undefined;
 
   private readonly logPath: string;
   private readonly socketPath: string;
+  private readonly statusLogPath: string | undefined;
 
-  constructor(logPath: string, socketPath: string) {
+  constructor(logPath: string, socketPath: string, statusLogPath?: string) {
     this.logPath = logPath;
     this.socketPath = socketPath;
+    this.statusLogPath = statusLogPath;
   }
 
   /** Starts both servers; resolves with the HTTP hook URL. */
@@ -119,11 +131,30 @@ export class Listener {
     } catch {
       return;
     }
+    const status = asStatus(at, parsed);
+    if (status !== undefined) {
+      this.statuses.push(status);
+      if (this.statusLogPath !== undefined)
+        appendFileSync(this.statusLogPath, `${JSON.stringify(status)}\n`);
+      return;
+    }
     const payload = asHookPayload(parsed);
     if (payload === undefined) return;
-    const event: ReceivedEvent = { at, transport, payload };
+    const tag = (payload as unknown as Record<string, unknown>)['e1_tag'];
+    const event: ReceivedEvent =
+      typeof tag === 'string' ? { at, transport, payload, tag } : { at, transport, payload };
     this.events.push(event);
     appendFileSync(this.logPath, `${JSON.stringify(event)}\n`);
     for (const fn of this.subscribers) fn(event);
   }
+}
+
+/** A forwarded status line report, or undefined when `value` is anything else. */
+function asStatus(at: number, value: unknown): ReceivedStatus | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const record = value as Record<string, unknown>;
+  const status = record['e1_status'];
+  const tag = record['e1_tag'];
+  if (typeof tag !== 'string' || typeof status !== 'object' || status === null) return undefined;
+  return { at, tag, status: status as Record<string, unknown> };
 }

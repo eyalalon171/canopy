@@ -17,7 +17,9 @@ why it isn't part of `pnpm check` or CI.
 pnpm e1 smoke                          # one short turn per transport: proves the plumbing (~2 turns)
 pnpm e1 run --rounds 7 --sessions 3    # the E1 scenarios (~84 short turns, ~3 minutes)
 pnpm e1 merge                          # do --settings hooks add to a project's own hooks? (1 turn)
-pnpm e1 analyze <run dir>              # re-score a finished run
+pnpm e1 checks                         # every other behaviour Canopy depends on (~12 short turns, ~30 s)
+pnpm e1 checks --only <name>           # one scenario, or the scenario of one check
+pnpm e1 analyze <run dir>              # re-score a finished run, E1 or checks
 pnpm e1 watch                          # the light, live, for a session you drive yourself (no tokens of its own)
 ```
 
@@ -29,11 +31,50 @@ registry, and the rule Canopy uses (command hooks + registry, ADR 0003) — agai
 
 Each run writes `tools/e1-harness/runs/<timestamp>/` (gitignored).
 
+## `checks`: what else Canopy depends on
+
+E1 measured the lights' original transitions. Canopy has since come to depend on more of Claude Code's behaviour,
+each measured once in a sprint's trial. `checks` (sprint 2.7) re-measures them all. Six scenarios run at once, each
+with short sessions in its own folder (`canopy-e1/check-<scenario>`). Their hooks and status line are tagged with
+the scenario's name. Each check scores one scenario:
+
+| Check | Scenario | What it re-measures | From |
+|---|---|---|---|
+| `resume-keeps-id` | resume | `--resume <id>` keeps the id in hooks and the registry | ADR 0010 |
+| `resume-twice` | resume | a second `--resume` runs too; both registry entries carry the id | ADR 0010 |
+| `resume-unknown-id` | resume | an id with no conversation exits 1, with `SessionEnd` only | ADR 0010 |
+| `compact-keeps-id` | switch | `/compact` keeps the id, sends no `SessionEnd`; the light shows *working* | ADR 0003 |
+| `resume-in-session` | switch | `/resume <id>` switches the hooks' and the registry's id | ADR 0003 |
+| `clear-switches` | switch | `/clear` switches to a new id; a later `/exit` still ends it | ADR 0003 |
+| `statusline-shape` | statusline | the status line JSON's context, cost and `rate_limits` | ADR 0011 |
+| `statusline-replaces` | statusline | a `statusLine` in `--settings` replaces the folder's own | ADR 0011 |
+| `statusline-refresh` | statusline | an idle session re-sends its last numbers unchanged | ADR 0011 |
+| `background` | background | a background shell: `Stop` lists it, registry `shell`, a `<task-notification>` wakes Claude | ADR 0003 |
+| `esc-on-dialog` | dialogs | Esc on a permission prompt or a question: no hook, registry `waiting` → `idle` | ADR 0003 |
+| `approved-slow-tool` | dialogs | an approved slow command: registry `waiting` → `busy`, `PostToolUse` only at its end | ADR 0003 |
+| `flags-and-hooks` | flags | `--bare` and `--safe-mode` skip `--settings` hooks; `--restricted` and `--setting-sources` don't | ADR 0015 |
+
+The checks about the light also replay their hooks and registry reads through Canopy's own rule
+(`src/main/agents/claude/state.ts`). They poll the registry as the adapter does, so a FAIL can mean Claude Code
+changed, or that the rule no longer handles what it does.
+
+A run writes `events.jsonl`, `registry.jsonl` (each entry's `status` and `sessionId`), `statusline.jsonl` (the
+status line's JSON), `marks.jsonl` (when the harness acted, and the ids and pids it used) and `checks.md`: each check
+with its verdict, then each assertion with what was measured. A scenario that stopped early writes `failures.txt`.
+`rate_limits` comes only for subscribers, so its absence is a WARN, not a FAIL.
+
 ## As a regression check
 
-Run `pnpm e1 run --rounds 2 --sessions 2` and `pnpm e1 merge` after upgrading Claude Code. The
-`command+registry` rows must stay PASS. A failure means a signal Canopy depends on changed: read `verdict.md`, then
-the screens in `failures.txt`, before changing the adapter.
+Run these three after upgrading Claude Code:
+
+```bash
+pnpm e1 run --rounds 2 --sessions 2    # the command+registry rows must stay PASS
+pnpm e1 merge                          # PASS
+pnpm e1 checks                         # every check PASS (WARN only where checks.md says why)
+```
+
+A failure means a signal Canopy depends on changed. Read `verdict.md` or `checks.md`, then the screens in
+`failures.txt`, before changing the adapter.
 
 The screen patterns the harness uses as ground truth are in `src/scenarios.ts` (`SCREEN`); they were read from
 Claude Code 2.1.336 and are the first thing to check when a run fails on a newer version.
@@ -44,6 +85,8 @@ Claude Code 2.1.336 and are the first thing to check when a run fails on a newer
   Code asks whether to trust each folder; the harness answers yes, and Claude Code records that in its own config,
   as it does for any folder you trust.
 - It never reads or writes your Claude Code settings: hooks are passed with `--settings` for each test session only.
-- It reads the `status` field of each test session's `~/.claude/sessions/<pid>.json` (read-only), never the
-  `.key` files beside it.
+- It reads the `status` and `sessionId` fields of each test session's `~/.claude/sessions/<pid>.json` (read-only),
+  never the `.key` files beside it.
+- `checks` gives its status line scenario's folder its own `.claude/settings.json`, with a `statusLine` that writes a
+  marker file, to show that Canopy's replaces it. It's a test folder, never one of yours.
 - Permission scenarios create empty files `e1-<round>.txt` in the test folders.
