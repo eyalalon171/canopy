@@ -95,6 +95,9 @@ strangers will read. No personal data, no paths from the maintainer's machine, n
   `claude` (`e2e/`); CI runs it on macOS.
 - **Changing the state rule** (`src/main/agents/claude/state.ts`) means re-running `pnpm e1 analyze` on a saved E1 run
   and checking the verdict didn't change (maintainer, 2026-12-04, sprint 1.2 retro).
+- **After a Claude Code upgrade**, run `pnpm e1 run --rounds 2 --sessions 2`, `pnpm e1 merge` and `pnpm e1 checks`
+  (sprint 2.7): together they re-measure every signal Canopy depends on, in about two minutes of short Haiku turns.
+  A FAIL means a signal changed; read the run's report before changing the adapter.
 - `pnpm dev` runs the app with hot reload. The window is sandboxed (ADR 0007): anything it needs from the machine is
   added to `CanopyApi` in `src/shared/api.ts` and validated in main.
 
