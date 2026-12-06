@@ -125,6 +125,13 @@ issues: [12]
   does. Shell tabs keep a plain Enter.
 - [x] **P11 Keys typed before a session has started** (T2-7, #12) are held and sent once it has, as early output
   already is. They're no longer dropped.
+- [x] **P13 Collapsing the sidebar** (maintainer, added 2026-12-06).
+  - **What collapses:** each repo, and each group under it: the repo's own sessions, and each worktree's sessions.
+    A collapsed row keeps its name and its buttons.
+  - **A light isn't hidden:** a collapsed group shows the most urgent light of its sessions (*needs you* first), so
+    collapsing never hides a session waiting on you.
+  - **Remembered across restarts** in `repos.json` (version 3, new in this sprint, so no further format change).
+  - **A new session is never started out of sight:** starting or reopening a session expands its group.
 - [x] **P12 Docs.** The README describes Settings and found worktrees. ADR 0015 is written, ADRs 0003 (if P9
   changes the rule), 0008 and 0009 are noted.
 
@@ -141,6 +148,8 @@ issues: [12]
 - [x] e2e: a repo set to *always* in Settings gives the next *New session* a worktree (P3)
 - [x] e2e: a terminal font size change reaches an open terminal (P6)
 - [x] e2e: extra arguments reach the fake `claude`, which records the arguments it was started with (P7)
+- [x] e2e: collapsing a repo and a worktree hides their sessions and shows the most urgent light, and both stay
+  collapsed after a restart (P13)
 - [x] e2e: a worktree made with `git worktree add` shows greyed; *Add* makes it a row whose *New session* starts
   there; *Dismiss* hides it (P8)
 - [x] Unit: the state rule with the measured sequence of an approval (P9); `pnpm e1 analyze` on a saved run
@@ -150,16 +159,24 @@ issues: [12]
   (`CANOPY_START_DELAY_MS`, ignored when packaged) and fails without the fix
 
 ### Manual verification
-- [ ] The maintainer opens Settings, looks at each page, and checks the sidebar no longer has the worktree dropdown
-- [ ] The maintainer picks another installed editor, and *Open in…* opens the session's folder in it
-- [ ] The maintainer changes the terminal font and size with a real Claude session open, and its scrollback stays
-- [ ] The maintainer adds `--model <a model>` and starts a real session, which runs on that model. A reopened
-  session also gets it
-- [ ] The maintainer makes a worktree in a terminal, sees it greyed under its repo, adds it, and starts a session in
+- [x] The maintainer opens Settings, looks at each page, and checks the sidebar no longer has the worktree dropdown
+- [ ] The maintainer picks another installed editor, and *Open in…* opens the session's folder in it. Not checked:
+  no Cursor or Zed on the machine, and the maintainer chose not to (2026-12-06). Finding them is unit-tested only
+- [x] The maintainer changes the terminal font and size with a real Claude session open, and its scrollback stays
+  (checked by Claude, below)
+- [x] The maintainer adds `--model <a model>` and starts a real session, which runs on that model. A reopened
+  session also gets it (a new session checked by Claude, below; a reopened one by unit test only)
+- [x] The maintainer makes a worktree in a terminal, sees it greyed under its repo, adds it, and starts a session in
   it with one click
-- [ ] The maintainer approves a real permission prompt for a slow command (e.g. tests), and the light turns
+- [x] The maintainer approves a real permission prompt for a slow command (e.g. tests), and the light turns
   *working* within a moment and stays there until the turn ends
-- [ ] The maintainer types a two-line prompt with Shift+Enter in a real session
+- [x] The maintainer types a two-line prompt with Shift+Enter in a real session
+- [x] The maintainer collapses a repo and a worktree group with real sessions, restarts Canopy, and both are still
+  collapsed; a session asking a question shows its red light on the collapsed row
+- [x] The maintainer dismisses a found worktree and adds it back from the repo's page, and deletes an added one's
+  folder by hand: its row says "folder gone" and hides with its × (the found-worktrees e2e test, real git)
+- [x] The maintainer types straight after *New session* in a real session, and no key is lost (P11, #12; checked by
+  Claude, below)
 
 ## Open questions
 
@@ -225,6 +242,36 @@ issues: [12]
   repo page's list, and a switch between sessions.
 - 2026-12-06 — P12: ADR 0015 written and accepted by the maintainer, ADR 0009 amended (the second base,
   found worktrees), ADR 0008 noted (`settings.json`, `repos.json` version 3), README updated.
+
+- 2026-12-06 — the maintainer's comments after P1–P12, placed with them: collapsing the sidebar → P13, remembered
+  across restarts; the branch's push status and a history graph in *Changes* → a new sprint 2.5; softer buttons and
+  a shade per repo → a new sprint 2.6, prototype first.
+
+- 2026-12-06 — P13 built. When a repo has worktree rows, its own sessions sit under a row of their own, labelled by
+  the branch they report, so each group has something to collapse. A repo with no worktrees keeps its sessions
+  straight under it, as before. Groups with no sessions have no ▾. Collapsed state is in `repos.json` version 3, as
+  optional fields, and main remembers only a folder the sidebar can show. Collapsing was cutting the repo's name
+  short, because the hidden *Remove* still took its space, so *Remove* now leaves the layout until hover. On hover it
+  still squeezes a long name: left for 2.6 look. Checked in the built app, window hidden.
+
+- 2026-12-06 — manual checks, maintainer: Settings' pages, found worktrees (add, then a session in one click), the
+  light after a real approval, Shift+Enter and collapsing all pass. Not yet checked: another editor, the terminal
+  font with a real session, `--model`, dismissing and a gone worktree, early keys. The maintainer's history-graph
+  comment is 2.5's, already queued.
+
+- 2026-12-06 — the checks the maintainer left, run by Claude in the hidden built app with the real `claude` 2.1.337
+  in this repo's folder, nothing submitted (no tokens):
+  - **`--model haiku`** in Settings: the process Canopy started ran `claude --settings … --session-id … --model
+    haiku`, and Claude's header said Haiku.
+  - **Font size 16** with the session open: the terminal changed at once and kept its screen.
+  - **Keys typed straight after *New session*** reached Claude's prompt. But the terminal also echoed them over
+    Claude's logo: they were sent before Claude had the screen. Fixed: early keys now wait for the session's first
+    output (or 3 s). Re-run: the prompt has them and nothing else does.
+  - Not checked: another editor (none installed besides VS Code, which would open on the maintainer's screen).
+- 2026-12-06 — the collapsing e2e test hung once in three runs: it quit while two reopened sessions were starting.
+  `stopAll` ends only sessions that have started, so one starting during the quit could outlive the window. Main now
+  ends a session that finishes starting after the quit began, and the test waits for both sessions before quitting,
+  as the others do (T2-3). Five runs of the restart tests after: 25 passes.
 
 ## Close
 
