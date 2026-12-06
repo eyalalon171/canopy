@@ -108,12 +108,12 @@ export function isBinary(bytes: Buffer): boolean {
   return bytes.subarray(0, 8000).includes(0);
 }
 
-type Side = Buffer | 'too-large';
+export type Side = Buffer | 'too-large';
 
-const EMPTY: Side = Buffer.alloc(0);
+export const EMPTY: Side = Buffer.alloc(0);
 
-/** A blob from git's object store: `HEAD:<path>` or `:0:<path>` (the index). */
-async function blob(top: string, spec: string): Promise<Side> {
+/** A blob from git's object store: `HEAD:<path>`, `:0:<path>` (the index), or `<commit>:<path>` (sprint 2.5). */
+export async function blob(top: string, spec: string): Promise<Side> {
   const size = Number((await git(top, ['cat-file', '-s', spec])).trim());
   if (!Number.isFinite(size) || size > DIFF_SIZE_CAP) return 'too-large';
   return gitBytes(top, ['cat-file', 'blob', spec]);

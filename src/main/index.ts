@@ -21,6 +21,8 @@ import {
 import {
   CHANNELS,
   type ChangeList,
+  type CommitDiffRequest,
+  type CommitFiles,
   type CreateWorktreeResult,
   type FileChange,
   type FileChangeResult,
@@ -28,6 +30,8 @@ import {
   type FileDiffRequest,
   type FileText,
   type FolderListing,
+  type History,
+  type PushStatus,
   type SaveFileRequest,
   type SaveFileResult,
   type UnsavedChoice,
@@ -47,6 +51,7 @@ import {
 } from '../shared/api';
 import { defaultAdapter } from './agents';
 import { ChangeReader } from './changes';
+import { HistoryReader } from './history';
 import { splitArgs } from './args';
 import {
   customLaunch,
@@ -149,6 +154,8 @@ const folders = new Map<string, string>();
  * one it was saved with. Never a folder the window names.
  */
 const changes = new ChangeReader((id) => folders.get(id) ?? saved?.get(id)?.folder);
+/** The *Changes* tab's push status and *Graph* (sprint 2.5, ADR 0013 amended), in the same folders. */
+const history = new HistoryReader((id) => folders.get(id) ?? saved?.get(id)?.folder);
 
 /** A native question with `yes` and Cancel, Cancel the default (sprint 2.3). */
 async function ask(question: { message: string; detail?: string; yes: string }): Promise<boolean> {
@@ -259,6 +266,16 @@ async function askUnsaved(name: string): Promise<UnsavedChoice> {
       ? await dialog.showMessageBox(options)
       : await dialog.showMessageBox(window, options);
   return response === 0 ? 'save' : response === 1 ? 'discard' : 'cancel';
+}
+
+function isCommitDiffRequest(value: unknown): value is CommitDiffRequest {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return (
+    typeof v['sessionId'] === 'string' &&
+    typeof v['hash'] === 'string' &&
+    typeof v['path'] === 'string'
+  );
 }
 
 function isFileDiffRequest(value: unknown): value is FileDiffRequest {
@@ -777,6 +794,7 @@ function registerIpc(): void {
     await shells.endSession(sessionId);
     folders.delete(sessionId);
     changes.forget(sessionId);
+    history.forget(sessionId);
     return true;
   });
   ipcMain.handle(CHANNELS.dismissReopen, async (event) => {
@@ -855,6 +873,36 @@ function registerIpc(): void {
       return { kind: 'none', reason: 'stale' };
     }
     return changes.diff(request);
+  });
+  ipcMain.handle(CHANNELS.pushStatus, async (event, sessionId: unknown): Promise<PushStatus> => {
+    if (!fromOurWindow(event) || typeof sessionId !== 'string') {
+      return { kind: 'none', reason: 'unknown' };
+    }
+    return history.pushStatus(sessionId);
+  });
+  ipcMain.handle(
+    CHANNELS.readHistory,
+    async (event, sessionId: unknown, limit: unknown): Promise<History> => {
+      if (!fromOurWindow(event) || typeof sessionId !== 'string' || typeof limit !== 'number') {
+        return { kind: 'none', reason: 'unknown' };
+      }
+      return history.read(sessionId, limit);
+    },
+  );
+  ipcMain.handle(
+    CHANNELS.commitFiles,
+    async (event, sessionId: unknown, hash: unknown): Promise<CommitFiles> => {
+      if (!fromOurWindow(event) || typeof sessionId !== 'string' || typeof hash !== 'string') {
+        return { kind: 'none', reason: 'stale' };
+      }
+      return history.files(sessionId, hash);
+    },
+  );
+  ipcMain.handle(CHANNELS.commitDiff, async (event, request: unknown): Promise<FileDiff> => {
+    if (!fromOurWindow(event) || !isCommitDiffRequest(request)) {
+      return { kind: 'none', reason: 'stale' };
+    }
+    return history.diff(request);
   });
   ipcMain.handle(
     CHANNELS.listFolder,

@@ -124,13 +124,18 @@ export async function resolveRepo(folder: string): Promise<Resolved | undefined>
 export interface Base {
   /** What the user sees: `origin/main`, `main`, `master`, or the main folder's branch (or `HEAD` when detached). */
   readonly label: string;
+  /** The ref it was read from: `refs/remotes/origin/main`, `refs/heads/main`, or `HEAD`. */
+  readonly ref: string;
   readonly commit: string;
   readonly short: string;
   /** Committer time, seconds since 1970. */
   readonly time: number;
 }
 
-async function commitOf(repoPath: string, ref: string): Promise<Omit<Base, 'label'> | undefined> {
+async function commitOf(
+  repoPath: string,
+  ref: string,
+): Promise<Omit<Base, 'label' | 'ref'> | undefined> {
   const out = await gitMaybe(repoPath, [
     'log',
     '-1',
@@ -161,7 +166,7 @@ export async function defaultBase(repoPath: string): Promise<Base | undefined> {
   candidates.push(['HEAD', (await currentBranch(repoPath)) ?? 'HEAD']);
   for (const [ref, label] of candidates) {
     const commit = await commitOf(repoPath, ref);
-    if (commit !== undefined) return { label, ...commit };
+    if (commit !== undefined) return { label, ref, ...commit };
   }
   return undefined;
 }
@@ -174,7 +179,7 @@ export async function folderBase(repoPath: string): Promise<Base | undefined> {
   const commit = await commitOf(repoPath, 'HEAD');
   return commit === undefined
     ? undefined
-    : { label: (await currentBranch(repoPath)) ?? 'HEAD', ...commit };
+    : { label: (await currentBranch(repoPath)) ?? 'HEAD', ref: 'HEAD', ...commit };
 }
 
 /** The base a new worktree gets under the chosen rule (ADR 0009, amended in sprint 2.4). */

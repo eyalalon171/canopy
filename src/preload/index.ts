@@ -100,6 +100,18 @@ const api: CanopyApi = {
     ipcRenderer.invoke(CHANNELS.listChanges, sessionId) as ReturnType<CanopyApi['listChanges']>,
   fileDiff: (request) =>
     ipcRenderer.invoke(CHANNELS.fileDiff, request) as ReturnType<CanopyApi['fileDiff']>,
+  pushStatus: (sessionId) =>
+    ipcRenderer.invoke(CHANNELS.pushStatus, sessionId) as ReturnType<CanopyApi['pushStatus']>,
+  readHistory: (sessionId, limit) =>
+    ipcRenderer.invoke(CHANNELS.readHistory, sessionId, limit) as ReturnType<
+      CanopyApi['readHistory']
+    >,
+  commitFiles: (sessionId, hash) =>
+    ipcRenderer.invoke(CHANNELS.commitFiles, sessionId, hash) as ReturnType<
+      CanopyApi['commitFiles']
+    >,
+  commitDiff: (request) =>
+    ipcRenderer.invoke(CHANNELS.commitDiff, request) as ReturnType<CanopyApi['commitDiff']>,
   listFolder: (sessionId, path) =>
     ipcRenderer.invoke(CHANNELS.listFolder, sessionId, path) as ReturnType<CanopyApi['listFolder']>,
   readFile: (sessionId, path) =>

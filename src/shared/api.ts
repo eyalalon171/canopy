@@ -309,6 +309,118 @@ export type FileDiff =
 /** The largest side, in bytes, shown as text (sprint 2.2, P4). */
 export const DIFF_SIZE_CAP = 1024 * 1024;
 
+/** Why there's no git history or push status to show (sprint 2.5). */
+export type NoHistoryReason = 'not-git' | 'gone' | 'unknown' | 'empty';
+
+/**
+ * The branch's upstream, from local refs only: counts are as of the last fetch, and Canopy never fetches (sprint 2.5,
+ * P2). `none` is a branch that isn't published; `gone` an upstream set up whose remote branch no longer exists.
+ */
+export type Upstream =
+  | {
+      readonly kind: 'none';
+      /** Commits on no remote's branch, the ones a first push would send; undefined when the repo has no remote. */
+      readonly unpushed?: number;
+    }
+  | { readonly kind: 'gone'; readonly name: string }
+  | {
+      readonly kind: 'tracking';
+      /** Short, as git shows it: `origin/main`. */
+      readonly name: string;
+      /** Commits to push. */
+      readonly ahead: number;
+      /** Commits to pull. */
+      readonly behind: number;
+    };
+
+/** Whether the session's branch is pushed (sprint 2.5, P2). */
+export type PushStatus =
+  | {
+      readonly kind: 'branch';
+      readonly branch: string;
+      readonly upstream: Upstream;
+      /** When the repo last fetched, from any of its worktrees (ms since 1970); undefined if it never has. */
+      readonly fetchedAt?: number;
+    }
+  | { readonly kind: 'detached'; readonly fetchedAt?: number }
+  | { readonly kind: 'none'; readonly reason: NoHistoryReason };
+
+/** A ref pointing at a commit, by its full name (`refs/heads/main`, `refs/remotes/origin/main`, `refs/tags/v1`). */
+export interface CommitRef {
+  readonly name: string;
+  readonly kind: 'branch' | 'remote' | 'tag';
+}
+
+/** One commit of the *Graph* (sprint 2.5, P4). */
+export interface Commit {
+  readonly hash: string;
+  readonly parents: readonly string[];
+  readonly author: string;
+  /** Author time, seconds since 1970. */
+  readonly time: number;
+  readonly subject: string;
+  /** The whole message, capped at `COMMIT_MESSAGE_CAP` characters, for the hover. */
+  readonly message: string;
+  readonly refs: readonly CommitRef[];
+}
+
+/**
+ * The *Graph*'s commits (sprint 2.5, P4): VS Code's *Auto* refs, `HEAD`, its upstream and the base branch, newest
+ * first in topological order.
+ */
+export type History =
+  | {
+      readonly kind: 'listed';
+      readonly commits: readonly Commit[];
+      /** Whether there are older commits than these. */
+      readonly more: boolean;
+      /** The commit checked out. */
+      readonly head: string;
+      /** The branch checked out, as a full ref; undefined when detached. */
+      readonly current?: string;
+      /** Its upstream, as a full ref, and the commit it points at, when it has one that exists. */
+      readonly upstream?: { readonly ref: string; readonly commit: string };
+      /** The base branch, as a full ref, when it isn't the branch itself. */
+      readonly base?: string;
+      /** Where `HEAD` and its upstream last met, for the *Incoming* and *Outgoing* rows. */
+      readonly mergeBase?: string;
+      readonly status: PushStatus;
+    }
+  | { readonly kind: 'none'; readonly reason: NoHistoryReason };
+
+/** The *Graph* loads this many commits at first, and this many more each time (sprint 2.5, P4). */
+export const HISTORY_PAGE = 50;
+/** The most commits the *Graph* lists. */
+export const HISTORY_CAP = 2000;
+/** The longest commit message sent to the window. */
+export const COMMIT_MESSAGE_CAP = 4000;
+
+/** A file a commit changed, against its first parent (sprint 2.5, P6). */
+export interface CommitFile {
+  readonly letter: Exclude<ChangeLetter, 'U' | '!'>;
+  readonly path: string;
+  /** A rename's or copy's old path. */
+  readonly oldPath?: string;
+  readonly submodule?: true;
+}
+
+/** A commit's changed files (sprint 2.5, P6); `stale` for a commit the window wasn't shown. */
+export type CommitFiles =
+  | {
+      readonly kind: 'listed';
+      readonly files: readonly CommitFile[];
+      /** How many changed files the cap left out. */
+      readonly more: number;
+    }
+  | { readonly kind: 'none'; readonly reason: 'stale' };
+
+/** Which file's diff in a commit: a row of that commit's last list (ADR 0013, amended in sprint 2.5). */
+export interface CommitDiffRequest {
+  readonly sessionId: string;
+  readonly hash: string;
+  readonly path: string;
+}
+
 /** One entry of a folder in the *Files* tab (sprint 2.3). */
 export interface FolderEntry {
   readonly name: string;
@@ -472,6 +584,14 @@ export interface CanopyApi {
   listChanges(sessionId: string): Promise<ChangeList>;
   /** A file's two sides, for a row of the session's last list (ADR 0013); `stale` for any other file. */
   fileDiff(request: FileDiffRequest): Promise<FileDiff>;
+  /** Whether the session's branch is pushed, against the last fetch (sprint 2.5, P2). Nothing is fetched. */
+  pushStatus(sessionId: string): Promise<PushStatus>;
+  /** The session's history for the *Graph*: its newest `limit` commits (sprint 2.5, P4). */
+  readHistory(sessionId: string, limit: number): Promise<History>;
+  /** A commit's changed files, for a commit of the session's last history (ADR 0013, amended in sprint 2.5). */
+  commitFiles(sessionId: string, hash: string): Promise<CommitFiles>;
+  /** A file's two sides in a commit, for a row of that commit's last list; `stale` for any other. */
+  commitDiff(request: CommitDiffRequest): Promise<FileDiff>;
   /** A folder of the session's own folder, `''` for its top (sprint 2.3, ADR 0014). */
   listFolder(sessionId: string, path: string): Promise<FolderListing>;
   /** A file's text in the session's folder, to edit. */
@@ -607,6 +727,10 @@ export const CHANNELS = {
   settings: 'settings:changed',
   listChanges: 'changes:list',
   fileDiff: 'changes:diff',
+  pushStatus: 'history:push-status',
+  readHistory: 'history:read',
+  commitFiles: 'history:files',
+  commitDiff: 'history:diff',
   listFolder: 'files:list',
   readFile: 'files:read',
   saveFile: 'files:save',
