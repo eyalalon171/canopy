@@ -103,7 +103,7 @@ The git panel's actions (stage, commit, push, pull, switch branch) are on hold (
 | T2-7 | Keys typed into a session before it has started are dropped: `TerminalPane` forwards input only once the session's id is known. Hold them and send them once it is, as early output already is | 🟢 sprint 2.4 | #12 | Done: held until the session's first output, then sent; checked with the real `claude` | |
 | T2-8 | Shift+Enter in Claude's tab submits the prompt instead of starting a new line: xterm.js sends a plain `CR`. Send `ESC CR`, which Claude Code reads as a new line (trial, sprint 2.4 Log) | 🟢 sprint 2.4 | maintainer | Done: Claude's tab only; shells keep a plain Enter | |
 | T2-9 | Check *Open in…* with Cursor, Zed and a custom command on a machine that has them: the editor is found, shown as found in Settings, and opens the session's folder | ⚪ | sprint 2.4 close | Finding them is unit-tested only; neither was installed for 2.4's checks | |
-| T2-10 | Run a `/compact` in a real session once 2.7 has merged: the light is blue until it ends, then back | ⚪ | sprint 2.7 close | Claude saw it with the real `claude` in the hidden built app; the maintainer's Canopy runs from the main checkout, so their check waits for the merge | |
+| T2-10 | Run a `/compact` in a real session once 2.7 has merged: the light is blue until it ends, then back | 🟢 | sprint 2.7 close | Done: the maintainer saw it in their own Canopy after the merge (2026-12-06) | |
 
 ### 3 — Worktree lifecycle
 
@@ -152,6 +152,9 @@ a sprint here.
 - open: Phase 4 🟡; 4.1 build 🟡, beside 4.2 docs. macOS `.dmg` for Apple silicon and Intel plus a Linux x64 AppImage; a `v*` tag builds a draft release; version 0.1.0 (maintainer)
 - reshape: `pnpm dev` keeps its data in its own `canopy-dev` folder and starts fresh, since a packaged `Canopy` and dev's `canopy` are one folder on a case-insensitive disk (maintainer); the packaged app honours `CANOPY_USER_DATA_DIR` and `CANOPY_HIDE_WINDOW`, so it can be tested safely
 - reshape: T1-5 → sprint 4.1
+
+### 2026-12-06 — T2-10
+- reshape: T2-10 🟢, a `/compact` in a real session showed *working* until it ended (maintainer)
 
 ### 2026-12-06 — sprint 2.7 close
 - reshape: 2.7 harness 🟢 (`pnpm e1 checks`, and a compacting session shows *working*); T1-7 and T2-1 🟢
