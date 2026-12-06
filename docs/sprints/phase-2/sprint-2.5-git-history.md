@@ -85,7 +85,7 @@ issues: []
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm ci:local` passes (`pnpm check` + `pnpm e2e`), and CI passes on the sprint PR
+- [x] `pnpm ci:local` passes (`pnpm check` + `pnpm e2e`), and CI passes on the sprint PR
 - [x] Push status: each P2 state, with real git and a local bare remote (`src/main/*.test.ts`)
 - [x] History: P4's histories with real git; paging returns no commit twice and skips none
 - [x] Lane layout: P5's shapes, as a pure function
@@ -199,7 +199,9 @@ file yet; each sprint edits only its own roadmap rows.
   its Plan: the `CLAUDE.md` rule that Claude never touches the maintainer's own Canopy (its app data, and the dev
   server's renderer URL).
 - **Tests:** `pnpm ci:local` passes: 351 unit tests (25 new: 18 for main's reads against real git and a local bare
-  remote, 7 for the lane layout) and 14 e2e tests (one new: history). CI on the PR: pending.
+  remote, 7 for the lane layout) and 14 e2e tests (one new: history). CI on [PR #15](https://github.com/eyalalon171/canopy/pull/15) passed on
+  macOS and Ubuntu ([run 47643130045](https://github.com/eyalalon171/canopy/actions/runs/47643130045)), started on
+  demand: marking the PR ready started no run.
 - **Manual verification:** confirmed by the maintainer: all four checks. Checked by Claude in the built app, window
   hidden: P8 (a switch and back keeps the scroll, the open commit and its diff; paging) and P9 (a detached HEAD, no
   commits, a folder gone while shown, a closed session after a restart).
