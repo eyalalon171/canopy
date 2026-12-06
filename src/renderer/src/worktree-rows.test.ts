@@ -2,9 +2,16 @@ import { describe, expect, it } from 'vitest';
 
 import type { Repo, RepoWorktree } from '../../shared/api';
 import type { SessionEntry } from './model';
-import { hiddenWorktrees, rowLabel, worktreeRows } from './worktree-rows';
+import { folderLabel, groupLight, hiddenWorktrees, rowLabel, worktreeRows } from './worktree-rows';
 
-const REPO: Repo = { path: '/r/app', name: 'app', worktrees: 'ask', found: 'show' };
+const REPO: Repo = {
+  path: '/r/app',
+  name: 'app',
+  worktrees: 'ask',
+  found: 'show',
+  collapsed: false,
+  collapsedGroups: [],
+};
 
 function worktree(name: string, mark: RepoWorktree['mark'], extra: Partial<RepoWorktree> = {}) {
   return { path: `/r/app-${name}`, name: `app-${name}`, branch: name, mark, ...extra };
@@ -97,5 +104,26 @@ describe('hiddenWorktrees', () => {
     expect(
       hiddenWorktrees({ ...REPO, found: 'hide' }, listed, sessions).map((w) => w.name),
     ).toEqual(['app-old', 'app-new']);
+  });
+});
+
+describe('groupLight and folderLabel (sprint 2.4, P13)', () => {
+  it('gives the most urgent light of a group, so collapsing never hides a session waiting on the user', () => {
+    const working = session('/r/app', { id: 'a', state: 'working' });
+    const idle = session('/r/app', { id: 'b', state: 'turn_ended' });
+    const finished = session('/r/app', { id: 'c', state: 'turn_ended', unseen: true });
+    const asking = session('/r/app', { id: 'd', state: 'needs_you' });
+    expect(groupLight([idle, working])).toBe('working');
+    expect(groupLight([idle, working, finished])).toBe('finished');
+    expect(groupLight([finished, asking, working])).toBe('needs_you');
+    expect(groupLight([])).toBeUndefined();
+  });
+
+  it("labels the repo's own folder by its sessions' branch, else detached or the folder's name", () => {
+    expect(folderLabel(REPO, [session('/r/app', { branch: 'main' })])).toBe('main');
+    expect(folderLabel(REPO, [session('/r/app', { branch: undefined, detached: true })])).toBe(
+      'detached',
+    );
+    expect(folderLabel(REPO, [session('/r/app-x', { branch: 'x' })])).toBe('app');
   });
 });

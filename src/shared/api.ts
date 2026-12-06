@@ -17,6 +17,10 @@ export interface Repo {
   readonly name: string;
   readonly worktrees: WorktreeChoice;
   readonly found: FoundWorktrees;
+  /** Collapsed in the sidebar (sprint 2.4, P13). */
+  readonly collapsed: boolean;
+  /** The folders whose sessions are collapsed under the repo: its own, or a worktree's. */
+  readonly collapsedGroups: readonly string[];
   /** The folder is gone (moved or deleted since it was added); no session can start in it. */
   readonly missing?: true;
 }
@@ -406,6 +410,11 @@ export interface CanopyApi {
   markWorktree(repoPath: string, path: string, mark: 'added' | 'dismissed'): Promise<boolean>;
   /** Sets what Canopy does with worktrees it finds in the repo. */
   setFoundWorktrees(repoPath: string, found: FoundWorktrees): Promise<boolean>;
+  /**
+   * Collapses or expands a repo in the sidebar, or with `group` one of its folders' sessions: the repo's own folder or
+   * one of its worktrees (sprint 2.4, P13). Remembered across restarts.
+   */
+  setCollapsed(repoPath: string, collapsed: boolean, group?: string): Promise<boolean>;
   startSession(request: StartSessionRequest): Promise<StartSessionResult>;
   /**
    * Reopens a saved session in its own folder, under its own id. Refused when it isn't saved, runs already (in Canopy
@@ -566,6 +575,7 @@ export const CHANNELS = {
   repoWorktrees: 'worktree:list',
   markWorktree: 'worktree:mark',
   setFoundWorktrees: 'repo:set-found-worktrees',
+  setCollapsed: 'repo:set-collapsed',
   startSession: 'session:start',
   reopenSession: 'session:reopen',
   write: 'session:write',

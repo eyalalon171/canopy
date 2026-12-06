@@ -50,7 +50,7 @@ import { TerminalPane } from './TerminalPane';
 import { useChangeList } from './useChangeList';
 import { useFolders } from './useFolders';
 import { useRepoWorktrees } from './useRepoWorktrees';
-import { hiddenWorktrees, rowLabel, worktreeRows } from './worktree-rows';
+import { folderLabel, groupLight, hiddenWorktrees, rowLabel, worktreeRows } from './worktree-rows';
 
 /** The reducer, with each light change stamped with the time (for the row's age). */
 function reduceNow(model: Model, action: Action): Model {
@@ -88,6 +88,36 @@ function exitText(entry: SessionEntry): string | undefined {
   return entry.exit.signal === undefined
     ? `exited with code ${String(entry.exit.exitCode)}`
     : `ended by signal ${String(entry.exit.signal)}`;
+}
+
+/** The ▾/▸ before a repo or a group in the sidebar (sprint 2.4, P13). */
+function Disclosure({
+  name,
+  collapsed,
+  onToggle,
+}: {
+  readonly name: string;
+  readonly collapsed: boolean;
+  readonly onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="disclosure"
+      aria-expanded={!collapsed}
+      aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${name}`}
+      title={collapsed ? 'Show its sessions' : 'Hide its sessions'}
+      onClick={onToggle}
+    >
+      {collapsed ? '▸' : '▾'}
+    </button>
+  );
+}
+
+/** A collapsed group's light: its most urgent session's, so none waiting on the user is hidden (P13). */
+function GroupLight({ sessions }: { readonly sessions: readonly SessionEntry[] }) {
+  const light = groupLight(sessions);
+  return light === undefined ? null : <Light light={light} />;
 }
 
 export function App() {
@@ -220,8 +250,40 @@ export function App() {
     }
   };
 
+  /** Collapses or expands a repo, or with `group` one of its folders' sessions (sprint 2.4, P13). */
+  const setCollapsed = async (repo: Repo, collapsed: boolean, group?: string) => {
+    if (!(await window.canopy.setCollapsed(repo.path, collapsed, group))) return;
+    const others = repo.collapsedGroups.filter((g) => g !== group);
+    dispatch({
+      type: 'repoChanged',
+      repo:
+        group === undefined
+          ? { ...repo, collapsed }
+          : { ...repo, collapsedGroups: collapsed ? [...others, group] : others },
+    });
+  };
+
+  /** A session starting or reopening in `folder` is never out of sight: its repo and group expand. */
+  const expandFor = (repoPath: string, folder: string) => {
+    const repo = model.repos.find((r) => r.path === repoPath);
+    if (repo === undefined) return;
+    if (repo.collapsed || repo.collapsedGroups.includes(folder)) {
+      const expanded = {
+        ...repo,
+        collapsed: false,
+        collapsedGroups: repo.collapsedGroups.filter((g) => g !== folder),
+      };
+      dispatch({ type: 'repoChanged', repo: expanded });
+      if (repo.collapsed) void window.canopy.setCollapsed(repo.path, false);
+      if (repo.collapsedGroups.includes(folder)) {
+        void window.canopy.setCollapsed(repo.path, false, folder);
+      }
+    }
+  };
+
   const startIn = (repo: Repo, folder: string) => {
     setDialog(undefined);
+    expandFor(repo.path, folder);
     dispatch({ type: 'sessionRequested', repoPath: repo.path, folder });
   };
 
@@ -305,12 +367,16 @@ export function App() {
 
   const reopen = (entry: SessionEntry) => {
     setMessage(undefined);
+    expandFor(entry.repoPath, entry.folder);
     dispatch({ type: 'reopenRequested', key: entry.key });
   };
 
   const reopenAll = () => {
     setMessage(undefined);
-    for (const entry of openAtClose(model)) dispatch({ type: 'reopenRequested', key: entry.key });
+    for (const entry of openAtClose(model)) {
+      expandFor(entry.repoPath, entry.folder);
+      dispatch({ type: 'reopenRequested', key: entry.key });
+    }
   };
 
   const dismissReopen = () => {
@@ -512,16 +578,27 @@ export function App() {
             {model.repos.map((repo) => {
               const busy = model.sessions.some((s) => s.repoPath === repo.path && isRunning(s));
               const rows = worktreeRows(repo, worktrees.listed[repo.path], model.sessions);
+              const inRepo = model.sessions.filter((s) => s.repoPath === repo.path);
+              const own = inRepo.filter((s) => s.folder === repo.path);
+              // The repo's own sessions get a row to collapse once worktrees sit beside them (P13).
+              const ownRow = rows.length > 0 && own.length > 0;
+              const ownLabel = folderLabel(repo, model.sessions);
               return (
                 <li key={repo.path} className="repo" data-repo={repo.path}>
                   <div
                     className="repo-row"
                     title={repo.missing === true ? `${repo.path} — folder not found` : repo.path}
                   >
+                    <Disclosure
+                      name={repo.name}
+                      collapsed={repo.collapsed}
+                      onToggle={() => void setCollapsed(repo, !repo.collapsed)}
+                    />
                     <span className={repo.missing === true ? 'repo-name missing' : 'repo-name'}>
                       {repo.name}
                       {repo.missing === true && ' (missing)'}
                     </span>
+                    {repo.collapsed && <GroupLight sessions={inRepo} />}
                     <button
                       type="button"
                       className="repo-remove"
@@ -547,22 +624,51 @@ export function App() {
                       New session
                     </button>
                   </div>
-                  <ul className="sessions">
-                    {model.sessions
-                      .filter((s) => s.repoPath === repo.path && s.folder === repo.path)
-                      .map(sessionRow)}
-                  </ul>
-                  {rows.length > 0 && (
+                  {!repo.collapsed && !ownRow && (
+                    <ul className="sessions">{own.map(sessionRow)}</ul>
+                  )}
+                  {!repo.collapsed && rows.length > 0 && (
                     <ul className="worktrees">
+                      {ownRow && (
+                        <li className="worktree own" data-worktree={repo.path}>
+                          <div
+                            className="worktree-row"
+                            title={`${repo.path} — the repo's own folder`}
+                          >
+                            <Disclosure
+                              name={ownLabel}
+                              collapsed={repo.collapsedGroups.includes(repo.path)}
+                              onToggle={() =>
+                                void setCollapsed(
+                                  repo,
+                                  !repo.collapsedGroups.includes(repo.path),
+                                  repo.path,
+                                )
+                              }
+                            />
+                            <span className="worktree-name">{ownLabel}</span>
+                            {repo.collapsedGroups.includes(repo.path) && (
+                              <GroupLight sessions={own} />
+                            )}
+                          </div>
+                          {!repo.collapsedGroups.includes(repo.path) && (
+                            <ul className="sessions">{own.map(sessionRow)}</ul>
+                          )}
+                        </li>
+                      )}
                       {rows.map((row) => {
                         const label = rowLabel(row);
                         const inRow = model.sessions.filter(
                           (s) => s.repoPath === repo.path && s.folder === row.path,
                         );
+                        // A row with no sessions has nothing to collapse.
+                        const rowCollapsed =
+                          inRow.length > 0 && repo.collapsedGroups.includes(row.path);
                         if (row.kind === 'new') {
                           return (
                             <li key={row.path} className="worktree found" data-worktree={row.path}>
                               <div className="worktree-row" title={`${row.path} — found in git`}>
+                                <span className="disclosure-space" />
                                 <span className="worktree-name">{label}</span>
                                 <button
                                   type="button"
@@ -590,12 +696,22 @@ export function App() {
                               className="worktree-row"
                               title={row.gone ? `${row.path} — folder gone` : row.path}
                             >
+                              {inRow.length > 0 ? (
+                                <Disclosure
+                                  name={label}
+                                  collapsed={rowCollapsed}
+                                  onToggle={() => void setCollapsed(repo, !rowCollapsed, row.path)}
+                                />
+                              ) : (
+                                <span className="disclosure-space" />
+                              )}
                               <span
                                 className={row.gone ? 'worktree-name missing' : 'worktree-name'}
                               >
                                 {label}
                                 {row.gone && ' (folder gone)'}
                               </span>
+                              {rowCollapsed && <GroupLight sessions={inRow} />}
                               <button
                                 type="button"
                                 className="worktree-hide"
@@ -627,7 +743,7 @@ export function App() {
                                 +
                               </button>
                             </div>
-                            <ul className="sessions">{inRow.map(sessionRow)}</ul>
+                            {!rowCollapsed && <ul className="sessions">{inRow.map(sessionRow)}</ul>}
                           </li>
                         );
                       })}

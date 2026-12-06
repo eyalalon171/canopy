@@ -5,7 +5,7 @@
  * no session is left without a place.
  */
 import type { Repo, RepoWorktree } from '../../shared/api';
-import { folderName, type SessionEntry } from './model';
+import { folderName, lightOf, type Light, type SessionEntry } from './model';
 
 export interface WorktreeRow {
   readonly path: string;
@@ -70,4 +70,30 @@ export function hiddenWorktrees(
       w.missing !== true &&
       (w.mark === 'dismissed' || (w.mark === 'new' && repo.found === 'hide')),
   );
+}
+
+/** Lights from most to least urgent: a collapsed group shows its sessions' first (sprint 2.4, P13). */
+const URGENCY: readonly Light[] = [
+  'needs_you',
+  'finished',
+  'working',
+  'background',
+  'starting',
+  'idle',
+  'exited',
+  'closed',
+];
+
+/** The light a collapsed group shows: its most urgent session's, so it never hides one waiting on the user. */
+export function groupLight(sessions: readonly SessionEntry[]): Light | undefined {
+  const lights = new Set(sessions.map(lightOf));
+  return URGENCY.find((light) => lights.has(light));
+}
+
+/** The label of the row for the repo's own folder: the branch its sessions report, else the folder's name. */
+export function folderLabel(repo: Repo, sessions: readonly SessionEntry[]): string {
+  const own = sessions.filter((s) => s.repoPath === repo.path && s.folder === repo.path);
+  const known = own.find((s) => s.branch !== undefined);
+  if (known?.branch !== undefined) return known.branch;
+  return own.some((s) => s.detached) ? 'detached' : folderName(repo.path);
 }

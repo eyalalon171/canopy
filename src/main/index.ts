@@ -75,6 +75,7 @@ import {
   markWorktree,
   repoWorktrees,
   sessionFolder,
+  setCollapsed,
   worktreeOptions,
 } from './repos';
 import { SessionStore } from './session-store';
@@ -713,6 +714,21 @@ function registerIpc(): void {
         return false;
       }
       return markWorktree(repos, repoPath, path, mark);
+    },
+  );
+  ipcMain.handle(
+    CHANNELS.setCollapsed,
+    async (event, path: unknown, collapsed: unknown, group: unknown) => {
+      if (
+        !fromOurWindow(event) ||
+        typeof path !== 'string' ||
+        typeof collapsed !== 'boolean' ||
+        (group !== undefined && typeof group !== 'string') ||
+        repos === undefined
+      ) {
+        return false;
+      }
+      return setCollapsed(repos, path, collapsed, group);
     },
   );
   ipcMain.handle(CHANNELS.setFoundWorktrees, async (event, path: unknown, found: unknown) => {

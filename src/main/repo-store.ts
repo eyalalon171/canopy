@@ -8,7 +8,9 @@
  *
  * Version 3 (sprint 2.4, P8) adds what Canopy does with worktrees it finds in the repo's git (`found`: show them
  * greyed, add them at once, or don't show them) and the worktrees the user `added` to the sidebar or `dismissed`. An
- * older file is read as `show` with none added or dismissed, and written as version 3 on the next save.
+ * older file is read as `show` with none added or dismissed, and written as version 3 on the next save. Whether the
+ * repo is `collapsed` in the sidebar, and which of its folders' sessions are (`collapsedGroups`, P13), may be absent
+ * in version 3: nothing collapsed.
  */
 import { stat } from 'node:fs/promises';
 
@@ -41,6 +43,8 @@ interface SavedRepo {
   readonly added: readonly string[];
   /** Worktree folders the user chose not to see. */
   readonly dismissed: readonly string[];
+  readonly collapsed: boolean;
+  readonly collapsedGroups: readonly string[];
 }
 
 interface RepoFile {
@@ -61,13 +65,24 @@ function isSavedRepo(value: unknown, version: number): boolean {
     typeof r['name'] === 'string' &&
     (version < 2 || isWorktreeChoice(r['worktrees'])) &&
     (version < 3 ||
-      (isFoundWorktrees(r['found']) && isPathList(r['added']) && isPathList(r['dismissed'])))
+      (isFoundWorktrees(r['found']) &&
+        isPathList(r['added']) &&
+        isPathList(r['dismissed']) &&
+        (r['collapsed'] === undefined || typeof r['collapsed'] === 'boolean') &&
+        (r['collapsedGroups'] === undefined || isPathList(r['collapsedGroups']))))
   );
 }
 
 /** A repo as the window sees it: its own settings, not the worktrees it remembers. */
 function shown(r: SavedRepo): Omit<Repo, 'missing'> {
-  return { path: r.path, name: r.name, worktrees: r.worktrees, found: r.found };
+  return {
+    path: r.path,
+    name: r.name,
+    worktrees: r.worktrees,
+    found: r.found,
+    collapsed: r.collapsed,
+    collapsedGroups: r.collapsedGroups,
+  };
 }
 
 function isRepoFile(value: unknown): value is RepoFile {
@@ -138,6 +153,8 @@ export class RepoStore {
       found: r.found ?? 'show',
       added: r.added ?? [],
       dismissed: r.dismissed ?? [],
+      collapsed: r.collapsed ?? false,
+      collapsedGroups: r.collapsedGroups ?? [],
     }));
     const { repos, changed } = await this.fold(saved);
     this.#repos = repos;
@@ -165,7 +182,14 @@ export class RepoStore {
       changed = true;
       const listed = [...saved, ...repos].some((r) => r.path === repo.path);
       if (!listed)
-        repos.push({ ...entry, path: repo.path, name: repo.name, added: [], dismissed: [] });
+        repos.push({
+          ...entry,
+          path: repo.path,
+          name: repo.name,
+          added: [],
+          dismissed: [],
+          collapsedGroups: [],
+        });
     }
     return { repos, changed };
   }
@@ -197,6 +221,8 @@ export class RepoStore {
       found: 'show',
       added: [],
       dismissed: [],
+      collapsed: false,
+      collapsedGroups: [],
     });
     await this.save();
     return true;
@@ -223,6 +249,15 @@ export class RepoStore {
   /** Sets what Canopy does with worktrees it finds in the repo (sprint 2.4, P8). */
   setFound(path: string, found: FoundWorktrees): Promise<boolean> {
     return this.change(path, (repo) => ({ ...repo, found }));
+  }
+
+  /** Collapses or expands a repo, or with `group` one of its folders' sessions (P13). */
+  setCollapsed(path: string, collapsed: boolean, group?: string): Promise<boolean> {
+    return this.change(path, (repo) => {
+      if (group === undefined) return { ...repo, collapsed };
+      const others = repo.collapsedGroups.filter((g) => g !== group);
+      return { ...repo, collapsedGroups: collapsed ? [...others, group] : others };
+    });
   }
 
   /** The worktree folders a repo's user added or dismissed; undefined when it isn't listed. */

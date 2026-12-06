@@ -39,6 +39,10 @@ const api: CanopyApi = {
     ipcRenderer.invoke(CHANNELS.markWorktree, repoPath, path, mark) as ReturnType<
       CanopyApi['markWorktree']
     >,
+  setCollapsed: (repoPath, collapsed, group) =>
+    ipcRenderer.invoke(CHANNELS.setCollapsed, repoPath, collapsed, group) as ReturnType<
+      CanopyApi['setCollapsed']
+    >,
   setFoundWorktrees: (repoPath, found) =>
     ipcRenderer.invoke(CHANNELS.setFoundWorktrees, repoPath, found) as ReturnType<
       CanopyApi['setFoundWorktrees']

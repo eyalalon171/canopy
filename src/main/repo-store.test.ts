@@ -14,8 +14,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { RepoStore } from './repo-store';
 
+/** How a repo with nothing set is shown to the window, from version 3. */
+const SHOWN = { found: 'show', collapsed: false, collapsedGroups: [] } as const;
+
 /** How a repo with nothing set is saved, from version 3. */
-const FRESH = { found: 'show', added: [], dismissed: [] } as const;
+const FRESH = { ...SHOWN, added: [], dismissed: [] } as const;
 
 describe('RepoStore', () => {
   let dir = '';
@@ -75,7 +78,7 @@ describe('RepoStore', () => {
     await store.add({ path: app, name: 'app' });
     rmSync(app, { recursive: true });
     expect((await new RepoStore(file).load()).repos).toEqual([
-      { path: app, name: 'app', worktrees: 'ask', found: 'show', missing: true },
+      { path: app, name: 'app', worktrees: 'ask', ...SHOWN, missing: true },
     ]);
   });
 
@@ -120,7 +123,7 @@ describe('RepoStore', () => {
     writeFileSync(file, v1);
     const store = new RepoStore(file);
     expect((await store.load()).repos).toEqual([
-      { path: app, name: 'app', worktrees: 'ask', found: 'show' },
+      { path: app, name: 'app', worktrees: 'ask', ...SHOWN },
     ]);
     // Loading alone changes nothing on disk.
     expect(readFileSync(file, 'utf8')).toBe(v1);
@@ -142,7 +145,7 @@ describe('RepoStore', () => {
     );
     const store = new RepoStore(file);
     expect((await store.load()).repos).toEqual([
-      { path: app, name: 'app', worktrees: 'always', found: 'show' },
+      { path: app, name: 'app', worktrees: 'always', ...SHOWN },
     ]);
     expect(store.marks(app)).toEqual({ added: [], dismissed: [] });
   });
@@ -166,6 +169,43 @@ describe('RepoStore', () => {
     expect((await again.get(app))?.found).toBe('add');
   });
 
+  it('keeps what is collapsed in the sidebar across a restart (sprint 2.4, P13)', async () => {
+    const store = new RepoStore(file);
+    await store.load();
+    await store.add({ path: app, name: 'app' });
+    expect(await store.setCollapsed(app, true)).toBe(true);
+    expect(await store.setCollapsed(app, true, app)).toBe(true);
+    expect(await store.setCollapsed(app, true, '/w/fix')).toBe(true);
+    expect(await store.setCollapsed(app, false, app)).toBe(true);
+    expect(await store.setCollapsed(join(dir, 'unknown'), true)).toBe(false);
+    const again = new RepoStore(file);
+    await again.load();
+    expect(await again.get(app)).toMatchObject({ collapsed: true, collapsedGroups: ['/w/fix'] });
+  });
+
+  it('reads a version-3 repo without its collapsed state as nothing collapsed', async () => {
+    mkdirSync(join(dir, 'data'));
+    writeFileSync(
+      file,
+      JSON.stringify({
+        version: 3,
+        repos: [
+          { path: app, name: 'app', worktrees: 'ask', found: 'hide', added: [], dismissed: [] },
+        ],
+      }),
+    );
+    expect((await new RepoStore(file).load()).repos).toEqual([
+      {
+        path: app,
+        name: 'app',
+        worktrees: 'ask',
+        found: 'hide',
+        collapsed: false,
+        collapsedGroups: [],
+      },
+    ]);
+  });
+
   it("keeps each repo's worktree choice across a restart", async () => {
     const store = new RepoStore(file);
     await store.load();
@@ -184,7 +224,7 @@ describe('RepoStore', () => {
       path: lib,
       name: 'lib',
       worktrees: 'never',
-      found: 'show',
+      ...SHOWN,
     });
   });
 
@@ -214,8 +254,8 @@ describe('RepoStore', () => {
     };
     const store = new RepoStore(file, (path) => Promise.resolve(worktreeOf[path]));
     expect((await store.load()).repos).toEqual([
-      { path: app, name: 'app', worktrees: 'always', found: 'show' },
-      { path: lib, name: 'lib', worktrees: 'ask', found: 'show' },
+      { path: app, name: 'app', worktrees: 'always', ...SHOWN },
+      { path: lib, name: 'lib', worktrees: 'ask', ...SHOWN },
     ]);
     // Saved at once, and the worktree folders are untouched.
     expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({
@@ -236,7 +276,7 @@ describe('RepoStore', () => {
       return Promise.resolve(undefined);
     });
     expect((await again.load()).repos).toEqual([
-      { path: app, name: 'app', worktrees: 'ask', found: 'show', missing: true },
+      { path: app, name: 'app', worktrees: 'ask', ...SHOWN, missing: true },
     ]);
     expect(seen).toEqual([]);
   });

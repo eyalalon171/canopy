@@ -44,6 +44,8 @@ export async function addFromFolder(
     ...resolved.repo,
     worktrees: choice,
     found: 'show' as const,
+    collapsed: false,
+    collapsedGroups: [],
   };
   const worktree = resolved.worktree === undefined ? undefined : basename(resolved.worktree);
   let note: string | undefined;
@@ -150,6 +152,30 @@ export async function markWorktree(
   const wasAdded = store.marks(repo.path)?.added.includes(path) === true;
   if (!isWorktree && !(wasAdded && mark === 'dismissed')) return false;
   return store.mark(repo.path, [path], mark);
+}
+
+/**
+ * Collapses or expands a repo or one of its folders' sessions (P13). A group is the repo's own folder, or a worktree
+ * git lists or the user added: only a folder the sidebar can show is remembered.
+ */
+export async function setCollapsed(
+  store: RepoStore,
+  repoPath: string,
+  collapsed: boolean,
+  group?: string,
+): Promise<boolean> {
+  const repo = await store.get(repoPath);
+  if (repo === undefined) return false;
+  if (group !== undefined && collapsed && group !== repo.path) {
+    const added = store.marks(repo.path)?.added.includes(group) === true;
+    const listed =
+      repo.missing !== true &&
+      (await listWorktrees(repo.path).catch(() => [])).some(
+        (w) => w.path === group && !w.main && !w.bare,
+      );
+    if (!added && !listed) return false;
+  }
+  return store.setCollapsed(repo.path, collapsed, group);
 }
 
 export async function checkWorktreeName(
