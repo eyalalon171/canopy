@@ -84,7 +84,7 @@ issues: []
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally and in CI on the sprint PR; `pnpm ci:local` before CI runs
+- [x] `pnpm check` passes locally and in CI on the sprint PR; `pnpm ci:local` before CI runs
 - [x] Unit: the cost ledger replays the trial's sequences (`/clear`, `/compact`, `/resume` up and down, two
   `--resume`s of one conversation, a lost last report) and adds only new spend
 - [x] Unit: time per light, split at local midnight, nothing for an exited session, nothing while Canopy was closed
@@ -150,7 +150,8 @@ the main checkout, so every launch here uses `CANOPY_USER_DATA_DIR` set to a tem
   `sprint-2.8-lights-usage`.
 - **Tests:** `pnpm ci:local` passes: 426 unit tests, 15 e2e (the switching test checks the Usage view's $0.31 across
   `/clear` and `/resume`; the lights test the bar and the pill). On Claude Code 2.1.337 a fresh `pnpm e1 checks`: 15/15
-  PASS, the two new checks included. CI on the PR: pending.
+  PASS, the two new checks included. CI on [PR #19](https://github.com/eyalalon171/canopy/pull/19): green at
+  `1775c28` ([run 47687029538](https://github.com/eyalalon171/canopy/actions/runs/47687029538): macOS and Ubuntu).
 - **Manual verification:** confirmed. Claude looked at the hidden built app's screenshots (every light, the legend,
   the Usage view); the maintainer ran the branch's build and found it right.
 - **ADRs written:** 0017 (usage over time, recorded on this machine), accepted. Noted: 0008 (`usage.json`). Amended:
