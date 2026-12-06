@@ -10,3 +10,5 @@ coverage/
 tools/e1-harness/runs/
 test-results/
 playwright-report/
+# The maintainer's local scratchpad, never committed
+/notes.md
