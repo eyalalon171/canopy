@@ -9,13 +9,17 @@ import type { ChangeGroup } from '../../shared/api';
 import { currentLook, useEditorFontSize } from './appearance';
 import { loadMonaco, type MonacoApi } from './load-monaco';
 
-/** Each side's model address: the file's path gives the language; the side and group keep them apart. */
-function uriOf(monaco: MonacoApi, side: string, group: ChangeGroup, path: string): Monaco.Uri {
+/**
+ * Each side's model address: the file's path gives the language; the side and group keep them apart. The group is a
+ * list's group, or `commit-<hash>` for a commit's file (sprint 2.5).
+ */
+function uriOf(monaco: MonacoApi, side: string, group: string, path: string): Monaco.Uri {
   return monaco.Uri.from({ scheme: 'canopy-diff', authority: side, path: `/${group}/${path}` });
 }
 
 export interface DiffViewProps {
-  readonly group: ChangeGroup;
+  /** A list's group, or `commit-<hash>` for a file in a commit (sprint 2.5). */
+  readonly group: ChangeGroup | `commit-${string}`;
   readonly path: string;
   readonly original: string;
   readonly modified: string;
