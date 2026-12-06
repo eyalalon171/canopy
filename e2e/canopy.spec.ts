@@ -34,6 +34,14 @@ const FAKE_AGENT = join(ROOT, 'e2e', 'fake-agent');
  * `dist/mac-arm64/Canopy.app/Contents/MacOS/Canopy` or `dist/linux-unpacked/canopy`. `pnpm e2e:packaged` sets it.
  */
 const PACKAGED = process.env['CANOPY_E2E_APP'] ?? '';
+/**
+ * Keys as each platform's users press them (sprint 4.1, where the tests first ran on Linux): ⌘ on macOS; Ctrl, or the
+ * plain key the app also takes, elsewhere. Monaco's end of document is ⌘↓ or Ctrl+End; the tree's delete, ⌘⌫ or Delete.
+ */
+const KEYS =
+  process.platform === 'darwin'
+    ? { endOfFile: 'Meta+ArrowDown', save: 'Meta+s', trash: 'Meta+Backspace' }
+    : { endOfFile: 'Control+End', save: 'Control+s', trash: 'Delete' };
 
 interface Run {
   readonly app: ElectronApplication;
@@ -1316,10 +1324,10 @@ test('files: a tree of the session’s folder, edits saved with ⌘S, and new, r
   const editor = page.locator('.code-view[data-loaded="true"]');
   await expect(editor.locator('.view-lines')).toContainText(/const\s+a\s+=\s+1;/);
   await editor.locator('.view-lines').click();
-  await page.keyboard.press('Meta+ArrowDown');
+  await page.keyboard.press(KEYS.endOfFile);
   await page.keyboard.type('const b = 2;');
   await expect(tabs.nth(2).getByLabel('unsaved')).toBeVisible();
-  await page.keyboard.press('Meta+s');
+  await page.keyboard.press(KEYS.save);
   await expect(tabs.nth(2).getByLabel('unsaved')).toHaveCount(0);
   expect(readFileSync(join(filesRepo, 'src', 'app.ts'), 'utf8')).toBe('const a = 1;\nconst b = 2;');
   await expect(tabs.nth(1)).toHaveText('Changes 1');
@@ -1357,12 +1365,12 @@ test('files: a tree of the session’s folder, edits saved with ⌘S, and new, r
   // Delete: asked in main, then to the Trash (stubbed here); a No leaves it.
   await answerNext(app, 1);
   await item('todo.md').focus();
-  await page.keyboard.press('Meta+Backspace');
+  await page.keyboard.press(KEYS.trash);
   await expect.poll(() => asked(app)).toContain('Move “todo.md” to the Trash?');
   expect(existsSync(join(filesRepo, 'todo.md'))).toBe(true);
   await answerNext(app, 0);
   await item('todo.md').focus();
-  await page.keyboard.press('Meta+Backspace');
+  await page.keyboard.press(KEYS.trash);
   await expect(item('todo.md')).toHaveCount(0);
   expect(
     await app.evaluate(() => (globalThis as unknown as { __trashed: string[] }).__trashed),

@@ -17,7 +17,7 @@ const executable =
         'MacOS',
         'Canopy',
       )
-    : join(dist, 'linux-unpacked', 'canopy');
+    : join(dist, process.arch === 'arm64' ? 'linux-arm64-unpacked' : 'linux-unpacked', 'canopy');
 
 if (!existsSync(executable)) {
   console.error(`canopy: no packaged app at ${executable}. Run \`pnpm dist\` first.`);

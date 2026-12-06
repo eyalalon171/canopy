@@ -67,8 +67,12 @@ jobs:
       - name: Allow Electron's sandbox (Linux)
         if: runner.os == 'Linux'
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # On Linux the window is shown, on xvfb's own screen: a window never shown there never paints, so a test waiting
+      # for animation frames would wait forever (sprint 4.1 Log). On macOS it stays hidden, as in CI.
       - name: Drive the build with the end-to-end tests
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}pnpm e2e:packaged
+        env:
+          CANOPY_E2E_SHOW: ${{ runner.os == 'Linux' && '1' || '' }}
       - name: Keep the end-to-end test's traces
         if: failure()
         uses: actions/upload-artifact@v7
