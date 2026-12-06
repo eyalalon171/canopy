@@ -6,6 +6,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type * as Monaco from 'monaco-editor/editor/editor.api';
 
+import { currentLook, useEditorFontSize } from './appearance';
 import { loadMonaco, type MonacoApi } from './load-monaco';
 
 const BOM = '\uFEFF';
@@ -24,6 +25,7 @@ export function CodeEditor({ path, text, load, onChange, onSave }: CodeEditorPro
   const container = useRef<HTMLDivElement>(null);
   const [monaco, setMonaco] = useState<MonacoApi>();
   const [editor, setEditor] = useState<Monaco.editor.IStandaloneCodeEditor>();
+  const fontSize = useEditorFontSize();
   const [failed, setFailed] = useState(false);
   // The latest callbacks, for Monaco's handlers, which are registered once.
   const save = useEffectEvent((value: string) => {
@@ -59,7 +61,7 @@ export function CodeEditor({ path, text, load, onChange, onSave }: CodeEditorPro
       minimap: { enabled: false },
       scrollBeyondLastLine: false,
       fontFamily: 'Menlo, Monaco, "SF Mono", monospace',
-      fontSize: 12,
+      fontSize: currentLook().editorFontSize,
       // Monaco's own suggestions come from words in the file; with no language services they are noise.
       quickSuggestions: false,
       wordBasedSuggestions: 'off',
@@ -103,6 +105,10 @@ export function CodeEditor({ path, text, load, onChange, onSave }: CodeEditorPro
     current?.dispose();
   }, [monaco, editor, path, load]);
 
+  // Settings' editor font size, applied to an open editor (sprint 2.4, P6).
+  useEffect(() => {
+    editor?.updateOptions({ fontSize });
+  }, [editor, fontSize]);
   return (
     <div className="code-view" data-loaded={editor !== undefined}>
       {failed && <p className="changes-message">Couldn’t load the editor.</p>}

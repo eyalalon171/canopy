@@ -1,0 +1,501 @@
+/**
+ * Settings (sprint 2.4, P1): a view over the session pane, so every session stays as it was underneath. Pages down
+ * the left: *General*, *Terminal*, *Claude*, then one per repo. Each change is saved as it's made: lists and choices
+ * at once, text and numbers on Enter or when the field loses focus. Main checks every value and may refuse it; the
+ * reason shows next to the field and nothing is saved.
+ */
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+
+import type {
+  FoundWorktrees,
+  Repo,
+  RepoWorktree,
+  SettingKey,
+  Settings,
+  SettingsInfo,
+  SettingValues,
+  WorktreeChoice,
+} from '../../shared/api';
+
+export type SettingsPage = 'general' | 'terminal' | 'claude' | `repo:${string}`;
+
+/** The editors before Settings hear which were found: all offered, none marked. */
+const EDITOR_NAMES: SettingsInfo['editors'] = [
+  { id: 'vscode', name: 'VS Code', found: true },
+  { id: 'cursor', name: 'Cursor', found: true },
+  { id: 'zed', name: 'Zed', found: true },
+  { id: 'custom', name: 'Custom command', found: true },
+];
+
+const WORKTREE_CHOICES: readonly { value: WorktreeChoice; label: string }[] = [
+  { value: 'ask', label: 'Ask each time' },
+  { value: 'always', label: 'A new worktree' },
+  { value: 'never', label: "The repo's own folder" },
+];
+
+const FOUND_CHOICES: readonly { value: FoundWorktrees; label: string }[] = [
+  { value: 'show', label: 'Shown greyed, to add or dismiss' },
+  { value: 'add', label: 'Added at once' },
+  { value: 'hide', label: 'Not shown' },
+];
+
+interface Props {
+  readonly settings: Settings;
+  readonly info: SettingsInfo | undefined;
+  readonly repos: readonly Repo[];
+  readonly page: SettingsPage;
+  readonly onPage: (page: SettingsPage) => void;
+  readonly onRepoWorktrees: (repo: Repo, choice: WorktreeChoice) => void;
+  /** What the repo does with worktrees found in its git (sprint 2.4, P8). */
+  readonly onRepoFound: (repo: Repo, found: FoundWorktrees) => void;
+  /** The repo's worktrees the sidebar doesn't show: dismissed, or new while it hides them. */
+  readonly hidden: (repo: Repo) => readonly RepoWorktree[];
+  readonly onAddWorktree: (repo: Repo, path: string) => void;
+  readonly onClose: () => void;
+}
+
+type Errors = Partial<Record<SettingKey, string>>;
+
+export function SettingsView({
+  settings,
+  info,
+  repos,
+  page,
+  onPage,
+  onRepoWorktrees,
+  onRepoFound,
+  hidden,
+  onAddWorktree,
+  onClose,
+}: Props) {
+  const [errors, setErrors] = useState<Errors>({});
+  const root = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    root.current?.focus();
+  }, []);
+
+  const save = async <K extends SettingKey>(key: K, value: SettingValues[K]): Promise<boolean> => {
+    const result = await window.canopy.setSetting(key, value);
+    setErrors((all) => ({ ...all, [key]: result.kind === 'refused' ? result.reason : undefined }));
+    return result.kind === 'saved';
+  };
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && !event.defaultPrevented) onClose();
+  };
+
+  const repo = page.startsWith('repo:') ? repos.find((r) => `repo:${r.path}` === page) : undefined;
+  const field = { settings, errors, save };
+
+  return (
+    <div
+      className="settings-overlay"
+      role="region"
+      aria-label="Settings"
+      tabIndex={-1}
+      ref={root}
+      onKeyDown={onKeyDown}
+    >
+      <nav className="settings-nav" aria-label="Settings pages">
+        <NavItem page="general" current={page} onPage={onPage}>
+          General
+        </NavItem>
+        <NavItem page="terminal" current={page} onPage={onPage}>
+          Terminal
+        </NavItem>
+        <NavItem page="claude" current={page} onPage={onPage}>
+          Claude
+        </NavItem>
+        {repos.length > 0 && <h3>Repositories</h3>}
+        {repos.map((r) => (
+          <NavItem key={r.path} page={`repo:${r.path}`} current={page} onPage={onPage}>
+            {r.name}
+          </NavItem>
+        ))}
+      </nav>
+      <div className="settings-body">
+        <button
+          type="button"
+          className="settings-close"
+          aria-label="Close Settings"
+          title="Close (Esc)"
+          onClick={onClose}
+        >
+          ×
+        </button>
+        {info?.warning !== undefined && <p className="message">{info.warning}</p>}
+        {page === 'general' && (
+          <>
+            <h2>General</h2>
+            <p className="settings-sub">Changes are saved as you make them.</p>
+            <h4>Worktrees</h4>
+            <SelectField
+              {...field}
+              k="worktrees.newRepoChoice"
+              label="Second session on a new repo"
+              options={WORKTREE_CHOICES}
+              help="Where a second session runs in a repo you add from now on. Each repo can change it on its own page."
+            />
+            <RadioField
+              {...field}
+              k="worktrees.base"
+              label="New worktrees start from"
+              options={[
+                {
+                  value: 'default-branch',
+                  label: "The repo's default branch",
+                  note: 'origin/HEAD, else main or master',
+                },
+                { value: 'folder-branch', label: "The branch checked out in the repo's folder" },
+              ]}
+            />
+            <h4>Open in…</h4>
+            <SelectField
+              {...field}
+              k="editor.choice"
+              label="Editor"
+              options={(info?.editors ?? EDITOR_NAMES).map((e) => ({
+                value: e.id,
+                label: e.found ? e.name : `${e.name} (not found)`,
+                disabled: !e.found && e.id !== settings.editor.choice,
+              }))}
+            />
+            {settings.editor.choice === 'custom' && (
+              <TextField
+                {...field}
+                k="editor.command"
+                label="Command"
+                placeholder="e.g. subl --new-window"
+                help="A program and its arguments, run without a shell. The session's folder is added last."
+              />
+            )}
+          </>
+        )}
+        {page === 'terminal' && (
+          <>
+            <h2>Terminal</h2>
+            <p className="settings-sub">
+              Claude&apos;s terminal and the shells. Open terminals change at once.
+            </p>
+            <TextField {...field} k="terminal.fontFamily" label="Font" />
+            <NumberField {...field} k="terminal.fontSize" label="Font size" />
+            <NumberField {...field} k="terminal.scrollback" label="Scrollback lines" wide />
+            <h4>Editor</h4>
+            <NumberField
+              {...field}
+              k="terminal.editorFontSize"
+              label="Font size"
+              help="In Changes and Files."
+            />
+          </>
+        )}
+        {page === 'claude' && (
+          <>
+            <h2>Claude</h2>
+            <p className="settings-sub">
+              These apply to sessions started or reopened from now on. Canopy never changes your
+              Claude Code settings.
+            </p>
+            <TextField
+              {...field}
+              k="agents.claude.path"
+              label="claude"
+              placeholder={
+                info === undefined ? '' : (info.claude.found ?? 'Not found on your PATH')
+              }
+              help={
+                settings.agents.claude.path === ''
+                  ? info === undefined
+                    ? 'Looking for claude on your PATH…'
+                    : info.claude.found === undefined
+                      ? "claude wasn't found on your login shell's PATH. Give its full path."
+                      : `Found on your login shell's PATH${info.claude.version === undefined ? '' : ` · ${info.claude.version}`}. Give a full path to use another.`
+                  : 'Clear it to use the one on your PATH.'
+              }
+            />
+            <TextField
+              {...field}
+              k="agents.claude.args"
+              label="Extra arguments"
+              placeholder="e.g. --model sonnet"
+              help="Added to every session. Flags that would stop Canopy following a session are refused."
+            />
+          </>
+        )}
+        {repo !== undefined && (
+          <>
+            <h2>{repo.name}</h2>
+            <p className="settings-sub">{repo.path}</p>
+            <h4>Worktrees</h4>
+            <div className="settings-field">
+              <label htmlFor="repo-worktrees">Second session</label>
+              <select
+                id="repo-worktrees"
+                value={repo.worktrees}
+                onChange={(event) => {
+                  onRepoWorktrees(repo, event.target.value as WorktreeChoice);
+                }}
+              >
+                {WORKTREE_CHOICES.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+              <span className="settings-help">Where a second session on this repo runs.</span>
+            </div>
+            <div className="settings-field">
+              <label htmlFor="repo-found">Worktrees made outside Canopy</label>
+              <select
+                id="repo-found"
+                value={repo.found}
+                onChange={(event) => {
+                  onRepoFound(repo, event.target.value as FoundWorktrees);
+                }}
+              >
+                {FOUND_CHOICES.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+              <span className="settings-help">
+                Found in the repo&apos;s git while Canopy has focus, and shown in the sidebar under
+                the repo.
+              </span>
+            </div>
+            {hidden(repo).length > 0 && (
+              <div className="settings-field">
+                <span className="settings-label">Not in the sidebar</span>
+                <ul className="settings-worktrees" aria-label="Worktrees not in the sidebar">
+                  {hidden(repo).map((w) => (
+                    <li key={w.path} title={w.path}>
+                      <span>{w.branch ?? w.name}</span>
+                      <button
+                        type="button"
+                        aria-label={`Add ${w.branch ?? w.name}`}
+                        onClick={() => {
+                          onAddWorktree(repo, w.path);
+                        }}
+                      >
+                        Add
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function NavItem({
+  page,
+  current,
+  onPage,
+  children,
+}: {
+  readonly page: SettingsPage;
+  readonly current: SettingsPage;
+  readonly onPage: (page: SettingsPage) => void;
+  readonly children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className={page === current ? 'settings-nav-item on' : 'settings-nav-item'}
+      aria-current={page === current ? 'page' : undefined}
+      onClick={() => {
+        onPage(page);
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+interface FieldProps<K extends SettingKey> {
+  readonly k: K;
+  readonly label: string;
+  readonly help?: string | undefined;
+  readonly settings: Settings;
+  readonly errors: Errors;
+  readonly save: <J extends SettingKey>(key: J, value: SettingValues[J]) => Promise<boolean>;
+}
+
+function valueOf<K extends SettingKey>(settings: Settings, key: K): SettingValues[K] {
+  let node: unknown = settings;
+  for (const part of key.split('.')) node = (node as Record<string, unknown>)[part];
+  return node as SettingValues[K];
+}
+
+function fieldId(key: SettingKey): string {
+  return `setting-${key.replaceAll('.', '-')}`;
+}
+
+function Notes({
+  help,
+  error,
+}: {
+  readonly help?: string | undefined;
+  readonly error?: string | undefined;
+}) {
+  return (
+    <>
+      {error !== undefined && (
+        <span className="settings-error" role="alert">
+          {error}
+        </span>
+      )}
+      {help !== undefined && <span className="settings-help">{help}</span>}
+    </>
+  );
+}
+
+function SelectField<K extends SettingKey>({
+  k,
+  label,
+  help,
+  settings,
+  errors,
+  save,
+  options,
+}: FieldProps<K> & {
+  readonly options: readonly { value: string; label: string; disabled?: boolean }[];
+}) {
+  return (
+    <div className="settings-field">
+      <label htmlFor={fieldId(k)}>{label}</label>
+      <select
+        id={fieldId(k)}
+        value={String(valueOf(settings, k))}
+        onChange={(event) => {
+          void save(k, event.target.value as SettingValues[K]);
+        }}
+      >
+        {options.map((o) => (
+          <option key={o.value} value={o.value} disabled={o.disabled}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+      <Notes help={help} error={errors[k]} />
+    </div>
+  );
+}
+
+function RadioField<K extends SettingKey>({
+  k,
+  label,
+  help,
+  settings,
+  errors,
+  save,
+  options,
+}: FieldProps<K> & {
+  readonly options: readonly { value: string; label: string; note?: string }[];
+}) {
+  return (
+    <div className="settings-field" role="radiogroup" aria-label={label}>
+      <span className="settings-label">{label}</span>
+      <span className="settings-radios">
+        {options.map((o) => (
+          <label key={o.value}>
+            <input
+              type="radio"
+              name={fieldId(k)}
+              checked={valueOf(settings, k) === o.value}
+              onChange={() => {
+                void save(k, o.value as SettingValues[K]);
+              }}
+            />
+            {o.label}
+            {o.note !== undefined && <span className="settings-note"> ({o.note})</span>}
+          </label>
+        ))}
+      </span>
+      <Notes help={help} error={errors[k]} />
+    </div>
+  );
+}
+
+/**
+ * A text or number field: typed into freely, saved on Enter or when it loses focus. Esc puts back the saved value
+ * (and doesn't close Settings while there's something to put back).
+ */
+function DraftField<K extends SettingKey>({
+  k,
+  label,
+  help,
+  settings,
+  errors,
+  save,
+  placeholder,
+  numeric,
+  wide,
+}: FieldProps<K> & {
+  readonly placeholder?: string;
+  readonly numeric?: boolean;
+  readonly wide?: boolean;
+}) {
+  const saved = String(valueOf(settings, k));
+  const [draft, setDraft] = useState(saved);
+  const [lastSaved, setLastSaved] = useState(saved);
+  // A change saved elsewhere (or tidied by main) replaces an untouched draft.
+  if (saved !== lastSaved) {
+    setLastSaved(saved);
+    setDraft(saved);
+  }
+  const commit = () => {
+    if (draft === saved) return;
+    const value = numeric === true ? Number(draft.trim()) : draft;
+    if (numeric === true && (draft.trim() === '' || !Number.isFinite(value))) {
+      void save(k, draft as SettingValues[K]);
+      return;
+    }
+    void save(k, value as SettingValues[K]);
+  };
+  return (
+    <div className="settings-field">
+      <label htmlFor={fieldId(k)}>{label}</label>
+      <input
+        id={fieldId(k)}
+        className={[
+          numeric === true ? (wide === true ? 'num wide' : 'num') : '',
+          errors[k] === undefined ? '' : 'bad',
+        ]
+          .join(' ')
+          .trim()}
+        inputMode={numeric === true ? 'numeric' : undefined}
+        spellCheck={false}
+        autoComplete="off"
+        value={draft}
+        placeholder={placeholder}
+        onChange={(event) => {
+          setDraft(event.target.value);
+        }}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') commit();
+          if (event.key === 'Escape' && draft !== saved) {
+            event.preventDefault();
+            setDraft(saved);
+          }
+        }}
+      />
+      <Notes help={help} error={errors[k]} />
+    </div>
+  );
+}
+
+function TextField<K extends SettingKey>(props: FieldProps<K> & { readonly placeholder?: string }) {
+  return <DraftField {...props} />;
+}
+
+function NumberField<K extends SettingKey>(props: FieldProps<K> & { readonly wide?: boolean }) {
+  return <DraftField {...props} numeric />;
+}

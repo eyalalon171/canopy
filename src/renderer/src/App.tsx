@@ -2,11 +2,15 @@ import { useEffect, useEffectEvent, useMemo, useReducer, useState } from 'react'
 
 import type {
   ChangedFile,
+  FoundWorktrees,
   MenuCommand,
   Repo,
+  Settings,
+  SettingsInfo,
   WorktreeChoice,
   WorktreeOptions,
 } from '../../shared/api';
+import { setLook } from './appearance';
 import { Light, LIGHT_NAMES } from './Light';
 import {
   canOpenShell,
@@ -39,11 +43,14 @@ import { ChangesPane } from './ChangesPane';
 import { changeTints, isDirty, nameOf } from './files-view';
 import { EMPTY_FILES, FilesPane, type FilesState } from './FilesPane';
 import { NewSessionDialog } from './NewSessionDialog';
+import { SettingsView, type SettingsPage } from './SettingsView';
 import { ShellPane } from './ShellPane';
 import { UsageBar } from './UsageBar';
 import { TerminalPane } from './TerminalPane';
 import { useChangeList } from './useChangeList';
 import { useFolders } from './useFolders';
+import { useRepoWorktrees } from './useRepoWorktrees';
+import { hiddenWorktrees, rowLabel, worktreeRows } from './worktree-rows';
 
 /** The reducer, with each light change stamped with the time (for the row's age). */
 function reduceNow(model: Model, action: Action): Model {
@@ -75,12 +82,6 @@ function SessionUsageLine({ parts, className }: { parts: UsageParts; className: 
 /** How often the rows' ages are redrawn. */
 const AGE_TICK_MS = 30_000;
 
-const WORKTREE_CHOICES: readonly { value: WorktreeChoice; label: string }[] = [
-  { value: 'ask', label: 'Ask' },
-  { value: 'always', label: 'New worktree' },
-  { value: 'never', label: 'Repo folder' },
-];
-
 function exitText(entry: SessionEntry): string | undefined {
   if (entry.exit === undefined) return undefined;
   if (entry.stopped === true) return 'stopped';
@@ -96,13 +97,21 @@ export function App() {
   const [notice, setNotice] = useState<string>();
   const [now, setNow] = useState(() => Date.now());
   const [dialog, setDialog] = useState<{ repo: Repo; options: WorktreeOptions }>();
-  const [hasVsCode, setHasVsCode] = useState(false);
+  /** The chosen *Open in…* editor's name; undefined when it isn't found (sprint 2.4, P5). */
+  const [editorName, setEditorName] = useState<string>();
+  const [settings, setSettings] = useState<Settings>();
+  const [settingsInfo, setSettingsInfo] = useState<SettingsInfo>();
+  /** Settings cover the session pane while open; sessions stay as they were underneath (sprint 2.4, P1). */
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsPage, setSettingsPage] = useState<SettingsPage>('general');
   /** Hide whitespace-only changes in diffs (maintainer, 2026-12-05): the default, until Canopy quits. */
   const [ignoreWhitespace, setIgnoreWhitespace] = useState(true);
   /** Each session's open diff in *Changes*, by its row's key. */
   const [changeRows, setChangeRows] = useState<Readonly<Record<string, ChangedFile>>>({});
   /** Each session's *Files* tab: open folders and the open file with its unsaved text (sprint 2.3). */
   const [filesStates, setFilesStates] = useState<Readonly<Record<string, FilesState>>>({});
+  /** Each repo's worktrees as main last listed them, with their marks (sprint 2.4, P8). */
+  const worktrees = useRepoWorktrees(model.repos, model.focused);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -138,7 +147,16 @@ export function App() {
     const offLimits = window.canopy.onLimits((limits) => {
       dispatch({ type: 'limits', limits });
     });
-    void window.canopy.hasVsCode().then(setHasVsCode);
+    const applySettings = (next: Settings) => {
+      setSettings(next);
+      setLook(next.terminal);
+      void window.canopy.editorName().then(setEditorName);
+    };
+    void window.canopy.getSettings().then(({ settings: saved, warning }) => {
+      applySettings(saved);
+      if (warning !== undefined) setMessage(warning);
+    });
+    const offSettings = window.canopy.onSettings(applySettings);
     const onFocus = () => {
       dispatch({ type: 'focus', focused: true });
     };
@@ -165,6 +183,7 @@ export function App() {
       offShellProgram();
       offUsage();
       offLimits();
+      offSettings();
       window.removeEventListener('focus', onFocus);
       window.removeEventListener('blur', onBlur);
     };
@@ -183,6 +202,21 @@ export function App() {
   const setWorktrees = async (repo: Repo, worktrees: WorktreeChoice) => {
     if (await window.canopy.setWorktrees(repo.path, worktrees)) {
       dispatch({ type: 'repoChanged', repo: { ...repo, worktrees } });
+    }
+  };
+
+  /** Adds one of a repo's worktrees to the sidebar, or dismisses it (sprint 2.4, P8). */
+  const markWorktree = async (repo: Repo, path: string, mark: 'added' | 'dismissed') => {
+    if (!(await window.canopy.markWorktree(repo.path, path, mark))) {
+      setMessage("That folder isn't one of the repo's worktrees any more.");
+    }
+    worktrees.refresh();
+  };
+
+  /** What the repo does with worktrees found in its git; the sidebar reads them again as the repo changes. */
+  const setFoundWorktrees = async (repo: Repo, found: FoundWorktrees) => {
+    if (await window.canopy.setFoundWorktrees(repo.path, found)) {
+      dispatch({ type: 'repoChanged', repo: { ...repo, found } });
     }
   };
 
@@ -295,8 +329,20 @@ export function App() {
       void window.canopy.closeShell(shell.id, `Shell ${String(shell.number)}`);
   };
 
-  /** A *Session* menu command (sprint 2.1, P7), for the selected session. */
+  const openSettings = (page?: SettingsPage) => {
+    if (page !== undefined) setSettingsPage(page);
+    setSettingsOpen(true);
+    // What was found on this machine may have changed since (an editor installed): ask again each time.
+    void window.canopy.settingsInfo().then(setSettingsInfo);
+  };
+
+  /** A menu command: *Settings…* (sprint 2.4), or a *Session* one (sprint 2.1, P7) for the selected session. */
   const onMenu = useEffectEvent((command: MenuCommand) => {
+    if (command.kind === 'settings') {
+      if (settingsOpen) setSettingsOpen(false);
+      else openSettings();
+      return;
+    }
     const entry = model.sessions.find((s) => s.key === model.selected);
     if (entry === undefined) return;
     switch (command.kind) {
@@ -320,9 +366,11 @@ export function App() {
 
   useEffect(() => window.canopy.onMenu(onMenu), []);
 
-  const openInVsCode = async (entry: SessionEntry) => {
+  const openInEditor = async (entry: SessionEntry) => {
     if (entry.id === undefined) return;
-    if (!(await window.canopy.openInVsCode(entry.id))) setMessage("Couldn't open VS Code.");
+    if (!(await window.canopy.openInEditor(entry.id))) {
+      setMessage(`Couldn't open ${editorName ?? 'the editor'}.`);
+    }
   };
 
   const selected = model.sessions.find((s) => s.key === model.selected);
@@ -360,6 +408,75 @@ export function App() {
   const reopenable = openAtClose(model);
   const goneOnes = goneAtClose(model);
 
+  /** A session's row in the sidebar, under its repo or its worktree. */
+  const sessionRow = (entry: SessionEntry) => {
+    const light = lightOf(entry);
+    return (
+      <li
+        key={entry.key}
+        className={entry.key === model.selected ? 'session selected' : 'session'}
+        data-session-key={entry.key}
+        data-light={light}
+      >
+        <button
+          type="button"
+          className="session-select"
+          title={`${sessionLabel(entry)} · ${LIGHT_NAMES[light]}`}
+          onClick={() => {
+            setSettingsOpen(false);
+            dispatch({ type: 'select', key: entry.key });
+          }}
+        >
+          <Light light={light} />
+          <span className="session-text">
+            <span className="session-label">{sessionLabel(entry)}</span>
+            <span className="session-detail">{sessionDetail(entry, now)}</span>
+            {usageParts(entry.usage) !== undefined && (
+              <SessionUsageLine parts={usageParts(entry.usage) ?? {}} className="session-usage" />
+            )}
+          </span>
+        </button>
+        {isRunning(entry) ? (
+          <button
+            type="button"
+            className="session-action"
+            title="End this session"
+            disabled={entry.id === undefined}
+            onClick={() => void stop(entry)}
+          >
+            Stop
+          </button>
+        ) : (
+          <>
+            {canReopen(entry) && (
+              <button
+                type="button"
+                className="session-action"
+                title="Reopen this session's conversation in its folder"
+                onClick={() => {
+                  reopen(entry);
+                }}
+              >
+                Reopen
+              </button>
+            )}
+            <button
+              type="button"
+              className="session-action session-remove"
+              aria-label="Remove"
+              title="Remove from the list (its conversation stays with Claude Code)"
+              onClick={() => {
+                void removeSession(entry);
+              }}
+            >
+              ×
+            </button>
+          </>
+        )}
+      </li>
+    );
+  };
+
   return (
     <div className="app">
       <aside className="sidebar">
@@ -394,6 +511,7 @@ export function App() {
           <ul className="repos">
             {model.repos.map((repo) => {
               const busy = model.sessions.some((s) => s.repoPath === repo.path && isRunning(s));
+              const rows = worktreeRows(repo, worktrees.listed[repo.path], model.sessions);
               return (
                 <li key={repo.path} className="repo" data-repo={repo.path}>
                   <div
@@ -429,104 +547,109 @@ export function App() {
                       New session
                     </button>
                   </div>
-                  <label
-                    className={repo.worktrees === 'ask' ? 'repo-setting' : 'repo-setting set'}
-                    title="Where a second session on this repo runs"
-                  >
-                    Second session:{' '}
-                    <select
-                      value={repo.worktrees}
-                      onChange={(event) =>
-                        void setWorktrees(repo, event.target.value as WorktreeChoice)
-                      }
-                    >
-                      {WORKTREE_CHOICES.map((c) => (
-                        <option key={c.value} value={c.value}>
-                          {c.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
                   <ul className="sessions">
                     {model.sessions
-                      .filter((s) => s.repoPath === repo.path)
-                      .map((entry) => {
-                        const light = lightOf(entry);
-                        return (
-                          <li
-                            key={entry.key}
-                            className={
-                              entry.key === model.selected ? 'session selected' : 'session'
-                            }
-                            data-session-key={entry.key}
-                            data-light={light}
-                          >
-                            <button
-                              type="button"
-                              className="session-select"
-                              title={`${sessionLabel(entry)} · ${LIGHT_NAMES[light]}`}
-                              onClick={() => {
-                                dispatch({ type: 'select', key: entry.key });
-                              }}
-                            >
-                              <Light light={light} />
-                              <span className="session-text">
-                                <span className="session-label">{sessionLabel(entry)}</span>
-                                <span className="session-detail">{sessionDetail(entry, now)}</span>
-                                {usageParts(entry.usage) !== undefined && (
-                                  <SessionUsageLine
-                                    parts={usageParts(entry.usage) ?? {}}
-                                    className="session-usage"
-                                  />
-                                )}
-                              </span>
-                            </button>
-                            {isRunning(entry) ? (
-                              <button
-                                type="button"
-                                className="session-action"
-                                title="End this session"
-                                disabled={entry.id === undefined}
-                                onClick={() => void stop(entry)}
-                              >
-                                Stop
-                              </button>
-                            ) : (
-                              <>
-                                {canReopen(entry) && (
-                                  <button
-                                    type="button"
-                                    className="session-action"
-                                    title="Reopen this session's conversation in its folder"
-                                    onClick={() => {
-                                      reopen(entry);
-                                    }}
-                                  >
-                                    Reopen
-                                  </button>
-                                )}
+                      .filter((s) => s.repoPath === repo.path && s.folder === repo.path)
+                      .map(sessionRow)}
+                  </ul>
+                  {rows.length > 0 && (
+                    <ul className="worktrees">
+                      {rows.map((row) => {
+                        const label = rowLabel(row);
+                        const inRow = model.sessions.filter(
+                          (s) => s.repoPath === repo.path && s.folder === row.path,
+                        );
+                        if (row.kind === 'new') {
+                          return (
+                            <li key={row.path} className="worktree found" data-worktree={row.path}>
+                              <div className="worktree-row" title={`${row.path} — found in git`}>
+                                <span className="worktree-name">{label}</span>
                                 <button
                                   type="button"
-                                  className="session-action session-remove"
-                                  aria-label="Remove"
-                                  title="Remove from the list (its conversation stays with Claude Code)"
-                                  onClick={() => {
-                                    void removeSession(entry);
-                                  }}
+                                  aria-label={`Add ${label}`}
+                                  title="Add this worktree to the sidebar, to start sessions in it"
+                                  onClick={() => void markWorktree(repo, row.path, 'added')}
                                 >
-                                  ×
+                                  Add
                                 </button>
-                              </>
-                            )}
+                                <button
+                                  type="button"
+                                  aria-label={`Dismiss ${label}`}
+                                  title="Don't show this worktree (it isn't touched; Settings can add it back)"
+                                  onClick={() => void markWorktree(repo, row.path, 'dismissed')}
+                                >
+                                  Dismiss
+                                </button>
+                              </div>
+                            </li>
+                          );
+                        }
+                        return (
+                          <li key={row.path} className="worktree" data-worktree={row.path}>
+                            <div
+                              className="worktree-row"
+                              title={row.gone ? `${row.path} — folder gone` : row.path}
+                            >
+                              <span
+                                className={row.gone ? 'worktree-name missing' : 'worktree-name'}
+                              >
+                                {label}
+                                {row.gone && ' (folder gone)'}
+                              </span>
+                              <button
+                                type="button"
+                                className="worktree-hide"
+                                aria-label={`Hide ${label}`}
+                                title={
+                                  inRow.length > 0
+                                    ? 'Remove its sessions first'
+                                    : "Hide this worktree from the sidebar (it isn't touched)"
+                                }
+                                disabled={inRow.length > 0}
+                                onClick={() => void markWorktree(repo, row.path, 'dismissed')}
+                              >
+                                ×
+                              </button>
+                              <button
+                                type="button"
+                                className="worktree-new-session"
+                                aria-label={`Start a session in ${label}`}
+                                title={
+                                  row.gone ? 'The folder is gone' : `New session in ${row.path}`
+                                }
+                                disabled={row.gone}
+                                onClick={() => {
+                                  setMessage(undefined);
+                                  setNotice(undefined);
+                                  startIn(repo, row.path);
+                                }}
+                              >
+                                +
+                              </button>
+                            </div>
+                            <ul className="sessions">{inRow.map(sessionRow)}</ul>
                           </li>
                         );
                       })}
-                  </ul>
+                    </ul>
+                  )}
                 </li>
               );
             })}
           </ul>
         </div>
+        <button
+          type="button"
+          className={settingsOpen ? 'settings-button on' : 'settings-button'}
+          aria-pressed={settingsOpen}
+          title="Settings (⌘,)"
+          onClick={() => {
+            if (settingsOpen) setSettingsOpen(false);
+            else openSettings();
+          }}
+        >
+          <span aria-hidden="true">⚙</span> Settings
+        </button>
         {limits.length > 0 && (
           <footer
             className="plan-usage"
@@ -584,16 +707,16 @@ export function App() {
               type="button"
               className="open-vscode"
               title={
-                !hasVsCode
-                  ? "VS Code isn't installed"
+                editorName === undefined
+                  ? 'No editor found: choose one in Settings'
                   : canOpenShell(selected)
-                    ? `Open ${selected.folder} in VS Code`
+                    ? `Open ${selected.folder} in ${editorName}`
                     : 'Reopen this session to open its folder'
               }
-              disabled={!hasVsCode || !canOpenShell(selected)}
-              onClick={() => void openInVsCode(selected)}
+              disabled={editorName === undefined || !canOpenShell(selected)}
+              onClick={() => void openInEditor(selected)}
             >
-              Open in VS Code
+              {editorName === undefined ? 'Open in…' : `Open in ${editorName}`}
             </button>
           </header>
         )}
@@ -754,9 +877,11 @@ export function App() {
                 repoPath={entry.repoPath}
                 folder={entry.folder}
                 resumeId={entry.resumeId}
-                active={entry.key === model.selected && entry.tab === CLAUDE_TAB}
+                active={!settingsOpen && entry.key === model.selected && entry.tab === CLAUDE_TAB}
                 onStarted={(id, branch) => {
                   dispatch({ type: 'sessionStarted', key: entry.key, id, branch });
+                  // Main adds a worktree a session starts in to the sidebar.
+                  if (entry.folder !== entry.repoPath) worktrees.refresh();
                 }}
                 onFailed={(reason) => {
                   setMessage(reason);
@@ -775,7 +900,9 @@ export function App() {
                     key={shell.key}
                     shellKey={shell.key}
                     sessionId={entry.id ?? ''}
-                    active={entry.key === model.selected && entry.tab === shell.key}
+                    active={
+                      !settingsOpen && entry.key === model.selected && entry.tab === shell.key
+                    }
                     onOpened={(id) => {
                       dispatch({ type: 'shellOpened', shellKey: shell.key, id });
                     }}
@@ -787,6 +914,22 @@ export function App() {
                 )),
           )}
         </div>
+        {settingsOpen && settings !== undefined && (
+          <SettingsView
+            settings={settings}
+            info={settingsInfo}
+            repos={model.repos}
+            page={settingsPage}
+            onPage={setSettingsPage}
+            onRepoWorktrees={(repo, choice) => void setWorktrees(repo, choice)}
+            onRepoFound={(repo, found) => void setFoundWorktrees(repo, found)}
+            hidden={(repo) => hiddenWorktrees(repo, worktrees.listed[repo.path], model.sessions)}
+            onAddWorktree={(repo, path) => void markWorktree(repo, path, 'added')}
+            onClose={() => {
+              setSettingsOpen(false);
+            }}
+          />
+        )}
       </main>
       {dialog !== undefined && (
         <NewSessionDialog

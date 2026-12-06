@@ -29,8 +29,8 @@ import {
 } from './model';
 import type { ListedSession } from '../../shared/api';
 
-const REPO = { path: '/r/app', name: 'app', worktrees: 'ask' } as const;
-const OTHER = { path: '/r/lib', name: 'lib', worktrees: 'ask' } as const;
+const REPO = { path: '/r/app', name: 'app', worktrees: 'ask', found: 'show' } as const;
+const OTHER = { path: '/r/lib', name: 'lib', worktrees: 'ask', found: 'show' } as const;
 
 function apply(model: Model, ...actions: Action[]): Model {
   return actions.reduce(reduce, model);
