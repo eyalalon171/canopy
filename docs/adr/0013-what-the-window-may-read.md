@@ -35,7 +35,7 @@ The window names **a session, never a folder or an absolute path**, and main dec
   *Files* tab, whose reads aren't limited to listed rows, and for writing.)
 
 - *Amended 2026-12-06 (sprint [2.5](../sprints/phase-2/sprint-2.5-git-history.md)): the branch's push status and its
-  history.* Proposed; the maintainer accepts it before the sprint closes.
+  history.* Accepted 2026-12-06 (maintainer).
   - **Main chooses the refs:** `HEAD`, its upstream, and the repo's default branch as ADR 0009 finds it. The window
     sends only a session, and for the *Graph* how many commits it wants, capped at 2,000. Refs reach git after
     `--end-of-options`, and only refs git itself named.
