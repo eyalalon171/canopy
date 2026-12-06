@@ -30,6 +30,11 @@ change once released. The files hold folder paths, which are personal, and must 
   recreated each start and are not data.
 - **Migrations:** a version that changes a file's shape reads the old version and writes the new one; the old reader
   stays until a major release says otherwise.
+- *Noted 2026-12-06 (sprint 2.4):* a new file follows these rules, `settings.json`, with the user's preferences
+  ([ADR 0015](0015-settings.md)). And `repos.json` is at version 3: each repo
+  also keeps what Canopy does with worktrees it finds, the worktree folders the user added or dismissed
+  ([ADR 0009](0009-creating-worktrees.md), amended), and what is collapsed in the sidebar. Both still hold only paths
+  and choices.
 
 ## Alternatives considered
 

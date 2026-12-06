@@ -6,10 +6,21 @@
 /** Whether a second session on a repo gets a worktree: ask each time, always, or never (brief decision 4). */
 export type WorktreeChoice = 'ask' | 'always' | 'never';
 
+/**
+ * What Canopy does with a worktree it finds in a repo's git that the user hasn't added or dismissed (sprint 2.4, P8):
+ * show it greyed in the sidebar, add it at once, or not show it.
+ */
+export type FoundWorktrees = 'show' | 'add' | 'hide';
+
 export interface Repo {
   readonly path: string;
   readonly name: string;
   readonly worktrees: WorktreeChoice;
+  readonly found: FoundWorktrees;
+  /** Collapsed in the sidebar (sprint 2.4, P13). */
+  readonly collapsed: boolean;
+  /** The folders whose sessions are collapsed under the repo: its own, or a worktree's. */
+  readonly collapsedGroups: readonly string[];
   /** The folder is gone (moved or deleted since it was added); no session can start in it. */
   readonly missing?: true;
 }
@@ -64,6 +75,14 @@ export interface WorktreeInfo {
   readonly branch: string | undefined;
   /** The folder is gone; no session can start in it. */
   readonly missing?: true;
+}
+
+/**
+ * A linked worktree of a repo, with what the user made of it (sprint 2.4, P8): `added` to the sidebar, `dismissed`,
+ * or `new` — found in git and not yet either. An added worktree git no longer lists is still given, `missing`.
+ */
+export interface RepoWorktree extends WorktreeInfo {
+  readonly mark: 'added' | 'dismissed' | 'new';
 }
 
 /** Where a new worktree's branch starts (ADR 0009): shown in the dialog, and passed back to create it. */
@@ -221,8 +240,9 @@ export interface ShellProgramNotice {
   readonly program: string | undefined;
 }
 
-/** A *Session* menu command (sprint 2.1, P7), for the selected session's tabs. */
+/** A menu command: the *Session* menu's (sprint 2.1, P7), for the selected session's tabs, and *Settings…* (2.4). */
 export type MenuCommand =
+  | { readonly kind: 'settings' }
   | { readonly kind: 'newShell' }
   | { readonly kind: 'closeTab' }
   | { readonly kind: 'tabAt'; readonly index: number }
@@ -381,6 +401,20 @@ export interface CanopyApi {
   checkWorktreeName(repoPath: string, name: string): Promise<string | undefined>;
   /** Creates a worktree beside the repo on a new branch. Never overwrites a folder or a branch. */
   createWorktree(request: CreateWorktreeRequest): Promise<CreateWorktreeResult>;
+  /**
+   * A repo's linked worktrees, read from its git, each with its mark (sprint 2.4, P8); undefined when the repo isn't
+   * listed or its folder is gone. A repo set to add found worktrees at once has its new ones added first.
+   */
+  repoWorktrees(repoPath: string): Promise<readonly RepoWorktree[] | undefined>;
+  /** Adds one of the repo's worktrees to the sidebar, or dismisses it. False when it isn't one of them. */
+  markWorktree(repoPath: string, path: string, mark: 'added' | 'dismissed'): Promise<boolean>;
+  /** Sets what Canopy does with worktrees it finds in the repo. */
+  setFoundWorktrees(repoPath: string, found: FoundWorktrees): Promise<boolean>;
+  /**
+   * Collapses or expands a repo in the sidebar, or with `group` one of its folders' sessions: the repo's own folder or
+   * one of its worktrees (sprint 2.4, P13). Remembered across restarts.
+   */
+  setCollapsed(repoPath: string, collapsed: boolean, group?: string): Promise<boolean>;
   startSession(request: StartSessionRequest): Promise<StartSessionResult>;
   /**
    * Reopens a saved session in its own folder, under its own id. Refused when it isn't saved, runs already (in Canopy
@@ -422,10 +456,18 @@ export interface CanopyApi {
   onUsage(listener: (notice: SessionUsageNotice) => void): Unsubscribe;
   /** The plan's limits, as one session last saw them: the window keeps the freshest (sprint 2.1, P11). */
   onLimits(listener: (limits: PlanLimits) => void): Unsubscribe;
-  /** Whether VS Code was found, for *Open in VS Code* (sprint 2.1, P6). */
-  hasVsCode(): Promise<boolean>;
-  /** Opens a session's folder in VS Code. Resolves false when VS Code isn't found or the session isn't known. */
-  openInVsCode(sessionId: string): Promise<boolean>;
+  /** The chosen *Open in…* editor's name, or undefined when it wasn't found (sprint 2.1, P6; 2.4, P5). */
+  editorName(): Promise<string | undefined>;
+  /** Opens a session's folder in the chosen editor. Resolves false when it isn't found or the session isn't known. */
+  openInEditor(sessionId: string): Promise<boolean>;
+  /** Canopy's settings (sprint 2.4, ADR 0015), and why some saved ones couldn't be used, if any. */
+  getSettings(): Promise<{ readonly settings: Settings; readonly warning?: string }>;
+  /** Checks and saves one setting; main refuses a value it can't use, with the reason. */
+  setSetting<K extends SettingKey>(key: K, value: SettingValues[K]): Promise<SetSettingResult>;
+  /** What Settings shows about this machine: the editors and the `claude` found. */
+  settingsInfo(): Promise<SettingsInfo>;
+  /** The settings changed. */
+  onSettings(listener: (settings: Settings) => void): Unsubscribe;
   /** The session's uncommitted changes, read from git in its own folder (sprint 2.2, ADR 0013). */
   listChanges(sessionId: string): Promise<ChangeList>;
   /** A file's two sides, for a row of the session's last list (ADR 0013); `stale` for any other file. */
@@ -448,6 +490,79 @@ export interface CanopyApi {
   ): Promise<string | undefined>;
 }
 
+/** Where a new worktree's branch starts (sprint 2.4, ADR 0009): the repo's default branch, or its folder's branch. */
+export type WorktreeBaseRule = 'default-branch' | 'folder-branch';
+
+/** The editors *Open in…* knows (sprint 2.4), and a command of the user's own. */
+export type EditorChoice = 'vscode' | 'cursor' | 'zed' | 'custom';
+
+/**
+ * Canopy's settings (sprint 2.4, ADR 0015), kept in `settings.json`. Missing ones take today's behaviour. Nothing here
+ * is a Claude Code setting: `agents.claude` holds what Canopy passes when it starts `claude`.
+ */
+export interface Settings {
+  readonly worktrees: {
+    /** What a newly added repo's *Second session* choice starts as. */
+    readonly newRepoChoice: WorktreeChoice;
+    readonly base: WorktreeBaseRule;
+  };
+  readonly editor: {
+    readonly choice: EditorChoice;
+    /** For `custom`: a program and its arguments; the session's folder is added last. */
+    readonly command: string;
+  };
+  readonly terminal: {
+    readonly fontFamily: string;
+    readonly fontSize: number;
+    readonly scrollback: number;
+    /** Monaco's, for *Changes* and *Files*. */
+    readonly editorFontSize: number;
+  };
+  readonly agents: {
+    readonly claude: {
+      /** The `claude` to run; empty for the one on the login shell's PATH. */
+      readonly path: string;
+      /** Extra arguments for every session started or reopened, as typed. */
+      readonly args: string;
+    };
+  };
+}
+
+/** One setting, by its place in `Settings`, and the value it takes. */
+export interface SettingValues {
+  'worktrees.newRepoChoice': WorktreeChoice;
+  'worktrees.base': WorktreeBaseRule;
+  'editor.choice': EditorChoice;
+  'editor.command': string;
+  'terminal.fontFamily': string;
+  'terminal.fontSize': number;
+  'terminal.scrollback': number;
+  'terminal.editorFontSize': number;
+  'agents.claude.path': string;
+  'agents.claude.args': string;
+}
+
+export type SettingKey = keyof SettingValues;
+
+export type SetSettingResult =
+  | { readonly kind: 'saved'; readonly settings: Settings }
+  /** The value wasn't saved; `reason` is shown next to the field. */
+  | { readonly kind: 'refused'; readonly reason: string };
+
+/** What Settings shows beside the fields: what Canopy found on this machine. */
+export interface SettingsInfo {
+  /** Each editor's name, and whether it was found. `custom` is always "found". */
+  readonly editors: readonly {
+    readonly id: EditorChoice;
+    readonly name: string;
+    readonly found: boolean;
+  }[];
+  /** The `claude` found on the login shell's PATH, if any, and its version. */
+  readonly claude: { readonly found?: string; readonly version?: string };
+  /** Why the saved settings couldn't all be used, for the user (a file set aside, or from a newer Canopy). */
+  readonly warning?: string;
+}
+
 /** IPC channel names, shared by main and preload so they can't drift apart. */
 export const CHANNELS = {
   listRepos: 'repo:list',
@@ -457,6 +572,10 @@ export const CHANNELS = {
   worktreeOptions: 'worktree:options',
   checkWorktreeName: 'worktree:check-name',
   createWorktree: 'worktree:create',
+  repoWorktrees: 'worktree:list',
+  markWorktree: 'worktree:mark',
+  setFoundWorktrees: 'repo:set-found-worktrees',
+  setCollapsed: 'repo:set-collapsed',
   startSession: 'session:start',
   reopenSession: 'session:reopen',
   write: 'session:write',
@@ -480,8 +599,12 @@ export const CHANNELS = {
   menu: 'app:menu',
   usage: 'session:usage',
   limits: 'app:limits',
-  hasVsCode: 'editor:has-vscode',
-  openInVsCode: 'editor:open-vscode',
+  editorName: 'editor:name',
+  openInEditor: 'editor:open',
+  getSettings: 'settings:get',
+  setSetting: 'settings:set',
+  settingsInfo: 'settings:info',
+  settings: 'settings:changed',
   listChanges: 'changes:list',
   fileDiff: 'changes:diff',
   listFolder: 'files:list',

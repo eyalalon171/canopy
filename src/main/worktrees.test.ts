@@ -8,9 +8,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { currentBranch } from './git';
 import { commit, sh, useTempRepo } from './test-git';
 import {
+  baseFor,
   checkName,
   createWorktree,
   defaultBase,
+  folderBase,
   listWorktrees,
   parseWorktreeList,
   resolveRepo,
@@ -69,6 +71,28 @@ describe('defaultBase', () => {
     mkdirSync(empty);
     sh(empty, 'init', '-q', '-b', 'main');
     expect(await defaultBase(empty)).toBeUndefined();
+  });
+});
+
+describe('folderBase and baseFor (sprint 2.4, P4)', () => {
+  it("takes the branch checked out in the repo's folder, whatever origin/HEAD says", async () => {
+    const work = cloneViaOrigin();
+    sh(work, 'switch', '-q', '-c', 'develop');
+    commit(work, 'on develop');
+    const folder = await folderBase(work);
+    expect(folder?.label).toBe('develop');
+    expect(folder?.commit).toBe(sh(work, 'rev-parse', 'HEAD'));
+    expect((await baseFor(work, 'folder-branch'))?.label).toBe('develop');
+    expect((await baseFor(work, 'default-branch'))?.label).toBe('origin/main');
+  });
+
+  it('says HEAD when detached, and gives nothing for a repo with no commits', async () => {
+    sh(repo, 'switch', '-q', '--detach');
+    expect((await folderBase(repo))?.label).toBe('HEAD');
+    const empty = join(dir, 'empty');
+    mkdirSync(empty);
+    sh(empty, 'init', '-q', '-b', 'main');
+    expect(await folderBase(empty)).toBeUndefined();
   });
 });
 

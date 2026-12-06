@@ -27,6 +27,8 @@
 #   done      Stop                       → turn ended, then the status line after the reply
 #   later     Stop, 1.5 s from now (so the test can look away first)
 #   busy      registry status busy (no hook)
+#             After `ask`: the user approved a slow tool. Measured on 2.1.337 (sprint 2.4 Log): the registry goes
+#             waiting → busy 0.15 s after the answer, and no hook comes until the tool ends (`allow`).
 #   interrupt registry status idle (no hook): what Esc looks like
 #   bg        the turn ends with a background shell running: registry "shell", Stop listing it
 #   bgdone    the shell ends and wakes the session: a <task-notification> prompt, then Stop with nothing left
@@ -37,17 +39,22 @@
 #   clear     /clear: a new, empty conversation with a new id
 #   resume <id>  /resume <id>: switches to that conversation (one with earlier prompts)
 #   /exit     SessionEnd, then exits 0
+#   <text> ESC CR  Shift+Enter: prints "new line after: <text>" and runs nothing, as Claude Code starts a new line
 set -u
 
 session=""
 resume=""
 settings=""
+extra=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --session-id) session="$2"; shift 2 ;;
     --resume) session="$2"; resume=1; shift 2 ;;
     --settings) settings="$2"; shift 2 ;;
-    *) shift ;;
+    # As the real one prints it (2.1.337), for Settings' Claude page.
+    --version) echo "2.1.337 (Claude Code)"; exit 0 ;;
+    # Anything else came from Settings' extra arguments (sprint 2.4, P7): shown at start, so a test can see it.
+    *) extra="$extra $1"; shift ;;
   esac
 done
 
@@ -121,19 +128,27 @@ if [ -n "$resume" ]; then
     exit 1
   fi
   echo "fake agent resumed (session $session)"
+  [ -n "$extra" ] && echo "extra args:$extra"
   sed 's/^/earlier: /' "$conversations/$session"
   status idle
   hook SessionStart ',"source":"resume"'
   statusline_start
 else
   echo "fake agent ready (session $session)"
+  [ -n "$extra" ] && echo "extra args:$extra"
   status idle
   hook SessionStart ',"source":"startup"'
   statusline_start
 fi
+esc=$(printf '\033')
 printf '> '
 while IFS= read -r line; do
   case "$line" in
+    *"$esc")
+      # ESC CR, what Canopy sends for Shift+Enter: Claude Code starts a new line in its prompt instead of submitting
+      # (measured on 2.1.337, sprint 2.4 Log). The terminal turns the CR into the end of this line.
+      echo "new line after: ${line%"$esc"}"
+      continue ;;
     work) prompted 'work on the fake task' ;;
     ask) status waiting; hook PermissionRequest ',"tool_name":"Bash"' ;;
     escape) status idle ;;

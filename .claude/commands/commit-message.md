@@ -7,7 +7,9 @@ allowed-tools: Bash(git status:*), Bash(git diff:*), Bash(git log:*)
 # Commit message draft
 
 Draft a commit message for the currently staged changes. This command runs no `git commit`, `git add`, `git restore`
-or `git push`. If the maintainer then says to commit, commit with the drafted message.
+or `git push`. If the maintainer then says to commit, commit with the drafted message, **written to a file and passed
+with `git commit -F <file>`** (maintainer, 2026-12-06, sprint 2.4 retro): a body built in the shell, such as `$'\n'`
+inside double quotes, ran into the title of three commits.
 
 ## Process
 

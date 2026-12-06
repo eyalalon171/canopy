@@ -2,8 +2,8 @@
  * The ADR 0003 rule: how Claude Code's signals become a session's state.
  *
  * Three signals: hooks drive the state; the session registry (`~/.claude/sessions/<pid>.json`, field `status`) only
- * ends a turn the hooks still show as working, which is what an interrupt (Esc) looks like since it fires no hook;
- * the PTY's exit is final. Measured in experiment E1 (sprint 0.2); the E1 harness (`tools/e1-harness/`) imports this
+ * ends what no hook ends — a turn interrupted with Esc, which fires no hook, and a wait the user answered, which fires
+ * none until the approved tool finishes; the PTY's exit is final. Measured in experiment E1 (sprint 0.2); the E1 harness (`tools/e1-harness/`) imports this
  * file, so `pnpm e1 merge` re-scores the rule Canopy runs.
  *
  * This file has no imports: the harness runs it directly with Node's type stripping.
@@ -28,7 +28,12 @@ export interface HookPayload {
 /** A signal about one session. A registry signal is a *change* of `status`, never a re-read of the same value. */
 export type Signal =
   | { readonly source: 'hook'; readonly payload: HookPayload }
-  | { readonly source: 'registry'; readonly status: string }
+  | {
+      readonly source: 'registry';
+      readonly status: string;
+      /** The status it changed from, when known. */
+      readonly previous?: string;
+    }
   | { readonly source: 'exit' };
 
 /** Background task statuses that mean it's over. Claude Code doesn't list them; anything else counts as running. */
@@ -129,18 +134,27 @@ export function registryState(status: string): AgentState | undefined {
 const ENDED_BY_REGISTRY = new Set<AgentState>(['working', 'background', 'needs_you']);
 
 /**
- * Combines one source's view with the current state: hooks set it; the registry only ends what no hook ends — a turn
- * interrupted with Esc (while working, or at a question or permission prompt), or background work that finished
- * without waking Claude (e.g. the user stopped it). `exited` is final.
+ * Combines one source's view with the current state: hooks set it; the registry only ends what no hook ends:
+ * - a turn interrupted with Esc (while working, or at a question or permission prompt), or background work that
+ *   finished without waking Claude (e.g. the user stopped it);
+ * - a wait the user answered: the registry going from *needs you* to *working*. Measured on 2.1.337 (sprint 2.4 Log,
+ *   T1-8): after a permission prompt is approved the registry goes `waiting` → `busy` within 0.2 s, while no hook
+ *   arrives until the approved tool finishes — 10 s later for a 10 s command. Only that transition counts (`from`,
+ *   the registry's previous view), so a `busy` read from before the prompt can't clear it.
+ *
+ * `exited` is final.
  */
 export function combinedState(
   current: AgentState,
   source: 'hook' | 'registry',
   proposed: AgentState,
+  from?: AgentState,
 ): AgentState {
   if (current === 'exited') return 'exited';
   if (source === 'hook') return proposed;
-  return proposed === 'turn_ended' && ENDED_BY_REGISTRY.has(current) ? 'turn_ended' : current;
+  if (proposed === 'turn_ended' && ENDED_BY_REGISTRY.has(current)) return 'turn_ended';
+  if (current === 'needs_you' && proposed === 'working' && from === 'needs_you') return 'working';
+  return current;
 }
 
 /** The state after `signal`, given the state before it. */
@@ -150,7 +164,8 @@ export function nextState(current: AgentState, signal: Signal): AgentState {
       return combinedState(current, 'hook', hookState(current, signal.payload));
     case 'registry': {
       const proposed = registryState(signal.status);
-      return proposed === undefined ? current : combinedState(current, 'registry', proposed);
+      const from = signal.previous === undefined ? undefined : registryState(signal.previous);
+      return proposed === undefined ? current : combinedState(current, 'registry', proposed, from);
     }
     case 'exit':
       return 'exited';

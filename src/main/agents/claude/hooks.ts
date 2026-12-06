@@ -79,10 +79,13 @@ export function claudeArgs(
   settingsPath: string,
   sessionId: string,
   resumeConversation?: string,
+  extraArgs: readonly string[] = [],
 ): string[] {
-  return resumeConversation === undefined
-    ? ['--settings', settingsPath, '--session-id', sessionId]
-    : ['--settings', settingsPath, '--resume', resumeConversation];
+  const own =
+    resumeConversation === undefined
+      ? ['--settings', settingsPath, '--session-id', sessionId]
+      : ['--settings', settingsPath, '--resume', resumeConversation];
+  return [...own, ...extraArgs];
 }
 
 /** Variables of VS Code's own terminal, inherited when Canopy is started from one. */

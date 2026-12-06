@@ -66,6 +66,13 @@ Canopy derives each session's state from three signals:
   - **A switch's `SessionEnd`** (`reason` `resume` or `clear`) doesn't end the session; a real exit still does
     (`reason` `other`). Re-scoring the E1 run with the changed rule gives the same verdict.
   - **Reopening** resumes the conversation the session last held ([ADR 0010](0010-reopening-sessions.md), amended).
+- *Amended 2026-12-06 (sprint 2.4, T1-8, maintainer):* approving a permission prompt fires no hook until the
+  approved tool finishes. The maintainer saw a light stay red while a command ran. Measured on 2.1.337 with a 10 s
+  command: `PermissionRequest`, registry `waiting`, the approval, registry `busy` 0.15 s later, and `PostToolUse` only
+  10 s after that. So **the registry also ends a wait the user answered:** its change from a *needs you* status
+  (`waiting`) to `busy` turns *needs you* into *working*. Only that exact change counts, never a `busy` read on its
+  own, so a read from before the prompt can't clear it. Answering an `AskUserQuestion` was unaffected:
+  `PostToolUse` arrives within 0.1 s of the answer.
 
 The mapping from signals to states lives in the Claude Code adapter ([ADR 0004](0004-agent-adapter-boundary.md)).
 Its reference implementation and the measurements are in `tools/e1-harness/`; re-scoring the E1 run with this exact

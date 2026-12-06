@@ -40,6 +40,14 @@ export interface StartOptions {
   readonly conversationId?: string;
 }
 
+/** What Settings say about launching the agent (sprint 2.4, P7), read at each start. */
+export interface AgentLaunchSettings {
+  /** An executable to run instead of the agent's command on the PATH. */
+  readonly executable?: string;
+  /** Extra arguments, already split and checked by the adapter. */
+  readonly extraArgs?: readonly string[];
+}
+
 export class Sessions {
   readonly #running = new Map<string, Running>();
 
@@ -48,10 +56,12 @@ export class Sessions {
     private readonly sink: SessionSink,
     private readonly findExecutable: (command: string) => Promise<string | undefined>,
     private readonly baseEnv: Readonly<Record<string, string | undefined>> = process.env,
+    private readonly launchSettings: () => AgentLaunchSettings = () => ({}),
   ) {}
 
   async start(options: StartOptions): Promise<StartResult> {
-    const executable = await this.findExecutable(this.adapter.command);
+    const { executable: chosen, extraArgs } = this.launchSettings();
+    const executable = chosen ?? (await this.findExecutable(this.adapter.command));
     if (executable === undefined) {
       return {
         kind: 'failed',
@@ -66,8 +76,12 @@ export class Sessions {
       sessionId,
       this.baseEnv,
       options.resumeId === undefined
-        ? { cwd: options.cwd }
-        : { resume: options.conversationId ?? options.resumeId, cwd: options.cwd },
+        ? { cwd: options.cwd, ...(extraArgs === undefined ? {} : { extraArgs }) }
+        : {
+            resume: options.conversationId ?? options.resumeId,
+            cwd: options.cwd,
+            ...(extraArgs === undefined ? {} : { extraArgs }),
+          },
     );
     let pty: PtySession;
     try {

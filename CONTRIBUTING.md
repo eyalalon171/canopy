@@ -60,7 +60,10 @@ from the app's own files on first use ([ADR 0012](docs/adr/0012-monaco-from-the-
 [ADR 0014](docs/adr/0014-what-canopy-may-write.md) allows (`src/main/files.ts`): never over a file that changed on
 disk without asking, and deleting only to the Trash; its end-to-end test stubs the Trash. Monaco owns the text it
 edits: React state mirrors it, and pushes text in only when it comes from disk (`OpenFile.load` in
-`src/renderer/src/files-view.ts`), since a render can run a keystroke behind the editor. Code that runs git is tested
+`src/renderer/src/files-view.ts`), since a render can run a keystroke behind the editor. *Settings* are kept and
+checked as [ADR 0015](docs/adr/0015-settings.md) describes (`src/main/settings-store.ts`): each value is checked in
+main before it's saved, nothing runs through a shell, and the flags Claude's extra arguments may not include are
+listed in its adapter (`src/main/agents/claude/args.ts`). Code that runs git is tested
 against real git in temporary repos (`src/main/test-git.ts`), with your own git config kept out.
 
 `pnpm e1 …` runs the [status-detection harness](tools/e1-harness/README.md). It starts real Claude Code sessions on

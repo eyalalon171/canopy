@@ -246,6 +246,18 @@ describe('Claude adapter', () => {
     await expect.poll(() => states).toEqual(['working', 'needs_you', 'turn_ended']);
   });
 
+  it('turns working when an approved tool runs: the registry goes waiting → busy, no hook yet (T1-8)', async () => {
+    registry('busy');
+    hook('UserPromptSubmit', { prompt: 'run the tests' });
+    hook('PermissionRequest', { tool_name: 'Bash' });
+    await new Promise((r) => setTimeout(r, 50));
+    registry('waiting');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(states).toEqual(['working', 'needs_you']);
+    registry('busy');
+    await expect.poll(() => states).toEqual(['working', 'needs_you', 'working']);
+  });
+
   it("ignores payloads that aren't wrapped, and a conversation's reports before it switches to it", () => {
     watcher?.hook({ session_id: SESSION, hook_event_name: 'UserPromptSubmit' });
     hook('UserPromptSubmit', {}, 'other');

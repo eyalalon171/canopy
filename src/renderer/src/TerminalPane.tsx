@@ -1,6 +1,10 @@
 /**
  * One session's terminal. It measures itself first, then starts the session at that size, so the first screen
- * `claude` draws already fits. Keys go to the PTY untouched: Canopy never types into a session on its own (T1-1).
+ * `claude` draws already fits. Keys go to the PTY as typed: Canopy never types into a session on its own (T1-1).
+ * Two exceptions, both the user's own keys: keys typed before the session has started are held and sent once it has
+ * drawn its first output (T2-7), and Shift+Enter sends `ESC CR`, which Claude Code reads as a new line in its prompt
+ * (T2-8). Sent before that, the terminal echoes them over Claude's first screen (sprint 2.4, seen with the real
+ * `claude`).
  *
  * Every session's pane stays mounted while others are shown, so its scrollback and any output that arrives while
  * hidden are there when it's selected again (sprint 1.2, P7). Hidden panes keep their size (`visibility`, not
@@ -10,6 +14,7 @@ import type { Terminal } from '@xterm/xterm';
 import { useEffect, useEffectEvent, useRef } from 'react';
 
 import type { StartSessionResult } from '../../shared/api';
+import { isShiftEnter, SHIFT_ENTER } from './keys';
 import { openTerminal } from './terminal';
 
 interface Props {
@@ -30,6 +35,9 @@ interface Props {
  * the session instead of starting a second `claude`.
  */
 const starts = new Map<string, Promise<StartSessionResult>>();
+
+/** How long keys typed early wait for the session's first output before they're sent anyway. */
+const TYPED_EARLY_FALLBACK_MS = 3000;
 
 function startOnce(
   key: string,
@@ -75,10 +83,21 @@ export function TerminalPane({
     let disposed = false;
     // Output can arrive before startSession resolves with the id; hold it until then.
     const early = new Map<string, string[]>();
+    // So can the user's keys (T2-7): held in order, sent once the session has drawn something, or after a while.
+    const typedEarly: string[] = [];
+    let drawn = false;
+    let fallback: ReturnType<typeof setTimeout> | undefined;
+    const sendTyped = () => {
+      if (drawn || sessionId === undefined) return;
+      drawn = true;
+      if (typedEarly.length > 0) window.canopy.write(sessionId, typedEarly.splice(0).join(''));
+    };
 
     const offData = window.canopy.onData((id, data) => {
-      if (id === sessionId) term.write(data);
-      else if (sessionId === undefined) early.set(id, [...(early.get(id) ?? []), data]);
+      if (id === sessionId) {
+        term.write(data);
+        sendTyped();
+      } else if (sessionId === undefined) early.set(id, [...(early.get(id) ?? []), data]);
     });
     const offExit = window.canopy.onExit((exit) => {
       if (exit.sessionId !== sessionId) return;
@@ -88,7 +107,14 @@ export function TerminalPane({
       term.write('\x1b[?25l\r\n\x1b[2m[session ended]\x1b[0m\r\n');
     });
     const input = term.onData((data) => {
-      if (sessionId !== undefined) window.canopy.write(sessionId, data);
+      if (sessionId !== undefined && drawn) window.canopy.write(sessionId, data);
+      else typedEarly.push(data);
+    });
+    term.attachCustomKeyEventHandler((event) => {
+      if (!isShiftEnter(event)) return true;
+      // keydown sends it; keypress and keyup are swallowed, so xterm doesn't also send its plain CR.
+      if (event.type === 'keydown') term.input(SHIFT_ENTER);
+      return false;
     });
     const observer = new ResizeObserver(() => {
       fit.fit();
@@ -106,8 +132,12 @@ export function TerminalPane({
         return;
       }
       sessionId = result.sessionId;
+      const drawnAlready = (early.get(sessionId) ?? []).length > 0;
       for (const chunk of early.get(sessionId) ?? []) term.write(chunk);
       early.clear();
+      if (drawnAlready) sendTyped();
+      // An agent that draws nothing for a while still gets the keys.
+      else fallback = setTimeout(sendTyped, TYPED_EARLY_FALLBACK_MS);
       // The pane may have been resized between measuring and the start.
       window.canopy.resize(sessionId, term.cols, term.rows);
       started(sessionId, result.branch);
@@ -115,6 +145,7 @@ export function TerminalPane({
 
     return () => {
       disposed = true;
+      clearTimeout(fallback);
       terminal.current = undefined;
       observer.disconnect();
       resize.dispose();

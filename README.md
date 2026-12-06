@@ -4,10 +4,13 @@
 
 > **Status: pre-alpha.** There is nothing to install yet. You can build it from source
 > ([CONTRIBUTING.md](CONTRIBUTING.md#development-setup)) and run several Claude Code sessions in it, listed by repo
-> with their lights, a second session on a repo in its own git worktree, and reopen them after a restart. Each
-> session has tabs for Claude, for what it changed (each file's diff, uncommitted changes only), for its files (a
-> tree, and an editor for light edits saved with ⌘S), and for extra shells in its folder, shows its context use and cost, and opens its folder in VS Code; the sidebar shows your plan's usage
-> limits. Notifications are on hold until there's demand. Follow the [roadmap](docs/roadmap.md) to see where things stand.
+> with their lights, a second session on a repo in its own git worktree, and reopen them after a restart. Worktrees
+> you make outside Canopy show up under their repo, one click from a session, and repos and worktrees fold away.
+> Each session has tabs for Claude, for what it changed (each file's diff, uncommitted changes only), for its files (a
+> tree, and an editor for light edits saved with ⌘S), and for extra shells in its folder. It shows its context use
+> and cost, and opens its folder in your editor; the sidebar shows your plan's usage limits. *Settings* (⌘,) choose
+> the editor, the terminal's text, which `claude` runs with what extra arguments, and how worktrees are made.
+> Notifications are on hold until there's demand. Follow the [roadmap](docs/roadmap.md) to see where things stand.
 
 ## The problem
 
@@ -27,14 +30,16 @@ A local desktop app (macOS first, then Linux) with two parts:
   context is and its estimated cost, and the sidebar shows your plan's 5-hour and weekly limits.
 - **A light workspace for the selected session**, in tabs: Claude's own terminal, extra shell terminals in the
   session's folder, a file tree, an editor for viewing and light edits, a git panel (diff, stage, commit, push,
-  pull, switch branch), and an *Open in VS Code* button for heavy work.
+  pull, switch branch), and an *Open in…* button for heavy work in your own editor (VS Code, Cursor, Zed or a
+  command of your choice).
 
 Canopy starts the `claude` CLI itself, so you can type into any session from one window. When a second session opens
-on a repo that already has one, Canopy offers a git worktree for it, and when the branch is merged it removes the
-worktree safely — after offering to carry over any untracked or ignored files that only exist there.
+on a repo that already has one, Canopy offers a git worktree for it. Worktrees you make yourself show up greyed
+under their repo, to add or dismiss. When the branch is merged, Canopy will remove the worktree safely — after
+offering to carry over any untracked or ignored files that only exist there.
 
 Your Claude Code settings are never modified: Canopy passes its status hooks and status line to each session it
-starts, and still runs your own status line. Nothing leaves your machine; there is no telemetry.
+starts, and still runs your own status line. Canopy's own settings are kept in its app data. Nothing leaves your machine; there is no telemetry.
 
 Canopy is built for Claude Code first. Status detection sits behind an adapter so support for other agents can be
 contributed.

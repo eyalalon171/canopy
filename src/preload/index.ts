@@ -33,6 +33,20 @@ const api: CanopyApi = {
     >,
   createWorktree: (request) =>
     ipcRenderer.invoke(CHANNELS.createWorktree, request) as ReturnType<CanopyApi['createWorktree']>,
+  repoWorktrees: (repoPath) =>
+    ipcRenderer.invoke(CHANNELS.repoWorktrees, repoPath) as ReturnType<CanopyApi['repoWorktrees']>,
+  markWorktree: (repoPath, path, mark) =>
+    ipcRenderer.invoke(CHANNELS.markWorktree, repoPath, path, mark) as ReturnType<
+      CanopyApi['markWorktree']
+    >,
+  setCollapsed: (repoPath, collapsed, group) =>
+    ipcRenderer.invoke(CHANNELS.setCollapsed, repoPath, collapsed, group) as ReturnType<
+      CanopyApi['setCollapsed']
+    >,
+  setFoundWorktrees: (repoPath, found) =>
+    ipcRenderer.invoke(CHANNELS.setFoundWorktrees, repoPath, found) as ReturnType<
+      CanopyApi['setFoundWorktrees']
+    >,
   startSession: (request) =>
     ipcRenderer.invoke(CHANNELS.startSession, request) as ReturnType<CanopyApi['startSession']>,
   reopenSession: (request) =>
@@ -72,9 +86,16 @@ const api: CanopyApi = {
   onMenu: (listener) => subscribe(CHANNELS.menu, listener),
   onUsage: (listener) => subscribe(CHANNELS.usage, listener),
   onLimits: (listener) => subscribe(CHANNELS.limits, listener),
-  hasVsCode: () => ipcRenderer.invoke(CHANNELS.hasVsCode) as ReturnType<CanopyApi['hasVsCode']>,
-  openInVsCode: (sessionId) =>
-    ipcRenderer.invoke(CHANNELS.openInVsCode, sessionId) as ReturnType<CanopyApi['openInVsCode']>,
+  editorName: () => ipcRenderer.invoke(CHANNELS.editorName) as ReturnType<CanopyApi['editorName']>,
+  openInEditor: (sessionId) =>
+    ipcRenderer.invoke(CHANNELS.openInEditor, sessionId) as ReturnType<CanopyApi['openInEditor']>,
+  getSettings: () =>
+    ipcRenderer.invoke(CHANNELS.getSettings) as ReturnType<CanopyApi['getSettings']>,
+  setSetting: (key, value) =>
+    ipcRenderer.invoke(CHANNELS.setSetting, key, value) as ReturnType<CanopyApi['setSetting']>,
+  settingsInfo: () =>
+    ipcRenderer.invoke(CHANNELS.settingsInfo) as ReturnType<CanopyApi['settingsInfo']>,
+  onSettings: (listener) => subscribe(CHANNELS.settings, listener),
   listChanges: (sessionId) =>
     ipcRenderer.invoke(CHANNELS.listChanges, sessionId) as ReturnType<CanopyApi['listChanges']>,
   fileDiff: (request) =>

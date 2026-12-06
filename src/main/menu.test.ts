@@ -57,11 +57,26 @@ describe('menuTemplate', () => {
     );
   });
 
-  it('keeps the Edit menu, and has no item that closes the window', () => {
+  it('keeps an Edit menu, and has no item that closes the window', () => {
     for (const platform of ['darwin', 'linux'] as const) {
       const { template, all } = items(platform);
-      expect(template.some((m) => m.role === 'editMenu')).toBe(true);
+      expect(template.some((m) => m.role === 'editMenu' || m.label === 'Edit')).toBe(true);
+      expect(all.some((i) => i.role === 'copy' || i.role === 'editMenu')).toBe(true);
       expect(all.some((i) => i.role === 'close' || i.role === 'fileMenu')).toBe(false);
     }
+  });
+
+  it('opens Settings with ⌘, in the app menu on macOS, and Ctrl+, in Edit on Linux (2.4)', () => {
+    const mac = items('darwin');
+    expect(mac.click('Settings…')).toEqual({ kind: 'settings' });
+    expect(mac.byLabel('Settings…').accelerator).toBe('Cmd+,');
+    expect(mac.byLabel('Canopy').submenu).toEqual(
+      expect.arrayContaining([expect.objectContaining({ label: 'Settings…' }), { role: 'quit' }]),
+    );
+    const linux = items('linux');
+    expect(linux.byLabel('Settings…').accelerator).toBe('Ctrl+,');
+    expect(linux.byLabel('Edit').submenu).toEqual(
+      expect.arrayContaining([expect.objectContaining({ label: 'Settings…' })]),
+    );
   });
 });

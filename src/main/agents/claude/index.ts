@@ -7,6 +7,7 @@ import { chmod, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { AgentAdapter, AgentContext, SessionEvents, SessionWatcher } from '../adapter';
+import { checkClaudeArgs } from './args';
 import { buildHookSettings, claudeArgs, claudeEnv, ENVELOPE_SESSION_KEY } from './hooks';
 import { findLiveSession, readRegistryStatus, registryDir } from './registry';
 import { asHookPayload, isUserPrompt, nextState, type AgentState, type Signal } from './state';
@@ -149,7 +150,9 @@ class ClaudeWatcher implements SessionWatcher {
       this.lastStatus = status;
       // The first read is a baseline: the registry trails the hooks by 0.1–0.3 s, so a stale `idle` read just after a
       // prompt must not end the turn. Only a change counts.
-      if (previous !== undefined && status !== previous) this.apply({ source: 'registry', status });
+      if (previous !== undefined && status !== previous) {
+        this.apply({ source: 'registry', status, previous });
+      }
     } finally {
       this.reading = false;
     }
@@ -169,6 +172,7 @@ export function createClaudeAdapter(options: ClaudeAdapterOptions = {}): AgentAd
     id: 'claude',
     name: 'Claude Code',
     command: 'claude',
+    checkArgs: checkClaudeArgs,
 
     async prepare(context: AgentContext): Promise<void> {
       runDir = context.runDir;
@@ -194,7 +198,7 @@ export function createClaudeAdapter(options: ClaudeAdapterOptions = {}): AgentAd
         { mode: 0o600 },
       );
       return {
-        args: claudeArgs(settingsPath, sessionId, launchOptions.resume),
+        args: claudeArgs(settingsPath, sessionId, launchOptions.resume, launchOptions.extraArgs),
         env: claudeEnv(baseEnv, socketPath, sessionId, user?.command),
       };
     },

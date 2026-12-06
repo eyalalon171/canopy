@@ -10,7 +10,10 @@ import {
   checkWorktreeName,
   createWorktreeFor,
   isCreateWorktreeRequest,
+  markWorktree,
+  repoWorktrees,
   sessionFolder,
+  setCollapsed,
   worktreeOptions,
 } from './repos';
 import { commit, sh, useTempRepo } from './test-git';
@@ -30,12 +33,26 @@ describe('addFromFolder', () => {
   it('adds a repo, and says so when it was listed already', async () => {
     expect(await addFromFolder(store, repo)).toEqual({
       kind: 'picked',
-      repo: { path: repo, name: 'app', worktrees: 'ask' },
+      repo: {
+        path: repo,
+        name: 'app',
+        worktrees: 'ask',
+        found: 'show',
+        collapsed: false,
+        collapsedGroups: [],
+      },
     });
     await store.setWorktrees(repo, 'never');
     expect(await addFromFolder(store, repo)).toEqual({
       kind: 'picked',
-      repo: { path: repo, name: 'app', worktrees: 'never' },
+      repo: {
+        path: repo,
+        name: 'app',
+        worktrees: 'never',
+        found: 'show',
+        collapsed: false,
+        collapsedGroups: [],
+      },
       note: 'app is already in the list.',
     });
   });
@@ -44,7 +61,14 @@ describe('addFromFolder', () => {
     await createWorktree(repo, 'fix', 'HEAD');
     expect(await addFromFolder(store, join(dir, 'app-fix'))).toEqual({
       kind: 'picked',
-      repo: { path: repo, name: 'app', worktrees: 'ask' },
+      repo: {
+        path: repo,
+        name: 'app',
+        worktrees: 'ask',
+        found: 'show',
+        collapsed: false,
+        collapsedGroups: [],
+      },
       note: 'Added app; app-fix is one of its worktrees.',
     });
     expect(await addFromFolder(store, join(dir, 'app-fix'))).toMatchObject({
@@ -97,6 +121,8 @@ describe('createWorktreeFor', () => {
       worktree: { path: join(dir, 'app-fix'), name: 'app-fix', branch: 'fix' },
     });
     expect(sh(join(dir, 'app-fix'), 'rev-parse', 'HEAD')).toBe(base);
+    // Canopy made it for a session, so it's in the sidebar at once (sprint 2.4, P8).
+    expect(store.marks(repo)?.added).toEqual([join(dir, 'app-fix')]);
   });
 
   it('refuses a repo that is not listed, and a taken name', async () => {
@@ -119,6 +145,96 @@ describe('createWorktreeFor', () => {
       expect(isCreateWorktreeRequest({ ...ok, baseCommit }), baseCommit).toBe(false);
     }
     expect(isCreateWorktreeRequest({ ...ok, name: 3 })).toBe(false);
+  });
+});
+
+describe('repoWorktrees and markWorktree (sprint 2.4, P8)', () => {
+  it('marks each worktree found in git new until it is added or dismissed', async () => {
+    await store.add({ path: repo, name: 'app' });
+    sh(repo, 'worktree', 'add', '-q', '-b', 'fix', join(dir, 'app-fix'));
+    sh(repo, 'worktree', 'add', '-q', '--detach', join(dir, 'app-try'));
+    const fix = join(dir, 'app-fix');
+    const tryIt = join(dir, 'app-try');
+    expect(await repoWorktrees(store, repo)).toEqual([
+      { path: fix, name: 'app-fix', branch: 'fix', mark: 'new' },
+      { path: tryIt, name: 'app-try', branch: undefined, mark: 'new' },
+    ]);
+    expect(await markWorktree(store, repo, fix, 'added')).toBe(true);
+    expect(await markWorktree(store, repo, tryIt, 'dismissed')).toBe(true);
+    expect((await repoWorktrees(store, repo))?.map((w) => w.mark)).toEqual(['added', 'dismissed']);
+  });
+
+  it('keeps an added worktree removed by hand, as gone, until it is dismissed', async () => {
+    await store.add({ path: repo, name: 'app' });
+    const fix = join(dir, 'app-fix');
+    sh(repo, 'worktree', 'add', '-q', '-b', 'fix', fix);
+    await markWorktree(store, repo, fix, 'added');
+    rmSync(fix, { recursive: true });
+    expect(await repoWorktrees(store, repo)).toEqual([
+      { path: fix, name: 'app-fix', branch: 'fix', missing: true, mark: 'added' },
+    ]);
+    // Once git forgets it too, it's still listed, gone, so its sessions keep a row.
+    sh(repo, 'worktree', 'prune');
+    expect(await repoWorktrees(store, repo)).toEqual([
+      { path: fix, name: 'app-fix', branch: undefined, missing: true, mark: 'added' },
+    ]);
+    expect(await markWorktree(store, repo, fix, 'added')).toBe(false);
+    expect(await markWorktree(store, repo, fix, 'dismissed')).toBe(true);
+    expect(await repoWorktrees(store, repo)).toEqual([]);
+  });
+
+  it('adds new ones at once for a repo set to, but not dismissed or gone ones', async () => {
+    await store.add({ path: repo, name: 'app' });
+    const [one, two, gone] = ['one', 'two', 'gone'].map((n) => join(dir, `app-${n}`));
+    for (const [n, folder] of [
+      ['one', one],
+      ['two', two],
+      ['gone', gone],
+    ] as const) {
+      sh(repo, 'worktree', 'add', '-q', '-b', n, folder ?? '');
+    }
+    await markWorktree(store, repo, two ?? '', 'dismissed');
+    rmSync(gone ?? '', { recursive: true });
+    await store.setFound(repo, 'add');
+    expect((await repoWorktrees(store, repo))?.map((w) => [w.name, w.mark])).toEqual([
+      ['app-gone', 'new'],
+      ['app-one', 'added'],
+      ['app-two', 'dismissed'],
+    ]);
+    expect(store.marks(repo)?.added).toEqual([one]);
+  });
+
+  it("refuses a folder that isn't one of the repo's worktrees, and a repo not listed", async () => {
+    sh(repo, 'worktree', 'add', '-q', '-b', 'fix', join(dir, 'app-fix'));
+    expect(await repoWorktrees(store, repo)).toBeUndefined();
+    expect(await markWorktree(store, repo, join(dir, 'app-fix'), 'added')).toBe(false);
+    await store.add({ path: repo, name: 'app' });
+    mkdirSync(join(dir, 'elsewhere'));
+    for (const folder of [join(dir, 'elsewhere'), repo, join(repo, 'src')]) {
+      expect(await markWorktree(store, repo, folder, 'added'), folder).toBe(false);
+      expect(await markWorktree(store, repo, folder, 'dismissed'), folder).toBe(false);
+    }
+    expect(store.marks(repo)).toEqual({ added: [], dismissed: [] });
+  });
+});
+
+describe('setCollapsed (sprint 2.4, P13)', () => {
+  it("collapses a repo, its own folder's sessions, or a worktree's, but no other folder", async () => {
+    expect(await setCollapsed(store, repo, true)).toBe(false);
+    await store.add({ path: repo, name: 'app' });
+    const fix = join(dir, 'app-fix');
+    sh(repo, 'worktree', 'add', '-q', '-b', 'fix', fix);
+    expect(await setCollapsed(store, repo, true)).toBe(true);
+    expect(await setCollapsed(store, repo, true, repo)).toBe(true);
+    expect(await setCollapsed(store, repo, true, fix)).toBe(true);
+    mkdirSync(join(dir, 'elsewhere'));
+    expect(await setCollapsed(store, repo, true, join(dir, 'elsewhere'))).toBe(false);
+    expect(await store.get(repo)).toMatchObject({ collapsed: true, collapsedGroups: [repo, fix] });
+    // Expanding always works, so a folder since gone can't stay collapsed for ever.
+    rmSync(fix, { recursive: true });
+    sh(repo, 'worktree', 'prune');
+    expect(await setCollapsed(store, repo, false, fix)).toBe(true);
+    expect((await store.get(repo))?.collapsedGroups).toEqual([repo]);
   });
 });
 

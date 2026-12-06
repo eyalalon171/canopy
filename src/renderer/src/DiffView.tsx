@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import type * as Monaco from 'monaco-editor/editor/editor.api';
 
 import type { ChangeGroup } from '../../shared/api';
+import { currentLook, useEditorFontSize } from './appearance';
 import { loadMonaco, type MonacoApi } from './load-monaco';
 
 /** Each side's model address: the file's path gives the language; the side and group keep them apart. */
@@ -26,6 +27,7 @@ export function DiffView({ group, path, original, modified, ignoreWhitespace }: 
   const container = useRef<HTMLDivElement>(null);
   const [monaco, setMonaco] = useState<MonacoApi>();
   const [editor, setEditor] = useState<Monaco.editor.IStandaloneDiffEditor>();
+  const fontSize = useEditorFontSize();
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -59,7 +61,7 @@ export function DiffView({ group, path, original, modified, ignoreWhitespace }: 
       scrollBeyondLastLine: false,
       renderOverviewRuler: true,
       fontFamily: 'Menlo, Monaco, "SF Mono", monospace',
-      fontSize: 12,
+      fontSize: currentLook().editorFontSize,
       contextmenu: true,
     });
     setEditor(diff);
@@ -104,6 +106,10 @@ export function DiffView({ group, path, original, modified, ignoreWhitespace }: 
     current?.modified.dispose();
   }, [monaco, editor, group, path, original, modified]);
 
+  // Settings' editor font size, applied to an open editor (sprint 2.4, P6).
+  useEffect(() => {
+    editor?.updateOptions({ fontSize });
+  }, [editor, fontSize]);
   return (
     <div className="diff-view" data-loaded={editor !== undefined}>
       {failed && <p className="changes-message">Couldn’t load the diff view.</p>}

@@ -102,13 +102,14 @@ body,
   font-style: italic;
 }
 
+/* Out of the layout until hover, so the repo's name has the row's width (sprint 2.4: the ▾ took some of it). */
 .repo-remove {
   font-size: 11px;
-  visibility: hidden;
+  display: none;
 }
 
 .repo-row:hover .repo-remove {
-  visibility: visible;
+  display: inline-block;
 }
 
 .session {
@@ -149,6 +150,93 @@ body,
 /* Remove sits beside Reopen on an ended row: a small × keeps room for the label. */
 .session-remove {
   padding: 0 5px;
+}
+
+/*
+ * A repo's worktrees (sprint 2.4, P8): each a row labelled by its branch, its sessions indented under it. One found
+ * in git and not yet added is greyed, with Add and Dismiss.
+ */
+.worktrees {
+  list-style: none;
+  padding: 0;
+  margin: 2px 0 0;
+}
+
+.worktree-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 0 3px 8px;
+  font-size: 12px;
+}
+
+.worktree-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #ccc;
+}
+
+.worktree-name::before {
+  content: '⑂ ';
+  color: #888;
+}
+
+.worktree-name.missing {
+  color: #888;
+  font-style: italic;
+}
+
+.worktree .sessions {
+  padding-left: 10px;
+}
+
+/* The ▾/▸ that collapses a repo or a group (P13), and the space where a group with no sessions has none. */
+.disclosure,
+.disclosure-space {
+  flex: none;
+  width: 14px;
+}
+
+.disclosure {
+  padding: 0;
+  border: none;
+  background: none;
+  color: #888;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.disclosure:hover {
+  color: #ddd;
+}
+
+.repo-row .disclosure {
+  margin-right: -4px;
+}
+
+.worktree.found .worktree-name {
+  color: #777;
+  font-style: italic;
+}
+
+.worktree-row button {
+  font-size: 11px;
+}
+
+.worktree-new-session,
+.worktree-hide {
+  padding: 0 6px;
+}
+
+.worktree-hide {
+  visibility: hidden;
+}
+
+.worktree-row:hover .worktree-hide {
+  visibility: visible;
 }
 
 .session:hover .session-action,
@@ -227,6 +315,8 @@ body,
   display: flex;
   flex-direction: column;
   min-width: 0;
+  /* Settings cover it while open (sprint 2.4, P1). */
+  position: relative;
 }
 
 .pane-header {
@@ -411,25 +501,6 @@ body,
 
 .reopen-bar button + button {
   margin-left: 6px;
-}
-
-/* The repo's "Second session" choice (sprint 1.4, P4): shown on hover or focus, and always when not the default. */
-.repo-setting {
-  display: block;
-  font-size: 11px;
-  color: #888;
-  padding: 0 0 4px;
-  visibility: hidden;
-}
-
-.repo:hover .repo-setting,
-.repo-setting:focus-within,
-.repo-setting.set {
-  visibility: visible;
-}
-
-.repo-setting select {
-  font-size: 11px;
 }
 
 /* A session row: label, and a second line with branch, worktree and age (P7). */
@@ -900,4 +971,197 @@ body,
   flex: 1;
   min-height: 0;
   position: relative;
+}
+
+/* Settings (sprint 2.4): a view over the session pane, which stays mounted underneath (P1). */
+.settings-button {
+  margin: 6px 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: 1px solid #3c3c3c;
+  color: #ccc;
+  border-radius: 4px;
+  padding: 4px 8px;
+  cursor: pointer;
+  flex: none;
+}
+
+.settings-button.on,
+.settings-button:hover {
+  background: #37373d;
+  border-color: #555;
+}
+
+.settings-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  background: #1e1e1e;
+  outline: none;
+}
+
+.settings-nav {
+  width: 170px;
+  flex: none;
+  border-right: 1px solid #333;
+  padding: 10px 0;
+  background: #212121;
+  overflow-y: auto;
+}
+
+.settings-nav h3 {
+  font-size: 11px;
+  text-transform: uppercase;
+  color: #888;
+  margin: 14px 14px 4px;
+  letter-spacing: 0.04em;
+  font-weight: 600;
+}
+
+.settings-nav-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 5px 14px;
+  background: none;
+  border: none;
+  color: #ccc;
+  font: inherit;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-nav-item:hover {
+  background: #2a2d2e;
+}
+
+.settings-nav-item.on {
+  background: #37373d;
+  color: #fff;
+}
+
+.settings-body {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  padding: 18px 28px 28px;
+  overflow-y: auto;
+}
+
+.settings-body h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  color: #eee;
+  font-weight: 600;
+}
+
+.settings-sub {
+  color: #888;
+  margin: 0 0 14px;
+  max-width: 640px;
+  overflow-wrap: anywhere;
+}
+
+.settings-body h4 {
+  margin: 20px 0 8px;
+  max-width: 640px;
+  color: #ddd;
+  font-size: 13px;
+  border-bottom: 1px solid #333;
+  padding-bottom: 4px;
+}
+
+.settings-close {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  background: none;
+  border: none;
+  color: #aaa;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.settings-close:hover {
+  color: #fff;
+}
+
+.settings-field {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 360px);
+  gap: 4px 12px;
+  align-items: center;
+  margin: 10px 0;
+}
+
+.settings-field input:not([type='radio']),
+.settings-field select {
+  background: #3c3c3c;
+  color: #ddd;
+  border: 1px solid #555;
+  border-radius: 3px;
+  padding: 4px 6px;
+  font: inherit;
+  width: 100%;
+}
+
+.settings-field input.num {
+  width: 80px;
+}
+
+.settings-field input.num.wide {
+  width: 110px;
+}
+
+.settings-field input.bad {
+  border-color: #f48771;
+}
+
+.settings-help,
+.settings-error {
+  grid-column: 2;
+  font-size: 11.5px;
+}
+
+.settings-help {
+  color: #888;
+}
+
+.settings-error {
+  color: #f48771;
+}
+
+.settings-radios {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.settings-radios label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.settings-note {
+  color: #777;
+}
+
+.settings-worktrees {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.settings-worktrees li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
 }

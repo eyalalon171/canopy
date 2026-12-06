@@ -13,8 +13,8 @@ a session).
 |---|---|---|---|---|
 | 0 | Foundation | Public-repo files, maintainer workflow, toolchain and CI; the status-detection spike (E1) | E1 has a verdict; a stranger can read the repo and contribute | 🟢 |
 | 1 | Radar | Electron shell; repos; start sessions in the repo folder or a new worktree; session list with status lights; per-session Claude terminal; notifications, Dock badge, mute; reopen with `--resume` after restart | The maintainer stops opening VS Code windows to run sessions | 🟡 |
-| 2 | Workspace | File tree, editor (Monaco), git panel, extra terminals, Open in VS Code, session and plan usage | The maintainer stops opening them to look at the work | 🟡 |
-| 3 | Worktree lifecycle | Per-repo setup script, squash-aware merge detection, safe removal with carry-over (ADR 0005) | Worktrees are created and removed without leaving Canopy | ⚪ |
+| 2 | Workspace | File tree, editor (Monaco), git panel (its read side; actions on hold), extra terminals, Open in VS Code, session and plan usage, Settings | The maintainer stops opening them to look at the work | 🟡 |
+| 3 | Worktree lifecycle | Per-repo setup script, squash-aware merge detection, safe removal with carry-over (ADR 0005). On hold (maintainer, 2026-12-06; Deferred) | Worktrees are created and removed without leaving Canopy | ⏸ |
 | 4 | Public release | Builds, docs, screenshots, name check | A stranger can install Canopy and start a session from the README | ⚪ |
 
 ## Execution queue
@@ -33,6 +33,9 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 8 | [2.1 tabs](sprints/phase-2/sprint-2.1-tabs.md) | 🟢 | Tabs in each session's pane (Claude, then shells, later Changes and Files); shells in the session's folder that end with it; Open in VS Code; a Session menu with shortcuts; each session's context and cost as bars, and the plan's 5-hour and weekly limits, from a status line (ADR 0011); sessions followed through `/resume` and `/clear` |
 | 9 | [2.2 changes](sprints/phase-2/sprint-2.2-changes.md) | 🟢 | A Changes tab: uncommitted changes against `HEAD`, grouped as VS Code does, each file's diff in Monaco, read-only; ADRs 0012 (Monaco) and 0013 (what the window may read); depends on 2.1 |
 | 10 | [2.3 files](sprints/phase-2/sprint-2.3-files.md) | 🟢 | A Files tab: tree of the session's folder (new, rename, move, delete to the Trash) and light edits in Monaco with ⌘S; ADR 0014 (what Canopy may write); manual checks last, T2-2's included; depends on 2.2 |
+| 11 | [2.4 settings](sprints/phase-2/sprint-2.4-settings.md) | 🟢 | A Settings view in the main window (⌘, or a gear in the sidebar): worktree defaults, the *Open in…* editor (VS Code, Cursor, Zed or a command), terminal and Monaco text, which `claude` and extra flags; one page per repo with its worktree choice, which leaves the sidebar. `settings.json`, ADR 0015. Folded in at its opening: worktrees found in a repo's git shown greyed in the sidebar until added; T1-8, T2-7, T2-8. Later: repos and worktree groups collapse in the sidebar, remembered across restarts (maintainer) |
+| 12 | 2.5 git history | ⚪ | In the *Changes* tab: whether the branch's commits are pushed (commits to push, or not published, against the last fetch: nothing is fetched), shown in the tab and its header, and the repo's history as a graph under the changes, as VS Code's *Graph*. Read-only; ADR 0013 amended. Not yet planned |
+| 13 | 2.6 look | ⚪ | Softer, more modern buttons, and each repo shaded slightly apart from the sidebar's background (the selected session keeps its own shade). Starts with a prototype of two or three looks for the maintainer to pick. Not yet planned |
 
 ## Phases
 
@@ -69,6 +72,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | T1-5 | Drop `electron@45.6.1` from `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` once it's past pnpm's age limit | ⚪ | sprint 1.1 close | Check at the next dependency update | |
 | T1-6 | Esc within ~250 ms of sending a prompt, before Canopy's first registry read, can leave the light *working* until the next hook | ⚪ | sprint 1.2 Log | Fix if anyone hits it: e.g. a registry still `idle` 2 s after a prompt, with no hook since, ends the turn | |
 | T1-7 | Add the `--resume` trial to the E1 harness (`pnpm e1`): the id is kept in hooks and registry, an unknown id exits 1, a second resume runs silently under the same id. *Reshaped 2026-12-05 (sprint 2.1 close):* also `/resume` and `/clear` inside a session (`SessionEnd` with `reason`, `SessionStart` with the new id, the registry's id changing), and the status line's JSON (`context_window`, `cost`, `rate_limits`) | ⚪ | sprint 1.5 close; sprint 2.1 close | Canopy depends on them (ADRs 0003, 0010, 0011); re-check after each Claude Code upgrade, like the state rule | |
+| T1-8 | After the user answers a question (picking an option) the light can turn red again and stay red while Claude works, until the turn ends. Suspected: the `permission_prompt` notification arrives ~6 s after `PermissionRequest`, so after a quick answer it sets *needs you* again | 🟢 sprint 2.4 | maintainer | Done: the cause was an approved slow tool, not a late notification; the registry's `waiting` → `busy` now ends *needs you* (ADR 0003, amended) | |
 
 ### 2 — Workspace
 
@@ -77,6 +81,11 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | [2.1 tabs](sprints/phase-2/sprint-2.1-tabs.md) | 🟢 | Tabs per session (Claude, shells), extra shells in the session's folder, Open in VS Code, session and plan usage, following `/resume` and `/clear` |
 | [2.2 changes](sprints/phase-2/sprint-2.2-changes.md) | 🟢 | The read side of the git panel: changed files and their diff in Monaco |
 | [2.3 files](sprints/phase-2/sprint-2.3-files.md) | 🟢 | A Files tab: the session's folder as a tree (open, new, rename, move, delete to the Trash) and light edits in Monaco, saved with ⌘S; ADR 0014 (what Canopy may write) |
+| [2.4 settings](sprints/phase-2/sprint-2.4-settings.md) | 🟢 | Settings, app-wide and per repo, in the main window; the sidebar's worktree choice moves there; ADR 0015 (`settings.json`). Found worktrees in the sidebar, which collapse with their repos; T1-8, T2-7, T2-8 |
+| 2.5 git history | ⚪ | The branch's push status and the repo's history graph in the *Changes* tab, read-only. Not yet planned |
+| 2.6 look | ⚪ | Softer buttons and a shade per repo in the sidebar, from a prototype. Not yet planned |
+
+The git panel's actions (stage, commit, push, pull, switch branch) are on hold (maintainer, 2026-12-06; Deferred).
 
 **Tasks**
 
@@ -88,9 +97,14 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | T2-4 | Clear GitHub's two DOMPurify alerts (high, medium): DOMPurify comes in through Monaco (since 2.2). The bypass needs `SAFE_FOR_TEMPLATES`, which Monaco never sets, so Canopy isn't affected, but the alerts stay open | 🟢 | sprint 2.3 close | Done in #11: Monaco 0.58.0 still pins 3.4.17, so a pnpm override pins 3.5.1 (`pnpm-workspace.yaml`); check the alerts close after the merge, and drop the override once Monaco ships a patched DOMPurify | |
 | T2-5 | Make the lights' meanings easy to recall: the maintainer forgot that green means *finished, not seen yet* (sprint 2.3). A small legend, or clearer tooltips | ⚪ | sprint 2.3 close | Decide where a legend goes (sidebar footer, or a hover on the light) | |
 | T2-6 | Fix what a fresh setup hit: `pnpm dev` failed with "Electron uninstall" on every fresh clone (Electron 45 downloads its binary lazily, and electron-vite doesn't trigger it), so `postinstall` runs `install-electron`; CONTRIBUTING covers getting the `.nvmrc` Node and pnpm (Node 25+ has no Corepack); an e2e race (typing into a session before it started); and e2e runs with the window hidden (`CANOPY_HIDE_WINDOW=1`), so it no longer takes the screen and keyboard | 🟢 | maintainer | Done in #11 | |
-| T2-7 | Keys typed into a session before it has started are dropped: `TerminalPane` forwards input only once the session's id is known. Hold them and send them once it is, as early output already is | ⚪ | #12 | A fix in `TerminalPane.tsx` and an e2e test that types straight after *Start* | |
+| T2-7 | Keys typed into a session before it has started are dropped: `TerminalPane` forwards input only once the session's id is known. Hold them and send them once it is, as early output already is | 🟢 sprint 2.4 | #12 | Done: held until the session's first output, then sent; checked with the real `claude` | |
+| T2-8 | Shift+Enter in Claude's tab submits the prompt instead of starting a new line: xterm.js sends a plain `CR`. Send `ESC CR`, which Claude Code reads as a new line (trial, sprint 2.4 Log) | 🟢 sprint 2.4 | maintainer | Done: Claude's tab only; shells keep a plain Enter | |
+| T2-9 | Check *Open in…* with Cursor, Zed and a custom command on a machine that has them: the editor is found, shown as found in Settings, and opens the session's folder | ⚪ | sprint 2.4 close | Finding them is unit-tested only; neither was installed for 2.4's checks | |
 
 ### 3 — Worktree lifecycle
+
+On hold (maintainer, 2026-12-06): worktrees are removed by hand until the Deferred trigger fires. The per-repo setup
+script stays here too; sprint 2.4's planning left it out of Settings.
 
 **Tasks**
 
@@ -119,10 +133,35 @@ a sprint here.
 | Windows support | A contributor takes it on |
 | Signed and notarized macOS builds | Outside users ask for them |
 | PR creation, rebase and conflict resolution in the git panel | Needed weekly in practice |
+| Git panel actions: stage/unstage, commit, push, pull, switch branch (on hold 2026-12-06) | The maintainer leaves Canopy for them more than occasionally, or users ask for them |
+| Phase 3 worktree lifecycle: squash-aware merge detection, safe removal with carry-over (ADR 0005) (on hold 2026-12-06) | Removing worktrees by hand becomes a chore, or users ask for it |
 | Extracting the workflow commands into a shared plugin | The first time a command fix has to be applied by hand in two repos |
 | Notifications, Dock badge, per-session mute, Focus (sprint 1.3, on hold 2026-12-05) | The maintainer misses a session waiting on them, or users ask for it |
 
 ## Changelog
+
+### 2026-12-06 — sprint 2.4 close
+- reshape: 2.4 settings 🟢, with found worktrees, collapsing, and T1-8, T2-7, T2-8 🟢
+- add: T2-9 check *Open in…* with Cursor, Zed and a custom command where they're installed
+
+### 2026-12-06 — 2.4 collapse; 2.5 git history and 2.6 look queued
+- reshape: 2.4 also lets each repo and each worktree group collapse in the sidebar, remembered across restarts (maintainer)
+- add: 2.5 git history ⚪ — the branch's push status and the repo's history graph in the *Changes* tab, read-only (maintainer)
+- add: 2.6 look ⚪ — softer buttons and a shade per repo in the sidebar, prototype first (maintainer)
+
+### 2026-12-06 — sprint 2.4 open
+- open: 2.4 settings 🟡. A trial settled which `claude` flags Settings refuses: `--bare` and `--safe-mode` skip Canopy's hooks
+- reshape: 2.4 also shows worktrees found in a repo's git in the sidebar, greyed until added (maintainer)
+- add: T1-8 the light turns red again after a quick answer to a question; T2-8 Shift+Enter in Claude's tab. Both, and T2-7, → sprint 2.4 (maintainer)
+
+### 2026-12-06 — sprint 2.4 plan
+- plan: 2.4 settings ⚪ — a Settings view in the main window with worktree defaults, the *Open in…* editor, terminal and Monaco text, Claude's path and extra flags, and per-repo worktree choices (maintainer chose the scope and layout)
+- reshape: the per-repo setup script stays in Phase 3, on hold, not in 2.4 (maintainer)
+
+### 2026-12-06 — git actions and Phase 3 on hold; 2.4 settings
+- reshape: Phase 2's git panel stops at its read side (sprint 2.2); stage, commit, push, pull and switch branch ⏸, with a Deferred row (maintainer)
+- reshape: Phase 3 worktree lifecycle ⏸, with a Deferred row; the per-repo setup script may move to 2.4 as a setting (maintainer)
+- add: 2.4 settings ⚪ (app-wide and per-repo settings; the worktree choice leaves the sidebar), queued next (maintainer)
 
 ### 2026-12-05 — T2-4, T2-6, T2-7
 - add: T2-6 fresh-setup fixes — Electron's binary on install, Node and pnpm setup docs, an e2e race, e2e with the window hidden (done, #11)

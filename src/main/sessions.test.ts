@@ -11,24 +11,29 @@ import { Sessions } from './sessions';
 function fakeAdapter(): AgentAdapter & {
   exits: string[];
   launches: [string, string | undefined][];
+  extraArgs: (readonly string[] | undefined)[];
   watched: [string, string | undefined][];
   events: Map<string, SessionEvents>;
 } {
   const exits: string[] = [];
   const launches: [string, string | undefined][] = [];
+  const extraArgs: (readonly string[] | undefined)[] = [];
   const watched: [string, string | undefined][] = [];
   const watchers = new Map<string, SessionEvents>();
   return {
     exits,
     launches,
+    extraArgs,
     watched,
     events: watchers,
     id: 'fake',
     name: 'Fake Agent',
     command: 'sh',
+    checkArgs: () => undefined,
     prepare: () => Promise.resolve(),
     launch: (sessionId, _env, options) => {
       launches.push([sessionId, options?.resume]);
+      extraArgs.push(options?.extraArgs);
       return {
         args: ['-c', 'echo ready; read line; echo "got $line"; exit 3'],
         env: { PATH: '/bin:/usr/bin' },
@@ -114,6 +119,31 @@ describe('Sessions', () => {
       kind: 'failed',
       reason: "Couldn't find `sh` on your PATH. Is Fake Agent installed?",
     });
+  });
+
+  it('runs the executable Settings name and passes their extra arguments, new and reopened (2.4, P7)', async () => {
+    const { sink } = recorder();
+    const adapter = fakeAdapter();
+    const looked: string[] = [];
+    const sessions = new Sessions(
+      adapter,
+      sink,
+      (command) => {
+        looked.push(command);
+        return Promise.resolve(undefined);
+      },
+      process.env,
+      () => ({ executable: '/bin/sh', extraArgs: ['--model', 'x'] }),
+    );
+    const started = await sessions.start({ cwd: '/', cols: 80, rows: 24 });
+    expect(started.kind).toBe('started');
+    await sessions.start({ cwd: '/', cols: 80, rows: 24, resumeId: 'saved-1' });
+    expect(looked).toEqual([]);
+    expect(adapter.extraArgs).toEqual([
+      ['--model', 'x'],
+      ['--model', 'x'],
+    ]);
+    await sessions.stopAll();
   });
 
   it('reopens a saved conversation under its own id, once at a time', async () => {

@@ -67,6 +67,9 @@ strangers will read. No personal data, no paths from the maintainer's machine, n
   path, checked again in main; *Changes* reads only what main listed. Each new kind of read or write is a named
   `CanopyApi` call with its own check, never a path passed through. Writes never replace a file changed on disk
   without asking, and delete only to the Trash after main asks.
+- **Settings run only what ADR 0015 names** (maintainer, 2026-12-06, sprint 2.4 retro): the chosen editor, when the
+  user clicks *Open in…*, and `claude` with extra arguments its adapter checked. Never through a shell; every value is
+  checked in main before it's saved or used.
 - **Nothing leaves the user's machine.** No telemetry, no network calls except those the user asks for (e.g. git push).
 - **Never destroy user work.** No `git worktree remove --force`, `rm -rf`, `reset --hard` or branch deletion without
   the user's explicit yes in the UI; worktree removal follows ADR 0005.
@@ -129,6 +132,9 @@ strangers will read. No personal data, no paths from the maintainer's machine, n
   froze after `/resume` went unseen from 1.2 to 2.1.
 - **The e2e fake `claude` replays sequences measured from the real one** (same retro), cited in its comments — never
   invented ones.
+- **A change to how keys reach a session gets a check with the real `claude`** (maintainer, 2026-12-06, sprint 2.4
+  retro), in the hidden window: type, read the screen, never submit (no tokens). The fake `claude` can't show the
+  terminal's own echo; that check found early keys echoed over Claude's first screen, and a quit racing a reopen.
 - Dates are absolute (`YYYY-MM-DD`).
 - When the maintainer corrects a repeated kind of mistake, propose a fix to this file or a command rather than just
   noting it.

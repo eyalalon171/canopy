@@ -1,8 +1,10 @@
 /**
  * Canopy's main process: owns the window, the sessions and the hook socket. Security baseline in ADR 0007.
  */
-import { join } from 'node:path';
+import { execFile } from 'node:child_process';
+import { basename, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 
 import {
   app,
@@ -34,31 +36,51 @@ import {
   type PickRepoResult,
   type ReopenSessionRequest,
   type RepoList,
+  type RepoWorktree,
   type SavedSessionList,
+  type SetSettingResult,
+  type Settings,
+  type SettingsInfo,
   type StartSessionRequest,
   type StartSessionResult,
   type WorktreeOptions,
 } from '../shared/api';
 import { defaultAdapter } from './agents';
 import { ChangeReader } from './changes';
-import { findVsCode, launch, vsCodeLaunch, type VsCode } from './editor';
+import { splitArgs } from './args';
+import {
+  customLaunch,
+  EDITORS,
+  editorLaunch,
+  editorName,
+  findEditor,
+  isExecutableFile,
+  launch,
+  type FoundEditor,
+  type KnownEditor,
+  type Launch,
+} from './editor';
 import { FileWorkspace } from './files';
 import { findExecutable } from './find-executable';
 import { listenForHooks, type HookListener } from './hook-listener';
 import { menuTemplate } from './menu';
 import { currentBranch } from './git';
 import { checkReopen, savedForWindow } from './reopen';
-import { isWorktreeChoice, RepoStore } from './repo-store';
+import { isFoundWorktrees, isWorktreeChoice, RepoStore } from './repo-store';
 import {
   addFromFolder,
   checkWorktreeName,
   createWorktreeFor,
   isCreateWorktreeRequest,
+  markWorktree,
+  repoWorktrees,
   sessionFolder,
+  setCollapsed,
   worktreeOptions,
 } from './repos';
 import { SessionStore } from './session-store';
-import { Sessions } from './sessions';
+import { Sessions, type AgentLaunchSettings } from './sessions';
+import { DEFAULT_SETTINGS, SettingsStore, type MachineCheck } from './settings-store';
 import { quitQuestion, withUnsaved } from './quit';
 import { shellEnv, Shells } from './shells';
 import { resolveRepo } from './worktrees';
@@ -73,7 +95,13 @@ if (dataDir !== undefined && dataDir !== '' && !app.isPackaged) app.setPath('use
 const hideWindow = process.env['CANOPY_HIDE_WINDOW'] === '1' && !app.isPackaged;
 if (hideWindow && process.platform === 'darwin') app.setActivationPolicy('accessory');
 
+// The end-to-end test widens the moment between a session's start and the window learning its id, so keys typed in
+// it are tested (T2-7). Ignored when packaged.
+const startDelayMs = app.isPackaged ? 0 : Number(process.env['CANOPY_START_DELAY_MS'] ?? 0) || 0;
+
 let window: BrowserWindow | undefined;
+/** Canopy's settings (sprint 2.4, ADR 0015); loaded before the window opens. */
+let settings: SettingsStore | undefined;
 let hooks: HookListener | undefined;
 let repos: RepoStore | undefined;
 let loadedRepos: Promise<RepoList> | undefined;
@@ -284,7 +312,53 @@ const sessions = new Sessions(
     },
   },
   findExecutable,
+  process.env,
+  () => agentLaunchSettings(),
 );
+
+/** The `claude` and extra arguments Settings name (sprint 2.4, P7), checked when they were saved or loaded. */
+function agentLaunchSettings(): AgentLaunchSettings {
+  const agent = settings?.settings.agents.claude;
+  if (agent === undefined) return {};
+  const split = splitArgs(agent.args);
+  const extraArgs =
+    split.kind === 'ok' && adapter.checkArgs(split.args) === undefined ? split.args : [];
+  return {
+    ...(agent.path === '' ? {} : { executable: agent.path }),
+    ...(extraArgs.length === 0 ? {} : { extraArgs }),
+  };
+}
+
+/** What depends on this machine, for a setting about to be saved (sprint 2.4, P2). */
+const machineCheck: MachineCheck = async (key, value) => {
+  switch (key) {
+    case 'editor.choice': {
+      if (value === 'custom') return undefined;
+      const found = await lookUpEditor(value as KnownEditor);
+      return editorLaunch(process.platform, found, '/') === undefined
+        ? `${editorName(value as KnownEditor)} wasn't found.`
+        : undefined;
+    }
+    case 'editor.command': {
+      if (value === '') return undefined;
+      const custom = await customLaunch(value as string, '/', findExecutable);
+      return custom.kind === 'error' ? custom.reason : undefined;
+    }
+    case 'agents.claude.path': {
+      const path = value as string;
+      if (path === '') return undefined;
+      if (!isAbsolute(path)) return 'Give the full path to claude.';
+      return (await isExecutableFile(path)) ? undefined : `${path} isn't a program Canopy can run.`;
+    }
+    case 'agents.claude.args': {
+      const split = splitArgs(value as string);
+      if (split.kind === 'error') return split.reason;
+      return adapter.checkArgs(split.args);
+    }
+    default:
+      return undefined;
+  }
+};
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -329,17 +403,30 @@ function isStartRequest(value: unknown): value is StartSessionRequest {
   );
 }
 
+/**
+ * A session that finished starting after the user chose to quit: Canopy already ended the others, so it ends this one
+ * too, and none outlives the window.
+ */
+async function endStartedLate(sessionId: string): Promise<StartSessionResult> {
+  await sessions.stop(sessionId);
+  return { kind: 'failed', reason: 'Canopy is quitting.' };
+}
+
 async function startSession(request: StartSessionRequest): Promise<StartSessionResult> {
   if (hooks === undefined) return { kind: 'failed', reason: 'The hook listener is not running.' };
   if (repos === undefined) return { kind: 'failed', reason: 'The repo list is not loaded.' };
   const place = await sessionFolder(repos, request.repoPath, request.folder);
   if (place.kind === 'refused') return { kind: 'failed', reason: place.reason };
+  // A session in a worktree gives it a row in the sidebar (sprint 2.4, P8).
+  if (place.folder !== request.repoPath)
+    await repos.mark(request.repoPath, [place.folder], 'added');
   const started = await sessions.start({
     cwd: place.folder,
     cols: request.cols,
     rows: request.rows,
   });
   if (started.kind !== 'started') return started;
+  if (quitting) return endStartedLate(started.sessionId);
   running.set(started.sessionId, {
     repoPath: request.repoPath,
     folder: place.folder,
@@ -396,6 +483,7 @@ async function reopenSession(request: ReopenSessionRequest): Promise<StartSessio
       : { conversationId: check.session.conversationId }),
   });
   if (started.kind !== 'started') return started;
+  if (quitting) return endStartedLate(started.sessionId);
   running.set(started.sessionId, {
     repoPath: check.session.repoPath,
     folder: check.folder,
@@ -458,26 +546,83 @@ async function closeShell(shellId: string, label: string): Promise<boolean> {
 }
 
 /** Where VS Code is, looked up once (sprint 2.1, P6). */
-let vsCode: Promise<VsCode> | undefined;
+const runFile = promisify(execFile);
 
-function lookUpVsCode(): Promise<VsCode> {
-  vsCode ??= findVsCode(
-    process.platform,
-    (url) =>
-      app.getApplicationInfoForProtocol(url).then(
-        (info) => info.path,
-        () => undefined,
-      ),
-    findExecutable,
-  );
-  return vsCode;
+/** Each editor, looked up once per run. */
+const foundEditors = new Map<KnownEditor, Promise<FoundEditor>>();
+
+function lookUpEditor(editor: KnownEditor): Promise<FoundEditor> {
+  let found = foundEditors.get(editor);
+  if (found === undefined) {
+    found = findEditor(
+      process.platform,
+      editor,
+      (url) =>
+        app.getApplicationInfoForProtocol(url).then(
+          (info) => info.path,
+          () => undefined,
+        ),
+      findExecutable,
+    );
+    foundEditors.set(editor, found);
+  }
+  return found;
 }
 
-async function openInVsCode(sessionId: string): Promise<boolean> {
+/** The chosen editor's name, and how to open `folder` in it; undefined when it can't be run. */
+async function chosenEditor(
+  folder: string,
+): Promise<{ readonly name: string; readonly launch: Launch } | undefined> {
+  const editor = settings?.settings.editor ?? { choice: 'vscode', command: '' };
+  if (editor.choice === 'custom') {
+    if (editor.command === '') return undefined;
+    const custom = await customLaunch(editor.command, folder, findExecutable);
+    return custom.kind === 'error'
+      ? undefined
+      : { name: basename(custom.launch.file), launch: custom.launch };
+  }
+  const command = editorLaunch(process.platform, await lookUpEditor(editor.choice), folder);
+  return command === undefined ? undefined : { name: editorName(editor.choice), launch: command };
+}
+
+async function openInEditor(sessionId: string): Promise<boolean> {
   const folder = folders.get(sessionId);
   if (folder === undefined) return false;
-  const command = vsCodeLaunch(process.platform, await lookUpVsCode(), folder);
-  return command === undefined ? false : launch(command, shellEnv(process.env));
+  const editor = await chosenEditor(folder);
+  return editor === undefined ? false : launch(editor.launch, shellEnv(process.env));
+}
+
+/** What Settings shows about this machine (sprint 2.4). */
+async function settingsInfo(): Promise<SettingsInfo> {
+  const editors = await Promise.all(
+    EDITORS.map(async (e) => ({
+      id: e.id,
+      name: e.name,
+      found: editorLaunch(process.platform, await lookUpEditor(e.id), '/') !== undefined,
+    })),
+  );
+  const found = await findExecutable(adapter.command);
+  let version: string | undefined;
+  if (found !== undefined) {
+    try {
+      const { stdout } = await runFile(found, ['--version'], {
+        timeout: 5000,
+        env: shellEnv(process.env),
+      });
+      version = stdout.trim().split('\n')[0]?.slice(0, 80);
+    } catch {
+      version = undefined;
+    }
+  }
+  const warning = settings?.warning;
+  return {
+    editors: [...editors, { id: 'custom', name: 'Custom command', found: true }],
+    claude: {
+      ...(found === undefined ? {} : { found }),
+      ...(version === undefined ? {} : { version }),
+    },
+    ...(warning === undefined ? {} : { warning }),
+  };
 }
 
 async function confirmStop(sessionId: string): Promise<boolean> {
@@ -518,7 +663,7 @@ function registerIpc(): void {
     const folder = picked.filePaths[0];
     if (picked.canceled || folder === undefined) return { kind: 'cancelled' };
     if (repos === undefined) return { kind: 'refused', reason: 'The repo list is not loaded.' };
-    return addFromFolder(repos, folder);
+    return addFromFolder(repos, folder, settings?.settings.worktrees.newRepoChoice);
   });
   ipcMain.handle(CHANNELS.removeRepo, async (event, path: unknown) => {
     if (!fromOurWindow(event) || typeof path !== 'string' || repos === undefined) return false;
@@ -540,7 +685,7 @@ function registerIpc(): void {
     async (event, path: unknown): Promise<WorktreeOptions | undefined> => {
       if (!fromOurWindow(event) || typeof path !== 'string' || repos === undefined)
         return undefined;
-      return worktreeOptions(repos, path);
+      return worktreeOptions(repos, path, settings?.settings.worktrees.base);
     },
   );
   ipcMain.handle(CHANNELS.checkWorktreeName, async (event, path: unknown, name: unknown) => {
@@ -559,11 +704,55 @@ function registerIpc(): void {
       return createWorktreeFor(repos, request);
     },
   );
+  ipcMain.handle(
+    CHANNELS.repoWorktrees,
+    async (event, path: unknown): Promise<readonly RepoWorktree[] | undefined> => {
+      if (!fromOurWindow(event) || typeof path !== 'string' || repos === undefined)
+        return undefined;
+      return repoWorktrees(repos, path).catch(() => undefined);
+    },
+  );
+  ipcMain.handle(
+    CHANNELS.markWorktree,
+    async (event, repoPath: unknown, path: unknown, mark: unknown) => {
+      if (
+        !fromOurWindow(event) ||
+        typeof repoPath !== 'string' ||
+        typeof path !== 'string' ||
+        (mark !== 'added' && mark !== 'dismissed') ||
+        repos === undefined
+      ) {
+        return false;
+      }
+      return markWorktree(repos, repoPath, path, mark);
+    },
+  );
+  ipcMain.handle(
+    CHANNELS.setCollapsed,
+    async (event, path: unknown, collapsed: unknown, group: unknown) => {
+      if (
+        !fromOurWindow(event) ||
+        typeof path !== 'string' ||
+        typeof collapsed !== 'boolean' ||
+        (group !== undefined && typeof group !== 'string') ||
+        repos === undefined
+      ) {
+        return false;
+      }
+      return setCollapsed(repos, path, collapsed, group);
+    },
+  );
+  ipcMain.handle(CHANNELS.setFoundWorktrees, async (event, path: unknown, found: unknown) => {
+    if (!fromOurWindow(event) || typeof path !== 'string' || !isFoundWorktrees(found)) return false;
+    return repos?.setFound(path, found) ?? false;
+  });
   ipcMain.handle(CHANNELS.startSession, async (event, request: unknown) => {
     if (!fromOurWindow(event) || !isStartRequest(request)) {
       return { kind: 'failed', reason: 'Bad request.' };
     }
-    return startSession(request);
+    const result = await startSession(request);
+    if (startDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, startDelayMs));
+    return result;
   });
   ipcMain.handle(CHANNELS.reopenSession, async (event, request: unknown) => {
     if (!fromOurWindow(event) || !isReopenRequest(request)) {
@@ -624,13 +813,36 @@ function registerIpc(): void {
     }
     return closeShell(shellId, label.slice(0, 80));
   });
-  ipcMain.handle(CHANNELS.hasVsCode, async (event) => {
-    if (!fromOurWindow(event)) return false;
-    return vsCodeLaunch(process.platform, await lookUpVsCode(), '/') !== undefined;
+  ipcMain.handle(CHANNELS.editorName, async (event) => {
+    if (!fromOurWindow(event)) return undefined;
+    return (await chosenEditor('/'))?.name;
   });
-  ipcMain.handle(CHANNELS.openInVsCode, async (event, sessionId: unknown) => {
+  ipcMain.handle(CHANNELS.openInEditor, async (event, sessionId: unknown) => {
     if (!fromOurWindow(event) || typeof sessionId !== 'string') return false;
-    return openInVsCode(sessionId);
+    return openInEditor(sessionId);
+  });
+  ipcMain.handle(
+    CHANNELS.getSettings,
+    (event): { readonly settings: Settings; readonly warning?: string } => {
+      if (!fromOurWindow(event) || settings === undefined) return { settings: DEFAULT_SETTINGS };
+      const warning = settings.warning;
+      return { settings: settings.settings, ...(warning === undefined ? {} : { warning }) };
+    },
+  );
+  ipcMain.handle(
+    CHANNELS.setSetting,
+    async (event, key: unknown, value: unknown): Promise<SetSettingResult> => {
+      if (!fromOurWindow(event) || settings === undefined) {
+        return { kind: 'refused', reason: 'Bad request.' };
+      }
+      const result = await settings.set(key, value);
+      if (result.kind === 'saved') send(CHANNELS.settings, result.settings);
+      return result;
+    },
+  );
+  ipcMain.handle(CHANNELS.settingsInfo, async (event): Promise<SettingsInfo> => {
+    if (!fromOurWindow(event)) return { editors: [], claude: {} };
+    return settingsInfo();
   });
   ipcMain.handle(CHANNELS.listChanges, async (event, sessionId: unknown): Promise<ChangeList> => {
     if (!fromOurWindow(event) || typeof sessionId !== 'string') {
@@ -708,6 +920,18 @@ async function main(): Promise<void> {
     repos: [],
     warning: `Couldn't load the saved repos: ${error instanceof Error ? error.message : String(error)}`,
   }));
+  // Settings first: the window reads them as it opens (sprint 2.4). Saved paths and flags are checked again here.
+  const store = new SettingsStore(join(app.getPath('userData'), 'settings.json'), machineCheck);
+  await store.load().catch((error: unknown) => {
+    console.error('Canopy: could not load settings.json:', error);
+  });
+  await store.recheck([
+    'editor.choice',
+    'editor.command',
+    'agents.claude.path',
+    'agents.claude.args',
+  ]);
+  settings = store;
   // Loaded before the window opens, so no session can start (and save) before what's on disk is read.
   const sessionStore = new SessionStore(join(app.getPath('userData'), 'sessions.json'));
   await sessionStore.load().then(

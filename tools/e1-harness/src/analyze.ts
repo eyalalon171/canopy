@@ -222,9 +222,9 @@ export function registryTimeline(
 }
 
 /**
- * The rule chosen at the end of E1 (sprint 0.2, maintainer 2026-12-04): command hooks drive the light; the registry
- * only ends a turn the hooks still show as working — which is what an interrupt (Esc) looks like, since it fires no
- * hook. Exits come from the PTY.
+ * The rule chosen at the end of E1 (sprint 0.2, maintainer 2026-12-04), as Canopy runs it (`combinedState`): command
+ * hooks drive the light; the registry only ends what no hook ends — a turn interrupted with Esc, and a wait the user
+ * answered (sprint 2.4, T1-8). Exits come from the PTY.
  */
 export function combinedTimeline(
   hooks: readonly StatePoint[],
@@ -236,8 +236,11 @@ export function combinedTimeline(
   ].sort((a, b) => a.at - b.at);
   const points: StatePoint[] = [];
   let state: SignalState = 'idle';
+  let registryLast: SignalState | undefined;
   for (const point of merged) {
-    const next = combinedState(state, point.source, point.state);
+    const from = point.source === 'registry' ? registryLast : undefined;
+    if (point.source === 'registry') registryLast = point.state;
+    const next = combinedState(state, point.source, point.state, from);
     if (next !== state) points.push({ at: point.at, state: next });
     state = next;
   }

@@ -37,6 +37,8 @@ export interface LaunchOptions {
   readonly resume?: string;
   /** The folder it runs in: the adapter may read its settings there (sprint 2.1, ADR 0011). */
   readonly cwd?: string;
+  /** The user's extra arguments from Settings (sprint 2.4), already passed by `checkArgs`. Added after Canopy's own. */
+  readonly extraArgs?: readonly string[];
 }
 
 /** What a session's watcher reports. */
@@ -72,8 +74,13 @@ export interface AgentAdapter {
   readonly id: string;
   /** Shown to the user, e.g. "Claude Code". */
   readonly name: string;
-  /** The executable to look up on the user's PATH. */
+  /** The executable to look up on the user's PATH, unless Settings name another (sprint 2.4). */
   readonly command: string;
+  /**
+   * Why the user's extra arguments can't be passed to every session, or undefined when they can (sprint 2.4): flags
+   * that break what Canopy relies on, such as its own session id or its hooks.
+   */
+  checkArgs(args: readonly string[]): string | undefined;
   /** Writes per-run config (e.g. a hook settings file). Called once at startup. */
   prepare(context: AgentContext): Promise<void>;
   /**
