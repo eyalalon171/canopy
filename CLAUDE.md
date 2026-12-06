@@ -104,6 +104,10 @@ hook payloads and status line JSON carry local folder and transcript paths.
   A FAIL means a signal changed; read the run's report before changing the adapter.
 - `pnpm dev` runs the app with hot reload. The window is sandboxed (ADR 0007): anything it needs from the machine is
   added to `CanopyApi` in `src/shared/api.ts` and validated in main.
+- `pnpm dist` packages the app for this machine into `dist/` (ADR 0016); `pnpm e2e:packaged` runs the end-to-end
+  tests against that build. A pushed `v<version>` tag makes a draft release (`.github/workflows/release.yml`); the
+  same workflow dry-runs on a PR that changes packaging, when CI does (maintainer, 2026-12-06, sprint 4.1). An
+  unpackaged run keeps its data in `canopy-dev`, a packaged one in `Canopy`.
 
 ## Working together
 

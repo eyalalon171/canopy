@@ -1,0 +1,106 @@
+name: Release
+
+# Builds Canopy for macOS (Apple silicon and Intel) and Linux (x64 AppImage), unsigned (ADR 0016), and drives each
+# build with the end-to-end tests and the fake claude before anything is uploaded.
+# - A pushed v* tag (the maintainer's) makes a draft GitHub Release with the files; the maintainer publishes it.
+# - Otherwise it's a dry run: the files are kept as workflow artifacts and no release is made. It runs on demand
+#   (`gh workflow run Release --ref <branch>`), and on a PR that changes packaging, on CI's terms: opened ready or
+#   marked ready, never on a push (maintainer, 2026-12-06, sprint 4.1).
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+    paths:
+      - .github/workflows/release.yml
+      - electron-builder.yml
+      - electron.vite.config.ts
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - build/**
+      - scripts/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: --mac
+            files: dist/*.dmg
+          - os: ubuntu-latest
+            target: --linux
+            files: dist/*.AppImage
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: The tag names package.json's version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF_NAME" != "$version" ]; then
+            echo "::error::The tag $GITHUB_REF_NAME doesn't match package.json's version ($version)."
+            exit 1
+          fi
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - name: Build
+        run: pnpm dist ${{ matrix.target }}
+      # Ubuntu 24.04 stops unprivileged user namespaces, which Electron's sandbox needs; the runner allows them for the
+      # test, so the build is driven with its sandbox on, as users run it.
+      - name: Allow Electron's sandbox (Linux)
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Drive the build with the end-to-end tests
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}pnpm e2e:packaged
+      - name: Keep the end-to-end test's traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-results-${{ runner.os }}
+          path: test-results/
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        with:
+          name: canopy-${{ runner.os }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: canopy-*
+          path: files
+          merge-multiple: true
+      - name: Checksums
+        working-directory: files
+        run: sha256sum -- * > SHA256SUMS && cat SHA256SUMS
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" files/*
+          --repo "$GITHUB_REPOSITORY" --draft --title "Canopy ${GITHUB_REF_NAME#v}" --generate-notes
