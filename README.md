@@ -71,16 +71,16 @@ Download the file for your machine from the [latest release](https://github.com/
 ### macOS
 
 1. Open the `.dmg` and drag Canopy to *Applications*.
-2. Open Canopy. The first time, macOS refuses: Canopy isn't signed with an Apple Developer ID yet. Either:
-   <!-- 4.2: confirm the dialog's wording and the button's name against the release's .dmg before closing. -->
-   - open *System Settings → Privacy & Security*, scroll to the message about Canopy, and choose *Open Anyway*; or
-   - in a terminal, run `xattr -dr com.apple.quarantine /Applications/Canopy.app`, then open Canopy again.
+2. Open Canopy. The first time, macOS says Apple could not verify that "Canopy" is free of malware, and doesn't open
+   it: Canopy isn't signed with an Apple Developer ID yet. Either:
+   - open *System Settings → Privacy & Security*, scroll to the message about Canopy, and click *Open Anyway*, then
+     *Open Anyway* again in the dialog that follows. Open Canopy once more and confirm with your password or Touch
+     ID; or
+   - before opening it the first time, run `xattr -dr com.apple.quarantine /Applications/Canopy.app` in a terminal.
 
-   On recent macOS, right-click → *Open* no longer gets past this.
+   From then on Canopy opens without asking. On recent macOS, right-click → *Open* no longer gets past this.
 
 ### Linux
-
-<!-- 4.2: confirm once the AppImage has been built and started on CI (4.1's PR). -->
 
 1. `chmod +x Canopy-<version>-x86_64.AppImage`, then run it.
 2. Canopy's status hooks need an `nc` that supports `-U` (OpenBSD netcat; on Debian and Ubuntu, `netcat-openbsd`).

@@ -167,6 +167,15 @@ Runs beside **4.1 build** in its own worktree (maintainer, 2026-12-06).
   (the maintainer installs 4.1's dry-run `.dmg`) and the Linux build (first built on CI when 4.1's PR is ready).
   CONTRIBUTING: development data in `canopy-dev`, and `pnpm dist` and `pnpm e2e:packaged`. **4.2 now merges after
   4.1**, since both describe 4.1's build.
+- 2026-12-06 — macOS first open confirmed (4.1's message): the maintainer installed the release dry run's arm64
+  `.dmg` on another Mac, with a browser download's quarantine flag. macOS said Apple could not verify "Canopy" is
+  free of malware; *Privacy & Security* showed *Open Anyway*, which opened a second dialog with *Open Anyway*; the
+  next open asked for the password or Touch ID, and Canopy worked; after quitting it opened with no prompt. README
+  *Install* now says so, and its macOS comment is gone. The Linux one stays until 4.1's PR builds the AppImage on CI.
+- 2026-12-06 — Linux build confirmed on CI (4.1's message, checked with `gh run view`): the Release dry run on 4.1's
+  PR #17 (run 47667017294, head `c2debd1`) built `Canopy-0.1.0-x86_64.AppImage` on ubuntu-latest and passed, and 4.1
+  reports its end-to-end tests ran against the unpacked Linux build, 15 of 15. No one has run it on a Linux desktop
+  yet, so the README's Linux steps stay as written; its last HTML comment is gone.
 
 
 ## Close
