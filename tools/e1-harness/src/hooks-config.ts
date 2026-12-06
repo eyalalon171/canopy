@@ -21,6 +21,8 @@ const MATCHER_EVENTS = [
   'Notification',
   'StopFailure',
   'SessionEnd',
+  // Sprint 2.7: `/compact` sends it (`trigger` manual or auto), then a `SessionStart` with `source: compact`.
+  'PreCompact',
 ] as const;
 
 /** Events without matcher support. */

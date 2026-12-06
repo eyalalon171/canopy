@@ -5,9 +5,12 @@
  */
 export {
   asHookPayload,
+  hasBackgroundWork,
   combinedState,
   hookState as nextState,
+  nextState as signalState,
   registryState,
+  type Signal,
   type AgentState as SignalState,
   type HookPayload,
 } from '../../../src/main/agents/claude/state.ts';

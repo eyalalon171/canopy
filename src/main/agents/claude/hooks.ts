@@ -15,6 +15,8 @@ const MATCHER_EVENTS = [
   'Notification',
   'StopFailure',
   'SessionEnd',
+  // `/compact` (sprint 2.7): a compacting session shows *working*.
+  'PreCompact',
 ] as const;
 const PLAIN_EVENTS = ['UserPromptSubmit', 'Stop'] as const;
 

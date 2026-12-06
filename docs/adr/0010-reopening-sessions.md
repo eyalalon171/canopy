@@ -78,7 +78,8 @@ The sprint 1.5 trial (real `claude` 2.1.337, Canopy's hooks; sprint Log) measure
 
 - `--resume` keeping the id is now a dependency, like `--session-id` (ADR 0003). If a Claude Code release changes
   it, a reopened session's hooks would no longer match its row. The fake `claude` in `e2e/` replays the measured
-  behaviour; the trial is quick to repeat after an upgrade (sprint 1.5 Log).
+  behaviour; the trial is quick to repeat after an upgrade (sprint 1.5 Log). *Since sprint 2.7,* `pnpm e1 checks`
+  repeats it (`resume-keeps-id`, `resume-twice`, `resume-unknown-id`), with `/resume` inside a session.
 - `sessions.json` grows by one entry per session with a prompt until rows are removed. That's small; revisit if
   people keep hundreds.
 - A turn in progress is still lost on quit or crash (brief decision 14). Keeping sessions alive across a restart

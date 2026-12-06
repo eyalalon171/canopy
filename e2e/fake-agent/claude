@@ -36,6 +36,9 @@
 #   scroll    prints 300 numbered lines
 #   where     prints the folder it runs in (sprint 1.4)
 #   newbranch a turn that switches its folder to a new branch `from-claude` with real git, then ends (Stop)
+#   compact   /compact: registry busy, PreCompact (manual), then 1.5 s later registry idle and SessionStart with
+#             source "compact" under the same id; no prompt and no Stop (measured on 2.1.337, sprint 2.7 Log, where
+#             it took 2–6 s)
 #   clear     /clear: a new, empty conversation with a new id
 #   resume <id>  /resume <id>: switches to that conversation (one with earlier prompts)
 #   /exit     SessionEnd, then exits 0
@@ -172,6 +175,10 @@ while IFS= read -r line; do
       prompted 'make a branch'
       git switch -q -c from-claude
       hook Stop ;;
+    compact)
+      status busy
+      hook PreCompact ',"trigger":"manual"'
+      (sleep 1.5; status idle; hook SessionStart ',"source":"compact"') & ;;
     clear)
       hook SessionEnd ',"reason":"clear"'
       session=$(node -e 'process.stdout.write(require("crypto").randomUUID())')

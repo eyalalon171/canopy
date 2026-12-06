@@ -74,6 +74,22 @@ Canopy derives each session's state from three signals:
   own, so a read from before the prompt can't clear it. Answering an `AskUserQuestion` was unaffected:
   `PostToolUse` arrives within 0.1 s of the answer.
 
+- *Amended 2026-12-06 (sprint 2.7, maintainer):* **a compacting session shows *working*.** Measured on 2.1.337
+  (sprint 2.7 Log): `/compact` keeps the session id and sends no `SessionEnd`. It sends `PreCompact`
+  (`trigger: manual`) and the registry goes `busy`; 2–6 s later the registry goes `idle` and a `SessionStart` with
+  `source: compact` arrives under the same id. No `UserPromptSubmit` or `Stop` comes, so the light used to stay
+  *idle* while Claude worked.
+  - `PreCompact` is now one of the hooks Canopy passes, and it turns the light *working*. Work still running in the
+    background stays *background*, so it isn't lost.
+  - A `SessionStart` with `source: compact` doesn't change the state. An automatic compaction during a turn goes on
+    *working* until the turn's own `Stop`, in either hook order.
+  - A manual compaction is ended by the registry going `busy` → `idle`, as an interrupt is: the one signal that comes.
+  - Two corrections to the 2.1 amendment, found by `pnpm e1 checks`. A real exit's `reason` isn't always `other`:
+    `/exit` sends `prompt_input_exit`, and the rule ends the session on any reason but `resume` and `clear`. Command
+    hooks are async, so a switch's `SessionStart` for the new id can arrive before the `SessionEnd` for the old one;
+    the adapter switches on the `SessionStart` and ignores the old id's hooks after it.
+  - Re-scoring the E1 run with the changed rule gives the same verdict as before.
+
 The mapping from signals to states lives in the Claude Code adapter ([ADR 0004](0004-agent-adapter-boundary.md)).
 Its reference implementation and the measurements are in `tools/e1-harness/`; re-scoring the E1 run with this exact
 rule passes every criterion.
@@ -90,7 +106,8 @@ rule passes every criterion.
 ## Consequences
 
 - The `--settings`, `--session-id` and (sprint 1.5) `--resume` flags and the hook semantics are dependencies. If the registry changes, only
-  interrupt detection degrades. The E1 harness (`pnpm e1 run`, `pnpm e1 merge`) is the regression check to run
+  interrupt detection degrades. The E1 harness (`pnpm e1 run`, `pnpm e1 merge`, and since sprint 2.7
+  `pnpm e1 checks` for each amendment's measurements) is the regression check to run
   after Claude Code upgrades.
 - Sessions started outside Canopy show no state (brief decision 2).
 - Hooks only take effect after the folder-trust prompt is accepted. That prompt defaults to "No, exit", so Canopy

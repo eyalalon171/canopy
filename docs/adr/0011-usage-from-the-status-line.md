@@ -72,7 +72,11 @@ The maintainer chose to keep the user's own status line (2026-12-05).
   rule lists it. Settings are still never modified.
 - The status line JSON's shape is a dependency, as hooks are. If a release renames a field, the usage lines go
   blank; the state lights don't depend on it. The fake `claude` in `e2e/` replays the measured JSON, and the trial is
-  quick to repeat after an upgrade (sprint 2.1 Log).
+  quick to repeat after an upgrade (sprint 2.1 Log). *Since sprint 2.7,* `pnpm e1 checks` repeats it
+  (`statusline-shape`, `statusline-replaces`, `statusline-refresh`). Its first run on 2.1.337 also found that
+  the plan's limits now come before the first reply, from the second report at start, and that a report can come
+  mid-turn with a cost but no context yet. Neither changes what Canopy shows: limits show as soon as they come, and
+  a session's context bar waits for a number.
 - A user's status line runs in `sh -c` instead of Claude Code's own shell. A command that relies on something only
   Claude Code's shell sets up may behave differently; the trial's ran unchanged.
 - A setting changed while a session runs takes effect at its next start, not at once as in Claude Code.

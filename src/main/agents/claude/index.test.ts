@@ -199,6 +199,16 @@ describe('Claude adapter', () => {
     expect(states).toEqual(['working', 'turn_ended', 'idle', 'working']);
   });
 
+  it("follows /clear when the new SessionStart arrives before the old SessionEnd (hooks are async; sprint 2.7's checks)", () => {
+    hook('UserPromptSubmit', { prompt: 'first' });
+    hook('Stop');
+    hook('SessionStart', { source: 'clear' }, CLEARED);
+    hook('SessionEnd', { reason: 'clear' });
+    hook('UserPromptSubmit', { prompt: 'fresh start' }, CLEARED);
+    expect(conversations).toEqual([CLEARED]);
+    expect(states).toEqual(['working', 'turn_ended', 'idle', 'working']);
+  });
+
   it('still ends on a real exit after a switch', () => {
     hook('SessionEnd', { reason: 'clear' });
     hook('SessionStart', { source: 'clear' }, CLEARED);
