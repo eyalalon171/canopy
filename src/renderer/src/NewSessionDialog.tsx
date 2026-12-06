@@ -216,7 +216,7 @@ export function NewSessionDialog({ repo, options, busyFolders, now, onStart, onC
           <button type="button" disabled={working} onClick={onCancel}>
             Cancel
           </button>
-          <button type="submit" disabled={!canStart}>
+          <button type="submit" className="primary" disabled={!canStart}>
             {working ? 'Creating…' : 'Start'}
           </button>
         </div>

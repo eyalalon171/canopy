@@ -15,8 +15,18 @@
   --bg-nav: #212121;
   --bg-hover: #2a2d2e;
   --bg-selected: #37373d;
+  --bg-selected-session: #3d3f47;
   --bg-input: #3c3c3c;
   --backdrop: rgb(0 0 0 / 40%);
+
+  /* Buttons (sprint 2.6, P3: the *Soft* look; the main action of a place in VS Code's button blue) */
+  --button: #37373d;
+  --button-hover: #45454c;
+  --button-active: #2f2f34;
+  --button-text: #ddd;
+  --button-primary: #0e639c;
+  --button-primary-hover: #1177bb;
+  --row-hover: rgb(255 255 255 / 4%);
 
   /* Lines */
   --line: #333;
@@ -69,6 +79,100 @@
 
 * {
   box-sizing: border-box;
+}
+
+/*
+ * Buttons (sprint 2.6, P3): one soft look, filled and rounded with no border. `primary` marks a place's main action.
+ * Text-like buttons (rows, tabs, arrows, the ×) keep their own look and take only the focus ring. `:where` keeps
+ * these rules weaker than any class, so a button's own rules win.
+ */
+:where(
+  button:not(
+    .session-select,
+    .disclosure,
+    .tab,
+    .tab-close,
+    .tab-new,
+    .change-row,
+    .settings-nav-item,
+    .settings-close
+  )
+) {
+  padding: 3px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--button);
+  color: var(--button-text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+
+:where(
+    button:not(
+      .session-select,
+      .disclosure,
+      .tab,
+      .tab-close,
+      .tab-new,
+      .change-row,
+      .settings-nav-item,
+      .settings-close
+    )
+  ):hover:not(:disabled) {
+  background: var(--button-hover);
+}
+
+:where(
+    button:not(
+      .session-select,
+      .disclosure,
+      .tab,
+      .tab-close,
+      .tab-new,
+      .change-row,
+      .settings-nav-item,
+      .settings-close
+    )
+  ):active:not(:disabled) {
+  background: var(--button-active);
+}
+
+:where(button.primary) {
+  background: var(--button-primary);
+  color: var(--text-strong);
+}
+
+:where(button.primary):hover:not(:disabled) {
+  background: var(--button-primary-hover);
+}
+
+:where(button.primary):active:not(:disabled) {
+  background: var(--button-primary);
+}
+
+:where(button):disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+:where(button):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Full-width rows draw the ring inside, where their list's edge can't clip it. */
+:where(.session-select, .change-row, .settings-nav-item):focus-visible {
+  outline-offset: -2px;
+}
+
+/* The small buttons on sidebar rows. */
+.repo-remove,
+.new-session,
+.session-action,
+.worktree-row button {
+  padding: 1px 7px;
 }
 
 html,
@@ -130,8 +234,13 @@ body,
   margin-top: 12px;
 }
 
+/* Each repo on a faint tint of its own, with a stripe of it; repo-tint.ts sets both from its path (sprint 2.6, P4). */
 .repo {
-  margin-bottom: 10px;
+  margin-bottom: 8px;
+  padding: 4px 6px 6px;
+  border-left: 2px solid var(--repo-stripe, transparent);
+  border-radius: 0 8px 8px 0;
+  background: var(--repo-tint, transparent);
 }
 
 .repo-row,
@@ -177,8 +286,13 @@ body,
   border-radius: 4px;
 }
 
+.session:hover:not(.selected) {
+  background: var(--row-hover);
+}
+
 .session.selected {
-  background: var(--bg-selected);
+  background: var(--bg-selected-session);
+  box-shadow: inset 2px 0 var(--accent);
 }
 
 .session-select {
@@ -1040,19 +1154,12 @@ body,
   display: flex;
   align-items: center;
   gap: 6px;
-  background: none;
-  border: 1px solid var(--line-strong);
-  color: var(--text);
-  border-radius: 4px;
-  padding: 4px 8px;
-  cursor: pointer;
+  padding: 4px 10px;
   flex: none;
 }
 
-.settings-button.on,
-.settings-button:hover {
-  background: var(--bg-selected);
-  border-color: var(--line-input);
+.settings-button.on {
+  background: var(--button-hover);
 }
 
 .settings-overlay {
