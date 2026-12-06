@@ -2,10 +2,10 @@
 sprint: "2.6"
 phase: 2
 title: Look
-status: in-progress          # planned (by /sprint-plan) · in-progress · closed
+status: closed               # planned (by /sprint-plan) · in-progress · closed
 planned:
 opened: 2026-12-06
-closed:
+closed: 2026-12-06
 branch: sprint-2.6-look
 base: main
 depends_on: []
@@ -67,7 +67,7 @@ issues: []
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally, and `pnpm ci:local` passes before the PR is marked ready
+- [x] `pnpm check` passes locally, and `pnpm ci:local` passes before the PR is marked ready
 - [x] A check that no rule in `styles.css` outside `:root` names a hex colour, except the ones P2 lets through (P2)
 - [x] The e2e test's existing selectors still find every button. Its screenshots are taken, and a test reads a
   light's tooltip text (P5)
@@ -132,17 +132,38 @@ Runs beside **2.5 git history** (branch `sprint-2.5-git-history`) and **2.7 harn
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+- **Outcome:** Canopy has one soft button style across the window (filled, rounded, the main action of each place
+  in blue), each repo in the sidebar on a faint tint of its own taken from its path, the selected session with its
+  own shade and an accent stripe, tooltips that say what each light means and a *?* legend beside the title, and a
+  *+* for a repo's *New session*, so long names keep their room. Every colour in `styles.css` is a variable in
+  `:root`. Not in the Plan: the e2e launch no longer loads a running Canopy's dev server (Log). Branch
+  `sprint-2.6-look`; the main files are `src/renderer/src/styles.css`, `repo-tint.ts`, `Light.tsx` and
+  `styles.test.ts`.
+- **Tests:** `pnpm ci:local` passes: 332 unit tests (six new: the styles check, repo tints), 13 e2e tests (the first
+  extended: a light's tooltip and the legend).
+- **Manual verification:** checked by Claude in the hidden window with the fake `claude` and a temporary data
+  folder (Log), then looked at and tested by the maintainer: all works.
+- **ADRs written:** none. The tints are derived, not stored, so no data format changed; the rest is style.
 - **Retro:**
-- **Deferred:**
+  - **Surprises:**
+    - Claude's sessions run inside the maintainer's `pnpm dev` Canopy, so `ELECTRON_RENDERER_URL` reached every
+      Canopy launched from them, `pnpm e2e` included, and they showed the running Canopy's page instead of the
+      build. Only the first screenshots, showing the old look, gave it away. The app data stayed separate.
+    - Vitest empties CSS imports, `?raw` included: the styles test reads the file with `node:fs`.
+    - The prototype (a static page, a switcher per choice, screenshots from headless Chromium) settled all four
+      choices in one question.
+  - **Durable** (all applied in this close):
+    - `CLAUDE.md`: a Canopy launched from a Claude session runs without `ELECTRON_RENDERER_URL`;
+    - `CLAUDE.md`: a UI spike is a static HTML page with a switcher per choice, rendered to screenshots;
+    - CONTRIBUTING: colours are `:root` variables, checked by a test; buttons share one style and `primary`; the
+      e2e test drops the dev-server URL. README: the *?* legend and repo tints.
+- **Deferred:** nothing.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: reshape
+    target: 2.6 look
+    change: 🟢, with T2-5 done; the repo row's New session became a + (P6)
+    rationale: the plan's six items are done; the prototype's picks are in the Log
   ```
-- **Next hint:**
+- **Next hint:** 2.5 and 2.7 bring `main` in after this merges; 2.5's new styles take the `:root` variables, or
+  `styles.test.ts` fails.

@@ -41,7 +41,9 @@ fake `claude` ([`e2e/fake-agent/claude`](e2e/fake-agent/claude)) that sends real
 conversations the way Claude Code does, so it needs no Claude login. It draws scrollbars that take space, as on a
 Mac without a trackpad, whatever your own setting, so it behaves as it does on CI's Mac. Its window stays hidden, here
 and on CI, so a run never takes your screen or keyboard; set `CANOPY_E2E_SHOW=1` to watch it. To keep a development run's
-data apart from your own, set `CANOPY_USER_DATA_DIR` to another folder (ignored by a packaged build).
+data apart from your own, set `CANOPY_USER_DATA_DIR` to another folder (ignored by a packaged build). Run from a
+terminal inside a development Canopy, the end-to-end test drops `ELECTRON_RENDERER_URL`, which would otherwise load
+that Canopy's page instead of the build; do the same when you launch a build by hand from there.
 
 CI runs when a pull request is opened ready for review or marked ready (not for drafts), and on demand; pushes don't
 run it, so a maintainer re-runs it after you push changes to a ready pull request. The end-to-end test runs on macOS
@@ -49,7 +51,9 @@ only. Run `pnpm ci:local` before marking a pull request ready.
 
 The code: `src/main/` is Electron's main process (windows, sessions and their PTYs, extra shells, the hook socket,
 saved data), `src/preload/` the bridge that exposes `window.canopy`, `src/renderer/` the React UI, and `src/shared/`
-the types both sides use. Agent-specific code lives in `src/main/agents/<agent>/` behind the `AgentAdapter` interface
+the types both sides use. The window's colours are variables in `:root` at the top of
+`src/renderer/src/styles.css`, and its tests fail on a colour named anywhere else; buttons share one style, and
+`className="primary"` marks the main action of a place. Agent-specific code lives in `src/main/agents/<agent>/` behind the `AgentAdapter` interface
 ([ADR 0004](docs/adr/0004-agent-adapter-boundary.md)); a lint rule keeps the rest of Canopy out of those folders.
 Canopy's own data follows [ADR 0008](docs/adr/0008-app-data-on-disk.md); worktrees are created as
 [ADR 0009](docs/adr/0009-creating-worktrees.md) describes, and sessions are saved and reopened as

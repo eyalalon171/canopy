@@ -18,7 +18,7 @@ describe('repoHue', () => {
       '/b',
       '/work/app',
       '/work/app-2',
-      '/Users/x/very/long/path/to/a/repository',
+      '/work/a/very/long/path/to/a/repository',
     ].map(repoHue);
     for (const hue of hues) {
       expect(hue).toBeGreaterThanOrEqual(0);
