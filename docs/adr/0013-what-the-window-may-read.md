@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (2026-12-05, maintainer)
 - **Date:** 2026-12-05
-- **Sprint / PR:** [2.2](../sprints/phase-2/sprint-2.2-changes.md)
+- **Sprint / PR:** [2.2](../sprints/phase-2/sprint-2.2-changes.md); amended in [2.5](../sprints/phase-2/sprint-2.5-git-history.md)
 
 ## Context
 
@@ -33,6 +33,22 @@ The window names **a session, never a folder or an absolute path**, and main dec
 - **2.3 applies the same rule** to the file tree and editing: a session id and a path inside its folder, checked in
   main, never a path the window made up. (2026-12-05: [ADR 0014](0014-what-canopy-may-write.md) sets it out for the
   *Files* tab, whose reads aren't limited to listed rows, and for writing.)
+
+- *Amended 2026-12-06 (sprint [2.5](../sprints/phase-2/sprint-2.5-git-history.md)): the branch's push status and its
+  history.* Proposed; the maintainer accepts it before the sprint closes.
+  - **Main chooses the refs:** `HEAD`, its upstream, and the repo's default branch as ADR 0009 finds it. The window
+    sends only a session, and for the *Graph* how many commits it wants, capped at 2,000. Refs reach git after
+    `--end-of-options`, and only refs git itself named.
+  - **Local refs only:** `rev-parse`, `for-each-ref`, `rev-list --count`, `merge-base` and `log`. Nothing fetches, so
+    the counts are as of the last fetch. When the repo last fetched is read as the modification time of the
+    `FETCH_HEAD` files in its git folder and its worktrees' folders: their time, never their content.
+  - **A commit is read only as a row of the last history:** main keeps the commits it listed for each session. The
+    window names one by its full hash; any other value, or a commit no longer listed, gets "stale". Its files come
+    from `git diff-tree -r -M` against its first parent (a root commit's against nothing), capped at 1,000.
+  - **A file's sides only as a row of that commit's last list:** `git cat-file` on `<first parent>:<old path>` and
+    `<hash>:<path>`, with the path checked as above, and the same caps: 1 MB a side, binary files and submodules as
+    a reason. The path reaches git only inside a revision spec, as before.
+  - Tested against real git, with a local bare repo as the remote (`src/main/history.test.ts`).
 
 ## Alternatives considered
 
