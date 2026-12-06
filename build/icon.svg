@@ -1,0 +1,19 @@
+<!-- Canopy's app icon (sprint 4.1, P11): an arch of session lights over a trunk, in the lights' own colours.
+     The source of build/icon.png and build/icon.icns: `node scripts/render-icon.ts`. -->
+<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2d34"/>
+      <stop offset="1" stop-color="#16181c"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+  <path d="M230 600 A282 282 0 0 1 794 600" fill="none" stroke="#89d185" stroke-width="44" stroke-linecap="round" opacity=".35"/>
+  <circle cx="258" cy="560" r="52" fill="#89d185"/>
+  <circle cx="340" cy="395" r="52" fill="#3794ff"/>
+  <circle cx="512" cy="326" r="52" fill="#89d185"/>
+  <circle cx="684" cy="395" r="52" fill="#f14c4c"/>
+  <circle cx="766" cy="560" r="52" fill="#89d185"/>
+  <rect x="490" y="470" width="44" height="300" rx="22" fill="#c9c9c9"/>
+  <rect x="390" y="760" width="244" height="36" rx="18" fill="#c9c9c9" opacity=".5"/>
+</svg>

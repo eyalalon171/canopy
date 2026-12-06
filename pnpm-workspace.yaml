@@ -4,8 +4,8 @@ allowBuilds:
   node-pty: true
   electron: true
   esbuild: true
-minimumReleaseAgeExclude:
-  - electron@45.6.1
+  # Windows installers only (electron-builder); Canopy builds none (sprint 4.1).
+  electron-winstaller: false
 # Monaco 0.58.0 pins DOMPurify 3.4.17, which GitHub flags (GHSA-hrxw-jjj6-2g2j, GHSA-qm7q-q8h9-jg8q). Canopy isn't
 # affected (the bypass needs SAFE_FOR_TEMPLATES, which Monaco never sets), but the alerts stay open until it's patched.
 # Drop this once Monaco ships a patched DOMPurify (T2-4).

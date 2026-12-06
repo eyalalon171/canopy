@@ -176,6 +176,11 @@ Runs beside **4.1 build** in its own worktree (maintainer, 2026-12-06).
   PR #17 (run 47667017294, head `c2debd1`) built `Canopy-0.1.0-x86_64.AppImage` on ubuntu-latest and passed, and 4.1
   reports its end-to-end tests ran against the unpacked Linux build, 15 of 15. No one has run it on a Linux desktop
   yet, so the README's Linux steps stay as written; its last HTML comment is gone.
+- 2026-12-06 — 4.1 merged (PR #17, `0448b74`); `main` merged in. Conflicts: the roadmap (4.1's rows and Changelog
+  kept beside 4.2's) and `e2e/canopy.spec.ts`, whose launch code 4.2 had moved to `e2e/app.ts`: 4.1's packaged-build
+  option (`CANOPY_E2E_APP`) moved there too, and its keys per platform and its new test stay in the spec. The brief's
+  decision 15 was already amended on `main`. `pnpm ci:local` passes: `pnpm check` with 389 tests, then `pnpm e2e` 15
+  passed. `pnpm e2e:packaged` not run here: no `dist/` build in this worktree.
 
 
 ## Close

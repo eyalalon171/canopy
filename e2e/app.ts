@@ -9,6 +9,11 @@ import { _electron as electron, type ElectronApplication, type Page } from '@pla
 
 export const ROOT = resolve(import.meta.dirname, '..');
 export const FAKE_AGENT = join(ROOT, 'e2e', 'fake-agent');
+/**
+ * A packaged build to drive instead of `out/` (sprint 4.1, P8): its executable, e.g.
+ * `dist/mac-arm64/Canopy.app/Contents/MacOS/Canopy` or `dist/linux-unpacked/canopy`. `pnpm e2e:packaged` sets it.
+ */
+export const PACKAGED = process.env['CANOPY_E2E_APP'] ?? '';
 
 export interface Run {
   readonly app: ElectronApplication;
@@ -44,8 +49,7 @@ export async function launchCanopy(options: LaunchOptions): Promise<Run> {
       env[key] = value;
   }
   const app = await electron.launch({
-    args: ['.'],
-    cwd: ROOT,
+    ...(PACKAGED === '' ? { args: ['.'], cwd: ROOT } : { executablePath: PACKAGED }),
     env: {
       ...env,
       PATH: `${options.bin ?? FAKE_AGENT}${delimiter}${env['PATH'] ?? ''}`,
