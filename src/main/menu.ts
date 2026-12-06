@@ -52,11 +52,39 @@ export function menuTemplate(
       ? [{ role: 'minimize' }, { role: 'zoom' }, { type: 'separator' }, { role: 'front' }]
       : [{ role: 'minimize' }],
   };
-  return [
-    ...(mac ? [{ role: 'appMenu' } as const] : []),
-    { role: 'editMenu' },
-    session,
-    { role: 'viewMenu' },
-    window,
-  ];
+  // *Settings…* (sprint 2.4): in the app menu on macOS, as Mac apps put it; at the end of Edit elsewhere.
+  const settings = item('Settings…', mac ? 'Cmd+,' : 'Ctrl+,', { kind: 'settings' });
+  const appMenu: MenuItemConstructorOptions = {
+    label: 'Canopy',
+    submenu: [
+      { role: 'about' },
+      { type: 'separator' },
+      settings,
+      { type: 'separator' },
+      { role: 'services' },
+      { type: 'separator' },
+      { role: 'hide' },
+      { role: 'hideOthers' },
+      { role: 'unhide' },
+      { type: 'separator' },
+      { role: 'quit' },
+    ],
+  };
+  const edit: MenuItemConstructorOptions = mac
+    ? { role: 'editMenu' }
+    : {
+        label: 'Edit',
+        submenu: [
+          { role: 'undo' },
+          { role: 'redo' },
+          { type: 'separator' },
+          { role: 'cut' },
+          { role: 'copy' },
+          { role: 'paste' },
+          { role: 'selectAll' },
+          { type: 'separator' },
+          settings,
+        ],
+      };
+  return [...(mac ? [appMenu] : []), edit, session, { role: 'viewMenu' }, window];
 }

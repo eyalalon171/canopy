@@ -6,6 +6,7 @@
 import { lstat, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 
+import type { WorktreeBaseRule } from '../shared/api';
 import { currentBranch, git, gitMaybe } from './git';
 
 export interface Worktree {
@@ -163,6 +164,22 @@ export async function defaultBase(repoPath: string): Promise<Base | undefined> {
     if (commit !== undefined) return { label, ...commit };
   }
   return undefined;
+}
+
+/**
+ * The branch checked out in the repo's own folder, as a base (sprint 2.4, P4: *General* → *New worktrees start from*).
+ * `HEAD` when detached; undefined when the repo has no commits.
+ */
+export async function folderBase(repoPath: string): Promise<Base | undefined> {
+  const commit = await commitOf(repoPath, 'HEAD');
+  return commit === undefined
+    ? undefined
+    : { label: (await currentBranch(repoPath)) ?? 'HEAD', ...commit };
+}
+
+/** The base a new worktree gets under the chosen rule (ADR 0009, amended in sprint 2.4). */
+export function baseFor(repoPath: string, rule: WorktreeBaseRule): Promise<Base | undefined> {
+  return rule === 'folder-branch' ? folderBase(repoPath) : defaultBase(repoPath);
 }
 
 /** The folder a worktree named `name` gets: `<repo>-<name>` beside the repo, with `/` in the name made `-`. */

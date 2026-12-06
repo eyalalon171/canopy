@@ -5,13 +5,17 @@
  *
  * Version 2 (sprint 1.4) adds each repo's `worktrees` choice. A version-1 file is read as `ask` for every repo and
  * written as version 2 on the next save.
+ *
+ * Version 3 (sprint 2.4, P8) adds what Canopy does with worktrees it finds in the repo's git (`found`: show them
+ * greyed, add them at once, or don't show them) and the worktrees the user `added` to the sidebar or `dismissed`. An
+ * older file is read as `show` with none added or dismissed, and written as version 3 on the next save.
  */
 import { stat } from 'node:fs/promises';
 
-import type { Repo, RepoList, WorktreeChoice } from '../shared/api';
+import type { FoundWorktrees, Repo, RepoList, WorktreeChoice } from '../shared/api';
 import { VersionedFile } from './json-file';
 
-const VERSION = 2;
+const VERSION = 3;
 
 const CHOICES: readonly unknown[] = ['ask', 'always', 'never'] satisfies WorktreeChoice[];
 
@@ -19,18 +23,34 @@ export function isWorktreeChoice(value: unknown): value is WorktreeChoice {
   return CHOICES.includes(value);
 }
 
+const FOUND: readonly unknown[] = ['show', 'add', 'hide'] satisfies FoundWorktrees[];
+
+export function isFoundWorktrees(value: unknown): value is FoundWorktrees {
+  return FOUND.includes(value);
+}
+
+/** What the user did with a worktree found in the repo's git. */
+export type WorktreeMark = 'added' | 'dismissed';
+
 interface SavedRepo {
   readonly path: string;
   readonly name: string;
   readonly worktrees: WorktreeChoice;
+  readonly found: FoundWorktrees;
+  /** Worktree folders shown in the sidebar as rows of their own. */
+  readonly added: readonly string[];
+  /** Worktree folders the user chose not to see. */
+  readonly dismissed: readonly string[];
 }
 
 interface RepoFile {
   readonly version: number;
-  /** `worktrees` is absent in version 1. */
-  readonly repos: readonly (Omit<SavedRepo, 'worktrees'> & {
-    readonly worktrees?: WorktreeChoice;
-  })[];
+  /** `worktrees` is absent in version 1; `found`, `added` and `dismissed` before version 3. */
+  readonly repos: readonly (Pick<SavedRepo, 'path' | 'name'> & Partial<SavedRepo>)[];
+}
+
+function isPathList(value: unknown): value is readonly string[] {
+  return Array.isArray(value) && value.every((p) => typeof p === 'string');
 }
 
 function isSavedRepo(value: unknown, version: number): boolean {
@@ -39,8 +59,15 @@ function isSavedRepo(value: unknown, version: number): boolean {
   return (
     typeof r['path'] === 'string' &&
     typeof r['name'] === 'string' &&
-    (version < 2 ? true : isWorktreeChoice(r['worktrees']))
+    (version < 2 || isWorktreeChoice(r['worktrees'])) &&
+    (version < 3 ||
+      (isFoundWorktrees(r['found']) && isPathList(r['added']) && isPathList(r['dismissed'])))
   );
+}
+
+/** A repo as the window sees it: its own settings, not the worktrees it remembers. */
+function shown(r: SavedRepo): Omit<Repo, 'missing'> {
+  return { path: r.path, name: r.name, worktrees: r.worktrees, found: r.found };
 }
 
 function isRepoFile(value: unknown): value is RepoFile {
@@ -104,10 +131,13 @@ export class RepoStore {
       case 'ok':
         break;
     }
-    const saved = loaded.data.repos.map((r) => ({
+    const saved = loaded.data.repos.map((r): SavedRepo => ({
       path: r.path,
       name: r.name,
       worktrees: r.worktrees ?? 'ask',
+      found: r.found ?? 'show',
+      added: r.added ?? [],
+      dismissed: r.dismissed ?? [],
     }));
     const { repos, changed } = await this.fold(saved);
     this.#repos = repos;
@@ -134,7 +164,8 @@ export class RepoStore {
       }
       changed = true;
       const listed = [...saved, ...repos].some((r) => r.path === repo.path);
-      if (!listed) repos.push({ path: repo.path, name: repo.name, worktrees: entry.worktrees });
+      if (!listed)
+        repos.push({ ...entry, path: repo.path, name: repo.name, added: [], dismissed: [] });
     }
     return { repos, changed };
   }
@@ -143,7 +174,7 @@ export class RepoStore {
   async list(): Promise<Repo[]> {
     return Promise.all(
       this.#repos.map(async (r) =>
-        (await isFolder(r.path)) ? { ...r } : { ...r, missing: true as const },
+        (await isFolder(r.path)) ? shown(r) : { ...shown(r), missing: true as const },
       ),
     );
   }
@@ -153,24 +184,64 @@ export class RepoStore {
     return (await this.list()).find((r) => r.path === path);
   }
 
-  /** Adds a repo, asking about worktrees by default. False when it was listed already. */
-  async add(repo: { readonly path: string; readonly name: string }): Promise<boolean> {
+  /** Adds a repo with its worktree choice (by default, ask). False when it was listed already. */
+  async add(
+    repo: { readonly path: string; readonly name: string },
+    worktrees: WorktreeChoice = 'ask',
+  ): Promise<boolean> {
     if (this.#repos.some((r) => r.path === repo.path)) return false;
-    this.#repos.push({ path: repo.path, name: repo.name, worktrees: 'ask' });
+    this.#repos.push({
+      path: repo.path,
+      name: repo.name,
+      worktrees,
+      found: 'show',
+      added: [],
+      dismissed: [],
+    });
     await this.save();
     return true;
   }
 
-  /** Sets a repo's worktree choice. False when the repo isn't listed. */
-  async setWorktrees(path: string, worktrees: WorktreeChoice): Promise<boolean> {
+  /** Changes a listed repo; false when it isn't listed. Saves only when something changed. */
+  private async change(path: string, update: (repo: SavedRepo) => SavedRepo): Promise<boolean> {
     const index = this.#repos.findIndex((r) => r.path === path);
     const repo = this.#repos[index];
     if (repo === undefined) return false;
-    if (repo.worktrees !== worktrees) {
-      this.#repos[index] = { ...repo, worktrees };
+    const next = update(repo);
+    if (JSON.stringify(next) !== JSON.stringify(repo)) {
+      this.#repos[index] = next;
       await this.save();
     }
     return true;
+  }
+
+  /** Sets a repo's worktree choice. False when the repo isn't listed. */
+  setWorktrees(path: string, worktrees: WorktreeChoice): Promise<boolean> {
+    return this.change(path, (repo) => ({ ...repo, worktrees }));
+  }
+
+  /** Sets what Canopy does with worktrees it finds in the repo (sprint 2.4, P8). */
+  setFound(path: string, found: FoundWorktrees): Promise<boolean> {
+    return this.change(path, (repo) => ({ ...repo, found }));
+  }
+
+  /** The worktree folders a repo's user added or dismissed; undefined when it isn't listed. */
+  marks(
+    path: string,
+  ): { readonly added: readonly string[]; readonly dismissed: readonly string[] } | undefined {
+    const repo = this.#repos.find((r) => r.path === path);
+    return repo === undefined ? undefined : { added: repo.added, dismissed: repo.dismissed };
+  }
+
+  /** Marks worktree folders of a repo added or dismissed; a folder is in one list at most. */
+  mark(path: string, folders: readonly string[], mark: WorktreeMark): Promise<boolean> {
+    return this.change(path, (repo) => {
+      const added = repo.added.filter((f) => !folders.includes(f));
+      const dismissed = repo.dismissed.filter((f) => !folders.includes(f));
+      return mark === 'added'
+        ? { ...repo, added: [...added, ...folders], dismissed }
+        : { ...repo, added, dismissed: [...dismissed, ...folders] };
+    });
   }
 
   async remove(path: string): Promise<void> {

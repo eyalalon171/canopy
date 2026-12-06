@@ -14,6 +14,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { RepoStore } from './repo-store';
 
+/** How a repo with nothing set is saved, from version 3. */
+const FRESH = { found: 'show', added: [], dismissed: [] } as const;
+
 describe('RepoStore', () => {
   let dir = '';
   let file = '';
@@ -44,10 +47,10 @@ describe('RepoStore', () => {
     expect(await store.add({ path: lib, name: 'lib' })).toBe(false);
     expect(statSync(file).mode & 0o777).toBe(0o600);
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({
-      version: 2,
+      version: 3,
       repos: [
-        { path: lib, name: 'lib', worktrees: 'ask' },
-        { path: app, name: 'app', worktrees: 'ask' },
+        { path: lib, name: 'lib', worktrees: 'ask', ...FRESH },
+        { path: app, name: 'app', worktrees: 'ask', ...FRESH },
       ],
     });
 
@@ -72,7 +75,7 @@ describe('RepoStore', () => {
     await store.add({ path: app, name: 'app' });
     rmSync(app, { recursive: true });
     expect((await new RepoStore(file).load()).repos).toEqual([
-      { path: app, name: 'app', worktrees: 'ask', missing: true },
+      { path: app, name: 'app', worktrees: 'ask', found: 'show', missing: true },
     ]);
   });
 
@@ -102,22 +105,65 @@ describe('RepoStore', () => {
     expect((await new RepoStore(file).load()).warning).toMatch(/set aside/);
   });
 
-  it('reads a version-1 file as "ask", and writes version 2 on the next save', async () => {
+  it('treats a version-3 repo without its found-worktrees choice or lists as corrupt', async () => {
+    mkdirSync(join(dir, 'data'));
+    writeFileSync(
+      file,
+      JSON.stringify({ version: 3, repos: [{ path: app, name: 'app', worktrees: 'ask' }] }),
+    );
+    expect((await new RepoStore(file).load()).warning).toMatch(/set aside/);
+  });
+
+  it('reads a version-1 file as "ask" and "show", and writes version 3 on the next save', async () => {
     mkdirSync(join(dir, 'data'));
     const v1 = JSON.stringify({ version: 1, repos: [{ path: app, name: 'app' }] });
     writeFileSync(file, v1);
     const store = new RepoStore(file);
-    expect((await store.load()).repos).toEqual([{ path: app, name: 'app', worktrees: 'ask' }]);
+    expect((await store.load()).repos).toEqual([
+      { path: app, name: 'app', worktrees: 'ask', found: 'show' },
+    ]);
     // Loading alone changes nothing on disk.
     expect(readFileSync(file, 'utf8')).toBe(v1);
     await store.add({ path: lib, name: 'lib' });
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({
-      version: 2,
+      version: 3,
       repos: [
-        { path: app, name: 'app', worktrees: 'ask' },
-        { path: lib, name: 'lib', worktrees: 'ask' },
+        { path: app, name: 'app', worktrees: 'ask', ...FRESH },
+        { path: lib, name: 'lib', worktrees: 'ask', ...FRESH },
       ],
     });
+  });
+
+  it('reads a version-2 file with each choice kept, and nothing added or dismissed', async () => {
+    mkdirSync(join(dir, 'data'));
+    writeFileSync(
+      file,
+      JSON.stringify({ version: 2, repos: [{ path: app, name: 'app', worktrees: 'always' }] }),
+    );
+    const store = new RepoStore(file);
+    expect((await store.load()).repos).toEqual([
+      { path: app, name: 'app', worktrees: 'always', found: 'show' },
+    ]);
+    expect(store.marks(app)).toEqual({ added: [], dismissed: [] });
+  });
+
+  it("keeps each repo's found-worktrees choice and its added and dismissed worktrees (sprint 2.4, P8)", async () => {
+    const store = new RepoStore(file);
+    await store.load();
+    await store.add({ path: app, name: 'app' });
+    const [one, two, three] = ['/w/one', '/w/two', '/w/three'];
+    expect(await store.setFound(app, 'add')).toBe(true);
+    expect(await store.mark(app, [one, two], 'added')).toBe(true);
+    expect(await store.mark(app, [three], 'dismissed')).toBe(true);
+    // A folder is in one list at most: dismissing an added one moves it.
+    expect(await store.mark(app, [two], 'dismissed')).toBe(true);
+    expect(await store.mark(join(dir, 'unknown'), [one], 'added')).toBe(false);
+    expect(await store.setFound(join(dir, 'unknown'), 'hide')).toBe(false);
+    const again = new RepoStore(file);
+    await again.load();
+    expect(again.marks(app)).toEqual({ added: [one], dismissed: [three, two] });
+    expect(again.marks(lib)).toBeUndefined();
+    expect((await again.get(app))?.found).toBe('add');
   });
 
   it("keeps each repo's worktree choice across a restart", async () => {
@@ -134,7 +180,12 @@ describe('RepoStore', () => {
       ['app', 'always'],
       ['lib', 'never'],
     ]);
-    expect(await again.get(lib)).toEqual({ path: lib, name: 'lib', worktrees: 'never' });
+    expect(await again.get(lib)).toEqual({
+      path: lib,
+      name: 'lib',
+      worktrees: 'never',
+      found: 'show',
+    });
   });
 
   it('folds a saved worktree into its repo on load, keeping its place and choice', async () => {
@@ -163,12 +214,12 @@ describe('RepoStore', () => {
     };
     const store = new RepoStore(file, (path) => Promise.resolve(worktreeOf[path]));
     expect((await store.load()).repos).toEqual([
-      { path: app, name: 'app', worktrees: 'always' },
-      { path: lib, name: 'lib', worktrees: 'ask' },
+      { path: app, name: 'app', worktrees: 'always', found: 'show' },
+      { path: lib, name: 'lib', worktrees: 'ask', found: 'show' },
     ]);
     // Saved at once, and the worktree folders are untouched.
     expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({
-      version: 2,
+      version: 3,
       repos: [{ path: app }, { path: lib }],
     });
     for (const folder of [wtA, wtB, other]) expect(statSync(folder).isDirectory()).toBe(true);
@@ -185,7 +236,7 @@ describe('RepoStore', () => {
       return Promise.resolve(undefined);
     });
     expect((await again.load()).repos).toEqual([
-      { path: app, name: 'app', worktrees: 'ask', missing: true },
+      { path: app, name: 'app', worktrees: 'ask', found: 'show', missing: true },
     ]);
     expect(seen).toEqual([]);
   });
@@ -193,7 +244,7 @@ describe('RepoStore', () => {
   it('never overwrites a file from a newer Canopy', async () => {
     mkdirSync(join(dir, 'data'));
     // A newer shape that this version can't read must still be left alone, not set aside.
-    const future = JSON.stringify({ version: 3, repositories: { a: 1 } });
+    const future = JSON.stringify({ version: 4, repositories: { a: 1 } });
     writeFileSync(file, future);
     const store = new RepoStore(file);
     const loaded = await store.load();

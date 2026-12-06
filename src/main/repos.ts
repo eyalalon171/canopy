@@ -9,28 +9,42 @@ import type {
   CreateWorktreeResult,
   PickRepoResult,
   Repo,
+  RepoWorktree,
+  WorktreeBaseRule,
+  WorktreeChoice,
   WorktreeOptions,
 } from '../shared/api';
 import { currentBranch } from './git';
-import type { RepoStore } from './repo-store';
+import type { RepoStore, WorktreeMark } from './repo-store';
 import {
   checkName,
+  baseFor,
   createWorktree,
-  defaultBase,
   listWorktrees,
   resolveRepo,
   suggestName,
 } from './worktrees';
 
-/** Adds the repo `folder` is in — a worktree's repo, for a worktree — and says what happened when it's not obvious. */
-export async function addFromFolder(store: RepoStore, folder: string): Promise<PickRepoResult> {
+/**
+ * Adds the repo `folder` is in — a worktree's repo, for a worktree — and says what happened when it's not obvious. A
+ * new repo starts with `choice`, Settings' default for new repos (sprint 2.4, P4).
+ */
+export async function addFromFolder(
+  store: RepoStore,
+  folder: string,
+  choice: WorktreeChoice = 'ask',
+): Promise<PickRepoResult> {
   const resolved = await resolveRepo(folder);
   if (resolved === undefined) {
     return { kind: 'refused', reason: `${basename(folder)} isn't a git repository.` };
   }
-  const added = await store.add(resolved.repo);
+  const added = await store.add(resolved.repo, choice);
   // As saved: a repo listed already keeps its own choice.
-  const repo = (await store.get(resolved.repo.path)) ?? { ...resolved.repo, worktrees: 'ask' };
+  const repo = (await store.get(resolved.repo.path)) ?? {
+    ...resolved.repo,
+    worktrees: choice,
+    found: 'show' as const,
+  };
   const worktree = resolved.worktree === undefined ? undefined : basename(resolved.worktree);
   let note: string | undefined;
   if (worktree !== undefined && added) {
@@ -52,12 +66,13 @@ async function usableRepo(store: RepoStore, repoPath: string): Promise<Repo | un
 export async function worktreeOptions(
   store: RepoStore,
   repoPath: string,
+  rule: WorktreeBaseRule = 'default-branch',
 ): Promise<WorktreeOptions | undefined> {
   const repo = await usableRepo(store, repoPath);
   if (repo === undefined) return undefined;
   const [worktrees, base, suggestedName] = await Promise.all([
     listWorktrees(repo.path),
-    defaultBase(repo.path),
+    baseFor(repo.path, rule),
     suggestName(repo.path),
   ]);
   return {
@@ -72,6 +87,69 @@ export async function worktreeOptions(
     ...(base === undefined ? {} : { base }),
     suggestedName,
   };
+}
+
+/**
+ * The repo's linked worktrees with their marks (sprint 2.4, P8), in git's order, then added ones git no longer lists
+ * (shown as gone). New ones are added first when the repo is set to add found worktrees at once. Reads git only:
+ * nothing is fetched or changed in the repo.
+ */
+export async function repoWorktrees(
+  store: RepoStore,
+  repoPath: string,
+): Promise<RepoWorktree[] | undefined> {
+  const repo = await usableRepo(store, repoPath);
+  if (repo === undefined) return undefined;
+  const listed = (await listWorktrees(repo.path)).filter((w) => !w.main && !w.bare);
+  let marks = store.marks(repo.path);
+  if (marks === undefined) return undefined;
+  if (repo.found === 'add') {
+    const known = new Set([...marks.added, ...marks.dismissed]);
+    const found = listed.filter((w) => !w.missing && !known.has(w.path)).map((w) => w.path);
+    if (found.length > 0) {
+      await store.mark(repo.path, found, 'added');
+      marks = store.marks(repo.path) ?? marks;
+    }
+  }
+  const { added, dismissed } = marks;
+  const markOf = (path: string): RepoWorktree['mark'] =>
+    added.includes(path) ? 'added' : dismissed.includes(path) ? 'dismissed' : 'new';
+  const inGit = listed.map((w): RepoWorktree => ({
+    path: w.path,
+    name: basename(w.path),
+    branch: w.branch,
+    ...(w.missing ? { missing: true as const } : {}),
+    mark: markOf(w.path),
+  }));
+  const notInGit = added
+    .filter((path) => !listed.some((w) => w.path === path))
+    .map((path): RepoWorktree => ({
+      path,
+      name: basename(path),
+      branch: undefined,
+      missing: true,
+      mark: 'added',
+    }));
+  return [...inGit, ...notInGit];
+}
+
+/**
+ * Adds one of the repo's worktrees to the sidebar, or dismisses it. Only a folder git lists as one of the repo's
+ * linked worktrees can be marked, or an added one that's gone, so the window can't plant other paths.
+ */
+export async function markWorktree(
+  store: RepoStore,
+  repoPath: string,
+  path: string,
+  mark: WorktreeMark,
+): Promise<boolean> {
+  const repo = await usableRepo(store, repoPath);
+  if (repo === undefined) return false;
+  const listed = await listWorktrees(repo.path).catch(() => []);
+  const isWorktree = listed.some((w) => w.path === path && !w.main && !w.bare);
+  const wasAdded = store.marks(repo.path)?.added.includes(path) === true;
+  if (!isWorktree && !(wasAdded && mark === 'dismissed')) return false;
+  return store.mark(repo.path, [path], mark);
 }
 
 export async function checkWorktreeName(
@@ -106,6 +184,8 @@ export async function createWorktreeFor(
   if (repo === undefined) return { kind: 'refused', reason: 'The repo is no longer in the list.' };
   const result = await createWorktree(repo.path, request.name, request.baseCommit);
   if (result.kind === 'refused') return result;
+  // Canopy made it for a session: it's added at once (sprint 2.4, P8).
+  await store.mark(repo.path, [result.path], 'added');
   return {
     kind: 'created',
     worktree: { path: result.path, name: basename(result.path), branch: result.branch },

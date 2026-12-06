@@ -1,0 +1,134 @@
+import { mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import {
+  checkValue,
+  DEFAULT_SETTINGS,
+  settingOf,
+  settingsFromFile,
+  SettingsStore,
+  withSetting,
+  type MachineCheck,
+} from './settings-store';
+
+const allow: MachineCheck = () => Promise.resolve(undefined);
+
+let dir: string;
+let file: string;
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'canopy-settings-'));
+  file = join(dir, 'settings.json');
+});
+
+describe('checkValue', () => {
+  it('accepts values of the right type and range, and trims text', () => {
+    expect(checkValue('terminal.fontSize', 14)).toEqual({ ok: true, value: 14 });
+    expect(checkValue('terminal.fontFamily', '  Fira Code ')).toEqual({
+      ok: true,
+      value: 'Fira Code',
+    });
+    expect(checkValue('editor.choice', 'zed')).toEqual({ ok: true, value: 'zed' });
+    expect(checkValue('worktrees.base', 'folder-branch')).toEqual({
+      ok: true,
+      value: 'folder-branch',
+    });
+    expect(checkValue('agents.claude.args', '')).toEqual({ ok: true, value: '' });
+  });
+
+  it('refuses the wrong type, a value out of range, and control characters', () => {
+    expect(checkValue('terminal.fontSize', '14')).toMatchObject({ ok: false });
+    expect(checkValue('terminal.fontSize', 7)).toEqual({
+      ok: false,
+      reason: 'The size must be from 8 to 32.',
+    });
+    expect(checkValue('terminal.fontSize', 12.5)).toMatchObject({ ok: false });
+    expect(checkValue('terminal.scrollback', 500)).toMatchObject({ ok: false });
+    expect(checkValue('terminal.fontFamily', '  ')).toMatchObject({ ok: false });
+    expect(checkValue('agents.claude.path', '/bin/claude\n--x')).toMatchObject({ ok: false });
+    expect(checkValue('editor.choice', 'emacs')).toMatchObject({ ok: false });
+    expect(checkValue('worktrees.newRepoChoice', 'sometimes')).toMatchObject({ ok: false });
+  });
+});
+
+describe('withSetting and settingOf', () => {
+  it('change one value and read it back, the agents section included', () => {
+    const changed = withSetting(
+      withSetting(DEFAULT_SETTINGS, 'terminal.fontSize', 16),
+      'agents.claude.args',
+      '--model sonnet',
+    );
+    expect(changed.terminal).toEqual({ ...DEFAULT_SETTINGS.terminal, fontSize: 16 });
+    expect(settingOf(changed, 'agents.claude.args')).toBe('--model sonnet');
+    expect(DEFAULT_SETTINGS.terminal.fontSize).toBe(13);
+  });
+});
+
+describe('settingsFromFile', () => {
+  it('keeps each usable value and takes defaults for the rest', () => {
+    const settings = settingsFromFile({
+      version: 1,
+      terminal: { fontSize: 99, scrollback: 2000 },
+      editor: { choice: 'cursor' },
+      somethingNew: true,
+    });
+    expect(settings.terminal.fontSize).toBe(DEFAULT_SETTINGS.terminal.fontSize);
+    expect(settings.terminal.scrollback).toBe(2000);
+    expect(settings.editor).toEqual({ choice: 'cursor', command: '' });
+  });
+});
+
+describe('SettingsStore', () => {
+  it('starts from the defaults when there is no file, and saves a change privately', async () => {
+    const store = new SettingsStore(file, allow);
+    await store.load();
+    expect(store.settings).toEqual(DEFAULT_SETTINGS);
+    expect(await store.set('terminal.fontSize', 15)).toMatchObject({ kind: 'saved' });
+    const saved = JSON.parse(await readFile(file, 'utf8')) as Record<string, unknown>;
+    expect(saved['version']).toBe(1);
+    expect(saved['terminal']).toMatchObject({ fontSize: 15 });
+    const again = new SettingsStore(file, allow);
+    await again.load();
+    expect(again.settings.terminal.fontSize).toBe(15);
+  });
+
+  it('refuses an unknown key, a bad value, and what the machine check refuses, saving nothing', async () => {
+    const store = new SettingsStore(file, (key) =>
+      Promise.resolve(key === 'editor.choice' ? 'Zed wasn’t found.' : undefined),
+    );
+    await store.load();
+    expect(await store.set('nope', 1)).toEqual({ kind: 'refused', reason: 'Unknown setting.' });
+    expect(await store.set('terminal.fontSize', 100)).toMatchObject({ kind: 'refused' });
+    expect(await store.set('editor.choice', 'zed')).toEqual({
+      kind: 'refused',
+      reason: 'Zed wasn’t found.',
+    });
+    expect(store.settings).toEqual(DEFAULT_SETTINGS);
+    await expect(readFile(file)).rejects.toThrow();
+  });
+
+  it('sets aside a file that is not JSON, and says so', async () => {
+    await writeFile(file, '{ not json');
+    const store = new SettingsStore(file, allow);
+    await store.load();
+    expect(store.settings).toEqual(DEFAULT_SETTINGS);
+    expect(store.warning).toMatch(/set aside as settings\.json\.corrupt-/);
+    expect((await readdir(dir)).some((name) => name.startsWith('settings.json.corrupt-'))).toBe(
+      true,
+    );
+  });
+
+  it("leaves a newer Canopy's file alone and saves nothing over it", async () => {
+    const newer = JSON.stringify({ version: 2, terminal: { fontSize: 20 } });
+    await writeFile(file, newer);
+    const store = new SettingsStore(file, allow);
+    await store.load();
+    expect(store.settings).toEqual(DEFAULT_SETTINGS);
+    expect(store.warning).toMatch(/newer Canopy/);
+    await store.set('terminal.fontSize', 15);
+    await store.flush();
+    expect(await readFile(file, 'utf8')).toBe(newer);
+  });
+});

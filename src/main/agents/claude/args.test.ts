@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest';
+
+import { checkClaudeArgs } from './args';
+
+describe('checkClaudeArgs', () => {
+  it('allows flags that leave Canopy able to follow the session', () => {
+    expect(checkClaudeArgs([])).toBeUndefined();
+    expect(checkClaudeArgs(['--model', 'sonnet', '--effort', 'high'])).toBeUndefined();
+    // Both keep the hooks passed with --settings (trial, sprint 2.4 Log).
+    expect(checkClaudeArgs(['--restricted'])).toBeUndefined();
+    expect(checkClaudeArgs(['--setting-sources', 'user'])).toBeUndefined();
+  });
+
+  it("refuses Canopy's own flags and those that change the id", () => {
+    expect(checkClaudeArgs(['--session-id', 'x'])).toMatch(/^--session-id: Canopy sets it/);
+    expect(checkClaudeArgs(['-r'])).toMatch(/^-r: /);
+    expect(checkClaudeArgs(['--resume=abc'])).toMatch(/^--resume: /);
+    expect(checkClaudeArgs(['--fork-session'])).toMatch(/lose track/);
+  });
+
+  it('refuses flags that skip the hooks (trial, sprint 2.4 Log)', () => {
+    expect(checkClaudeArgs(['--model', 'sonnet', '--bare'])).toBe(
+      "--bare: It skips Canopy's hooks, so the lights would stop working.",
+    );
+    expect(checkClaudeArgs(['--safe-mode'])).toMatch(/hooks/);
+  });
+
+  it('refuses flags that leave the terminal, stop saving, or exit at once', () => {
+    expect(checkClaudeArgs(['-p'])).toMatch(/outside Canopy's terminal/);
+    expect(checkClaudeArgs(['--worktree', 'x'])).toMatch(/outside/);
+    expect(checkClaudeArgs(['--no-session-persistence'])).toMatch(/reopen/);
+    expect(checkClaudeArgs(['--version'])).toMatch(/exit/);
+  });
+});
