@@ -403,6 +403,15 @@ function isStartRequest(value: unknown): value is StartSessionRequest {
   );
 }
 
+/**
+ * A session that finished starting after the user chose to quit: Canopy already ended the others, so it ends this one
+ * too, and none outlives the window.
+ */
+async function endStartedLate(sessionId: string): Promise<StartSessionResult> {
+  await sessions.stop(sessionId);
+  return { kind: 'failed', reason: 'Canopy is quitting.' };
+}
+
 async function startSession(request: StartSessionRequest): Promise<StartSessionResult> {
   if (hooks === undefined) return { kind: 'failed', reason: 'The hook listener is not running.' };
   if (repos === undefined) return { kind: 'failed', reason: 'The repo list is not loaded.' };
@@ -417,6 +426,7 @@ async function startSession(request: StartSessionRequest): Promise<StartSessionR
     rows: request.rows,
   });
   if (started.kind !== 'started') return started;
+  if (quitting) return endStartedLate(started.sessionId);
   running.set(started.sessionId, {
     repoPath: request.repoPath,
     folder: place.folder,
@@ -473,6 +483,7 @@ async function reopenSession(request: ReopenSessionRequest): Promise<StartSessio
       : { conversationId: check.session.conversationId }),
   });
   if (started.kind !== 'started') return started;
+  if (quitting) return endStartedLate(started.sessionId);
   running.set(started.sessionId, {
     repoPath: check.session.repoPath,
     folder: check.folder,
