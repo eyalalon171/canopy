@@ -140,7 +140,8 @@ Runs beside **2.5 git history** (branch `sprint-2.5-git-history`) and **2.7 harn
   `sprint-2.6-look`; the main files are `src/renderer/src/styles.css`, `repo-tint.ts`, `Light.tsx` and
   `styles.test.ts`.
 - **Tests:** `pnpm ci:local` passes: 332 unit tests (six new: the styles check, repo tints), 13 e2e tests (the first
-  extended: a light's tooltip and the legend).
+  extended: a light's tooltip and the legend). CI on [PR #14](https://github.com/eyalalon171/canopy/pull/14) passed
+  on macOS and Ubuntu ([run 47641638638](https://github.com/eyalalon171/canopy/actions/runs/47641638638)).
 - **Manual verification:** checked by Claude in the hidden window with the fake `claude` and a temporary data
   folder (Log), then looked at and tested by the maintainer: all works.
 - **ADRs written:** none. The tints are derived, not stored, so no data format changed; the rest is style.
