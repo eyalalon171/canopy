@@ -19,7 +19,7 @@ touches:
   - e2e/fake-agent/
   - docs/adr/
   - README.md
-issues: []
+issues: [12]
 ---
 
 # Sprint 2.4 — Settings, found worktrees, and three fixes
@@ -39,7 +39,7 @@ issues: []
 
 ## Plan
 
-- [ ] **P1 The Settings view.**
+- [x] **P1 The Settings view.**
   - **Opening:** ⌘, (Ctrl+, on Linux) from the app menu's *Settings…*, or the gear button at the bottom of the
     sidebar, above the usage bars.
   - **Where:** it takes the right-hand pane. The sidebar and its lights stay visible, and sessions keep running.
@@ -49,37 +49,37 @@ issues: []
     back).
   - **Saving:** each change is saved as it's made, with no Save button, as in macOS settings. A refused value
     shows its reason next to the field and isn't saved.
-- [ ] **P2 Where settings are kept** (ADR 0015).
+- [x] **P2 Where settings are kept** (ADR 0015).
   - **File:** `settings.json` in Canopy's app data. It follows ADR 0008: a `version`, atomic writes, a corrupt file
     set aside, a newer version's file left alone.
   - **Missing settings** take today's values, so a first run behaves as Canopy does now.
   - **Claude's settings** are kept under the adapter's name (`agents.claude`), so another agent's settings can sit
     beside them (ADR 0004).
   - **The window can't bypass checks:** it reads and changes settings only through `CanopyApi` (`getSettings`,
-    `setSettings`, and an event when they change). Main checks every value before saving or using it (ADR 0007).
+    `setSetting` for one value at a time, and an event when they change). Main checks every value before saving or using it (ADR 0007).
   - **Repos stay in `repos.json`:** each repo's worktree choice stays where it is. Only the place you change it
     moves.
-- [ ] **P3 Repo pages.** Each page shows the repo's folder and its worktree choice (ask, always or never). The
+- [x] **P3 Repo pages.** Each page shows the repo's folder and its worktree choice (ask, always or never). The
   sidebar's *Second session* dropdown is gone. A choice changed here is what the next *New session* on that repo
   uses.
-- [ ] **P4 Worktree defaults** (*General*).
+- [x] **P4 Worktree defaults** (*General*).
   - **Default for new repos:** the choice a newly added repo starts with. Today that's *ask*.
   - **Base for new worktrees:** the repo's default branch (today's rule in ADR 0009), or the branch checked out in
     the repo's folder. The New session dialog names the base as it does today.
   - ADR 0009 gets an amendment for the second option.
-- [ ] **P5 Open in…** (*General*).
+- [x] **P5 Open in…** (*General*).
   - **Editors:** VS Code, Cursor, Zed, or a custom command. An editor that isn't installed is shown as not found
     and can't be picked.
-  - **Labels follow the choice:** the button and the Session menu item read *Open in <name>*.
+  - **Labels follow the choice:** the header button reads *Open in <name>*.
   - **Custom command:** a program and its arguments, run without a shell, with the session's folder as the last
     argument. Main checks that the program exists.
   - The default is VS Code when it's found, as today.
-- [ ] **P6 Text** (*Terminal*).
+- [x] **P6 Text** (*Terminal*).
   - **Terminals:** font family, font size and scrollback lines, shared by Claude's terminal and the shells.
   - **Monaco:** font size, for the editor and the diff.
   - **Applies at once:** open panes change without a restart, and keep their scrollback.
   - **Ranges:** values outside a sensible range are refused (e.g. size 8–32, scrollback 1,000–100,000).
-- [ ] **P7 Claude** (*Claude*).
+- [x] **P7 Claude** (*Claude*).
   - **Which `claude`:** found on the login shell's PATH as today, and shown. Another path can be set; one that isn't
     an executable file is refused.
   - **Extra arguments:** added to every session Canopy starts or reopens, e.g. `--model sonnet`. They are split
@@ -94,7 +94,7 @@ issues: []
       `--restricted` and `--setting-sources` keep them and are allowed.
   - **The page says** that these settings apply to sessions started from now on, and that Canopy never changes
     `~/.claude/settings.json`.
-- [ ] **P8 Found worktrees in the sidebar.**
+- [x] **P8 Found worktrees in the sidebar.**
   - **Finding them:** main lists each repo's worktrees (`git worktree list --porcelain`) when the window gains focus,
     every 10 s while it has focus, and after Canopy creates one. Nothing is fetched or changed.
   - **A new one** (on disk, not yet added or dismissed) shows under its repo as a greyed row with its branch, and
@@ -125,23 +125,23 @@ issues: []
   does. Shell tabs keep a plain Enter.
 - [x] **P11 Keys typed before a session has started** (T2-7, #12) are held and sent once it has, as early output
   already is. They're no longer dropped.
-- [ ] **P12 Docs.** The README describes Settings and found worktrees. ADR 0015 is written, ADRs 0003 (if P9
+- [x] **P12 Docs.** The README describes Settings and found worktrees. ADR 0015 is written, ADRs 0003 (if P9
   changes the rule), 0008 and 0009 are noted.
 
 ## Testing
 
 ### Automated tests
 - [ ] `pnpm check` passes locally, and `pnpm ci:local` before the PR is marked ready
-- [ ] The settings file: missing, corrupt (set aside), newer version (left alone), and each value's check (P2)
-- [ ] Splitting Claude's extra arguments, and refusing each clashing flag (P7)
-- [ ] The launch command for each editor, and for a custom command with spaces and quotes (P5)
-- [ ] The worktree base rule, with a git repo in a temporary folder (P4)
-- [ ] e2e (window hidden): open Settings with ⌘, and with the gear; switch to a session and back, and its view is
+- [x] The settings file: missing, corrupt (set aside), newer version (left alone), and each value's check (P2)
+- [x] Splitting Claude's extra arguments, and refusing each clashing flag (P7)
+- [x] The launch command for each editor, and for a custom command with spaces and quotes (P5)
+- [x] The worktree base rule, with a git repo in a temporary folder (P4)
+- [x] e2e (window hidden): open Settings with ⌘, and with the gear; switch to a session and back, and its view is
   kept (P1)
-- [ ] e2e: a repo set to *always* in Settings gives the next *New session* a worktree (P3)
-- [ ] e2e: a terminal font size change reaches an open terminal (P6)
-- [ ] e2e: extra arguments reach the fake `claude`, which records the arguments it was started with (P7)
-- [ ] e2e: a worktree made with `git worktree add` shows greyed; *Add* makes it a row whose *New session* starts
+- [x] e2e: a repo set to *always* in Settings gives the next *New session* a worktree (P3)
+- [x] e2e: a terminal font size change reaches an open terminal (P6)
+- [x] e2e: extra arguments reach the fake `claude`, which records the arguments it was started with (P7)
+- [x] e2e: a worktree made with `git worktree add` shows greyed; *Add* makes it a row whose *New session* starts
   there; *Dismiss* hides it (P8)
 - [x] Unit: the state rule with the measured sequence of an approval (P9); `pnpm e1 analyze` on a saved run
 - [x] e2e: an approval in the fake `claude` (`ask`, then registry `busy`) turns the light *working* (P9)
@@ -201,6 +201,30 @@ issues: []
 - 2026-12-06 — P9 checked with E1: `pnpm e1 run --rounds 2 --sessions 2` with the new rule, every `command+registry`
   criterion PASS. Re-scored the same run with the old rule from `HEAD`: C1–C4 identical. The measured P3a improves,
   permission prompts clearing at worst 195 ms instead of 381 ms.
+
+- 2026-12-06 — P1–P7 built. Main keeps `settings.json` (`SettingsStore`, version 1) and checks every value twice:
+  its type and range, then what only the machine can say (the editor found, the program and `claude` path
+  executable, Claude's arguments split and none refused by the adapter). A value already saved that fails the
+  machine check at startup falls back to its default, and the window says why. Settings also opens with ⌘, from an
+  explicit *Canopy* app menu on macOS, and from the end of the Edit menu on Linux. Checked in the built app, window
+  hidden: each page, a refused flag, and the session's tab and scrollback kept across Settings. Only VS Code is
+  installed here, so finding Cursor and Zed is covered by unit tests but not seen on a real machine (a manual
+  check).
+
+- 2026-12-06 — P8 built as planned, with four details settled while building:
+  - **A worktree a session runs in has a row**, whatever its mark, so no session is left without a place. Starting a
+    session in a worktree adds it, which also covers sessions saved before 2.4.
+  - **A worktree row's *New session* is a `+`** (named "Start a session in <branch>"), so the repo's *New session*
+    stays the only button of that name.
+  - **An added worktree can be hidden again** with a × on hover, when it has no sessions. A gone one is hidden the
+    same way.
+  - **The window asks for the list**, on focus, every 10 s while focused, and after an add, a dismiss or a session
+    start. Main reads git each time. `repos.json` is at version 3, read from versions 1 and 2.
+
+  Checked in the built app, window hidden: found rows greyed, an added row with its session nested, a gone row, the
+  repo page's list, and a switch between sessions.
+- 2026-12-06 — P12: ADR 0015 written and accepted by the maintainer, ADR 0009 amended (the second base,
+  found worktrees), ADR 0008 noted (`settings.json`, `repos.json` version 3), README updated.
 
 ## Close
 
