@@ -56,8 +56,15 @@ async function launch(
   extraEnv: Record<string, string> = {},
 ): Promise<Run> {
   const env: Record<string, string> = {};
+  // Run from a terminal inside Canopy's own `pnpm dev`, the environment names its dev server, and the window would
+  // load the running Canopy's page instead of the built one (sprint 2.6 Log): drop it with Claude Code's own.
   for (const [key, value] of Object.entries(process.env)) {
-    if (value !== undefined && key !== 'CLAUDECODE' && !key.startsWith('CLAUDE_CODE_'))
+    if (
+      value !== undefined &&
+      key !== 'CLAUDECODE' &&
+      !key.startsWith('CLAUDE_CODE_') &&
+      key !== 'ELECTRON_RENDERER_URL'
+    )
       env[key] = value;
   }
   const app = await electron.launch({

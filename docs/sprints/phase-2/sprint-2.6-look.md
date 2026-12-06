@@ -17,6 +17,10 @@ touches:
   - src/renderer/src/FilesPane.tsx
   - src/renderer/src/ChangesPane.tsx
   - src/renderer/src/NewSessionDialog.tsx
+  - src/renderer/src/repo-tint.ts
+  - src/renderer/src/styles.test.ts
+  - tsconfig.node.json
+  - tsconfig.web.json
   - e2e/canopy.spec.ts
 issues: []
 ---
@@ -34,43 +38,48 @@ issues: []
 
 ## Plan
 
-- [ ] **P1** **Prototype first.** A throwaway HTML page in the scratchpad, never merged, showing the sidebar (two or
+- [x] **P1** **Prototype first.** A throwaway HTML page in the scratchpad, never merged, showing the sidebar (two or
   three repos with worktrees, sessions in every light, one selected) and a strip of the window's other buttons
   (Settings, Files, Changes, the reopen bar, the new-session dialog), in two or three looks that differ in button
   shape and fill. The page shows both repo shadings: every repo on the same soft panel, and each repo with its own
   faint tint. It also shows one or two places for a legend of the lights. The maintainer picks a button look, a
   shading and a legend place, recorded in the Log; P2–P5 build that choice.
-- [ ] **P2** **Colours as variables.** The colours used in `styles.css` are CSS custom properties declared once in
+- [x] **P2** **Colours as variables.** The colours used in `styles.css` are CSS custom properties declared once in
   `:root` (backgrounds, borders, text, accent, the lights' colours). No rule outside `:root` names a hex colour,
   except those the code keeps elsewhere on purpose (xterm's and Monaco's themes), each with a comment.
-- [ ] **P3** **One button style.** Every `<button>` in the window — the sidebar's, *Settings*, *Files*, *Changes*,
-  the reopen bar's and the new-session dialog's — uses the chosen look: radius, fill, border, hover, pressed,
-  focus ring (`:focus-visible`) and disabled. None shows Chromium's default grey button. Text-like buttons (the
+- [x] **P3** **One button style.** Every `<button>` in the window — the sidebar's, *Settings*, *Files*, *Changes*,
+  the reopen bar's and the new-session dialog's — uses the chosen look (*Soft*: filled, 6px radius, no border; the
+  main action of each place in the accent blue): radius, fill, border, hover, pressed, focus ring
+  (`:focus-visible`) and disabled. None shows Chromium's default grey button. Text-like buttons (the
   ▾ arrows, session rows) keep no fill but take the same hover and focus ring.
-- [ ] **P4** **Repos shaded.** Each repo in the sidebar, with its worktrees and sessions, sits on the chosen
-  shading, apart from the sidebar's background. The selected session's shade stays distinct from it, and a
-  collapsed repo keeps its shade. With the per-repo tint, a repo keeps the same tint across restarts and after
-  another repo is removed.
-- [ ] **P5** **Lights explained (T2-5).** Each light's tooltip says what it means, not just its name (*Finished*
-  says it hasn't been looked at yet). The legend sits where P1 chose and lists all eight lights with their shapes.
-- [ ] **P6** **Long repo names.** A long repo name no longer shrinks when hovering shows *Remove*: the button
-  overlays the end of the row, or the name already leaves room for it.
+- [x] **P4** **Repos shaded.** Each repo in the sidebar, with its worktrees and sessions, sits on a faint tint of
+  its own with a thin stripe of that hue on its left, apart from the sidebar's background. The tint comes from the
+  repo's path, so nothing is stored: a repo keeps the same tint across restarts and after another repo is added or
+  removed. The selected session's shade (with an accent stripe) stays distinct from every tint, and a collapsed
+  repo keeps its tint.
+- [x] **P5** **Lights explained (T2-5).** Each light's tooltip says what it means, not just its name (*Finished*
+  says it hasn't been looked at yet). A **?** beside the *Canopy* title opens a legend of all eight lights with their shapes and meanings, and
+  closes with Esc or a click elsewhere.
+- [x] **P6** **Long repo names.** The repo row's *New session* becomes a **+**, as on worktree rows (its tooltip
+  and accessible name still say *New session in …*), so a long repo name keeps more room, and showing *Remove* on
+  hover doesn't squeeze it to a few letters.
 
 ## Testing
 
 ### Automated tests
 - [ ] `pnpm check` passes locally, and `pnpm ci:local` passes before the PR is marked ready
-- [ ] A check that no rule in `styles.css` outside `:root` names a hex colour, except the ones P2 lets through (P2)
-- [ ] The e2e test's existing selectors still find every button. Its screenshots are taken, and a test reads a
+- [x] A check that no rule in `styles.css` outside `:root` names a hex colour, except the ones P2 lets through (P2)
+- [x] The e2e test's existing selectors still find every button. Its screenshots are taken, and a test reads a
   light's tooltip text (P5)
-- [ ] With the per-repo tint: a unit test that a repo's tint stays the same when another repo is added or removed
-  (P4)
+- [x] A unit test that a repo's tint depends only on its path: the same across calls, unchanged when another repo
+  is added or removed (P4)
 
 ### Manual verification
-- [ ] Claude looks at the built app in the hidden window (`CANOPY_HIDE_WINDOW=1`) with the e2e fake `claude`,
-  stubbed dialogs and screenshots: the sidebar with several repos and sessions in different lights, *Settings*,
-  *Files*, *Changes*, the new-session dialog, then switches to another session and back
-- [ ] The maintainer checks the look in daily use: buttons, repo shading, the selected session, the legend, a long
+- [x] Claude looks at the built app in the hidden window (`CANOPY_HIDE_WINDOW=1`, and `CANOPY_USER_DATA_DIR` set to a
+  temporary folder, never `pnpm dev`) with the e2e fake `claude`, stubbed dialogs and screenshots: the sidebar with
+  several repos and sessions in different lights, *Settings*, *Files*, *Changes*, the new-session dialog, then
+  switches to another session and back
+- [x] The maintainer checks the look in daily use: buttons, repo shading, the selected session, the legend, a long
   repo name on hover, keyboard focus moving through the sidebar with Tab
 
 ## Parallel work
@@ -94,6 +103,32 @@ Runs beside **2.5 git history** (branch `sprint-2.5-git-history`) and **2.7 harn
   step; every button in the window gets the new look, not just the sidebar's; the prototype shows both repo
   shadings (the same panel for every repo, or a tint per repo); T2-5 is folded in. The long-name fix comes from 2.4's
   Close.
+- 2026-12-06 — P1: the prototype (a throwaway HTML page in the scratchpad, rendered with headless Chromium) showed
+  three button looks (A Soft, B Outline, C Pill), three repo shadings (one panel, a tint per repo, a sunken
+  sidebar), two legend places (a footer strip, a ? beside the title) and two fixes for long names (*Remove* over
+  the name, *New session* as +). The maintainer picked **A Soft**, **a tint per repo**, **the ? beside the title**
+  and **New session as +**. P3–P6 now name those choices.
+
+- 2026-12-06 — P2–P6 built. Colours: 43 variables in `:root`, the values unchanged; `styles.test.ts` fails on any
+  colour outside `:root` and on an undeclared variable (a variable set from code, a repo's tint, carries a
+  fallback). The test reads the file with `node:fs`, since Vitest empties CSS imports, `?raw` included, so it's
+  type-checked with the Node code (`tsconfig.node.json`) rather than adding Node's types to the window's. Buttons:
+  one `:where(button…)` rule, weaker than any class, so text-like buttons keep their own rules; `primary` on *Add
+  repository…*, *Reopen all*, *Reopen* and the dialog's *Start*. Repo tints: a hue from an FNV-1a hash of the path
+  (`repo-tint.ts`), set as two variables on the repo's `<li>`. The legend is a native popover anchored to the ?
+  (Esc and a click elsewhere close it). The repo row's *New session* is a + whose accessible name is still *New
+  session in …*, so the e2e selectors held.
+- 2026-12-06 — Found while looking at the built app: Claude's sessions here run inside the maintainer's `pnpm dev`
+  Canopy, so their environment has `ELECTRON_RENDERER_URL` pointing at its dev server, and a Canopy launched from
+  them (`pnpm e2e` included) loaded the running Canopy's page instead of the build: the first screenshots showed the
+  old look. Its data stayed separate (`CANOPY_USER_DATA_DIR`). The e2e launch now drops the variable; a manual
+  launch must too.
+- 2026-12-06 — Looked at in the hidden window with the fake `claude` and a temporary data folder: the sidebar with
+  four tinted repos and sessions working, in the background, idle and needing you; a long name on hover (*Remove*
+  shown, the name kept to "a-repositor…" where it was "a-…"); the legend, closed with Esc; the new tooltips;
+  *Changes*, *Files*, *Settings* and the new-session dialog; a switch away and back; the focus ring with Tab.
+  `pnpm check` (332 unit tests) and `pnpm e2e` (13) pass.
+- 2026-12-06 — The maintainer looked at and tested the built app: everything works as planned.
 
 ## Close
 
