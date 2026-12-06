@@ -2,10 +2,10 @@
 sprint: "2.8"
 phase: 2
 title: Lights and usage
-status: in-progress
+status: closed
 planned:
 opened: 2026-12-06
-closed:
+closed: 2026-12-06
 branch: sprint-2.8-lights-usage
 base: main
 depends_on: []
@@ -92,7 +92,7 @@ issues: []
 - [x] Unit: the chart geometry (`usage-chart.ts`): bar heights, the stacking gaps, axis steps
 - [x] e2e: a fake `claude` turn shows the edge bar change with the light; the Usage view shows the turn's spend
   (from the fake's measured status line) and time; the view leaves and the session's terminal is as it was
-- [ ] `pnpm e1 checks`: `statusline-cost` PASS with the other 13
+- [x] `pnpm e1 checks`: `statusline-cost-switch` and `statusline-cost-resume` PASS with the other 13
 
 ### Manual verification
 - [x] Claude, in the hidden built app with temporary app data: screenshots of the sidebar in every light, switching
@@ -140,17 +140,41 @@ the main checkout, so every launch here uses `CANOPY_USER_DATA_DIR` set to a tem
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+- **Outcome:** each session's light is now a bar down its sidebar row's left edge beside the dot, with the light's
+  colour and shape (`Light.tsx`, `styles.css`), and the header names it on a pill. A *Usage* view, above *Settings*
+  in the sidebar, shows spend and session time per day split by light, with totals per repo and per session
+  (`UsageView.tsx`, `usage-chart.ts`, hand-made SVG). Main records them in `usage.json` (`usage-ledger.ts`,
+  `usage-store.ts`): each cost report's increase, counted per conversation so `/clear`, `/resume` and a reopen never
+  count twice, and time per light from the adapter's states, split at local midnight. ADR 0017. `pnpm e1 checks`
+  re-measures how the cost moves (`statusline-cost-switch`, `statusline-cost-resume`). Branch
+  `sprint-2.8-lights-usage`.
+- **Tests:** `pnpm ci:local` passes: 426 unit tests, 15 e2e (the switching test checks the Usage view's $0.31 across
+  `/clear` and `/resume`; the lights test the bar and the pill). On Claude Code 2.1.337 a fresh `pnpm e1 checks`: 15/15
+  PASS, the two new checks included. CI on the PR: pending.
+- **Manual verification:** confirmed. Claude looked at the hidden built app's screenshots (every light, the legend,
+  the Usage view); the maintainer ran the branch's build and found it right.
+- **ADRs written:** 0017 (usage over time, recorded on this machine), accepted. Noted: 0008 (`usage.json`). Amended:
+  0011 (cost is now saved as daily totals; the new checks).
 - **Retro:**
-- **Deferred:**
+  - *Surprises:* the maintainer picked the quiet edge bar (C) over the recommendation (D, needs you loudest); the
+    pictures settled it in one question. The repo's Playwright wanted a newer Chromium than the cached one, so the
+    spike pointed at the cached build.
+  - *Durable* (applied in this close, `CLAUDE.md`): before a new trial, read the saved E1 runs, which keep every
+    scenario's hooks, registry reads and status lines; a spike's screenshots use a cached Chromium via
+    `executablePath` rather than downloading one.
+  - Drift fixed at the close: `CLAUDE.md` lists `usage.json` among the files a second Canopy overwrites; the brief's
+    decision 6 notes usage over time.
+- **Deferred:** none; every plan item is done. Not checked by `pnpm e1 checks`, as the Log says: a lost last report
+  (the runs didn't show one) and which of two resumed processes sent a report.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: reshape
+    target: 2.8 lights-usage
+    change: 🟢 in the Phase 2 Sprints table and the Execution queue
+    rationale: every plan item done and verified
+  - action: reshape
+    target: Phase 2
+    change: 🟢, and its Ships names usage over time
+    rationale: all its sprints are 🟢; its open tasks (T2-9, T2-11) don't need a sprint
   ```
-- **Next hint:**
+- **Next hint:** T4-2, tag `v0.1.0`; it was waiting on this sprint.
