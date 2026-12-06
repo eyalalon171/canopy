@@ -40,6 +40,8 @@
    A second one makes Canopy offer a worktree: a sibling folder `<repo>-<slug>` on a new branch. A per-repo setting
    can force *always* or *never*. An optional per-repo setup script (e.g. `.canopy/setup.sh`) installs dependencies,
    links `.env`-style files (links, never copies) and assigns ports.
+   *Amended 2026-12-06 (maintainer):* the setup script may come early, as a per-repo setting in sprint 2.4
+   (Settings); whether it does is decided at that sprint's planning.
 5. **Safe worktree removal**, in order:
    1. nothing uncommitted, and the branch is merged — **squash merges included** (`git branch --no-merged` lists a
       squash-merged branch as unmerged; detect it some other way, e.g. by PR state or tree comparison);
@@ -51,11 +53,18 @@
    4. a warning that the worktree's Claude history stays under `~/.claude/projects/` (it's keyed by folder path, so
       `--resume` from the main folder won't list it);
    5. `git worktree remove`. Never `--force` without the user's yes; never `rm -rf`.
+
+   *On hold 2026-12-06 (maintainer):* removal and the merge detection behind it wait in the deferred pile with the
+   rest of Phase 3. Until then a worktree is removed by hand, and Canopy shows its sessions as "folder gone".
 6. **A light workspace, not embedded VS Code.** Per session: a file tree (open, move, rename, new, delete), a Monaco
    editor (view, copy, light edits), a git panel, Claude's terminal plus extra shell terminals, and **Open in VS
    Code** for heavy work. No debugger, extensions or language servers. *Amended 2026-12-05 (sprint 2.1,
    maintainer):* plus usage — each session's context use and estimated cost, and the plan's 5-hour and weekly limits
    at the bottom of the sidebar, from Claude Code's status line; the user's own status line keeps working (ADR 0011).
+   *Amended 2026-12-06 (maintainer):* the git panel stops at its read side, the uncommitted changes and their diff
+   (sprint 2.2); its actions are on hold (see *Git panel v1* below). Plus **Settings**: app-wide and per-repo options
+   in one place, which takes the per-repo worktree choice out of the sidebar; what it holds is decided at sprint
+   2.4's planning.
 7. **Electron + TypeScript** (xterm.js, node-pty, Monaco — the parts VS Code itself is built from; native
    notifications and Dock badge).
 8. **Platforms:** macOS first, then Linux; Windows only if a contributor takes it on.
@@ -99,6 +108,8 @@
   light. No notification for the session on screen. Per-session mute. Follows macOS Focus.
 - **Git panel v1:** diff, stage/unstage, commit, push, pull, switch branch. Out of v1: creating PRs, rebase,
   conflict resolution (terminal or VS Code handles them).
+  *On hold 2026-12-06 (maintainer):* only the diff is built (sprint 2.2). Stage/unstage, commit, push, pull and
+  switch branch wait in the deferred pile; Claude, the terminal or VS Code handle them meanwhile.
 - **Sizing:** comfortable at up to ~8 sessions.
 - **Name:** Canopy, checked for clashes on GitHub, npm and Homebrew before the first public release.
 
@@ -144,6 +155,8 @@ Decided with the maintainer: hooks + registry + process exit, which passes every
 | Windows support | A contributor takes it on |
 | Signed and notarized macOS builds (Apple Developer, $99/yr, CI secrets) | Outside users ask for them |
 | PR creation, rebase and conflict resolution in the git panel | Needed weekly in practice |
+| Git panel actions: stage/unstage, commit, push, pull, switch branch (Git panel v1; on hold 2026-12-06) | The maintainer leaves Canopy for them more than occasionally, or users ask for them |
+| Worktree lifecycle (Phase 3): squash-aware merge detection and safe removal (decision 5); on hold 2026-12-06 | Removing worktrees by hand becomes a chore, or users ask for it |
 | Extracting the workflow commands into a private plugin repo | The first time a command fix has to be applied by hand in two repos |
 | Notifications, Dock badge, mute, Focus (decision 3; on hold 2026-12-05) | The maintainer misses a session waiting on them, or users ask for it |
 
@@ -183,8 +196,8 @@ Notes to bring back: what annoys, what to steal, which light was wrong and when.
 |---|---|---|
 | 0 Foundation | `LICENSE` (MIT), `README`, `CONTRIBUTING`, `CLAUDE.md`, `docs/roadmap.md`, sprint template, adapted commands, `docs/adr/`, CI; **E1 spike** | E1 has a verdict; repo is ready for contributors to read |
 | 1 Radar | Electron shell; add a repo; start a session in the repo folder or a new worktree (D4); session list grouped by repo with lights; per-session Claude terminal keeping scrollback across switches; notifications, Dock badge, mute; reopen with `--resume` after restart (D14) | The maintainer stops opening VS Code windows to run sessions |
-| 2 Workspace | File tree, Monaco, git panel, extra terminals, Open in VS Code | The maintainer stops opening them to look at the work |
-| 3 Worktree lifecycle | Per-repo setup script, merge detection (squash-aware), safe removal (D5) | Worktrees are created and removed without leaving Canopy |
+| 2 Workspace | File tree, Monaco, git panel, extra terminals, Open in VS Code. *2026-12-06:* the git panel's read side only; plus Settings | The maintainer stops opening them to look at the work |
+| 3 Worktree lifecycle | Per-repo setup script, merge detection (squash-aware), safe removal (D5). *On hold 2026-12-06* (the setup script may move to 2.4) | Worktrees are created and removed without leaving Canopy |
 | 4 Public release | Builds, docs, screenshots, issue templates, name check | A stranger can install it and start a session from the README |
 
 ## Success measures (after two weeks of daily use)

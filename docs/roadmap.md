@@ -13,8 +13,8 @@ a session).
 |---|---|---|---|---|
 | 0 | Foundation | Public-repo files, maintainer workflow, toolchain and CI; the status-detection spike (E1) | E1 has a verdict; a stranger can read the repo and contribute | 🟢 |
 | 1 | Radar | Electron shell; repos; start sessions in the repo folder or a new worktree; session list with status lights; per-session Claude terminal; notifications, Dock badge, mute; reopen with `--resume` after restart | The maintainer stops opening VS Code windows to run sessions | 🟡 |
-| 2 | Workspace | File tree, editor (Monaco), git panel, extra terminals, Open in VS Code, session and plan usage | The maintainer stops opening them to look at the work | 🟡 |
-| 3 | Worktree lifecycle | Per-repo setup script, squash-aware merge detection, safe removal with carry-over (ADR 0005) | Worktrees are created and removed without leaving Canopy | ⚪ |
+| 2 | Workspace | File tree, editor (Monaco), git panel (its read side; actions on hold), extra terminals, Open in VS Code, session and plan usage, Settings | The maintainer stops opening them to look at the work | 🟡 |
+| 3 | Worktree lifecycle | Per-repo setup script, squash-aware merge detection, safe removal with carry-over (ADR 0005). On hold (maintainer, 2026-12-06); the setup script may move to 2.4 (Deferred) | Worktrees are created and removed without leaving Canopy | ⏸ |
 | 4 | Public release | Builds, docs, screenshots, name check | A stranger can install Canopy and start a session from the README | ⚪ |
 
 ## Execution queue
@@ -33,6 +33,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 8 | [2.1 tabs](sprints/phase-2/sprint-2.1-tabs.md) | 🟢 | Tabs in each session's pane (Claude, then shells, later Changes and Files); shells in the session's folder that end with it; Open in VS Code; a Session menu with shortcuts; each session's context and cost as bars, and the plan's 5-hour and weekly limits, from a status line (ADR 0011); sessions followed through `/resume` and `/clear` |
 | 9 | [2.2 changes](sprints/phase-2/sprint-2.2-changes.md) | 🟢 | A Changes tab: uncommitted changes against `HEAD`, grouped as VS Code does, each file's diff in Monaco, read-only; ADRs 0012 (Monaco) and 0013 (what the window may read); depends on 2.1 |
 | 10 | [2.3 files](sprints/phase-2/sprint-2.3-files.md) | 🟢 | A Files tab: tree of the session's folder (new, rename, move, delete to the Trash) and light edits in Monaco with ⌘S; ADR 0014 (what Canopy may write); manual checks last, T2-2's included; depends on 2.2 |
+| 11 | 2.4 settings | ⚪ | Settings in one place, app-wide and per repo; the per-repo worktree choice moves out of the sidebar. Not yet planned: `/sprint-plan` picks the settings (candidates: worktrees, Open in… editor, terminal, Claude path and arguments, on launch, display; per repo the worktree choice, a setup command, the base branch) and prototypes the layout. A new settings file needs an ADR |
 
 ## Phases
 
@@ -77,6 +78,9 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | [2.1 tabs](sprints/phase-2/sprint-2.1-tabs.md) | 🟢 | Tabs per session (Claude, shells), extra shells in the session's folder, Open in VS Code, session and plan usage, following `/resume` and `/clear` |
 | [2.2 changes](sprints/phase-2/sprint-2.2-changes.md) | 🟢 | The read side of the git panel: changed files and their diff in Monaco |
 | [2.3 files](sprints/phase-2/sprint-2.3-files.md) | 🟢 | A Files tab: the session's folder as a tree (open, new, rename, move, delete to the Trash) and light edits in Monaco, saved with ⌘S; ADR 0014 (what Canopy may write) |
+| 2.4 settings | ⚪ | Settings, app-wide and per repo, replacing the sidebar's worktree choice. Not yet planned |
+
+The git panel's actions (stage, commit, push, pull, switch branch) are on hold (maintainer, 2026-12-06; Deferred).
 
 **Tasks**
 
@@ -91,6 +95,9 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | T2-7 | Keys typed into a session before it has started are dropped: `TerminalPane` forwards input only once the session's id is known. Hold them and send them once it is, as early output already is | ⚪ | #12 | A fix in `TerminalPane.tsx` and an e2e test that types straight after *Start* | |
 
 ### 3 — Worktree lifecycle
+
+On hold (maintainer, 2026-12-06): worktrees are removed by hand until the Deferred trigger fires. The per-repo setup
+script may come earlier, as a setting in sprint 2.4.
 
 **Tasks**
 
@@ -119,10 +126,17 @@ a sprint here.
 | Windows support | A contributor takes it on |
 | Signed and notarized macOS builds | Outside users ask for them |
 | PR creation, rebase and conflict resolution in the git panel | Needed weekly in practice |
+| Git panel actions: stage/unstage, commit, push, pull, switch branch (on hold 2026-12-06) | The maintainer leaves Canopy for them more than occasionally, or users ask for them |
+| Phase 3 worktree lifecycle: squash-aware merge detection, safe removal with carry-over (ADR 0005) (on hold 2026-12-06) | Removing worktrees by hand becomes a chore, or users ask for it |
 | Extracting the workflow commands into a shared plugin | The first time a command fix has to be applied by hand in two repos |
 | Notifications, Dock badge, per-session mute, Focus (sprint 1.3, on hold 2026-12-05) | The maintainer misses a session waiting on them, or users ask for it |
 
 ## Changelog
+
+### 2026-12-06 — git actions and Phase 3 on hold; 2.4 settings
+- reshape: Phase 2's git panel stops at its read side (sprint 2.2); stage, commit, push, pull and switch branch ⏸, with a Deferred row (maintainer)
+- reshape: Phase 3 worktree lifecycle ⏸, with a Deferred row; the per-repo setup script may move to 2.4 as a setting (maintainer)
+- add: 2.4 settings ⚪ (app-wide and per-repo settings; the worktree choice leaves the sidebar), queued next (maintainer)
 
 ### 2026-12-05 — T2-4, T2-6, T2-7
 - add: T2-6 fresh-setup fixes — Electron's binary on install, Node and pnpm setup docs, an e2e race, e2e with the window hidden (done, #11)
