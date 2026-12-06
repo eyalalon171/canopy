@@ -25,6 +25,7 @@ touches:
   - docs/adr/0008-app-data-on-disk.md
   - docs/adr/README.md
   - docs/roadmap.md
+  - CLAUDE.md
 issues: []
 ---
 
@@ -40,15 +41,15 @@ issues: []
 
 ## Plan
 
-- [ ] **P1 Packaging.** `electron-builder` (MIT) is a dev dependency. `pnpm dist` runs `electron-vite build` and then
+- [x] **P1 Packaging.** `electron-builder` (MIT) is a dev dependency. `pnpm dist` runs `electron-vite build` and then
   `electron-builder` for the current machine, writing to `dist/`. Its config (`electron-builder.yml`) sets
   `productName: Canopy`, the app id, version 0.1.0 (`package.json`), and these file names: `Canopy-<version>-arm64.dmg`,
   `Canopy-<version>-x64.dmg` and `Canopy-<version>-x86_64.AppImage`. On this Mac, `pnpm dist --mac --arm64 --x64`
   makes both `.dmg` files.
-- [ ] **P2 Only what runs is packed.** The renderer's packages (React, xterm.js, Monaco) are bundled by electron-vite,
+- [x] **P2 Only what runs is packed.** The renderer's packages (React, xterm.js, Monaco) are bundled by electron-vite,
   so they move to `devDependencies`. The app's `node_modules` then holds node-pty alone. It sits outside the asar, with
   `spawn-helper` executable (T1-2) and without the Windows prebuilds. Each `.dmg`'s size is recorded in the Log.
-- [ ] **P3 Notices ship.** The app holds, generated at build time rather than written by hand, the licence of every
+- [x] **P3 Notices ship.** The app holds, generated at build time rather than written by hand, the licence of every
   package bundled into it. That includes Monaco's `LICENSE` and `ThirdPartyNotices.txt` (ADR 0012) and node-pty's.
   Electron's own `LICENSE` and `LICENSES.chromium.html` are kept. The packed `out/` still contains the `/*! @license`
   comments of the code Canopy reuses (`CLAUDE.md`).
@@ -56,14 +57,14 @@ issues: []
   passes): an unsigned arm64 app is reported as "damaged". A `.dmg` given the quarantine flag a browser download gets
   is installed and opened on this Mac. The exact steps a stranger takes (e.g. *Open Anyway* in System Settings) are
   recorded in the Log for 4.2's install section.
-- [ ] **P5 Dev and release keep separate data.** `pnpm dev` and other unpackaged runs keep their data in
+- [x] **P5 Dev and release keep separate data.** `pnpm dev` and other unpackaged runs keep their data in
   `canopy-dev` under the app data folder. The packaged app keeps `Canopy` (ADR 0008's path). On a case-insensitive
   disk the old dev folder `canopy` *is* `Canopy`, so it becomes the release's. Dev starts fresh (maintainer).
   `CANOPY_USER_DATA_DIR` still wins in both.
-- [ ] **P6 The packaged app can be tested safely.** `CANOPY_USER_DATA_DIR` and `CANOPY_HIDE_WINDOW` are honoured by
+- [x] **P6 The packaged app can be tested safely.** `CANOPY_USER_DATA_DIR` and `CANOPY_HIDE_WINDOW` are honoured by
   the packaged app too: today it ignores them, so it couldn't be launched without touching the user's data.
   `CANOPY_START_DELAY_MS` stays dev-only. A packaged app still never loads `ELECTRON_RENDERER_URL`.
-- [ ] **P7 Opened from the Finder, sessions get the user's PATH.** An app opened from the Finder or Dock gets
+- [x] **P7 Opened from the Finder, sessions get the user's PATH.** An app opened from the Finder or Dock gets
   launchd's minimal PATH. Sessions and their status line commands then miss what the user's terminal finds (e.g.
   `npx` in a user's own status line). Canopy reads the login shell's `PATH` once at start, as `find-executable.ts`
   already does for one command, and gives it to sessions and shells. Checked by opening the packaged app with `open`
@@ -73,9 +74,10 @@ issues: []
   then *finished*), opens a shell tab, and opens a diff in *Changes*, which shows that node-pty and Monaco both load
   from the package. It passes on this Mac against the arm64 build, and on CI's Ubuntu against the unpacked Linux build
   under `xvfb`.
-- [ ] **P9 Release workflow.** `.github/workflows/release.yml` runs on a pushed `v*` tag, and on demand
-  (`gh workflow run Release --ref <branch>`) as a dry run that keeps the files as workflow artifacts and makes no
-  release. It:
+- [ ] **P9 Release workflow.** `.github/workflows/release.yml` runs on a pushed `v*` tag. Otherwise it runs as a dry
+  run that keeps the files as workflow artifacts and makes no release: on demand (`gh workflow run Release --ref
+  <branch>`, once the file is on `main`), and on a PR that changes packaging, opened ready or marked ready (maintainer,
+  at the build). It:
   1. refuses a tag that isn't `v` + `package.json`'s version;
   2. runs `pnpm check`;
   3. builds both macOS `.dmg` files on macOS and the AppImage on Ubuntu;
@@ -83,10 +85,11 @@ issues: []
   5. on a tag, uploads the files with a `SHA256SUMS` to a **draft** GitHub Release, which the maintainer publishes by
      hand.
 
-  Only the upload job gets `contents: write`. A dry run on the sprint branch passes before the PR is marked ready.
-- [ ] **P10 T1-5.** `electron@45.6.1` is gone from `minimumReleaseAgeExclude` (published 2026-12-03, now past pnpm's
+  Only the upload job gets `contents: write`. This PR's dry run, which starts when it's marked ready at the close,
+  passes before it merges.
+- [x] **P10 T1-5.** `electron@45.6.1` is gone from `minimumReleaseAgeExclude` (published 2026-12-03, now past pnpm's
   age limit), and `pnpm install --frozen-lockfile` still passes.
-- [ ] **P11 An icon.** Canopy gets its own app icon instead of Electron's, chosen from a static HTML spike of two or
+- [x] **P11 An icon.** Canopy gets its own app icon instead of Electron's, chosen from a static HTML spike of two or
   three drawings (`CLAUDE.md`, *Spike before deciding*). It is shipped as `build/icon.icns` and `build/icon.png`.
 - [ ] **P12 ADR 0016** *Packaging and releases* (Proposed → Accepted by the maintainer) records:
   - electron-builder;
@@ -103,16 +106,16 @@ issues: []
 ### Automated tests
 - [ ] `pnpm check` passes locally and in CI on the sprint PR
 - [ ] `pnpm ci:local` passes (the existing e2e tests are unchanged by P5/P6)
-- [ ] Unit tests: the user data folder chosen for packaged, unpackaged and `CANOPY_USER_DATA_DIR` runs (P5); reading
+- [x] Unit tests: the user data folder chosen for packaged, unpackaged and `CANOPY_USER_DATA_DIR` runs (P5); reading
   the login shell's `PATH`, and falling back to Canopy's own when the shell fails or times out (P7)
 - [ ] P8's packaged smoke test passes locally (arm64) and in the release workflow's dry run (macOS and Ubuntu)
-- [ ] The release workflow's dry run on the sprint branch passes, and its artifacts carry P1's file names (P9)
+- [ ] The release workflow's dry run on this PR passes, and its artifacts carry P1's file names (P9)
 
 ### Manual verification
 - [ ] Claude, with temporary app data and the window hidden, opens the quarantined arm64 `.dmg`'s app and starts a
   session with the fake `claude`. Then, for the keys check, with the real `claude`: type, read the screen, never
   submit (P4, P7)
-- [ ] The maintainer downloads the arm64 `.dmg` from the dry run's artifacts and installs it following the Log's
+- [ ] The maintainer downloads the arm64 `.dmg` from the PR's dry-run artifacts and installs it following the Log's
   steps. Canopy opens with their repos, since the old dev folder is the release's now; they start a session, and the
   light follows it. Their `pnpm dev` from the main checkout is closed while they do (it shares that folder until this
   merges)
@@ -162,6 +165,68 @@ Runs beside **4.2 docs** (worktree `canopy-4.2`, branch `sprint-4.2-docs`), open
   - a tag builds a draft release;
   - dev gets its own folder and starts fresh;
   - version 0.1.0.
+
+- 2026-12-06 — T1-5 (P10): the exemption is gone and `pnpm install --frozen-lockfile` passes; pnpm's age check
+  accepts `electron@45.6.1`. electron-builder 26.18.0 is pinned exactly. Its `electron-winstaller` build script
+  (Windows installers) is refused in `allowBuilds`.
+- 2026-12-06 — packaging trial (P1, P2). electron-builder found node-pty through pnpm's symlinked `node_modules`
+  without `node-linker=hoisted`, which settles that open question. `out/main` imports only `electron`, `node:*` and
+  `node-pty`, so React, xterm.js and Monaco moved to `devDependencies`. `app.asar` holds `out/` and node-pty's
+  runtime files only: no sources, no Windows prebuilds (56 MB of the package's 62 MB). `spawn-helper` is unpacked and
+  executable. Sizes: `Canopy-0.1.0-arm64.dmg` 116 MB, `Canopy-0.1.0-x64.dmg` 123 MB; the arm64 app is 266 MB
+  unpacked. Both `.dmg` files build on this arm64 Mac in about a minute.
+- 2026-12-06 — notices (P3). Vite's own `build.license` writes the window's bundled packages and their licence texts:
+  xterm.js and its two add-ons, Monaco, React, react-dom and scheduler, all MIT. Main and preload bundle none, since
+  node-pty stays a package. Everything goes in `Resources/licenses/`. `app.asar` still carries every `/*! @license`
+  comment, Canopy's `history-graph.ts` notice and DOMPurify's included.
+  **Finding about T2-4:** Monaco vendors its own DOMPurify (`esm/vs/base/browser/dompurify/dompurify.js`, 3.4.17).
+  The pnpm override pins only the `dompurify` package Monaco lists as a dependency, which the window never loads. The
+  shipped bundle still has 3.4.17. T2-4's analysis stands (the bypass needs `SAFE_FOR_TEMPLATES`, which Monaco never
+  sets), but the override doesn't change what ships. Raised with the maintainer: it becomes a task at the close, not
+  fixed here (maintainer).
+- 2026-12-06 — signing (P4, so far). Both apps are ad-hoc signed (`flags=0x2(adhoc)`; `codesign --verify --deep
+  --strict` passes); the hardened runtime is off. A copy of the arm64 `.dmg` was given a browser's quarantine flag,
+  and the app was copied out with `ditto`, keeping the flag. `spctl --assess --type execute` then says **rejected**,
+  and `syspolicy_check distribution` says "Adhoc Signed App" and "Notary Ticket Missing". So a downloaded build is
+  refused until the user allows it once, by either:
+  - *Open Anyway* in System Settings → Privacy & Security, after a first try;
+  - `xattr -dr com.apple.quarantine /Applications/Canopy.app`.
+
+  It wasn't opened by double-click here, which would put Gatekeeper's dialog on the maintainer's screen. The
+  maintainer's install of the dry-run `.dmg` checks the real steps.
+- 2026-12-06 — P5, P6: `src/main/app-data.ts` picks the folder: `CANOPY_USER_DATA_DIR`, else `canopy-dev` unpackaged,
+  else Electron's `Canopy`. `CANOPY_HIDE_WINDOW` is honoured when packaged; `CANOPY_START_DELAY_MS` and
+  `ELECTRON_RENDERER_URL` still aren't.
+- 2026-12-06 — P7. Started without `TERM`, Canopy runs `$SHELL -l -i -c` once while Electron starts (5 s at most)
+  and takes the `PATH` printed after a marker. Sessions, shells and the editor hold `process.env` by reference, so
+  they all inherit it. A new e2e test reproduces a Finder launch (no `TERM`, launchd's `PATH`, a stand-in login shell
+  that adds a folder) and checks the main process's `PATH`. It passes on `out/` and on the packaged app.
+- 2026-12-06 — P8. `CANOPY_E2E_APP` points `launch` at a packaged executable; `pnpm e2e:packaged` finds this
+  machine's build in `dist/`. The **whole** suite passes against the packaged arm64 app, more than the plan's subset:
+  15/15 including P7's test. One check is skipped there: the "keys before the id is known" precondition (T2-7), which
+  needs the dev-only start delay; the keys are still sent and checked.
+- 2026-12-06 — P11. A static HTML spike in the scratchpad (not committed) offered three drawings: a
+  crown, an arch of lights, a leaf. The maintainer chose B, the arch of session lights over a trunk.
+  `build/icon.svg` is the source; `scripts/render-icon.ts` renders `icon.png` (1024 px) and `icon.icns`.
+- 2026-12-06 — P9. `release.yml` is written. GitHub runs a `workflow_dispatch` workflow only once the file is on the
+  default branch, so `gh workflow run Release --ref sprint-4.1-build` can't run before the merge. The maintainer chose
+  a dry run on PRs that change packaging, on CI's terms (opened ready or marked ready, never on a push). This PR runs it
+  when marked ready at the close, and the maintainer installs from its artifacts.
+- 2026-12-06 — P12: ADR 0016 written (Proposed), ADR 0008 noted, index updated. `CLAUDE.md`'s Toolchain names
+  `pnpm dist`, `pnpm e2e:packaged` and the two data folders.
+- 2026-12-06 — `pnpm ci:local` passes: 389 unit tests, 15 e2e tests. `pnpm e2e:packaged` passes 15/15 against the
+  rebuilt arm64 app with its icon.
+
+**For 4.2's install section** (fixed by `electron-builder.yml`):
+- **Files** on the GitHub Release: `Canopy-0.1.0-arm64.dmg` (Apple silicon), `Canopy-0.1.0-x64.dmg` (Intel),
+  `Canopy-0.1.0-x86_64.AppImage` (Linux x64), and `SHA256SUMS`.
+- **macOS:** open the `.dmg` and drag Canopy to Applications. The first launch is refused (unsigned): either choose
+  *Open Anyway* in System Settings → Privacy & Security after a first try, or run
+  `xattr -dr com.apple.quarantine /Applications/Canopy.app`. The maintainer's install confirms the exact wording.
+- **Linux:** `chmod +x Canopy-0.1.0-x86_64.AppImage`, then run it. Hooks need an `nc` with `-U` (OpenBSD netcat,
+  e.g. Debian/Ubuntu's `netcat-openbsd`). Older distributions may need FUSE 2 (`libfuse2`) for AppImages.
+- **From source:** `pnpm install`, then `pnpm dist`. The files land in `dist/`.
+- **For CONTRIBUTING:** `pnpm dev` now keeps its data in `canopy-dev`, not `canopy`, so contributors start fresh once.
 
 ## Close
 
