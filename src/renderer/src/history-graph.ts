@@ -1,4 +1,6 @@
-/*
+/*!
+ * @license MIT (Visual Studio Code's, below): kept in the built app, whose minifier keeps `/*!` comments.
+ *
  * The *Graph*'s lane layout and drawing (sprint 2.5, P5), apart from React.
  *
  * Adapted from Visual Studio Code's `src/vs/workbench/contrib/scm/browser/scmHistory.ts`
