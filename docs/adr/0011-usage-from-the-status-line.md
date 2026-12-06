@@ -51,7 +51,9 @@ The maintainer chose to keep the user's own status line (2026-12-05).
   session reports the limits as of its own last reply and re-sends them unchanged on a `refreshInterval` or a
   `/clear` (trial on 2.1.337), so the latest can be stale. Within a window usage only grows, and a new window resets
   later: the later reset time wins, then the higher %. Bars are blue under 75%, yellow up to 90% and red above, with the % always beside them. Nothing is saved:
-  a closed row from an earlier run shows none.
+  a closed row from an earlier run shows none. *Amended 2026-12-06 (sprint 2.8):* the rows still show nothing for an
+  earlier run, but each report's increase in cost is now saved as daily totals for the Usage view
+  ([ADR 0017](0017-usage-over-time.md)), with the conversation it counts for (`SessionUsage.conversationId`).
 - **The cost is labelled an estimate** at list price, not what a subscription bills.
 
 ## Alternatives considered
@@ -73,7 +75,8 @@ The maintainer chose to keep the user's own status line (2026-12-05).
 - The status line JSON's shape is a dependency, as hooks are. If a release renames a field, the usage lines go
   blank; the state lights don't depend on it. The fake `claude` in `e2e/` replays the measured JSON, and the trial is
   quick to repeat after an upgrade (sprint 2.1 Log). *Since sprint 2.7,* `pnpm e1 checks` repeats it
-  (`statusline-shape`, `statusline-replaces`, `statusline-refresh`). Its first run on 2.1.337 also found that
+  (`statusline-shape`, `statusline-replaces`, `statusline-refresh`; since sprint 2.8 also `statusline-cost-switch`
+  and `statusline-cost-resume`, for how the cost moves on `/clear`, `/resume`, `--resume` and `/compact`). Its first run on 2.1.337 also found that
   the plan's limits now come before the first reply, from the second report at start, and that a report can come
   mid-turn with a cost but no context yet. Neither changes what Canopy shows: limits show as soon as they come, and
   a session's context bar waits for a number.

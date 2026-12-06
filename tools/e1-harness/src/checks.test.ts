@@ -163,6 +163,50 @@ describe('the checks fail, naming what differed', () => {
     expect(resultOf('statusline-replaces', rec).verdict).toBe('FAIL');
   });
 
+  it('statusline-cost-switch: a /resume that started from 0, a /clear that kept counting', () => {
+    const rec = recordingOf('switch', (f) => {
+      const resumeAt = mark(f, 'resumeAt');
+      const clearAt = mark(f, 'clearAt');
+      for (const s of f.statuses)
+        if (s.at >= resumeAt) {
+          const cost = s.status as { cost: { total_cost_usd: number } };
+          cost.cost.total_cost_usd = s.at < clearAt ? 0 : 0.5;
+        }
+      return f;
+    });
+    expect(failed('statusline-cost-switch', rec)).toEqual([
+      "`/resume <id>` reports that conversation's own total, as it last reported it",
+      '`/clear` reports 0 under the new id',
+    ]);
+  });
+
+  it('statusline-cost-switch: a /compact that reset the cost', () => {
+    const rec = recordingOf('switch', (f) => {
+      const compactAt = mark(f, 'compactAt');
+      const resumeAt = mark(f, 'resumeAt');
+      for (const s of f.statuses)
+        if (s.at >= compactAt && s.at < resumeAt)
+          (s.status as { cost: { total_cost_usd: number } }).cost.total_cost_usd = 0;
+      return f;
+    });
+    expect(failed('statusline-cost-switch', rec)).toEqual([
+      '`/compact` keeps the id and its cost never drops below the last before it',
+    ]);
+  });
+
+  it('statusline-cost-resume: a --resume that started from 0', () => {
+    const rec = recordingOf('resume', (f) => {
+      const resumeAt = mark(f, 'resumeAt');
+      for (const s of f.statuses)
+        if (s.at >= resumeAt)
+          (s.status as { cost: { total_cost_usd: number } }).cost.total_cost_usd = 0;
+      return f;
+    });
+    expect(failed('statusline-cost-resume', rec)).toEqual([
+      "`--resume <id>` first reports at least the conversation's last cost, not 0",
+    ]);
+  });
+
   it('background: a Stop that lists nothing, so the light never shows background', () => {
     const rec = recordingOf('background', (f) => {
       for (const e of f.events)

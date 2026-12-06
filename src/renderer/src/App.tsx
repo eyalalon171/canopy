@@ -10,7 +10,7 @@ import type {
   WorktreeOptions,
 } from '../../shared/api';
 import { setLook } from './appearance';
-import { Light, LightLegend, lightTitle } from './Light';
+import { Light, LightEdge, LightLegend, LightPill, lightTitle } from './Light';
 import {
   canOpenShell,
   canReopen,
@@ -47,6 +47,7 @@ import { repoTintStyle } from './repo-tint';
 import { SettingsView, type SettingsPage } from './SettingsView';
 import { ShellPane } from './ShellPane';
 import { UsageBar } from './UsageBar';
+import { UsageView } from './UsageView';
 import { TerminalPane } from './TerminalPane';
 import { useChangeList } from './useChangeList';
 import { useGitHistory } from './useGitHistory';
@@ -135,6 +136,9 @@ export function App() {
   const [settingsInfo, setSettingsInfo] = useState<SettingsInfo>();
   /** Settings cover the session pane while open; sessions stay as they were underneath (sprint 2.4, P1). */
   const [settingsOpen, setSettingsOpen] = useState(false);
+  /** The Usage view, over the session pane as Settings is; one of the two at a time (sprint 2.8, P7). */
+  const [usageOpen, setUsageOpen] = useState(false);
+  const covered = settingsOpen || usageOpen;
   const [settingsPage, setSettingsPage] = useState<SettingsPage>('general');
   /** Hide whitespace-only changes in diffs (maintainer, 2026-12-05): the default, until Canopy quits. */
   const [ignoreWhitespace, setIgnoreWhitespace] = useState(true);
@@ -401,6 +405,7 @@ export function App() {
 
   const openSettings = (page?: SettingsPage) => {
     if (page !== undefined) setSettingsPage(page);
+    setUsageOpen(false);
     setSettingsOpen(true);
     // What was found on this machine may have changed since (an editor installed): ask again each time.
     void window.canopy.settingsInfo().then(setSettingsInfo);
@@ -497,12 +502,14 @@ export function App() {
         data-session-key={entry.key}
         data-light={light}
       >
+        <LightEdge light={light} />
         <button
           type="button"
           className="session-select"
           title={`${sessionLabel(entry)} · ${lightTitle(light)}`}
           onClick={() => {
             setSettingsOpen(false);
+            setUsageOpen(false);
             dispatch({ type: 'select', key: entry.key });
           }}
         >
@@ -779,6 +786,18 @@ export function App() {
         </div>
         <button
           type="button"
+          className={usageOpen ? 'settings-button usage-button on' : 'settings-button usage-button'}
+          aria-pressed={usageOpen}
+          title="Spend and session time over time"
+          onClick={() => {
+            setSettingsOpen(false);
+            setUsageOpen(!usageOpen);
+          }}
+        >
+          <span aria-hidden="true">▦</span> Usage
+        </button>
+        <button
+          type="button"
           className={settingsOpen ? 'settings-button on' : 'settings-button'}
           aria-pressed={settingsOpen}
           title="Settings (⌘,)"
@@ -818,7 +837,7 @@ export function App() {
           </p>
         ) : (
           <header className="pane-header">
-            <Light light={lightOf(selected)} />
+            <LightPill light={lightOf(selected)} />
             <span>{selectedRepo?.name}</span>
             {whereText(selected) !== '' && (
               <span className="pane-where" title={selected.folder}>
@@ -1036,7 +1055,7 @@ export function App() {
                 repoPath={entry.repoPath}
                 folder={entry.folder}
                 resumeId={entry.resumeId}
-                active={!settingsOpen && entry.key === model.selected && entry.tab === CLAUDE_TAB}
+                active={!covered && entry.key === model.selected && entry.tab === CLAUDE_TAB}
                 onStarted={(id, branch) => {
                   dispatch({ type: 'sessionStarted', key: entry.key, id, branch });
                   // Main adds a worktree a session starts in to the sidebar.
@@ -1059,9 +1078,7 @@ export function App() {
                     key={shell.key}
                     shellKey={shell.key}
                     sessionId={entry.id ?? ''}
-                    active={
-                      !settingsOpen && entry.key === model.selected && entry.tab === shell.key
-                    }
+                    active={!covered && entry.key === model.selected && entry.tab === shell.key}
                     onOpened={(id) => {
                       dispatch({ type: 'shellOpened', shellKey: shell.key, id });
                     }}
@@ -1073,6 +1090,14 @@ export function App() {
                 )),
           )}
         </div>
+        {usageOpen && (
+          <UsageView
+            repos={model.repos}
+            onClose={() => {
+              setUsageOpen(false);
+            }}
+          />
+        )}
         {settingsOpen && settings !== undefined && (
           <SettingsView
             settings={settings}

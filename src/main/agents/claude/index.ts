@@ -87,7 +87,8 @@ class ClaudeWatcher implements SessionWatcher {
 
   private report(status: NonNullable<ReturnType<typeof statusOf>>): void {
     const { usage, limits } = usageFrom(status.status);
-    this.events.usage(usage, limits);
+    // Claude Code keeps the cost per conversation, so it's reported with the conversation it's for (ADR 0017).
+    this.events.usage({ ...usage, conversationId: status.sessionId }, limits);
   }
 
   /**

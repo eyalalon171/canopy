@@ -49,6 +49,8 @@ the scenario's name. Each check scores one scenario:
 | `statusline-shape` | statusline | the status line JSON's context, cost and `rate_limits` | ADR 0011 |
 | `statusline-replaces` | statusline | a `statusLine` in `--settings` replaces the folder's own | ADR 0011 |
 | `statusline-refresh` | statusline | an idle session re-sends its last numbers unchanged | ADR 0011 |
+| `statusline-cost-switch` | switch | the cost: `/compact` keeps counting, `/resume <id>` takes that conversation's total, `/clear` starts at 0 | ADR 0017 |
+| `statusline-cost-resume` | resume | the cost: `--resume <id>` starts from the conversation's total, not 0 | ADR 0017 |
 | `background` | background | a background shell: `Stop` lists it, registry `shell`, a `<task-notification>` wakes Claude | ADR 0003 |
 | `esc-on-dialog` | dialogs | Esc on a permission prompt or a question: no hook, registry `waiting` → `idle` | ADR 0003 |
 | `approved-slow-tool` | dialogs | an approved slow command: registry `waiting` → `busy`, `PostToolUse` only at its end | ADR 0003 |

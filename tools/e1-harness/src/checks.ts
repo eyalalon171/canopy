@@ -627,6 +627,81 @@ export const CHECKS: readonly Check[] = [
     },
   },
   {
+    name: 'statusline-cost-switch',
+    scenario: 'switch',
+    source: 'ADR 0017, sprint 2.8',
+    why: "Canopy's Usage adds each report's increase in cost, per conversation, so it must know when the counter drops or jumps.",
+    score: (rec) => {
+      const x = str(rec, 'idX');
+      const y = str(rec, 'idY');
+      const compactAt = num(rec, 'compactAt');
+      const resumeAt = num(rec, 'resumeAt');
+      const clearAt = num(rec, 'clearAt');
+      const exitAt = num(rec, 'exitAt');
+      const reports = (id: string, from: number, to: number) =>
+        rec.statuses.filter(
+          (s) => s.at >= from && s.at < to && field(s.status, 'session_id') === id,
+        );
+      const costOf = (s: ReceivedStatus | undefined) => field(s?.status, 'cost', 'total_cost_usd');
+      const costs = (list: readonly ReceivedStatus[]) =>
+        list.map((s) => String(costOf(s))).join(', ') || 'none';
+      const yBefore = costOf(reports(y, 0, compactAt).at(-1));
+      const yAfter = reports(y, compactAt, resumeAt);
+      const xBefore = costOf(reports(x, 0, compactAt).at(-1));
+      const xResumed = costOf(reports(x, resumeAt, clearAt)[0]);
+      const cleared = rec.statuses.find(
+        (s) =>
+          s.at >= clearAt &&
+          s.at < exitAt &&
+          field(s.status, 'session_id') !== x &&
+          field(s.status, 'session_id') !== y,
+      );
+      return [
+        ok(
+          '`/compact` keeps the id and its cost never drops below the last before it',
+          isNumber(yBefore) &&
+            yAfter.length > 0 &&
+            yAfter.every((s) => isNumber(costOf(s)) && (costOf(s) as number) >= yBefore),
+          `before ${String(yBefore)}; after ${costs(yAfter)}`,
+        ),
+        ok(
+          "`/resume <id>` reports that conversation's own total, as it last reported it",
+          isNumber(xBefore) && xBefore > 0 && xResumed === xBefore,
+          `${short(x)} last ${String(xBefore)}, on resume ${String(xResumed)} (from ${String(costOf(reports(y, 0, resumeAt).at(-1)))} under ${short(y)})`,
+        ),
+        ok(
+          '`/clear` reports 0 under the new id',
+          cleared !== undefined && costOf(cleared) === 0,
+          cleared === undefined
+            ? 'no report under a new id'
+            : `${short(field(cleared.status, 'session_id') as string)}: ${String(costOf(cleared))}`,
+        ),
+      ];
+    },
+  },
+  {
+    name: 'statusline-cost-resume',
+    scenario: 'resume',
+    source: 'ADR 0017, sprint 2.8',
+    why: "A reopened session's cost starts from its conversation's total, not 0, so Canopy counts only what it adds.",
+    score: (rec) => {
+      const id = str(rec, 'idA');
+      const resumeAt = num(rec, 'resumeAt');
+      const secondAt = num(rec, 'secondAt');
+      const costOf = (s: ReceivedStatus | undefined) => field(s?.status, 'cost', 'total_cost_usd');
+      const mine = rec.statuses.filter((s) => field(s.status, 'session_id') === id);
+      const last = costOf(mine.filter((s) => s.at < resumeAt).at(-1));
+      const first = costOf(mine.find((s) => s.at >= resumeAt && s.at < secondAt));
+      return [
+        ok(
+          "`--resume <id>` first reports at least the conversation's last cost, not 0",
+          isNumber(last) && last > 0 && isNumber(first) && first >= last,
+          `last before ${String(last)}, first after ${String(first)}`,
+        ),
+      ];
+    },
+  },
+  {
     name: 'background',
     scenario: 'background',
     source: 'ADR 0003 (1.2 amendment), sprint 1.2',
