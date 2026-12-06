@@ -106,22 +106,24 @@ issues: []
   - **A per-repo setting** (repo page): new worktrees are shown greyed (the default), added at once, or not shown.
   - **A worktree removed by hand** leaves its row as "folder gone", as sessions do (1.5). Canopy still removes
     nothing (ADR 0009; Phase 3 on hold).
-  - How sessions sit under these rows is decided with the prototype (Open questions).
-- [ ] **P9 The light after a question** (T1-8).
-  - **The bug:** the maintainer picked an option in an `AskUserQuestion`, and the light stayed *needs you* while
+  - **Sessions sit under their folder** (maintainer, from the prototype): the repo's own sessions under the repo
+    row, each worktree's sessions indented under its worktree row. Worktree rows are labelled with their branch,
+    with the folder in a tooltip.
+- [x] **P9 The light after an answer** (T1-8).
+  - **The bug:** after the maintainer answered what looked like a question, the light stayed *needs you* while
     Claude went on, until the turn ended.
-  - **Suspected cause:** the `permission_prompt` notification arrives ~6 s after `PermissionRequest` (sprint 0.2).
-    An answer given sooner is followed by that late notification, which sets *needs you* again (`state.ts`). A
-    reply with no tool call sends nothing that clears it.
-  - **Trial first** (one session; CLAUDE.md): answer a question and a permission prompt within 2 s, and record the
-    order of hooks and registry changes. The fix follows what it shows. If the cause is confirmed, the late
-    notification stops setting *needs you*.
-  - **Done when:** after a quick answer the light goes to *working* within 2 s and stays there until the turn ends.
+  - **Cause, from the trial** (Log): approving a permission prompt fires no hook until the approved tool finishes.
+    For a slow command the light stays red the whole time. An `AskUserQuestion` answered by picking an option
+    wasn't affected: `PostToolUse` comes within 0.1 s. The suspected late `permission_prompt` notification never
+    came.
+  - **Fix** (ADR 0003, amended): the registry's change from `waiting` to `busy`, 0.15 s after the answer, turns
+    *needs you* into *working*. Only that exact change counts.
+  - **Done when:** after an approval the light goes to *working* within 2 s and stays there until the turn ends.
     `pnpm e1 analyze` on a saved run shows the same verdict, and the fake `claude` gains the measured sequence.
-- [ ] **P10 Shift+Enter in Claude's tab** (T2-8). Shift+Enter puts a new line in Claude's prompt instead of
+- [x] **P10 Shift+Enter in Claude's tab** (T2-8). Shift+Enter puts a new line in Claude's prompt instead of
   submitting it. Canopy sends `ESC CR`, which Claude Code reads as a new line (trial, Log 2026-12-06), as Option+Enter
   does. Shell tabs keep a plain Enter.
-- [ ] **P11 Keys typed before a session has started** (T2-7, #12) are held and sent once it has, as early output
+- [x] **P11 Keys typed before a session has started** (T2-7, #12) are held and sent once it has, as early output
   already is. They're no longer dropped.
 - [ ] **P12 Docs.** The README describes Settings and found worktrees. ADR 0015 is written, ADRs 0003 (if P9
   changes the rule), 0008 and 0009 are noted.
@@ -141,10 +143,11 @@ issues: []
 - [ ] e2e: extra arguments reach the fake `claude`, which records the arguments it was started with (P7)
 - [ ] e2e: a worktree made with `git worktree add` shows greyed; *Add* makes it a row whose *New session* starts
   there; *Dismiss* hides it (P8)
-- [ ] Unit: the state rule with the measured sequence of a quick answer (P9); `pnpm e1 analyze` on a saved run
-- [ ] e2e: answering quickly in the fake `claude` leaves the light *working* (P9)
-- [ ] e2e: Shift+Enter in Claude's tab reaches the fake `claude` as `ESC CR`, Enter as `CR` (P10)
-- [ ] e2e: keys typed straight after *Start* reach the fake `claude` (P11)
+- [x] Unit: the state rule with the measured sequence of an approval (P9); `pnpm e1 analyze` on a saved run
+- [x] e2e: an approval in the fake `claude` (`ask`, then registry `busy`) turns the light *working* (P9)
+- [x] e2e: Shift+Enter in Claude's tab reaches the fake `claude` as `ESC CR`, Enter as `CR` (P10)
+- [x] e2e: keys typed straight after *Start* reach the fake `claude` (P11). The test delays starts by 1 s
+  (`CANOPY_START_DELAY_MS`, ignored when packaged) and fails without the fix
 
 ### Manual verification
 - [ ] The maintainer opens Settings, looks at each page, and checks the sidebar no longer has the worktree dropdown
@@ -154,14 +157,12 @@ issues: []
   session also gets it
 - [ ] The maintainer makes a worktree in a terminal, sees it greyed under its repo, adds it, and starts a session in
   it with one click
-- [ ] The maintainer answers a real question within a couple of seconds, and the light turns *working* and stays
-  there until the turn ends
+- [ ] The maintainer approves a real permission prompt for a slow command (e.g. tests), and the light turns
+  *working* within a moment and stays there until the turn ends
 - [ ] The maintainer types a two-line prompt with Shift+Enter in a real session
 
 ## Open questions
 
-- **How sessions sit under worktree rows** (P8): nested under their worktree, or listed under the repo as now with
-  the branch shown. The prototype shows the options.
 - **A branch per repo:** some repos branch from `develop`. A per-repo base that overrides *General*'s rule can come
   later if needed. Not in 2.4.
 - **Where worktrees go** stays fixed in 2.4: a sibling folder `<repo>-<name>` (ADR 0009). Phase 3's removal relies
@@ -185,6 +186,21 @@ issues: []
 - 2026-12-06 — folded in at the maintainer's request: found worktrees in the sidebar (P8, instead of picking a
   worktree in New session), and three fixes, T1-8 (P9), T2-8 (P10) and T2-7 (P11). The maintainer's question was an
   `AskUserQuestion`, answered by picking an option. Title widened; the branch keeps its name.
+- 2026-12-06 — prototype (scratchpad, not merged): a static mock in Canopy's stylesheet of the General, repo and
+  Claude pages, with two sidebars. The maintainer chose sessions nested under their worktree row (P8) over sessions
+  kept under the repo with worktree rows below them. Pages and layout kept as planned.
+- 2026-12-06 — P9 trial, Claude Code 2.1.337, Haiku, one session with timestamped hooks and registry reads:
+  - **`AskUserQuestion`, answered 0.8 s after it showed:** `PreToolUse` and `PermissionRequest`, registry `waiting`,
+    the answer, `PostToolUse` 0.06 s later, registry `busy`. Then a 4.6 s text-only reply and `Stop`. No
+    `Notification` came at all, so the suspected late `permission_prompt` was wrong for this case.
+  - **A permission prompt for `sleep 10 && touch …`** (`--permission-mode default`, since auto mode skips the
+    prompt), approved 0.8 s after it showed: `PermissionRequest`, registry `waiting`, the approval, registry `busy`
+    0.15 s later, `PostToolUse` 10.1 s after the approval, `Stop`. A hooks-only light stays red for those 10 s. That
+    matches what the maintainer saw.
+  - The maintainer agreed to amend ADR 0003: the registry's `waiting` → `busy` ends *needs you*.
+- 2026-12-06 — P9 checked with E1: `pnpm e1 run --rounds 2 --sessions 2` with the new rule, every `command+registry`
+  criterion PASS. Re-scored the same run with the old rule from `HEAD`: C1–C4 identical. The measured P3a improves,
+  permission prompts clearing at worst 195 ms instead of 381 ms.
 
 ## Close
 
