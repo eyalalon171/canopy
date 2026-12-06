@@ -199,7 +199,8 @@ Runs beside **4.1 build** in its own worktree (maintainer, 2026-12-06).
   kept. CONTRIBUTING describes the screenshot script, `pnpm dist`, `pnpm e2e:packaged` and `canopy-dev`.
 - **Tests:** `pnpm ci:local` on the tree with `main` merged in: `pnpm check` (389 tests), then `pnpm e2e` 15 passed.
   `pnpm e2e:packaged` against `pnpm dist`'s arm64 app: 15 passed. Link check over the README and the guide: 0 broken.
-  CI on the PR: pending.
+  CI on [PR #18](https://github.com/eyalalon171/canopy/pull/18): green at `a05013b`
+  ([run 47672066941](https://github.com/eyalalon171/canopy/actions/runs/47672066941): macOS and Ubuntu).
 - **Manual verification:** confirmed. The maintainer approved the screenshots, the README and its two wording
   choices, and read *Your first session* and *Install*. macOS first open confirmed on the maintainer's install of
   4.1's dry-run `.dmg`; the Linux AppImage built and passed its e2e on 4.1's CI, not yet run on a Linux desktop.
