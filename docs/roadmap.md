@@ -38,6 +38,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 13 | [2.6 look](sprints/phase-2/sprint-2.6-look.md) | 🟢 | Picked from a prototype: one soft button style across the window (the main action in blue), on colour variables; each repo on a faint tint of its own, from its path; the selected session with its own shade; the lights explained in tooltips and a *?* legend (T2-5); a repo's *New session* as a +, so long names keep their room |
 | 14 | [2.7 harness](sprints/phase-2/sprint-2.7-harness.md) | 🟢 | `pnpm e1 checks`: the E1 harness re-measures every Claude Code behaviour Canopy depends on beyond E1's transitions (`--resume`, `/resume`, `/clear`, `/compact`, the status line's JSON, ADR 0003's amendments) and replays the light-related ones through Canopy's rule; run after each Claude Code upgrade with `run` and `merge`. A compacting session shows *working* (maintainer). T1-7, T2-1 |
 | 15 | [4.1 build](sprints/phase-4/sprint-4.1-build.md) | 🟢 | `pnpm dist` and a release workflow: a `v*` tag builds a draft GitHub Release with macOS `.dmg` files (Apple silicon, Intel) and a Linux x64 AppImage, unsigned with an ad-hoc signature, each smoke-tested with the fake `claude`; `pnpm dev` moves to its own `canopy-dev` data folder; the packaged app finds the login shell's PATH; an icon; ADR 0016; T1-5. Beside 4.2 |
+| 16 | [4.2 docs](sprints/phase-4/sprint-4.2-docs.md) | 🟢 | A README that shows Canopy as it is today, with screenshots from a committed script (the hidden built app, the fake `claude` replaying a real Claude screen), install and a first session; a user guide in `docs/guide.md`; T4-1. Runs beside 4.1 build, whose file names fill the install section (a placeholder until it merges) |
 
 ## Phases
 
@@ -121,12 +122,15 @@ script stays here too; sprint 2.4's planning left it out of Settings.
 | Sprint | Status | Focus |
 |---|---|---|
 | [4.1 build](sprints/phase-4/sprint-4.1-build.md) | 🟢 | Unsigned builds for macOS (both chips) and Linux (AppImage), a tag-driven draft release, a packaged smoke test; ADR 0016 |
+| [4.2 docs](sprints/phase-4/sprint-4.2-docs.md) | 🟢 | README, screenshots from a script, install and first session, a user guide; T4-1 |
 
 **Tasks**
 
 | Id | Task | Status | Source | Next step | Due |
 |---|---|---|---|---|---|
-| T4-1 | Check the name "Canopy" for clashes on GitHub, npm and Homebrew | ⚪ | brief, accepted defaults | Search before the first public build | |
+| T4-1 | Check the name "Canopy" for clashes on GitHub, npm and Homebrew | 🟢 sprint 4.2 | brief, accepted defaults | Done at 4.2's opening: no Homebrew cask or formula; npm's `canopy` is an unrelated parser and Canopy isn't on npm; nothing on GitHub is a Claude Code session app. Name kept (maintainer) | |
+| T4-2 | Tag `v0.1.0`, read the draft release and publish it | ⚪ | sprints 4.1, 4.2 | After 4.2 merges: the tag builds the draft release (ADR 0016); check its files against the README's *Install*, then publish. Phase 4 turns 🟢 with it | |
+| T4-3 | A `pnpm screenshots` script for the README's screenshots | ⚪ | sprint 4.2 | `electron-vite build`, then `playwright test -c tools/screenshots`; CONTRIBUTING's line follows. Left out while 4.1 owned `package.json` | |
 
 ## Deferred
 
@@ -149,10 +153,19 @@ a sprint here.
 
 ## Changelog
 
+### 2026-12-06 — sprint 4.2 close
+- reshape: 4.2 docs 🟢: a README of Canopy as it is, with screenshots from `tools/screenshots/` replaying a real Claude screen, install from 4.1's builds and a first session; `docs/guide.md`; T4-1
+- add: T4-2 tag `v0.1.0` and publish the release; Phase 4 stays 🟡 until it's out, since its exit is a stranger installing from the README
+- add: T4-3 a `pnpm screenshots` script, left out while 4.1 owned `package.json`
+
 ### 2026-12-06 — sprint 4.1 close
 - reshape: 4.1 build 🟢: `pnpm dist`, ad-hoc signed macOS `.dmg` files and a Linux AppImage, a tag-driven draft release with a dry run on packaging PRs, ADR 0016 accepted
 - add: T2-11 drop the DOMPurify override, which never reaches the build (Monaco vendors its own)
 - reshape: T1-5 🟢, done in sprint 4.1
+
+### 2026-12-06 — sprint 4.2 open
+- open: Phase 4 🟡; 4.2 docs 🟡, beside 4.1 build. Screenshots replay a real Claude screen through the fake `claude`, from a committed script under `tools/screenshots/`; *Settings* and the lights legend among them; user docs are the README plus `docs/guide.md` (maintainer)
+- reshape: T4-1 🟢 sprint 4.2; the check ran at opening and the name is kept (maintainer)
 
 ### 2026-12-06 — sprint 4.1 open
 - open: Phase 4 🟡; 4.1 build 🟡, beside 4.2 docs. macOS `.dmg` for Apple silicon and Intel plus a Linux x64 AppImage; a `v*` tag builds a draft release; version 0.1.0 (maintainer)

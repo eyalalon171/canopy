@@ -21,23 +21,12 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, join, resolve } from 'node:path';
+import { join } from 'node:path';
 
-import {
-  _electron as electron,
-  expect,
-  test,
-  type ElectronApplication,
-  type Page,
-} from '@playwright/test';
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 
-const ROOT = resolve(import.meta.dirname, '..');
-const FAKE_AGENT = join(ROOT, 'e2e', 'fake-agent');
-/**
- * A packaged build to drive instead of `out/` (sprint 4.1, P8): its executable, e.g.
- * `dist/mac-arm64/Canopy.app/Contents/MacOS/Canopy` or `dist/linux-unpacked/canopy`. `pnpm e2e:packaged` sets it.
- */
-const PACKAGED = process.env['CANOPY_E2E_APP'] ?? '';
+import { FAKE_AGENT, launchCanopy, PACKAGED, type Run } from './app';
+
 /**
  * Keys as each platform's users press them (sprint 4.1, where the tests first ran on Linux): ⌘ on macOS; Ctrl, or the
  * plain key the app also takes, elsewhere. Monaco's end of document is ⌘↓ or Ctrl+End; the tree's delete, ⌘⌫ or Delete.
@@ -46,11 +35,6 @@ const KEYS =
   process.platform === 'darwin'
     ? { endOfFile: 'Meta+ArrowDown', save: 'Meta+s', trash: 'Meta+Backspace' }
     : { endOfFile: 'Control+End', save: 'Control+s', trash: 'Delete' };
-
-interface Run {
-  readonly app: ElectronApplication;
-  readonly page: Page;
-}
 
 let work = '';
 let repo = '';
@@ -67,69 +51,12 @@ test.afterAll(() => {
 });
 
 /** Launches the built app with its own app data, a fake `claude` first on PATH, and the folder picker answering `pick`. */
-async function launch(
+const launch = (
   data = join(work, 'data'),
   pick = repo,
   extraEnv: Record<string, string> = {},
-): Promise<Run> {
-  const env: Record<string, string> = {};
-  // Run from a terminal inside Canopy's own `pnpm dev`, the environment names its dev server, and the window would
-  // load the running Canopy's page instead of the built one (sprint 2.6 Log): drop it with Claude Code's own.
-  for (const [key, value] of Object.entries(process.env)) {
-    if (
-      value !== undefined &&
-      key !== 'CLAUDECODE' &&
-      !key.startsWith('CLAUDE_CODE_') &&
-      key !== 'ELECTRON_RENDERER_URL'
-    )
-      env[key] = value;
-  }
-  const app = await electron.launch({
-    ...(PACKAGED === '' ? { args: ['.'], cwd: ROOT } : { executablePath: PACKAGED }),
-    env: {
-      ...env,
-      PATH: `${FAKE_AGENT}${delimiter}${env['PATH'] ?? ''}`,
-      CANOPY_USER_DATA_DIR: data,
-      CLAUDE_CONFIG_DIR: join(work, 'claude-config'),
-      // Shells (sprint 2.1) run the plainest login shell, whatever the user's own.
-      SHELL: '/bin/sh',
-      // Hidden, so a run never takes the screen or the keyboard; CANOPY_E2E_SHOW=1 shows it, to watch a test.
-      CANOPY_HIDE_WINDOW: env['CANOPY_E2E_SHOW'] === '1' ? '' : '1',
-      ...extraEnv,
-    },
-  });
-  // Stub every native dialog before any click; record what they asked. Answers come from `__answers`.
-  await app.evaluate(({ dialog, shell }, folder) => {
-    const g = globalThis as unknown as { __asked: string[]; __answers: number[] };
-    g.__asked = [];
-    g.__answers = [];
-    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [folder] });
-    // Nothing a test deletes reaches the user's Trash (sprint 2.3): the file is removed and recorded instead.
-    const trashed: string[] = [];
-    (globalThis as unknown as { __trashed: string[] }).__trashed = trashed;
-    shell.trashItem = (path: string) => {
-      trashed.push(path);
-      process.getBuiltinModule('node:fs').rmSync(path, { recursive: true, force: true });
-      return Promise.resolve();
-    };
-    dialog.showMessageBox = (...args: unknown[]) => {
-      const options = args.find((a) => typeof a === 'object' && a !== null && 'message' in a) as
-        { message: string } | undefined;
-      g.__asked.push(options?.message ?? '');
-      return Promise.resolve({ response: g.__answers.shift() ?? 0, checkboxChecked: false });
-    };
-  }, pick);
-  const page = await app.firstWindow();
-  // Scrollbars that take space, as on CI's Mac and any Mac without a trackpad, so a local run sees what CI sees.
-  // Floating ones hid a layout loop until CI found it (sprint 1.4 Log).
-  await page.waitForLoadState('domcontentloaded');
-  await page.addStyleTag({ content: CLASSIC_SCROLLBARS });
-  return { app, page };
-}
-
-/** Styling a scrollbar makes Chromium draw a classic one, which takes layout space, whatever the system setting. */
-const CLASSIC_SCROLLBARS =
-  '::-webkit-scrollbar { width: 15px; height: 15px; background: #2b2b2b; }';
+): Promise<Run> =>
+  launchCanopy({ data, pick, claudeConfigDir: join(work, 'claude-config'), env: extraEnv });
 
 const asked = (app: ElectronApplication) =>
   app.evaluate(() => (globalThis as unknown as { __asked: string[] }).__asked);
