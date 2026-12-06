@@ -1075,6 +1075,11 @@ test('switching conversation: /clear and /resume inside a session keep its light
   await expect(row).toHaveAttribute('data-light', 'working');
   await type(first.page, 's1', 'done');
   await expect(row).toHaveAttribute('data-light', 'idle');
+
+  // /compact: working while it compacts, then back, in the same conversation (sprint 2.7, P8).
+  await type(first.page, 's1', 'compact');
+  await expect(row).toHaveAttribute('data-light', 'working', { timeout: 1_000 });
+  await expect(row).toHaveAttribute('data-light', 'idle', { timeout: 4_000 });
   await quit(first.app);
   const file = JSON.parse(readFileSync(join(data, 'sessions.json'), 'utf8')) as {
     sessions: { id: string; conversationId?: string }[];

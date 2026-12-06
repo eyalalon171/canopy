@@ -257,6 +257,50 @@ describe('nextState (the ADR 0003 rule)', () => {
     ).toEqual(['working', 'needs_you', 'needs_you', 'needs_you']);
   });
 
+  it('shows a manual /compact as working until the registry goes idle (measured, sprint 2.7 Log)', () => {
+    // 2.1.337: registry busy, PreCompact (manual), then 2–6 s later registry idle with SessionStart (compact), same
+    // id; no UserPromptSubmit or Stop.
+    expect(
+      run('turn_ended', [
+        registry('busy', 'idle'),
+        hook('PreCompact', { trigger: 'manual' }),
+        hook('SessionStart', { source: 'compact' }),
+        registry('idle', 'busy'),
+      ]),
+    ).toEqual(['turn_ended', 'working', 'working', 'turn_ended']);
+    expect(
+      run('idle', [
+        hook('PreCompact', { trigger: 'manual' }),
+        registry('idle', 'busy'),
+        hook('SessionStart', { source: 'compact' }),
+      ]),
+    ).toEqual(['working', 'turn_ended', 'turn_ended']);
+  });
+
+  it('keeps an automatic compaction mid-turn working until the turn ends, in either hook order', () => {
+    const auto = hook('PreCompact', { trigger: 'auto' });
+    const compacted = hook('SessionStart', { source: 'compact' });
+    expect(run('working', [auto, compacted, hook('Stop')])).toEqual([
+      'working',
+      'working',
+      'turn_ended',
+    ]);
+    expect(run('working', [compacted, auto, hook('Stop')])).toEqual([
+      'working',
+      'working',
+      'turn_ended',
+    ]);
+  });
+
+  it("doesn't lose background work to a /compact", () => {
+    expect(
+      run('background', [
+        hook('PreCompact', { trigger: 'manual' }),
+        hook('SessionStart', { source: 'compact' }),
+      ]),
+    ).toEqual(['background', 'background']);
+  });
+
   it("doesn't let the registry start a turn or report an exit", () => {
     expect(run('idle', [registry('busy')])).toEqual(['idle']);
     expect(run('working', [registry('missing')])).toEqual(['working']);

@@ -21,6 +21,8 @@ export interface HookPayload {
   readonly prompt?: string;
   readonly reason?: string;
   readonly source?: string;
+  /** On `PreCompact`: `manual` (`/compact`) or `auto`. */
+  readonly trigger?: string;
   /** On `Stop`: shells, monitors, background agents and the like still in flight when the turn ended. */
   readonly background_tasks?: readonly { readonly type?: string; readonly status?: string }[];
 }
@@ -79,7 +81,16 @@ export function hookState(prev: AgentState, event: HookPayload): AgentState {
 
   switch (event.hook_event_name) {
     case 'SessionStart':
+      // `/compact` ends with a `SessionStart` (`source: compact`) under the same id (sprint 2.7 trial). It says
+      // nothing about the state: an automatic compaction mid-turn goes on working until the turn's own `Stop`, and a
+      // manual one is ended by the registry (`ENDED_BY_REGISTRY`).
+      if (event.source === 'compact') return prev;
       return prev === 'working' || prev === 'needs_you' ? prev : 'idle';
+    case 'PreCompact':
+      // Compacting is Claude working (maintainer, sprint 2.7). Measured on 2.1.337: `/compact` sends `PreCompact`
+      // (`trigger: manual`), the registry goes `busy`, and 2–6 s later `idle` with the `SessionStart` above; no
+      // `UserPromptSubmit` or `Stop`. Background work still running stays *background*, so it isn't lost.
+      return prev === 'background' || prev === 'needs_you' ? prev : 'working';
     case 'UserPromptSubmit':
       return 'working';
     case 'PreToolUse':
@@ -130,7 +141,8 @@ export function registryState(status: string): AgentState | undefined {
 }
 
 /** States the registry may end. Measured: Esc fires no hook — mid-turn (E1), or on a question or a permission prompt
- * (sprint 1.2) — while the registry goes to `idle` within 0.2 s. Answering a prompt makes it `busy`, never `idle`. */
+ * (sprint 1.2) — while the registry goes to `idle` within 0.2 s. Answering a prompt makes it `busy`, never `idle`.
+ * A manual `/compact` ends the same way: `idle` with its `SessionStart`, and no `Stop` (sprint 2.7). */
 const ENDED_BY_REGISTRY = new Set<AgentState>(['working', 'background', 'needs_you']);
 
 /**
