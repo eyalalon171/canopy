@@ -224,6 +224,22 @@ Runs beside **4.2 docs** (worktree `canopy-4.2`, branch `sprint-4.2-docs`), open
   0016 (maintainer).
 - 2026-12-06 — the PR is marked ready before the close, an exception to keeping it a draft until then (maintainer).
   The close's install check needs the release dry run's `.dmg`, and that run starts only on a ready PR.
+- 2026-12-06 — the PR's first runs, after merging `main` (a Changelog conflict with T2-10; a conflicting PR runs no
+  `pull_request` workflows, so it was flipped draft and back to ready). CI passed. In the release dry run, macOS
+  passed: both `.dmg` files, and the e2e tests against the arm64 app. On Ubuntu the AppImage built, Electron's
+  sandbox ran, and 12 of 15 e2e tests passed in 6.5 min. The 3 failures:
+  - the Files test pressed `Meta+s`, `Meta+ArrowDown` and `Meta+Backspace`, which are ⌘ keys. On Linux the app
+    takes `Control+s`, `Control+End` (Monaco's own keys) and `Delete` (the tree), so the test now presses each
+    platform's keys. The app was right.
+  - the window-size test waits for animation frames, which a never-shown window on Linux doesn't paint, so it timed
+    out.
+  - the lights test raced: `later` ends the turn 1.5 s on, and the hidden window was slow enough that the switch to
+    s2 came after it.
+
+  Reproduced in a local Ubuntu 24.04 container (arm64, `xvfb`) against `linux-arm64-unpacked`: hidden, the lights
+  test fails the same way. Shown on `xvfb`'s own screen, all 15 pass in 52 s. So the release workflow shows the window
+  on Linux (`CANOPY_E2E_SHOW=1`); xvfb's screen is nobody's. `pnpm e2e:packaged` also finds an arm64 Linux build.
+  `pnpm ci:local` passes on macOS with the new keys.
 
 **For 4.2's install section** (fixed by `electron-builder.yml`):
 - **Files** on the GitHub Release: `Canopy-0.1.0-arm64.dmg` (Apple silicon), `Canopy-0.1.0-x64.dmg` (Intel),
