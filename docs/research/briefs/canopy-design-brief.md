@@ -98,6 +98,10 @@
     - **Nothing reopens without a click.**
     - **A session whose folder is gone isn't resumed elsewhere.**
 15. **Distribution:** unsigned builds plus build-from-source at first (a right-click *Open* on first launch).
+    *Amended 2026-12-06 (maintainer, sprint 4.1):* recent macOS no longer lets a right-click *Open* past Gatekeeper.
+    A downloaded build opens after *Open Anyway* in System Settings → Privacy & Security, or after its quarantine flag
+    is removed. Builds are ad-hoc signed, since macOS reports an unsigned arm64 app as "damaged"
+    ([ADR 0016](../../adr/0016-packaging-and-releases.md)).
 16. **Order of work:** Foundation → Radar → Workspace → Worktree lifecycle → Public release (see *Roadmap
     implications*).
 

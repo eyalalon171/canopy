@@ -1,0 +1,54 @@
+# Packaging (sprint 4.1, ADR 0016): `pnpm dist` builds for the machine it runs on, into dist/.
+appId: io.github.eyalalon171.canopy
+productName: Canopy
+artifactName: Canopy-${version}-${arch}.${ext}
+directories:
+  output: dist
+  buildResources: build
+# electron-vite has bundled everything but node-pty into out/; only node-pty's runtime parts follow it.
+files:
+  - out/**/*
+  - package.json
+  - '!**/*.map'
+  - '!node_modules/node-addon-api/**'
+  - '!node_modules/node-pty/{binding.gyp,deps,src,scripts,third_party,typings,README.md}{,/**}'
+  - '!node_modules/node-pty/lib/**/*.test.js'
+  - '!node_modules/node-pty/prebuilds/win32-*{,/**}'
+  - '!node_modules/node-pty/build/{Debug,deps,node_gyp_bins}{,/**}'
+# A process can't be started from inside an asar archive: node-pty's spawn-helper and native module stay outside it.
+asarUnpack:
+  - node_modules/node-pty/**
+# node-pty is a Node-API module: its prebuilds (macOS) and its build at install (Linux) already load in Electron.
+npmRebuild: false
+publish: null
+# Every licence a user may look for, in Contents/Resources/licenses (macOS) or resources/licenses (Linux). Electron's
+# own LICENSE and LICENSES.chromium.html are kept beside it by electron-builder.
+extraResources:
+  - from: LICENSE
+    to: licenses/LICENSE
+  - from: out/renderer/third-party-licenses.md
+    to: licenses/third-party-licenses.md
+  # Monaco bundles code of others (DOMPurify, marked and more), whose notices are here (ADR 0012).
+  - from: node_modules/monaco-editor/ThirdPartyNotices.txt
+    to: licenses/monaco-editor-ThirdPartyNotices.txt
+  - from: node_modules/node-pty/LICENSE
+    to: licenses/node-pty-LICENSE
+mac:
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+  category: public.app-category.developer-tools
+  # The hardened runtime only matters for notarization, which an ad-hoc signature can't have (ADR 0016).
+  hardenedRuntime: false
+  # Unsigned, but ad-hoc signed: an arm64 app with no valid signature is reported as "damaged" (ADR 0016).
+  identity: '-'
+# The .dmg's block map serves auto-update, which Canopy doesn't have.
+dmg:
+  writeUpdateInfo: false
+linux:
+  target:
+    - target: AppImage
+      arch: [x64]
+  category: Development
+  # dist/linux-unpacked/canopy, which `pnpm e2e:packaged` drives.
+  executableName: canopy

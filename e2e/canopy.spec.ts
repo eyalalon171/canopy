@@ -4,6 +4,10 @@
  * the built app, its own temporary app data, and a fake `claude`
  * (`e2e/fake-agent/claude`) first on PATH that sends real hook payloads through the real `nc` forwarder.
  * Native dialogs are stubbed in the main process before anything is clicked.
+ *
+ * The window is hidden (`CANOPY_HIDE_WINDOW=1`), except on Linux: there a window never shown doesn't paint, so a test
+ * waiting for animation frames waits forever and everything else runs slowly. On Linux run it shown, on xvfb's own
+ * screen (`CANOPY_E2E_SHOW=1 xvfb-run -a …`), as the release workflow does (maintainer, 2026-12-06, sprint 4.1 retro).
  */
 import { execFileSync, spawn } from 'node:child_process';
 import {
@@ -29,6 +33,19 @@ import {
 
 const ROOT = resolve(import.meta.dirname, '..');
 const FAKE_AGENT = join(ROOT, 'e2e', 'fake-agent');
+/**
+ * A packaged build to drive instead of `out/` (sprint 4.1, P8): its executable, e.g.
+ * `dist/mac-arm64/Canopy.app/Contents/MacOS/Canopy` or `dist/linux-unpacked/canopy`. `pnpm e2e:packaged` sets it.
+ */
+const PACKAGED = process.env['CANOPY_E2E_APP'] ?? '';
+/**
+ * Keys as each platform's users press them (sprint 4.1, where the tests first ran on Linux): ⌘ on macOS; Ctrl, or the
+ * plain key the app also takes, elsewhere. Monaco's end of document is ⌘↓ or Ctrl+End; the tree's delete, ⌘⌫ or Delete.
+ */
+const KEYS =
+  process.platform === 'darwin'
+    ? { endOfFile: 'Meta+ArrowDown', save: 'Meta+s', trash: 'Meta+Backspace' }
+    : { endOfFile: 'Control+End', save: 'Control+s', trash: 'Delete' };
 
 interface Run {
   readonly app: ElectronApplication;
@@ -68,8 +85,7 @@ async function launch(
       env[key] = value;
   }
   const app = await electron.launch({
-    args: ['.'],
-    cwd: ROOT,
+    ...(PACKAGED === '' ? { args: ['.'], cwd: ROOT } : { executablePath: PACKAGED }),
     env: {
       ...env,
       PATH: `${FAKE_AGENT}${delimiter}${env['PATH'] ?? ''}`,
@@ -182,7 +198,9 @@ test('sessions, lights, switching, stop and quit, and repos and sessions kept ac
   await page.getByRole('button', { name: 'New session' }).click();
   // Keys typed straight after starting, before the session's id is known, are held and sent (T2-7, #12).
   await expect(terminal(page, 's1').locator('textarea')).toBeFocused();
-  await expect(session(page, 's1')).not.toHaveAttribute('data-light', 'idle');
+  // A packaged build ignores the delay (dev-only), so there the session may have started already; its keys still
+  // have to arrive.
+  if (PACKAGED === '') await expect(session(page, 's1')).not.toHaveAttribute('data-light', 'idle');
   await page.keyboard.type('where');
   await page.keyboard.press('Enter');
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
@@ -1310,10 +1328,10 @@ test('files: a tree of the session’s folder, edits saved with ⌘S, and new, r
   const editor = page.locator('.code-view[data-loaded="true"]');
   await expect(editor.locator('.view-lines')).toContainText(/const\s+a\s+=\s+1;/);
   await editor.locator('.view-lines').click();
-  await page.keyboard.press('Meta+ArrowDown');
+  await page.keyboard.press(KEYS.endOfFile);
   await page.keyboard.type('const b = 2;');
   await expect(tabs.nth(2).getByLabel('unsaved')).toBeVisible();
-  await page.keyboard.press('Meta+s');
+  await page.keyboard.press(KEYS.save);
   await expect(tabs.nth(2).getByLabel('unsaved')).toHaveCount(0);
   expect(readFileSync(join(filesRepo, 'src', 'app.ts'), 'utf8')).toBe('const a = 1;\nconst b = 2;');
   await expect(tabs.nth(1)).toHaveText('Changes 1');
@@ -1351,12 +1369,12 @@ test('files: a tree of the session’s folder, edits saved with ⌘S, and new, r
   // Delete: asked in main, then to the Trash (stubbed here); a No leaves it.
   await answerNext(app, 1);
   await item('todo.md').focus();
-  await page.keyboard.press('Meta+Backspace');
+  await page.keyboard.press(KEYS.trash);
   await expect.poll(() => asked(app)).toContain('Move “todo.md” to the Trash?');
   expect(existsSync(join(filesRepo, 'todo.md'))).toBe(true);
   await answerNext(app, 0);
   await item('todo.md').focus();
-  await page.keyboard.press('Meta+Backspace');
+  await page.keyboard.press(KEYS.trash);
   await expect(item('todo.md')).toHaveCount(0);
   expect(
     await app.evaluate(() => (globalThis as unknown as { __trashed: string[] }).__trashed),
@@ -1452,4 +1470,23 @@ test('settings: a view over the pane, saved as changed, refused with a reason, a
   expect(saved['terminal']).toMatchObject({ fontSize: 16 });
   expect(saved['editor']).toEqual({ choice: 'custom', command: '/usr/bin/true' });
   expect(saved['agents']).toEqual({ claude: { path: '', args: '--model sonnet' } });
+});
+
+test('opened from the Finder: sessions and shells get the PATH of the user’s login shell, not launchd’s', async () => {
+  // What the Finder or the Dock gives an app: no TERM and launchd's minimal PATH (sprint 4.1, P7). The login shell here
+  // adds a folder of its own to PATH, as a user's .zshrc would, and runs what Canopy asks (`-l -i -c <command>`).
+  const loginShell = join(work, 'login-shell');
+  writeFileSync(
+    loginShell,
+    '#!/bin/sh\nPATH="/from/login/shell:$PATH"\nexport PATH\nexec /bin/sh -c "$4"\n',
+    { mode: 0o755 },
+  );
+  const launchd = '/usr/bin:/bin:/usr/sbin:/sbin';
+  const { app } = await launch(join(work, 'data-finder'), undefined, {
+    TERM: '',
+    PATH: launchd,
+    SHELL: loginShell,
+  });
+  expect(await app.evaluate(() => process.env['PATH'])).toBe(`/from/login/shell:${launchd}`);
+  await app.close();
 });
