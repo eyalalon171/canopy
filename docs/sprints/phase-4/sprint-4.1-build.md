@@ -313,8 +313,8 @@ Runs beside **4.2 docs** (worktree `canopy-4.2`, branch `sprint-4.2-docs`), open
     - the [release dry run](https://github.com/eyalalon171/canopy/actions/runs/47667017294): `pnpm check`, then on
       macOS the signature check and 15/15 e2e against the packaged app, and on Ubuntu 15/15 against the unpacked
       AppImage build.
-  - The close's commits after that run are Markdown and one comment in `e2e/canopy.spec.ts`, so CI runs again on
-    demand before the merge.
+  - The close's commits after that run are Markdown and one comment in `e2e/canopy.spec.ts`. CI on demand on the
+    close (`ae916cf`) [passed](https://github.com/eyalalon171/canopy/actions/runs/47669910975) on macOS and Ubuntu.
 - **Manual verification:**
   - The maintainer installed the signed arm64 `.dmg` from a download on another Mac: *Open Anyway* twice, then a
     password or Touch ID. A session's light followed it, and the app reopened with no prompt.
