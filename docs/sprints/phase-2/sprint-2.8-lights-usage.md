@@ -41,63 +41,63 @@ issues: []
 
 ## Plan
 
-- [ ] **P1** **The cost trial, as a check.** The Log records how `cost.total_cost_usd` behaves through `/clear`,
+- [x] **P1** **The cost trial, as a check.** The Log records how `cost.total_cost_usd` behaves through `/clear`,
   `/compact`, `/resume <id>` and `--resume` (measured at opening). `pnpm e1 checks` gains `statusline-cost`, which
   reads the `resume` and `switch` scenarios it already runs (no new turns): `/clear` reports 0 under the new id;
   `/compact` keeps the id and never lowers the cost; `/resume <id>` reports that conversation's own total;
   `--resume` starts from the conversation's total, not 0. It passes on Claude Code 2.1.337; ADR 0011's consequences
   list it.
-- [ ] **P2** **The light as an edge bar** (spike choice C). Each session row in the sidebar has a 6-px bar the
+- [x] **P2** **The light as an edge bar** (spike choice C). Each session row in the sidebar has a 6-px bar the
   row's height on its left edge, in the light's colour and with its shape: *working* solid and pulsing,
   *background* striped, *needs you* wider with a glow, *finished* solid, *idle* hollow, *exited* dashed, *starting*
   dotted, *closed* none. The dot stays. The selected row keeps its shade and drops its 2-px accent edge, which the
   bar replaces. Each light is still told apart in greyscale, and with reduced motion nothing pulses. The legend
   shows the bar beside each dot. Colours come from the variables (`styles.test.ts` still passes).
-- [ ] **P3** **A pill in the header.** The session pane's header shows the light's name on a pill in its colour
+- [x] **P3** **A pill in the header.** The session pane's header shows the light's name on a pill in its colour
   (*Needs you*, *Working*, …) in place of its dot, with the same tooltip. The *Claude* tab keeps its dot.
-- [ ] **P4** **Spend recorded per session and day.** Main adds each status line report's increase in cost to the
+- [x] **P4** **Spend recorded per session and day.** Main adds each status line report's increase in cost to the
   session's total for the local day. The last cost seen is kept per conversation, saved, so: a drop (`/clear`, or
   `/resume` to a cheaper conversation) adds nothing; a conversation resumed (`--resume`, `/resume`) adds only what
   it gained since Canopy last saw it, including a last report lost when it exited; a conversation Canopy never saw
   starts from its first report, so spend from before Canopy isn't counted. Unit tests replay the trial's sequences.
-- [ ] **P5** **Time recorded per session and day, by light.** From the adapter's state changes, main adds the time
+- [x] **P5** **Time recorded per session and day, by light.** From the adapter's state changes, main adds the time
   a running session spends in *working*, *background*, *needs you* and *idle* (turn ended or idle: main can't tell
   *finished* from *idle*, and both mean Claude is waiting) to its total for the local day, split at midnight. An
   exited session, or one from an earlier run, adds nothing. Time while Canopy isn't running isn't counted.
-- [ ] **P6** **`usage.json`.** Daily totals per session (its repo and label kept beside them, so they outlive the
+- [x] **P6** **`usage.json`.** Daily totals per session (its repo and label kept beside them, so they outlive the
   session's row) and the last cost per conversation, under ADR 0008's rules: version 1, written atomically, a bad
   file set aside, a newer one left alone. Written at most once a minute while something changed and when Canopy
   quits, so a crash loses at most a minute. ADR 0017 records the format; ADR 0008 is noted; ADR 0011 is amended
   (cost is now saved, as totals).
-- [ ] **P7** **The Usage view.** A *Usage* button above *Settings* in the sidebar opens it over the session pane,
+- [x] **P7** **The Usage view.** A *Usage* button above *Settings* in the sidebar opens it over the session pane,
   as Settings does (the sessions stay as they were underneath); clicking it again or *Settings* leaves it. It shows,
   for 7 days, 30 days (the default), 90 days or all: tiles for spend, session time, time working and time needing
   you; spend per day as bars; session time per day as bars stacked by light, with a legend; and tables per repo and
   per session with spend, time and the split by light. Each bar and segment has a tooltip with its value. The
   spend is labelled an estimate at list price. With nothing recorded yet it says so. Charts are hand-made SVG; no new
   dependency.
-- [ ] **P8** **One named call.** `CanopyApi.usage(range)` returns the totals for the range, computed in main from
+- [x] **P8** **One named call.** `CanopyApi.usage(range)` returns the totals for the range, computed in main from
   `usage.json`; the range is checked in main (ADR 0007). The window reads no file.
-- [ ] **P9** **Docs and pictures.** The guide covers the edge bar, the pill and the Usage view; the README's
+- [x] **P9** **Docs and pictures.** The guide covers the edge bar, the pill and the Usage view; the README's
   screenshots are taken again (`tools/screenshots/`), with one of the Usage view if it reads well.
 
 ## Testing
 
 ### Automated tests
 - [ ] `pnpm check` passes locally and in CI on the sprint PR; `pnpm ci:local` before CI runs
-- [ ] Unit: the cost ledger replays the trial's sequences (`/clear`, `/compact`, `/resume` up and down, two
+- [x] Unit: the cost ledger replays the trial's sequences (`/clear`, `/compact`, `/resume` up and down, two
   `--resume`s of one conversation, a lost last report) and adds only new spend
-- [ ] Unit: time per light, split at local midnight, nothing for an exited session, nothing while Canopy was closed
-- [ ] Unit: `usage-store` follows ADR 0008 (missing, corrupt, newer version, atomic write); the range check
-- [ ] Unit: the chart geometry (`usage-chart.ts`): bar heights, the stacking gaps, axis steps
-- [ ] e2e: a fake `claude` turn shows the edge bar change with the light; the Usage view shows the turn's spend
+- [x] Unit: time per light, split at local midnight, nothing for an exited session, nothing while Canopy was closed
+- [x] Unit: `usage-store` follows ADR 0008 (missing, corrupt, newer version, atomic write); the range check
+- [x] Unit: the chart geometry (`usage-chart.ts`): bar heights, the stacking gaps, axis steps
+- [x] e2e: a fake `claude` turn shows the edge bar change with the light; the Usage view shows the turn's spend
   (from the fake's measured status line) and time; the view leaves and the session's terminal is as it was
 - [ ] `pnpm e1 checks`: `statusline-cost` PASS with the other 13
 
 ### Manual verification
-- [ ] Claude, in the hidden built app with temporary app data: screenshots of the sidebar in every light, switching
+- [x] Claude, in the hidden built app with temporary app data: screenshots of the sidebar in every light, switching
   to another session and back, and of the Usage view; checked, then shown to the maintainer
-- [ ] The maintainer runs the branch's build for a while and finds the Usage view's day and session totals plausible
+- [x] The maintainer runs the branch's build for a while and finds the Usage view's day and session totals plausible
   against what they did
 
 ## Parallel work
@@ -125,6 +125,18 @@ the main checkout, so every launch here uses `CANOPY_USER_DATA_DIR` set to a tem
   greyscale copy, plus the header and tab; and a Usage view mockup. The maintainer chose: the **thick edge bar**; a
   **pill in the header**, the tab keeping its dot; a **daily-totals** `usage.json` (not an event log); **hand-made
   SVG** charts (no dependency, no ADR).
+
+- 2026-12-06 — **P1:** the check is two, one per scenario it reads: `statusline-cost-switch` (`/compact`, `/resume
+  <id>`, `/clear`) and `statusline-cost-resume` (`--resume`). Both PASS on the fixture and on the morning's saved run
+  re-scored (`pnpm e1 analyze`); a fresh `pnpm e1 checks` run waits for the close. Not checked: the lost last report,
+  which the fixture's run didn't show, and which of two resumed processes sent a report (reports carry no pid).
+- 2026-12-06 — **P2–P9 built.** The call is `usageSummary(range)`, not `usage(range)` (the window already has an
+  `onUsage`). Time asleep isn't counted (`powerMonitor`), which the plan didn't name. The e2e switching test now
+  checks the Usage view: two replies, a `/clear` and a `/resume` of an older conversation come to $0.31, the two
+  replies only. `pnpm check` 426 tests, `pnpm e2e` 15 passed. The README's screenshots were taken again, plus
+  `docs/images/usage.png`, from a month of made-up history the screenshot scene writes into its own app data; looked
+  at by Claude (edge bars, pill, legend, Usage view) before handing over. ADR 0017 Proposed; 0008 noted, 0011 amended.
+- 2026-12-06 — the maintainer accepted ADR 0017, tested the branch's build and found it right.
 
 ## Close
 
