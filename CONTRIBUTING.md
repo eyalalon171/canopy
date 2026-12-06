@@ -33,15 +33,17 @@ pnpm check      # typecheck, lint, format check and tests — CI runs the same
 pnpm ci:local   # everything CI runs: pnpm check, then the end-to-end test
 ```
 
-Other scripts: `pnpm build` (to `out/`), `pnpm start` (runs the build), `pnpm test`, `pnpm lint`, `pnpm format`
+Other scripts: `pnpm build` (to `out/`), `pnpm start` (runs the build), `pnpm dist` (the installable app, in
+`dist/`), `pnpm e2e:packaged` (the end-to-end test against `dist/`'s build), `pnpm test`, `pnpm lint`, `pnpm format`
 (writes formatting), `pnpm typecheck`.
 
 `pnpm e2e` builds the app and drives its window with Playwright ([`e2e/`](e2e/)): its own temporary app data, and a
 fake `claude` ([`e2e/fake-agent/claude`](e2e/fake-agent/claude)) that sends real hook payloads and resumes
 conversations the way Claude Code does, so it needs no Claude login. It draws scrollbars that take space, as on a
 Mac without a trackpad, whatever your own setting, so it behaves as it does on CI's Mac. Its window stays hidden, here
-and on CI, so a run never takes your screen or keyboard; set `CANOPY_E2E_SHOW=1` to watch it. To keep a development run's
-data apart from your own, set `CANOPY_USER_DATA_DIR` to another folder (ignored by a packaged build). Run from a
+and on CI, so a run never takes your screen or keyboard; set `CANOPY_E2E_SHOW=1` to watch it. A development run keeps its data in
+`canopy-dev` in the app data folder, apart from an installed Canopy's (`Canopy`); set `CANOPY_USER_DATA_DIR` to use
+another folder. Run from a
 terminal inside a development Canopy, the end-to-end test drops `ELECTRON_RENDERER_URL`, which would otherwise load
 that Canopy's page instead of the build; do the same when you launch a build by hand from there.
 

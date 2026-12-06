@@ -4,8 +4,8 @@
 
 ![Canopy with five sessions across two repos. The selected one needs you: Claude Code asks to overwrite a file and shows its diff](docs/images/window.png)
 
-> **Status: early.** Canopy runs every day on its maintainer's Mac, and you can build it from source today. Ready-made
-> builds are on the way ([Install](#install)). macOS first; Linux builds from source but isn't tested end to end yet.
+> **Status: early.** Canopy runs every day on its maintainer's Mac. Builds for macOS and Linux are on the releases
+> page ([Install](#install)); they aren't signed yet. macOS first; Linux is less tested.
 
 ## Why
 
@@ -54,14 +54,44 @@ Each has the trigger that brings it back in the [roadmap](docs/roadmap.md#deferr
 
 ## Install
 
-**You need:** a Mac, [git](https://git-scm.com), and [Claude Code](https://code.claude.com) installed as `claude` and
-logged in (run `claude` once in a terminal first).
+**You need:** [git](https://git-scm.com), and [Claude Code](https://code.claude.com) installed as `claude` and logged
+in (run `claude` once in a terminal first). Canopy finds `claude` on your login shell's PATH, even when you open it
+from the Finder or the Dock.
 
-**Ready-made builds** are coming with the first release; this section will say where to download them and how to open
-an app that isn't signed.
+Download the file for your machine from the [latest release](https://github.com/eyalalon171/canopy/releases).
+`SHA256SUMS` beside them lets you check a download: `shasum -a 256 -c SHA256SUMS --ignore-missing` on macOS,
+`sha256sum -c SHA256SUMS --ignore-missing` on Linux.
 
-**From source** (for now): follow [Development setup](CONTRIBUTING.md#development-setup), then `pnpm build` and
-`pnpm start`.
+| File | For |
+|---|---|
+| `Canopy-<version>-arm64.dmg` | macOS, Apple silicon |
+| `Canopy-<version>-x64.dmg` | macOS, Intel |
+| `Canopy-<version>-x86_64.AppImage` | Linux, x64 |
+
+### macOS
+
+1. Open the `.dmg` and drag Canopy to *Applications*.
+2. Open Canopy. The first time, macOS refuses: Canopy isn't signed with an Apple Developer ID yet. Either:
+   <!-- 4.2: confirm the dialog's wording and the button's name against the release's .dmg before closing. -->
+   - open *System Settings → Privacy & Security*, scroll to the message about Canopy, and choose *Open Anyway*; or
+   - in a terminal, run `xattr -dr com.apple.quarantine /Applications/Canopy.app`, then open Canopy again.
+
+   On recent macOS, right-click → *Open* no longer gets past this.
+
+### Linux
+
+<!-- 4.2: confirm once the AppImage has been built and started on CI (4.1's PR). -->
+
+1. `chmod +x Canopy-<version>-x86_64.AppImage`, then run it.
+2. Canopy's status hooks need an `nc` that supports `-U` (OpenBSD netcat; on Debian and Ubuntu, `netcat-openbsd`).
+   Older distributions may also need FUSE 2 (`libfuse2`) to run an AppImage.
+
+The end-to-end tests run on macOS only, so Linux is less tested.
+
+### From source
+
+Follow [Development setup](CONTRIBUTING.md#development-setup). `pnpm dist` builds the app for your platform into
+`dist/`.
 
 ## Your first session
 

@@ -100,7 +100,7 @@ Runs beside **4.1 build** in its own worktree (maintainer, 2026-12-06).
 - **4.2 owns:** `README.md`, the screenshots (`docs/images/`, `tools/screenshots/`), the user guide, T4-1 and its own
   roadmap rows. It stays out of `package.json`, the lockfile, the build config and the workflows. So there is no
   `pnpm screenshots` alias yet; one can follow once both have merged.
-- **Install section:** written last, from 4.1's file names, or as a placeholder until 4.1 merges.
+- **Install section:** written from 4.1's file names (sent 2026-12-06), so **4.2 merges after 4.1**.
 - **Shared files:** `tsconfig.node.json` (4.2 adds `tools/screenshots` to `include`; 4.1 may add a packaging config
   there), the Phase 4 Sprints table and Execution queue in `docs/roadmap.md`, and the Changelog. Expect small merge
   conflicts there and nowhere else.
@@ -158,6 +158,15 @@ Runs beside **4.1 build** in its own worktree (maintainer, 2026-12-06).
 - 2026-12-06 — the maintainer approved the five screenshots and the README, including two wording choices: the
   status reads *early*, not *pre-alpha*, and says the maintainer runs Canopy every day. Their read-through of *Your
   first session*, and *Install* from 4.1's build, are still to come (P6).
+- 2026-12-06 — `pnpm ci:local` at `e00e1f2` passes: `pnpm check`, then `pnpm e2e` 14 passed.
+- 2026-12-06 — 4.1 sent the install inputs (its Log at `27cd2ae`, *For 4.2's install section*), checked against its
+  branch: `electron-builder.yml` names `Canopy-${version}-${arch}`, dmg for arm64 and x64, an x64 AppImage, and
+  `SHA256SUMS` made with `sha256sum`. README *Install* now lists them, with the first open of an unsigned app on
+  macOS (*Open Anyway*, or `xattr -dr com.apple.quarantine`; right-click → *Open* no longer works) and Linux's `nc -U`
+  and `libfuse2`. Two points are still unconfirmed and carry an HTML comment in the README: the macOS dialog's wording
+  (the maintainer installs 4.1's dry-run `.dmg`) and the Linux build (first built on CI when 4.1's PR is ready).
+  CONTRIBUTING: development data in `canopy-dev`, and `pnpm dist` and `pnpm e2e:packaged`. **4.2 now merges after
+  4.1**, since both describe 4.1's build.
 
 
 ## Close
