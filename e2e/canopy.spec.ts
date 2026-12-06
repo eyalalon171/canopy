@@ -158,6 +158,9 @@ test('sessions, lights, switching, stop and quit, and repos and sessions kept ac
   await expect(session(page, 's1').locator('.session-label')).toHaveText('work on the fake task');
   await type(page, 's1', 'ask');
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'needs_you');
+  // The light down the row's edge and on a pill in the header follow it (sprint 2.8, P2, P3).
+  await expect(session(page, 's1').locator('.light-edge')).toHaveClass(/light-edge-needs_you/);
+  await expect(page.locator('.pane-header .light-pill')).toHaveText('Needs you');
   await type(page, 's1', 'allow');
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'working');
   await type(page, 's1', 'later');
@@ -1043,7 +1046,28 @@ test('switching conversation: /clear and /resume inside a session keep its light
   await type(first.page, 's1', 'compact');
   await expect(row).toHaveAttribute('data-light', 'working', { timeout: 1_000 });
   await expect(row).toHaveAttribute('data-light', 'idle', { timeout: 4_000 });
+
+  // The Usage view (sprint 2.8, P7): the two replies' spend, counted per conversation. /clear started a new one at
+  // $0, and /resume took the older one's own total, which Canopy never saw grow, so it adds nothing.
+  await first.page.getByRole('button', { name: 'Usage', exact: true }).click();
+  const usage = first.page.getByRole('region', { name: 'Usage' });
+  await expect(usage.locator('.usage-tile').first()).toHaveText('Spend, 30 days$0.31');
+  await expect(usage.getByRole('region', { name: 'Per session' })).toContainText(
+    'work on the fake task',
+  );
+  await expect(usage.getByRole('region', { name: 'Per repo' }).locator('tbody tr')).toHaveCount(1);
+  // It covers the pane as Settings does; closing it leaves the session as it was.
+  await usage.getByRole('button', { name: 'Close usage' }).click();
+  await expect(usage).toHaveCount(0);
+  await expect(terminal(first.page, 's1')).toBeVisible();
   await quit(first.app);
+  const recorded = JSON.parse(readFileSync(join(data, 'usage.json'), 'utf8')) as {
+    sessions: Record<string, { days: Record<string, { costUsd: number; working: number }> }>;
+  };
+  const days = Object.values(recorded.sessions).flatMap((s) => Object.values(s.days));
+  expect(Object.keys(recorded.sessions)).toHaveLength(1);
+  expect(days.reduce((sum, d) => sum + d.costUsd, 0)).toBeCloseTo(0.31088, 5);
+  expect(days.reduce((sum, d) => sum + d.working, 0)).toBeGreaterThan(0);
   const file = JSON.parse(readFileSync(join(data, 'sessions.json'), 'utf8')) as {
     sessions: { id: string; conversationId?: string }[];
   };

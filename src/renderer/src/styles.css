@@ -64,12 +64,23 @@
   --light-exited: #555;
   --light-closed: #666;
   --light-closed-dot: #888;
+  /* The header's pill (sprint 2.8, P3): white text on a deeper shade of the light, at least 4.5:1 */
+  --pill-text: #fff;
+  --pill-working: #1f5fa8;
+  --pill-needs-you: #b83232;
+  --pill-finished: #3f7a3b;
+  --pill-background: rgb(55 148 255 / 22%);
+  --pill-background-text: #cfe3ff;
 
   /* Git status letters and names, as VS Code colours them */
   --git-modified: #e2c08d;
   --git-untracked: #73c991;
   --git-deleted: #c74e39;
   --git-conflict: #e4676b;
+
+  /* The Usage view's charts (sprint 2.8, P7): the lights' colours, idle a neutral grey, background hatched */
+  --chart-idle: #6e6e6e;
+  --chart-hatch-bg: #1d3c63;
 
   /* Usage bars and the file banner */
   --usage: #4e86c4;
@@ -358,6 +369,8 @@ body,
 }
 
 .session {
+  position: relative;
+  padding-left: 10px;
   border-radius: 4px;
 }
 
@@ -367,7 +380,6 @@ body,
 
 .session.selected {
   background: var(--bg-selected-session);
-  box-shadow: inset 2px 0 var(--accent);
 }
 
 .session-select {
@@ -539,6 +551,106 @@ body,
   background: radial-gradient(circle, var(--light-closed-dot) 0 1.5px, transparent 2px);
 }
 
+/*
+ * The light as a bar down a session row's left edge (sprint 2.8, P2: the spike's thick edge bar), beside the dot. Its
+ * shape carries the state as the dot's does: solid and pulsing for working, striped for background, wider with a glow
+ * for needs you, solid for finished, hollow for idle, dashed for exited, dotted for starting, none for closed.
+ */
+.light-edge {
+  position: absolute;
+  left: 0;
+  top: 3px;
+  bottom: 3px;
+  width: 6px;
+  border-radius: 3px;
+  box-sizing: border-box;
+}
+
+.light-edge-working {
+  background: var(--light-working);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.light-edge-background {
+  background: repeating-linear-gradient(180deg, var(--light-working) 0 4px, transparent 4px 7px);
+}
+
+.light-edge-needs_you {
+  width: 8px;
+  background: var(--light-needs-you);
+  box-shadow: 0 0 8px 1px var(--light-needs-you-halo);
+}
+
+.light-edge-finished {
+  background: var(--light-finished);
+}
+
+.light-edge-idle {
+  border: 2px solid var(--light-idle);
+}
+
+.light-edge-exited {
+  border: 2px dashed var(--light-exited);
+}
+
+.light-edge-starting {
+  border: 2px dotted var(--light-starting);
+}
+
+.light-edge-closed {
+  display: none;
+}
+
+/* In the legend, a short bar beside each dot. */
+.light-legend .light-edge {
+  position: relative;
+  top: 2px;
+  flex: none;
+  height: 14px;
+}
+
+.light-legend .light-edge-closed {
+  display: block;
+  visibility: hidden;
+}
+
+/* The header's light (sprint 2.8, P3): the light's name on a pill of its colour. */
+.light-pill {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--button);
+  color: var(--text);
+}
+
+.light-pill-working {
+  background: var(--pill-working);
+  color: var(--pill-text);
+}
+
+.light-pill-needs_you {
+  background: var(--pill-needs-you);
+  color: var(--pill-text);
+}
+
+.light-pill-finished {
+  background: var(--pill-finished);
+  color: var(--pill-text);
+}
+
+.light-pill-background {
+  background: var(--pill-background);
+  color: var(--pill-background-text);
+}
+
+.light-pill-exited,
+.light-pill-closed {
+  color: var(--text-muted);
+}
+
 @keyframes pulse {
   50% {
     opacity: 0.35;
@@ -552,6 +664,10 @@ body,
   }
 
   .light-background {
+    animation: none;
+  }
+
+  .light-edge-working {
     animation: none;
   }
 }
@@ -1417,6 +1533,11 @@ button.graph-row:hover {
   flex: none;
 }
 
+/* Usage sits just above Settings (sprint 2.8, P7). */
+.usage-button {
+  margin-bottom: 0;
+}
+
 .settings-button.on {
   background: var(--button-hover);
 }
@@ -1591,4 +1712,228 @@ button.graph-row:hover {
   justify-content: space-between;
   gap: 8px;
   padding: 2px 0;
+}
+
+/* The Usage view (sprint 2.8, P7): over the session pane, as Settings is. */
+.usage-body {
+  max-width: 1100px;
+}
+
+.usage-ranges {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.usage-range.on {
+  background: var(--button-primary);
+  color: var(--text-strong);
+}
+
+.usage-range.on:hover {
+  background: var(--button-primary-hover);
+}
+
+.usage-empty {
+  color: var(--text-muted);
+}
+
+.usage-tiles {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.usage-tile {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 14px 10px;
+  border-radius: 8px;
+  background: var(--bg-panel);
+}
+
+.usage-tile-label {
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.usage-tile-value {
+  margin-top: 2px;
+  color: var(--text-heading);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-chart {
+  margin-bottom: 14px;
+  padding: 10px 14px 8px;
+  border-radius: 8px;
+  background: var(--bg-panel);
+}
+
+.usage-chart h3 {
+  margin: 0 0 6px;
+  color: var(--text-heading);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.usage-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.usage-grid line {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.usage-grid text,
+.usage-day {
+  fill: var(--text-muted);
+  font-size: 10.5px;
+}
+
+.usage-hit {
+  fill: transparent;
+}
+
+.usage-bar:hover .usage-hit {
+  fill: var(--row-hover);
+}
+
+.usage-spend {
+  fill: var(--usage);
+}
+
+.usage-seg.usage-key-working {
+  fill: var(--light-working);
+}
+
+.usage-seg.usage-key-needs_you {
+  fill: var(--light-needs-you);
+}
+
+.usage-seg.usage-key-idle {
+  fill: var(--chart-idle);
+}
+
+.usage-hatch-bg {
+  fill: var(--chart-hatch-bg);
+}
+
+.usage-hatch-line {
+  fill: var(--light-working);
+}
+
+.usage-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 4px;
+  color: var(--text-soft);
+  font-size: 11.5px;
+}
+
+.usage-key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 5px;
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+
+/* The legend's keys and the tables' split bars: the same colours as the chart's segments. */
+.usage-key-working:not(rect) {
+  background: var(--light-working);
+}
+
+.usage-key-needs_you:not(rect) {
+  background: var(--light-needs-you);
+}
+
+.usage-key-background:not(rect) {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--light-working) 0 2px,
+    var(--chart-hatch-bg) 2px 4px
+  );
+}
+
+.usage-key-idle:not(rect) {
+  background: var(--chart-idle);
+}
+
+.usage-tables {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.usage-tables > .usage-chart {
+  flex: 1;
+  min-width: 0;
+}
+
+.usage-tables > .usage-sessions {
+  flex: 1.6;
+}
+
+.usage-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-table th {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.usage-table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.usage-table .n {
+  text-align: right;
+}
+
+.usage-session-label {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.usage-days {
+  color: var(--text-muted);
+}
+
+.usage-swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 2px;
+}
+
+.usage-split {
+  display: flex;
+  gap: 1px;
+  width: 110px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--line);
+}
+
+.usage-split i {
+  min-width: 2px;
 }
