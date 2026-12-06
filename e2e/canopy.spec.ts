@@ -321,6 +321,8 @@ test('sessions, lights, switching, stop and quit, and repos and sessions kept ac
         found: 'show',
         added: [],
         dismissed: [],
+        collapsed: false,
+        collapsedGroups: [],
       },
     ],
   });
@@ -583,6 +585,8 @@ test('worktrees: a second session gets its own folder and branch, and nothing is
         found: 'show',
         added: ['feat-search', 'old', 'session-2'].map((n) => sibling(`shop-${n}`)),
         dismissed: [],
+        collapsed: false,
+        collapsedGroups: [],
       },
     ],
   });
@@ -680,6 +684,64 @@ test('found worktrees: made outside Canopy, shown greyed, added or dismissed, an
     added: [sibling('found-fix'), sibling('found-spike')],
     dismissed: [sibling('found-third')],
   });
+});
+
+test('collapsing: a repo and its groups fold away, show their most urgent light, and stay folded across a restart', async () => {
+  const fold = join(work, 'fold');
+  mkdirSync(fold);
+  git(fold, 'init', '-q', '-b', 'main');
+  commitFile(fold, 'first');
+  const sibling = (name: string) => join(realpathSync(work), name);
+  const data = join(work, 'data-fold');
+  const run = await launch(data, fold);
+  const { page } = run;
+  await page.getByRole('button', { name: 'Add repository…' }).click();
+  await page.getByRole('button', { name: 'New session' }).click();
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
+  await turn(page, 's1');
+
+  // A worktree beside it gives the repo's own sessions a row of their own, labelled by branch.
+  git(fold, 'worktree', 'add', '-q', '-b', 'side', sibling('fold-side'));
+  await refocus(page);
+  await page.getByRole('button', { name: 'Add side' }).click();
+  await page.getByRole('button', { name: 'Start a session in side' }).click();
+  await expect(session(page, 's2')).toHaveAttribute('data-light', 'idle');
+  await turn(page, 's2');
+  const own = page.locator(`.worktree.own[data-worktree="${realpathSync(fold)}"]`);
+  await expect(own.locator('.worktree-name')).toHaveText('main');
+
+  // s1 asks; collapsing its group hides it, and the group shows *needs you* instead (P13).
+  await session(page, 's1').locator('.session-select').click();
+  await type(page, 's1', 'ask');
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'needs_you');
+  await page.getByRole('button', { name: 'Collapse main' }).click();
+  await expect(session(page, 's1')).toHaveCount(0);
+  await expect(own.locator('.worktree-row .light')).toHaveAttribute('data-light', 'needs_you');
+  await expect(session(page, 's2')).toBeVisible();
+  // Collapsing the repo hides everything under it, and its row shows the most urgent light.
+  await page.getByRole('button', { name: 'Collapse fold' }).click();
+  await expect(page.locator('.session')).toHaveCount(0);
+  await expect(page.locator('.repo-row .light')).toHaveAttribute('data-light', 'needs_you');
+  await run.app.close();
+
+  // Both stay collapsed after a restart; Reopen all opens what it reopens.
+  const again = await launch(data, fold);
+  const expandRepo = again.page.getByRole('button', { name: 'Expand fold' });
+  await expect(expandRepo).toHaveAttribute('aria-expanded', 'false');
+  await expect(again.page.locator('.session')).toHaveCount(0);
+  await expandRepo.click();
+  await expect(again.page.getByRole('button', { name: 'Expand main' })).toBeVisible();
+  await expect(again.page.locator('.session')).toHaveCount(1);
+  await again.page.getByRole('button', { name: 'Reopen all' }).click();
+  await expect(again.page.getByRole('button', { name: 'Collapse main' })).toBeVisible();
+  await expect(again.page.locator('.session')).toHaveCount(2);
+  // Quit once both have started, as a user would.
+  await expect(again.page.locator('.session[data-light="idle"]')).toHaveCount(2);
+  await again.app.close();
+  const saved = JSON.parse(readFileSync(join(data, 'repos.json'), 'utf8')) as {
+    repos: { collapsed: boolean; collapsedGroups: string[] }[];
+  };
+  expect(saved.repos[0]).toMatchObject({ collapsed: false, collapsedGroups: [] });
 });
 
 /** Sets a repo's *Second session* choice on its page in Settings (sprint 2.4, P3), then closes Settings. */
