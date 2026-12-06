@@ -33,7 +33,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 8 | [2.1 tabs](sprints/phase-2/sprint-2.1-tabs.md) | 🟢 | Tabs in each session's pane (Claude, then shells, later Changes and Files); shells in the session's folder that end with it; Open in VS Code; a Session menu with shortcuts; each session's context and cost as bars, and the plan's 5-hour and weekly limits, from a status line (ADR 0011); sessions followed through `/resume` and `/clear` |
 | 9 | [2.2 changes](sprints/phase-2/sprint-2.2-changes.md) | 🟢 | A Changes tab: uncommitted changes against `HEAD`, grouped as VS Code does, each file's diff in Monaco, read-only; ADRs 0012 (Monaco) and 0013 (what the window may read); depends on 2.1 |
 | 10 | [2.3 files](sprints/phase-2/sprint-2.3-files.md) | 🟢 | A Files tab: tree of the session's folder (new, rename, move, delete to the Trash) and light edits in Monaco with ⌘S; ADR 0014 (what Canopy may write); manual checks last, T2-2's included; depends on 2.2 |
-| 11 | [2.4 settings](sprints/phase-2/sprint-2.4-settings.md) | 🟡 | A Settings view in the main window (⌘, or a gear in the sidebar): worktree defaults, the *Open in…* editor (VS Code, Cursor, Zed or a command), terminal and Monaco text, which `claude` and extra flags; one page per repo with its worktree choice, which leaves the sidebar. `settings.json`, ADR 0015. Folded in at its opening: worktrees found in a repo's git shown greyed in the sidebar until added; T1-8, T2-7, T2-8. Later: repos and worktree groups collapse in the sidebar, remembered across restarts (maintainer) |
+| 11 | [2.4 settings](sprints/phase-2/sprint-2.4-settings.md) | 🟢 | A Settings view in the main window (⌘, or a gear in the sidebar): worktree defaults, the *Open in…* editor (VS Code, Cursor, Zed or a command), terminal and Monaco text, which `claude` and extra flags; one page per repo with its worktree choice, which leaves the sidebar. `settings.json`, ADR 0015. Folded in at its opening: worktrees found in a repo's git shown greyed in the sidebar until added; T1-8, T2-7, T2-8. Later: repos and worktree groups collapse in the sidebar, remembered across restarts (maintainer) |
 | 12 | 2.5 git history | ⚪ | In the *Changes* tab: whether the branch's commits are pushed (commits to push, or not published, against the last fetch: nothing is fetched), shown in the tab and its header, and the repo's history as a graph under the changes, as VS Code's *Graph*. Read-only; ADR 0013 amended. Not yet planned |
 | 13 | 2.6 look | ⚪ | Softer, more modern buttons, and each repo shaded slightly apart from the sidebar's background (the selected session keeps its own shade). Starts with a prototype of two or three looks for the maintainer to pick. Not yet planned |
 
@@ -72,7 +72,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | T1-5 | Drop `electron@45.6.1` from `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` once it's past pnpm's age limit | ⚪ | sprint 1.1 close | Check at the next dependency update | |
 | T1-6 | Esc within ~250 ms of sending a prompt, before Canopy's first registry read, can leave the light *working* until the next hook | ⚪ | sprint 1.2 Log | Fix if anyone hits it: e.g. a registry still `idle` 2 s after a prompt, with no hook since, ends the turn | |
 | T1-7 | Add the `--resume` trial to the E1 harness (`pnpm e1`): the id is kept in hooks and registry, an unknown id exits 1, a second resume runs silently under the same id. *Reshaped 2026-12-05 (sprint 2.1 close):* also `/resume` and `/clear` inside a session (`SessionEnd` with `reason`, `SessionStart` with the new id, the registry's id changing), and the status line's JSON (`context_window`, `cost`, `rate_limits`) | ⚪ | sprint 1.5 close; sprint 2.1 close | Canopy depends on them (ADRs 0003, 0010, 0011); re-check after each Claude Code upgrade, like the state rule | |
-| T1-8 | After the user answers a question (picking an option) the light can turn red again and stay red while Claude works, until the turn ends. Suspected: the `permission_prompt` notification arrives ~6 s after `PermissionRequest`, so after a quick answer it sets *needs you* again | → sprint 2.4 | maintainer | A one-session trial of a quick answer, then the fix in `state.ts` and `pnpm e1 analyze` | |
+| T1-8 | After the user answers a question (picking an option) the light can turn red again and stay red while Claude works, until the turn ends. Suspected: the `permission_prompt` notification arrives ~6 s after `PermissionRequest`, so after a quick answer it sets *needs you* again | 🟢 sprint 2.4 | maintainer | Done: the cause was an approved slow tool, not a late notification; the registry's `waiting` → `busy` now ends *needs you* (ADR 0003, amended) | |
 
 ### 2 — Workspace
 
@@ -81,7 +81,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | [2.1 tabs](sprints/phase-2/sprint-2.1-tabs.md) | 🟢 | Tabs per session (Claude, shells), extra shells in the session's folder, Open in VS Code, session and plan usage, following `/resume` and `/clear` |
 | [2.2 changes](sprints/phase-2/sprint-2.2-changes.md) | 🟢 | The read side of the git panel: changed files and their diff in Monaco |
 | [2.3 files](sprints/phase-2/sprint-2.3-files.md) | 🟢 | A Files tab: the session's folder as a tree (open, new, rename, move, delete to the Trash) and light edits in Monaco, saved with ⌘S; ADR 0014 (what Canopy may write) |
-| [2.4 settings](sprints/phase-2/sprint-2.4-settings.md) | 🟡 | Settings, app-wide and per repo, in the main window; the sidebar's worktree choice moves there; ADR 0015 (`settings.json`). Found worktrees in the sidebar, which collapse with their repos; T1-8, T2-7, T2-8 |
+| [2.4 settings](sprints/phase-2/sprint-2.4-settings.md) | 🟢 | Settings, app-wide and per repo, in the main window; the sidebar's worktree choice moves there; ADR 0015 (`settings.json`). Found worktrees in the sidebar, which collapse with their repos; T1-8, T2-7, T2-8 |
 | 2.5 git history | ⚪ | The branch's push status and the repo's history graph in the *Changes* tab, read-only. Not yet planned |
 | 2.6 look | ⚪ | Softer buttons and a shade per repo in the sidebar, from a prototype. Not yet planned |
 
@@ -97,8 +97,9 @@ The git panel's actions (stage, commit, push, pull, switch branch) are on hold (
 | T2-4 | Clear GitHub's two DOMPurify alerts (high, medium): DOMPurify comes in through Monaco (since 2.2). The bypass needs `SAFE_FOR_TEMPLATES`, which Monaco never sets, so Canopy isn't affected, but the alerts stay open | 🟢 | sprint 2.3 close | Done in #11: Monaco 0.58.0 still pins 3.4.17, so a pnpm override pins 3.5.1 (`pnpm-workspace.yaml`); check the alerts close after the merge, and drop the override once Monaco ships a patched DOMPurify | |
 | T2-5 | Make the lights' meanings easy to recall: the maintainer forgot that green means *finished, not seen yet* (sprint 2.3). A small legend, or clearer tooltips | ⚪ | sprint 2.3 close | Decide where a legend goes (sidebar footer, or a hover on the light) | |
 | T2-6 | Fix what a fresh setup hit: `pnpm dev` failed with "Electron uninstall" on every fresh clone (Electron 45 downloads its binary lazily, and electron-vite doesn't trigger it), so `postinstall` runs `install-electron`; CONTRIBUTING covers getting the `.nvmrc` Node and pnpm (Node 25+ has no Corepack); an e2e race (typing into a session before it started); and e2e runs with the window hidden (`CANOPY_HIDE_WINDOW=1`), so it no longer takes the screen and keyboard | 🟢 | maintainer | Done in #11 | |
-| T2-7 | Keys typed into a session before it has started are dropped: `TerminalPane` forwards input only once the session's id is known. Hold them and send them once it is, as early output already is | → sprint 2.4 | #12 | A fix in `TerminalPane.tsx` and an e2e test that types straight after *Start* | |
-| T2-8 | Shift+Enter in Claude's tab submits the prompt instead of starting a new line: xterm.js sends a plain `CR`. Send `ESC CR`, which Claude Code reads as a new line (trial, sprint 2.4 Log) | → sprint 2.4 | maintainer | Claude's tab only; shells keep a plain Enter | |
+| T2-7 | Keys typed into a session before it has started are dropped: `TerminalPane` forwards input only once the session's id is known. Hold them and send them once it is, as early output already is | 🟢 sprint 2.4 | #12 | Done: held until the session's first output, then sent; checked with the real `claude` | |
+| T2-8 | Shift+Enter in Claude's tab submits the prompt instead of starting a new line: xterm.js sends a plain `CR`. Send `ESC CR`, which Claude Code reads as a new line (trial, sprint 2.4 Log) | 🟢 sprint 2.4 | maintainer | Done: Claude's tab only; shells keep a plain Enter | |
+| T2-9 | Check *Open in…* with Cursor, Zed and a custom command on a machine that has them: the editor is found, shown as found in Settings, and opens the session's folder | ⚪ | sprint 2.4 close | Finding them is unit-tested only; neither was installed for 2.4's checks | |
 
 ### 3 — Worktree lifecycle
 
@@ -138,6 +139,10 @@ a sprint here.
 | Notifications, Dock badge, per-session mute, Focus (sprint 1.3, on hold 2026-12-05) | The maintainer misses a session waiting on them, or users ask for it |
 
 ## Changelog
+
+### 2026-12-06 — sprint 2.4 close
+- reshape: 2.4 settings 🟢, with found worktrees, collapsing, and T1-8, T2-7, T2-8 🟢
+- add: T2-9 check *Open in…* with Cursor, Zed and a custom command where they're installed
 
 ### 2026-12-06 — 2.4 collapse; 2.5 git history and 2.6 look queued
 - reshape: 2.4 also lets each repo and each worktree group collapse in the sidebar, remembered across restarts (maintainer)

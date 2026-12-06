@@ -2,10 +2,10 @@
 sprint: "2.4"
 phase: 2
 title: Settings, found worktrees, and three fixes
-status: in-progress          # planned (by /sprint-plan) · in-progress · closed
+status: closed          # planned (by /sprint-plan) · in-progress · closed
 planned: 2026-12-06
 opened: 2026-12-06
-closed:
+closed: 2026-12-06
 branch: sprint-2.4-settings
 base: main
 depends_on: []
@@ -138,7 +138,7 @@ issues: [12]
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally, and `pnpm ci:local` before the PR is marked ready
+- [x] `pnpm check` passes locally, and `pnpm ci:local` before the PR is marked ready
 - [x] The settings file: missing, corrupt (set aside), newer version (left alone), and each value's check (P2)
 - [x] Splitting Claude's extra arguments, and refusing each clashing flag (P7)
 - [x] The launch command for each editor, and for a custom command with spaces and quotes (P5)
@@ -160,8 +160,9 @@ issues: [12]
 
 ### Manual verification
 - [x] The maintainer opens Settings, looks at each page, and checks the sidebar no longer has the worktree dropdown
-- [ ] The maintainer picks another installed editor, and *Open in…* opens the session's folder in it. Not checked:
-  no Cursor or Zed on the machine, and the maintainer chose not to (2026-12-06). Finding them is unit-tested only
+- [ ] ⏭ Deferred to T2-9. The maintainer picks another installed editor, and *Open in…* opens the session's folder
+  in it. Not checked: no Cursor or Zed on the machine, and the maintainer chose not to (2026-12-06). Finding them is
+  unit-tested only
 - [x] The maintainer changes the terminal font and size with a real Claude session open, and its scrollback stays
   (checked by Claude, below)
 - [x] The maintainer adds `--model <a model>` and starts a real session, which runs on that model. A reopened
@@ -275,17 +276,52 @@ issues: [12]
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+- **Outcome:** Canopy has a *Settings* view over the session pane (⌘, or the gear): *General* (worktree defaults,
+  the *Open in…* editor), *Terminal* (fonts, scrollback, Monaco's size), *Claude* (which `claude`, extra arguments,
+  clashing flags refused) and a page per repo. Settings are kept in `settings.json` (ADR 0015) and checked in main.
+  Worktrees made outside Canopy show greyed under their repo until added or dismissed. Sessions sit under their
+  worktree's row, and repos and groups collapse, remembered across restarts (`repos.json` version 3). Three fixes:
+  the light after an approved prompt (T1-8), Shift+Enter in Claude's tab (T2-8), keys typed before a session has
+  started (T2-7, #12). Branch `sprint-2.4-settings`; the main files are `src/main/settings-store.ts`,
+  `src/main/agents/claude/args.ts`, `src/main/repos.ts`, `src/renderer/src/SettingsView.tsx` and
+  `src/renderer/src/worktree-rows.ts`.
+- **Tests:** `pnpm ci:local` passes: 326 unit tests, 13 e2e tests (four new or extended: lights, settings, found
+  worktrees, collapsing). `pnpm e1 analyze` on a saved run with the P9 rule: same verdict, every criterion PASS. CI on
+  the PR: to be recorded.
+- **Manual verification:** confirmed by the maintainer: Settings' pages, found worktrees, the light after a real
+  approval, Shift+Enter, collapsing. Checked by Claude with the real `claude` in the hidden window, nothing
+  submitted: `--model`, the terminal font, early keys (which found the echo, fixed). Dismissing and a gone worktree:
+  the e2e test, real git. Deferred: another editor (T2-9).
+- **ADRs written:** 0015 (settings). Amended: 0003 (the registry ends an answered wait), 0009 (the second base, found
+  worktrees). Noted: 0008 (`settings.json`, `repos.json` version 3).
 - **Retro:**
-- **Deferred:**
+  - **Surprises:**
+    - The checks the maintainer left found two bugs the fake `claude` couldn't show, once they were run with the
+      real one: early keys echoed over Claude's first screen, and a quit racing a reopen. The fake models hooks and
+      prompts, not the terminal's echo or Claude's start-up time.
+    - P9's cause wasn't the guess. The suspected late `permission_prompt` notification never came; the trial showed
+      an approved slow tool fires no hook until it ends. Trialling before coding (sprint 1.5 retro) paid off again.
+    - A hover-only button still takes layout space. *Remove* squeezed repo names once the ▾ arrived; it now leaves
+      the layout until hover, and a long name still shrinks on hover (2.6 look).
+  - **Durable** (all applied in this close):
+    - `CLAUDE.md`: a change to how keys reach a session gets a check with the real `claude` in the hidden window,
+      typed but never submitted;
+    - `CLAUDE.md`, product rules: Settings run only what ADR 0015 names, never through a shell;
+    - `/commit-message`: commit with `git commit -F <file>`, after a quoting slip ran three bodies into their titles
+      (fixed before the push).
+- **Deferred:** checking *Open in…* with Cursor, Zed or a custom command → T2-9. The maintainer's later comments
+  went to new sprints while 2.4 ran: the push status and history graph → 2.5 git history; softer buttons and repo
+  shading → 2.6 look. Open questions left as they were: a per-repo base branch, and where worktrees go.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: reshape
+    target: 2.4 settings
+    change: 🟢, with found worktrees, collapsing, and T1-8, T2-7, T2-8 done
+    rationale: the plan's thirteen items are done; collapsing was added by the maintainer mid-sprint
+  - action: add
+    target: Phase 2 Tasks
+    change: T2-9 check Open in… with Cursor, Zed and a custom command where they're installed
+    rationale: neither editor was installed for 2.4's manual checks; finding them is unit-tested only
   ```
-- **Next hint:**
+- **Next hint:** plan 2.5 git history from `main` after the merge, starting from how VS Code's *Graph* lays out the
+  history; 2.6 look starts with a prototype.
