@@ -35,7 +35,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 10 | [2.3 files](sprints/phase-2/sprint-2.3-files.md) | 🟢 | A Files tab: tree of the session's folder (new, rename, move, delete to the Trash) and light edits in Monaco with ⌘S; ADR 0014 (what Canopy may write); manual checks last, T2-2's included; depends on 2.2 |
 | 11 | [2.4 settings](sprints/phase-2/sprint-2.4-settings.md) | 🟢 | A Settings view in the main window (⌘, or a gear in the sidebar): worktree defaults, the *Open in…* editor (VS Code, Cursor, Zed or a command), terminal and Monaco text, which `claude` and extra flags; one page per repo with its worktree choice, which leaves the sidebar. `settings.json`, ADR 0015. Folded in at its opening: worktrees found in a repo's git shown greyed in the sidebar until added; T1-8, T2-7, T2-8. Later: repos and worktree groups collapse in the sidebar, remembered across restarts (maintainer) |
 | 12 | 2.5 git history | ⚪ | In the *Changes* tab: whether the branch's commits are pushed (commits to push, or not published, against the last fetch: nothing is fetched), shown in the tab and its header, and the repo's history as a graph under the changes, as VS Code's *Graph*. Read-only; ADR 0013 amended. Not yet planned |
-| 13 | 2.6 look | ⚪ | Softer, more modern buttons, and each repo shaded slightly apart from the sidebar's background (the selected session keeps its own shade). Starts with a prototype of two or three looks for the maintainer to pick. Not yet planned |
+| 13 | [2.6 look](sprints/phase-2/sprint-2.6-look.md) | 🟡 | One softer button style across the window, on colour variables; each repo shaded apart from the sidebar's background (the selected session keeps its own shade); the lights explained in tooltips and a legend (T2-5); long repo names no longer shrink on hover. Starts with a prototype of two or three looks for the maintainer to pick |
 
 ## Phases
 
@@ -83,7 +83,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | [2.3 files](sprints/phase-2/sprint-2.3-files.md) | 🟢 | A Files tab: the session's folder as a tree (open, new, rename, move, delete to the Trash) and light edits in Monaco, saved with ⌘S; ADR 0014 (what Canopy may write) |
 | [2.4 settings](sprints/phase-2/sprint-2.4-settings.md) | 🟢 | Settings, app-wide and per repo, in the main window; the sidebar's worktree choice moves there; ADR 0015 (`settings.json`). Found worktrees in the sidebar, which collapse with their repos; T1-8, T2-7, T2-8 |
 | 2.5 git history | ⚪ | The branch's push status and the repo's history graph in the *Changes* tab, read-only. Not yet planned |
-| 2.6 look | ⚪ | Softer buttons and a shade per repo in the sidebar, from a prototype. Not yet planned |
+| [2.6 look](sprints/phase-2/sprint-2.6-look.md) | 🟡 | Softer buttons everywhere and a shade per repo in the sidebar, from a prototype; the lights explained (T2-5) |
 
 The git panel's actions (stage, commit, push, pull, switch branch) are on hold (maintainer, 2026-12-06; Deferred).
 
@@ -95,7 +95,7 @@ The git panel's actions (stage, commit, push, pull, switch branch) are on hold (
 | T2-2 | Run 2.2's manual checks of *Changes* with a real Claude session: the count follows Claude's edits; a worktree session shows that worktree's changes; narrowing switches the diff to one column, and copy works; a binary and a renamed file show sensibly | 🟢 sprint 2.3 | sprint 2.2 close | Done: all four passed with a real Claude session (maintainer, 2026-12-05, sprint 2.3) | |
 | T2-3 | Fix a race in the e2e tests: the reopen and restart tests quit as soon as the light was *idle*, which a session already is before its prompt reaches Canopy, so `sessions.json` could be missing (failed once on CI's macOS, likely 2.1's flaky run too). A `turn` helper now waits for the prompt's label first | 🟢 | sprint 2.2 CI run | Done; watch the next CI runs | |
 | T2-4 | Clear GitHub's two DOMPurify alerts (high, medium): DOMPurify comes in through Monaco (since 2.2). The bypass needs `SAFE_FOR_TEMPLATES`, which Monaco never sets, so Canopy isn't affected, but the alerts stay open | 🟢 | sprint 2.3 close | Done in #11: Monaco 0.58.0 still pins 3.4.17, so a pnpm override pins 3.5.1 (`pnpm-workspace.yaml`); check the alerts close after the merge, and drop the override once Monaco ships a patched DOMPurify | |
-| T2-5 | Make the lights' meanings easy to recall: the maintainer forgot that green means *finished, not seen yet* (sprint 2.3). A small legend, or clearer tooltips | ⚪ | sprint 2.3 close | Decide where a legend goes (sidebar footer, or a hover on the light) | |
+| T2-5 | Make the lights' meanings easy to recall: the maintainer forgot that green means *finished, not seen yet* (sprint 2.3). A small legend, or clearer tooltips | 🟡 → sprint 2.6 | sprint 2.3 close | Sprint 2.6, P5: tooltips that explain, and a legend placed from the prototype | |
 | T2-6 | Fix what a fresh setup hit: `pnpm dev` failed with "Electron uninstall" on every fresh clone (Electron 45 downloads its binary lazily, and electron-vite doesn't trigger it), so `postinstall` runs `install-electron`; CONTRIBUTING covers getting the `.nvmrc` Node and pnpm (Node 25+ has no Corepack); an e2e race (typing into a session before it started); and e2e runs with the window hidden (`CANOPY_HIDE_WINDOW=1`), so it no longer takes the screen and keyboard | 🟢 | maintainer | Done in #11 | |
 | T2-7 | Keys typed into a session before it has started are dropped: `TerminalPane` forwards input only once the session's id is known. Hold them and send them once it is, as early output already is | 🟢 sprint 2.4 | #12 | Done: held until the session's first output, then sent; checked with the real `claude` | |
 | T2-8 | Shift+Enter in Claude's tab submits the prompt instead of starting a new line: xterm.js sends a plain `CR`. Send `ESC CR`, which Claude Code reads as a new line (trial, sprint 2.4 Log) | 🟢 sprint 2.4 | maintainer | Done: Claude's tab only; shells keep a plain Enter | |
@@ -139,6 +139,10 @@ a sprint here.
 | Notifications, Dock badge, per-session mute, Focus (sprint 1.3, on hold 2026-12-05) | The maintainer misses a session waiting on them, or users ask for it |
 
 ## Changelog
+
+### 2026-12-06 — sprint 2.6 open
+- open: 2.6 look 🟡. Every button in the window gets the new look, not just the sidebar's; the prototype shows both repo shadings (one panel for every repo, or a tint per repo); long repo names stop shrinking on hover (sprint 2.4 close) (maintainer)
+- reshape: T2-5 → sprint 2.6 (maintainer)
 
 ### 2026-12-06 — sprint 2.4 close
 - reshape: 2.4 settings 🟢, with found worktrees, collapsing, and T1-8, T2-7, T2-8 🟢
