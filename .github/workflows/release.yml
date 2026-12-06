@@ -60,8 +60,18 @@ jobs:
           fi
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      # electron-builder skips signing on a PR's build; the macOS app is only ad-hoc signed (no secret), and a dry run
+      # unsigned would differ from the release: an unsigned app from a download is "damaged" (sprint 4.1 Log).
       - name: Build
         run: pnpm dist ${{ matrix.target }}
+        env:
+          CSC_FOR_PULL_REQUEST: 'true'
+      - name: The app is signed (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          for app in dist/mac*/Canopy.app; do
+            codesign --verify --deep --strict --verbose=2 "$app"
+          done
       # Ubuntu 24.04 stops unprivileged user namespaces, which Electron's sandbox needs; the runner allows them for the
       # test, so the build is driven with its sandbox on, as users run it.
       - name: Allow Electron's sandbox (Linux)
