@@ -50,7 +50,11 @@ test.afterAll(() => {
 });
 
 /** Launches the built app with its own app data, a fake `claude` first on PATH, and the folder picker answering `pick`. */
-async function launch(data = join(work, 'data'), pick = repo): Promise<Run> {
+async function launch(
+  data = join(work, 'data'),
+  pick = repo,
+  extraEnv: Record<string, string> = {},
+): Promise<Run> {
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) {
     if (value !== undefined && key !== 'CLAUDECODE' && !key.startsWith('CLAUDE_CODE_'))
@@ -68,6 +72,7 @@ async function launch(data = join(work, 'data'), pick = repo): Promise<Run> {
       SHELL: '/bin/sh',
       // Hidden, so a run never takes the screen or the keyboard; CANOPY_E2E_SHOW=1 shows it, to watch a test.
       CANOPY_HIDE_WINDOW: env['CANOPY_E2E_SHOW'] === '1' ? '' : '1',
+      ...extraEnv,
     },
   });
   // Stub every native dialog before any click; record what they asked. Answers come from `__answers`.
@@ -158,7 +163,8 @@ async function turn(page: Page, key: string): Promise<void> {
 }
 
 test('sessions, lights, switching, stop and quit, and repos and sessions kept across a restart', async () => {
-  const first = await launch();
+  // Starts resolve 1 s late, so keys can be typed before the window knows the session's id (T2-7).
+  const first = await launch(undefined, undefined, { CANOPY_START_DELAY_MS: '1000' });
   const { app, page } = first;
 
   await page.getByRole('button', { name: 'Add repository…' }).click();
@@ -167,8 +173,20 @@ test('sessions, lights, switching, stop and quit, and repos and sessions kept ac
   // Two sessions in the same folder: the second asks where to run (sprint 1.4), and, started in the repo's own
   // folder anyway, says it shares it. This repo has no commits, so a new worktree isn't offered.
   await page.getByRole('button', { name: 'New session' }).click();
+  // Keys typed straight after starting, before the session's id is known, are held and sent (T2-7, #12).
+  await expect(terminal(page, 's1').locator('textarea')).toBeFocused();
+  await expect(session(page, 's1')).not.toHaveAttribute('data-light', 'idle');
+  await page.keyboard.type('where');
+  await page.keyboard.press('Enter');
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
   await expect(terminal(page, 's1').locator('.xterm-rows')).toContainText('fake agent ready');
+  await expect(terminal(page, 's1').locator('.xterm-rows')).toContainText('cwd: ');
+  // Shift+Enter sends ESC CR, a new line in Claude's prompt, not a submit (T2-8).
+  await page.keyboard.type('first line');
+  await page.keyboard.press('Shift+Enter');
+  await expect(terminal(page, 's1').locator('.xterm-rows')).toContainText(
+    'new line after: first line',
+  );
   await page.getByRole('button', { name: 'New session' }).click();
   const where = page.getByRole('dialog', { name: 'New session in demo-repo' });
   await expect(where.getByRole('radio', { name: /New worktree/ })).toBeDisabled();

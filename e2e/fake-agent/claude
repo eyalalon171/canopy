@@ -39,6 +39,7 @@
 #   clear     /clear: a new, empty conversation with a new id
 #   resume <id>  /resume <id>: switches to that conversation (one with earlier prompts)
 #   /exit     SessionEnd, then exits 0
+#   <text> ESC CR  Shift+Enter: prints "new line after: <text>" and runs nothing, as Claude Code starts a new line
 set -u
 
 session=""
@@ -133,9 +134,15 @@ else
   hook SessionStart ',"source":"startup"'
   statusline_start
 fi
+esc=$(printf '\033')
 printf '> '
 while IFS= read -r line; do
   case "$line" in
+    *"$esc")
+      # ESC CR, what Canopy sends for Shift+Enter: Claude Code starts a new line in its prompt instead of submitting
+      # (measured on 2.1.337, sprint 2.4 Log). The terminal turns the CR into the end of this line.
+      echo "new line after: ${line%"$esc"}"
+      continue ;;
     work) prompted 'work on the fake task' ;;
     ask) status waiting; hook PermissionRequest ',"tool_name":"Bash"' ;;
     escape) status idle ;;

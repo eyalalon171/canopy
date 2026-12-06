@@ -73,6 +73,10 @@ if (dataDir !== undefined && dataDir !== '' && !app.isPackaged) app.setPath('use
 const hideWindow = process.env['CANOPY_HIDE_WINDOW'] === '1' && !app.isPackaged;
 if (hideWindow && process.platform === 'darwin') app.setActivationPolicy('accessory');
 
+// The end-to-end test widens the moment between a session's start and the window learning its id, so keys typed in
+// it are tested (T2-7). Ignored when packaged.
+const startDelayMs = app.isPackaged ? 0 : Number(process.env['CANOPY_START_DELAY_MS'] ?? 0) || 0;
+
 let window: BrowserWindow | undefined;
 let hooks: HookListener | undefined;
 let repos: RepoStore | undefined;
@@ -563,7 +567,9 @@ function registerIpc(): void {
     if (!fromOurWindow(event) || !isStartRequest(request)) {
       return { kind: 'failed', reason: 'Bad request.' };
     }
-    return startSession(request);
+    const result = await startSession(request);
+    if (startDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, startDelayMs));
+    return result;
   });
   ipcMain.handle(CHANNELS.reopenSession, async (event, request: unknown) => {
     if (!fromOurWindow(event) || !isReopenRequest(request)) {
