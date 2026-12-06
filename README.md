@@ -5,12 +5,12 @@
 > **Status: pre-alpha.** There is nothing to install yet. You can build it from source
 > ([CONTRIBUTING.md](CONTRIBUTING.md#development-setup)) and run several Claude Code sessions in it, listed by repo
 > with their lights, a second session on a repo in its own git worktree, and reopen them after a restart. Worktrees
-> you make outside Canopy show up under their repo, one click from a session. Each session has tabs for Claude, for
-> what it changed (each file's diff, uncommitted changes only), for its files (a tree, and an editor for light edits
-> saved with ⌘S), and for extra shells in its folder. It shows its context use and cost, and opens its folder in
-> your editor; the sidebar shows your plan's usage limits. *Settings* (⌘,) choose the editor, the terminal's text,
-> which `claude` runs with what extra arguments, and how worktrees are made. Notifications are on hold until there's
-> demand. Follow the [roadmap](docs/roadmap.md) to see where things stand.
+> you make outside Canopy show up under their repo, one click from a session, and repos and worktrees fold away.
+> Each session has tabs for Claude, for what it changed (each file's diff, uncommitted changes only), for its files (a
+> tree, and an editor for light edits saved with ⌘S), and for extra shells in its folder. It shows its context use
+> and cost, and opens its folder in your editor; the sidebar shows your plan's usage limits. *Settings* (⌘,) choose
+> the editor, the terminal's text, which `claude` runs with what extra arguments, and how worktrees are made.
+> Notifications are on hold until there's demand. Follow the [roadmap](docs/roadmap.md) to see where things stand.
 
 ## The problem
 
