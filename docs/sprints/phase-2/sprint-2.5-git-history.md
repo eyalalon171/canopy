@@ -39,29 +39,30 @@ issues: []
 
 ## Plan
 
-- [ ] **P1 Read the reference first.** Read VS Code's lane layout (`src/vs/workbench/contrib/scm/browser/scmHistory.ts`,
+- [x] **P1 Read the reference first.** Read VS Code's lane layout (`src/vs/workbench/contrib/scm/browser/scmHistory.ts`,
   MIT) and how its *Graph* rows look. Note in the Log how lanes, colours and merges are drawn, and whether Canopy
   adapts that code or writes its own. Any adapted code keeps VS Code's MIT notice in its file header.
-- [ ] **P2 Push status, read in main.** For the session's folder, main reads the branch, its upstream, and the
+- [x] **P2 Push status, read in main.** For the session's folder, main reads the branch, its upstream, and the
   commits ahead and behind it (`git rev-list --left-right --count @{u}...HEAD`), from local refs only. It also reads
   when the folder last fetched (the age of `FETCH_HEAD`). The states are: counts; *not published* (no upstream); the
   upstream configured but its remote branch gone; a detached HEAD; and not a git folder. Unit tests cover each state
   against real git, with a local bare repo as the remote. No command fetches or touches the network.
-- [ ] **P3 Push status, shown.** The *Changes* tab shows `↑2 ↓1` after its count, or nothing when both are 0. A
+- [x] **P3 Push status, shown.** The *Changes* tab shows `↑2 ↓1` after its count, or nothing when both are 0. A
   branch line at the top of the pane shows the branch, its upstream and the counts, or *not published*, plus "fetched
   3 h ago" and a tooltip saying Canopy doesn't fetch. A commit or a push made in the session's terminal shows within
   one read: 3 s while the tab is shown, otherwise on the session's next state change.
-- [ ] **P4 History, read in main.** `git log --topo-order` over VS Code's *Auto* refs: `HEAD`, its upstream if it
+- [x] **P4 History, read in main.** `git log --topo-order` over VS Code's *Auto* refs: `HEAD`, its upstream if it
   has one, and the base branch (the repo's default branch, found as `worktrees.ts` finds it) when it differs. Each
   commit has its hash, parents, author, date, subject and refs. The first page has 50 commits, and more load when
   the list is scrolled to its end. Main chooses the refs: the window sends only a session and a page. Unit tests run
   against real git: a linear history, a branch ahead of its base, a merge, and an empty repo.
-- [ ] **P5 The graph.** A *Graph* section under the changes list, in the left column of *Changes*. Each row has its
+- [x] **P5 The graph.** A *Graph* section under the changes list, in the left column of *Changes*. Each row has its
   lane graphic, subject, author and relative date. The current branch, its upstream and the base carry labels.
-  Commits to push and commits to pull are marked apart, as VS Code marks outgoing and incoming. The lane layout is a
+  As in VS Code, a dashed *Outgoing changes ↑n* row sits above the branch's head and an *Incoming changes ↓n* row
+  where the upstream's commits join, only when there's an upstream (maintainer, 2026-12-06). The lane layout is a
   pure function, unit-tested on a linear history, a branch, a merge, crossing lanes and a lane that ends. Hovering a
   row shows the full message, author, date and short hash.
-- [ ] **P6 A commit's files and their diffs.** Clicking a commit opens it to list its changed files against its first
+- [x] **P6 A commit's files and their diffs.** Clicking a commit opens it to list its changed files against its first
   parent, with letters and paths as in the changes list (a root commit lists every file as added). Clicking a file
   shows its diff in the right pane, in the same read-only Monaco view as uncommitted changes, with *Show whitespace*
   honoured. The caps are ADR 0013's: 1,000 files, 1 MB per side, binary files and submodules shown as a reason.
@@ -69,13 +70,13 @@ issues: []
   that session (a full 40-character hash). A file's sides are read only as a row of that commit's list
   (`git cat-file` on `<hash>:<path>` and `<parent>:<path>`), with the path checked as before. The maintainer accepts
   it.
-- [ ] **P8 Kept across switches and reads.** Switching to another session and back keeps the open commit, its
+- [x] **P8 Kept across switches and reads.** Switching to another session and back keeps the open commit, its
   selected file and the graph's scroll position. A new commit appears at the top within one read, and doesn't close
   an open commit or reset the scroll.
 - [ ] **P9 Edges.** A repo with no commits, a folder that isn't in git, a gone folder, a closed session (read from
   its saved folder, as *Changes* is), and a detached HEAD each show a plain message or a sensible graph, never an
   error. A long history pages without freezing the window: one read at a time, as 2.2's list does.
-- [ ] **P10 End-to-end test and a look.** An e2e test with the fake `claude`, a temp repo and a local bare remote
+- [x] **P10 End-to-end test and a look.** An e2e test with the fake `claude`, a temp repo and a local bare remote
   checks the following: *not published* on a new branch; `↑1` after a commit once the branch is pushed; the graph
   lists the commit; clicking it lists its file; clicking the file shows its diff. Before it's handed to the
   maintainer, Claude checks it in the built app with the window hidden, takes screenshots, and switches to another
@@ -93,12 +94,12 @@ issues: []
 - [ ] e2e: P10's flow
 
 ### Manual verification
-- [ ] The maintainer opens *Changes* on a sprint branch that isn't pushed and sees *not published*. After a push from
+- [x] The maintainer opens *Changes* on a sprint branch that isn't pushed and sees *not published*. After a push from
   the session's terminal it reads `↑0`, and after a commit `↑1`, within 3 s.
-- [ ] On a worktree session, the graph shows the branch against `main` with its labels, and commits to push marked.
-- [ ] A commit opens to its files, a file shows its diff, and the selection survives a switch to another session and
+- [x] On a worktree session, the graph shows the branch against `main` with its labels, and commits to push marked.
+- [x] A commit opens to its files, a file shows its diff, and the selection survives a switch to another session and
   back.
-- [ ] After a `git fetch` in a shell tab that brings in new commits, `↓n` shows, and "fetched" reads "just now".
+- [x] After a `git fetch` in a shell tab that brings in new commits, `↓n` shows, and "fetched" reads "just now".
 
 ## Parallel work
 
@@ -127,6 +128,53 @@ file yet; each sprint edits only its own roadmap rows.
   MIT. `scmHistory.ts` couldn't be read (GitHub answered 429), so P1 reads it. Trial, this repo: `git rev-list
   --left-right --count main@{u}...main` gives `0 0`, a branch without an upstream fails with "no upstream
   configured", and a 50-commit `git log --topo-order` over three refs takes ~25 ms.
+
+- 2026-12-06 — P1: read VS Code's `scmHistory.ts` and `scmHistoryViewPane.ts` (MIT, `main` as of 2026-12-06).
+  - **Lanes.** Each row's input lanes are the row above's output lanes. The commit takes the first lane holding its
+    hash, or a new one on the right. In the output, that lane continues as its first parent, and any other lane
+    holding the same hash ends there, which draws as a curve into the commit. Further parents get new lanes on the
+    right. A lane whose position moves left curves across, with a 5 px radius.
+  - **Geometry.** One SVG per row, 22 px high, with lanes 11 px apart. A commit is a circle of radius 5. A merge is
+    two rings, and the head is a ring with a dot.
+  - **Colours.** A lane takes its ref's colour: blue for the branch, purple for its upstream, orange for the base.
+    Other lanes rotate through five colours.
+  - **Incoming and outgoing.** VS Code doesn't mark each commit. It adds a dashed *Outgoing Changes* row above the
+    head and an *Incoming Changes* row where the upstream's commits join, at their merge base with the branch.
+  - **Rows.** A row has the lanes, the subject, the author, and branch labels: the first coloured ref by name, the
+    rest as icons grouped by colour. The date and full message are in the hover. Commits load a page at a time,
+    with a *Load more* row at the end, or as the list scrolls.
+  - **Decided.** Canopy adapts the lane layout into a pure function and keeps VS Code's MIT notice in its header. The
+    drawing is its own, in React. Asked of the maintainer: incoming and outgoing shown as VS Code does (P5 updated),
+    and a relative date added to each row.
+
+- 2026-12-06 — the maintainer's own Canopy: they run it with `pnpm dev` from the main checkout, and every instance
+  without `CANOPY_USER_DATA_DIR` shares its app data. Rule added to `CLAUDE.md`, *Working together*, and sent to the
+  2.6, 2.7 and other open Canopy sessions. The 2.6 session then found that sessions inside that Canopy inherit
+  `ELECTRON_RENDERER_URL`, so a Canopy launched from them, `pnpm e2e` included, loads the running dev server's page
+  rather than its own build. Confirmed here. Every run in this sprint drops it (`env -u ELECTRON_RENDERER_URL`).
+  2.6 drops it in the e2e launch.
+
+- 2026-12-06 — P2–P6 built.
+  - **Main** (`src/main/history.ts`) reads the push status, the history, a commit's files and their sides. It runs
+    git only on local refs. Each worktree keeps its own `FETCH_HEAD` (trial), so "fetched" is the newest one across
+    the repo's worktrees. For a branch that isn't published, the status also counts the commits no remote branch has
+    (what a first push would send), so the tab can show `↑3` there too.
+  - **The lane layout** (`history-graph.ts`) is adapted from VS Code's, with its MIT notice. Two changes, both for a
+    root commit: lanes beside one go on past it instead of vanishing, and a root commit's own lane ends.
+  - **The pane** has the branch line, then two sections that fold: *Uncommitted*, up to half the column, and *Graph*.
+    The side column widened from 280 to 340 px.
+  - **Tests:** 18 unit tests against real git and a local bare remote, 7 for the layout, and an e2e test of the flow.
+- 2026-12-06 — P7: ADR 0013 amended for history, *Proposed* until the maintainer accepts it. P8 and P10: checked in
+  the built app, window hidden, with a scratch script (not committed). The shop repo has a merged branch, a tag, a
+  topic branch two commits ahead and one behind (fetched), an uncommitted file, and 70 more commits. All of these
+  render: lanes, the merge, the coloured labels, the dashed *Outgoing ↑2* and *Incoming ↓1* rows, an open commit and
+  its diff (`36752bd5 ↔ 21387449`). A second session (a worktree on a new branch, *not published*) and back keeps
+  the scroll (300 px), the open commit and the diff. Scrolling to the end loads the next page (50 → 80). README
+  updated. `pnpm ci:local` passes: 351 unit tests, 14 e2e.
+
+- 2026-12-06 — manual checks, maintainer: all four pass (*not published*, then a push and a commit; a worktree
+  session's graph against `main`; a commit's files and diff kept across a switch; `↓n` after a fetch). Still open: P7's
+  acceptance, and P9's closed session and detached HEAD, which haven't been looked at in the window.
 
 ## Close
 
