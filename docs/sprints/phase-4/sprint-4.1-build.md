@@ -24,6 +24,7 @@ touches:
   - docs/adr/0016-packaging-and-releases.md
   - docs/adr/0008-app-data-on-disk.md
   - docs/adr/README.md
+  - docs/research/briefs/canopy-design-brief.md
   - docs/roadmap.md
   - CLAUDE.md
 issues: []
@@ -216,6 +217,13 @@ Runs beside **4.2 docs** (worktree `canopy-4.2`, branch `sprint-4.2-docs`), open
   `pnpm dist`, `pnpm e2e:packaged` and the two data folders.
 - 2026-12-06 — `pnpm ci:local` passes: 389 unit tests, 15 e2e tests. `pnpm e2e:packaged` passes 15/15 against the
   rebuilt arm64 app with its icon.
+
+- 2026-12-06 — 4.2 wrote README's Install section from the hand-off, with placeholders for the Gatekeeper wording
+  and the Linux build. Its CONTRIBUTING names `canopy-dev`, `pnpm dist` and `pnpm e2e:packaged`, so 4.2 merges after
+  4.1. The brief's decision 15 still said a right-click *Open* gets past Gatekeeper; 4.1 amends it, pointing to ADR
+  0016 (maintainer).
+- 2026-12-06 — the PR is marked ready before the close, an exception to keeping it a draft until then (maintainer).
+  The close's install check needs the release dry run's `.dmg`, and that run starts only on a ready PR.
 
 **For 4.2's install section** (fixed by `electron-builder.yml`):
 - **Files** on the GitHub Release: `Canopy-0.1.0-arm64.dmg` (Apple silicon), `Canopy-0.1.0-x64.dmg` (Intel),
