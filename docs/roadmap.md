@@ -36,6 +36,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 11 | [2.4 settings](sprints/phase-2/sprint-2.4-settings.md) | 🟢 | A Settings view in the main window (⌘, or a gear in the sidebar): worktree defaults, the *Open in…* editor (VS Code, Cursor, Zed or a command), terminal and Monaco text, which `claude` and extra flags; one page per repo with its worktree choice, which leaves the sidebar. `settings.json`, ADR 0015. Folded in at its opening: worktrees found in a repo's git shown greyed in the sidebar until added; T1-8, T2-7, T2-8. Later: repos and worktree groups collapse in the sidebar, remembered across restarts (maintainer) |
 | 12 | 2.5 git history | ⚪ | In the *Changes* tab: whether the branch's commits are pushed (commits to push, or not published, against the last fetch: nothing is fetched), shown in the tab and its header, and the repo's history as a graph under the changes, as VS Code's *Graph*. Read-only; ADR 0013 amended. Not yet planned |
 | 13 | 2.6 look | ⚪ | Softer, more modern buttons, and each repo shaded slightly apart from the sidebar's background (the selected session keeps its own shade). Starts with a prototype of two or three looks for the maintainer to pick. Not yet planned |
+| 14 | [2.7 harness](sprints/phase-2/sprint-2.7-harness.md) | 🟡 | `pnpm e1 checks`: the E1 harness re-measures every Claude Code behaviour Canopy depends on beyond E1's transitions (`--resume`, `/resume`, `/clear`, `/compact`, the status line's JSON, ADR 0003's amendments) and replays the light-related ones through Canopy's rule; run after each Claude Code upgrade with `run` and `merge`. A compacting session shows *working* (maintainer). T1-7, T2-1 |
 
 ## Phases
 
@@ -71,7 +72,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | T1-4 | Permission mode: sessions may start in auto mode (fewer prompts); decide whether Canopy passes `--permission-mode`, shows the mode, or leaves it to the user's settings | 🟢 sprint 1.1 | sprint 0.2 Log | Decided 2026-12-04: leave it to the user's settings; no `--permission-mode` passed | |
 | T1-5 | Drop `electron@45.6.1` from `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` once it's past pnpm's age limit | ⚪ | sprint 1.1 close | Check at the next dependency update | |
 | T1-6 | Esc within ~250 ms of sending a prompt, before Canopy's first registry read, can leave the light *working* until the next hook | ⚪ | sprint 1.2 Log | Fix if anyone hits it: e.g. a registry still `idle` 2 s after a prompt, with no hook since, ends the turn | |
-| T1-7 | Add the `--resume` trial to the E1 harness (`pnpm e1`): the id is kept in hooks and registry, an unknown id exits 1, a second resume runs silently under the same id. *Reshaped 2026-12-05 (sprint 2.1 close):* also `/resume` and `/clear` inside a session (`SessionEnd` with `reason`, `SessionStart` with the new id, the registry's id changing), and the status line's JSON (`context_window`, `cost`, `rate_limits`) | ⚪ | sprint 1.5 close; sprint 2.1 close | Canopy depends on them (ADRs 0003, 0010, 0011); re-check after each Claude Code upgrade, like the state rule | |
+| T1-7 | Add the `--resume` trial to the E1 harness (`pnpm e1`): the id is kept in hooks and registry, an unknown id exits 1, a second resume runs silently under the same id. *Reshaped 2026-12-05 (sprint 2.1 close):* also `/resume` and `/clear` inside a session (`SessionEnd` with `reason`, `SessionStart` with the new id, the registry's id changing), and the status line's JSON (`context_window`, `cost`, `rate_limits`) | ⚪ → sprint 2.7 | sprint 1.5 close; sprint 2.1 close | Canopy depends on them (ADRs 0003, 0010, 0011); re-check after each Claude Code upgrade, like the state rule | |
 | T1-8 | After the user answers a question (picking an option) the light can turn red again and stay red while Claude works, until the turn ends. Suspected: the `permission_prompt` notification arrives ~6 s after `PermissionRequest`, so after a quick answer it sets *needs you* again | 🟢 sprint 2.4 | maintainer | Done: the cause was an approved slow tool, not a late notification; the registry's `waiting` → `busy` now ends *needs you* (ADR 0003, amended) | |
 
 ### 2 — Workspace
@@ -84,6 +85,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | [2.4 settings](sprints/phase-2/sprint-2.4-settings.md) | 🟢 | Settings, app-wide and per repo, in the main window; the sidebar's worktree choice moves there; ADR 0015 (`settings.json`). Found worktrees in the sidebar, which collapse with their repos; T1-8, T2-7, T2-8 |
 | 2.5 git history | ⚪ | The branch's push status and the repo's history graph in the *Changes* tab, read-only. Not yet planned |
 | 2.6 look | ⚪ | Softer buttons and a shade per repo in the sidebar, from a prototype. Not yet planned |
+| [2.7 harness](sprints/phase-2/sprint-2.7-harness.md) | 🟡 | `pnpm e1 checks`: every measured Claude Code signal Canopy depends on, re-checked after upgrades; a compacting session shows *working*; T1-7, T2-1 |
 
 The git panel's actions (stage, commit, push, pull, switch branch) are on hold (maintainer, 2026-12-06; Deferred).
 
@@ -91,7 +93,7 @@ The git panel's actions (stage, commit, push, pull, switch branch) are on hold (
 
 | Id | Task | Status | Source | Next step | Due |
 |---|---|---|---|---|---|
-| T2-1 | Trial `/compact` inside a session with Canopy's hooks: does it keep the session id and send no `SessionEnd`? Canopy assumes so (ADR 0003, amended) | ⚪ | sprint 2.1 close | A one-session trial; it spends tokens on the compaction, so it wasn't run in 2.1 | |
+| T2-1 | Trial `/compact` inside a session with Canopy's hooks: does it keep the session id and send no `SessionEnd`? Canopy assumes so (ADR 0003, amended) | ⚪ → sprint 2.7 | sprint 2.1 close | A one-session trial; it spends tokens on the compaction, so it wasn't run in 2.1 | |
 | T2-2 | Run 2.2's manual checks of *Changes* with a real Claude session: the count follows Claude's edits; a worktree session shows that worktree's changes; narrowing switches the diff to one column, and copy works; a binary and a renamed file show sensibly | 🟢 sprint 2.3 | sprint 2.2 close | Done: all four passed with a real Claude session (maintainer, 2026-12-05, sprint 2.3) | |
 | T2-3 | Fix a race in the e2e tests: the reopen and restart tests quit as soon as the light was *idle*, which a session already is before its prompt reaches Canopy, so `sessions.json` could be missing (failed once on CI's macOS, likely 2.1's flaky run too). A `turn` helper now waits for the prompt's label first | 🟢 | sprint 2.2 CI run | Done; watch the next CI runs | |
 | T2-4 | Clear GitHub's two DOMPurify alerts (high, medium): DOMPurify comes in through Monaco (since 2.2). The bypass needs `SAFE_FOR_TEMPLATES`, which Monaco never sets, so Canopy isn't affected, but the alerts stay open | 🟢 | sprint 2.3 close | Done in #11: Monaco 0.58.0 still pins 3.4.17, so a pnpm override pins 3.5.1 (`pnpm-workspace.yaml`); check the alerts close after the merge, and drop the override once Monaco ships a patched DOMPurify | |
@@ -139,6 +141,11 @@ a sprint here.
 | Notifications, Dock badge, per-session mute, Focus (sprint 1.3, on hold 2026-12-05) | The maintainer misses a session waiting on them, or users ask for it |
 
 ## Changelog
+
+### 2026-12-06 — sprint 2.7 open
+- open: 2.7 harness 🟡 — `pnpm e1 checks` re-measures every Claude Code behaviour Canopy depends on; T1-7 and T2-1 → sprint 2.7. Widened from T1-7 to ADR 0003's amendments too (maintainer)
+- T2-1's trial run at opening: `/compact` keeps the session id and sends no `SessionEnd`, as assumed (sprint 2.7 Log)
+- reshape: 2.7 also shows a compacting session as *working*; the trial found it shown *idle* (maintainer)
 
 ### 2026-12-06 — sprint 2.4 close
 - reshape: 2.4 settings 🟢, with found worktrees, collapsing, and T1-8, T2-7, T2-8 🟢
