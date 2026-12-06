@@ -287,7 +287,8 @@ issues: [12]
   `src/renderer/src/worktree-rows.ts`.
 - **Tests:** `pnpm ci:local` passes: 326 unit tests, 13 e2e tests (four new or extended: lights, settings, found
   worktrees, collapsing). `pnpm e1 analyze` on a saved run with the P9 rule: same verdict, every criterion PASS. CI on
-  the PR: to be recorded.
+  [PR #13](https://github.com/eyalalon171/canopy/pull/13) passed on macOS and Ubuntu
+  ([run 47633865076](https://github.com/eyalalon171/canopy/actions/runs/47633865076)).
 - **Manual verification:** confirmed by the maintainer: Settings' pages, found worktrees, the light after a real
   approval, Shift+Enter, collapsing. Checked by Claude with the real `claude` in the hidden window, nothing
   submitted: `--model`, the terminal font, early keys (which found the echo, fixed). Dismissing and a gone worktree:
