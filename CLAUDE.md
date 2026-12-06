@@ -123,6 +123,11 @@ strangers will read. No personal data, no paths from the maintainer's machine, n
   open diff was found to be lost on a switch. **Launch it with `CANOPY_HIDE_WINDOW=1`** (maintainer, 2026-12-05,
   T2-6), as `pnpm e2e` does: a shown window takes the maintainer's screen and keyboard, and keys typed meanwhile reach
   it. Screenshots of the hidden window work.
+- **Never touch the maintainer's own Canopy** (maintainer, 2026-12-06, sprint 2.5): they run it day to day with
+  `pnpm dev` from the main checkout. Claude never runs `pnpm dev`, and launches Canopy only with
+  `CANOPY_USER_DATA_DIR` set to a temporary folder, as `pnpm e2e` does: every instance otherwise shares the app data
+  folder, and a second one overwrites the first's `repos.json`, `sessions.json` and `settings.json`. In the main
+  checkout, Claude pulls or switches branches only after asking, since its files are what the running Canopy serves.
 - **Test against the real external tool, not a mock** (same retro): the real `nc` on CI's Linux runner caught a
   forwarder that hung on every event; a mock would have passed. Keep tests that run the actual command.
 - **A new signal gets a one-session trial before it drives a light** (maintainer, 2026-12-04, sprint 1.2 retro).
