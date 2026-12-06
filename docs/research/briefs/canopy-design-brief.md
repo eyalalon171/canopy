@@ -42,6 +42,10 @@
    links `.env`-style files (links, never copies) and assigns ports.
    *On hold 2026-12-06 (maintainer, sprint 2.4 planning):* the setup script waits with the rest of Phase 3; it
    was considered for 2.4's Settings and left out.
+   *Amended 2026-12-06 (maintainer, sprint 2.4):* worktrees made outside Canopy count too. Canopy finds them in the
+   repo's git and shows them greyed under the repo until the user adds or dismisses them; an added one is a row with
+   its own sessions under it, one click from a new one (ADR 0009, amended). The worktree setting moved to the repo's
+   page in Settings.
 5. **Safe worktree removal**, in order:
    1. nothing uncommitted, and the branch is merged — **squash merges included** (`git branch --no-merged` lists a
       squash-merged branch as unmerged; detect it some other way, e.g. by PR state or tree comparison);
