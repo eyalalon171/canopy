@@ -65,6 +65,9 @@
    Code** for heavy work. No debugger, extensions or language servers. *Amended 2026-12-05 (sprint 2.1,
    maintainer):* plus usage — each session's context use and estimated cost, and the plan's 5-hour and weekly limits
    at the bottom of the sidebar, from Claude Code's status line; the user's own status line keeps working (ADR 0011).
+   *Amended 2026-12-06 (sprint 2.8, maintainer):* and usage over time — a *Usage* view of spend (Claude Code's own
+   estimate) and session time per light, per day, repo and session, recorded in Canopy's app data and never sent
+   anywhere (ADR 0017).
    *Amended 2026-12-06 (maintainer):* the git panel stops at its read side, the uncommitted changes and their diff
    (sprint 2.2); its actions are on hold (see *Git panel v1* below). Plus **Settings**: app-wide and per-repo options
    in one place, which takes the per-repo worktree choice out of the sidebar. Sprint 2.4 holds the worktree
