@@ -106,7 +106,7 @@ Each check runs one short session (Haiku, as E1 does) in a stable folder under `
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally and in CI on the sprint PR
+- [x] `pnpm check` passes locally and in CI on the sprint PR
 - [x] Each check's scoring is unit-tested (`tools/e1-harness/src/*.test.ts`) against events and registry reads cut
   from the sprint's first real run: a passing case, and a failing one that names what differed
 - [x] P6's replay is unit-tested with the same fixtures, including a case where the rule ends on the wrong light
@@ -228,7 +228,8 @@ own sessions, so a running Canopy in another worktree doesn't see them.
   test gained `/compact`). On Claude
   Code 2.1.337: `pnpm e1 checks` 13/13 PASS, `pnpm e1 run --rounds 2 --sessions 2` every `command+registry` row PASS,
   `pnpm e1 merge` PASS. The saved E1 run re-scored with the new rule: the same verdict as with `HEAD`'s rule. CI on
-  the PR: pending.
+  [PR #16](https://github.com/eyalalon171/canopy/pull/16) passed on macOS and Ubuntu
+  ([run 47645661377](https://github.com/eyalalon171/canopy/actions/runs/47645661377)), with `main` merged in.
 - **Manual verification:** the maintainer read a run's `checks.md` and found it clear. Checked by Claude in the
   hidden built app with temporary app data, again after merging `main` with the build's own page (Log): the `/compact` light with the fake `claude` (switching away and back),
   then with the real `claude` (blue 0.4 s after `/compact`, *idle* at 6 s). Deferred: the maintainer's own `/compact`
