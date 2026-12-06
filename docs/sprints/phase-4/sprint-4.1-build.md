@@ -54,7 +54,7 @@ issues: []
   package bundled into it. That includes Monaco's `LICENSE` and `ThirdPartyNotices.txt` (ADR 0012) and node-pty's.
   Electron's own `LICENSE` and `LICENSES.chromium.html` are kept. The packed `out/` still contains the `/*! @license`
   comments of the code Canopy reuses (`CLAUDE.md`).
-- [ ] **P4 Ad-hoc signed, opens after download.** The macOS builds are ad-hoc signed (`codesign --verify --deep`
+- [x] **P4 Ad-hoc signed, opens after download.** The macOS builds are ad-hoc signed (`codesign --verify --deep`
   passes): an unsigned arm64 app is reported as "damaged". A `.dmg` given the quarantine flag a browser download gets
   is installed and opened on this Mac. The exact steps a stranger takes (e.g. *Open Anyway* in System Settings) are
   recorded in the Log for 4.2's install section.
@@ -70,12 +70,12 @@ issues: []
   `npx` in a user's own status line). Canopy reads the login shell's `PATH` once at start, as `find-executable.ts`
   already does for one command, and gives it to sessions and shells. Checked by opening the packaged app with `open`
   (temporary data, hidden window): a session sees the same `PATH` as a terminal does.
-- [ ] **P8 Packaged smoke test.** An e2e run (`pnpm e2e:packaged`, or an env var pointing `launch` at the packaged
+- [x] **P8 Packaged smoke test.** An e2e run (`pnpm e2e:packaged`, or an env var pointing `launch` at the packaged
   binary) drives the built app with the fake `claude`. It adds a repo, starts a session (the light turns *working*,
   then *finished*), opens a shell tab, and opens a diff in *Changes*, which shows that node-pty and Monaco both load
   from the package. It passes on this Mac against the arm64 build, and on CI's Ubuntu against the unpacked Linux build
   under `xvfb`.
-- [ ] **P9 Release workflow.** `.github/workflows/release.yml` runs on a pushed `v*` tag. Otherwise it runs as a dry
+- [x] **P9 Release workflow.** `.github/workflows/release.yml` runs on a pushed `v*` tag. Otherwise it runs as a dry
   run that keeps the files as workflow artifacts and makes no release: on demand (`gh workflow run Release --ref
   <branch>`, once the file is on `main`), and on a PR that changes packaging, opened ready or marked ready (maintainer,
   at the build). It:
@@ -92,7 +92,7 @@ issues: []
   age limit), and `pnpm install --frozen-lockfile` still passes.
 - [x] **P11 An icon.** Canopy gets its own app icon instead of Electron's, chosen from a static HTML spike of two or
   three drawings (`CLAUDE.md`, *Spike before deciding*). It is shipped as `build/icon.icns` and `build/icon.png`.
-- [ ] **P12 ADR 0016** *Packaging and releases* (Proposed → Accepted by the maintainer) records:
+- [x] **P12 ADR 0016** *Packaging and releases* (Proposed → Accepted by the maintainer) records:
   - electron-builder;
   - the targets;
   - unsigned with an ad-hoc signature (signing and notarizing stay Deferred);
@@ -251,13 +251,29 @@ Runs beside **4.2 docs** (worktree `canopy-4.2`, branch `sprint-4.2-docs`), open
   see it: Playwright starts the binary, and Gatekeeper checks only a quarantined app opened from the Finder. The
   workflow now signs on PRs too (`CSC_FOR_PULL_REQUEST`; ad-hoc, no secret) and fails the run unless
   `codesign --verify --deep --strict` passes on each `.app`.
+- 2026-12-06 — the third dry run passed, with the signature check: both macOS apps are ad-hoc signed, and
+  `syspolicy_check` on a quarantined copy reports only the ad-hoc signature and the missing notarization ticket.
+  P4, P8 and P9 are done. The maintainer installed its arm64 `.dmg` on another Mac with the quarantine flag set
+  (P4):
+  1. Opening Canopy, macOS said *Apple could not verify "Canopy" is free of malware that may harm your Mac or
+     compromise your privacy.*
+  2. System Settings → Privacy & Security showed *Open Anyway*. Clicking it opened a second dialog, also with *Open
+     Anyway*.
+  3. Opening Canopy again asked for the user's password or Touch ID. Canopy then opened and worked.
+  4. After quitting, it opened straight away, with no prompt.
 
 **For 4.2's install section** (fixed by `electron-builder.yml`):
 - **Files** on the GitHub Release: `Canopy-0.1.0-arm64.dmg` (Apple silicon), `Canopy-0.1.0-x64.dmg` (Intel),
   `Canopy-0.1.0-x86_64.AppImage` (Linux x64), and `SHA256SUMS`.
-- **macOS:** open the `.dmg` and drag Canopy to Applications. The first launch is refused (unsigned): either choose
-  *Open Anyway* in System Settings → Privacy & Security after a first try, or run
-  `xattr -dr com.apple.quarantine /Applications/Canopy.app`. The maintainer's install confirms the exact wording.
+- **macOS:** open the `.dmg` and drag Canopy to Applications. The first launch is refused, because the build isn't
+  notarized. macOS says *Apple could not verify "Canopy" is free of malware that may harm your Mac or compromise
+  your privacy.* To allow it, once (confirmed by the maintainer's install, 2026-12-06):
+  1. Close the dialog without moving Canopy to the Trash.
+  2. Open System Settings → Privacy & Security and click *Open Anyway*, then *Open Anyway* again in the dialog.
+  3. Confirm with your password or Touch ID.
+
+  Later launches open straight away. Or, before the first launch, run
+  `xattr -dr com.apple.quarantine /Applications/Canopy.app`.
 - **Linux:** `chmod +x Canopy-0.1.0-x86_64.AppImage`, then run it. Hooks need an `nc` with `-U` (OpenBSD netcat,
   e.g. Debian/Ubuntu's `netcat-openbsd`). Older distributions may need FUSE 2 (`libfuse2`) for AppImages.
 - **From source:** `pnpm install`, then `pnpm dist`. The files land in `dist/`.
