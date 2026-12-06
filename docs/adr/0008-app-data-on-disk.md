@@ -37,6 +37,9 @@ change once released. The files hold folder paths, which are personal, and must 
   and choices.
 - *Noted 2026-12-06 (sprint 4.1):* an unpackaged run (`pnpm dev`) keeps its data in `canopy-dev`, not `canopy`, which
   on a case-insensitive disk is the packaged app's `Canopy` ([ADR 0016](0016-packaging-and-releases.md)).
+- *Noted 2026-12-06 (sprint 2.8):* a new file follows these rules, `usage.json`, with spend and session time per
+  session and day ([ADR 0017](0017-usage-over-time.md)). It is the first file that grows with use rather than with
+  what the user added, and it holds session labels as well as paths; it's saved at most once a minute and at quit.
 
 ## Alternatives considered
 
