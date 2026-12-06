@@ -12,6 +12,7 @@
     "src/renderer/src/styles.test.ts",
     "scripts",
     "e2e",
+    "tools/screenshots",
     "playwright.config.ts",
     "electron.vite.config.ts",
     "vitest.config.ts"
