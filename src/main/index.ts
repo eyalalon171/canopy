@@ -49,6 +49,7 @@ import {
   type StartSessionResult,
   type WorktreeOptions,
 } from '../shared/api';
+import { userDataFolder } from './app-data';
 import { defaultAdapter } from './agents';
 import { ChangeReader } from './changes';
 import { HistoryReader } from './history';
@@ -66,7 +67,7 @@ import {
   type Launch,
 } from './editor';
 import { FileWorkspace } from './files';
-import { findExecutable } from './find-executable';
+import { findExecutable, loginShellPath, needsLoginShellPath } from './find-executable';
 import { listenForHooks, type HookListener } from './hook-listener';
 import { menuTemplate } from './menu';
 import { currentBranch } from './git';
@@ -90,19 +91,26 @@ import { quitQuestion, withUnsaved } from './quit';
 import { shellEnv, Shells } from './shells';
 import { resolveRepo } from './worktrees';
 
-// Tests and development runs can keep their data apart from the user's (sprint 1.2, P10). Ignored when packaged.
-const dataDir = process.env['CANOPY_USER_DATA_DIR'];
-if (dataDir !== undefined && dataDir !== '' && !app.isPackaged) app.setPath('userData', dataDir);
+// Development runs keep their data in `canopy-dev`, and tests and checks in a folder of their own, packaged or not
+// (sprint 1.2, P10; sprint 4.1, ADR 0016).
+const dataFolder = userDataFolder(process.env, app.isPackaged, app.getPath('appData'));
+if (dataFolder !== undefined) app.setPath('userData', dataFolder);
 
 // The end-to-end test runs the window hidden, so it never takes the screen or the keyboard from whoever runs it
 // (no Dock icon on macOS, so the app never becomes active). Playwright drives and screenshots it all the same.
-// Ignored when packaged.
-const hideWindow = process.env['CANOPY_HIDE_WINDOW'] === '1' && !app.isPackaged;
+// Honoured when packaged too, so a build can be checked the same way (sprint 4.1, ADR 0016).
+const hideWindow = process.env['CANOPY_HIDE_WINDOW'] === '1';
 if (hideWindow && process.platform === 'darwin') app.setActivationPolicy('accessory');
 
 // The end-to-end test widens the moment between a session's start and the window learning its id, so keys typed in
 // it are tested (T2-7). Ignored when packaged.
 const startDelayMs = app.isPackaged ? 0 : Number(process.env['CANOPY_START_DELAY_MS'] ?? 0) || 0;
+
+// Opened from the Finder or the Dock, Canopy reads the PATH the user's terminal has while Electron starts (sprint 4.1,
+// P7). Everything started later (sessions, shells, the editor) inherits it.
+const loginPath = needsLoginShellPath(process.env)
+  ? loginShellPath(process.env)
+  : Promise.resolve(undefined);
 
 let window: BrowserWindow | undefined;
 /** Canopy's settings (sprint 2.4, ADR 0015); loaded before the window opens. */
@@ -950,6 +958,8 @@ function registerIpc(): void {
 
 async function main(): Promise<void> {
   await app.whenReady();
+  const path = await loginPath;
+  if (path !== undefined) process.env['PATH'] = path;
   // No web permissions (camera, notifications from the page, …): the window only shows Canopy's own UI.
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => {
     callback(false);
