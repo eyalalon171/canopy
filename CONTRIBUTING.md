@@ -67,7 +67,8 @@ listed in its adapter (`src/main/agents/claude/args.ts`). Code that runs git is 
 against real git in temporary repos (`src/main/test-git.ts`), with your own git config kept out.
 
 `pnpm e1 …` runs the [status-detection harness](tools/e1-harness/README.md). It starts real Claude Code sessions on
-your account, so it isn't part of `pnpm check`; run it when you change how Canopy reads session state.
+your account, so it isn't part of `pnpm check`; run it when you change how Canopy reads session state, and after a
+Claude Code upgrade (`pnpm e1 run`, `merge` and `checks`: its README says how).
 
 ## Pull requests
 

@@ -7,6 +7,8 @@ before changing what Canopy does or how the project is run.
 
 **This repo is public.** Write every committed line — code, docs, sprint logs, commit messages — as something
 strangers will read. No personal data, no paths from the maintainer's machine, no names of private projects.
+**A fixture cut from a real run keeps only the fields the code reads** (maintainer, 2026-12-06, sprint 2.7 retro):
+hook payloads and status line JSON carry local folder and transcript paths.
 
 ## Repo map
 
@@ -132,7 +134,9 @@ strangers will read. No personal data, no paths from the maintainer's machine, n
   Both lights the maintainer found wrong in 1.2 (a background shell; Esc on a question) were cases E1 never tried; a
   one-prompt trial settled each in minutes. **The trial also runs the in-session commands that change a session** —
   `/resume`, `/clear`, `/compact` (maintainer, 2026-12-05, sprint 2.1 retro): E1 never tried them, and a light that
-  froze after `/resume` went unseen from 1.2 to 2.1.
+  froze after `/resume` went unseen from 1.2 to 2.1. **Once a sprint depends on what a trial measured, it adds a
+  check to `pnpm e1 checks`** in that same sprint (maintainer, 2026-12-06, sprint 2.7 retro), so the regression run
+  after an upgrade keeps up: 2.7 had to catch up on six sprints' trials, and found the status line had changed.
 - **The e2e fake `claude` replays sequences measured from the real one** (same retro), cited in its comments — never
   invented ones.
 - **A change to how keys reach a session gets a check with the real `claude`** (maintainer, 2026-12-06, sprint 2.4
