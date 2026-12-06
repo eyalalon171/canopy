@@ -201,7 +201,10 @@ file yet; each sprint edits only its own roadmap rows.
 - **Tests:** `pnpm ci:local` passes: 351 unit tests (25 new: 18 for main's reads against real git and a local bare
   remote, 7 for the lane layout) and 14 e2e tests (one new: history). CI on [PR #15](https://github.com/eyalalon171/canopy/pull/15) passed on
   macOS and Ubuntu ([run 47643130045](https://github.com/eyalalon171/canopy/actions/runs/47643130045)), started on
-  demand: marking the PR ready started no run.
+  demand: marking the PR ready started no run. Sprint 2.6 merged meanwhile; `main` was merged in (its colour
+  variables and row-like buttons applied to the graph's styles), and CI passed again on the merge
+  ([run 47644590203](https://github.com/eyalalon171/canopy/actions/runs/47644590203)). The graph was checked in the
+  built app under 2.6's look, as the Next hint asked.
 - **Manual verification:** confirmed by the maintainer: all four checks. Checked by Claude in the built app, window
   hidden: P8 (a switch and back keeps the scroll, the open commit and its diff; paging) and P9 (a detached HEAD, no
   commits, a folder gone while shown, a closed session after a restart).
