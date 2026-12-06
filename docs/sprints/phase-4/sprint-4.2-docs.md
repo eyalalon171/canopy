@@ -61,7 +61,7 @@ issues: []
   notifications. Each feature claim matches the built app and the roadmap's 🟢 rows. Deferred work goes under one
   short *Not yet* list that links to the roadmap. The opening line, the status note and the screenshots come before
   the details.
-- [ ] **P6** **Install and first session.** An *Install* section lists the requirements (macOS, Claude Code
+- [x] **P6** **Install and first session.** An *Install* section lists the requirements (macOS, Claude Code
   installed and logged in, git) and how to get Canopy. If 4.1 has merged, that means its release files by name and
   what an unsigned app needs on first open, checked against 4.1's build on this Mac. If not, a placeholder says
   builds are coming and points to building from source (CONTRIBUTING). A *First session* section takes the reader
@@ -85,7 +85,7 @@ issues: []
 ### Manual verification
 - [x] Claude reads the README and the guide against the built app in the hidden window (temporary app data, fake
   `claude`), switching to another session and back, and fixes every statement that doesn't match (P5, P7)
-- [ ] The maintainer reads the README as a stranger would and follows *First session* in the built app. If 4.1 has
+- [x] The maintainer reads the README as a stranger would and follows *First session* in the built app. If 4.1 has
   merged, they follow *Install* with its build too (P6)
 - [x] The maintainer approves the screenshots (P4)
 
@@ -181,6 +181,10 @@ Runs beside **4.1 build** in its own worktree (maintainer, 2026-12-06).
   option (`CANOPY_E2E_APP`) moved there too, and its keys per platform and its new test stay in the spec. The brief's
   decision 15 was already amended on `main`. `pnpm ci:local` passes: `pnpm check` with 389 tests, then `pnpm e2e` 15
   passed. `pnpm e2e:packaged` not run here: no `dist/` build in this worktree.
+- 2026-12-06 — `pnpm dist` built both `.dmg` files (`Canopy-0.1.0-arm64.dmg`, `-x64.dmg`), and `pnpm e2e:packaged`
+  against the arm64 app passed 15 of 15, so the shared launch helper drives a packaged build too. The maintainer
+  read *Your first session* and *Install*: fine. The README's header shows 4.1's icon (`build/icon.png`), at the
+  maintainer's yes.
 
 
 ## Close

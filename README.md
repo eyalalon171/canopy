@@ -1,3 +1,5 @@
+<img src="build/icon.png" alt="Canopy's icon: coloured session lights on a canopy's arc" width="112">
+
 # Canopy
 
 **One window for all your parallel Claude Code sessions.**
