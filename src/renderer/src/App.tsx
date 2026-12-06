@@ -10,7 +10,7 @@ import type {
   WorktreeOptions,
 } from '../../shared/api';
 import { setLook } from './appearance';
-import { Light, LIGHT_NAMES } from './Light';
+import { Light, LightLegend, lightTitle } from './Light';
 import {
   canOpenShell,
   canReopen,
@@ -43,6 +43,7 @@ import { NEW_CHANGES_VIEW, pushMark, pushTitle, type ChangesViewState } from './
 import { changeTints, isDirty, nameOf } from './files-view';
 import { EMPTY_FILES, FilesPane, type FilesState } from './FilesPane';
 import { NewSessionDialog } from './NewSessionDialog';
+import { repoTintStyle } from './repo-tint';
 import { SettingsView, type SettingsPage } from './SettingsView';
 import { ShellPane } from './ShellPane';
 import { UsageBar } from './UsageBar';
@@ -499,7 +500,7 @@ export function App() {
         <button
           type="button"
           className="session-select"
-          title={`${sessionLabel(entry)} · ${LIGHT_NAMES[light]}`}
+          title={`${sessionLabel(entry)} · ${lightTitle(light)}`}
           onClick={() => {
             setSettingsOpen(false);
             dispatch({ type: 'select', key: entry.key });
@@ -559,8 +560,11 @@ export function App() {
     <div className="app">
       <aside className="sidebar">
         <div className="sidebar-list">
-          <h1>Canopy</h1>
-          <button type="button" onClick={() => void addRepo()}>
+          <div className="sidebar-title">
+            <h1>Canopy</h1>
+            <LightLegend />
+          </div>
+          <button type="button" className="primary" onClick={() => void addRepo()}>
             Add repository…
           </button>
           {message !== undefined && <p className="message">{message}</p>}
@@ -577,7 +581,7 @@ export function App() {
                     : ` ${String(goneOnes.length)} can’t be reopened: their folders are gone.`)}
               </p>
               {reopenable.length > 0 && (
-                <button type="button" onClick={reopenAll}>
+                <button type="button" className="primary" onClick={reopenAll}>
                   Reopen all
                 </button>
               )}
@@ -596,7 +600,12 @@ export function App() {
               const ownRow = rows.length > 0 && own.length > 0;
               const ownLabel = folderLabel(repo, model.sessions);
               return (
-                <li key={repo.path} className="repo" data-repo={repo.path}>
+                <li
+                  key={repo.path}
+                  className="repo"
+                  data-repo={repo.path}
+                  style={repoTintStyle(repo.path)}
+                >
                   <div
                     className="repo-row"
                     title={repo.missing === true ? `${repo.path} — folder not found` : repo.path}
@@ -627,13 +636,15 @@ export function App() {
                     <button
                       type="button"
                       className="new-session"
+                      // A + as on worktree rows, so a long repo name keeps its room (sprint 2.6, P6).
+                      aria-label={`New session in ${repo.name}`}
                       title={
                         repo.missing === true ? 'The folder is gone' : `New session in ${repo.name}`
                       }
                       disabled={repo.missing === true}
                       onClick={() => void newSession(repo)}
                     >
-                      New session
+                      +
                     </button>
                   </div>
                   {!repo.collapsed && !ownRow && (
@@ -966,6 +977,7 @@ export function App() {
               {canReopen(selected) && (
                 <button
                   type="button"
+                  className="primary"
                   onClick={() => {
                     reopen(selected);
                   }}

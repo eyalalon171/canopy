@@ -2,12 +2,191 @@
   color-scheme: dark;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-size: 13px;
-  color: #ccc;
-  background: #1e1e1e;
+  color: var(--text);
+  background: var(--bg);
+
+  /*
+   * Every colour the window's own styles use (sprint 2.6, P2): rules below name these, never a colour, and
+   * styles.test.ts checks it. xterm's and Monaco's themes are set in code, not here.
+   */
+  /* Surfaces */
+  --bg: #1e1e1e;
+  --bg-panel: #252526;
+  --bg-nav: #212121;
+  --bg-hover: #2a2d2e;
+  --bg-selected: #37373d;
+  --bg-selected-session: #3d3f47;
+  --bg-input: #3c3c3c;
+  --bg-popover: #2d2d30;
+  --backdrop: rgb(0 0 0 / 40%);
+  --shadow: rgb(0 0 0 / 50%);
+
+  /* Buttons (sprint 2.6, P3: the *Soft* look; the main action of a place in VS Code's button blue) */
+  --button: #37373d;
+  --button-hover: #45454c;
+  --button-active: #2f2f34;
+  --button-text: #ddd;
+  --button-primary: #0e639c;
+  --button-primary-hover: #1177bb;
+  --row-hover: rgb(255 255 255 / 4%);
+
+  /* Lines */
+  --line: #333;
+  --line-strong: #3c3c3c;
+  --line-dialog: #454545;
+  --line-input: #555;
+
+  /* Text */
+  --text-strong: #fff;
+  --text-heading: #eee;
+  --text-bright: #ddd;
+  --text: #ccc;
+  --text-soft: #aaa;
+  --text-dim: #999;
+  --text-muted: #888;
+  --text-faint: #777;
+  --text-ignored: #6b6b6b;
+  --text-disabled: #555;
+
+  /* Accent and messages */
+  --accent: #3794ff;
+  --info: #9cdcfe;
+  --warning: #cca700;
+  --error: #f48771;
+
+  /* Lights (sprint 1.2: colour and shape both carry the state) */
+  --light-starting: #888;
+  --light-working: #3794ff;
+  --light-needs-you: #f14c4c;
+  --light-needs-you-halo: rgb(241 76 76 / 35%);
+  --light-finished: #89d185;
+  --light-idle: #888;
+  --light-exited: #555;
+  --light-closed: #666;
+  --light-closed-dot: #888;
+
+  /* Git status letters and names, as VS Code colours them */
+  --git-modified: #e2c08d;
+  --git-untracked: #73c991;
+  --git-deleted: #c74e39;
+  --git-conflict: #e4676b;
+
+  /* Usage bars and the file banner */
+  --usage: #4e86c4;
+  --usage-high: #d7ba4a;
+  --usage-critical: #d9665f;
+  --banner-bg: #4b3d13;
+  --banner-text: #e8d7a4;
 }
 
 * {
   box-sizing: border-box;
+}
+
+/*
+ * Buttons (sprint 2.6, P3): one soft look, filled and rounded with no border. `primary` marks a place's main action.
+ * Text-like buttons (rows, tabs, arrows, the ×) keep their own look and take only the focus ring. `:where` keeps
+ * these rules weaker than any class, so a button's own rules win.
+ */
+:where(
+  button:not(
+    .session-select,
+    .disclosure,
+    .tab,
+    .tab-close,
+    .tab-new,
+    .change-row,
+    .graph-row,
+    .section-header,
+    .settings-nav-item,
+    .settings-close
+  )
+) {
+  padding: 3px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--button);
+  color: var(--button-text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+
+:where(
+    button:not(
+      .session-select,
+      .disclosure,
+      .tab,
+      .tab-close,
+      .tab-new,
+      .change-row,
+      .graph-row,
+      .section-header,
+      .settings-nav-item,
+      .settings-close
+    )
+  ):hover:not(:disabled) {
+  background: var(--button-hover);
+}
+
+:where(
+    button:not(
+      .session-select,
+      .disclosure,
+      .tab,
+      .tab-close,
+      .tab-new,
+      .change-row,
+      .graph-row,
+      .section-header,
+      .settings-nav-item,
+      .settings-close
+    )
+  ):active:not(:disabled) {
+  background: var(--button-active);
+}
+
+:where(button.primary) {
+  background: var(--button-primary);
+  color: var(--text-strong);
+}
+
+:where(button.primary):hover:not(:disabled) {
+  background: var(--button-primary-hover);
+}
+
+:where(button.primary):active:not(:disabled) {
+  background: var(--button-primary);
+}
+
+:where(button):disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+:where(button):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Full-width rows draw the ring inside, where their list's edge can't clip it. */
+:where(
+  .session-select,
+  .change-row,
+  .graph-row,
+  .section-header,
+  .settings-nav-item
+):focus-visible {
+  outline-offset: -2px;
+}
+
+/* The small buttons on sidebar rows. */
+.repo-remove,
+.new-session,
+.session-action,
+.worktree-row button {
+  padding: 1px 7px;
 }
 
 html,
@@ -30,8 +209,8 @@ body,
   flex: none;
   display: flex;
   flex-direction: column;
-  background: #252526;
-  border-right: 1px solid #333;
+  background: var(--bg-panel);
+  border-right: 1px solid var(--line);
 }
 
 /* The repos and sessions scroll; the plan line stays at the bottom (sprint 2.1, P11). */
@@ -48,14 +227,75 @@ body,
   flex-direction: column;
   gap: 8px;
   padding: 10px 12px;
-  border-top: 1px solid #333;
+  border-top: 1px solid var(--line);
   font-size: 11px;
-  color: #aaa;
+  color: var(--text-soft);
+}
+
+/* The title, with the ? that opens the lights' legend at its end (sprint 2.6, P5). */
+.sidebar-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 12px;
 }
 
 .sidebar h1 {
   font-size: 14px;
-  margin: 0 0 12px;
+  margin: 0;
+}
+
+.legend-button {
+  anchor-name: --light-legend;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 11px;
+  line-height: 1;
+}
+
+/* A native popover, in the top layer: placed under the ?, it spills over the session pane rather than being cut. */
+.light-legend {
+  position-anchor: --light-legend;
+  top: calc(anchor(bottom) + 6px);
+  left: anchor(left);
+  right: auto;
+  bottom: auto;
+  width: 300px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line-dialog);
+  border-radius: 8px;
+  background: var(--bg-popover);
+  color: var(--text);
+  box-shadow: 0 8px 24px var(--shadow);
+  font-size: 12px;
+}
+
+.light-legend ul {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.light-legend li {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+
+.light-legend .light {
+  position: relative;
+  top: 1px;
+}
+
+.light-legend b {
+  color: var(--text-bright);
+  font-weight: 600;
 }
 
 .repos,
@@ -69,8 +309,13 @@ body,
   margin-top: 12px;
 }
 
+/* Each repo on a faint tint of its own, with a stripe of it; repo-tint.ts sets both from its path (sprint 2.6, P4). */
 .repo {
-  margin-bottom: 10px;
+  margin-bottom: 8px;
+  padding: 4px 6px 6px;
+  border-left: 2px solid var(--repo-stripe, transparent);
+  border-radius: 0 8px 8px 0;
+  background: var(--repo-tint, transparent);
 }
 
 .repo-row,
@@ -98,7 +343,7 @@ body,
 }
 
 .repo-name.missing {
-  color: #888;
+  color: var(--text-muted);
   font-style: italic;
 }
 
@@ -116,8 +361,13 @@ body,
   border-radius: 4px;
 }
 
+.session:hover:not(.selected) {
+  background: var(--row-hover);
+}
+
 .session.selected {
-  background: #37373d;
+  background: var(--bg-selected-session);
+  box-shadow: inset 2px 0 var(--accent);
 }
 
 .session-select {
@@ -176,16 +426,16 @@ body,
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #ccc;
+  color: var(--text);
 }
 
 .worktree-name::before {
   content: '⑂ ';
-  color: #888;
+  color: var(--text-muted);
 }
 
 .worktree-name.missing {
-  color: #888;
+  color: var(--text-muted);
   font-style: italic;
 }
 
@@ -204,13 +454,13 @@ body,
   padding: 0;
   border: none;
   background: none;
-  color: #888;
+  color: var(--text-muted);
   font-size: 10px;
   cursor: pointer;
 }
 
 .disclosure:hover {
-  color: #ddd;
+  color: var(--text-bright);
 }
 
 .repo-row .disclosure {
@@ -218,7 +468,7 @@ body,
 }
 
 .worktree.found .worktree-name {
-  color: #777;
+  color: var(--text-faint);
   font-style: italic;
 }
 
@@ -254,39 +504,39 @@ body,
 }
 
 .light-starting {
-  border: 2px dotted #888;
+  border: 2px dotted var(--light-starting);
 }
 
 .light-working {
-  background: #3794ff;
+  background: var(--light-working);
   animation: pulse 1.2s ease-in-out infinite;
 }
 
 .light-background {
-  border: 2px solid #3794ff;
+  border: 2px solid var(--light-working);
   animation: pulse 1.2s ease-in-out infinite;
 }
 
 .light-needs_you {
-  background: #f14c4c;
-  box-shadow: 0 0 0 3px rgb(241 76 76 / 35%);
+  background: var(--light-needs-you);
+  box-shadow: 0 0 0 3px var(--light-needs-you-halo);
 }
 
 .light-finished {
-  background: #89d185;
+  background: var(--light-finished);
 }
 
 .light-idle {
-  border: 2px solid #888;
+  border: 2px solid var(--light-idle);
 }
 
 .light-exited {
-  border: 2px dashed #555;
+  border: 2px dashed var(--light-exited);
 }
 
 .light-closed {
-  border: 2px solid #666;
-  background: radial-gradient(circle, #888 0 1.5px, transparent 2px);
+  border: 2px solid var(--light-closed);
+  background: radial-gradient(circle, var(--light-closed-dot) 0 1.5px, transparent 2px);
 }
 
 @keyframes pulse {
@@ -298,7 +548,7 @@ body,
 @media (prefers-reduced-motion: reduce) {
   .light-working {
     animation: none;
-    box-shadow: inset 0 0 0 2px #1e1e1e;
+    box-shadow: inset 0 0 0 2px var(--bg);
   }
 
   .light-background {
@@ -307,7 +557,7 @@ body,
 }
 
 .message {
-  color: #f48771;
+  color: var(--error);
 }
 
 .pane {
@@ -321,7 +571,7 @@ body,
 
 .pane-header {
   padding: 4px 12px;
-  background: #252526;
+  background: var(--bg-panel);
   display: flex;
   gap: 12px;
   align-items: center;
@@ -329,7 +579,7 @@ body,
 }
 
 .pane-label {
-  color: #888;
+  color: var(--text-muted);
 }
 
 .pane-header .spacer {
@@ -345,8 +595,8 @@ body,
 .tabs {
   display: flex;
   align-items: stretch;
-  background: #252526;
-  border-bottom: 1px solid #333;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--line);
   overflow-x: auto;
   flex: none;
 }
@@ -359,16 +609,16 @@ body,
   border: none;
   border-radius: 0;
   background: transparent;
-  color: #999;
+  color: var(--text-dim);
   font: inherit;
   white-space: nowrap;
   cursor: pointer;
 }
 
 .tab[aria-selected='true'] {
-  color: #fff;
-  background: #1e1e1e;
-  box-shadow: inset 0 2px #3794ff;
+  color: var(--text-strong);
+  background: var(--bg);
+  box-shadow: inset 0 2px var(--accent);
 }
 
 .tab-shell {
@@ -381,14 +631,14 @@ body,
 }
 
 .tab-shell.open {
-  background: #1e1e1e;
+  background: var(--bg);
 }
 
 .tab-close,
 .tab-new {
   border: none;
   background: transparent;
-  color: #888;
+  color: var(--text-muted);
   font: inherit;
   cursor: pointer;
 }
@@ -405,7 +655,7 @@ body,
 
 .tab-close:hover,
 .tab-new:hover:not(:disabled) {
-  color: #fff;
+  color: var(--text-strong);
 }
 
 .tab-new {
@@ -414,17 +664,17 @@ body,
 
 .tab-new:disabled,
 .tab-close:disabled {
-  color: #555;
+  color: var(--text-disabled);
   cursor: default;
 }
 
 .note {
-  color: #cca700;
+  color: var(--warning);
   font-size: 12px;
 }
 
 .exited {
-  color: #f48771;
+  color: var(--error);
   display: flex;
   gap: 8px;
   align-items: center;
@@ -442,7 +692,7 @@ body,
   position: absolute;
   inset: 0;
   padding: 4px 0 0 8px;
-  background: #1e1e1e;
+  background: var(--bg);
   /* Until it refits, xterm's fixed-size screen can stick out of a pane that just shrank. */
   overflow: hidden;
 }
@@ -453,7 +703,7 @@ body,
 
 /* A closed session's pane (sprint 1.5): no terminal until it's reopened. */
 .closed-status {
-  color: #888;
+  color: var(--text-muted);
 }
 
 .closed-note {
@@ -464,7 +714,7 @@ body,
   align-items: center;
   justify-content: center;
   gap: 8px;
-  color: #888;
+  color: var(--text-muted);
 }
 
 .closed-note p {
@@ -474,25 +724,25 @@ body,
 /* xterm.css paints its viewport black; match the theme so no strip shows around the text. */
 .session-terminal .xterm-viewport,
 .session-terminal .xterm-scrollable-element {
-  background-color: #1e1e1e !important;
+  background-color: var(--bg) !important;
 }
 
 .empty {
   margin: auto;
-  color: #888;
+  color: var(--text-muted);
 }
 
 .notice {
-  color: #9cdcfe;
+  color: var(--info);
 }
 
 /* Sessions left open by the last quit or crash (sprint 1.5, P3). */
 .reopen-bar {
   margin: 8px 0;
   padding: 8px;
-  border: 1px solid #3c3c3c;
+  border: 1px solid var(--line-strong);
   border-radius: 4px;
-  background: #252526;
+  background: var(--bg-panel);
 }
 
 .reopen-bar p {
@@ -512,7 +762,7 @@ body,
 
 .session-detail {
   font-size: 11px;
-  color: #888;
+  color: var(--text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -528,7 +778,7 @@ body,
   display: flex;
   align-items: center;
   gap: 4px;
-  color: #888;
+  color: var(--text-muted);
   white-space: nowrap;
 }
 
@@ -566,7 +816,7 @@ body,
   flex: none;
   height: 4px;
   border-radius: 2px;
-  background: #3c3c3c;
+  background: var(--bg-input);
   overflow: hidden;
 }
 
@@ -579,33 +829,33 @@ body,
   display: block;
   height: 100%;
   border-radius: 2px;
-  background: #4e86c4;
+  background: var(--usage);
 }
 
 .usage-bar[data-level='high'] .usage-fill {
-  background: #d7ba4a;
+  background: var(--usage-high);
 }
 
 .usage-bar[data-level='critical'] .usage-fill {
-  background: #d9665f;
+  background: var(--usage-critical);
 }
 
 .pane-where {
-  color: #9cdcfe;
+  color: var(--info);
 }
 
 /* The New session dialog (P1–P3). */
 .new-session-dialog {
   width: 440px;
   padding: 16px 20px;
-  color: #ccc;
-  background: #252526;
-  border: 1px solid #454545;
+  color: var(--text);
+  background: var(--bg-panel);
+  border: 1px solid var(--line-dialog);
   border-radius: 6px;
 }
 
 .new-session-dialog::backdrop {
-  background: rgb(0 0 0 / 40%);
+  background: var(--backdrop);
 }
 
 .new-session-dialog h2 {
@@ -651,12 +901,12 @@ body,
 
 .new-session-dialog .hint {
   font-size: 12px;
-  color: #888;
+  color: var(--text-muted);
   margin: 4px 0 0;
 }
 
 .new-session-dialog .problem {
-  color: #f48771;
+  color: var(--error);
 }
 
 .new-session-dialog .buttons {
@@ -670,8 +920,8 @@ body,
 .tab-count {
   padding: 0 6px;
   border-radius: 8px;
-  background: #3c3c3c;
-  color: #ccc;
+  background: var(--bg-input);
+  color: var(--text);
   font-size: 11px;
 }
 
@@ -686,8 +936,8 @@ body,
   flex: none;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid #333;
-  background: #252526;
+  border-right: 1px solid var(--line);
+  background: var(--bg-panel);
 }
 
 .changes-toolbar {
@@ -695,7 +945,7 @@ body,
   align-items: center;
   gap: 8px;
   padding: 6px 10px;
-  border-bottom: 1px solid #333;
+  border-bottom: 1px solid var(--line);
   font-size: 12px;
 }
 
@@ -721,13 +971,13 @@ body,
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
-  color: #999;
+  color: var(--text-dim);
 }
 
 .change-count {
   margin-left: 4px;
   font-weight: normal;
-  color: #777;
+  color: var(--text-faint);
 }
 
 .changes-list ul {
@@ -744,19 +994,19 @@ body,
   padding: 2px 10px 2px 18px;
   border: none;
   background: transparent;
-  color: #ccc;
+  color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 
 .change-row:hover {
-  background: #2a2d2e;
+  background: var(--bg-hover);
 }
 
 .change-row[aria-current='true'] {
-  background: #37373d;
-  color: #fff;
+  background: var(--bg-selected);
+  color: var(--text-strong);
 }
 
 .change-name {
@@ -769,7 +1019,7 @@ body,
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #888;
+  color: var(--text-muted);
   font-size: 12px;
 }
 
@@ -779,31 +1029,31 @@ body,
   flex: none;
   font-size: 12px;
   font-weight: 600;
-  color: #e2c08d;
+  color: var(--git-modified);
 }
 
 .change-letter[data-letter='A'],
 .change-letter[data-letter='U'] {
-  color: #73c991;
+  color: var(--git-untracked);
 }
 
 .change-letter[data-letter='D'] {
-  color: #c74e39;
+  color: var(--git-deleted);
 }
 
 .change-letter[data-letter='!'] {
-  color: #e4676b;
+  color: var(--git-conflict);
 }
 
 .changes-more {
   margin: 8px 10px;
-  color: #888;
+  color: var(--text-muted);
   font-size: 12px;
 }
 
 .changes-message {
   margin: 16px;
-  color: #888;
+  color: var(--text-muted);
 }
 
 .changes-diff {
@@ -818,18 +1068,18 @@ body,
   align-items: baseline;
   gap: 10px;
   padding: 6px 12px;
-  border-bottom: 1px solid #333;
+  border-bottom: 1px solid var(--line);
   font-size: 12px;
   white-space: nowrap;
   overflow: hidden;
 }
 
 .diff-path {
-  color: #ccc;
+  color: var(--text);
 }
 
 .diff-sides {
-  color: #888;
+  color: var(--text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -847,7 +1097,7 @@ body,
 
 /* Git history in *Changes* (sprint 2.5): the push mark, the branch line, foldable sections and the *Graph*. */
 .tab-push {
-  color: #8fb8e0;
+  color: var(--info);
   font-size: 11px;
 }
 
@@ -861,28 +1111,28 @@ body,
   align-items: baseline;
   gap: 2px 8px;
   padding: 6px 10px;
-  border-bottom: 1px solid #333;
+  border-bottom: 1px solid var(--line);
   font-size: 12px;
-  color: #999;
+  color: var(--text-dim);
 }
 
 .branch-name {
-  color: #ddd;
+  color: var(--text-bright);
   font-weight: 600;
 }
 
 .branch-state[data-state='ahead'] {
-  color: #8fb8e0;
+  color: var(--info);
 }
 
 .branch-state[data-state='unpublished'],
 .branch-state[data-state='gone'] {
-  color: #e2c08d;
+  color: var(--warning);
 }
 
 .branch-fetched {
   margin-left: auto;
-  color: #777;
+  color: var(--text-faint);
 }
 
 .changes-section {
@@ -914,9 +1164,9 @@ body,
   width: 100%;
   padding: 4px 8px;
   border: none;
-  border-top: 1px solid #333;
+  border-top: 1px solid var(--line);
   background: transparent;
-  color: #bbb;
+  color: var(--text-soft);
   font: inherit;
   font-size: 11px;
   font-weight: 600;
@@ -927,7 +1177,7 @@ body,
 
 .section-arrow {
   width: 10px;
-  color: #888;
+  color: var(--text-muted);
 }
 
 .graph-list {
@@ -946,7 +1196,7 @@ body,
   padding: 0 10px 0 0;
   border: none;
   background: transparent;
-  color: #ccc;
+  color: var(--text);
   font: inherit;
   font-size: 13px;
   text-align: left;
@@ -955,11 +1205,11 @@ body,
 }
 
 button.graph-row:hover {
-  background: #2a2d2e;
+  background: var(--bg-hover);
 }
 
 .graph-row[aria-expanded='true'] {
-  background: #2d2d30;
+  background: var(--bg-popover);
 }
 
 .graph-lanes {
@@ -974,7 +1224,7 @@ button.graph-row:hover {
 }
 
 .graph-marker .graph-subject {
-  color: #999;
+  color: var(--text-dim);
   font-style: italic;
   cursor: default;
 }
@@ -986,7 +1236,7 @@ button.graph-row:hover {
   border-radius: 8px;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: #1e1e1e;
+  color: var(--bg);
   font-size: 11px;
   line-height: 16px;
 }
@@ -994,7 +1244,7 @@ button.graph-row:hover {
 .graph-author,
 .graph-date {
   flex: none;
-  color: #888;
+  color: var(--text-muted);
   font-size: 12px;
 }
 
@@ -1021,7 +1271,7 @@ button.graph-row:hover {
   align-items: center;
   gap: 6px;
   height: 22px;
-  color: #888;
+  color: var(--text-muted);
   font-size: 12px;
 }
 
@@ -1046,27 +1296,27 @@ button.graph-row:hover {
   padding-right: 10px;
   white-space: nowrap;
   cursor: pointer;
-  color: #ccc;
+  color: var(--text);
 }
 
 .tree-row:hover {
-  background: #2a2d2e;
+  background: var(--bg-hover);
 }
 
 .tree-row[aria-selected='true'] {
-  background: #37373d;
-  color: #fff;
+  background: var(--bg-selected);
+  color: var(--text-strong);
 }
 
 .tree-row:focus-visible {
-  outline: 1px solid #3794ff;
+  outline: 1px solid var(--accent);
   outline-offset: -1px;
 }
 
 .tree-chevron {
   width: 10px;
   flex: none;
-  color: #888;
+  color: var(--text-muted);
   font-size: 10px;
 }
 
@@ -1077,7 +1327,7 @@ button.graph-row:hover {
 
 /* Ignored by git: dimmed, as VS Code shows it. */
 .tree-row[data-ignored='true'] .tree-name {
-  color: #6b6b6b;
+  color: var(--text-ignored);
 }
 
 /* Changed, with the *Changes* letter colours (sprint 2.2). */
@@ -1086,46 +1336,46 @@ button.graph-row:hover {
 .tree-row[data-tint='C'] .tree-name,
 .tree-row[data-tint='T'] .tree-name,
 .tree-row[data-tint='folder'] .tree-name {
-  color: #e2c08d;
+  color: var(--git-modified);
 }
 
 .tree-row[data-tint='A'] .tree-name,
 .tree-row[data-tint='U'] .tree-name {
-  color: #73c991;
+  color: var(--git-untracked);
 }
 
 .tree-row[data-tint='D'] .tree-name {
-  color: #c74e39;
+  color: var(--git-deleted);
 }
 
 .tree-row[data-tint='!'] .tree-name {
-  color: #e4676b;
+  color: var(--git-conflict);
 }
 
 .tree-link {
-  color: #888;
+  color: var(--text-muted);
   font-size: 11px;
 }
 
 .tree-note {
   padding-top: 2px;
   padding-bottom: 2px;
-  color: #777;
+  color: var(--text-faint);
   font-size: 12px;
 }
 
 .tree-input input {
   width: 100%;
   font: inherit;
-  color: #ccc;
-  background: #3c3c3c;
-  border: 1px solid #3794ff;
+  color: var(--text);
+  background: var(--bg-input);
+  border: 1px solid var(--accent);
   padding: 1px 4px;
 }
 
 .files-problem {
   margin: 6px 10px 0;
-  color: #f48771;
+  color: var(--error);
   font-size: 12px;
 }
 
@@ -1136,7 +1386,7 @@ button.graph-row:hover {
   height: 7px;
   margin-left: 4px;
   border-radius: 50%;
-  background: #ccc;
+  background: var(--text);
   flex: none;
 }
 
@@ -1145,10 +1395,10 @@ button.graph-row:hover {
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
-  background: #4b3d13;
-  color: #e8d7a4;
+  background: var(--banner-bg);
+  color: var(--banner-text);
   font-size: 12px;
-  border-bottom: 1px solid #333;
+  border-bottom: 1px solid var(--line);
 }
 
 .code-view {
@@ -1163,19 +1413,12 @@ button.graph-row:hover {
   display: flex;
   align-items: center;
   gap: 6px;
-  background: none;
-  border: 1px solid #3c3c3c;
-  color: #ccc;
-  border-radius: 4px;
-  padding: 4px 8px;
-  cursor: pointer;
+  padding: 4px 10px;
   flex: none;
 }
 
-.settings-button.on,
-.settings-button:hover {
-  background: #37373d;
-  border-color: #555;
+.settings-button.on {
+  background: var(--button-hover);
 }
 
 .settings-overlay {
@@ -1183,23 +1426,23 @@ button.graph-row:hover {
   inset: 0;
   z-index: 5;
   display: flex;
-  background: #1e1e1e;
+  background: var(--bg);
   outline: none;
 }
 
 .settings-nav {
   width: 170px;
   flex: none;
-  border-right: 1px solid #333;
+  border-right: 1px solid var(--line);
   padding: 10px 0;
-  background: #212121;
+  background: var(--bg-nav);
   overflow-y: auto;
 }
 
 .settings-nav h3 {
   font-size: 11px;
   text-transform: uppercase;
-  color: #888;
+  color: var(--text-muted);
   margin: 14px 14px 4px;
   letter-spacing: 0.04em;
   font-weight: 600;
@@ -1212,7 +1455,7 @@ button.graph-row:hover {
   padding: 5px 14px;
   background: none;
   border: none;
-  color: #ccc;
+  color: var(--text);
   font: inherit;
   cursor: pointer;
   overflow: hidden;
@@ -1221,12 +1464,12 @@ button.graph-row:hover {
 }
 
 .settings-nav-item:hover {
-  background: #2a2d2e;
+  background: var(--bg-hover);
 }
 
 .settings-nav-item.on {
-  background: #37373d;
-  color: #fff;
+  background: var(--bg-selected);
+  color: var(--text-strong);
 }
 
 .settings-body {
@@ -1240,12 +1483,12 @@ button.graph-row:hover {
 .settings-body h2 {
   margin: 0 0 4px;
   font-size: 16px;
-  color: #eee;
+  color: var(--text-heading);
   font-weight: 600;
 }
 
 .settings-sub {
-  color: #888;
+  color: var(--text-muted);
   margin: 0 0 14px;
   max-width: 640px;
   overflow-wrap: anywhere;
@@ -1254,9 +1497,9 @@ button.graph-row:hover {
 .settings-body h4 {
   margin: 20px 0 8px;
   max-width: 640px;
-  color: #ddd;
+  color: var(--text-bright);
   font-size: 13px;
-  border-bottom: 1px solid #333;
+  border-bottom: 1px solid var(--line);
   padding-bottom: 4px;
 }
 
@@ -1266,13 +1509,13 @@ button.graph-row:hover {
   right: 16px;
   background: none;
   border: none;
-  color: #aaa;
+  color: var(--text-soft);
   font-size: 20px;
   cursor: pointer;
 }
 
 .settings-close:hover {
-  color: #fff;
+  color: var(--text-strong);
 }
 
 .settings-field {
@@ -1285,9 +1528,9 @@ button.graph-row:hover {
 
 .settings-field input:not([type='radio']),
 .settings-field select {
-  background: #3c3c3c;
-  color: #ddd;
-  border: 1px solid #555;
+  background: var(--bg-input);
+  color: var(--text-bright);
+  border: 1px solid var(--line-input);
   border-radius: 3px;
   padding: 4px 6px;
   font: inherit;
@@ -1303,7 +1546,7 @@ button.graph-row:hover {
 }
 
 .settings-field input.bad {
-  border-color: #f48771;
+  border-color: var(--error);
 }
 
 .settings-help,
@@ -1313,11 +1556,11 @@ button.graph-row:hover {
 }
 
 .settings-help {
-  color: #888;
+  color: var(--text-muted);
 }
 
 .settings-error {
-  color: #f48771;
+  color: var(--error);
 }
 
 .settings-radios {
@@ -1333,7 +1576,7 @@ button.graph-row:hover {
 }
 
 .settings-note {
-  color: #777;
+  color: var(--text-faint);
 }
 
 .settings-worktrees {

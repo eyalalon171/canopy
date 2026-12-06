@@ -1,7 +1,8 @@
 /**
  * A session's light. Each state has its own colour *and* shape, so it reads without colour too: a pulsing dot for
  * working, a pulsing ring for background work, a dot with a halo for needs you, a solid dot for finished, a ring for
- * idle, a dashed ring for exited, a ring around a dot for closed (from an earlier run, sprint 1.5).
+ * idle, a dashed ring for exited, a ring around a dot for closed (from an earlier run, sprint 1.5). Each tooltip says
+ * what its light means, and the legend lists them all (sprint 2.6, P5).
  */
 import type { Light as LightState } from './model';
 
@@ -16,15 +17,82 @@ export const LIGHT_NAMES: Readonly<Record<LightState, string>> = {
   closed: 'Closed',
 };
 
+/** What each light means, for its tooltip and the legend (sprint 2.6, P5, T2-5). */
+export const LIGHT_MEANINGS: Readonly<Record<LightState, string>> = {
+  starting: 'Claude is starting up.',
+  working: 'Claude is working on your prompt.',
+  background: 'The turn ended, but something Claude started is still running.',
+  needs_you: 'Waiting for your answer: a permission or a question.',
+  finished: "The turn ended and you haven't looked at it yet.",
+  idle: "You've seen the last turn, or nothing has started.",
+  exited: 'Claude has exited.',
+  closed: 'From an earlier run. Reopen it to go on.',
+};
+
+/** A light's name and meaning, as its tooltip says them: "Finished: the turn ended and …". */
+export function lightTitle(light: LightState): string {
+  const meaning = LIGHT_MEANINGS[light];
+  return `${LIGHT_NAMES[light]}: ${meaning.charAt(0).toLowerCase()}${meaning.slice(1)}`;
+}
+
+/** The order the legend lists them in: from starting to the end of a session. */
+const LEGEND_ORDER: readonly LightState[] = [
+  'starting',
+  'working',
+  'background',
+  'needs_you',
+  'finished',
+  'idle',
+  'exited',
+  'closed',
+];
+
 export function Light({ light }: { readonly light: LightState }) {
-  const name = LIGHT_NAMES[light];
   return (
     <span
       className={`light light-${light}`}
       role="img"
-      aria-label={name}
-      title={name}
+      aria-label={LIGHT_NAMES[light]}
+      title={lightTitle(light)}
       data-light={light}
     />
+  );
+}
+
+/**
+ * The ? beside the sidebar's title and the legend it opens (sprint 2.6, P5): all eight lights with their meanings. A
+ * native popover, so Esc and a click elsewhere close it, and it sits above the sidebar's scrolling list.
+ */
+export function LightLegend() {
+  return (
+    <>
+      <button
+        type="button"
+        className="legend-button"
+        popoverTarget="light-legend"
+        aria-label="What the lights mean"
+        title="What the lights mean"
+      >
+        ?
+      </button>
+      <div
+        id="light-legend"
+        className="light-legend"
+        popover="auto"
+        role="region"
+        aria-label="What the lights mean"
+      >
+        <ul>
+          {LEGEND_ORDER.map((light) => (
+            <li key={light}>
+              <Light light={light} />
+              <span>
+                <b>{LIGHT_NAMES[light]}</b> — {LIGHT_MEANINGS[light]}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </>
   );
 }
