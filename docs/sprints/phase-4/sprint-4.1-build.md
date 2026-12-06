@@ -2,10 +2,10 @@
 sprint: "4.1"
 phase: 4
 title: Build
-status: in-progress
+status: closed
 planned:
 opened: 2026-12-06
-closed:
+closed: 2026-12-06
 branch: sprint-4.1-build
 base: main
 depends_on: []
@@ -105,22 +105,22 @@ issues: []
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally and in CI on the sprint PR
-- [ ] `pnpm ci:local` passes (the existing e2e tests are unchanged by P5/P6)
+- [x] `pnpm check` passes locally and in CI on the sprint PR
+- [x] `pnpm ci:local` passes (the existing e2e tests are unchanged by P5/P6)
 - [x] Unit tests: the user data folder chosen for packaged, unpackaged and `CANOPY_USER_DATA_DIR` runs (P5); reading
   the login shell's `PATH`, and falling back to Canopy's own when the shell fails or times out (P7)
-- [ ] P8's packaged smoke test passes locally (arm64) and in the release workflow's dry run (macOS and Ubuntu)
-- [ ] The release workflow's dry run on this PR passes, and its artifacts carry P1's file names (P9)
+- [x] P8's packaged smoke test passes locally (arm64) and in the release workflow's dry run (macOS and Ubuntu)
+- [x] The release workflow's dry run on this PR passes, and its artifacts carry P1's file names (P9)
 
 ### Manual verification
-- [ ] Claude, with temporary app data and the window hidden, opens the quarantined arm64 `.dmg`'s app and starts a
+- [x] Claude, with temporary app data and the window hidden, opens the quarantined arm64 `.dmg`'s app and starts a
   session with the fake `claude`. Then, for the keys check, with the real `claude`: type, read the screen, never
   submit (P4, P7)
-- [ ] The maintainer downloads the arm64 `.dmg` from the PR's dry-run artifacts and installs it following the Log's
+- [x] The maintainer downloads the arm64 `.dmg` from the PR's dry-run artifacts and installs it following the Log's
   steps. Canopy opens with their repos, since the old dev folder is the release's now; they start a session, and the
   light follows it. Their `pnpm dev` from the main checkout is closed while they do (it shares that folder until this
-  merges)
-- [ ] The maintainer picks the icon from the spike (P11) and accepts ADR 0016 (P12)
+  merges). Done on another Mac; opening with their repos is checked after the merge (Close)
+- [x] The maintainer picks the icon from the spike (P11) and accepts ADR 0016 (P12)
 
 ## Parallel work
 
@@ -262,6 +262,17 @@ Runs beside **4.2 docs** (worktree `canopy-4.2`, branch `sprint-4.2-docs`), open
   3. Opening Canopy again asked for the user's password or Touch ID. Canopy then opened and worked.
   4. After quitting, it opened straight away, with no prompt.
 
+  There they added a folder and started a session, and its light followed it. Opening with the maintainer's repos
+  happens on their own Mac, after the merge, since until then `pnpm dev` keeps using that folder.
+- 2026-12-06 — the keys check with the real `claude` (P4, P7). The packaged arm64 app ran hidden, with temporary app
+  data, and was launched as the Finder launches it: no `TERM`, launchd's `PATH`, and the user's own login shell.
+  - Its `PATH` came from the login shell and held the folder `claude` is installed in.
+  - A session started Claude Code 2.1.337, which showed its first screen and the status line's usage.
+  - Typed keys echoed once, in Claude's prompt. Nothing was submitted.
+
+  The quarantined app wasn't opened by double-click: Gatekeeper's dialog would have taken the maintainer's screen, and
+  their install covered it.
+
 **For 4.2's install section** (fixed by `electron-builder.yml`):
 - **Files** on the GitHub Release: `Canopy-0.1.0-arm64.dmg` (Apple silicon), `Canopy-0.1.0-x64.dmg` (Intel),
   `Canopy-0.1.0-x86_64.AppImage` (Linux x64), and `SHA256SUMS`.
@@ -281,17 +292,64 @@ Runs beside **4.2 docs** (worktree `canopy-4.2`, branch `sprint-4.2-docs`), open
 
 ## Close
 
-- **Outcome:**
+- **Outcome:** Canopy packages and releases itself ([PR #17](https://github.com/eyalalon171/canopy/pull/17)):
+  - `pnpm dist` builds, with electron-builder (`electron-builder.yml`):
+    - ad-hoc signed macOS `.dmg` files for Apple silicon and Intel;
+    - a Linux x64 AppImage;
+    - Canopy's icon, and the notices in `Resources/licenses/`.
+  - `.github/workflows/release.yml`:
+    - a pushed `v<version>` tag builds on macOS and Ubuntu, drives each build with the e2e tests, and makes a draft
+      GitHub Release with `SHA256SUMS`;
+    - a PR that changes packaging dry-runs it.
+  - `pnpm dev` keeps its data in `canopy-dev`. A packaged app honours `CANOPY_USER_DATA_DIR` and
+    `CANOPY_HIDE_WINDOW`, and, opened from the Finder, takes the login shell's `PATH` (`src/main/app-data.ts`,
+    `src/main/find-executable.ts`).
+  - `pnpm e2e:packaged` drives a packaged build. T1-5 is done. Version 0.1.0.
 - **Tests:**
+  - `pnpm ci:local` passes: 389 unit tests, 15 e2e tests.
+  - `pnpm e2e:packaged`: 15/15 against the arm64 app on this Mac.
+  - On PR #17 at `c2debd1`, everything passed:
+    - [CI](https://github.com/eyalalon171/canopy/actions/runs/47667017282);
+    - the [release dry run](https://github.com/eyalalon171/canopy/actions/runs/47667017294): `pnpm check`, then on
+      macOS the signature check and 15/15 e2e against the packaged app, and on Ubuntu 15/15 against the unpacked
+      AppImage build.
+  - The close's commits after that run are Markdown and one comment in `e2e/canopy.spec.ts`, so CI runs again on
+    demand before the merge.
 - **Manual verification:**
-- **ADRs written:**
+  - The maintainer installed the signed arm64 `.dmg` from a download on another Mac: *Open Anyway* twice, then a
+    password or Touch ID. A session's light followed it, and the app reopened with no prompt.
+  - Claude ran the keys check with the real `claude` in a Finder-style launch.
+  - The maintainer chose the icon and accepted ADR 0016.
+  - Deferred to after the merge: the maintainer's install on their own Mac, which opens with their repos.
+- **ADRs written:** 0016 *Packaging and releases* (Accepted). 0008 noted (the dev folder). Brief decision 15
+  amended (*Open Anyway*).
 - **Retro:**
+  - Surprised us:
+    - electron-builder skips signing on a PR's build. The e2e tests can't see Gatekeeper, so only the maintainer's
+      browser download found the "damaged" app. The workflow now signs on PRs and checks each signature.
+    - On Linux a window never shown doesn't paint, so 2 of the 3 Linux failures were the test setup, not Canopy.
+    - A PR with a merge conflict starts no workflow, and nothing says so.
+    - Monaco ships its own DOMPurify, so T2-4's override never reached the build.
+  - Made durable (maintainer):
+    - `CLAUDE.md` Toolchain: check a release build as a stranger gets it (a browser download, opened from the
+      Finder).
+    - `CLAUDE.md` Toolchain: check that a PR merges cleanly before waiting on its runs.
+    - `e2e/canopy.spec.ts` header: on Linux the tests run shown, on xvfb's screen.
 - **Deferred:**
+  - T2-4's override is ineffective → T2-11 (Phase 2 Tasks).
+  - The maintainer's install on their own Mac → after the merge.
+  - The `v0.1.0` tag → after 4.2 merges.
+  - Every plan item is done.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: add
+    target: Phase 2 Tasks, T2-11
+    change: drop the DOMPurify override (Monaco vendors its own 3.4.17, which still ships), and watch for a Monaco
+      release with a patched DOMPurify
+    rationale: sprint 4.1 found the override never reaches the build; T2-4's analysis (Canopy isn't affected) holds
+  - action: reshape
+    target: T1-5
+    change: done in sprint 4.1
+    rationale: P10
   ```
-- **Next hint:**
+- **Next hint:** once 4.2 merges, the maintainer tags `v0.1.0`, reads the draft release, and publishes it.

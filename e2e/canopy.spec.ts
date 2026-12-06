@@ -4,6 +4,10 @@
  * the built app, its own temporary app data, and a fake `claude`
  * (`e2e/fake-agent/claude`) first on PATH that sends real hook payloads through the real `nc` forwarder.
  * Native dialogs are stubbed in the main process before anything is clicked.
+ *
+ * The window is hidden (`CANOPY_HIDE_WINDOW=1`), except on Linux: there a window never shown doesn't paint, so a test
+ * waiting for animation frames waits forever and everything else runs slowly. On Linux run it shown, on xvfb's own
+ * screen (`CANOPY_E2E_SHOW=1 xvfb-run -a …`), as the release workflow does (maintainer, 2026-12-06, sprint 4.1 retro).
  */
 import { execFileSync, spawn } from 'node:child_process';
 import {
