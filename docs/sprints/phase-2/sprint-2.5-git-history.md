@@ -66,14 +66,14 @@ issues: []
   parent, with letters and paths as in the changes list (a root commit lists every file as added). Clicking a file
   shows its diff in the right pane, in the same read-only Monaco view as uncommitted changes, with *Show whitespace*
   honoured. The caps are ADR 0013's: 1,000 files, 1 MB per side, binary files and submodules shown as a reason.
-- [ ] **P7 ADR 0013 amended** for history. The window names a session, and a commit only as a row main listed for
+- [x] **P7 ADR 0013 amended** for history. The window names a session, and a commit only as a row main listed for
   that session (a full 40-character hash). A file's sides are read only as a row of that commit's list
   (`git cat-file` on `<hash>:<path>` and `<parent>:<path>`), with the path checked as before. The maintainer accepts
   it.
 - [x] **P8 Kept across switches and reads.** Switching to another session and back keeps the open commit, its
   selected file and the graph's scroll position. A new commit appears at the top within one read, and doesn't close
   an open commit or reset the scroll.
-- [ ] **P9 Edges.** A repo with no commits, a folder that isn't in git, a gone folder, a closed session (read from
+- [x] **P9 Edges.** A repo with no commits, a folder that isn't in git, a gone folder, a closed session (read from
   its saved folder, as *Changes* is), and a detached HEAD each show a plain message or a sensible graph, never an
   error. A long history pages without freezing the window: one read at a time, as 2.2's list does.
 - [x] **P10 End-to-end test and a look.** An e2e test with the fake `claude`, a temp repo and a local bare remote
@@ -176,7 +176,18 @@ file yet; each sprint edits only its own roadmap rows.
   session's graph against `main`; a commit's files and diff kept across a switch; `↓n` after a fetch). Still open: P7's
   acceptance, and P9's closed session and detached HEAD, which haven't been looked at in the window.
 
-## Close
+- 2026-12-06 — P7: the maintainer accepted ADR 0013's amendment. They also had the `CLAUDE.md` rule extended to
+  `ELECTRON_RENDERER_URL`.
+- 2026-12-06 — P9, checked in the built app, window hidden, with a scratch script (not committed). Nothing showed an
+  error, and the page logged none.
+  - **A detached HEAD:** the branch line reads *Detached HEAD · never fetched*, and the graph has HEAD's ring on its
+    commit, with `main` labelled one commit above.
+  - **A repo with no commits:** no branch line, and *No commits yet*.
+  - **A folder renamed away while shown:** *Folder gone* within one read, and the branch line goes.
+  - **A closed session after a restart:** it reads its saved folder as before, with the same branch line and graph.
+  - **A folder that isn't in git:** the window can't reach it, since Canopy doesn't add one as a repo. Main's answer
+    (*not-git*) is unit-tested.
+
 
 - **Outcome:**
 - **Tests:**
