@@ -15,7 +15,7 @@ a session).
 | 1 | Radar | Electron shell; repos; start sessions in the repo folder or a new worktree; session list with status lights; per-session Claude terminal; notifications, Dock badge, mute; reopen with `--resume` after restart | The maintainer stops opening VS Code windows to run sessions | 🟡 |
 | 2 | Workspace | File tree, editor (Monaco), git panel (its read side; actions on hold), extra terminals, Open in VS Code, session and plan usage and usage over time, Settings | The maintainer stops opening them to look at the work | 🟢 |
 | 3 | Worktree lifecycle | Per-repo setup script, squash-aware merge detection, safe removal with carry-over (ADR 0005). On hold (maintainer, 2026-12-06; Deferred) | Worktrees are created and removed without leaving Canopy | ⏸ |
-| 4 | Public release | Builds, docs, screenshots, name check | A stranger can install Canopy and start a session from the README | 🟡 |
+| 4 | Public release | Builds, docs, screenshots, name check | A stranger can install Canopy and start a session from the README | 🟢 |
 
 ## Execution queue
 
@@ -108,6 +108,10 @@ The git panel's actions (stage, commit, push, pull, switch branch) are on hold (
 | T2-9 | Check *Open in…* with Cursor, Zed and a custom command on a machine that has them: the editor is found, shown as found in Settings, and opens the session's folder | ⚪ | sprint 2.4 close | Finding them is unit-tested only; neither was installed for 2.4's checks | |
 | T2-10 | Run a `/compact` in a real session once 2.7 has merged: the light is blue until it ends, then back | 🟢 | sprint 2.7 close | Done: the maintainer saw it in their own Canopy after the merge (2026-12-06) | |
 | T2-11 | Drop T2-4's DOMPurify override: Monaco vendors its own DOMPurify (3.4.17, `esm/vs/base/browser/dompurify/`), which still ships, so the override pins only a copy the window never loads. T2-4's analysis holds: the bypass needs `SAFE_FOR_TEMPLATES`, which Monaco never sets | ⚪ | sprint 4.1 close | Remove the override from `pnpm-workspace.yaml`; upgrade Monaco once a release vendors a patched DOMPurify, and check the alerts | |
+| T2-12 | Clickable file paths in Claude's terminal and the shells, opening the file in *Files*: xterm.js's `registerLinkProvider` marks paths, and one inside the session's folder opens with no rule change. Paths outside the folder (`~/.claude/…`, other repos) are barred by ADRs 0013 and 0014. Options: (a) open them in the *Open in…* editor; (b) show them read-only in *Files*, an ADR amendment; (c) leave them as plain text | ⚪ | maintainer | Plan with T2-14 as one sprint on links in the terminal; choose for paths outside the folder first | |
+| T2-13 | Several files open at once in *Files*, as tabs above the editor with one visible, so a file is a click away rather than found again in the tree (2.3 chose one file at a time). Each tab keeps its unsaved edits and scroll position, with a dirty dot as VS Code does; a closing tab with unsaved edits asks | ⚪ | maintainer | Plan with T2-15 as one sprint on tabs within a session, settled by a spike with a switcher | |
+| T2-14 | Clickable web links (`http`, `https`) in Claude's terminal and the shells, opened in the default browser: xterm.js's web-links addon (MIT) finds them, and a new `CanopyApi` call, checked in main to allow only `http` and `https`, hands them to the browser. A click is a network call the user asks for | ⚪ | maintainer | Plan with T2-12 | |
+| T2-15 | Rethink the + tab for shells. Options: (a) one *Shells* tab with its own row of shell tabs inside, as *Files* could have for open files (T2-13); (b) keep shells as top-level tabs, the + named *New shell* with a menu (shell or command); (c) a split panel under Claude's terminal holding the shells, as VS Code's terminal panel | ⚪ | maintainer | Plan with T2-13; the spike shows each option | |
 
 ### 3 — Worktree lifecycle
 
@@ -131,7 +135,7 @@ script stays here too; sprint 2.4's planning left it out of Settings.
 | Id | Task | Status | Source | Next step | Due |
 |---|---|---|---|---|---|
 | T4-1 | Check the name "Canopy" for clashes on GitHub, npm and Homebrew | 🟢 sprint 4.2 | brief, accepted defaults | Done at 4.2's opening: no Homebrew cask or formula; npm's `canopy` is an unrelated parser and Canopy isn't on npm; nothing on GitHub is a Claude Code session app. Name kept (maintainer) | |
-| T4-2 | Tag `v0.1.0`, read the draft release and publish it | ⚪ | sprints 4.1, 4.2 | After 2.8 merges (maintainer, 2026-12-06): the tag builds the draft release (ADR 0016); check its files against the README's *Install*, then publish. Phase 4 turns 🟢 with it | |
+| T4-2 | Tag `v0.1.0`, read the draft release and publish it | 🟢 | sprints 4.1, 4.2 | Done: v0.1.0 published 2026-12-06 with hand-written notes; its files matched the README's *Install*, and a browser download opened from the Finder (maintainer) | |
 | T4-3 | A `pnpm screenshots` script for the README's screenshots | ⚪ | sprint 4.2 | `electron-vite build`, then `playwright test -c tools/screenshots`; CONTRIBUTING's line follows. Left out while 4.1 owned `package.json` | |
 | T4-4 | Recheck the 19 Dependabot alerts dismissed on 2026-12-06 (15 on `tar` 7, 3 on `minimatch` 9 and 10, 1 on `glob` 7): all come in through `electron-builder` 26.18.0 and `node-gyp`, at build time only. The packaged app holds only `out/` and `node-pty` (`npmRebuild: false`), and the build extracts only archives fetched over HTTPS from trusted sources | ⚪ | maintainer | At the next `electron-builder` update: once it takes `tar` 8, update and check that the alerts close; until then nothing to do | |
 
@@ -155,6 +159,10 @@ a sprint here.
 | Notifications, Dock badge, per-session mute, Focus (sprint 1.3, on hold 2026-12-05) | The maintainer misses a session waiting on them, or users ask for it |
 
 ## Changelog
+
+### 2026-12-06 — v0.1.0 released; feedback
+- reshape: T4-2 🟢, v0.1.0 published; Phase 4 🟢
+- add: T2-12 file paths and T2-14 web links clickable in the terminals; T2-13 several files open as tabs; T2-15 rethink the + tab for shells, each with its options (maintainer)
 
 ### 2026-12-06 — sprint 2.8 close
 - reshape: 2.8 lights-usage 🟢: the light as an edge bar and a header pill, and a *Usage* view over `usage.json` (ADR 0017)
