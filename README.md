@@ -6,8 +6,9 @@
 > ([CONTRIBUTING.md](CONTRIBUTING.md#development-setup)) and run several Claude Code sessions in it, listed by repo
 > with their lights, a second session on a repo in its own git worktree, and reopen them after a restart. Worktrees
 > you make outside Canopy show up under their repo, one click from a session, and repos and worktrees fold away.
-> Each session has tabs for Claude, for what it changed (each file's diff, uncommitted changes only), for its files (a
-> tree, and an editor for light edits saved with ⌘S), and for extra shells in its folder. It shows its context use
+> Each session has tabs for Claude, for what it changed (each uncommitted file's diff, whether its branch is pushed,
+> and a graph of its history whose commits open to their files and diffs), for its files (a tree, and an editor for
+> light edits saved with ⌘S), and for extra shells in its folder. It shows its context use
 > and cost, and opens its folder in your editor; the sidebar shows your plan's usage limits. *Settings* (⌘,) choose
 > the editor, the terminal's text, which `claude` runs with what extra arguments, and how worktrees are made.
 > Notifications are on hold until there's demand. Follow the [roadmap](docs/roadmap.md) to see where things stand.
@@ -25,7 +26,8 @@ A local desktop app (macOS first, then Linux) with two parts:
 
 - **A session list with status lights.** Every Claude Code session Canopy runs, grouped by repo, with a light for
   its state: *working*, *background* (a shell or monitor Claude started is still running), *needs you*, *finished*,
-  *idle*, *exited*, and *closed* for a session from an earlier run, which you can reopen where it ran. macOS
+  *idle*, *exited*, and *closed* for a session from an earlier run, which you can reopen where it ran; the *?*
+  beside the sidebar's title says what each one means. Each repo is tinted a little apart from the others. macOS
   notifications and a Dock badge for the sessions waiting on you may come later. Each session shows how full its
   context is and its estimated cost, and the sidebar shows your plan's 5-hour and weekly limits.
 - **A light workspace for the selected session**, in tabs: Claude's own terminal, extra shell terminals in the

@@ -1,5 +1,5 @@
 /** What the *Changes* tab shows (sprint 2.2), apart from React: the groups, each row's text, and the messages. */
-import type { ChangedFile, ChangeGroup, ChangeList, FileDiff } from '../../shared/api';
+import type { ChangedFile, ChangeGroup, ChangeList, CommitFile, FileDiff } from '../../shared/api';
 
 export interface ChangeGroupView {
   readonly group: ChangeGroup;
@@ -47,7 +47,7 @@ export interface RowText {
   readonly title: string;
 }
 
-export function rowText(file: ChangedFile): RowText {
+export function rowText(file: ChangedFile | CommitFile): RowText {
   const { folder, name } = split(file.path);
   if (file.oldPath === undefined) return { name, folder, title: file.path };
   const old = split(file.oldPath);
@@ -66,7 +66,7 @@ const LETTER_TITLES: Record<ChangedFile['letter'], string> = {
   '!': 'Conflict',
 };
 
-export function letterTitle(file: ChangedFile): string {
+export function letterTitle(file: Pick<ChangedFile, 'letter'>): string {
   return LETTER_TITLES[file.letter];
 }
 

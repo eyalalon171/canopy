@@ -78,7 +78,9 @@ hook payloads and status line JSON carry local folder and transcript paths.
 - **Claude first, behind an adapter** (ADR 0004). Agent-specific code lives in its adapter.
 - **Third-party code:** MIT, Apache-2.0, BSD and ISC code may be reused with its license notice kept. Never copy code
   from AGPL, GPL, ELv2 or other copyleft or source-available projects (e.g. Claude Squad, Superset/Paradev) — read
-  them for ideas only.
+  them for ideas only. **The notice reaches the built app too** (maintainer, 2026-12-06, sprint 2.5 retro): it goes
+  in a `/*! @license …` comment, which the minifier keeps, and `out/` is checked to contain it. A plain comment was
+  dropped from 2.5's build until the close caught it.
 
 ## Toolchain
 
@@ -109,7 +111,9 @@ hook payloads and status line JSON carry local folder and transcript paths.
   once the work is approved.
 - **Questions with a small set of answers go through `AskUserQuestion`**, recommended option first.
 - **Spike before deciding** when an answer is easier to react to than to describe (UI layout, a status signal's
-  behaviour): a throwaway prototype in the scratchpad, never merged.
+  behaviour): a throwaway prototype in the scratchpad, never merged. **A UI spike is a static HTML page** with a
+  switcher for each choice, rendered to screenshots with Playwright's Chromium (maintainer, 2026-12-06, sprint 2.6
+  retro): 2.6's four choices were settled in one question that way.
 - **Read the reference before building on an external tool's behaviour** (maintainer, 2026-12-04, sprint 0.2
   retro). The hooks reference showed the permission notification arrives ~6 s late — enough to fail E1 had it been
   the signal.
@@ -127,7 +131,16 @@ hook payloads and status line JSON carry local folder and transcript paths.
   **Switch to another session and back while looking** (maintainer, 2026-12-05, sprint 2.2 retro): that is how 2.2's
   open diff was found to be lost on a switch. **Launch it with `CANOPY_HIDE_WINDOW=1`** (maintainer, 2026-12-05,
   T2-6), as `pnpm e2e` does: a shown window takes the maintainer's screen and keyboard, and keys typed meanwhile reach
-  it. Screenshots of the hidden window work.
+  it. Screenshots of the hidden window work. **And without `ELECTRON_RENDERER_URL`** (maintainer, 2026-12-06,
+  sprint 2.6 retro): Claude's sessions run inside the maintainer's `pnpm dev` Canopy, whose dev-server URL is in
+  their environment, and a Canopy launched with it loads the running Canopy's page instead of the build. `pnpm e2e`
+  drops it; a launch by hand runs under `env -u ELECTRON_RENDERER_URL`.
+- **Never touch the maintainer's own Canopy** (maintainer, 2026-12-06, sprint 2.5): they run it day to day with
+  `pnpm dev` from the main checkout. Claude never runs `pnpm dev`, and launches Canopy only with
+  `CANOPY_USER_DATA_DIR` set to a temporary folder, as `pnpm e2e` does: every instance otherwise shares the app data
+  folder, and a second one overwrites the first's `repos.json`, `sessions.json` and `settings.json`. It leaves out
+  `ELECTRON_RENDERER_URL` too, as above. In the main checkout, Claude pulls or switches branches only after asking,
+  since its files are what the running Canopy serves.
 - **Test against the real external tool, not a mock** (same retro): the real `nc` on CI's Linux runner caught a
   forwarder that hung on every event; a mock would have passed. Keep tests that run the actual command.
 - **A new signal gets a one-session trial before it drives a light** (maintainer, 2026-12-04, sprint 1.2 retro).
