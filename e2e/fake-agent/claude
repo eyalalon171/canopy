@@ -42,6 +42,12 @@
 #   clear     /clear: a new, empty conversation with a new id
 #   resume <id>  /resume <id>: switches to that conversation (one with earlier prompts)
 #   /exit     SessionEnd, then exits 0
+#   prompt <text>  UserPromptSubmit with that prompt, the row's label (no quotes or backslashes) → working
+#   usage <percent> <dollars>  the status line after a reply, with that context use and cost (the shape of `done`'s)
+#   screen <name>  clears the terminal and replays screens/<name>.ans, bytes the real `claude` sent to Canopy's
+#             terminal, for the screenshots (tools/screenshots). edit-permission: Claude Code 2.1.337 asking to
+#             overwrite a file, with its diff (sprint 4.2 Log); its plan name and folder scrubbed, and the terminal
+#             queries and modes it set taken out, so xterm sends nothing back
 #   <text> ESC CR  Shift+Enter: prints "new line after: <text>" and runs nothing, as Claude Code starts a new line
 set -u
 
@@ -112,6 +118,10 @@ limits() {
   now=$(date +%s)
   printf '{"five_hour":{"used_percentage":65,"resets_at":%s},"seven_day":{"used_percentage":9,"resets_at":%s}}' \
     $((now + 3600)) $((now + 432000))
+}
+
+statusline_usage() {
+  statusline "{\"session_id\":\"$session\",\"model\":{\"display_name\":\"Fake\"},\"context_window\":{\"used_percentage\":$1,\"total_input_tokens\":39147,\"context_window_size\":1000000},\"cost\":{\"total_cost_usd\":$2},\"rate_limits\":$(limits)}"
 }
 
 statusline_cleared() {
@@ -193,6 +203,13 @@ while IFS= read -r line; do
       status idle
       hook SessionStart ',"source":"resume"'
       statusline_resumed ;;
+    prompt\ *) prompted "${line#prompt }" ;;
+    usage\ *) set -- ${line#usage }; statusline_usage "$1" "$2" ;;
+    screen\ *)
+      printf '\033[2J\033[3J\033[H'
+      cat "$(dirname "$0")/screens/${line#screen }.ans"
+      # No prompt after it: the screen ends as Claude Code left it.
+      continue ;;
     /exit) hook SessionEnd ',"reason":"prompt_input_exit"'; rm -f "$registry/$$.json"; exit 0 ;;
   esac
   printf '> '
