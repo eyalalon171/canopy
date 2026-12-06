@@ -203,6 +203,16 @@ own sessions, so a running Canopy in another worktree doesn't see them.
     turns *idle* once looked at, as a turn does;
   - with the real `claude` (Haiku, a throwaway repo, one prompt): blue 0.4 s after `/compact` while Claude Code showed
     "Compacting conversation…", *idle* at 6.0 s. So Canopy's own hook settings and forwarder deliver `PreCompact`.
+- 2026-12-06 — **`main` merged in** after 2.5 and 2.6 merged (only `docs/roadmap.md` conflicted: both sides kept).
+  Main brought 2.6's rule to launch Canopy without `ELECTRON_RENDERER_URL`, and it showed a slip here: this session
+  runs inside the maintainer's `pnpm dev` Canopy, so the variable was set, and before the merge this branch's
+  `pnpm e2e` and both scratch looks at P8 loaded the running Canopy's page from its dev server instead of the build's.
+  Nothing of the maintainer's was touched (temporary app data, hidden window, pages only read), and the light's state
+  came from this build's main process, where the rule runs. All of it was run again on the merged branch:
+  `pnpm ci:local` passes (379 unit tests, 14 e2e tests, now with the build's own page); the looks, under
+  `env -u ELECTRON_RENDERER_URL`, gave the same results: with the fake `claude` blue during `/compact` (and after
+  switching away and back), *finished* if compacted while away; with the real `claude` blue 0.4 s after `/compact`,
+  *idle* at 5.2 s, on the build's own window.
 
 ## Close
 
@@ -214,12 +224,13 @@ own sessions, so a running Canopy in another worktree doesn't see them.
   `checks` after each Claude Code upgrade. And a compacting session now shows *working* (P8). Branch
   `sprint-2.7-harness`; the main files are `tools/e1-harness/src/checks.ts`, `tools/e1-harness/src/checks-run.ts` and
   `src/main/agents/claude/state.ts`.
-- **Tests:** `pnpm ci:local` passes: 348 unit tests, 13 e2e tests (the switching test gained `/compact`). On Claude
+- **Tests:** `pnpm ci:local` passes on the branch with `main` merged in: 379 unit tests, 14 e2e tests (the switching
+  test gained `/compact`). On Claude
   Code 2.1.337: `pnpm e1 checks` 13/13 PASS, `pnpm e1 run --rounds 2 --sessions 2` every `command+registry` row PASS,
   `pnpm e1 merge` PASS. The saved E1 run re-scored with the new rule: the same verdict as with `HEAD`'s rule. CI on
   the PR: pending.
 - **Manual verification:** the maintainer read a run's `checks.md` and found it clear. Checked by Claude in the
-  hidden built app with temporary app data: the `/compact` light with the fake `claude` (switching away and back),
+  hidden built app with temporary app data, again after merging `main` with the build's own page (Log): the `/compact` light with the fake `claude` (switching away and back),
   then with the real `claude` (blue 0.4 s after `/compact`, *idle* at 6 s). Deferred: the maintainer's own `/compact`
   after the merge → T2-10.
 - **ADRs written:** none. Amended: 0003 (a compacting session shows *working*; a real exit's `reason`; a switch's
