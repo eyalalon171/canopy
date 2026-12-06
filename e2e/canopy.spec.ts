@@ -29,6 +29,11 @@ import {
 
 const ROOT = resolve(import.meta.dirname, '..');
 const FAKE_AGENT = join(ROOT, 'e2e', 'fake-agent');
+/**
+ * A packaged build to drive instead of `out/` (sprint 4.1, P8): its executable, e.g.
+ * `dist/mac-arm64/Canopy.app/Contents/MacOS/Canopy` or `dist/linux-unpacked/canopy`. `pnpm e2e:packaged` sets it.
+ */
+const PACKAGED = process.env['CANOPY_E2E_APP'] ?? '';
 
 interface Run {
   readonly app: ElectronApplication;
@@ -68,8 +73,7 @@ async function launch(
       env[key] = value;
   }
   const app = await electron.launch({
-    args: ['.'],
-    cwd: ROOT,
+    ...(PACKAGED === '' ? { args: ['.'], cwd: ROOT } : { executablePath: PACKAGED }),
     env: {
       ...env,
       PATH: `${FAKE_AGENT}${delimiter}${env['PATH'] ?? ''}`,
@@ -182,7 +186,9 @@ test('sessions, lights, switching, stop and quit, and repos and sessions kept ac
   await page.getByRole('button', { name: 'New session' }).click();
   // Keys typed straight after starting, before the session's id is known, are held and sent (T2-7, #12).
   await expect(terminal(page, 's1').locator('textarea')).toBeFocused();
-  await expect(session(page, 's1')).not.toHaveAttribute('data-light', 'idle');
+  // A packaged build ignores the delay (dev-only), so there the session may have started already; its keys still
+  // have to arrive.
+  if (PACKAGED === '') await expect(session(page, 's1')).not.toHaveAttribute('data-light', 'idle');
   await page.keyboard.type('where');
   await page.keyboard.press('Enter');
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
@@ -1452,4 +1458,23 @@ test('settings: a view over the pane, saved as changed, refused with a reason, a
   expect(saved['terminal']).toMatchObject({ fontSize: 16 });
   expect(saved['editor']).toEqual({ choice: 'custom', command: '/usr/bin/true' });
   expect(saved['agents']).toEqual({ claude: { path: '', args: '--model sonnet' } });
+});
+
+test('opened from the Finder: sessions and shells get the PATH of the user’s login shell, not launchd’s', async () => {
+  // What the Finder or the Dock gives an app: no TERM and launchd's minimal PATH (sprint 4.1, P7). The login shell here
+  // adds a folder of its own to PATH, as a user's .zshrc would, and runs what Canopy asks (`-l -i -c <command>`).
+  const loginShell = join(work, 'login-shell');
+  writeFileSync(
+    loginShell,
+    '#!/bin/sh\nPATH="/from/login/shell:$PATH"\nexport PATH\nexec /bin/sh -c "$4"\n',
+    { mode: 0o755 },
+  );
+  const launchd = '/usr/bin:/bin:/usr/sbin:/sbin';
+  const { app } = await launch(join(work, 'data-finder'), undefined, {
+    TERM: '',
+    PATH: launchd,
+    SHELL: loginShell,
+  });
+  expect(await app.evaluate(() => process.env['PATH'])).toBe(`/from/login/shell:${launchd}`);
+  await app.close();
 });
