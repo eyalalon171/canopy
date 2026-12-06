@@ -240,6 +240,17 @@ Runs beside **4.2 docs** (worktree `canopy-4.2`, branch `sprint-4.2-docs`), open
   test fails the same way. Shown on `xvfb`'s own screen, all 15 pass in 52 s. So the release workflow shows the window
   on Linux (`CANOPY_E2E_SHOW=1`); xvfb's screen is nobody's. `pnpm e2e:packaged` also finds an arm64 Linux build.
   `pnpm ci:local` passes on macOS with the new keys.
+- 2026-12-06 — the second dry run passed: CI, and on both macOS and Ubuntu `pnpm check` and 15 of 15 e2e tests
+  against the packaged app. The maintainer installed its arm64 `.dmg` on another Mac (fetched with
+  `gh run download`, so without the quarantine flag): it opened and ran a session. With the flag set, macOS said
+  *"Canopy" is damaged and can't be opened. You should move it to the Trash.* The app wasn't signed at all:
+  electron-builder skips signing on a PR's build ("Current build is a part of pull request, code signing will be
+  skipped"), so only Electron's binary had the linker's own signature, which seals no resources
+  (`codesign --verify --deep --strict`: "code has no resources but signature indicates they must be present"). A tag
+  build would have been signed; the local build is (`satisfies its Designated Requirement`). The e2e tests can't
+  see it: Playwright starts the binary, and Gatekeeper checks only a quarantined app opened from the Finder. The
+  workflow now signs on PRs too (`CSC_FOR_PULL_REQUEST`; ad-hoc, no secret) and fails the run unless
+  `codesign --verify --deep --strict` passes on each `.app`.
 
 **For 4.2's install section** (fixed by `electron-builder.yml`):
 - **Files** on the GitHub Release: `Canopy-0.1.0-arm64.dmg` (Apple silicon), `Canopy-0.1.0-x64.dmg` (Intel),
