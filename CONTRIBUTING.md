@@ -45,6 +45,11 @@ data apart from your own, set `CANOPY_USER_DATA_DIR` to another folder (ignored 
 terminal inside a development Canopy, the end-to-end test drops `ELECTRON_RENDERER_URL`, which would otherwise load
 that Canopy's page instead of the build; do the same when you launch a build by hand from there.
 
+The README's screenshots come from a script that drives the hidden built app the same way: `pnpm build`, then
+`pnpm exec playwright test -c tools/screenshots` rewrites `docs/images/`. Its Claude tab replays a screen captured
+once from the real `claude` (`e2e/fake-agent/screens/`). Run it when the window's look changes, and check every
+image before committing it.
+
 CI runs when a pull request is opened ready for review or marked ready (not for drafts), and on demand; pushes don't
 run it, so a maintainer re-runs it after you push changes to a ready pull request. The end-to-end test runs on macOS
 only. Run `pnpm ci:local` before marking a pull request ready.

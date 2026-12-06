@@ -37,15 +37,15 @@ issues: []
 
 ## Plan
 
-- [ ] **P1** **The name is checked (T4-1).** The Log records what GitHub, npm and Homebrew showed for "canopy" and
+- [x] **P1** **The name is checked (T4-1).** The Log records what GitHub, npm and Homebrew showed for "canopy" and
   that the maintainer kept the name. T4-1 is 🟢.
-- [ ] **P2** **A real Claude screen to replay.** One short turn of the real `claude` (Haiku, a small prompt in a
+- [x] **P2** **A real Claude screen to replay.** One short turn of the real `claude` (Haiku, a small prompt in a
   throwaway demo repo, in the hidden built app with temporary app data) is captured as the terminal's bytes and
   committed as a fixture under `e2e/fake-agent/`. A new fake `claude` command replays it, and its comment cites the
   Claude Code version and this sprint's Log, as the other commands do. The fixture contains no name, email,
   organisation, account plan or path from the machine that made it. A `grep` for the user's home folder, user name,
   `/var/folders`, `/private/` and `@` finds nothing, and the Log records the check.
-- [ ] **P3** **Screenshots from a script.** `pnpm exec playwright test -c tools/screenshots` builds a demo scene and
+- [x] **P3** **Screenshots from a script.** `pnpm exec playwright test -c tools/screenshots` builds a demo scene and
   writes the README's images to `docs/images/`. The scene has two repos, one with a worktree, about five sessions in
   different lights (at least *working*, *needs you*, *finished* and *idle*), usage bars, and the Claude tab
   replaying P2's capture. It writes five images: the window with the Claude tab, *Changes* with a diff, *Files*
@@ -53,10 +53,10 @@ issues: []
   `CANOPY_HIDE_WINDOW=1` and no `ELECTRON_RENDERER_URL`, through the same launch helper as `pnpm e2e` (moved to
   `e2e/app.ts`). It lies outside `pnpm e2e`'s `testDir`, so CI doesn't run it. It is typechecked and linted with the
   rest.
-- [ ] **P4** **Screenshots are clean.** No image shows a path, user name or anything else from the machine that
+- [x] **P4** **Screenshots are clean.** No image shows a path, user name or anything else from the machine that
   made it: repo names and folders are the demo's own (`/tmp`-style paths never appear in the window). Each image is
   under 500 KB. Claude looks at each one and the maintainer approves them.
-- [ ] **P5** **The README describes Canopy as it is.** It says what Canopy does today and nothing it doesn't: the
+- [x] **P5** **The README describes Canopy as it is.** It says what Canopy does today and nothing it doesn't: the
   git panel is read-only (no stage, commit, push), worktrees are not removed by Canopy, and there are no
   notifications. Each feature claim matches the built app and the roadmap's 🟢 rows. Deferred work goes under one
   short *Not yet* list that links to the roadmap. The opening line, the status note and the screenshots come before
@@ -67,12 +67,12 @@ issues: []
   builds are coming and points to building from source (CONTRIBUTING). A *First session* section takes the reader
   from opening Canopy to a session with its light: add a repo, start a session, and answer Claude Code's
   folder-trust prompt in the terminal.
-- [ ] **P7** **A user guide.** `docs/guide.md` covers the lights (all eight, matching the *?* legend), sessions and
+- [x] **P7** **A user guide.** `docs/guide.md` covers the lights (all eight, matching the *?* legend), sessions and
   worktrees (a second session on a repo, found worktrees, *folder gone*), the tabs (Claude, *Changes*, *Files*,
   shells), usage, *Open in…*, Settings, reopening after a restart, what Canopy never touches (your Claude Code
   settings, nothing leaves the machine), and troubleshooting (`claude` not found, a light that looks wrong, where
   the app data is). The README links to it. Every statement matches the built app.
-- [ ] **P8** **Links hold.** Every relative link and image in `README.md` and `docs/guide.md` points to a file that
+- [x] **P8** **Links hold.** Every relative link and image in `README.md` and `docs/guide.md` points to a file that
   exists, checked by a one-off script whose output is in the Log.
 
 ## Testing
@@ -80,14 +80,14 @@ issues: []
 ### Automated tests
 - [ ] `pnpm check` passes locally, and `pnpm ci:local` passes before the PR is marked ready (the e2e test still
   passes after its launch helper moves to `e2e/app.ts` and the fake `claude` gains its replay command)
-- [ ] The screenshot script runs from a fresh `pnpm build` and rewrites `docs/images/` (P3)
+- [x] The screenshot script runs from a fresh `pnpm build` and rewrites `docs/images/` (P3)
 
 ### Manual verification
-- [ ] Claude reads the README and the guide against the built app in the hidden window (temporary app data, fake
+- [x] Claude reads the README and the guide against the built app in the hidden window (temporary app data, fake
   `claude`), switching to another session and back, and fixes every statement that doesn't match (P5, P7)
 - [ ] The maintainer reads the README as a stranger would and follows *First session* in the built app. If 4.1 has
   merged, they follow *Install* with its build too (P6)
-- [ ] The maintainer approves the screenshots (P4)
+- [x] The maintainer approves the screenshots (P4)
 
 ## Parallel work
 
@@ -123,6 +123,42 @@ Runs beside **4.1 build** in its own worktree (maintainer, 2026-12-06).
   `claude`, scrubbed; user docs are the README plus `docs/guide.md`; screenshots come from a committed script under
   `tools/screenshots/`.
 - 2026-12-06 — review (maintainer): the screenshots add *Settings* and the lights legend (P3); plan approved.
+- 2026-12-06 — `e2e/app.ts`: the launch code moved out of `e2e/canopy.spec.ts` unchanged, with two options for the
+  screenshot script (no classic scrollbars, and a `claude` folder of its own). `pnpm e2e`: 14 passed.
+- 2026-12-06 — P2 capture, Claude Code 2.1.337, `--model haiku --permission-mode default` through a wrapper first on
+  PATH, in the hidden built app (1280×800 window, temporary app data). The page recorded every byte `onData` brought
+  the Claude tab. Accepting the folder-trust prompt for the demo folder (`/tmp/weather-cli`) wrote that folder's
+  trust into the user's own Claude Code config, as any first run in a folder does. Three short turns:
+  - the first stopped at a Bash permission (`node --version`), a plainer screen than wanted;
+  - the second reached *Overwrite file* with a diff, but the script waited for *make this edit* and saved nothing;
+  - the third, waiting for either, saved 25,548 characters: *Do you want to overwrite cli.ts?* with the diff.
+- 2026-12-06 — P2 scrub, into `e2e/fake-agent/screens/edit-permission.ans`:
+  - removed the plan name from the banner (*Haiku 5.5 · Claude Team* → *Haiku 5.5*);
+  - the folder `/private/tmp/weather-cli` → `~/code/weather-cli`;
+  - removed the terminal queries (`ESC[c`, `ESC[>0q`, `ESC[?u`, OSC 7501) and modes (focus reporting, bracketed paste,
+    `?2031`), which xterm would answer into the fake's input.
+  - The banner showed no name or email. Every line feed already had a carriage return before it (`\r\r\n`), so the
+    fake's terminal adding one changes nothing. `.gitattributes` there keeps git from converting line ends.
+  - `grep -c` on the fixture for the home folder, the user name, `/var/folders`, `/private/`, `/tmp/`, `/Users/`,
+    `Team` and `@`: 0 each.
+- 2026-12-06 — the fake `claude` gained `prompt <text>`, `usage <percent> <dollars>` and `screen <name>`. P3's script
+  writes all five images. Claude looked at each: demo repos and commits only, no path or name from this machine. The
+  *Claude* page and the repo pages of Settings show paths (the `claude` found, the repo's folder), so the script shoots
+  *General*. The mouse rests on the sidebar's empty space, since a hovered pane shows its scrollbar. Sizes: 205–480 KB.
+  The repo tints differ from run to run, because they come from each demo folder's random path.
+- 2026-12-06 — P5, P7: README and guide written from the built app (the screenshot run switches between sessions,
+  tabs and Settings) and the code for what the scene doesn't show (labels, shortcuts, the new-session dialog, Files'
+  menu, Settings' fields, the reopen bar, the missing-`claude` message). Corrected on that check: how *Changes* groups
+  files, *Remove* waiting for a repo's sessions to stop, and the missing-`claude` message. P6's *Install* is the
+  placeholder until 4.1 merges.
+- 2026-12-06 — P8: a one-off link check (relative links, images and `#anchors` against GitHub's heading slugs) over
+  `README.md` and `docs/guide.md`: 28 ok, broken: 0.
+- 2026-12-06 — `pnpm check` passes: typecheck, lint, format, 379 tests. `pnpm e2e` after the fake's new commands:
+  14 passed.
+- 2026-12-06 — the maintainer approved the five screenshots and the README, including two wording choices: the
+  status reads *early*, not *pre-alpha*, and says the maintainer runs Canopy every day. Their read-through of *Your
+  first session*, and *Install* from 4.1's build, are still to come (P6).
+
 
 ## Close
 

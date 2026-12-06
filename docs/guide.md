@@ -1,0 +1,185 @@
+# Canopy user guide
+
+How to use Canopy once it's installed. The [README](../README.md) covers installing it and a first session.
+
+- [Repos, sessions and worktrees](#repos-sessions-and-worktrees)
+- [The lights](#the-lights)
+- [A session's tabs](#a-sessions-tabs)
+- [Usage](#usage)
+- [Open in your editor](#open-in-your-editor)
+- [Settings](#settings)
+- [Quitting and reopening](#quitting-and-reopening)
+- [What Canopy never does](#what-canopy-never-does)
+- [Troubleshooting](#troubleshooting)
+
+## Repos, sessions and worktrees
+
+**Add a repository** with *Add repository…* at the top of the sidebar. It must be a git repository. Adding one of its
+worktrees' folders adds the repo itself, with that worktree under it.
+
+**Start a session** with the **+** on a repo's row, or on a worktree's row to start it in that worktree. Each session
+is the `claude` CLI, started by Canopy in that folder. Its row shows its label (your first prompt), its branch, its
+folder when that's a worktree, how long since it last changed, and its usage.
+
+**A second session on a repo** asks where to run, because two sessions in one folder edit the same files:
+
+- **A new worktree** (the default once the repo has a session): a new branch, named as you choose, in a new folder
+  beside the repo, `<repo>-<name>`. It starts from the repo's default branch (`origin/HEAD`, else `main` or `master`),
+  or from the branch checked out in the repo's folder (*Settings → General*).
+- **An existing worktree** of the repo.
+- **The repo's own folder**, sharing it with the session already there. Canopy says so in the pane's header.
+
+Each repo can skip the question: *Settings →* the repo's page *→ Second session* is *Ask each time*, *A new worktree*
+or *The repo's own folder*.
+
+**Worktrees you make yourself** (with `git worktree add`, or another tool) show up greyed under their repo, to add or
+dismiss. A repo's page in Settings can add them at once instead, or hide them.
+
+**Repos and worktrees fold** with the arrow beside their name; Canopy remembers which are folded.
+
+**Stop** on a running session's row ends it, after asking. **Remove** on a repo's row (on hover) takes it out of the
+list once its sessions are stopped; nothing on disk changes. **Remove** on an ended session's row takes it out of
+the list; its conversation stays with Claude Code. Canopy doesn't remove worktrees yet: remove one with `git worktree remove`, and its
+sessions show *folder gone*.
+
+## The lights
+
+Each session has a light. Hover over it for its meaning, or click the **?** beside *Canopy* for all of them.
+
+![The lights' legend open over the window](images/lights.png)
+
+| Light | Meaning |
+|---|---|
+| **Starting** | Claude is starting up. |
+| **Working** (blue) | Claude is working on your prompt. |
+| **Running in the background** (blue ring) | The turn ended, but something Claude started is still running: a background shell, a monitor or an agent. |
+| **Needs you** (red) | Waiting for your answer: a permission or a question. |
+| **Finished** (green) | The turn ended and you haven't looked at it yet. |
+| **Idle** (grey ring) | You've seen the last turn, or nothing has started. |
+| **Exited** | Claude has exited. |
+| **Closed** | From an earlier run. Reopen it to go on. |
+
+A *finished* session turns *idle* once you select it. A compacting session (`/compact`) shows *working* until it's
+done. `/resume` and `/clear` inside a session keep its row; it follows the conversation it switched to.
+
+The lights come from hooks Canopy passes to each session, plus Claude Code's own record of each session's state
+(`~/.claude/sessions/`), read-only. If a light looks wrong, see [Troubleshooting](#troubleshooting).
+
+## A session's tabs
+
+The pane on the right shows the selected session, in tabs. The header above them shows its repo, branch, label and
+usage, and *Open in…*.
+
+### Claude
+
+The session's own terminal: Claude Code exactly as in any terminal. Shift+Enter starts a new line in the prompt.
+Keys typed before Claude has started are kept and sent once it has. Each terminal keeps its scrollback (10,000
+lines by default) when you switch sessions.
+
+### Changes
+
+![The Changes tab of a worktree's session: two changed files, a diff, and the branch's history](images/changes.png)
+
+- **Uncommitted changes** against `HEAD`, grouped as VS Code groups them (*Staged* and *Changes*, new files with a
+  *U*), with a count on the tab. Click a file for its diff. Changes only in whitespace are hidden until *Show whitespace* is on.
+- **Whether the branch is pushed**: commits to push (↑) and to pull (↓), or *not published*. This is measured against
+  your last fetch, and Canopy never fetches; the line says when that was (*fetched 3 h ago*, *never fetched*).
+- **Graph**: the branch's history, with its upstream and the default branch. Click a commit for its files and their
+  diffs.
+
+*Changes* only reads. Commit, push and the rest happen in Claude, a shell tab, or your editor.
+
+### Files
+
+![The Files tab: the folder as a tree and a file open in the editor](images/files.png)
+
+The session's folder as a tree. Ignored files are dimmed, and changed files carry their *Changes* letter. Right-click
+for *New File*, *New Folder*, *Rename…* and *Move to Trash*; drag a file onto a folder to move it. Click a file to
+open it in the editor for light edits, and save with ⌘S. If the file changed on disk meanwhile (Claude may well have
+changed it), Canopy asks before saving over it. Deleting asks first and moves the file to the Trash.
+
+### Shells
+
+**+** after the tabs, or ⌘T, opens your login shell in the session's folder. Its tab shows the program running in
+it. ⌘W closes it, after asking if a command is still running. Shells end with their session.
+
+### Shortcuts
+
+| Keys | What |
+|---|---|
+| ⌘T | New shell |
+| ⌘W | Close the shell tab |
+| ⌘1 … ⌘9 | Go to a tab |
+| Ctrl+Tab, Ctrl+Shift+Tab | Next or previous tab |
+| ⌘, | Settings |
+
+## Usage
+
+Each session shows how full its context window is and its estimated cost so far, on its row and in the pane's
+header. The bottom of the sidebar shows your plan's 5-hour and weekly limits and when they reset. These come from
+Claude Code's status line, which Canopy passes to each session after your own: your own status line still shows in
+the terminal. They appear after a session's first reply, and the plan's limits only on plans that have them.
+
+## Open in your editor
+
+*Open in…* in the pane's header opens the session's folder in your editor: VS Code, Cursor, Zed, or a command you
+give, chosen in *Settings → General*.
+
+## Settings
+
+![Settings, on its General page](images/settings.png)
+
+⌘, or *Settings* at the bottom of the sidebar. Changes are saved as you make them; Esc closes Settings.
+
+- **General**: where a second session runs in a repo you add from now on, which branch new worktrees start from, and
+  the editor *Open in…* uses.
+- **Terminal**: the font, font size and scrollback of Claude's terminal and the shells, and the editor's font size.
+- **Claude**: which `claude` runs (the one on your PATH, or a path you give) and extra arguments for it, such as
+  `--model`. These apply to sessions started or reopened from then on. Arguments that would stop Canopy following the
+  session are refused with the reason: for example `--bare`, which skips Canopy's hooks, or `--resume`, which Canopy
+  passes itself.
+- **A page per repo**: where its second session runs, and whether worktrees made outside Canopy are shown greyed,
+  added at once, or not shown.
+
+Settings never change your Claude Code settings.
+
+## Quitting and reopening
+
+Quitting while a session is *working* or *needs you* asks first. Sessions end when Canopy quits; a turn in progress
+is lost.
+
+The next time Canopy starts, a bar says how many sessions were open, with *Reopen all* and *Dismiss*. Reopening runs
+`claude --resume` in each session's own folder, so the conversation goes on where it was. Sessions that had ended
+before you quit stay in the list as *closed*; each can be reopened from its row. Nothing reopens without a click.
+
+A session whose folder is gone (a removed worktree, say) shows *folder gone* and isn't reopened anywhere else.
+
+## What Canopy never does
+
+- **Change your Claude Code settings.** `~/.claude/settings.json` is never written. Canopy passes its hooks and status
+  line to each session it starts, with `--settings`; sessions you start elsewhere are untouched.
+- **Send anything anywhere.** No telemetry, no network calls of its own, not even a `git fetch`.
+- **Change your repo behind your back.** *Changes* only reads. The git that Canopy runs itself only reads, apart
+  from creating a worktree and its branch when you ask for one.
+- **Destroy files.** *Files* asks before saving over a file that changed on disk, and deletes only to the Trash,
+  after asking.
+- **Answer Claude for you.** Canopy never types into a session: the folder-trust prompt, permissions and questions
+  are yours to answer.
+
+## Troubleshooting
+
+**A session won't start: *Couldn't find `claude` on your PATH*.** *Settings → Claude* says *Not found on your PATH*
+too. Canopy looks for `claude` on its own PATH, then on your login shell's. Check that `claude` runs in a terminal; if it does, give its full path in
+*Settings → Claude* (`command -v claude` prints it).
+
+**A light looks wrong.** Lights depend on how Claude Code reports a session's state, which can change between Claude
+Code versions. Please [open an issue](https://github.com/eyalalon171/canopy/issues) with your Claude Code version
+(`claude --version`), what you did in the session, and which light you saw.
+
+**A worktree's sessions say *folder gone*.** The worktree's folder was removed or moved. Remove the rows; start a new
+session where the work is now.
+
+**Starting over.** Canopy keeps its own data in `~/Library/Application Support/Canopy/`: the repos you added
+(`repos.json`), the sessions it can reopen (`sessions.json`) and your settings (`settings.json`). Quit Canopy before
+changing anything there. Deleting the folder resets Canopy; your repos, worktrees and Claude Code's conversations are
+not in it and stay as they are.

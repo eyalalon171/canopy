@@ -2,60 +2,100 @@
 
 **One window for all your parallel Claude Code sessions.**
 
-> **Status: pre-alpha.** There is nothing to install yet. You can build it from source
-> ([CONTRIBUTING.md](CONTRIBUTING.md#development-setup)) and run several Claude Code sessions in it, listed by repo
-> with their lights, a second session on a repo in its own git worktree, and reopen them after a restart. Worktrees
-> you make outside Canopy show up under their repo, one click from a session, and repos and worktrees fold away.
-> Each session has tabs for Claude, for what it changed (each uncommitted file's diff, whether its branch is pushed,
-> and a graph of its history whose commits open to their files and diffs), for its files (a tree, and an editor for
-> light edits saved with ⌘S), and for extra shells in its folder. It shows its context use
-> and cost, and opens its folder in your editor; the sidebar shows your plan's usage limits. *Settings* (⌘,) choose
-> the editor, the terminal's text, which `claude` runs with what extra arguments, and how worktrees are made.
-> Notifications are on hold until there's demand. Follow the [roadmap](docs/roadmap.md) to see where things stand.
+![Canopy with five sessions across two repos. The selected one needs you: Claude Code asks to overwrite a file and shows its diff](docs/images/window.png)
 
-## The problem
+> **Status: early.** Canopy runs every day on its maintainer's Mac, and you can build it from source today. Ready-made
+> builds are on the way ([Install](#install)). macOS first; Linux builds from source but isn't tested end to end yet.
 
-Running several [Claude Code](https://code.claude.com) sessions at once — one per git worktree — usually means one
-VS Code window per session, so you can see each session's terminal, files and git state. With three or four of them
-open you lose track of which one is working, which one finished, and which one is waiting on you for a permission
-prompt or an answer.
+## Why
 
-## What Canopy will be
+Running several [Claude Code](https://code.claude.com) sessions at once, one per git worktree, usually means one VS
+Code window per session, so you can see each session's terminal, files and git state. With three or four open you
+lose track of which one is working, which one finished, and which one is waiting on you for a permission or an
+answer.
 
-A local desktop app (macOS first, then Linux) with two parts:
+Canopy puts them in one window: a list of every session with a light for its state, and a light workspace for the
+one you select.
 
-- **A session list with status lights.** Every Claude Code session Canopy runs, grouped by repo, with a light for
-  its state: *working*, *background* (a shell or monitor Claude started is still running), *needs you*, *finished*,
-  *idle*, *exited*, and *closed* for a session from an earlier run, which you can reopen where it ran; the *?*
-  beside the sidebar's title says what each one means. Each repo is tinted a little apart from the others. macOS
-  notifications and a Dock badge for the sessions waiting on you may come later. Each session shows how full its
-  context is and its estimated cost, and the sidebar shows your plan's 5-hour and weekly limits.
-- **A light workspace for the selected session**, in tabs: Claude's own terminal, extra shell terminals in the
-  session's folder, a file tree, an editor for viewing and light edits, a git panel (diff, stage, commit, push,
-  pull, switch branch), and an *Open in…* button for heavy work in your own editor (VS Code, Cursor, Zed or a
-  command of your choice).
+## What it does
 
-Canopy starts the `claude` CLI itself, so you can type into any session from one window. When a second session opens
-on a repo that already has one, Canopy offers a git worktree for it. Worktrees you make yourself show up greyed
-under their repo, to add or dismiss. When the branch is merged, Canopy will remove the worktree safely — after
-offering to carry over any untracked or ignored files that only exist there.
+- **Every session in one list, with a light.** Sessions are grouped by repo and worktree. The light says whether
+  Claude is *working*, *needs you* (a permission or a question), has *finished* a turn you haven't looked at, is
+  *idle*, still *running* something *in the background*, or has *exited*. The **?** beside *Canopy* explains each one.
+- **Real Claude Code.** Each session is the `claude` CLI in a terminal that Canopy starts, so you type into any of them
+  from one window, with your own Claude Code settings, hooks and status line.
+- **A worktree for a second session.** When a repo already has a session, Canopy offers a new git worktree for the
+  next one, in a folder beside the repo. Worktrees you made yourself show up under their repo, to add or dismiss.
+- **A light workspace per session**, in tabs:
+  - **Claude**, the session's own terminal.
+  - **Changes**: the uncommitted files and their diffs, whether the branch is pushed, and its history as a graph whose
+    commits open to their files and diffs. Read-only.
+  - **Files**: the session's folder as a tree, and an editor for light edits, saved with ⌘S.
+  - **Shells** in the session's folder (⌘T).
+- **Usage at a glance.** Each session shows how full its context is and its estimated cost; the sidebar shows your
+  plan's 5-hour and weekly limits.
+- **Open in your editor** (VS Code, Cursor, Zed or a command of your choice) for heavy work.
+- **Sessions come back.** After you quit, or after a crash, Canopy offers to reopen the sessions that were open, each
+  with `claude --resume` in its own folder.
 
-Your Claude Code settings are never modified: Canopy passes its status hooks and status line to each session it
-starts, and still runs your own status line. Canopy's own settings are kept in its app data. Nothing leaves your machine; there is no telemetry.
+![The Changes tab: two changed files, a diff, and the branch's history as a graph](docs/images/changes.png)
 
-Canopy is built for Claude Code first. Status detection sits behind an adapter so support for other agents can be
-contributed.
+More in the [user guide](docs/guide.md).
+
+### Not yet
+
+- Notifications and a Dock badge for sessions that need you.
+- Git actions in *Changes*: stage, commit, push, pull and switching branches. Claude, a shell tab or your editor do
+  them meanwhile.
+- Removing a worktree from Canopy, with a check that nothing is lost. Remove it with git for now.
+- Windows, and signed macOS builds.
+
+Each has the trigger that brings it back in the [roadmap](docs/roadmap.md#deferred).
+
+## Install
+
+**You need:** a Mac, [git](https://git-scm.com), and [Claude Code](https://code.claude.com) installed as `claude` and
+logged in (run `claude` once in a terminal first).
+
+**Ready-made builds** are coming with the first release; this section will say where to download them and how to open
+an app that isn't signed.
+
+**From source** (for now): follow [Development setup](CONTRIBUTING.md#development-setup), then `pnpm build` and
+`pnpm start`.
+
+## Your first session
+
+1. **Add a repository.** Click *Add repository…* and choose a folder that is a git repository. It appears in the
+   sidebar.
+2. **Start a session.** Click the **+** on the repo's row. Claude Code starts in the repo's folder, in the *Claude* tab.
+3. **Trust the folder, if asked.** The first time Claude Code runs in a folder it asks whether you trust it. Its
+   default answer is *No, exit*: pick *Yes, I trust this folder* in the terminal. Canopy never answers for you.
+4. **Give it a prompt.** The light turns blue while Claude works, red when it needs you, and green when the turn ends
+   while you're looking elsewhere. Click a session to see it.
+5. **Start another.** Click the repo's **+** again: Canopy offers a new worktree, so the two sessions don't edit the
+   same folder.
+
+## Your machine, your settings
+
+- **Your Claude Code settings are never changed.** Canopy passes its hooks and status line to each session it starts,
+  and still runs your own status line.
+- **Nothing leaves your machine.** No telemetry, no network calls of its own. It never even fetches: whether a branch is
+  pushed is measured against your last fetch.
+- **Your files are safe.** *Files* never saves over a file that changed on disk without asking, and deletes only to
+  the Trash after asking. *Changes* only reads.
+
+Canopy's own data (your repos, sessions and settings) is kept in `~/Library/Application Support/Canopy/`.
 
 ## Design
 
-- [Design brief](docs/research/briefs/canopy-design-brief.md) — the decisions, what is deferred and why, and how
+- [Design brief](docs/research/briefs/canopy-design-brief.md): the decisions, what is deferred and why, and how
   success is measured.
-- [Roadmap](docs/roadmap.md) — phases and sprints.
+- [Roadmap](docs/roadmap.md): phases and sprints.
 - [Architecture decision records](docs/adr/README.md).
 
 ## Contributing
 
-Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Please read the
+Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Please read the
 [Code of Conduct](CODE_OF_CONDUCT.md) first, and report security issues as described in [SECURITY.md](SECURITY.md).
 
 ## License
