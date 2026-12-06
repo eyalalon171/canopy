@@ -211,6 +211,17 @@ test('sessions, lights, switching, stop and quit, and repos and sessions kept ac
   await type(page, 's1', 'later');
   await session(page, 's2').locator('.session-select').click();
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'finished');
+  // Each light's tooltip says what it means, and the ? lists them all; Esc closes it (sprint 2.6, P5, T2-5).
+  await expect(session(page, 's1').locator('.light')).toHaveAttribute(
+    'title',
+    "Finished: the turn ended and you haven't looked at it yet.",
+  );
+  await page.getByRole('button', { name: 'What the lights mean' }).click();
+  const legend = page.getByRole('region', { name: 'What the lights mean' });
+  await expect(legend.locator('li')).toHaveCount(8);
+  await expect(legend).toContainText('Needs you — Waiting for your answer');
+  await page.keyboard.press('Escape');
+  await expect(legend).toBeHidden();
   await session(page, 's1').locator('.session-select').click();
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
 

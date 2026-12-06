@@ -11,7 +11,7 @@ import type {
   WorktreeOptions,
 } from '../../shared/api';
 import { setLook } from './appearance';
-import { Light, LIGHT_NAMES } from './Light';
+import { Light, LightLegend, lightTitle } from './Light';
 import {
   canOpenShell,
   canReopen,
@@ -488,7 +488,7 @@ export function App() {
         <button
           type="button"
           className="session-select"
-          title={`${sessionLabel(entry)} · ${LIGHT_NAMES[light]}`}
+          title={`${sessionLabel(entry)} · ${lightTitle(light)}`}
           onClick={() => {
             setSettingsOpen(false);
             dispatch({ type: 'select', key: entry.key });
@@ -548,7 +548,10 @@ export function App() {
     <div className="app">
       <aside className="sidebar">
         <div className="sidebar-list">
-          <h1>Canopy</h1>
+          <div className="sidebar-title">
+            <h1>Canopy</h1>
+            <LightLegend />
+          </div>
           <button type="button" className="primary" onClick={() => void addRepo()}>
             Add repository…
           </button>

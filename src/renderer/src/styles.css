@@ -17,7 +17,9 @@
   --bg-selected: #37373d;
   --bg-selected-session: #3d3f47;
   --bg-input: #3c3c3c;
+  --bg-popover: #2d2d30;
   --backdrop: rgb(0 0 0 / 40%);
+  --shadow: rgb(0 0 0 / 50%);
 
   /* Buttons (sprint 2.6, P3: the *Soft* look; the main action of a place in VS Code's button blue) */
   --button: #37373d;
@@ -218,9 +220,70 @@ body,
   color: var(--text-soft);
 }
 
+/* The title, with the ? that opens the lights' legend at its end (sprint 2.6, P5). */
+.sidebar-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 12px;
+}
+
 .sidebar h1 {
   font-size: 14px;
-  margin: 0 0 12px;
+  margin: 0;
+}
+
+.legend-button {
+  anchor-name: --light-legend;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 11px;
+  line-height: 1;
+}
+
+/* A native popover, in the top layer: placed under the ?, it spills over the session pane rather than being cut. */
+.light-legend {
+  position-anchor: --light-legend;
+  top: calc(anchor(bottom) + 6px);
+  left: anchor(left);
+  right: auto;
+  bottom: auto;
+  width: 300px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line-dialog);
+  border-radius: 8px;
+  background: var(--bg-popover);
+  color: var(--text);
+  box-shadow: 0 8px 24px var(--shadow);
+  font-size: 12px;
+}
+
+.light-legend ul {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.light-legend li {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+
+.light-legend .light {
+  position: relative;
+  top: 1px;
+}
+
+.light-legend b {
+  color: var(--text-bright);
+  font-weight: 600;
 }
 
 .repos,
