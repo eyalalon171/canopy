@@ -58,7 +58,10 @@ status (`git show <branch>:<sprint file>`), PR state, and whether it has a workt
    `git -C <wt> branch --show-current` is the new branch; `(cd <wt> && pnpm check)` passes.
 
 6. **Draft the Parallel work boundary** for the new sprint's file: which open sprints it runs beside, what it stays
-   out of (step 2), and which ports or app instance it uses. Show it; `/sprint-start` in the new session writes it in.
+   out of (step 2), and which ports or app instance it uses. **Name the shared code both may need — tests and their
+   helpers (`e2e/`), shared config — and give each file one owner** (maintainer, 2026-12-06, sprint 4.2 retro): 4.1
+   and 4.2 both edited `e2e/canopy.spec.ts`'s launch code, which neither split named, and the merge had a code
+   conflict. Show it; `/sprint-start` in the new session writes it in.
 
 7. **Echo:** the worktree path and branch; the launch line — `cd <wt> && claude`, then
    `/sprint-start <phase>.<n> <slug>`; the boundary draft; a reminder that the branch is local until pushed.

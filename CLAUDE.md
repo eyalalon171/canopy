@@ -22,6 +22,7 @@ hook payloads and status line JSON carry local folder and transcript paths.
 | `src/` | The Electron app: `main/` (process, PTYs, hook socket; agents in `main/agents/<agent>/`), `preload/`, `renderer/` (React), `shared/` (ADR 0007) |
 | `e2e/` | End-to-end test of the built app (`pnpm e2e`), with a fake `claude` in `e2e/fake-agent/` |
 | `tools/e1-harness/` | The status-detection harness (`pnpm e1`), a regression check after Claude Code upgrades |
+| `tools/screenshots/` | The README's screenshots, from the hidden built app and the fake `claude` (`pnpm exec playwright test -c tools/screenshots`); rerun when the window's look changes |
 | `.github/` | CI, issue and PR templates |
 
 ## Where things go

@@ -2,10 +2,10 @@
 sprint: "4.2"
 phase: 4
 title: Docs
-status: in-progress          # planned (by /sprint-plan) · in-progress · closed
+status: closed               # planned (by /sprint-plan) · in-progress · closed
 planned:
 opened: 2026-12-06
-closed:
+closed: 2026-12-06
 branch: sprint-4.2-docs
 base: main
 depends_on: []               # 4.1's file names fill the install section; until it merges, a placeholder (Parallel work)
@@ -78,7 +78,7 @@ issues: []
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally, and `pnpm ci:local` passes before the PR is marked ready (the e2e test still
+- [x] `pnpm check` passes locally, and `pnpm ci:local` passes before the PR is marked ready (the e2e test still
   passes after its launch helper moves to `e2e/app.ts` and the fake `claude` gains its replay command)
 - [x] The screenshot script runs from a fresh `pnpm build` and rewrites `docs/images/` (P3)
 
@@ -189,17 +189,48 @@ Runs beside **4.1 build** in its own worktree (maintainer, 2026-12-06).
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+- **Outcome:** a README that shows Canopy as it is today (`README.md`): the window, what it does and what it doesn't
+  yet, install from 4.1's builds with the first open of an unsigned app on macOS and the Linux AppImage's needs, a
+  first session, and 4.1's icon in its header. A user guide (`docs/guide.md`): sessions and worktrees, all eight
+  lights, the tabs, shortcuts, usage, *Open in…*, Settings, reopening, what Canopy never does, troubleshooting. Five
+  screenshots (`docs/images/`) from a committed script (`tools/screenshots/`) that drives the hidden built app with the
+  fake `claude`, whose *Claude* tab replays one scrubbed screen of the real `claude`
+  (`e2e/fake-agent/screens/edit-permission.ans`). The e2e launch code is shared in `e2e/app.ts`. T4-1: the name is
+  kept. CONTRIBUTING describes the screenshot script, `pnpm dist`, `pnpm e2e:packaged` and `canopy-dev`.
+- **Tests:** `pnpm ci:local` on the tree with `main` merged in: `pnpm check` (389 tests), then `pnpm e2e` 15 passed.
+  `pnpm e2e:packaged` against `pnpm dist`'s arm64 app: 15 passed. Link check over the README and the guide: 0 broken.
+  CI on the PR: pending.
+- **Manual verification:** confirmed. The maintainer approved the screenshots, the README and its two wording
+  choices, and read *Your first session* and *Install*. macOS first open confirmed on the maintainer's install of
+  4.1's dry-run `.dmg`; the Linux AppImage built and passed its e2e on 4.1's CI, not yet run on a Linux desktop.
+- **ADRs written:** none. The sprint made no hard-to-reverse decision; brief decision 15 was amended in 4.1.
 - **Retro:**
+  - *Surprises:* the e2e spec conflicted on merge: 4.2 moved its launch code to `e2e/app.ts` while 4.1 changed it
+    for packaged builds, and neither sprint's split named `e2e/`. The macOS first-open steps changed twice before a
+    real install of the dry-run `.dmg` settled them. The real-`claude` capture took three runs (a Bash permission
+    instead of an edit, then a regex that missed *overwrite*); each was a short Haiku turn, so the trial-first habit
+    kept them cheap.
+  - *Durable:* `/sprint-worktree` step 6 now names shared code (tests and their helpers, shared config) with one owner
+    per file. `CLAUDE.md`'s repo map lists `tools/screenshots/`.
 - **Deferred:**
+  - Tagging `v0.1.0` and publishing the release → T4-2 (Phase 4 Tasks); Phase 4 stays 🟡 until then.
+  - A `pnpm screenshots` script, left out while 4.1 owned `package.json` → T4-3.
+  - The AppImage on a Linux desktop: no task; Linux is stated as less tested in the README.
+  - Every plan item is done.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: reshape
+    target: 4.2 docs
+    change: 🟢 in the Phase 4 Sprints table and the Execution queue
+    rationale: every plan item done and verified
+  - action: add
+    target: T4-2
+    change: tag v0.1.0, read the draft release, publish it; Phase 4 stays 🟡 until then
+    rationale: the phase's exit is a stranger installing from the README, which needs a published release
+  - action: add
+    target: T4-3
+    change: a pnpm screenshots script
+    rationale: left out while 4.1 owned package.json (Parallel work)
   ```
-- **Next hint:**
+- **Next hint:** after 4.2 merges, T4-2: the maintainer tags `v0.1.0`, checks the draft release's files against the
+  README's *Install*, and publishes it.
