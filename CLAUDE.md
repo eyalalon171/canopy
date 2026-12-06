@@ -76,7 +76,9 @@ strangers will read. No personal data, no paths from the maintainer's machine, n
 - **Claude first, behind an adapter** (ADR 0004). Agent-specific code lives in its adapter.
 - **Third-party code:** MIT, Apache-2.0, BSD and ISC code may be reused with its license notice kept. Never copy code
   from AGPL, GPL, ELv2 or other copyleft or source-available projects (e.g. Claude Squad, Superset/Paradev) — read
-  them for ideas only.
+  them for ideas only. **The notice reaches the built app too** (maintainer, 2026-12-06, sprint 2.5 retro): it goes
+  in a `/*! @license …` comment, which the minifier keeps, and `out/` is checked to contain it. A plain comment was
+  dropped from 2.5's build until the close caught it.
 
 ## Toolchain
 

@@ -48,6 +48,9 @@ Close is already filled, ask whether to overwrite or stop.
      scan misses what was committed without `/commit-message`; this one doesn't. Report each hit with file and line,
      and fix it before the close is committed. Scrubbing something already pushed means rewriting history: say so,
      and the maintainer decides.
+   - **Licence notices in the build** (maintainer, 2026-12-06, sprint 2.5 retro): for each piece of third-party code
+     the sprint adds, build (`pnpm exec electron-vite build`) and check `out/` still contains its notice
+     (`CLAUDE.md` → *Third-party code*).
 
 8. **Retro — one batched question:** what surprised us vs the plan; what to do differently; any judgment call that
    should become durable (an ADR, a `CLAUDE.md` line, a command edit). Each durable item names its destination; the
