@@ -1,6 +1,6 @@
 # 0016 — Packaging and releases
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-06, maintainer)
 - **Date:** 2026-12-06
 - **Sprint / PR:** [4.1](../sprints/phase-4/sprint-4.1-build.md)
 
@@ -19,9 +19,10 @@ Planning 4.1, and its trials, found:
   `settings.json`.
 - **A packaged build ignored the test variables.** It ignored `CANOPY_USER_DATA_DIR` and `CANOPY_HIDE_WINDOW`, so it
   couldn't be tested without touching the user's data and screen.
-- **macOS refuses an unsigned arm64 app.** It reports one without a valid signature as "damaged". An ad-hoc signed one
-  that came from a download is refused by Gatekeeper until the user allows it once (`spctl --assess`: rejected;
-  sprint 4.1 Log).
+- **macOS refuses an unsigned arm64 app.** From a download, one without a valid signature is reported as "damaged",
+  with no way to open it. An ad-hoc signed one is refused too (`spctl --assess`: rejected), but macOS says *Apple
+  could not verify "Canopy" is free of malware…* and lets the user allow it once with *Open Anyway* (the maintainer's
+  install, sprint 4.1 Log).
 - **An app opened from the Finder or the Dock gets launchd's minimal `PATH`.** It doesn't get the user's terminal's,
   so sessions and their status line commands miss what the user installed.
 - **Only node-pty is needed at run time.** electron-vite bundles everything else into `out/`.
@@ -48,6 +49,8 @@ Planning 4.1, and its trials, found:
 - **Releases:** `.github/workflows/release.yml`.
   - A pushed `v<version>` tag that matches `package.json`'s version runs `pnpm check`, builds on macOS and Ubuntu, and
     drives each build with the end-to-end tests and the fake `claude` (`pnpm e2e:packaged`).
+  - Every macOS app is ad-hoc signed, also in a PR's build, where electron-builder would skip signing, and the run
+    fails unless `codesign --verify --deep --strict` passes.
   - Only then are the files and a `SHA256SUMS` uploaded to a **draft** GitHub Release. The maintainer reads the draft
     and publishes it by hand.
   - Otherwise the workflow is a dry run: the files are kept as workflow artifacts and no release is made. It runs on
@@ -95,7 +98,8 @@ Planning 4.1, and its trials, found:
 ## Consequences
 
 - **A first launch from a download needs one manual step on macOS.** The user picks *Open Anyway* in System Settings →
-  Privacy & Security, or removes the quarantine flag. The README says how (sprint 4.2).
+  Privacy & Security, confirms it, and gives their password or Touch ID; or removes the quarantine flag first. Later
+  launches open straight away. The README says how (sprint 4.2).
 - **Linux has needs of its own.**
   - The user makes the AppImage executable.
   - Hooks need an `nc` that has `-U` (OpenBSD netcat), which the README names.

@@ -41,4 +41,4 @@ Not for: choices a later refactor can undo cheaply, style, or anything the code 
 | [0013](0013-what-the-window-may-read.md) | What the window may read of a session's folder | Accepted |
 | [0014](0014-what-canopy-may-write.md) | What Canopy may write in a session's folder | Accepted |
 | [0015](0015-settings.md) | Settings: where they're kept and what each may do | Accepted |
-| [0016](0016-packaging-and-releases.md) | Packaging and releases | Proposed |
+| [0016](0016-packaging-and-releases.md) | Packaging and releases | Accepted |
