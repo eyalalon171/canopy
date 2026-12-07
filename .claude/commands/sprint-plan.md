@@ -36,7 +36,10 @@ Questions with a small set of answers go through `AskUserQuestion` (recommended 
    `docs/sprints/_template.md`, on the **current branch**:
    - Frontmatter: `status: planned`, `planned: <today>`, `opened:` and `closed:` blank, `branch:` the name it will
      get, `base:` blank, `depends_on`, `touches`, `issues`.
-   - Header, Plan (each item checkable), Testing — as `/sprint-start` step 7.
+   - Header, Plan (each item checkable), Testing — as `/sprint-start` step 7. **Testing carries each of the
+     brief's pre-registered criteria for this step** (maintainer, 2026-12-07, sprint 5.1 retro), as a test or a
+     manual check: 5.1's "a commit on a branch with no folder shows within 10 s" wasn't in its Testing, and was
+     first tested at the close.
    - Log: one line, `<today> — planned; seed: <pointer>`.
 
 7. **Ask the maintainer to review the file on disk** (don't paste it). Iterate until approved.
