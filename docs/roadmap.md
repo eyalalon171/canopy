@@ -82,6 +82,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | T1-7 | Add the `--resume` trial to the E1 harness (`pnpm e1`): the id is kept in hooks and registry, an unknown id exits 1, a second resume runs silently under the same id. *Reshaped 2026-12-05 (sprint 2.1 close):* also `/resume` and `/clear` inside a session (`SessionEnd` with `reason`, `SessionStart` with the new id, the registry's id changing), and the status line's JSON (`context_window`, `cost`, `rate_limits`) | 🟢 sprint 2.7 | sprint 1.5 close; sprint 2.1 close | Done: `pnpm e1 checks`, with every other measured signal; run after each Claude Code upgrade | |
 | T1-8 | After the user answers a question (picking an option) the light can turn red again and stay red while Claude works, until the turn ends. Suspected: the `permission_prompt` notification arrives ~6 s after `PermissionRequest`, so after a quick answer it sets *needs you* again | 🟢 sprint 2.4 | maintainer | Done: the cause was an approved slow tool, not a late notification; the registry's `waiting` → `busy` now ends *needs you* (ADR 0003, amended) | |
 | T1-9 | A session whose turn ended while a background agent runs shows *working* (a solid pulsing dot) instead of *background* (a pulsing ring). Suspected: the agent's own tool calls fire `PreToolUse` and `PostToolUse` in the parent session, which `hookState` reads as *working*. The hooks reference says a hook fired inside a subagent carries `agent_id` and `agent_type`, and `Stop`'s `background_tasks` lists a running agent with `type: subagent`. No saved E1 run has a background agent | ⚪ → sprint 1.6 | maintainer | A one-session trial with a background agent (do its hooks carry `agent_id`; does its end wake the parent with a `<task-notification>`); then the rule, `pnpm e1 analyze`, and a `pnpm e1 checks` scenario | |
+| T1-10 | A permission prompt can show *working* while its dialog is on screen: hooks are async, and a prompt's `PreToolUse` can arrive after its `PermissionRequest` (70 ms after, in a full `pnpm e1 checks` run on 2026-12-07), so `needs you` turns `working`. Esc on it still ends the turn. `esc-on-dialog` fails when it happens, with `main`'s rule too | ⚪ | sprint 1.6 Log | Decide the rule: e.g. a `PreToolUse` for the tool a `PermissionRequest` just named (same `tool_use_id`, if the payloads carry it) doesn't end *needs you*; a trial to see how often the order flips | |
 
 ### 2 — Workspace
 
@@ -119,6 +120,7 @@ The git panel's actions (stage, commit, push, pull, switch branch) are on hold (
 | T2-15 | Rethink the + tab for shells. Options: (a) one *Shells* tab with its own row of shell tabs inside, as *Files* could have for open files (T2-13); (b) keep shells as top-level tabs, the + named *New shell* with a menu (shell or command); (c) a split panel under Claude's terminal holding the shells, as VS Code's terminal panel | ⚪ | maintainer | Plan with T2-13; the spike shows each option | |
 | T2-16 | Wrap long lines in *Files*' editor, as a toggle or a setting | ⚪ | maintainer | Monaco's `wordWrap`; decide whether it's a toggle in the tab or a setting beside the editor text (sprint 2.4) | |
 | T2-17 | Drop a file onto Claude's tab or a shell to type its path at the cursor, as macOS Terminal does | ⚪ | maintainer | Plan with T2-12 (paths in the terminals). Quote paths with spaces; decide whether a path inside the session's folder is typed relative | |
+| T2-18 | `pnpm e1 checks`' `statusline-cost-switch` failed on 2026-12-07: after `/resume <id>` the status line reported 0.00398 for a conversation whose last report was 0.000124. Usage counts each report's increase per conversation (ADR 0017), so a jump is counted as spend | ⚪ | sprint 1.6 Log | Rerun `pnpm e1 checks --only statusline-cost-switch` and read its `statusline.jsonl`: did Claude Code change, or is the check flaky | |
 
 ### 3 — Worktree lifecycle
 
@@ -183,6 +185,7 @@ a sprint here.
 
 ### 2026-12-07 — sprint 1.6 open
 - open: 1.6 lights-agents 🟡, queued at #19; T1-9 and T1-6 → sprint 1.6
+- add: T1-10 a permission prompt can show *working* (async hook order); T2-18 `statusline-cost-switch` failed after `/resume`. Both from 1.6's full `pnpm e1 checks` run, failing with `main`'s rule too
 - the trials at opening: a background agent's own tool hooks carry `agent_id` and turned the light *working* (T1-9's cause), the registry stays `busy` while it runs, and it can ask for permission; an Esc 50 ms after Enter makes the registry `idle` before the prompt's hook arrives (T1-6's cause). The rule remembers that the turn ended, so an answered agent prompt returns to *background* (maintainer; sprint 1.6 Log)
 
 ### 2026-12-07 — feedback; Phase 5 Plans
