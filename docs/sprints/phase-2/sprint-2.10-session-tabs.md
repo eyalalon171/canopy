@@ -83,7 +83,7 @@ issues: []
 
 ### Docs
 
-- [ ] **P12** `docs/guide.md` describes the panel and the file tabs, and its shortcut table has ⌘J and the new ⌘W.
+- [x] **P12** `docs/guide.md` describes the panel and the file tabs, and its shortcut table has ⌘J and the new ⌘W.
   The README's screenshots are taken again (`pnpm screenshots`) once 2.9 and 5.1 are on `main`.
 
 ## Testing
@@ -159,6 +159,10 @@ plans-view. Merge order: 1.6 → 2.9 → 5.1 → 2.10, so this sprint brings `ma
   and drags a *Files* entry onto that tab (the drop the session-tabs test was to cover), so P5 and P11 are tested
   there and in `e2e/wrap.spec.ts`; the font size is an editor option, untouched by the per-file models. `pnpm check`
   (482 tests) and `pnpm e2e` (20 tests) pass. P12's screenshots wait on 5.1.
+- 2026-12-07 — `main` brought in again (`df4b3a2`: sprint 5.1). Its *Plans* view covers the session pane as
+  *Settings* and *Usage* do, so the shells' panel hides under it too; the only conflict was the Changelog. `pnpm check`
+  (522 tests) and `pnpm e2e` (21 tests) pass. The README's screenshots taken again (`pnpm screenshots`); the *Files*
+  shot now opens two files, to show the tabs.
 
 ## Close
 
