@@ -18,6 +18,7 @@ hook payloads and status line JSON carry local folder and transcript paths.
 | `docs/sprints/phase-<n>/sprint-<n>.<m>-<slug>.md` | One file per sprint. `_template.md` is the shape |
 | `docs/adr/` | Architecture decision records. `README.md` is the index and says when to write one |
 | `docs/research/briefs/` | Design briefs from `/interview` |
+| `docs/plan-format.md` | The plan format Canopy reads (ADR 0018); this repo's roadmap and sprint files follow it |
 | `.claude/commands/` | The maintainer's workflow commands |
 | `src/` | The Electron app: `main/` (process, PTYs, hook socket; agents in `main/agents/<agent>/`), `preload/`, `renderer/` (React), `shared/` (ADR 0007) |
 | `e2e/` | End-to-end test of the built app (`pnpm e2e`), with a fake `claude` in `e2e/fake-agent/` |

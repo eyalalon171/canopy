@@ -32,6 +32,7 @@ The slug comes from `$ARGUMENTS`, else from the planned sprint's branch name or 
 | `.claude/settings.local.json`, `.env*` | linked, if they exist | Symlinked to the main folder's copies: one source of truth. Never copied or printed. |
 | Dev servers and the Electron app | port / single instance | `pnpm e2e` and hand launches use a temporary data folder and a hidden window (`CLAUDE.md`), so several can run at once; never `pnpm dev`. |
 | `pnpm-lock.yaml` | merge | Two branches that change dependencies conflict here; the second to merge runs `pnpm install` again rather than hand-merging it. |
+| `src/shared/api.ts`, `src/preload/index.ts`, `src/main/index.ts` | merge | Each branch adds its calls in a block of its own, commented with its sprint or task, at the end of `CanopyApi`, of `CHANNELS` and of the preload's object, and its imports in one place in `main/index.ts`. The second to merge keeps both blocks (maintainer, 2026-12-07, sprint 5.1 retro: 5.1's merge with 1.6 and 2.9 conflicted only there). |
 | `docs/roadmap.md`, `CLAUDE.md` | merge | Every branch edits them; each edits only its own roadmap rows (a sprint its sprint's, a task its task's); conflicts stay in the Changelog. |
 
 ## `list`

@@ -9,6 +9,7 @@ import type {
   WorktreeChoice,
   WorktreeOptions,
 } from '../../shared/api';
+import type { PlanSource } from '../../shared/plan';
 import { setLook } from './appearance';
 import { Light, LightEdge, LightLegend, LightPill, lightTitle } from './Light';
 import {
@@ -49,6 +50,7 @@ import { ShellPane } from './ShellPane';
 import { ShellPanel } from './ShellPanel';
 import { UsageBar } from './UsageBar';
 import { UsageView } from './UsageView';
+import { PlansView } from './PlansView';
 import { TerminalPane } from './TerminalPane';
 import { tabDropHandlers, type FilesTarget } from './terminal-linker';
 import { useChangeList } from './useChangeList';
@@ -140,7 +142,10 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   /** The Usage view, over the session pane as Settings is; one of the two at a time (sprint 2.8, P7). */
   const [usageOpen, setUsageOpen] = useState(false);
-  const covered = settingsOpen || usageOpen;
+  /** The Plans view, over the session pane as Usage is (sprint 5.1, P7); kept mounted once opened, so it keeps its place. */
+  const [plansOpen, setPlansOpen] = useState(false);
+  const [plansMounted, setPlansMounted] = useState(false);
+  const covered = settingsOpen || usageOpen || plansOpen;
   const [settingsPage, setSettingsPage] = useState<SettingsPage>('general');
   /** Hide whitespace-only changes in diffs (maintainer, 2026-12-05): the default, until Canopy quits. */
   const [ignoreWhitespace, setIgnoreWhitespace] = useState(true);
@@ -260,6 +265,13 @@ export function App() {
     if (await window.canopy.setFoundWorktrees(repo.path, found)) {
       dispatch({ type: 'repoChanged', repo: { ...repo, found } });
     }
+  };
+
+  /** Sets the repo's plan source (sprint 5.1, P4); main checks it. Resolves why it was refused. */
+  const setPlanSource = async (repo: Repo, source: PlanSource): Promise<string | undefined> => {
+    const reason = await window.canopy.setPlanSource(repo.path, source);
+    if (reason === undefined) dispatch({ type: 'repoChanged', repo: { ...repo, plan: source } });
+    return reason;
   };
 
   /** Collapses or expands a repo, or with `group` one of its folders' sessions (sprint 2.4, P13). */
@@ -427,6 +439,7 @@ export function App() {
   const openSettings = (page?: SettingsPage) => {
     if (page !== undefined) setSettingsPage(page);
     setUsageOpen(false);
+    setPlansOpen(false);
     setSettingsOpen(true);
     // What was found on this machine may have changed since (an editor installed): ask again each time.
     void window.canopy.settingsInfo().then(setSettingsInfo);
@@ -539,6 +552,7 @@ export function App() {
           onClick={() => {
             setSettingsOpen(false);
             setUsageOpen(false);
+            setPlansOpen(false);
             dispatch({ type: 'select', key: entry.key });
           }}
         >
@@ -815,11 +829,26 @@ export function App() {
         </div>
         <button
           type="button"
+          className={plansOpen ? 'settings-button plans-button on' : 'settings-button plans-button'}
+          aria-pressed={plansOpen}
+          title="Each repo's plan, across its open branches"
+          onClick={() => {
+            setSettingsOpen(false);
+            setUsageOpen(false);
+            setPlansMounted(true);
+            setPlansOpen(!plansOpen);
+          }}
+        >
+          <span aria-hidden="true">☰</span> Plans
+        </button>
+        <button
+          type="button"
           className={usageOpen ? 'settings-button usage-button on' : 'settings-button usage-button'}
           aria-pressed={usageOpen}
           title="Spend and session time over time"
           onClick={() => {
             setSettingsOpen(false);
+            setPlansOpen(false);
             setUsageOpen(!usageOpen);
           }}
         >
@@ -1143,6 +1172,25 @@ export function App() {
             )}
           </ShellPanel>
         </div>
+        {plansMounted && (
+          <PlansView
+            repos={model.repos}
+            sessions={model.sessions.filter(isRunning).map((entry) => ({
+              repoPath: entry.repoPath,
+              branch: entry.branch,
+              light: lightOf(entry),
+              label: sessionLabel(entry),
+            }))}
+            hidden={!plansOpen}
+            onClose={() => {
+              setPlansOpen(false);
+            }}
+            onSettings={(repo) => {
+              const first = repo ?? model.repos[0];
+              openSettings(first === undefined ? undefined : `repo:${first.path}`);
+            }}
+          />
+        )}
         {usageOpen && (
           <UsageView
             repos={model.repos}
@@ -1162,6 +1210,7 @@ export function App() {
             onRepoFound={(repo, found) => void setFoundWorktrees(repo, found)}
             hidden={(repo) => hiddenWorktrees(repo, worktrees.listed[repo.path], model.sessions)}
             onAddWorktree={(repo, path) => void markWorktree(repo, path, 'added')}
+            onRepoPlan={setPlanSource}
             onClose={() => {
               setSettingsOpen(false);
             }}

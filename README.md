@@ -38,6 +38,9 @@ one you select.
   - **Shells** in the session's folder (⌘T), in a panel under the tabs that stays in view beside Claude (⌘J).
 - **Links in the terminals.** ⌘-click a file path in a terminal to open it in *Files* or your editor, or a link to open
   it in your browser; drop a file on a terminal to type its path.
+- **Plans.** For a repo that keeps its plan in [Canopy's format](docs/plan-format.md), a *Plans* view shows its
+  phases, sprints, open tasks, Deferred pile and latest changes, with each open branch's edits marked over the
+  default branch's, as they're made. Read-only.
 - **Usage at a glance.** Each session shows how full its context is and its estimated cost; the sidebar shows your
   plan's 5-hour and weekly limits. A *Usage* view shows spend and session time per day, per repo and per session,
   recorded on your machine only.

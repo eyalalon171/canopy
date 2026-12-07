@@ -88,6 +88,20 @@
   --usage-critical: #d9665f;
   --banner-bg: #4b3d13;
   --banner-text: #e8d7a4;
+
+  /* The Plans view (sprint 5.1, P7): a branch's rows carry its colour, as the spike showed */
+  --plan-branch: #c5a5f5;
+  --plan-branch-bg: rgb(197 165 245 / 12%);
+  --plan-branch-line: #9b7ad8;
+  --plan-branch-border: rgb(197 165 245 / 45%);
+  --plan-problem-bg: rgb(204 167 0 / 12%);
+  --plan-problem-border: rgb(204 167 0 / 40%);
+  --plan-problem-text: #e8d18a;
+  --plan-planned: #666;
+  --plan-in-progress: #3794ff;
+  --plan-done: #89d185;
+  --plan-on-hold: #cca700;
+  --plan-dropped: #555;
 }
 
 * {
@@ -2137,4 +2151,287 @@ button.graph-row:hover {
 
 .usage-split i {
   min-width: 2px;
+}
+
+/* The Plans view (sprint 5.1, P7): over the session pane as Usage is; a tab per repo; a branch's rows tagged. */
+.plans-button {
+  margin-bottom: 0;
+}
+
+.plans-view[hidden] {
+  display: none;
+}
+
+.plans-body {
+  max-width: 1280px;
+}
+
+.plans-empty {
+  color: var(--text-muted);
+}
+
+.plans-repos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.plans-repo.on {
+  background: var(--button-primary);
+  color: var(--text-strong);
+}
+
+.plans-repo.on:hover {
+  background: var(--button-primary-hover);
+}
+
+.plans-missing {
+  color: var(--text-muted);
+}
+
+.plans-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.plans-problems {
+  background: var(--plan-problem-bg);
+  border: 1px solid var(--plan-problem-border);
+  border-radius: 6px;
+  padding: 7px 10px;
+  margin-bottom: 12px;
+  color: var(--plan-problem-text);
+}
+
+.plans-problems strong {
+  color: var(--warning);
+}
+
+.plans-problems ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.plans-base {
+  color: var(--text-muted);
+  margin: 0 0 10px;
+}
+
+.plans-phases {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.plans-phase {
+  background: var(--bg-panel);
+  border-radius: 8px;
+  padding: 8px 10px;
+  border-top: 3px solid var(--plan-planned);
+}
+
+.plans-phase[data-mark='in-progress'] {
+  border-top-color: var(--plan-in-progress);
+}
+
+.plans-phase[data-mark='done'] {
+  border-top-color: var(--plan-done);
+}
+
+.plans-phase[data-mark='on-hold'] {
+  border-top-color: var(--plan-on-hold);
+}
+
+.plans-phase[data-mark='dropped'] {
+  border-top-color: var(--plan-dropped);
+}
+
+.plans-phase-head {
+  color: var(--text-heading);
+  font-weight: 600;
+}
+
+.plans-phase .plans-dim {
+  font-size: 11.5px;
+  margin-top: 3px;
+}
+
+.plans-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.plans-column {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.plans-card {
+  background: var(--bg-panel);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.plans-card h3 {
+  margin: 0 0 8px;
+  font-size: 13.5px;
+  color: var(--text-heading);
+}
+
+.plans-count {
+  color: var(--text-muted);
+  font-weight: 400;
+  font-size: 12px;
+  margin-left: 4px;
+}
+
+.plans-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.plans-table td {
+  padding: 4px 6px;
+  border-top: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.plans-mark {
+  width: 22px;
+  text-align: center;
+}
+
+.plans-id {
+  width: 56px;
+  color: var(--text-soft);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.plans-next {
+  width: 38%;
+}
+
+.plans-dim {
+  color: var(--text-dim);
+}
+
+.plans-folded td {
+  color: var(--text-muted);
+}
+
+.plans-overlay td,
+div.plans-overlay {
+  background: var(--plan-branch-bg);
+}
+
+.plans-overlay td:first-child,
+div.plans-overlay {
+  box-shadow: inset 3px 0 var(--plan-branch-line);
+}
+
+.plans-deleted td,
+div.plans-deleted {
+  text-decoration: line-through;
+  color: var(--text-faint);
+}
+
+.plans-tag {
+  display: inline-block;
+  font-size: 11px;
+  color: var(--plan-branch);
+  border: 1px solid var(--plan-branch-border);
+  border-radius: 9px;
+  padding: 0 6px;
+  margin-left: 6px;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.plans-problems .plans-tag {
+  margin-left: 0;
+}
+
+.plans-branch-name {
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.plans-session {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  font-size: 11.5px;
+  color: var(--text-soft);
+}
+
+.plans-progress {
+  border-top: 1px solid var(--line);
+  padding: 5px 0;
+}
+
+.plans-progress-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.plans-track {
+  flex: 0 0 90px;
+  height: 6px;
+  background: var(--bg-input);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.plans-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.plans-change {
+  border-top: 1px solid var(--line);
+  padding: 5px 6px;
+}
+
+.plans-clamp {
+  font-size: 12px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.plans-clip {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.plans-tag + .plans-session,
+.plans-clip + .plans-tag {
+  margin-left: 0;
+}
+
+.plans-status {
+  cursor: default;
+}
+
+.settings-offer {
+  margin: 4px 0 10px 202px;
+  color: var(--text-soft);
 }

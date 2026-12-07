@@ -40,6 +40,8 @@ change once released. The files hold folder paths, which are personal, and must 
 - *Noted 2026-12-06 (sprint 2.8):* a new file follows these rules, `usage.json`, with spend and session time per
   session and day ([ADR 0017](0017-usage-over-time.md)). It is the first file that grows with use rather than with
   what the user added, and it holds session labels as well as paths; it's saved at most once a minute and at quit.
+- *Noted 2026-12-07 (sprint 5.1):* `repos.json` is at version 4: each repo also keeps its *Plan source*
+  ([ADR 0018](0018-plan-format.md)), none or a path inside the repo. An older file is read as none.
 
 ## Alternatives considered
 

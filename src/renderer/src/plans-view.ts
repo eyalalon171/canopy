@@ -1,0 +1,155 @@
+/**
+ * The *Plans* view's logic (sprint 5.1, P7), apart from React so it can be tested: a cell's inline Markdown as plain
+ * pieces, which sessions run on a sprint's or task's branch, and which sprints count as open.
+ */
+import type {
+  Overlaid,
+  OverlayChange,
+  PlanMark,
+  PlanSprint,
+  PlanTask,
+  RepoPlan,
+} from '../../shared/plan';
+import { taskBranchPrefix } from '../../shared/plan';
+import type { Light } from './model';
+
+/** A piece of a cell's text: plain, code, bold or emphasised. Links keep their text only: the view opens nothing. */
+export interface Piece {
+  readonly kind: 'text' | 'code' | 'strong' | 'em';
+  readonly text: string;
+}
+
+/** Splits a cell's inline Markdown into pieces: `code`, **bold**, *em* or _em_, and [text](link) as its text. */
+export function inlinePieces(source: string): Piece[] {
+  const pieces: Piece[] = [];
+  const push = (kind: Piece['kind'], text: string) => {
+    const last = pieces.at(-1);
+    if (kind === 'text' && last?.kind === 'text')
+      pieces[pieces.length - 1] = { kind, text: last.text + text };
+    else if (text !== '') pieces.push({ kind, text });
+  };
+  const pattern =
+    /`([^`]+)`|\*\*(.+?)\*\*|\*([^*\s][^*]*?)\*|(?<![\w])_([^_\s][^_]*?)_(?![\w])|\[([^\]]+)\]\([^)\s]*\)/g;
+  let at = 0;
+  for (const match of source.matchAll(pattern)) {
+    push('text', source.slice(at, match.index));
+    if (match[1] !== undefined) push('code', match[1]);
+    else if (match[2] !== undefined)
+      push('strong', stripLinks(match[2]).replace(/[*_]([^*_]+)[*_]/g, '$1'));
+    else if (match[3] !== undefined) push('em', stripLinks(match[3]));
+    else if (match[4] !== undefined) push('em', match[4]);
+    else push('text', match[5] ?? '');
+    at = match.index + match[0].length;
+  }
+  push('text', source.slice(at));
+  return pieces;
+}
+
+function stripLinks(text: string): string {
+  return text.replace(/\[([^\]]+)\]\([^)\s]*\)/g, '$1');
+}
+
+/** The mark's symbol, as the format writes it. */
+export const MARK_SYMBOL: Readonly<Record<PlanMark, string>> = {
+  planned: '⚪',
+  'in-progress': '🟡',
+  done: '🟢',
+  'on-hold': '⏸',
+  dropped: '✖',
+};
+
+export const MARK_NAME: Readonly<Record<PlanMark, string>> = {
+  planned: 'Planned',
+  'in-progress': 'In progress',
+  done: 'Done',
+  'on-hold': 'On hold',
+  dropped: 'Dropped',
+};
+
+/** The sign before a branch's tag: added, changed, deleted. */
+export const CHANGE_SIGN: Readonly<Record<OverlayChange, string>> = {
+  added: '+',
+  changed: '~',
+  deleted: '−',
+};
+
+export const CHANGE_WORD: Readonly<Record<OverlayChange, string>> = {
+  added: 'Added on',
+  changed: 'Changed on',
+  deleted: 'Deleted on',
+};
+
+/** A session the view can mark: its repo, branch and light. */
+export interface PlanSession {
+  readonly repoPath: string;
+  readonly branch: string | undefined;
+  readonly light: Light;
+  readonly label: string;
+}
+
+/** The sessions running on a sprint's branch. */
+export function sprintSessions(
+  repo: string,
+  sprint: PlanSprint,
+  sessions: readonly PlanSession[],
+): PlanSession[] {
+  return sessions.filter((s) => s.repoPath === repo && s.branch === sprint.branch);
+}
+
+/** The sessions running on a task's branch (`task-t<phase>-<n>-…`). */
+export function taskSessions(
+  repo: string,
+  task: PlanTask,
+  sessions: readonly PlanSession[],
+): PlanSession[] {
+  const prefix = taskBranchPrefix(task.id);
+  return sessions.filter(
+    (s) => s.repoPath === repo && s.branch?.toLowerCase().startsWith(prefix) === true,
+  );
+}
+
+/** The open branch that is a task's, if the plan read one. */
+export function taskBranch(
+  plan: Extract<RepoPlan, { kind: 'plan' }>,
+  task: PlanTask,
+): string | undefined {
+  const prefix = taskBranchPrefix(task.id);
+  return plan.branches.find((b) => b.name.toLowerCase().startsWith(prefix))?.name;
+}
+
+/** Whether a sprint's branch is one the plan read (open, or checked out in a folder Canopy knows). */
+export function hasBranch(plan: Extract<RepoPlan, { kind: 'plan' }>, branch: string): boolean {
+  return plan.branches.some((b) => b.name === branch);
+}
+
+const OPEN_TASK: ReadonlySet<PlanMark> = new Set(['planned', 'in-progress', 'on-hold']);
+
+/** Tasks neither done nor dropped. A deleted row stays, struck through, so the deletion shows. */
+export function openTasks(tasks: readonly Overlaid<PlanTask>[]): Overlaid<PlanTask>[] {
+  return tasks.filter((t) => OPEN_TASK.has(t.row.status.mark));
+}
+
+/** Sprints with progress to show: in progress, or planned with a file already. */
+export function openSprints(sprints: readonly Overlaid<PlanSprint>[]): Overlaid<PlanSprint>[] {
+  return sprints.filter(
+    (s) =>
+      s.change !== 'deleted' &&
+      s.row.progress !== undefined &&
+      (s.row.status.mark === 'in-progress' ||
+        (s.row.status.mark === 'planned' && s.row.file !== undefined)),
+  );
+}
+
+/** The sprints in queue order, done ones apart so they can fold away. */
+export function splitDone(sprints: readonly Overlaid<PlanSprint>[]): {
+  done: Overlaid<PlanSprint>[];
+  rest: Overlaid<PlanSprint>[];
+} {
+  const done: Overlaid<PlanSprint>[] = [];
+  const rest: Overlaid<PlanSprint>[] = [];
+  for (const sprint of sprints) {
+    if (sprint.row.status.mark === 'done' && sprint.change === undefined) done.push(sprint);
+    else rest.push(sprint);
+  }
+  return { done, rest };
+}

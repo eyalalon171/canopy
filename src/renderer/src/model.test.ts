@@ -39,6 +39,7 @@ const REPO = {
   found: 'show',
   collapsed: false,
   collapsedGroups: [],
+  plan: { kind: 'none' },
 } as const;
 const OTHER = {
   path: '/r/lib',
@@ -47,6 +48,7 @@ const OTHER = {
   found: 'show',
   collapsed: false,
   collapsedGroups: [],
+  plan: { kind: 'none' },
 } as const;
 
 function apply(model: Model, ...actions: Action[]): Model {
