@@ -271,6 +271,71 @@ describe('the checks fail, naming what differed', () => {
     ]);
   });
 
+  it("background-agent: the agent's hooks without agent_id, so they turn the light working (T1-9)", () => {
+    const rec = recordingOf('background-agent', (f) => {
+      for (const e of f.events) {
+        const p = e.payload as { agent_id?: unknown; agent_type?: unknown };
+        delete p.agent_id;
+        delete p.agent_type;
+      }
+      return f;
+    });
+    expect(failed('background-agent', rec)).toEqual([
+      "the agent's tool hooks after it carry `agent_id` and `agent_type`",
+      "the agent's `PermissionRequest` carries `agent_id` and `agent_type`",
+      "Canopy's light: *background* through the agent's tool hooks, *needs you* at its prompt, *background* 2 s after the approval, *finished* after the second `Stop`",
+    ]);
+  });
+
+  it('background-agent: the registry going idle while the agent runs', () => {
+    const rec = recordingOf('background-agent', (f) => {
+      const stop1At = mark(f, 'stop1At');
+      const pid = f.marks.find((m) => m.key === 'pid')?.value;
+      const entry = f.registry.find((r) => r.entrySessionId !== undefined);
+      if (typeof pid !== 'number' || entry === undefined) throw new Error('no pid');
+      f.registry.push({ ...entry, at: stop1At + 300, status: 'idle' });
+      f.registry.sort((a, b) => a.at - b.at);
+      return f;
+    });
+    expect(failed('background-agent', rec)).toContain(
+      'the registry never goes `idle` while the agent runs, before its prompt',
+    );
+  });
+
+  it('esc-early: a Stop after all, and a registry still busy', () => {
+    const rec = recordingOf('esc-early', (f) => {
+      const escAt = mark(f, 'escAt');
+      const prompt = f.events.find((e) => e.payload.hook_event_name === 'UserPromptSubmit');
+      const entry = f.registry.find((r) => r.entrySessionId !== undefined);
+      if (prompt === undefined || entry === undefined) throw new Error('no prompt');
+      f.events.push({
+        ...prompt,
+        at: escAt + 800,
+        payload: { ...prompt.payload, hook_event_name: 'Stop' },
+      });
+      f.registry.push({ ...entry, at: escAt + 50, status: 'busy' });
+      f.registry.sort((a, b) => a.at - b.at);
+      return f;
+    });
+    expect(failed('esc-early', rec)).toEqual([
+      'Esc 20 ms after Enter: no `Stop`',
+      'the registry reads `idle` 0.5 s after the Esc',
+    ]);
+  });
+
+  it("esc-early: without the held idle, the light would stay working (the fixture is T1-6's case)", () => {
+    const rec = recordingOf('esc-early');
+    const id = rec.marks.get('id');
+    const pid = rec.marks.get('pid');
+    const escAt = rec.marks.get('escAt');
+    if (typeof id !== 'string' || typeof pid !== 'number' || typeof escAt !== 'number')
+      throw new Error('marks');
+    const light = replayLight(rec.events, rec.registry, id, pid);
+    // Working from the prompt's hook until the held idle ends it: no registry change came after the hook.
+    expect(lightAt(light, escAt + 900)).toBe('working');
+    expect(lightAt(light, escAt + 1500)).toBe('turn_ended');
+  });
+
   // Sprint 2.9.
   it('drop-paste: a pasted image path that stayed text, and a typed one that became an image', () => {
     const rec = recordingOf('paste', (f) => ({
@@ -341,13 +406,52 @@ describe('replayLight', () => {
   });
 
   it('ignores registry changes while idle, and the first read after polling starts', () => {
+    // A hook every 0.8 s keeps the held idle below (T1-6) from ending the turn.
     const points = replayLight(
-      [ev(100, 'UserPromptSubmit')],
-      [reg(10, 'busy'), reg(20, 'idle'), reg(200, 'idle')],
+      [ev(100, 'UserPromptSubmit'), ev(900, 'PreToolUse'), ev(1700, 'PostToolUse')],
+      [reg(10, 'busy'), reg(20, 'idle'), reg(200, 'idle'), reg(2000, 'busy')],
       's',
       1,
     );
     expect(points).toEqual([{ at: 100, state: 'working' }]);
+  });
+
+  it('ends a turn whose first read was idle once idle has held for a second after the last hook (T1-6)', () => {
+    // Esc 50 ms after Enter (sprint 1.6 Log): busy → idle before the prompt's hook arrives.
+    const points = replayLight(
+      [ev(150, 'UserPromptSubmit'), ev(5000, 'SessionEnd', { reason: 'other' })],
+      [reg(80, 'busy'), reg(140, 'idle')],
+      's',
+      1,
+    );
+    expect(points).toEqual([
+      { at: 150, state: 'working' },
+      { at: 1150, state: 'turn_ended' },
+      { at: 5000, state: 'exited' },
+    ]);
+  });
+
+  it("keeps a background agent's light through its own hooks, and after its prompt is answered (T1-9)", () => {
+    const agent = { agent_id: 'a1', agent_type: 'general-purpose' };
+    const points = replayLight(
+      [
+        ev(100, 'UserPromptSubmit'),
+        ev(500, 'Stop', { background_tasks: [{ type: 'subagent', status: 'running' }] }),
+        ev(800, 'PreToolUse', { tool_name: 'Bash', ...agent }),
+        ev(3800, 'PostToolUse', { tool_name: 'Bash', ...agent }),
+        ev(4000, 'PermissionRequest', { tool_name: 'Bash', ...agent }),
+        ev(7200, 'PostToolUse', { tool_name: 'Bash', ...agent }),
+      ],
+      [reg(50, 'busy'), reg(3900, 'waiting'), reg(7000, 'busy')],
+      's',
+      1,
+    );
+    expect(points).toEqual([
+      { at: 100, state: 'working' },
+      { at: 500, state: 'background' },
+      { at: 4000, state: 'needs_you' },
+      { at: 7000, state: 'background' },
+    ]);
   });
 
   it("ignores another conversation's hooks and registry entries", () => {

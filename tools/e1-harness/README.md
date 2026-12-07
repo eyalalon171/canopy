@@ -17,7 +17,7 @@ why it isn't part of `pnpm check` or CI.
 pnpm e1 smoke                          # one short turn per transport: proves the plumbing (~2 turns)
 pnpm e1 run --rounds 7 --sessions 3    # the E1 scenarios (~84 short turns, ~3 minutes)
 pnpm e1 merge                          # do --settings hooks add to a project's own hooks? (1 turn)
-pnpm e1 checks                         # every other behaviour Canopy depends on (~12 short turns, ~30 s)
+pnpm e1 checks                         # every other behaviour Canopy depends on (~15 short turns, ~30 s)
 pnpm e1 checks --only <name>           # one scenario, or the scenario of one check
 pnpm e1 analyze <run dir>              # re-score a finished run, E1 or checks
 pnpm e1 watch                          # the light, live, for a session you drive yourself (no tokens of its own)
@@ -34,7 +34,7 @@ Each run writes `tools/e1-harness/runs/<timestamp>/` (gitignored).
 ## `checks`: what else Canopy depends on
 
 E1 measured the lights' original transitions. Canopy has since come to depend on more of Claude Code's behaviour,
-each measured once in a sprint's trial. `checks` (sprint 2.7) re-measures them all. Seven scenarios run at once, each
+each measured once in a sprint's trial. `checks` (sprint 2.7) re-measures them all. Nine scenarios run at once, each
 with short sessions in its own folder (`canopy-e1/check-<scenario>`). Their hooks and status line are tagged with
 the scenario's name. Each check scores one scenario:
 
@@ -55,6 +55,8 @@ the scenario's name. Each check scores one scenario:
 | `esc-on-dialog` | dialogs | Esc on a permission prompt or a question: no hook, registry `waiting` → `idle` | ADR 0003 |
 | `approved-slow-tool` | dialogs | an approved slow command: registry `waiting` → `busy`, `PostToolUse` only at its end | ADR 0003 |
 | `flags-and-hooks` | flags | `--bare` and `--safe-mode` skip `--settings` hooks; `--restricted` and `--setting-sources` don't | ADR 0015 |
+| `background-agent` | background-agent | a background agent: `Stop` lists it (`type: subagent`); its tool hooks and its `PermissionRequest` carry `agent_id`; the registry never goes `idle` while it runs; the light stays *background* through them and after its prompt | ADR 0003 |
+| `esc-early` | esc-early | Esc 20 ms after Enter: no `Stop`, the registry `idle`, often already when the prompt's hook arrives (WARN when not); the light leaves *working* within 1.5 s | ADR 0003 |
 | `drop-paste` | paste | an image path pasted into the prompt becomes `[Image #N]`, typed it stays text; an escaped path shows as pasted (typed and cleared, never submitted) | ADR 0019 |
 
 The checks about the light also replay their hooks and registry reads through Canopy's own rule

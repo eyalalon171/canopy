@@ -10,7 +10,16 @@ import type { AgentAdapter, AgentContext, SessionEvents, SessionWatcher } from '
 import { checkClaudeArgs } from './args';
 import { buildHookSettings, claudeArgs, claudeEnv, ENVELOPE_SESSION_KEY } from './hooks';
 import { findLiveSession, readRegistryStatus, registryDir } from './registry';
-import { asHookPayload, isUserPrompt, nextState, type AgentState, type Signal } from './state';
+import {
+  advance,
+  asHookPayload,
+  HELD_IDLE_MS,
+  heldIdleEndsTurn,
+  INITIAL_RULE_STATE,
+  isUserPrompt,
+  type RuleState,
+  type Signal,
+} from './state';
 import {
   settingsFiles,
   STATUSLINE_SCRIPT,
@@ -27,6 +36,8 @@ export interface ClaudeAdapterOptions {
   /** Where the registry lives; defaults to Claude Code's own (`registryDir`). Tests point it elsewhere. */
   readonly registryDir?: string;
   readonly pollMs?: number;
+  /** How long a registry `idle` must hold after the last hook to end a turn (`HELD_IDLE_MS`). Tests shorten it. */
+  readonly heldIdleMs?: number;
 }
 
 /**
@@ -36,7 +47,9 @@ export interface ClaudeAdapterOptions {
  * registry and in reports, and ignores late ones from the old (trial on 2.1.337, sprint 2.1 Log).
  */
 class ClaudeWatcher implements SessionWatcher {
-  private state: AgentState = 'idle';
+  private rule: RuleState = INITIAL_RULE_STATE;
+  /** When the conversation's last hook arrived (`Date.now()`): a registry `idle` that holds past it ends a turn (T1-6). */
+  private lastHookAt = 0;
   /** A switch to a new, empty conversation (`/clear`): it becomes the one to resume at its first prompt. */
   private unsavedConversation = false;
   /** The latest status report for a conversation the session hasn't switched to yet: hooks are async, so it can lead. */
@@ -53,6 +66,7 @@ class ClaudeWatcher implements SessionWatcher {
     private readonly events: SessionEvents,
     private readonly dir: string,
     private readonly pollMs: number,
+    private readonly heldIdleMs: number,
     /** The session's own settings file, removed once it ends. */
     private readonly settingsPath: string | undefined,
   ) {}
@@ -82,6 +96,7 @@ class ClaudeWatcher implements SessionWatcher {
       }
       this.events.prompt(hook.prompt);
     }
+    this.lastHookAt = Date.now();
     this.apply({ source: 'hook', payload: hook });
   }
 
@@ -116,9 +131,11 @@ class ClaudeWatcher implements SessionWatcher {
   }
 
   private apply(signal: Signal): void {
-    const next = nextState(this.state, signal);
-    if (next === this.state) return;
-    this.state = next;
+    const rule = advance(this.rule, signal);
+    const previous = this.rule.light;
+    this.rule = rule;
+    const next = rule.light;
+    if (next === previous) return;
     // The registry only matters while it can end the state (ADR 0003): poll then, and only then. The baseline is
     // kept across working ↔ background ↔ needs you, so the change that ends one isn't mistaken for a baseline.
     if (next === 'working' || next === 'background' || next === 'needs_you') this.startPolling();
@@ -153,6 +170,12 @@ class ClaudeWatcher implements SessionWatcher {
       // prompt must not end the turn. Only a change counts.
       if (previous !== undefined && status !== previous) {
         this.apply({ source: 'registry', status, previous });
+      } else if (
+        heldIdleEndsTurn(this.rule.light, status, Date.now() - this.lastHookAt, this.heldIdleMs)
+      ) {
+        // `idle` since the first read, and no hook for a while: an Esc so early that the registry went `busy` →
+        // `idle` before the prompt's hook arrived (T1-6, sprint 1.6 Log).
+        this.apply({ source: 'registry', status });
       }
     } finally {
       this.reading = false;
@@ -168,6 +191,7 @@ export function createClaudeAdapter(options: ClaudeAdapterOptions = {}): AgentAd
   const settingsOf = (sessionId: string) => join(runDir ?? '', `claude-${sessionId}.json`);
   const dir = options.registryDir ?? registryDir(process.env);
   const pollMs = options.pollMs ?? REGISTRY_POLL_MS;
+  const heldIdleMs = options.heldIdleMs ?? HELD_IDLE_MS;
 
   return {
     id: 'claude',
@@ -220,6 +244,7 @@ export function createClaudeAdapter(options: ClaudeAdapterOptions = {}): AgentAd
         events,
         dir,
         pollMs,
+        heldIdleMs,
         runDir === undefined ? undefined : settingsOf(sessionId),
       );
     },
