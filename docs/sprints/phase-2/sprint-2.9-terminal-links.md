@@ -102,7 +102,7 @@ issues: []
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally, and `pnpm ci:local` before the PR is marked ready; CI on the sprint PR
+- [x] `pnpm check` passes locally, and `pnpm ci:local` before the PR is marked ready; CI on the sprint PR
 - [x] Unit: path detection in terminal text (relative, absolute, `~`, `:line:col`, trailing punctuation, quotes,
   brackets, URLs not taken as paths); Terminal-style escaping of dropped paths (`terminal-links.test.ts`)
 - [x] Unit, against a real filesystem: main's path resolution (inside, outside, `..`, a symlink leaving the folder, a
@@ -202,8 +202,9 @@ session-tabs, and tasks T2-16, T2-11 and T4-3. Suggested merge order: T2-11 → 
   `terminal-linker.ts`). `pnpm e1 checks` gains `drop-paste`. The guide and README say how.
 - **Tests:** `pnpm ci:local` passes after bringing `main` in (449 unit tests, 17 e2e, T2-16's `wrap.spec.ts`
   included). New: `src/main/terminal-links.test.ts`, `src/renderer/src/terminal-links.test.ts`, the `drop-paste`
-  check's tests, `e2e/terminal-links.spec.ts`. `pnpm e1 checks --only paste` passes on Claude Code 2.1.337. CI on the
-  PR: pending.
+  check's tests, `e2e/terminal-links.spec.ts`. `pnpm e1 checks --only paste` passes on Claude Code 2.1.337. CI on
+  [#24](https://github.com/eyalalon171/canopy/pull/24) passed on `067786c`, macOS and Ubuntu
+  ([run](https://github.com/eyalalon171/canopy/actions/runs/47792486430)).
 - **Manual verification:** with the real `claude` in the hidden built app, drops typed and read, never submitted
   (Log). The maintainer's checks are deferred until 2.9 and the sprints beside it are on `main` (T2-19).
 - **ADRs written:** 0019 (links and drops in the terminals), accepted; 0015 amended (the editor opens a file from a
