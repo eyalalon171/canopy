@@ -10,9 +10,15 @@
 import type { ReceivedEvent, ReceivedStatus } from './listener.ts';
 import type { RegistryRecord } from './registry.ts';
 import {
+  advance,
+  fromSubagent,
   hasBackgroundWork as hasRunning,
-  signalState,
+  HELD_IDLE_MS,
+  heldIdleEndsTurn,
+  INITIAL_RULE_STATE,
   type HookPayload,
+  type RuleState,
+  type Signal,
   type SignalState,
 } from './state.ts';
 
@@ -23,6 +29,11 @@ export const SCENARIOS = [
   'background',
   'dialogs',
   'flags',
+  // Sprint 1.6.
+  'background-agent',
+  'esc-early',
+  // Sprint 2.9: what Claude's prompt makes of a dropped path.
+  'paste',
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -196,9 +207,11 @@ const POLLED = new Set<SignalState>(['working', 'background', 'needs_you']);
 
 /**
  * Replays one conversation's hooks and its process's registry reads through Canopy's own rule (`state.ts`, via
- * `signalState`), polling the registry as the adapter does (`src/main/agents/claude/index.ts`): only while the state
- * is *working*, *background* or *needs you*; the first read after polling starts is a baseline, and only a change
- * from the last read is a signal. Registry entries for another conversation are ignored, as the adapter ignores them.
+ * `advance`), polling the registry as the adapter does (`src/main/agents/claude/index.ts`): only while the state is
+ * *working*, *background* or *needs you*; the first read after polling starts is a baseline, and only a change from
+ * the last read is a signal, except an `idle` that has held for `HELD_IDLE_MS` after the last hook (T1-6, sprint 1.6).
+ * The recording holds only the registry's changes, so that one is replayed at its deadline. Registry entries for
+ * another conversation are ignored, as the adapter ignores them.
  */
 export function replayLight(
   events: readonly ReceivedEvent[],
@@ -220,13 +233,18 @@ export function replayLight(
 
   const points: LightPoint[] = [];
   // One object, so the helper's changes are seen by the loop (and by the type checker).
-  const light: { state: SignalState; polling: boolean; baseline?: string; lastRead?: string } = {
-    state: 'idle',
-    polling: false,
-  };
-  const apply = (at: number, next: SignalState): void => {
-    if (next === light.state) return;
-    light.state = next;
+  const light: {
+    rule: RuleState;
+    polling: boolean;
+    baseline?: string;
+    lastRead?: string;
+    lastHookAt?: number;
+  } = { rule: INITIAL_RULE_STATE, polling: false };
+  const apply = (at: number, signal: Signal): void => {
+    const before = light.rule.light;
+    light.rule = advance(light.rule, signal);
+    const next = light.rule.light;
+    if (next === before) return;
     points.push({ at, state: next });
     if (!POLLED.has(next)) {
       light.polling = false;
@@ -237,9 +255,20 @@ export function replayLight(
       else light.baseline = light.lastRead;
     }
   };
+  /** The held `idle` of T1-6, if it ends the turn before `until`. */
+  const heldIdle = (until: number): void => {
+    if (!light.polling || light.lastHookAt === undefined || light.baseline === undefined) return;
+    const deadline = light.lastHookAt + HELD_IDLE_MS;
+    if (deadline > until) return;
+    if (heldIdleEndsTurn(light.rule.light, light.baseline, deadline - light.lastHookAt)) {
+      apply(deadline, { source: 'registry', status: light.baseline });
+    }
+  };
   for (const item of items) {
+    heldIdle(item.at);
     if (item.kind === 'hook') {
-      apply(item.at, signalState(light.state, { source: 'hook', payload: item.payload }));
+      light.lastHookAt = item.at;
+      apply(item.at, { source: 'hook', payload: item.payload });
       continue;
     }
     light.lastRead = item.status;
@@ -247,8 +276,9 @@ export function replayLight(
     const previous = light.baseline;
     light.baseline = item.status;
     if (previous === undefined || previous === item.status) continue;
-    apply(item.at, signalState(light.state, { source: 'registry', status: item.status, previous }));
+    apply(item.at, { source: 'registry', status: item.status, previous });
   }
+  heldIdle(Number.POSITIVE_INFINITY);
   return points;
 }
 
@@ -847,6 +877,147 @@ export const CHECKS: readonly Check[] = [
           `${ran ? 'started' : 'never started'}, ${started.length > 0 ? 'SessionStart received' : 'no SessionStart'}${rec.marks.get(`ready:${flag}`) === 'no' ? ', no ready prompt seen' : ''}`,
         );
       }),
+  },
+  // Sprint 1.6: a background agent (T1-9) and an Esc before the adapter's first registry read (T1-6).
+  {
+    name: 'background-agent',
+    scenario: 'background-agent',
+    source: 'ADR 0003 (1.6 amendment), sprint 1.6, T1-9',
+    why: "A background agent's own hooks reach the session; the light stays *background* through them, and after its prompt.",
+    score: (rec) => {
+      const id = str(rec, 'id');
+      const pid = num(rec, 'pid');
+      const stop1At = num(rec, 'stop1At');
+      const permAt = num(rec, 'permAt');
+      const approveAt = num(rec, 'approveAt');
+      const wakeAt = num(rec, 'wakeAt');
+      const stop2At = num(rec, 'stop2At');
+      const stop1 = hooks(rec, stop1At, stop1At + 1, named('Stop'))[0];
+      const stop2 = hooks(rec, stop2At, stop2At + 1, named('Stop'))[0];
+      const wake = hooks(rec, wakeAt, wakeAt + 1, named('UserPromptSubmit'))[0];
+      const perm = hooks(rec, permAt, permAt + 1, named('PermissionRequest'))[0];
+      const tools = hooks(rec, stop1At, wakeAt, (p) =>
+        ['PreToolUse', 'PostToolUse', 'PostToolUseFailure'].includes(p.hook_event_name),
+      );
+      const typed = (e: ReceivedEvent): boolean => {
+        const type = (e.payload as unknown as Record<string, unknown>)['agent_type'];
+        return fromSubagent(e.payload) && typeof type === 'string' && type !== '';
+      };
+      const agents = (stop1?.payload.background_tasks ?? []).filter(
+        (t) => t.type === 'subagent' && t.status === 'running',
+      );
+      const reads = registryOf(rec, pid).filter((r) => r.at > stop1At && r.at < permAt);
+      const light = replayLight(rec.events, rec.registry, id, pid);
+      return [
+        ok(
+          "the turn's `Stop` lists the agent in `background_tasks`, `type: subagent`, `running`",
+          agents.length > 0,
+          JSON.stringify(stop1?.payload.background_tasks ?? []),
+        ),
+        ok(
+          "the agent's tool hooks after it carry `agent_id` and `agent_type`",
+          tools.length > 0 && tools.every(typed),
+          `${String(tools.filter(typed).length)} of ${String(tools.length)} (${describeHooks(tools)})`,
+        ),
+        ok(
+          "the agent's `PermissionRequest` carries `agent_id` and `agent_type`",
+          perm !== undefined && typed(perm),
+          perm === undefined ? 'none' : `agent_id ${String(perm.payload.agent_id)}`,
+        ),
+        ok(
+          'the registry never goes `idle` while the agent runs, before its prompt',
+          !reads.some((r) => r.status === 'idle'),
+          [registryAt(rec, pid, stop1At)?.status ?? '—', ...reads.map((r) => r.status)].join(' → '),
+        ),
+        ok(
+          'when it ends, a `<task-notification>` wakes the session; the next `Stop` lists nothing running',
+          wake !== undefined &&
+            (wake.payload.prompt ?? '').trimStart().startsWith('<task-notification>') &&
+            stop2 !== undefined &&
+            !hasRunning(stop2.payload),
+          `prompt ${JSON.stringify((wake?.payload.prompt ?? '').slice(0, 40))}, next Stop ${JSON.stringify(stop2?.payload.background_tasks ?? [])}`,
+        ),
+        ok(
+          "Canopy's light: *background* through the agent's tool hooks, *needs you* at its prompt, *background* 2 s after the approval, *finished* after the second `Stop`",
+          lightAt(light, permAt - 1) === 'background' &&
+            lightAt(light, approveAt - 1) === 'needs_you' &&
+            lightAt(light, approveAt + LIMIT_MS) === 'background' &&
+            lightAt(light, stop2At + LIMIT_MS) === 'turn_ended',
+          describeLight(light, stop1At, stop2At + LIMIT_MS),
+        ),
+      ];
+    },
+  },
+  {
+    name: 'esc-early',
+    scenario: 'esc-early',
+    source: 'ADR 0003 (1.6 amendment), sprint 1.6, T1-6',
+    why: "Esc right after Enter: the registry is `idle` again before the adapter's first read, and no hook ends the turn.",
+    score: (rec) => {
+      const id = str(rec, 'id');
+      const pid = num(rec, 'pid');
+      const enterAt = num(rec, 'enterAt');
+      const escAt = num(rec, 'escAt');
+      const after = hooks(rec, enterAt, escAt + 4000);
+      const prompt = after.find((e) => e.payload.hook_event_name === 'UserPromptSubmit');
+      const stops = after.filter((e) => e.payload.hook_event_name === 'Stop');
+      const light = replayLight(rec.events, rec.registry, id, pid);
+      const statusAt = (at: number): string => registryAt(rec, pid, at)?.status ?? '—';
+      const reads = registryOf(rec, pid).filter((r) => r.at >= enterAt && r.at <= escAt + 500);
+      return [
+        ok('Esc 20 ms after Enter: no `Stop`', stops.length === 0, describeHooks(after)),
+        ok(
+          'the registry reads `idle` 0.5 s after the Esc',
+          statusAt(escAt + 500) === 'idle',
+          [statusAt(enterAt), ...reads.map((r) => `${r.status} at ${ms(r.at - escAt)}`)].join(
+            ' → ',
+          ),
+        ),
+        {
+          what: "the registry already reads `idle` when the prompt's hook arrives (T1-6's case: the adapter's first read, made then, is its baseline, and no change follows)",
+          // A race: when it doesn't happen, the light check below doesn't test T1-6's case, but still holds.
+          verdict: prompt !== undefined && statusAt(prompt.at) === 'idle' ? 'PASS' : 'WARN',
+          measured:
+            prompt === undefined
+              ? 'no prompt hook'
+              : `\`${statusAt(prompt.at)}\` at the hook, ${ms(prompt.at - escAt)} after the Esc`,
+        },
+        ok(
+          `Canopy's light: not *working* ${ms(HELD_IDLE_MS + 500)} after the Esc`,
+          lightAt(light, escAt + HELD_IDLE_MS + 500) !== 'working',
+          describeLight(light, enterAt, escAt + HELD_IDLE_MS + 500),
+        ),
+      ];
+    },
+  },
+  // Sprint 2.9: a drop on a terminal is typed as a paste.
+  {
+    name: 'drop-paste',
+    scenario: 'paste',
+    source: 'sprint 2.9 (P1, P6), ADR 0019',
+    why: 'A file dropped on Claude’s tab is pasted, so an image becomes an image, as in Terminal; a typed path would stay text.',
+    score: (rec) => {
+      const pasted = str(rec, 'pastedImage');
+      const typed = str(rec, 'typedImage');
+      const escaped = str(rec, 'pastedEscaped');
+      return [
+        ok(
+          'an image path, bracketed-pasted, becomes `[Image #N]`',
+          /\[Image #\d+\]/.test(pasted),
+          pasted,
+        ),
+        ok(
+          'the same path typed stays text',
+          typed.includes('dot.png') && !typed.includes('[Image'),
+          typed,
+        ),
+        ok(
+          'a pasted path with an escaped space shows as pasted',
+          escaped.includes('notes\\ dir/a\\ file.md'),
+          escaped,
+        ),
+      ];
+    },
   },
 ];
 

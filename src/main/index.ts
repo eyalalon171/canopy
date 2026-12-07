@@ -2,6 +2,7 @@
  * Canopy's main process: owns the window, the sessions and the hook socket. Security baseline in ADR 0007.
  */
 import { execFile } from 'node:child_process';
+import { homedir } from 'node:os';
 import { basename, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -47,6 +48,8 @@ import {
   type Settings,
   type SettingsInfo,
   type UsageSummary,
+  type OpenPathResult,
+  type TerminalPath,
   type StartSessionRequest,
   type StartSessionResult,
   type WorktreeOptions,
@@ -94,6 +97,7 @@ import { quitQuestion, withUnsaved } from './quit';
 import { isUsageRange, UsageStore } from './usage-store';
 import { shellEnv, Shells } from './shells';
 import { resolveRepo } from './worktrees';
+import { browserUrl, resolveTerminalPath } from './terminal-links';
 // Plans (sprint 5.1)
 import { registerPlans, suggestsPlan } from './plans/ipc';
 import type { PlansService } from './plans/service';
@@ -983,6 +987,51 @@ function registerIpc(): void {
   ipcMain.handle(CHANNELS.popupMenu, async (event, items: unknown) => {
     if (!fromOurWindow(event) || !isMenuItems(items)) return undefined;
     return popupMenu(items);
+  });
+
+  // Links and drops in the terminals (sprint 2.9, ADR 0019).
+  ipcMain.handle(
+    CHANNELS.resolveTerminalPath,
+    async (event, sessionId: unknown, text: unknown): Promise<TerminalPath> => {
+      if (!fromOurWindow(event) || typeof sessionId !== 'string' || typeof text !== 'string') {
+        return { kind: 'none' };
+      }
+      const resolved = await resolveTerminalPath(folders.get(sessionId), text, homedir());
+      if (resolved.kind === 'inside') return { ...resolved, kind: 'files' };
+      if (resolved.kind === 'none') return resolved;
+      return { kind: 'editor', editor: (await chosenEditor(resolved.file))?.name };
+    },
+  );
+  ipcMain.handle(
+    CHANNELS.openPathInEditor,
+    async (event, sessionId: unknown, text: unknown): Promise<OpenPathResult> => {
+      if (!fromOurWindow(event) || typeof sessionId !== 'string' || typeof text !== 'string') {
+        return { kind: 'failed', reason: 'Bad request.' };
+      }
+      // Resolved again here: what the window found on hover may have changed since.
+      const resolved = await resolveTerminalPath(folders.get(sessionId), text, homedir());
+      if (resolved.kind !== 'outside') {
+        return { kind: 'failed', reason: 'That file isn’t there any more.' };
+      }
+      const editor = await chosenEditor(resolved.file);
+      if (editor === undefined) {
+        return { kind: 'failed', reason: 'No editor was found. Choose one in Settings.' };
+      }
+      return (await launch(editor.launch, shellEnv(process.env)))
+        ? { kind: 'opened' }
+        : { kind: 'failed', reason: `${editor.name} didn’t open.` };
+    },
+  );
+  ipcMain.handle(CHANNELS.openLink, async (event, url: unknown): Promise<boolean> => {
+    if (!fromOurWindow(event)) return false;
+    const allowed = browserUrl(url);
+    if (allowed === undefined) return false;
+    try {
+      await shell.openExternal(allowed);
+      return true;
+    } catch {
+      return false;
+    }
   });
 }
 

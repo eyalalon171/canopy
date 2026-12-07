@@ -23,7 +23,7 @@ hook payloads and status line JSON carry local folder and transcript paths.
 | `src/` | The Electron app: `main/` (process, PTYs, hook socket; agents in `main/agents/<agent>/`), `preload/`, `renderer/` (React), `shared/` (ADR 0007) |
 | `e2e/` | End-to-end test of the built app (`pnpm e2e`), with a fake `claude` in `e2e/fake-agent/` |
 | `tools/e1-harness/` | The status-detection harness (`pnpm e1`), a regression check after Claude Code upgrades |
-| `tools/screenshots/` | The README's screenshots, from the hidden built app and the fake `claude` (`pnpm exec playwright test -c tools/screenshots`); rerun when the window's look changes |
+| `tools/screenshots/` | The README's screenshots, from the hidden built app and the fake `claude` (`pnpm screenshots`); rerun when the window's look changes |
 | `.github/` | CI, issue and PR templates |
 
 ## Where things go
@@ -75,8 +75,13 @@ hook payloads and status line JSON carry local folder and transcript paths.
   `CanopyApi` call with its own check, never a path passed through. Writes never replace a file changed on disk
   without asking, and delete only to the Trash after main asks.
 - **Settings run only what ADR 0015 names** (maintainer, 2026-12-06, sprint 2.4 retro): the chosen editor, when the
-  user clicks *Open in…*, and `claude` with extra arguments its adapter checked. Never through a shell; every value is
-  checked in main before it's saved or used.
+  user clicks *Open in…* or ⌘-clicks a file outside the session's folder in a terminal (ADR 0019), and `claude` with
+  extra arguments its adapter checked. Never through a shell; every value is checked in main before it's saved or
+  used.
+- **Links from the terminals open only as ADR 0019 allows** (maintainer, 2026-12-07, sprint 2.9 close): the window
+  sends the text it found, never a resolved path; main sends `http` and `https` URLs to the browser, paths inside the
+  session's folder to *Files*' own calls, and an existing regular file outside it to the editor. A drop types paths
+  and reads nothing.
 - **Nothing leaves the user's machine.** No telemetry, no network calls except those the user asks for (e.g. git push).
 - **Never destroy user work.** No `git worktree remove --force`, `rm -rf`, `reset --hard` or branch deletion without
   the user's explicit yes in the UI; worktree removal follows ADR 0005.
@@ -103,7 +108,9 @@ hook payloads and status line JSON carry local folder and transcript paths.
   on a PR's runs, check that it merges cleanly** (`gh pr view <n> --json mergeable`; maintainer, 2026-12-06, sprint
   4.1 retro): a PR with a conflict starts no `pull_request` workflow, and nothing says so.
 - Tests: Vitest, next to the code (`*.test.ts`). `pnpm e2e` drives the built window with Playwright and a fake
-  `claude` (`e2e/`); CI runs it on macOS.
+  `claude` (`e2e/`); CI runs it on macOS. **An e2e test of a hover or key-held effect asserts the effect itself in
+  the DOM** (maintainer, 2026-12-07, sprint 2.9 retro), not only that the click works: 2.9's first link test passed
+  while the ⌘ underline never showed, which only the screenshot look caught.
 - **Changing the state rule** (`src/main/agents/claude/state.ts`) means re-running `pnpm e1 analyze` on a saved E1 run
   and checking the verdict didn't change (maintainer, 2026-12-04, sprint 1.2 retro).
 - **After a Claude Code upgrade**, run `pnpm e1 run --rounds 2 --sessions 2`, `pnpm e1 merge` and `pnpm e1 checks`
@@ -169,6 +176,9 @@ hook payloads and status line JSON carry local folder and transcript paths.
   froze after `/resume` went unseen from 1.2 to 2.1. **Once a sprint depends on what a trial measured, it adds a
   check to `pnpm e1 checks`** in that same sprint (maintainer, 2026-12-06, sprint 2.7 retro), so the regression run
   after an upgrade keeps up: 2.7 had to catch up on six sprints' trials, and found the status line had changed.
+  **A check of a race asserts that the race happened** (maintainer, 2026-12-07, sprint 1.6 retro): a WARN when the
+  run went the other way, and its fixture cut from a run that hit it. 1.6's `esc-early` first passed without testing
+  the order T1-6 is about.
 - **The e2e fake `claude` replays sequences measured from the real one** (same retro), cited in its comments — never
   invented ones.
 - **A change to how keys reach a session gets a check with the real `claude`** (maintainer, 2026-12-06, sprint 2.4

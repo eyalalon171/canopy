@@ -6,7 +6,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type * as Monaco from 'monaco-editor/editor/editor.api';
 
-import { currentLook, useEditorFontSize } from './appearance';
+import { currentLook, useEditorFontSize, useEditorWrap } from './appearance';
 import { loadMonaco, type MonacoApi } from './load-monaco';
 
 const BOM = '\uFEFF';
@@ -19,13 +19,16 @@ export interface CodeEditorProps {
   readonly onChange: (text: string) => void;
   /** ⌘S, with the editor's text: React may not have rendered the last keystroke yet. */
   readonly onSave: (text: string) => void;
+  /** Puts the cursor on this line and column, centred, once per `seq`: a terminal link's (sprint 2.9, P3). */
+  readonly reveal?: { readonly line: number; readonly column: number; readonly seq: number };
 }
 
-export function CodeEditor({ path, text, load, onChange, onSave }: CodeEditorProps) {
+export function CodeEditor({ path, text, load, onChange, onSave, reveal }: CodeEditorProps) {
   const container = useRef<HTMLDivElement>(null);
   const [monaco, setMonaco] = useState<MonacoApi>();
   const [editor, setEditor] = useState<Monaco.editor.IStandaloneCodeEditor>();
   const fontSize = useEditorFontSize();
+  const wrap = useEditorWrap();
   const [failed, setFailed] = useState(false);
   // The latest callbacks, for Monaco's handlers, which are registered once.
   const save = useEffectEvent((value: string) => {
@@ -62,6 +65,7 @@ export function CodeEditor({ path, text, load, onChange, onSave }: CodeEditorPro
       scrollBeyondLastLine: false,
       fontFamily: 'Menlo, Monaco, "SF Mono", monospace',
       fontSize: currentLook().editorFontSize,
+      wordWrap: currentLook().editorWrap ? 'on' : 'off',
       // Monaco's own suggestions come from words in the file; with no language services they are noise.
       quickSuggestions: false,
       wordBasedSuggestions: 'off',
@@ -105,10 +109,30 @@ export function CodeEditor({ path, text, load, onChange, onSave }: CodeEditorPro
     current?.dispose();
   }, [monaco, editor, path, load]);
 
+  // After the text is in (the effect above), a terminal link's line, once.
+  const revealed = useRef<number>(undefined);
+  const line = reveal?.line;
+  const column = reveal?.column;
+  const seq = reveal?.seq;
+  useEffect(() => {
+    if (editor === undefined || line === undefined || seq === undefined) return;
+    if (revealed.current === seq) return;
+    revealed.current = seq;
+    const position = { lineNumber: line, column: column ?? 1 };
+    editor.setPosition(position);
+    editor.revealPositionInCenter(position);
+    editor.focus();
+  }, [editor, path, load, line, column, seq]);
+
   // Settings' editor font size, applied to an open editor (sprint 2.4, P6).
   useEffect(() => {
     editor?.updateOptions({ fontSize });
   }, [editor, fontSize]);
+
+  // Settings' *Wrap long lines* (T2-16), at the editor's width.
+  useEffect(() => {
+    editor?.updateOptions({ wordWrap: wrap ? 'on' : 'off' });
+  }, [editor, wrap]);
   return (
     <div className="code-view" data-loaded={editor !== undefined}>
       {failed && <p className="changes-message">Couldn’t load the editor.</p>}

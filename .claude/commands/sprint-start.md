@@ -76,7 +76,10 @@ file isn't on `main` yet, bring it onto the new branch with `git checkout <branc
      `branch`, `base` (step 2a), `depends_on`, `touches`, `issues`.
    - Header: Phase, Artifact (what concretely exists when done), Goal (one sentence), Seed.
    - **Plan:** each item independently checkable — "the light turns red within 2 s of a permission prompt", not "add
-     status lights". If an item can't be made checkable, the scope is unclear: ask.
+     status lights". If an item can't be made checkable, the scope is unclear: ask. **An item that moves something
+     between two parts of the window** (a drag, a click that opens another view) **checks that both are on screen
+     together** (maintainer, 2026-12-07, sprint 2.9 retro): 2.9's drag from *Files* onto a terminal was planned while
+     a session showed one tab at a time.
    - **Testing:** automated tests that prove the Plan (`pnpm check` always), and manual verification ("the maintainer
      does X, sees Y"). Delete for doc-only sprints.
    - **Parallel work:** fill it when another sprint is open at the same time (always in worktree mode); otherwise

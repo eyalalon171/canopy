@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  advance,
   asHookPayload,
   combinedState,
+  HELD_IDLE_MS,
+  heldIdleEndsTurn,
   hookState,
+  INITIAL_RULE_STATE,
   isUserPrompt,
   nextState,
   registryState,
@@ -316,6 +320,212 @@ describe('nextState (the ADR 0003 rule)', () => {
     expect(
       run('working', [{ source: 'exit' }, hook('UserPromptSubmit'), registry('idle')]),
     ).toEqual(['exited', 'exited', 'exited']);
+  });
+});
+
+// Sprint 1.6 (T1-9): background agents. The sequences are the planning trials' (sprint 1.6 Log), on 2.1.337.
+const AGENT = { agent_id: 'a1', agent_type: 'general-purpose' };
+const agentStop = hook('Stop', {
+  background_tasks: [{ type: 'subagent', status: 'running' }],
+});
+const wake = hook('UserPromptSubmit', { prompt: '<task-notification>\n<task-id>a1</task-id>' });
+
+/** Runs signals through `advance` from a fresh session and returns every light along the way. */
+function runRule(signals: readonly Signal[]): AgentState[] {
+  const lights: AgentState[] = [];
+  let rule = INITIAL_RULE_STATE;
+  for (const signal of signals) {
+    rule = advance(rule, signal);
+    lights.push(rule.light);
+  }
+  return lights;
+}
+
+describe('background agents (advance)', () => {
+  it("stays background through the agent's own tool calls, until it wakes the session (trial 1)", () => {
+    expect(
+      runRule([
+        hook('UserPromptSubmit', { prompt: 'start an agent' }),
+        hook('PreToolUse', { tool_name: 'Agent' }),
+        hook('PostToolUse', { tool_name: 'Agent' }),
+        agentStop,
+        hook('PreToolUse', { tool_name: 'Bash', ...AGENT }),
+        hook('PostToolUse', { tool_name: 'Bash', ...AGENT }),
+        hook('PreToolUse', { tool_name: 'Glob', ...AGENT }),
+        hook('PostToolUseFailure', { tool_name: 'Glob', ...AGENT }),
+        wake,
+        registry('idle', 'busy'),
+        hook('Stop', { background_tasks: [] }),
+      ]),
+    ).toEqual([
+      'working',
+      'working',
+      'working',
+      'background',
+      'background',
+      'background',
+      'background',
+      'background',
+      'working',
+      'turn_ended',
+      'turn_ended',
+    ]);
+  });
+
+  it("needs you at the agent's prompt, background again once answered (trial 2)", () => {
+    expect(
+      runRule([
+        hook('UserPromptSubmit', { prompt: 'start an agent' }),
+        agentStop,
+        hook('PreToolUse', { tool_name: 'Bash', ...AGENT }),
+        // The registry went `waiting` before the hook arrived: nothing to end yet.
+        registry('waiting', 'busy'),
+        hook('PermissionRequest', { tool_name: 'Bash', ...AGENT }),
+        // The approval: registry `busy` first, then the agent's `PostToolUse`.
+        registry('busy', 'waiting'),
+        hook('PostToolUse', { tool_name: 'Bash', ...AGENT }),
+        // The agent ends: the registry blinks `idle`, then the wake.
+        registry('idle', 'busy'),
+        wake,
+        hook('Stop', { background_tasks: [] }),
+      ]),
+    ).toEqual([
+      'working',
+      'background',
+      'background',
+      'background',
+      'needs_you',
+      'background',
+      'background',
+      'turn_ended',
+      'working',
+      'turn_ended',
+    ]);
+  });
+
+  it("returns to background when the agent's tool hook comes before the registry", () => {
+    expect(
+      runRule([
+        hook('UserPromptSubmit'),
+        agentStop,
+        hook('PermissionRequest', { tool_name: 'Bash', ...AGENT }),
+        hook('PostToolUse', { tool_name: 'Bash', ...AGENT }),
+        registry('busy', 'waiting'),
+      ]),
+    ).toEqual(['working', 'background', 'needs_you', 'background', 'background']);
+  });
+
+  it("asks for you on the agent's question too, then back to background", () => {
+    expect(
+      runRule([
+        hook('UserPromptSubmit'),
+        agentStop,
+        hook('PreToolUse', { tool_name: 'AskUserQuestion', ...AGENT }),
+        hook('PostToolUse', { tool_name: 'AskUserQuestion', ...AGENT }),
+      ]),
+    ).toEqual(['working', 'background', 'needs_you', 'background']);
+  });
+
+  it('works on a prompt the user types while the agent runs; its Stop decides again', () => {
+    expect(
+      runRule([
+        hook('UserPromptSubmit'),
+        agentStop,
+        hook('PermissionRequest', { tool_name: 'Bash', ...AGENT }),
+        hook('UserPromptSubmit', { prompt: 'something else' }),
+        hook('PreToolUse', { tool_name: 'Read', ...AGENT }),
+        agentStop,
+      ]),
+    ).toEqual(['working', 'background', 'needs_you', 'working', 'working', 'background']);
+  });
+
+  it('keeps a subagent inside a running turn as before: working, needs you, working', () => {
+    expect(
+      runRule([
+        hook('UserPromptSubmit'),
+        hook('PreToolUse', { tool_name: 'Agent' }),
+        hook('PreToolUse', { tool_name: 'Bash', ...AGENT }),
+        hook('PermissionRequest', { tool_name: 'Bash', ...AGENT }),
+        registry('busy', 'waiting'),
+        hook('PostToolUse', { tool_name: 'Bash', ...AGENT }),
+        hook('PostToolUse', { tool_name: 'Agent' }),
+        hook('Stop'),
+      ]),
+    ).toEqual([
+      'working',
+      'working',
+      'working',
+      'needs_you',
+      'working',
+      'working',
+      'working',
+      'turn_ended',
+    ]);
+  });
+
+  it('leaves a needs you that came in a turn as before, and a background shell too', () => {
+    expect(
+      runRule([
+        hook('UserPromptSubmit'),
+        hook('PermissionRequest', { tool_name: 'Bash' }),
+        registry('busy', 'waiting'),
+      ]),
+    ).toEqual(['working', 'needs_you', 'working']);
+    expect(
+      runRule([
+        hook('UserPromptSubmit'),
+        hook('Stop', { background_tasks: [{ type: 'shell', status: 'running' }] }),
+        registry('idle', 'shell'),
+      ]),
+    ).toEqual(['working', 'background', 'turn_ended']);
+  });
+
+  it("never lets a subagent's tool call start a turn", () => {
+    for (const light of ['idle', 'turn_ended', 'background'] as const) {
+      expect(hookState(light, event('PreToolUse', { tool_name: 'Bash', ...AGENT }))).toBe(light);
+      expect(hookState(light, event('PostToolUse', { tool_name: 'Bash', ...AGENT }))).toBe(light);
+    }
+    // Without an agent id it's the session's own turn, as before.
+    expect(hookState('turn_ended', event('PreToolUse', { tool_name: 'Bash' }))).toBe('working');
+    // An empty id is no id.
+    expect(hookState('background', event('PreToolUse', { tool_name: 'Bash', agent_id: '' }))).toBe(
+      'working',
+    );
+  });
+
+  it('forgets the ended turn once the light leaves background and needs you', () => {
+    let rule = advance(INITIAL_RULE_STATE, hook('UserPromptSubmit'));
+    rule = advance(rule, agentStop);
+    expect(rule).toEqual({ light: 'background', afterTurn: true });
+    rule = advance(rule, wake);
+    expect(rule).toEqual({ light: 'working', afterTurn: false });
+    rule = advance(rule, hook('PermissionRequest', { tool_name: 'Bash', ...AGENT }));
+    expect(rule).toEqual({ light: 'needs_you', afterTurn: false });
+  });
+});
+
+// Sprint 1.6 (T1-6): an Esc before the adapter's first registry read.
+describe('heldIdleEndsTurn', () => {
+  it('ends a working turn once idle has held for a second after the last hook', () => {
+    expect(heldIdleEndsTurn('working', 'idle', HELD_IDLE_MS)).toBe(true);
+    expect(heldIdleEndsTurn('working', 'idle', HELD_IDLE_MS + 500)).toBe(true);
+  });
+
+  it('waits out the registry lagging a prompt: up to 0.11 s measured', () => {
+    expect(heldIdleEndsTurn('working', 'idle', 110)).toBe(false);
+    expect(heldIdleEndsTurn('working', 'idle', HELD_IDLE_MS - 1)).toBe(false);
+  });
+
+  it('says nothing about any other light or status', () => {
+    for (const light of ['background', 'needs_you', 'turn_ended', 'idle', 'exited'] as const) {
+      expect(heldIdleEndsTurn(light, 'idle', 5000)).toBe(false);
+    }
+    expect(heldIdleEndsTurn('working', 'busy', 5000)).toBe(false);
+    expect(heldIdleEndsTurn('working', 'waiting', 5000)).toBe(false);
+  });
+
+  it('ends the turn through the usual registry signal', () => {
+    expect(nextState('working', registry('idle'))).toBe('turn_ended');
   });
 });
 
