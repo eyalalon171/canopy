@@ -5,6 +5,7 @@ How to use Canopy once it's installed. The [README](../README.md) covers install
 - [Repos, sessions and worktrees](#repos-sessions-and-worktrees)
 - [The lights](#the-lights)
 - [A session's tabs](#a-sessions-tabs)
+- [Plans](#plans)
 - [Usage](#usage)
 - [Open in your editor](#open-in-your-editor)
 - [Settings](#settings)
@@ -134,6 +135,26 @@ or a shell) types the path there and opens the tab, which is how a file dragged 
 | ⌘, | Settings |
 | ⌘-click | Open a path or link in a terminal |
 
+## Plans
+
+**Plans**, above *Usage* in the sidebar, shows each repo's plan: its phases, its sprints in the order they're worked,
+its open tasks, each open sprint's progress, the Deferred pile and the last five Changelog entries. It reads a roadmap
+kept in the repo in [Canopy's plan format](plan-format.md), the way this repo keeps `docs/roadmap.md`.
+
+Turn it on per repo in *Settings* → the repo's page → *Plan source*: *Canopy format*, with the roadmap's path
+(`docs/roadmap.md` by default). When a repo you add already has a roadmap in the format, Canopy offers to turn it on.
+Nothing is read while it's off.
+
+The view shows the plan as the repo's default branch has it, with each open branch's changes over it: a row a branch
+changed, added or deleted shows as that branch has it, with a purple edge and a tag naming the branch (`~` changed,
+`+` added, `−` deleted and struck through). Open branches are the folders Canopy knows (the repo's and the worktrees
+you added), read as they are on disk, and the local branches not yet merged into the default branch, read from git.
+An edit in a known folder shows within a couple of seconds; a commit elsewhere, within 10 s while Canopy has focus.
+Nothing is fetched. A session running on a sprint's or a task's branch is marked on its row.
+
+A row Canopy can't read is listed at the top with its file and line; the rest of the plan still shows. The view only
+reads: change the plan by editing the file, or ask a session to.
+
 ## Usage
 
 Each session shows how full its context window is and its estimated cost so far, on its row and in the pane's
@@ -176,8 +197,8 @@ give, chosen in *Settings → General*.
   `--model`. These apply to sessions started or reopened from then on. Arguments that would stop Canopy following the
   session are refused with the reason: for example `--bare`, which skips Canopy's hooks, or `--resume`, which Canopy
   passes itself.
-- **A page per repo**: where its second session runs, and whether worktrees made outside Canopy are shown greyed,
-  added at once, or not shown.
+- **A page per repo**: where its second session runs, whether worktrees made outside Canopy are shown greyed,
+  added at once, or not shown, and its [plan source](#plans).
 
 Settings never change your Claude Code settings.
 

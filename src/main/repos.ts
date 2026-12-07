@@ -46,6 +46,7 @@ export async function addFromFolder(
     found: 'show' as const,
     collapsed: false,
     collapsedGroups: [],
+    plan: { kind: 'none' as const },
   };
   const worktree = resolved.worktree === undefined ? undefined : basename(resolved.worktree);
   let note: string | undefined;

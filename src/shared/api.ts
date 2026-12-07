@@ -2,6 +2,7 @@
  * The only surface the window can reach (ADR 0007): the preload exposes exactly this as `window.canopy`, and every
  * call goes through a named IPC channel the main process validates.
  */
+import type { PlanSource, RepoPlan } from './plan';
 
 /** Whether a second session on a repo gets a worktree: ask each time, always, or never (brief decision 4). */
 export type WorktreeChoice = 'ask' | 'always' | 'never';
@@ -21,6 +22,8 @@ export interface Repo {
   readonly collapsed: boolean;
   /** The folders whose sessions are collapsed under the repo: its own, or a worktree's. */
   readonly collapsedGroups: readonly string[];
+  /** Where the repo's plan comes from (sprint 5.1, P4; ADR 0018). */
+  readonly plan: PlanSource;
   /** The folder is gone (moved or deleted since it was added); no session can start in it. */
   readonly missing?: true;
 }
@@ -677,6 +680,16 @@ export interface CanopyApi {
   openLink(url: string): Promise<boolean>;
   /** A file dropped on the window: its path on disk, from Electron, or `''` when it has none. Reads nothing. */
   pathForFile(file: File): string;
+
+  // Plans (sprint 5.1, P8; ADR 0018): the window names a repo, never a folder, branch or path, and reads no file.
+  /** Every repo with a plan source on, its plan read now, with each open branch's rows over the default branch's. */
+  plans(): Promise<readonly RepoPlan[]>;
+  /** Sent with every repo's plan when one changes: an edit in a folder Canopy knows, or a commit on a branch. */
+  onPlans(listener: (plans: readonly RepoPlan[]) => void): Unsubscribe;
+  /** Sets a repo's *Plan source*, checked in main. Resolves why it was refused, or undefined when it was saved. */
+  setPlanSource(repoPath: string, source: PlanSource): Promise<string | undefined>;
+  /** True when the repo's source is off and its `docs/roadmap.md` has the format's headings: offer to turn it on. */
+  suggestPlan(repoPath: string): Promise<boolean>;
 }
 
 /** What a path in a terminal names (sprint 2.9, ADR 0019). The window never learns an outside file's path. */
@@ -826,4 +839,10 @@ export const CHANNELS = {
   resolveTerminalPath: 'links:resolve-path',
   openPathInEditor: 'links:open-in-editor',
   openLink: 'links:open-url',
+
+  // Plans (sprint 5.1)
+  plans: 'plans:list',
+  plansChanged: 'plans:changed',
+  setPlanSource: 'plans:set-source',
+  suggestPlan: 'plans:suggest',
 } as const;

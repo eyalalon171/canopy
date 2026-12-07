@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (2026-12-05, maintainer)
 - **Date:** 2026-12-05
-- **Sprint / PR:** [2.2](../sprints/phase-2/sprint-2.2-changes.md); amended in [2.5](../sprints/phase-2/sprint-2.5-git-history.md)
+- **Sprint / PR:** [2.2](../sprints/phase-2/sprint-2.2-changes.md); amended in [2.5](../sprints/phase-2/sprint-2.5-git-history.md) and [5.1](../sprints/phase-5/sprint-5.1-plans-view.md)
 
 ## Context
 
@@ -49,6 +49,22 @@ The window names **a session, never a folder or an absolute path**, and main dec
     `<hash>:<path>`, with the path checked as above, and the same caps: 1 MB a side, binary files and submodules as
     a reason. The path reaches git only inside a revision spec, as before.
   - Tested against real git, with a local bare repo as the remote (`src/main/history.test.ts`).
+
+- *Amended 2026-12-07 (sprint [5.1](../sprints/phase-5/sprint-5.1-plans-view.md)): a repo's plan
+  ([ADR 0018](0018-plan-format.md)).* Accepted 2026-12-07 (maintainer).
+  - **The window names a repo, never a folder, branch or path, and gets parsed plans, never a file's text.** Main reads
+    only for a repo whose *Plan source* is on, and only the roadmap at its path and the sprint files the roadmap links.
+    With the source off it reads one thing: the default path's headings, to offer turning it on.
+  - **The folders are the ones Canopy knows:** the repo's own and the worktrees the user added, not only a session's.
+    A plan file there is read live (Claude's uncommitted edits show), under this ADR's rules: a path checked as above
+    and not under `.git`, a link never read, the file resolving inside the folder and opened with `O_NOFOLLOW`, at most
+    1 MB, UTF-8 text only. Each file read is checked for changes every second (its size and time).
+  - **Other branches are read from their commits:** local branches not merged into the default branch
+    (`for-each-ref --no-merged`, at most 50, newest first), and each branch's merge base with the default branch. The
+    folder's listing is read with `ls-tree <commit>:<folder>` (the path inside the revision spec) and a file only by
+    its blob, when git lists it as a regular file of 1 MB or less: a link at a commit is refused too. They're read on
+    focus and every 10 s while the window has it. Nothing is fetched.
+  - Tested against real git and real links in temporary repos (`src/main/plans/read.test.ts`).
 
 ## Alternatives considered
 

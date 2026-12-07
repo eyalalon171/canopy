@@ -1,0 +1,80 @@
+# 0018 — Canopy's plan format, and plan sources
+
+- **Status:** Accepted (2026-12-07, maintainer)
+- **Date:** 2026-12-07
+- **Sprint / PR:** [5.1](../sprints/phase-5/sprint-5.1-plans-view.md)
+
+## Context
+
+Phase 5 ([plans brief](../research/briefs/plans-design-brief.md)) gives Canopy a view of each repo's plan: its phases,
+sprints, tasks, Deferred pile and Changelog, across the repo's open branches. Later steps start sessions from the
+plan's items (5.2) and give sessions a plugin that keeps a plan (5.3). So the plan is read by Canopy, written by people
+and by Claude, and kept in git with the code.
+
+This repo already keeps such a plan: `docs/roadmap.md`, a file per sprint, a branch per sprint or task, and each
+branch editing only its own rows. Nothing wrote down which parts of that a program can rely on. Once Canopy reads
+other repos' plans, and other people write files for it, that becomes a contract: changing it breaks their files.
+
+The brief also names other places a plan could live later: GitHub Issues, or a plain Markdown file. Those aren't built
+now (*Deferred*), but the code that reads a plan shouldn't assume there's only one way.
+
+## Decision
+
+- **The format is published** as [`docs/plan-format.md`](../plan-format.md), version 1. It names what Canopy reads:
+  - the roadmap's second-level headings (*Phase overview*, *Execution queue*, *Phases*, *Deferred*, *Changelog*);
+  - each table's columns, found by header name, without regard to case, in any order; unknown columns are ignored;
+  - the five status marks (⚪ 🟡 🟢 ⏸ ✖) at the start of a status cell, the rest of the cell a note;
+  - sprint ids `<phase>.<n>`, task ids `T<phase>-<n>`, phase headings `### <n> — <name>`, Changelog headings
+    `### <YYYY-MM-DD> — <title>`;
+  - a sprint's file as its cell's link, inside the repo; in it, the front matter's `branch:`, the *Plan*'s checkboxes
+    and the *Log*'s last top-level item;
+  - branch names: `sprint-<id>-<slug>` (or the file's `branch:`) and `task-t<phase>-<n>-<slug>`.
+
+  Everything else is house style. This repo's roadmap and sprint files are the example, and a test reads them (a copy
+  taken at sprint 5.1's opening) with no problems.
+- **Reading never gives up on a whole file.** A row that can't be read (a cell missing, no id, an unknown mark, a
+  link out of the repo) becomes a problem with its file and line, shown at the top of the view, and every other row
+  is still read. A missing sprint file is a problem on its row, not an error.
+- **A plan comes from a plan source**, an interface of its own in main (`src/main/plans/source.ts`), apart from the
+  agent adapter (ADR 0004). A source reads one version of a plan through a file reader it's given: a folder's working
+  tree, or a commit. It never touches the disk or git itself, so one source serves both, and the read rules stay in
+  one place (ADR 0013, amended). Canopy's format is the only source today.
+- **Each repo chooses its source** in *Settings* (*Plan source*: *None*, the default, or *Canopy format* with a path,
+  `docs/roadmap.md` by default), saved in `repos.json` (ADR 0008, noted; ADR 0015, noted). With *None* nothing is read,
+  except the default path's headings when the repo is added or its page opens, to offer turning it on.
+- **Branches overlay the default branch.** The view shows the default branch's plan, and each row an open branch
+  changed, added or deleted shown as that branch has it, tagged with the branch. Rows are matched by sprint id, task
+  id, phase number, Deferred item or Changelog heading. What a branch changed is measured against the plan at its merge
+  base with the default branch, not the default branch today: otherwise a branch cut before a later change on the
+  default branch would seem to undo it. A row two branches changed the same way is one row; changed differently, one
+  row each. A row a branch made unreadable is a problem, not a deletion.
+- **Open branches** are local branches not merged into the default branch (`git for-each-ref --no-merged`), plus
+  each folder Canopy knows (the repo's own and its added worktrees), whatever its branch. Nothing is fetched.
+- **The window never reads a plan file.** It calls `plans()`, gets parsed plans, and hears `onPlans` when one changes.
+  It names a repo when it sets a source; main checks the path.
+
+## Alternatives considered
+
+- **A format of Canopy's own, such as YAML or JSON** — easy to parse, but people and Claude would keep two plans, or
+  read one that's hard to skim. The Markdown roadmap is already what this repo reads and reviews in PRs.
+- **Reading by column position** — simpler, but adding a column (this repo's `Source` and `Due`) would shift every
+  row. Header names let each repo keep its own extra columns.
+- **Dropping a file with any unreadable row** — simpler, but one hand-edit mistake would blank the whole view.
+- **Comparing each branch with the default branch as it is now** — one read fewer, but every older branch would seem
+  to undo what the default branch has done since: a task finished on `main` would show as reopened on each branch cut
+  before it.
+- **Listing branches by name only** (`sprint-*`, `task-*`) — fewer stray overlays, but a plan edit on any other branch
+  would be missed. The view tags every branch it shows, so a stray one is visible, not misleading.
+- **Asking GitHub which branches are merged** — would handle squash merges, but it's a network call the user didn't
+  ask for. A squash-merged branch shows until it's deleted; squash-aware detection stays with Phase 3.
+
+## Consequences
+
+- Changing what `docs/plan-format.md` names is a breaking change for other repos' files: it needs a new format version
+  and a reader for the old one, as data files do (ADR 0008).
+- A new source (GitHub Issues, a Markdown list) is a class beside `CanopyFormatSource` and a choice in *Plan source*.
+  Its reads go through the same file reader, or, for one over the network, get their own ADR.
+- The view's freshness costs a few `stat`s a second per known folder, and a git read per repo on focus and every 10 s
+  while focused; each commit's plan is read once and kept.
+- Revisit if repos keep plans much larger than this one's (hundreds of sprint files), or if the view should write
+  (*Deferred*: editing the plan from the window).

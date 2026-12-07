@@ -40,6 +40,7 @@ describe('addFromFolder', () => {
         found: 'show',
         collapsed: false,
         collapsedGroups: [],
+        plan: { kind: 'none' },
       },
     });
     await store.setWorktrees(repo, 'never');
@@ -52,6 +53,7 @@ describe('addFromFolder', () => {
         found: 'show',
         collapsed: false,
         collapsedGroups: [],
+        plan: { kind: 'none' },
       },
       note: 'app is already in the list.',
     });
@@ -68,6 +70,7 @@ describe('addFromFolder', () => {
         found: 'show',
         collapsed: false,
         collapsedGroups: [],
+        plan: { kind: 'none' },
       },
       note: 'Added app; app-fix is one of its worktrees.',
     });

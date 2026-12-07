@@ -278,7 +278,7 @@ test('sessions, lights, switching, stop and quit, and repos and sessions kept ac
   // The repo is still listed after a restart.
   const saved = JSON.parse(readFileSync(join(work, 'data', 'repos.json'), 'utf8')) as unknown;
   expect(saved).toEqual({
-    version: 3,
+    version: 4,
     repos: [
       {
         path: expect.stringContaining('demo-repo') as unknown,
@@ -289,6 +289,7 @@ test('sessions, lights, switching, stop and quit, and repos and sessions kept ac
         dismissed: [],
         collapsed: false,
         collapsedGroups: [],
+        plan: { kind: 'none' },
       },
     ],
   });
@@ -542,7 +543,7 @@ test('worktrees: a second session gets its own folder and branch, and nothing is
   const saved = JSON.parse(readFileSync(join(work, 'data-wt', 'repos.json'), 'utf8')) as unknown;
   // Each worktree a session started in is in the sidebar (sprint 2.4, P8).
   expect(saved).toEqual({
-    version: 3,
+    version: 4,
     repos: [
       {
         path: shop,
@@ -553,6 +554,7 @@ test('worktrees: a second session gets its own folder and branch, and nothing is
         dismissed: [],
         collapsed: false,
         collapsedGroups: [],
+        plan: { kind: 'none' },
       },
     ],
   });

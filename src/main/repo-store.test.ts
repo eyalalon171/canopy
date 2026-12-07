@@ -14,8 +14,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { RepoStore } from './repo-store';
 
-/** How a repo with nothing set is shown to the window, from version 3. */
-const SHOWN = { found: 'show', collapsed: false, collapsedGroups: [] } as const;
+/** How a repo with nothing set is shown to the window, from version 3 (`plan` from 4). */
+const SHOWN = {
+  found: 'show',
+  collapsed: false,
+  collapsedGroups: [],
+  plan: { kind: 'none' },
+} as const;
 
 /** How a repo with nothing set is saved, from version 3. */
 const FRESH = { ...SHOWN, added: [], dismissed: [] } as const;
@@ -50,7 +55,7 @@ describe('RepoStore', () => {
     expect(await store.add({ path: lib, name: 'lib' })).toBe(false);
     expect(statSync(file).mode & 0o777).toBe(0o600);
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({
-      version: 3,
+      version: 4,
       repos: [
         { path: lib, name: 'lib', worktrees: 'ask', ...FRESH },
         { path: app, name: 'app', worktrees: 'ask', ...FRESH },
@@ -108,6 +113,29 @@ describe('RepoStore', () => {
     expect((await new RepoStore(file).load()).warning).toMatch(/set aside/);
   });
 
+  it('keeps a repo’s plan source, and treats a version-4 file with a bad one as corrupt', async () => {
+    const store = new RepoStore(file);
+    await store.load();
+    await store.add({ path: app, name: 'app' });
+    expect(await store.setPlan(app, { kind: 'canopy', path: 'docs/roadmap.md' })).toBe(true);
+    expect(await store.setPlan(lib, { kind: 'none' })).toBe(false);
+    expect((await new RepoStore(file).load()).repos[0]?.plan).toEqual({
+      kind: 'canopy',
+      path: 'docs/roadmap.md',
+    });
+    for (const plan of [
+      { kind: 'canopy', path: '../x.md' },
+      { kind: 'canopy' },
+      { kind: 'other' },
+      undefined,
+    ]) {
+      const saved = JSON.parse(readFileSync(file, 'utf8')) as { repos: Record<string, unknown>[] };
+      writeFileSync(file, JSON.stringify({ version: 4, repos: [{ ...saved.repos[0], plan }] }));
+      expect((await new RepoStore(file).load()).warning).toMatch(/set aside/);
+      writeFileSync(file, JSON.stringify(saved));
+    }
+  });
+
   it('treats a version-3 repo without its found-worktrees choice or lists as corrupt', async () => {
     mkdirSync(join(dir, 'data'));
     writeFileSync(
@@ -117,7 +145,7 @@ describe('RepoStore', () => {
     expect((await new RepoStore(file).load()).warning).toMatch(/set aside/);
   });
 
-  it('reads a version-1 file as "ask" and "show", and writes version 3 on the next save', async () => {
+  it('reads a version-1 file as "ask" and "show", and writes version 4 on the next save', async () => {
     mkdirSync(join(dir, 'data'));
     const v1 = JSON.stringify({ version: 1, repos: [{ path: app, name: 'app' }] });
     writeFileSync(file, v1);
@@ -129,7 +157,7 @@ describe('RepoStore', () => {
     expect(readFileSync(file, 'utf8')).toBe(v1);
     await store.add({ path: lib, name: 'lib' });
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({
-      version: 3,
+      version: 4,
       repos: [
         { path: app, name: 'app', worktrees: 'ask', ...FRESH },
         { path: lib, name: 'lib', worktrees: 'ask', ...FRESH },
@@ -202,6 +230,7 @@ describe('RepoStore', () => {
         found: 'hide',
         collapsed: false,
         collapsedGroups: [],
+        plan: { kind: 'none' },
       },
     ]);
   });
@@ -259,7 +288,7 @@ describe('RepoStore', () => {
     ]);
     // Saved at once, and the worktree folders are untouched.
     expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({
-      version: 3,
+      version: 4,
       repos: [{ path: app }, { path: lib }],
     });
     for (const folder of [wtA, wtB, other]) expect(statSync(folder).isDirectory()).toBe(true);
@@ -284,7 +313,7 @@ describe('RepoStore', () => {
   it('never overwrites a file from a newer Canopy', async () => {
     mkdirSync(join(dir, 'data'));
     // A newer shape that this version can't read must still be left alone, not set aside.
-    const future = JSON.stringify({ version: 4, repositories: { a: 1 } });
+    const future = JSON.stringify({ version: 5, repositories: { a: 1 } });
     writeFileSync(file, future);
     const store = new RepoStore(file);
     const loaded = await store.load();
