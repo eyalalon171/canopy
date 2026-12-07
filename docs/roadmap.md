@@ -42,7 +42,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 16 | [4.2 docs](sprints/phase-4/sprint-4.2-docs.md) | 🟢 | A README that shows Canopy as it is today, with screenshots from a committed script (the hidden built app, the fake `claude` replaying a real Claude screen), install and a first session; a user guide in `docs/guide.md`; T4-1. Runs beside 4.1 build, whose file names fill the install section (a placeholder until it merges) |
 | 17 | [2.8 lights-usage](sprints/phase-2/sprint-2.8-lights-usage.md) | 🟢 | Each session's light as a thick bar down its sidebar row's left edge (spike choice), and a pill naming it in the header; a *Usage* view of spend and session time per day, split by light, with totals per repo and per session, from a new `usage.json` (ADR 0017). Cost is Claude Code's own estimate, its increase counted per conversation so `/clear` and `/resume` don't break it; `pnpm e1 checks` gains `statusline-cost`. Before T4-2 |
 | 18 | [5.1 plans-view](sprints/phase-5/sprint-5.1-plans-view.md) | ⚪ | Placement from a spike; the plan format written down (`docs/plan-format.md`, ADR 0018); a per-repo *Plan source*; a read-only view of each repo's phases, sprints, open tasks, sprint progress, Deferred and Changelog, with each open branch's rows over the default branch's; ADR 0013 amended. Seed: the plans brief |
-| 19 | [2.9 terminal-links](sprints/phase-2/sprint-2.9-terminal-links.md) | 🟡 | ⌘-click a path in Claude's terminal or a shell: inside the session's folder it opens in *Files* (at its line), outside it in the *Open in…* editor; ⌘-click an `http`/`https` link to open the browser; drop a file from the Finder or *Files* onto a terminal to type its escaped absolute path; ADR 0019. T2-12, T2-14, T2-17 |
+| 20 | [2.9 terminal-links](sprints/phase-2/sprint-2.9-terminal-links.md) | 🟡 | ⌘-click a path in Claude's terminal or a shell: inside the session's folder it opens in *Files* (at its line), outside it in the *Open in…* editor; ⌘-click an `http`/`https` link to open the browser; drop a file from the Finder or *Files* onto a terminal to type its escaped absolute path; ADR 0019. T2-12, T2-14, T2-17 |
 
 ## Phases
 
@@ -182,7 +182,7 @@ a sprint here.
 ## Changelog
 
 ### 2026-12-07 — sprint 2.9 open
-- open: 2.9 terminal-links 🟡, queued at #19; T2-12, T2-14, T2-17 → sprint 2.9. Chosen at opening (maintainer): a path outside the session's folder opens in the *Open in…* editor; links open on ⌘-click; a dropped file is typed as an absolute path, escaped as Terminal does; a drag from *Files* counts as a drop
+- open: 2.9 terminal-links 🟡, queued at #20; T2-12, T2-14, T2-17 → sprint 2.9. Chosen at opening (maintainer): a path outside the session's folder opens in the *Open in…* editor; links open on ⌘-click; a dropped file is typed as an absolute path, escaped as Terminal does; a drag from *Files* counts as a drop
 - reshape: Phase 2 🟡 again, for 2.9 and 2.10
 
 ### 2026-12-07 — feedback; Phase 5 Plans
