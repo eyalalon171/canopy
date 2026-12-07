@@ -664,7 +664,31 @@ export interface CanopyApi {
   popupMenu(
     items: readonly { readonly id: string; readonly label: string }[],
   ): Promise<string | undefined>;
+
+  // Links and drops in the terminals (sprint 2.9, ADR 0019).
+  /**
+   * What a path a terminal printed names, as main resolves it against the session's folder: a file or folder inside
+   * it, for *Files*; a file outside it, which only the editor opens; or nothing.
+   */
+  resolveTerminalPath(sessionId: string, text: string): Promise<TerminalPath>;
+  /** Opens a file outside the session's folder, named as the terminal printed it, in the chosen editor. */
+  openPathInEditor(sessionId: string, text: string): Promise<OpenPathResult>;
+  /** Opens an `http` or `https` URL in the default browser; main refuses any other and resolves false. */
+  openLink(url: string): Promise<boolean>;
+  /** A file dropped on the window: its path on disk, from Electron, or `''` when it has none. Reads nothing. */
+  pathForFile(file: File): string;
 }
+
+/** What a path in a terminal names (sprint 2.9, ADR 0019). The window never learns an outside file's path. */
+export type TerminalPath =
+  /** Inside the session's folder: `path` relative to it, `''` for the folder itself. */
+  | { readonly kind: 'files'; readonly path: string; readonly folder: boolean }
+  /** A file outside the folder, opened in the editor: its name, or undefined when none is found. */
+  | { readonly kind: 'editor'; readonly editor: string | undefined }
+  | { readonly kind: 'none' };
+
+export type OpenPathResult =
+  { readonly kind: 'opened' } | { readonly kind: 'failed'; readonly reason: string };
 
 /** Where a new worktree's branch starts (sprint 2.4, ADR 0009): the repo's default branch, or its folder's branch. */
 export type WorktreeBaseRule = 'default-branch' | 'folder-branch';
@@ -795,4 +819,8 @@ export const CHANNELS = {
   askUnsaved: 'files:ask-unsaved',
   setUnsaved: 'files:set-unsaved',
   popupMenu: 'app:popup-menu',
+  // Links and drops in the terminals (sprint 2.9).
+  resolveTerminalPath: 'links:resolve-path',
+  openPathInEditor: 'links:open-in-editor',
+  openLink: 'links:open-url',
 } as const;

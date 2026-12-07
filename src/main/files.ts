@@ -49,7 +49,8 @@ export function hashOf(bytes: Buffer): string {
 /** A request the rule refuses, with what to tell the user. */
 class Refused extends Error {}
 
-function isInside(root: string, real: string): boolean {
+/** Whether `real`, a resolved path, is `root` or inside it. */
+export function isInside(root: string, real: string): boolean {
   return real === root || real.startsWith(root + sep);
 }
 
