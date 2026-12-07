@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Repo, RepoWorktree } from '../../shared/api';
-import type { SessionEntry } from './model';
+import { NO_PANEL, type SessionEntry } from './model';
 import { folderLabel, groupLight, hiddenWorktrees, rowLabel, worktreeRows } from './worktree-rows';
 
 const REPO: Repo = {
@@ -32,6 +32,7 @@ function session(folder: string, extra: Partial<SessionEntry> = {}): SessionEntr
     openAtClose: false,
     gone: false,
     shells: [],
+    panel: NO_PANEL,
     tab: 'claude',
     nextShell: 1,
     ...extra,

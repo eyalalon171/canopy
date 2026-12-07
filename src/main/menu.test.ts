@@ -35,7 +35,8 @@ describe('menuTemplate', () => {
     expect(click('Next Tab')).toEqual({ kind: 'tabStep', delta: 1 });
     expect(click('Previous Tab')).toEqual({ kind: 'tabStep', delta: -1 });
     expect(click('Claude')).toEqual({ kind: 'tabAt', index: 0 });
-    expect(click('Tab 9')).toEqual({ kind: 'tabAt', index: 8 });
+    expect(click('Files')).toEqual({ kind: 'tabAt', index: 2 });
+    expect(click('Toggle Shells')).toEqual({ kind: 'togglePanel' });
   });
 
   it('uses ⌘ on macOS', () => {
@@ -43,18 +44,28 @@ describe('menuTemplate', () => {
     expect(byLabel('New Shell').accelerator).toBe('Cmd+T');
     expect(byLabel('Close Tab').accelerator).toBe('Cmd+W');
     expect(byLabel('Claude').accelerator).toBe('Cmd+1');
+    expect(byLabel('Toggle Shells').accelerator).toBe('Cmd+J');
   });
 
-  it('leaves Ctrl+W and Ctrl+T to the shell on Linux', () => {
+  it('has an item for each top tab only: the shells are in their panel (2.10)', () => {
+    const { all } = items('darwin');
+    expect(all.filter((i) => /^Cmd\+\d$/.test(String(i.accelerator))).map((i) => i.label)).toEqual([
+      'Claude',
+      'Changes',
+      'Files',
+    ]);
+  });
+
+  it('leaves Ctrl+W, Ctrl+T and Ctrl+J to the shell on Linux', () => {
     const { byLabel, all } = items('linux');
     expect(byLabel('New Shell').accelerator).toBe('Ctrl+Shift+T');
     expect(byLabel('Close Tab').accelerator).toBe('Ctrl+Shift+W');
     expect(byLabel('Changes').accelerator).toBe('Alt+2');
     expect(byLabel('Files').accelerator).toBe('Alt+3');
-    expect(byLabel('Tab 4').accelerator).toBe('Alt+4');
-    expect(all.some((i) => i.accelerator === 'Ctrl+W' || i.accelerator === 'CmdOrCtrl+W')).toBe(
-      false,
-    );
+    expect(byLabel('Toggle Shells').accelerator).toBe('Ctrl+Shift+J');
+    expect(
+      all.some((i) => ['Ctrl+W', 'CmdOrCtrl+W', 'Ctrl+J'].includes(String(i.accelerator))),
+    ).toBe(false);
   });
 
   it('keeps an Edit menu, and has no item that closes the window', () => {

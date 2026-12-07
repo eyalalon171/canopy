@@ -299,6 +299,8 @@ export type MenuCommand =
   | { readonly kind: 'settings' }
   | { readonly kind: 'newShell' }
   | { readonly kind: 'closeTab' }
+  /** Shows or hides the shells' panel (sprint 2.10, P2). */
+  | { readonly kind: 'togglePanel' }
   | { readonly kind: 'tabAt'; readonly index: number }
   | { readonly kind: 'tabStep'; readonly delta: 1 | -1 };
 

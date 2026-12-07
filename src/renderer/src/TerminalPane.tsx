@@ -25,7 +25,13 @@ interface Props {
   readonly folder: string;
   /** Resume this saved session instead of starting a new one (sprint 1.5). */
   readonly resumeId: string | undefined;
+  /** Shown: the selected session's, under its tab or in its panel. */
   readonly active: boolean;
+  /**
+   * Takes the focus when shown (sprint 2.10, P3): Claude's terminal and a shell can both show, and only the one the
+   * user last worked in takes it.
+   */
+  readonly focused: boolean;
   readonly onStarted: (sessionId: string, branch: string | undefined) => void;
   readonly onFailed: (reason: string) => void;
 }
@@ -64,6 +70,7 @@ export function TerminalPane({
   folder,
   resumeId,
   active,
+  focused,
   onStarted,
   onFailed,
 }: Props) {
@@ -157,8 +164,8 @@ export function TerminalPane({
   }, [sessionKey, repoPath, folder, resumeId]);
 
   useEffect(() => {
-    if (active) terminal.current?.focus();
-  }, [active]);
+    if (active && focused) terminal.current?.focus();
+  }, [active, focused]);
 
   return (
     <div

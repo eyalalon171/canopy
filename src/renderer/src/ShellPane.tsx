@@ -14,7 +14,13 @@ interface Props {
   readonly shellKey: string;
   /** The session it opens in, whose folder it runs in. */
   readonly sessionId: string;
+  /** Shown: the selected session's, under its tab or in its panel. */
   readonly active: boolean;
+  /**
+   * Takes the focus when shown (sprint 2.10, P3): Claude's terminal and a shell can both show, and only the one the
+   * user last worked in takes it.
+   */
+  readonly focused: boolean;
   readonly onOpened: (shellId: string) => void;
   readonly onFailed: (reason: string) => void;
 }
@@ -31,7 +37,7 @@ function openOnce(key: string, sessionId: string, cols: number, rows: number) {
   return open;
 }
 
-export function ShellPane({ shellKey, sessionId, active, onOpened, onFailed }: Props) {
+export function ShellPane({ shellKey, sessionId, active, focused, onOpened, onFailed }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const terminal = useRef<Terminal>(undefined);
   const opened = useEffectEvent(onOpened);
@@ -89,8 +95,8 @@ export function ShellPane({ shellKey, sessionId, active, onOpened, onFailed }: P
   }, [shellKey, sessionId]);
 
   useEffect(() => {
-    if (active) terminal.current?.focus();
-  }, [active]);
+    if (active && focused) terminal.current?.focus();
+  }, [active, focused]);
 
   return (
     <div

@@ -2,17 +2,18 @@
  * The app menu (sprint 2.1, P7): Electron's standard menus, plus a *Session* menu for the selected session's tabs.
  * The window does the work; the menu only sends it a `MenuCommand`.
  *
- * Electron's default menu closes the window on ⌘W, which in Canopy means quit. Here ⌘W closes the open shell tab
- * (maintainer, 2026-12-05) and does nothing on *Claude*, *Changes* or *Files*; quitting stays ⌘Q.
+ * Electron's default menu closes the window on ⌘W, which in Canopy means quit. Here ⌘W closes the shell or the file
+ * tab the user is in (maintainer, 2026-12-05; sprint 2.10, P3) and nothing else; quitting stays ⌘Q. ⌘J shows and
+ * hides the shells' panel, as VS Code's panel (sprint 2.10, P2).
  *
- * On Linux, Ctrl+W and Ctrl+T belong to the shell in a terminal (delete a word, swap two letters), so Canopy takes
- * Ctrl+Shift+W and Ctrl+Shift+T, and Alt+1…9 for tabs, as Linux terminals do.
+ * On Linux, Ctrl+W, Ctrl+T and Ctrl+J belong to the shell in a terminal (delete a word, swap two letters, a new
+ * line), so Canopy takes Ctrl+Shift+W, Ctrl+Shift+T and Ctrl+Shift+J, and Alt+1…3 for tabs, as Linux terminals do.
  */
 import type { MenuItemConstructorOptions } from 'electron';
 
 import type { MenuCommand } from '../shared/api';
 
-/** The fixed tabs' names, in strip order (sprint 2.2 adds *Changes*, 2.3 *Files*); the rest are shells. */
+/** The top tabs' names, in strip order (sprint 2.2 adds *Changes*, 2.3 *Files*); the shells moved to a panel (2.10). */
 const TAB_NAMES = ['Claude', 'Changes', 'Files'];
 
 export function menuTemplate(
@@ -27,17 +28,15 @@ export function menuTemplate(
       send(command);
     },
   });
-  const tabs = Array.from({ length: 9 }, (_, i) =>
-    item(TAB_NAMES[i] ?? `Tab ${String(i + 1)}`, `${mac ? 'Cmd' : 'Alt'}+${String(i + 1)}`, {
-      kind: 'tabAt',
-      index: i,
-    }),
+  const tabs = TAB_NAMES.map((name, i) =>
+    item(name, `${mac ? 'Cmd' : 'Alt'}+${String(i + 1)}`, { kind: 'tabAt', index: i }),
   );
   const session: MenuItemConstructorOptions = {
     label: 'Session',
     submenu: [
       item('New Shell', mac ? 'Cmd+T' : 'Ctrl+Shift+T', { kind: 'newShell' }),
       item('Close Tab', mac ? 'Cmd+W' : 'Ctrl+Shift+W', { kind: 'closeTab' }),
+      item('Toggle Shells', mac ? 'Cmd+J' : 'Ctrl+Shift+J', { kind: 'togglePanel' }),
       { type: 'separator' },
       item('Next Tab', 'Ctrl+Tab', { kind: 'tabStep', delta: 1 }),
       item('Previous Tab', 'Ctrl+Shift+Tab', { kind: 'tabStep', delta: -1 }),

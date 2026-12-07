@@ -29,13 +29,13 @@ import { labelFromPrompt } from '../../shared/label';
 export type Light =
   'starting' | 'working' | 'background' | 'needs_you' | 'finished' | 'idle' | 'exited' | 'closed';
 
-/** The *Claude* tab's id; a shell tab's id is its shell's key. */
+/** The *Claude* tab's id. */
 export const CLAUDE_TAB = 'claude';
 
-/** The *Changes* tab's id (sprint 2.2): right after *Claude*, before the shells. */
+/** The *Changes* tab's id (sprint 2.2): right after *Claude*. */
 export const CHANGES_TAB = 'changes';
 
-/** The *Files* tab's id (sprint 2.3): after *Changes*, before the shells. */
+/** The *Files* tab's id (sprint 2.3): after *Changes*, the last of the top tabs. */
 export const FILES_TAB = 'files';
 
 /** One of a session's shells (sprint 2.1, P3). */
@@ -49,6 +49,20 @@ export interface ShellTab {
   /** The program running in it, or undefined at its prompt. */
   readonly program?: string;
 }
+
+/** A session's shells' panel (sprint 2.10, T2-15). */
+export interface Panel {
+  readonly shown: boolean;
+  readonly shell?: string;
+  /** Focus was last in the panel: a switch back to the session focuses its shell, not the tab above. */
+  readonly focus: boolean;
+  readonly height: number;
+}
+
+/** The panel's height when it first opens, and the most and least it can take (P2), as shares of the pane. */
+export const PANEL_HEIGHT = { start: 0.35, min: 0.12, max: 0.85 } as const;
+
+export const NO_PANEL: Panel = { shown: false, focus: false, height: PANEL_HEIGHT.start };
 
 export interface SessionEntry {
   /** The window's own key, known before the session has an id. */
@@ -81,10 +95,15 @@ export interface SessionEntry {
   readonly resumeId?: string;
   /** Closed, and its folder (or its repo's) is gone, so it can't be reopened (sprint 1.5, P5). */
   readonly gone: boolean;
-  /** Its open shells, in tab order (sprint 2.1). */
+  /** Its open shells, in tab order (sprint 2.1), in the panel under the tabs (sprint 2.10). */
   readonly shells: readonly ShellTab[];
-  /** The open tab: `CLAUDE_TAB`, `CHANGES_TAB`, `FILES_TAB` or a shell's key. */
+  /** The open top tab: `CLAUDE_TAB`, `CHANGES_TAB` or `FILES_TAB`. */
   readonly tab: string;
+  /**
+   * The shells' panel under the top tabs (sprint 2.10, T2-15), the same under each: whether it shows, the shell it
+   * shows (a key in `shells`), whether the user last worked in it, and its height as a share of the pane.
+   */
+  readonly panel: Panel;
   /** The number the next shell gets. */
   readonly nextShell: number;
   /** Its usage as last reported in this run (sprint 2.1, P10). */
@@ -137,7 +156,11 @@ export type Action =
   | { readonly type: 'reopenDismissed' }
   | { readonly type: 'reopenRequested'; readonly key: string }
   | { readonly type: 'reopenFailed'; readonly key: string }
+  /** A top tab, or a shell's key: that shell shown in the panel (sprint 2.10). */
   | { readonly type: 'tab'; readonly key: string; readonly tab: string }
+  | { readonly type: 'panel'; readonly key: string; readonly shown: boolean }
+  | { readonly type: 'panelFocus'; readonly key: string; readonly focus: boolean }
+  | { readonly type: 'panelHeight'; readonly key: string; readonly height: number }
   | { readonly type: 'tabAt'; readonly index: number }
   | { readonly type: 'usage'; readonly id: string; readonly usage: SessionUsage }
   | { readonly type: 'limits'; readonly limits: PlanLimits }
@@ -390,18 +413,30 @@ function ownerOfShell(model: Model, shellKey: string): SessionEntry | undefined 
   return model.sessions.find((s) => s.shells.some((sh) => sh.key === shellKey));
 }
 
-/** Removes a shell tab; if it was open, the tab to its left opens (sprint 2.1, P4). */
+/**
+ * Removes a shell tab (sprint 2.1, P4); if the panel showed it, the shell to its left shows, or else the one to its
+ * right; with none left the panel hides (sprint 2.10, P2).
+ */
 function withoutShell(entry: SessionEntry, shellKey: string): SessionEntry {
   const index = entry.shells.findIndex((sh) => sh.key === shellKey);
   if (index < 0) return entry;
   const shells = entry.shells.filter((sh) => sh.key !== shellKey);
-  const tab = entry.tab === shellKey ? (shells[index - 1]?.key ?? CLAUDE_TAB) : entry.tab;
-  return { ...entry, shells, tab };
+  if (entry.panel.shell !== shellKey) return { ...entry, shells };
+  const next = shells[index - 1] ?? shells[index];
+  const { height } = entry.panel;
+  const panel: Panel =
+    next === undefined
+      ? { shown: false, focus: false, height }
+      : { ...entry.panel, shell: next.key };
+  return { ...entry, shells, panel };
 }
 
-/** A session's tabs in order: *Claude*, *Changes*, *Files*, then its shells. */
-export function tabsOf(entry: SessionEntry): string[] {
-  return [CLAUDE_TAB, CHANGES_TAB, FILES_TAB, ...entry.shells.map((sh) => sh.key)];
+/** The top tabs in order (⌘1…⌘3, Ctrl+Tab); the shells are in the panel (sprint 2.10). */
+export const TOP_TABS: readonly string[] = [CLAUDE_TAB, CHANGES_TAB, FILES_TAB];
+
+/** The shell the panel shows, if it shows one. */
+export function panelShell(entry: SessionEntry): ShellTab | undefined {
+  return entry.panel.shown ? entry.shells.find((sh) => sh.key === entry.panel.shell) : undefined;
 }
 
 /** Whether the user is looking at `key`'s Claude terminal right now. */
@@ -487,6 +522,7 @@ export function reduce(model: Model, action: Action): Model {
         openAtClose: false,
         gone: false,
         shells: [],
+        panel: NO_PANEL,
         tab: CLAUDE_TAB,
         nextShell: 1,
       };
@@ -624,6 +660,7 @@ export function reduce(model: Model, action: Action): Model {
           openAtClose: saved.open,
           gone: saved.gone === true,
           shells: [],
+          panel: NO_PANEL,
           tab: CLAUDE_TAB,
           nextShell: 1,
         });
@@ -654,6 +691,7 @@ export function reduce(model: Model, action: Action): Model {
         gone: false,
         // A session that exited in this run may have shells open; they stay with it (main keys them by its id).
         shells: entry.shells,
+        panel: entry.panel,
         tab: CLAUDE_TAB,
         nextShell: entry.nextShell,
         resumeId: entry.id,
@@ -682,22 +720,58 @@ export function reduce(model: Model, action: Action): Model {
 
     case 'tab': {
       const entry = model.sessions.find((s) => s.key === action.key);
-      if (entry === undefined || entry.tab === action.tab) return model;
-      if (!tabsOf(entry).includes(action.tab)) {
+      if (entry === undefined) return model;
+      let changed: SessionEntry;
+      if (entry.shells.some((sh) => sh.key === action.tab)) {
+        // A shell's tab, or a drop on it (sprint 2.9): shown in the panel, which takes the focus.
+        changed = {
+          ...entry,
+          panel: { ...entry.panel, shown: true, shell: action.tab, focus: true },
+        };
+      } else if (TOP_TABS.includes(action.tab)) {
+        if (entry.tab === action.tab && !entry.panel.focus) return model;
+        changed = { ...entry, tab: action.tab, panel: { ...entry.panel, focus: false } };
+      } else {
         return model;
       }
       return see({
         ...model,
-        sessions: model.sessions.map((s) => (s === entry ? { ...s, tab: action.tab } : s)),
+        sessions: model.sessions.map((s) => (s === entry ? changed : s)),
+      });
+    }
+
+    case 'panel':
+    case 'panelFocus':
+    case 'panelHeight': {
+      const entry = model.sessions.find((s) => s.key === action.key);
+      if (entry === undefined) return model;
+      const { panel } = entry;
+      let next: Panel;
+      if (action.type === 'panel') {
+        // Shown only with a shell to show: with none, the window opens one instead (P2).
+        if (action.shown && panel.shell === undefined) return model;
+        next = { ...panel, shown: action.shown, focus: action.shown };
+      } else if (action.type === 'panelFocus') {
+        if (panel.focus === action.focus || (action.focus && !panel.shown)) return model;
+        next = { ...panel, focus: action.focus };
+      } else {
+        const height = Math.min(PANEL_HEIGHT.max, Math.max(PANEL_HEIGHT.min, action.height));
+        if (height === panel.height) return model;
+        next = { ...panel, height };
+      }
+      return see({
+        ...model,
+        sessions: model.sessions.map((s) => (s === entry ? { ...s, panel: next } : s)),
       });
     }
 
     case 'tabAt':
     case 'tabStep': {
-      // The selected session's tab by position (⌘1…⌘9), or the next or previous one, wrapping (sprint 2.1, P7).
+      // The selected session's top tab by position (⌘1…⌘3), or the next or previous one, wrapping (sprint 2.1, P7;
+      // the shells left the top tabs in sprint 2.10).
       const entry = model.sessions.find((s) => s.key === model.selected);
       if (entry === undefined) return model;
-      const tabs = tabsOf(entry);
+      const tabs = TOP_TABS;
       const tab =
         action.type === 'tabAt'
           ? tabs[action.index]
@@ -720,7 +794,12 @@ export function reduce(model: Model, action: Action): Model {
         ...model,
         sessions: model.sessions.map((s) =>
           s === entry
-            ? { ...s, shells: [...s.shells, shell], tab: shellKey, nextShell: s.nextShell + 1 }
+            ? {
+                ...s,
+                shells: [...s.shells, shell],
+                panel: { ...s.panel, shown: true, shell: shellKey, focus: true },
+                nextShell: s.nextShell + 1,
+              }
             : s,
         ),
       };

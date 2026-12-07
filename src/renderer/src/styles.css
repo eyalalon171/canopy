@@ -790,6 +790,88 @@ body,
   cursor: default;
 }
 
+/* Sprint 2.10: the top tabs end with the *Shells* toggle, at the right. */
+.tabs .spacer {
+  flex: 1;
+}
+
+.panel-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.panel-toggle.on {
+  color: var(--text-bright);
+}
+
+/* The tab above and the shells' panel under it (sprint 2.10, T2-15). */
+.session-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.shell-panel {
+  flex: none;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  border-top: 1px solid var(--line-dialog);
+  background: var(--bg);
+}
+
+/* Hidden, it leaves the layout but keeps its size, so its shells keep theirs. */
+.shell-panel.hidden {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* The shown shell's × asks to be visible (`.tab-shell.open`); hidden with the panel all the same. */
+.shell-panel.hidden .tab-shell .tab-close {
+  visibility: hidden;
+}
+
+.panel-splitter {
+  position: absolute;
+  top: -4px;
+  left: 0;
+  right: 0;
+  height: 7px;
+  cursor: row-resize;
+  z-index: 2;
+}
+
+.panel-tabs {
+  display: flex;
+  align-items: stretch;
+  flex: none;
+  background: var(--bg-panel);
+  font-size: 12px;
+  overflow-x: auto;
+}
+
+.panel-tabs .tab {
+  padding: 4px 4px 4px 10px;
+}
+
+.panel-tabs .spacer {
+  flex: 1;
+}
+
+.panel-body {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+
 .note {
   color: var(--warning);
   font-size: 12px;
@@ -1563,6 +1645,20 @@ button.graph-row:hover {
 }
 
 .file-tab-close .unsaved-dot {
+  margin: 0;
+}
+
+.file-tab:not(.open, :hover) .file-tab-x,
+.file-tab.dirty:not(:hover) .file-tab-x,
+.file-tab.dirty:hover .unsaved-dot {
+  display: none;
+}
+
+.file-tab-close:hover {
+  color: var(--text-strong);
+}
+
+.unsaved-dot {
   display: inline-block;
   width: 7px;
   height: 7px;

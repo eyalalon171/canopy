@@ -1,0 +1,137 @@
+/**
+ * The shells' panel under a session's tabs (sprint 2.10, T2-15), as VS Code's terminal panel: the same under
+ * *Claude*, *Changes* and *Files*. A row of shell tabs and *New shell* above the shown shell; its top edge drags to
+ * resize it. Every session's shells are mounted in it (`children`), one shown, as the Claude terminals are above.
+ *
+ * Hidden, it leaves the layout but keeps its size, so the shells inside keep theirs and their scrollback.
+ */
+import { useRef, type ReactNode } from 'react';
+
+import { canOpenShell, shellLabel, type SessionEntry, type ShellTab } from './model';
+
+export interface ShellPanelProps {
+  /** The selected session; undefined when none is, or a view covers the pane. */
+  readonly entry: SessionEntry | undefined;
+  readonly onShow: (shellKey: string) => void;
+  readonly onClose: (shell: ShellTab) => void;
+  readonly onNew: () => void;
+  readonly onHide: () => void;
+  /** The panel's height as a share of the space above and in it, from a drag of its top edge. */
+  readonly onHeight: (height: number) => void;
+  /** Focus moved into the panel. */
+  readonly onFocus: () => void;
+  readonly children: ReactNode;
+}
+
+export function ShellPanel({
+  entry,
+  onShow,
+  onClose,
+  onNew,
+  onHide,
+  onHeight,
+  onFocus,
+  children,
+}: ShellPanelProps) {
+  const panel = useRef<HTMLDivElement>(null);
+  const shown = entry?.panel.shown === true;
+  const height = entry?.panel.height;
+
+  /** Drags the top edge: the panel's height follows the pointer, within the bounds the model keeps. */
+  const startDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    const area = panel.current?.parentElement;
+    if (area === null || area === undefined) return;
+    event.preventDefault();
+    const handle = event.currentTarget;
+    handle.setPointerCapture(event.pointerId);
+    const box = area.getBoundingClientRect();
+    const move = (e: PointerEvent) => {
+      onHeight((box.bottom - e.clientY) / box.height);
+    };
+    const stop = () => {
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', stop);
+      handle.removeEventListener('pointercancel', stop);
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', stop);
+    handle.addEventListener('pointercancel', stop);
+  };
+
+  return (
+    <div
+      ref={panel}
+      className={shown ? 'shell-panel' : 'shell-panel hidden'}
+      style={height === undefined ? undefined : { height: `${String(height * 100)}%` }}
+      aria-hidden={!shown}
+      onFocus={onFocus}
+    >
+      <div
+        className="panel-splitter"
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label="Resize the shells"
+        onPointerDown={startDrag}
+      />
+      {entry !== undefined && (
+        <div className="panel-tabs" role="tablist" aria-label="Shells">
+          {entry.shells.map((shell) => (
+            <span
+              key={shell.key}
+              className={entry.panel.shell === shell.key ? 'tab-shell open' : 'tab-shell'}
+            >
+              <button
+                type="button"
+                role="tab"
+                className="tab"
+                aria-selected={entry.panel.shell === shell.key}
+                onClick={() => {
+                  onShow(shell.key);
+                }}
+              >
+                {shellLabel(shell)}
+              </button>
+              <button
+                type="button"
+                className="tab-close"
+                aria-label={`Close Shell ${String(shell.number)}`}
+                title="Close this shell"
+                disabled={shell.id === undefined}
+                onClick={() => {
+                  onClose(shell);
+                }}
+              >
+                ×
+              </button>
+            </span>
+          ))}
+          <button
+            type="button"
+            className="tab-new"
+            aria-label="New shell"
+            title={
+              canOpenShell(entry)
+                ? `New shell in ${entry.folder} (⌘T)`
+                : 'Reopen this session to open a shell in its folder'
+            }
+            disabled={!canOpenShell(entry)}
+            onClick={onNew}
+          >
+            + New shell
+          </button>
+          <span className="spacer" />
+          <button
+            type="button"
+            className="tab-new"
+            aria-label="Hide the shells"
+            title="Hide the shells (⌘J)"
+            onClick={onHide}
+          >
+            ⌄
+          </button>
+        </div>
+      )}
+      <div className="panel-body">{children}</div>
+    </div>
+  );
+}
