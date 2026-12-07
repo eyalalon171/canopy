@@ -188,6 +188,12 @@ export function SettingsView({
               label="Font size"
               help="In Changes and Files."
             />
+            <CheckField
+              {...field}
+              k="terminal.editorWrap"
+              label="Wrap long lines"
+              help="In Files."
+            />
           </>
         )}
         {page === 'claude' && (
@@ -485,6 +491,31 @@ function DraftField<K extends SettingKey>({
             event.preventDefault();
             setDraft(saved);
           }
+        }}
+      />
+      <Notes help={help} error={errors[k]} />
+    </div>
+  );
+}
+
+/** A setting that's on or off, saved at once. */
+function CheckField<K extends SettingKey>({
+  k,
+  label,
+  help,
+  settings,
+  errors,
+  save,
+}: FieldProps<K>) {
+  return (
+    <div className="settings-field">
+      <label htmlFor={fieldId(k)}>{label}</label>
+      <input
+        id={fieldId(k)}
+        type="checkbox"
+        checked={valueOf(settings, k) === true}
+        onChange={(event) => {
+          void save(k, event.target.checked as SettingValues[K]);
         }}
       />
       <Notes help={help} error={errors[k]} />

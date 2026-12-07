@@ -115,7 +115,7 @@ The git panel's actions (stage, commit, push, pull, switch branch) are on hold (
 | T2-13 | Several files open at once in *Files*, as tabs above the editor with one visible, so a file is a click away rather than found again in the tree (2.3 chose one file at a time). Each tab keeps its unsaved edits and scroll position, with a dirty dot as VS Code does; a closing tab with unsaved edits asks | ⚪ | maintainer | Plan with T2-15 as one sprint on tabs within a session, settled by a spike with a switcher | |
 | T2-14 | Clickable web links (`http`, `https`) in Claude's terminal and the shells, opened in the default browser: xterm.js's web-links addon (MIT) finds them, and a new `CanopyApi` call, checked in main to allow only `http` and `https`, hands them to the browser. A click is a network call the user asks for | ⚪ | maintainer | Plan with T2-12 | |
 | T2-15 | Rethink the + tab for shells. Options: (a) one *Shells* tab with its own row of shell tabs inside, as *Files* could have for open files (T2-13); (b) keep shells as top-level tabs, the + named *New shell* with a menu (shell or command); (c) a split panel under Claude's terminal holding the shells, as VS Code's terminal panel | ⚪ | maintainer | Plan with T2-13; the spike shows each option | |
-| T2-16 | Wrap long lines in *Files*' editor, as a toggle or a setting | ⚪ | maintainer | Monaco's `wordWrap`; decide whether it's a toggle in the tab or a setting beside the editor text (sprint 2.4) | |
+| T2-16 | Wrap long lines in *Files*' editor, as a toggle or a setting | 🟢 | maintainer | Done 2026-12-07, #21: a setting, *Wrap long lines* under Settings → Terminal → Editor, off by default; *Files* only, diffs unwrapped (maintainer). Tested in `e2e/wrap.spec.ts` | |
 | T2-17 | Drop a file onto Claude's tab or a shell to type its path at the cursor, as macOS Terminal does | ⚪ | maintainer | Plan with T2-12 (paths in the terminals). Quote paths with spaces; decide whether a path inside the session's folder is typed relative | |
 
 ### 3 — Worktree lifecycle
@@ -178,6 +178,9 @@ a sprint here.
 | Notifications, Dock badge, per-session mute, Focus (sprint 1.3, on hold 2026-12-05) | The maintainer misses a session waiting on them, or users ask for it |
 
 ## Changelog
+
+### 2026-12-07 — T2-16
+- reshape: T2-16 🟢, long lines wrap in *Files* when Settings → Terminal → Editor → *Wrap long lines* is on (#21)
 
 ### 2026-12-07 — T2-11
 - reshape: T2-11 🟢, the DOMPurify override dropped (#20); upgrading Monaco once it vendors a patched DOMPurify stays its follow-up

@@ -693,6 +693,8 @@ export interface Settings {
     readonly scrollback: number;
     /** Monaco's, for *Changes* and *Files*. */
     readonly editorFontSize: number;
+    /** Whether *Files*' editor wraps long lines (T2-16); *Changes*' diffs never do. */
+    readonly editorWrap: boolean;
   };
   readonly agents: {
     readonly claude: {
@@ -714,6 +716,7 @@ export interface SettingValues {
   'terminal.fontSize': number;
   'terminal.scrollback': number;
   'terminal.editorFontSize': number;
+  'terminal.editorWrap': boolean;
   'agents.claude.path': string;
   'agents.claude.args': string;
 }
