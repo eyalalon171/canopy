@@ -43,19 +43,19 @@ issues: []
 
 ### Shells in a panel (T2-15)
 
-- [ ] **P1** The session's top tab bar holds only *Claude*, *Changes* and *Files*. Its shells sit in a panel under
+- [x] **P1** The session's top tab bar holds only *Claude*, *Changes* and *Files*. Its shells sit in a panel under
   the shown tab, the same panel under all three: a row of shell tabs (labelled as today, *Shell 1 · npm* while a
   program runs, × to close, after asking if a command runs), a *+ New shell* at the row's end, and the open shell's
   terminal below.
-- [ ] **P2** The panel shows and hides with ⌘J (Ctrl+Shift+J on Linux, where Ctrl+J belongs to the shell) and with a
+- [x] **P2** The panel shows and hides with ⌘J (Ctrl+Shift+J on Linux, where Ctrl+J belongs to the shell) and with a
   *Shells* toggle at the right of the top tab bar that counts the open shells. Its top edge drags to resize it, with
   room kept for both halves. Opening a shell shows the panel; closing the last hides it. Whether it shows, and its
   height, are kept per session across switches (not across restarts, which end shells anyway).
-- [ ] **P3** With Claude and a shell both in view, keys reach only the terminal that has focus; a click focuses one.
+- [x] **P3** With Claude and a shell both in view, keys reach only the terminal that has focus; a click focuses one.
   ⌘T opens a shell in the panel and focuses it. ⌘W closes the panel's shell when focus is in the panel, the open file's
   tab when *Files* shows and focus is outside the panel (P8), and nothing on *Claude* or *Changes*. ⌘1–⌘3 and
   Ctrl+Tab move between the three top tabs.
-- [ ] **P4** Both terminals fit: resizing the panel or the window refits Claude's terminal and the shell, and their
+- [x] **P4** Both terminals fit: resizing the panel or the window refits Claude's terminal and the shell, and their
   processes get the new size; scrollback stays across hiding the panel, switching tabs and switching sessions.
 - [ ] **P5** Sprint 2.9's links and drops still work: a file dropped on the *Claude* tab or on a shell's tab in the
   panel types its path there (`tabDropHandlers`, one spread per terminal tab); a ⌘-clicked path in either terminal
@@ -63,20 +63,20 @@ issues: []
 
 ### Files open as tabs (T2-13)
 
-- [ ] **P6** Opening a file (a click in the tree, *New File*, a ⌘-clicked path in a terminal) opens it in a tab above
+- [x] **P6** Opening a file (a click in the tree, *New File*, a ⌘-clicked path in a terminal) opens it in a tab above
   the editor, or shows its tab if it's open; opening another file never asks about unsaved edits. Every file gets a
   tab until it's closed (no preview tab; spike choice). Tabs are kept per session across switches, not across
   restarts, as the open file is today.
-- [ ] **P7** Each tab keeps its unsaved edits, scroll position, cursor and undo history when another is shown. A tab
+- [x] **P7** Each tab keeps its unsaved edits, scroll position, cursor and undo history when another is shown. A tab
   with unsaved edits shows a dot in place of its ×; so does its tree row, and the *Files* tab shows one while any file
   has unsaved edits.
-- [ ] **P8** A tab closes with its ×, a middle click, or ⌘W (P3). Closing one with unsaved edits asks first (Save,
+- [x] **P8** A tab closes with its ×, a middle click, or ⌘W (P3). Closing one with unsaved edits asks first (Save,
   Don't Save, Cancel, as today), and the tab beside it shows.
-- [ ] **P9** The tree's actions keep the tabs right: a rename or move renames the tabs inside it, a file moved to the
+- [x] **P9** The tree's actions keep the tabs right: a rename or move renames the tabs inside it, a file moved to the
   Trash (after its question) closes its tab. A shown tab is read again as the open file is today (reloaded in place,
   or the *Changed on disk* bar when it has unsaved edits); a hidden one is read again when shown, and saving still
   never replaces a file changed on disk without asking (ADR 0014).
-- [ ] **P10** Each tab shows the file's name, with its path in a tooltip and the parent folder beside two tabs of the
+- [x] **P10** Each tab shows the file's name, with its path in a tooltip and the parent folder beside two tabs of the
   same name. The row scrolls sideways when full, keeping the shown tab in view.
 - [ ] **P11** What *Files* gained since 2.3 still works on every tab: *Wrap long lines* (T2-16), the editor's font
   size, and sprint 2.9's opening at a line and revealing a path in the tree.
@@ -90,7 +90,7 @@ issues: []
 
 ### Automated tests
 - [ ] `pnpm check` passes locally and in CI on the sprint PR; `pnpm ci:local` before the PR is marked ready
-- [ ] Unit tests: the file tabs' state (open, show, close and its neighbour, rename and move, Trash, same-name labels)
+- [x] Unit tests: the file tabs' state (open, show, close and its neighbour, rename and move, Trash, same-name labels)
   in `files-view.test.ts`; the panel's state per session and the top tabs' ⌘1–⌘3 and Ctrl+Tab in `model.test.ts`; ⌘J
   and the platform keys in `menu.test.ts`
 - [ ] `e2e/session-tabs.spec.ts` (new): a shell in the panel stays in view under *Changes* and *Files*; ⌘J hides and
@@ -100,7 +100,7 @@ issues: []
   the panel
 
 ### Manual verification
-- [ ] Claude, in the hidden built app with the real `claude`: type in Claude's terminal, click the shell, type there;
+- [x] Claude, in the hidden built app with the real `claude`: type in Claude's terminal, click the shell, type there;
   each terminal gets only its own keys, and nothing is submitted (CLAUDE.md: a change to how keys reach a session)
 - [ ] Claude looks at screenshots of the built app (both halves resized, file tabs full, a switch to another session
   and back), then the maintainer runs the branch's build: a test watcher in the panel while Claude works, several
@@ -134,6 +134,25 @@ plans-view. Merge order: 1.6 → 2.9 → 5.1 → 2.10, so this sprint brings `ma
   T4-3). Spike (static page, scratchpad, not kept): shells as (a) one *Shells* tab with its own row, (b) top-level tabs
   with a *+ New shell* menu, (c) a panel under the tabs; file tabs as every file a tab, or a VS Code preview tab. The
   maintainer chose (c), shown under every tab, and every file a tab.
+- 2026-12-07 — P1–P4 and P6–P10 built, before 2.9 merges (its drop handlers and `goTo` come in with `main`, P5 and
+  P11). The panel is `ShellPanel.tsx`; the model keeps a `panel` per session (shown, the shell it shows, whether the
+  user last worked in it, its height). A `tab` action with a shell's key shows that shell in the panel, so 2.9's
+  `tabDropHandlers` callbacks need no change. Two terminals now show at once, so each pane takes the focus only when
+  the user last worked there (`focused`), tracked from focus events on the tab's area and the panel. ⌘W closes the
+  panel's shell when the panel has the focus, else the shown file's tab in *Files*. A turn that ends while a shell has
+  the focus under *Claude* counts as seen: Claude's terminal is in view.
+- 2026-12-07 — *Files* keeps `tabs` and `shown` in place of one `file`. Each open file has its own Monaco model, keyed
+  by session and path, which outlives the editor: undo, scroll and cursor survive switching tabs and leaving *Files*.
+  A closed tab drops its model. A rename moves a tab's unsaved text to a new model, losing its undo history (VS Code
+  keeps it; not worth the bookkeeping here). The tab row hides its scrollbar, which covered the names when the row was
+  full, and scrolls with the wheel instead.
+- 2026-12-07 — `e2e/session-tabs.spec.ts`: the shells test moved from `canopy.spec.ts` and rewritten for the panel
+  (shown under every tab, ⌘J, the drag that resizes it, ⌘W, a second session's own panel), and a file tabs test (edits,
+  place and undo kept, same-name labels, rename, ⌘W, the question on an unsaved close). `pnpm check` and `pnpm e2e`
+  (17 tests) pass. Screenshots of the hidden built app checked, a switch to another session and back included; a
+  closed shell's × showed through the hidden panel, fixed.
+- 2026-12-07 — the real `claude` 2.1.337 in this worktree's folder, hidden window, nothing submitted: with Claude's
+  terminal and a shell both in view, each got only the keys typed while it had the focus.
 
 ## Close
 
