@@ -24,7 +24,7 @@ Claude Code's own settings.
 - **Each value on its own:** a missing or unusable field takes its default, so a first run, or a file edited by hand
   with one mistake, behaves as Canopy did before 2.4. The defaults are the values the code had fixed.
 - **Shape:** `worktrees` (`newRepoChoice`, `base`), `editor` (`choice`, `command`), `terminal` (`fontFamily`,
-  `fontSize`, `scrollback`, `editorFontSize`) and `agents.claude` (`path`, `args`). An agent's settings sit under its
+  `fontSize`, `scrollback`, `editorFontSize`, and `editorWrap` since T2-16) and `agents.claude` (`path`, `args`). An agent's settings sit under its
   adapter's name (ADR 0004), so another agent's can sit beside them.
 - **Per-repo settings stay in `repos.json`:** the *Second session* choice and what Canopy does with worktrees it finds
   ([ADR 0009](0009-creating-worktrees.md), amended). Only the place they're changed moved, to the repo's page.

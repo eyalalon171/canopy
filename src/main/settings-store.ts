@@ -30,6 +30,7 @@ export const DEFAULT_SETTINGS: Settings = {
     fontSize: 13,
     scrollback: 10_000,
     editorFontSize: 12,
+    editorWrap: false,
   },
   agents: { claude: { path: '', args: '' } },
 };
@@ -43,6 +44,7 @@ export const SETTING_KEYS: readonly SettingKey[] = [
   'terminal.fontSize',
   'terminal.scrollback',
   'terminal.editorFontSize',
+  'terminal.editorWrap',
   'agents.claude.path',
   'agents.claude.args',
 ];
@@ -119,6 +121,10 @@ export function checkValue<K extends SettingKey>(key: K, value: unknown): Checke
         return integerIn(value, LIMITS.fontSize.min, LIMITS.fontSize.max, 'size');
       case 'terminal.scrollback':
         return integerIn(value, LIMITS.scrollback.min, LIMITS.scrollback.max, 'scrollback');
+      case 'terminal.editorWrap':
+        return typeof value === 'boolean'
+          ? { ok: true, value }
+          : { ok: false, reason: 'Must be on or off.' };
       case 'agents.claude.path':
         return text(value, 'path', true);
       case 'agents.claude.args':
