@@ -444,7 +444,48 @@ const DRIVES: Record<Scenario, Drive> = {
       session.kill('SIGKILL');
     });
   },
+
+  /** What the prompt makes of a dropped path, pasted or typed (sprint 2.9 trial). Typed and cleared: no tokens. */
+  async paste(d) {
+    // A 1-pixel PNG, and a file whose folder has a space.
+    writeFileSync(join(d.cwd, 'dot.png'), Buffer.from(DOT_PNG, 'base64'));
+    mkdirSync(join(d.cwd, 'notes dir'), { recursive: true });
+    writeFileSync(join(d.cwd, 'notes dir', 'a file.md'), '# A\n');
+    const id = randomUUID();
+    const start = now();
+    const session = d.launch(['--session-id', id], 'paste');
+    await d.ready(session, start, id);
+    const promptLine = () => {
+      const line =
+        session
+          .screen()
+          .split('\n')
+          .find((l) => SCREEN.ready.test(l)) ?? '';
+      // Only what the check reads: the folder, which names this machine's temporary folder, is left out.
+      return line.split(d.cwd).join('<cwd>').trim();
+    };
+    const tries: readonly (readonly [string, string])[] = [
+      ['pastedImage', `\x1b[200~${d.cwd}/dot.png \x1b[201~`],
+      ['typedImage', `${d.cwd}/dot.png `],
+      ['pastedEscaped', `\x1b[200~${d.cwd}/notes\\ dir/a\\ file.md \x1b[201~`],
+    ];
+    for (const [key, keys] of tries) {
+      session.press(keys);
+      await delay(1500);
+      d.mark(key, promptLine());
+      // Cleared, never submitted: ctrl-u twice (an image chip and the text before it).
+      session.press('\x15');
+      await delay(400);
+      session.press('\x15');
+      await delay(800);
+    }
+    await d.exit(session);
+  },
 };
+
+/** A 1×1 PNG, for the paste scenario. */
+const DOT_PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC';
 
 /** Runs the given scenarios at once. Returns the failures, as `scenario: message`. */
 export async function runScenarios(

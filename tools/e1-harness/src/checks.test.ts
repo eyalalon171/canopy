@@ -336,6 +336,24 @@ describe('the checks fail, naming what differed', () => {
     expect(lightAt(light, escAt + 1500)).toBe('turn_ended');
   });
 
+  // Sprint 2.9.
+  it('drop-paste: a pasted image path that stayed text, and a typed one that became an image', () => {
+    const rec = recordingOf('paste', (f) => ({
+      ...f,
+      marks: f.marks.map((m) =>
+        m.key === 'pastedImage'
+          ? { ...m, value: '❯ <cwd>/dot.png' }
+          : m.key === 'typedImage'
+            ? { ...m, value: '❯ [Image #1]' }
+            : m,
+      ),
+    }));
+    expect(failed('drop-paste', rec)).toEqual([
+      'an image path, bracketed-pasted, becomes `[Image #N]`',
+      'the same path typed stays text',
+    ]);
+  });
+
   it('a scenario that stopped early fails the checks it never reached, with its error', () => {
     const rec = recordingOf('switch', (f) => ({
       ...f,

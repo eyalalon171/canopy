@@ -16,6 +16,7 @@ import { useEffect, useEffectEvent, useRef } from 'react';
 import type { StartSessionResult } from '../../shared/api';
 import { isShiftEnter, SHIFT_ENTER } from './keys';
 import { openTerminal } from './terminal';
+import type { FilesTarget } from './terminal-linker';
 
 interface Props {
   /** The window's key for this session: one start per key. */
@@ -28,6 +29,8 @@ interface Props {
   readonly active: boolean;
   readonly onStarted: (sessionId: string, branch: string | undefined) => void;
   readonly onFailed: (reason: string) => void;
+  /** A ⌘-clicked path inside the session's folder, to open in *Files* (sprint 2.9). */
+  readonly onOpenInFiles: (target: FilesTarget) => void;
 }
 
 /**
@@ -66,20 +69,28 @@ export function TerminalPane({
   active,
   onStarted,
   onFailed,
+  onOpenInFiles,
 }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const terminal = useRef<Terminal>(undefined);
   // The parent's callbacks change identity on every render; the effect must still run once per mount.
   const started = useEffectEvent(onStarted);
   const failed = useEffectEvent(onFailed);
+  const openInFiles = useEffectEvent(onOpenInFiles);
 
   useEffect(() => {
     const element = host.current;
     if (element === null) return;
-    const { term, fit } = openTerminal(element);
+    let sessionId: string | undefined;
+    const { term, fit, links } = openTerminal(element, {
+      key: sessionKey,
+      sessionId: () => sessionId,
+      openInFiles: (target) => {
+        openInFiles(target);
+      },
+    });
     terminal.current = term;
 
-    let sessionId: string | undefined;
     let disposed = false;
     // Output can arrive before startSession resolves with the id; hold it until then.
     const early = new Map<string, string[]>();
@@ -152,6 +163,7 @@ export function TerminalPane({
       input.dispose();
       offData();
       offExit();
+      links.dispose();
       term.dispose();
     };
   }, [sessionKey, repoPath, folder, resumeId]);

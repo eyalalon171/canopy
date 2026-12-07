@@ -105,6 +105,24 @@ changed it), Canopy asks before saving over it. Deleting asks first and moves th
 **+** after the tabs, or ⌘T, opens your login shell in the session's folder. Its tab shows the program running in
 it. ⌘W closes it, after asking if a command is still running. Shells end with their session.
 
+### Links and dropped files
+
+In Claude's terminal and the shells, hold ⌘ (Ctrl on Linux) over a file path or a web link to underline it, and
+⌘-click to open it. Resting the pointer on one says where it will open.
+
+- **A path inside the session's folder** opens in *Files*, with its folders expanded. With a line number
+  (`src/app.ts:42`, or `:42:7`), the editor goes to that line. A relative path is read from the session's folder.
+- **A path outside it**, such as a plan Claude wrote under `~/.claude/plans/`, opens in the editor you chose for
+  *Open in…*. Only existing files are links.
+- **A web link** (`http`, `https`) opens in your browser. No other kind of link opens.
+
+A plain click selects text as before and opens nothing.
+
+**Drop a file** from the Finder onto Claude's tab or a shell to type its path at the cursor, as Terminal does: the
+full path, with spaces and other special characters escaped. Several files are typed one after another. An image
+dropped onto Claude's tab becomes an image in the prompt, as it does in Terminal. Dropping onto a tab's name (*Claude*
+or a shell) types the path there and opens the tab, which is how a file dragged from *Files* reaches a terminal.
+
 ### Shortcuts
 
 | Keys | What |
@@ -114,6 +132,7 @@ it. ⌘W closes it, after asking if a command is still running. Shells end with 
 | ⌘1 … ⌘9 | Go to a tab |
 | Ctrl+Tab, Ctrl+Shift+Tab | Next or previous tab |
 | ⌘, | Settings |
+| ⌘-click | Open a path or link in a terminal |
 
 ## Usage
 

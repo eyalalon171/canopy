@@ -8,6 +8,7 @@ import { useEffect, useEffectEvent, useRef } from 'react';
 
 import type { OpenShellResult } from '../../shared/api';
 import { openTerminal } from './terminal';
+import type { FilesTarget } from './terminal-linker';
 
 interface Props {
   /** The window's key for this shell: one open per key. */
@@ -17,6 +18,8 @@ interface Props {
   readonly active: boolean;
   readonly onOpened: (shellId: string) => void;
   readonly onFailed: (reason: string) => void;
+  /** A ⌘-clicked path inside the session's folder, to open in *Files* (sprint 2.9). */
+  readonly onOpenInFiles: (target: FilesTarget) => void;
 }
 
 /** Opens are remembered per key, so a remount (React's development double-mount) reuses the shell. */
@@ -31,16 +34,31 @@ function openOnce(key: string, sessionId: string, cols: number, rows: number) {
   return open;
 }
 
-export function ShellPane({ shellKey, sessionId, active, onOpened, onFailed }: Props) {
+export function ShellPane({
+  shellKey,
+  sessionId,
+  active,
+  onOpened,
+  onFailed,
+  onOpenInFiles,
+}: Props) {
   const host = useRef<HTMLDivElement>(null);
   const terminal = useRef<Terminal>(undefined);
   const opened = useEffectEvent(onOpened);
   const failed = useEffectEvent(onFailed);
+  const openInFiles = useEffectEvent(onOpenInFiles);
 
   useEffect(() => {
     const element = host.current;
     if (element === null) return;
-    const { term, fit } = openTerminal(element);
+    // A shell's paths are read against its session's folder, where it started.
+    const { term, fit, links } = openTerminal(element, {
+      key: shellKey,
+      sessionId: () => sessionId,
+      openInFiles: (target) => {
+        openInFiles(target);
+      },
+    });
     terminal.current = term;
 
     let shellId: string | undefined;
@@ -84,6 +102,7 @@ export function ShellPane({ shellKey, sessionId, active, onOpened, onFailed }: P
       resize.dispose();
       input.dispose();
       offData();
+      links.dispose();
       term.dispose();
     };
   }, [shellKey, sessionId]);

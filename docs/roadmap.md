@@ -13,7 +13,7 @@ a session).
 |---|---|---|---|---|
 | 0 | Foundation | Public-repo files, maintainer workflow, toolchain and CI; the status-detection spike (E1) | E1 has a verdict; a stranger can read the repo and contribute | 🟢 |
 | 1 | Radar | Electron shell; repos; start sessions in the repo folder or a new worktree; session list with status lights; per-session Claude terminal; notifications, Dock badge, mute; reopen with `--resume` after restart | The maintainer stops opening VS Code windows to run sessions | 🟡 |
-| 2 | Workspace | File tree, editor (Monaco), git panel (its read side; actions on hold), extra terminals, Open in VS Code, session and plan usage and usage over time, Settings | The maintainer stops opening them to look at the work | 🟢 |
+| 2 | Workspace | File tree, editor (Monaco), git panel (its read side; actions on hold), extra terminals, Open in VS Code, session and plan usage and usage over time, Settings | The maintainer stops opening them to look at the work | 🟡 |
 | 3 | Worktree lifecycle | Per-repo setup script, squash-aware merge detection, safe removal with carry-over (ADR 0005). On hold (maintainer, 2026-12-06; Deferred) | Worktrees are created and removed without leaving Canopy | ⏸ |
 | 4 | Public release | Builds, docs, screenshots, name check | A stranger can install Canopy and start a session from the README | 🟢 |
 | 5 | Plans | A view of each repo's plan across its open branches, in a documented format; sessions started from plan items; the workflow as a per-repo plugin; a session API, each action confirmed in the window ([plans brief](research/briefs/plans-design-brief.md)) | The maintainer starts work from the plans view, and sessions keep the plan readable without per-repo setup | ⚪ |
@@ -43,6 +43,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 17 | [2.8 lights-usage](sprints/phase-2/sprint-2.8-lights-usage.md) | 🟢 | Each session's light as a thick bar down its sidebar row's left edge (spike choice), and a pill naming it in the header; a *Usage* view of spend and session time per day, split by light, with totals per repo and per session, from a new `usage.json` (ADR 0017). Cost is Claude Code's own estimate, its increase counted per conversation so `/clear` and `/resume` don't break it; `pnpm e1 checks` gains `statusline-cost`. Before T4-2 |
 | 18 | [5.1 plans-view](sprints/phase-5/sprint-5.1-plans-view.md) | ⚪ | Placement from a spike; the plan format written down (`docs/plan-format.md`, ADR 0018); a per-repo *Plan source*; a read-only view of each repo's phases, sprints, open tasks, sprint progress, Deferred and Changelog, with each open branch's rows over the default branch's; ADR 0013 amended. Seed: the plans brief |
 | 19 | [1.6 lights-agents](sprints/phase-1/sprint-1.6-lights-agents.md) | 🟢 | A background agent's light stays *background* through its own hooks (they carry `agent_id`), *needs you* at its prompt and *background* again once answered; an Esc before the first registry read ends the turn (a registry still `idle` 1 s after the last hook); ADR 0003 amended; `pnpm e1 checks` gains `background-agent` and `esc-early`. T1-9, T1-6. Beside 5.1, 2.9 and 2.10 |
+| 20 | [2.9 terminal-links](sprints/phase-2/sprint-2.9-terminal-links.md) | 🟢 | ⌘-click a path in Claude's terminal or a shell: inside the session's folder it opens in *Files* (at its line), outside it in the *Open in…* editor; ⌘-click an `http`/`https` link to open the browser; drop a file from the Finder or *Files* onto a terminal to type its escaped absolute path; ADR 0019. T2-12, T2-14, T2-17 |
 
 ## Phases
 
@@ -97,6 +98,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | [2.6 look](sprints/phase-2/sprint-2.6-look.md) | 🟢 | Soft buttons everywhere and a tint per repo in the sidebar, from a prototype; the lights explained (T2-5) |
 | [2.7 harness](sprints/phase-2/sprint-2.7-harness.md) | 🟢 | `pnpm e1 checks`: every measured Claude Code signal Canopy depends on, re-checked after upgrades; a compacting session shows *working*; T1-7, T2-1 |
 | [2.8 lights-usage](sprints/phase-2/sprint-2.8-lights-usage.md) | 🟢 | A light that takes the row (an edge bar) and a header pill; spend and session time over time in a *Usage* view, local only; ADR 0017 |
+| [2.9 terminal-links](sprints/phase-2/sprint-2.9-terminal-links.md) | 🟢 | Paths and web links clickable in the terminals (⌘-click), files dropped onto a terminal typed as paths; ADR 0019; T2-12, T2-14, T2-17 |
 
 The git panel's actions (stage, commit, push, pull, switch branch) are on hold (maintainer, 2026-12-06; Deferred).
 
@@ -115,13 +117,14 @@ The git panel's actions (stage, commit, push, pull, switch branch) are on hold (
 | T2-9 | Check *Open in…* with Cursor, Zed and a custom command on a machine that has them: the editor is found, shown as found in Settings, and opens the session's folder | ⚪ | sprint 2.4 close | Finding them is unit-tested only; neither was installed for 2.4's checks | |
 | T2-10 | Run a `/compact` in a real session once 2.7 has merged: the light is blue until it ends, then back | 🟢 | sprint 2.7 close | Done: the maintainer saw it in their own Canopy after the merge (2026-12-06) | |
 | T2-11 | Drop T2-4's DOMPurify override: Monaco vendors its own DOMPurify (3.4.17, `esm/vs/base/browser/dompurify/`), which still ships, so the override pins only a copy the window never loads. T2-4's analysis holds: the bypass needs `SAFE_FOR_TEMPLATES`, which Monaco never sets | 🟢 | sprint 4.1 close | Done 2026-12-07, #20: the build still bundles Monaco's vendored 3.4.17, as it did with the override. Follow-up: upgrade Monaco once a release vendors a patched DOMPurify (0.58.0 is still the latest, 2026-12-07), and check the alerts | |
-| T2-12 | Clickable file paths in Claude's terminal and the shells, opening the file in *Files*: xterm.js's `registerLinkProvider` marks paths, and one inside the session's folder opens with no rule change. Paths outside the folder (`~/.claude/…`, other repos) are barred by ADRs 0013 and 0014. Options: (a) open them in the *Open in…* editor; (b) show them read-only in *Files*, an ADR amendment; (c) leave them as plain text | ⚪ | maintainer | Plan with T2-14 as one sprint on links in the terminal; choose for paths outside the folder first | |
+| T2-12 | Clickable file paths in Claude's terminal and the shells, opening the file in *Files*: xterm.js's `registerLinkProvider` marks paths, and one inside the session's folder opens with no rule change. Paths outside the folder (`~/.claude/…`, other repos) are barred by ADRs 0013 and 0014. Options: (a) open them in the *Open in…* editor; (b) show them read-only in *Files*, an ADR amendment; (c) leave them as plain text | 🟢 sprint 2.9 | maintainer | Done: (a), a ⌘-click (Ctrl off macOS) opens a path inside the folder in *Files* at its line, and a file outside it in the *Open in…* editor; ADR 0019 | |
 | T2-13 | Several files open at once in *Files*, as tabs above the editor with one visible, so a file is a click away rather than found again in the tree (2.3 chose one file at a time). Each tab keeps its unsaved edits and scroll position, with a dirty dot as VS Code does; a closing tab with unsaved edits asks | ⚪ | maintainer | Plan with T2-15 as one sprint on tabs within a session, settled by a spike with a switcher | |
-| T2-14 | Clickable web links (`http`, `https`) in Claude's terminal and the shells, opened in the default browser: xterm.js's web-links addon (MIT) finds them, and a new `CanopyApi` call, checked in main to allow only `http` and `https`, hands them to the browser. A click is a network call the user asks for | ⚪ | maintainer | Plan with T2-12 | |
+| T2-14 | Clickable web links (`http`, `https`) in Claude's terminal and the shells, opened in the default browser: xterm.js's web-links addon (MIT) finds them, and a new `CanopyApi` call, checked in main to allow only `http` and `https`, hands them to the browser. A click is a network call the user asks for | 🟢 sprint 2.9 | maintainer | Done: ⌘-click opens `http` and `https` links, OSC 8 (as Claude prints them) and plain, checked in main; no addon, the pattern is Canopy's own | |
 | T2-15 | Rethink the + tab for shells. Options: (a) one *Shells* tab with its own row of shell tabs inside, as *Files* could have for open files (T2-13); (b) keep shells as top-level tabs, the + named *New shell* with a menu (shell or command); (c) a split panel under Claude's terminal holding the shells, as VS Code's terminal panel | ⚪ | maintainer | Plan with T2-13; the spike shows each option | |
 | T2-16 | Wrap long lines in *Files*' editor, as a toggle or a setting | 🟢 | maintainer | Done 2026-12-07, #21: a setting, *Wrap long lines* under Settings → Terminal → Editor, off by default; *Files* only, diffs unwrapped (maintainer). Tested in `e2e/wrap.spec.ts` | |
-| T2-17 | Drop a file onto Claude's tab or a shell to type its path at the cursor, as macOS Terminal does | ⚪ | maintainer | Plan with T2-12 (paths in the terminals). Quote paths with spaces; decide whether a path inside the session's folder is typed relative | |
+| T2-17 | Drop a file onto Claude's tab or a shell to type its path at the cursor, as macOS Terminal does | 🟢 sprint 2.9 | maintainer | Done: the absolute path, escaped as Terminal does, typed as a paste (an image becomes an image in Claude's prompt); a drop on a terminal's tab too, which is how a file from *Files* reaches one | |
 | T2-18 | `pnpm e1 checks`' `statusline-cost-switch` failed on 2026-12-07: after `/resume <id>` the status line reported 0.00398 for a conversation whose last report was 0.000124. Usage counts each report's increase per conversation (ADR 0017), so a jump is counted as spend | ⚪ | sprint 1.6 Log | Rerun `pnpm e1 checks --only statusline-cost-switch` and read its `statusline.jsonl`: did Claude Code change, or is the check flaky | |
+| T2-19 | Run 2.9's manual checks once it and the sprints beside it are on `main`: ⌘-click a path Claude printed for a file it edited (*Files* at the line), a `~/.claude/plans/…` path (the editor) and a URL (the browser), in Claude's tab and a shell; drop a file with a space in its name from the Finder onto Claude's tab and a shell, and an image onto Claude's tab; drag a file from *Files* onto the *Claude* tab | ⚪ | sprint 2.9 close | Deferred by the maintainer to test everything together on `main` | |
 
 ### 3 — Worktree lifecycle
 
@@ -181,8 +184,15 @@ a sprint here.
 | Phase 3 worktree lifecycle: squash-aware merge detection, safe removal with carry-over (ADR 0005) (on hold 2026-12-06) | Removing worktrees by hand becomes a chore, or users ask for it |
 | Extracting the workflow commands into a shared plugin | Scheduled 2026-12-07: Phase 5, step 5.3, as a per-repo plugin Canopy passes to its sessions (plans brief, decision 10) |
 | Notifications, Dock badge, per-session mute, Focus (sprint 1.3, on hold 2026-12-05) | The maintainer misses a session waiting on them, or users ask for it |
+| A shell's paths read from its own folder after `cd` (OSC 7, when the shell sends it), not the session's (sprint 2.9) | The maintainer ⌘-clicks a path in a shell that missed after a `cd` |
 
 ## Changelog
+
+### 2026-12-07 — sprint 2.9 close
+- reshape: 2.9 terminal-links 🟢: ⌘-click paths (to *Files* or the editor) and links (to the browser) in the terminals, drops type paths; ADR 0019; T2-12, T2-14, T2-17 🟢
+- reshape: P7 a drag from *Files* lands on a terminal's tab, since a session shows one tab at a time (maintainer)
+- add: T2-19 2.9's manual checks, deferred until the parallel sprints are on `main` (maintainer)
+- add: Deferred, a shell's paths read from its own folder after `cd` (OSC 7)
 
 ### 2026-12-07 — sprint 1.6 close
 - reshape: 1.6 lights-agents 🟢; T1-9 and T1-6 🟢 sprint 1.6: a background agent's light stays *background*, and an early Esc ends the turn (ADR 0003, amended)
@@ -202,6 +212,10 @@ a sprint here.
 
 ### 2026-12-07 — T2-11
 - reshape: T2-11 🟢, the DOMPurify override dropped (#20); upgrading Monaco once it vendors a patched DOMPurify stays its follow-up
+
+### 2026-12-07 — sprint 2.9 open
+- open: 2.9 terminal-links 🟡, queued at #20; T2-12, T2-14, T2-17 → sprint 2.9. Chosen at opening (maintainer): a path outside the session's folder opens in the *Open in…* editor; links open on ⌘-click; a dropped file is typed as an absolute path, escaped as Terminal does; a drag from *Files* counts as a drop
+- reshape: Phase 2 🟡 again, for 2.9 and 2.10
 
 ### 2026-12-07 — feedback; Phase 5 Plans
 - add: T1-9 a background agent shows *working*, not *background*; T2-16 wrap lines in *Files*; T2-17 drop a file onto a terminal to type its path (maintainer)
