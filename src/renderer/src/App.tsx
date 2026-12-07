@@ -41,7 +41,7 @@ import { changeCount } from './changes-view';
 import { ChangesPane } from './ChangesPane';
 import { NEW_CHANGES_VIEW, pushMark, pushTitle, type ChangesViewState } from './history-view';
 import { anyDirty, changeTints, isDirty, nameOf } from './files-view';
-import { EMPTY_FILES, FilesPane, type FilesState } from './FilesPane';
+import { EMPTY_FILES, FilesPane, withGoTo, type FilesState } from './FilesPane';
 import { NewSessionDialog } from './NewSessionDialog';
 import { repoTintStyle } from './repo-tint';
 import { SettingsView, type SettingsPage } from './SettingsView';
@@ -50,6 +50,7 @@ import { ShellPanel } from './ShellPanel';
 import { UsageBar } from './UsageBar';
 import { UsageView } from './UsageView';
 import { TerminalPane } from './TerminalPane';
+import { tabDropHandlers, type FilesTarget } from './terminal-linker';
 import { useChangeList } from './useChangeList';
 import { useGitHistory } from './useGitHistory';
 import { useFolders } from './useFolders';
@@ -495,6 +496,11 @@ export function App() {
     if (selectedKey === undefined) return;
     setFilesStates((all) => ({ ...all, [selectedKey]: update(all[selectedKey] ?? EMPTY_FILES) }));
   };
+  // A path ⌘-clicked in a session's terminal (sprint 2.9, P3): its *Files* tab, showing the path.
+  const openInFiles = (key: string, target: FilesTarget) => {
+    setFilesStates((all) => ({ ...all, [key]: withGoTo(all[key] ?? EMPTY_FILES, target) }));
+    dispatch({ type: 'tab', key, tab: FILES_TAB });
+  };
   const folders = useFolders(
     selected?.id,
     selectedFiles.open,
@@ -911,6 +917,9 @@ export function App() {
               onClick={() => {
                 dispatch({ type: 'tab', key: selected.key, tab: CLAUDE_TAB });
               }}
+              {...tabDropHandlers(selected.key, () => {
+                dispatch({ type: 'tab', key: selected.key, tab: CLAUDE_TAB });
+              })}
             >
               <Light light={lightOf(selected)} />
               Claude
@@ -1039,6 +1048,7 @@ export function App() {
               <FilesPane
                 key={selected.key}
                 sessionId={selected.id}
+                folder={selected.folder}
                 files={selectedFiles}
                 onFiles={updateFiles}
                 listings={folders.listings}
@@ -1073,6 +1083,9 @@ export function App() {
                       type: entry.resumeId === undefined ? 'sessionFailed' : 'reopenFailed',
                       key: entry.key,
                     });
+                  }}
+                  onOpenInFiles={(target) => {
+                    openInFiles(entry.key, target);
                   }}
                 />
               ))}
@@ -1121,6 +1134,9 @@ export function App() {
                       onFailed={(reason) => {
                         setMessage(reason);
                         dispatch({ type: 'shellFailed', shellKey: shell.key });
+                      }}
+                      onOpenInFiles={(target) => {
+                        openInFiles(entry.key, target);
                       }}
                     />
                   )),

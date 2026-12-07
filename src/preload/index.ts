@@ -1,5 +1,5 @@
 /** Exposes `window.canopy` (shared/api.ts) and nothing else. Runs sandboxed (ADR 0007). */
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
+import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron';
 
 import { CHANNELS, type CanopyApi } from '../shared/api';
 
@@ -129,6 +129,26 @@ const api: CanopyApi = {
   },
   popupMenu: (items) =>
     ipcRenderer.invoke(CHANNELS.popupMenu, items) as ReturnType<CanopyApi['popupMenu']>,
+
+  // Links and drops in the terminals (sprint 2.9).
+  resolveTerminalPath: (sessionId, text) =>
+    ipcRenderer.invoke(CHANNELS.resolveTerminalPath, sessionId, text) as ReturnType<
+      CanopyApi['resolveTerminalPath']
+    >,
+  openPathInEditor: (sessionId, text) =>
+    ipcRenderer.invoke(CHANNELS.openPathInEditor, sessionId, text) as ReturnType<
+      CanopyApi['openPathInEditor']
+    >,
+  openLink: (url) =>
+    ipcRenderer.invoke(CHANNELS.openLink, url) as ReturnType<CanopyApi['openLink']>,
+  // Only a File the page holds from a drop has a path; anything else gives ''.
+  pathForFile: (file) => {
+    try {
+      return webUtils.getPathForFile(file);
+    } catch {
+      return '';
+    }
+  },
 };
 
 contextBridge.exposeInMainWorld('canopy', api);

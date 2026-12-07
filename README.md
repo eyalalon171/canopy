@@ -36,6 +36,8 @@ one you select.
   - **Files**: the session's folder as a tree, and an editor for light edits, saved with ⌘S, with each open file
     in a tab.
   - **Shells** in the session's folder (⌘T), in a panel under the tabs that stays in view beside Claude (⌘J).
+- **Links in the terminals.** ⌘-click a file path in a terminal to open it in *Files* or your editor, or a link to open
+  it in your browser; drop a file on a terminal to type its path.
 - **Usage at a glance.** Each session shows how full its context is and its estimated cost; the sidebar shows your
   plan's 5-hour and weekly limits. A *Usage* view shows spend and session time per day, per repo and per session,
   recorded on your machine only.

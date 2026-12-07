@@ -8,6 +8,7 @@
 import { useRef, type ReactNode } from 'react';
 
 import { canOpenShell, shellLabel, type SessionEntry, type ShellTab } from './model';
+import { tabDropHandlers } from './terminal-linker';
 
 export interface ShellPanelProps {
   /** The selected session; undefined when none is, or a view covers the pane. */
@@ -88,6 +89,10 @@ export function ShellPanel({
                 onClick={() => {
                   onShow(shell.key);
                 }}
+                // A file dropped on the tab types its path in that shell, and shows it (sprint 2.9, P7).
+                {...tabDropHandlers(shell.key, () => {
+                  onShow(shell.key);
+                })}
               >
                 {shellLabel(shell)}
               </button>

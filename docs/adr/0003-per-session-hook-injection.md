@@ -90,6 +90,27 @@ Canopy derives each session's state from three signals:
     the adapter switches on the `SessionStart` and ignores the old id's hooks after it.
   - Re-scoring the E1 run with the changed rule gives the same verdict as before.
 
+- *Amended 2026-12-07 (sprint 1.6, T1-9 and T1-6, maintainer):* **a background agent, and an Esc before the first
+  registry read.** Measured on 2.1.337 (sprint 1.6 Log):
+  - A background agent that outlives the turn: the turn's `Stop` lists it in `background_tasks` with `type: subagent`,
+    and then the agent's own `PreToolUse`, `PostToolUse` and `PermissionRequest` reach the session, each carrying the
+    agent's `agent_id` and `agent_type`. The session's own hooks carry neither. The registry stays `busy` while the
+    agent runs (a background shell gives `shell`), and goes `waiting` at its permission prompt. The agent's end wakes
+    the session with a `<task-notification>`, as a shell's does. The maintainer saw the light stay *working*: the
+    agent's tool hooks were read as the session's.
+  - **A hook carrying `agent_id` comes from a subagent.** Its tool calls never start a turn: they leave *background*
+    (and *finished* or *idle*) as they are. Inside a running turn the light is *working* anyway, so a subagent there
+    changes nothing.
+  - **The rule remembers that the turn ended** (`advance` in the adapter's `state.ts`), through a *needs you* that
+    came after *background*. So a background agent's prompt is *needs you*, and once answered (the registry `waiting`
+    → `busy`, or the agent's next tool hook) the light goes back to *background*, not *working*.
+  - **Esc right after Enter:** the registry can go `busy` → `idle` before the prompt's `UserPromptSubmit` arrives, so
+    the first read after it, a baseline, is already `idle` and no change ever comes; the light stayed *working* (T1-6).
+    In the saved runs the registry was `busy` at most 0.11 s after a prompt's hook (54 prompts). So **a registry that
+    reads `idle` at every read for 1 s after the session's last hook, while the light is *working*, ends the turn.**
+  - Still read: only the registry's `status` and `sessionId`. `pnpm e1 checks` re-measures both (`background-agent`,
+    `esc-early`), and re-scoring the E1 run with the changed rule gives the same verdict.
+
 The mapping from signals to states lives in the Claude Code adapter ([ADR 0004](0004-agent-adapter-boundary.md)).
 Its reference implementation and the measurements are in `tools/e1-harness/`; re-scoring the E1 run with this exact
 rule passes every criterion.

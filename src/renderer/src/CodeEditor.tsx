@@ -45,9 +45,11 @@ export interface CodeEditorProps {
   readonly onChange: (text: string) => void;
   /** ⌘S, with the editor's text: React may not have rendered the last keystroke yet. */
   readonly onSave: (text: string) => void;
+  /** Puts the cursor on this line and column, centred, once per `seq`: a terminal link's (sprint 2.9, P3). */
+  readonly reveal?: { readonly line: number; readonly column: number; readonly seq: number };
 }
 
-export function CodeEditor({ scope, path, text, load, onChange, onSave }: CodeEditorProps) {
+export function CodeEditor({ scope, path, text, load, onChange, onSave, reveal }: CodeEditorProps) {
   const container = useRef<HTMLDivElement>(null);
   const [monaco, setMonaco] = useState<MonacoApi>();
   const [editor, setEditor] = useState<Monaco.editor.IStandaloneCodeEditor>();
@@ -155,6 +157,21 @@ export function CodeEditor({ scope, path, text, load, onChange, onSave }: CodeEd
       editor.focus();
     }
   }, [monaco, editor, scope, path, load]);
+
+  // After the text is in (the effect above), a terminal link's line, once.
+  const revealed = useRef<number>(undefined);
+  const line = reveal?.line;
+  const column = reveal?.column;
+  const seq = reveal?.seq;
+  useEffect(() => {
+    if (editor === undefined || line === undefined || seq === undefined) return;
+    if (revealed.current === seq) return;
+    revealed.current = seq;
+    const position = { lineNumber: line, column: column ?? 1 };
+    editor.setPosition(position);
+    editor.revealPositionInCenter(position);
+    editor.focus();
+  }, [editor, path, load, line, column, seq]);
 
   // Settings' editor font size, applied to an open editor (sprint 2.4, P6).
   useEffect(() => {

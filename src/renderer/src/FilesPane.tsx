@@ -45,14 +45,53 @@ import {
   type OpenFile,
 } from './files-view';
 import { CHANGES_POLL_MS } from './useChangeList';
+import { FILE_PATH_DRAG_TYPE, type FilesTarget } from './terminal-linker';
 
 /** A session's *Files* tab, as App keeps it: open folders, and open files as tabs (sprint 2.10). */
 export interface FilesState extends FileTabs {
   /** Open folders, by path. */
   readonly open: readonly string[];
+  /**
+   * The last file ⌘-clicked in a terminal (sprint 2.9, P3): opened once per `seq`, and the editor put at its line
+   * once. It stays, so the tab knows the request was handled.
+   */
+  readonly goTo?: {
+    readonly path: string;
+    readonly line?: number;
+    readonly column?: number;
+    readonly seq: number;
+  };
 }
 
 export const EMPTY_FILES: FilesState = { open: [], tabs: [] };
+
+let goTos = 0;
+
+/**
+ * `files` showing `target`, a path from a terminal link (sprint 2.9, P3): the folders down to it expanded, and a file
+ * asked to open at its line.
+ */
+export function withGoTo(files: FilesState, target: FilesTarget): FilesState {
+  const folders: string[] = [];
+  for (let dir = target.folder ? target.path : parentOf(target.path); dir !== '';) {
+    folders.push(dir);
+    dir = parentOf(dir);
+  }
+  const open = [...files.open, ...folders.reverse().filter((dir) => !files.open.includes(dir))];
+  if (target.folder) return { ...files, open };
+  goTos += 1;
+  const { path, line, column } = target;
+  return {
+    ...files,
+    open,
+    goTo: {
+      path,
+      seq: goTos,
+      ...(line === undefined ? {} : { line }),
+      ...(column === undefined ? {} : { column }),
+    },
+  };
+}
 
 type Editing =
   | { readonly kind: 'newFile' | 'newFolder'; readonly dir: string }
@@ -62,6 +101,8 @@ const DRAG_TYPE = 'application/x-canopy-path';
 
 export interface FilesPaneProps {
   readonly sessionId: string;
+  /** The session's folder, for a dragged entry's absolute path (sprint 2.9, P7). */
+  readonly folder: string;
   readonly files: FilesState;
   readonly onFiles: (update: (files: FilesState) => FilesState) => void;
   readonly listings: ReadonlyMap<string, FolderListing>;
@@ -90,6 +131,7 @@ function listingMessage(listing: FolderListing): string | undefined {
 
 export function FilesPane({
   sessionId,
+  folder: sessionFolder,
   files,
   onFiles,
   listings,
@@ -183,6 +225,23 @@ export function FilesPane({
     setMessage(undefined);
     onFiles((state) => withOpened(state, openedFile(target, text)));
   };
+
+  // A file from a terminal link (sprint 2.9, P3), opened once per request; App expanded its folders.
+  const goTo = files.goTo;
+  const openGoTo = useEffectEvent((target: string) => {
+    void openFile(target);
+  });
+  const goToPath = goTo?.path;
+  const goToSeq = goTo?.seq;
+  useEffect(() => {
+    if (goToPath === undefined) return;
+    // Opening is async (it may ask about unsaved edits first): started here, its state set when it settles.
+    void Promise.resolve(goToPath).then(openGoTo);
+  }, [goToPath, goToSeq]);
+  const reveal =
+    goTo?.line === undefined || goTo.path !== path
+      ? undefined
+      : { line: goTo.line, column: goTo.column ?? 1, seq: goTo.seq };
 
   const toggle = (folder: string) => {
     onFiles((state) => ({
@@ -350,6 +409,8 @@ export function FilesPane({
           draggable
           onDragStart={(event) => {
             event.dataTransfer.setData(DRAG_TYPE, entryPath);
+            // A drop on a terminal types it (sprint 2.9, P7).
+            event.dataTransfer.setData(FILE_PATH_DRAG_TYPE, `${sessionFolder}/${entryPath}`);
           }}
           onDragOver={(event) => {
             if (folder && !outside) event.preventDefault();
@@ -508,6 +569,7 @@ export function FilesPane({
                 path={file.path}
                 text={file.buffer}
                 load={file.load}
+                {...(reveal === undefined ? {} : { reveal })}
                 onChange={(text) => {
                   onFiles((state) =>
                     withTab(state, file.path, (tab) => ({ ...tab, buffer: text })),
