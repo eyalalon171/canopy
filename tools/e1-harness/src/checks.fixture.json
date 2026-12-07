@@ -1056,6 +1056,29 @@
       }
     ]
   },
+  "paste": {
+    "source": "2026-12-07T08-28-34.819Z-checks",
+    "marks": [
+      {
+        "scenario": "paste",
+        "key": "pastedImage",
+        "value": "❯ [Image #1]"
+      },
+      {
+        "scenario": "paste",
+        "key": "typedImage",
+        "value": "❯ <cwd>/dot.png"
+      },
+      {
+        "scenario": "paste",
+        "key": "pastedEscaped",
+        "value": "❯ <cwd>/notes\\ dir/a\\ file.md"
+      }
+    ],
+    "events": [],
+    "registry": [],
+    "statuses": []
+  },
   "resume": {
     "source": "2026-12-06T10-30-20.826Z-checks",
     "marks": [

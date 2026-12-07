@@ -34,7 +34,7 @@ Each run writes `tools/e1-harness/runs/<timestamp>/` (gitignored).
 ## `checks`: what else Canopy depends on
 
 E1 measured the lights' original transitions. Canopy has since come to depend on more of Claude Code's behaviour,
-each measured once in a sprint's trial. `checks` (sprint 2.7) re-measures them all. Six scenarios run at once, each
+each measured once in a sprint's trial. `checks` (sprint 2.7) re-measures them all. Seven scenarios run at once, each
 with short sessions in its own folder (`canopy-e1/check-<scenario>`). Their hooks and status line are tagged with
 the scenario's name. Each check scores one scenario:
 
@@ -55,6 +55,7 @@ the scenario's name. Each check scores one scenario:
 | `esc-on-dialog` | dialogs | Esc on a permission prompt or a question: no hook, registry `waiting` → `idle` | ADR 0003 |
 | `approved-slow-tool` | dialogs | an approved slow command: registry `waiting` → `busy`, `PostToolUse` only at its end | ADR 0003 |
 | `flags-and-hooks` | flags | `--bare` and `--safe-mode` skip `--settings` hooks; `--restricted` and `--setting-sources` don't | ADR 0015 |
+| `drop-paste` | paste | an image path pasted into the prompt becomes `[Image #N]`, typed it stays text; an escaped path shows as pasted (typed and cleared, never submitted) | ADR 0019 |
 
 The checks about the light also replay their hooks and registry reads through Canopy's own rule
 (`src/main/agents/claude/state.ts`). They poll the registry as the adapter does, so a FAIL can mean Claude Code
@@ -92,3 +93,4 @@ Claude Code 2.1.336 and are the first thing to check when a run fails on a newer
 - `checks` gives its status line scenario's folder its own `.claude/settings.json`, with a `statusLine` that writes a
   marker file, to show that Canopy's replaces it. It's a test folder, never one of yours.
 - Permission scenarios create empty files `e1-<round>.txt` in the test folders.
+- The paste scenario writes a 1-pixel `dot.png` and `notes dir/a file.md` in its test folder.

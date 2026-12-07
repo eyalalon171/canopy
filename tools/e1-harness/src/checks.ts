@@ -23,6 +23,8 @@ export const SCENARIOS = [
   'background',
   'dialogs',
   'flags',
+  // Sprint 2.9: what Claude's prompt makes of a dropped path.
+  'paste',
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -847,6 +849,35 @@ export const CHECKS: readonly Check[] = [
           `${ran ? 'started' : 'never started'}, ${started.length > 0 ? 'SessionStart received' : 'no SessionStart'}${rec.marks.get(`ready:${flag}`) === 'no' ? ', no ready prompt seen' : ''}`,
         );
       }),
+  },
+  // Sprint 2.9: a drop on a terminal is typed as a paste.
+  {
+    name: 'drop-paste',
+    scenario: 'paste',
+    source: 'sprint 2.9 (P1, P6), ADR 0019',
+    why: 'A file dropped on Claude’s tab is pasted, so an image becomes an image, as in Terminal; a typed path would stay text.',
+    score: (rec) => {
+      const pasted = str(rec, 'pastedImage');
+      const typed = str(rec, 'typedImage');
+      const escaped = str(rec, 'pastedEscaped');
+      return [
+        ok(
+          'an image path, bracketed-pasted, becomes `[Image #N]`',
+          /\[Image #\d+\]/.test(pasted),
+          pasted,
+        ),
+        ok(
+          'the same path typed stays text',
+          typed.includes('dot.png') && !typed.includes('[Image'),
+          typed,
+        ),
+        ok(
+          'a pasted path with an escaped space shows as pasted',
+          escaped.includes('notes\\ dir/a\\ file.md'),
+          escaped,
+        ),
+      ];
+    },
   },
 ];
 
