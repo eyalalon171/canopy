@@ -370,6 +370,80 @@ const DRIVES: Record<Scenario, Drive> = {
       await delay(500);
     }
   },
+
+  /**
+   * A background agent that outlives the turn and asks for a permission (sprint 1.6 trials): its hooks carry
+   * `agent_id`; the approval sends registry `busy`; its end wakes the session with a `<task-notification>`.
+   */
+  async 'background-agent'(d) {
+    const id = randomUUID();
+    d.mark('id', id);
+    const launchedAt = now();
+    const session = d.launch(
+      [
+        '--session-id',
+        id,
+        '--permission-mode',
+        'default',
+        '--allowedTools',
+        'Bash(sleep:*)',
+        'Bash(sleep *)',
+      ],
+      'A',
+    );
+    d.mark('pid', session.pid);
+    await d.ready(session, launchedAt, id);
+    const { stop } = await d.turn(
+      session,
+      "Use the Agent tool with run_in_background set to true to launch a general-purpose agent with this task: 'Run the Bash command sleep 3. Then run the Bash command touch e1-agent.txt. Then run the Bash command sleep 5. Then reply with the word done.' Do not wait for it or check on it. Reply with just the word started.",
+    );
+    d.mark('stop1At', stop.at);
+    const perm = await d.hook((p) => p.hook_event_name === 'PermissionRequest', stop.at, 60_000);
+    d.mark('permAt', perm.at);
+    await session.waitForScreen((s) => SCREEN.permission.test(s), DIALOG_TIMEOUT);
+    await delay(1500);
+    const approveAt = now();
+    d.mark('approveAt', approveAt);
+    session.press('\r'); // "1. Yes"
+    const wake = await d.hook(
+      (p) =>
+        p.hook_event_name === 'UserPromptSubmit' &&
+        (p.prompt ?? '').trimStart().startsWith('<task-notification>'),
+      approveAt,
+      60_000,
+    );
+    d.mark('wakeAt', wake.at);
+    const stop2 = await d.hook((p) => p.hook_event_name === 'Stop', wake.at);
+    d.mark('stop2At', stop2.at);
+    await delay(2500);
+    await d.exit(session);
+  },
+
+  /**
+   * Esc 20 ms after Enter (sprint 1.6 trial: at 50 ms the registry went `busy` → `idle` before the prompt's hook
+   * arrived, and at 120 ms after it; this run's first try, at 50 ms, after it too, so 20 ms). Esc
+   * before any output puts the prompt back in the input box, so the session is ended with a signal, not `/exit`.
+   */
+  async 'esc-early'(d) {
+    const id = randomUUID();
+    d.mark('id', id);
+    const launchedAt = now();
+    const session = d.launch(['--session-id', id], 'A');
+    d.mark('pid', session.pid);
+    await d.ready(session, launchedAt, id);
+    session.press('Count from 1 to 300, one number per line, with no other text.');
+    await delay(300);
+    d.mark('enterAt', now());
+    session.press('\r');
+    await delay(20);
+    d.mark('escAt', now());
+    session.press('\x1b');
+    await delay(4000);
+    session.kill('SIGTERM');
+    await session.waitForExit(10_000).catch(() => {
+      session.kill('SIGKILL');
+    });
+  },
 };
 
 /** Runs the given scenarios at once. Returns the failures, as `scenario: message`. */
