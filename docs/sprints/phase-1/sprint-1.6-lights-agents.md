@@ -78,7 +78,7 @@ Sequences below are from the planning trials (Log), on Claude Code 2.1.337 with 
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally and in CI on the sprint PR; `pnpm ci:local` before the PR is marked ready
+- [x] `pnpm check` passes locally and in CI on the sprint PR; `pnpm ci:local` before the PR is marked ready
 - [x] `state.test.ts`: P1's sequences (background agent with and without a prompt, a user prompt meanwhile, a
   foreground subagent unchanged) and P2's decision, from the trial's orders and timings
 - [x] `index.test.ts`: the watcher ends a turn whose baseline is `idle` 1 s after the last hook, and doesn't when a
@@ -186,7 +186,9 @@ maintainer settled the Execution queue: 1.6 keeps #19, 2.9 moves to #20 and 2.10
   T2-16, T4-3; a Changelog conflict only).
 - **Tests:** `pnpm ci:local` passes after the merge: 448 unit tests, 18 end-to-end tests (2 new). Against the real
   `claude` (2.1.337): both new checks PASS; a full `pnpm e1 checks` gave 15/17, the two FAILs the same under `main`'s
-  rule (T1-10, T2-18). `pnpm e1 analyze`: E1's verdict unchanged (Log). CI: runs once the PR is marked ready.
+  rule (T1-10, T2-18). `pnpm e1 analyze`: E1's verdict unchanged (Log). CI passed on
+  [#23](https://github.com/eyalalon171/canopy/pull/23), macOS and Linux
+  ([run](https://github.com/eyalalon171/canopy/actions/runs/47792144141)).
 - **Manual verification:** deferred (maintainer): all three run on `main` once every parallel sprint and task has
   merged.
 - **ADRs written:** none new; ADR 0003 amended (2026-12-07).
