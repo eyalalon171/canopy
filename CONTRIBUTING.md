@@ -47,8 +47,8 @@ another folder. Run from a
 terminal inside a development Canopy, the end-to-end test drops `ELECTRON_RENDERER_URL`, which would otherwise load
 that Canopy's page instead of the build; do the same when you launch a build by hand from there.
 
-The README's screenshots come from a script that drives the hidden built app the same way: `pnpm build`, then
-`pnpm exec playwright test -c tools/screenshots` rewrites `docs/images/`. Its Claude tab replays a screen captured
+The README's screenshots come from a script that drives the hidden built app the same way: `pnpm screenshots`
+builds the app and rewrites `docs/images/`. Its Claude tab replays a screen captured
 once from the real `claude` (`e2e/fake-agent/screens/`). Run it when the window's look changes, and check every
 image before committing it.
 

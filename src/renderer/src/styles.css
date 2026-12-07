@@ -1681,7 +1681,7 @@ button.graph-row:hover {
   margin: 10px 0;
 }
 
-.settings-field input:not([type='radio']),
+.settings-field input:not([type='radio'], [type='checkbox']),
 .settings-field select {
   background: var(--bg-input);
   color: var(--text-bright);
@@ -1690,6 +1690,11 @@ button.graph-row:hover {
   padding: 4px 6px;
   font: inherit;
   width: 100%;
+}
+
+.settings-field input[type='checkbox'] {
+  justify-self: start;
+  margin: 0;
 }
 
 .settings-field input.num {
