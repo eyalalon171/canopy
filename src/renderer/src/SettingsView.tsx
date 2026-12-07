@@ -16,6 +16,8 @@ import type {
   SettingValues,
   WorktreeChoice,
 } from '../../shared/api';
+import type { PlanSource } from '../../shared/plan';
+import { PlanSourceField } from './PlanSourceField';
 
 export type SettingsPage = 'general' | 'terminal' | 'claude' | `repo:${string}`;
 
@@ -51,6 +53,8 @@ interface Props {
   /** The repo's worktrees the sidebar doesn't show: dismissed, or new while it hides them. */
   readonly hidden: (repo: Repo) => readonly RepoWorktree[];
   readonly onAddWorktree: (repo: Repo, path: string) => void;
+  /** Sets the repo's plan source (sprint 5.1, P4); resolves why main refused it. */
+  readonly onRepoPlan: (repo: Repo, source: PlanSource) => Promise<string | undefined>;
   readonly onClose: () => void;
 }
 
@@ -66,6 +70,7 @@ export function SettingsView({
   onRepoFound,
   hidden,
   onAddWorktree,
+  onRepoPlan,
   onClose,
 }: Props) {
   const [errors, setErrors] = useState<Errors>({});
@@ -286,6 +291,8 @@ export function SettingsView({
                 </ul>
               </div>
             )}
+            <h4>Plan</h4>
+            <PlanSourceField repo={repo} onChange={onRepoPlan} />
           </>
         )}
       </div>
