@@ -88,7 +88,7 @@ and whether it has a worktree.
 8. **Echo**, one block per worktree: the path and branch; the launch line; the boundary draft. Then a reminder that
    the branches are local until pushed. Launch lines:
    - a sprint: `cd <wt> && claude`, then `/sprint-start <id> <slug>`;
-   - a task: `cd <wt> && claude`, then `/task update <id> 🟡` and the task itself.
+   - a task: `cd <wt> && claude`, then `/task update <id> 🟡`, the task itself, and `/task close <id>`.
 
    In Canopy, a new worktree shows greyed under its repo (ADR 0009, amended): *Add* it, then start its session there.
 
@@ -99,7 +99,8 @@ Don't open a sprint, write a sprint file, edit the roadmap or commit: the sessio
 No sprint file and no ceremony: the task's row is its record.
 
 - The branch edits **only its own row**: 🟡 with a next step when work starts, 🟢 with "Done <date>, #<PR>" in the
-  commit that finishes it, and a Changelog line.
+  commit that finishes it, and a Changelog line. `/task close <id>` finishes it: `main` brought in, `pnpm ci:local`, a
+  draft PR, the 🟢 row, then ready for one CI run.
 - `pnpm check` before calling it done; `pnpm ci:local` before its PR runs CI. A UI change is looked at in the built
   app first (`CLAUDE.md` → *Working together*).
 - It reaches `main` through a PR the maintainer merges, **with a merge commit**, as a sprint does (`CLAUDE.md` →
