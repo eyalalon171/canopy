@@ -204,7 +204,9 @@ session-tabs, and tasks T2-16, T2-11 and T4-3. Suggested merge order: T2-11 → 
   included). New: `src/main/terminal-links.test.ts`, `src/renderer/src/terminal-links.test.ts`, the `drop-paste`
   check's tests, `e2e/terminal-links.spec.ts`. `pnpm e1 checks --only paste` passes on Claude Code 2.1.337. CI on
   [#24](https://github.com/eyalalon171/canopy/pull/24) passed on `067786c`, macOS and Ubuntu
-  ([run](https://github.com/eyalalon171/canopy/actions/runs/47792486430)).
+  ([run](https://github.com/eyalalon171/canopy/actions/runs/47792486430)). After 1.6 merged, `main` was brought in
+  again (`71a6b16`, both sprints' harness additions kept): `pnpm ci:local` passes (471 unit tests, 19 e2e), and CI
+  on demand passed on it, macOS and Ubuntu ([run](https://github.com/eyalalon171/canopy/actions/runs/47795063033)).
 - **Manual verification:** with the real `claude` in the hidden built app, drops typed and read, never submitted
   (Log). The maintainer's checks are deferred until 2.9 and the sprints beside it are on `main` (T2-19).
 - **ADRs written:** 0019 (links and drops in the terminals), accepted; 0015 amended (the editor opens a file from a
