@@ -167,6 +167,7 @@ plans-view. Merge order: 1.6 → 2.9 → 5.1 → 2.10, so this sprint brings `ma
   opens in a panel a third of the pane high. In a small window that is 12 rows, so the first printed row scrolled away
   and xterm no longer drew it (reproduced at 1024×640). The test now drags the panel to its full height and clears the
   shell before printing; it passes at that size and the usual one.
+- 2026-12-07 — **Manual checks on `main`** (maintainer): all passed (T2-20), with every parallel sprint and task merged.
 
 ## Close
 

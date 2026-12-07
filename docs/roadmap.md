@@ -126,8 +126,8 @@ The git panel's actions (stage, commit, push, pull, switch branch) are on hold (
 | T2-16 | Wrap long lines in *Files*' editor, as a toggle or a setting | 🟢 | maintainer | Done 2026-12-07, #21: a setting, *Wrap long lines* under Settings → Terminal → Editor, off by default; *Files* only, diffs unwrapped (maintainer). Tested in `e2e/wrap.spec.ts` | |
 | T2-17 | Drop a file onto Claude's tab or a shell to type its path at the cursor, as macOS Terminal does | 🟢 sprint 2.9 | maintainer | Done: the absolute path, escaped as Terminal does, typed as a paste (an image becomes an image in Claude's prompt); a drop on a terminal's tab too, which is how a file from *Files* reaches one | |
 | T2-18 | `pnpm e1 checks`' `statusline-cost-switch` failed on 2026-12-07: after `/resume <id>` the status line reported 0.00398 for a conversation whose last report was 0.000124. Usage counts each report's increase per conversation (ADR 0017), so a jump is counted as spend | ⚪ | sprint 1.6 Log | Rerun `pnpm e1 checks --only statusline-cost-switch` and read its `statusline.jsonl`: did Claude Code change, or is the check flaky | |
-| T2-19 | Run 2.9's manual checks once it and the sprints beside it are on `main`: ⌘-click a path Claude printed for a file it edited (*Files* at the line), a `~/.claude/plans/…` path (the editor) and a URL (the browser), in Claude's tab and a shell; drop a file with a space in its name from the Finder onto Claude's tab and a shell, and an image onto Claude's tab; drag a file from *Files* onto the *Claude* tab | ⚪ | sprint 2.9 close | Deferred by the maintainer to test everything together on `main` | |
-| T2-20 | Run 2.10's manual checks once it and the sprints beside it are on `main`: a test watcher in the shells' panel while Claude works, under each of the three tabs; ⌘J, the panel's resize and a switch to another session and back; several files open in *Files* with unsaved edits, then closed (the question) and renamed in the tree | ⚪ | sprint 2.10 close | Deferred by the maintainer to test everything together on `main` | |
+| T2-19 | Run 2.9's manual checks once it and the sprints beside it are on `main`: ⌘-click a path Claude printed for a file it edited (*Files* at the line), a `~/.claude/plans/…` path (the editor) and a URL (the browser), in Claude's tab and a shell; drop a file with a space in its name from the Finder onto Claude's tab and a shell, and an image onto Claude's tab; drag a file from *Files* onto the *Claude* tab | 🟢 | sprint 2.9 close | Done 2026-12-07 on `main`: every check passed (maintainer) | |
+| T2-20 | Run 2.10's manual checks once it and the sprints beside it are on `main`: a test watcher in the shells' panel while Claude works, under each of the three tabs; ⌘J, the panel's resize and a switch to another session and back; several files open in *Files* with unsaved edits, then closed (the question) and renamed in the tree | 🟢 | sprint 2.10 close | Done 2026-12-07 on `main`: every check passed (maintainer) | |
 | T2-21 | Reorder file tabs and shell tabs by dragging them, as VS Code does. A dragged tab carries no path today, so a drop on a terminal must still ignore it | ⚪ | sprint 2.10 close | Pick up if missed in daily use | |
 
 ### 3 — Worktree lifecycle
@@ -169,7 +169,7 @@ workflow as a per-repo plugin, 5.4 the session API, in that order.
 
 | Id | Task | Status | Source | Next step | Due |
 |---|---|---|---|---|---|
-| T5-1 | Run 5.1's manual checks once it and the sprints beside it are on `main`: turn *Plan source* on for this repo and compare the *Plans* view with `docs/roadmap.md`, and each open sprint or task branch's rows over it; with a Claude session editing the roadmap in a worktree, see the view follow the edit without a commit; switch to another session and back, and open and leave *Settings* and *Usage*: the view keeps its repo, scroll and folded sprints | ⚪ | sprint 5.1 close | Deferred by the maintainer to test everything together on `main` | |
+| T5-1 | Run 5.1's manual checks once it and the sprints beside it are on `main`: turn *Plan source* on for this repo and compare the *Plans* view with `docs/roadmap.md`, and each open sprint or task branch's rows over it; with a Claude session editing the roadmap in a worktree, see the view follow the edit without a commit; switch to another session and back, and open and leave *Settings* and *Usage*: the view keeps its repo, scroll and folded sprints | 🟢 | sprint 5.1 close | Done 2026-12-07 on `main` (maintainer), except a branch's rows over main's and the view following an uncommitted edit in a worktree: not run by hand (tested in `e2e/` and `service.test.ts`). A problem the maintainer meets in daily use becomes a task | |
 
 ## Deferred
 
@@ -192,6 +192,10 @@ a sprint here.
 | A shell's paths read from its own folder after `cd` (OSC 7, when the shell sends it), not the session's (sprint 2.9) | The maintainer ⌘-clicks a path in a shell that missed after a `cd` |
 
 ## Changelog
+
+### 2026-12-07 — manual checks on `main`
+- reshape: T2-19 (2.9), T2-20 (2.10) 🟢; 1.6's three checks passed (maintainer)
+- reshape: T5-1 (5.1) 🟢 except the overlays and the live follow of a worktree's edit, left to daily use (maintainer)
 
 ### 2026-12-07 — sprint 2.10 close
 - reshape: 2.10 session-tabs 🟢: the shells in a panel under the session's tabs, shown under *Claude*, *Changes* and *Files* (⌘J, resizable); every opened file a tab in *Files*, keeping its edits, place and undo; T2-13, T2-15 🟢

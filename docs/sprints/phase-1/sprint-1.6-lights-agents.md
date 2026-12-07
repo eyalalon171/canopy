@@ -94,10 +94,10 @@ Sequences below are from the planning trials (Log), on Claude Code 2.1.337 with 
 
 Deferred (maintainer, 2026-12-07): run on `main` after all the parallel work has merged.
 
-- [ ] The maintainer asks a session for a background agent that runs for a while: the light is a ring until the
+- [x] The maintainer asks a session for a background agent that runs for a while: the light is a ring until the
   agent ends, then *working* briefly, then *finished*
-- [ ] The maintainer presses Esc right after Enter: the light leaves *working* within about a second
-- [ ] The maintainer asks a session for a foreground agent that needs a permission: the light is *working*, *needs
+- [x] The maintainer presses Esc right after Enter: the light leaves *working* within about a second
+- [x] The maintainer asks a session for a foreground agent that needs a permission: the light is *working*, *needs
   you* at the prompt, then *working* again until the turn ends (P1's unchanged case, unit-tested only; sprint close)
 
 ## Parallel work
@@ -175,6 +175,7 @@ maintainer settled the Execution queue: 1.6 keeps #19, 2.9 moves to #20 and 2.10
 - 2026-12-07 — Tasks added for the two FAILs: T1-10 (`esc-on-dialog`, hook order) and T2-18
   (`statusline-cost-switch`). **Manual checks deferred** (maintainer): run on `main` once every parallel sprint and
   task has merged, all at once.
+- 2026-12-07 — **Manual checks on `main`** (maintainer): all passed, with every parallel sprint and task merged.
 
 ## Close
 

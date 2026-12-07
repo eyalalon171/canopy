@@ -119,10 +119,10 @@ issues: []
 ### Manual verification
 - [x] With the real `claude` in the hidden built app (type, read the screen, never submit): a dropped image becomes
   `[Image #1]`, a dropped path with spaces appears escaped (Log, 2026-12-07)
-- [ ] *Deferred until 2.9 and the sprints running beside it are on `main`* (maintainer, 2026-12-07): the
+- [x] *Deferred until 2.9 and the sprints running beside it are on `main`* (maintainer, 2026-12-07): the
   maintainer ⌘-clicks a path Claude printed for a file it edited (opens in *Files* at the line), a
   `~/.claude/plans/…` path (opens in their editor) and a URL (opens in the browser), in Claude's tab and a shell
-- [ ] *Deferred, as above:* the maintainer drops a file with a space in its name from the Finder onto Claude's tab and onto a shell, and an
+- [x] *Deferred, as above:* the maintainer drops a file with a space in its name from the Finder onto Claude's tab and onto a shell, and an
   image onto Claude's tab; and drags a file from *Files* onto the *Claude* tab
 
 ## Parallel work
@@ -191,6 +191,7 @@ session-tabs, and tasks T2-16, T2-11 and T4-3. Suggested merge order: T2-11 → 
   #19, 2.10 takes #21).
 - 2026-12-07 — ADR 0019 and ADR 0015's amendment accepted (maintainer). The manual checks wait until 2.9 and the
   sprints beside it are on `main`, to be tested together (maintainer).
+- 2026-12-07 — **Manual checks on `main`** (maintainer): all passed (T2-19), with every parallel sprint and task merged.
 
 ## Close
 

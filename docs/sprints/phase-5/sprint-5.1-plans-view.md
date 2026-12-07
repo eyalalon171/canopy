@@ -134,10 +134,11 @@ issues: []
   while it's blurred; an edit to a live file is read again at the next check
 
 ### Manual verification
-- [ ] The maintainer turns *Plan source* on for this repo and sees its plan match `docs/roadmap.md`, and any open
+- [x] The maintainer turns *Plan source* on for this repo and sees its plan match `docs/roadmap.md`, and any open
   sprint branch's rows over it
-- [ ] With a Claude session editing the roadmap in a worktree, the view follows the edit without a commit
-- [ ] Switch to another session and back, and open and leave *Settings* and *Usage*: the view keeps its place
+- [ ] With a Claude session editing the roadmap in a worktree, the view follows the edit without a commit — not run
+  by hand: no unmerged branch existed on `main`; left to daily use (maintainer, 2026-12-07)
+- [x] Switch to another session and back, and open and leave *Settings* and *Usage*: the view keeps its place
 
 *Postponed by the maintainer (2026-12-07) until this work is on `main`: they run the manual checks of every sprint
 open in parallel together from there (Log). Deferred to T5-1.*
@@ -219,6 +220,9 @@ yet. Each edits only its own roadmap rows. Suggested merge order (coordinating s
   brief's step-1 criterion "a commit on a branch not checked out anywhere shows within 10 s while focused" had no
   test; `service.test.ts` adds one against real git. The README gains a *Plans* bullet, and the brief dated notes on
   decisions 6 (the merge base) and 8 (the placement).
+- 2026-12-07 — **Manual checks on `main`** (maintainer, T5-1): the plan matches `docs/roadmap.md` and the view keeps
+  its place. A branch's rows over main's and the live follow of a worktree's edit were not run by hand, since no
+  unmerged branch existed; left to daily use.
 
 ## Close
 
