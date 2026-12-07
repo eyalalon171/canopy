@@ -129,6 +129,7 @@ The git panel's actions (stage, commit, push, pull, switch branch) are on hold (
 | T2-19 | Run 2.9's manual checks once it and the sprints beside it are on `main`: ⌘-click a path Claude printed for a file it edited (*Files* at the line), a `~/.claude/plans/…` path (the editor) and a URL (the browser), in Claude's tab and a shell; drop a file with a space in its name from the Finder onto Claude's tab and a shell, and an image onto Claude's tab; drag a file from *Files* onto the *Claude* tab | 🟢 | sprint 2.9 close | Done 2026-12-07 on `main`: every check passed (maintainer) | |
 | T2-20 | Run 2.10's manual checks once it and the sprints beside it are on `main`: a test watcher in the shells' panel while Claude works, under each of the three tabs; ⌘J, the panel's resize and a switch to another session and back; several files open in *Files* with unsaved edits, then closed (the question) and renamed in the tree | 🟢 | sprint 2.10 close | Done 2026-12-07 on `main`: every check passed (maintainer) | |
 | T2-21 | Reorder file tabs and shell tabs by dragging them, as VS Code does. A dragged tab carries no path today, so a drop on a terminal must still ignore it | ⚪ | sprint 2.10 close | Pick up if missed in daily use | |
+| T2-22 | `e2e/terminal-links.spec.ts` is flaky on Linux: in the v0.2.0 Release run (2026-12-07), the first time it ran on Linux, hovering `src/app.ts:3` in a shell never showed the link's tooltip (`.terminal-link-tip` stayed hidden); the job's rerun passed. CI runs the end-to-end tests on macOS only, so only the Release workflow meets it | ⚪ | maintainer | Run it on Linux a few times (`gh workflow run Release --ref <branch>`, a dry run) and read the trace: the hover's position, main's answer for the path, the tip's 500 ms delay | |
 
 ### 3 — Worktree lifecycle
 
@@ -155,6 +156,7 @@ script stays here too; sprint 2.4's planning left it out of Settings.
 | T4-2 | Tag `v0.1.0`, read the draft release and publish it | 🟢 | sprints 4.1, 4.2 | Done: v0.1.0 published 2026-12-06 with hand-written notes; its files matched the README's *Install*, and a browser download opened from the Finder (maintainer) | |
 | T4-3 | A `pnpm screenshots` script for the README's screenshots | 🟢 | sprint 4.2 | Done 2026-12-07, #22: `pnpm screenshots` builds the app and rewrites `docs/images/`; CONTRIBUTING and CLAUDE.md's repo map name it | |
 | T4-4 | Recheck the 19 Dependabot alerts dismissed on 2026-12-06 (15 on `tar` 7, 3 on `minimatch` 9 and 10, 1 on `glob` 7): all come in through `electron-builder` 26.18.0 and `node-gyp`, at build time only. The packaged app holds only `out/` and `node-pty` (`npmRebuild: false`), and the build extracts only archives fetched over HTTPS from trusted sources | ⚪ | maintainer | At the next `electron-builder` update: once it takes `tar` 8, update and check that the alerts close; until then nothing to do | |
+| T4-5 | Tag `v0.2.0`, read the draft release and publish it | 🟢 | maintainer | Done: v0.2.0 published 2026-12-07 with hand-written notes (1.6, 2.9, 2.10, 5.1, T2-16); its files matched `SHA256SUMS`, and a browser download opened from the Finder (maintainer). The Linux build passed on a rerun (T2-22) | |
 
 ### 5 — Plans
 
@@ -192,6 +194,10 @@ a sprint here.
 | A shell's paths read from its own folder after `cd` (OSC 7, when the shell sends it), not the session's (sprint 2.9) | The maintainer ⌘-clicks a path in a shell that missed after a `cd` |
 
 ## Changelog
+
+### 2026-12-07 — v0.2.0
+- add: T4-5 🟢, v0.2.0 published
+- add: T2-22 the terminal-links end-to-end test is flaky on Linux (the v0.2.0 Release run)
 
 ### 2026-12-07 — manual checks on `main`
 - reshape: T2-19 (2.9), T2-20 (2.10) 🟢; 1.6's three checks passed (maintainer)
