@@ -129,6 +129,15 @@ const api: CanopyApi = {
   },
   popupMenu: (items) =>
     ipcRenderer.invoke(CHANNELS.popupMenu, items) as ReturnType<CanopyApi['popupMenu']>,
+  // Plans (sprint 5.1)
+  plans: () => ipcRenderer.invoke(CHANNELS.plans) as ReturnType<CanopyApi['plans']>,
+  onPlans: (listener) => subscribe(CHANNELS.plansChanged, listener),
+  setPlanSource: (repoPath, source) =>
+    ipcRenderer.invoke(CHANNELS.setPlanSource, repoPath, source) as ReturnType<
+      CanopyApi['setPlanSource']
+    >,
+  suggestPlan: (repoPath) =>
+    ipcRenderer.invoke(CHANNELS.suggestPlan, repoPath) as ReturnType<CanopyApi['suggestPlan']>,
 };
 
 contextBridge.exposeInMainWorld('canopy', api);

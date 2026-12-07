@@ -2,6 +2,7 @@
  * The only surface the window can reach (ADR 0007): the preload exposes exactly this as `window.canopy`, and every
  * call goes through a named IPC channel the main process validates.
  */
+import type { PlanSource, RepoPlan } from './plan';
 
 /** Whether a second session on a repo gets a worktree: ask each time, always, or never (brief decision 4). */
 export type WorktreeChoice = 'ask' | 'always' | 'never';
@@ -21,6 +22,8 @@ export interface Repo {
   readonly collapsed: boolean;
   /** The folders whose sessions are collapsed under the repo: its own, or a worktree's. */
   readonly collapsedGroups: readonly string[];
+  /** Where the repo's plan comes from (sprint 5.1, P4; ADR 0018). */
+  readonly plan: PlanSource;
   /** The folder is gone (moved or deleted since it was added); no session can start in it. */
   readonly missing?: true;
 }
@@ -664,6 +667,16 @@ export interface CanopyApi {
   popupMenu(
     items: readonly { readonly id: string; readonly label: string }[],
   ): Promise<string | undefined>;
+
+  // Plans (sprint 5.1, P8; ADR 0018): the window names a repo, never a folder, branch or path, and reads no file.
+  /** Every repo with a plan source on, its plan read now, with each open branch's rows over the default branch's. */
+  plans(): Promise<readonly RepoPlan[]>;
+  /** Sent with every repo's plan when one changes: an edit in a folder Canopy knows, or a commit on a branch. */
+  onPlans(listener: (plans: readonly RepoPlan[]) => void): Unsubscribe;
+  /** Sets a repo's *Plan source*, checked in main. Resolves why it was refused, or undefined when it was saved. */
+  setPlanSource(repoPath: string, source: PlanSource): Promise<string | undefined>;
+  /** True when the repo's source is off and its `docs/roadmap.md` has the format's headings: offer to turn it on. */
+  suggestPlan(repoPath: string): Promise<boolean>;
 }
 
 /** Where a new worktree's branch starts (sprint 2.4, ADR 0009): the repo's default branch, or its folder's branch. */
@@ -795,4 +808,9 @@ export const CHANNELS = {
   askUnsaved: 'files:ask-unsaved',
   setUnsaved: 'files:set-unsaved',
   popupMenu: 'app:popup-menu',
+  // Plans (sprint 5.1)
+  plans: 'plans:list',
+  plansChanged: 'plans:changed',
+  setPlanSource: 'plans:set-source',
+  suggestPlan: 'plans:suggest',
 } as const;

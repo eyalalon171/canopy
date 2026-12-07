@@ -94,6 +94,9 @@ import { quitQuestion, withUnsaved } from './quit';
 import { isUsageRange, UsageStore } from './usage-store';
 import { shellEnv, Shells } from './shells';
 import { resolveRepo } from './worktrees';
+// Plans (sprint 5.1)
+import { registerPlans, suggestsPlan } from './plans/ipc';
+import type { PlansService } from './plans/service';
 
 // Development runs keep their data in `canopy-dev`, and tests and checks in a folder of their own, packaged or not
 // (sprint 1.2, P10; sprint 4.1, ADR 0016).
@@ -122,6 +125,8 @@ let settings: SettingsStore | undefined;
 let hooks: HookListener | undefined;
 let repos: RepoStore | undefined;
 let loadedRepos: Promise<RepoList> | undefined;
+/** Every repo's plan, kept fresh for the window (sprint 5.1). */
+let plans: PlansService | undefined;
 /** The sessions remembered across restarts (sprint 1.5). */
 let saved: SessionStore | undefined;
 /** Spend and session time over time (sprint 2.8, ADR 0017); loaded before the window opens. */
@@ -703,7 +708,11 @@ function registerIpc(): void {
     const folder = picked.filePaths[0];
     if (picked.canceled || folder === undefined) return { kind: 'cancelled' };
     if (repos === undefined) return { kind: 'refused', reason: 'The repo list is not loaded.' };
-    return addFromFolder(repos, folder, settings?.settings.worktrees.newRepoChoice);
+    const result = await addFromFolder(repos, folder, settings?.settings.worktrees.newRepoChoice);
+    // Sprint 5.1, P4: a repo that keeps a plan in Canopy's format is offered its plan source.
+    if (result.kind !== 'picked' || !(await suggestsPlan(repos, result.repo.path))) return result;
+    const offer = `${result.repo.name} keeps a plan in Canopy's format: turn it on in Settings → ${result.repo.name}.`;
+    return { ...result, note: result.note === undefined ? offer : `${result.note} ${offer}` };
   });
   ipcMain.handle(CHANNELS.removeRepo, async (event, path: unknown) => {
     if (!fromOurWindow(event) || typeof path !== 'string' || repos === undefined) return false;
@@ -1043,6 +1052,15 @@ async function main(): Promise<void> {
   });
 
   registerIpc();
+  plans = registerPlans({
+    handle: (channel, listener) => {
+      ipcMain.handle(channel, listener);
+    },
+    fromOurWindow,
+    repos: () => repos,
+    send,
+  });
+  plans.start();
   Menu.setApplicationMenu(
     Menu.buildFromTemplate(
       menuTemplate(process.platform, (command) => {
@@ -1059,6 +1077,9 @@ async function main(): Promise<void> {
   window.on('closed', () => {
     window = undefined;
   });
+  // Plans on branches no folder has checked out are read on focus and every 10 s while focused (sprint 5.1, P5).
+  window.on('focus', () => plans?.focus(true));
+  window.on('blur', () => plans?.focus(false));
 }
 
 // Canopy owns its sessions' processes, and none may outlive it: with the window gone, quit.
@@ -1104,6 +1125,7 @@ function requestQuit(): void {
       await Promise.all([sessions.stopAll(), shells.endAll()]);
       await saved?.flush();
       await usageStore?.close().catch(() => undefined);
+      plans?.stop();
       await hooks?.close();
       app.quit();
     })

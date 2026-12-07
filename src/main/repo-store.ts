@@ -11,13 +11,20 @@
  * older file is read as `show` with none added or dismissed, and written as version 3 on the next save. Whether the
  * repo is `collapsed` in the sidebar, and which of its folders' sessions are (`collapsedGroups`, P13), may be absent
  * in version 3: nothing collapsed.
+ *
+ * Version 4 (sprint 5.1, P4) adds each repo's `plan` source (ADR 0018): none, or Canopy's format at a path inside the
+ * repo. An older file is read as none, and written as version 4 on the next save.
  */
 import { stat } from 'node:fs/promises';
 
 import type { FoundWorktrees, Repo, RepoList, WorktreeChoice } from '../shared/api';
+import type { PlanSource } from '../shared/plan';
 import { VersionedFile } from './json-file';
+import { isPlanSource } from './plans/plan-source';
 
-const VERSION = 3;
+const VERSION = 4;
+
+const NO_PLAN: PlanSource = { kind: 'none' };
 
 const CHOICES: readonly unknown[] = ['ask', 'always', 'never'] satisfies WorktreeChoice[];
 
@@ -45,11 +52,13 @@ interface SavedRepo {
   readonly dismissed: readonly string[];
   readonly collapsed: boolean;
   readonly collapsedGroups: readonly string[];
+  /** Where the repo's plan comes from (version 4). */
+  readonly plan: PlanSource;
 }
 
 interface RepoFile {
   readonly version: number;
-  /** `worktrees` is absent in version 1; `found`, `added` and `dismissed` before version 3. */
+  /** `worktrees` is absent in version 1; `found`, `added` and `dismissed` before version 3; `plan` before 4. */
   readonly repos: readonly (Pick<SavedRepo, 'path' | 'name'> & Partial<SavedRepo>)[];
 }
 
@@ -69,7 +78,8 @@ function isSavedRepo(value: unknown, version: number): boolean {
         isPathList(r['added']) &&
         isPathList(r['dismissed']) &&
         (r['collapsed'] === undefined || typeof r['collapsed'] === 'boolean') &&
-        (r['collapsedGroups'] === undefined || isPathList(r['collapsedGroups']))))
+        (r['collapsedGroups'] === undefined || isPathList(r['collapsedGroups'])))) &&
+    (version < 4 || isPlanSource(r['plan']))
   );
 }
 
@@ -82,6 +92,7 @@ function shown(r: SavedRepo): Omit<Repo, 'missing'> {
     found: r.found,
     collapsed: r.collapsed,
     collapsedGroups: r.collapsedGroups,
+    plan: r.plan,
   };
 }
 
@@ -155,6 +166,7 @@ export class RepoStore {
       dismissed: r.dismissed ?? [],
       collapsed: r.collapsed ?? false,
       collapsedGroups: r.collapsedGroups ?? [],
+      plan: r.plan ?? NO_PLAN,
     }));
     const { repos, changed } = await this.fold(saved);
     this.#repos = repos;
@@ -223,6 +235,7 @@ export class RepoStore {
       dismissed: [],
       collapsed: false,
       collapsedGroups: [],
+      plan: NO_PLAN,
     });
     await this.save();
     return true;
@@ -258,6 +271,11 @@ export class RepoStore {
       const others = repo.collapsedGroups.filter((g) => g !== group);
       return { ...repo, collapsedGroups: collapsed ? [...others, group] : others };
     });
+  }
+
+  /** Sets where a repo's plan comes from (sprint 5.1, P4); the source is checked by the caller. */
+  setPlan(path: string, plan: PlanSource): Promise<boolean> {
+    return this.change(path, (repo) => ({ ...repo, plan }));
   }
 
   /** The worktree folders a repo's user added or dismissed; undefined when it isn't listed. */

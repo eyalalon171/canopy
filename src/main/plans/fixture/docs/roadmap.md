@@ -1,0 +1,371 @@
+# Roadmap
+
+The single source of truth for the plan. Where things go is in [`CLAUDE.md`](../CLAUDE.md#where-things-go); the
+design behind it is the [design brief](research/briefs/canopy-design-brief.md).
+
+Status: ⚪ planned · 🟡 in progress · 🟢 done · ⏸ on hold · ✖ dropped.
+Task ids: `T<phase>-<n>`, never reused. Sources: `#<issue>`, `brief <section>`, `sprint <id>`, `maintainer` (told in
+a session).
+
+## Phase overview
+
+| # | Phase | Ships | Done when | Status |
+|---|---|---|---|---|
+| 0 | Foundation | Public-repo files, maintainer workflow, toolchain and CI; the status-detection spike (E1) | E1 has a verdict; a stranger can read the repo and contribute | 🟢 |
+| 1 | Radar | Electron shell; repos; start sessions in the repo folder or a new worktree; session list with status lights; per-session Claude terminal; notifications, Dock badge, mute; reopen with `--resume` after restart | The maintainer stops opening VS Code windows to run sessions | 🟡 |
+| 2 | Workspace | File tree, editor (Monaco), git panel (its read side; actions on hold), extra terminals, Open in VS Code, session and plan usage and usage over time, Settings | The maintainer stops opening them to look at the work | 🟢 |
+| 3 | Worktree lifecycle | Per-repo setup script, squash-aware merge detection, safe removal with carry-over (ADR 0005). On hold (maintainer, 2026-12-06; Deferred) | Worktrees are created and removed without leaving Canopy | ⏸ |
+| 4 | Public release | Builds, docs, screenshots, name check | A stranger can install Canopy and start a session from the README | 🟢 |
+| 5 | Plans | A view of each repo's plan across its open branches, in a documented format; sessions started from plan items; the workflow as a per-repo plugin; a session API, each action confirmed in the window ([plans brief](research/briefs/plans-design-brief.md)) | The maintainer starts work from the plans view, and sessions keep the plan readable without per-repo setup | 🟡 |
+
+## Execution queue
+
+The order sprints are worked in. Parallel sprints are fine; this is priority, not a lock.
+
+| # | Sprint | Status | Notes |
+|---|---|---|---|
+| 1 | [0.1 foundation](sprints/phase-0/sprint-0.1-foundation.md) | 🟢 | Repo files, commands, roadmap, ADRs 0001–0005, toolchain, CI |
+| 2 | [0.2 status-spike](sprints/phase-0/sprint-0.2-status-spike.md) | 🟢 | E1: can hooks injected per session report every state within 2 s? Criteria in the brief; depends on 0.1 |
+| 3 | [1.1 shell](sprints/phase-1/sprint-1.1-shell.md) | 🟢 | Electron + React + electron-vite; one Claude session in a terminal with hooks injected; T1-1, T1-2, T1-4 |
+| 4 | [1.2 lights](sprints/phase-1/sprint-1.2-lights.md) | 🟢 | Claude adapter (ADR 0004) with the ADR 0003 rule; several sessions, list grouped by repo with six lights (incl. *background*); stop with confirm; scrollback across switches; repos saved (ADR 0008); end-to-end window test; quitting asks while sessions run; T1-3 |
+| 5 | [1.4 worktree-start](sprints/phase-1/sprint-1.4-worktree-start.md) | 🟢 | A second session on a repo offers a new worktree (from the default branch) or an existing one (brief D4); per-repo ask/always/never setting; adding a worktree's folder adds its repo; list rows show branch and age; ADR 0009. Moved ahead of 1.3 (maintainer, 2026-12-04) |
+| 6 | [1.5 resume](sprints/phase-1/sprint-1.5-resume.md) | 🟢 | Sessions with a conversation are saved (`sessions.json`) and come back as rows after a quit or crash; "Reopen all" bar and per-row Reopen run `claude --resume <id>` in the session's own folder; a gone folder shows "folder gone"; ADR 0010. Moved ahead of 1.3 (maintainer, 2026-12-05) |
+| 7 | 1.3 notify | ⏸ | macOS notifications for "needs you", Dock badge, per-session mute, Focus. Not yet planned. On hold (maintainer, 2026-12-05): the lights are enough for now; it comes back when there's demand (Deferred) |
+| 8 | [2.1 tabs](sprints/phase-2/sprint-2.1-tabs.md) | 🟢 | Tabs in each session's pane (Claude, then shells, later Changes and Files); shells in the session's folder that end with it; Open in VS Code; a Session menu with shortcuts; each session's context and cost as bars, and the plan's 5-hour and weekly limits, from a status line (ADR 0011); sessions followed through `/resume` and `/clear` |
+| 9 | [2.2 changes](sprints/phase-2/sprint-2.2-changes.md) | 🟢 | A Changes tab: uncommitted changes against `HEAD`, grouped as VS Code does, each file's diff in Monaco, read-only; ADRs 0012 (Monaco) and 0013 (what the window may read); depends on 2.1 |
+| 10 | [2.3 files](sprints/phase-2/sprint-2.3-files.md) | 🟢 | A Files tab: tree of the session's folder (new, rename, move, delete to the Trash) and light edits in Monaco with ⌘S; ADR 0014 (what Canopy may write); manual checks last, T2-2's included; depends on 2.2 |
+| 11 | [2.4 settings](sprints/phase-2/sprint-2.4-settings.md) | 🟢 | A Settings view in the main window (⌘, or a gear in the sidebar): worktree defaults, the *Open in…* editor (VS Code, Cursor, Zed or a command), terminal and Monaco text, which `claude` and extra flags; one page per repo with its worktree choice, which leaves the sidebar. `settings.json`, ADR 0015. Folded in at its opening: worktrees found in a repo's git shown greyed in the sidebar until added; T1-8, T2-7, T2-8. Later: repos and worktree groups collapse in the sidebar, remembered across restarts (maintainer) |
+| 12 | [2.5 git history](sprints/phase-2/sprint-2.5-git-history.md) | 🟢 | In the *Changes* tab: whether the branch's commits are pushed (commits to push and to pull, or not published, against the last fetch: nothing is fetched), shown in the tab and a branch line, and the history as a graph under the changes, as VS Code's *Graph* (its *Auto* refs); a commit opens to its files and their diffs. Read-only; ADR 0013 amended |
+| 13 | [2.6 look](sprints/phase-2/sprint-2.6-look.md) | 🟢 | Picked from a prototype: one soft button style across the window (the main action in blue), on colour variables; each repo on a faint tint of its own, from its path; the selected session with its own shade; the lights explained in tooltips and a *?* legend (T2-5); a repo's *New session* as a +, so long names keep their room |
+| 14 | [2.7 harness](sprints/phase-2/sprint-2.7-harness.md) | 🟢 | `pnpm e1 checks`: the E1 harness re-measures every Claude Code behaviour Canopy depends on beyond E1's transitions (`--resume`, `/resume`, `/clear`, `/compact`, the status line's JSON, ADR 0003's amendments) and replays the light-related ones through Canopy's rule; run after each Claude Code upgrade with `run` and `merge`. A compacting session shows *working* (maintainer). T1-7, T2-1 |
+| 15 | [4.1 build](sprints/phase-4/sprint-4.1-build.md) | 🟢 | `pnpm dist` and a release workflow: a `v*` tag builds a draft GitHub Release with macOS `.dmg` files (Apple silicon, Intel) and a Linux x64 AppImage, unsigned with an ad-hoc signature, each smoke-tested with the fake `claude`; `pnpm dev` moves to its own `canopy-dev` data folder; the packaged app finds the login shell's PATH; an icon; ADR 0016; T1-5. Beside 4.2 |
+| 16 | [4.2 docs](sprints/phase-4/sprint-4.2-docs.md) | 🟢 | A README that shows Canopy as it is today, with screenshots from a committed script (the hidden built app, the fake `claude` replaying a real Claude screen), install and a first session; a user guide in `docs/guide.md`; T4-1. Runs beside 4.1 build, whose file names fill the install section (a placeholder until it merges) |
+| 17 | [2.8 lights-usage](sprints/phase-2/sprint-2.8-lights-usage.md) | 🟢 | Each session's light as a thick bar down its sidebar row's left edge (spike choice), and a pill naming it in the header; a *Usage* view of spend and session time per day, split by light, with totals per repo and per session, from a new `usage.json` (ADR 0017). Cost is Claude Code's own estimate, its increase counted per conversation so `/clear` and `/resume` don't break it; `pnpm e1 checks` gains `statusline-cost`. Before T4-2 |
+| 18 | [5.1 plans-view](sprints/phase-5/sprint-5.1-plans-view.md) | 🟡 | Placement from a spike (a *Plans* view beside *Usage*); the plan format written down (`docs/plan-format.md`, ADR 0018); a per-repo *Plan source*; a read-only view of each repo's phases, sprints, open tasks, sprint progress, Deferred and Changelog, with each open branch's rows over the default branch's; ADR 0013 amended. Seed: the plans brief |
+
+## Phases
+
+### 0 — Foundation
+
+| Sprint | Status | Focus |
+|---|---|---|
+| [0.1 foundation](sprints/phase-0/sprint-0.1-foundation.md) | 🟢 | LICENSE, README, CONTRIBUTING, Code of Conduct, SECURITY, GitHub templates; `CLAUDE.md`, roadmap, sprint template, adapted commands; ADRs 0001–0005; pnpm + TypeScript + ESLint + Prettier + Vitest; CI |
+| [0.2 status-spike](sprints/phase-0/sprint-0.2-status-spike.md) | 🟢 | Pre-registered experiment E1 (brief): hook signals per state, the `AskUserQuestion` gap, `--settings` merge behaviour, stuck lights; verdict decides ADR 0003 |
+
+**Tasks**
+
+| Id | Task | Status | Source | Next step | Due |
+|---|---|---|---|---|---|
+
+### 1 — Radar
+
+| Sprint | Status | Focus |
+|---|---|---|
+| [1.1 shell](sprints/phase-1/sprint-1.1-shell.md) | 🟢 | Electron shell, add a repo, one Claude session in xterm.js with hooks over the socket; ADR 0007 (React, electron-vite, security baseline) |
+| [1.2 lights](sprints/phase-1/sprint-1.2-lights.md) | 🟢 | Claude adapter and the ADR 0003 rule; several sessions, list grouped by repo, lights (replacing 1.1's debug line); repos saved; an end-to-end window test |
+| 1.3 notify | ⏸ | Notifications, Dock badge, mute. On hold until there's demand (Deferred) |
+| [1.4 worktree-start](sprints/phase-1/sprint-1.4-worktree-start.md) | 🟢 | Offer a new or existing worktree for a second session on a repo; per-repo ask/always/never setting; a worktree's folder resolves to its repo; list rows show branch and age of the last change |
+| [1.5 resume](sprints/phase-1/sprint-1.5-resume.md) | 🟢 | Reopen with `--resume` after restart, each session in its own folder (worktree included); ended sessions kept too; ADR 0010 |
+
+**Tasks**
+
+| Id | Task | Status | Source | Next step | Due |
+|---|---|---|---|---|---|
+| T1-1 | Answer Claude Code's folder-trust prompt safely: it defaults to "No, exit"; Canopy must never confirm it blindly (ask the user, or select "Yes" and verify before confirming) | 🟢 sprint 1.1 | sprint 0.2 Log | Canopy sends no keys; the user answers in the terminal | |
+| T1-2 | Packaging: restore node-pty's `spawn-helper` execute bit (macOS prebuilds ship without it; spawns fail with "posix_spawnp failed") | 🟢 sprint 1.1 | sprint 0.2 Log | Fold into the Electron build or a postinstall check | |
+| T1-3 | Interrupt handling in the Claude adapter: Esc fires no hook; Esc before any output restores the prompt with no "Interrupted" line — the registry rule covers both | 🟢 sprint 1.2 | sprint 0.2 Log, ADR 0003 | Ported: `src/main/agents/claude/state.ts`, shared with the harness | |
+| T1-4 | Permission mode: sessions may start in auto mode (fewer prompts); decide whether Canopy passes `--permission-mode`, shows the mode, or leaves it to the user's settings | 🟢 sprint 1.1 | sprint 0.2 Log | Decided 2026-12-04: leave it to the user's settings; no `--permission-mode` passed | |
+| T1-5 | Drop `electron@45.6.1` from `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` once it's past pnpm's age limit | 🟢 | sprint 1.1 close | Done in sprint 4.1 (P10) | |
+| T1-6 | Esc within ~250 ms of sending a prompt, before Canopy's first registry read, can leave the light *working* until the next hook | ⚪ | sprint 1.2 Log | Fix if anyone hits it: e.g. a registry still `idle` 2 s after a prompt, with no hook since, ends the turn | |
+| T1-7 | Add the `--resume` trial to the E1 harness (`pnpm e1`): the id is kept in hooks and registry, an unknown id exits 1, a second resume runs silently under the same id. *Reshaped 2026-12-05 (sprint 2.1 close):* also `/resume` and `/clear` inside a session (`SessionEnd` with `reason`, `SessionStart` with the new id, the registry's id changing), and the status line's JSON (`context_window`, `cost`, `rate_limits`) | 🟢 sprint 2.7 | sprint 1.5 close; sprint 2.1 close | Done: `pnpm e1 checks`, with every other measured signal; run after each Claude Code upgrade | |
+| T1-8 | After the user answers a question (picking an option) the light can turn red again and stay red while Claude works, until the turn ends. Suspected: the `permission_prompt` notification arrives ~6 s after `PermissionRequest`, so after a quick answer it sets *needs you* again | 🟢 sprint 2.4 | maintainer | Done: the cause was an approved slow tool, not a late notification; the registry's `waiting` → `busy` now ends *needs you* (ADR 0003, amended) | |
+| T1-9 | A session whose turn ended while a background agent runs shows *working* (a solid pulsing dot) instead of *background* (a pulsing ring). Suspected: the agent's own tool calls fire `PreToolUse` and `PostToolUse` in the parent session, which `hookState` reads as *working*. The hooks reference says a hook fired inside a subagent carries `agent_id` and `agent_type`, and `Stop`'s `background_tasks` lists a running agent with `type: subagent`. No saved E1 run has a background agent | ⚪ | maintainer | A one-session trial with a background agent (do its hooks carry `agent_id`; does its end wake the parent with a `<task-notification>`); then the rule, `pnpm e1 analyze`, and a `pnpm e1 checks` scenario | |
+
+### 2 — Workspace
+
+| Sprint | Status | Focus |
+|---|---|---|
+| [2.1 tabs](sprints/phase-2/sprint-2.1-tabs.md) | 🟢 | Tabs per session (Claude, shells), extra shells in the session's folder, Open in VS Code, session and plan usage, following `/resume` and `/clear` |
+| [2.2 changes](sprints/phase-2/sprint-2.2-changes.md) | 🟢 | The read side of the git panel: changed files and their diff in Monaco |
+| [2.3 files](sprints/phase-2/sprint-2.3-files.md) | 🟢 | A Files tab: the session's folder as a tree (open, new, rename, move, delete to the Trash) and light edits in Monaco, saved with ⌘S; ADR 0014 (what Canopy may write) |
+| [2.4 settings](sprints/phase-2/sprint-2.4-settings.md) | 🟢 | Settings, app-wide and per repo, in the main window; the sidebar's worktree choice moves there; ADR 0015 (`settings.json`). Found worktrees in the sidebar, which collapse with their repos; T1-8, T2-7, T2-8 |
+| [2.5 git history](sprints/phase-2/sprint-2.5-git-history.md) | 🟢 | The branch's push status and a history graph in the *Changes* tab, a commit's files and their diffs; read-only |
+| [2.6 look](sprints/phase-2/sprint-2.6-look.md) | 🟢 | Soft buttons everywhere and a tint per repo in the sidebar, from a prototype; the lights explained (T2-5) |
+| [2.7 harness](sprints/phase-2/sprint-2.7-harness.md) | 🟢 | `pnpm e1 checks`: every measured Claude Code signal Canopy depends on, re-checked after upgrades; a compacting session shows *working*; T1-7, T2-1 |
+| [2.8 lights-usage](sprints/phase-2/sprint-2.8-lights-usage.md) | 🟢 | A light that takes the row (an edge bar) and a header pill; spend and session time over time in a *Usage* view, local only; ADR 0017 |
+
+The git panel's actions (stage, commit, push, pull, switch branch) are on hold (maintainer, 2026-12-06; Deferred).
+
+**Tasks**
+
+| Id | Task | Status | Source | Next step | Due |
+|---|---|---|---|---|---|
+| T2-1 | Trial `/compact` inside a session with Canopy's hooks: does it keep the session id and send no `SessionEnd`? Canopy assumes so (ADR 0003, amended) | 🟢 sprint 2.7 | sprint 2.1 close | Done: it does (trial, sprint 2.7 Log), and a compacting session now shows *working*; `compact-keeps-id` re-checks it | |
+| T2-2 | Run 2.2's manual checks of *Changes* with a real Claude session: the count follows Claude's edits; a worktree session shows that worktree's changes; narrowing switches the diff to one column, and copy works; a binary and a renamed file show sensibly | 🟢 sprint 2.3 | sprint 2.2 close | Done: all four passed with a real Claude session (maintainer, 2026-12-05, sprint 2.3) | |
+| T2-3 | Fix a race in the e2e tests: the reopen and restart tests quit as soon as the light was *idle*, which a session already is before its prompt reaches Canopy, so `sessions.json` could be missing (failed once on CI's macOS, likely 2.1's flaky run too). A `turn` helper now waits for the prompt's label first | 🟢 | sprint 2.2 CI run | Done; watch the next CI runs | |
+| T2-4 | Clear GitHub's two DOMPurify alerts (high, medium): DOMPurify comes in through Monaco (since 2.2). The bypass needs `SAFE_FOR_TEMPLATES`, which Monaco never sets, so Canopy isn't affected, but the alerts stay open | 🟢 | sprint 2.3 close | Done in #11: Monaco 0.58.0 still pins 3.4.17, so a pnpm override pins 3.5.1 (`pnpm-workspace.yaml`); check the alerts close after the merge, and drop the override once Monaco ships a patched DOMPurify | |
+| T2-5 | Make the lights' meanings easy to recall: the maintainer forgot that green means *finished, not seen yet* (sprint 2.3). A small legend, or clearer tooltips | 🟢 sprint 2.6 | sprint 2.3 close | Done: each light's tooltip says what it means, and a *?* beside the sidebar's title opens a legend of all eight | |
+| T2-6 | Fix what a fresh setup hit: `pnpm dev` failed with "Electron uninstall" on every fresh clone (Electron 45 downloads its binary lazily, and electron-vite doesn't trigger it), so `postinstall` runs `install-electron`; CONTRIBUTING covers getting the `.nvmrc` Node and pnpm (Node 25+ has no Corepack); an e2e race (typing into a session before it started); and e2e runs with the window hidden (`CANOPY_HIDE_WINDOW=1`), so it no longer takes the screen and keyboard | 🟢 | maintainer | Done in #11 | |
+| T2-7 | Keys typed into a session before it has started are dropped: `TerminalPane` forwards input only once the session's id is known. Hold them and send them once it is, as early output already is | 🟢 sprint 2.4 | #12 | Done: held until the session's first output, then sent; checked with the real `claude` | |
+| T2-8 | Shift+Enter in Claude's tab submits the prompt instead of starting a new line: xterm.js sends a plain `CR`. Send `ESC CR`, which Claude Code reads as a new line (trial, sprint 2.4 Log) | 🟢 sprint 2.4 | maintainer | Done: Claude's tab only; shells keep a plain Enter | |
+| T2-9 | Check *Open in…* with Cursor, Zed and a custom command on a machine that has them: the editor is found, shown as found in Settings, and opens the session's folder | ⚪ | sprint 2.4 close | Finding them is unit-tested only; neither was installed for 2.4's checks | |
+| T2-10 | Run a `/compact` in a real session once 2.7 has merged: the light is blue until it ends, then back | 🟢 | sprint 2.7 close | Done: the maintainer saw it in their own Canopy after the merge (2026-12-06) | |
+| T2-11 | Drop T2-4's DOMPurify override: Monaco vendors its own DOMPurify (3.4.17, `esm/vs/base/browser/dompurify/`), which still ships, so the override pins only a copy the window never loads. T2-4's analysis holds: the bypass needs `SAFE_FOR_TEMPLATES`, which Monaco never sets | ⚪ | sprint 4.1 close | Remove the override from `pnpm-workspace.yaml`; upgrade Monaco once a release vendors a patched DOMPurify, and check the alerts | |
+| T2-12 | Clickable file paths in Claude's terminal and the shells, opening the file in *Files*: xterm.js's `registerLinkProvider` marks paths, and one inside the session's folder opens with no rule change. Paths outside the folder (`~/.claude/…`, other repos) are barred by ADRs 0013 and 0014. Options: (a) open them in the *Open in…* editor; (b) show them read-only in *Files*, an ADR amendment; (c) leave them as plain text | ⚪ | maintainer | Plan with T2-14 as one sprint on links in the terminal; choose for paths outside the folder first | |
+| T2-13 | Several files open at once in *Files*, as tabs above the editor with one visible, so a file is a click away rather than found again in the tree (2.3 chose one file at a time). Each tab keeps its unsaved edits and scroll position, with a dirty dot as VS Code does; a closing tab with unsaved edits asks | ⚪ | maintainer | Plan with T2-15 as one sprint on tabs within a session, settled by a spike with a switcher | |
+| T2-14 | Clickable web links (`http`, `https`) in Claude's terminal and the shells, opened in the default browser: xterm.js's web-links addon (MIT) finds them, and a new `CanopyApi` call, checked in main to allow only `http` and `https`, hands them to the browser. A click is a network call the user asks for | ⚪ | maintainer | Plan with T2-12 | |
+| T2-15 | Rethink the + tab for shells. Options: (a) one *Shells* tab with its own row of shell tabs inside, as *Files* could have for open files (T2-13); (b) keep shells as top-level tabs, the + named *New shell* with a menu (shell or command); (c) a split panel under Claude's terminal holding the shells, as VS Code's terminal panel | ⚪ | maintainer | Plan with T2-13; the spike shows each option | |
+| T2-16 | Wrap long lines in *Files*' editor, as a toggle or a setting | ⚪ | maintainer | Monaco's `wordWrap`; decide whether it's a toggle in the tab or a setting beside the editor text (sprint 2.4) | |
+| T2-17 | Drop a file onto Claude's tab or a shell to type its path at the cursor, as macOS Terminal does | ⚪ | maintainer | Plan with T2-12 (paths in the terminals). Quote paths with spaces; decide whether a path inside the session's folder is typed relative | |
+
+### 3 — Worktree lifecycle
+
+On hold (maintainer, 2026-12-06): worktrees are removed by hand until the Deferred trigger fires. The per-repo setup
+script stays here too; sprint 2.4's planning left it out of Settings.
+
+**Tasks**
+
+| Id | Task | Status | Source | Next step | Due |
+|---|---|---|---|---|---|
+
+### 4 — Public release
+
+| Sprint | Status | Focus |
+|---|---|---|
+| [4.1 build](sprints/phase-4/sprint-4.1-build.md) | 🟢 | Unsigned builds for macOS (both chips) and Linux (AppImage), a tag-driven draft release, a packaged smoke test; ADR 0016 |
+| [4.2 docs](sprints/phase-4/sprint-4.2-docs.md) | 🟢 | README, screenshots from a script, install and first session, a user guide; T4-1 |
+
+**Tasks**
+
+| Id | Task | Status | Source | Next step | Due |
+|---|---|---|---|---|---|
+| T4-1 | Check the name "Canopy" for clashes on GitHub, npm and Homebrew | 🟢 sprint 4.2 | brief, accepted defaults | Done at 4.2's opening: no Homebrew cask or formula; npm's `canopy` is an unrelated parser and Canopy isn't on npm; nothing on GitHub is a Claude Code session app. Name kept (maintainer) | |
+| T4-2 | Tag `v0.1.0`, read the draft release and publish it | 🟢 | sprints 4.1, 4.2 | Done: v0.1.0 published 2026-12-06 with hand-written notes; its files matched the README's *Install*, and a browser download opened from the Finder (maintainer) | |
+| T4-3 | A `pnpm screenshots` script for the README's screenshots | ⚪ | sprint 4.2 | `electron-vite build`, then `playwright test -c tools/screenshots`; CONTRIBUTING's line follows. Left out while 4.1 owned `package.json` | |
+| T4-4 | Recheck the 19 Dependabot alerts dismissed on 2026-12-06 (15 on `tar` 7, 3 on `minimatch` 9 and 10, 1 on `glob` 7): all come in through `electron-builder` 26.18.0 and `node-gyp`, at build time only. The packaged app holds only `out/` and `node-pty` (`npmRebuild: false`), and the build extracts only archives fetched over HTTPS from trusted sources | ⚪ | maintainer | At the next `electron-builder` update: once it takes `tar` 8, update and check that the alerts close; until then nothing to do | |
+
+### 5 — Plans
+
+From the [plans brief](research/briefs/plans-design-brief.md): 5.1 plans view, 5.2 start from a plan item, 5.3 the
+workflow as a per-repo plugin, 5.4 the session API, in that order.
+
+| Sprint | Status | Focus |
+|---|---|---|
+| [5.1 plans-view](sprints/phase-5/sprint-5.1-plans-view.md) | 🟡 | A read-only view of each repo's plan across its open branches; the plan format and ADR 0018; *Plan source* per repo |
+
+**Tasks**
+
+| Id | Task | Status | Source | Next step | Due |
+|---|---|---|---|---|---|
+
+## Deferred
+
+Items the brief deferred, each with the trigger that brings it back. When a trigger fires, the item becomes a task or
+a sprint here.
+
+| Item | Trigger |
+|---|---|
+| Watching sessions started outside Canopy (read-only) | The maintainer still starts sessions elsewhere after Phase 1, or a contributor asks |
+| Sessions surviving a Canopy restart (daemon or tmux) | A lost in-progress turn actually costs the maintainer work |
+| Embedding real VS Code (openvscode-server) | The light workspace forces the maintainer back to VS Code for more than heavy edits, more than occasionally |
+| Adapters for other agents | A contributor offers one |
+| Windows support | A contributor takes it on |
+| Signed and notarized macOS builds | Outside users ask for them |
+| PR creation, rebase and conflict resolution in the git panel | Needed weekly in practice |
+| Git panel actions: stage/unstage, commit, push, pull, switch branch (on hold 2026-12-06) | The maintainer leaves Canopy for them more than occasionally, or users ask for them |
+| Phase 3 worktree lifecycle: squash-aware merge detection, safe removal with carry-over (ADR 0005) (on hold 2026-12-06) | Removing worktrees by hand becomes a chore, or users ask for it |
+| Extracting the workflow commands into a shared plugin | Scheduled 2026-12-07: Phase 5, step 5.3, as a per-repo plugin Canopy passes to its sessions (plans brief, decision 10) |
+| Notifications, Dock badge, per-session mute, Focus (sprint 1.3, on hold 2026-12-05) | The maintainer misses a session waiting on them, or users ask for it |
+
+## Changelog
+
+### 2026-12-07 — sprint 5.1 open
+- open: 5.1 plans-view 🟡 (planned 2026-12-07); Phase 5 🟡
+- decide: placement from the spike, a *Plans* view beside *Usage* (maintainer); the format names task branches too;
+  open branches are those not merged into the default branch (sprint 5.1 Log)
+
+### 2026-12-07 — feedback; Phase 5 Plans
+- add: T1-9 a background agent shows *working*, not *background*; T2-16 wrap lines in *Files*; T2-17 drop a file onto a terminal to type its path (maintainer)
+- add: Phase 5 Plans ⚪, from the [plans brief](research/briefs/plans-design-brief.md) (`/interview`, maintainer); it settles the Deferred row on extracting the workflow commands (its step 5.3)
+- plan: 5.1 plans-view ⚪, queued at #18
+
+### 2026-12-06 — v0.1.0 released; feedback
+- reshape: T4-2 🟢, v0.1.0 published; Phase 4 🟢
+- add: T2-12 file paths and T2-14 web links clickable in the terminals; T2-13 several files open as tabs; T2-15 rethink the + tab for shells, each with its options (maintainer)
+
+### 2026-12-06 — sprint 2.8 close
+- reshape: 2.8 lights-usage 🟢: the light as an edge bar and a header pill, and a *Usage* view over `usage.json` (ADR 0017)
+- reshape: Phase 2 🟢, all its sprints done; its Ships names usage over time
+
+### 2026-12-06 — sprint 2.8 open
+- open: 2.8 lights-usage 🟡, before T4-2. From a spike: the light as a thick edge bar on each sidebar row, the header's dot a pill; a *Usage* view with hand-made SVG charts over a daily-totals `usage.json` (maintainer)
+- the cost trial at opening: `/clear` resets `cost.total_cost_usd` to 0, `/resume <id>` and `--resume` take the conversation's saved total, `/compact` keeps counting; so its increase is counted per conversation (sprint 2.8 Log)
+- reshape: T4-2 waits for 2.8 to merge (maintainer)
+
+### 2026-12-06 — Dependabot alerts
+- add: T4-4 recheck the 19 dismissed Dependabot alerts (build-time only, through `electron-builder`) once it takes `tar` 8 (maintainer)
+
+### 2026-12-06 — sprint 4.2 close
+- reshape: 4.2 docs 🟢: a README of Canopy as it is, with screenshots from `tools/screenshots/` replaying a real Claude screen, install from 4.1's builds and a first session; `docs/guide.md`; T4-1
+- add: T4-2 tag `v0.1.0` and publish the release; Phase 4 stays 🟡 until it's out, since its exit is a stranger installing from the README
+- add: T4-3 a `pnpm screenshots` script, left out while 4.1 owned `package.json`
+
+### 2026-12-06 — sprint 4.1 close
+- reshape: 4.1 build 🟢: `pnpm dist`, ad-hoc signed macOS `.dmg` files and a Linux AppImage, a tag-driven draft release with a dry run on packaging PRs, ADR 0016 accepted
+- add: T2-11 drop the DOMPurify override, which never reaches the build (Monaco vendors its own)
+- reshape: T1-5 🟢, done in sprint 4.1
+
+### 2026-12-06 — sprint 4.2 open
+- open: Phase 4 🟡; 4.2 docs 🟡, beside 4.1 build. Screenshots replay a real Claude screen through the fake `claude`, from a committed script under `tools/screenshots/`; *Settings* and the lights legend among them; user docs are the README plus `docs/guide.md` (maintainer)
+- reshape: T4-1 🟢 sprint 4.2; the check ran at opening and the name is kept (maintainer)
+
+### 2026-12-06 — sprint 4.1 open
+- open: Phase 4 🟡; 4.1 build 🟡, beside 4.2 docs. macOS `.dmg` for Apple silicon and Intel plus a Linux x64 AppImage; a `v*` tag builds a draft release; version 0.1.0 (maintainer)
+- reshape: `pnpm dev` keeps its data in its own `canopy-dev` folder and starts fresh, since a packaged `Canopy` and dev's `canopy` are one folder on a case-insensitive disk (maintainer); the packaged app honours `CANOPY_USER_DATA_DIR` and `CANOPY_HIDE_WINDOW`, so it can be tested safely
+- reshape: T1-5 → sprint 4.1
+
+### 2026-12-06 — T2-10
+- reshape: T2-10 🟢, a `/compact` in a real session showed *working* until it ended (maintainer)
+
+### 2026-12-06 — sprint 2.7 close
+- reshape: 2.7 harness 🟢 (`pnpm e1 checks`, and a compacting session shows *working*); T1-7 and T2-1 🟢
+- add: T2-10 run a `/compact` in a real session after the merge
+
+### 2026-12-06 — sprint 2.5 close
+- reshape: 2.5 git history 🟢: the push status, the *Graph* and a commit's files and diffs, read-only; ADR 0013 amended
+
+### 2026-12-06 — sprint 2.6 close
+- reshape: 2.6 look 🟢, with T2-5 🟢; the repo row's *New session* became a + (P6)
+
+### 2026-12-06 — sprint 2.6 open
+- open: 2.6 look 🟡. Every button in the window gets the new look, not just the sidebar's; the prototype shows both repo shadings (one panel for every repo, or a tint per repo); long repo names stop shrinking on hover (sprint 2.4 close) (maintainer)
+- reshape: T2-5 → sprint 2.6 (maintainer)
+
+### 2026-12-06 — sprint 2.5 open
+- open: 2.5 git history 🟡. A commit opens to its files and their diffs; the graph shows VS Code's *Auto* refs (the branch, its upstream, the base); the push status counts commits to push and to pull (maintainer)
+
+### 2026-12-06 — sprint 2.7 open
+- open: 2.7 harness 🟡 — `pnpm e1 checks` re-measures every Claude Code behaviour Canopy depends on; T1-7 and T2-1 → sprint 2.7. Widened from T1-7 to ADR 0003's amendments too (maintainer)
+- T2-1's trial run at opening: `/compact` keeps the session id and sends no `SessionEnd`, as assumed (sprint 2.7 Log)
+- reshape: 2.7 also shows a compacting session as *working*; the trial found it shown *idle* (maintainer)
+
+### 2026-12-06 — sprint 2.4 close
+- reshape: 2.4 settings 🟢, with found worktrees, collapsing, and T1-8, T2-7, T2-8 🟢
+- add: T2-9 check *Open in…* with Cursor, Zed and a custom command where they're installed
+
+### 2026-12-06 — 2.4 collapse; 2.5 git history and 2.6 look queued
+- reshape: 2.4 also lets each repo and each worktree group collapse in the sidebar, remembered across restarts (maintainer)
+- add: 2.5 git history ⚪ — the branch's push status and the repo's history graph in the *Changes* tab, read-only (maintainer)
+- add: 2.6 look ⚪ — softer buttons and a shade per repo in the sidebar, prototype first (maintainer)
+
+### 2026-12-06 — sprint 2.4 open
+- open: 2.4 settings 🟡. A trial settled which `claude` flags Settings refuses: `--bare` and `--safe-mode` skip Canopy's hooks
+- reshape: 2.4 also shows worktrees found in a repo's git in the sidebar, greyed until added (maintainer)
+- add: T1-8 the light turns red again after a quick answer to a question; T2-8 Shift+Enter in Claude's tab. Both, and T2-7, → sprint 2.4 (maintainer)
+
+### 2026-12-06 — sprint 2.4 plan
+- plan: 2.4 settings ⚪ — a Settings view in the main window with worktree defaults, the *Open in…* editor, terminal and Monaco text, Claude's path and extra flags, and per-repo worktree choices (maintainer chose the scope and layout)
+- reshape: the per-repo setup script stays in Phase 3, on hold, not in 2.4 (maintainer)
+
+### 2026-12-06 — git actions and Phase 3 on hold; 2.4 settings
+- reshape: Phase 2's git panel stops at its read side (sprint 2.2); stage, commit, push, pull and switch branch ⏸, with a Deferred row (maintainer)
+- reshape: Phase 3 worktree lifecycle ⏸, with a Deferred row; the per-repo setup script may move to 2.4 as a setting (maintainer)
+- add: 2.4 settings ⚪ (app-wide and per-repo settings; the worktree choice leaves the sidebar), queued next (maintainer)
+
+### 2026-12-05 — T2-4, T2-6, T2-7
+- add: T2-6 fresh-setup fixes — Electron's binary on install, Node and pnpm setup docs, an e2e race, e2e with the window hidden (done, #11)
+- add: T2-7 keys typed before a session has started are dropped (#12)
+- reshape: T2-4 🟢, a pnpm override pins DOMPurify 3.5.1, since Monaco 0.58.0 still pins 3.4.17 (#11)
+
+### 2026-12-05 — sprint 2.3 close
+- reshape: T2-2 🟢, its four manual checks of *Changes* passed in sprint 2.3
+- add: T2-4 clear the DOMPurify alerts that come in through Monaco
+- add: T2-5 make the lights' meanings easy to recall (a legend or clearer tooltips)
+
+### 2026-12-05 — sprint 2.3 plan and open
+- add: 2.3 files 🟡 (a Files tab: tree and light edits in Monaco; ADR 0014). Saved with ⌘S, delete to the Trash after a confirm, ignored files dimmed, one open file at a time (maintainer)
+- reshape: T2-2 → sprint 2.3, run last with 2.3's own manual checks (maintainer)
+
+### 2026-12-05 — T2-3
+- add: T2-3 fix the e2e race between a prompt and quitting (done)
+
+### 2026-12-05 — sprint 2.2 close
+- add: T2-2 run 2.2's manual checks of *Changes*; the next Phase 2 sprint opens with them
+
+### 2026-12-05 — sprint 2.2 open
+- 2.2 changes 🟡. *Changes* goes right after *Claude*; whitespace-only changes are hidden by default, with a toggle
+  (maintainer)
+
+### 2026-12-05 — sprint 2.1 close
+- reshape: Phase 2 also ships session and plan usage (sprint 2.1)
+- reshape: T1-7 also covers `/resume` and `/clear` inside a session and the status line's JSON
+- add: T2-1 trial `/compact` inside a session with Canopy's hooks
+
+### 2026-12-05 — sprint 2.1 amend
+- reshape: 2.1 adds usage: each session's context and cost, and the plan's 5-hour and weekly limits at the bottom of
+  the sidebar, from a status line Canopy passes per session, keeping the user's own (ADR 0011). 2.2's ADRs
+  renumbered to 0012 and 0013 (maintainer)
+
+### 2026-12-05 — sprint 2.1 open
+- Phase 2 in progress; 2.1 tabs 🟡. ⌘W closes a shell tab, and shell tabs show the program running in them
+  (maintainer)
+
+### 2026-12-05 — sprints 2.1 and 2.2 plan
+- add: 2.1 tabs (tabs per session, shells, Open in VS Code) and 2.2 changes (uncommitted changes and their diff in Monaco), queued after 1.3. Layout chosen from a prototype: tabs, one view at a time (maintainer)
+
+### 2026-12-05 — 1.3 notify on hold
+- reshape: 1.3 notify ⏸ (notifications, Dock badge, mute, Focus); the lights are enough for now. A Deferred row names the trigger. Phase 1 stays 🟡 until it resumes
+
+### 2026-12-05 — sprint 1.5 close
+- add: T1-7 the `--resume` trial in the E1 harness, re-checked after Claude Code upgrades
+
+### 2026-12-05 — sprint 1.5 open
+- open: saved sessions come back after a restart and reopen with `--resume` in their own folder
+- reorder: 1.5 before 1.3 (maintainer)
+
+### 2026-12-04 — sprint 1.4 close
+- reshape: sprint 1.5 reopens each session in its own folder, a worktree included
+
+### 2026-12-04 — sprint 1.4 open
+- open: a worktree for a second session; per-repo ask/always/never setting (`repos.json` version 2); adding a worktree's folder adds its repo
+
+### 2026-12-04 — sprint 1.4 plan
+- plan: a worktree for a second session — new (from the default branch) or existing; list rows show branch and age
+- reorder: 1.4 before 1.3 (maintainer: parallel sessions on one repo shouldn't share a folder)
+
+### 2026-12-04 — sprint 1.2 close
+- reshape: sprint 1.2 gained a sixth light, *background* (maintainer's testing); ADR 0003 amended, brief noted
+- add: T1-6 Esc within ~250 ms of a prompt can leave the light *working*
+- reshape: sprint 1.4 also decides whether the list shows more than label and light (1.2's open question)
+
+### 2026-12-04 — sprint 1.2 open
+- open: several sessions, list grouped by repo, status lights; T1-3 → sprint 1.2
+- reshape: quitting asks first while a session is working or needs you (open question settled at opening)
+
+### 2026-12-04 — sprint 1.2 plan
+- plan: several sessions, list grouped by repo, status lights, repos saved, end-to-end test; T1-3 → sprint 1.2 (planned)
+- decided: a second session on a repo runs in the same folder until 1.4; the end-to-end test uses a fake `claude` and runs in CI on macOS; a running session can be stopped from the list after a confirm
+
+### 2026-12-04 — sprint 1.1 close
+- add: T1-5 drop the Electron release-age exemption once it's past the limit
+- reshape: sprint 1.2 also adds an end-to-end window test and replaces the debug line with the lights
+
+### 2026-12-04 — sprint 1.1 open
+- open: Electron shell and one Claude session; T1-1, T1-2, T1-4 → sprint 1.1
+
+### 2026-12-04 — Phase 1 planned
+- split: Phase 1 into sprints 1.1 shell, 1.2 lights, 1.3 notify, 1.4 worktree-start, 1.5 resume; 1.1 planned in full
+- decided: React + electron-vite (ADR 0007 in 1.1); permission mode left to the user's settings (T1-4)
+
+### 2026-12-04 — sprint 0.2 close
+- add: Phase 1 tasks T1-1 to T1-4 from E1's findings (trust prompt, node-pty packaging, interrupts, permission mode)
+- reshape: Phase 0 done; Phase 1 sprints are split at its planning, seeded by ADRs 0003 and 0006
+
+### 2026-12-04 — sprint 0.2 open
+- no downstream changes; light-state meanings settled (see the sprint Log)
+
+### 2026-12-04 — sprint 0.1 close
+- no downstream changes
+
+### 2026-12-04 — sprint 0.1 open
+- add: roadmap created from the design brief; phases 0–4, sprints 0.1 (🟡) and 0.2 (⚪), task T4-1, deferred list

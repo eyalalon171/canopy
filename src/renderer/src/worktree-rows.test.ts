@@ -11,6 +11,7 @@ const REPO: Repo = {
   found: 'show',
   collapsed: false,
   collapsedGroups: [],
+  plan: { kind: 'none' },
 };
 
 function worktree(name: string, mark: RepoWorktree['mark'], extra: Partial<RepoWorktree> = {}) {
