@@ -134,6 +134,21 @@ test('links and drops: paths open in Files or the editor, URLs in the browser, o
     .getByRole('tablist', { name: 'Shells' })
     .getByRole('tab', { name: /^Shell 1/ });
   await expect(shellTab).toHaveAttribute('aria-selected', 'true');
+  // The panel opens at a third of the pane: in a small window (CI's macOS runner, sprint 2.10 close) that is fewer rows
+  // than this test prints, and xterm draws only the rows on screen. Taller, and cleared, every printed row stays drawn.
+  const rowsBefore = await shell.locator('.xterm-rows > div').count();
+  const edge = await page.getByRole('separator', { name: 'Resize the shells' }).boundingBox();
+  if (edge === null) throw new Error('no panel edge');
+  await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(edge.x + edge.width / 2, 0, { steps: 5 });
+  await page.mouse.up();
+  await expect
+    .poll(() => shell.locator('.xterm-rows > div').count())
+    .toBeGreaterThan(rowsBefore + 10);
+  await shell.click();
+  await page.keyboard.type('clear');
+  await page.keyboard.press('Enter');
   await print(page, 'src/%s:3', 'app.ts');
   await print(page, '../%s', 'outside.md');
   await print(page, 'https://%s/docs?q=1', 'example.com');
