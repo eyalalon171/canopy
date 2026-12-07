@@ -110,7 +110,7 @@ The git panel's actions (stage, commit, push, pull, switch branch) are on hold (
 | T2-8 | Shift+Enter in Claude's tab submits the prompt instead of starting a new line: xterm.js sends a plain `CR`. Send `ESC CR`, which Claude Code reads as a new line (trial, sprint 2.4 Log) | 🟢 sprint 2.4 | maintainer | Done: Claude's tab only; shells keep a plain Enter | |
 | T2-9 | Check *Open in…* with Cursor, Zed and a custom command on a machine that has them: the editor is found, shown as found in Settings, and opens the session's folder | ⚪ | sprint 2.4 close | Finding them is unit-tested only; neither was installed for 2.4's checks | |
 | T2-10 | Run a `/compact` in a real session once 2.7 has merged: the light is blue until it ends, then back | 🟢 | sprint 2.7 close | Done: the maintainer saw it in their own Canopy after the merge (2026-12-06) | |
-| T2-11 | Drop T2-4's DOMPurify override: Monaco vendors its own DOMPurify (3.4.17, `esm/vs/base/browser/dompurify/`), which still ships, so the override pins only a copy the window never loads. T2-4's analysis holds: the bypass needs `SAFE_FOR_TEMPLATES`, which Monaco never sets | ⚪ | sprint 4.1 close | Remove the override from `pnpm-workspace.yaml`; upgrade Monaco once a release vendors a patched DOMPurify, and check the alerts | |
+| T2-11 | Drop T2-4's DOMPurify override: Monaco vendors its own DOMPurify (3.4.17, `esm/vs/base/browser/dompurify/`), which still ships, so the override pins only a copy the window never loads. T2-4's analysis holds: the bypass needs `SAFE_FOR_TEMPLATES`, which Monaco never sets | 🟢 | sprint 4.1 close | Done 2026-12-07, #20: the build still bundles Monaco's vendored 3.4.17, as it did with the override. Follow-up: upgrade Monaco once a release vendors a patched DOMPurify (0.58.0 is still the latest, 2026-12-07), and check the alerts | |
 | T2-12 | Clickable file paths in Claude's terminal and the shells, opening the file in *Files*: xterm.js's `registerLinkProvider` marks paths, and one inside the session's folder opens with no rule change. Paths outside the folder (`~/.claude/…`, other repos) are barred by ADRs 0013 and 0014. Options: (a) open them in the *Open in…* editor; (b) show them read-only in *Files*, an ADR amendment; (c) leave them as plain text | ⚪ | maintainer | Plan with T2-14 as one sprint on links in the terminal; choose for paths outside the folder first | |
 | T2-13 | Several files open at once in *Files*, as tabs above the editor with one visible, so a file is a click away rather than found again in the tree (2.3 chose one file at a time). Each tab keeps its unsaved edits and scroll position, with a dirty dot as VS Code does; a closing tab with unsaved edits asks | ⚪ | maintainer | Plan with T2-15 as one sprint on tabs within a session, settled by a spike with a switcher | |
 | T2-14 | Clickable web links (`http`, `https`) in Claude's terminal and the shells, opened in the default browser: xterm.js's web-links addon (MIT) finds them, and a new `CanopyApi` call, checked in main to allow only `http` and `https`, hands them to the browser. A click is a network call the user asks for | ⚪ | maintainer | Plan with T2-12 | |
@@ -178,6 +178,9 @@ a sprint here.
 | Notifications, Dock badge, per-session mute, Focus (sprint 1.3, on hold 2026-12-05) | The maintainer misses a session waiting on them, or users ask for it |
 
 ## Changelog
+
+### 2026-12-07 — T2-11
+- reshape: T2-11 🟢, the DOMPurify override dropped (#20); upgrading Monaco once it vendors a patched DOMPurify stays its follow-up
 
 ### 2026-12-07 — feedback; Phase 5 Plans
 - add: T1-9 a background agent shows *working*, not *background*; T2-16 wrap lines in *Files*; T2-17 drop a file onto a terminal to type its path (maintainer)

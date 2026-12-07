@@ -1,6 +1,6 @@
 ---
-description: Add, update, finish or list one-off tasks in the roadmap — routes bigger work to a sprint and links GitHub issues.
-argument-hint: "add <what> | update <id> <change> | done <id> | list [phase|issues]"
+description: Add, update, finish or list one-off tasks in the roadmap — routes bigger work to a sprint and links GitHub issues. `close` finishes a task worked on its own branch, through its PR and one CI run.
+argument-hint: "add <what> | update <id> <change> | done <id> | close <id> | list [phase|issues]"
 ---
 
 Quick handling of one-off tasks in `docs/roadmap.md`. Read `CLAUDE.md` (*Where things go*, *Branches, worktrees and
@@ -47,6 +47,39 @@ notes), offer promotion to a sprint (`/sprint-plan` seeded with the task). Show 
 Status 🟢, next step "Done <date>" with a pointer (commit, PR). If it has a linked issue, offer to close it with a
 comment pointing at the commit or PR. If finishing it creates a follow-up, offer to add that. Done rows stay until a
 tidy-up; nothing is deleted without the maintainer's OK.
+
+A task on its own branch (`task-t<phase>-<n>-*`) is finished with `close` instead, since its row names the PR.
+
+## close `<id>`
+
+Finish a task worked on its own branch, as `/sprint-close` finishes a sprint, without the sprint file or retro.
+Asking for `close` is the maintainer's ask to commit, push and open the PR; **never to merge**.
+
+1. **Pre-flight.** The branch is `task-<id>-*` (lowercase id) and its row is 🟡. Otherwise stop: on `main`, `done`
+   is enough. Show `git status --short` and `git log --oneline main..HEAD`: every change belongs to the task, or
+   was asked for on this branch.
+2. **Bring `main` in if it moved,** as `/sprint-close` step 2 (merge recommended; conflicts in the roadmap's
+   Changelog keep both sides). A conflict in `pnpm-lock.yaml` is resolved by running `pnpm install` again, not by
+   hand (`/worktree` → *What is shared*).
+3. **Evidence.** The row's next step is done in the diff (`git diff main...HEAD` plus uncommitted); say what was
+   checked. `pnpm ci:local` passes, with its output; a UI change was looked at in the built app (`CLAUDE.md` →
+   *Working together*). Scan the diff for secrets and personal data (`/commit-message` → *Rules*).
+4. **Commit the work and open a draft PR.** Logical commits (`/commit-message`), push with `-u`, then `gh pr create
+   --draft`: the title in the commit format naming the task (`chore: … (T2-11)`), and a body with what changed, what
+   was checked, and the boundary `/worktree` drafted (what it runs beside, which shared files it owns, its place
+   in the merge order). `Closes #<n>` if the row links an issue.
+5. **Mark the row done in its own commit** (now that the PR's number is known): 🟢, next step "Done <date>, #<PR>:
+   …", and any follow-up kept in the row's next step or offered as a new row on `main` (this branch edits only its
+   own row). A Changelog line under a `<date> — <id>` heading: `reshape: <id> 🟢, … (#<PR>)`. Commit
+   `roadmap: <id> done (#<PR>)` and push.
+6. **CI once.** `gh pr view <n> --json mergeable` until it isn't `UNKNOWN`. A conflict starts no CI and nothing
+   says so, so bring `main` in (step 2) first. Then `gh pr ready`: CI runs once, on the finished branch. Watch it in the
+   background (`gh pr checks <n> --watch`) and report the result. A failure → fix, push, `gh workflow run CI --ref
+   <branch>`.
+7. **After CI.** A push that is only Markdown (`*.md`), with `pnpm check` passing, needs no second run; anything
+   else needs `gh workflow run CI --ref <branch>` before the merge (`CLAUDE.md` → *Toolchain*). Merge only when
+   asked: `gh pr merge <n> --merge`, a merge commit. After it, offer to close any linked issue not already closed,
+   and `/worktree remove <id>` from the main folder; deleting the branch is asked, not assumed.
 
 ## list `[phase | issues]`
 
