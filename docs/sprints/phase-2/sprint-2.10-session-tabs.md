@@ -163,6 +163,10 @@ plans-view. Merge order: 1.6 → 2.9 → 5.1 → 2.10, so this sprint brings `ma
   *Settings* and *Usage* do, so the shells' panel hides under it too; the only conflict was the Changelog. `pnpm check`
   (522 tests) and `pnpm e2e` (21 tests) pass. The README's screenshots taken again (`pnpm screenshots`); the *Files*
   shot now opens two files, to show the tabs.
+- 2026-12-07 — CI on PR #26 failed on macOS, passed on Linux: 2.9's link test prints its lines in the shell, which now
+  opens in a panel a third of the pane high. In a small window that is 12 rows, so the first printed row scrolled away
+  and xterm no longer drew it (reproduced at 1024×640). The test now drags the panel to its full height and clears the
+  shell before printing; it passes at that size and the usual one.
 
 ## Close
 
