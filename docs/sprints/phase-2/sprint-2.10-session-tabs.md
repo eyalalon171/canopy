@@ -2,10 +2,10 @@
 sprint: "2.10"
 phase: 2
 title: Session tabs
-status: in-progress
+status: closed
 planned:
 opened: 2026-12-07
-closed:
+closed: 2026-12-07
 branch: sprint-2.10-session-tabs
 base: main
 depends_on: []
@@ -102,9 +102,9 @@ issues: []
 ### Manual verification
 - [x] Claude, in the hidden built app with the real `claude`: type in Claude's terminal, click the shell, type there;
   each terminal gets only its own keys, and nothing is submitted (CLAUDE.md: a change to how keys reach a session)
-- [ ] Claude looks at screenshots of the built app (both halves resized, file tabs full, a switch to another session
+- [x] Claude looks at screenshots of the built app (both halves resized, file tabs full, a switch to another session
   and back), then the maintainer runs the branch's build: a test watcher in the panel while Claude works, several
-  files open with unsaved edits
+  files open with unsaved edits — Claude's look done; the maintainer's run deferred to `main` (T2-20)
 
 ## Parallel work
 
@@ -166,17 +166,46 @@ plans-view. Merge order: 1.6 → 2.9 → 5.1 → 2.10, so this sprint brings `ma
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+- **Outcome:** the session's top tabs are *Claude*, *Changes* and *Files*; its shells sit in a panel under them,
+  shown under all three (`ShellPanel.tsx`; ⌘J or the *Shells* toggle, its top edge resizes it, kept per session).
+  With two terminals in view, only the one last worked in takes the focus. *Files* opens every file as a tab above the
+  editor (`files-view.ts`, `FilesPane.tsx`), each with its own Monaco model (`CodeEditor.tsx`), so unsaved edits,
+  place and undo survive switching tabs, tabs and sessions. ⌘W closes the panel's shell or the shown file's tab. The
+  guide, the README and its screenshots show both. Brought in 1.6, 2.9 and 5.1 along the way.
+- **Tests:** `pnpm ci:local` passes on the closed branch: 522 unit tests, 21 e2e tests (the two in
+  `e2e/session-tabs.spec.ts`, and 2.9's `terminal-links.spec.ts` rewritten for the panel). CI: on the PR, once marked
+  ready.
+- **Manual verification:** the real `claude` with a shell beside it, keys reaching only the focused terminal
+  (confirmed, no tokens); Claude's look at the built app's screenshots (confirmed). The maintainer's own run is
+  deferred to `main`, with the other merged sprints' checks: T2-20.
+- **ADRs written:** none. The sprint adds no read, write or process; ⌘J and the panel are UI.
 - **Retro:**
-- **Deferred:**
+  - *Surprised us:* bringing 2.9 in meant rewriting its e2e test, which drove the shells as top-level tabs; *Parallel
+    work* had named the shared code, not the shared tests. Two terminals in view needed a rule for which takes the
+    focus (the one last worked in), which the plan's "keys reach only the focused one" didn't say. A closed shell's ×
+    showed through the hidden panel with every test green; only the screenshots caught it.
+  - *Do differently, now rules:* a sprint's *Parallel work* names the other open sprints' tests that drive what it
+    reshapes, and `/worktree`'s overlap check counts tests (`.claude/commands/sprint-start.md`, `worktree.md`). A
+    Playwright script that looks at the built app runs from a gitignored `.look/` in the checkout, since one in the
+    scratchpad can't import `@playwright/test` (`CLAUDE.md`, *Spike before deciding*).
+- **Deferred:** the maintainer's manual run → T2-20. Reordering tabs by dragging (the open question) → T2-21.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: reshape
+    target: 2.10 session-tabs; T2-13; T2-15
+    change: 🟢
+    rationale: the Plan is done; the maintainer's manual run waits on main (T2-20)
+  - action: reshape
+    target: Phase 2
+    change: 🟢
+    rationale: all its sprints are done
+  - action: add
+    target: T2-20
+    change: 2.10's manual checks, run on main with the other merged sprints'
+    rationale: deferred by the maintainer, as T2-19 and T5-1 were
+  - action: add
+    target: T2-21
+    change: reorder file and shell tabs by dragging
+    rationale: the sprint's open question, kept rather than dropped (maintainer)
   ```
-- **Next hint:**
+- **Next hint:** T2-19, T2-20 and T5-1 are one session of manual checks on `main`; run them together.

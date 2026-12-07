@@ -10,5 +10,7 @@ coverage/
 tools/e1-harness/runs/
 test-results/
 playwright-report/
+# Scripts that look at the built app (CLAUDE.md, Spike before deciding), deleted after
+/.look/
 # The maintainer's local scratchpad, never committed
 /notes.md
