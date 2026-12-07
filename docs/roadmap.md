@@ -42,6 +42,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 16 | [4.2 docs](sprints/phase-4/sprint-4.2-docs.md) | 🟢 | A README that shows Canopy as it is today, with screenshots from a committed script (the hidden built app, the fake `claude` replaying a real Claude screen), install and a first session; a user guide in `docs/guide.md`; T4-1. Runs beside 4.1 build, whose file names fill the install section (a placeholder until it merges) |
 | 17 | [2.8 lights-usage](sprints/phase-2/sprint-2.8-lights-usage.md) | 🟢 | Each session's light as a thick bar down its sidebar row's left edge (spike choice), and a pill naming it in the header; a *Usage* view of spend and session time per day, split by light, with totals per repo and per session, from a new `usage.json` (ADR 0017). Cost is Claude Code's own estimate, its increase counted per conversation so `/clear` and `/resume` don't break it; `pnpm e1 checks` gains `statusline-cost`. Before T4-2 |
 | 18 | [5.1 plans-view](sprints/phase-5/sprint-5.1-plans-view.md) | ⚪ | Placement from a spike; the plan format written down (`docs/plan-format.md`, ADR 0018); a per-repo *Plan source*; a read-only view of each repo's phases, sprints, open tasks, sprint progress, Deferred and Changelog, with each open branch's rows over the default branch's; ADR 0013 amended. Seed: the plans brief |
+| 21 | [2.10 session-tabs](sprints/phase-2/sprint-2.10-session-tabs.md) | 🟡 | Picked from a spike: the shells move into a panel under the session's tabs, as VS Code's terminal panel, shown under *Claude*, *Changes* and *Files* alike (⌘J, resizable); files open in *Files* as tabs above the editor, each keeping its unsaved edits and place, every file a tab; T2-13, T2-15. Merges after 1.6, 2.9 and 5.1 |
 
 ## Phases
 
@@ -93,6 +94,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | [2.6 look](sprints/phase-2/sprint-2.6-look.md) | 🟢 | Soft buttons everywhere and a tint per repo in the sidebar, from a prototype; the lights explained (T2-5) |
 | [2.7 harness](sprints/phase-2/sprint-2.7-harness.md) | 🟢 | `pnpm e1 checks`: every measured Claude Code signal Canopy depends on, re-checked after upgrades; a compacting session shows *working*; T1-7, T2-1 |
 | [2.8 lights-usage](sprints/phase-2/sprint-2.8-lights-usage.md) | 🟢 | A light that takes the row (an edge bar) and a header pill; spend and session time over time in a *Usage* view, local only; ADR 0017 |
+| [2.10 session-tabs](sprints/phase-2/sprint-2.10-session-tabs.md) | 🟡 | Shells in a panel under the tabs; open files as tabs in *Files*; T2-13, T2-15 |
 
 The git panel's actions (stage, commit, push, pull, switch branch) are on hold (maintainer, 2026-12-06; Deferred).
 
@@ -112,9 +114,9 @@ The git panel's actions (stage, commit, push, pull, switch branch) are on hold (
 | T2-10 | Run a `/compact` in a real session once 2.7 has merged: the light is blue until it ends, then back | 🟢 | sprint 2.7 close | Done: the maintainer saw it in their own Canopy after the merge (2026-12-06) | |
 | T2-11 | Drop T2-4's DOMPurify override: Monaco vendors its own DOMPurify (3.4.17, `esm/vs/base/browser/dompurify/`), which still ships, so the override pins only a copy the window never loads. T2-4's analysis holds: the bypass needs `SAFE_FOR_TEMPLATES`, which Monaco never sets | 🟢 | sprint 4.1 close | Done 2026-12-07, #20: the build still bundles Monaco's vendored 3.4.17, as it did with the override. Follow-up: upgrade Monaco once a release vendors a patched DOMPurify (0.58.0 is still the latest, 2026-12-07), and check the alerts | |
 | T2-12 | Clickable file paths in Claude's terminal and the shells, opening the file in *Files*: xterm.js's `registerLinkProvider` marks paths, and one inside the session's folder opens with no rule change. Paths outside the folder (`~/.claude/…`, other repos) are barred by ADRs 0013 and 0014. Options: (a) open them in the *Open in…* editor; (b) show them read-only in *Files*, an ADR amendment; (c) leave them as plain text | ⚪ | maintainer | Plan with T2-14 as one sprint on links in the terminal; choose for paths outside the folder first | |
-| T2-13 | Several files open at once in *Files*, as tabs above the editor with one visible, so a file is a click away rather than found again in the tree (2.3 chose one file at a time). Each tab keeps its unsaved edits and scroll position, with a dirty dot as VS Code does; a closing tab with unsaved edits asks | ⚪ | maintainer | Plan with T2-15 as one sprint on tabs within a session, settled by a spike with a switcher | |
+| T2-13 | Several files open at once in *Files*, as tabs above the editor with one visible, so a file is a click away rather than found again in the tree (2.3 chose one file at a time). Each tab keeps its unsaved edits and scroll position, with a dirty dot as VS Code does; a closing tab with unsaved edits asks | 🟡 → sprint 2.10 | maintainer | Plan with T2-15 as one sprint on tabs within a session, settled by a spike with a switcher | |
 | T2-14 | Clickable web links (`http`, `https`) in Claude's terminal and the shells, opened in the default browser: xterm.js's web-links addon (MIT) finds them, and a new `CanopyApi` call, checked in main to allow only `http` and `https`, hands them to the browser. A click is a network call the user asks for | ⚪ | maintainer | Plan with T2-12 | |
-| T2-15 | Rethink the + tab for shells. Options: (a) one *Shells* tab with its own row of shell tabs inside, as *Files* could have for open files (T2-13); (b) keep shells as top-level tabs, the + named *New shell* with a menu (shell or command); (c) a split panel under Claude's terminal holding the shells, as VS Code's terminal panel | ⚪ | maintainer | Plan with T2-13; the spike shows each option | |
+| T2-15 | Rethink the + tab for shells. Options: (a) one *Shells* tab with its own row of shell tabs inside, as *Files* could have for open files (T2-13); (b) keep shells as top-level tabs, the + named *New shell* with a menu (shell or command); (c) a split panel under Claude's terminal holding the shells, as VS Code's terminal panel | 🟡 → sprint 2.10 | maintainer | Plan with T2-13; the spike shows each option | |
 | T2-16 | Wrap long lines in *Files*' editor, as a toggle or a setting | 🟢 | maintainer | Done 2026-12-07, #21: a setting, *Wrap long lines* under Settings → Terminal → Editor, off by default; *Files* only, diffs unwrapped (maintainer). Tested in `e2e/wrap.spec.ts` | |
 | T2-17 | Drop a file onto Claude's tab or a shell to type its path at the cursor, as macOS Terminal does | ⚪ | maintainer | Plan with T2-12 (paths in the terminals). Quote paths with spaces; decide whether a path inside the session's folder is typed relative | |
 
@@ -178,6 +180,9 @@ a sprint here.
 | Notifications, Dock badge, per-session mute, Focus (sprint 1.3, on hold 2026-12-05) | The maintainer misses a session waiting on them, or users ask for it |
 
 ## Changelog
+
+### 2026-12-07 — sprint 2.10 open
+- open: 2.10 session-tabs 🟡, queued at #21; T2-13, T2-15 → sprint 2.10. Chosen from a spike at opening (maintainer): the shells in a panel under the tabs, shown under every tab; every opened file a tab, no preview tab
 
 ### 2026-12-07 — T4-3
 - reshape: T4-3 🟢, `pnpm screenshots` builds the app and rewrites the README's screenshots (#22)

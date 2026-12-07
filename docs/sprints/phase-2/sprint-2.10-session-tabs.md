@@ -1,0 +1,153 @@
+---
+sprint: "2.10"
+phase: 2
+title: Session tabs
+status: in-progress
+planned:
+opened: 2026-12-07
+closed:
+branch: sprint-2.10-session-tabs
+base: main
+depends_on: []
+touches:
+  - src/renderer/src/App.tsx
+  - src/renderer/src/FilesPane.tsx
+  - src/renderer/src/CodeEditor.tsx
+  - src/renderer/src/files-view.ts
+  - src/renderer/src/ShellPane.tsx
+  - src/renderer/src/TerminalPane.tsx
+  - src/renderer/src/model.ts
+  - src/renderer/src/styles.css
+  - src/main/menu.ts
+  - src/shared/api.ts
+  - e2e/session-tabs.spec.ts
+  - e2e/canopy.spec.ts
+  - tools/screenshots/
+  - docs/images/
+  - docs/guide.md
+issues: []
+---
+
+# Sprint 2.10 — Session tabs
+
+- **Phase:** 2 — Workspace
+- **Artifact:** a session pane whose top tabs are *Claude*, *Changes* and *Files*, with the shells in a panel
+  under them, as VS Code's terminal panel, shown under every tab, and a *Files* tab whose open files sit as tabs above
+  the editor, each keeping its unsaved edits and place.
+- **Goal:** keep a shell in view while Claude works or a diff is read, and keep several files a click away, without
+  losing either one's state.
+- **Seed:** roadmap T2-13 (several files as tabs in *Files*) and T2-15 (rethink the shells' + tab), both from the
+  maintainer; settled by a spike at this sprint's opening (Log).
+
+## Plan
+
+### Shells in a panel (T2-15)
+
+- [ ] **P1** The session's top tab bar holds only *Claude*, *Changes* and *Files*. Its shells sit in a panel under
+  the shown tab, the same panel under all three: a row of shell tabs (labelled as today, *Shell 1 · npm* while a
+  program runs, × to close, after asking if a command runs), a *+ New shell* at the row's end, and the open shell's
+  terminal below.
+- [ ] **P2** The panel shows and hides with ⌘J (Ctrl+Shift+J on Linux, where Ctrl+J belongs to the shell) and with a
+  *Shells* toggle at the right of the top tab bar that counts the open shells. Its top edge drags to resize it, with
+  room kept for both halves. Opening a shell shows the panel; closing the last hides it. Whether it shows, and its
+  height, are kept per session across switches (not across restarts, which end shells anyway).
+- [ ] **P3** With Claude and a shell both in view, keys reach only the terminal that has focus; a click focuses one.
+  ⌘T opens a shell in the panel and focuses it. ⌘W closes the panel's shell when focus is in the panel, the open file's
+  tab when *Files* shows and focus is outside the panel (P8), and nothing on *Claude* or *Changes*. ⌘1–⌘3 and
+  Ctrl+Tab move between the three top tabs.
+- [ ] **P4** Both terminals fit: resizing the panel or the window refits Claude's terminal and the shell, and their
+  processes get the new size; scrollback stays across hiding the panel, switching tabs and switching sessions.
+- [ ] **P5** Sprint 2.9's links and drops still work: a file dropped on the *Claude* tab or on a shell's tab in the
+  panel types its path there (`tabDropHandlers`, one spread per terminal tab); a ⌘-clicked path in either terminal
+  opens in *Files*.
+
+### Files open as tabs (T2-13)
+
+- [ ] **P6** Opening a file (a click in the tree, *New File*, a ⌘-clicked path in a terminal) opens it in a tab above
+  the editor, or shows its tab if it's open; opening another file never asks about unsaved edits. Every file gets a
+  tab until it's closed (no preview tab; spike choice). Tabs are kept per session across switches, not across
+  restarts, as the open file is today.
+- [ ] **P7** Each tab keeps its unsaved edits, scroll position, cursor and undo history when another is shown. A tab
+  with unsaved edits shows a dot in place of its ×; so does its tree row, and the *Files* tab shows one while any file
+  has unsaved edits.
+- [ ] **P8** A tab closes with its ×, a middle click, or ⌘W (P3). Closing one with unsaved edits asks first (Save,
+  Don't Save, Cancel, as today), and the tab beside it shows.
+- [ ] **P9** The tree's actions keep the tabs right: a rename or move renames the tabs inside it, a file moved to the
+  Trash (after its question) closes its tab. A shown tab is read again as the open file is today (reloaded in place,
+  or the *Changed on disk* bar when it has unsaved edits); a hidden one is read again when shown, and saving still
+  never replaces a file changed on disk without asking (ADR 0014).
+- [ ] **P10** Each tab shows the file's name, with its path in a tooltip and the parent folder beside two tabs of the
+  same name. The row scrolls sideways when full, keeping the shown tab in view.
+- [ ] **P11** What *Files* gained since 2.3 still works on every tab: *Wrap long lines* (T2-16), the editor's font
+  size, and sprint 2.9's opening at a line and revealing a path in the tree.
+
+### Docs
+
+- [ ] **P12** `docs/guide.md` describes the panel and the file tabs, and its shortcut table has ⌘J and the new ⌘W.
+  The README's screenshots are taken again (`pnpm screenshots`) once 2.9 and 5.1 are on `main`.
+
+## Testing
+
+### Automated tests
+- [ ] `pnpm check` passes locally and in CI on the sprint PR; `pnpm ci:local` before the PR is marked ready
+- [ ] Unit tests: the file tabs' state (open, show, close and its neighbour, rename and move, Trash, same-name labels)
+  in `files-view.test.ts`; the panel's state per session and the top tabs' ⌘1–⌘3 and Ctrl+Tab in `model.test.ts`; ⌘J
+  and the platform keys in `menu.test.ts`
+- [ ] `e2e/session-tabs.spec.ts` (new): a shell in the panel stays in view under *Changes* and *Files*; ⌘J hides and
+  shows it; ⌘W closes the focused shell; two file tabs keep their unsaved edits across a tab and a session switch;
+  closing a tab with unsaved edits asks (the dialog stubbed); a rename in the tree renames its tab; a dropped *Files*
+  entry on a panel shell's tab types its path. Today's shells test moves here from `canopy.spec.ts`, rewritten for
+  the panel
+
+### Manual verification
+- [ ] Claude, in the hidden built app with the real `claude`: type in Claude's terminal, click the shell, type there;
+  each terminal gets only its own keys, and nothing is submitted (CLAUDE.md: a change to how keys reach a session)
+- [ ] Claude looks at screenshots of the built app (both halves resized, file tabs full, a switch to another session
+  and back), then the maintainer runs the branch's build: a test watcher in the panel while Claude works, several
+  files open with unsaved edits
+
+## Parallel work
+
+Other worktrees open at the same time (2026-12-07): sprints 1.6 lights-agents, 2.9 terminal-links and 5.1
+plans-view. Merge order: 1.6 → 2.9 → 5.1 → 2.10, so this sprint brings `main` in again before its close.
+
+- **2.9 (uncommitted in its worktree when this opened):** adds `tabDropHandlers` to the *Claude* tab and each shell's
+  tab, `goTo`/`reveal` to `FilesPane` and `CodeEditor`, and `folder` and the drag data to `FilesPane`. This sprint
+  builds on them: its `FilesPane` and tab bar are reshaped after reading 2.9's tree, and once 2.9 merges, `main` comes
+  in before the work on them goes further.
+- **5.1:** owns the sidebar's *Plans* button and the covered-pane state (`plansOpen` beside `settingsOpen` and
+  `usageOpen`) in `App.tsx`; this sprint stays out of both. Once 5.1 is on `main`, a test fixture that builds a `Repo`
+  or checks `repos.json` needs `plan: { kind: 'none' }` (repos.json version 4).
+- **`App.tsx`:** this sprint owns the session pane's tab bar and the terminals' area below it.
+- **e2e:** tests go in the new `e2e/session-tabs.spec.ts`. The only change to `canopy.spec.ts` is moving its shells
+  test out. `e2e/app.ts` is 5.1's, `e2e/fake-agent/` is 1.6's.
+- **ADRs:** none expected (no new read, write or process). If one is needed it takes 0020 (5.1 has 0018, 2.9 has
+  0019).
+
+## Open questions
+
+- Reordering file tabs and shell tabs by dragging: left out unless asked; a tab dragged today would carry no path.
+
+## Log
+
+- 2026-12-07 — opened; seed: roadmap T2-13 and T2-15. `main` brought in (fast-forward to `af7bd05`: T2-11, T2-16,
+  T4-3). Spike (static page, scratchpad, not kept): shells as (a) one *Shells* tab with its own row, (b) top-level tabs
+  with a *+ New shell* menu, (c) a panel under the tabs; file tabs as every file a tab, or a VS Code preview tab. The
+  maintainer chose (c), shown under every tab, and every file a tab.
+
+## Close
+
+- **Outcome:**
+- **Tests:**
+- **Manual verification:**
+- **ADRs written:**
+- **Retro:**
+- **Deferred:**
+- **Deviations:**
+  ```yaml
+  - action:
+    target:
+    change:
+    rationale:
+  ```
+- **Next hint:**
