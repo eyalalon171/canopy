@@ -89,7 +89,7 @@ issues: []
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally and in CI on the sprint PR; `pnpm ci:local` before the PR is marked ready
+- [x] `pnpm check` passes locally and in CI on the sprint PR; `pnpm ci:local` before the PR is marked ready
 - [x] Unit tests: the file tabs' state (open, show, close and its neighbour, rename and move, Trash, same-name labels)
   in `files-view.test.ts`; the panel's state per session and the top tabs' ⌘1–⌘3 and Ctrl+Tab in `model.test.ts`; ⌘J
   and the platform keys in `menu.test.ts`
@@ -177,8 +177,10 @@ plans-view. Merge order: 1.6 → 2.9 → 5.1 → 2.10, so this sprint brings `ma
   place and undo survive switching tabs, tabs and sessions. ⌘W closes the panel's shell or the shown file's tab. The
   guide, the README and its screenshots show both. Brought in 1.6, 2.9 and 5.1 along the way.
 - **Tests:** `pnpm ci:local` passes on the closed branch: 522 unit tests, 21 e2e tests (the two in
-  `e2e/session-tabs.spec.ts`, and 2.9's `terminal-links.spec.ts` rewritten for the panel). CI: on the PR, once marked
-  ready.
+  `e2e/session-tabs.spec.ts`, and 2.9's `terminal-links.spec.ts` rewritten for the panel). CI on
+  [PR #26](https://github.com/eyalalon171/canopy/pull/26): the first run failed on macOS (the link test's rows in a
+  small window, Log); after the test's fix, [run 47804260065](https://github.com/eyalalon171/canopy/actions/runs/47804260065)
+  passed on macOS and Linux.
 - **Manual verification:** the real `claude` with a shell beside it, keys reaching only the focused terminal
   (confirmed, no tokens); Claude's look at the built app's screenshots (confirmed). The maintainer's own run is
   deferred to `main`, with the other merged sprints' checks: T2-20.
