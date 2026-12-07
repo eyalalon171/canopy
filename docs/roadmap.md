@@ -141,7 +141,7 @@ script stays here too; sprint 2.4's planning left it out of Settings.
 |---|---|---|---|---|---|
 | T4-1 | Check the name "Canopy" for clashes on GitHub, npm and Homebrew | 🟢 sprint 4.2 | brief, accepted defaults | Done at 4.2's opening: no Homebrew cask or formula; npm's `canopy` is an unrelated parser and Canopy isn't on npm; nothing on GitHub is a Claude Code session app. Name kept (maintainer) | |
 | T4-2 | Tag `v0.1.0`, read the draft release and publish it | 🟢 | sprints 4.1, 4.2 | Done: v0.1.0 published 2026-12-06 with hand-written notes; its files matched the README's *Install*, and a browser download opened from the Finder (maintainer) | |
-| T4-3 | A `pnpm screenshots` script for the README's screenshots | ⚪ | sprint 4.2 | `electron-vite build`, then `playwright test -c tools/screenshots`; CONTRIBUTING's line follows. Left out while 4.1 owned `package.json` | |
+| T4-3 | A `pnpm screenshots` script for the README's screenshots | 🟢 | sprint 4.2 | Done 2026-12-07, #22: `pnpm screenshots` builds the app and rewrites `docs/images/`; CONTRIBUTING and CLAUDE.md's repo map name it | |
 | T4-4 | Recheck the 19 Dependabot alerts dismissed on 2026-12-06 (15 on `tar` 7, 3 on `minimatch` 9 and 10, 1 on `glob` 7): all come in through `electron-builder` 26.18.0 and `node-gyp`, at build time only. The packaged app holds only `out/` and `node-pty` (`npmRebuild: false`), and the build extracts only archives fetched over HTTPS from trusted sources | ⚪ | maintainer | At the next `electron-builder` update: once it takes `tar` 8, update and check that the alerts close; until then nothing to do | |
 
 ### 5 — Plans
@@ -178,6 +178,9 @@ a sprint here.
 | Notifications, Dock badge, per-session mute, Focus (sprint 1.3, on hold 2026-12-05) | The maintainer misses a session waiting on them, or users ask for it |
 
 ## Changelog
+
+### 2026-12-07 — T4-3
+- reshape: T4-3 🟢, `pnpm screenshots` builds the app and rewrites the README's screenshots (#22)
 
 ### 2026-12-07 — T2-16
 - reshape: T2-16 🟢, long lines wrap in *Files* when Settings → Terminal → Editor → *Wrap long lines* is on (#21)
