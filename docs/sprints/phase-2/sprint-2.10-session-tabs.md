@@ -57,7 +57,7 @@ issues: []
   Ctrl+Tab move between the three top tabs.
 - [x] **P4** Both terminals fit: resizing the panel or the window refits Claude's terminal and the shell, and their
   processes get the new size; scrollback stays across hiding the panel, switching tabs and switching sessions.
-- [ ] **P5** Sprint 2.9's links and drops still work: a file dropped on the *Claude* tab or on a shell's tab in the
+- [x] **P5** Sprint 2.9's links and drops still work: a file dropped on the *Claude* tab or on a shell's tab in the
   panel types its path there (`tabDropHandlers`, one spread per terminal tab); a ⌘-clicked path in either terminal
   opens in *Files*.
 
@@ -78,7 +78,7 @@ issues: []
   never replaces a file changed on disk without asking (ADR 0014).
 - [x] **P10** Each tab shows the file's name, with its path in a tooltip and the parent folder beside two tabs of the
   same name. The row scrolls sideways when full, keeping the shown tab in view.
-- [ ] **P11** What *Files* gained since 2.3 still works on every tab: *Wrap long lines* (T2-16), the editor's font
+- [x] **P11** What *Files* gained since 2.3 still works on every tab: *Wrap long lines* (T2-16), the editor's font
   size, and sprint 2.9's opening at a line and revealing a path in the tree.
 
 ### Docs
@@ -93,7 +93,7 @@ issues: []
 - [x] Unit tests: the file tabs' state (open, show, close and its neighbour, rename and move, Trash, same-name labels)
   in `files-view.test.ts`; the panel's state per session and the top tabs' ⌘1–⌘3 and Ctrl+Tab in `model.test.ts`; ⌘J
   and the platform keys in `menu.test.ts`
-- [ ] `e2e/session-tabs.spec.ts` (new): a shell in the panel stays in view under *Changes* and *Files*; ⌘J hides and
+- [x] `e2e/session-tabs.spec.ts` (new): a shell in the panel stays in view under *Changes* and *Files*; ⌘J hides and
   shows it; ⌘W closes the focused shell; two file tabs keep their unsaved edits across a tab and a session switch;
   closing a tab with unsaved edits asks (the dialog stubbed); a rename in the tree renames its tab; a dropped *Files*
   entry on a panel shell's tab types its path. Today's shells test moves here from `canopy.spec.ts`, rewritten for
@@ -153,6 +153,12 @@ plans-view. Merge order: 1.6 → 2.9 → 5.1 → 2.10, so this sprint brings `ma
   closed shell's × showed through the hidden panel, fixed.
 - 2026-12-07 — the real `claude` 2.1.337 in this worktree's folder, hidden window, nothing submitted: with Claude's
   terminal and a shell both in view, each got only the keys typed while it had the focus.
+- 2026-12-07 — `main` brought in (`9dec9f2`: sprints 1.6 and 2.9). 2.9's `tabDropHandlers` spread moved with the
+  shell tabs into the panel; its ⌘-click opens a path in a file tab, at its line, with the folder revealed in the tree.
+  Its `e2e/terminal-links.spec.ts` now opens the shell from the *Shells* toggle, finds the shell's tab in the panel,
+  and drags a *Files* entry onto that tab (the drop the session-tabs test was to cover), so P5 and P11 are tested
+  there and in `e2e/wrap.spec.ts`; the font size is an editor option, untouched by the per-file models. `pnpm check`
+  (482 tests) and `pnpm e2e` (20 tests) pass. P12's screenshots wait on 5.1.
 
 ## Close
 
