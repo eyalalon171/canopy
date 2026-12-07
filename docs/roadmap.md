@@ -16,7 +16,7 @@ a session).
 | 2 | Workspace | File tree, editor (Monaco), git panel (its read side; actions on hold), extra terminals, Open in VS Code, session and plan usage and usage over time, Settings | The maintainer stops opening them to look at the work | 🟢 |
 | 3 | Worktree lifecycle | Per-repo setup script, squash-aware merge detection, safe removal with carry-over (ADR 0005). On hold (maintainer, 2026-12-06; Deferred) | Worktrees are created and removed without leaving Canopy | ⏸ |
 | 4 | Public release | Builds, docs, screenshots, name check | A stranger can install Canopy and start a session from the README | 🟢 |
-| 5 | Plans | A view of each repo's plan across its open branches, in a documented format; sessions started from plan items; the workflow as a per-repo plugin; a session API, each action confirmed in the window ([plans brief](research/briefs/plans-design-brief.md)) | The maintainer starts work from the plans view, and sessions keep the plan readable without per-repo setup | ⚪ |
+| 5 | Plans | A view of each repo's plan across its open branches, in a documented format; sessions started from plan items; the workflow as a per-repo plugin; a session API, each action confirmed in the window ([plans brief](research/briefs/plans-design-brief.md)) | The maintainer starts work from the plans view, and sessions keep the plan readable without per-repo setup | 🟡 |
 
 ## Execution queue
 
@@ -41,7 +41,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 15 | [4.1 build](sprints/phase-4/sprint-4.1-build.md) | 🟢 | `pnpm dist` and a release workflow: a `v*` tag builds a draft GitHub Release with macOS `.dmg` files (Apple silicon, Intel) and a Linux x64 AppImage, unsigned with an ad-hoc signature, each smoke-tested with the fake `claude`; `pnpm dev` moves to its own `canopy-dev` data folder; the packaged app finds the login shell's PATH; an icon; ADR 0016; T1-5. Beside 4.2 |
 | 16 | [4.2 docs](sprints/phase-4/sprint-4.2-docs.md) | 🟢 | A README that shows Canopy as it is today, with screenshots from a committed script (the hidden built app, the fake `claude` replaying a real Claude screen), install and a first session; a user guide in `docs/guide.md`; T4-1. Runs beside 4.1 build, whose file names fill the install section (a placeholder until it merges) |
 | 17 | [2.8 lights-usage](sprints/phase-2/sprint-2.8-lights-usage.md) | 🟢 | Each session's light as a thick bar down its sidebar row's left edge (spike choice), and a pill naming it in the header; a *Usage* view of spend and session time per day, split by light, with totals per repo and per session, from a new `usage.json` (ADR 0017). Cost is Claude Code's own estimate, its increase counted per conversation so `/clear` and `/resume` don't break it; `pnpm e1 checks` gains `statusline-cost`. Before T4-2 |
-| 18 | [5.1 plans-view](sprints/phase-5/sprint-5.1-plans-view.md) | ⚪ | Placement from a spike; the plan format written down (`docs/plan-format.md`, ADR 0018); a per-repo *Plan source*; a read-only view of each repo's phases, sprints, open tasks, sprint progress, Deferred and Changelog, with each open branch's rows over the default branch's; ADR 0013 amended. Seed: the plans brief |
+| 18 | [5.1 plans-view](sprints/phase-5/sprint-5.1-plans-view.md) | 🟡 | Placement from a spike (a *Plans* view beside *Usage*); the plan format written down (`docs/plan-format.md`, ADR 0018); a per-repo *Plan source*; a read-only view of each repo's phases, sprints, open tasks, sprint progress, Deferred and Changelog, with each open branch's rows over the default branch's; ADR 0013 amended. Seed: the plans brief |
 
 ## Phases
 
@@ -151,7 +151,7 @@ workflow as a per-repo plugin, 5.4 the session API, in that order.
 
 | Sprint | Status | Focus |
 |---|---|---|
-| [5.1 plans-view](sprints/phase-5/sprint-5.1-plans-view.md) | ⚪ | A read-only view of each repo's plan across its open branches; the plan format and ADR 0018; *Plan source* per repo |
+| [5.1 plans-view](sprints/phase-5/sprint-5.1-plans-view.md) | 🟡 | A read-only view of each repo's plan across its open branches; the plan format and ADR 0018; *Plan source* per repo |
 
 **Tasks**
 
@@ -178,6 +178,11 @@ a sprint here.
 | Notifications, Dock badge, per-session mute, Focus (sprint 1.3, on hold 2026-12-05) | The maintainer misses a session waiting on them, or users ask for it |
 
 ## Changelog
+
+### 2026-12-07 — sprint 5.1 open
+- open: 5.1 plans-view 🟡 (planned 2026-12-07); Phase 5 🟡
+- decide: placement from the spike, a *Plans* view beside *Usage* (maintainer); the format names task branches too;
+  open branches are those not merged into the default branch (sprint 5.1 Log)
 
 ### 2026-12-07 — feedback; Phase 5 Plans
 - add: T1-9 a background agent shows *working*, not *background*; T2-16 wrap lines in *Files*; T2-17 drop a file onto a terminal to type its path (maintainer)
