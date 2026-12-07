@@ -40,21 +40,24 @@ hook payloads and status line JSON carry local folder and transcript paths.
 
 - **Every sprint runs on its own branch** `sprint-<phase>.<n>-<slug>`, cut from `main` by `/sprint-start`, and reaches
   `main` through a pull request the maintainer merges.
-- **Merge style** (maintainer, 2026-12-04, sprint 0.1 close): **sprint PRs get a merge commit**, which keeps their
-  commits — written as logical commits per plan area — on `main`; **contributor PRs are squashed** into one commit.
+- **A task worked in its own worktree runs on a branch** `task-t<phase>-<n>-<slug>`, cut by `/worktree`, and reaches
+  `main` through a PR the same way (maintainer, 2026-12-07). It edits only its own roadmap row.
+- **Merge style** (maintainer, 2026-12-04, sprint 0.1 close): **sprint and task PRs get a merge commit** (tasks:
+  maintainer, 2026-12-07), which keeps their commits — written as logical commits per plan area — on `main`;
+  **contributor PRs are squashed** into one commit.
   Either way the PR title becomes the commit title, so it follows the commit format. Rebase merging is off.
 - **A branch is merged when its PR is** (`gh pr list --state merged --head <branch>`). `git branch --merged` sees
   merge-commit merges but not squashed ones, so use it only when `gh` is unavailable, and say so.
 - **Reading state means reading every open branch**, not just the checkout: `/task list` and `/sprint-resume` look at
-  `main` plus each unmerged `sprint-*` branch (`git show <branch>:<path>`).
-- **Each sprint edits only its own roadmap rows**, so merge conflicts stay in the Changelog and shared tables.
-- **Worktrees only when two Claude sessions work at the same time** (`/sprint-worktree`). One session switches
-  branches instead.
+  `main` plus each unmerged `sprint-*` and `task-*` branch (`git show <branch>:<path>`).
+- **Each sprint or task edits only its own roadmap rows**, so merge conflicts stay in the Changelog and shared tables.
+- **Worktrees only when two Claude sessions work at the same time** (`/worktree`, for sprints and tasks, several at
+  once). One session switches branches instead.
 - **Commits:** Claude commits — on any branch, `main` included — **when the maintainer asks**, and otherwise leaves
   changes uncommitted. `/commit-message` drafts the message. Prefixes are in `CONTRIBUTING.md`. End commit messages
   with the Co-Authored-By line the harness specifies.
 - **Push, open PRs and merge them only when the maintainer asks** (maintainer, 2026-12-04). Merge with the style above
-  (`gh pr merge --merge` for a sprint PR, `--squash` for a contributor's), after CI is green. Never merge on your own.
+  (`gh pr merge --merge` for a sprint or task PR, `--squash` for a contributor's), after CI is green. Never merge on your own.
 - Switch branches only with a clean tree. Never stash, discard, reset or force-push the maintainer's work without
   asking.
 

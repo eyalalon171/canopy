@@ -8,7 +8,7 @@ a dependency's branch) and merged into `main` through a PR with a merge commit (
 commits*).
 
 To continue an open sprint use `/sprint-resume`; for a one-off task `/task`; to plan without starting `/sprint-plan`;
-to run a sprint in a second Claude session at the same time, `/sprint-worktree` first and run this command inside the
+to run a sprint in a second Claude session at the same time, `/worktree` first and run this command inside the
 new worktree.
 
 Questions with a small set of answers go through `AskUserQuestion` (recommended option first).
@@ -25,7 +25,7 @@ file isn't on `main` yet, bring it onto the new branch with `git checkout <branc
 
 2. **Pre-flight.**
    - **Worktree mode** when this folder is a linked worktree (`git rev-parse --git-dir` ≠
-     `git rev-parse --git-common-dir`), set up by `/sprint-worktree`: the branch already exists and is checked out.
+     `git rev-parse --git-common-dir`), set up by `/worktree`: the branch already exists and is checked out.
      Require that it matches `sprint-<phase>.<n>-<slug>` and has no sprint file yet; take id and slug from the branch
      name; skip the branch checks below and step 9's branch creation.
    - `main` has at least one commit. `git fetch` if a remote exists; if `main` is behind `origin/main`, say so and

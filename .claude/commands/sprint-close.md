@@ -90,7 +90,7 @@ Close is already filled, ask whether to overwrite or stop.
     unless it too is only Markdown (`*.md`) and `pnpm check` passes. The maintainer merges it, or asks Claude to (`gh pr merge
     --merge` once CI is green on the last commit) — always a **merge commit** for a sprint PR (`CLAUDE.md` →
     *Branches, worktrees and commits*). Name any open sprint stacked on this one: after the merge it should bring
-    `main` in. After the merge, if the sprint has a worktree, `/sprint-worktree remove <id>`; deleting the branch is
+    `main` in. After the merge, if the sprint has a worktree, `/worktree remove <id>`; deleting the branch is
     asked, not assumed.
 
 Never merge without the maintainer asking.

@@ -12,7 +12,12 @@ commits*) and the roadmap first. Natural language is fine: `/task fix the typo i
 
 - On `main` → write there.
 - On a sprint branch, and the task **belongs to that sprint** → write it on the branch.
-- On a sprint branch, and the task is unrelated:
+- On a task branch (`task-t<phase>-<n>-*`, cut by `/worktree`) → that task's own row is updated there, and only
+  that row; see `/worktree` → *Working a task in its worktree*.
+- On a sprint or task branch, and the task is unrelated:
+  - **in a linked worktree** (`git rev-parse --git-dir` ≠ `git rev-parse --git-common-dir`) → never switch: `main`
+    is checked out in the main folder. Record it on this branch for now (it reaches `main` with the branch), or
+    leave it for the session in the main folder;
   - tree clean → say so, `git switch main`, write the task, and offer to switch back;
   - tree dirty → don't switch. Ask: commit the sprint work first, or record the task on this branch for now (it
     reaches `main` with the sprint; `/task list` still sees it).
@@ -45,8 +50,8 @@ tidy-up; nothing is deleted without the maintainer's OK.
 
 ## list `[phase | issues]`
 
-Read-only. **Read `main` plus every open sprint branch** (`git show <branch>:docs/roadmap.md`), and mark rows that
-exist only on a branch with that branch's sprint id. Default: every open task (⚪/🟡) grouped by phase, due-dated
+Read-only. **Read `main` plus every open sprint and task branch** (`git show <branch>:docs/roadmap.md`), and mark
+rows that exist only on a branch with that branch's sprint or task id. Default: every open task (⚪/🟡) grouped by phase, due-dated
 first. `issues`: open GitHub issues (`gh issue list`) with whether a roadmap row or sprint covers each. Keep it short:
 id · task · next step · due.
 
