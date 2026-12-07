@@ -31,7 +31,7 @@ describe('Claude adapter', () => {
 
   beforeEach(async () => {
     dir = mkdtempSync(join(tmpdir(), 'canopy-adapter-'));
-    adapter = createClaudeAdapter({ registryDir: dir, pollMs: 10 });
+    adapter = createClaudeAdapter({ registryDir: dir, pollMs: 10, heldIdleMs: 150 });
     await adapter.prepare({ runDir: dir, socketPath: join(dir, 'h.sock') });
     states = [];
     prompts = [];
@@ -269,6 +269,23 @@ describe('Claude adapter', () => {
     await expect.poll(() => states).toEqual(['working', 'needs_you', 'working']);
   });
 
+  it("keeps a background agent's light through its own hooks, and returns there once its prompt is answered (T1-9)", async () => {
+    // The sequence of sprint 1.6's second trial: the registry stays busy while the agent runs.
+    const agent = { agent_id: 'a1', agent_type: 'general-purpose' };
+    registry('busy');
+    hook('UserPromptSubmit', { prompt: 'start an agent' });
+    hook('Stop', { background_tasks: [{ type: 'subagent', status: 'running' }] });
+    hook('PreToolUse', { tool_name: 'Bash', ...agent });
+    hook('PostToolUse', { tool_name: 'Bash', ...agent });
+    await new Promise((r) => setTimeout(r, 50));
+    registry('waiting');
+    hook('PermissionRequest', { tool_name: 'Bash', ...agent });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(states).toEqual(['working', 'background', 'needs_you']);
+    registry('busy');
+    await expect.poll(() => states).toEqual(['working', 'background', 'needs_you', 'background']);
+  });
+
   it("ignores payloads that aren't wrapped, and a conversation's reports before it switches to it", () => {
     watcher?.hook({ session_id: SESSION, hook_event_name: 'UserPromptSubmit' });
     hook('UserPromptSubmit', {}, 'other');
@@ -285,6 +302,28 @@ describe('Claude adapter', () => {
     await new Promise((r) => setTimeout(r, 50));
     registry('idle');
     await expect.poll(() => states).toEqual(['working', 'turn_ended']);
+  });
+
+  it('ends a turn whose registry was idle from the first read, once idle has held past the last hook (T1-6)', async () => {
+    // Esc 50 ms after Enter (sprint 1.6 Log): the registry went busy → idle before the prompt's hook arrived.
+    registry('idle');
+    hook('UserPromptSubmit', { prompt: 'go' });
+    await new Promise((r) => setTimeout(r, 60));
+    expect(states).toEqual(['working']);
+    await expect.poll(() => states).toEqual(['working', 'turn_ended']);
+  });
+
+  it("doesn't end a turn on a held idle while hooks keep coming, or once the registry turned busy", async () => {
+    registry('idle');
+    hook('UserPromptSubmit', { prompt: 'go' });
+    for (let i = 0; i < 4; i++) {
+      await new Promise((r) => setTimeout(r, 80));
+      hook('PreToolUse', { tool_name: 'Read' });
+    }
+    expect(states).toEqual(['working']);
+    registry('busy');
+    await new Promise((r) => setTimeout(r, 300));
+    expect(states).toEqual(['working']);
   });
 
   it("doesn't end a turn from another session's registry entry", async () => {

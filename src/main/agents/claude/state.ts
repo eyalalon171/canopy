@@ -6,6 +6,9 @@
  * none until the approved tool finishes; the PTY's exit is final. Measured in experiment E1 (sprint 0.2); the E1 harness (`tools/e1-harness/`) imports this
  * file, so `pnpm e1 merge` re-scores the rule Canopy runs.
  *
+ * `nextState` maps one signal to the next light. `advance` adds the one thing the light alone can't hold (sprint 1.6):
+ * whether a *needs you* came from a background agent after the turn ended, so answering it returns to *background*.
+ *
  * This file has no imports: the harness runs it directly with Node's type stripping.
  */
 
@@ -25,6 +28,8 @@ export interface HookPayload {
   readonly trigger?: string;
   /** On `Stop`: shells, monitors, background agents and the like still in flight when the turn ended. */
   readonly background_tasks?: readonly { readonly type?: string; readonly status?: string }[];
+  /** On hooks fired inside a subagent (its tool calls, its permission prompts): the agent's id (sprint 1.6 trial). */
+  readonly agent_id?: string;
 }
 
 /** A signal about one session. A registry signal is a *change* of `status`, never a re-read of the same value. */
@@ -75,6 +80,25 @@ export function isUserPrompt(prompt: string): boolean {
 /** Tools that put a question to the user and wait for the answer. */
 const QUESTION_TOOLS = new Set(['AskUserQuestion']);
 
+/**
+ * Whether a hook was fired inside a subagent rather than by the session's own turn. Measured on 2.1.337 (sprint 1.6
+ * Log): a subagent's `PreToolUse`, `PostToolUse` and `PermissionRequest` carry its `agent_id` (and `agent_type`); the
+ * session's own hooks, the `Agent` tool call that started it included, carry none.
+ */
+export function fromSubagent(event: HookPayload): boolean {
+  const id: unknown = event.agent_id;
+  return typeof id === 'string' && id !== '';
+}
+
+/**
+ * A subagent's tool call says the subagent is working, never that the session's turn is. Inside a running turn the
+ * light is *working* anyway. After the turn ended with a background agent running (*background*), the agent's tool
+ * calls went on turning the light *working* (T1-9, sprint 1.6 Log); now they leave it as it is.
+ */
+function subagentWork(prev: AgentState): AgentState {
+  return prev === 'working' || prev === 'needs_you' ? 'working' : prev;
+}
+
 /** The state after hook `event`, given the state before it. Events that say nothing about state leave it unchanged. */
 export function hookState(prev: AgentState, event: HookPayload): AgentState {
   if (prev === 'exited') return 'exited';
@@ -94,14 +118,14 @@ export function hookState(prev: AgentState, event: HookPayload): AgentState {
     case 'UserPromptSubmit':
       return 'working';
     case 'PreToolUse':
-      return event.tool_name !== undefined && QUESTION_TOOLS.has(event.tool_name)
-        ? 'needs_you'
-        : 'working';
+      if (event.tool_name !== undefined && QUESTION_TOOLS.has(event.tool_name)) return 'needs_you';
+      return fromSubagent(event) ? subagentWork(prev) : 'working';
     case 'PermissionRequest':
+      // A background agent's prompt too (sprint 1.6 trial): it waits for the user like any other.
       return 'needs_you';
     case 'PostToolUse':
     case 'PostToolUseFailure':
-      return 'working';
+      return fromSubagent(event) ? subagentWork(prev) : 'working';
     case 'Notification':
       // permission_prompt arrives ~6 s after PermissionRequest; it only confirms a state we already hold.
       return event.notification_type === 'permission_prompt' ? 'needs_you' : prev;
@@ -182,6 +206,61 @@ export function nextState(current: AgentState, signal: Signal): AgentState {
     case 'exit':
       return 'exited';
   }
+}
+
+/** What the rule keeps about a session between signals. */
+export interface RuleState {
+  readonly light: AgentState;
+  /**
+   * The turn ended with work still running (a background agent, a shell): true while the light is *background*, and
+   * kept through a *needs you* that came after it, so answering returns to *background* rather than *working*.
+   */
+  readonly afterTurn: boolean;
+}
+
+export const INITIAL_RULE_STATE: RuleState = { light: 'idle', afterTurn: false };
+
+/**
+ * The rule's state after `signal` (sprint 1.6, maintainer: the rule remembers that the turn ended). Measured on
+ * 2.1.337 (sprint 1.6 Log): after the turn's `Stop` listed a running background agent, the agent asked for a
+ * permission (`PermissionRequest` with its `agent_id`, registry `waiting`); the approval sent registry `busy` 0.06 s
+ * later and the agent's `PostToolUse` 0.2 s later. Either ends the wait, as in a turn, but the turn is over: the light
+ * goes back to *background* until the agent ends and wakes the session with a `<task-notification>`.
+ */
+export function advance(current: RuleState, signal: Signal): RuleState {
+  let light = nextState(current.light, signal);
+  const answered =
+    current.afterTurn &&
+    current.light === 'needs_you' &&
+    light === 'working' &&
+    (signal.source === 'registry' || (signal.source === 'hook' && fromSubagent(signal.payload)));
+  if (answered) light = 'background';
+  return {
+    light,
+    afterTurn: light === 'background' || (light === 'needs_you' && current.afterTurn),
+  };
+}
+
+/**
+ * How long a registry `idle` must hold after the session's last hook to end a turn that it never saw start (T1-6).
+ * Measured (sprint 1.6 Log): Esc 50 ms after Enter makes the registry go `busy` → `idle` before the prompt's
+ * `UserPromptSubmit` arrives, so the first read after it, the baseline, is already `idle` and no change ever comes.
+ * In a normal turn the registry is `busy` at most 0.11 s after the prompt's hook (54 prompts in the saved runs).
+ */
+export const HELD_IDLE_MS = 1000;
+
+/**
+ * Whether a registry `status` read again unchanged ends the turn: the light is *working*, the registry has said
+ * `idle` since polling started, and no hook has come for `HELD_IDLE_MS`. The caller then applies
+ * `{ source: 'registry', status }`. Used by the adapter's watcher and the harness's replay, so both poll alike.
+ */
+export function heldIdleEndsTurn(
+  light: AgentState,
+  status: string,
+  msSinceHook: number,
+  heldMs = HELD_IDLE_MS,
+): boolean {
+  return light === 'working' && status === 'idle' && msSinceHook >= heldMs;
 }
 
 /** Narrows an unknown JSON value to a hook payload, or returns undefined. */
