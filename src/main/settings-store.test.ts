@@ -36,6 +36,7 @@ describe('checkValue', () => {
       value: 'folder-branch',
     });
     expect(checkValue('agents.claude.args', '')).toEqual({ ok: true, value: '' });
+    expect(checkValue('terminal.editorWrap', true)).toEqual({ ok: true, value: true });
   });
 
   it('refuses the wrong type, a value out of range, and control characters', () => {
@@ -50,6 +51,7 @@ describe('checkValue', () => {
     expect(checkValue('agents.claude.path', '/bin/claude\n--x')).toMatchObject({ ok: false });
     expect(checkValue('editor.choice', 'emacs')).toMatchObject({ ok: false });
     expect(checkValue('worktrees.newRepoChoice', 'sometimes')).toMatchObject({ ok: false });
+    expect(checkValue('terminal.editorWrap', 'on')).toMatchObject({ ok: false });
   });
 });
 
@@ -70,12 +72,13 @@ describe('settingsFromFile', () => {
   it('keeps each usable value and takes defaults for the rest', () => {
     const settings = settingsFromFile({
       version: 1,
-      terminal: { fontSize: 99, scrollback: 2000 },
+      terminal: { fontSize: 99, scrollback: 2000, editorWrap: 1 },
       editor: { choice: 'cursor' },
       somethingNew: true,
     });
     expect(settings.terminal.fontSize).toBe(DEFAULT_SETTINGS.terminal.fontSize);
     expect(settings.terminal.scrollback).toBe(2000);
+    expect(settings.terminal.editorWrap).toBe(false);
     expect(settings.editor).toEqual({ choice: 'cursor', command: '' });
   });
 });

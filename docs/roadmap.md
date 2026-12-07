@@ -113,12 +113,12 @@ The git panel's actions (stage, commit, push, pull, switch branch) are on hold (
 | T2-8 | Shift+Enter in Claude's tab submits the prompt instead of starting a new line: xterm.js sends a plain `CR`. Send `ESC CR`, which Claude Code reads as a new line (trial, sprint 2.4 Log) | 🟢 sprint 2.4 | maintainer | Done: Claude's tab only; shells keep a plain Enter | |
 | T2-9 | Check *Open in…* with Cursor, Zed and a custom command on a machine that has them: the editor is found, shown as found in Settings, and opens the session's folder | ⚪ | sprint 2.4 close | Finding them is unit-tested only; neither was installed for 2.4's checks | |
 | T2-10 | Run a `/compact` in a real session once 2.7 has merged: the light is blue until it ends, then back | 🟢 | sprint 2.7 close | Done: the maintainer saw it in their own Canopy after the merge (2026-12-06) | |
-| T2-11 | Drop T2-4's DOMPurify override: Monaco vendors its own DOMPurify (3.4.17, `esm/vs/base/browser/dompurify/`), which still ships, so the override pins only a copy the window never loads. T2-4's analysis holds: the bypass needs `SAFE_FOR_TEMPLATES`, which Monaco never sets | ⚪ | sprint 4.1 close | Remove the override from `pnpm-workspace.yaml`; upgrade Monaco once a release vendors a patched DOMPurify, and check the alerts | |
+| T2-11 | Drop T2-4's DOMPurify override: Monaco vendors its own DOMPurify (3.4.17, `esm/vs/base/browser/dompurify/`), which still ships, so the override pins only a copy the window never loads. T2-4's analysis holds: the bypass needs `SAFE_FOR_TEMPLATES`, which Monaco never sets | 🟢 | sprint 4.1 close | Done 2026-12-07, #20: the build still bundles Monaco's vendored 3.4.17, as it did with the override. Follow-up: upgrade Monaco once a release vendors a patched DOMPurify (0.58.0 is still the latest, 2026-12-07), and check the alerts | |
 | T2-12 | Clickable file paths in Claude's terminal and the shells, opening the file in *Files*: xterm.js's `registerLinkProvider` marks paths, and one inside the session's folder opens with no rule change. Paths outside the folder (`~/.claude/…`, other repos) are barred by ADRs 0013 and 0014. Options: (a) open them in the *Open in…* editor; (b) show them read-only in *Files*, an ADR amendment; (c) leave them as plain text | ⚪ | maintainer | Plan with T2-14 as one sprint on links in the terminal; choose for paths outside the folder first | |
 | T2-13 | Several files open at once in *Files*, as tabs above the editor with one visible, so a file is a click away rather than found again in the tree (2.3 chose one file at a time). Each tab keeps its unsaved edits and scroll position, with a dirty dot as VS Code does; a closing tab with unsaved edits asks | ⚪ | maintainer | Plan with T2-15 as one sprint on tabs within a session, settled by a spike with a switcher | |
 | T2-14 | Clickable web links (`http`, `https`) in Claude's terminal and the shells, opened in the default browser: xterm.js's web-links addon (MIT) finds them, and a new `CanopyApi` call, checked in main to allow only `http` and `https`, hands them to the browser. A click is a network call the user asks for | ⚪ | maintainer | Plan with T2-12 | |
 | T2-15 | Rethink the + tab for shells. Options: (a) one *Shells* tab with its own row of shell tabs inside, as *Files* could have for open files (T2-13); (b) keep shells as top-level tabs, the + named *New shell* with a menu (shell or command); (c) a split panel under Claude's terminal holding the shells, as VS Code's terminal panel | ⚪ | maintainer | Plan with T2-13; the spike shows each option | |
-| T2-16 | Wrap long lines in *Files*' editor, as a toggle or a setting | ⚪ | maintainer | Monaco's `wordWrap`; decide whether it's a toggle in the tab or a setting beside the editor text (sprint 2.4) | |
+| T2-16 | Wrap long lines in *Files*' editor, as a toggle or a setting | 🟢 | maintainer | Done 2026-12-07, #21: a setting, *Wrap long lines* under Settings → Terminal → Editor, off by default; *Files* only, diffs unwrapped (maintainer). Tested in `e2e/wrap.spec.ts` | |
 | T2-17 | Drop a file onto Claude's tab or a shell to type its path at the cursor, as macOS Terminal does | ⚪ | maintainer | Plan with T2-12 (paths in the terminals). Quote paths with spaces; decide whether a path inside the session's folder is typed relative | |
 | T2-18 | `pnpm e1 checks`' `statusline-cost-switch` failed on 2026-12-07: after `/resume <id>` the status line reported 0.00398 for a conversation whose last report was 0.000124. Usage counts each report's increase per conversation (ADR 0017), so a jump is counted as spend | ⚪ | sprint 1.6 Log | Rerun `pnpm e1 checks --only statusline-cost-switch` and read its `statusline.jsonl`: did Claude Code change, or is the check flaky | |
 
@@ -145,7 +145,7 @@ script stays here too; sprint 2.4's planning left it out of Settings.
 |---|---|---|---|---|---|
 | T4-1 | Check the name "Canopy" for clashes on GitHub, npm and Homebrew | 🟢 sprint 4.2 | brief, accepted defaults | Done at 4.2's opening: no Homebrew cask or formula; npm's `canopy` is an unrelated parser and Canopy isn't on npm; nothing on GitHub is a Claude Code session app. Name kept (maintainer) | |
 | T4-2 | Tag `v0.1.0`, read the draft release and publish it | 🟢 | sprints 4.1, 4.2 | Done: v0.1.0 published 2026-12-06 with hand-written notes; its files matched the README's *Install*, and a browser download opened from the Finder (maintainer) | |
-| T4-3 | A `pnpm screenshots` script for the README's screenshots | ⚪ | sprint 4.2 | `electron-vite build`, then `playwright test -c tools/screenshots`; CONTRIBUTING's line follows. Left out while 4.1 owned `package.json` | |
+| T4-3 | A `pnpm screenshots` script for the README's screenshots | 🟢 | sprint 4.2 | Done 2026-12-07, #22: `pnpm screenshots` builds the app and rewrites `docs/images/`; CONTRIBUTING and CLAUDE.md's repo map name it | |
 | T4-4 | Recheck the 19 Dependabot alerts dismissed on 2026-12-06 (15 on `tar` 7, 3 on `minimatch` 9 and 10, 1 on `glob` 7): all come in through `electron-builder` 26.18.0 and `node-gyp`, at build time only. The packaged app holds only `out/` and `node-pty` (`npmRebuild: false`), and the build extracts only archives fetched over HTTPS from trusted sources | ⚪ | maintainer | At the next `electron-builder` update: once it takes `tar` 8, update and check that the alerts close; until then nothing to do | |
 
 ### 5 — Plans
@@ -187,6 +187,15 @@ a sprint here.
 - open: 1.6 lights-agents 🟡, queued at #19; T1-9 and T1-6 → sprint 1.6
 - add: T1-10 a permission prompt can show *working* (async hook order); T2-18 `statusline-cost-switch` failed after `/resume`. Both from 1.6's full `pnpm e1 checks` run, failing with `main`'s rule too
 - the trials at opening: a background agent's own tool hooks carry `agent_id` and turned the light *working* (T1-9's cause), the registry stays `busy` while it runs, and it can ask for permission; an Esc 50 ms after Enter makes the registry `idle` before the prompt's hook arrives (T1-6's cause). The rule remembers that the turn ended, so an answered agent prompt returns to *background* (maintainer; sprint 1.6 Log)
+
+### 2026-12-07 — T4-3
+- reshape: T4-3 🟢, `pnpm screenshots` builds the app and rewrites the README's screenshots (#22)
+
+### 2026-12-07 — T2-16
+- reshape: T2-16 🟢, long lines wrap in *Files* when Settings → Terminal → Editor → *Wrap long lines* is on (#21)
+
+### 2026-12-07 — T2-11
+- reshape: T2-11 🟢, the DOMPurify override dropped (#20); upgrading Monaco once it vendors a patched DOMPurify stays its follow-up
 
 ### 2026-12-07 — feedback; Phase 5 Plans
 - add: T1-9 a background agent shows *working*, not *background*; T2-16 wrap lines in *Files*; T2-17 drop a file onto a terminal to type its path (maintainer)

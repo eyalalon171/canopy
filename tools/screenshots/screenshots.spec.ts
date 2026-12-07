@@ -4,7 +4,7 @@
  * (`e2e/fake-agent/screens/`); everything else is the real window. Demo repos and commits only, so no image shows
  * anything of the machine that made it.
  *
- *   pnpm build && pnpm exec playwright test -c tools/screenshots
+ *   pnpm screenshots
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';

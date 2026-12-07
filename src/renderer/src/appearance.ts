@@ -16,6 +16,7 @@ let look: Look = {
   fontSize: 13,
   scrollback: 10_000,
   editorFontSize: 12,
+  editorWrap: false,
 };
 
 const terminals = new Set<{ readonly term: Terminal; readonly fit: FitAddon }>();
@@ -35,7 +36,8 @@ export function setLook(next: Look): void {
     next.fontFamily === look.fontFamily &&
     next.fontSize === look.fontSize &&
     next.scrollback === look.scrollback &&
-    next.editorFontSize === look.editorFontSize
+    next.editorFontSize === look.editorFontSize &&
+    next.editorWrap === look.editorWrap
   ) {
     return;
   }
@@ -63,4 +65,9 @@ function subscribe(listener: () => void): () => void {
 /** Monaco's font size, kept current. */
 export function useEditorFontSize(): number {
   return useSyncExternalStore(subscribe, () => look.editorFontSize);
+}
+
+/** Whether *Files*' editor wraps long lines (T2-16), kept current. */
+export function useEditorWrap(): boolean {
+  return useSyncExternalStore(subscribe, () => look.editorWrap);
 }
