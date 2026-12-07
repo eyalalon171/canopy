@@ -65,6 +65,13 @@ Claude Code's own settings.
 - **Claude Code's settings are never written.** Nothing here is copied into `~/.claude/settings.json` or a project's
   settings. Extra arguments reach `claude` on its command line, for sessions Canopy starts.
 
+- *Amended 2026-12-07 (sprint [2.9](../sprints/phase-2/sprint-2.9-terminal-links.md)): the editor opens a file from
+  a terminal link.* Accepted 2026-12-07 (maintainer).
+  - **Editor:** besides a session's folder on *Open in…*, the editor opens one file when the user ⌘-clicks its path in
+    a terminal and the file is outside the session's folder ([ADR 0019](0019-links-and-drops-in-the-terminals.md)).
+    Main resolves the path itself and opens only an existing regular file. The launch is the same: a known editor's
+    app or command, or the custom command with the file's path added last, never through a shell.
+
 ## Alternatives considered
 
 - **Settings in `repos.json`, or one file for everything** — one loader, but a corrupt or newer file would then lose
