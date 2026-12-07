@@ -2,10 +2,10 @@
 sprint: "1.6"
 phase: 1
 title: Lights for background agents and an early Esc
-status: in-progress
+status: closed
 planned:
 opened: 2026-12-07
-closed:
+closed: 2026-12-07
 branch: sprint-1.6-lights-agents
 base: main
 depends_on: []
@@ -97,6 +97,8 @@ Deferred (maintainer, 2026-12-07): run on `main` after all the parallel work has
 - [ ] The maintainer asks a session for a background agent that runs for a while: the light is a ring until the
   agent ends, then *working* briefly, then *finished*
 - [ ] The maintainer presses Esc right after Enter: the light leaves *working* within about a second
+- [ ] The maintainer asks a session for a foreground agent that needs a permission: the light is *working*, *needs
+  you* at the prompt, then *working* again until the turn ends (P1's unchanged case, unit-tested only; sprint close)
 
 ## Parallel work
 
@@ -176,17 +178,42 @@ maintainer settled the Execution queue: 1.6 keeps #19, 2.9 moves to #20 and 2.10
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+- **Outcome:** a background agent's light stays *background* through its own hooks, shows *needs you* at its prompt
+  and *background* again once answered (T1-9); an Esc so early that the registry is `idle` before the prompt's hook
+  ends the turn within ~1 s (T1-6). The rule is in `src/main/agents/claude/state.ts` (`fromSubagent`, `advance`,
+  `heldIdleEndsTurn`) and wired in `index.ts`; ADR 0003 amended; `pnpm e1 checks` gains `background-agent` and
+  `esc-early`; the fake `claude` and `e2e/lights-agents.spec.ts` replay both. `main` merged in at the close (T2-11,
+  T2-16, T4-3; a Changelog conflict only).
+- **Tests:** `pnpm ci:local` passes after the merge: 448 unit tests, 18 end-to-end tests (2 new). Against the real
+  `claude` (2.1.337): both new checks PASS; a full `pnpm e1 checks` gave 15/17, the two FAILs the same under `main`'s
+  rule (T1-10, T2-18). `pnpm e1 analyze`: E1's verdict unchanged (Log). CI: runs once the PR is marked ready.
+- **Manual verification:** deferred (maintainer): all three run on `main` once every parallel sprint and task has
+  merged.
+- **ADRs written:** none new; ADR 0003 amended (2026-12-07).
 - **Retro:**
-- **Deferred:**
+  - Surprises: the registry stays `busy` while a background agent runs (a shell gives `shell`), so it can't tell the
+    agent's work from a turn; a background agent can ask for permission, which the second planning trial found and
+    which changed the rule chosen; `esc-early`'s race goes either way at 20 ms, and its first version passed without
+    testing T1-6's order.
+  - Durable: **a check of a race asserts that the race happened** (WARN when not) and its fixture comes from a run
+    that hit it → `CLAUDE.md`, beside the `pnpm e1 checks` rule (applied). The planning trial of an edge case (the
+    agent's prompt) changing the plan's choice confirms `CLAUDE.md`'s *trial while planning*; no new rule.
+- **Deferred:** T1-10 (a permission prompt can show *working*, async hook order) and T2-18 (`statusline-cost-switch`
+  after `/resume`), both from the full checks run; T1-11 (`pnpm e1 watch` runs the adapter's rule); the foreground
+  agent's light, to the manual checks on `main`.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: reshape
+    target: 1.6 lights-agents; T1-9; T1-6
+    change: 🟢; T1-9 and T1-6 done in sprint 1.6
+    rationale: P1–P6 done, CI on the PR
+  - action: add
+    target: T1-10, T2-18
+    change: added mid-sprint (adf4f26)
+    rationale: the full pnpm e1 checks run's two FAILs, failing with main's rule too
+  - action: add
+    target: T1-11
+    change: pnpm e1 watch runs the adapter's rule
+    rationale: it has lagged since sprint 2.4 and shows a background agent as working
   ```
-- **Next hint:**
+- **Next hint:** T1-10 is the next light bug, and its trial can reuse `esc-on-dialog`'s saved runs.
