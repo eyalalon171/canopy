@@ -119,7 +119,8 @@ issues: []
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally and in CI on the sprint PR; `pnpm ci:local` before CI runs
+- [x] `pnpm check` passes locally and in CI on the sprint PR; `pnpm ci:local` before CI runs *(local, and
+  [CI on #25](https://github.com/eyalalon171/canopy/pull/25), 2026-12-07)*
 - [x] Unit, parser: this repo's `docs/roadmap.md` and every sprint file, copied as a fixture at the sprint's
   opening, parse with no problems. A row broken by hand gives one problem with its line, and the rest still parses.
   Unknown columns are ignored.
@@ -230,7 +231,8 @@ yet. Each edits only its own roadmap rows. Suggested merge order (coordinating s
 - **Tests:** `pnpm ci:local` passes after bringing `main` in (511 unit tests, 20 e2e, `e2e/plans.spec.ts` with 1.6's,
   2.9's and T2-16's specs). New: `canopy-format.test.ts` (this repo's roadmap and 17 sprint files as a fixture),
   `overlay.test.ts`, `read.test.ts` and `service.test.ts` against real git, `plans-view.test.ts`,
-  `e2e/plans.spec.ts`. CI on the PR: pending.
+  `e2e/plans.spec.ts`. CI on [#25](https://github.com/eyalalon171/canopy/pull/25) passed on `79cefec`, macOS and
+  Ubuntu ([run](https://github.com/eyalalon171/canopy/actions/runs/47797815826)).
 - **Manual verification:** the build was looked at in the hidden window with screenshots, and read this repo's own
   plan across its seven open branches and worktrees with no problems (Log). The maintainer's checks are deferred until
   5.1 and the sprints beside it are on `main` (T5-1).
