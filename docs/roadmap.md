@@ -42,6 +42,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 16 | [4.2 docs](sprints/phase-4/sprint-4.2-docs.md) | 🟢 | A README that shows Canopy as it is today, with screenshots from a committed script (the hidden built app, the fake `claude` replaying a real Claude screen), install and a first session; a user guide in `docs/guide.md`; T4-1. Runs beside 4.1 build, whose file names fill the install section (a placeholder until it merges) |
 | 17 | [2.8 lights-usage](sprints/phase-2/sprint-2.8-lights-usage.md) | 🟢 | Each session's light as a thick bar down its sidebar row's left edge (spike choice), and a pill naming it in the header; a *Usage* view of spend and session time per day, split by light, with totals per repo and per session, from a new `usage.json` (ADR 0017). Cost is Claude Code's own estimate, its increase counted per conversation so `/clear` and `/resume` don't break it; `pnpm e1 checks` gains `statusline-cost`. Before T4-2 |
 | 18 | [5.1 plans-view](sprints/phase-5/sprint-5.1-plans-view.md) | ⚪ | Placement from a spike; the plan format written down (`docs/plan-format.md`, ADR 0018); a per-repo *Plan source*; a read-only view of each repo's phases, sprints, open tasks, sprint progress, Deferred and Changelog, with each open branch's rows over the default branch's; ADR 0013 amended. Seed: the plans brief |
+| 19 | [1.6 lights-agents](sprints/phase-1/sprint-1.6-lights-agents.md) | 🟡 | A background agent's light stays *background* through its own hooks (they carry `agent_id`), *needs you* at its prompt and *background* again once answered; an Esc before the first registry read ends the turn (a registry still `idle` 1 s after the last hook); ADR 0003 amended; `pnpm e1 checks` gains `background-agent` and `esc-early`. T1-9, T1-6. Beside 5.1, 2.9 and 2.10 |
 
 ## Phases
 
@@ -66,6 +67,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 1.3 notify | ⏸ | Notifications, Dock badge, mute. On hold until there's demand (Deferred) |
 | [1.4 worktree-start](sprints/phase-1/sprint-1.4-worktree-start.md) | 🟢 | Offer a new or existing worktree for a second session on a repo; per-repo ask/always/never setting; a worktree's folder resolves to its repo; list rows show branch and age of the last change |
 | [1.5 resume](sprints/phase-1/sprint-1.5-resume.md) | 🟢 | Reopen with `--resume` after restart, each session in its own folder (worktree included); ended sessions kept too; ADR 0010 |
+| [1.6 lights-agents](sprints/phase-1/sprint-1.6-lights-agents.md) | 🟡 | Lights for a background agent and an early Esc in the ADR 0003 rule, each re-measured by `pnpm e1 checks`; T1-9, T1-6 |
 
 **Tasks**
 
@@ -76,10 +78,10 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | T1-3 | Interrupt handling in the Claude adapter: Esc fires no hook; Esc before any output restores the prompt with no "Interrupted" line — the registry rule covers both | 🟢 sprint 1.2 | sprint 0.2 Log, ADR 0003 | Ported: `src/main/agents/claude/state.ts`, shared with the harness | |
 | T1-4 | Permission mode: sessions may start in auto mode (fewer prompts); decide whether Canopy passes `--permission-mode`, shows the mode, or leaves it to the user's settings | 🟢 sprint 1.1 | sprint 0.2 Log | Decided 2026-12-04: leave it to the user's settings; no `--permission-mode` passed | |
 | T1-5 | Drop `electron@45.6.1` from `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` once it's past pnpm's age limit | 🟢 | sprint 1.1 close | Done in sprint 4.1 (P10) | |
-| T1-6 | Esc within ~250 ms of sending a prompt, before Canopy's first registry read, can leave the light *working* until the next hook | ⚪ | sprint 1.2 Log | Fix if anyone hits it: e.g. a registry still `idle` 2 s after a prompt, with no hook since, ends the turn | |
+| T1-6 | Esc within ~250 ms of sending a prompt, before Canopy's first registry read, can leave the light *working* until the next hook | ⚪ → sprint 1.6 | sprint 1.2 Log | Fix if anyone hits it: e.g. a registry still `idle` 2 s after a prompt, with no hook since, ends the turn | |
 | T1-7 | Add the `--resume` trial to the E1 harness (`pnpm e1`): the id is kept in hooks and registry, an unknown id exits 1, a second resume runs silently under the same id. *Reshaped 2026-12-05 (sprint 2.1 close):* also `/resume` and `/clear` inside a session (`SessionEnd` with `reason`, `SessionStart` with the new id, the registry's id changing), and the status line's JSON (`context_window`, `cost`, `rate_limits`) | 🟢 sprint 2.7 | sprint 1.5 close; sprint 2.1 close | Done: `pnpm e1 checks`, with every other measured signal; run after each Claude Code upgrade | |
 | T1-8 | After the user answers a question (picking an option) the light can turn red again and stay red while Claude works, until the turn ends. Suspected: the `permission_prompt` notification arrives ~6 s after `PermissionRequest`, so after a quick answer it sets *needs you* again | 🟢 sprint 2.4 | maintainer | Done: the cause was an approved slow tool, not a late notification; the registry's `waiting` → `busy` now ends *needs you* (ADR 0003, amended) | |
-| T1-9 | A session whose turn ended while a background agent runs shows *working* (a solid pulsing dot) instead of *background* (a pulsing ring). Suspected: the agent's own tool calls fire `PreToolUse` and `PostToolUse` in the parent session, which `hookState` reads as *working*. The hooks reference says a hook fired inside a subagent carries `agent_id` and `agent_type`, and `Stop`'s `background_tasks` lists a running agent with `type: subagent`. No saved E1 run has a background agent | ⚪ | maintainer | A one-session trial with a background agent (do its hooks carry `agent_id`; does its end wake the parent with a `<task-notification>`); then the rule, `pnpm e1 analyze`, and a `pnpm e1 checks` scenario | |
+| T1-9 | A session whose turn ended while a background agent runs shows *working* (a solid pulsing dot) instead of *background* (a pulsing ring). Suspected: the agent's own tool calls fire `PreToolUse` and `PostToolUse` in the parent session, which `hookState` reads as *working*. The hooks reference says a hook fired inside a subagent carries `agent_id` and `agent_type`, and `Stop`'s `background_tasks` lists a running agent with `type: subagent`. No saved E1 run has a background agent | ⚪ → sprint 1.6 | maintainer | A one-session trial with a background agent (do its hooks carry `agent_id`; does its end wake the parent with a `<task-notification>`); then the rule, `pnpm e1 analyze`, and a `pnpm e1 checks` scenario | |
 
 ### 2 — Workspace
 
@@ -178,6 +180,10 @@ a sprint here.
 | Notifications, Dock badge, per-session mute, Focus (sprint 1.3, on hold 2026-12-05) | The maintainer misses a session waiting on them, or users ask for it |
 
 ## Changelog
+
+### 2026-12-07 — sprint 1.6 open
+- open: 1.6 lights-agents 🟡, queued at #19; T1-9 and T1-6 → sprint 1.6
+- the trials at opening: a background agent's own tool hooks carry `agent_id` and turned the light *working* (T1-9's cause), the registry stays `busy` while it runs, and it can ask for permission; an Esc 50 ms after Enter makes the registry `idle` before the prompt's hook arrives (T1-6's cause). The rule remembers that the turn ended, so an answered agent prompt returns to *background* (maintainer; sprint 1.6 Log)
 
 ### 2026-12-07 — feedback; Phase 5 Plans
 - add: T1-9 a background agent shows *working*, not *background*; T2-16 wrap lines in *Files*; T2-17 drop a file onto a terminal to type its path (maintainer)
