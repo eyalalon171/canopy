@@ -7,6 +7,9 @@ import {
   CHANGES_TAB,
   CLAUDE_TAB,
   FILES_TAB,
+  NO_PANEL,
+  PANEL_HEIGHT,
+  panelShell,
   shellLabel,
   goneAtClose,
   agoText,
@@ -539,10 +542,12 @@ describe('tabs and shells', () => {
     if (entry === undefined) throw new Error(`no session ${key}`);
     return entry;
   };
+  const shellKeys = (model: Model) => entryOf(model).shells.map((sh) => sh.key);
 
-  it('opens on Claude, and a new shell opens as Shell 1, Shell 2', () => {
+  it('opens on Claude with no panel, and a new shell opens in the panel as Shell 1, Shell 2', () => {
     let model = oneSession();
     expect(entryOf(model).tab).toBe(CLAUDE_TAB);
+    expect(entryOf(model).panel).toEqual(NO_PANEL);
     model = apply(
       model,
       { type: 'shellRequested', key: 's1' },
@@ -550,7 +555,9 @@ describe('tabs and shells', () => {
     );
     const entry = entryOf(model);
     expect(entry.shells.map((sh) => sh.number)).toEqual([1, 2]);
-    expect(entry.tab).toBe(entry.shells[1]?.key);
+    expect(entry.tab).toBe(CLAUDE_TAB);
+    expect(entry.panel).toMatchObject({ shown: true, shell: entry.shells[1]?.key, focus: true });
+    expect(panelShell(entry)).toBe(entry.shells[1]);
     expect(entry.shells.map(shellLabel)).toEqual(['Shell 1', 'Shell 2']);
   });
 
@@ -566,58 +573,102 @@ describe('tabs and shells', () => {
     expect(entryOf(model).shells.map(shellLabel)).toEqual(['Shell 2']);
   });
 
-  it('opens the tab to the left when the open shell ends, and keeps another open tab', () => {
+  it('shows the shell to the left when the shown one ends, and hides the panel when the last does', () => {
     let model = apply(
       oneSession(),
       { type: 'shellRequested', key: 's1' },
       { type: 'shellRequested', key: 's1' },
+      { type: 'shellRequested', key: 's1' },
     );
-    const [a, b] = entryOf(model).shells.map((sh) => sh.key);
+    const [a, b, c] = shellKeys(model);
     model = apply(
       model,
       { type: 'shellOpened', shellKey: a ?? '', id: 'sh1' },
       { type: 'shellOpened', shellKey: b ?? '', id: 'sh2' },
-      { type: 'shellExited', id: 'sh2' },
-    );
-    expect(entryOf(model).tab).toBe(a);
-    model = apply(
-      model,
-      { type: 'shellRequested', key: 's1' },
-      { type: 'tab', key: 's1', tab: a ?? '' },
-    );
-    const c = entryOf(model).shells[1]?.key ?? '';
-    model = apply(
-      model,
-      { type: 'shellOpened', shellKey: c, id: 'sh3' },
+      { type: 'shellOpened', shellKey: c ?? '', id: 'sh3' },
+      { type: 'tab', key: 's1', tab: b ?? '' },
       { type: 'shellExited', id: 'sh3' },
     );
-    expect(entryOf(model).tab).toBe(a);
+    expect(entryOf(model).panel.shell).toBe(b);
+    model = apply(model, { type: 'shellExited', id: 'sh2' });
+    expect(entryOf(model).panel.shell).toBe(a);
+    model = apply(model, { type: 'panelHeight', key: 's1', height: 0.5 });
     model = apply(model, { type: 'shellExited', id: 'sh1' });
+    expect(entryOf(model).panel).toEqual({ shown: false, focus: false, height: 0.5 });
     expect(entryOf(model).tab).toBe(CLAUDE_TAB);
   });
 
-  it('moves between tabs by position and by step, wrapping, in the selected session', () => {
+  it('shows the shell to the right when the first one ends', () => {
     let model = apply(
       oneSession(),
       { type: 'shellRequested', key: 's1' },
       { type: 'shellRequested', key: 's1' },
     );
-    const [a, b] = entryOf(model).shells.map((sh) => sh.key);
+    const [a, b] = shellKeys(model);
+    model = apply(
+      model,
+      { type: 'shellOpened', shellKey: a ?? '', id: 'sh1' },
+      { type: 'shellOpened', shellKey: b ?? '', id: 'sh2' },
+      { type: 'tab', key: 's1', tab: a ?? '' },
+      { type: 'shellExited', id: 'sh1' },
+    );
+    expect(entryOf(model).panel.shell).toBe(b);
+  });
+
+  it('keeps the top tab when a shell shows, and the panel when a top tab does', () => {
+    let model = apply(
+      oneSession(),
+      { type: 'shellRequested', key: 's1' },
+      { type: 'tab', key: 's1', tab: FILES_TAB },
+    );
+    expect(entryOf(model).tab).toBe(FILES_TAB);
+    expect(entryOf(model).panel).toMatchObject({ shown: true, focus: false });
+    model = apply(model, { type: 'tab', key: 's1', tab: shellKeys(model)[0] ?? '' });
+    expect(entryOf(model).tab).toBe(FILES_TAB);
+    expect(entryOf(model).panel.focus).toBe(true);
+    expect(apply(model, { type: 'tab', key: 's1', tab: 'nope' })).toBe(model);
+  });
+
+  it('hides and shows the panel, which needs a shell to show', () => {
+    expect(apply(oneSession(), { type: 'panel', key: 's1', shown: true })).toEqual(oneSession());
+    let model = apply(
+      oneSession(),
+      { type: 'shellRequested', key: 's1' },
+      { type: 'panel', key: 's1', shown: false },
+    );
+    expect(entryOf(model).panel).toMatchObject({ shown: false, focus: false });
+    expect(panelShell(entryOf(model))).toBeUndefined();
+    model = apply(model, { type: 'panelFocus', key: 's1', focus: true });
+    expect(entryOf(model).panel.focus).toBe(false);
+    model = apply(model, { type: 'panel', key: 's1', shown: true });
+    expect(entryOf(model).panel).toMatchObject({ shown: true, focus: true });
+    model = apply(model, { type: 'panelFocus', key: 's1', focus: false });
+    expect(entryOf(model).panel.focus).toBe(false);
+  });
+
+  it('keeps the panel’s height within its bounds', () => {
+    let model = apply(oneSession(), { type: 'panelHeight', key: 's1', height: 0.6 });
+    expect(entryOf(model).panel.height).toBe(0.6);
+    model = apply(model, { type: 'panelHeight', key: 's1', height: 0.99 });
+    expect(entryOf(model).panel.height).toBe(PANEL_HEIGHT.max);
+    model = apply(model, { type: 'panelHeight', key: 's1', height: 0 });
+    expect(entryOf(model).panel.height).toBe(PANEL_HEIGHT.min);
+  });
+
+  it('moves between the top tabs by position and by step, wrapping, in the selected session', () => {
+    let model = apply(oneSession(), { type: 'shellRequested', key: 's1' });
     model = apply(model, { type: 'tabAt', index: 0 });
     expect(entryOf(model).tab).toBe(CLAUDE_TAB);
+    expect(entryOf(model).panel.focus).toBe(false);
     model = apply(model, { type: 'tabAt', index: 1 });
     expect(entryOf(model).tab).toBe(CHANGES_TAB);
     model = apply(model, { type: 'tabAt', index: 2 });
     expect(entryOf(model).tab).toBe(FILES_TAB);
-    model = apply(model, { type: 'tabAt', index: 4 });
-    expect(entryOf(model).tab).toBe(b);
-    expect(apply(model, { type: 'tabAt', index: 5 })).toBe(model);
+    expect(apply(model, { type: 'tabAt', index: 3 })).toBe(model);
     model = apply(model, { type: 'tabStep', delta: 1 });
     expect(entryOf(model).tab).toBe(CLAUDE_TAB);
     model = apply(model, { type: 'tabStep', delta: -1 });
-    expect(entryOf(model).tab).toBe(b);
-    model = apply(model, { type: 'tabStep', delta: -1 });
-    expect(entryOf(model).tab).toBe(a);
+    expect(entryOf(model).tab).toBe(FILES_TAB);
   });
 
   it('drops a shell that failed to start', () => {
@@ -625,19 +676,25 @@ describe('tabs and shells', () => {
     const key = entryOf(model).shells[0]?.key ?? '';
     model = apply(model, { type: 'shellFailed', shellKey: key });
     expect(entryOf(model).shells).toEqual([]);
-    expect(entryOf(model).tab).toBe(CLAUDE_TAB);
+    expect(entryOf(model).panel.shown).toBe(false);
   });
 
-  it("remembers each session's tab across switches", () => {
-    let model = apply(oneSession(), { type: 'shellRequested', key: 's1' });
-    const shell = entryOf(model).tab;
+  it("remembers each session's tab and panel across switches", () => {
+    let model = apply(
+      oneSession(),
+      { type: 'shellRequested', key: 's1' },
+      { type: 'tab', key: 's1', tab: FILES_TAB },
+    );
+    const panel = entryOf(model).panel;
     model = apply(
       model,
       { type: 'sessionRequested', repoPath: REPO.path },
       { type: 'select', key: 's1' },
     );
-    expect(entryOf(model).tab).toBe(shell);
+    expect(entryOf(model).tab).toBe(FILES_TAB);
+    expect(entryOf(model).panel).toEqual(panel);
     expect(entryOf(model, 's2').tab).toBe(CLAUDE_TAB);
+    expect(entryOf(model, 's2').panel).toEqual(NO_PANEL);
   });
 
   it("ignores a tab that isn't the session's", () => {
@@ -658,15 +715,24 @@ describe('tabs and shells', () => {
     expect(entryOf(model).shells.map(shellLabel)).toEqual(['Shell 1']);
   });
 
-  it('a finished turn is seen only once Claude is shown', () => {
-    let model = apply(oneSession(), { type: 'shellRequested', key: 's1' });
-    model = apply(
-      model,
+  it('a finished turn is seen only once Claude is shown, a shell in the panel or not', () => {
+    let model = apply(
+      oneSession(),
+      { type: 'tab', key: 's1', tab: FILES_TAB },
+      { type: 'shellRequested', key: 's1' },
       { type: 'state', id: 'id1', state: 'working' },
       { type: 'state', id: 'id1', state: 'turn_ended' },
     );
     expect(lightOfKey(model, 's1')).toBe('finished');
     model = apply(model, { type: 'tab', key: 's1', tab: CLAUDE_TAB });
+    expect(lightOfKey(model, 's1')).toBe('idle');
+    // Claude's terminal stays in view over the panel, so a turn ending while the shell has focus is seen.
+    model = apply(
+      model,
+      { type: 'tab', key: 's1', tab: entryOf(model).shells[0]?.key ?? '' },
+      { type: 'state', id: 'id1', state: 'working' },
+      { type: 'state', id: 'id1', state: 'turn_ended' },
+    );
     expect(lightOfKey(model, 's1')).toBe('idle');
   });
 

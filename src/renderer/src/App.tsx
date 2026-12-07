@@ -23,12 +23,12 @@ import {
   isRunning,
   lightOf,
   openAtClose,
+  panelShell,
   reduce,
   runningIn,
   limitParts,
   sessionDetail,
   sessionLabel,
-  shellLabel,
   stamp,
   usageParts,
   type UsageParts,
@@ -41,12 +41,13 @@ import {
 import { changeCount } from './changes-view';
 import { ChangesPane } from './ChangesPane';
 import { NEW_CHANGES_VIEW, pushMark, pushTitle, type ChangesViewState } from './history-view';
-import { changeTints, isDirty, nameOf } from './files-view';
+import { anyDirty, changeTints, isDirty, nameOf } from './files-view';
 import { EMPTY_FILES, FilesPane, withGoTo, type FilesState } from './FilesPane';
 import { NewSessionDialog } from './NewSessionDialog';
 import { repoTintStyle } from './repo-tint';
 import { SettingsView, type SettingsPage } from './SettingsView';
 import { ShellPane } from './ShellPane';
+import { ShellPanel } from './ShellPanel';
 import { UsageBar } from './UsageBar';
 import { UsageView } from './UsageView';
 import { PlansView } from './PlansView';
@@ -154,6 +155,8 @@ export function App() {
   const [changeSections, setChangeSections] = useState({ changes: true, graph: true });
   /** Each session's *Files* tab: open folders and the open file with its unsaved text (sprint 2.3). */
   const [filesStates, setFilesStates] = useState<Readonly<Record<string, FilesState>>>({});
+  /** Bumped by ⌘W in *Files*: it closes the shown file's tab (sprint 2.10, P8). */
+  const [closeFileTab, setCloseFileTab] = useState(0);
   /** Each repo's worktrees as main last listed them, with their marks (sprint 2.4, P8). */
   const worktrees = useRepoWorktrees(model.repos, model.focused);
 
@@ -364,19 +367,27 @@ export function App() {
     }
   };
 
-  /** Asks about a session's unsaved file before it'd be lost (sprint 2.3, P6); true when it's fine to go on. */
+  /**
+   * Asks about each of a session's files with unsaved edits before they'd be lost (sprint 2.3, P6; one per tab since
+   * 2.10); true when it's fine to go on.
+   */
   const settleFiles = async (entry: SessionEntry): Promise<boolean> => {
-    const file = filesStates[entry.key]?.file;
-    if (file === undefined || !isDirty(file) || entry.id === undefined) return true;
-    const choice = await window.canopy.askUnsaved(nameOf(file.path));
-    if (choice !== 'save') return choice === 'discard';
-    const saved = await window.canopy.saveFile({
-      sessionId: entry.id,
-      path: file.path,
-      text: file.buffer,
-      baseHash: file.base?.hash ?? null,
-    });
-    return saved.kind === 'saved';
+    const sessionId = entry.id;
+    if (sessionId === undefined) return true;
+    for (const file of filesStates[entry.key]?.tabs ?? []) {
+      if (!isDirty(file)) continue;
+      const choice = await window.canopy.askUnsaved(nameOf(file.path));
+      if (choice === 'cancel') return false;
+      if (choice === 'discard') continue;
+      const saved = await window.canopy.saveFile({
+        sessionId,
+        path: file.path,
+        text: file.buffer,
+        baseHash: file.base?.hash ?? null,
+      });
+      if (saved.kind !== 'saved') return false;
+    }
+    return true;
   };
 
   /** Removes an ended or closed row, and forgets its saved session. */
@@ -410,6 +421,15 @@ export function App() {
     dispatch({ type: 'shellRequested', key: entry.key });
   };
 
+  /** ⌘J or the *Shells* toggle (sprint 2.10, P2): with no shell yet, it opens one. */
+  const togglePanel = (entry: SessionEntry) => {
+    if (entry.shells.length === 0) {
+      if (canOpenShell(entry)) newShell(entry);
+      return;
+    }
+    dispatch({ type: 'panel', key: entry.key, shown: !entry.panel.shown });
+  };
+
   /** Asks main to end a shell; it asks the user first if a command runs there. The tab goes when the shell ends. */
   const closeShell = (shell: ShellTab) => {
     if (shell.id !== undefined)
@@ -439,11 +459,15 @@ export function App() {
         if (canOpenShell(entry)) newShell(entry);
         return;
       case 'closeTab': {
-        // Only a shell tab closes: ⌘W on Claude does nothing, so it never quits Canopy.
-        const shell = entry.shells.find((sh) => sh.key === entry.tab);
-        if (shell !== undefined) closeShell(shell);
+        // The shell the user is in, else the shown file's tab (sprint 2.10, P3); never more, so ⌘W never quits.
+        const shell = panelShell(entry);
+        if (shell !== undefined && entry.panel.focus) closeShell(shell);
+        else if (entry.tab === FILES_TAB) setCloseFileTab((n) => n + 1);
         return;
       }
+      case 'togglePanel':
+        togglePanel(entry);
+        return;
       case 'tabAt':
         dispatch({ type: 'tabAt', index: command.index });
         return;
@@ -497,10 +521,9 @@ export function App() {
     selected?.tab === FILES_TAB,
   );
   // Main asks before a quit loses unsaved edits (sprint 2.3, P6).
-  const unsavedNames = model.sessions.flatMap((entry) => {
-    const file = filesStates[entry.key]?.file;
-    return file !== undefined && isDirty(file) ? [nameOf(file.path)] : [];
-  });
+  const unsavedNames = model.sessions.flatMap((entry) =>
+    (filesStates[entry.key]?.tabs ?? []).filter(isDirty).map((file) => nameOf(file.path)),
+  );
   const unsavedKey = unsavedNames.join('\0');
   useEffect(() => {
     window.canopy.setUnsaved(unsavedKey === '' ? [] : unsavedKey.split('\0'));
@@ -967,176 +990,187 @@ export function App() {
               }}
             >
               Files
-              {isDirty(selectedFiles.file) && <span className="unsaved-dot" aria-label="unsaved" />}
+              {anyDirty(selectedFiles) && <span className="unsaved-dot" aria-label="unsaved" />}
             </button>
-            {selected.shells.map((shell) => (
-              <span
-                key={shell.key}
-                className={selected.tab === shell.key ? 'tab-shell open' : 'tab-shell'}
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  className="tab"
-                  aria-selected={selected.tab === shell.key}
-                  onClick={() => {
-                    dispatch({ type: 'tab', key: selected.key, tab: shell.key });
-                  }}
-                  {...tabDropHandlers(shell.key, () => {
-                    dispatch({ type: 'tab', key: selected.key, tab: shell.key });
-                  })}
-                >
-                  {shellLabel(shell)}
-                </button>
-                <button
-                  type="button"
-                  className="tab-close"
-                  aria-label={`Close Shell ${String(shell.number)}`}
-                  title="Close this shell"
-                  disabled={shell.id === undefined}
-                  onClick={() => {
-                    closeShell(shell);
-                  }}
-                >
-                  ×
-                </button>
-              </span>
-            ))}
+            <span className="spacer" />
             <button
               type="button"
-              className="tab-new"
-              aria-label="New shell"
+              className={selected.panel.shown ? 'tab-new panel-toggle on' : 'tab-new panel-toggle'}
+              aria-pressed={selected.panel.shown}
               title={
-                canOpenShell(selected)
-                  ? `New shell in ${selected.folder}`
+                selected.shells.length > 0 || canOpenShell(selected)
+                  ? `${selected.panel.shown ? 'Hide' : 'Show'} the shells (⌘J)`
                   : 'Reopen this session to open a shell in its folder'
               }
-              disabled={!canOpenShell(selected)}
+              disabled={selected.shells.length === 0 && !canOpenShell(selected)}
               onClick={() => {
-                newShell(selected);
+                togglePanel(selected);
               }}
             >
-              +
+              Shells
+              {selected.shells.length > 0 && (
+                <span className="tab-count">{selected.shells.length.toLocaleString()}</span>
+              )}
             </button>
           </div>
         )}
-        <div className="terminals">
-          {selected?.closed === true && selected.tab === CLAUDE_TAB && (
-            <div className="closed-note">
-              <p>
-                {selected.openAtClose
-                  ? 'This session was open when Canopy closed.'
-                  : "This session isn't running."}
-              </p>
-              {selected.gone && (
+        <div className="session-body">
+          <div
+            className="terminals"
+            onFocus={() => {
+              if (selected?.panel.focus === true)
+                dispatch({ type: 'panelFocus', key: selected.key, focus: false });
+            }}
+          >
+            {selected?.closed === true && selected.tab === CLAUDE_TAB && (
+              <div className="closed-note">
                 <p>
-                  Its folder is gone, so it can’t be reopened there. Remove it when you no longer
-                  need it in the list.
+                  {selected.openAtClose
+                    ? 'This session was open when Canopy closed.'
+                    : "This session isn't running."}
                 </p>
-              )}
-              {canReopen(selected) && (
-                <button
-                  type="button"
-                  className="primary"
-                  onClick={() => {
-                    reopen(selected);
-                  }}
-                >
-                  Reopen
-                </button>
-              )}
-            </div>
-          )}
-          {selected?.tab === CHANGES_TAB && selected.id !== undefined && (
-            <ChangesPane
-              key={selected.key}
-              sessionId={selected.id}
-              list={changes.list}
-              history={git.history}
-              status={git.status}
-              view={selectedView}
-              onView={(update) => {
-                setChangeViews((views) => ({
-                  ...views,
-                  [selected.key]: update(views[selected.key] ?? NEW_CHANGES_VIEW),
-                }));
-              }}
-              sections={changeSections}
-              onSections={setChangeSections}
-              ignoreWhitespace={ignoreWhitespace}
-              onIgnoreWhitespace={setIgnoreWhitespace}
-              onRefresh={() => {
-                changes.refresh();
-                git.refresh();
-              }}
-              now={now}
-            />
-          )}
-          {selected?.tab === FILES_TAB && selected.id !== undefined && (
-            <FilesPane
-              key={selected.key}
-              sessionId={selected.id}
-              folder={selected.folder}
-              files={selectedFiles}
-              onFiles={updateFiles}
-              listings={folders.listings}
-              onRefresh={() => {
-                folders.refresh();
-                changes.refresh();
-              }}
-              tints={tints}
-              sessionState={selected.state}
-            />
-          )}
-          {model.sessions
-            .filter((entry) => !entry.closed)
-            .map((entry) => (
-              <TerminalPane
-                key={entry.key}
-                sessionKey={entry.key}
-                repoPath={entry.repoPath}
-                folder={entry.folder}
-                resumeId={entry.resumeId}
-                active={!covered && entry.key === model.selected && entry.tab === CLAUDE_TAB}
-                onStarted={(id, branch) => {
-                  dispatch({ type: 'sessionStarted', key: entry.key, id, branch });
-                  // Main adds a worktree a session starts in to the sidebar.
-                  if (entry.folder !== entry.repoPath) worktrees.refresh();
+                {selected.gone && (
+                  <p>
+                    Its folder is gone, so it can’t be reopened there. Remove it when you no longer
+                    need it in the list.
+                  </p>
+                )}
+                {canReopen(selected) && (
+                  <button
+                    type="button"
+                    className="primary"
+                    onClick={() => {
+                      reopen(selected);
+                    }}
+                  >
+                    Reopen
+                  </button>
+                )}
+              </div>
+            )}
+            {selected?.tab === CHANGES_TAB && selected.id !== undefined && (
+              <ChangesPane
+                key={selected.key}
+                sessionId={selected.id}
+                list={changes.list}
+                history={git.history}
+                status={git.status}
+                view={selectedView}
+                onView={(update) => {
+                  setChangeViews((views) => ({
+                    ...views,
+                    [selected.key]: update(views[selected.key] ?? NEW_CHANGES_VIEW),
+                  }));
                 }}
-                onFailed={(reason) => {
-                  setMessage(reason);
-                  dispatch({
-                    type: entry.resumeId === undefined ? 'sessionFailed' : 'reopenFailed',
-                    key: entry.key,
-                  });
+                sections={changeSections}
+                onSections={setChangeSections}
+                ignoreWhitespace={ignoreWhitespace}
+                onIgnoreWhitespace={setIgnoreWhitespace}
+                onRefresh={() => {
+                  changes.refresh();
+                  git.refresh();
                 }}
-                onOpenInFiles={(target) => {
-                  openInFiles(entry.key, target);
-                }}
+                now={now}
               />
-            ))}
-          {model.sessions.flatMap((entry) =>
-            entry.id === undefined
-              ? []
-              : entry.shells.map((shell) => (
-                  <ShellPane
-                    key={shell.key}
-                    shellKey={shell.key}
-                    sessionId={entry.id ?? ''}
-                    active={!covered && entry.key === model.selected && entry.tab === shell.key}
-                    onOpened={(id) => {
-                      dispatch({ type: 'shellOpened', shellKey: shell.key, id });
-                    }}
-                    onFailed={(reason) => {
-                      setMessage(reason);
-                      dispatch({ type: 'shellFailed', shellKey: shell.key });
-                    }}
-                    onOpenInFiles={(target) => {
-                      openInFiles(entry.key, target);
-                    }}
-                  />
-                )),
-          )}
+            )}
+            {selected?.tab === FILES_TAB && selected.id !== undefined && (
+              <FilesPane
+                key={selected.key}
+                sessionId={selected.id}
+                folder={selected.folder}
+                files={selectedFiles}
+                onFiles={updateFiles}
+                listings={folders.listings}
+                onRefresh={() => {
+                  folders.refresh();
+                  changes.refresh();
+                }}
+                tints={tints}
+                sessionState={selected.state}
+                closeRequest={closeFileTab}
+              />
+            )}
+            {model.sessions
+              .filter((entry) => !entry.closed)
+              .map((entry) => (
+                <TerminalPane
+                  key={entry.key}
+                  sessionKey={entry.key}
+                  repoPath={entry.repoPath}
+                  folder={entry.folder}
+                  resumeId={entry.resumeId}
+                  active={!covered && entry.key === model.selected && entry.tab === CLAUDE_TAB}
+                  focused={!entry.panel.focus}
+                  onStarted={(id, branch) => {
+                    dispatch({ type: 'sessionStarted', key: entry.key, id, branch });
+                    // Main adds a worktree a session starts in to the sidebar.
+                    if (entry.folder !== entry.repoPath) worktrees.refresh();
+                  }}
+                  onFailed={(reason) => {
+                    setMessage(reason);
+                    dispatch({
+                      type: entry.resumeId === undefined ? 'sessionFailed' : 'reopenFailed',
+                      key: entry.key,
+                    });
+                  }}
+                  onOpenInFiles={(target) => {
+                    openInFiles(entry.key, target);
+                  }}
+                />
+              ))}
+          </div>
+          <ShellPanel
+            entry={covered ? undefined : selected}
+            onShow={(shellKey) => {
+              if (selected !== undefined)
+                dispatch({ type: 'tab', key: selected.key, tab: shellKey });
+            }}
+            onClose={closeShell}
+            onNew={() => {
+              if (selected !== undefined) newShell(selected);
+            }}
+            onHide={() => {
+              if (selected !== undefined)
+                dispatch({ type: 'panel', key: selected.key, shown: false });
+            }}
+            onHeight={(height) => {
+              if (selected !== undefined)
+                dispatch({ type: 'panelHeight', key: selected.key, height });
+            }}
+            onFocus={() => {
+              if (selected !== undefined && !selected.panel.focus)
+                dispatch({ type: 'panelFocus', key: selected.key, focus: true });
+            }}
+          >
+            {model.sessions.flatMap((entry) =>
+              entry.id === undefined
+                ? []
+                : entry.shells.map((shell) => (
+                    <ShellPane
+                      key={shell.key}
+                      shellKey={shell.key}
+                      sessionId={entry.id ?? ''}
+                      active={
+                        !covered &&
+                        entry.key === model.selected &&
+                        entry.panel.shown &&
+                        entry.panel.shell === shell.key
+                      }
+                      focused={entry.panel.focus}
+                      onOpened={(id) => {
+                        dispatch({ type: 'shellOpened', shellKey: shell.key, id });
+                      }}
+                      onFailed={(reason) => {
+                        setMessage(reason);
+                        dispatch({ type: 'shellFailed', shellKey: shell.key });
+                      }}
+                      onOpenInFiles={(target) => {
+                        openInFiles(entry.key, target);
+                      }}
+                    />
+                  )),
+            )}
+          </ShellPanel>
         </div>
         {plansMounted && (
           <PlansView

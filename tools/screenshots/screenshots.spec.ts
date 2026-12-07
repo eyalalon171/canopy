@@ -333,11 +333,13 @@ test('screenshots', async () => {
     await expect(page.locator('.diff-view[data-loaded="true"]')).toBeVisible();
     await shot(page, 'changes');
 
-    // Files: the same folder as a tree, a file open.
+    // Files: the same folder as a tree, two files open as tabs (sprint 2.10), the second shown.
     await page.getByRole('tab', { name: 'Files', exact: true }).click();
     const files = page.getByRole('tree', { name: 'Files' });
     await files.getByRole('treeitem', { name: /^src/ }).first().click();
+    await files.getByRole('treeitem', { name: /^forecast\.ts/ }).click();
     await files.getByRole('treeitem', { name: /^table\.ts/ }).click();
+    await expect(page.getByRole('tablist', { name: 'Open files' }).getByRole('tab')).toHaveCount(2);
     await shot(page, 'files');
 
     // Usage: a month of the demo's history, and today's sessions (sprint 2.8, P9).

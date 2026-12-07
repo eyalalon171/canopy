@@ -120,6 +120,8 @@
     .tab,
     .tab-close,
     .tab-new,
+    .file-tab-button,
+    .file-tab-close,
     .change-row,
     .graph-row,
     .section-header,
@@ -145,6 +147,8 @@
       .tab,
       .tab-close,
       .tab-new,
+      .file-tab-button,
+      .file-tab-close,
       .change-row,
       .graph-row,
       .section-header,
@@ -162,6 +166,8 @@
       .tab,
       .tab-close,
       .tab-new,
+      .file-tab-button,
+      .file-tab-close,
       .change-row,
       .graph-row,
       .section-header,
@@ -796,6 +802,88 @@ body,
 .tab-close:disabled {
   color: var(--text-disabled);
   cursor: default;
+}
+
+/* Sprint 2.10: the top tabs end with the *Shells* toggle, at the right. */
+.tabs .spacer {
+  flex: 1;
+}
+
+.panel-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.panel-toggle.on {
+  color: var(--text-bright);
+}
+
+/* The tab above and the shells' panel under it (sprint 2.10, T2-15). */
+.session-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.shell-panel {
+  flex: none;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  border-top: 1px solid var(--line-dialog);
+  background: var(--bg);
+}
+
+/* Hidden, it leaves the layout but keeps its size, so its shells keep theirs. */
+.shell-panel.hidden {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* The shown shell's × asks to be visible (`.tab-shell.open`); hidden with the panel all the same. */
+.shell-panel.hidden .tab-shell .tab-close {
+  visibility: hidden;
+}
+
+.panel-splitter {
+  position: absolute;
+  top: -4px;
+  left: 0;
+  right: 0;
+  height: 7px;
+  cursor: row-resize;
+  z-index: 2;
+}
+
+.panel-tabs {
+  display: flex;
+  align-items: stretch;
+  flex: none;
+  background: var(--bg-panel);
+  font-size: 12px;
+  overflow-x: auto;
+}
+
+.panel-tabs .tab {
+  padding: 4px 4px 4px 10px;
+}
+
+.panel-tabs .spacer {
+  flex: 1;
+}
+
+.panel-body {
+  flex: 1;
+  min-height: 0;
+  position: relative;
 }
 
 .note {
@@ -1544,6 +1632,80 @@ button.graph-row:hover {
 }
 
 /* Unsaved edits: on the file's row, its header and the *Files* tab. */
+/* Open files as tabs above the editor (sprint 2.10, T2-13). */
+.file-tabs {
+  display: flex;
+  flex: none;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  /* Scrolled by the wheel and kept on the shown tab (P10); a scrollbar would cover the names. */
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.file-tab {
+  display: flex;
+  align-items: center;
+  flex: none;
+  border-right: 1px solid var(--line);
+}
+
+.file-tab.open {
+  background: var(--bg);
+  box-shadow: inset 0 1px var(--accent);
+}
+
+.file-tab-button,
+.file-tab-close {
+  border: none;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.file-tab-button {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 4px 6px 12px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.file-tab.open .file-tab-button {
+  color: var(--text-strong);
+}
+
+.file-tab-folder {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+/* The × shows on the open tab and on hover; a tab with unsaved edits shows a dot there instead, until hovered. */
+.file-tab-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  padding: 0 6px 0 2px;
+  color: var(--text-muted);
+}
+
+.file-tab-close .unsaved-dot {
+  margin: 0;
+}
+
+.file-tab:not(.open, :hover) .file-tab-x,
+.file-tab.dirty:not(:hover) .file-tab-x,
+.file-tab.dirty:hover .unsaved-dot {
+  display: none;
+}
+
+.file-tab-close:hover {
+  color: var(--text-strong);
+}
+
 .unsaved-dot {
   display: inline-block;
   width: 7px;

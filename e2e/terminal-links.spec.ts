@@ -124,9 +124,31 @@ test('links and drops: paths open in Files or the editor, URLs in the browser, o
   expect((await setSetting('editor.choice', 'custom')).kind).toBe('saved');
 
   const tabs = page.getByRole('tablist', { name: 'Session tabs' }).getByRole('tab');
-  await page.getByRole('button', { name: 'New shell' }).click();
+  // The shell opens in the panel under the tabs (sprint 2.10), and takes the keys.
+  await page
+    .getByRole('tablist', { name: 'Session tabs' })
+    .getByRole('button', { name: /^Shells/ })
+    .click();
   const shell = page.locator('.session-terminal[data-shell-key="s1-shell1"]');
-  await expect(tabs.last()).toHaveAttribute('aria-selected', 'true');
+  const shellTab = page
+    .getByRole('tablist', { name: 'Shells' })
+    .getByRole('tab', { name: /^Shell 1/ });
+  await expect(shellTab).toHaveAttribute('aria-selected', 'true');
+  // The panel opens at a third of the pane: in a small window (CI's macOS runner, sprint 2.10 close) that is fewer rows
+  // than this test prints, and xterm draws only the rows on screen. Taller, and cleared, every printed row stays drawn.
+  const rowsBefore = await shell.locator('.xterm-rows > div').count();
+  const edge = await page.getByRole('separator', { name: 'Resize the shells' }).boundingBox();
+  if (edge === null) throw new Error('no panel edge');
+  await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(edge.x + edge.width / 2, 0, { steps: 5 });
+  await page.mouse.up();
+  await expect
+    .poll(() => shell.locator('.xterm-rows > div').count())
+    .toBeGreaterThan(rowsBefore + 10);
+  await shell.click();
+  await page.keyboard.type('clear');
+  await page.keyboard.press('Enter');
   await print(page, 'src/%s:3', 'app.ts');
   await print(page, '../%s', 'outside.md');
   await print(page, 'https://%s/docs?q=1', 'example.com');
@@ -148,7 +170,7 @@ test('links and drops: paths open in Files or the editor, URLs in the browser, o
   await page.keyboard.up(OPEN);
   await expect(underlined).toHaveCount(0);
   await clickRow(page, inside);
-  await expect(tabs.last()).toHaveAttribute('aria-selected', 'true');
+  await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
 
   // With the key: Files, the folder open, the file at its line.
   await clickRow(page, inside, true);
@@ -162,8 +184,9 @@ test('links and drops: paths open in Files or the editor, URLs in the browser, o
   await expect(editor.locator('.view-lines')).toContainText(/const\s+c\s+=\s+3;/);
   await expect(editor.locator('.active-line-number')).toHaveText('3');
 
-  // A path outside: the editor gets the file, resolved; the window never reads it.
-  await tabs.last().click();
+  // A path outside: the editor gets the file, resolved; the window never reads it. Back on Claude's tab, the shell
+  // still in the panel.
+  await tabs.first().click();
   const outside = row(shell, '../outside.md');
   await clickRow(page, outside);
   expect(editorCalls()).toEqual([]);
@@ -185,10 +208,11 @@ test('links and drops: paths open in Files or the editor, URLs in the browser, o
 
   // A path that isn't there is no link: a click with the key does nothing.
   await clickRow(page, row(shell, 'src/missing.ts'), true);
-  await expect(tabs.last()).toHaveAttribute('aria-selected', 'true');
+  await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
 
   // A drop of a file from Files types its path, escaped, at the cursor (the drag's data, as the tree sets it).
   const dropped = join(realpathSync(repo), 'notes dir', 'a file.md');
+  await shellTab.click();
   await shell.evaluate((element, path) => {
     const g = globalThis as unknown as {
       DataTransfer: new () => { setData(type: string, data: string): void };
@@ -205,13 +229,13 @@ test('links and drops: paths open in Files or the editor, URLs in the browser, o
   await expect(shell.locator('.xterm-rows')).toContainText('notes\\ dir/a\\ file.md');
   await page.keyboard.press('Control+C');
 
-  // An entry dragged from Files onto the shell's tab (P7): the tab opens, and the path is typed there.
+  // An entry dragged from Files onto the shell's tab in the panel (P7; sprint 2.10): the path is typed there, and the
+  // shell shows in the panel.
   await tabs.nth(2).click();
   await tree.getByRole('treeitem', { name: /^notes dir/ }).click();
-  await tree
-    .getByRole('treeitem', { name: /^a file\.md/ })
-    .dragTo(page.getByRole('tab', { name: /^Shell 1/ }));
-  await expect(tabs.last()).toHaveAttribute('aria-selected', 'true');
+  await tree.getByRole('treeitem', { name: /^a file\.md/ }).dragTo(shellTab);
+  await expect(shellTab).toHaveAttribute('aria-selected', 'true');
+  await expect(shell).not.toHaveClass(/hidden/);
   // The path is long enough to wrap, so it's counted in the terminal's whole text: the earlier drop's, and this one.
   const typed = async () =>
     ((await shell.locator('.xterm-rows').textContent()) ?? '').split('notes\\ dir/a\\ file.md')

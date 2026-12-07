@@ -61,7 +61,9 @@ and whether it has a worktree.
 3. **Overlap check, across everything open.** For each new id and each open branch, what it touches: a sprint's
    `touches`, a task's likely files (from its row and the code), `git diff --stat main...<branch>`, and uncommitted
    work in its worktree. Where two plainly need the same module, recommend an order (one waits, or one merges first)
-   instead of running them at once; separate roadmap rows are not an overlap.
+   instead of running them at once; separate roadmap rows are not an overlap. **Tests count as an overlap too**
+   (maintainer, 2026-12-07, sprint 2.10 retro): when one reshapes a part of the window that another's e2e test
+   drives, the one that merges second rewrites that test, and its file says so.
 
 4. **For each id, create the worktree and branch** (reserves the id):
    ```bash

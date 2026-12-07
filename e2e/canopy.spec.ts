@@ -1,6 +1,6 @@
 /**
- * Canopy end to end (sprint 1.2, P10; worktrees, sprint 1.4, P10; reopening, sprint 1.5, P8; shells and usage, sprint
- * 2.1; changes, sprint 2.2; files, sprint 2.3; history, sprint 2.5):
+ * Canopy end to end (sprint 1.2, P10; worktrees, sprint 1.4, P10; reopening, sprint 1.5, P8; usage, sprint
+ * 2.1; changes, sprint 2.2; files, sprint 2.3; history, sprint 2.5; the shells, in `session-tabs.spec.ts` since 2.10):
  * the built app, its own temporary app data, and a fake `claude`
  * (`e2e/fake-agent/claude`) first on PATH that sends real hook payloads through the real `nc` forwarder.
  * Native dialogs are stubbed in the main process before anything is clicked.
@@ -68,9 +68,6 @@ const answerNext = (app: ElectronApplication, response: number) =>
 const session = (page: Page, key: string) => page.locator(`.session[data-session-key="${key}"]`);
 const terminal = (page: Page, key: string) =>
   page.locator(`.session-terminal[data-session-key="${key}"]`);
-
-const shellTerminal = (page: Page, shellKey: string) =>
-  page.locator(`.session-terminal[data-shell-key="${shellKey}"]`);
 
 /**
  * Clicks a menu item by its label, as its shortcut would (sprint 2.1, P7). Synthesized keys reach the page, not the
@@ -871,97 +868,6 @@ test('the window holds still at any size, where scrollbars take space', async ()
     expect((JSON.parse(frames[0] ?? '[]') as unknown[])[0], 'the page scrolls').toBe(false);
   }
   await app.close();
-});
-
-test('shells: in the session folder, kept across tabs, asked before ending a command, ending with the session', async () => {
-  const { app, page } = await launch(join(work, 'data-shells'));
-  await page.getByRole('button', { name: 'Add repository…' }).click();
-  await page.getByRole('button', { name: 'New session' }).click();
-  await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
-  const tab = (name: string | RegExp) =>
-    page.getByRole('tab', { name, exact: typeof name === 'string' });
-  const closeButton = (n: number) => page.getByRole('button', { name: `Close Shell ${String(n)}` });
-
-  // A shell opens in the session's folder, and its output stays while Claude's tab is shown.
-  await page.getByRole('button', { name: 'New shell' }).click();
-  await expect(tab('Shell 1')).toHaveAttribute('aria-selected', 'true');
-  await expect(closeButton(1)).toBeEnabled();
-  await page.keyboard.type('echo "in $(pwd)"');
-  await page.keyboard.press('Enter');
-  const shell1 = shellTerminal(page, 's1-shell1');
-  await expect(shell1.locator('.xterm-rows')).toContainText(`in ${realpathSync(repo)}`);
-  await tab(/Claude/).click();
-  await expect(shell1).toHaveClass(/hidden/);
-  await expect(terminal(page, 's1')).not.toHaveClass(/hidden/);
-  // ⌘2 is *Changes* (sprint 2.2) and ⌘3 *Files* (2.3), so the first shell is ⌘4.
-  await menu(app, 'Tab 4');
-  await expect(shell1).not.toHaveClass(/hidden/);
-  await expect(shell1.locator('.xterm-rows')).toContainText(`in ${realpathSync(repo)}`);
-
-  // A running command shows on the tab.
-  await page.keyboard.type('sleep 30');
-  await page.keyboard.press('Enter');
-  await expect(tab('Shell 1 · sleep')).toBeVisible();
-
-  // An idle shell closes without a question (⌘W); ⌘W on Claude does nothing.
-  await menu(app, 'New Shell');
-  await expect(tab('Shell 2')).toHaveAttribute('aria-selected', 'true');
-  await expect(closeButton(2)).toBeEnabled();
-  await menu(app, 'Close Tab');
-  await expect(tab('Shell 2')).toHaveCount(0);
-  await expect(tab('Shell 1 · sleep')).toHaveAttribute('aria-selected', 'true');
-  await menu(app, 'Claude');
-  await menu(app, 'Close Tab');
-  await expect(tab(/Claude/)).toHaveAttribute('aria-selected', 'true');
-  await expect(tab('Shell 1 · sleep')).toBeVisible();
-  expect(await asked(app)).toEqual([]);
-
-  // A busy shell asks first: Cancel keeps it.
-  await answerNext(app, 1);
-  // The × shows on the open tab, or on hover.
-  await tab('Shell 1 · sleep').hover();
-  await closeButton(1).click();
-  await expect.poll(() => asked(app)).toEqual(['sleep is running in Shell 1. Close it?']);
-  await expect(tab('Shell 1 · sleep')).toBeVisible();
-
-  // Stop names the shells and ends them with the session.
-  await answerNext(app, 0);
-  await session(page, 's1').getByRole('button', { name: 'Stop' }).click();
-  await expect(session(page, 's1')).toHaveAttribute('data-light', 'exited');
-  expect((await asked(app))[1]).toBe('End this session and its shell?');
-  await expect(tab(/^Shell 1/)).toHaveCount(0);
-
-  // An exited session still gets shells, numbered on; `exit` closes the tab.
-  await page.getByRole('button', { name: 'New shell' }).click();
-  await expect(tab('Shell 3')).toHaveAttribute('aria-selected', 'true');
-  await expect(closeButton(3)).toBeEnabled();
-  await page.keyboard.type('exit');
-  await page.keyboard.press('Enter');
-  await expect(tab('Shell 3')).toHaveCount(0);
-  await expect(tab(/Claude/)).toHaveAttribute('aria-selected', 'true');
-
-  // Quitting with a command running in a shell asks first.
-  await page.getByRole('button', { name: 'New shell' }).click();
-  await expect(closeButton(4)).toBeEnabled();
-  await page.keyboard.type('sleep 30');
-  await page.keyboard.press('Enter');
-  await expect(tab('Shell 4 · sleep')).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Open in/ })).toBeVisible();
-  const before = (await asked(app)).length;
-  await answerNext(app, 1);
-  await app.evaluate(({ app: electronApp }) => {
-    electronApp.quit();
-  });
-  await expect
-    .poll(async () => (await asked(app)).slice(before))
-    .toEqual(['A command is still running in a shell. Quit and end it?']);
-  await expect(tab('Shell 4 · sleep')).toBeVisible();
-  await answerNext(app, 0);
-  const closed = app.waitForEvent('close');
-  await app.evaluate(({ app: electronApp }) => {
-    electronApp.quit();
-  });
-  await closed;
 });
 
 test("usage: each session's context and cost, the plan's limits, and the user's own status line kept", async () => {

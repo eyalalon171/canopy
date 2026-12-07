@@ -83,7 +83,10 @@ file isn't on `main` yet, bring it onto the new branch with `git checkout <branc
    - **Testing:** automated tests that prove the Plan (`pnpm check` always), and manual verification ("the maintainer
      does X, sees Y"). Delete for doc-only sprints.
    - **Parallel work:** fill it when another sprint is open at the same time (always in worktree mode); otherwise
-     delete it.
+     delete it. **Name the other sprints' tests that drive what this one reshapes** (maintainer, 2026-12-07, sprint
+     2.10 retro): an e2e test of theirs that clicks a tab, a button or a row this sprint moves is rewritten in the
+     merge, so say which sprint rewrites it. 2.10 moved the shells into a panel and found 2.9's link test driving the
+     old shell tabs only when it brought 2.9 in.
    - Log: one line, `<today> — opened; seed: <pointer>`. Leave Close as scaffolding.
 
 8. **Ask the maintainer to review the file on disk. Do not paste it.** List what to sanity-check (guesses, judgment

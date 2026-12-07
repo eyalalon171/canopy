@@ -136,7 +136,9 @@ hook payloads and status line JSON carry local folder and transcript paths.
   switcher for each choice, rendered to screenshots with Playwright's Chromium (maintainer, 2026-12-06, sprint 2.6
   retro): 2.6's four choices were settled in one question that way. **When the repo's Playwright wants a Chromium
   that isn't cached, the spike points `executablePath` at a cached one** rather than downloading (maintainer,
-  2026-12-06, sprint 2.8 retro).
+  2026-12-06, sprint 2.8 retro). **A Playwright script that looks at the built app runs from `.look/` in the
+  checkout** (gitignored; maintainer, 2026-12-07, sprint 2.10 retro), and is deleted after: Node finds
+  `@playwright/test` and `e2e/app.ts` only from inside the repo, so a script in the scratchpad fails to import them.
 - **Read the reference before building on an external tool's behaviour** (maintainer, 2026-12-04, sprint 0.2
   retro). The hooks reference showed the permission notification arrives ~6 s late — enough to fail E1 had it been
   the signal.
