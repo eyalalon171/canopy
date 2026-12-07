@@ -66,6 +66,9 @@
    branches are read with `git show <branch>:<path>`. Nothing is fetched.
 6. **Branches combine as overlays on main.** The view shows main's plan, and each row an open branch changed or
    added appears as that branch has it, tagged with the branch. A row two branches changed differently shows both.
+   *Amended 2026-12-07 (sprint 5.1, ADR 0018):* a branch's changes are measured against its merge base with the
+   default branch, not against main as it is now, so an older branch doesn't seem to undo what main did since. A row
+   a branch made unreadable shows as a problem, not a deletion.
 7. **What the view shows per repo:**
    - phases;
    - sprints and their status (the Execution queue), with each sprint's branch and any session running on it;
@@ -78,6 +81,8 @@
    - a *Plans* view for all repos, beside *Usage*;
    - a *Plan* tab in each session;
    - a panel on the repo's row.
+   *Settled 2026-12-07 (maintainer, sprint 5.1):* a *Plans* view for all repos, beside *Usage*, with a tab per repo
+   that has a source on.
 9. **Starting from an item types a prompt and doesn't send it.**
    - A sprint gets a session, in a new worktree on the format's branch name or in the repo's folder, with
      `/sprint-start <id>` typed.

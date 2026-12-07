@@ -2,10 +2,10 @@
 sprint: "5.1"
 phase: 5
 title: Plans view
-status: in-progress
+status: closed
 planned: 2026-12-07
 opened: 2026-12-07
-closed:
+closed: 2026-12-07
 branch: sprint-5.1-plans-view
 base: main
 depends_on: []
@@ -128,6 +128,9 @@ issues: []
   skipped, nothing fetched; a path with `..` or a link is refused
 - [x] e2e: a repo whose plan source is on shows its plan. An edit to the file in its folder shows within 2 s. A
   branch with a changed task shows the overlay, tagged. A repo with the source off shows nothing.
+- [x] Main, the service (`service.test.ts`, real git), added at the close for the brief's step-1 criterion: a commit
+  on a branch no folder has checked out shows at the next read, within 10 s while the window has focus, and none
+  while it's blurred; an edit to a live file is read again at the next check
 
 ### Manual verification
 - [ ] The maintainer turns *Plan source* on for this repo and sees its plan match `docs/roadmap.md`, and any open
@@ -136,7 +139,7 @@ issues: []
 - [ ] Switch to another session and back, and open and leave *Settings* and *Usage*: the view keeps its place
 
 *Postponed by the maintainer (2026-12-07) until this work is on `main`: they run the manual checks of every sprint
-open in parallel together from there (Log).*
+open in parallel together from there (Log). Deferred to T5-1.*
 
 ## Parallel work
 
@@ -208,20 +211,50 @@ yet. Each edits only its own roadmap rows. Suggested merge order (coordinating s
 - 2026-12-07 — **The maintainer accepted ADR 0018 and ADR 0013's 5.1 amendment.** They postponed the manual checks
   until this work is on `main`, to run them for every sprint open in parallel together. The build is committed in
   logical commits per area.
+- 2026-12-07 — **Close.** `main` brought in (`6119b71`: T2-11, T2-16, T4-3, sprints 1.6 and 2.9). The conflicts were
+  the ones the parallel-work notes expected: the appended API blocks in `api.ts`, the preload and `main/index.ts`
+  (2.9's calls first, then 5.1's), ADR 0015's notes, ADR README's rows, and the roadmap's queue and Changelog; each
+  kept both sides. `main` still writes `repos.json` version 3, so 5.1's version 4 stands. `pnpm ci:local` passes. The
+  brief's step-1 criterion "a commit on a branch not checked out anywhere shows within 10 s while focused" had no
+  test; `service.test.ts` adds one against real git. The README gains a *Plans* bullet, and the brief dated notes on
+  decisions 6 (the merge base) and 8 (the placement).
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+- **Outcome:** A *Plans* button above *Usage* opens a view of every repo whose *Plan source* is on: its phases, its
+  sprints with the done ones folded, open tasks, open sprints' progress, Deferred and the last Changelog entries. Each
+  open branch's and worktree's edits show as tagged rows over the default branch's, measured from their merge base,
+  live for folders Canopy knows. Main reads everything (`src/main/plans/`); the window gets one named call per need
+  (`plans`, `onPlans`, `setPlanSource`, `suggestPlan`). The format is public in `docs/plan-format.md`; *Settings* →
+  repo → *Plan* turns it on, and adding a repo whose roadmap has the format offers to. `repos.json` is version 4.
+- **Tests:** `pnpm ci:local` passes after bringing `main` in (511 unit tests, 20 e2e, `e2e/plans.spec.ts` with 1.6's,
+  2.9's and T2-16's specs). New: `canopy-format.test.ts` (this repo's roadmap and 17 sprint files as a fixture),
+  `overlay.test.ts`, `read.test.ts` and `service.test.ts` against real git, `plans-view.test.ts`,
+  `e2e/plans.spec.ts`. CI on the PR: pending.
+- **Manual verification:** the build was looked at in the hidden window with screenshots, and read this repo's own
+  plan across its seven open branches and worktrees with no problems (Log). The maintainer's checks are deferred until
+  5.1 and the sprints beside it are on `main` (T5-1).
+- **ADRs written:** 0018 (Canopy's plan format, and plan sources), accepted; 0013 amended (a repo's plan), accepted;
+  notes in 0008 (`repos.json` version 4) and 0015 (*Plan source* per repo).
 - **Retro:**
+  - Surprise: comparing a branch with `main` as it is now would make every older branch seem to undo what `main` did
+    since, so overlays are measured from each branch's merge base (ADR 0018; the brief's decision 6 has a dated note).
+  - Durable, applied: `/sprint-plan` puts each of the brief's pre-registered criteria for the step in Testing;
+    `/worktree`'s shared-files table says each branch adds its API calls in a block of its own, and the second to
+    merge keeps both.
+  - What went well: the parallel-work notes held, and the merge with five branches conflicted only where expected.
 - **Deferred:**
+  - The maintainer's manual checks → T5-1 (Phase 5 Tasks).
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: reshape
+    target: 5.1 plans-view
+    change: 🟢; Phase 5 stays 🟡 for 5.2–5.4
+    rationale: plan done; ADR 0018 accepted
+  - action: add
+    target: T5-1
+    change: 5.1's manual checks, ⚪
+    rationale: deferred to test with the parallel sprints on main (maintainer)
   ```
-- **Next hint:**
+- **Next hint:** T5-1 with T2-19 once 2.10 is on `main` too; 5.2 starts sessions from the view's rows
+  (`data-sprint`, `data-task`), whose sprint and task branch names the format already gives.
