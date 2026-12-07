@@ -33,6 +33,16 @@
 #   bg        the turn ends with a background shell running: registry "shell", Stop listing it
 #   bgdone    the shell ends and wakes the session: a <task-notification> prompt, then Stop with nothing left
 #             (the sequence measured on Claude Code 2.1.337, sprint 1.2 Log)
+#   agent     the turn ends with a background agent running, whose own tool calls then reach the session: registry
+#             busy throughout, PreToolUse and PostToolUse for Agent, Stop listing it (type "subagent"), then the
+#             agent's PreToolUse and PostToolUse (Bash), each with its agent_id and agent_type
+#   agentask  the agent asks for a permission: registry "waiting", PermissionRequest (Bash) with its agent_id
+#   agentok   the user approves it: registry busy, then 0.2 s later the agent's PostToolUse
+#   agentdone the agent ends and wakes the session: a <task-notification> prompt, then registry idle and Stop with
+#             nothing left
+#             (agent… measured on Claude Code 2.1.337, sprint 1.6 Log)
+#   escearly  a prompt with Esc 20 ms after Enter: registry busy, then idle, and only then the prompt's
+#             UserPromptSubmit; no Stop (measured on 2.1.337, sprint 1.6 Log)
 #   scroll    prints 300 numbered lines
 #   where     prints the folder it runs in (sprint 1.4)
 #   newbranch a turn that switches its folder to a new branch `from-claude` with real git, then ends (Stop)
@@ -179,6 +189,30 @@ while IFS= read -r line; do
       sleep 0.3
       status idle
       hook Stop ',"background_tasks":[]' ;;
+    agent)
+      status busy
+      prompted 'start a background agent'
+      hook PreToolUse ',"tool_name":"Agent"'
+      hook PostToolUse ',"tool_name":"Agent"'
+      hook Stop ',"background_tasks":[{"id":"a1","type":"subagent","status":"running","agent_type":"general-purpose"}]'
+      hook PreToolUse ',"tool_name":"Bash","agent_id":"a1","agent_type":"general-purpose"'
+      hook PostToolUse ',"tool_name":"Bash","agent_id":"a1","agent_type":"general-purpose"' ;;
+    agentask)
+      status waiting
+      hook PermissionRequest ',"tool_name":"Bash","agent_id":"a1","agent_type":"general-purpose"' ;;
+    agentok)
+      status busy
+      sleep 0.2
+      hook PostToolUse ',"tool_name":"Bash","agent_id":"a1","agent_type":"general-purpose"' ;;
+    agentdone)
+      hook UserPromptSubmit ',"prompt":"<task-notification>\\n<task-id>a1</task-id>\\n</task-notification>"'
+      sleep 0.3
+      status idle
+      hook Stop ',"background_tasks":[]' ;;
+    escearly)
+      status busy
+      status idle
+      prompted 'stopped at once' ;;
     scroll) i=1; while [ $i -le 300 ]; do printf 'line %03d\n' $i; i=$((i + 1)); done ;;
     where) echo "cwd: $(pwd -P)" ;;
     newbranch)
