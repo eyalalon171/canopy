@@ -106,6 +106,8 @@
     .tab,
     .tab-close,
     .tab-new,
+    .file-tab-button,
+    .file-tab-close,
     .change-row,
     .graph-row,
     .section-header,
@@ -131,6 +133,8 @@
       .tab,
       .tab-close,
       .tab-new,
+      .file-tab-button,
+      .file-tab-close,
       .change-row,
       .graph-row,
       .section-header,
@@ -148,6 +152,8 @@
       .tab,
       .tab-close,
       .tab-new,
+      .file-tab-button,
+      .file-tab-close,
       .change-row,
       .graph-row,
       .section-header,
@@ -1496,7 +1502,67 @@ button.graph-row:hover {
 }
 
 /* Unsaved edits: on the file's row, its header and the *Files* tab. */
-.unsaved-dot {
+/* Open files as tabs above the editor (sprint 2.10, T2-13). */
+.file-tabs {
+  display: flex;
+  flex: none;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  /* Scrolled by the wheel and kept on the shown tab (P10); a scrollbar would cover the names. */
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.file-tab {
+  display: flex;
+  align-items: center;
+  flex: none;
+  border-right: 1px solid var(--line);
+}
+
+.file-tab.open {
+  background: var(--bg);
+  box-shadow: inset 0 1px var(--accent);
+}
+
+.file-tab-button,
+.file-tab-close {
+  border: none;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.file-tab-button {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 4px 6px 12px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.file-tab.open .file-tab-button {
+  color: var(--text-strong);
+}
+
+.file-tab-folder {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+/* The × shows on the open tab and on hover; a tab with unsaved edits shows a dot there instead, until hovered. */
+.file-tab-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  padding: 0 6px 0 2px;
+  color: var(--text-muted);
+}
+
+.file-tab-close .unsaved-dot {
   display: inline-block;
   width: 7px;
   height: 7px;

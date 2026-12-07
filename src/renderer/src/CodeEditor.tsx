@@ -2,6 +2,10 @@
  * One file in Monaco's editor (sprint 2.3, P3); ⌘S saves. Its text is the parent's when the file opens and each time
  * `load` changes (a reload from disk), replaced in place, keeping the scroll position; otherwise the editor's own.
  * Monaco loads on first use (ADR 0012).
+ *
+ * Each open file keeps its own Monaco model, and with it its undo history, and its scroll and cursor are kept when
+ * another file shows (sprint 2.10, P7): the models outlive the editor, so leaving *Files* keeps them too, until the
+ * file's tab closes (`forgetFile`).
  */
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type * as Monaco from 'monaco-editor/editor/editor.api';
@@ -11,7 +15,29 @@ import { loadMonaco, type MonacoApi } from './load-monaco';
 
 const BOM = '\uFEFF';
 
+/** Per open file, by its model's URI: the `load` its text came from, its byte-order mark, and its view when hidden. */
+const kept = new Map<
+  string,
+  { load: number; bom: boolean; view?: Monaco.editor.ICodeEditorViewState | null }
+>();
+
+/** A file's model URI: one per session (`scope`) and path. */
+function uriOf(monaco: MonacoApi, scope: string, path: string): Monaco.Uri {
+  return monaco.Uri.from({ scheme: 'canopy-file', authority: scope, path: `/${path}` });
+}
+
+/** Drops a closed tab's model, its undo history with it (sprint 2.10, P8). */
+export function forgetFile(scope: string, path: string): void {
+  void loadMonaco().then((monaco) => {
+    const uri = uriOf(monaco, scope, path);
+    kept.delete(uri.toString());
+    monaco.editor.getModel(uri)?.dispose();
+  });
+}
+
 export interface CodeEditorProps {
+  /** The session the file is in: two sessions' files of the same path are different models. */
+  readonly scope: string;
   readonly path: string;
   readonly text: string;
   /** Changes when `text` comes from disk: only then does it replace the editor's (see `OpenFile.load`). */
@@ -21,7 +47,7 @@ export interface CodeEditorProps {
   readonly onSave: (text: string) => void;
 }
 
-export function CodeEditor({ path, text, load, onChange, onSave }: CodeEditorProps) {
+export function CodeEditor({ scope, path, text, load, onChange, onSave }: CodeEditorProps) {
   const container = useRef<HTMLDivElement>(null);
   const [monaco, setMonaco] = useState<MonacoApi>();
   const [editor, setEditor] = useState<Monaco.editor.IStandaloneCodeEditor>();
@@ -78,34 +104,57 @@ export function CodeEditor({ path, text, load, onChange, onSave }: CodeEditorPro
     setEditor(created);
     return () => {
       changed.dispose();
+      // The model stays for when *Files* shows again; its view is kept with it.
       const model = created.getModel();
+      const entry = model === null ? undefined : kept.get(model.uri.toString());
+      if (entry !== undefined) entry.view = created.saveViewState();
       created.dispose();
-      model?.dispose();
       setEditor(undefined);
     };
   }, [monaco]);
 
-  // Runs on open and on each load from disk, never for the editor's own edits coming back.
+  // Runs when a file shows and on each load from disk, never for the editor's own edits coming back.
   useEffect(() => {
     if (monaco === undefined || editor === undefined) return;
     const text = latestText();
     const hasBom = text.startsWith(BOM);
     const body = hasBom ? text.slice(1) : text;
-    const uri = monaco.Uri.from({ scheme: 'canopy-file', path: `/${path}` });
+    const uri = uriOf(monaco, scope, path);
+    const key = uri.toString();
     const current = editor.getModel();
-    if (current !== null && current.uri.toString() === uri.toString()) {
-      if (bom.current === hasBom && current.getValue() === body) return;
-      bom.current = hasBom;
-      const view = editor.saveViewState();
-      current.setValue(body);
-      if (view !== null) editor.restoreViewState(view);
-      return;
+    const showing = current !== null && current.uri.toString() === key;
+    if (!showing && current !== null) {
+      const was = kept.get(current.uri.toString());
+      if (was !== undefined) was.view = editor.saveViewState();
     }
-    bom.current = hasBom;
-    const model = monaco.editor.createModel(body, undefined, uri);
-    editor.setModel(model);
-    current?.dispose();
-  }, [monaco, editor, path, load]);
+    let model = monaco.editor.getModel(uri);
+    const entry = kept.get(key);
+    if (model === null || entry === undefined) {
+      model?.dispose();
+      model = monaco.editor.createModel(body, undefined, uri);
+      kept.set(key, { load, bom: hasBom });
+    } else if (entry.load !== load) {
+      // From disk: replaced in place, keeping the view.
+      entry.load = load;
+      entry.bom = hasBom;
+      if (model.getValue() !== body) {
+        if (showing) {
+          const view = editor.saveViewState();
+          model.setValue(body);
+          if (view !== null) editor.restoreViewState(view);
+        } else {
+          model.setValue(body);
+        }
+      }
+    }
+    bom.current = kept.get(key)?.bom ?? hasBom;
+    if (!showing) {
+      editor.setModel(model);
+      const view = kept.get(key)?.view;
+      if (view !== undefined && view !== null) editor.restoreViewState(view);
+      editor.focus();
+    }
+  }, [monaco, editor, scope, path, load]);
 
   // Settings' editor font size, applied to an open editor (sprint 2.4, P6).
   useEffect(() => {

@@ -40,7 +40,7 @@ import {
 import { changeCount } from './changes-view';
 import { ChangesPane } from './ChangesPane';
 import { NEW_CHANGES_VIEW, pushMark, pushTitle, type ChangesViewState } from './history-view';
-import { changeTints, isDirty, nameOf } from './files-view';
+import { anyDirty, changeTints, isDirty, nameOf } from './files-view';
 import { EMPTY_FILES, FilesPane, type FilesState } from './FilesPane';
 import { NewSessionDialog } from './NewSessionDialog';
 import { repoTintStyle } from './repo-tint';
@@ -148,6 +148,8 @@ export function App() {
   const [changeSections, setChangeSections] = useState({ changes: true, graph: true });
   /** Each session's *Files* tab: open folders and the open file with its unsaved text (sprint 2.3). */
   const [filesStates, setFilesStates] = useState<Readonly<Record<string, FilesState>>>({});
+  /** Bumped by ⌘W in *Files*: it closes the shown file's tab (sprint 2.10, P8). */
+  const [closeFileTab, setCloseFileTab] = useState(0);
   /** Each repo's worktrees as main last listed them, with their marks (sprint 2.4, P8). */
   const worktrees = useRepoWorktrees(model.repos, model.focused);
 
@@ -351,19 +353,27 @@ export function App() {
     }
   };
 
-  /** Asks about a session's unsaved file before it'd be lost (sprint 2.3, P6); true when it's fine to go on. */
+  /**
+   * Asks about each of a session's files with unsaved edits before they'd be lost (sprint 2.3, P6; one per tab since
+   * 2.10); true when it's fine to go on.
+   */
   const settleFiles = async (entry: SessionEntry): Promise<boolean> => {
-    const file = filesStates[entry.key]?.file;
-    if (file === undefined || !isDirty(file) || entry.id === undefined) return true;
-    const choice = await window.canopy.askUnsaved(nameOf(file.path));
-    if (choice !== 'save') return choice === 'discard';
-    const saved = await window.canopy.saveFile({
-      sessionId: entry.id,
-      path: file.path,
-      text: file.buffer,
-      baseHash: file.base?.hash ?? null,
-    });
-    return saved.kind === 'saved';
+    const sessionId = entry.id;
+    if (sessionId === undefined) return true;
+    for (const file of filesStates[entry.key]?.tabs ?? []) {
+      if (!isDirty(file)) continue;
+      const choice = await window.canopy.askUnsaved(nameOf(file.path));
+      if (choice === 'cancel') return false;
+      if (choice === 'discard') continue;
+      const saved = await window.canopy.saveFile({
+        sessionId,
+        path: file.path,
+        text: file.buffer,
+        baseHash: file.base?.hash ?? null,
+      });
+      if (saved.kind !== 'saved') return false;
+    }
+    return true;
   };
 
   /** Removes an ended or closed row, and forgets its saved session. */
@@ -425,9 +435,11 @@ export function App() {
         if (canOpenShell(entry)) newShell(entry);
         return;
       case 'closeTab': {
-        // Only a shell tab closes: ⌘W on Claude does nothing, so it never quits Canopy.
+        // A shell tab, or the shown file's tab in *Files* (sprint 2.10, P8); ⌘W on Claude does nothing, so it never
+        // quits Canopy.
         const shell = entry.shells.find((sh) => sh.key === entry.tab);
         if (shell !== undefined) closeShell(shell);
+        else if (entry.tab === FILES_TAB) setCloseFileTab((n) => n + 1);
         return;
       }
       case 'tabAt':
@@ -478,10 +490,9 @@ export function App() {
     selected?.tab === FILES_TAB,
   );
   // Main asks before a quit loses unsaved edits (sprint 2.3, P6).
-  const unsavedNames = model.sessions.flatMap((entry) => {
-    const file = filesStates[entry.key]?.file;
-    return file !== undefined && isDirty(file) ? [nameOf(file.path)] : [];
-  });
+  const unsavedNames = model.sessions.flatMap((entry) =>
+    (filesStates[entry.key]?.tabs ?? []).filter(isDirty).map((file) => nameOf(file.path)),
+  );
   const unsavedKey = unsavedNames.join('\0');
   useEffect(() => {
     window.canopy.setUnsaved(unsavedKey === '' ? [] : unsavedKey.split('\0'));
@@ -929,7 +940,7 @@ export function App() {
               }}
             >
               Files
-              {isDirty(selectedFiles.file) && <span className="unsaved-dot" aria-label="unsaved" />}
+              {anyDirty(selectedFiles) && <span className="unsaved-dot" aria-label="unsaved" />}
             </button>
             {selected.shells.map((shell) => (
               <span
@@ -1044,6 +1055,7 @@ export function App() {
               }}
               tints={tints}
               sessionState={selected.state}
+              closeRequest={closeFileTab}
             />
           )}
           {model.sessions

@@ -164,3 +164,109 @@ export function afterReread(file: OpenFile, text: FileText): OpenFile {
   }
   return file;
 }
+
+/**
+ * The files open in a session's *Files* tab, as tabs above the editor (sprint 2.10, T2-13): every file opened gets a
+ * tab until it's closed, and one shows. Each keeps its own unsaved text.
+ */
+export interface FileTabs {
+  readonly tabs: readonly OpenFile[];
+  /** The shown tab's path; undefined only when no tab is open. */
+  readonly shown?: string;
+}
+
+/** The shown tab's file. */
+export function shownFile(state: FileTabs): OpenFile | undefined {
+  return state.tabs.find((tab) => tab.path === state.shown);
+}
+
+/** Whether any open tab has unsaved edits (the *Files* tab's dot, P7). */
+export function anyDirty(state: FileTabs | undefined): boolean {
+  return state?.tabs.some((tab) => isDirty(tab)) ?? false;
+}
+
+/** `state` showing `path`'s tab, if it's open. */
+export function withShown<T extends FileTabs>(state: T, path: string): T {
+  return state.tabs.some((tab) => tab.path === path) ? { ...state, shown: path } : state;
+}
+
+/**
+ * `state` with `file` open and shown (P6): a new tab goes right after the shown one, as VS Code puts it; an open
+ * file's tab is replaced (a fresh read) only when it has no unsaved edits, and is shown either way.
+ */
+export function withOpened<T extends FileTabs>(state: T, file: OpenFile): T {
+  const index = state.tabs.findIndex((tab) => tab.path === file.path);
+  if (index >= 0) {
+    const tabs = isDirty(state.tabs[index])
+      ? state.tabs
+      : state.tabs.map((tab, i) => (i === index ? file : tab));
+    return { ...state, tabs, shown: file.path };
+  }
+  const at = state.tabs.findIndex((tab) => tab.path === state.shown) + 1;
+  const tabs = [...state.tabs.slice(0, at), file, ...state.tabs.slice(at)];
+  return { ...state, tabs, shown: file.path };
+}
+
+/** `state` without `path`'s tab (P8); when it was shown, the tab to its right shows, or else the one to its left. */
+export function withoutTab<T extends FileTabs>(state: T, path: string): T {
+  const index = state.tabs.findIndex((tab) => tab.path === path);
+  if (index < 0) return state;
+  const tabs = state.tabs.filter((_, i) => i !== index);
+  if (state.shown !== path) return { ...state, tabs };
+  const next = tabs[Math.min(index, tabs.length - 1)];
+  const left: T = { ...state, tabs };
+  if (next !== undefined) return { ...left, shown: next.path };
+  delete (left as { shown?: string }).shown;
+  return left;
+}
+
+/** `state` with `path`'s tab changed by `update`. */
+export function withTab<T extends FileTabs>(
+  state: T,
+  path: string,
+  update: (file: OpenFile) => OpenFile,
+): T {
+  return state.tabs.some((tab) => tab.path === path)
+    ? { ...state, tabs: state.tabs.map((tab) => (tab.path === path ? update(tab) : tab)) }
+    : state;
+}
+
+/** `state` after `from` was renamed or moved to `to` (P9): the tabs inside it follow. */
+export function afterRename<T extends FileTabs>(state: T, from: string, to: string): T {
+  const tabs = state.tabs.map((tab) => {
+    const path = renamedPath(tab.path, from, to);
+    return path === tab.path ? tab : { ...tab, path };
+  });
+  return state.shown === undefined
+    ? { ...state, tabs }
+    : { ...state, tabs, shown: renamedPath(state.shown, from, to) };
+}
+
+/** `state` after `target` went to the Trash (P9): its tabs close, the user having agreed, unsaved edits included. */
+export function afterTrash<T extends FileTabs>(state: T, target: string): T {
+  return state.tabs
+    .filter((tab) => isWithin(tab.path, target))
+    .reduce<T>((next, tab) => withoutTab(next, tab.path), state);
+}
+
+/**
+ * Each tab's label (P10): the file's name, and its folder beside it when another open tab has the same name, as VS
+ * Code does — the shortest end of the folder that tells them apart.
+ */
+export function tabLabels(paths: readonly string[]): { name: string; folder?: string }[] {
+  return paths.map((path) => {
+    const name = nameOf(path);
+    const twins = paths.filter((other) => other !== path && nameOf(other) === name);
+    if (twins.length === 0) return { name };
+    const dirs = parentOf(path).split('/');
+    for (let take = 1; take <= dirs.length; take += 1) {
+      const end = dirs.slice(-take).join('/');
+      const clash = twins.some((twin) => {
+        const theirs = parentOf(twin).split('/');
+        return theirs.slice(-take).join('/') === end;
+      });
+      if (!clash) return { name, folder: end === '' ? '.' : end };
+    }
+    return { name, folder: parentOf(path) === '' ? '.' : parentOf(path) };
+  });
+}

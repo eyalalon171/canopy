@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import type { ChangeList } from '../../shared/api';
 import {
+  afterRename,
   afterReread,
+  afterTrash,
+  anyDirty,
   changeTints,
   childPath,
   isDirty,
@@ -12,6 +15,13 @@ import {
   reloaded,
   renamedPath,
   savedAs,
+  shownFile,
+  tabLabels,
+  withOpened,
+  withoutTab,
+  withShown,
+  withTab,
+  type FileTabs,
 } from './files-view';
 
 describe('the Files tab', () => {
@@ -109,5 +119,79 @@ describe('Keep mine', () => {
       text: 'again\n',
       hash: 'h3',
     });
+  });
+});
+
+describe('the Files tab’s open files (sprint 2.10)', () => {
+  const file = (path: string, text = path) => openedFile(path, { kind: 'text', text, hash: text });
+  const edited = (path: string) => ({ ...file(path), buffer: 'edited' });
+  const paths = (state: FileTabs) => state.tabs.map((tab) => tab.path);
+  const three: FileTabs = { tabs: [file('a.ts'), file('b.ts'), file('c.ts')], shown: 'b.ts' };
+
+  it('opens a new file right after the shown tab, and shows it', () => {
+    const state = withOpened(three, file('d.ts'));
+    expect(paths(state)).toEqual(['a.ts', 'b.ts', 'd.ts', 'c.ts']);
+    expect(state.shown).toBe('d.ts');
+    expect(shownFile(state)?.path).toBe('d.ts');
+    expect(paths(withOpened({ tabs: [] }, file('x')))).toEqual(['x']);
+  });
+
+  it('shows an open file’s tab again, read afresh unless it has unsaved edits', () => {
+    const again = withOpened(three, file('a.ts', 'new'));
+    expect(paths(again)).toEqual(['a.ts', 'b.ts', 'c.ts']);
+    expect(again.shown).toBe('a.ts');
+    expect(shownFile(again)?.buffer).toBe('new');
+    const dirty: FileTabs = { tabs: [edited('a.ts')], shown: 'a.ts' };
+    expect(shownFile(withOpened(dirty, file('a.ts', 'new')))?.buffer).toBe('edited');
+  });
+
+  it('closes a tab, showing the one to its right, else its left', () => {
+    expect(withoutTab(three, 'b.ts').shown).toBe('c.ts');
+    expect(withoutTab({ ...three, shown: 'c.ts' }, 'c.ts').shown).toBe('b.ts');
+    expect(withoutTab(three, 'a.ts')).toEqual({
+      tabs: [three.tabs[1], three.tabs[2]],
+      shown: 'b.ts',
+    });
+    expect(withoutTab({ tabs: [file('a')], shown: 'a' }, 'a')).toEqual({ tabs: [] });
+    expect(withoutTab(three, 'nope')).toBe(three);
+  });
+
+  it('shows and changes one tab, keeping the others', () => {
+    expect(withShown(three, 'c.ts').shown).toBe('c.ts');
+    expect(withShown(three, 'nope').shown).toBe('b.ts');
+    const changed = withTab(three, 'a.ts', (tab) => ({ ...tab, buffer: 'x' }));
+    expect(changed.tabs[0]?.buffer).toBe('x');
+    expect(changed.tabs[1]).toBe(three.tabs[1]);
+    expect(anyDirty(three)).toBe(false);
+    expect(anyDirty(changed)).toBe(true);
+    expect(anyDirty(undefined)).toBe(false);
+  });
+
+  it('follows a rename or a move of a file or a folder, and closes what went to the Trash', () => {
+    const state: FileTabs = {
+      tabs: [file('src/a.ts'), file('src/ui/b.ts'), file('c.ts')],
+      shown: 'src/ui/b.ts',
+    };
+    const moved = afterRename(state, 'src', 'lib');
+    expect(paths(moved)).toEqual(['lib/a.ts', 'lib/ui/b.ts', 'c.ts']);
+    expect(moved.shown).toBe('lib/ui/b.ts');
+    expect(moved.tabs[2]).toBe(state.tabs[2]);
+    expect(paths(afterRename(state, 'c.ts', 'd.ts'))).toEqual(['src/a.ts', 'src/ui/b.ts', 'd.ts']);
+    const trashed = afterTrash(state, 'src');
+    expect(paths(trashed)).toEqual(['c.ts']);
+    expect(trashed.shown).toBe('c.ts');
+  });
+
+  it('labels a tab with its name, and a folder only when another tab has the same name', () => {
+    expect(tabLabels(['src/a.ts', 'b.ts'])).toEqual([{ name: 'a.ts' }, { name: 'b.ts' }]);
+    expect(tabLabels(['src/ui/index.ts', 'src/main/index.ts', 'index.ts'])).toEqual([
+      { name: 'index.ts', folder: 'ui' },
+      { name: 'index.ts', folder: 'main' },
+      { name: 'index.ts', folder: '.' },
+    ]);
+    expect(tabLabels(['a/x/f', 'b/x/f'])).toEqual([
+      { name: 'f', folder: 'a/x' },
+      { name: 'f', folder: 'b/x' },
+    ]);
   });
 });

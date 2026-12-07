@@ -1,9 +1,16 @@
 /**
- * The *Files* tab (sprint 2.3): the session's folder as a tree, and the clicked file in Monaco's editor. Each
- * session's open folders and file are kept by App (`FilesState`), so they and any unsaved text stay across switches.
- * Every read and write goes through main, which checks it (ADR 0014).
+ * The *Files* tab (sprint 2.3): the session's folder as a tree, and the open files in Monaco's editor, as tabs above
+ * it, one shown (sprint 2.10, T2-13). Each session's open folders and files are kept by App (`FilesState`), so they and
+ * any unsaved text stay across switches. Every read and write goes through main, which checks it (ADR 0014).
  */
-import { useEffect, useEffectEvent, useState, type DragEvent, type MouseEvent } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type DragEvent,
+  type MouseEvent,
+} from 'react';
 
 import type {
   ChangeLetter,
@@ -12,9 +19,11 @@ import type {
   FolderListing,
   SessionState,
 } from '../../shared/api';
-import { CodeEditor } from './CodeEditor';
+import { CodeEditor, forgetFile } from './CodeEditor';
 import {
+  afterRename,
   afterReread,
+  afterTrash,
   childPath,
   isDirty,
   isWithin,
@@ -26,18 +35,24 @@ import {
   reloaded,
   renamedPath,
   savedAs,
+  shownFile,
+  tabLabels,
+  withOpened,
+  withoutTab,
+  withShown,
+  withTab,
+  type FileTabs,
   type OpenFile,
 } from './files-view';
 import { CHANGES_POLL_MS } from './useChangeList';
 
-/** A session's *Files* tab, as App keeps it. */
-export interface FilesState {
+/** A session's *Files* tab, as App keeps it: open folders, and open files as tabs (sprint 2.10). */
+export interface FilesState extends FileTabs {
   /** Open folders, by path. */
   readonly open: readonly string[];
-  readonly file?: OpenFile;
 }
 
-export const EMPTY_FILES: FilesState = { open: [] };
+export const EMPTY_FILES: FilesState = { open: [], tabs: [] };
 
 type Editing =
   | { readonly kind: 'newFile' | 'newFolder'; readonly dir: string }
@@ -55,8 +70,10 @@ export interface FilesPaneProps {
     readonly files: ReadonlyMap<string, ChangeLetter>;
     readonly folders: ReadonlySet<string>;
   };
-  /** The session's state: the open file is read again when it changes, as the tree is. */
+  /** The session's state: the shown file is read again when it changes, as the tree is. */
   readonly sessionState: SessionState | undefined;
+  /** Bumped by ⌘W: the shown file's tab closes, asking first if it has unsaved edits (sprint 2.10, P8). */
+  readonly closeRequest: number;
 }
 
 function listingMessage(listing: FolderListing): string | undefined {
@@ -79,21 +96,21 @@ export function FilesPane({
   onRefresh,
   tints,
   sessionState,
+  closeRequest,
 }: FilesPaneProps) {
   const [editing, setEditing] = useState<Editing>();
   const [draft, setDraft] = useState('');
   const [message, setMessage] = useState<string>();
   const [tick, setTick] = useState(0);
-  const file = files.file;
+  const file = shownFile(files);
   const path = file?.path;
 
   const reread = useEffectEvent((target: string, text: FileText) => {
-    onFiles((state) =>
-      state.file?.path === target ? { ...state, file: afterReread(state.file, text) } : state,
-    );
+    onFiles((state) => withTab(state, target, (tab) => afterReread(tab, text)));
   });
 
-  // The open file, read again with the tree (P4): reloaded in place, or a bar when it has unsaved edits.
+  // The shown file, read again with the tree (P4), and when its tab shows (2.10, P9): reloaded in place, or a bar
+  // when it has unsaved edits.
   useEffect(() => {
     if (path === undefined) return;
     let live = true;
@@ -115,41 +132,56 @@ export function FilesPane({
     setTick((n) => n + 1);
   };
 
-  /** Saves the open file (`text`: the editor's, when ⌘S gives it); true when it was saved. */
-  const save = async (text = file?.buffer): Promise<boolean> => {
-    if (file === undefined || file.message !== undefined || text === undefined) return false;
+  /** Saves an open file (`text`: the editor's, when ⌘S gives it); true when it was saved. */
+  const save = async (target: OpenFile, text = target.buffer): Promise<boolean> => {
+    if (target.message !== undefined) return false;
     const result = await window.canopy.saveFile({
       sessionId,
-      path: file.path,
+      path: target.path,
       text,
-      baseHash: file.base?.hash ?? null,
+      baseHash: target.base?.hash ?? null,
     });
     if (result.kind === 'refused') setMessage(`Couldn’t save: ${result.reason}`);
     if (result.kind !== 'saved') return false;
     setMessage(undefined);
-    onFiles((state) =>
-      state.file?.path === file.path
-        ? { ...state, file: savedAs(state.file, text, result.hash) }
-        : state,
-    );
+    onFiles((state) => withTab(state, target.path, (tab) => savedAs(tab, text, result.hash)));
     onRefresh();
     return true;
   };
 
-  /** Asks about unsaved edits before they'd be dropped; true when it's fine to go on (P6). */
-  const settle = async (): Promise<boolean> => {
-    if (!isDirty(file) || file === undefined) return true;
-    const choice = await window.canopy.askUnsaved(nameOf(file.path));
-    if (choice === 'cancel') return false;
-    return choice === 'discard' || (await save());
+  /** Closes a file's tab (P8), asking first when it has unsaved edits; the tab beside it shows. */
+  const closeTab = async (target: string) => {
+    const tab = files.tabs.find((t) => t.path === target);
+    if (tab === undefined) return;
+    if (isDirty(tab)) {
+      const choice = await window.canopy.askUnsaved(nameOf(tab.path));
+      if (choice === 'cancel') return;
+      if (choice === 'save' && !(await save(tab))) return;
+    }
+    onFiles((state) => withoutTab(state, target));
+    forgetFile(sessionId, target);
   };
 
+  // ⌘W (P3): the shown tab, once per request made while *Files* shows.
+  const handledClose = useRef(closeRequest);
+  const closeShown = useEffectEvent(() => {
+    if (path !== undefined) void closeTab(path);
+  });
+  useEffect(() => {
+    if (handledClose.current === closeRequest) return;
+    handledClose.current = closeRequest;
+    closeShown();
+  }, [closeRequest]);
+
+  /** Opens a file in a tab, or shows its tab if it's open (P6): nothing asks, the other tabs keep their edits. */
   const openFile = async (target: string) => {
-    if (target === path) return;
-    if (!(await settle())) return;
+    if (files.tabs.some((tab) => tab.path === target)) {
+      onFiles((state) => withShown(state, target));
+      return;
+    }
     const text = await window.canopy.readFile(sessionId, target);
     setMessage(undefined);
-    onFiles((state) => ({ ...state, file: openedFile(target, text) }));
+    onFiles((state) => withOpened(state, openedFile(target, text)));
   };
 
   const toggle = (folder: string) => {
@@ -179,11 +211,12 @@ export function FilesPane({
       setMessage(result.reason);
       return;
     }
+    for (const tab of files.tabs) {
+      if (isWithin(tab.path, from)) forgetFile(sessionId, tab.path);
+    }
     onFiles((state) => ({
+      ...afterRename(state, from, to),
       open: state.open.map((p) => renamedPath(p, from, to)),
-      ...(state.file === undefined
-        ? {}
-        : { file: { ...state.file, path: renamedPath(state.file.path, from, to) } }),
     }));
     onRefresh();
   };
@@ -216,12 +249,13 @@ export function FilesPane({
     const result = await window.canopy.changeFile({ kind: 'trash', sessionId, path: target });
     if (result.kind === 'refused') setMessage(result.reason);
     if (result.kind !== 'done') return;
-    // The user agreed to the Trash: an open file inside goes with it, unsaved edits included.
+    // The user agreed to the Trash: open files inside go with it, unsaved edits included (P9).
+    for (const tab of files.tabs) {
+      if (isWithin(tab.path, target)) forgetFile(sessionId, tab.path);
+    }
     onFiles((state) => ({
+      ...afterTrash(state, target),
       open: state.open.filter((p) => !isWithin(p, target)),
-      ...(state.file === undefined || isWithin(state.file.path, target)
-        ? {}
-        : { file: state.file }),
     }));
     onRefresh();
   };
@@ -294,7 +328,7 @@ export function FilesPane({
     const expanded = folder && files.open.includes(entryPath);
     const letter = tints.files.get(entryPath);
     const tinted = letter ?? (folder && tints.folders.has(entryPath) ? 'folder' : undefined);
-    const dirty = path === entryPath && isDirty(file);
+    const dirty = isDirty(files.tabs.find((tab) => tab.path === entryPath));
     return (
       <div key={entryPath}>
         <div
@@ -422,6 +456,16 @@ export function FilesPane({
         </div>
       </div>
       <div className="changes-diff">
+        {files.tabs.length > 0 && (
+          <FileTabRow
+            tabs={files.tabs}
+            shown={path}
+            onShow={(target) => {
+              onFiles((state) => withShown(state, target));
+            }}
+            onClose={(target) => void closeTab(target)}
+          />
+        )}
         {file === undefined ? (
           <p className="changes-message">Select a file to open it</p>
         ) : (
@@ -436,9 +480,7 @@ export function FilesPane({
                 <button
                   type="button"
                   onClick={() => {
-                    onFiles((state) =>
-                      state.file === undefined ? state : { ...state, file: reloaded(state.file) },
-                    );
+                    onFiles((state) => withTab(state, file.path, reloaded));
                   }}
                 >
                   Reload
@@ -446,9 +488,7 @@ export function FilesPane({
                 <button
                   type="button"
                   onClick={() => {
-                    onFiles((state) =>
-                      state.file === undefined ? state : { ...state, file: keptMine(state.file) },
-                    );
+                    onFiles((state) => withTab(state, file.path, keptMine));
                   }}
                 >
                   Keep mine
@@ -464,24 +504,106 @@ export function FilesPane({
               <p className="changes-message">{file.message}</p>
             ) : (
               <CodeEditor
+                scope={sessionId}
                 path={file.path}
                 text={file.buffer}
                 load={file.load}
                 onChange={(text) => {
                   onFiles((state) =>
-                    state.file?.path === file.path
-                      ? { ...state, file: { ...state.file, buffer: text } }
-                      : state,
+                    withTab(state, file.path, (tab) => ({ ...tab, buffer: text })),
                   );
                 }}
                 onSave={(text) => {
-                  void save(text);
+                  void save(file, text);
                 }}
               />
             )}
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+/** The open files' tabs above the editor (sprint 2.10, P6–P10). */
+function FileTabRow({
+  tabs,
+  shown,
+  onShow,
+  onClose,
+}: {
+  readonly tabs: readonly OpenFile[];
+  readonly shown: string | undefined;
+  readonly onShow: (path: string) => void;
+  readonly onClose: (path: string) => void;
+}) {
+  const row = useRef<HTMLDivElement>(null);
+  const labels = tabLabels(tabs.map((tab) => tab.path));
+
+  // The shown tab scrolls into view when the row is full (P10).
+  useEffect(() => {
+    row.current
+      ?.querySelector('[aria-selected="true"]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [shown, tabs.length]);
+
+  return (
+    <div
+      className="file-tabs"
+      role="tablist"
+      aria-label="Open files"
+      ref={row}
+      onWheel={(event) => {
+        // A mouse's wheel scrolls the row sideways, as VS Code's tabs do; a trackpad's sideways swipe already does.
+        if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
+          event.currentTarget.scrollLeft += event.deltaY;
+        }
+      }}
+    >
+      {tabs.map((tab, i) => {
+        const label = labels[i] ?? { name: nameOf(tab.path) };
+        const dirty = isDirty(tab);
+        return (
+          <span
+            key={tab.path}
+            className={`file-tab${tab.path === shown ? ' open' : ''}${dirty ? ' dirty' : ''}`}
+            onAuxClick={(event) => {
+              // A middle click closes, as in VS Code.
+              if (event.button === 1) onClose(tab.path);
+            }}
+          >
+            <button
+              type="button"
+              role="tab"
+              className="file-tab-button"
+              aria-selected={tab.path === shown}
+              title={tab.path}
+              onClick={() => {
+                onShow(tab.path);
+              }}
+            >
+              {label.name}
+              {label.folder !== undefined && (
+                <span className="file-tab-folder">{label.folder}</span>
+              )}
+            </button>
+            <button
+              type="button"
+              className="file-tab-close"
+              aria-label={`Close ${label.name}`}
+              title={dirty ? 'Unsaved: close, asking first' : 'Close'}
+              onClick={() => {
+                onClose(tab.path);
+              }}
+            >
+              {dirty && <span className="unsaved-dot" aria-label="unsaved" />}
+              <span className="file-tab-x" aria-hidden="true">
+                ×
+              </span>
+            </button>
+          </span>
+        );
+      })}
     </div>
   );
 }
