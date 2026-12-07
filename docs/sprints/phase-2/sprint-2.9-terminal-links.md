@@ -2,10 +2,10 @@
 sprint: "2.9"
 phase: 2
 title: Terminal links
-status: in-progress
+status: closed
 planned:
 opened: 2026-12-07
-closed:
+closed: 2026-12-07
 branch: sprint-2.9-terminal-links
 base: main
 depends_on: []
@@ -148,11 +148,6 @@ session-tabs, and tasks T2-16, T2-11 and T4-3. Suggested merge order: T2-11 → 
 - Launching the built app uses a temporary `CANOPY_USER_DATA_DIR`, `CANOPY_HIDE_WINDOW=1` and no
   `ELECTRON_RENDERER_URL`, as `pnpm e2e` does.
 
-## Open questions
-
-- Paths printed in a shell after `cd` are read against the session's folder, so they can miss. Is it worth tracking
-  the shell's directory (OSC 7, if the user's shell sends it)? Left out unless the maintainer hits it.
-
 ## Log
 
 - 2026-12-07 — opened; seed: roadmap T2-12, T2-14, T2-17. At opening the maintainer chose: (a) outside paths open in
@@ -199,17 +194,50 @@ session-tabs, and tasks T2-16, T2-11 and T4-3. Suggested merge order: T2-11 → 
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+- **Outcome:** Claude's terminal and the shells mark file paths and web links. A ⌘-click (Ctrl off macOS) opens a path
+  inside the session's folder in *Files* at its line, a file outside it in the *Open in…* editor, and an `http` or
+  `https` link, OSC 8 or plain, in the browser. A plain click opens nothing. A file dropped on a terminal, or on its
+  tab (how an entry from *Files* reaches one), types its escaped absolute path as a paste. Main resolves and checks
+  everything (`src/main/terminal-links.ts`); the window finds candidates (`src/renderer/src/terminal-links.ts`,
+  `terminal-linker.ts`). `pnpm e1 checks` gains `drop-paste`. The guide and README say how.
+- **Tests:** `pnpm ci:local` passes after bringing `main` in (449 unit tests, 17 e2e, T2-16's `wrap.spec.ts`
+  included). New: `src/main/terminal-links.test.ts`, `src/renderer/src/terminal-links.test.ts`, the `drop-paste`
+  check's tests, `e2e/terminal-links.spec.ts`. `pnpm e1 checks --only paste` passes on Claude Code 2.1.337. CI on the
+  PR: pending.
+- **Manual verification:** with the real `claude` in the hidden built app, drops typed and read, never submitted
+  (Log). The maintainer's checks are deferred until 2.9 and the sprints beside it are on `main` (T2-19).
+- **ADRs written:** 0019 (links and drops in the terminals), accepted; 0015 amended (the editor opens a file from a
+  terminal link), accepted.
 - **Retro:**
+  - Surprises: Claude Code prints URLs as OSC 8 links even with `TERM_PROGRAM` dropped, and xterm.js's default for
+    them is a page `confirm`; P7 couldn't work as planned, since a session shows one tab at a time; the ⌘ underline
+    never showed until the screenshot look, because xterm.js calls `hover` before it watches `decorations`.
+  - Durable, applied: `/sprint-start`'s Plan step checks that both ends of a move between two parts of the window are
+    on screen together; `CLAUDE.md`'s Toolchain says an e2e test of a hover or key-held effect asserts the effect in
+    the DOM. `CLAUDE.md`'s product rules name ADR 0019 (the editor rule amended, and a links rule).
+  - What went well: the trial at opening settled how drops must be sent before any code; the coordinating session's
+    ownership notes kept the merge with T2-11, T2-16 and T4-3 to the roadmap alone.
 - **Deferred:**
+  - The maintainer's manual checks → T2-19 (Phase 2 Tasks).
+  - A shell's paths read from its own folder after `cd` (OSC 7) → roadmap Deferred, with its trigger.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: reshape
+    target: 2.9 terminal-links; T2-12, T2-14, T2-17
+    change: 🟢
+    rationale: plan done; ADR 0019 accepted
+  - action: reshape
+    target: 2.9 P7
+    change: a drag from Files lands on a terminal's tab, which types the path and opens the tab
+    rationale: a session shows one tab at a time, so Files and a terminal are never on screen together (maintainer)
+  - action: add
+    target: T2-19
+    change: 2.9's manual checks, ⚪
+    rationale: deferred to test with the parallel sprints on main (maintainer)
+  - action: add
+    target: Deferred
+    change: a shell's paths read from its own folder after cd (OSC 7)
+    rationale: the sprint's open question; paths printed after cd can miss
   ```
-- **Next hint:**
+- **Next hint:** 2.10 session-tabs keeps `tabDropHandlers` on its terminal tabs; T2-19 once 1.6, 2.9, 5.1 and 2.10
+  are on `main`.
