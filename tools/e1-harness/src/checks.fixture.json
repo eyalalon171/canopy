@@ -2485,5 +2485,377 @@
         }
       }
     ]
+  },
+  "background-agent": {
+    "source": "2026-12-07T08-29-05.732Z-checks",
+    "marks": [
+      {
+        "scenario": "background-agent",
+        "key": "startAt",
+        "value": 0
+      },
+      {
+        "scenario": "background-agent",
+        "key": "id",
+        "value": "9718c345-fe5f-4d1e-86e4-0a9735ff3055"
+      },
+      {
+        "scenario": "background-agent",
+        "key": "pid",
+        "value": 55265
+      },
+      {
+        "scenario": "background-agent",
+        "key": "stop1At",
+        "value": 5341.7
+      },
+      {
+        "scenario": "background-agent",
+        "key": "permAt",
+        "value": 9960
+      },
+      {
+        "scenario": "background-agent",
+        "key": "approveAt",
+        "value": 11461.7
+      },
+      {
+        "scenario": "background-agent",
+        "key": "wakeAt",
+        "value": 17940.1
+      },
+      {
+        "scenario": "background-agent",
+        "key": "stop2At",
+        "value": 18682.3
+      },
+      {
+        "scenario": "background-agent",
+        "key": "endAt",
+        "value": 22148.4
+      }
+    ],
+    "events": [
+      {
+        "at": 1364.8,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "9718c345-fe5f-4d1e-86e4-0a9735ff3055",
+          "source": "startup"
+        },
+        "tag": "background-agent"
+      },
+      {
+        "at": 3428.2,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "9718c345-fe5f-4d1e-86e4-0a9735ff3055",
+          "prompt": "Use the Agent tool with run_in_background set to true to lau"
+        },
+        "tag": "background-agent"
+      },
+      {
+        "at": 4782.2,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "9718c345-fe5f-4d1e-86e4-0a9735ff3055",
+          "tool_name": "Agent"
+        },
+        "tag": "background-agent"
+      },
+      {
+        "at": 4824.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "9718c345-fe5f-4d1e-86e4-0a9735ff3055",
+          "tool_name": "Agent"
+        },
+        "tag": "background-agent"
+      },
+      {
+        "at": 5341.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "9718c345-fe5f-4d1e-86e4-0a9735ff3055",
+          "background_tasks": [
+            {
+              "id": "a5c9d76550e70359d",
+              "type": "subagent",
+              "status": "running",
+              "agent_type": "general-purpose"
+            }
+          ]
+        },
+        "tag": "background-agent"
+      },
+      {
+        "at": 5967.6,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "9718c345-fe5f-4d1e-86e4-0a9735ff3055",
+          "tool_name": "Bash",
+          "agent_id": "a5c9d76550e70359d",
+          "agent_type": "general-purpose"
+        },
+        "tag": "background-agent"
+      },
+      {
+        "at": 9141.9,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "9718c345-fe5f-4d1e-86e4-0a9735ff3055",
+          "tool_name": "Bash",
+          "agent_id": "a5c9d76550e70359d",
+          "agent_type": "general-purpose"
+        },
+        "tag": "background-agent"
+      },
+      {
+        "at": 9925.2,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "9718c345-fe5f-4d1e-86e4-0a9735ff3055",
+          "tool_name": "Bash",
+          "agent_id": "a5c9d76550e70359d",
+          "agent_type": "general-purpose"
+        },
+        "tag": "background-agent"
+      },
+      {
+        "at": 9960,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PermissionRequest",
+          "session_id": "9718c345-fe5f-4d1e-86e4-0a9735ff3055",
+          "tool_name": "Bash",
+          "agent_id": "a5c9d76550e70359d",
+          "agent_type": "general-purpose"
+        },
+        "tag": "background-agent"
+      },
+      {
+        "at": 11632.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "9718c345-fe5f-4d1e-86e4-0a9735ff3055",
+          "tool_name": "Bash",
+          "agent_id": "a5c9d76550e70359d",
+          "agent_type": "general-purpose"
+        },
+        "tag": "background-agent"
+      },
+      {
+        "at": 12364.2,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "9718c345-fe5f-4d1e-86e4-0a9735ff3055",
+          "tool_name": "Bash",
+          "agent_id": "a5c9d76550e70359d",
+          "agent_type": "general-purpose"
+        },
+        "tag": "background-agent"
+      },
+      {
+        "at": 17429.1,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "9718c345-fe5f-4d1e-86e4-0a9735ff3055",
+          "tool_name": "Bash",
+          "agent_id": "a5c9d76550e70359d",
+          "agent_type": "general-purpose"
+        },
+        "tag": "background-agent"
+      },
+      {
+        "at": 17940.1,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "9718c345-fe5f-4d1e-86e4-0a9735ff3055",
+          "prompt": "<task-notification>\n<task-id>a5c9d76550e70359d</task-id>\n<to"
+        },
+        "tag": "background-agent"
+      },
+      {
+        "at": 18682.3,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "9718c345-fe5f-4d1e-86e4-0a9735ff3055",
+          "background_tasks": []
+        },
+        "tag": "background-agent"
+      },
+      {
+        "at": 21953.3,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd",
+          "session_id": "9718c345-fe5f-4d1e-86e4-0a9735ff3055",
+          "reason": "prompt_input_exit"
+        },
+        "tag": "background-agent"
+      }
+    ],
+    "registry": [
+      {
+        "at": 5,
+        "label": "background-agent",
+        "sessionId": "A",
+        "pid": 55265,
+        "status": "missing"
+      },
+      {
+        "at": 1211.8,
+        "label": "background-agent",
+        "sessionId": "A",
+        "pid": 55265,
+        "status": "idle",
+        "entrySessionId": "9718c345-fe5f-4d1e-86e4-0a9735ff3055"
+      },
+      {
+        "at": 3421.1,
+        "label": "background-agent",
+        "sessionId": "A",
+        "pid": 55265,
+        "status": "busy",
+        "entrySessionId": "9718c345-fe5f-4d1e-86e4-0a9735ff3055"
+      },
+      {
+        "at": 9850.3,
+        "label": "background-agent",
+        "sessionId": "A",
+        "pid": 55265,
+        "status": "waiting",
+        "entrySessionId": "9718c345-fe5f-4d1e-86e4-0a9735ff3055"
+      },
+      {
+        "at": 11660.5,
+        "label": "background-agent",
+        "sessionId": "A",
+        "pid": 55265,
+        "status": "busy",
+        "entrySessionId": "9718c345-fe5f-4d1e-86e4-0a9735ff3055"
+      },
+      {
+        "at": 18695.4,
+        "label": "background-agent",
+        "sessionId": "A",
+        "pid": 55265,
+        "status": "idle",
+        "entrySessionId": "9718c345-fe5f-4d1e-86e4-0a9735ff3055"
+      },
+      {
+        "at": 21710.2,
+        "label": "background-agent",
+        "sessionId": "A",
+        "pid": 55265,
+        "status": "missing"
+      }
+    ],
+    "statuses": []
+  },
+  "esc-early": {
+    "source": "2026-12-07T08-29-49.268Z-checks",
+    "marks": [
+      {
+        "scenario": "esc-early",
+        "key": "startAt",
+        "value": 0
+      },
+      {
+        "scenario": "esc-early",
+        "key": "id",
+        "value": "48550b5e-aa8a-43e3-92ce-b6f7a13bfb9c"
+      },
+      {
+        "scenario": "esc-early",
+        "key": "pid",
+        "value": 56274
+      },
+      {
+        "scenario": "esc-early",
+        "key": "enterAt",
+        "value": 2853.4
+      },
+      {
+        "scenario": "esc-early",
+        "key": "escAt",
+        "value": 2874.7
+      },
+      {
+        "scenario": "esc-early",
+        "key": "endAt",
+        "value": 7865.7
+      }
+    ],
+    "events": [
+      {
+        "at": 773.9,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "48550b5e-aa8a-43e3-92ce-b6f7a13bfb9c",
+          "source": "startup"
+        },
+        "tag": "esc-early"
+      },
+      {
+        "at": 3020.1,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "48550b5e-aa8a-43e3-92ce-b6f7a13bfb9c",
+          "prompt": "Count from 1 to 300, one number per line, with no other text"
+        },
+        "tag": "esc-early"
+      },
+      {
+        "at": 7490.2,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd",
+          "session_id": "48550b5e-aa8a-43e3-92ce-b6f7a13bfb9c",
+          "reason": "other"
+        },
+        "tag": "esc-early"
+      }
+    ],
+    "registry": [
+      {
+        "at": 4.4,
+        "label": "esc-early",
+        "sessionId": "A",
+        "pid": 56274,
+        "status": "missing"
+      },
+      {
+        "at": 608.7,
+        "label": "esc-early",
+        "sessionId": "A",
+        "pid": 56274,
+        "status": "idle",
+        "entrySessionId": "48550b5e-aa8a-43e3-92ce-b6f7a13bfb9c"
+      },
+      {
+        "at": 7244.4,
+        "label": "esc-early",
+        "sessionId": "A",
+        "pid": 56274,
+        "status": "missing"
+      }
+    ],
+    "statuses": []
   }
 }

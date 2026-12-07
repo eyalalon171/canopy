@@ -4,12 +4,18 @@
  * flag, so it isn't derived here (sprint 0.2 Log, 2026-12-04).
  */
 export {
+  advance,
   asHookPayload,
   hasBackgroundWork,
   combinedState,
+  fromSubagent,
+  HELD_IDLE_MS,
+  heldIdleEndsTurn,
   hookState as nextState,
+  INITIAL_RULE_STATE,
   nextState as signalState,
   registryState,
+  type RuleState,
   type Signal,
   type AgentState as SignalState,
   type HookPayload,

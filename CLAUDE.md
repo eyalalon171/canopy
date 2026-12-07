@@ -168,6 +168,9 @@ hook payloads and status line JSON carry local folder and transcript paths.
   froze after `/resume` went unseen from 1.2 to 2.1. **Once a sprint depends on what a trial measured, it adds a
   check to `pnpm e1 checks`** in that same sprint (maintainer, 2026-12-06, sprint 2.7 retro), so the regression run
   after an upgrade keeps up: 2.7 had to catch up on six sprints' trials, and found the status line had changed.
+  **A check of a race asserts that the race happened** (maintainer, 2026-12-07, sprint 1.6 retro): a WARN when the
+  run went the other way, and its fixture cut from a run that hit it. 1.6's `esc-early` first passed without testing
+  the order T1-6 is about.
 - **The e2e fake `claude` replays sequences measured from the real one** (same retro), cited in its comments — never
   invented ones.
 - **A change to how keys reach a session gets a check with the real `claude`** (maintainer, 2026-12-06, sprint 2.4
