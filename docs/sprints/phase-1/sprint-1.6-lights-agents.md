@@ -35,7 +35,7 @@ issues: []
 
 Sequences below are from the planning trials (Log), on Claude Code 2.1.337 with Haiku.
 
-- [ ] **P1** **A background agent shows *background*** (T1-9, maintainer's choice: the rule remembers that the turn
+- [x] **P1** **A background agent shows *background*** (T1-9, maintainer's choice: the rule remembers that the turn
   ended). After a `Stop` whose `background_tasks` lists a running agent (`type: subagent`):
   - the agent's own `PreToolUse`, `PostToolUse` and `PostToolUseFailure` (they carry `agent_id`) leave the light
     *background*;
@@ -46,29 +46,30 @@ Sequences below are from the planning trials (Log), on Claude Code 2.1.337 with 
   - a prompt the user types meanwhile turns it *working*, and that turn's `Stop` decides again.
   - Unchanged: a subagent running inside a turn (the parent still working) keeps the light *working*, and its
     permission prompt is *needs you* then *working*; a background shell is handled as before.
-- [ ] **P2** **An Esc before the first registry read ends the turn** (T1-6). Measured: Esc 50 ms after Enter makes
+- [x] **P2** **An Esc before the first registry read ends the turn** (T1-6). Measured: Esc 50 ms after Enter makes
   the registry go `busy` → `idle` before the prompt's `UserPromptSubmit` even arrives, so the adapter's first read,
   its baseline, is already `idle` and nothing ends the turn. Now a registry that reads `idle` at every read for 1 s
   after the last hook, while the light is *working*, ends the turn: the light leaves *working* within 1.5 s of such an
   Esc. A normal prompt is never ended this way: in all 54 prompts of the saved runs the registry went `busy` at most
   110 ms after the prompt's hook. The decision is a pure function in `state.ts`, used by the adapter's watcher and by
   the harness's replay, so the two poll the same way.
-- [ ] **P3** **ADR 0003 amended** (2026-12-07, sprint 1.6) with both measurements and both rule changes: a hook
+- [x] **P3** **ADR 0003 amended** (2026-12-07, sprint 1.6) with both measurements and both rule changes: a hook
   carrying `agent_id` comes from a subagent, and only its prompts change the light once the turn has ended; the
   registry stays `busy` (not `shell`) while a background agent runs; a baseline `idle` that holds for 1 s after the
   last hook ends a turn. Still read: only the registry's `status` and `sessionId`.
-- [ ] **P4** **`pnpm e1 checks` re-measures both** (CLAUDE.md: a sprint that depends on a trial adds its check), each
+- [x] **P4** **`pnpm e1 checks` re-measures both** (CLAUDE.md: a sprint that depends on a trial adds its check), each
   replayed through Canopy's rule as the other light checks are, and listed in the harness README's table:
   - `background-agent`: a background agent that outlives the turn; `Stop` lists it as `type: subagent`, `running`;
     its tool hooks and its `PermissionRequest` carry `agent_id` and `agent_type`; after approval a
     `<task-notification>` wakes the session and the next `Stop` lists nothing. Canopy's light: *background* after the
     first `Stop` (through the agent's tool hooks), *needs you* at its prompt, *background* after the approval,
     *finished* after the second `Stop`;
-  - `esc-early`: Esc 50 ms after Enter; the registry goes `idle` within 0.2 s of the Esc, and no `Stop` comes.
-    Canopy's light leaves *working* within 1.5 s of the Esc.
-- [ ] **P5** **E1's verdict unchanged**: `pnpm e1 analyze` on a saved E1 run gives the same verdict as before the
+  - `esc-early`: Esc 20 ms after Enter (50 ms in the trial; Log); no `Stop` comes and the registry reads `idle` 0.5 s
+    after the Esc, often already when the prompt's hook arrives (a race: WARN when not). Canopy's light leaves
+    *working* within 1.5 s of the Esc.
+- [x] **P5** **E1's verdict unchanged**: `pnpm e1 analyze` on a saved E1 run gives the same verdict as before the
   rule changed (CLAUDE.md: changing the state rule), and the latest saved checks run still passes.
-- [ ] **P6** **The e2e fake `claude` replays the measured sequences** (commands for a background agent's tool hooks,
+- [x] **P6** **The e2e fake `claude` replays the measured sequences** (commands for a background agent's tool hooks,
   its permission prompt and its wake; and an Esc whose registry `idle` comes before the prompt's hook), each citing
   this sprint's Log. A new spec, `e2e/lights-agents.spec.ts`, checks in the built window: the light stays
   *background* through the agent's tool hooks, turns *needs you* at its prompt and *background* after the answer,
@@ -78,18 +79,21 @@ Sequences below are from the planning trials (Log), on Claude Code 2.1.337 with 
 
 ### Automated tests
 - [ ] `pnpm check` passes locally and in CI on the sprint PR; `pnpm ci:local` before the PR is marked ready
-- [ ] `state.test.ts`: P1's sequences (background agent with and without a prompt, a user prompt meanwhile, a
+- [x] `state.test.ts`: P1's sequences (background agent with and without a prompt, a user prompt meanwhile, a
   foreground subagent unchanged) and P2's decision, from the trial's orders and timings
-- [ ] `index.test.ts`: the watcher ends a turn whose baseline is `idle` 1 s after the last hook, and doesn't when a
+- [x] `index.test.ts`: the watcher ends a turn whose baseline is `idle` 1 s after the last hook, and doesn't when a
   hook or a `busy` read comes in between
-- [ ] `checks.test.ts`: the two new checks pass on a fixture cut from the trial (only the fields the code reads) and
+- [x] `checks.test.ts`: the two new checks pass on a fixture cut from the trial (only the fields the code reads) and
   fail when a step is missing
-- [ ] `pnpm e1 checks --only background-agent` and `--only esc-early` PASS against the real `claude`; then a full
+- [x] `pnpm e1 checks --only background-agent` and `--only esc-early` PASS against the real `claude`; then a full
   `pnpm e1 checks`
-- [ ] `pnpm e1 analyze` on a saved E1 run: same verdict (P5)
-- [ ] `e2e/lights-agents.spec.ts` (P6)
+- [x] `pnpm e1 analyze` on a saved E1 run: same verdict (P5)
+- [x] `e2e/lights-agents.spec.ts` (P6)
 
 ### Manual verification
+
+Deferred (maintainer, 2026-12-07): run on `main` after all the parallel work has merged.
+
 - [ ] The maintainer asks a session for a background agent that runs for a while: the light is a ring until the
   agent ends, then *working* briefly, then *finished*
 - [ ] The maintainer presses Esc right after Enter: the light leaves *working* within about a second
@@ -102,8 +106,9 @@ its e2e tests go in a new spec file, not `canopy.spec.ts`, and `e2e/app.ts` (5.1
 edits only its own roadmap rows. Suggested merge order: T2-11 → T4-3 → T2-16 → 1.6 → 2.9 → 5.1 → 2.10. The e1
 harness's test folders (`canopy-e1/<slot>`) are per scenario, so no other session's runs share them.
 Sprint 2.9 also edits `tools/e1-harness/src/` (a `drop-paste` check): this sprint's scenarios and checks go in their
-own entries, appended, with no reshuffling of shared lists, and the second to merge resolves the conflict. 2.9 also
-took Execution queue #19 on its branch; the maintainer decides the numbering, so this sprint's row stays as it is.
+own entries, appended, with no reshuffling of shared lists, and the second to merge resolves the conflict. The
+maintainer settled the Execution queue: 1.6 keeps #19, 2.9 moves to #20 and 2.10 to #21 (coordinating session,
+2026-12-07).
 
 ## Log
 
@@ -136,6 +141,38 @@ took Execution queue #19 on its branch; the maintainer decides the numbering, so
   `idle` 0.12 s later, which the adapter catches. Esc before any output puts the prompt back in the input box. The
   saved runs (54 prompts): the registry went `busy` up to 0.15 s before the prompt's hook, or at most 0.11 s after
   it, so a registry still `idle` 1 s after the hook is never a normal turn.
+- 2026-12-07 — **P1, P2 built** (`state.ts`, `index.ts`). A hook with a non-empty `agent_id` is a subagent's
+  (`fromSubagent`); its tool calls leave every light but *working* and *needs you* as it is. `advance` wraps
+  `nextState` with `RuleState` (`light`, `afterTurn`), so an answered background-agent prompt (registry `waiting` →
+  `busy`, or the agent's tool hook) returns to *background*; a prompt the user types still turns it *working*.
+  `heldIdleEndsTurn` (`HELD_IDLE_MS`, 1 s) is the T1-6 decision; the watcher applies it on an unchanged `idle` read,
+  the harness's `replayLight` at the deadline, as its recording keeps only changes. The adapter takes `heldIdleMs` so
+  its tests needn't wait a second. Unit tests replay both trials' orders.
+- 2026-12-07 — **P4: the checks against the real `claude`.** `background-agent` PASS on its first run: 6 of 6 agent
+  tool hooks with `agent_id`, the registry `busy` → `waiting`, light *background* → *needs you* → *background* →
+  *working* (wake) → *finished*. `esc-early` at 50 ms passed, but its registry `idle` came 147 ms *after* the prompt's
+  hook, so the turn ended by the registry's change and T1-6's case went untested; the check's test of the order was
+  wrong (the adapter's first read is made as the hook arrives, so only an `idle` already there is T1-6's case). Moved
+  to 20 ms and reworded around what a poller reads: of two runs, one had the registry `idle` at the hook (its `busy`
+  lasted under the harness's 200 ms poll, so no change was recorded at all) and the light ended 1.0 s after the hook,
+  through the held idle; the other raced the other way (WARN). The fixture is cut from the first, so the unit tests
+  hold T1-6's case.
+- 2026-12-07 — **P5.** `pnpm e1 analyze` on copies of the saved runs: two checks runs re-score identically. The E1
+  run from 2026-12-06 08:03 differs from its saved `verdict.md` only in P3a's latencies (8/8 either way, faster now),
+  and `main`'s rule gives the identical new verdict: the saved file predates sprint 2.4's `waiting` → `busy` rule. So
+  this sprint's rule leaves E1's verdict unchanged.
+- 2026-12-07 — **A full `pnpm e1 checks`: 15/17.** Both new checks PASS. Two FAILs, the same under `main`'s rule, so
+  not this sprint's:
+  - `esc-on-dialog`: the permission prompt's `PreToolUse` arrived 70 ms *after* its `PermissionRequest` (async hooks),
+    so the light went *needs you* → *working* while the dialog showed; Esc then ended it as before. An existing
+    ordering race: a permission prompt can show *working*. Proposed as a task.
+  - `statusline-cost-switch`: `/resume <id>` reported a total above the conversation's last (0.00398 against
+    0.000124). The status line's cost (ADR 0017), untouched here. Proposed as a task.
+- 2026-12-07 — **P3, P6.** ADR 0003 amended. The fake `claude` gains `agent`, `agentask`, `agentok`, `agentdone`
+  (trial 1's end, trial 2's prompt) and `escearly`; `e2e/lights-agents.spec.ts` passes both tests.
+- 2026-12-07 — Tasks added for the two FAILs: T1-10 (`esc-on-dialog`, hook order) and T2-18
+  (`statusline-cost-switch`). **Manual checks deferred** (maintainer): run on `main` once every parallel sprint and
+  task has merged, all at once.
 
 ## Close
 
