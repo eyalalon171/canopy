@@ -33,8 +33,9 @@ one you select.
   - **Claude**, the session's own terminal.
   - **Changes**: the uncommitted files and their diffs, whether the branch is pushed, and its history as a graph whose
     commits open to their files and diffs. Read-only.
-  - **Files**: the session's folder as a tree, and an editor for light edits, saved with ⌘S.
-  - **Shells** in the session's folder (⌘T).
+  - **Files**: the session's folder as a tree, and an editor for light edits, saved with ⌘S, with each open file
+    in a tab.
+  - **Shells** in the session's folder (⌘T), in a panel under the tabs that stays in view beside Claude (⌘J).
 - **Usage at a glance.** Each session shows how full its context is and its estimated cost; the sidebar shows your
   plan's 5-hour and weekly limits. A *Usage* view shows spend and session time per day, per repo and per session,
   recorded on your machine only.
@@ -49,7 +50,7 @@ More in the [user guide](docs/guide.md).
 ### Not yet
 
 - Notifications and a Dock badge for sessions that need you.
-- Git actions in *Changes*: stage, commit, push, pull and switching branches. Claude, a shell tab or your editor do
+- Git actions in *Changes*: stage, commit, push, pull and switching branches. Claude, a shell or your editor do
   them meanwhile.
 - Removing a worktree from Canopy, with a check that nothing is lost. Remove it with git for now.
 - Windows, and signed macOS builds.

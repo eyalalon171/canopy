@@ -100,18 +100,26 @@ for *New File*, *New Folder*, *Rename…* and *Move to Trash*; drag a file onto 
 open it in the editor for light edits, and save with ⌘S. If the file changed on disk meanwhile (Claude may well have
 changed it), Canopy asks before saving over it. Deleting asks first and moves the file to the Trash.
 
+Each file you open gets a tab above the editor, so several are a click away. A tab keeps its unsaved edits, its place
+and its undo history while another shows, and a dot marks the ones with unsaved edits. Close a tab with its ×, a
+middle click or ⌘W; one with unsaved edits asks first. The tabs stay while you switch sessions, until Canopy quits.
+
 ### Shells
 
-**+** after the tabs, or ⌘T, opens your login shell in the session's folder. Its tab shows the program running in
-it. ⌘W closes it, after asking if a command is still running. Shells end with their session.
+Shells open in a panel under the session's tabs, and the panel stays put whichever tab shows, so a test watcher
+stays in view beside Claude or a diff. *Shells* at the right of the tabs, or ⌘T, opens your login shell in the
+session's folder; *+ New shell* in the panel opens another. Each shell's tab shows the program running in it. ⌘J
+hides and shows the panel, and its top edge drags to resize it. ⌘W closes the shell you're typing in, after asking if
+a command is still running. Shells end with their session.
 
 ### Shortcuts
 
 | Keys | What |
 |---|---|
 | ⌘T | New shell |
-| ⌘W | Close the shell tab |
-| ⌘1 … ⌘9 | Go to a tab |
+| ⌘J | Show or hide the shells |
+| ⌘W | Close the shell you're typing in, or the open file's tab in *Files* |
+| ⌘1, ⌘2, ⌘3 | *Claude*, *Changes*, *Files* |
 | Ctrl+Tab, Ctrl+Shift+Tab | Next or previous tab |
 | ⌘, | Settings |
 
