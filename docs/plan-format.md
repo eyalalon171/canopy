@@ -1,0 +1,119 @@
+# Canopy's plan format
+
+A repo can keep its plan in Markdown that Canopy reads: a roadmap file and a file per sprint, committed with the
+code. Canopy's *Plans* view shows that plan as the default branch has it, with each open branch's changes over it.
+This page names everything Canopy relies on. Everything it doesn't name is house style: write it however you like.
+Canopy's own [`docs/roadmap.md`](roadmap.md) and [sprint files](sprints/) follow it, and are the example to copy.
+
+The format is version 1. [ADR 0018](adr/0018-plan-format.md) records why it looks this way.
+
+## Turning it on
+
+Canopy reads nothing until a repo's *Plan source* is set to *Canopy format* in *Settings* → the repo's page. The
+path is relative to the repo's folder, `docs/roadmap.md` by default. When the default file has the
+[headings](#the-roadmap) *Phase overview* and *Execution queue*, the repo's page offers to turn the source on.
+
+## The roadmap
+
+One Markdown file. Canopy reads these second-level headings, in any order. Any other heading and any text between
+them is free.
+
+| Heading | Holds |
+|---|---|
+| `## Phase overview` | A table of phases |
+| `## Execution queue` | A table of sprints, in the order they're worked |
+| `## Phases` | A third-level heading per phase, each with an optional table of its sprints and a table of its tasks |
+| `## Deferred` | A table of deferred items, each with the trigger that brings it back |
+| `## Changelog` | A third-level heading per entry, newest first |
+
+Headings are matched without regard to case. A section that's missing is read as empty; only *Phase overview* and
+*Execution queue* are needed for Canopy to offer the source.
+
+### Tables
+
+Tables are GitHub's pipe tables: a header row, a separator row, then one row per item. Canopy finds a column by its
+header's name, without regard to case, so columns may come in any order, and **a column Canopy doesn't name is
+ignored**. A `|` inside a cell is written `\|`.
+
+| Table | Columns Canopy reads (required in **bold**) |
+|---|---|
+| Phase overview | **`#`** (the phase number), **`Phase`** (its name), **`Status`**, `Done when`, `Ships` |
+| Execution queue | **`Sprint`**, **`Status`**, `Notes` |
+| A phase's sprints | **`Sprint`**, **`Status`**, `Focus` |
+| A phase's tasks | **`Id`**, **`Task`**, **`Status`**, `Next step` |
+| Deferred | **`Item`**, **`Trigger`** |
+
+A row Canopy can't read, such as one with a cell missing, without an id, or with a status it doesn't know, shows
+in the view as a problem with its file and line. The rest of the plan is still read.
+
+### Phases
+
+Under `## Phases`, each phase is a heading `### <n> — <name>`, where `<n>` is the phase number from the overview (a
+`-` works as well as the `—`). Inside it, the table whose header has `Sprint` lists the phase's sprints, and the
+table whose header has `Id` lists its tasks. Either may be left out. Text around them is free.
+
+### Status marks
+
+A status cell starts with one of five marks. Anything after the mark is a note, shown beside it: `🟢 sprint 2.4`
+says the task was done in that sprint.
+
+| Mark | Means |
+|---|---|
+| ⚪ | Planned |
+| 🟡 | In progress |
+| 🟢 | Done |
+| ⏸ | On hold |
+| ✖ | Dropped |
+
+An **open task** is one neither done nor dropped. A done sprint is folded away in the view.
+
+### Sprints
+
+A sprint's id is `<phase>.<n>`, with `<n>` counting from 1 within the phase and never reused. A sprint cell is the
+id and a short slug, `2.4 settings`, and links to the sprint's file when it has one:
+`[2.4 settings](sprints/phase-2/sprint-2.4-settings.md)`. The link is relative to the roadmap's folder and must stay
+inside the repo. A sprint without a link has no file yet. The same sprint may appear in the queue and in its phase's
+table; the queue gives the order, and either may give the status (the queue's wins when they differ).
+
+### Tasks
+
+A task's id is `T<phase>-<n>`, with `<n>` counting from 1 within the phase and never reused: `T2-16`.
+
+### Deferred
+
+Each row is an item and its trigger. An item is known by its text, so rewording one reads as removing it and adding
+another.
+
+### Changelog
+
+Each entry is a heading `### <YYYY-MM-DD> — <title>` followed by a list. Entries are newest first; the view shows
+the first five.
+
+## Sprint files
+
+A sprint's file is the one its cell links to. By convention it's `docs/sprints/phase-<phase>/sprint-<id>-<slug>.md`.
+Canopy reads three things from it:
+
+- **Front matter** (optional), between `---` lines at the top: `branch:` names the sprint's branch. Other keys are
+  free, and a `#` after a value starts a comment.
+- **`## Plan`:** each checkbox in its list, `- [ ]` or `- [x]` at any depth, counts towards the sprint's progress
+  (ticked out of total). Checkboxes in other sections don't count.
+- **`## Log`:** its last top-level list item is shown as the sprint's latest news.
+
+## Branches
+
+Canopy reads the plan on every local branch not merged into the default branch, and names the branch beside each
+row it changed. A branch for one item is named so Canopy can tie it to that item:
+
+| Work | Branch | Example |
+|---|---|---|
+| A sprint | `sprint-<id>-<slug>`, or the sprint file's `branch:` | `sprint-2.4-settings` |
+| A task | `task-<id in lower case>-<slug>` | `task-t2-16-wrap-files` |
+
+A sprint's slug in a branch name has its spaces as `-`: `2.5 git history` is `sprint-2.5-git-history`.
+
+## What's free
+
+Everything else: the text above and between sections, other sections, extra columns (this repo's `Source` and
+`Due`), the wording in any cell, the notes after a status mark, and the shape of a sprint file beyond its front
+matter's `branch`, its *Plan* checkboxes and its *Log* list.

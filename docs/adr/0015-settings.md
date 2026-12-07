@@ -65,6 +65,11 @@ Claude Code's own settings.
 - **Claude Code's settings are never written.** Nothing here is copied into `~/.claude/settings.json` or a project's
   settings. Extra arguments reach `claude` on its command line, for sessions Canopy starts.
 
+- *Noted 2026-12-07 (sprint [5.1](../sprints/phase-5/sprint-5.1-plans-view.md)):* a repo's page gains *Plan source*
+  ([ADR 0018](0018-plan-format.md)): *None* or *Canopy format* with a path inside the repo. Like the worktree choices
+  it's per repo, so it's kept in `repos.json`, not here. It runs nothing; main checks the path as ADR 0013 checks one
+  (relative, no `..`, not under `.git`, no control characters) before saving it, and again before each read.
+
 ## Alternatives considered
 
 - **Settings in `repos.json`, or one file for everything** — one loader, but a corrupt or newer file would then lose
