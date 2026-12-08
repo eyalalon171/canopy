@@ -180,7 +180,7 @@ moved, and `gh pr view <n> --json mergeable` is checked.
   in Electron 45. Brought `main` in (T1-10, T2-18) at the close.
 - **Tests:** a docs-only sprint. `pnpm ci:local` passes on the closed branch with `main` in: 530 unit tests, 21 e2e
   tests.
-  - [ ] CI on the PR
+  - [x] CI on the PR: [#31](https://github.com/eyalalon171/canopy/pull/31), [run](https://github.com/eyalalon171/canopy/actions/runs/48080003604) passed on Ubuntu and macOS
 - **Manual verification:** done in the trials. The maintainer saw each throwaway Chrome get its own session's tab,
   and nothing new in their own Chrome (P2).
 - **ADRs written:** none. B would need one (Canopy running Chrome, ADR 0015), and it's deferred.
