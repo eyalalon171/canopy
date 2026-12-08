@@ -9,6 +9,10 @@
  *
  * Sprint 5.2: each sprint and open task row starts a session (*Start*, on hover, or a right-click for every place), or
  * shows the one already running for it. The view names the repo and the item; main finds the item and its branch.
+ *
+ * T5-5: while a *Start* works, its row says so (*Starting…*, with a spinner) and every *Start* and right-click waits,
+ * until the session shows or the start fails. A failure shows on the row it came from, or in the menu when the place
+ * was chosen there.
  */
 import {
   useCallback,
@@ -32,15 +36,18 @@ import {
   CHANGE_WORD,
   hasBranch,
   inlinePieces,
+  isRow,
   MARK_NAME,
   MARK_SYMBOL,
   openSprints,
   openTasks,
+  refusedOnError,
   splitDone,
   sprintSessions,
   taskBranch,
   taskSessions,
   type PlanSession,
+  type RowItem,
 } from './plans-view';
 
 type Loaded = Extract<RepoPlan, { kind: 'plan' }>;
@@ -63,7 +70,12 @@ interface Props {
 interface StartActions {
   readonly start: (item: PlanItemRef, at: { x: number; y: number }, ask: boolean) => void;
   readonly show: (key: string) => void;
+  /** A *Start* is working, on this row or another: each waits (T5-5). */
   readonly busy: boolean;
+  /** Whether the *Start* working is this item's. */
+  readonly starting: (item: PlanItemRef) => boolean;
+  /** Why this item's last *Start* failed, when it did. */
+  readonly failure: (item: PlanItemRef) => string | undefined;
 }
 
 interface Menu {
@@ -90,8 +102,10 @@ export function PlansView({
   const [selected, setSelected] = useState<string>();
   const [showDone, setShowDone] = useState(false);
   const [menu, setMenu] = useState<Menu>();
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<string>();
+  /** The row whose *Start* is working, from the click until the session shows or the start fails (T5-5). */
+  const [starting, setStarting] = useState<RowItem>();
+  const [failed, setFailed] = useState<RowItem & { readonly reason: string }>();
+  const busy = starting !== undefined;
   const root = useRef<HTMLDivElement>(null);
   const closeMenu = useCallback(() => {
     setMenu(undefined);
@@ -119,36 +133,42 @@ export function PlansView({
     repos.find((r) => r.path === path)?.name ?? path.split('/').at(-1) ?? path;
   const shown = plans?.find((p) => p.repo === selected) ?? plans?.[0];
 
-  /** Makes the folder ready and starts the session there; a refusal opens the menu with the reason. */
-  const prepare = async (request: PlanStartRequest, places: Menu['places'], at: Menu['at']) => {
-    setBusy(true);
-    const result = await window.canopy.preparePlanStart(request);
-    setBusy(false);
+  /**
+   * Makes the folder ready and starts the session there, the row busy until then. A refusal shows in the menu when the
+   * place was chosen there, and on the row otherwise.
+   */
+  const prepare = async (
+    request: PlanStartRequest,
+    places: Menu['places'],
+    at: Menu['at'],
+    fromMenu: boolean,
+  ) => {
+    const { repoPath, item } = request;
+    setFailed(undefined);
+    setStarting({ repoPath, item });
+    const result = await refusedOnError(window.canopy.preparePlanStart(request));
+    setStarting(undefined);
     if (result.kind === 'refused') {
-      setMenu({
-        repoPath: request.repoPath,
-        item: request.item,
-        places,
-        at,
-        reason: result.reason,
-      });
+      if (fromMenu) setMenu({ repoPath, item, places, at, reason: result.reason });
+      else setFailed({ repoPath, item, reason: result.reason });
       return;
     }
     setMenu(undefined);
-    onStart(request.repoPath, result.folder, request.item);
+    onStart(repoPath, result.folder, item);
   };
 
   /** *Start* (P1) or a right-click (P2): the item's places from main, then its default place or the menu. */
   const start = async (repoPath: string, item: PlanItemRef, at: Menu['at'], ask: boolean) => {
-    setNotice(undefined);
-    setBusy(true);
-    const places = await window.canopy.planPlaces(repoPath, item);
-    setBusy(false);
+    setFailed(undefined);
+    setStarting({ repoPath, item });
+    const places = await refusedOnError(window.canopy.planPlaces(repoPath, item));
     if (places.kind === 'refused') {
-      setNotice(places.reason);
+      setStarting(undefined);
+      setFailed({ repoPath, item, reason: places.reason });
       return;
     }
     if (ask || places.place === 'ask') {
+      setStarting(undefined);
       setMenu({ repoPath, item, places, at });
       return;
     }
@@ -162,6 +182,7 @@ export function PlansView({
       },
       places,
       at,
+      false,
     );
   };
 
@@ -169,6 +190,8 @@ export function PlansView({
     start: (item, at, ask) => void start(repoPath, item, at, ask),
     show: onShowSession,
     busy,
+    starting: (item) => isRow(starting, repoPath, item),
+    failure: (item) => (isRow(failed, repoPath, item) ? failed?.reason : undefined),
   });
 
   return (
@@ -237,11 +260,6 @@ export function PlansView({
             </button>
           </p>
         )}
-        {notice !== undefined && (
-          <p className="plans-missing" role="alert">
-            {notice}
-          </p>
-        )}
         {shown?.kind === 'plan' && (
           <PlanBody
             plan={shown}
@@ -263,7 +281,7 @@ export function PlansView({
           {...(menu.reason === undefined ? {} : { reason: menu.reason })}
           busy={busy}
           now={now}
-          onChoose={(request) => void prepare(request, menu.places, menu.at)}
+          onChoose={(request) => void prepare(request, menu.places, menu.at, true)}
           onClose={closeMenu}
         />
       )}
@@ -484,10 +502,12 @@ function SprintRow({
   const open = s.status.mark === 'in-progress' || hasBranch(plan, s.branch);
   const item: PlanItemRef = { kind: 'sprint', id: s.id };
   const startable = canStartSprint(sprint);
+  const starting = actions.starting(item);
   return (
     <tr
-      className={rowClass('', sprint)}
+      className={startingClass(rowClass('', sprint), starting)}
       data-sprint={s.id}
+      aria-busy={starting || undefined}
       onContextMenu={startable ? onMenu(item, actions) : undefined}
     >
       <td className="plans-mark">
@@ -501,6 +521,7 @@ function SprintRow({
           <span className="plans-branch-name"> {s.branch}</span>
         )}
         <Sessions running={running} />
+        <Failure reason={actions.failure(item)} />
         {s.notes !== '' && (
           <div className="plans-dim plans-clip" title={s.notes}>
             <Inline text={s.notes} />
@@ -512,7 +533,21 @@ function SprintRow({
   );
 }
 
-/** A right-click on a row: the menu of every place, at the pointer (P2). */
+function startingClass(base: string, starting: boolean): string {
+  return starting ? `${base} plans-starting`.trim() : base;
+}
+
+/** Why the row's last *Start* failed (T5-5). */
+function Failure({ reason }: { readonly reason: string | undefined }) {
+  if (reason === undefined) return null;
+  return (
+    <div className="plans-start-failed" role="alert">
+      {reason}
+    </div>
+  );
+}
+
+/** A right-click on a row: the menu of every place, at the pointer (P2); nothing while a *Start* works. */
 function onMenu(item: PlanItemRef, actions: StartActions) {
   return (event: MouseEvent) => {
     event.preventDefault();
@@ -533,6 +568,7 @@ function StartCell({
   readonly actions: StartActions;
 }) {
   const first = running[0];
+  const starting = actions.starting(item);
   return (
     <td className="plans-start">
       {first !== undefined ? (
@@ -547,7 +583,19 @@ function StartCell({
           Show session
         </button>
       ) : (
-        startable && (
+        startable &&
+        (starting ? (
+          <button
+            type="button"
+            className="plans-start-button starting"
+            aria-label={`Starting ${item.id}`}
+            title={`Starting a session on ${item.id}`}
+            disabled
+          >
+            <span className="plans-spinner" aria-hidden="true" />
+            Starting…
+          </button>
+        ) : (
           <button
             type="button"
             className="plans-start-button"
@@ -561,7 +609,7 @@ function StartCell({
           >
             Start
           </button>
-        )
+        ))
       )}
     </td>
   );
@@ -583,10 +631,12 @@ function TaskRow({
   const item: PlanItemRef = { kind: 'task', id: t.id };
   const startable = canStartTask(task);
   const running = taskSessions(plan.repo, t, sessions);
+  const starting = actions.starting(item);
   return (
     <tr
-      className={rowClass('', task)}
+      className={startingClass(rowClass('', task), starting)}
       data-task={t.id}
+      aria-busy={starting || undefined}
       onContextMenu={startable ? onMenu(item, actions) : undefined}
     >
       <td className="plans-mark">
@@ -602,6 +652,7 @@ function TaskRow({
           <span className="plans-branch-name"> {branch}</span>
         )}
         <Sessions running={running} />
+        <Failure reason={actions.failure(item)} />
       </td>
       <td className="plans-dim plans-next">
         <div className="plans-clip" title={t.next}>
