@@ -165,6 +165,12 @@ const api: CanopyApi = {
     ipcRenderer.invoke(CHANNELS.openPullRequest, sessionId) as ReturnType<
       CanopyApi['openPullRequest']
     >,
+
+  // The workflow plugin (sprint 5.3).
+  setWorkflowPlugin: (repoPath, on) =>
+    ipcRenderer.invoke(CHANNELS.setWorkflowPlugin, repoPath, on) as ReturnType<
+      CanopyApi['setWorkflowPlugin']
+    >,
 };
 
 contextBridge.exposeInMainWorld('canopy', api);

@@ -4126,5 +4126,121 @@
         }
       }
     ]
+  },
+  "plugin-loads": {
+    "source": "2026-12-08T13-56-30.928Z-checks",
+    "marks": [
+      {
+        "scenario": "plugin-loads",
+        "key": "startAt",
+        "value": 0.0
+      },
+      {
+        "scenario": "plugin-loads",
+        "key": "skillsWithout",
+        "value": 14
+      },
+      {
+        "scenario": "plugin-loads",
+        "key": "serversWithout",
+        "value": 30
+      },
+      {
+        "scenario": "plugin-loads",
+        "key": "launchScreen",
+        "value": "ready"
+      },
+      {
+        "scenario": "plugin-loads",
+        "key": "pluginSkills",
+        "value": 10
+      },
+      {
+        "scenario": "plugin-loads",
+        "key": "skillsWith",
+        "value": 24
+      },
+      {
+        "scenario": "plugin-loads",
+        "key": "canopySkills",
+        "value": 8
+      },
+      {
+        "scenario": "plugin-loads",
+        "key": "serversWith",
+        "value": 30
+      },
+      {
+        "scenario": "plugin-loads",
+        "key": "bareSolo",
+        "value": "⏺ PLUGIN-SOLO 9.9 some-slug"
+      },
+      {
+        "scenario": "plugin-loads",
+        "key": "prefixedSolo",
+        "value": "⏺ PLUGIN-SOLO 9.8"
+      },
+      {
+        "scenario": "plugin-loads",
+        "key": "bareClash",
+        "value": "⏺ REPO-PROBE 9.9"
+      },
+      {
+        "scenario": "plugin-loads",
+        "key": "prefixedClash",
+        "value": "⏺ PLUGIN-PROBE 9.7"
+      },
+      {
+        "scenario": "plugin-loads",
+        "key": "endAt",
+        "value": 24743.1
+      }
+    ],
+    "events": [],
+    "registry": [],
+    "statuses": []
+  },
+  "plugin-survives": {
+    "source": "2026-12-08T13-56-30.928Z-checks",
+    "marks": [
+      {
+        "scenario": "plugin-survives",
+        "key": "startAt",
+        "value": 0.0
+      },
+      {
+        "scenario": "plugin-survives",
+        "key": "start",
+        "value": "⏺ PLUGIN-PROBE 1"
+      },
+      {
+        "scenario": "plugin-survives",
+        "key": "clear",
+        "value": "⏺ PLUGIN-PROBE 2"
+      },
+      {
+        "scenario": "plugin-survives",
+        "key": "compact",
+        "value": "⏺ PLUGIN-PROBE 3"
+      },
+      {
+        "scenario": "plugin-survives",
+        "key": "resume",
+        "value": "⏺ PLUGIN-PROBE 4"
+      },
+      {
+        "scenario": "plugin-survives",
+        "key": "relaunch",
+        "value": "⏺ PLUGIN-PROBE 5"
+      },
+      {
+        "scenario": "plugin-survives",
+        "key": "endAt",
+        "value": 23837.0
+      }
+    ],
+    "events": [],
+    "registry": [],
+    "statuses": []
   }
 }

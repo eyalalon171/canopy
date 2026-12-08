@@ -124,6 +124,21 @@ Canopy derives each session's state from three signals:
     is the 2026-12-07 run where it happened, which `main`'s rule failed in `esc-on-dialog`. Re-scoring the E1 runs with
     the changed rule gives the same verdict.
 
+- *Amended 2026-12-08 (sprint [5.3](../sprints/phase-5/sprint-5.3-workflow-plugin.md)): the workflow plugin, beside
+  the hooks.* A repo with *Workflow plugin* on ([ADR 0015](0015-settings.md), amended) has its sessions launched as
+  `claude --settings <canopy-hooks.json> --session-id <uuid> --plugin-dir <Canopy's plugin>` (or `--resume <id>` in
+  place of `--session-id`), for that session only; nothing is written to the repo or the user's settings. Measured on
+  2.1.339 (sprint 5.3 Log, and `pnpm e1 checks`' `plugin-loads` and `plugin-survives`):
+  - the plugin loads with no prompt of its own, and the user's own skills, plugins and MCP servers still load;
+  - it stays loaded through `/clear`, `/compact` and `/resume <id>`. `--resume` doesn't remember it, so Canopy passes
+    it again on a reopen;
+  - its skills are named `/canopy:<name>`. A bare name reaches them only when the repo has nothing of that name: a
+    repo's own command wins.
+
+  The plugin changes no hook and no signal: the lights are read as before. The adapter passes the folder only when
+  the launch asks for it (ADR 0004's `LaunchOptions.workflow`), and the folder is Canopy's to name
+  (`AgentContext.workflowPlugin`), never the window's.
+
 The mapping from signals to states lives in the Claude Code adapter ([ADR 0004](0004-agent-adapter-boundary.md)).
 Its reference implementation and the measurements are in `tools/e1-harness/`; re-scoring the E1 run with this exact
 rule passes every criterion.

@@ -1,0 +1,7 @@
+{
+  "name": "canopy",
+  "version": "0.2.0",
+  "description": "Keep a repo's plan in Canopy's plan format: tasks, sprints, worktrees and their roadmap rows, as skills Canopy passes to the sessions of a repo that turns it on.",
+  "license": "MIT",
+  "homepage": "https://github.com/eyalalon171/canopy"
+}

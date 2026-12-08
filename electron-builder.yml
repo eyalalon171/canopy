@@ -33,6 +33,9 @@ extraResources:
     to: licenses/monaco-editor-ThirdPartyNotices.txt
   - from: node_modules/node-pty/LICENSE
     to: licenses/node-pty-LICENSE
+  # The workflow plugin (sprint 5.3), outside the asar archive: `claude` reads it as plain files with --plugin-dir.
+  - from: plugin
+    to: plugin
 mac:
   target:
     - target: dmg

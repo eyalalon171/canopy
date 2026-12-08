@@ -18,6 +18,8 @@ import type {
 } from '../../shared/api';
 import type { PlanSource } from '../../shared/plan';
 import { PlanSourceField } from './PlanSourceField';
+// The workflow plugin (sprint 5.3)
+import { WorkflowPluginField } from './WorkflowPluginField';
 
 export type SettingsPage = 'general' | 'terminal' | 'claude' | `repo:${string}`;
 
@@ -55,6 +57,8 @@ interface Props {
   readonly onAddWorktree: (repo: Repo, path: string) => void;
   /** Sets the repo's plan source (sprint 5.1, P4); resolves why main refused it. */
   readonly onRepoPlan: (repo: Repo, source: PlanSource) => Promise<string | undefined>;
+  /** Turns the repo's workflow plugin on or off (sprint 5.3); resolves false when main refused it. */
+  readonly onRepoWorkflow: (repo: Repo, on: boolean) => Promise<boolean>;
   readonly onClose: () => void;
 }
 
@@ -71,6 +75,7 @@ export function SettingsView({
   hidden,
   onAddWorktree,
   onRepoPlan,
+  onRepoWorkflow,
   onClose,
 }: Props) {
   const [errors, setErrors] = useState<Errors>({});
@@ -299,6 +304,8 @@ export function SettingsView({
             )}
             <h4>Plan</h4>
             <PlanSourceField repo={repo} onChange={onRepoPlan} />
+            {/* The workflow plugin (sprint 5.3) */}
+            <WorkflowPluginField repo={repo} onChange={onRepoWorkflow} />
           </>
         )}
       </div>

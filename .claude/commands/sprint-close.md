@@ -83,15 +83,20 @@ Close is already filled, ask whether to overwrite or stop.
 14. **CI once, then merge only when asked.** Offer to push and open (or update) the PR as a draft (`gh pr create
     --draft`; title in the commit format, body linking the sprint file and closing its `issues`). Once the close is
     committed and pushed, mark it ready (`gh pr ready`): CI runs once, on the finished branch (maintainer, 2026-12-05,
-    sprint 1.5 retro). Once CI is green, tick the sprint file's CI box and record the run (PR and run links) in
-    **Tests**, commit (`sprint <id> close: CI passed on the PR`) and push, **before** the merge (maintainer,
-    2026-12-05, sprint 2.2 close). That push is only Markdown, so it needs no second run. No push runs CI (`CLAUDE.md` →
-    *Toolchain*): any other commit pushed after that needs `gh workflow run CI --ref <branch>` before the merge,
-    unless it too is only Markdown (`*.md`) and `pnpm check` passes. The maintainer merges it, or asks Claude to (`gh pr merge
-    --merge` once CI is green on the last commit) — always a **merge commit** for a sprint PR (`CLAUDE.md` →
-    *Branches, worktrees and commits*). Name any open sprint stacked on this one: after the merge it should bring
-    `main` in. After the merge, if the sprint has a worktree, `/worktree remove <id>`; deleting the branch is
-    asked, not assumed.
+    sprint 1.5 retro). **Watch every run, job by job** (maintainer, 2026-12-08, sprint 5.3 close): marking it ready
+    starts every workflow the PR matches on its head commit (CI, and Release's dry run when packaging changed). Watch
+    them with a Monitor that polls `gh run list --commit <sha>` and each run's jobs every ~45 s, prints each job the
+    moment it ends, success or failure, and stops once every run has completed. Report a failure at once, with its log
+    (`gh api repos/<owner>/<repo>/actions/jobs/<id>/logs`; `gh run view --log-failed` waits for the whole run). Green
+    means every job of every run on that commit. A job still queued after ~10 min is reported, not waited on in
+    silence. Once CI is green, tick the sprint file's CI box and record the run (PR and run links) in **Tests**,
+    commit (`sprint <id> close: CI passed on the PR`) and push, **before** the merge (maintainer, 2026-12-05, sprint
+    2.2 close). That push is only Markdown, so it needs no second run. No push runs CI (`CLAUDE.md` → *Toolchain*):
+    any other commit pushed after that needs `gh workflow run CI --ref <branch>` before the merge, unless it too is
+    only Markdown (`*.md`) and `pnpm check` passes. The maintainer merges it, or asks Claude to (`gh pr merge --merge`
+    once CI is green on the last commit) — always a **merge commit** for a sprint PR (`CLAUDE.md` → *Branches,
+    worktrees and commits*). Name any open sprint stacked on this one: after the merge it should bring `main` in.
+    After the merge, if the sprint has a worktree, `/worktree remove <id>`; deleting the branch is asked, not assumed.
 
 Never merge without the maintainer asking.
 

@@ -72,6 +72,11 @@ export function buildHookSettings(statusLine?: HookSettings['statusLine']): Hook
  * Arguments for `claude`. A new session's conversation gets Canopy's id. No `--permission-mode`: the user's own
  * settings decide (T1-4, maintainer 2026-12-04).
  *
+ * The workflow plugin (sprint 5.3): `--plugin-dir <dir>` loads it for this session only, beside `--settings`, and
+ * changes no file. On 2.1.339 it loads with no prompt of its own, the user's plugins and MCP servers still load, and
+ * it stays loaded through `/clear`, `/compact`, `/resume` and `--resume` (sprint 5.3 Log). It's passed on a reopen
+ * too: `--resume` doesn't remember it.
+ *
  * Resuming (sprint 1.5): `--resume <id>` opens the saved conversation and keeps its id in every hook and in the
  * registry, unless `--fork-session` is passed (trial on 2.1.337, sprint 1.5 Log). An id with no conversation prints
  * "No conversation found with session ID: <id>" and exits with code 1. The conversation resumed may not be Canopy's
@@ -82,12 +87,15 @@ export function claudeArgs(
   sessionId: string,
   resumeConversation?: string,
   extraArgs: readonly string[] = [],
+  /** Canopy's workflow plugin, when the session's repo has it on (sprint 5.3). */
+  pluginDir?: string,
 ): string[] {
   const own =
     resumeConversation === undefined
       ? ['--settings', settingsPath, '--session-id', sessionId]
       : ['--settings', settingsPath, '--resume', resumeConversation];
-  return [...own, ...extraArgs];
+  const plugin = pluginDir === undefined ? [] : ['--plugin-dir', pluginDir];
+  return [...own, ...plugin, ...extraArgs];
 }
 
 /** Variables of VS Code's own terminal, inherited when Canopy is started from one. */

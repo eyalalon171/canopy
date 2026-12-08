@@ -58,6 +58,27 @@ describe('claudeArgs', () => {
       'def',
     ]);
   });
+
+  it("loads Canopy's workflow plugin beside the settings, before the user's arguments (sprint 5.3)", () => {
+    expect(claudeArgs('/s.json', 'abc', undefined, ['--model', 'haiku'], '/app/plugin')).toEqual([
+      '--settings',
+      '/s.json',
+      '--session-id',
+      'abc',
+      '--plugin-dir',
+      '/app/plugin',
+      '--model',
+      'haiku',
+    ]);
+    expect(claudeArgs('/s.json', 'abc', 'def', [], '/app/plugin')).toEqual([
+      '--settings',
+      '/s.json',
+      '--resume',
+      'def',
+      '--plugin-dir',
+      '/app/plugin',
+    ]);
+  });
 });
 
 describe('claudeEnv', () => {

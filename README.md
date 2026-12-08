@@ -41,6 +41,9 @@ one you select.
 - **Plans.** For a repo that keeps its plan in [Canopy's format](docs/plan-format.md), a *Plans* view shows its
   phases, sprints, open tasks, Deferred pile and latest changes, with each open branch's edits marked over the
   default branch's, as they're made. Read-only.
+- **The workflow that keeps a plan.** Turn on *Workflow plugin* for a repo, and its sessions get Canopy's skills for
+  keeping a plan in that format: `/canopy:task`, `/canopy:sprint-plan`, `/canopy:sprint-start`, `/canopy:sprint-close`
+  and more. They're loaded per session; nothing is written to the repo or your Claude Code settings.
 - **Usage at a glance.** Each session shows how full its context is, with a tick where it compacts, and its estimated
   cost; the sidebar shows your plan's 5-hour and weekly limits. A *Usage* view shows spend and session time per day, per repo and per session,
   recorded on your machine only.
@@ -118,7 +121,7 @@ Follow [Development setup](CONTRIBUTING.md#development-setup). `pnpm dist` build
 ## Your machine, your settings
 
 - **Your Claude Code settings are never changed.** Canopy passes its hooks and status line to each session it starts,
-  and still runs your own status line.
+  and still runs your own status line. Its workflow plugin, when you turn it on for a repo, is passed the same way.
 - **Nothing leaves your machine.** No telemetry, no network calls of its own. It never even fetches: whether a branch is
   pushed is measured against your last fetch.
 - **Your files are safe.** *Files* never saves over a file that changed on disk without asking, and deletes only to

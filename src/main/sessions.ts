@@ -44,6 +44,8 @@ export interface StartOptions {
   readonly resumeId?: string;
   /** The conversation it resumes, when it isn't `resumeId`: the session switched to another (sprint 2.1, P13). */
   readonly conversationId?: string;
+  /** The session's repo has *Workflow plugin* on (sprint 5.3). */
+  readonly workflow?: boolean;
 }
 
 /** What Settings say about launching the agent (sprint 2.4, P7), read at each start. */
@@ -78,17 +80,14 @@ export class Sessions {
     if (this.#running.has(sessionId)) {
       return { kind: 'failed', reason: 'That session is already running.' };
     }
-    const launch = this.adapter.launch(
-      sessionId,
-      this.baseEnv,
-      options.resumeId === undefined
-        ? { cwd: options.cwd, ...(extraArgs === undefined ? {} : { extraArgs }) }
-        : {
-            resume: options.conversationId ?? options.resumeId,
-            cwd: options.cwd,
-            ...(extraArgs === undefined ? {} : { extraArgs }),
-          },
-    );
+    const launch = this.adapter.launch(sessionId, this.baseEnv, {
+      ...(options.resumeId === undefined
+        ? {}
+        : { resume: options.conversationId ?? options.resumeId }),
+      cwd: options.cwd,
+      ...(extraArgs === undefined ? {} : { extraArgs }),
+      ...(options.workflow === true ? { workflow: true } : {}),
+    });
     let pty: PtySession;
     try {
       pty = new PtySession(

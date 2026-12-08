@@ -72,11 +72,15 @@ session=""
 resume=""
 settings=""
 extra=""
+plugins=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --session-id) session="$2"; shift 2 ;;
     --resume) session="$2"; resume=1; shift 2 ;;
     --settings) settings="$2"; shift 2 ;;
+    # A plugin loaded for this session (sprint 5.3): shown at start by its manifest's name, so a test can see that
+    # Canopy passed its workflow plugin and that the folder is a plugin. Repeatable, as the real flag is (2.1.339).
+    --plugin-dir) plugins="$plugins $(node -e 'try { process.stdout.write(JSON.parse(require("fs").readFileSync(process.argv[1] + "/.claude-plugin/plugin.json", "utf8")).name) } catch { process.stdout.write("(no manifest)") }' "$2")"; shift 2 ;;
     # As the real one prints it (2.1.337), for Settings' Claude page.
     --version) echo "2.1.337 (Claude Code)"; exit 0 ;;
     # Anything else came from Settings' extra arguments (sprint 2.4, P7): shown at start, so a test can see it.
@@ -168,6 +172,7 @@ if [ -n "$resume" ]; then
   fi
   echo "fake agent resumed (session $session)"
   [ -n "$extra" ] && echo "extra args:$extra"
+  [ -n "$plugins" ] && echo "plugins:$plugins"
   sed 's/^/earlier: /' "$conversations/$session"
   status idle
   hook SessionStart ',"source":"resume"'
@@ -175,6 +180,7 @@ if [ -n "$resume" ]; then
 else
   echo "fake agent ready (session $session)"
   [ -n "$extra" ] && echo "extra args:$extra"
+  [ -n "$plugins" ] && echo "plugins:$plugins"
   status idle
   hook SessionStart ',"source":"startup"'
   statusline_start

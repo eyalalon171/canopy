@@ -206,6 +206,8 @@ export function createClaudeAdapter(options: ClaudeAdapterOptions = {}): AgentAd
   let runDir: string | undefined;
   let scriptPath: string | undefined;
   let socketPath: string | undefined;
+  /** Canopy's workflow plugin, for sessions whose repo has it on (sprint 5.3). */
+  let workflowPlugin: string | undefined;
   /** Each session's own settings file (sprint 2.1): its status line carries the user's padding and refresh. */
   const settingsOf = (sessionId: string) => join(runDir ?? '', `claude-${sessionId}.json`);
   const dir = options.registryDir ?? registryDir(process.env);
@@ -223,6 +225,7 @@ export function createClaudeAdapter(options: ClaudeAdapterOptions = {}): AgentAd
     async prepare(context: AgentContext): Promise<void> {
       runDir = context.runDir;
       socketPath = context.socketPath;
+      workflowPlugin = context.workflowPlugin;
       scriptPath = join(context.runDir, 'canopy-statusline.sh');
       await writeFile(scriptPath, STATUSLINE_SCRIPT, { mode: 0o700 });
       await chmod(scriptPath, 0o700);
@@ -245,7 +248,13 @@ export function createClaudeAdapter(options: ClaudeAdapterOptions = {}): AgentAd
         { mode: 0o600 },
       );
       return {
-        args: claudeArgs(settingsPath, sessionId, launchOptions.resume, launchOptions.extraArgs),
+        args: claudeArgs(
+          settingsPath,
+          sessionId,
+          launchOptions.resume,
+          launchOptions.extraArgs,
+          launchOptions.workflow === true ? workflowPlugin : undefined,
+        ),
         env: claudeEnv(baseEnv, socketPath, sessionId, user?.command),
       };
     },
