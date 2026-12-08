@@ -7,6 +7,7 @@
 import { execFileSync } from 'node:child_process';
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -270,6 +271,122 @@ test('starting sessions from the plan: a worktree on the item’s branch, its pr
       execFileSync('git', ['-C', taskFolder, 'branch', '--show-current']).toString().trim(),
     ).toBe('task-t2-16-wrap-files');
   } finally {
+    await app.close();
+  }
+});
+
+/**
+ * A busy *Start* (T5-5): from the click until the session shows, the row says *Starting…* with a spinner, its *Start*
+ * and every other row's are disabled, and a right-click opens nothing; a failure shows on the row, or in the menu when
+ * the place was chosen there. The start is held where it is slow, in `git worktree add`: the repo's `post-checkout`
+ * hook waits for the test's verdict, and its exit status becomes git's (a measured trial, git 2.54).
+ */
+test('a busy Start: Starting… on the row until the session shows, and a failure on the row', async () => {
+  const busyRepo = join(work, 'busy-repo');
+  git(work, 'init', '-q', '-b', 'main', busyRepo);
+  cpSync(join(ROOT, 'src/main/plans/fixture/docs'), join(busyRepo, 'docs'), { recursive: true });
+  git(busyRepo, 'add', '-A');
+  git(busyRepo, 'commit', '-q', '-m', 'plan');
+  // The hook, in the repo's own config so no global `core.hooksPath` passes it by: it says it's holding, waits for the
+  // verdict, and exits with it.
+  const hooks = join(work, 'busy-hooks');
+  const held = join(work, 'busy-held');
+  const verdict = join(work, 'busy-verdict');
+  mkdirSync(hooks);
+  writeFileSync(
+    join(hooks, 'post-checkout'),
+    `#!/bin/sh\ntouch '${held}'\nwhile [ ! -f '${verdict}' ]; do sleep 0.05; done\ncode=$(cat '${verdict}')\nrm -f '${held}' '${verdict}'\nexit "$code"\n`,
+    { mode: 0o755 },
+  );
+  git(busyRepo, 'config', 'core.hooksPath', hooks);
+  /** Waits until git is held in the hook, so what the test sees next is the busy state during the slow part. */
+  const holding = () => expect.poll(() => existsSync(held), { timeout: 10_000 }).toBe(true);
+  const release = (code: 0 | 1) => {
+    writeFileSync(verdict, String(code));
+  };
+  const data = join(workLink, 'busy-data');
+  mkdirSync(data);
+  writeFileSync(
+    join(data, 'repos.json'),
+    JSON.stringify({
+      version: 4,
+      repos: [
+        {
+          path: busyRepo,
+          name: 'busy-repo',
+          worktrees: 'ask',
+          found: 'show',
+          added: [],
+          dismissed: [],
+          collapsed: false,
+          collapsedGroups: [],
+          plan: { kind: 'canopy', path: 'docs/roadmap.md' },
+        },
+      ],
+    }),
+  );
+  const { app, page } = await launchCanopy({
+    data,
+    pick: busyRepo,
+    claudeConfigDir: join(work, 'busy-claude-config'),
+  });
+  const sprint = (id: string) => plans(page).locator(`tr[data-sprint="${id}"]`);
+  try {
+    // Start on a sprint: its row turns busy while its worktree is made, and stays so until the session shows.
+    await plansButton(page).click();
+    await sprint('1.3').hover();
+    await sprint('1.3').getByRole('button', { name: 'Start 1.3' }).click();
+    await holding();
+    const busy = sprint('1.3').getByRole('button', { name: 'Starting 1.3' });
+    await expect(busy).toBeVisible();
+    await expect(busy).toBeDisabled();
+    await expect(busy).toHaveText('Starting…');
+    await expect(busy.locator('.plans-spinner')).toBeVisible();
+    await expect(sprint('1.3')).toHaveAttribute('aria-busy', 'true');
+    // Shown without the pointer on the row.
+    await plans(page).getByRole('heading', { name: 'Plans', exact: true }).hover();
+    await expect(busy).toHaveCSS('opacity', '1');
+    // Every other Start waits, and a right-click opens no menu.
+    await expect(sprint('5.1').getByRole('button', { name: 'Start 5.1' })).toBeDisabled();
+    await expect(task(page, 'T2-17').getByRole('button', { name: 'Start T2-17' })).toBeDisabled();
+    await task(page, 'T2-17').click({ button: 'right' });
+    await expect(page.getByRole('dialog', { name: /^Start T2-17: / })).toHaveCount(0);
+    await expect(plans(page)).toBeVisible();
+    // Released: the session shows and the view closes.
+    release(0);
+    await expect(plans(page)).toBeHidden();
+    await expect(page.locator('.session[data-session-key="s1"]')).toHaveClass(/selected/);
+
+    // A Start that fails: the row says why, and its Start is back.
+    await plansButton(page).click();
+    await sprint('5.1').hover();
+    await sprint('5.1').getByRole('button', { name: 'Start 5.1' }).click();
+    await holding();
+    await expect(sprint('5.1').getByRole('button', { name: 'Starting 5.1' })).toBeDisabled();
+    release(1);
+    await expect(sprint('5.1').getByRole('alert')).toContainText("Couldn't create the worktree");
+    await expect(sprint('5.1')).not.toHaveAttribute('aria-busy');
+    await expect(sprint('5.1').getByRole('button', { name: 'Start 5.1' })).toBeEnabled();
+    await expect(plans(page)).toBeVisible();
+
+    // A place chosen in the right-click menu: the menu says Starting… and waits, and a failure shows there.
+    await task(page, 'T2-17').click({ button: 'right' });
+    const menu = page.getByRole('dialog', { name: /^Start T2-17: / });
+    await menu.getByRole('button', { name: 'Create and start' }).click();
+    await holding();
+    await expect(menu.getByRole('status')).toHaveText('Starting…');
+    await expect(menu.getByRole('button', { name: 'Create and start' })).toBeDisabled();
+    await expect(menu.getByRole('button', { name: /own folder/ })).toBeDisabled();
+    await expect(task(page, 'T2-17')).toHaveAttribute('aria-busy', 'true');
+    release(1);
+    await expect(menu.getByRole('alert')).toContainText("Couldn't create the worktree");
+    await expect(menu.getByRole('status')).toHaveCount(0);
+    await expect(menu.getByRole('button', { name: /own folder/ })).toBeEnabled();
+    // The menu has it, so the row doesn't say it twice.
+    await expect(task(page, 'T2-17').getByRole('alert')).toHaveCount(0);
+  } finally {
+    // Never leave git held in the hook.
+    if (existsSync(held)) release(1);
     await app.close();
   }
 });

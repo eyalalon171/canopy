@@ -2597,8 +2597,61 @@ div.plans-deleted {
 
 .plans-table tr:hover .plans-start-button,
 .plans-start-button:focus-visible,
-.plans-start-button.shown {
+.plans-start-button.shown,
+.plans-start-button.starting {
   opacity: 1;
+}
+
+/* A busy *Start* (T5-5): the row says *Starting…* with a spinner, and a failure shows under its text. */
+.plans-starting,
+.plans-starting .plans-start-button:disabled {
+  cursor: progress;
+}
+
+.plans-start-button.starting {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.plans-spinner {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid currentcolor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: plans-spin 0.8s linear infinite;
+}
+
+@keyframes plans-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plans-spinner {
+    animation: none;
+    border-right-color: currentcolor;
+    opacity: 0.6;
+  }
+}
+
+.plans-start-failed {
+  margin-top: 2px;
+  color: var(--error);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.plan-start-busy {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 6px 4px;
+  color: var(--text-muted);
 }
 
 .plan-start-menu {
