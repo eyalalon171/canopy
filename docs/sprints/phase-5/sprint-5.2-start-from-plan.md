@@ -107,7 +107,7 @@ issues: []
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally and in CI on the sprint PR (`pnpm ci:local` before marking it ready)
+- [x] `pnpm check` passes locally and in CI on the sprint PR (`pnpm ci:local` before marking it ready)
 - [x] Unit: the branch name from a sprint and from a task, with a slug from a title with spaces, punctuation and
   non-ASCII; the default place from the settings (app-wide, per repo, *ask*); the typed prompt per kind, and with a
   prefix; main refuses an id that isn't in the repo's plan
@@ -258,7 +258,9 @@ with `pnpm ci:local`. T1-10, T2-18 and 2.13 were brought in on 2026-12-08.
   from the plan* and *The setup script*.
 - **Tests:** `pnpm ci:local` passes on the branch with `main` brought in (all of T1-10, T2-18, 2.11, 2.13 and 5.3):
   609 unit tests in 54 files and 24 e2e tests. `ready-after-trust` passed twice against the real `claude` 2.1.339, and
-  the keys check with the real `claude` passed in the hidden built app (Log). CI: on the PR, once marked ready.
+  the keys check with the real `claude` passed in the hidden built app (Log). CI passed on
+  [#32](https://github.com/eyalalon171/canopy/pull/32), Ubuntu and macOS:
+  [run 48101276091](https://github.com/eyalalon171/canopy/actions/runs/48101276091).
 - **Manual verification:** deferred until 5.2 is on `main` (maintainer): T5-3. Screenshots of the built app with the
   fake `claude` covered *Start* on hover, the menu, *Setup · done* after switching sessions and back, *Show session*,
   both Settings pages, and the started session as one of 2.11's cards.
