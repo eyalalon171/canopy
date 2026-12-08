@@ -714,6 +714,13 @@ export interface CanopyApi {
   setPlanSource(repoPath: string, source: PlanSource): Promise<string | undefined>;
   /** True when the repo's source is off and its `docs/roadmap.md` has the format's headings: offer to turn it on. */
   suggestPlan(repoPath: string): Promise<boolean>;
+
+  // Session cards (sprint 2.11, P7; ADR 0011, amended): the window names a session, never a URL.
+  /**
+   * Opens the session's open pull request in the default browser, at the address main holds from the agent's report.
+   * Resolves false when the session has none, or its address isn't `http` or `https`.
+   */
+  openPullRequest(sessionId: string): Promise<boolean>;
 }
 
 /** What a path in a terminal names (sprint 2.9, ADR 0019). The window never learns an outside file's path. */
@@ -869,4 +876,7 @@ export const CHANNELS = {
   plansChanged: 'plans:changed',
   setPlanSource: 'plans:set-source',
   suggestPlan: 'plans:suggest',
+
+  // Session cards (sprint 2.11)
+  openPullRequest: 'session:open-pull-request',
 } as const;
