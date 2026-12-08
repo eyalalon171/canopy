@@ -78,8 +78,13 @@ retro. Asking for `close` is the user's ask to commit, push and open the PR; **n
    edits only its own row). A Changelog line under a `<date> — <id>` heading: `reshape: <id> 🟢, … (#<PR>)`. Commit
    and push.
 6. **CI.** `gh pr view <n> --json mergeable` until it isn't `UNKNOWN`: a PR with a conflict may start no CI, and
-   nothing says so. Then mark it ready (`gh pr ready`) if the repo's CI runs on ready PRs, and watch the checks
-   (`gh pr checks <n> --watch`). Report the result. A failure → fix and push.
+   nothing says so. Then mark it ready (`gh pr ready`) if the repo's CI runs on ready PRs, then watch. **Watch every
+   run, job by job:** marking it ready may start several workflows on its head commit (tests, a build, a release dry
+   run). Poll `gh run list --commit <sha>` and each run's jobs every ~45 s, report each job the moment it ends,
+   success or failure, and stop once every run has completed. Report a failure at once, with its log (`gh api
+   repos/<owner>/<repo>/actions/jobs/<id>/logs`; `gh run view --log-failed` waits for the whole run). Green means
+   every job of every run on that commit. A job still queued after ~10 min is reported, not waited on in silence. A
+   failure → fix and push.
 7. **Merge only when asked**, in the repo's merge style. After it, offer to close any linked issue not already
    closed, and to remove the worktree (`/canopy:worktree remove <id>`) from the main folder; deleting the branch is
    asked, not assumed.

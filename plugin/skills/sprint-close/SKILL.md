@@ -84,10 +84,15 @@ whether to overwrite or stop.
 14. **CI, then merge only when asked.** Offer to push and open (or update) the PR (`gh pr create`, as a draft if the
     repo's CI runs when a PR is marked ready; title in the repo's commit format, body linking the sprint file and
     closing its `issues`). Before waiting on CI, check that it merges cleanly (`gh pr view <n> --json mergeable`): a
-    PR with a conflict may start no CI, and nothing says so. Once CI is green, record the run in **Tests**. The user
-    merges it, or asks Claude to, in the repo's merge style (by default a merge commit for a sprint PR). Name any open
-    sprint stacked on this one: after the merge it should bring the default branch in. After the merge, if the sprint
-    has a worktree, offer `/canopy:worktree remove <id>`; deleting the branch is asked, not assumed.
+    PR with a conflict may start no CI, and nothing says so. **Watch every run, job by job:** marking it ready may
+    start several workflows on its head commit (tests, a build, a release dry run). Poll `gh run list --commit <sha>`
+    and each run's jobs every ~45 s, report each job the moment it ends, success or failure, and stop once every run
+    has completed. Report a failure at once, with its log (`gh api repos/<owner>/<repo>/actions/jobs/<id>/logs`; `gh
+    run view --log-failed` waits for the whole run). Green means every job of every run on that commit. A job still
+    queued after ~10 min is reported, not waited on in silence. Once CI is green, record the run in **Tests**. The
+    user merges it, or asks Claude to, in the repo's merge style (by default a merge commit for a sprint PR). Name any
+    open sprint stacked on this one: after the merge it should bring the default branch in. After the merge, if the
+    sprint has a worktree, offer `/canopy:worktree remove <id>`; deleting the branch is asked, not assumed.
 
 Never merge without the user asking.
 
