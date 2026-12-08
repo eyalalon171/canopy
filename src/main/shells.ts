@@ -27,6 +27,15 @@ export interface OpenShellOptions {
   readonly cwd: string;
   readonly cols: number;
   readonly rows: number;
+  /**
+   * A program to run instead of the login shell (sprint 5.2, P9: a repo's setup script), run directly, never through
+   * a shell, with `env` added to the shell's environment. While it runs it counts as a command running in the tab.
+   */
+  readonly program?: {
+    readonly file: string;
+    readonly name: string;
+    readonly env: Readonly<Record<string, string>>;
+  };
 }
 
 /** A command running in a shell. */
@@ -40,6 +49,8 @@ interface Shell {
   readonly pty: PtySession;
   /** The program last reported to the sink. */
   program: string | undefined;
+  /** The program it runs instead of a shell, by name (sprint 5.2). */
+  readonly runs?: string;
 }
 
 /** Variables of VS Code's own terminal, inherited when Canopy is started from one. */
@@ -125,8 +136,11 @@ export class Shells {
     if (statSync(options.cwd, { throwIfNoEntry: false })?.isDirectory() !== true) {
       return { kind: 'failed', reason: `The folder ${options.cwd} is gone.` };
     }
-    const env = shellEnv(this.baseEnv);
-    const { file, args } = shellCommand(env);
+    const env = { ...shellEnv(this.baseEnv), ...options.program?.env };
+    const { file, args } =
+      options.program === undefined
+        ? shellCommand(env)
+        : { file: options.program.file, args: [] as string[] };
     const shellId = randomUUID();
     let pty: PtySession;
     try {
@@ -142,7 +156,12 @@ export class Shells {
         reason: `Couldn't start ${file}: ${error instanceof Error ? error.message : String(error)}`,
       };
     }
-    this.#shells.set(shellId, { sessionId: options.sessionId, pty, program: undefined });
+    this.#shells.set(shellId, {
+      sessionId: options.sessionId,
+      pty,
+      program: undefined,
+      ...(options.program === undefined ? {} : { runs: options.program.name }),
+    });
     void pty.exited.then(({ exitCode, signal }) => {
       this.#shells.delete(shellId);
       if (this.#shells.size === 0) this.#stopPolling();
@@ -182,6 +201,10 @@ export class Shells {
     const result: BusyShell[] = [];
     for (const { id, shell } of shells) {
       if (!shell.pty.isRunning) continue;
+      if (shell.runs !== undefined) {
+        result.push({ shellId: id, program: shell.runs });
+        continue;
+      }
       const group = groups?.get(shell.pty.pid);
       if (groups !== undefined && (group === undefined || group <= 0 || group === shell.pty.pid))
         continue;
