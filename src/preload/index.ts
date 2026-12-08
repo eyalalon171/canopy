@@ -159,6 +159,12 @@ const api: CanopyApi = {
     >,
   suggestPlan: (repoPath) =>
     ipcRenderer.invoke(CHANNELS.suggestPlan, repoPath) as ReturnType<CanopyApi['suggestPlan']>,
+
+  // The workflow plugin (sprint 5.3).
+  setWorkflowPlugin: (repoPath, on) =>
+    ipcRenderer.invoke(CHANNELS.setWorkflowPlugin, repoPath, on) as ReturnType<
+      CanopyApi['setWorkflowPlugin']
+    >,
 };
 
 contextBridge.exposeInMainWorld('canopy', api);

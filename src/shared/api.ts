@@ -24,6 +24,8 @@ export interface Repo {
   readonly collapsedGroups: readonly string[];
   /** Where the repo's plan comes from (sprint 5.1, P4; ADR 0018). */
   readonly plan: PlanSource;
+  /** Its sessions load Canopy's workflow plugin (sprint 5.3): set per repo; absent or false means off. */
+  readonly workflow?: boolean;
   /** The folder is gone (moved or deleted since it was added); no session can start in it. */
   readonly missing?: true;
 }
@@ -692,6 +694,13 @@ export interface CanopyApi {
   setPlanSource(repoPath: string, source: PlanSource): Promise<string | undefined>;
   /** True when the repo's source is off and its `docs/roadmap.md` has the format's headings: offer to turn it on. */
   suggestPlan(repoPath: string): Promise<boolean>;
+
+  // The workflow plugin (sprint 5.3).
+  /**
+   * Turns a repo's *Workflow plugin* on or off, for its sessions started or reopened from then on. Resolves false when
+   * the repo isn't listed.
+   */
+  setWorkflowPlugin(repoPath: string, on: boolean): Promise<boolean>;
 }
 
 /** What a path in a terminal names (sprint 2.9, ADR 0019). The window never learns an outside file's path. */
@@ -847,4 +856,7 @@ export const CHANNELS = {
   plansChanged: 'plans:changed',
   setPlanSource: 'plans:set-source',
   suggestPlan: 'plans:suggest',
+
+  // The workflow plugin (sprint 5.3)
+  setWorkflowPlugin: 'workflow:set',
 } as const;
