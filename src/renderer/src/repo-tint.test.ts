@@ -30,11 +30,12 @@ describe('repoHue', () => {
 });
 
 describe('repoTintStyle', () => {
-  it('sets the tint and the stripe from the same hue', () => {
+  it("sets the tint, the stripe and the titles' band from the same hue", () => {
     const hue = String(repoHue('/work/app'));
     expect(repoTintStyle('/work/app')).toEqual({
       '--repo-tint': `hsl(${hue} 30% 50% / 9%)`,
       '--repo-stripe': `hsl(${hue} 45% 55% / 70%)`,
+      '--repo-band': `hsl(${hue} 35% 50% / 20%)`,
     });
   });
 });

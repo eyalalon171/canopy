@@ -55,22 +55,22 @@ issues: []
 
 ### Two-line cards
 
-- [ ] **P2** A running session's card has two lines: its label, then its branch (or *detached*), its context bar with
+- [x] **P2** A running session's card has two lines: its label, then its branch (or *detached*), its context bar with
   the %, and the age of its light (as today: the time since the light last changed). The cost leaves the card and
   stays in the session pane's header with the context, as today. A card's worktree folder name is dropped when the
   card sits under that worktree's own title.
-- [ ] **P3** A card with no usage yet (before the first reply) or a closed card (Reopen) keeps two lines: label, then
+- [x] **P3** A card with no usage yet (before the first reply) or a closed card (Reopen) keeps two lines: label, then
   branch and age. A gone folder still says so first on the second line (sprint 1.5, P5).
 
 ### Titles and missing worktrees
 
-- [ ] **P4** Worktree and branch titles (the repo's own folder row and each worktree row) stand out from the repo's
+- [x] **P4** Worktree and branch titles (the repo's own folder row and each worktree row) stand out from the repo's
   tint and from the cards under them, per the spike's choice (a band of the repo's hue behind each title), and stay
   readable when collapsed with their group light. Canopy has one theme, dark; the planned "both themes" is dropped
   (maintainer, 2026-12-08).
-- [ ] **P5** A worktree whose folder is gone is marked as missing per the spike's choice (not only greyed and
-  italic): a missing mark on its title, its tooltip saying the folder is gone and how to clear it (Hide), and its +
-  still disabled. A repo whose folder is gone gets the same treatment.
+- [x] **P5** A worktree whose folder is gone is marked as missing per the spike's choice (not only greyed and
+  italic): a missing mark on its title, its tooltip saying the folder is gone and how to clear it (Hide), and no + (its
+  name needs the room; Log, 2026-12-08). A repo whose folder is gone gets the same treatment.
 
 ### Pull request badge
 
@@ -93,7 +93,7 @@ issues: []
   as a % of it; a `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` in Canopy's own environment lowers it. It comes with the
   session's usage, from the first reply, for any model or window; nothing is saved. ADR 0011 is amended to name
   `total_input_tokens`.
-- [ ] **P10** The card's and header's context bar show a tick at that point, and their tooltip says the % is of
+- [x] **P10** The card's and header's context bar show a tick at that point, and their tooltip says the % is of
   Claude Code's auto-compact window and that the session compacts at about the tick. The bar's levels (high,
   critical) are read against the tick, not against 100%.
 - [ ] **P11** `pnpm e1 checks` gains `autocompact-point`: a session with a small auto-compact window
@@ -227,6 +227,13 @@ start-from-plan, then 5.3 workflow-plugin; 2.13 chrome-spike merges at any time.
   keeps the last point through the report at 0 after a compaction. A default-window report from T1-12's run (39247
   tokens at 10%) puts the point at 91.6%, as the docs' 367K of 400K does. The bar's levels against the point are a
   translation of today's 75% and 90%: yellow from 80% of the way to it, red from 95%. ADR 0011 amended.
+- 2026-12-08 — **P2–P5, P10:** the cards, the titles' band, the gone mark and the tick, as the spike chose. Each
+  card is a stretched select button under its content, so the PR badge and Stop, Reopen and × are buttons of their
+  own beside it, never inside it. Where a session runs in full (branch, folder, age) moved to the card's tooltip;
+  the e2e tests that read it from the second line now read the tooltip. **Deviation from P5:** a gone worktree's +
+  is gone, not disabled: with ⚠ and the chip, a narrow sidebar cut its name to two letters. The fake `claude` gains
+  `pr` and `nopr`, and the screenshots show a PR badge, a bar past its tick and a gone worktree. `pnpm check` and
+  `pnpm e2e` green (546 unit, 21 e2e).
 
 ## Close
 
