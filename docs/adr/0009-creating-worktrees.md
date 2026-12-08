@@ -57,6 +57,22 @@ must be predictable, must never overwrite anything, and must not reach the netwo
     hide an added one that's gone, so it can't plant other paths.
   - **A worktree removed by hand** keeps its row as "folder gone" until the user hides it. Canopy still removes
     nothing: removal stays Phase 3's (ADR 0005), on hold.
+- *Amended 2026-12-08 (sprint [5.2](../sprints/phase-5/sprint-5.2-start-from-plan.md), maintainer):* **worktrees
+  started from the plan, and the setup script.**
+  - **From *Plans*:** a sprint's or task's *Start*, or a place picked from its right-click menu, is the user asking.
+    The name is the item's branch as the plan format gives it ([ADR 0018](0018-plan-format.md)): a sprint's `branch`,
+    or for a task an existing local branch named `task-t<phase>-<n>-…`, else `task-t<phase>-<n>-<slug>` with the slug
+    taken from the task's text. Main derives it from the repo's plan, never from the window. The menu shows it, and
+    an edited name passes the dialog's checks. The folder and base follow the rules above.
+  - **An existing branch is checked out, not refused:** when the item's branch exists and no folder has it checked
+    out, the new worktree checks it out (`git worktree add <folder> <branch>`). No branch is made or moved, and its
+    upstream is left as it was. When a folder already has the branch, Canopy offers that folder instead. Anything at
+    the new folder's path still refuses. The *New session* dialog keeps refusing an existing branch.
+  - **The setup script:** a repo can name a script of its own (*Settings* → the repo → *Setup script*, off by
+    default; [ADR 0015](0015-settings.md), amended). The first session in a worktree Canopy has just made then opens a
+    *Setup* tab that runs it there, whether the worktree came from *Plans*, the *New session* dialog or a repo set to
+    *always*. A folder Canopy only found, or one the user added, never runs it. Canopy itself still links, copies and
+    starts nothing in a worktree: `.env` files, dependencies and ports are the script's work, as the user wrote it.
 
 ADR 0008's "nothing is written inside the user's repos" is about Canopy's own data and still holds: Canopy stores
 nothing in a repo. The worktree folder, the branch and `.git/worktrees/` are git's, made at the user's request.

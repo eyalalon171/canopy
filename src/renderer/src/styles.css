@@ -2447,6 +2447,9 @@ button.graph-row:hover {
   padding: 4px 6px;
   border-top: 1px solid var(--line);
   vertical-align: top;
+  /* A long path or name breaks rather than widening the table past its card, where the right column covered the
+     Start column (sprint 5.2 Log). */
+  overflow-wrap: anywhere;
 }
 
 .plans-mark {
@@ -2577,4 +2580,92 @@ div.plans-deleted {
 .settings-offer {
   margin: 4px 0 10px 202px;
   color: var(--text-soft);
+}
+
+/* Start from the plan (sprint 5.2): *Start* on a row's hover, *Show session* always, and the menu of places. */
+.plans-start {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.plans-start-button {
+  font-size: 11.5px;
+  padding: 1px 8px;
+  opacity: 0;
+}
+
+.plans-table tr:hover .plans-start-button,
+.plans-start-button:focus-visible,
+.plans-start-button.shown {
+  opacity: 1;
+}
+
+.plan-start-menu {
+  position: fixed;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--line-dialog);
+  border-radius: 8px;
+  background: var(--bg-popover);
+  color: var(--text);
+  box-shadow: 0 8px 24px var(--shadow);
+  font-size: 12.5px;
+}
+
+.plan-start-title {
+  padding: 2px 6px 4px;
+  color: var(--text-bright);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plan-start-reason {
+  margin: 0 6px 4px;
+  color: var(--error);
+}
+
+.plan-start-place {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 6px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+button.plan-start-place:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.plan-start-new {
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+
+.plan-start-new label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+
+.plan-start-new input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.plan-start-new .primary {
+  align-self: flex-end;
+  margin-top: 4px;
 }

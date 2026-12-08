@@ -4242,5 +4242,92 @@
     "events": [],
     "registry": [],
     "statuses": []
+  },
+  "ready": {
+    "source": "2026-12-08T14-20-45.486Z-checks",
+    "marks": [
+      {
+        "scenario": "ready",
+        "key": "startAt",
+        "value": 0
+      },
+      {
+        "scenario": "ready",
+        "key": "freshPid",
+        "value": 89659
+      },
+      {
+        "scenario": "ready",
+        "key": "freshTrust",
+        "value": "prompt"
+      },
+      {
+        "scenario": "ready",
+        "key": "freshAfterTyping",
+        "value": "trust prompt still shown"
+      },
+      {
+        "scenario": "ready",
+        "key": "freshEndAt",
+        "value": 2996.2
+      },
+      {
+        "scenario": "ready",
+        "key": "trustedPid",
+        "value": 89704
+      },
+      {
+        "scenario": "ready",
+        "key": "typedAt",
+        "value": 4887.2
+      },
+      {
+        "scenario": "ready",
+        "key": "inputBoxAt",
+        "value": 4830.2
+      },
+      {
+        "scenario": "ready",
+        "key": "promptLine",
+        "value": "❯ Work on a test of when text lands"
+      },
+      {
+        "scenario": "ready",
+        "key": "endAt",
+        "value": 9591.1
+      }
+    ],
+    "events": [],
+    "registry": [
+      {
+        "at": 5.2,
+        "label": "ready",
+        "sessionId": "fresh",
+        "pid": 89659,
+        "status": "missing"
+      },
+      {
+        "at": 3809.4,
+        "label": "ready",
+        "sessionId": "trusted",
+        "pid": 89704,
+        "status": "missing"
+      },
+      {
+        "at": 5015.4,
+        "label": "ready",
+        "sessionId": "trusted",
+        "pid": 89704,
+        "status": "idle"
+      },
+      {
+        "at": 8634.1,
+        "label": "ready",
+        "sessionId": "trusted",
+        "pid": 89704,
+        "status": "missing"
+      }
+    ],
+    "statuses": []
   }
 }

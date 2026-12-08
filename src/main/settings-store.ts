@@ -17,6 +17,7 @@ import type {
   SettingValues,
   WorktreeBaseRule,
 } from '../shared/api';
+import { isStartIn } from '../shared/start';
 import { VersionedFile } from './json-file';
 import { isWorktreeChoice } from './repo-store';
 
@@ -33,6 +34,7 @@ export const DEFAULT_SETTINGS: Settings = {
     editorWrap: false,
   },
   agents: { claude: { path: '', args: '' } },
+  plans: { sprintsStartIn: 'worktree', tasksStartIn: 'worktree' },
 };
 
 export const SETTING_KEYS: readonly SettingKey[] = [
@@ -47,6 +49,8 @@ export const SETTING_KEYS: readonly SettingKey[] = [
   'terminal.editorWrap',
   'agents.claude.path',
   'agents.claude.args',
+  'plans.sprintsStartIn',
+  'plans.tasksStartIn',
 ];
 
 export function isSettingKey(value: unknown): value is SettingKey {
@@ -129,6 +133,10 @@ export function checkValue<K extends SettingKey>(key: K, value: unknown): Checke
         return text(value, 'path', true);
       case 'agents.claude.args':
         return text(value, 'arguments', true);
+      // Sprint 5.2, P3.
+      case 'plans.sprintsStartIn':
+      case 'plans.tasksStartIn':
+        return isStartIn(value) ? { ok: true, value } : { ok: false, reason: 'Unknown choice.' };
     }
     return { ok: false, reason: 'Unknown setting.' };
   })();

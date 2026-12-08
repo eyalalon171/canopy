@@ -14,13 +14,17 @@ function fakeAdapter(): AgentAdapter & {
   extraArgs: (readonly string[] | undefined)[];
   watched: [string, string | undefined][];
   events: Map<string, SessionEvents>;
+  /** Says a session is ready for input, as the agent's signal would. */
+  ready: (sessionId: string) => void;
 } {
   const exits: string[] = [];
   const launches: [string, string | undefined][] = [];
   const extraArgs: (readonly string[] | undefined)[] = [];
   const watched: [string, string | undefined][] = [];
   const watchers = new Map<string, SessionEvents>();
+  const waiting = new Map<string, () => void>();
   return {
+    ready: (sessionId) => waiting.get(sessionId)?.(),
     exits,
     launches,
     extraArgs,
@@ -55,6 +59,9 @@ function fakeAdapter(): AgentAdapter & {
           events.state('exited');
         },
         dispose: () => undefined,
+        whenReady: (onReady) => {
+          waiting.set(sessionId, onReady);
+        },
       };
     },
   };
@@ -110,6 +117,27 @@ describe('Sessions', () => {
 
     await sessions.stop(b.sessionId);
     expect(log.exits.map((e) => e.sessionId)).toEqual([a.sessionId, b.sessionId]);
+  });
+
+  it('types a start prompt only once the agent says the session is ready, and never sends it (sprint 5.2)', async () => {
+    const adapter = fakeAdapter();
+    const { log, sink } = recorder();
+    const sessions = new Sessions(adapter, sink, () => Promise.resolve('/bin/sh'));
+    const a = await sessions.start({ cwd: '/', cols: 80, rows: 24 });
+    if (a.kind !== 'started') throw new Error('not started');
+    await expect.poll(() => log.data.get(a.sessionId)).toContain('ready');
+    expect(sessions.typeWhenReady(a.sessionId, '/sprint-start 5.2')).toBe(true);
+    expect(sessions.typeWhenReady('unknown', 'x')).toBe(false);
+    // Not yet: the agent hasn't said so. The fake echoes what it's typed, so nothing shows.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(log.data.get(a.sessionId)).not.toContain('sprint-start');
+    adapter.ready(a.sessionId);
+    // Typed: the terminal echoes it. Not sent: the fake only answers a whole line.
+    await expect.poll(() => log.data.get(a.sessionId)).toContain('/sprint-start 5.2');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(log.data.get(a.sessionId)).not.toContain('got ');
+    sessions.write(a.sessionId, '\r');
+    await expect.poll(() => log.data.get(a.sessionId)).toContain('got /sprint-start 5.2');
   });
 
   it("says so when the agent's command isn't found", async () => {

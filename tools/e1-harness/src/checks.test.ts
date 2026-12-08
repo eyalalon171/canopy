@@ -484,6 +484,36 @@ describe('the checks fail, naming what differed', () => {
     expect(COMPACT_BUFFER_TOKENS).toBe(AUTOCOMPACT_BUFFER_TOKENS);
   });
 
+  it('ready-after-trust: keys that moved the trust prompt, and an entry before the input box', () => {
+    const rec = recordingOf('ready', (f) => ({
+      ...f,
+      marks: f.marks.map((m) =>
+        m.key === 'freshAfterTyping'
+          ? { ...m, value: 'trust prompt gone' }
+          : m.key === 'typedAt'
+            ? { ...m, value: mark(f, 'inputBoxAt') - 300 }
+            : m.key === 'promptLine'
+              ? { ...m, value: '❯' }
+              : m,
+      ),
+      registry: f.registry.map((r) => (r.sessionId === 'fresh' ? { ...r, status: 'idle' } : r)),
+    }));
+    expect(failed('ready-after-trust', rec)).toEqual([
+      'its registry entry stays missing while the prompt shows',
+      'text typed into the prompt is dropped, leaving it shown',
+      'in a trusted folder the entry appears once the input box is drawn, not before',
+      'text typed on its first status lands in the input box',
+    ]);
+  });
+
+  it('ready-after-trust: a fresh folder with no trust prompt is a WARN, not a FAIL', () => {
+    const rec = recordingOf('ready', (f) => ({
+      ...f,
+      marks: f.marks.map((m) => (m.key === 'freshTrust' ? { ...m, value: 'no prompt' } : m)),
+    }));
+    expect(resultOf('ready-after-trust', rec).verdict).toBe('WARN');
+  });
+
   it('a scenario that stopped early fails the checks it never reached, with its error', () => {
     const rec = recordingOf('switch', (f) => ({
       ...f,

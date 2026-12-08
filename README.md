@@ -40,7 +40,8 @@ one you select.
   it in your browser; drop a file on a terminal to type its path.
 - **Plans.** For a repo that keeps its plan in [Canopy's format](docs/plan-format.md), a *Plans* view shows its
   phases, sprints, open tasks, Deferred pile and latest changes, with each open branch's edits marked over the
-  default branch's, as they're made. Read-only.
+  default branch's, as they're made. *Start* on a sprint or task opens a session for it in a new worktree on its
+  branch, with its prompt typed for you to send, and a setup script of the repo's own can get the worktree ready.
 - **The workflow that keeps a plan.** Turn on *Workflow plugin* for a repo, and its sessions get Canopy's skills for
   keeping a plan in that format: `/canopy:task`, `/canopy:sprint-plan`, `/canopy:sprint-start`, `/canopy:sprint-close`
   and more. They're loaded per session; nothing is written to the repo or your Claude Code settings.

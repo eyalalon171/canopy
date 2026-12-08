@@ -25,6 +25,8 @@ import type {
   SessionUsage,
 } from '../../shared/api';
 import { labelFromPrompt } from '../../shared/label';
+import { withOptional } from '../../shared/optional';
+import type { PlanItemRef } from '../../shared/start';
 
 export type Light =
   'starting' | 'working' | 'background' | 'needs_you' | 'finished' | 'idle' | 'exited' | 'closed';
@@ -48,6 +50,10 @@ export interface ShellTab {
   readonly id?: string;
   /** The program running in it, or undefined at its prompt. */
   readonly program?: string;
+  /** The session's *Setup* tab (sprint 5.2, P9): it runs the repo's setup script, and stays once it ends. */
+  readonly setup?: true;
+  /** A *Setup* tab whose script ended: its exit code. */
+  readonly ended?: number;
 }
 
 /** A session's shells' panel (sprint 2.10, T2-15). */
@@ -108,6 +114,8 @@ export interface SessionEntry {
   readonly nextShell: number;
   /** Its usage as last reported in this run (sprint 2.1, P10). */
   readonly usage?: SessionUsage;
+  /** Started from this item of its repo's plan (sprint 5.2): main types the item's prompt into it. */
+  readonly item?: PlanItemRef;
 }
 
 export interface Model {
@@ -136,12 +144,19 @@ export type Action =
   | { readonly type: 'repoAdded'; readonly repo: Repo }
   | { readonly type: 'repoRemoved'; readonly path: string }
   | { readonly type: 'repoChanged'; readonly repo: Repo }
-  | { readonly type: 'sessionRequested'; readonly repoPath: string; readonly folder?: string }
+  | {
+      readonly type: 'sessionRequested';
+      readonly repoPath: string;
+      readonly folder?: string;
+      readonly item?: PlanItemRef;
+    }
   | {
       readonly type: 'sessionStarted';
       readonly key: string;
       readonly id: string;
       readonly branch?: string | undefined;
+      /** Main has a setup script for it to run: a *Setup* tab opens (sprint 5.2, P9). */
+      readonly setup?: boolean;
     }
   | { readonly type: 'branch'; readonly id: string; readonly branch: string | undefined }
   | { readonly type: 'sessionFailed'; readonly key: string }
@@ -168,7 +183,9 @@ export type Action =
   | { readonly type: 'shellRequested'; readonly key: string }
   | { readonly type: 'shellOpened'; readonly shellKey: string; readonly id: string }
   | { readonly type: 'shellFailed'; readonly shellKey: string }
-  | { readonly type: 'shellExited'; readonly id: string }
+  | { readonly type: 'shellExited'; readonly id: string; readonly exitCode?: number }
+  /** An ended *Setup* tab closed (sprint 5.2). */
+  | { readonly type: 'shellDismissed'; readonly shellKey: string }
   | { readonly type: 'shellProgram'; readonly id: string; readonly program: string | undefined };
 
 export { labelFromPrompt };
@@ -427,8 +444,18 @@ export function limitParts(
 
 /** A shell tab's label: "Shell 2", or "Shell 2 · node" while a program runs in it (sprint 2.1, P3). */
 export function shellLabel(shell: ShellTab): string {
+  if (shell.setup === true) {
+    if (shell.ended !== undefined)
+      return shell.ended === 0 ? 'Setup · done' : `Setup · exit ${String(shell.ended)}`;
+    return shell.program === undefined ? 'Setup' : `Setup · ${shell.program}`;
+  }
   const name = `Shell ${String(shell.number)}`;
   return shell.program === undefined ? name : `${name} · ${shell.program}`;
+}
+
+/** What a shell's tab is called in its close button and main's question: *Setup* or *Shell N*. */
+export function shellName(shell: ShellTab): string {
+  return shell.setup === true ? 'Setup' : `Shell ${String(shell.number)}`;
 }
 
 /**
@@ -441,12 +468,21 @@ export function canOpenShell(entry: SessionEntry): boolean {
 
 /** A shell tab with its running program set, or cleared at its prompt. */
 function withProgram(shell: ShellTab, program: string | undefined): ShellTab {
-  const { key, number, id } = shell;
+  return withOptional(shell, 'program', program);
+}
+
+/**
+ * A session that starts in a worktree Canopy just made, whose repo has a setup script, opens a *Setup* tab in its
+ * panel (sprint 5.2, P9). The panel shows it, but the keyboard stays with Claude, whose prompt is typed meanwhile.
+ */
+function withSetupTab(setup: boolean, entry: SessionEntry): SessionEntry {
+  if (!setup) return entry;
+  const key = `${entry.key}-shell${String(entry.nextShell)}`;
   return {
-    key,
-    number,
-    ...(id === undefined ? {} : { id }),
-    ...(program === undefined ? {} : { program }),
+    ...entry,
+    shells: [...entry.shells, { key, number: entry.nextShell, setup: true }],
+    panel: { ...entry.panel, shown: true, shell: key, focus: false },
+    nextShell: entry.nextShell + 1,
   };
 }
 
@@ -567,6 +603,7 @@ export function reduce(model: Model, action: Action): Model {
         panel: NO_PANEL,
         tab: CLAUDE_TAB,
         nextShell: 1,
+        ...(action.item === undefined ? {} : { item: action.item }),
       };
       return {
         ...model,
@@ -587,7 +624,9 @@ export function reduce(model: Model, action: Action): Model {
         ...model,
         early: rest,
         sessions: model.sessions.map((s) =>
-          s.key === action.key ? { ...s, id: action.id, ...branch } : s,
+          s.key === action.key
+            ? withSetupTab(action.setup === true, { ...s, id: action.id, ...branch })
+            : s,
         ),
       };
       if (early === undefined) return next;
@@ -870,9 +909,30 @@ export function reduce(model: Model, action: Action): Model {
       const owner = model.sessions.find((s) => s.shells.some((sh) => sh.id === action.id));
       const shell = owner?.shells.find((sh) => sh.id === action.id);
       if (owner === undefined || shell === undefined) return model;
+      // A *Setup* tab stays, with its output and exit code, until the user closes it (sprint 5.2, P9).
+      const changed =
+        shell.setup === true
+          ? {
+              ...owner,
+              shells: owner.shells.map((sh) =>
+                sh === shell ? { ...withProgram(sh, undefined), ended: action.exitCode ?? -1 } : sh,
+              ),
+            }
+          : withoutShell(owner, shell.key);
       return see({
         ...model,
-        sessions: model.sessions.map((s) => (s === owner ? withoutShell(owner, shell.key) : s)),
+        sessions: model.sessions.map((s) => (s === owner ? changed : s)),
+      });
+    }
+
+    case 'shellDismissed': {
+      const owner = ownerOfShell(model, action.shellKey);
+      if (owner === undefined) return model;
+      return see({
+        ...model,
+        sessions: model.sessions.map((s) =>
+          s === owner ? withoutShell(owner, action.shellKey) : s,
+        ),
       });
     }
 

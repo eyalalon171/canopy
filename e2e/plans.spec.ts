@@ -5,7 +5,15 @@
  * nothing once the source is off. The built app, its own app data, the window hidden, dialogs stubbed (`app.ts`).
  */
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -14,6 +22,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { launchCanopy, ROOT } from './app';
 
 let work = '';
+/** The same folder by the link macOS reaches it through: app data goes here, so the hook socket's path stays short. */
+let workLink = '';
 let repo = '';
 
 /** git with no user or system config, so the user's hooks or settings can't change a run. */
@@ -46,7 +56,9 @@ function editTask(id: string, edit: (row: string) => string): void {
 }
 
 test.beforeAll(() => {
-  work = mkdtempSync(join(tmpdir(), 'cnp-plans-'));
+  // The real path: macOS's temporary folder is reached through a link, and git reports real paths.
+  workLink = mkdtempSync(join(tmpdir(), 'cnp-plans-'));
+  work = realpathSync(workLink);
   repo = join(work, 'plan-repo');
   git(work, 'init', '-q', '-b', 'main', repo);
   cpSync(join(ROOT, 'src/main/plans/fixture/docs'), join(repo, 'docs'), { recursive: true });
@@ -124,6 +136,139 @@ test('a repo’s plan across its open branches, live edits, and the source turne
     await plansButton(page).click();
     await expect(plans(page).getByText('No repo has a plan source yet.')).toBeVisible();
     await expect(plans(page).getByRole('tab')).toHaveCount(0);
+  } finally {
+    await app.close();
+  }
+});
+
+/**
+ * Start from the plan (sprint 5.2): a sprint's *Start* makes a worktree on its branch name and types its prompt
+ * without sending it, in two clicks and under 10 s (the plans brief's step-2 criterion); the repo's setup script runs
+ * in a *Setup* tab beside it; a task starts from the right-click menu in the repo's folder; a row with a session shows
+ * *Show session*; a task whose branch exists gets a worktree that checks it out. The plan source and setup script are
+ * on from the start, in the repos file the run begins with.
+ */
+test('starting sessions from the plan: a worktree on the item’s branch, its prompt typed, the setup script', async () => {
+  const startRepo = join(work, 'start-repo');
+  git(work, 'init', '-q', '-b', 'main', startRepo);
+  cpSync(join(ROOT, 'src/main/plans/fixture/docs'), join(startRepo, 'docs'), { recursive: true });
+  mkdirSync(join(startRepo, '.canopy'));
+  writeFileSync(
+    join(startRepo, '.canopy/setup.sh'),
+    '#!/bin/sh\necho "setup in $(basename "$PWD") from $(basename "$CANOPY_REPO_PATH")"\n',
+    { mode: 0o755 },
+  );
+  git(startRepo, 'add', '-A');
+  git(startRepo, 'commit', '-q', '-m', 'plan');
+  // T2-16 has a branch already, checked out nowhere.
+  git(startRepo, 'branch', 'task-t2-16-wrap-files');
+  // Under the real path, `<data>/run/hooks-<pid>.sock` passes the 104 bytes a Unix socket's path may take.
+  const data = join(workLink, 'start-data');
+  mkdirSync(data);
+  writeFileSync(
+    join(data, 'repos.json'),
+    JSON.stringify({
+      version: 4,
+      repos: [
+        {
+          path: startRepo,
+          name: 'start-repo',
+          worktrees: 'ask',
+          found: 'show',
+          added: [],
+          dismissed: [],
+          collapsed: false,
+          collapsedGroups: [],
+          plan: { kind: 'canopy', path: 'docs/roadmap.md' },
+          setupScript: '.canopy/setup.sh',
+          // 5.3's workflow plugin on: a sprint's command is typed with its prefix.
+          workflow: true,
+        },
+      ],
+    }),
+  );
+  const { app, page } = await launchCanopy({
+    data,
+    pick: startRepo,
+    claudeConfigDir: join(work, 'start-claude-config'),
+  });
+  const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
+  const terminal = (key: string) =>
+    page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
+  const sprint = (id: string) => plans(page).locator(`tr[data-sprint="${id}"]`);
+  try {
+    // Two clicks: Plans, then Start on a sprint on hold. Its default place is a new worktree on its branch name.
+    const clicked = Date.now();
+    await plansButton(page).click();
+    await sprint('1.3').hover();
+    await sprint('1.3').getByRole('button', { name: 'Start 1.3' }).click();
+    await expect(plans(page)).toBeHidden();
+    await expect(session('s1')).toHaveClass(/selected/);
+    await expect(terminal('s1')).toContainText('> /canopy:sprint-start 1.3', { timeout: 10_000 });
+    expect(Date.now() - clicked).toBeLessThan(10_000);
+    const folder = join(work, 'start-repo-sprint-1.3-notify');
+    expect(execFileSync('git', ['-C', folder, 'branch', '--show-current']).toString().trim()).toBe(
+      'sprint-1.3-notify',
+    );
+    // Typed, never sent: the fake would draw a new prompt after a line.
+    await page.waitForTimeout(500);
+    await expect(terminal('s1')).not.toContainText(/sprint-start 1\.3\s*>/);
+
+    // The setup script ran beside it, in the new worktree, and its tab stays with how it ended.
+    const panel = page.locator('.shell-panel');
+    await expect(panel.getByRole('tab', { name: 'Setup · done' })).toBeVisible();
+    const setup = page.locator('.session-terminal[data-shell-key="s1-shell1"] .xterm-rows');
+    await expect(setup).toContainText('setup in start-repo-sprint-1.3-notify from start-repo');
+    await expect(setup).toContainText('[setup script finished]');
+
+    // A task, from the right-click menu, in the repo's own folder: its line typed, and no setup there.
+    await plansButton(page).click();
+    await task(page, 'T2-17').click({ button: 'right' });
+    const menu = page.getByRole('dialog', { name: /^Start T2-17: / });
+    await expect(menu.getByRole('button', { name: /In start-repo's own folder/ })).toBeVisible();
+    await expect(menu.getByLabel('Branch and worktree name')).toHaveValue(
+      'task-t2-17-drop-a-file-onto-claude',
+    );
+    await menu.getByRole('button', { name: /In start-repo's own folder/ }).click();
+    await expect(session('s2')).toHaveClass(/selected/);
+    await expect(terminal('s2')).toContainText('> Work on T2-17: Drop a file onto Claude', {
+      timeout: 10_000,
+    });
+    await expect(panel.getByRole('tab')).toHaveCount(0);
+
+    // The sprint's row now shows its session, and goes to it.
+    await plansButton(page).click();
+    await expect(sprint('1.3').getByRole('button', { name: 'Start 1.3' })).toHaveCount(0);
+    await sprint('1.3').getByRole('button', { name: 'Show session' }).click();
+    await expect(plans(page)).toBeHidden();
+    await expect(session('s1')).toHaveClass(/selected/);
+
+    // The setup script turned off on the repo's page: the next new worktree opens no *Setup* tab.
+    const settings = page.getByRole('region', { name: 'Settings' });
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await settings
+      .getByRole('navigation', { name: 'Settings pages' })
+      .getByRole('button', { name: 'start-repo', exact: true })
+      .click();
+    // Checked or not as main saved it, so it turns off once the repos file has no script (`uncheck()` reads it at
+    // once, before the save comes back).
+    await page.locator('#repo-setup').click();
+    await expect(page.locator('#repo-setup')).not.toBeChecked();
+    await page.getByRole('button', { name: 'Close Settings' }).click();
+
+    // A task whose branch exists: its new worktree checks the branch out rather than cutting it again.
+    await plansButton(page).click();
+    await task(page, 'T2-16').hover();
+    await task(page, 'T2-16').getByRole('button', { name: 'Start T2-16' }).click();
+    await expect(session('s3')).toHaveClass(/selected/);
+    await expect(terminal('s3')).toContainText('> Work on T2-16: Wrap long lines', {
+      timeout: 10_000,
+    });
+    await expect(panel.getByRole('tab')).toHaveCount(0);
+    const taskFolder = join(work, 'start-repo-task-t2-16-wrap-files');
+    expect(
+      execFileSync('git', ['-C', taskFolder, 'branch', '--show-current']).toString().trim(),
+    ).toBe('task-t2-16-wrap-files');
   } finally {
     await app.close();
   }

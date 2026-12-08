@@ -177,6 +177,52 @@ Nothing is fetched. A session running on a sprint's or a task's branch is marked
 A row Canopy can't read is listed at the top with its file and line; the rest of the plan still shows. The view only
 reads: change the plan by editing the file, or ask a session to.
 
+### Starting from the plan
+
+A sprint or task that's planned, in progress or on hold shows *Start* when you hover its row. *Start* opens a
+session for it in a new worktree on its branch: a sprint's `branch` from the plan, or for a task
+`task-t<phase>-<n>-<words from its text>` (an existing local branch starting `task-t<phase>-<n>-` is used instead).
+Once Claude is ready for input, Canopy types the item's prompt: `/sprint-start <id>` for a sprint
+(`/canopy:sprint-start <id>` when the repo has the [workflow plugin](#the-workflow-plugin) on), `Work on <id>: <its
+text>` for a task. It types the prompt but never sends it: read it, change it if you like, and press Enter yourself.
+If Claude first asks whether you trust the folder, nothing is typed until you answer; answer *No, exit* and nothing
+is typed at all.
+
+Right-click a row for every place it can start:
+
+- **In the worktree already on its branch**, when one is: the default then, as no second folder can have that branch.
+- **In a new worktree**, with the branch and folder name filled in and editable. A branch that already exists is
+  checked out in it, not made again.
+- **In the repo's own folder**, on whatever it has checked out.
+
+Where *Start* goes without asking is set in *Settings* → *General* → *Plans*, for sprints and tasks apart, and can be
+set again on a repo's page. A row with a session running on its branch, or one you started from it, shows *Show
+session* instead, which takes you to it.
+
+### The setup script
+
+A new worktree has none of the repo's untracked files: no `.env`, no `node_modules`. A repo can name a script that
+gets a new worktree ready: *Settings* → the repo's page → *Setup script*, with its path in the repo
+(`.canopy/setup.sh` by default). It must be an executable file with a `#!` line (`chmod +x`).
+
+Once it's on, every worktree Canopy makes, whether from *Plans*, the *New session* dialog or a repo set to
+*always*, gets a *Setup* tab in its shell panel that runs the script while Claude starts beside it. The script runs
+directly, not through a shell, in the new worktree, and `CANOPY_REPO_PATH` holds the repo's own folder. The copy that
+runs is the one in the repo's own folder. The tab shows the script's output, then *Setup · done* or its exit code.
+Worktrees Canopy only found, or that you added, never run it.
+
+Canopy itself links and copies nothing; the script does what you write in it. For example:
+
+```sh
+#!/bin/sh
+set -e
+# The repo's .env files, linked rather than copied, so a change in one shows in all.
+for file in "$CANOPY_REPO_PATH"/.env*; do
+  [ -e "$file" ] && ln -sf "$file" .
+done
+pnpm install
+```
+
 ## The workflow plugin
 
 Canopy ships a Claude Code plugin with skills that keep a plan in [its format](plan-format.md): `/canopy:task`
@@ -236,16 +282,17 @@ give, chosen in *Settings → General*.
 
 ⌘, or *Settings* at the bottom of the sidebar. Changes are saved as you make them; Esc closes Settings.
 
-- **General**: where a second session runs in a repo you add from now on, which branch new worktrees start from, and
-  the editor *Open in…* uses.
+- **General**: where a second session runs in a repo you add from now on, which branch new worktrees start from, the
+  editor *Open in…* uses, and where a sprint's or a task's *Start* puts its session ([Plans](#starting-from-the-plan)).
 - **Terminal**: the font, font size and scrollback of Claude's terminal and the shells, and the editor's font size.
 - **Claude**: which `claude` runs (the one on your PATH, or a path you give) and extra arguments for it, such as
   `--model`. These apply to sessions started or reopened from then on. Arguments that would stop Canopy following the
   session are refused with the reason: for example `--bare`, which skips Canopy's hooks, or `--resume`, which Canopy
   passes itself.
 - **A page per repo**: where its second session runs, whether worktrees made outside Canopy are shown greyed,
-  added at once, or not shown, its [plan source](#plans), and whether its sessions load the
-  [workflow plugin](#the-workflow-plugin).
+  added at once, or not shown, its [setup script](#the-setup-script), its [plan source](#plans), whether its
+  sessions load the [workflow plugin](#the-workflow-plugin), and where its sprints and tasks start, if not as in
+  *General*.
 
 Settings never change your Claude Code settings.
 
@@ -267,11 +314,12 @@ A session whose folder is gone (a removed worktree, say) shows *folder gone* and
   `--plugin-dir`; sessions you start elsewhere are untouched.
 - **Send anything anywhere.** No telemetry, no network calls of its own, not even a `git fetch`.
 - **Change your repo behind your back.** *Changes* only reads. The git that Canopy runs itself only reads, apart
-  from creating a worktree and its branch when you ask for one.
+  from creating a worktree and its branch, or checking out an existing branch in one, when you ask. A
+  [setup script](#the-setup-script) runs only if you turn it on for that repo.
 - **Destroy files.** *Files* asks before saving over a file that changed on disk, and deletes only to the Trash,
   after asking.
-- **Answer Claude for you.** Canopy never types into a session: the folder-trust prompt, permissions and questions
-  are yours to answer.
+- **Answer Claude for you.** The folder-trust prompt, permissions and questions are yours to answer. The only thing
+  Canopy types into a session is the prompt of a sprint or task you started from *Plans*, and it never presses Enter.
 
 ## Troubleshooting
 

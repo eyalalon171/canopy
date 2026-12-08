@@ -14,6 +14,7 @@ import type { Terminal } from '@xterm/xterm';
 import { useEffect, useEffectEvent, useRef } from 'react';
 
 import type { StartSessionResult } from '../../shared/api';
+import type { PlanItemRef } from '../../shared/start';
 import { isShiftEnter, SHIFT_ENTER } from './keys';
 import { openTerminal } from './terminal';
 import type { FilesTarget } from './terminal-linker';
@@ -26,6 +27,8 @@ interface Props {
   readonly folder: string;
   /** Resume this saved session instead of starting a new one (sprint 1.5). */
   readonly resumeId: string | undefined;
+  /** Started from an item of the plan (sprint 5.2): main types its prompt once the session is ready. */
+  readonly item?: PlanItemRef | undefined;
   /** Shown: the selected session's, under its tab or in its panel. */
   readonly active: boolean;
   /**
@@ -33,7 +36,7 @@ interface Props {
    * user last worked in takes it.
    */
   readonly focused: boolean;
-  readonly onStarted: (sessionId: string, branch: string | undefined) => void;
+  readonly onStarted: (sessionId: string, branch: string | undefined, setup: boolean) => void;
   readonly onFailed: (reason: string) => void;
   /** A ⌘-clicked path inside the session's folder, to open in *Files* (sprint 2.9). */
   readonly onOpenInFiles: (target: FilesTarget) => void;
@@ -53,6 +56,7 @@ function startOnce(
   repoPath: string,
   folder: string,
   resumeId: string | undefined,
+  item: PlanItemRef | undefined,
   cols: number,
   rows: number,
 ) {
@@ -60,7 +64,13 @@ function startOnce(
   if (start === undefined) {
     start =
       resumeId === undefined
-        ? window.canopy.startSession({ repoPath, folder, cols, rows })
+        ? window.canopy.startSession({
+            repoPath,
+            folder,
+            cols,
+            rows,
+            ...(item === undefined ? {} : { item }),
+          })
         : window.canopy.reopenSession({ sessionId: resumeId, cols, rows });
     starts.set(key, start);
   }
@@ -72,6 +82,7 @@ export function TerminalPane({
   repoPath,
   folder,
   resumeId,
+  item,
   active,
   focused,
   onStarted,
@@ -142,24 +153,26 @@ export function TerminalPane({
       if (sessionId !== undefined) window.canopy.resize(sessionId, cols, rows);
     });
 
-    void startOnce(sessionKey, repoPath, folder, resumeId, term.cols, term.rows).then((result) => {
-      if (disposed) return;
-      if (result.kind === 'failed') {
-        starts.delete(sessionKey);
-        failed(result.reason);
-        return;
-      }
-      sessionId = result.sessionId;
-      const drawnAlready = (early.get(sessionId) ?? []).length > 0;
-      for (const chunk of early.get(sessionId) ?? []) term.write(chunk);
-      early.clear();
-      if (drawnAlready) sendTyped();
-      // An agent that draws nothing for a while still gets the keys.
-      else fallback = setTimeout(sendTyped, TYPED_EARLY_FALLBACK_MS);
-      // The pane may have been resized between measuring and the start.
-      window.canopy.resize(sessionId, term.cols, term.rows);
-      started(sessionId, result.branch);
-    });
+    void startOnce(sessionKey, repoPath, folder, resumeId, item, term.cols, term.rows).then(
+      (result) => {
+        if (disposed) return;
+        if (result.kind === 'failed') {
+          starts.delete(sessionKey);
+          failed(result.reason);
+          return;
+        }
+        sessionId = result.sessionId;
+        const drawnAlready = (early.get(sessionId) ?? []).length > 0;
+        for (const chunk of early.get(sessionId) ?? []) term.write(chunk);
+        early.clear();
+        if (drawnAlready) sendTyped();
+        // An agent that draws nothing for a while still gets the keys.
+        else fallback = setTimeout(sendTyped, TYPED_EARLY_FALLBACK_MS);
+        // The pane may have been resized between measuring and the start.
+        window.canopy.resize(sessionId, term.cols, term.rows);
+        started(sessionId, result.branch, result.setup === true);
+      },
+    );
 
     return () => {
       disposed = true;
@@ -173,7 +186,7 @@ export function TerminalPane({
       links.dispose();
       term.dispose();
     };
-  }, [sessionKey, repoPath, folder, resumeId]);
+  }, [sessionKey, repoPath, folder, resumeId, item]);
 
   useEffect(() => {
     if (active && focused) terminal.current?.focus();

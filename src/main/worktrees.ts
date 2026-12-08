@@ -192,7 +192,7 @@ export function worktreeFolder(repoPath: string, name: string): string {
   return join(dirname(repoPath), `${basename(repoPath)}-${name.replaceAll('/', '-')}`);
 }
 
-async function branchExists(repoPath: string, name: string): Promise<boolean> {
+export async function branchExists(repoPath: string, name: string): Promise<boolean> {
   return (
     (await gitMaybe(repoPath, ['rev-parse', '--verify', '--quiet', `refs/heads/${name}`])) !==
     undefined
@@ -246,6 +246,53 @@ export async function createWorktree(
       ['worktree', 'add', '--no-track', '-b', name, '--end-of-options', folder, baseCommit],
       120_000,
     );
+  } catch (error) {
+    return {
+      kind: 'refused',
+      reason: `Couldn't create the worktree: ${(error as { stderr?: string }).stderr || String(error)}`,
+    };
+  }
+  return { kind: 'created', path: folder, branch: name };
+}
+
+// Start from the plan (sprint 5.2, P2).
+
+/** The repo's local branches, short names. */
+export async function localBranches(repoPath: string): Promise<string[]> {
+  const out = await gitMaybe(repoPath, [
+    'for-each-ref',
+    '--format=%(refname:short)',
+    'refs/heads/',
+  ]);
+  return (out ?? '').split('\n').filter((b) => b !== '');
+}
+
+/**
+ * Why an existing branch `name` can't be checked out in a new worktree beside the repo, or undefined when it can:
+ * it must be a branch, not checked out in any of the repo's folders, with nothing at the worktree's path.
+ */
+export async function checkCheckout(repoPath: string, name: string): Promise<string | undefined> {
+  if (name.startsWith('-') || name.includes('@{') || !(await branchExists(repoPath, name)))
+    return `There’s no branch named “${name}”.`;
+  const worktrees = await listWorktrees(repoPath).catch(() => []);
+  if (worktrees.some((w) => w.branch === name)) return `“${name}” is already checked out.`;
+  const folder = worktreeFolder(repoPath, name);
+  if (await exists(folder))
+    return `A folder named “${basename(folder)}” already exists beside the repo.`;
+  return undefined;
+}
+
+/**
+ * Creates a worktree `<repo>-<name>` with the existing branch `name` checked out, rather than cutting it again (P2).
+ * Its upstream, if it has one, is the branch's own. Refused, with nothing changed, when the branch is checked out
+ * already or the folder is taken; git itself refuses both too.
+ */
+export async function checkoutWorktree(repoPath: string, name: string): Promise<CreateResult> {
+  const reason = await checkCheckout(repoPath, name);
+  if (reason !== undefined) return { kind: 'refused', reason };
+  const folder = worktreeFolder(repoPath, name);
+  try {
+    await git(repoPath, ['worktree', 'add', '--end-of-options', folder, name], 120_000);
   } catch (error) {
     return {
       kind: 'refused',

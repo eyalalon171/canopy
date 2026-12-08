@@ -24,7 +24,8 @@ Claude Code's own settings.
 - **Each value on its own:** a missing or unusable field takes its default, so a first run, or a file edited by hand
   with one mistake, behaves as Canopy did before 2.4. The defaults are the values the code had fixed.
 - **Shape:** `worktrees` (`newRepoChoice`, `base`), `editor` (`choice`, `command`), `terminal` (`fontFamily`,
-  `fontSize`, `scrollback`, `editorFontSize`, and `editorWrap` since T2-16) and `agents.claude` (`path`, `args`). An agent's settings sit under its
+  `fontSize`, `scrollback`, `editorFontSize`, and `editorWrap` since T2-16), `plans` (`sprintsStartIn`,
+  `tasksStartIn`, since sprint 5.2) and `agents.claude` (`path`, `args`). An agent's settings sit under its
   adapter's name (ADR 0004), so another agent's can sit beside them.
 - **Per-repo settings stay in `repos.json`:** the *Second session* choice and what Canopy does with worktrees it finds
   ([ADR 0009](0009-creating-worktrees.md), amended). Only the place they're changed moved, to the repo's page.
@@ -75,7 +76,6 @@ Claude Code's own settings.
     a terminal and the file is outside the session's folder ([ADR 0019](0019-links-and-drops-in-the-terminals.md)).
     Main resolves the path itself and opens only an existing regular file. The launch is the same: a known editor's
     app or command, or the custom command with the file's path added last, never through a shell.
-
 - *Amended 2026-12-08 (sprint [5.3](../sprints/phase-5/sprint-5.3-workflow-plugin.md)): the workflow plugin,
   per repo.* A repo's page gains *Workflow plugin*, off by default. Like *Plan source* it's per repo, so it's kept in
   `repos.json` (a `workflow` field written only when on, read as off when absent; no version change).
@@ -86,6 +86,22 @@ Claude Code's own settings.
   - **Not a Claude Code setting:** nothing is copied into the user's or the repo's settings, and no plugin is
     installed or enabled. The user's own `--plugin-dir` in *Claude*'s extra arguments is allowed beside it: the flag
     is repeatable.
+- *Amended 2026-12-08 (sprint [5.2](../sprints/phase-5/sprint-5.2-start-from-plan.md), maintainer): where the plan's
+  items start, and the setup script.*
+  - **Start in:** `plans.sprintsStartIn` and `plans.tasksStartIn` in *General* → *Plans*: *a new worktree* (the
+    default), *the repo's folder*, or *ask each time*, for a sprint's or task's *Start*. A repo's page can set its own
+    for each, kept in `repos.json` beside its other per-repo choices; unset, it follows *General*. They run nothing:
+    they pick where a session starts ([ADR 0009](0009-creating-worktrees.md), amended).
+  - **Setup script:** per repo, off by default, kept in `repos.json` as a path inside the repo (`.canopy/setup.sh`
+    offered). Main checks the path as *Plan source*'s is (relative, no `.` or `..`, not under `.git`, no control
+    characters or backslashes) and then on the machine: followed through links, it stays inside the repo's folder and
+    is an executable regular file. Both checks run before it's saved, and the machine check again each time before it
+    runs.
+  - **What the script may run:** whatever it contains. Turning it on is the user's trust in that file, as running it
+    in a terminal would be. Canopy runs the copy in the repo's own folder, **directly, never through a shell** (its
+    `#!` line names the interpreter), once per worktree Canopy makes, in that worktree, with the shells' environment
+    plus `CANOPY_REPO_PATH` (the repo's folder). It runs in a *Setup* tab beside Claude, whose start it doesn't hold
+    up, and the tab shows its output and exit code. Canopy passes it no arguments and acts on nothing it prints.
 
 ## Alternatives considered
 

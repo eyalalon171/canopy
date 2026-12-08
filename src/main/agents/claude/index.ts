@@ -32,6 +32,8 @@ import {
 
 /** How often the registry is read while it can end a state (working, background, needs you). E1 polled at 200 ms. */
 const REGISTRY_POLL_MS = 250;
+/** How often the registry is read while a session's first typed input waits for it (sprint 5.2, P5). */
+const READY_POLL_MS = 100;
 
 export interface ClaudeAdapterOptions {
   /** Where the registry lives; defaults to Claude Code's own (`registryDir`). Tests point it elsewhere. */
@@ -141,12 +143,43 @@ class ClaudeWatcher implements SessionWatcher {
   }
 
   exit(): void {
+    this.stopReady();
     this.apply({ source: 'exit' });
   }
 
   dispose(): void {
     this.stopPolling();
+    this.stopReady();
     if (this.settingsPath !== undefined) rmSync(this.settingsPath, { force: true });
+  }
+
+  // Ready for input (sprint 5.2, P5). Measured on 2.1.339 (sprint 5.2 Log): no hook fires at startup, and the folder
+  // trust prompt drops typed text. The registry entry appears only once that prompt is answered, `idle` about 70 ms
+  // after the input box is drawn, and text typed then lands in the box. So the entry's first appearance is the signal.
+  private readyTimer: NodeJS.Timeout | undefined;
+  private readyReading = false;
+
+  whenReady(onReady: () => void): void {
+    if (this.readyTimer !== undefined || this.rule.light === 'exited') return;
+    const check = async () => {
+      if (this.readyReading) return;
+      this.readyReading = true;
+      try {
+        const status = await readRegistryStatus(this.dir, this.pid, this.conversation);
+        if (this.readyTimer === undefined || status === undefined || status === 'missing') return;
+        this.stopReady();
+        onReady();
+      } finally {
+        this.readyReading = false;
+      }
+    };
+    this.readyTimer = setInterval(() => void check(), READY_POLL_MS);
+    void check();
+  }
+
+  private stopReady(): void {
+    if (this.readyTimer !== undefined) clearInterval(this.readyTimer);
+    this.readyTimer = undefined;
   }
 
   private apply(signal: Signal): void {

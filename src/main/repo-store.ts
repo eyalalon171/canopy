@@ -18,13 +18,20 @@
  * Sprint 5.3 adds whether the repo's sessions load Canopy's `workflow` plugin. It may be absent in version 4: off. An
  * older Canopy reads the file as before and drops the field on its next save, which turns the plugin off; no version
  * change, so a file isn't refused by a Canopy one sprint older.
+ *
+ * Sprint 5.2 adds two optional fields, with no new version, so a Canopy one sprint older still reads the file: where
+ * the repo's sprints and tasks start from *Plans* (`startIn`), and its `setupScript`. A value that doesn't check out
+ * is read as absent.
  */
 import { stat } from 'node:fs/promises';
 
 import type { FoundWorktrees, Repo, RepoList, WorktreeChoice } from '../shared/api';
 import type { PlanSource } from '../shared/plan';
+import { withOptional } from '../shared/optional';
+import { isStartIn, withStartIn, type PlanItemRef, type StartIn } from '../shared/start';
 import { VersionedFile } from './json-file';
 import { isPlanSource } from './plans/plan-source';
+import { isSetupPath } from './setup-script';
 
 const VERSION = 4;
 
@@ -60,6 +67,22 @@ interface SavedRepo {
   readonly plan: PlanSource;
   /** Its sessions load Canopy's workflow plugin (sprint 5.3; absent means off). */
   readonly workflow: boolean;
+  /** Sprint 5.2: where its sprints and tasks start, when not the app-wide choice; its setup script. */
+  readonly startIn?: { readonly sprints?: StartIn; readonly tasks?: StartIn };
+  readonly setupScript?: string;
+}
+
+/** A saved `startIn`, with each value that doesn't check out dropped; undefined when none is left. */
+function readStartIn(value: unknown): SavedRepo['startIn'] {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const v = value as Record<string, unknown>;
+  const sprints = isStartIn(v['sprints']) ? v['sprints'] : undefined;
+  const tasks = isStartIn(v['tasks']) ? v['tasks'] : undefined;
+  if (sprints === undefined && tasks === undefined) return undefined;
+  return {
+    ...(sprints === undefined ? {} : { sprints }),
+    ...(tasks === undefined ? {} : { tasks }),
+  };
 }
 
 interface RepoFile {
@@ -101,6 +124,17 @@ function shown(r: SavedRepo): Omit<Repo, 'missing'> {
     collapsedGroups: r.collapsedGroups,
     plan: r.plan,
     ...(r.workflow ? { workflow: true } : {}),
+    ...(r.startIn === undefined ? {} : { startIn: r.startIn }),
+    ...(r.setupScript === undefined ? {} : { setupScript: r.setupScript }),
+  };
+}
+
+/** Sprint 5.2's optional fields of a saved repo, each kept only when it checks out. */
+function optionalFields(r: Partial<SavedRepo>): Pick<SavedRepo, 'startIn' | 'setupScript'> {
+  const startIn = readStartIn(r.startIn);
+  return {
+    ...(startIn === undefined ? {} : { startIn }),
+    ...(isSetupPath(r.setupScript) ? { setupScript: r.setupScript } : {}),
   };
 }
 
@@ -176,6 +210,7 @@ export class RepoStore {
       collapsedGroups: r.collapsedGroups ?? [],
       plan: r.plan ?? NO_PLAN,
       workflow: r.workflow ?? false,
+      ...optionalFields(r),
     }));
     const { repos, changed } = await this.fold(saved);
     this.#repos = repos;
@@ -296,6 +331,24 @@ export class RepoStore {
   /** Whether the repo's sessions load the workflow plugin (sprint 5.3); false when it isn't listed. */
   workflow(path: string): boolean {
     return this.#repos.find((r) => r.path === path)?.workflow ?? false;
+  }
+
+  // Sprint 5.2.
+
+  /** Sets where a repo's sprints or tasks start from *Plans*; undefined follows the app-wide choice. */
+  setStartIn(
+    path: string,
+    kind: PlanItemRef['kind'],
+    value: StartIn | undefined,
+  ): Promise<boolean> {
+    return this.change(path, (repo) =>
+      withOptional(repo, 'startIn', withStartIn(repo.startIn, kind, value)),
+    );
+  }
+
+  /** Sets a repo's setup script, checked by the caller; undefined turns it off. */
+  setSetupScript(path: string, script: string | undefined): Promise<boolean> {
+    return this.change(path, (repo) => withOptional(repo, 'setupScript', script));
   }
 
   /** The worktree folders a repo's user added or dismissed; undefined when it isn't listed. */

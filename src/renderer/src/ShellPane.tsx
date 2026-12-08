@@ -15,6 +15,8 @@ interface Props {
   readonly shellKey: string;
   /** The session it opens in, whose folder it runs in. */
   readonly sessionId: string;
+  /** The session's *Setup* tab (sprint 5.2, P9): main runs the repo's setup script in it instead of a shell. */
+  readonly setup?: boolean;
   /** Shown: the selected session's, under its tab or in its panel. */
   readonly active: boolean;
   /**
@@ -31,10 +33,10 @@ interface Props {
 /** Opens are remembered per key, so a remount (React's development double-mount) reuses the shell. */
 const opens = new Map<string, Promise<OpenShellResult>>();
 
-function openOnce(key: string, sessionId: string, cols: number, rows: number) {
+function openOnce(key: string, sessionId: string, setup: boolean, cols: number, rows: number) {
   let open = opens.get(key);
   if (open === undefined) {
-    open = window.canopy.openShell({ sessionId, cols, rows });
+    open = window.canopy.openShell({ sessionId, cols, rows, ...(setup ? { setup: true } : {}) });
     opens.set(key, open);
   }
   return open;
@@ -43,6 +45,7 @@ function openOnce(key: string, sessionId: string, cols: number, rows: number) {
 export function ShellPane({
   shellKey,
   sessionId,
+  setup = false,
   active,
   focused,
   onOpened,
@@ -80,6 +83,17 @@ export function ShellPane({
     const input = term.onData((data) => {
       if (shellId !== undefined) window.canopy.writeShell(shellId, data);
     });
+    // A *Setup* tab stays once its script ends (sprint 5.2, P9): it says how it ended, and takes no more keys.
+    const offExit = window.canopy.onShellExit((exit) => {
+      if (!setup || exit.shellId !== shellId) return;
+      term.options.cursorBlink = false;
+      term.options.disableStdin = true;
+      const how =
+        exit.exitCode === 0
+          ? '\x1b[32m[setup script finished]\x1b[0m'
+          : `\x1b[31m[setup script ended with exit code ${String(exit.exitCode)}]\x1b[0m`;
+      term.write(`\x1b[?25l\r\n${how}\r\n`);
+    });
     const observer = new ResizeObserver(() => {
       fit.fit();
     });
@@ -88,7 +102,7 @@ export function ShellPane({
       if (shellId !== undefined) window.canopy.resizeShell(shellId, cols, rows);
     });
 
-    void openOnce(shellKey, sessionId, term.cols, term.rows).then((result) => {
+    void openOnce(shellKey, sessionId, setup, term.cols, term.rows).then((result) => {
       if (disposed) return;
       if (result.kind === 'failed') {
         opens.delete(shellKey);
@@ -109,10 +123,11 @@ export function ShellPane({
       resize.dispose();
       input.dispose();
       offData();
+      offExit();
       links.dispose();
       term.dispose();
     };
-  }, [shellKey, sessionId]);
+  }, [shellKey, sessionId, setup]);
 
   useEffect(() => {
     if (active && focused) terminal.current?.focus();

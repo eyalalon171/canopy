@@ -17,9 +17,11 @@ import type {
   WorktreeChoice,
 } from '../../shared/api';
 import type { PlanSource } from '../../shared/plan';
+import type { PlanItemRef, StartIn } from '../../shared/start';
 import { PlanSourceField } from './PlanSourceField';
 // The workflow plugin (sprint 5.3)
 import { WorkflowPluginField } from './WorkflowPluginField';
+import { RepoStartInFields, SetupScriptField, START_IN_CHOICES } from './RepoStartFields';
 
 export type SettingsPage = 'general' | 'terminal' | 'claude' | `repo:${string}`;
 
@@ -59,6 +61,9 @@ interface Props {
   readonly onRepoPlan: (repo: Repo, source: PlanSource) => Promise<string | undefined>;
   /** Turns the repo's workflow plugin on or off (sprint 5.3); resolves false when main refused it. */
   readonly onRepoWorkflow: (repo: Repo, on: boolean) => Promise<boolean>;
+  /** Sprint 5.2: a repo's own *start in* choice, and its setup script. */
+  readonly onRepoStartIn: (repo: Repo, kind: PlanItemRef['kind'], value?: StartIn) => void;
+  readonly onRepoSetupScript: (repo: Repo, path?: string) => Promise<string | undefined>;
   readonly onClose: () => void;
 }
 
@@ -76,6 +81,8 @@ export function SettingsView({
   onAddWorktree,
   onRepoPlan,
   onRepoWorkflow,
+  onRepoStartIn,
+  onRepoSetupScript,
   onClose,
 }: Props) {
   const [errors, setErrors] = useState<Errors>({});
@@ -159,6 +166,21 @@ export function SettingsView({
                 },
                 { value: 'folder-branch', label: "The branch checked out in the repo's folder" },
               ]}
+            />
+            <h4>Plans</h4>
+            <SelectField
+              {...field}
+              k="plans.sprintsStartIn"
+              label="Sprints start in"
+              options={START_IN_CHOICES}
+              help="Where Start in Plans puts a sprint's session. Right-click a row for every place."
+            />
+            <SelectField
+              {...field}
+              k="plans.tasksStartIn"
+              label="Tasks start in"
+              options={START_IN_CHOICES}
+              help="The same for a task. Each repo can change both on its own page."
             />
             <h4>Open in…</h4>
             <SelectField
@@ -302,10 +324,12 @@ export function SettingsView({
                 </ul>
               </div>
             )}
+            <SetupScriptField repo={repo} onChange={onRepoSetupScript} />
             <h4>Plan</h4>
             <PlanSourceField repo={repo} onChange={onRepoPlan} />
             {/* The workflow plugin (sprint 5.3) */}
             <WorkflowPluginField repo={repo} onChange={onRepoWorkflow} />
+            <RepoStartInFields repo={repo} settings={settings} onChange={onRepoStartIn} />
           </>
         )}
       </div>

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { Overlaid, PlanSprint, PlanTask } from '../../shared/plan';
 import {
+  canStartSprint,
+  canStartTask,
   inlinePieces,
   openSprints,
   openTasks,
@@ -65,10 +67,49 @@ describe('inline Markdown', () => {
 
 describe('marks and lists', () => {
   const sessions: PlanSession[] = [
-    { repoPath: '/r', branch: 'sprint-5.1-s', light: 'working', label: 'a' },
-    { repoPath: '/r', branch: 'task-t2-16-wrap', light: 'idle', label: 'b' },
-    { repoPath: '/other', branch: 'sprint-5.1-s', light: 'idle', label: 'c' },
+    { key: 's1', repoPath: '/r', branch: 'sprint-5.1-s', light: 'working', label: 'a' },
+    { key: 's2', repoPath: '/r', branch: 'task-t2-16-wrap', light: 'idle', label: 'b' },
+    { key: 's3', repoPath: '/other', branch: 'sprint-5.1-s', light: 'idle', label: 'c' },
   ];
+
+  it('marks a session started from an item, whatever its branch (sprint 5.2, P1)', () => {
+    const started: PlanSession[] = [
+      {
+        key: 's4',
+        repoPath: '/r',
+        branch: 'main',
+        light: 'idle',
+        label: 'd',
+        item: { kind: 'sprint', id: '5.2' },
+      },
+      {
+        key: 's5',
+        repoPath: '/r',
+        branch: 'main',
+        light: 'idle',
+        label: 'e',
+        item: { kind: 'task', id: 'T2-9' },
+      },
+    ];
+    expect(sprintSessions('/r', sprint('5.2', 'planned'), started).map((s) => s.label)).toEqual([
+      'd',
+    ]);
+    expect(taskSessions('/r', task('T2-9', 'planned'), started).map((s) => s.label)).toEqual(['e']);
+    expect(sprintSessions('/r', sprint('5.3', 'planned'), started)).toEqual([]);
+  });
+
+  it('starts sprints that aren’t done or dropped, and open tasks, never a deleted row', () => {
+    expect(canStartSprint(base(sprint('5.2', 'planned')))).toBe(true);
+    expect(canStartSprint(base(sprint('5.2', 'on-hold')))).toBe(true);
+    expect(canStartSprint(base(sprint('5.1', 'done')))).toBe(false);
+    expect(canStartSprint(base(sprint('5.1', 'dropped')))).toBe(false);
+    expect(canStartSprint({ ...base(sprint('5.2', 'planned')), change: 'deleted' })).toBe(false);
+    expect(canStartTask(base(task('T2-1', 'in-progress')))).toBe(true);
+    expect(canStartTask(base(task('T2-1', 'done')))).toBe(false);
+    expect(
+      canStartTask({ ...base(task('T2-1', 'planned')), change: 'deleted', branches: ['b'] }),
+    ).toBe(false);
+  });
 
   it('marks the sessions on a sprint’s or a task’s branch, in the same repo only', () => {
     expect(

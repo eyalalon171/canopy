@@ -7,7 +7,8 @@
  */
 import { spawnSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -86,10 +87,15 @@ class Driver {
   }
 
   /** Starts `claude` with the scenario's settings and `args`, and watches its registry entry. */
-  launch(args: readonly string[], label: string, size: { rows?: number } = {}): PtySession {
+  launch(
+    args: readonly string[],
+    label: string,
+    size: { rows?: number } = {},
+    cwd = this.cwd,
+  ): PtySession {
     const session = new PtySession({
       label: `${this.scenario}:${label}`,
-      cwd: this.cwd,
+      cwd,
       args: ['--settings', this.settingsPath, '--model', this.ctx.model, ...args],
       env: { ...this.ctx.env, ...this.extraEnv },
       ...size,
@@ -766,6 +772,100 @@ const DRIVES: Record<Scenario, Drive> = {
   },
   // Sprint 5.3: the workflow plugin.
   ...PLUGIN_DRIVES,
+
+  /**
+   * When typed text reaches Claude's input (sprint 5.2 trial), as Canopy types a prompt started from the plan: not
+   * while the folder-trust prompt shows, where the registry entry is missing; on the entry's first status, which
+   * comes once the input box is drawn. Typed and cleared, never submitted: no tokens.
+   */
+  async ready(d) {
+    // Letters only. The trial's text with digits was dropped by the trust prompt too, but should a later version let
+    // a digit pick an option there, this one can't trust the fresh folder.
+    const text = 'Work on a test of when text lands';
+
+    // A folder Claude Code has never seen, made for this run and never trusted: the session is killed at the prompt,
+    // so nothing is written to the user's trusted folders.
+    const fresh = mkdtempSync(join(tmpdir(), 'canopy-e1-fresh-'));
+    try {
+      const first = d.launch([], 'fresh', {}, fresh);
+      d.mark('freshPid', first.pid);
+      await first.waitForScreen((s) => SCREEN.trust.test(s) || SCREEN.ready.test(s), 30_000);
+      const trusted = !SCREEN.trust.test(first.screen());
+      d.mark('freshTrust', trusted ? 'no prompt' : 'prompt');
+      await delay(1000);
+      first.press(text);
+      await delay(1500);
+      d.mark(
+        'freshAfterTyping',
+        first.exitedAt !== undefined
+          ? 'exited'
+          : SCREEN.trust.test(first.screen())
+            ? 'trust prompt still shown'
+            : 'trust prompt gone',
+      );
+      d.mark('freshEndAt', now());
+      first.kill('SIGTERM');
+      await first.waitForExit(10_000).catch(() => {
+        first.kill('SIGKILL');
+      });
+    } finally {
+      rmSync(fresh, { recursive: true, force: true });
+    }
+
+    // The scenario's own folder, trusted on its first run as every scenario's is: the text goes in the moment the
+    // entry first appears, as main types it (the adapter's ready signal).
+    const session = d.launch([], 'trusted');
+    d.mark('trustedPid', session.pid);
+    // The screen update that first drew the input box, the trust prompt gone.
+    const inputBox = session.waitForScreen(
+      (s) => SCREEN.ready.test(s) && !SCREEN.trust.test(s),
+      60_000,
+    );
+    let stop: (() => void) | undefined;
+    const typed = new Promise<number>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        stop?.();
+        reject(new Error('the registry entry never appeared'));
+      }, 30_000);
+      stop = watchRegistry(
+        session.pid,
+        'ready-probe',
+        d.scenario,
+        (record) => {
+          if (record.status === 'missing') return;
+          session.press(text);
+          clearTimeout(timer);
+          stop?.();
+          resolve(now());
+        },
+        20,
+      );
+    });
+    const [inputBoxAt, typedAt] = await Promise.all([
+      inputBox,
+      typed,
+      waitReady(session, (m) => {
+        d.log(m);
+      }),
+    ]);
+    d.mark('typedAt', typedAt);
+    d.mark('inputBoxAt', inputBoxAt);
+    await delay(1500);
+    // Only what the check reads: the line with the input box.
+    d.mark(
+      'promptLine',
+      (
+        session
+          .screen()
+          .split('\n')
+          .find((l) => SCREEN.ready.test(l)) ?? ''
+      ).trim(),
+    );
+    // Cleared, never submitted.
+    session.press('\x15');
+    await delay(800);
+    await d.exit(session);
+  },
 };
 
 /** The top of the git checkout the harness runs from. */

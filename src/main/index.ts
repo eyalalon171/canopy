@@ -100,6 +100,9 @@ import { resolveRepo } from './worktrees';
 import { browserUrl, resolveTerminalPath } from './terminal-links';
 // Plans (sprint 5.1)
 import { registerPlans, suggestsPlan } from './plans/ipc';
+import { promptFor, registerPlanStart, type PlanStartHost } from './plans/start-ipc';
+import { REPO_PATH_VARIABLE, setupFile } from './setup-script';
+import { isPlanItemRef } from '../shared/start';
 import type { PlansService } from './plans/service';
 // Session cards (sprint 2.11)
 import { PullRequestLinks } from './pull-requests';
@@ -454,8 +457,33 @@ function isStartRequest(value: unknown): value is StartSessionRequest {
     typeof v['repoPath'] === 'string' &&
     (v['folder'] === undefined || typeof v['folder'] === 'string') &&
     typeof v['cols'] === 'number' &&
-    typeof v['rows'] === 'number'
+    typeof v['rows'] === 'number' &&
+    (v['item'] === undefined || isPlanItemRef(v['item']))
   );
+}
+
+// Start from the plan (sprint 5.2).
+
+/** Worktrees Canopy made this run whose first session hasn't started yet: that session runs the setup script (P9). */
+const madeWorktrees = new Set<string>();
+/** Sessions whose *Setup* tab hasn't opened yet, with the script to run in it, once. */
+const pendingSetup = new Map<string, { readonly repoPath: string; readonly script: string }>();
+let planStart: PlanStartHost | undefined;
+
+/** Whether a session starting in `folder` opens a *Setup* tab: the folder is a worktree Canopy just made. */
+async function setupFor(repoPath: string, folder: string, sessionId: string): Promise<boolean> {
+  if (!madeWorktrees.delete(folder)) return false;
+  const repo = await repos?.get(repoPath);
+  if (repo?.setupScript === undefined) return false;
+  pendingSetup.set(sessionId, { repoPath: repo.path, script: repo.setupScript });
+  return true;
+}
+
+/** A session started from an item: main finds the item again and types its prompt once the session is ready (P4). */
+async function typeStartPrompt(sessionId: string, request: StartSessionRequest): Promise<void> {
+  if (request.item === undefined || planStart === undefined) return;
+  const prompt = await promptFor(planStart, request.repoPath, request.item).catch(() => undefined);
+  if (prompt !== undefined) sessions.typeWhenReady(sessionId, prompt);
 }
 
 /**
@@ -500,7 +528,14 @@ async function startSession(request: StartSessionRequest): Promise<StartSessionR
       startedAt: Date.now(),
     }),
   );
-  return { ...started, folder: place.folder, branch: place.branch };
+  const setup = await setupFor(request.repoPath, place.folder, started.sessionId);
+  void typeStartPrompt(started.sessionId, request);
+  return {
+    ...started,
+    folder: place.folder,
+    branch: place.branch,
+    ...(setup ? { setup: true as const } : {}),
+  };
 }
 
 function isReopenRequest(value: unknown): value is ReopenSessionRequest {
@@ -568,14 +603,34 @@ function isOpenShellRequest(value: unknown): value is OpenShellRequest {
   return (
     typeof v['sessionId'] === 'string' &&
     typeof v['cols'] === 'number' &&
-    typeof v['rows'] === 'number'
+    typeof v['rows'] === 'number' &&
+    (v['setup'] === undefined || v['setup'] === true)
   );
 }
 
-function openShell(request: OpenShellRequest): OpenShellResult {
+async function openShell(request: OpenShellRequest): Promise<OpenShellResult> {
   const folder = folders.get(request.sessionId);
   if (folder === undefined) {
     return { kind: 'failed', reason: 'Reopen this session to open a shell in its folder.' };
+  }
+  if (request.setup === true) {
+    // The *Setup* tab (sprint 5.2, P9): the repo's script, checked again now, run once and directly.
+    const pending = pendingSetup.get(request.sessionId);
+    if (pending === undefined) return { kind: 'failed', reason: 'There’s no setup to run.' };
+    pendingSetup.delete(request.sessionId);
+    const file = await setupFile(pending.repoPath, pending.script);
+    if (file.kind === 'refused') return { kind: 'failed', reason: `Setup script: ${file.reason}` };
+    return shells.open({
+      sessionId: request.sessionId,
+      cwd: folder,
+      cols: request.cols,
+      rows: request.rows,
+      program: {
+        file: file.file,
+        name: basename(pending.script),
+        env: { [REPO_PATH_VARIABLE]: pending.repoPath },
+      },
+    });
   }
   return shells.open({
     sessionId: request.sessionId,
@@ -764,7 +819,10 @@ function registerIpc(): void {
       if (!fromOurWindow(event) || !isCreateWorktreeRequest(request) || repos === undefined) {
         return { kind: 'refused', reason: 'Bad request.' };
       }
-      return createWorktreeFor(repos, request);
+      const result = await createWorktreeFor(repos, request);
+      // Its first session runs the repo's setup script (sprint 5.2, P9).
+      if (result.kind === 'created') madeWorktrees.add(result.worktree.path);
+      return result;
     },
   );
   ipcMain.handle(
@@ -838,6 +896,7 @@ function registerIpc(): void {
     await saved?.forget(sessionId);
     // Removing a row ends its shells (sprint 2.1, P5).
     await shells.endSession(sessionId);
+    pendingSetup.delete(sessionId);
     folders.delete(sessionId);
     changes.forget(sessionId);
     history.forget(sessionId);
@@ -856,7 +915,7 @@ function registerIpc(): void {
     if (typeof cols !== 'number' || typeof rows !== 'number') return;
     sessions.resize(sessionId, cols, rows);
   });
-  ipcMain.handle(CHANNELS.openShell, (event, request: unknown): OpenShellResult => {
+  ipcMain.handle(CHANNELS.openShell, async (event, request: unknown): Promise<OpenShellResult> => {
     if (!fromOurWindow(event) || !isOpenShellRequest(request)) {
       return { kind: 'failed', reason: 'Bad request.' };
     }
@@ -1141,6 +1200,22 @@ async function main(): Promise<void> {
     if (!fromOurWindow(event) || typeof path !== 'string' || typeof on !== 'boolean') return false;
     return repos?.setWorkflow(path, on) ?? false;
   });
+  planStart = {
+    handle: (channel, listener) => {
+      ipcMain.handle(channel, listener);
+    },
+    fromOurWindow,
+    repos: () => repos,
+    settings: () => settings?.settings ?? DEFAULT_SETTINGS,
+    plans,
+    madeWorktree: (folder) => {
+      madeWorktrees.add(folder);
+    },
+    // Sprint 5.3's plugin, when the repo has it on: the prefixed command is the one that always reaches its skill.
+    promptOptions: (repoPath) =>
+      repos?.workflow(repoPath) === true ? { commandPrefix: 'canopy:' } : {},
+  };
+  registerPlanStart(planStart);
   Menu.setApplicationMenu(
     Menu.buildFromTemplate(
       menuTemplate(process.platform, (command) => {
