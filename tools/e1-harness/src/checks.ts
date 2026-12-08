@@ -16,6 +16,7 @@ import {
   HELD_IDLE_MS,
   heldIdleEndsTurn,
   INITIAL_RULE_STATE,
+  toolCall,
   type HookPayload,
   type RuleState,
   type Signal,
@@ -686,6 +687,17 @@ export const CHECKS: readonly Check[] = [
           field(s.status, 'session_id') !== x &&
           field(s.status, 'session_id') !== y,
       );
+      // T2-18: x's report of its turn's full cost comes 0.3–0.6 s after its `Stop`. When x's `/exit` beat it, the last
+      // report seen is from mid-turn and `/resume` rightly reports more: the run raced, Claude Code didn't change.
+      const xStopAt = hooks(
+        rec,
+        0,
+        compactAt,
+        named('Stop', (p) => p.session_id === x),
+      ).at(-1)?.at;
+      const xLastAt = reports(x, 0, compactAt).at(-1)?.at;
+      const xLost = xStopAt !== undefined && xLastAt !== undefined && xLastAt < xStopAt;
+      const resumeMeasured = `${short(x)} last ${String(xBefore)}, on resume ${String(xResumed)} (from ${String(costOf(reports(y, 0, resumeAt).at(-1)))} under ${short(y)})`;
       return [
         ok(
           '`/compact` keeps the id and its cost never drops below the last before it',
@@ -694,11 +706,17 @@ export const CHECKS: readonly Check[] = [
             yAfter.every((s) => isNumber(costOf(s)) && (costOf(s) as number) >= yBefore),
           `before ${String(yBefore)}; after ${costs(yAfter)}`,
         ),
-        ok(
-          "`/resume <id>` reports that conversation's own total, as it last reported it",
-          isNumber(xBefore) && xBefore > 0 && xResumed === xBefore,
-          `${short(x)} last ${String(xBefore)}, on resume ${String(xResumed)} (from ${String(costOf(reports(y, 0, resumeAt).at(-1)))} under ${short(y)})`,
-        ),
+        xLost && isNumber(xBefore) && isNumber(xResumed) && xResumed >= xBefore
+          ? {
+              what: "`/resume <id>` reports that conversation's own total, as it last reported it",
+              verdict: 'WARN',
+              measured: `${resumeMeasured}; its last report after \`Stop\` was lost to \`/exit\`, so its total wasn't seen`,
+            }
+          : ok(
+              "`/resume <id>` reports that conversation's own total, as it last reported it",
+              isNumber(xBefore) && xBefore > 0 && xResumed === xBefore,
+              resumeMeasured,
+            ),
         ok(
           '`/clear` reports 0 under the new id',
           cleared !== undefined && costOf(cleared) === 0,
@@ -1015,6 +1033,65 @@ export const CHECKS: readonly Check[] = [
           'a pasted path with an escaped space shows as pasted',
           escaped.includes('notes\\ dir/a\\ file.md'),
           escaped,
+        ),
+      ];
+    },
+  },
+  // T1-10: a permission prompt's `PreToolUse` can arrive after its `PermissionRequest`.
+  {
+    name: 'permission-order',
+    scenario: 'dialogs',
+    source: 'ADR 0003 (T1-10 amendment), T1-10',
+    why: "Hooks are async: a prompt's `PreToolUse` can arrive after its `PermissionRequest`, and must not end *needs you*.",
+    score: (rec) => {
+      const id = str(rec, 'id');
+      const pid = num(rec, 'pid');
+      const answers = [num(rec, 'esc1At'), num(rec, 'esc2At'), num(rec, 'approveAt')];
+      const light = replayLight(rec.events, rec.registry, id, pid);
+      const own = (p: HookPayload): boolean => p.session_id === id;
+      const prompts = hooks(rec, 0, Number.POSITIVE_INFINITY, named('PermissionRequest', own));
+      const pairs = prompts.map((asked) => {
+        const pre = hooks(
+          rec,
+          asked.at - LIMIT_MS,
+          asked.at + LIMIT_MS,
+          named('PreToolUse', own),
+        ).find((e) => toolCall(e.payload) === toolCall(asked.payload));
+        const answerAt = answers.find((at) => at > asked.at) ?? Number.POSITIVE_INFINITY;
+        return { asked, pre, answerAt };
+      });
+      const late = pairs.filter((p) => p.pre !== undefined && p.pre.at > p.asked.at);
+      const order = pairs
+        .map(({ asked, pre }) =>
+          pre === undefined
+            ? `${asked.payload.tool_name ?? '?'}: no PreToolUse`
+            : `${asked.payload.tool_name ?? '?'}: PreToolUse ${ms(Math.abs(pre.at - asked.at))} ${pre.at > asked.at ? 'after' : 'before'}`,
+        )
+        .join(', ');
+      return [
+        ok(
+          'each `PermissionRequest` names its `PreToolUse`’s tool call (`tool_name` and `tool_input`; it carries no `tool_use_id`)',
+          prompts.length > 0 && pairs.every((p) => p.pre !== undefined),
+          `${String(prompts.length)} prompt(s); ${order || 'none'}`,
+        ),
+        {
+          what: "a prompt's `PreToolUse` arrived after its `PermissionRequest` (T1-10's case)",
+          // A race: when it doesn't happen, the light check below doesn't test T1-10's case, but still holds.
+          verdict: late.length > 0 ? 'PASS' : 'WARN',
+          measured: order || 'no prompts',
+        },
+        ok(
+          "Canopy's light: *needs you* from each prompt until it's answered",
+          pairs.every(
+            ({ asked, answerAt }) =>
+              lightAt(light, asked.at) === 'needs_you' &&
+              light.every((p) => p.at < asked.at || p.at >= answerAt || p.state === 'needs_you'),
+          ),
+          pairs
+            .map(({ asked, answerAt }) =>
+              describeLight(light, asked.at, Math.min(answerAt - 1, asked.at + 20_000)),
+            )
+            .join('; '),
         ),
       ];
     },

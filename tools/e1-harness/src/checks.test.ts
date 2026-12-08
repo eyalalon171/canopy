@@ -180,6 +180,48 @@ describe('the checks fail, naming what differed', () => {
     ]);
   });
 
+  it('statusline-cost-switch: a resumed conversation whose last report /exit beat is a WARN, not a FAIL (T2-18)', () => {
+    // The 2026-12-07 run: x exited 1 s after its Stop, before the report of the turn's full cost, so the last one
+    // seen was from mid-turn (0.000123) and `/resume x` reported its total.
+    const lost = recordingOf('switch', (f) => {
+      const x = f.marks.find((m) => m.key === 'idX')?.value;
+      const stopAt = f.events.find(
+        (e) => e.payload.session_id === x && e.payload.hook_event_name === 'Stop',
+      )?.at;
+      const compactAt = mark(f, 'compactAt');
+      return {
+        ...f,
+        statuses: f.statuses.filter(
+          (s) => !(s.status['session_id'] === x && s.at > (stopAt ?? 0) && s.at < compactAt),
+        ),
+      };
+    });
+    const resumed = resultOf('statusline-cost-switch', lost).assertions[1];
+    expect(resumed?.verdict).toBe('WARN');
+    expect(resumed?.measured).toMatch(/last 0\.000123, on resume 0\.00396.*lost to `\/exit`/);
+    // A resume that reports less than the last report seen is still a FAIL, lost report or not.
+    const dropped = recordingOf('switch', (f) => {
+      const x = f.marks.find((m) => m.key === 'idX')?.value;
+      const resumeAt = mark(f, 'resumeAt');
+      const stopAt = f.events.find(
+        (e) => e.payload.session_id === x && e.payload.hook_event_name === 'Stop',
+      )?.at;
+      return {
+        ...f,
+        statuses: f.statuses
+          .filter((s) => !(s.status['session_id'] === x && s.at > (stopAt ?? 0) && s.at < resumeAt))
+          .map((s) =>
+            s.status['session_id'] === x && s.at >= resumeAt
+              ? { ...s, status: { ...s.status, cost: { total_cost_usd: 0 } } }
+              : s,
+          ),
+      };
+    });
+    expect(failed('statusline-cost-switch', dropped)).toEqual([
+      "`/resume <id>` reports that conversation's own total, as it last reported it",
+    ]);
+  });
+
   it('statusline-cost-switch: a /compact that reset the cost', () => {
     const rec = recordingOf('switch', (f) => {
       const compactAt = mark(f, 'compactAt');
@@ -352,6 +394,37 @@ describe('the checks fail, naming what differed', () => {
       'an image path, bracketed-pasted, becomes `[Image #N]`',
       'the same path typed stays text',
     ]);
+  });
+
+  // T1-10: the fixture is a run where the first prompt's `PreToolUse` came 72 ms after its `PermissionRequest`.
+  it('permission-order: a late PreToolUse for another call ends needs you', () => {
+    const rec = recordingOf('dialogs', (f) => {
+      const esc1At = mark(f, 'esc1At');
+      const pre = f.events.find((e) => e.at < esc1At && e.payload.hook_event_name === 'PreToolUse');
+      if (pre === undefined) throw new Error('no PreToolUse');
+      (pre.payload as { tool_input?: unknown }).tool_input = { command: 'ls' };
+      return f;
+    });
+    expect(failed('permission-order', rec)).toEqual([
+      'each `PermissionRequest` names its `PreToolUse`’s tool call (`tool_name` and `tool_input`; it carries no `tool_use_id`)',
+      "Canopy's light: *needs you* from each prompt until it's answered",
+    ]);
+  });
+
+  it('permission-order: a WARN when every PreToolUse came first (the race not tested)', () => {
+    const rec = recordingOf('dialogs', (f) => {
+      const esc1At = mark(f, 'esc1At');
+      const asked = f.events.find(
+        (e) => e.at < esc1At && e.payload.hook_event_name === 'PermissionRequest',
+      );
+      const pre = f.events.find((e) => e.at < esc1At && e.payload.hook_event_name === 'PreToolUse');
+      if (asked === undefined || pre === undefined) throw new Error('no prompt');
+      (pre as { at: number }).at = asked.at - 40;
+      return f;
+    });
+    const result = resultOf('permission-order', rec);
+    expect(result.verdict).toBe('WARN');
+    expect(result.assertions.map((a) => a.verdict)).toEqual(['PASS', 'WARN', 'PASS']);
   });
 
   it('a scenario that stopped early fails the checks it never reached, with its error', () => {
