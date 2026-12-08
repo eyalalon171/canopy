@@ -103,6 +103,8 @@ function notesApp(): string {
   );
   write(repo, 'src/tags.ts', 'export const tags = (note: string) => note.match(/#\\w+/g) ?? [];\n');
   commit(repo, 'notes, search and tags', 48);
+  // A worktree whose folder will be gone (sprint 2.11, P5): added in the scene, then deleted.
+  git(repo, ['worktree', 'add', '-q', '-b', 'old-spike', join(work, 'notes-app-old-spike')]);
   return repo;
 }
 
@@ -265,6 +267,8 @@ test('screenshots', async () => {
     await dialog.getByRole('button', { name: 'Start' }).click();
     await expect(session(page, 's2')).toHaveAttribute('data-light', 'idle');
     await type(page, 's2', 'usage 23 0.41');
+    // Its branch has an open pull request, waiting on review (sprint 2.11, P7).
+    await type(page, 's2', 'pr 14 pending');
     await type(page, 's2', 'prompt Show a three-day forecast with highs and lows');
     await expect(session(page, 's2')).toHaveAttribute('data-light', 'working');
     const tree = join(work, 'weather-cli-forecast');
@@ -275,13 +279,17 @@ test('screenshots', async () => {
     await pick(app, notes);
     await page.getByRole('button', { name: 'Add repository…' }).click();
     const notesRepo = page.locator('.repo').filter({ hasText: 'notes-app' });
+    // The old spike's worktree, added and then removed outside Canopy: the next listing marks it gone (P5).
+    await notesRepo.getByRole('button', { name: 'Add old-spike' }).click();
+    rmSync(join(work, 'notes-app-old-spike'), { recursive: true, force: true });
     await notesRepo
       .getByRole('button', { name: /New session/ })
       .first()
       .click();
     await expect(session(page, 's3')).toHaveAttribute('data-light', 'idle');
     await type(page, 's3', 'prompt Fix the search box on narrow screens');
-    await type(page, 's3', 'usage 38 1.27');
+    // Close to where it compacts: the bar turns yellow short of its tick (sprint 2.11, P10).
+    await type(page, 's3', 'usage 81 1.27');
     await type(page, 's3', 'later');
     await notesRepo
       .getByRole('button', { name: /New session/ })

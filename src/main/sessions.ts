@@ -13,7 +13,13 @@ export interface SessionSink {
   data(sessionId: string, data: string): void;
   state(sessionId: string, state: SessionState): void;
   prompt(sessionId: string, text: string): void;
-  usage(sessionId: string, usage: SessionUsage, limits: PlanLimits | undefined): void;
+  /** `pullRequestUrl` is kept in main, never sent to the window (sprint 2.11, P7). */
+  usage(
+    sessionId: string,
+    usage: SessionUsage,
+    limits: PlanLimits | undefined,
+    pullRequestUrl?: string,
+  ): void;
   /** The session now holds another conversation: the one to resume (sprint 2.1, P13). */
   conversation(sessionId: string, conversationId: string): void;
   exit(exit: SessionExit): void;
@@ -118,8 +124,8 @@ export class Sessions {
           prompt: (text) => {
             this.sink.prompt(sessionId, text);
           },
-          usage: (usage, limits) => {
-            this.sink.usage(sessionId, usage, limits);
+          usage: (usage, limits, pullRequestUrl) => {
+            this.sink.usage(sessionId, usage, limits, pullRequestUrl);
           },
           conversation: (conversationId) => {
             this.sink.conversation(sessionId, conversationId);

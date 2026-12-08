@@ -44,7 +44,16 @@ The maintainer chose to keep the user's own status line (2026-12-05).
 - **Agent-neutral usage** (ADR 0004): the Claude adapter turns the JSON into Canopy's own `SessionUsage` (context %,
   estimated cost) and `PlanLimits` (each window's % used and reset time), and reports them through
   `SessionEvents.usage`. Main sends them to the window (`session:usage`, `app:limits`). An adapter that can't tell
-  never calls it.
+  never calls it. *Amended 2026-12-08 (sprint 2.11):* the adapter also reads two more of the JSON's fields.
+  - `context_window.total_input_tokens` gives the point where the session compacts on its own
+    (`SessionUsage.compactPercent`). `used_percentage` is that count over the auto-compact window, so each report
+    gives the window. A session compacts about 33k tokens below it (trial on 2.1.339; the docs' 367K of 400K), and
+    the point is that as a % of the window. A `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` in the environment Canopy starts
+    the session with lowers it. One in the user's settings files isn't seen: only `statusLine` is read from them.
+  - `pr` (`number`, `url`, `review_state`, `kind`) is the open pull request for the session's branch, or a GitLab
+    merge request (`SessionUsage.pullRequest`). The window gets the number, the kind and the state. The URL stays in
+    main, which opens it in the browser when the window asks for the session's PR, only `http` or `https` as
+    [ADR 0019](0019-links-and-drops-in-the-terminals.md) allows.
 - **Shown:** each session's row and header show its context as a bar with its %, and its cost, once it has replied.
   The bottom of the sidebar shows the limits, each as a bar, dropping a window whose reset time has passed.
   *Amended 2026-12-05 (sprint 2.1):* each window shows the freshest report any session sent, not the latest. A
@@ -54,6 +63,9 @@ The maintainer chose to keep the user's own status line (2026-12-05).
   a closed row from an earlier run shows none. *Amended 2026-12-06 (sprint 2.8):* the rows still show nothing for an
   earlier run, but each report's increase in cost is now saved as daily totals for the Usage view
   ([ADR 0017](0017-usage-over-time.md)), with the conversation it counts for (`SessionUsage.conversationId`).
+  *Amended 2026-12-08 (sprint 2.11):* the cost leaves the rows and stays in the header. The rows' and the header's
+  context bars have a tick at the compaction point, and its levels are read against the tick: yellow from 80% of the way to it, red from
+  95%. A row with an open PR shows its badge.
 - **The cost is labelled an estimate** at list price, not what a subscription bills.
 
 ## Alternatives considered
@@ -76,7 +88,8 @@ The maintainer chose to keep the user's own status line (2026-12-05).
   blank; the state lights don't depend on it. The fake `claude` in `e2e/` replays the measured JSON, and the trial is
   quick to repeat after an upgrade (sprint 2.1 Log). *Since sprint 2.7,* `pnpm e1 checks` repeats it
   (`statusline-shape`, `statusline-replaces`, `statusline-refresh`; since sprint 2.8 also `statusline-cost-switch`
-  and `statusline-cost-resume`, for how the cost moves on `/clear`, `/resume`, `--resume` and `/compact`). Its first run on 2.1.337 also found that
+  and `statusline-cost-resume`, for how the cost moves on `/clear`, `/resume`, `--resume` and `/compact`; since
+  sprint 2.11 `statusline-pr` and `autocompact-point`). Its first run on 2.1.337 also found that
   the plan's limits now come before the first reply, from the second report at start, and that a report can come
   mid-turn with a cost but no context yet. Neither changes what Canopy shows: limits show as soon as they come, and
   a session's context bar waits for a number.

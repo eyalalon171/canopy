@@ -7,6 +7,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { listenForHooks, type HookListener, type HookPayload } from '../../hook-listener';
 import {
+  AUTOCOMPACT_PCT_ENV,
+  compactOverride,
+  compactPercent,
+  pullRequestFrom,
   settingsFiles,
   STATUSLINE_SCRIPT,
   statusLineSetting,
@@ -175,5 +179,102 @@ describe('statusOf and usageFrom', () => {
         },
       }).limits,
     ).toEqual({ week: { usedPercent: 3, resetsAt: 2000 } });
+  });
+});
+
+/**
+ * Sprint 2.11, P9: reports cut from real runs on 2.1.339 (Haiku 5.5): the trial's two auto-compact windows (the
+ * reports just before `PreCompact`, sprint Log; `checks.fixture.json`'s `autocompact`) and a session on the default
+ * window (`pnpm e1 checks`, T1-12).
+ */
+describe('compactPercent', () => {
+  it('puts the point 33k tokens below the window the report implies', () => {
+    // CLAUDE_CODE_AUTO_COMPACT_WINDOW=100000: compacted between 66.2k and 70.3k tokens.
+    expect(compactPercent({ used_percentage: 66, total_input_tokens: 66245 })).toBeCloseTo(67.1, 1);
+    // 150000: compacted between 115.8k and 119.9k.
+    expect(compactPercent({ used_percentage: 77, total_input_tokens: 115697 })).toBeCloseTo(
+      78.0,
+      1,
+    );
+    // The default window of a 1M model (about 400k, docs): about 92%.
+    expect(compactPercent({ used_percentage: 10, total_input_tokens: 39247 })).toBeCloseTo(91.6, 1);
+  });
+
+  it("can't tell before the first reply, or from the report at 0 after a compaction", () => {
+    expect(compactPercent({ used_percentage: null, total_input_tokens: 0 })).toBeUndefined();
+    expect(compactPercent({ used_percentage: 0, total_input_tokens: 0 })).toBeUndefined();
+    expect(compactPercent({ used_percentage: 12 })).toBeUndefined();
+  });
+
+  it('lowers the point to an override, never raises it', () => {
+    const report = { used_percentage: 10, total_input_tokens: 39247 };
+    expect(compactPercent(report, 75)).toBe(75);
+    expect(compactPercent(report, 99)).toBeCloseTo(91.6, 1);
+  });
+
+  it('reads the override from the environment, 1–100 only', () => {
+    expect(compactOverride({ [AUTOCOMPACT_PCT_ENV]: '80' })).toBe(80);
+    expect(compactOverride({ [AUTOCOMPACT_PCT_ENV]: '0' })).toBeUndefined();
+    expect(compactOverride({ [AUTOCOMPACT_PCT_ENV]: '150' })).toBeUndefined();
+    expect(compactOverride({ [AUTOCOMPACT_PCT_ENV]: 'x' })).toBeUndefined();
+    expect(compactOverride({ [AUTOCOMPACT_PCT_ENV]: ' ' })).toBeUndefined();
+    expect(compactOverride({})).toBeUndefined();
+  });
+
+  it('comes with the usage', () => {
+    expect(
+      usageFrom({ context_window: { used_percentage: 10, total_input_tokens: 39247 } }, 75).usage,
+    ).toEqual({ contextPercent: 10, compactPercent: 75 });
+  });
+});
+
+/** Sprint 2.11, P6: the trial's `pr` on 2.1.339 (this sprint's draft PR), and the docs' other shapes. */
+describe('pullRequestFrom', () => {
+  const TRIAL = {
+    number: 29,
+    url: 'https://github.com/eyalalon171/canopy/pull/29',
+    review_state: 'draft',
+  };
+
+  it('reads the pull request the trial saw, its URL apart', () => {
+    expect(pullRequestFrom({ pr: TRIAL })).toEqual({
+      pullRequest: { number: 29, kind: 'pr', reviewState: 'draft' },
+      url: 'https://github.com/eyalalon171/canopy/pull/29',
+    });
+    const { usage, pullRequestUrl } = usageFrom({ pr: TRIAL });
+    expect(usage).toEqual({ pullRequest: { number: 29, kind: 'pr', reviewState: 'draft' } });
+    expect(pullRequestUrl).toBe(TRIAL.url);
+  });
+
+  it('reads a GitLab merge request, and a PR whose review state is absent or unknown', () => {
+    expect(
+      pullRequestFrom({
+        pr: {
+          number: 8,
+          url: 'https://gitlab.example.com/a/b/-/merge_requests/8',
+          kind: 'mr',
+          review_state: 'approved',
+        },
+      })?.pullRequest,
+    ).toEqual({ number: 8, kind: 'mr', reviewState: 'approved' });
+    expect(pullRequestFrom({ pr: { number: 3, url: TRIAL.url } })?.pullRequest).toEqual({
+      number: 3,
+      kind: 'pr',
+    });
+    expect(pullRequestFrom({ pr: { ...TRIAL, review_state: 'merged' } })?.pullRequest).toEqual({
+      number: 29,
+      kind: 'pr',
+    });
+  });
+
+  it('has none when `pr` is absent, malformed, or its URL not one the browser may open', () => {
+    expect(pullRequestFrom({})).toBeUndefined();
+    expect(usageFrom({}).pullRequestUrl).toBeUndefined();
+    expect(pullRequestFrom({ pr: null })).toBeUndefined();
+    expect(pullRequestFrom({ pr: { ...TRIAL, number: '29' } })).toBeUndefined();
+    expect(pullRequestFrom({ pr: { ...TRIAL, number: 0 } })).toBeUndefined();
+    expect(pullRequestFrom({ pr: { ...TRIAL, url: 'file:///etc/passwd' } })).toBeUndefined();
+    expect(pullRequestFrom({ pr: { ...TRIAL, url: 'javascript:alert(1)' } })).toBeUndefined();
+    expect(pullRequestFrom({ pr: { ...TRIAL, url: 3 } })).toBeUndefined();
   });
 });

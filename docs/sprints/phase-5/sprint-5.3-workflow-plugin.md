@@ -237,6 +237,9 @@ all cut from `main` at `85fe6e0`.
   asked for a lasting fix, so `/sprint-close` and `/task close` (and the plugin's `sprint-close` and `task`) now watch
   every run on the head commit job by job, reporting each job as it ends. Re-run (attempt 2), the Linux build passed;
   T2-22 notes the second occurrence.
+- 2026-12-08 — 2.11 was marked ready too and merged first (#29, maintainer's call), so `main` came in again: conflicts
+  in the README, `src/shared/api.ts`, the preload, `src/main/index.ts`, the e1 harness's `checks.ts`, `checks-run.ts`
+  and fixture, and the roadmap's Changelog, each resolved by keeping both sides (2.11's blocks first, then 5.3's).
 
 ## Close
 
@@ -272,9 +275,9 @@ all cut from `main` at `85fe6e0`.
 - **Deviations:**
   ```yaml
   - action: reorder
-    target: 5.3 workflow-plugin, 2.11 session-cards, 5.2 start-from-plan
-    change: 5.3 merges before 2.11 and 5.2 instead of last; they bring main in and resolve their overlaps with it, and 5.2 passes `canopy:` to its typed prompt when Workflow plugin is on
-    rationale: 5.3 was finished and green while 2.11 and 5.2 were still open (maintainer, 2026-12-08)
+    target: 5.3 workflow-plugin, 5.2 start-from-plan
+    change: 5.3 merges after 2.11 and before 5.2 instead of last; 5.2 brings main in, resolves its overlaps with 5.3, and passes `canopy:` to its typed prompt when Workflow plugin is on
+    rationale: 5.3 was finished and green while 5.2 was still open; 2.11 was ready at the same time and merged first (maintainer, 2026-12-08)
   - action: reshape
     target: Deferred — "Extracting the workflow commands into a shared plugin"
     change: done in 5.3; the row becomes "Moving this repo's own commands onto the canopy plugin", triggered once the plugin has been lived with in another repo

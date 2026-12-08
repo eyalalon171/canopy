@@ -21,10 +21,10 @@ one you select.
 
 ## What it does
 
-- **Every session in one list, with a light.** Sessions are grouped by repo and worktree. The light, a bar down the
-  row's edge and a dot, says whether Claude is *working*, *needs you* (a permission or a question), has *finished* a
-  turn you haven't looked at, is *idle*, still *running* something *in the background*, or has *exited*. The **?**
-  beside *Canopy* explains each one.
+- **Every session in one list, with a light.** Sessions are cards grouped by repo and worktree, each with its branch,
+  its context and its pull request. The light, a bar down the card's edge and a dot, says whether Claude is *working*,
+  *needs you* (a permission or a question), has *finished* a turn you haven't looked at, is *idle*, still *running*
+  something *in the background*, or has *exited*. The **?** beside *Canopy* explains each one.
 - **Real Claude Code.** Each session is the `claude` CLI in a terminal that Canopy starts, so you type into any of them
   from one window, with your own Claude Code settings, hooks and status line.
 - **A worktree for a second session.** When a repo already has a session, Canopy offers a new git worktree for the
@@ -44,8 +44,8 @@ one you select.
 - **The workflow that keeps a plan.** Turn on *Workflow plugin* for a repo, and its sessions get Canopy's skills for
   keeping a plan in that format: `/canopy:task`, `/canopy:sprint-plan`, `/canopy:sprint-start`, `/canopy:sprint-close`
   and more. They're loaded per session; nothing is written to the repo or your Claude Code settings.
-- **Usage at a glance.** Each session shows how full its context is and its estimated cost; the sidebar shows your
-  plan's 5-hour and weekly limits. A *Usage* view shows spend and session time per day, per repo and per session,
+- **Usage at a glance.** Each session shows how full its context is, with a tick where it compacts, and its estimated
+  cost; the sidebar shows your plan's 5-hour and weekly limits. A *Usage* view shows spend and session time per day, per repo and per session,
   recorded on your machine only.
 - **Open in your editor** (VS Code, Cursor, Zed or a command of your choice) for heavy work.
 - **Sessions come back.** After you quit, or after a crash, Canopy offers to reopen the sessions that were open, each

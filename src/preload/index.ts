@@ -160,6 +160,12 @@ const api: CanopyApi = {
   suggestPlan: (repoPath) =>
     ipcRenderer.invoke(CHANNELS.suggestPlan, repoPath) as ReturnType<CanopyApi['suggestPlan']>,
 
+  // Session cards (sprint 2.11)
+  openPullRequest: (sessionId) =>
+    ipcRenderer.invoke(CHANNELS.openPullRequest, sessionId) as ReturnType<
+      CanopyApi['openPullRequest']
+    >,
+
   // The workflow plugin (sprint 5.3).
   setWorkflowPlugin: (repoPath, on) =>
     ipcRenderer.invoke(CHANNELS.setWorkflowPlugin, repoPath, on) as ReturnType<

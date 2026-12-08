@@ -20,8 +20,8 @@ How to use Canopy once it's installed. The [README](../README.md) covers install
 worktrees' folders adds the repo itself, with that worktree under it.
 
 **Start a session** with the **+** on a repo's row, or on a worktree's row to start it in that worktree. Each session
-is the `claude` CLI, started by Canopy in that folder. Its row shows its label (your first prompt), its branch, its
-folder when that's a worktree, how long since it last changed, and its usage.
+is the `claude` CLI, started by Canopy in that folder. It shows as a card under the repo or worktree it runs in
+([A session's card](#a-sessions-card)).
 
 **A second session on a repo** asks where to run, because two sessions in one folder edit the same files:
 
@@ -39,14 +39,27 @@ dismiss. A repo's page in Settings can add them at once instead, or hide them.
 
 **Repos and worktrees fold** with the arrow beside their name; Canopy remembers which are folded.
 
-**Stop** on a running session's row ends it, after asking. **Remove** on a repo's row (on hover) takes it out of the
-list once its sessions are stopped; nothing on disk changes. **Remove** on an ended session's row takes it out of
-the list; its conversation stays with Claude Code. Canopy doesn't remove worktrees yet: remove one with `git worktree remove`, and its
-sessions show *folder gone*.
+**Stop** on a running session's card ends it, after asking. **Remove** on a repo's row (on hover) takes it out of the
+list once its sessions are stopped; nothing on disk changes. **Remove** on an ended session's card takes it out of the
+list; its conversation stays with Claude Code. Canopy doesn't remove worktrees yet: remove one with `git worktree
+remove`, and its title shows ⚠, struck through, with a *folder gone* chip, and its sessions say *folder gone* too. Hide
+it with the × on its title once its sessions are removed.
+
+### A session's card
+
+Each session's card has two lines. The first is its label (your first prompt), then its pull request, if it has one,
+and *Stop*, or *Reopen* and × once it has ended. The second is its branch, its context bar and how long since its light
+last changed. The branch shows only when it isn't the branch of the title the card sits under, for example after
+Claude switched branches. Hover over the card for its branch and folder in full.
+
+**A pull request** shows as a badge once Claude Code finds one open for the session's branch, as its own footer does:
+`#14` for a GitHub pull request, `!7` for a GitLab merge request. Its dot says where the review is: grey for a draft,
+yellow while a review is pending, green when approved, red when changes are requested. Click it to open the pull request
+in your browser. It goes once the pull request is merged or closed.
 
 ## The lights
 
-Each session has a light: a bar down its row's left edge and a dot, each with its own colour and shape, so they read
+Each session has a light: a bar down its card's left edge and a dot, each with its own colour and shape, so they read
 without colour too. The selected session's header names its light on a pill. Hover over a light for its meaning, or
 click the **?** beside *Canopy* for all of them.
 
@@ -64,7 +77,7 @@ click the **?** beside *Canopy* for all of them.
 | **Closed** | From an earlier run. Reopen it to go on. |
 
 A *finished* session turns *idle* once you select it. A compacting session (`/compact`) shows *working* until it's
-done. `/resume` and `/clear` inside a session keep its row; it follows the conversation it switched to.
+done. `/resume` and `/clear` inside a session keep its card; it follows the conversation it switched to.
 
 The lights come from hooks Canopy passes to each session, plus Claude Code's own record of each session's state
 (`~/.claude/sessions/`), read-only. If a light looks wrong, see [Troubleshooting](#troubleshooting).
@@ -188,8 +201,10 @@ isn't there, it suggests one, asks once, and offers to write the answer into `CL
 
 ## Usage
 
-Each session shows how full its context window is and its estimated cost so far, on its row and in the pane's
-header. The bottom of the sidebar shows your plan's 5-hour and weekly limits and when they reset. These come from
+Each session shows how full its context window is on its card and in the pane's header, and its estimated cost so far
+in the header. The % is of Claude Code's auto-compact window, and the tick on the bar is where the session compacts
+on its own (summarises its conversation to free room), about 33k tokens short of the window. The bar turns yellow
+most of the way to the tick and red just before it. The bottom of the sidebar shows your plan's 5-hour and weekly limits and when they reset. These come from
 Claude Code's status line, which Canopy passes to each session after your own: your own status line still shows in
 the terminal. They appear after a session's first reply, and the plan's limits only on plans that have them.
 
@@ -241,7 +256,7 @@ is lost.
 
 The next time Canopy starts, a bar says how many sessions were open, with *Reopen all* and *Dismiss*. Reopening runs
 `claude --resume` in each session's own folder, so the conversation goes on where it was. Sessions that had ended
-before you quit stay in the list as *closed*; each can be reopened from its row. Nothing reopens without a click.
+before you quit stay in the list as *closed*; each can be reopened from its card. Nothing reopens without a click.
 
 A session whose folder is gone (a removed worktree, say) shows *folder gone* and isn't reopened anywhere else.
 

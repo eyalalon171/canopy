@@ -1047,17 +1047,17 @@
       {
         "scenario": "paste",
         "key": "pastedImage",
-        "value": "\u276f\u00a0[Image #1]"
+        "value": "❯ [Image #1]"
       },
       {
         "scenario": "paste",
         "key": "typedImage",
-        "value": "\u276f\u00a0<cwd>/dot.png"
+        "value": "❯ <cwd>/dot.png"
       },
       {
         "scenario": "paste",
         "key": "pastedEscaped",
-        "value": "\u276f\u00a0<cwd>/notes\\ dir/a\\ file.md"
+        "value": "❯ <cwd>/notes\\ dir/a\\ file.md"
       }
     ],
     "events": [],
@@ -2865,6 +2865,1267 @@
       }
     ],
     "statuses": []
+  },
+  "pr": {
+    "source": "2026-12-08T13-47-09.439Z-checks",
+    "marks": [
+      {
+        "scenario": "pr",
+        "key": "startAt",
+        "value": 0.0
+      },
+      {
+        "scenario": "pr",
+        "key": "ghPr",
+        "value": "{\"isDraft\":true,\"number\":29,\"reviewDecision\":\"\",\"state\":\"OPEN\",\"url\":\"https://github.com/eyalalon171/canopy/pull/29\"}"
+      },
+      {
+        "scenario": "pr",
+        "key": "readyAt",
+        "value": 3197.9
+      },
+      {
+        "scenario": "pr",
+        "key": "promptAt",
+        "value": 18199.4
+      },
+      {
+        "scenario": "pr",
+        "key": "stopAt",
+        "value": 19507.6
+      },
+      {
+        "scenario": "pr",
+        "key": "endAt",
+        "value": 26606.8
+      }
+    ],
+    "events": [
+      {
+        "at": 1430.2,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "bb4f37a6-5875-4330-9ad9-914ced6062ab",
+          "source": "startup"
+        },
+        "tag": "pr"
+      },
+      {
+        "at": 18515.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "bb4f37a6-5875-4330-9ad9-914ced6062ab"
+        },
+        "tag": "pr"
+      },
+      {
+        "at": 19507.6,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "bb4f37a6-5875-4330-9ad9-914ced6062ab",
+          "background_tasks": []
+        },
+        "tag": "pr"
+      },
+      {
+        "at": 26300.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd",
+          "session_id": "bb4f37a6-5875-4330-9ad9-914ced6062ab",
+          "reason": "prompt_input_exit"
+        },
+        "tag": "pr"
+      }
+    ],
+    "registry": [
+      {
+        "at": 718.7,
+        "label": "pr",
+        "sessionId": "A",
+        "pid": 6263,
+        "status": "missing"
+      },
+      {
+        "at": 1322.9,
+        "label": "pr",
+        "sessionId": "A",
+        "pid": 6263,
+        "status": "idle",
+        "entrySessionId": "bb4f37a6-5875-4330-9ad9-914ced6062ab"
+      },
+      {
+        "at": 18404.6,
+        "label": "pr",
+        "sessionId": "A",
+        "pid": 6263,
+        "status": "busy",
+        "entrySessionId": "bb4f37a6-5875-4330-9ad9-914ced6062ab"
+      },
+      {
+        "at": 19408.0,
+        "label": "pr",
+        "sessionId": "A",
+        "pid": 6263,
+        "status": "idle",
+        "entrySessionId": "bb4f37a6-5875-4330-9ad9-914ced6062ab"
+      },
+      {
+        "at": 26037.8,
+        "label": "pr",
+        "sessionId": "A",
+        "pid": 6263,
+        "status": "missing"
+      }
+    ],
+    "statuses": [
+      {
+        "at": 1374.8,
+        "tag": "pr",
+        "status": {
+          "session_id": "bb4f37a6-5875-4330-9ad9-914ced6062ab",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 0,
+            "context_window_size": 1000000,
+            "used_percentage": null
+          }
+        }
+      },
+      {
+        "at": 1931.6,
+        "tag": "pr",
+        "status": {
+          "session_id": "bb4f37a6-5875-4330-9ad9-914ced6062ab",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 0,
+            "context_window_size": 1000000,
+            "used_percentage": null
+          }
+        }
+      },
+      {
+        "at": 3625.9,
+        "tag": "pr",
+        "status": {
+          "session_id": "bb4f37a6-5875-4330-9ad9-914ced6062ab",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 0,
+            "context_window_size": 1000000,
+            "used_percentage": null
+          },
+          "pr": {
+            "number": 29,
+            "url": "https://github.com/eyalalon171/canopy/pull/29",
+            "review_state": "draft"
+          }
+        }
+      },
+      {
+        "at": 5632.4,
+        "tag": "pr",
+        "status": {
+          "session_id": "bb4f37a6-5875-4330-9ad9-914ced6062ab",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 0,
+            "context_window_size": 1000000,
+            "used_percentage": null
+          },
+          "pr": {
+            "number": 29,
+            "url": "https://github.com/eyalalon171/canopy/pull/29",
+            "review_state": "draft"
+          }
+        }
+      },
+      {
+        "at": 7637.2,
+        "tag": "pr",
+        "status": {
+          "session_id": "bb4f37a6-5875-4330-9ad9-914ced6062ab",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 0,
+            "context_window_size": 1000000,
+            "used_percentage": null
+          },
+          "pr": {
+            "number": 29,
+            "url": "https://github.com/eyalalon171/canopy/pull/29",
+            "review_state": "draft"
+          }
+        }
+      },
+      {
+        "at": 9636.0,
+        "tag": "pr",
+        "status": {
+          "session_id": "bb4f37a6-5875-4330-9ad9-914ced6062ab",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 0,
+            "context_window_size": 1000000,
+            "used_percentage": null
+          },
+          "pr": {
+            "number": 29,
+            "url": "https://github.com/eyalalon171/canopy/pull/29",
+            "review_state": "draft"
+          }
+        }
+      },
+      {
+        "at": 11631.0,
+        "tag": "pr",
+        "status": {
+          "session_id": "bb4f37a6-5875-4330-9ad9-914ced6062ab",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 0,
+            "context_window_size": 1000000,
+            "used_percentage": null
+          },
+          "pr": {
+            "number": 29,
+            "url": "https://github.com/eyalalon171/canopy/pull/29",
+            "review_state": "draft"
+          }
+        }
+      },
+      {
+        "at": 13637.8,
+        "tag": "pr",
+        "status": {
+          "session_id": "bb4f37a6-5875-4330-9ad9-914ced6062ab",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 0,
+            "context_window_size": 1000000,
+            "used_percentage": null
+          },
+          "pr": {
+            "number": 29,
+            "url": "https://github.com/eyalalon171/canopy/pull/29",
+            "review_state": "draft"
+          }
+        }
+      },
+      {
+        "at": 15657.1,
+        "tag": "pr",
+        "status": {
+          "session_id": "bb4f37a6-5875-4330-9ad9-914ced6062ab",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 0,
+            "context_window_size": 1000000,
+            "used_percentage": null
+          },
+          "pr": {
+            "number": 29,
+            "url": "https://github.com/eyalalon171/canopy/pull/29",
+            "review_state": "draft"
+          }
+        }
+      },
+      {
+        "at": 17671.5,
+        "tag": "pr",
+        "status": {
+          "session_id": "bb4f37a6-5875-4330-9ad9-914ced6062ab",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 0,
+            "context_window_size": 1000000,
+            "used_percentage": null
+          },
+          "pr": {
+            "number": 29,
+            "url": "https://github.com/eyalalon171/canopy/pull/29",
+            "review_state": "draft"
+          }
+        }
+      },
+      {
+        "at": 19328.1,
+        "tag": "pr",
+        "status": {
+          "session_id": "bb4f37a6-5875-4330-9ad9-914ced6062ab",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 0,
+            "context_window_size": 1000000,
+            "used_percentage": null
+          },
+          "pr": {
+            "number": 29,
+            "url": "https://github.com/eyalalon171/canopy/pull/29",
+            "review_state": "draft"
+          }
+        }
+      },
+      {
+        "at": 19807.6,
+        "tag": "pr",
+        "status": {
+          "session_id": "bb4f37a6-5875-4330-9ad9-914ced6062ab",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 49910,
+            "context_window_size": 1000000,
+            "used_percentage": 12
+          },
+          "pr": {
+            "number": 29,
+            "url": "https://github.com/eyalalon171/canopy/pull/29",
+            "review_state": "draft"
+          }
+        }
+      },
+      {
+        "at": 21655.3,
+        "tag": "pr",
+        "status": {
+          "session_id": "bb4f37a6-5875-4330-9ad9-914ced6062ab",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 49910,
+            "context_window_size": 1000000,
+            "used_percentage": 12
+          },
+          "pr": {
+            "number": 29,
+            "url": "https://github.com/eyalalon171/canopy/pull/29",
+            "review_state": "draft"
+          }
+        }
+      },
+      {
+        "at": 23661.3,
+        "tag": "pr",
+        "status": {
+          "session_id": "bb4f37a6-5875-4330-9ad9-914ced6062ab",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 49910,
+            "context_window_size": 1000000,
+            "used_percentage": 12
+          },
+          "pr": {
+            "number": 29,
+            "url": "https://github.com/eyalalon171/canopy/pull/29",
+            "review_state": "draft"
+          }
+        }
+      },
+      {
+        "at": 26046.4,
+        "tag": "pr",
+        "status": {
+          "session_id": "bb4f37a6-5875-4330-9ad9-914ced6062ab",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 49910,
+            "context_window_size": 1000000,
+            "used_percentage": 12
+          },
+          "pr": {
+            "number": 29,
+            "url": "https://github.com/eyalalon171/canopy/pull/29",
+            "review_state": "draft"
+          }
+        }
+      }
+    ]
+  },
+  "autocompact": {
+    "source": "2026-12-08T13-59-39.192Z-checks",
+    "marks": [
+      {
+        "scenario": "autocompact",
+        "key": "startAt",
+        "value": 0.0
+      },
+      {
+        "scenario": "autocompact",
+        "key": "window",
+        "value": 100000
+      },
+      {
+        "scenario": "autocompact",
+        "key": "id",
+        "value": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+      },
+      {
+        "scenario": "autocompact",
+        "key": "turn1At",
+        "value": 2440.3
+      },
+      {
+        "scenario": "autocompact",
+        "key": "stop1At",
+        "value": 4506.1
+      },
+      {
+        "scenario": "autocompact",
+        "key": "turn2At",
+        "value": 4508.9
+      },
+      {
+        "scenario": "autocompact",
+        "key": "stop2At",
+        "value": 6462.2
+      },
+      {
+        "scenario": "autocompact",
+        "key": "turn3At",
+        "value": 6474.6
+      },
+      {
+        "scenario": "autocompact",
+        "key": "stop3At",
+        "value": 8416.5
+      },
+      {
+        "scenario": "autocompact",
+        "key": "turn4At",
+        "value": 8419.0
+      },
+      {
+        "scenario": "autocompact",
+        "key": "stop4At",
+        "value": 10349.7
+      },
+      {
+        "scenario": "autocompact",
+        "key": "turn5At",
+        "value": 10353.8
+      },
+      {
+        "scenario": "autocompact",
+        "key": "stop5At",
+        "value": 12488.7
+      },
+      {
+        "scenario": "autocompact",
+        "key": "turn6At",
+        "value": 12498.6
+      },
+      {
+        "scenario": "autocompact",
+        "key": "stop6At",
+        "value": 14539.3
+      },
+      {
+        "scenario": "autocompact",
+        "key": "turn7At",
+        "value": 14545.1
+      },
+      {
+        "scenario": "autocompact",
+        "key": "stop7At",
+        "value": 29911.9
+      },
+      {
+        "scenario": "autocompact",
+        "key": "compactTurn",
+        "value": 7
+      },
+      {
+        "scenario": "autocompact",
+        "key": "afterStopAt",
+        "value": 32233.0
+      },
+      {
+        "scenario": "autocompact",
+        "key": "endAt",
+        "value": 36251.4
+      }
+    ],
+    "events": [
+      {
+        "at": 654.1,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "source": "startup"
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 2753.1,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 3760.1,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 3815.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 4506.1,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "background_tasks": []
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 4805.9,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 5821.8,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 5866.8,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 6462.2,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "background_tasks": []
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 6809.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 7871.2,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 7923.1,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 8416.5,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "background_tasks": []
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 8724.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 9783.1,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 9830.9,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 10349.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "background_tasks": []
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 10676.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 11903.9,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 11946.6,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 12488.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "background_tasks": []
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 12821.8,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 13965.9,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 14007.0,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 14539.3,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "background_tasks": []
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 14851.9,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 16047.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 16107.8,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 16147.0,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreCompact",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "trigger": "auto"
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 27117.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "source": "compact"
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 28490.6,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 29323.2,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 29911.9,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "background_tasks": []
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 31724.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 32233.0,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "background_tasks": []
+        },
+        "tag": "autocompact"
+      },
+      {
+        "at": 36094.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd",
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "reason": "prompt_input_exit"
+        },
+        "tag": "autocompact"
+      }
+    ],
+    "registry": [
+      {
+        "at": 47.8,
+        "label": "autocompact",
+        "sessionId": "A",
+        "pid": 39943,
+        "status": "missing"
+      },
+      {
+        "at": 652.1,
+        "label": "autocompact",
+        "sessionId": "A",
+        "pid": 39943,
+        "status": "idle",
+        "entrySessionId": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+      },
+      {
+        "at": 2662.5,
+        "label": "autocompact",
+        "sessionId": "A",
+        "pid": 39943,
+        "status": "busy",
+        "entrySessionId": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+      },
+      {
+        "at": 4472.8,
+        "label": "autocompact",
+        "sessionId": "A",
+        "pid": 39943,
+        "status": "idle",
+        "entrySessionId": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+      },
+      {
+        "at": 4683.5,
+        "label": "autocompact",
+        "sessionId": "A",
+        "pid": 39943,
+        "status": "busy",
+        "entrySessionId": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+      },
+      {
+        "at": 6476.2,
+        "label": "autocompact",
+        "sessionId": "A",
+        "pid": 39943,
+        "status": "idle",
+        "entrySessionId": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+      },
+      {
+        "at": 6677.3,
+        "label": "autocompact",
+        "sessionId": "A",
+        "pid": 39943,
+        "status": "busy",
+        "entrySessionId": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+      },
+      {
+        "at": 8483.9,
+        "label": "autocompact",
+        "sessionId": "A",
+        "pid": 39943,
+        "status": "idle",
+        "entrySessionId": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+      },
+      {
+        "at": 8685.5,
+        "label": "autocompact",
+        "sessionId": "A",
+        "pid": 39943,
+        "status": "busy",
+        "entrySessionId": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+      },
+      {
+        "at": 10295.4,
+        "label": "autocompact",
+        "sessionId": "A",
+        "pid": 39943,
+        "status": "idle",
+        "entrySessionId": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+      },
+      {
+        "at": 10695.4,
+        "label": "autocompact",
+        "sessionId": "A",
+        "pid": 39943,
+        "status": "busy",
+        "entrySessionId": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+      },
+      {
+        "at": 12500.3,
+        "label": "autocompact",
+        "sessionId": "A",
+        "pid": 39943,
+        "status": "idle",
+        "entrySessionId": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+      },
+      {
+        "at": 12701.3,
+        "label": "autocompact",
+        "sessionId": "A",
+        "pid": 39943,
+        "status": "busy",
+        "entrySessionId": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+      },
+      {
+        "at": 14511.3,
+        "label": "autocompact",
+        "sessionId": "A",
+        "pid": 39943,
+        "status": "idle",
+        "entrySessionId": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+      },
+      {
+        "at": 14710.9,
+        "label": "autocompact",
+        "sessionId": "A",
+        "pid": 39943,
+        "status": "busy",
+        "entrySessionId": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+      },
+      {
+        "at": 29981.5,
+        "label": "autocompact",
+        "sessionId": "A",
+        "pid": 39943,
+        "status": "idle",
+        "entrySessionId": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+      },
+      {
+        "at": 31602.0,
+        "label": "autocompact",
+        "sessionId": "A",
+        "pid": 39943,
+        "status": "busy",
+        "entrySessionId": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+      },
+      {
+        "at": 32191.1,
+        "label": "autocompact",
+        "sessionId": "A",
+        "pid": 39943,
+        "status": "idle",
+        "entrySessionId": "0c4e4408-93fc-436f-a549-8e0b2e931069"
+      },
+      {
+        "at": 35807.3,
+        "label": "autocompact",
+        "sessionId": "A",
+        "pid": 39943,
+        "status": "missing"
+      }
+    ],
+    "statuses": [
+      {
+        "at": 609.2,
+        "tag": "autocompact",
+        "status": {
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 0,
+            "context_window_size": 1000000,
+            "used_percentage": null
+          }
+        }
+      },
+      {
+        "at": 1180.2,
+        "tag": "autocompact",
+        "status": {
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 0,
+            "context_window_size": 1000000,
+            "used_percentage": null
+          }
+        }
+      },
+      {
+        "at": 3620.2,
+        "tag": "autocompact",
+        "status": {
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 0,
+            "context_window_size": 1000000,
+            "used_percentage": null
+          }
+        }
+      },
+      {
+        "at": 4061.8,
+        "tag": "autocompact",
+        "status": {
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 41530,
+            "context_window_size": 1000000,
+            "used_percentage": 42
+          }
+        }
+      },
+      {
+        "at": 4860.1,
+        "tag": "autocompact",
+        "status": {
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 45570,
+            "context_window_size": 1000000,
+            "used_percentage": 46
+          }
+        }
+      },
+      {
+        "at": 6100.9,
+        "tag": "autocompact",
+        "status": {
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 45659,
+            "context_window_size": 1000000,
+            "used_percentage": 46
+          }
+        }
+      },
+      {
+        "at": 6767.7,
+        "tag": "autocompact",
+        "status": {
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 49660,
+            "context_window_size": 1000000,
+            "used_percentage": 50
+          }
+        }
+      },
+      {
+        "at": 8137.4,
+        "tag": "autocompact",
+        "status": {
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 49750,
+            "context_window_size": 1000000,
+            "used_percentage": 50
+          }
+        }
+      },
+      {
+        "at": 8780.6,
+        "tag": "autocompact",
+        "status": {
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 53816,
+            "context_window_size": 1000000,
+            "used_percentage": 54
+          }
+        }
+      },
+      {
+        "at": 10075.1,
+        "tag": "autocompact",
+        "status": {
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 53907,
+            "context_window_size": 1000000,
+            "used_percentage": 54
+          }
+        }
+      },
+      {
+        "at": 10734.1,
+        "tag": "autocompact",
+        "status": {
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 57933,
+            "context_window_size": 1000000,
+            "used_percentage": 58
+          }
+        }
+      },
+      {
+        "at": 12177.8,
+        "tag": "autocompact",
+        "status": {
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 58023,
+            "context_window_size": 1000000,
+            "used_percentage": 58
+          }
+        }
+      },
+      {
+        "at": 12873.5,
+        "tag": "autocompact",
+        "status": {
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 62079,
+            "context_window_size": 1000000,
+            "used_percentage": 62
+          }
+        }
+      },
+      {
+        "at": 14225.9,
+        "tag": "autocompact",
+        "status": {
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 62168,
+            "context_window_size": 1000000,
+            "used_percentage": 62
+          }
+        }
+      },
+      {
+        "at": 14897.0,
+        "tag": "autocompact",
+        "status": {
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 66245,
+            "context_window_size": 1000000,
+            "used_percentage": 66
+          }
+        }
+      },
+      {
+        "at": 16304.5,
+        "tag": "autocompact",
+        "status": {
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 66339,
+            "context_window_size": 1000000,
+            "used_percentage": 66
+          }
+        }
+      },
+      {
+        "at": 27431.5,
+        "tag": "autocompact",
+        "status": {
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 0,
+            "context_window_size": 1000000,
+            "used_percentage": 0
+          }
+        }
+      },
+      {
+        "at": 28809.4,
+        "tag": "autocompact",
+        "status": {
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 47712,
+            "context_window_size": 1000000,
+            "used_percentage": 48
+          }
+        }
+      },
+      {
+        "at": 29376.9,
+        "tag": "autocompact",
+        "status": {
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 47712,
+            "context_window_size": 1000000,
+            "used_percentage": 48
+          }
+        }
+      },
+      {
+        "at": 30237.6,
+        "tag": "autocompact",
+        "status": {
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 47920,
+            "context_window_size": 1000000,
+            "used_percentage": 48
+          }
+        }
+      },
+      {
+        "at": 32541.9,
+        "tag": "autocompact",
+        "status": {
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 47995,
+            "context_window_size": 1000000,
+            "used_percentage": 48
+          }
+        }
+      },
+      {
+        "at": 35832.0,
+        "tag": "autocompact",
+        "status": {
+          "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
+          "version": "2.1.339",
+          "context_window": {
+            "total_input_tokens": 47995,
+            "context_window_size": 1000000,
+            "used_percentage": 48
+          }
+        }
+      }
+    ]
   },
   "plugin-loads": {
     "source": "2026-12-08T13-56-30.928Z-checks",

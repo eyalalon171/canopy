@@ -150,6 +150,43 @@ describe('Claude adapter', () => {
     expect(states).toEqual([]);
   });
 
+  // Sprint 2.11, P6 and P9: the reports around the trial's compaction (100k window, 2.1.339, sprint Log).
+  it('keeps the compaction point through the report at 0, and hands the PR address to main apart', () => {
+    const urls: (string | undefined)[] = [];
+    const id = 'f6c1a9d2-0000-4000-8000-000000000002';
+    adapter.launch(id, { PATH: '/bin', CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: '60' });
+    const own = adapter.watch(id, PID + 1, {
+      state: () => undefined,
+      prompt: () => undefined,
+      usage: (u, _l, url) => {
+        usages.push([u, undefined]);
+        urls.push(url);
+      },
+      conversation: () => undefined,
+    });
+    const report = (body: Record<string, unknown>) => {
+      own.hook({ canopy_session: id, canopy_status: { session_id: id, ...body } });
+    };
+    const pr = {
+      number: 29,
+      url: 'https://github.com/eyalalon171/canopy/pull/29',
+      review_state: 'draft',
+    };
+    report({ context_window: { used_percentage: 66, total_input_tokens: 66245 }, pr });
+    report({ context_window: { used_percentage: 0, total_input_tokens: 0 }, pr });
+    report({ context_window: { used_percentage: null, total_input_tokens: 0 } });
+    own.dispose();
+    const pullRequest = { number: 29, kind: 'pr', reviewState: 'draft' };
+    expect(usages.map(([u]) => u)).toEqual([
+      // The override (60) is below the derived point (67%), so it wins.
+      { contextPercent: 66, compactPercent: 60, pullRequest, conversationId: id },
+      { contextPercent: 0, compactPercent: 60, pullRequest, conversationId: id },
+      // No context yet: no bar, so no point; and the PR has gone.
+      { conversationId: id },
+    ]);
+    expect(urls).toEqual([pr.url, pr.url, undefined]);
+  });
+
   it("matches payloads to sessions by Canopy's id, not Claude Code's (P13)", () => {
     expect(adapter.sessionOf({ canopy_session: 'k1', hook: { session_id: 'c9' } })).toBe('k1');
     expect(adapter.sessionOf(statusReport('c9', {}))).toBe(SESSION);

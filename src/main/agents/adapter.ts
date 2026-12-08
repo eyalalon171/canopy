@@ -56,9 +56,10 @@ export interface SessionEvents {
   prompt(text: string): void;
   /**
    * The session's usage, and the plan's limits when the agent reports them (sprint 2.1, ADR 0011). An adapter that
-   * can't tell never calls it.
+   * can't tell never calls it. `pullRequestUrl` is the address of `usage.pullRequest` (sprint 2.11, P7): main keeps it
+   * and never sends it to the window.
    */
-  usage(usage: SessionUsage, limits: PlanLimits | undefined): void;
+  usage(usage: SessionUsage, limits: PlanLimits | undefined, pullRequestUrl?: string): void;
   /**
    * The session now holds another conversation, which is what reopening it should resume (sprint 2.1, P13): the user
    * switched with a command such as Claude Code's `/resume` or `/clear`. Canopy's id for the session doesn't change.
