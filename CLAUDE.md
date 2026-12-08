@@ -194,10 +194,16 @@ hook payloads and status line JSON carry local folder and transcript paths.
   run went the other way, and its fixture cut from a run that hit it. 1.6's `esc-early` first passed without testing
   the order T1-6 is about.
 - **The e2e fake `claude` replays sequences measured from the real one** (same retro), cited in its comments — never
-  invented ones.
+  invented ones. **It replays them in the measured order** (maintainer, 2026-12-08, sprint 5.2 retro): 5.2's fake
+  cited the registry entry coming after the input box and wrote it before, so a prompt typed on it sometimes landed
+  ahead of `> `.
 - **A change to how keys reach a session gets a check with the real `claude`** (maintainer, 2026-12-06, sprint 2.4
   retro), in the hidden window: type, read the screen, never submit (no tokens). The fake `claude` can't show the
   terminal's own echo; that check found early keys echoed over Claude's first screen, and a quit racing a reopen.
+  **A parent folder's trust doesn't reach a repo inside it** (maintainer, 2026-12-08, sprint 5.2 retro): a check in a
+  new repo meets the folder-trust prompt, and accepting it writes that folder into `~/.claude.json`. Keep such a repo
+  in one stable folder under the e1 harness's `canopy-e1/`, so a rerun adds nothing; trusting a repo covers its
+  worktrees.
 - Dates are absolute (`YYYY-MM-DD`).
 - When the maintainer corrects a repeated kind of mistake, propose a fix to this file or a command rather than just
   noting it.

@@ -2,10 +2,10 @@
 sprint: "5.2"
 phase: 5
 title: Start from the plan
-status: in-progress
+status: closed
 planned: 2026-12-08
 opened: 2026-12-08
-closed:
+closed: 2026-12-08
 branch: sprint-5.2-start-from-plan
 base: main
 depends_on: []
@@ -134,6 +134,9 @@ issues: []
   once, not submitted
 
 ### Manual verification
+
+Deferred until 5.2 is on `main` (maintainer, 2026-12-08, at the close): **T5-3**.
+
 - [ ] In this repo's *Plans* view, *Start* on a planned sprint: a worktree on `sprint-<id>-<slug>`, a session in it
   with `/sprint-start <id>` typed after the trust prompt is answered, within 10 s of the first click; Enter opens the
   sprint as `/sprint-start` does
@@ -244,17 +247,56 @@ with `pnpm ci:local`. T1-10, T2-18 and 2.13 were brought in on 2026-12-08.
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+- **Outcome:** a *Start* on each startable sprint and task row in *Plans*, and a right-click menu of every place.
+  The session opens in a new worktree on the plan's branch name (an existing branch checked out), the worktree
+  already on it, or the repo's folder. Its prompt is typed once the agent says Claude is ready, and never sent:
+  `/sprint-start <id>`, `/canopy:sprint-start <id>` with 5.3's plugin on, or `Work on <id>: <text>`. *Sprints/Tasks
+  start in* in Settings, app-wide and per repo. A per-repo setup script, run directly in a *Setup* tab of each new
+  worktree Canopy makes, with the repo's folder in `CANOPY_REPO_PATH`. The adapter's ready signal (`whenReady`,
+  Claude's registry entry first seen); `ready-after-trust` in `pnpm e1 checks`. Code in `src/main/plans/start*.ts`,
+  `src/main/setup-script.ts`, `src/renderer/src/PlanStartMenu.tsx` and `RepoStartFields.tsx`; the guide's *Starting
+  from the plan* and *The setup script*.
+- **Tests:** `pnpm ci:local` passes on the branch with `main` brought in (all of T1-10, T2-18, 2.11, 2.13 and 5.3):
+  609 unit tests in 54 files and 24 e2e tests. `ready-after-trust` passed twice against the real `claude` 2.1.339, and
+  the keys check with the real `claude` passed in the hidden built app (Log). CI: on the PR, once marked ready.
+- **Manual verification:** deferred until 5.2 is on `main` (maintainer): T5-3. Screenshots of the built app with the
+  fake `claude` covered *Start* on hover, the menu, *Setup · done* after switching sessions and back, *Show session*,
+  both Settings pages, and the started session as one of 2.11's cards.
+- **ADRs written:** none new. Amended: 0003 (the registry entry's first appearance as the ready signal), 0009
+  (worktrees from the plan, an existing branch checked out, the setup script), 0015 (*start in*, and what the setup
+  script may run). The design brief's decision 4 amended (the setup script off hold); `CLAUDE.md`'s settings rule
+  names the setup script.
 - **Retro:**
+  - Surprises: no hook fires at startup on 2.1.339, which left the registry as the only ready signal; the merge order
+    moved twice, so 5.2 brought `main` in three times and wired 5.3's prefix itself; 2.11's cards kept the markup the
+    plans test selects, so the planned selector rewrite wasn't needed; a pre-existing silent startup hang, found
+    through an e2e test's long data path.
+  - Durable (maintainer: as recommended): `CLAUDE.md` — the e2e fake replays measured sequences in their measured
+    order; a parent folder's trust doesn't reach a repo inside it, so a real-`claude` check keeps its repo in one
+    stable folder under `canopy-e1/`. `e2e/app.ts` — `launchCanopy` refuses an app data path whose hook socket would
+    pass 103 bytes, saying why, rather than waiting 30 s for a window.
 - **Deferred:**
+  - the manual checks → T5-3;
+  - the silent hang when startup fails → T1-13;
+  - the start-from-plan e2e test's one timeout as *Plans* first opened → T5-4.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: reshape
+    target: 5.2 start-from-plan
+    change: 🟢; its Phase 5 row moved from the Execution queue, where the plan left it, to the phase's Sprints table
+    rationale: closed; the row was misplaced since the planning commit
+  - action: add
+    target: Phase 5 Tasks
+    change: T5-3 5.2's manual checks, after it merges
+    rationale: the maintainer runs them on main
+  - action: add
+    target: Phase 1 Tasks
+    change: T1-13 say why and quit when startup fails
+    rationale: found in the sprint (Log); predates it
+  - action: add
+    target: Phase 5 Tasks
+    change: T5-4 the start-from-plan test's one timeout
+    rationale: seen once in about ten runs; maintainer chose a task now
   ```
-- **Next hint:**
+- **Next hint:** 5.4, the session API, is Phase 5's last sprint; T5-1 to T5-3 are the phase's manual checks, all on
+  `main` once 5.2 merges.
