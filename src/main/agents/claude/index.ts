@@ -21,6 +21,7 @@ import {
   type Signal,
 } from './state';
 import {
+  compactOverride,
   settingsFiles,
   STATUSLINE_SCRIPT,
   statusLineSetting,
@@ -58,6 +59,11 @@ class ClaudeWatcher implements SessionWatcher {
   /** The last registry status read since polling started; undefined until the first read. */
   private lastStatus: string | undefined;
   private reading = false;
+  /**
+   * Where the session last compacts (sprint 2.11, P9), kept for a report that can't tell, such as the one at 0 right
+   * after a compaction.
+   */
+  private compactPercent: number | undefined;
 
   constructor(
     /** The conversation it holds now (Claude Code's `session_id`). */
@@ -69,6 +75,8 @@ class ClaudeWatcher implements SessionWatcher {
     private readonly heldIdleMs: number,
     /** The session's own settings file, removed once it ends. */
     private readonly settingsPath: string | undefined,
+    /** Where sessions compact, if Canopy's environment overrides it (sprint 2.11, P9). */
+    private readonly override: number | undefined,
   ) {}
 
   hook(payload: Readonly<Record<string, unknown>>): void {
@@ -101,9 +109,20 @@ class ClaudeWatcher implements SessionWatcher {
   }
 
   private report(status: NonNullable<ReturnType<typeof statusOf>>): void {
-    const { usage, limits } = usageFrom(status.status);
+    const { usage, limits, pullRequestUrl } = usageFrom(status.status, this.override);
+    if (usage.compactPercent !== undefined) this.compactPercent = usage.compactPercent;
+    const point =
+      usage.compactPercent === undefined &&
+      usage.contextPercent !== undefined &&
+      this.compactPercent !== undefined
+        ? { compactPercent: this.compactPercent }
+        : {};
     // Claude Code keeps the cost per conversation, so it's reported with the conversation it's for (ADR 0017).
-    this.events.usage({ ...usage, conversationId: status.sessionId }, limits);
+    this.events.usage(
+      { ...usage, ...point, conversationId: status.sessionId },
+      limits,
+      pullRequestUrl,
+    );
   }
 
   /**
@@ -192,6 +211,8 @@ export function createClaudeAdapter(options: ClaudeAdapterOptions = {}): AgentAd
   const dir = options.registryDir ?? registryDir(process.env);
   const pollMs = options.pollMs ?? REGISTRY_POLL_MS;
   const heldIdleMs = options.heldIdleMs ?? HELD_IDLE_MS;
+  /** Each launched session's compaction override, from the environment it starts with, until its watcher takes it. */
+  const overrides = new Map<string, number | undefined>();
 
   return {
     id: 'claude',
@@ -217,6 +238,7 @@ export function createClaudeAdapter(options: ClaudeAdapterOptions = {}): AgentAd
           ? undefined
           : userStatusLine(settingsFiles(launchOptions.cwd, baseEnv));
       const settingsPath = settingsOf(sessionId);
+      overrides.set(sessionId, compactOverride(baseEnv));
       writeFileSync(
         settingsPath,
         JSON.stringify(buildHookSettings(statusLineSetting(scriptPath, user)), null, 2),
@@ -238,6 +260,8 @@ export function createClaudeAdapter(options: ClaudeAdapterOptions = {}): AgentAd
     },
 
     watch(sessionId, pid, events, conversationId = sessionId) {
+      const override = overrides.get(sessionId);
+      overrides.delete(sessionId);
       return new ClaudeWatcher(
         conversationId,
         pid,
@@ -246,6 +270,7 @@ export function createClaudeAdapter(options: ClaudeAdapterOptions = {}): AgentAd
         pollMs,
         heldIdleMs,
         runDir === undefined ? undefined : settingsOf(sessionId),
+        override,
       );
     },
   };
