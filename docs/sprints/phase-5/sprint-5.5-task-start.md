@@ -111,7 +111,7 @@ and tested), **Claude does the judging** in the session that opens, which is alr
 - [x] e2e as P8
 - [x] **Brief criterion (step 2):** from an item to a session with its prompt typed, in a new worktree, in two
   clicks and under 10 s: 5.2's timed e2e step still passes with the new prompt and folder
-- [ ] The plugin's `task` skill parses and is listed (5.3's `workflow-plugin.test.ts` and `plugin-loads` in
+- [x] The plugin's `task` skill parses and is listed (5.3's `workflow-plugin.test.ts` and `plugin-loads` in
   `pnpm e1 checks`)
 
 ### Manual verification
@@ -196,6 +196,9 @@ its own commented 5.5; P5's new field on `PlanPlacesResult` is this sprint's alo
   - e2e: the start test now types `/canopy:task start T2-17` (plugin on), `/task start T2-16` (its branch has a
     `task` command, plugin turned off) and `Work on T2-15 (its row in docs/roadmap.md)` (neither), in `start-repo-1.3`,
     `start-repo-t2-16` and `start-repo-t2-15`; still two clicks and under 10 s. `pnpm check`: 619 tests.
+- 2026-12-08 — `pnpm e1 checks --only plugin-loads` (Haiku, Claude Code 2.1.339) with the changed skills: PASS, all
+  eight `canopy:` skills listed, the user's own skills and MCP servers still loading, prefixed and bare names as
+  before. `~/.claude.json`'s keys and project count unchanged.
 
 ## Close
 
