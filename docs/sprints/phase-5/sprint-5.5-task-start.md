@@ -2,17 +2,19 @@
 sprint: "5.5"
 phase: 5
 title: Start a task through the workflow
-status: planned
+status: in-progress
 planned: 2026-12-08
-opened:
+opened: 2026-12-08
 closed:
 branch: sprint-5.5-task-start
-base:
+base: main
 depends_on: []
 touches:
   - src/main/plans/start.ts
   - src/main/plans/start-ipc.ts
   - src/main/worktrees.ts
+  - src/shared/api.ts
+  - src/renderer/src/PlanStartMenu.tsx
   - .claude/commands/task.md
   - .claude/commands/worktree.md
   - plugin/skills/task/
@@ -51,7 +53,11 @@ and tested), **Claude does the judging** in the session that opens, which is alr
   in it: a draft `/task start <id>` run with the real `claude` (Haiku) on a one-step row and on a multi-step row.
   Record in the Log: whether it read the whole row from `main` (and from the task's branch, if it has one), marked it
   🟡, named the sibling worktree, its branch and the running session, and offered `/sprint-start` for the
-  multi-step row only. Settles the open question on how it finds Claude Code sessions
+  multi-step row only. Run in the forms that ship (`CLAUDE.md`: a trial uses the exact form): the repo's own
+  `.claude/commands/task.md`, and the plugin's skill as `/canopy:task start <id>` with `--plugin-dir`. The repo sits in
+  one stable folder under the e1 harness's `canopy-e1/`, so its trust prompt is answered once, and `~/.claude.json`'s
+  keys are listed before and after. Settles the open question on how it finds Claude Code sessions; if the step
+  comes to rest on a signal (the registry's `cwd`), `pnpm e1 checks` gains a check of it in this sprint
 - [ ] **P2 `/task start <id>` in this repo's `/task`** (`.claude/commands/task.md`), a new section beside `update`
   and `close`:
   - reads the task's whole row (task, source, next step, due) from `main` and from its own branch if one exists
@@ -71,13 +77,18 @@ and tested), **Claude does the judging** in the session that opens, which is alr
 - [ ] **P4 The typed prompt** (`startPrompt`), never cut and never sent:
   - a sprint: unchanged (`/sprint-start <id>`, with `canopy:` when the plugin is on);
   - a task, with the repo's *Workflow plugin* on: `/canopy:task start <id>`;
-  - a task, plugin off, and the repo has its own `task` command or skill: `/task start <id>` (open question below);
+  - a task, plugin off, and the repo has its own `task` command or skill: `/task start <id>` (maintainer,
+    2026-12-08, at the opening: main checks only that `.claude/commands/task.md` or `.claude/skills/task/` exists,
+    as its own named check);
   - otherwise: `Work on <id> (its row in <plan file>)`, which any Claude can follow.
   `TASK_PROMPT_LENGTH` and the cut go
 - [ ] **P5 Folder names as `/worktree` makes them**: a new worktree from *Start* goes in `<repo>-t<phase>-<n>` for a
-  task and `<repo>-<phase>.<n>` for a sprint; its branch keeps the format's name. The *New session* dialog keeps
-  `<repo>-<name>` from the name typed. When the folder exists, *Start* says so, as `checkName` does. ADR 0009 amended
-  (where: a folder from the item's id when started from a plan)
+  task and `<repo>-<phase>.<n>` for a sprint, whether its branch is new or checked out; its branch keeps the format's
+  name. A name typed over the branch's in the right-click menu names both, as today (`<repo>-<typed>`; maintainer,
+  2026-12-08, at the opening). Main sends the folder's name with the places (`PlanPlacesResult`), and the menu shows
+  it instead of working it out. The *New session* dialog keeps `<repo>-<name>` from the name typed. When the folder
+  exists, *Start* says so, as `checkName` does. ADR 0009 amended (where: a folder from the item's id when started
+  from a plan)
 - [ ] **P6 Slugs that end on a word that means something**: `slugFrom` drops trailing filler words (`a`, `an`,
   `the`, `of`, `to`, `and`, `for`, `in`, `on`, `with`), so T1-11 gets `task-t1-11-make-pnpm-e1-watch`, not `…-the`.
   `docs/plan-format.md`'s branch-name table says so
@@ -95,6 +106,8 @@ and tested), **Claude does the judging** in the session that opens, which is alr
 - [ ] `start.test.ts`: each prompt case of P4, a 300-character task typed whole, the filler words of P6 dropped and a
   slug of only filler words still non-empty
 - [ ] `worktrees.test.ts`: a folder named from an item's id, and an existing folder refused with its name
+- [ ] `start-ipc.test.ts`: the places carry the id's folder; a typed name makes `<repo>-<typed>`; an existing branch
+  checked out into the id's folder
 - [ ] e2e as P8
 - [ ] **Brief criterion (step 2):** from an item to a session with its prompt typed, in a new worktree, in two
   clicks and under 10 s: 5.2's timed e2e step still passes with the new prompt and folder
@@ -114,26 +127,36 @@ and tested), **Claude does the judging** in the session that opens, which is alr
 
 Runs beside **T5-5** (a busy *Start*), which **merges first**. T5-5 owns the *Plans* row's button and its busy state
 (`PlansView.tsx`, `plans-view.ts`, `styles.css`); this sprint stays out of them. This sprint owns `start.ts`,
-`start-ipc.ts`, `worktrees.ts`, the `task` and `worktree` commands and skills. Both add to `e2e/plans.spec.ts`: this
-sprint merges second, brings `main` in and keeps T5-5's test. 2.12 (artifacts, planned) touches none of these.
+`start-ipc.ts`, `worktrees.ts`, the `task` and `worktree` commands and skills. **Shared, T5-5 first** (maintainer, 2026-12-08, at the opening):
+`PlanStartMenu.tsx`, where T5-5 may put the menu's busy state and this sprint changes only the name field's folder
+line (P5); and `e2e/plans.spec.ts`, where both add tests. This sprint merges second, brings `main` in, keeps T5-5's
+busy-state test and rewrites any of its steps that read the old folder name. A `CanopyApi` change goes in a block of
+its own commented 5.5; P5's new field on `PlanPlacesResult` is this sprint's alone. 2.12 (artifacts, planned) lists
+`src/main/` and ADR 0003 broadly: if P1 adds a note to ADR 0003, whichever opens second keeps both.
 
 ## Open questions
 
-- **How `/task start` finds Claude Code sessions in the repo.** The registry `~/.claude/sessions/<pid>.json` has each
-  session's `cwd`, but it isn't a documented format, and ADR 0003 names only its `status` and `sessionId` for
-  Canopy. The step is Claude reading it in its own session, not Canopy, yet the plugin is Canopy's.
+- **How `/task start` finds Claude Code sessions in the repo** (left to P1's trial; maintainer, 2026-12-08). The
+  registry `~/.claude/sessions/<pid>.json` has each session's `cwd`, but it isn't a documented format, and ADR 0003
+  names only its `status` and `sessionId` for Canopy. The step is Claude reading it in its own session, not Canopy, yet the plugin is Canopy's.
   *Recommendation:* settle it in P1's trial: what Claude Code offers a session for listing its peers, then the
   registry's `cwd` as a hint, with a note in ADR 0003 if the plugin's step reads it.
-- **Which repos get the bare `/task start <id>` with the plugin off.** Canopy can see that a repo has a `task`
-  command (`.claude/commands/task.md` or `.claude/skills/task/`), not that it has a `start` step; another repo's
-  `/task` would read `start T1-11` as free text. *Recommendation:* type it whenever the repo has a `task` command or
-  skill, since nothing runs until Enter; the fallback only for repos with neither. Main's check of the file's
-  existence is its own named check (ADR 0013's rule), and reads nothing else.
 
 ## Log
 
 - 2026-12-08 — planned; seed: T5-6 (docs/roadmap.md), from T5-3's manual check of *Start* on T1-11. Runs beside
   T5-5, which merges first; 5.4 stays the session API.
+- 2026-12-08 — opened (planned 2026-12-08), in worktree mode beside T5-5. At the opening (maintainer): a name typed
+  over the branch's in the menu names the folder too, as today; `PlanStartMenu.tsx` shared with T5-5, which merges
+  first; the bare `/task start <id>` is typed whenever the repo has a `task` command or skill (`.claude/commands/
+  task.md` or `.claude/skills/task/`), and the fallback in a repo with neither, main checking only that the file
+  exists, as its own named check (ADR 0013's rule); how the step finds sessions is left to P1.
+- 2026-12-08 — T5-5 is PR #33, merging first. For the merge: in `PlanStartMenu.tsx` it adds only a *Starting…*
+  status after the reason, with no API change. Its e2e test ("a busy Start…", end of `e2e/plans.spec.ts`) holds
+  `git worktree add` with a post-checkout hook and asserts no folder names. It starts sprints 1.3 and 5.1 and task
+  T2-17, so this sprint's prompt and folder assertions may meet those rows. It expects `worktrees.ts`'s "Couldn't
+  create the worktree" twice: reword that and update both. A refusal at the default place, and a `planPlaces`
+  refusal, now show on the row; the menu shows failures only for places chosen in it.
 
 ## Close
 
