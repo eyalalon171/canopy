@@ -19,6 +19,8 @@ import type {
 import type { PlanSource } from '../../shared/plan';
 import type { PlanItemRef, StartIn } from '../../shared/start';
 import { PlanSourceField } from './PlanSourceField';
+// The workflow plugin (sprint 5.3)
+import { WorkflowPluginField } from './WorkflowPluginField';
 import { RepoStartInFields, SetupScriptField, START_IN_CHOICES } from './RepoStartFields';
 
 export type SettingsPage = 'general' | 'terminal' | 'claude' | `repo:${string}`;
@@ -57,6 +59,8 @@ interface Props {
   readonly onAddWorktree: (repo: Repo, path: string) => void;
   /** Sets the repo's plan source (sprint 5.1, P4); resolves why main refused it. */
   readonly onRepoPlan: (repo: Repo, source: PlanSource) => Promise<string | undefined>;
+  /** Turns the repo's workflow plugin on or off (sprint 5.3); resolves false when main refused it. */
+  readonly onRepoWorkflow: (repo: Repo, on: boolean) => Promise<boolean>;
   /** Sprint 5.2: a repo's own *start in* choice, and its setup script. */
   readonly onRepoStartIn: (repo: Repo, kind: PlanItemRef['kind'], value?: StartIn) => void;
   readonly onRepoSetupScript: (repo: Repo, path?: string) => Promise<string | undefined>;
@@ -76,6 +80,7 @@ export function SettingsView({
   hidden,
   onAddWorktree,
   onRepoPlan,
+  onRepoWorkflow,
   onRepoStartIn,
   onRepoSetupScript,
   onClose,
@@ -322,6 +327,8 @@ export function SettingsView({
             <SetupScriptField repo={repo} onChange={onRepoSetupScript} />
             <h4>Plan</h4>
             <PlanSourceField repo={repo} onChange={onRepoPlan} />
+            {/* The workflow plugin (sprint 5.3) */}
+            <WorkflowPluginField repo={repo} onChange={onRepoWorkflow} />
             <RepoStartInFields repo={repo} settings={settings} onChange={onRepoStartIn} />
           </>
         )}

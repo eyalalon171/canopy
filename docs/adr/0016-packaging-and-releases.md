@@ -79,6 +79,11 @@ Planning 4.1, and its trials, found:
 - **Icon:** `build/icon.svg`, an arch of session lights over a trunk, chosen from a spike, is the source of
   `build/icon.png` and `build/icon.icns` (`node scripts/render-icon.ts`).
 
+- *Noted 2026-12-08 (sprint [5.3](../sprints/phase-5/sprint-5.3-workflow-plugin.md)):* the workflow plugin ships in
+  `Resources/plugin/` (`resources/plugin/` on Linux), copied from the repo's `plugin/` by `extraResources`, outside
+  the asar archive: `claude` reads it as plain files with `--plugin-dir`. Its manifest's version is Canopy's, which a
+  unit test holds, so a release bumps both. An unpackaged run uses the repo's `plugin/`.
+
 ## Alternatives considered
 
 - **Electron Forge** — official, but ADR 0007 found it heavier and more opinionated. Its makers cover the same

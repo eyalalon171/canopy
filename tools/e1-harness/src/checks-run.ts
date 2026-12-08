@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { MarkRecord, MarkValue, Scenario } from './checks.ts';
@@ -66,6 +66,11 @@ class Driver {
     return path;
   }
 
+  /** The run's folder, for files a scenario writes (sprint 5.3: its probe plugin). */
+  get runDir(): string {
+    return this.ctx.runDir;
+  }
+
   /** This scenario's command-transport hooks received at or after `since`. */
   eventsSince(since: number): ReceivedEvent[] {
     return this.ctx.listener.events.filter(
@@ -82,12 +87,18 @@ class Driver {
   }
 
   /** Starts `claude` with the scenario's settings and `args`, and watches its registry entry. */
-  launch(args: readonly string[], label: string, cwd = this.cwd): PtySession {
+  launch(
+    args: readonly string[],
+    label: string,
+    size: { rows?: number } = {},
+    cwd = this.cwd,
+  ): PtySession {
     const session = new PtySession({
       label: `${this.scenario}:${label}`,
       cwd,
       args: ['--settings', this.settingsPath, '--model', this.ctx.model, ...args],
       env: { ...this.ctx.env, ...this.extraEnv },
+      ...size,
     });
     // Registry records carry the scenario as their label and the launch's label in place of a session id: the
     // entry's own `sessionId` is what the checks read.
@@ -196,6 +207,186 @@ async function conversation(d: Driver, key: string): Promise<string> {
   await d.exit(session);
   return id;
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Sprint 5.3: the workflow plugin, loaded with --plugin-dir (the sprint's trial on 2.1.339, its Log).
+
+/** Canopy's own workflow plugin, in this repo. */
+const CANOPY_PLUGIN = resolve(import.meta.dirname, '..', '..', '..', 'plugin');
+
+/** How many skills the probe plugin has, and Canopy's. */
+const PROBE_SKILLS = 2;
+const CANOPY_SKILLS = 8;
+
+/**
+ * A plugin of the harness's own, `canopy-probe`, whose skills only echo a word and their arguments, so a check can
+ * see which command ran. Written into the run's folder.
+ */
+function probePlugin(runDir: string): string {
+  const dir = join(runDir, 'probe-plugin');
+  mkdirSync(join(dir, '.claude-plugin'), { recursive: true });
+  writeFileSync(
+    join(dir, '.claude-plugin', 'plugin.json'),
+    JSON.stringify({ name: 'canopy-probe', version: '0.0.1', description: 'pnpm e1 checks probe' }),
+  );
+  for (const [name, word] of [
+    ['probe', 'PLUGIN-PROBE'],
+    ['solo', 'PLUGIN-SOLO'],
+  ] as const) {
+    mkdirSync(join(dir, 'skills', name), { recursive: true });
+    writeFileSync(
+      join(dir, 'skills', name, 'SKILL.md'),
+      `---\nname: ${name}\ndescription: pnpm e1 checks probe. Only when typed.\ndisable-model-invocation: true\n---\nReply with exactly the text ${word} followed by: $ARGUMENTS\n`,
+    );
+  }
+  return dir;
+}
+
+/** The last line on screen a probe's reply or Claude Code's refusal shows on, or `''`. */
+function lastReply(session: PtySession): string {
+  const lines = session
+    .screen()
+    .split('\n')
+    .filter((l) => /PLUGIN-|REPO-|Unknown command/.test(l));
+  return (lines.at(-1) ?? '').trim();
+}
+
+/** Opens a list command (`/skills`, `/mcp`), reads the count its header gives, and closes it. */
+async function countIn(session: PtySession, command: string, noun: RegExp): Promise<number> {
+  session.press(command);
+  await delay(500);
+  session.press('\r');
+  await session.waitForScreen((s) => noun.test(s), 15_000);
+  await delay(1500);
+  const count = Number(noun.exec(session.screen())?.[1] ?? -1);
+  return count;
+}
+
+async function closeList(session: PtySession): Promise<void> {
+  session.press('\x1b');
+  await delay(1000);
+}
+
+/**
+ * Types a slash command that may be refused before it reaches the model ("Unknown command"), and reads what Claude
+ * Code printed, or the reply.
+ */
+async function bareTry(session: PtySession, line: string): Promise<string> {
+  session.press(line);
+  await delay(1000);
+  session.press('\r');
+  await session
+    .waitForScreen((s) => /Unknown command|esc to interrupt/.test(s), 10_000)
+    .catch(() => undefined);
+  // When it reached a skill, its turn ends before the reply is read.
+  await session
+    .waitForScreen((s) => !SCREEN.busy.test(s) && SCREEN.ready.test(s), 60_000)
+    .catch(() => undefined);
+  await delay(1500);
+  return lastReply(session);
+}
+
+const PLUGIN_DRIVES: Record<'plugin-loads' | 'plugin-survives', Drive> = {
+  /**
+   * The plugin loads with no prompt of its own, beside the user's skills and MCP servers: the same folder without
+   * and with `--plugin-dir`, its lists counted (no tokens). Then which command a bare and a prefixed name reach, with
+   * and without a repo command of the same name (four short turns).
+   */
+  async 'plugin-loads'(d) {
+    const probe = probePlugin(d.runDir);
+    // The repo's own command, which shares the probe's `probe`.
+    mkdirSync(join(d.cwd, '.claude', 'commands'), { recursive: true });
+    writeFileSync(
+      join(d.cwd, '.claude', 'commands', 'probe.md'),
+      '---\ndescription: pnpm e1 checks probe (the repo’s own)\n---\nReply with exactly the text REPO-PROBE followed by: $ARGUMENTS\n',
+    );
+
+    const plainId = randomUUID();
+    const plainAt = now();
+    const plain = d.launch(['--session-id', plainId], 'without', { rows: 80 });
+    await d.ready(plain, plainAt, plainId);
+    d.mark('skillsWithout', await countIn(plain, '/skills', /(\d+) skills/));
+    await closeList(plain);
+    d.mark('serversWithout', await countIn(plain, '/mcp', /(\d+) servers?/));
+    await closeList(plain);
+    await d.exit(plain);
+
+    const id = randomUUID();
+    const at = now();
+    const session = d.launch(
+      ['--session-id', id, '--plugin-dir', CANOPY_PLUGIN, '--plugin-dir', probe],
+      'with',
+      { rows: 80 },
+    );
+    // The folder is trusted by now: any dialog before the input box would be the plugins' own.
+    await session.waitForScreen(
+      (s) => SCREEN.ready.test(s) || /Enter to confirm|Do you want/.test(s),
+      30_000,
+    );
+    d.mark(
+      'launchScreen',
+      SCREEN.ready.test(session.screen())
+        ? 'ready'
+        : (
+            session
+              .screen()
+              .split('\n')
+              .find((l) => l.trim() !== '') ?? ''
+          ).trim(),
+    );
+    await d.ready(session, at, id);
+    d.mark('pluginSkills', CANOPY_SKILLS + PROBE_SKILLS);
+    d.mark('skillsWith', await countIn(session, '/skills', /(\d+) skills/));
+    d.mark('canopySkills', new Set(session.screen().match(/canopy:[a-z-]+/g) ?? []).size);
+    await closeList(session);
+    d.mark('serversWith', await countIn(session, '/mcp', /(\d+) servers?/));
+    await closeList(session);
+
+    d.mark('bareSolo', await bareTry(session, '/solo 9.9 some-slug'));
+    await d.turn(session, '/canopy-probe:solo 9.8');
+    d.mark('prefixedSolo', lastReply(session));
+    await d.turn(session, '/probe 9.9');
+    d.mark('bareClash', lastReply(session));
+    await d.turn(session, '/canopy-probe:probe 9.7');
+    d.mark('prefixedClash', lastReply(session));
+    await d.exit(session);
+  },
+
+  /** A plugin command runs after `/clear`, `/compact`, `/resume <id>` and a relaunch with `--resume` (five turns). */
+  async 'plugin-survives'(d) {
+    const probe = probePlugin(d.runDir);
+    const id = randomUUID();
+    const at = now();
+    const session = d.launch(['--session-id', id, '--plugin-dir', probe], 'A');
+    await d.ready(session, at, id);
+    const probeTurn = async (key: string, n: number) => {
+      await d.turn(session, `/canopy-probe:probe ${String(n)}`);
+      d.mark(key, lastReply(session));
+    };
+    await probeTurn('start', 1);
+
+    const switched = async (line: string, pred: (p: HookPayload) => boolean) => {
+      const typedAt = now();
+      await session.type(line);
+      await d.hook((p) => p.hook_event_name === 'SessionStart' && pred(p), typedAt, 90_000);
+      await delay(1500);
+    };
+    await switched('/clear', (p) => p.source === 'clear');
+    await probeTurn('clear', 2);
+    await switched('/compact', (p) => p.source === 'compact');
+    await probeTurn('compact', 3);
+    await switched(`/resume ${id}`, (p) => p.session_id === id);
+    await probeTurn('resume', 4);
+    await d.exit(session);
+
+    const againAt = now();
+    const again = d.launch(['--resume', id, '--plugin-dir', probe], 'B');
+    await d.ready(again, againAt, id);
+    await d.turn(again, '/canopy-probe:probe 5');
+    d.mark('relaunch', lastReply(again));
+    await d.exit(again);
+  },
+};
 
 const DRIVES: Record<Scenario, Drive> = {
   /** `--resume`: keeps the id; a second one runs too; an unknown id exits 1 (sprint 1.5 trial). */
@@ -579,6 +770,8 @@ const DRIVES: Record<Scenario, Drive> = {
     await delay(3000);
     await d.exit(session);
   },
+  // Sprint 5.3: the workflow plugin.
+  ...PLUGIN_DRIVES,
 
   /**
    * When typed text reaches Claude's input (sprint 5.2 trial), as Canopy types a prompt started from the plan: not
@@ -594,7 +787,7 @@ const DRIVES: Record<Scenario, Drive> = {
     // so nothing is written to the user's trusted folders.
     const fresh = mkdtempSync(join(tmpdir(), 'canopy-e1-fresh-'));
     try {
-      const first = d.launch([], 'fresh', fresh);
+      const first = d.launch([], 'fresh', {}, fresh);
       d.mark('freshPid', first.pid);
       await first.waitForScreen((s) => SCREEN.trust.test(s) || SCREEN.ready.test(s), 30_000);
       const trusted = !SCREEN.trust.test(first.screen());

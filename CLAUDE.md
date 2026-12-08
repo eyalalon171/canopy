@@ -20,6 +20,7 @@ hook payloads and status line JSON carry local folder and transcript paths.
 | `docs/research/briefs/` | Design briefs from `/interview` |
 | `docs/plan-format.md` | The plan format Canopy reads (ADR 0018); this repo's roadmap and sprint files follow it |
 | `.claude/commands/` | The maintainer's workflow commands |
+| `plugin/` | Canopy's workflow plugin (sprint 5.3): the plan-keeping steps as generic skills, shipped in the app and passed to a repo's sessions with `--plugin-dir` when it turns *Workflow plugin* on. This repo keeps its own `.claude/commands/` |
 | `src/` | The Electron app: `main/` (process, PTYs, hook socket; agents in `main/agents/<agent>/`), `preload/`, `renderer/` (React), `shared/` (ADR 0007) |
 | `e2e/` | End-to-end test of the built app (`pnpm e2e`), with a fake `claude` in `e2e/fake-agent/` |
 | `tools/e1-harness/` | The status-detection harness (`pnpm e1`), a regression check after Claude Code upgrades |
@@ -34,6 +35,9 @@ hook payloads and status line JSON carry local folder and transcript paths.
   protocol, a security rule) → an ADR, written in the sprint that makes it.
 - **A decision-dense change to what Canopy is** → `/interview` first, then a brief.
 - **Bugs and requests from others** → GitHub Issues. They become roadmap rows only when the maintainer schedules them.
+- **A change to a workflow command in `.claude/commands/`** is weighed for the plugin's skill of the same name in
+  `plugin/skills/`, and the reverse (maintainer, 2026-12-08, sprint 5.3 retro): the plugin is the generic copy of the
+  same steps, kept free of this repo's own rules.
 - **Claude Code auto-memory** holds only notes on how to work with the maintainer, never project facts — those
   belong in the repo, where contributors can see them.
 
@@ -151,7 +155,10 @@ hook payloads and status line JSON carry local folder and transcript paths.
   (maintainer, 2026-12-08, sprint 2.13 retro): before a trial's call, check whether it saves anything to
   `~/.claude.json` or a settings file, and pin the one session instead (a flag, an env variable); list
   `~/.claude.json`'s keys before and after. 2.13's `select_browser` saved its choice there, and the maintainer's own
-  new sessions would have driven a throwaway Chrome.
+  new sessions would have driven a throwaway Chrome. **A trial uses the exact form being shipped** (maintainer,
+  2026-12-08, sprint 5.3 retro): a skill, not a command standing in for it; the same flag, not a config that does
+  the same. 5.3's opening trial tested a plugin's old-style commands and wrongly concluded a bare name never reaches
+  a plugin's skill; its own e1 check caught it.
 - **Trial while planning when the plan's choices rest on an external tool's behaviour** (maintainer, 2026-12-05,
   sprint 1.5 retro): run it before asking the maintainer to choose. In 1.5 a choice was asked on the belief that
   `claude --resume` only works in the original folder; the trial at the sprint's start showed otherwise, and the

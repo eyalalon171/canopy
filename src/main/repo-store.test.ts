@@ -374,3 +374,64 @@ describe('RepoStore', () => {
     expect(readdirSync(join(dir, 'data'))).toEqual(['repos.json']);
   });
 });
+
+// The workflow plugin (sprint 5.3)
+describe('RepoStore: the workflow plugin', () => {
+  let dir = '';
+  let file = '';
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'canopy-repos-workflow-'));
+    file = join(dir, 'repos.json');
+    mkdirSync(join(dir, 'app'));
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('is off by default, kept per repo across a restart, and written only when on', async () => {
+    const store = new RepoStore(file);
+    await store.load();
+    const app = join(dir, 'app');
+    await store.add({ path: app, name: 'app' });
+    expect(store.workflow(app)).toBe(false);
+    expect((await store.get(app))?.workflow).toBeUndefined();
+    expect(await store.setWorkflow(app, true)).toBe(true);
+    expect(await store.setWorkflow(join(dir, 'other'), true)).toBe(false);
+
+    const again = new RepoStore(file);
+    await again.load();
+    expect(again.workflow(app)).toBe(true);
+    expect((await again.get(app))?.workflow).toBe(true);
+
+    await again.setWorkflow(app, false);
+    const saved = JSON.parse(readFileSync(file, 'utf8')) as { repos: Record<string, unknown>[] };
+    expect(saved.repos[0]).not.toHaveProperty('workflow');
+  });
+
+  it('reads a version-4 file without it as off, and treats a bad value as corrupt', async () => {
+    const app = join(dir, 'app');
+    const repo = {
+      path: app,
+      name: 'app',
+      worktrees: 'ask',
+      ...{ found: 'show', added: [], dismissed: [] },
+    };
+    writeFileSync(
+      file,
+      JSON.stringify({ version: 4, repos: [{ ...repo, plan: { kind: 'none' } }] }),
+    );
+    const store = new RepoStore(file);
+    expect((await store.load()).repos).toHaveLength(1);
+    expect(store.workflow(app)).toBe(false);
+
+    writeFileSync(
+      file,
+      JSON.stringify({ version: 4, repos: [{ ...repo, plan: { kind: 'none' }, workflow: 'yes' }] }),
+    );
+    const bad = await new RepoStore(file).load();
+    expect(bad.repos).toHaveLength(0);
+    expect(bad.warning).toMatch(/set aside/);
+  });
+});

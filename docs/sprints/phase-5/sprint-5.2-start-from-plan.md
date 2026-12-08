@@ -234,6 +234,13 @@ with `pnpm ci:local`. T1-10, T2-18 and 2.13 were brought in on 2026-12-08.
   `e2e/plans.spec.ts`'s selectors still match 2.11's session cards (`.session[data-session-key]`), so none needed
   rewriting; a screenshot shows the started session as a selected card under its worktree's title. `pnpm ci:local`
   passes: 592 unit tests, 23 e2e tests. 5.3 (#30) is still to come.
+- 2026-12-08 — `main` brought in with 5.3 (#30); 5.2 is now the last open branch. Twelve conflicts, each both sides
+  adding at the same place, kept with 5.3's first: in Settings its *Workflow plugin*, then 5.2's *Sprints/Tasks start
+  in*; ADR 0015's amendments in merge order. The fake `claude` keeps 5.3's `plugins:` line and writes its registry
+  entry after the prompt, as before. The harness's `launch` takes both 5.3's terminal size and 5.2's folder.
+  **The plugin's prefix is wired** (5.3, 2026-12-08): main's plan-start host passes `commandPrefix: 'canopy:'` when
+  `repos.workflow(repoPath)` is on, and the e2e test, with the plugin on, sees `/canopy:sprint-start 1.3` typed. The
+  guide says so. `pnpm ci:local` passes: 609 unit tests, 24 e2e tests.
 
 ## Close
 

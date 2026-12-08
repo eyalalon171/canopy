@@ -76,6 +76,16 @@ Claude Code's own settings.
     a terminal and the file is outside the session's folder ([ADR 0019](0019-links-and-drops-in-the-terminals.md)).
     Main resolves the path itself and opens only an existing regular file. The launch is the same: a known editor's
     app or command, or the custom command with the file's path added last, never through a shell.
+- *Amended 2026-12-08 (sprint [5.3](../sprints/phase-5/sprint-5.3-workflow-plugin.md)): the workflow plugin,
+  per repo.* A repo's page gains *Workflow plugin*, off by default. Like *Plan source* it's per repo, so it's kept in
+  `repos.json` (a `workflow` field written only when on, read as off when absent; no version change).
+  - **What it may do:** start the repo's sessions, new and reopened, with `--plugin-dir` at the plugin inside
+    Canopy's own files ([ADR 0003](0003-per-session-hook-injection.md), amended). It runs nothing itself, and the
+    window passes only a repo and on or off (`setWorkflowPlugin`): the folder is found by main, never named by the
+    window. It applies to sessions started or reopened after it changes, and the field says so.
+  - **Not a Claude Code setting:** nothing is copied into the user's or the repo's settings, and no plugin is
+    installed or enabled. The user's own `--plugin-dir` in *Claude*'s extra arguments is allowed beside it: the flag
+    is repeatable.
 - *Amended 2026-12-08 (sprint [5.2](../sprints/phase-5/sprint-5.2-start-from-plan.md), maintainer): where the plan's
   items start, and the setup script.*
   - **Start in:** `plans.sprintsStartIn` and `plans.tasksStartIn` in *General* → *Plans*: *a new worktree* (the

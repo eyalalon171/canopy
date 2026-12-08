@@ -38,6 +38,9 @@ export const SCENARIOS = [
   // Sprint 2.11: the status line's `pr`, and where a session compacts on its own.
   'pr',
   'autocompact',
+  // Sprint 5.3: the workflow plugin, loaded with --plugin-dir.
+  'plugin-loads',
+  'plugin-survives',
   // Sprint 5.2: when typed text reaches the input, for a prompt started from the plan.
   'ready',
 ] as const;
@@ -1234,6 +1237,67 @@ export const CHECKS: readonly Check[] = [
       ];
     },
   },
+  // Sprint 5.3: the workflow plugin, loaded with --plugin-dir.
+  {
+    name: 'plugin-loads',
+    scenario: 'plugin-loads',
+    source: 'sprint 5.3 (P1, P6), ADRs 0003 and 0015',
+    why: "A repo's *Workflow plugin* passes --plugin-dir: it must load unasked, beside the user's own plugins and MCP servers, and 5.2 types its commands with the plugin's prefix.",
+    score: (rec) => {
+      const skillsWithout = num(rec, 'skillsWithout');
+      const skillsWith = num(rec, 'skillsWith');
+      const added = num(rec, 'pluginSkills');
+      const serversWithout = num(rec, 'serversWithout');
+      const serversWith = num(rec, 'serversWith');
+      const canopy = num(rec, 'canopySkills');
+      const launch = str(rec, 'launchScreen');
+      const bareSolo = str(rec, 'bareSolo');
+      const prefixedSolo = str(rec, 'prefixedSolo');
+      const bareClash = str(rec, 'bareClash');
+      const prefixedClash = str(rec, 'prefixedClash');
+      return [
+        ok('the session starts with no prompt of the plugin’s own', launch === 'ready', launch),
+        ok(
+          "Canopy's eight skills are listed as `canopy:<name>`",
+          canopy === 8,
+          `${String(canopy)} listed`,
+        ),
+        ok(
+          "the user's own skills still load: the plugins' skills are added to them",
+          skillsWith === skillsWithout + added,
+          `${String(skillsWithout)} skills without, ${String(skillsWith)} with (${String(added)} from the plugins)`,
+        ),
+        ok(
+          "the user's MCP servers still load",
+          serversWith === serversWithout && serversWith >= 0,
+          `${String(serversWithout)} servers without, ${String(serversWith)} with`,
+        ),
+        ok(
+          'a prefixed command with arguments runs the plugin’s',
+          prefixedSolo.includes('PLUGIN-SOLO 9.8'),
+          prefixedSolo,
+        ),
+        // A bare skill name with arguments reached the plugin's skill when the repo had nothing of that name (2.1.339;
+        // a plugin's `commands/` file didn't). Nothing relies on it, since 5.2 types the prefixed form: a change is a
+        // WARN, to read, not a failure.
+        {
+          what: 'a bare skill name with arguments, which only the plugin has, runs the plugin’s',
+          verdict: bareSolo.includes('PLUGIN-SOLO 9.9') ? 'PASS' : 'WARN',
+          measured: bareSolo,
+        },
+        ok(
+          "a bare command the repo also has runs the repo's own",
+          bareClash.includes('REPO-PROBE 9.9'),
+          bareClash,
+        ),
+        ok(
+          "the prefixed one runs the plugin's",
+          prefixedClash.includes('PLUGIN-PROBE 9.7'),
+          prefixedClash,
+        ),
+      ];
+    },
+  },
   // Sprint 5.2: the adapter's ready signal, on which main types a prompt started from the plan.
   {
     name: 'ready-after-trust',
@@ -1287,6 +1351,29 @@ export const CHECKS: readonly Check[] = [
         ),
       ];
     },
+  },
+  {
+    name: 'plugin-survives',
+    scenario: 'plugin-survives',
+    source: 'sprint 5.3 (P1, P6), ADR 0003',
+    why: 'A session keeps the workflow through the in-session commands that change it, and a reopen passes the plugin again.',
+    score: (rec) =>
+      (
+        [
+          ['at the start', 'start', 1],
+          ['after `/clear`', 'clear', 2],
+          ['after `/compact`', 'compact', 3],
+          ['after `/resume <id>`', 'resume', 4],
+          ['after a relaunch with `--resume`', 'relaunch', 5],
+        ] as const
+      ).map(([when, key, n]) => {
+        const reply = str(rec, key);
+        return ok(
+          `a plugin command runs ${when}`,
+          reply.includes(`PLUGIN-PROBE ${String(n)}`),
+          reply,
+        );
+      }),
   },
 ];
 

@@ -8,9 +8,10 @@
  *                                 exit. Writes events.jsonl, truths.jsonl and verdict.md to the run folder (P3).
  *   merge                         P4: do hooks passed with --settings add to a project's own hooks, or replace them?
  *                                 Uses a throwaway project with its own .claude/settings.json — never the user's.
- *   checks [--only <name>]        Sprint 2.7: re-checks every other Claude Code behaviour Canopy depends on (resume,
- *                                 /resume, /clear, /compact, the status line, ADR 0003's amendments); one scenario,
- *                                 or one check's scenario, with --only. Writes checks.md (checks.ts, checks-run.ts).
+ *   checks [--only <names>]       Sprint 2.7: re-checks every other Claude Code behaviour Canopy depends on (resume,
+ *                                 /resume, /clear, /compact, the status line, ADR 0003's amendments); some scenarios,
+ *                                 or checks' scenarios, with --only and commas between them (sprint 5.3). Writes
+ *                                 checks.md (checks.ts, checks-run.ts).
  *   analyze <run dir>             Re-scores a finished run, E1 or checks.
  *   watch                         The light, live, for sessions you start yourself (manual verification).
  */
@@ -264,12 +265,19 @@ function reportChecks(dir: string): boolean {
   return failed === 0;
 }
 
-/** The scenario `--only` names: a scenario, or the scenario a check belongs to. */
+/**
+ * The scenarios `--only` names: each a scenario, or the scenario a check belongs to, separated by commas (sprint
+ * 5.3: `--only plugin-loads,plugin-survives`).
+ */
 function scenariosFor(only: string | undefined): Scenario[] | undefined {
   if (only === undefined) return [...SCENARIOS];
-  const scenario =
-    SCENARIOS.find((s) => s === only) ?? CHECKS.find((c) => c.name === only)?.scenario;
-  return scenario === undefined ? undefined : [scenario];
+  const found = only
+    .split(',')
+    .map(
+      (name) => SCENARIOS.find((s) => s === name) ?? CHECKS.find((c) => c.name === name)?.scenario,
+    );
+  if (found.some((s) => s === undefined)) return undefined;
+  return [...new Set(found as Scenario[])];
 }
 
 async function checks(only: string | undefined): Promise<void> {

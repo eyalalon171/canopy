@@ -336,6 +336,13 @@ export function App() {
     return reason;
   };
 
+  /** Turns the repo's workflow plugin on or off (sprint 5.3), for sessions started from then on. */
+  const setWorkflowPlugin = async (repo: Repo, on: boolean): Promise<boolean> => {
+    const saved = await window.canopy.setWorkflowPlugin(repo.path, on);
+    if (saved) dispatch({ type: 'repoChanged', repo: { ...repo, workflow: on } });
+    return saved;
+  };
+
   /** A repo's own *Sprints/Tasks start in* (sprint 5.2, P3); undefined follows *General*. */
   const setRepoStartIn = async (repo: Repo, kind: PlanItemRef['kind'], value?: StartIn) => {
     if (!(await window.canopy.setRepoStartIn(repo.path, kind, value))) return;
@@ -1348,6 +1355,7 @@ export function App() {
             hidden={(repo) => hiddenWorktrees(repo, worktrees.listed[repo.path], model.sessions)}
             onAddWorktree={(repo, path) => void markWorktree(repo, path, 'added')}
             onRepoPlan={setPlanSource}
+            onRepoWorkflow={setWorkflowPlugin}
             onRepoStartIn={(repo, kind, value) => void setRepoStartIn(repo, kind, value)}
             onRepoSetupScript={setSetupScript}
             onClose={() => {

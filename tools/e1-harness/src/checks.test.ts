@@ -637,3 +637,62 @@ describe('renderChecks', () => {
     );
   });
 });
+
+// Sprint 5.3: the workflow plugin (fixture: the sprint's run on Claude Code 2.1.339, Haiku, 2026-12-08).
+describe('the workflow plugin checks', () => {
+  const setMark = (f: Fixture, key: string, value: number | string): Fixture => ({
+    ...f,
+    marks: f.marks.map((m) => (m.key === key ? { ...m, value } : m)),
+  });
+
+  it('pass on the real run', () => {
+    expect(resultOf('plugin-loads', recordingOf('plugin-loads')).verdict).toBe('PASS');
+    expect(resultOf('plugin-survives', recordingOf('plugin-survives')).verdict).toBe('PASS');
+  });
+
+  it('plugin-loads: a dialog at launch, a lost skill or server, or the repo’s command not winning fails', () => {
+    expect(
+      failed(
+        'plugin-loads',
+        recordingOf('plugin-loads', (f) =>
+          setMark(f, 'launchScreen', 'Do you want to use this plugin?'),
+        ),
+      ),
+    ).toEqual(['the session starts with no prompt of the plugin’s own']);
+    expect(
+      failed(
+        'plugin-loads',
+        recordingOf('plugin-loads', (f) => setMark(f, 'skillsWith', 20)),
+      ),
+    ).toEqual(["the user's own skills still load: the plugins' skills are added to them"]);
+    expect(
+      failed(
+        'plugin-loads',
+        recordingOf('plugin-loads', (f) => setMark(f, 'serversWith', 29)),
+      ),
+    ).toEqual(["the user's MCP servers still load"]);
+    expect(
+      failed(
+        'plugin-loads',
+        recordingOf('plugin-loads', (f) => setMark(f, 'bareClash', '⏺ PLUGIN-PROBE 9.9')),
+      ),
+    ).toEqual(["a bare command the repo also has runs the repo's own"]);
+  });
+
+  it('plugin-loads: a bare skill name that stops reaching the plugin is a WARN, since nothing relies on it', () => {
+    const result = resultOf(
+      'plugin-loads',
+      recordingOf('plugin-loads', (f) => setMark(f, 'bareSolo', '∷ Unknown command: /solo')),
+    );
+    expect(result.verdict).toBe('WARN');
+  });
+
+  it('plugin-survives: a reply missing after /compact fails that step only', () => {
+    expect(
+      failed(
+        'plugin-survives',
+        recordingOf('plugin-survives', (f) => setMark(f, 'compact', '⏺ PLUGIN-PROBE 2')),
+      ),
+    ).toEqual(['a plugin command runs after `/compact`']);
+  });
+});

@@ -181,6 +181,8 @@ test('starting sessions from the plan: a worktree on the item’s branch, its pr
           collapsedGroups: [],
           plan: { kind: 'canopy', path: 'docs/roadmap.md' },
           setupScript: '.canopy/setup.sh',
+          // 5.3's workflow plugin on: a sprint's command is typed with its prefix.
+          workflow: true,
         },
       ],
     }),
@@ -202,7 +204,7 @@ test('starting sessions from the plan: a worktree on the item’s branch, its pr
     await sprint('1.3').getByRole('button', { name: 'Start 1.3' }).click();
     await expect(plans(page)).toBeHidden();
     await expect(session('s1')).toHaveClass(/selected/);
-    await expect(terminal('s1')).toContainText('> /sprint-start 1.3', { timeout: 10_000 });
+    await expect(terminal('s1')).toContainText('> /canopy:sprint-start 1.3', { timeout: 10_000 });
     expect(Date.now() - clicked).toBeLessThan(10_000);
     const folder = join(work, 'start-repo-sprint-1.3-notify');
     expect(execFileSync('git', ['-C', folder, 'branch', '--show-current']).toString().trim()).toBe(

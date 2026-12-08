@@ -20,6 +20,11 @@ export interface AgentContext {
   readonly runDir: string;
   /** The Unix socket that receives hook payloads (ADR 0006). */
   readonly socketPath: string;
+  /**
+   * Canopy's workflow plugin (sprint 5.3): a folder in Canopy's own files, given to sessions whose launch asks for
+   * `workflow`. Undefined when this run has none. An adapter whose agent can't load it ignores it.
+   */
+  readonly workflowPlugin?: string;
 }
 
 /** How to start one session. The executable is found by `command` on the user's PATH. */
@@ -39,6 +44,8 @@ export interface LaunchOptions {
   readonly cwd?: string;
   /** The user's extra arguments from Settings (sprint 2.4), already passed by `checkArgs`. Added after Canopy's own. */
   readonly extraArgs?: readonly string[];
+  /** The session's repo has *Workflow plugin* on (sprint 5.3): load Canopy's workflow plugin, if there is one. */
+  readonly workflow?: boolean;
 }
 
 /** What a session's watcher reports. */

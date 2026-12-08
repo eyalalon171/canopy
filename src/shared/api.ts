@@ -25,6 +25,8 @@ export interface Repo {
   readonly collapsedGroups: readonly string[];
   /** Where the repo's plan comes from (sprint 5.1, P4; ADR 0018). */
   readonly plan: PlanSource;
+  /** Its sessions load Canopy's workflow plugin (sprint 5.3): set per repo; absent or false means off. */
+  readonly workflow?: boolean;
   /** Where this repo's sprints and tasks start from *Plans*, when it differs from the app-wide choice (sprint 5.2). */
   readonly startIn?: { readonly sprints?: StartIn; readonly tasks?: StartIn };
   /**
@@ -737,6 +739,14 @@ export interface CanopyApi {
    * Resolves false when the session has none, or its address isn't `http` or `https`.
    */
   openPullRequest(sessionId: string): Promise<boolean>;
+
+  // The workflow plugin (sprint 5.3).
+  /**
+   * Turns a repo's *Workflow plugin* on or off, for its sessions started or reopened from then on. Resolves false when
+   * the repo isn't listed.
+   */
+  setWorkflowPlugin(repoPath: string, on: boolean): Promise<boolean>;
+
   // Start from the plan (sprint 5.2): the window names a repo and an item's id; main finds the item in the repo's plan
   // and derives its branch name and prompt itself.
   /** Where an item of a repo's plan can start, and where it starts by default. */
@@ -951,6 +961,8 @@ export const CHANNELS = {
 
   // Session cards (sprint 2.11)
   openPullRequest: 'session:open-pull-request',
+  // The workflow plugin (sprint 5.3)
+  setWorkflowPlugin: 'workflow:set',
   // Start from the plan (sprint 5.2)
   planPlaces: 'plans:places',
   preparePlanStart: 'plans:prepare-start',

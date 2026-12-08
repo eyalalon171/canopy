@@ -3,6 +3,9 @@
  * follow a session. From `claude --help` on 2.1.337, and a trial of the flags that might skip hooks (sprint 2.4 Log):
  * `--bare` and `--safe-mode` skip the hooks passed with `--settings`, so the lights would stop; `--restricted` and
  * `--setting-sources` keep them and are allowed.
+ *
+ * `--plugin-dir` is allowed (sprint 5.3): it's repeatable, so the user's own plugins load beside Canopy's workflow
+ * plugin.
  */
 
 const OWN = 'Canopy sets it itself to follow the session.';

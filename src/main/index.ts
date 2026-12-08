@@ -106,6 +106,8 @@ import { isPlanItemRef } from '../shared/start';
 import type { PlansService } from './plans/service';
 // Session cards (sprint 2.11)
 import { PullRequestLinks } from './pull-requests';
+// The workflow plugin (sprint 5.3)
+import { findWorkflowPlugin } from './workflow-plugin';
 
 // Development runs keep their data in `canopy-dev`, and tests and checks in a folder of their own, packaged or not
 // (sprint 1.2, P10; sprint 4.1, ADR 0016).
@@ -505,6 +507,7 @@ async function startSession(request: StartSessionRequest): Promise<StartSessionR
     cwd: place.folder,
     cols: request.cols,
     rows: request.rows,
+    workflow: repos.workflow(request.repoPath),
   });
   if (started.kind !== 'started') return started;
   if (quitting) return endStartedLate(started.sessionId);
@@ -567,6 +570,7 @@ async function reopenSession(request: ReopenSessionRequest): Promise<StartSessio
     cols: request.cols,
     rows: request.rows,
     resumeId: check.session.id,
+    workflow: repos.workflow(check.session.repoPath),
     ...(check.session.conversationId === undefined
       ? {}
       : { conversationId: check.session.conversationId }),
@@ -1119,7 +1123,17 @@ async function main(): Promise<void> {
   hooks = await listenForHooks(join(runDir, `hooks-${String(process.pid)}.sock`), (payload) => {
     sessions.hook(payload);
   });
-  await adapter.prepare({ runDir, socketPath: hooks.socketPath });
+  // Canopy's workflow plugin, for the sessions of repos that turn it on (sprint 5.3).
+  const workflowPlugin = findWorkflowPlugin({
+    packaged: app.isPackaged,
+    resourcesPath: process.resourcesPath,
+    mainDir: fileURLToPath(new URL('.', import.meta.url)),
+  });
+  await adapter.prepare({
+    runDir,
+    socketPath: hooks.socketPath,
+    ...(workflowPlugin === undefined ? {} : { workflowPlugin }),
+  });
   repos = new RepoStore(join(app.getPath('userData'), 'repos.json'), async (path) => {
     const resolved = await resolveRepo(path);
     return resolved?.worktree === undefined ? undefined : resolved.repo;
@@ -1181,6 +1195,11 @@ async function main(): Promise<void> {
     send,
   });
   plans.start();
+  // The workflow plugin (sprint 5.3): a repo's choice, for its sessions started or reopened from then on.
+  ipcMain.handle(CHANNELS.setWorkflowPlugin, async (event, path: unknown, on: unknown) => {
+    if (!fromOurWindow(event) || typeof path !== 'string' || typeof on !== 'boolean') return false;
+    return repos?.setWorkflow(path, on) ?? false;
+  });
   planStart = {
     handle: (channel, listener) => {
       ipcMain.handle(channel, listener);
@@ -1192,6 +1211,9 @@ async function main(): Promise<void> {
     madeWorktree: (folder) => {
       madeWorktrees.add(folder);
     },
+    // Sprint 5.3's plugin, when the repo has it on: the prefixed command is the one that always reaches its skill.
+    promptOptions: (repoPath) =>
+      repos?.workflow(repoPath) === true ? { commandPrefix: 'canopy:' } : {},
   };
   registerPlanStart(planStart);
   Menu.setApplicationMenu(
