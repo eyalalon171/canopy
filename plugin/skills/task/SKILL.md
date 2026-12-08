@@ -1,0 +1,99 @@
+---
+name: task
+description: Add, update, finish or list one-off tasks in the repo's roadmap (Canopy's plan format). Routes bigger work to a sprint and links issues. `close` finishes a task worked on its own branch, through its PR. Use when the user asks to add, change, finish or list a task or to-do in the plan.
+argument-hint: "add <what> | update <id> <change> | done <id> | close <id> | list [phase|issues]"
+---
+
+Quick handling of one-off tasks in the repo's roadmap. First read `${CLAUDE_PLUGIN_ROOT}/reference/conventions.md`
+and follow it: the repo's own rules, where the roadmap is, and the format its rows keep. Then read the roadmap.
+Natural language is fine: `/canopy:task fix the typo in the README` is an `add`.
+
+## Which branch
+
+**Tasks live on the default branch.** Check the branch first (`git branch --show-current`):
+
+- On the default branch → write there.
+- On a sprint branch, and the task **belongs to that sprint** → write it on the branch.
+- On a task branch (`task-t<phase>-<n>-*`) → only that task's own row is updated there; see the `worktree` skill →
+  *Working a task in its worktree*.
+- On a sprint or task branch, and the task is unrelated:
+  - **in a linked worktree** (`git rev-parse --git-dir` ≠ `git rev-parse --git-common-dir`) → never switch: the
+    default branch is checked out in the main folder. Record it on this branch for now (it reaches the default branch
+    with this one), or leave it for a session in the main folder;
+  - tree clean → say so, switch to the default branch, write the task, and offer to switch back;
+  - tree dirty → don't switch. Ask: commit the current work first, or record the task on this branch for now (it
+    arrives with the branch, and `list` still sees it).
+
+Never stash or discard uncommitted work on your own.
+
+## add
+
+1. **Understand the task:** what, where it came from (`#<issue>`, `user`, `sprint <id>`, `brief <section>`), any due
+   date.
+2. **Route it** (say where it went and why, in one line):
+   - More than ~2 steps or needs a running log → offer `/canopy:sprint-plan` instead. If declined, add it as a task
+     anyway.
+   - A deferred item whose trigger fired → move its row out of `## Deferred` into the phase's tasks.
+   - A bug or request someone else might pick up → offer to open an issue too (`gh issue create`), and link it.
+   - Otherwise → a row in its phase's **tasks** table. Phase from the content; ask only if it's genuinely ambiguous.
+     A phase with no tasks table gets one under its heading, with the header `| Id | Task | Status | Next step |`
+     plus any columns the repo's other task tables have.
+3. **The row:** `Id` = `T<phase>-<n>`, `n` one more than the highest id ever used in that phase, on any branch
+   (never reuse); `Task` one line; `Status` ⚪ (or 🟡 if started); `Next step` concrete; the repo's other columns
+   (a source, a due date) filled where it has them.
+4. Show the added row. Commit only if asked (the repo's prefix for plan changes; by default `task:` or `roadmap:`).
+
+## update `<id>` `<change>`
+
+Edit the row: status, next step, due date, source. 🟡 needs a next step. If the task has grown (more steps, needs
+notes), offer to promote it to a sprint (`/canopy:sprint-plan` seeded with the task). Show the changed row.
+
+## done `<id>`
+
+Status 🟢, next step "Done <date>" with a pointer (commit, PR). If it has a linked issue, offer to close it with a
+comment pointing at the commit or PR. If finishing it creates a follow-up, offer to add that. Done rows stay until a
+tidy-up; nothing is deleted without the user's OK.
+
+A task on its own branch (`task-t<phase>-<n>-*`) is finished with `close` instead, since its row names the PR.
+
+## close `<id>`
+
+Finish a task worked on its own branch, as `/canopy:sprint-close` finishes a sprint, without the sprint file or
+retro. Asking for `close` is the user's ask to commit, push and open the PR; **never to merge**.
+
+1. **Pre-flight.** The branch is `task-<id>-*` (lower-case id) and its row is 🟡. Otherwise stop: on the default
+   branch, `done` is enough. Show `git status --short` and `git log --oneline <default>..HEAD`: every change belongs
+   to the task, or was asked for on this branch.
+2. **Bring the default branch in if it moved,** as `/canopy:sprint-close` does (a merge, unless the user prefers a
+   rebase; conflicts in the roadmap's Changelog keep both sides). A conflict in a lockfile is resolved by running the
+   package manager's install again, not by hand.
+3. **Evidence.** The row's next step is done in the diff (`git diff <default>...HEAD` plus uncommitted); say what
+   was checked. The repo's check passes, with its output. Scan the diff for secrets and personal data (the
+   `commit-message` skill → *Rules*).
+4. **Commit the work and open a draft PR.** Logical commits (`/canopy:commit-message`), push with `-u`, then
+   `gh pr create --draft`: the title in the repo's commit format naming the task (`fix: … (T2-11)`), and a body with
+   what changed, what was checked, and what it runs beside. `Closes #<n>` if the row links an issue.
+5. **Mark the row done in its own commit** (now that the PR's number is known): 🟢, next step "Done <date>, #<PR>:
+   …", and any follow-up kept in the row's next step or offered as a new row on the default branch (this branch
+   edits only its own row). A Changelog line under a `<date> — <id>` heading: `reshape: <id> 🟢, … (#<PR>)`. Commit
+   and push.
+6. **CI.** `gh pr view <n> --json mergeable` until it isn't `UNKNOWN`: a PR with a conflict may start no CI, and
+   nothing says so. Then mark it ready (`gh pr ready`) if the repo's CI runs on ready PRs, and watch the checks
+   (`gh pr checks <n> --watch`). Report the result. A failure → fix and push.
+7. **Merge only when asked**, in the repo's merge style. After it, offer to close any linked issue not already
+   closed, and to remove the worktree (`/canopy:worktree remove <id>`) from the main folder; deleting the branch is
+   asked, not assumed.
+
+## list `[phase | issues]`
+
+Read-only. **Read the default branch plus every open sprint and task branch** (`git show <branch>:<roadmap>`), and
+mark rows that exist only on a branch with that branch's sprint or task id. Default: every open task (⚪ 🟡) grouped by
+phase, due-dated first. `issues`: open issues (`gh issue list`) with whether a roadmap row or sprint covers each.
+Keep it short: id · task · next step · due.
+
+## Rules
+
+- Before marking anything done, check the evidence (a commit, a merged PR, the code); say what was checked.
+- No personal data in rows when the repo is public.
+
+Arguments: $ARGUMENTS

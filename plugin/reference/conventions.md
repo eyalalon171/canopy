@@ -1,0 +1,98 @@
+# How the workflow skills work in any repo
+
+Every skill in this plugin reads this file first. It says where the plan is, what the plan looks like, and how a
+skill learns the rules that belong to the repo rather than to the workflow.
+
+## The repo's own rules come first
+
+Before doing anything, read the repo's own instructions: `CLAUDE.md` (and any nested ones that apply), `AGENTS.md`,
+`CONTRIBUTING.md`, and the README's section on contributing, whichever exist. **Where they say something different
+from a skill, the repo wins.** The skills describe a workflow; the repo decides how it is tested, how commits are
+written, and what may be pushed.
+
+A skill needs a few of the repo's rules. Look each one up where it is likely to be written. When it isn't written
+anywhere, propose the most likely answer from what's in the repo (its scripts, its CI config, `git log`), ask once,
+and offer to record the answer in the repo's `CLAUDE.md` under a *Workflow* heading so it isn't asked again. Never
+write it there without a yes.
+
+| Rule | Where to look | Default when the user has no preference |
+|---|---|---|
+| **Default branch** | `git symbolic-ref --short refs/remotes/origin/HEAD`, else `main` or `master` | the one that exists |
+| **The check** run before calling work done | `CLAUDE.md`, `CONTRIBUTING.md`, `package.json` scripts, a `Makefile`, the CI config | ask |
+| **What CI runs, and when** | `.github/workflows/` or the repo's CI config | run the check before a PR is marked ready |
+| **Commit messages** | `CONTRIBUTING.md`, `CLAUDE.md`, then the style of `git log --oneline -20` | the plan prefixes below, and the repo's style for the rest |
+| **Who commits, pushes and merges** | `CLAUDE.md` | commit only when the user asks; push, open PRs and merge only when asked; never merge on your own |
+| **Merge style** for sprint and task PRs | `CLAUDE.md`, `CONTRIBUTING.md` | a merge commit, which keeps a sprint's logical commits |
+| **Decision records** | a folder such as `docs/adr/` or `docs/decisions/` with an index | none: skip every step about them |
+| **Design briefs** | an existing folder of briefs | `docs/research/briefs/` |
+| **Is the repo public?** | `gh repo view --json visibility` | treat it as public |
+
+**Plan prefixes for commits**, unless the repo has its own: `sprint <id> plan:`, `sprint <id> open:`,
+`sprint <id> close:` for a sprint file and its roadmap rows; `roadmap:` or `task:` for task rows. Inside a sprint
+branch, the work itself uses the repo's own prefixes.
+
+## Where the plan is
+
+- **The roadmap** is `docs/roadmap.md` unless the repo says otherwise. If it isn't there, look for a Markdown file
+  with both `## Phase overview` and `## Execution queue` (`git grep -l -i '^## execution queue'`). If there is
+  none, a skill that writes to the plan offers to start one from the shape below, and stops if the user declines.
+- **Sprint files** are where the roadmap's sprint links point; by convention
+  `docs/sprints/phase-<phase>/sprint-<id>-<slug>.md`. A new one starts from the repo's own template if it has one
+  (often `docs/sprints/_template.md`), otherwise from `${CLAUDE_PLUGIN_ROOT}/reference/sprint-template.md`.
+
+## What the plan looks like (Canopy's plan format, version 1)
+
+Canopy shows the plan in its *Plans* view, so a skill keeps every row readable. What Canopy relies on:
+
+- **Roadmap sections**, second-level headings matched without regard to case, in any order: `## Phase overview`,
+  `## Execution queue`, `## Phases`, `## Deferred`, `## Changelog`. Text and other headings between them are free.
+- **Tables** are pipe tables, read by their header names; extra columns are free and kept as they are. A `|` inside
+  a cell is written `\|`.
+
+  | Table | Columns read (required in **bold**) |
+  |---|---|
+  | Phase overview | **`#`**, **`Phase`**, **`Status`**, `Done when`, `Ships` |
+  | Execution queue | **`Sprint`**, **`Status`**, `Notes` |
+  | A phase's sprints | **`Sprint`**, **`Status`**, `Focus` |
+  | A phase's tasks | **`Id`**, **`Task`**, **`Status`**, `Next step` |
+  | Deferred | **`Item`**, **`Trigger`** |
+
+- **Phases** under `## Phases`: a heading `### <n> — <name>` per phase, each with an optional sprints table (its
+  header has `Sprint`) and an optional tasks table (its header has `Id`).
+- **Status marks** start a status cell; anything after the mark is a note: ⚪ planned, 🟡 in progress, 🟢 done,
+  ⏸ on hold, ✖ dropped.
+- **Sprint ids** are `<phase>.<n>`, **task ids** `T<phase>-<n>`; `<n>` counts from 1 within the phase and is **never
+  reused**, so the next one is one more than the highest ever used: in the roadmap, in sprint files, and in branch
+  names on every branch.
+- **A sprint cell** is the id and a slug, linked to its file when it has one: `[2.4 settings](sprints/phase-2/sprint-2.4-settings.md)`.
+  The link is relative to the roadmap's folder.
+- **Changelog** entries are `### <YYYY-MM-DD> — <title>` with a list under each, newest first.
+- **A sprint file** has front matter with `branch:`, a `## Plan` whose checkboxes (`- [ ]`, `- [x]`) count as its
+  progress, and a `## Log` whose last top-level item is its latest news.
+- **Branches:** a sprint's is `sprint-<id>-<slug>`, a task's `task-<id in lower case>-<slug>` (`task-t2-16-wrap-files`).
+
+The full description is [Canopy's plan format](https://github.com/eyalalon171/canopy/blob/main/docs/plan-format.md). A row Canopy can't read shows in its view as a
+problem, so after editing the roadmap, re-read the rows you touched: every cell present, a known status mark, a
+valid id.
+
+## Reading state means reading every open branch
+
+Several sprints and tasks may be open at once, each on its own branch. Reading the plan's state means the default
+branch plus every unmerged `sprint-*` and `task-*` branch, local and remote (`git show <branch>:<path>`). A branch
+is merged when its PR is (`gh pr list --state merged --head <branch>`); `git branch --merged` misses squash merges,
+so use it only when `gh` isn't available, and say so.
+
+**Each sprint or task edits only its own roadmap rows**, so merges conflict only in the Changelog and shared tables,
+where both sides are kept.
+
+## Rules every skill keeps
+
+- **Never destroy work.** No stash, discard, `reset --hard`, force-push, branch deletion or `git worktree remove
+  --force` without the user's explicit yes. Switch branches only with a clean tree.
+- **Questions with a small set of answers** go through `AskUserQuestion`, the recommended option first.
+- **Propose, then act** for anything of several steps: state the plan and wait for a go-ahead.
+- **Dates are absolute** (`YYYY-MM-DD`).
+- **Before calling anything done, check the evidence** (a commit, a merged PR, a passing check) and say what was
+  checked.
+- **Scan what you add** for secrets and personal data before it is committed (the list is in the `commit-message`
+  skill), the more so when the repo is public.
