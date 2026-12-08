@@ -2,10 +2,10 @@
 sprint: "2.13"
 phase: 2
 title: Chrome spike
-status: in-progress
+status: closed
 planned: 2026-12-08
 opened: 2026-12-08
-closed:
+closed: 2026-12-08
 branch: sprint-2.13-chrome-spike
 base: main
 depends_on: []
@@ -72,9 +72,12 @@ moved, and `gh pr view <n> --json mergeable` is checked.
 - **Extension install in a fresh profile:** it comes from the Chrome Web Store and needs a sign-in per profile. Is
   that a one-time step per profile Canopy could keep, or a blocker for a browser per session? P2 finds out: the
   maintainer installs and signs in when asked.
+  *Answered (P2):* once per profile; a profile quit and relaunched came back with the same `deviceId` and no new
+  sign-in.
 - **Per session or per repo:** if a separate browser works, is one per session needed, or is one per repo (or one
   for all of Claude) enough? Claude in Chrome already groups each session's tabs. Decided at P5, from what the trials
   cost (maintainer, 2026-12-08).
+  *Answered (P5):* moot under A, one browser for all of Claude; it stays with B in Deferred.
 
 ## Log
 
@@ -169,17 +172,46 @@ moved, and `gh pr view <n> --json mergeable` is checked.
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+- **Outcome:** a written verdict in the Log (P1–P5), no code. A browser apart from the user's own, driven by Claude
+  in Chrome, works today as **one Claude browser for every session**: a Chrome profile made for Claude, chosen once
+  with `/chrome` (T2-23, a README note). **A browser per repo or per session that Canopy launches** works only
+  through Claude Code's undocumented `CLAUDE_CHROME_PAIRED_DEVICE_ID`, with no documented way to learn a launched
+  browser's id (Deferred). **A browser in Canopy's pane** is blocked: the extension's service worker doesn't start
+  in Electron 45. Brought `main` in (T1-10, T2-18) at the close.
+- **Tests:** a docs-only sprint. `pnpm ci:local` passes on the closed branch with `main` in: 530 unit tests, 21 e2e
+  tests.
+  - [ ] CI on the PR
+- **Manual verification:** done in the trials. The maintainer saw each throwaway Chrome get its own session's tab,
+  and nothing new in their own Chrome (P2).
+- **ADRs written:** none. B would need one (Canopy running Chrome, ADR 0015), and it's deferred.
 - **Retro:**
-- **Deferred:**
+  - *Surprised us:* `/chrome`'s choice is shared by every session, saved as `chromeExtension` in `~/.claude.json`,
+    so one trial's `select_browser` changed the browser of the maintainer's own new sessions until the key was
+    deleted. The per-session answer came from the binary's strings, an undocumented variable, not from the docs.
+    macOS counted the trial's `claude --chrome` as Canopy and blocked its reads of the browsers' folders (T2-24).
+    P4 failed fast: Electron didn't know 8 of the extension's permissions, and its worker never registered.
+  - *Do differently, now a rule:* a trial checks whether a call writes what every session reads before making it,
+    pins the one session instead, and lists `~/.claude.json`'s keys before and after (`CLAUDE.md`, *Trial before
+    any full run*).
+- **Deferred:** a browser per repo or per session that Canopy launches → the roadmap's Deferred table, back when
+  Claude Code documents choosing a browser at launch. The macOS notice → T2-24.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: reshape
+    target: 2.13 chrome-spike
+    change: 🟢
+    rationale: the Plan is done; the verdict is A now, B deferred, C blocked
+  - action: add
+    target: T2-23
+    change: a README note on giving Claude in Chrome its own Chrome profile, chosen once with /chrome
+    rationale: A works today with no Canopy code (P2, P5; maintainer)
+  - action: add
+    target: T2-24
+    change: the macOS "access your data from other apps" notice when claude --chrome runs under Canopy
+    rationale: seen in P3's interactive trials; Canopy's users may meet it (maintainer)
+  - action: add
+    target: Deferred
+    change: a browser per repo or per session that Canopy launches
+    rationale: it rests on an undocumented variable and an id Canopy can't learn (P2, P3, P5; maintainer)
   ```
-- **Next hint:**
+- **Next hint:** T2-23 wants a few days with a Claude profile before the README note is written.

@@ -146,7 +146,11 @@ hook payloads and status line JSON carry local folder and transcript paths.
   trials in sprint 0.2 found the trust-prompt default, auto mode and the registry fallback cheaply. **Before a new
   trial, read the saved runs** (maintainer, 2026-12-06, sprint 2.8 retro): a `pnpm e1 checks` run keeps every
   scenario's hooks, registry reads and status lines, so a question about them may already be answered with no
-  tokens. 2.8's cost trial was read from that morning's run.
+  tokens. 2.8's cost trial was read from that morning's run. **A trial never writes what every session reads**
+  (maintainer, 2026-12-08, sprint 2.13 retro): before a trial's call, check whether it saves anything to
+  `~/.claude.json` or a settings file, and pin the one session instead (a flag, an env variable); list
+  `~/.claude.json`'s keys before and after. 2.13's `select_browser` saved its choice there, and the maintainer's own
+  new sessions would have driven a throwaway Chrome.
 - **Trial while planning when the plan's choices rest on an external tool's behaviour** (maintainer, 2026-12-05,
   sprint 1.5 retro): run it before asking the maintainer to choose. In 1.5 a choice was asked on the belief that
   `claude --resume` only works in the original folder; the trial at the sprint's start showed otherwise, and the
