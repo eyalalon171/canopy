@@ -2,12 +2,12 @@
 sprint: "5.2"
 phase: 5
 title: Start from the plan
-status: planned
+status: in-progress
 planned: 2026-12-08
-opened:
+opened: 2026-12-08
 closed:
 branch: sprint-5.2-start-from-plan
-base:
+base: main
 depends_on: []
 touches:
   - src/renderer/src/PlansView.tsx
@@ -15,17 +15,28 @@ touches:
   - src/renderer/src/App.tsx
   - src/renderer/src/model.ts
   - src/renderer/src/SettingsView.tsx
+  - src/renderer/src/ShellPanel.tsx
   - src/renderer/src/styles.css
   - src/main/plans/
   - src/main/worktrees.ts
   - src/main/settings-store.ts
+  - src/main/repo-store.ts
   - src/main/sessions.ts
+  - src/main/shells.ts
+  - src/main/index.ts
+  - src/main/agents/adapter.ts
+  - src/main/agents/claude/index.ts
   - src/shared/api.ts
   - src/preload/
+  - tools/e1-harness/src/checks.ts
   - e2e/plans.spec.ts
+  - e2e/fake-agent/
+  - docs/adr/0003-per-session-hook-injection.md
   - docs/adr/0009-creating-worktrees.md
   - docs/adr/0015-settings.md
+  - docs/research/briefs/canopy-design-brief.md
   - docs/guide.md
+  - CLAUDE.md
 issues: []
 ---
 
@@ -34,10 +45,14 @@ issues: []
 - **Phase:** 5 — Plans
 - **Artifact:** in the *Plans* view, each sprint and open task row starts a session in one click: in a new worktree on
   the branch name the plan format gives it, in the repo's folder, or in the worktree already on that branch. The
-  session's first prompt (`/sprint-start <id>` or a short task line) is typed and not sent.
-- **Goal:** go from an item of the plan to a session working on it without retyping ids, branch names or prompts.
+  session's first prompt (`/sprint-start <id>` or a short task line) is typed and not sent. A new worktree Canopy makes
+  runs the repo's setup script, when the repo has turned one on, in a *Setup* tab beside Claude.
+- **Goal:** go from an item of the plan to a session working on it without retyping ids, branch names or prompts, in
+  a worktree that's ready to work in.
 - **Seed:** the [plans brief](../../research/briefs/plans-design-brief.md), step 2 (decision 9); 5.1's Next hint:
-  the view's rows carry `data-sprint` and `data-task`, and the format already names their branches.
+  the view's rows carry `data-sprint` and `data-task`, and the format already names their branches. The setup script
+  is the [design brief](../../research/briefs/canopy-design-brief.md)'s decision 4, taken off hold for this sprint
+  (maintainer, 2026-12-08, at the opening).
 
 ## Plan
 
@@ -59,60 +74,122 @@ issues: []
   - a sprint: `/sprint-start <id>`;
   - a task: `Work on T<phase>-<n>: <task>`.
 
-  Typed once the session has started (T2-7's held keys), never sent: nothing runs until the user presses Enter.
-- [ ] **P5** Starting from an item uses the same main-side calls as *New session* and its worktree (ADR 0009). The
+  **Main types it once the agent says the session is ready for input** (maintainer, 2026-12-08, from the opening
+  trial; see Log), never on the session's first output: a new worktree first shows Claude Code's trust prompt, which
+  drops typed text. Nothing is sent: nothing runs until the user presses Enter. The prompt is built by one function in
+  `src/main/plans/`, whose command prefix 5.3 sets when a repo's *Workflow plugin* is on (`/canopy:sprint-start`, from
+  5.3's trial).
+- [ ] **P5** **The adapter's ready signal** (ADR 0004): `AgentAdapter` gains a way to say a session is ready for input.
+  Claude's: its registry entry (`~/.claude/sessions/<pid>.json`, the `status` ADR 0003 already reads) first seen,
+  which appears only after the trust prompt is accepted. If the user answers *No, exit*, nothing is typed. ADR 0003
+  noted (a new use of a field it already names).
+- [ ] **P6** Starting from an item uses the same main-side calls as *New session* and its worktree (ADR 0009). The
   window names the repo and the item's id; main finds the item in the repo's plan again and derives the branch name
   and the prompt there, so nothing the window sends becomes a branch name or a typed command unchecked.
-- [ ] **P6** The new session's row shows in the sidebar under its worktree, selected, with the view closed. The
+- [ ] **P7** The new session's row shows in the sidebar under its worktree, selected, with the view closed. The
   *Plans* row then shows *Show session* (P1).
-- [ ] **P7** `docs/guide.md` describes starting from the plan and the two settings.
+- [ ] **P8** **A per-repo setup script** (maintainer, 2026-12-08): Settings → repo → *Setup script*, off by default,
+  a path inside the repo (e.g. `.canopy/setup.sh`) checked as *Plan source*'s path is (relative, no `..`, not under
+  `.git`, no control characters), and at run time as an executable regular file inside the repo. Kept in `repos.json`.
+- [ ] **P9** **When it runs:** in every new worktree Canopy makes (from *Plans*, the *New session* dialog, or a repo
+  set to *always*), never in a folder Canopy only found or the user added. The session's shell panel opens with a
+  *Setup* tab that runs the script directly (no shell between Canopy and it), in the new worktree, with the repo's
+  folder in `CANOPY_REPO_PATH`. Claude starts at the same time with its prompt typed, so the 10 s criterion holds; the
+  tab shows the script's output and its exit code when it ends. Canopy itself links no files and assigns no ports:
+  that is the script's work.
+- [ ] **P10** ADR 0009 amended (a worktree named by the plan's branch name, an existing branch checked out, the setup
+  script); ADR 0015 amended (*start in* defaults, *Setup script*: what it may run); the design brief's decision 4 noted
+  (the setup script off hold, Canopy linking nothing); `CLAUDE.md`'s *Settings run only what ADR 0015 names* names
+  the setup script.
+- [ ] **P11** `docs/guide.md` describes starting from the plan, the two settings, and the setup script with an example
+  (`pnpm install`, linking `.env` files from `$CANOPY_REPO_PATH`).
 
 ## Testing
 
 ### Automated tests
 - [ ] `pnpm check` passes locally and in CI on the sprint PR (`pnpm ci:local` before marking it ready)
 - [ ] Unit: the branch name from a sprint and from a task, with a slug from a title with spaces, punctuation and
-  non-ASCII; the default place from the settings (app-wide, per repo, *ask*); the typed prompt per kind; main refuses
-  an id that isn't in the repo's plan
+  non-ASCII; the default place from the settings (app-wide, per repo, *ask*); the typed prompt per kind, and with a
+  prefix; main refuses an id that isn't in the repo's plan
 - [ ] Unit (`worktrees.test.ts`, real git): a new worktree on a branch that doesn't exist, and on one that exists
   with no worktree
+- [ ] Unit: the Claude adapter's ready signal from a registry entry appearing (a test registry folder); nothing typed
+  when the session exits first
+- [ ] Unit: the setup script's path check, and its run-time check (a missing file, a link out of the repo, a file
+  that isn't executable)
 - [ ] e2e (`e2e/plans.spec.ts`, fake `claude`): from a sprint row to a session in a new worktree on its branch name
   with `/sprint-start <id>` typed and not submitted; from a task row the same with the task line; right-click lists
-  the places; a row with a running session shows *Show session*, which selects it
+  the places; a row with a running session shows *Show session*, which selects it. The fake `claude` writes a registry
+  entry as the real one does (measured in this sprint's opening trial, cited in its comments)
+- [ ] e2e: a repo with a setup script on: a new worktree opens a *Setup* tab running it beside Claude, with its output
+  and exit code; with it off, no tab
 - [ ] **Brief criterion (step 2):** from an item to a session with its prompt typed, in a new worktree, in two
   clicks and under 10 s (a timed e2e step, and the manual check below)
+- [ ] `pnpm e1 checks` gains **`ready-after-trust`** (CLAUDE.md: a sprint that depends on a trial adds its check): in
+  a fresh folder the trust prompt shows and the registry entry stays missing, then the session ends without accepting
+  (no trust written to the user's Claude Code config); in a trusted folder text typed on the entry's first `idle` lands
+  in the input box intact. No tokens
+- [ ] **Keys with the real `claude`** (CLAUDE.md: a change to how keys reach a session): in the hidden window, start
+  from an item in a trusted folder and in a new worktree, accept the trust prompt, read the screen: the prompt typed
+  once, not submitted
 
 ### Manual verification
 - [ ] In this repo's *Plans* view, *Start* on a planned sprint: a worktree on `sprint-<id>-<slug>`, a session in it
-  with `/sprint-start <id>` typed, within 10 s of the first click; Enter opens the sprint as `/sprint-start` does
+  with `/sprint-start <id>` typed after the trust prompt is answered, within 10 s of the first click; Enter opens the
+  sprint as `/sprint-start` does
 - [ ] A task's *Start* with *Tasks start in* set to each of the three choices
+- [ ] With a setup script on for this repo (`pnpm install` and the `.env` links `/worktree` makes), a new worktree's
+  *Setup* tab installs and ends with 0, while Claude waits with its prompt typed
 - [ ] Switch to another session and back, and open and leave *Settings*: the view and its rows' *Show session*
   stay right
 
 ## Parallel work
 
 Runs beside 2.11 session-cards, 2.13 chrome-spike, 5.3 workflow-plugin, T1-10 and T2-18, each in its own worktree.
+Merge order (maintainer, 2026-12-08): T1-10, T2-18, 2.11, **5.2**, 5.3; 2.13 any time. Before `/sprint-close` marks
+the PR ready, T1-10, T2-18 and 2.11 have merged; `main` is brought in (a merge) after each, with `pnpm ci:local`.
 
-- **With 2.11:** both change `App.tsx` and `api.ts`. 2.11 changes the sidebar's session rows; 5.2 changes how a
-  session starts and the *Plans* view. Each adds its `CanopyApi` calls in a block of its own; the second to merge
-  keeps both. 2.11 merges first.
-- **With 5.3:** both add settings (`SettingsView.tsx`, `settings-store.ts`, ADR 0015): 5.2 the *start in* defaults,
-  5.3 the workflow opt-in. Separate blocks; 5.2 merges first.
-- **Tests:** 2.11 changes the sidebar's rows, which `e2e/plans.spec.ts`'s new steps select after a start (P6); the
-  second to merge updates their selectors.
+- **With 2.11:** both change `App.tsx`, `api.ts`, the preload and `main/index.ts`. 2.11 changes the sidebar's session
+  rows; 5.2 changes how a session starts and the *Plans* view, and stays out of the rows and `state.ts`. Both now
+  touch the Claude adapter (`claude/index.ts`; 5.2 also `adapter.ts`) and `tools/e1-harness/src/checks.ts`: 5.2's
+  ready signal and `ready-after-trust` sit in blocks of their own (2.11 told, 2026-12-08). 2.11 merges first; 5.2
+  keeps both.
+- **With 5.3:** both add settings (`SettingsView.tsx`, `settings-store.ts`, `repo-store.ts`, ADR 0015): 5.2 the
+  *start in* defaults and *Setup script*, 5.3 the *Workflow plugin*, each in a block of its own; both touch
+  `claude/index.ts` and `checks.ts`. 5.2 merges first. 5.3 sets the typed command's prefix through 5.2's prompt
+  function (5.3 told, 2026-12-08).
+- **With T1-10:** it changes `state.ts`; 5.2 doesn't.
+- **Tests:** 2.11 changes the sidebar's rows, which `e2e/plans.spec.ts`'s new steps select after a start (P7): 5.2,
+  merging after 2.11, rewrites those selectors when it brings 2.11 in. 5.2's *Setup* tab sits in 2.10's shell panel,
+  which no other open sprint's test drives.
 
 ## Open questions
 
-- **A new worktree has no dependencies installed** (Phase 3's setup script is on hold), unlike one made by
-  `/worktree`. Leave it to Claude in the session (default), or does a sprint started this way need the setup script
-  back?
-- **The typed command in a repo using 5.3's plugin**, whose commands may need its namespace
-  (`/<plugin>:sprint-start`): 5.3's trial says which form works; 5.2 types `/sprint-start` and 5.3 adjusts it.
+- **The typed command in a repo using 5.3's plugin:** settled by 5.3's trial (2026-12-08): with the plugin on it must
+  be `/canopy:sprint-start <id>`; bare `/sprint-start` with an argument doesn't reach a plugin command. 5.2 types the
+  bare form, and 5.3 sets the prefix (P4).
 
 ## Log
 
 - 2026-12-08 — planned; seed: the plans brief, step 2. Chosen in planning (maintainer): a hover *Start* plus a
   right-click menu; sprints and tasks start in a new worktree by default, each with a setting app-wide and per repo.
+- 2026-12-08 — opened (planned 2026-12-08). Trial at the opening, real `claude` 2.1.339, nothing submitted, in a
+  scratch repo and its worktrees:
+  - a new worktree folder shows the trust prompt ("This folder is part of the repository at … Saying yes trusts that
+    whole repository"), with *No, exit* selected;
+  - text typed into it (`/sprint-start 5.2`, `Work on T1-10: …`) is dropped: no exit, the selection doesn't move, and
+    the input box is empty once trust is accepted. T2-7's held keys, sent on first output, would lose the prompt;
+  - the registry entry is missing while the trust prompt shows, and appears `idle` about 70 ms after the input box is
+    drawn, after trust in a new folder and about 520 ms after start in a trusted one. Text typed then lands intact
+    (`❯ /sprint-start 5.2`);
+  - no hook fires at startup: no `SessionStart` before a prompt in either folder, only `SessionEnd` when the session
+    was killed. So hooks can't be the ready signal.
+
+  The scratch repo's trust was accepted once, which wrote it into the maintainer's Claude Code config, as any first
+  run in a folder does. Decided (maintainer): main types the prompt on the adapter's ready signal (P4, P5), adding to
+  the Claude adapter beside 2.11 and 5.3; and the setup script comes back from Phase 3's hold (P8, P9): a repo file
+  turned on per repo, run in a *Setup* tab beside Claude in every new worktree Canopy makes, linking and ports left to
+  the script.
 
 ## Close
 
