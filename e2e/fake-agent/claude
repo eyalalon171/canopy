@@ -77,6 +77,10 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+# Ready for input, as measured on 2.1.339 (sprint 5.2 Log): no hook fires at startup, and the registry entry appears
+# `idle` just after the input box is drawn (after the folder-trust prompt, which this fake doesn't draw). Canopy
+# types a start prompt from the plan only once the entry is there.
+#
 # The hook command from the settings file (every event has the same one), or plain nc without one.
 hook_command='nc -U "$CANOPY_HOOK_SOCKET"'
 if [ -n "$settings" ]; then
@@ -153,18 +157,18 @@ if [ -n "$resume" ]; then
   echo "fake agent resumed (session $session)"
   [ -n "$extra" ] && echo "extra args:$extra"
   sed 's/^/earlier: /' "$conversations/$session"
-  status idle
   hook SessionStart ',"source":"resume"'
   statusline_start
 else
   echo "fake agent ready (session $session)"
   [ -n "$extra" ] && echo "extra args:$extra"
-  status idle
   hook SessionStart ',"source":"startup"'
   statusline_start
 fi
 esc=$(printf '\033')
 printf '> '
+# The registry entry last, once the prompt is drawn (the measured order above): text typed on it lands after `> `.
+status idle
 while IFS= read -r line; do
   case "$line" in
     *"$esc")

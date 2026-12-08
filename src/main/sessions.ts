@@ -150,6 +150,19 @@ export class Sessions {
     this.#running.get(sessionId)?.pty.write(data);
   }
 
+  /**
+   * Types `text` into a session once its agent says it takes input (sprint 5.2, P4), and never sends it: nothing runs
+   * until the user presses Enter. Dropped when the session ends first. False when it isn't running.
+   */
+  typeWhenReady(sessionId: string, text: string): boolean {
+    const session = this.#running.get(sessionId);
+    if (session === undefined) return false;
+    session.watcher.whenReady(() => {
+      if (this.#running.get(sessionId) === session) session.pty.write(text);
+    });
+    return true;
+  }
+
   resize(sessionId: string, cols: number, rows: number): void {
     this.#running.get(sessionId)?.pty.resize(cols, rows);
   }

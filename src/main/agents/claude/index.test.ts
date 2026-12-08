@@ -292,6 +292,36 @@ describe('Claude adapter', () => {
     expect(states).toEqual([]);
   });
 
+  // Sprint 5.2, P5: the registry entry appears only once the folder-trust prompt is answered (2.1.339, sprint 5.2 Log).
+  it('says the session is ready once its registry entry appears, not before, and only once', async () => {
+    let ready = 0;
+    watcher?.whenReady(() => (ready += 1));
+    await new Promise((r) => setTimeout(r, 250));
+    expect(ready).toBe(0);
+    // Another session's entry at this pid (a stale one) says nothing.
+    registry('idle', 'someone-else');
+    await new Promise((r) => setTimeout(r, 250));
+    expect(ready).toBe(0);
+    registry('idle');
+    await expect.poll(() => ready).toBe(1);
+    registry('busy');
+    await new Promise((r) => setTimeout(r, 250));
+    expect(ready).toBe(1);
+    expect(states).toEqual([]);
+  });
+
+  it('never says a session is ready once it has ended', async () => {
+    let ready = 0;
+    watcher?.whenReady(() => (ready += 1));
+    watcher?.exit();
+    registry('idle');
+    await new Promise((r) => setTimeout(r, 250));
+    expect(ready).toBe(0);
+    watcher?.whenReady(() => (ready += 1));
+    await new Promise((r) => setTimeout(r, 250));
+    expect(ready).toBe(0);
+  });
+
   it('ends a working turn when the registry changes to idle (an interrupt: no hook)', async () => {
     registry('idle');
     hook('UserPromptSubmit', { prompt: 'go' });

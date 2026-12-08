@@ -67,6 +67,12 @@ export interface SessionWatcher {
   exit(): void;
   /** Stops any polling. Called after `exit`, or when Canopy drops the session. */
   dispose(): void;
+  /**
+   * Calls `onReady` once, when the session first takes typed input (sprint 5.2, P5): what Canopy types for the user
+   * waits for it. Not before a prompt that drops typed text (Claude Code's folder trust), and never when the session
+   * ends first. An adapter that can't tell calls it at once.
+   */
+  whenReady(onReady: () => void): void;
 }
 
 export interface AgentAdapter {
