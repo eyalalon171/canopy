@@ -34,6 +34,9 @@ export const SCENARIOS = [
   'esc-early',
   // Sprint 2.9: what Claude's prompt makes of a dropped path.
   'paste',
+  // Sprint 2.11: the status line's `pr`, and where a session compacts on its own.
+  'pr',
+  'autocompact',
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 

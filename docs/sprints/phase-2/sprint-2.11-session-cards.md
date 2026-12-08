@@ -80,20 +80,26 @@ issues: []
   draft, pending, approved, changes requested; `!` and the number for a GitLab merge request), with the state in its
   tooltip. A click opens the PR in the browser through a `CanopyApi` call that names the session; main opens the URL
   it holds, only `http` and `https` (as ADR 0019), never one the window sends.
-- [ ] **P8** `pnpm e1 checks` gains `statusline-pr` (sprint 2.7 retro): in a throwaway repo with a PR the check can
-  read, the status line carries `pr.number` and `pr.url`; a WARN, not a FAIL, when `gh` isn't signed in.
+- [ ] **P8** `pnpm e1 checks` gains `statusline-pr` (sprint 2.7 retro): run in a checkout whose branch has an open PR
+  (the harness's own by default, `E1_PR_DIR` to point elsewhere), the status line carries the `pr.number` and
+  `pr.url` that `gh pr view` gives, before the first turn; a WARN, not a FAIL, when `gh` finds no PR or isn't signed
+  in.
 
 ### Compaction point
 
-- [ ] **P9** The adapter records, per session, the context % at an automatic compaction (`PreCompact` with
-  `trigger: auto`, already observed since sprint 2.7): the last status line's % before it, or the opening trial's
-  better source. Until a session has compacted, the point is the default the trial measured.
+- [ ] **P9** The adapter derives each session's compaction point from each status line report (opening trial, Log):
+  the auto-compact window is `total_input_tokens` × 100 / `used_percentage`, and the point is 33k tokens below it,
+  as a % of it; a `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` in Canopy's own environment lowers it. It comes with the
+  session's usage, from the first reply, for any model or window; nothing is saved. ADR 0011 is amended to name
+  `total_input_tokens`.
 - [ ] **P10** The card's and header's context bar show a tick at that point, and their tooltip says the % is of
   Claude Code's auto-compact window and that the session compacts at about the tick. The bar's levels (high,
   critical) are read against the tick, not against 100%.
 - [ ] **P11** `pnpm e1 checks` gains `autocompact-point`: a session with a small auto-compact window
-  (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`, kept cheap) is filled until it compacts on its own, and the check records the
-  last % before `PreCompact` (`trigger: auto`) and asserts it lies within the trial's range.
+  (`CLAUDE_CODE_AUTO_COMPACT_WINDOW=100000`, about 2¢) reads a filler file a turn until it compacts on its own; the
+  check asserts that `PreCompact` (`trigger: auto`) came after the last report below the derived point and before a
+  request that would have crossed it (the last report's tokens plus one file), and that the window derived from the
+  reports is the one set.
 
 ### Docs
 
@@ -105,12 +111,13 @@ issues: []
 ### Automated tests
 - [ ] `pnpm check` passes locally and in CI on the sprint PR (`pnpm ci:local` before marking it ready)
 - [ ] Unit: the second line's parts (P2, P3), dropping the folder name under its own worktree title; the status
-  line's `pr` parsed (present, absent, GitLab `mr`, unknown state); the compaction point from a `PreCompact` sequence
-  (auto vs manual, before and after the first compaction); the bar's level against the tick
+  line's `pr` parsed (present, absent, GitLab `mr`, unknown state); the compaction point derived from reports cut from
+  the trial's runs (100k, 150k and a 1M model's default window), with and without the override, and a report with
+  no % yet; the bar's level against the tick
 - [ ] Unit: the PR call in main opens only the URL it holds for that session, and only `http`/`https`
 - [ ] e2e: a card shows two lines; a session whose fake status line carries `pr` shows the badge and its tooltip,
   and a click reaches the stubbed opener with that URL; a gone worktree shows its missing mark; the fake `claude`'s
-  `pr` and `PreCompact` sequences come from the opening trial's real run (cited in its comments)
+  `pr` sequence comes from the opening trial's real run (cited in its comments)
 - [ ] `pnpm e1 checks --only statusline-pr,autocompact-point` passes; `pnpm e1 analyze` on a saved run keeps its
   verdict if `state.ts` changes (`CLAUDE.md`)
 
@@ -143,17 +150,17 @@ start-from-plan, then 5.3 workflow-plugin; 2.13 chrome-spike merges at any time.
   (5.2, then 5.3) and the Plans view (5.2).
 - **Other sprints' tests this one reshapes:** the sidebar's session rows, which `e2e/canopy.spec.ts` and other e2e
   tests click; this sprint rewrites those. 5.2's `e2e/plans.spec.ts` updates its selectors after this merges.
+- **5.2 also adds to the adapter** (5.2's message, 2026-12-08): a `ready` block in `src/main/agents/adapter.ts` and
+  `claude/index.ts`, and a `ready-after-trust` scenario in e1's `checks.ts`, each in a block of its own. This sprint
+  merges first; 5.2 keeps both.
 - **Running the app:** only with a temporary `CANOPY_USER_DATA_DIR`, `CANOPY_HIDE_WINDOW=1` and no
   `ELECTRON_RENDERER_URL`; never `pnpm dev` (`CLAUDE.md`).
 
 ## Open questions
 
-- **Where the compaction point comes from.** The status line reports after each reply, so the last % before an
-  automatic `PreCompact` may sit below the real trigger (the context grows mid-turn). The opening trial measures how
-  far below; if it's too far, use the documented default (about 92% of the auto-compact window, per the docs as read
-  on 2026-12-08, unverified) plus `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` from Canopy's own environment. Canopy can't see
-  an override set in the user's settings files, which ADR 0011 doesn't name.
-- **Is the point remembered** across a restart (in `sessions.json`, ADR 0010), or learned again per run?
+- **An override in the user's settings files** (`CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` or `autoCompactWindow` in their
+  `env`) isn't seen: ADR 0011 names only `statusLine`. A window set there still shows right, as it's derived from the
+  reports; only a lowered % isn't.
 - **The branch on the card** repeats the title of the worktree it sits under; the maintainer asked for it on the
   card. The spike can show it both ways.
 
@@ -168,7 +175,6 @@ start-from-plan, then 5.3 workflow-plugin; 2.13 chrome-spike merges at any time.
   background, with only the cards' lighter panels between them, so the eye finds the cards and not the groups. Each
   card's second line repeats the title's branch and then the worktree's folder (`sprint-1.6-lights-agents · c…`),
   which is cut off before the age shows (P2).
-
 - 2026-12-08 — opened (planned 2026-12-08), in its own worktree. Re-checked with the maintainer: the Plan stands,
   with `state.ts` left to T1-10 (the compaction point lives in the adapter's `index.ts`). The `pr` trial runs on this
   sprint's own draft PR; the compaction trial runs now, before the spike. No saved E1 run has caught an automatic
@@ -176,6 +182,19 @@ start-from-plan, then 5.3 workflow-plugin; 2.13 chrome-spike merges at any time.
   (since 2.1.336); `CLAUDE_CODE_AUTO_COMPACT_WINDOW` sets that window (100000 tokens or more), and
   `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` the % of it where compaction triggers; a 1M model compacts at about 367K of a
   400K window (about 92%); `PreCompact` carries `trigger` (`manual`, `auto`) and no token counts.
+- 2026-12-08 — **`pr` trial** (2.1.339, this sprint's draft PR #29; `pnpm e1 checks --only pr`, which this sprint
+  adds): `pr` came in the status line 1.6 s after start, before any turn, as `{"number": 29, "url": "…/pull/29",
+  "review_state": "draft"}`, with no `kind` (GitHub), and stayed through the reply. One turn, under a cent.
+- 2026-12-08 — **compaction trial** (2.1.339, Haiku 5.5, whose `context_window_size` is 1000000;
+  `pnpm e1 checks --only autocompact`, a filler file read a turn). `used_percentage` is `total_input_tokens` over the
+  set window, as documented. With `CLAUDE_CODE_AUTO_COMPACT_WINDOW=100000` (12k-token files) the last report before
+  `PreCompact` (`trigger: auto`) was 65540 tokens (66%), and the request it stopped would have held about 77.5k. With
+  150000 (4k-token files) it was 115792 (77%), the next about 119.9k. Both fit compaction at the window less about 33k
+  tokens (67k, 117k), as the docs' 367K of 400K does; neither fits a fixed % (92% would be 92k and 138k). It fires
+  mid-turn, before the request that would cross, so the last report before it sits up to one tool result early.
+  After it: `SessionStart` (`source: compact`), a report at 0, then the next with the summary (55k and 49k). The two
+  runs cost 4¢. **P9 changed** (maintainer): the point is derived from each report (window − 33k) rather than learned
+  from a session's compactions, so the question of remembering it went; P11 and the tests follow.
 
 ## Close
 
