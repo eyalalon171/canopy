@@ -20,6 +20,8 @@ export interface HookPayload {
   readonly hook_event_name: string;
   readonly session_id: string;
   readonly tool_name?: string;
+  /** On `PreToolUse` and `PermissionRequest`: the tool call's arguments, as Claude sent them (T1-10). */
+  readonly tool_input?: unknown;
   readonly notification_type?: string;
   readonly prompt?: string;
   readonly reason?: string;
@@ -208,6 +210,18 @@ export function nextState(current: AgentState, signal: Signal): AgentState {
   }
 }
 
+/**
+ * A tool call's name and arguments as one string, or undefined for a hook that names no tool. Measured (T1-10, every
+ * saved E1 run to 2026-12-08, 79 permission prompts on 2.1.337 and 2.1.339): `PermissionRequest` carries no
+ * `tool_use_id`, but its `tool_name` and `tool_input` equal its `PreToolUse`'s, key order included, in all 79.
+ */
+export function toolCall(event: HookPayload): string | undefined {
+  if (typeof event.tool_name !== 'string') return undefined;
+  return event.tool_input === undefined
+    ? event.tool_name
+    : `${event.tool_name} ${JSON.stringify(event.tool_input)}`;
+}
+
 /** What the rule keeps about a session between signals. */
 export interface RuleState {
   readonly light: AgentState;
@@ -216,6 +230,8 @@ export interface RuleState {
    * kept through a *needs you* that came after it, so answering returns to *background* rather than *working*.
    */
   readonly afterTurn: boolean;
+  /** While a permission prompt waits: the tool call it asked about (`toolCall`), so its late `PreToolUse` is known. */
+  readonly asked?: string;
 }
 
 export const INITIAL_RULE_STATE: RuleState = { light: 'idle', afterTurn: false };
@@ -228,6 +244,8 @@ export const INITIAL_RULE_STATE: RuleState = { light: 'idle', afterTurn: false }
  * goes back to *background* until the agent ends and wakes the session with a `<task-notification>`.
  */
 export function advance(current: RuleState, signal: Signal): RuleState {
+  if (lateAskedPreToolUse(current, signal))
+    return { light: current.light, afterTurn: current.afterTurn };
   let light = nextState(current.light, signal);
   const answered =
     current.afterTurn &&
@@ -235,10 +253,33 @@ export function advance(current: RuleState, signal: Signal): RuleState {
     light === 'working' &&
     (signal.source === 'registry' || (signal.source === 'hook' && fromSubagent(signal.payload)));
   if (answered) light = 'background';
-  return {
+  const next: RuleState = {
     light,
     afterTurn: light === 'background' || (light === 'needs_you' && current.afterTurn),
   };
+  if (light !== 'needs_you') return next;
+  const asked =
+    signal.source === 'hook' && signal.payload.hook_event_name === 'PermissionRequest'
+      ? toolCall(signal.payload)
+      : current.asked;
+  return asked === undefined ? next : { ...next, asked };
+}
+
+/**
+ * Whether `signal` is the `PreToolUse` of the tool call a waiting permission prompt asked about, arriving after the
+ * prompt (T1-10). Hooks are async: in the saved E1 runs to 2026-12-08, 2 of 79 permission prompts' `PreToolUse`
+ * arrived 58 and 72 ms after their `PermissionRequest`, and turned *needs you* to *working* with the dialog on
+ * screen. That `PreToolUse` says nothing new, so it leaves the light as it is, once; the registry still ends the
+ * wait (Esc, an approval), as do the tool's own hooks.
+ */
+function lateAskedPreToolUse(current: RuleState, signal: Signal): boolean {
+  return (
+    current.light === 'needs_you' &&
+    current.asked !== undefined &&
+    signal.source === 'hook' &&
+    signal.payload.hook_event_name === 'PreToolUse' &&
+    toolCall(signal.payload) === current.asked
+  );
 }
 
 /**

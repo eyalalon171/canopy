@@ -500,7 +500,85 @@ describe('background agents (advance)', () => {
     rule = advance(rule, wake);
     expect(rule).toEqual({ light: 'working', afterTurn: false });
     rule = advance(rule, hook('PermissionRequest', { tool_name: 'Bash', ...AGENT }));
-    expect(rule).toEqual({ light: 'needs_you', afterTurn: false });
+    expect(rule).toEqual({ light: 'needs_you', afterTurn: false, asked: 'Bash' });
+  });
+});
+
+// T1-10: a permission prompt's `PreToolUse` arriving after its `PermissionRequest`.
+describe('a late PreToolUse (advance)', () => {
+  const input = { command: 'touch e1-esc.txt', description: 'Create empty file e1-esc.txt' };
+  const pre = hook('PreToolUse', { tool_name: 'Bash', tool_input: input });
+  const asked = hook('PermissionRequest', { tool_name: 'Bash', tool_input: input });
+
+  it("keeps needs you through the asked call's late PreToolUse, until Esc (`pnpm e1 checks` run, 2026-12-07)", () => {
+    // Cut from the run's `dialogs` scenario: the `PreToolUse` came 72 ms after the `PermissionRequest`, and the
+    // registry's `waiting` between them; Esc 0.8 s later.
+    expect(
+      runRule([
+        hook('UserPromptSubmit', { prompt: 'touch a file' }),
+        registry('busy', 'idle'),
+        asked,
+        registry('waiting', 'busy'),
+        pre,
+        registry('idle', 'waiting'),
+      ]),
+    ).toEqual(['working', 'working', 'needs_you', 'needs_you', 'needs_you', 'turn_ended']);
+  });
+
+  it('still ends the wait on an approval, in either order', () => {
+    expect(runRule([hook('UserPromptSubmit'), asked, pre, registry('busy', 'waiting')])).toEqual([
+      'working',
+      'needs_you',
+      'needs_you',
+      'working',
+    ]);
+    expect(
+      runRule([hook('UserPromptSubmit'), pre, asked, hook('PostToolUse', { tool_name: 'Bash' })]),
+    ).toEqual(['working', 'working', 'needs_you', 'working']);
+  });
+
+  it('lets a PreToolUse for another call end needs you, as before', () => {
+    const other = hook('PreToolUse', { tool_name: 'Bash', tool_input: { command: 'ls' } });
+    expect(runRule([hook('UserPromptSubmit'), asked, other])).toEqual([
+      'working',
+      'needs_you',
+      'working',
+    ]);
+    expect(
+      runRule([hook('UserPromptSubmit'), asked, hook('PreToolUse', { tool_name: 'Read' })]),
+    ).toEqual(['working', 'needs_you', 'working']);
+  });
+
+  it('skips the late PreToolUse once, and forgets the call when the wait ends', () => {
+    expect(runRule([hook('UserPromptSubmit'), asked, pre, pre])).toEqual([
+      'working',
+      'needs_you',
+      'needs_you',
+      'working',
+    ]);
+    let rule = advance(INITIAL_RULE_STATE, hook('UserPromptSubmit'));
+    rule = advance(rule, asked);
+    rule = advance(rule, registry('busy', 'waiting'));
+    expect(rule).toEqual({ light: 'working', afterTurn: false });
+    expect(advance(rule, pre).light).toBe('working');
+  });
+
+  it("keeps a background agent's prompt answerable back to background", () => {
+    const agentPre = hook('PreToolUse', { tool_name: 'Bash', tool_input: input, ...AGENT });
+    const agentAsked = hook('PermissionRequest', {
+      tool_name: 'Bash',
+      tool_input: input,
+      ...AGENT,
+    });
+    expect(
+      runRule([
+        hook('UserPromptSubmit'),
+        agentStop,
+        agentAsked,
+        agentPre,
+        registry('busy', 'waiting'),
+      ]),
+    ).toEqual(['working', 'background', 'needs_you', 'needs_you', 'background']);
   });
 });
 
