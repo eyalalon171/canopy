@@ -58,7 +58,7 @@ and tested), **Claude does the judging** in the session that opens, which is alr
   one stable folder under the e1 harness's `canopy-e1/`, so its trust prompt is answered once, and `~/.claude.json`'s
   keys are listed before and after. Settles the open question on how it finds Claude Code sessions; if the step
   comes to rest on a signal (the registry's `cwd`), `pnpm e1 checks` gains a check of it in this sprint
-- [ ] **P2 `/task start <id>` in this repo's `/task`** (`.claude/commands/task.md`), a new section beside `update`
+- [x] **P2 `/task start <id>` in this repo's `/task`** (`.claude/commands/task.md`), a new section beside `update`
   and `close`:
   - reads the task's whole row (task, source, next step, due) from `main` and from its own branch if one exists
     (`git show <branch>:docs/roadmap.md`);
@@ -71,10 +71,10 @@ and tested), **Claude does the judging** in the session that opens, which is alr
     act*); more, it offers `/sprint-start` seeded with the row, and renaming the branch to
     `sprint-<phase>.<n>-<slug>` only after asking;
   - commits nothing (`/task close` does).
-- [ ] **P3 The same step in the plugin** (`plugin/skills/task/SKILL.md`), generic as 5.3 made the rest: no rule of
+- [x] **P3 The same step in the plugin** (`plugin/skills/task/SKILL.md`), generic as 5.3 made the rest: no rule of
   this repo's, the plan file from the repo's settings. Both copies of `/worktree` (*Working a task in its worktree*,
   and its launch line for a task) point at `/task start <id>` instead of `/task update <id> 🟡`
-- [ ] **P4 The typed prompt** (`startPrompt`), never cut and never sent:
+- [x] **P4 The typed prompt** (`startPrompt`), never cut and never sent:
   - a sprint: unchanged (`/sprint-start <id>`, with `canopy:` when the plugin is on);
   - a task, with the repo's *Workflow plugin* on: `/canopy:task start <id>`;
   - a task, plugin off, and the repo has its own `task` command or skill: `/task start <id>` (maintainer,
@@ -82,19 +82,19 @@ and tested), **Claude does the judging** in the session that opens, which is alr
     as its own named check);
   - otherwise: `Work on <id> (its row in <plan file>)`, which any Claude can follow.
   `TASK_PROMPT_LENGTH` and the cut go
-- [ ] **P5 Folder names as `/worktree` makes them**: a new worktree from *Start* goes in `<repo>-t<phase>-<n>` for a
+- [x] **P5 Folder names as `/worktree` makes them**: a new worktree from *Start* goes in `<repo>-t<phase>-<n>` for a
   task and `<repo>-<phase>.<n>` for a sprint, whether its branch is new or checked out; its branch keeps the format's
   name. A name typed over the branch's in the right-click menu names both, as today (`<repo>-<typed>`; maintainer,
   2026-12-08, at the opening). Main sends the folder's name with the places (`PlanPlacesResult`), and the menu shows
   it instead of working it out. The *New session* dialog keeps `<repo>-<name>` from the name typed. When the folder
   exists, *Start* says so, as `checkName` does. ADR 0009 amended (where: a folder from the item's id when started
   from a plan)
-- [ ] **P6 Slugs that end on a word that means something**: `slugFrom` drops trailing filler words (`a`, `an`,
+- [x] **P6 Slugs that end on a word that means something**: `slugFrom` drops trailing filler words (`a`, `an`,
   `the`, `of`, `to`, `and`, `for`, `in`, `on`, `with`), so T1-11 gets `task-t1-11-make-pnpm-e1-watch`, not `…-the`.
   `docs/plan-format.md`'s branch-name table says so
-- [ ] **P7 The plans brief's decision 9 gets a dated note**: a task's typed prompt is `/task start <id>` where the
+- [x] **P7 The plans brief's decision 9 gets a dated note**: a task's typed prompt is `/task start <id>` where the
   repo has the workflow, the uncut fallback elsewhere; a task's worktree folder is named from its id
-- [ ] **P8 e2e** (`e2e/plans.spec.ts`, fake `claude`): *Start* on a task types `/task start <id>` in a repo whose
+- [x] **P8 e2e** (`e2e/plans.spec.ts`, fake `claude`): *Start* on a task types `/task start <id>` in a repo whose
   own `task` command exists, `/canopy:task start <id>` with the plugin on, and the fallback in a repo with neither;
   the new worktree's folder is `<repo>-t<phase>-<n>`; a sprint's is `<repo>-<phase>.<n>`. Brings in T5-5's busy
   *Start* (merged first) and keeps its test
@@ -103,13 +103,13 @@ and tested), **Claude does the judging** in the session that opens, which is alr
 
 ### Automated tests
 - [ ] `pnpm check` passes locally and in CI on the sprint PR
-- [ ] `start.test.ts`: each prompt case of P4, a 300-character task typed whole, the filler words of P6 dropped and a
+- [x] `start.test.ts`: each prompt case of P4, a 300-character task typed whole, the filler words of P6 dropped and a
   slug of only filler words still non-empty
-- [ ] `worktrees.test.ts`: a folder named from an item's id, and an existing folder refused with its name
-- [ ] `start-ipc.test.ts`: the places carry the id's folder; a typed name makes `<repo>-<typed>`; an existing branch
+- [x] `worktrees.test.ts`: a folder named from an item's id, and an existing folder refused with its name
+- [x] `start-ipc.test.ts`: the places carry the id's folder; a typed name makes `<repo>-<typed>`; an existing branch
   checked out into the id's folder
-- [ ] e2e as P8
-- [ ] **Brief criterion (step 2):** from an item to a session with its prompt typed, in a new worktree, in two
+- [x] e2e as P8
+- [x] **Brief criterion (step 2):** from an item to a session with its prompt typed, in a new worktree, in two
   clicks and under 10 s: 5.2's timed e2e step still passes with the new prompt and folder
 - [ ] The plugin's `task` skill parses and is listed (5.3's `workflow-plugin.test.ts` and `plugin-loads` in
   `pnpm e1 checks`)
@@ -182,6 +182,20 @@ its own commented 5.5; P5's new field on `PlanPlacesResult` is this sprint's alo
     A rerun adds nothing.
   - **No e1 check** (maintainer, 2026-12-08): the step leans on `ListAgents` naming sessions by folder, with a
     fallback when it's missing, and no Canopy code depends on it; `plugin-loads` already checks the skill loads.
+- 2026-12-08 — `main` brought in with T5-5 (#33); its busy-*Start* test kept, `pnpm ci:local` green. P2–P8 built:
+  - `/task start <id>` in both copies of `/task` (the trial's text, with `ListAgents` loaded first and one git
+    command per call), and both copies of `/worktree` pointing at it.
+  - `startPrompt` types `/canopy:task start <id>` with the plugin on, `/task start <id>` when the session's folder
+    has `.claude/commands/task.md` or `.claude/skills/task/SKILL.md` (`hasTaskCommand` in `start-ipc.ts`: two fixed
+    paths, existence only), else `Work on <id> (its row in <plan file>)`; nothing is cut. The check looks in the
+    session's folder, where Claude Code finds commands, not the repo's.
+  - A new worktree from *Start* goes in `<repo>-<id in lower case>`, new branch or checked out; main sends the
+    folder's name with the places (`PlanPlacesResult.folder`), and the menu shows it, or `<repo>-<typed>` for a typed
+    name. Looked at in the hidden built app: `look-repo-t2-17` by default, `look-repo-my-own-name` typed.
+  - `slugFrom` drops trailing filler words. ADR 0009 amended, `docs/plan-format.md` and the plans brief noted.
+  - e2e: the start test now types `/canopy:task start T2-17` (plugin on), `/task start T2-16` (its branch has a
+    `task` command, plugin turned off) and `Work on T2-15 (its row in docs/roadmap.md)` (neither), in `start-repo-1.3`,
+    `start-repo-t2-16` and `start-repo-t2-15`; still two clicks and under 10 s. `pnpm check`: 619 tests.
 
 ## Close
 
