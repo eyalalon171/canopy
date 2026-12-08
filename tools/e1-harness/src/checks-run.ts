@@ -524,10 +524,9 @@ const DRIVES: Record<Scenario, Drive> = {
    * line's last % before it is where the session compacts.
    */
   async autocompact(d) {
-    d.extraEnv = {
-      CLAUDE_CODE_AUTO_COMPACT_WINDOW:
-        process.env['E1_AUTOCOMPACT_WINDOW'] ?? String(AUTOCOMPACT_WINDOW),
-    };
+    const window = process.env['E1_AUTOCOMPACT_WINDOW'] ?? String(AUTOCOMPACT_WINDOW);
+    d.extraEnv = { CLAUDE_CODE_AUTO_COMPACT_WINDOW: window };
+    d.mark('window', Number(window));
     for (let i = 1; i <= AUTOCOMPACT_MAX_TURNS; i++) {
       writeFileSync(join(d.cwd, `filler-${String(i)}.txt`), filler(i));
     }

@@ -195,6 +195,11 @@ start-from-plan, then 5.3 workflow-plugin; 2.13 chrome-spike merges at any time.
   After it: `SessionStart` (`source: compact`), a report at 0, then the next with the summary (55k and 49k). The two
   runs cost 4¢. **P9 changed** (maintainer): the point is derived from each report (window − 33k) rather than learned
   from a session's compactions, so the question of remembering it went; P11 and the tests follow.
+- 2026-12-08 — T1-10 merged (#28); `main` came in. The trial commit had broken `pnpm check`: `checks.test.ts` wants a
+  fixture per scenario. The `pr` run and a third compaction run (100000 again, 4k-token files, the scenario's
+  default; it now marks the window) were cut into `checks.fixture.json`, keeping only the fields the checks will read.
+  That run's last report before `PreCompact` was 66245 tokens and the next request about 70.3k, which narrows the
+  buffer below the window to between 29.7k and 33.8k.
 
 ## Close
 
