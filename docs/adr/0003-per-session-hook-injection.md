@@ -110,6 +110,14 @@ Canopy derives each session's state from three signals:
     reads `idle` at every read for 1 s after the session's last hook, while the light is *working*, ends the turn.**
   - Still read: only the registry's `status` and `sessionId`. `pnpm e1 checks` re-measures both (`background-agent`,
     `esc-early`), and re-scoring the E1 run with the changed rule gives the same verdict.
+- *Noted 2026-12-08 (sprint [5.2](../sprints/phase-5/sprint-5.2-start-from-plan.md)):* **the registry entry's first
+  appearance says the session is ready for input.** A session started from the plan has its prompt typed by main, and
+  keys sent before Claude's input box exists are lost: the folder-trust prompt drops them. Measured on 2.1.339 (sprint
+  5.2 Log): no hook fires at startup, the entry is missing while the trust prompt shows, and it appears, with a
+  `status`, tens of milliseconds after the input box is drawn. Text typed then lands whole. So the adapter's
+  `whenReady` polls for the entry every 100 ms from the session's start, and stops at its first `status`. If the user
+  answers *No, exit*, the entry never appears and nothing is typed. The light doesn't change: this is a new use of
+  the `status` already read, not a new field, and `pnpm e1 checks` re-measures it (`ready-after-trust`).
 
 The mapping from signals to states lives in the Claude Code adapter ([ADR 0004](0004-agent-adapter-boundary.md)).
 Its reference implementation and the measurements are in `tools/e1-harness/`; re-scoring the E1 run with this exact
