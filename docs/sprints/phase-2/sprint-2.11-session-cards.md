@@ -47,7 +47,7 @@ issues: []
 
 ### Spike first
 
-- [ ] **P1** A UI spike at the opening, as `CLAUDE.md` describes (a static HTML page in the scratchpad with a
+- [x] **P1** A UI spike at the opening, as `CLAUDE.md` describes (a static HTML page in the scratchpad with a
   switcher per choice, rendered to screenshots with Playwright's Chromium), settles: how worktree and branch titles
   stand out from the repo's tint and the cards under them; the second line's order and what's cut first when the
   sidebar is narrow; the PR badge's look per review state; the compaction tick; and how a gone worktree looks. The
@@ -65,15 +65,16 @@ issues: []
 ### Titles and missing worktrees
 
 - [ ] **P4** Worktree and branch titles (the repo's own folder row and each worktree row) stand out from the repo's
-  tint and from the cards under them, per the spike's choice, in both themes, and stay readable when collapsed with
-  their group light.
+  tint and from the cards under them, per the spike's choice (a band of the repo's hue behind each title), and stay
+  readable when collapsed with their group light. Canopy has one theme, dark; the planned "both themes" is dropped
+  (maintainer, 2026-12-08).
 - [ ] **P5** A worktree whose folder is gone is marked as missing per the spike's choice (not only greyed and
   italic): a missing mark on its title, its tooltip saying the folder is gone and how to clear it (Hide), and its +
   still disabled. A repo whose folder is gone gets the same treatment.
 
 ### Pull request badge
 
-- [ ] **P6** The Claude adapter reads the status line's `pr` (`number`, `url`, `review_state`, `kind`), which Claude
+- [x] **P6** The Claude adapter reads the status line's `pr` (`number`, `url`, `review_state`, `kind`), which Claude
   Code documents as mirroring the PR badge in its footer, and passes it on with the session's usage; it is absent
   until a PR is found, and goes away when the PR merges or closes. ADR 0011 is amended to name the field.
 - [ ] **P7** A session with an open PR shows a badge on its card's first line (`#<number>`, coloured by review state:
@@ -87,7 +88,7 @@ issues: []
 
 ### Compaction point
 
-- [ ] **P9** The adapter derives each session's compaction point from each status line report (opening trial, Log):
+- [x] **P9** The adapter derives each session's compaction point from each status line report (opening trial, Log):
   the auto-compact window is `total_input_tokens` × 100 / `used_percentage`, and the point is 33k tokens below it,
   as a % of it; a `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` in Canopy's own environment lowers it. It comes with the
   session's usage, from the first reply, for any model or window; nothing is saved. ADR 0011 is amended to name
@@ -200,6 +201,32 @@ start-from-plan, then 5.3 workflow-plugin; 2.13 chrome-spike merges at any time.
   default; it now marks the window) were cut into `checks.fixture.json`, keeping only the fields the checks will read.
   That run's last report before `PreCompact` was 66245 tokens and the next request about 70.3k, which narrows the
   buffer below the window to between 29.7k and 33.8k.
+
+- 2026-12-08 — **P1 spike** (a static page with a switcher per choice, six comparison sheets rendered with
+  Playwright's cached Chromium; never merged). The maintainer picked:
+  - **Titles:** a band of the repo's hue behind each worktree title, bold and bright, the ⑂ in the hue; cards on the
+    panel under it (over a bold title with a hairline, an uppercase section label, and today's).
+  - **Second line:** the branch on the left, cut first when narrow; the context bar, its % and the age pinned right,
+    so they line up down the list (over branch · bar · age, and bar first).
+  - **Branch:** hidden when it's the branch of the title the card sits under; shown when it differs.
+  - **PR badge:** an outline pill with a dot in the review state's colour (grey draft, yellow pending, green
+    approved, red changes requested), `#<n>` or `!<n>` for a GitLab merge request (over a pill filled by state,
+    whose red competes with the needs-you light, and coloured text).
+  - **Tick:** a thin bright line across the bar. The card's bar grows from 40 to 56 px, now that the cost has left
+    the card, so a tick at 83–92% reads apart from the bar's end.
+  - **Gone worktree:** ⚠, the title struck through in a warning tint, and a *folder gone* chip; its tooltip says how
+    to clear it (over a dashed warning box with a help line, and today's).
+  - P4's "in both themes" is dropped: Canopy has only a dark theme.
+
+- 2026-12-08 — T2-18 (#27) and 2.13 (#31) merged; `main` came in twice, the roadmap's Changelog the only conflict
+  each time. `pnpm ci:local` green after T2-18's (530 unit, 21 e2e); 2.13 brought only Markdown.
+- 2026-12-08 — **P6, P9:** `statusline.ts` reads `pr` (`pullRequestFrom`, its URL checked with ADR 0019's
+  `browserUrl`) and derives the compaction point (`compactPercent`, the window less `AUTOCOMPACT_BUFFER_TOKENS`, an
+  override from the launch environment lowering it). Both come with `SessionUsage`. The PR's URL goes to main as a
+  third argument of `SessionEvents.usage`, never into `SessionUsage`, so it never reaches the window. The watcher
+  keeps the last point through the report at 0 after a compaction. A default-window report from T1-12's run (39247
+  tokens at 10%) puts the point at 91.6%, as the docs' 367K of 400K does. The bar's levels against the point are a
+  translation of today's 75% and 90%: yellow from 80% of the way to it, red from 95%. ADR 0011 amended.
 
 ## Close
 
