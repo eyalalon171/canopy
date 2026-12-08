@@ -929,6 +929,78 @@ test("usage: each session's context and cost, the plan's limits, and the user's 
   await app.close();
 });
 
+test("session cards: two lines, a compaction tick, and a PR badge that opens main's address (sprint 2.11)", async () => {
+  const { app, page } = await launch(join(work, 'data-cards'));
+  // The browser, stubbed: what main would open is recorded instead.
+  await app.evaluate(({ shell }) => {
+    const opened: string[] = [];
+    (globalThis as unknown as { __opened: string[] }).__opened = opened;
+    shell.openExternal = (url: string) => {
+      opened.push(url);
+      return Promise.resolve();
+    };
+  });
+  const opened = () =>
+    app.evaluate(() => (globalThis as unknown as { __opened: string[] }).__opened);
+  await page.getByRole('button', { name: 'Add repository…' }).click();
+  await page.getByRole('button', { name: 'New session' }).click();
+  const card = session(page, 's1');
+  await expect(card).toHaveAttribute('data-light', 'idle');
+
+  // Two lines: the label, then the second line below it (P2).
+  await type(page, 's1', 'usage 81 1.27');
+  const first = await card.locator('.session-line').boundingBox();
+  const second = await card.locator('.session-detail').boundingBox();
+  expect(first).not.toBeNull();
+  expect(second).not.toBeNull();
+  expect(second?.y ?? 0).toBeGreaterThanOrEqual((first?.y ?? 0) + (first?.height ?? 0) - 1);
+
+  // The context bar's tick, where a 1M model's session compacts (the fake's tokens are T1-12's), and its level read
+  // against the tick: 81% is past 80% of the way to it, so yellow (P10). The cost stays in the header.
+  const meter = card.getByRole('meter', { name: 'Context used' });
+  await expect(meter).toHaveAttribute('aria-valuenow', '81');
+  await expect(meter).toHaveAttribute('data-level', 'high');
+  await expect(meter.locator('.usage-tick')).toHaveAttribute('style', /left: 91\.\d+%/);
+  await expect(card.locator('.session-usage')).toHaveAttribute(
+    'title',
+    /compacts on its own at about the tick \(92%\)/,
+  );
+  await expect(card.locator('.session-usage')).not.toContainText('$');
+  await expect(page.locator('.pane-usage')).toContainText('$1.27');
+
+  // No PR, no badge; the status line's `pr` brings one, coloured by its review state, its state in its tooltip (P7).
+  await expect(card.locator('.pr-badge')).toHaveCount(0);
+  await type(page, 's1', 'pr 14 pending');
+  const badge = card.getByRole('button', {
+    name: 'Pull request #14, review pending: open in the browser',
+  });
+  await expect(badge).toHaveText('#14');
+  await expect(badge).toHaveAttribute('data-review', 'pending');
+  await expect(badge).toHaveAttribute('title', /review pending/);
+  // A click opens the address main holds for the session, which never reached the window.
+  await badge.click();
+  await expect.poll(opened).toEqual(['https://github.com/example/app/pull/14']);
+  expect(await page.content()).not.toContain('example/app/pull/14');
+
+  // A GitLab merge request reads `!`, and the address follows the latest report.
+  await type(page, 's1', 'pr 7 approved mr');
+  const mr = card.getByRole('button', { name: 'Merge request !7, approved: open in the browser' });
+  await expect(mr).toHaveText('!7');
+  await mr.click();
+  await expect
+    .poll(opened)
+    .toEqual([
+      'https://github.com/example/app/pull/14',
+      'https://gitlab.example.com/team/app/-/merge_requests/7',
+    ]);
+
+  // Merged or closed: the badge goes, and the bar stays.
+  await type(page, 's1', 'nopr');
+  await expect(card.locator('.pr-badge')).toHaveCount(0);
+  await expect(meter).toHaveAttribute('aria-valuenow', '81');
+  await app.close();
+});
+
 test('switching conversation: /clear and /resume inside a session keep its light and usage, and Reopen resumes the latest', async () => {
   const data = join(work, 'data-switch');
   // A conversation from before, for /resume to switch to.

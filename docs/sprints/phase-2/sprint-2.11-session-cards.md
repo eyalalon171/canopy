@@ -77,7 +77,7 @@ issues: []
 - [x] **P6** The Claude adapter reads the status line's `pr` (`number`, `url`, `review_state`, `kind`), which Claude
   Code documents as mirroring the PR badge in its footer, and passes it on with the session's usage; it is absent
   until a PR is found, and goes away when the PR merges or closes. ADR 0011 is amended to name the field.
-- [ ] **P7** A session with an open PR shows a badge on its card's first line (`#<number>`, coloured by review state:
+- [x] **P7** A session with an open PR shows a badge on its card's first line (`#<number>`, coloured by review state:
   draft, pending, approved, changes requested; `!` and the number for a GitLab merge request), with the state in its
   tooltip. A click opens the PR in the browser through a `CanopyApi` call that names the session; main opens the URL
   it holds, only `http` and `https` (as ADR 0019), never one the window sends.
@@ -116,7 +116,7 @@ issues: []
   the trial's runs (100k, 150k and a 1M model's default window), with and without the override, and a report with
   no % yet; the bar's level against the tick
 - [ ] Unit: the PR call in main opens only the URL it holds for that session, and only `http`/`https`
-- [ ] e2e: a card shows two lines; a session whose fake status line carries `pr` shows the badge and its tooltip,
+- [x] e2e: a card shows two lines; a session whose fake status line carries `pr` shows the badge and its tooltip,
   and a click reaches the stubbed opener with that URL; a gone worktree shows its missing mark; the fake `claude`'s
   `pr` sequence comes from the opening trial's real run (cited in its comments)
 - [x] `pnpm e1 checks --only statusline-pr,autocompact-point` passes; `pnpm e1 analyze` on a saved run keeps its
@@ -250,6 +250,10 @@ start-from-plan, then 5.3 workflow-plugin; 2.13 chrome-spike merges at any time.
   `review_state` other than gh's is a WARN, since only `draft` has been measured. The check keeps its own copy of
   the 33k buffer (plain Node can't load `statusline.ts`'s extensionless imports); a unit test keeps it equal to the
   adapter's. This sprint doesn't touch `state.ts`, so the analyze half of that Testing line holds as is.
+- 2026-12-08 — **P7:** an e2e test of the card (`session cards: …`): its two lines, the tick where a 1M model's
+  session compacts (91.6%) with 81% yellow against it, a fake `pr` badge with its review state, and a click that
+  reaches the stubbed `shell.openExternal` with the GitHub URL, then a GitLab `!7`'s; the URL is never in the
+  window's page. The gone worktree's mark is in the found-worktrees test.
 
 ## Close
 
