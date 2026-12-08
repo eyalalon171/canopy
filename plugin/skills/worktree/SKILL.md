@@ -8,7 +8,7 @@ disable-model-invocation: true
 Run several sprints and tasks at the same time, each in its own Claude Code session, one per git worktree. **Only
 needed when two sessions work at once**: a single session just switches branches (`/canopy:sprint-resume`). This
 skill does the setup; the work itself starts **inside the new worktree**: `/canopy:sprint-start` for a sprint (it
-detects worktree mode), `/canopy:task update <id>` for a task.
+detects worktree mode), `/canopy:task start <id>` for a task.
 
 Why: two sessions in one folder commit each other's files and fight over the checked-out branch.
 
@@ -90,7 +90,7 @@ or its task row (`git show <branch>:<roadmap>`), PR state, and whether it has a 
 8. **Echo**, one block per worktree: the path and branch; the launch line; the boundary draft. Then a reminder that
    the branches are local until pushed. Launch lines:
    - a sprint: `cd <wt> && claude`, then `/canopy:sprint-start <id> <slug>`;
-   - a task: `cd <wt> && claude`, then `/canopy:task update <id> 🟡`, the task itself, and `/canopy:task close <id>`.
+   - a task: `cd <wt> && claude`, then `/canopy:task start <id>`, the task itself, and `/canopy:task close <id>`.
 
    In Canopy, a new worktree shows under its repo in the sidebar: add it there, then start its session in it.
 
@@ -100,9 +100,10 @@ Don't open a sprint, write a sprint file, edit the roadmap or commit: the sessio
 
 No sprint file and no ceremony: the task's row is its record.
 
-- The branch edits **only its own row**: 🟡 with a next step when work starts, 🟢 with "Done <date>, #<PR>" in the
-  commit that finishes it, and a Changelog line. `/canopy:task close <id>` finishes it: the default branch brought
-  in, the repo's check, a draft PR, the 🟢 row, then CI.
+- The branch edits **only its own row**: 🟡 with a next step when work starts (`/canopy:task start <id>` marks it,
+  after reading the row and the other open work), 🟢 with "Done <date>, #<PR>" in the commit that finishes it, and a
+  Changelog line. `/canopy:task close <id>` finishes it: the default branch brought in, the repo's check, a draft PR,
+  the 🟢 row, then CI.
 - The repo's check passes before calling it done.
 - It reaches the default branch through a PR the user merges, in the repo's merge style (by default a merge commit,
   as for a sprint). The PR title follows the repo's commit format, naming the task (e.g.
