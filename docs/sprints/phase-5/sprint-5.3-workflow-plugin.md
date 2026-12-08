@@ -88,7 +88,7 @@ issues: []
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally and in CI on the sprint PR (`pnpm ci:local` before marking it ready)
+- [x] `pnpm check` passes locally and in CI on the sprint PR (`pnpm ci:local` before marking it ready)
 - [x] Unit: the adapter's arguments with the setting on and off (new and reopened sessions); the plugin's path in a
   packaged and an unpackaged app; the setting saved and read per repo
 - [x] A test that the plugin's files hold none of this repo's own rules (no `pnpm e1`, no ADR numbers, no paths into
@@ -253,10 +253,13 @@ all cut from `main` at `85fe6e0`.
   `plugin-loads` and `plugin-survives`. This repo keeps its own `.claude/commands/`. PR
   [#30](https://github.com/eyalalon171/canopy/pull/30).
 - **Tests:** `pnpm ci:local` passes at the close: 547 unit tests, 22 end-to-end (among them
-  `e2e/workflow-plugin.spec.ts`). `pnpm dist` + `pnpm e2e:packaged`: 22 pass, `Resources/plugin/` complete.
-  `pnpm e1 checks --only plugin-loads,plugin-survives` PASS with the real `claude` 2.1.339 (the bare skill name a
-  WARN-if-changed). CI on demand before the close: [run](https://github.com/eyalalon171/canopy/actions/runs/48082499585)
-  passed on Ubuntu and macOS. CI on the ready PR: pending.
+  `e2e/workflow-plugin.spec.ts`); after 2.11 came in, 567 and 23. `pnpm dist` + `pnpm e2e:packaged`: 22 pass,
+  `Resources/plugin/` complete. `pnpm e1 checks --only plugin-loads,plugin-survives` PASS with the real `claude`
+  2.1.339 (the bare skill name a WARN-if-changed). CI on PR [#30](https://github.com/eyalalon171/canopy/pull/30):
+  [run](https://github.com/eyalalon171/canopy/actions/runs/48088269076) passed on Ubuntu and macOS when it was marked
+  ready, and on demand after 2.11 came in, [run](https://github.com/eyalalon171/canopy/actions/runs/48096912427), on
+  both again. The Release dry run ([run](https://github.com/eyalalon171/canopy/actions/runs/48088269080)): Linux passed
+  on its re-run (T2-22's flake the first time); macOS passed on attempt 3, after GitHub cancelled attempt 2 with no macOS runner free.
 - **Manual verification:** deferred until 5.3 is on `main` (maintainer), as
   [T5-2](../../roadmap.md#5--plans). Looked at in the built app, hidden, with the fake `claude` (Log).
 - **ADRs written:** none new. Amended: 0003 (`--plugin-dir` beside `--settings`), 0015 (the per-repo `workflow`
