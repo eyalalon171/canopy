@@ -46,6 +46,11 @@
    repo's git and shows them greyed under the repo until the user adds or dismisses them; an added one is a row with
    its own sessions under it, one click from a new one (ADR 0009, amended). The worktree setting moved to the repo's
    page in Settings.
+   *Amended 2026-12-08 (maintainer, sprint 5.2):* the setup script is off hold, built with starting from the plan,
+   which makes a worktree per sprint or task. It's a repo file turned on per repo, run in a *Setup* tab beside Claude
+   in every new worktree Canopy makes. Linking files and assigning ports are left to the script: Canopy itself links
+   nothing (ADRs 0009 and 0015, amended). Starting from the plan also makes a worktree for the first session when
+   the user's *start in* setting says so, rather than only for a second.
 5. **Safe worktree removal**, in order:
    1. nothing uncommitted, and the branch is merged — **squash merges included** (`git branch --no-merged` lists a
       squash-merged branch as unmerged; detect it some other way, e.g. by PR state or tree comparison);
@@ -213,7 +218,7 @@ Notes to bring back: what annoys, what to steal, which light was wrong and when.
 | 0 Foundation | `LICENSE` (MIT), `README`, `CONTRIBUTING`, `CLAUDE.md`, `docs/roadmap.md`, sprint template, adapted commands, `docs/adr/`, CI; **E1 spike** | E1 has a verdict; repo is ready for contributors to read |
 | 1 Radar | Electron shell; add a repo; start a session in the repo folder or a new worktree (D4); session list grouped by repo with lights; per-session Claude terminal keeping scrollback across switches; notifications, Dock badge, mute; reopen with `--resume` after restart (D14) | The maintainer stops opening VS Code windows to run sessions |
 | 2 Workspace | File tree, Monaco, git panel, extra terminals, Open in VS Code. *2026-12-06:* the git panel's read side only; plus Settings | The maintainer stops opening them to look at the work |
-| 3 Worktree lifecycle | Per-repo setup script, merge detection (squash-aware), safe removal (D5). *On hold 2026-12-06* | Worktrees are created and removed without leaving Canopy |
+| 3 Worktree lifecycle | Merge detection (squash-aware), safe removal (D5). *On hold 2026-12-06*; the per-repo setup script moved to sprint 5.2 (2026-12-08) | Worktrees are created and removed without leaving Canopy |
 | 4 Public release | Builds, docs, screenshots, issue templates, name check | A stranger can install it and start a session from the README |
 
 ## Success measures (after two weeks of daily use)
