@@ -6,6 +6,7 @@ How to use Canopy once it's installed. The [README](../README.md) covers install
 - [The lights](#the-lights)
 - [A session's tabs](#a-sessions-tabs)
 - [Plans](#plans)
+- [The workflow plugin](#the-workflow-plugin)
 - [Usage](#usage)
 - [Open in your editor](#open-in-your-editor)
 - [Settings](#settings)
@@ -163,6 +164,28 @@ Nothing is fetched. A session running on a sprint's or a task's branch is marked
 A row Canopy can't read is listed at the top with its file and line; the rest of the plan still shows. The view only
 reads: change the plan by editing the file, or ask a session to.
 
+## The workflow plugin
+
+Canopy ships a Claude Code plugin with skills that keep a plan in [its format](plan-format.md): `/canopy:task`
+(add, update, finish or list tasks), `/canopy:sprint-plan`, `/canopy:sprint-start`, `/canopy:sprint-resume`,
+`/canopy:sprint-close`, `/canopy:interview` (a design interview before decision-dense work), `/canopy:commit-message`
+and `/canopy:worktree` (parallel sessions in worktrees). They edit the roadmap and sprint files so the *Plans* view
+keeps reading them.
+
+Turn it on per repo in *Settings* → the repo's page → *Workflow plugin*. The repo's sessions started or reopened from
+then on load it with `claude --plugin-dir`, for that session only; sessions already running keep what they started
+with. Nothing is written to the repo or to your Claude Code settings, and your own plugins and MCP servers still
+load.
+
+**Type the `canopy:` prefix**, as in `/canopy:sprint-start 2.4`. A repo with its own command of the same name keeps
+it: a bare `/sprint-start` runs the repo's command, and `/canopy:sprint-start` the plugin's. Without such a command,
+the bare name reaches the plugin too.
+
+The skills keep the workflow; your repo keeps its own rules. Each skill reads your `CLAUDE.md`, `AGENTS.md` or
+`CONTRIBUTING.md` for how the repo is tested, how its commits are written and who may push. When a rule it needs
+isn't there, it suggests one, asks once, and offers to write the answer into `CLAUDE.md`. The plugin's
+[README](../plugin/README.md) has the details.
+
 ## Usage
 
 Each session shows how full its context window is and its estimated cost so far, on its row and in the pane's
@@ -206,7 +229,8 @@ give, chosen in *Settings → General*.
   session are refused with the reason: for example `--bare`, which skips Canopy's hooks, or `--resume`, which Canopy
   passes itself.
 - **A page per repo**: where its second session runs, whether worktrees made outside Canopy are shown greyed,
-  added at once, or not shown, and its [plan source](#plans).
+  added at once, or not shown, its [plan source](#plans), and whether its sessions load the
+  [workflow plugin](#the-workflow-plugin).
 
 Settings never change your Claude Code settings.
 
@@ -224,7 +248,8 @@ A session whose folder is gone (a removed worktree, say) shows *folder gone* and
 ## What Canopy never does
 
 - **Change your Claude Code settings.** `~/.claude/settings.json` is never written. Canopy passes its hooks and status
-  line to each session it starts, with `--settings`; sessions you start elsewhere are untouched.
+  line to each session it starts, with `--settings`, and its workflow plugin, when a repo turns it on, with
+  `--plugin-dir`; sessions you start elsewhere are untouched.
 - **Send anything anywhere.** No telemetry, no network calls of its own, not even a `git fetch`.
 - **Change your repo behind your back.** *Changes* only reads. The git that Canopy runs itself only reads, apart
   from creating a worktree and its branch when you ask for one.
