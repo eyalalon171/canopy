@@ -4,6 +4,7 @@ import {
   ageText,
   canOpenShell,
   canReopen,
+  cardDetail,
   CHANGES_TAB,
   CLAUDE_TAB,
   FILES_TAB,
@@ -356,6 +357,26 @@ describe('age of the light', () => {
     expect(sessionDetail(second ?? fail(), 1 + 90 * 60_000)).toBe('fix · app-fix · 1 h');
   });
 
+  it("writes a card's second line: branch unless it's the title's, then the age (sprint 2.11, P2)", () => {
+    const model = apply(
+      oneSession(),
+      { type: 'sessionRequested', repoPath: REPO.path, folder: '/r/app-fix' },
+      { type: 'sessionStarted', key: 's2', id: 'id2', branch: 'fix' },
+    );
+    const [, second] = stamp(initialModel, model, 1).sessions;
+    const entry = second ?? fail();
+    // Under its own worktree's title: the folder name and the branch both go.
+    expect(cardDetail(entry, 'fix', 1 + 90 * 60_000)).toEqual({ gone: false, age: '1 h' });
+    // A switch inside the session: the branch shows.
+    expect(cardDetail(entry, 'main', 1 + 90 * 60_000)).toEqual({
+      gone: false,
+      branch: 'fix',
+      age: '1 h',
+    });
+    // Under the repo itself, with no worktree titles.
+    expect(cardDetail(entry, undefined, 1)).toEqual({ gone: false, branch: 'fix', age: 'now' });
+  });
+
   it('writes ages short', () => {
     expect([0, 59_999, 60_000, 3_599_999, 3_600_000, 86_400_000 * 3].map(ageText)).toEqual([
       'now',
@@ -513,6 +534,8 @@ describe('saved sessions', () => {
     const b = model.sessions[1];
     if (b === undefined) throw new Error('no row');
     expect(sessionDetail(b, 5000)).toBe('folder gone · old · app-old · now');
+    // A closed card keeps two lines, the gone folder first (sprint 2.11, P3).
+    expect(cardDetail(b, 'old', 5000)).toEqual({ gone: true, age: 'now' });
     expect(model.sessions.map(canReopen)).toEqual([true, false, false]);
     expect(openAtClose(model).map((s) => s.id)).toEqual(['a']);
     expect(goneAtClose(model).map((s) => s.id)).toEqual(['b']);
@@ -842,7 +865,7 @@ describe('usage', () => {
   });
 
   it('colours a bar blue under 75%, yellow up to 90%, red above', () => {
-    expect([0, 74.9, 75, 90, 90.1, 100].map(usageLevel)).toEqual([
+    expect([0, 74.9, 75, 90, 90.1, 100].map((p) => usageLevel(p))).toEqual([
       'ok',
       'ok',
       'high',
@@ -850,6 +873,29 @@ describe('usage', () => {
       'critical',
       'critical',
     ]);
+  });
+
+  it('reads a context bar against its compaction point (sprint 2.11, P10)', () => {
+    // A 1M model's default window compacts at about 91.6%; a 200k one at about 83.5%.
+    expect([0, 73.2, 73.3, 86.9, 87.1, 100].map((p) => usageLevel(p, 91.6))).toEqual([
+      'ok',
+      'ok',
+      'high',
+      'high',
+      'critical',
+      'critical',
+    ]);
+    expect(usageLevel(80, 83.5)).toBe('critical');
+    expect(usageLevel(80)).toBe('high');
+  });
+
+  it('carries the compaction point with the context, never without it', () => {
+    expect(usageParts({ contextPercent: 66, compactPercent: 67.1, costUsd: 0.01 })).toEqual({
+      contextPercent: 66,
+      compactPercent: 67.1,
+      cost: '$0.01',
+    });
+    expect(usageParts({ compactPercent: 67.1, costUsd: 0.01 })).toEqual({ cost: '$0.01' });
   });
 
   it('writes the plan line, dropping a window whose reset time has passed', () => {

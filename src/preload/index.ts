@@ -159,6 +159,12 @@ const api: CanopyApi = {
     >,
   suggestPlan: (repoPath) =>
     ipcRenderer.invoke(CHANNELS.suggestPlan, repoPath) as ReturnType<CanopyApi['suggestPlan']>,
+
+  // Session cards (sprint 2.11)
+  openPullRequest: (sessionId) =>
+    ipcRenderer.invoke(CHANNELS.openPullRequest, sessionId) as ReturnType<
+      CanopyApi['openPullRequest']
+    >,
 };
 
 contextBridge.exposeInMainWorld('canopy', api);

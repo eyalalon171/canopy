@@ -59,6 +59,8 @@ the scenario's name. Each check scores one scenario:
 | `esc-early` | esc-early | Esc 20 ms after Enter: no `Stop`, the registry `idle`, often already when the prompt's hook arrives (WARN when not); the light leaves *working* within 1.5 s | ADR 0003 |
 | `drop-paste` | paste | an image path pasted into the prompt becomes `[Image #N]`, typed it stays text; an escaped path shows as pasted (typed and cleared, never submitted) | ADR 0019 |
 | `permission-order` | dialogs | each `PermissionRequest` names its `PreToolUse`'s tool call (`tool_name`, `tool_input`); a `PreToolUse` sometimes arrives after it (WARN when not); the light stays *needs you* until the prompt is answered | ADR 0003 |
+| `statusline-pr` | pr | in a checkout whose branch has an open PR (this one's by default, `E1_PR_DIR` to point elsewhere), the status line's `pr` carries the `number` and `url` `gh pr view` gives, before the first prompt, and keeps them; its `review_state` is gh's (WARN when not, or when gh finds no PR) | ADR 0011 |
+| `autocompact-point` | autocompact | with a 100k auto-compact window (`E1_AUTOCOMPACT_WINDOW` to change it; about 2¢), `total_input_tokens` × 100 / `used_percentage` is that window, and Claude Code compacts on its own in the turn that reaches 33k below it, then reports 0 | ADR 0011 |
 
 The checks about the light also replay their hooks and registry reads through Canopy's own rule
 (`src/main/agents/claude/state.ts`). They poll the registry as the adapter does, so a FAIL can mean Claude Code

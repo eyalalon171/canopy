@@ -202,6 +202,28 @@ export interface SessionUsage {
    * switch (Claude Code's `/clear`, `/resume`) moves up or down, so main counts each one's increase on its own.
    */
   readonly conversationId?: string;
+  /**
+   * Where the session compacts its context on its own, on the same scale as `contextPercent` (sprint 2.11, P9): the
+   * context bar's tick, and the point its levels are read against. Absent while unknown.
+   */
+  readonly compactPercent?: number;
+  /** The open pull request (or merge request) for the session's branch, as the agent shows it (sprint 2.11, P6). */
+  readonly pullRequest?: SessionPullRequest;
+}
+
+/** A review state of an open pull request (sprint 2.11, P6), as Claude Code's status line names them. */
+export type ReviewState = 'draft' | 'pending' | 'approved' | 'changes_requested';
+
+/**
+ * A session's open pull request (sprint 2.11, P6). Its URL stays in main, which opens it when asked
+ * (`openPullRequest`); the window never sends one.
+ */
+export interface SessionPullRequest {
+  readonly number: number;
+  /** `mr` for a GitLab merge request, shown as `!<number>`. */
+  readonly kind: 'pr' | 'mr';
+  /** Absent when the agent doesn't say. */
+  readonly reviewState?: ReviewState;
 }
 
 export interface SessionUsageNotice {
@@ -692,6 +714,13 @@ export interface CanopyApi {
   setPlanSource(repoPath: string, source: PlanSource): Promise<string | undefined>;
   /** True when the repo's source is off and its `docs/roadmap.md` has the format's headings: offer to turn it on. */
   suggestPlan(repoPath: string): Promise<boolean>;
+
+  // Session cards (sprint 2.11, P7; ADR 0011, amended): the window names a session, never a URL.
+  /**
+   * Opens the session's open pull request in the default browser, at the address main holds from the agent's report.
+   * Resolves false when the session has none, or its address isn't `http` or `https`.
+   */
+  openPullRequest(sessionId: string): Promise<boolean>;
 }
 
 /** What a path in a terminal names (sprint 2.9, ADR 0019). The window never learns an outside file's path. */
@@ -847,4 +876,7 @@ export const CHANNELS = {
   plansChanged: 'plans:changed',
   setPlanSource: 'plans:set-source',
   suggestPlan: 'plans:suggest',
+
+  // Session cards (sprint 2.11)
+  openPullRequest: 'session:open-pull-request',
 } as const;

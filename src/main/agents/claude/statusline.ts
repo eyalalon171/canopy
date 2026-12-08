@@ -16,7 +16,14 @@ import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-import type { PlanLimit, PlanLimits, SessionUsage } from '../../../shared/api';
+import type {
+  PlanLimit,
+  PlanLimits,
+  ReviewState,
+  SessionPullRequest,
+  SessionUsage,
+} from '../../../shared/api';
+import { browserUrl } from '../../terminal-links';
 
 /** The environment variable that carries the user's own status line command to Canopy's. */
 export const USER_STATUSLINE_ENV = 'CANOPY_USER_STATUSLINE';
@@ -139,12 +146,91 @@ export function statusOf(
 }
 
 /**
+ * How far below its auto-compact window a session compacts on its own, in tokens (sprint 2.11 trial on 2.1.339,
+ * sprint Log): with a 100k window it compacted between 66.2k and 70.3k tokens, with 150k between 115.8k and 119.9k,
+ * and the docs give 367K of a 400K window. A fixed % fits none of them; the window less about 33k fits all three.
+ */
+export const AUTOCOMPACT_BUFFER_TOKENS = 33_000;
+
+/** Claude Code's setting of the % of the auto-compact window at which it compacts, 1–100 (docs, read 2026-12-08). */
+export const AUTOCOMPACT_PCT_ENV = 'CLAUDE_AUTOCOMPACT_PCT_OVERRIDE';
+
+/**
+ * The override of where sessions compact, from the environment Canopy starts them with, or undefined. Canopy can't see
+ * one set in the user's settings files' `env` (ADR 0011 names only `statusLine`).
+ */
+export function compactOverride(
+  env: Readonly<Record<string, string | undefined>>,
+): number | undefined {
+  const raw = env[AUTOCOMPACT_PCT_ENV];
+  if (raw === undefined || raw.trim() === '') return undefined;
+  const value = Number(raw);
+  return Number.isFinite(value) && value >= 1 && value <= 100 ? value : undefined;
+}
+
+/**
+ * Where the session compacts on its own, as a % of its auto-compact window, the scale `used_percentage` is on
+ * (sprint 2.11, P9). The window isn't reported, but `used_percentage` is `total_input_tokens` over it (docs, and the
+ * trial), so each report with both gives it. An override lowers the point; it never raises it past the default
+ * (docs). Undefined when the report can't tell (no reply yet, or a report at 0 right after a compaction).
+ */
+export function compactPercent(
+  context: Readonly<Record<string, unknown>>,
+  override?: number,
+): number | undefined {
+  const used = finite(context['used_percentage']);
+  const tokens = finite(context['total_input_tokens']);
+  if (used === undefined || tokens === undefined || used <= 0 || tokens <= 0) return undefined;
+  const window = (tokens * 100) / used;
+  const point = Math.max(0, ((window - AUTOCOMPACT_BUFFER_TOKENS) * 100) / window);
+  return override === undefined ? point : Math.min(point, override);
+}
+
+const REVIEW_STATES: readonly ReviewState[] = ['draft', 'pending', 'approved', 'changes_requested'];
+
+/**
+ * The open pull request the status line names (sprint 2.11, P6): `pr`, which mirrors the PR badge in Claude Code's
+ * footer, with `number`, `url`, `review_state` (which may be absent on its own) and `kind: "mr"` for a GitLab merge
+ * request (docs, read 2026-12-08). Absent until a PR is found and once it merges or closes. The trial on 2.1.339 saw
+ * it 1.6 s after start, before any turn. Undefined unless the number is a positive integer and the URL one main may
+ * open (`http` or `https`, ADR 0019).
+ */
+export function pullRequestFrom(
+  status: Readonly<Record<string, unknown>>,
+): { pullRequest: SessionPullRequest; url: string } | undefined {
+  const pr = status['pr'];
+  if (typeof pr !== 'object' || pr === null) return undefined;
+  const v = pr as Record<string, unknown>;
+  const number = v['number'];
+  const url = v['url'];
+  if (typeof number !== 'number' || !Number.isInteger(number) || number <= 0) return undefined;
+  // Only what ADR 0019 lets main hand to the browser.
+  const web = browserUrl(url);
+  if (web === undefined) return undefined;
+  const state = REVIEW_STATES.find((s) => s === v['review_state']);
+  return {
+    pullRequest: {
+      number,
+      kind: v['kind'] === 'mr' ? 'mr' : 'pr',
+      ...(state === undefined ? {} : { reviewState: state }),
+    },
+    url: web,
+  };
+}
+
+/**
  * Canopy's usage from a status JSON: the session's context % (of the auto-compact limit, as Claude Code shows it) and
  * estimated cost, and the plan's limits when it has them (undefined otherwise: API-key users, or before a reply).
  */
-export function usageFrom(status: Readonly<Record<string, unknown>>): {
+export function usageFrom(
+  status: Readonly<Record<string, unknown>>,
+  /** Where sessions compact, if Canopy's environment overrides it (`compactOverride`). */
+  override?: number,
+): {
   usage: SessionUsage;
   limits: PlanLimits | undefined;
+  /** The address of `usage.pullRequest`, kept in main (sprint 2.11, P7). */
+  pullRequestUrl?: string;
 } {
   const context = status['context_window'];
   const cost = status['cost'];
@@ -156,12 +242,20 @@ export function usageFrom(status: Readonly<Record<string, unknown>>): {
     typeof cost === 'object' && cost !== null
       ? finite((cost as Record<string, unknown>)['total_cost_usd'])
       : undefined;
+  const point =
+    typeof context === 'object' && context !== null
+      ? compactPercent(context as Record<string, unknown>, override)
+      : undefined;
+  const pr = pullRequestFrom(status);
   const usage: SessionUsage = {
     ...(contextPercent === undefined ? {} : { contextPercent }),
     ...(costUsd === undefined ? {} : { costUsd }),
+    ...(point === undefined ? {} : { compactPercent: point }),
+    ...(pr === undefined ? {} : { pullRequest: pr.pullRequest }),
   };
+  const url = pr === undefined ? {} : { pullRequestUrl: pr.url };
   const rates = status['rate_limits'];
-  if (typeof rates !== 'object' || rates === null) return { usage, limits: undefined };
+  if (typeof rates !== 'object' || rates === null) return { usage, limits: undefined, ...url };
   const fiveHour = limit((rates as Record<string, unknown>)['five_hour']);
   const week = limit((rates as Record<string, unknown>)['seven_day']);
   return {
@@ -170,5 +264,6 @@ export function usageFrom(status: Readonly<Record<string, unknown>>): {
       ...(fiveHour === undefined ? {} : { fiveHour }),
       ...(week === undefined ? {} : { week }),
     },
+    ...url,
   };
 }
