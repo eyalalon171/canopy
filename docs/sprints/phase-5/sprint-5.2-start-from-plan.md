@@ -146,8 +146,9 @@ issues: []
 ## Parallel work
 
 Runs beside 2.11 session-cards, 2.13 chrome-spike, 5.3 workflow-plugin, T1-10 and T2-18, each in its own worktree.
-Merge order (maintainer, 2026-12-08): T1-10, T2-18, 2.11, **5.2**, 5.3; 2.13 any time. Before `/sprint-close` marks
-the PR ready, T1-10, T2-18 and 2.11 have merged; `main` is brought in (a merge) after each, with `pnpm ci:local`.
+Merge order (maintainer, 2026-12-08, changed the same day): T1-10, T2-18, 5.3, 2.11, **5.2**; 2.13 any time. Before
+`/sprint-close` marks the PR ready, T1-10, T2-18, 5.3 and 2.11 have merged; `main` is brought in (a merge) after each,
+with `pnpm ci:local`. T1-10, T2-18 and 2.13 were brought in on 2026-12-08.
 
 - **With 2.11:** both change `App.tsx`, `api.ts`, the preload and `main/index.ts`. 2.11 changes the sidebar's session
   rows; 5.2 changes how a session starts and the *Plans* view, and stays out of the rows and `state.ts`. Both now
@@ -156,8 +157,11 @@ the PR ready, T1-10, T2-18 and 2.11 have merged; `main` is brought in (a merge) 
   keeps both.
 - **With 5.3:** both add settings (`SettingsView.tsx`, `settings-store.ts`, `repo-store.ts`, ADR 0015): 5.2 the
   *start in* defaults and *Setup script*, 5.3 the *Workflow plugin*, each in a block of its own; both touch
-  `claude/index.ts` and `checks.ts`. 5.2 merges first. 5.3 sets the typed command's prefix through 5.2's prompt
-  function (5.3 told, 2026-12-08).
+  `claude/index.ts` and `checks.ts`. 5.3 now merges first (5.3, 2026-12-08), so **5.2 wires the prefix when it
+  brings 5.3 in**: main's plan-start host passes `commandPrefix: 'canopy:'` to `startPrompt` when
+  `repos.workflow(repoPath)` is on, with a test. 5.3's overlaps: `repo-store.ts` (`workflow`, `setWorkflow`),
+  `api.ts` and the preload (`setWorkflowPlugin`), `main/index.ts` (start and reopen pass the plugin), `SettingsView.tsx`
+  (*Workflow plugin* under *Plan source*), `adapter.ts` and `claude/index.ts`, and ADR 0015's amendment.
 - **With T1-10:** it changes `state.ts`; 5.2 doesn't.
 - **Tests:** 2.11 changes the sidebar's rows, which `e2e/plans.spec.ts`'s new steps select after a start (P7): 5.2,
   merging after 2.11, rewrites those selectors when it brings 2.11 in. 5.2's *Setup* tab sits in 2.10's shell panel,
@@ -167,7 +171,8 @@ the PR ready, T1-10, T2-18 and 2.11 have merged; `main` is brought in (a merge) 
 
 - **The typed command in a repo using 5.3's plugin:** settled by 5.3's trial (2026-12-08): with the plugin on, 5.2
   types `/canopy:sprint-start <id>`, the one form that always reaches the plugin's skill; a bare name runs the repo's
-  own command when it has one of that name. 5.2 types the bare form, and 5.3 sets the prefix (P4).
+  own command when it has one of that name. 5.2 types the bare form, and the prefix is wired when 5.3 is brought in
+(P4; above).
 
 ## Log
 
