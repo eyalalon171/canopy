@@ -50,7 +50,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 21 | [2.10 session-tabs](sprints/phase-2/sprint-2.10-session-tabs.md) | 🟢 | Picked from a spike: the shells move into a panel under the session's tabs, as VS Code's terminal panel, shown under *Claude*, *Changes* and *Files* alike (⌘J, resizable); files open in *Files* as tabs above the editor, each keeping its unsaved edits and place, every file a tab; T2-13, T2-15. Merges after 1.6, 2.9 and 5.1 |
 | 22 | [2.11 session-cards](sprints/phase-2/sprint-2.11-session-cards.md) | ⚪ | From a spike: two-line session cards (label; branch, context bar, age), cost only in the header; worktree titles that stand out from the repo's tint; a gone worktree that can't be missed; an open PR's badge from the status line's `pr`; a tick on the context bar where the session auto-compacts; `pnpm e1 checks` gains `statusline-pr` and `autocompact-point` |
 | 23 | [2.12 artifacts](sprints/phase-2/sprint-2.12-artifacts.md) | ⚪ | A trial at its opening, then a badge on the card that opens the session's published artifact, and a watched artifact no longer lit as *background*; ADR 0003 amended. Depends on 2.11 |
-| 24 | [2.13 chrome-spike](sprints/phase-2/sprint-2.13-chrome-spike.md) | ⚪ | A spike, no code: can each session get its own browser that Claude in Chrome drives, apart from the maintainer's own Chrome (a second profile or browser, `/chrome` per session, an Electron view)? A verdict and a follow-up plan |
+| 24 | [2.13 chrome-spike](sprints/phase-2/sprint-2.13-chrome-spike.md) | 🟡 | A spike, no code: can each session get its own browser that Claude in Chrome drives, apart from the maintainer's own Chrome (a second profile or browser, `/chrome` per session, an Electron view)? A verdict and a follow-up plan |
 | 25 | [5.2 start-from-plan](sprints/phase-5/sprint-5.2-start-from-plan.md) | ⚪ | A *Start* on each sprint and open task row in *Plans* (hover, or a right-click menu of places): a session in a new worktree on the format's branch name, the repo's folder or the worktree on that branch, its prompt typed and not sent; *Sprints start in* and *Tasks start in* in Settings, a new worktree by default. Beside 2.11, 2.13, 5.3 |
 | 26 | [5.3 workflow-plugin](sprints/phase-5/sprint-5.3-workflow-plugin.md) | ⚪ | The eight workflow commands as a generic plugin shipped in Canopy, turned on per repo (*Workflow plugin*, off by default) with `--plugin-dir`; a trial at the opening; `pnpm e1 checks` gains `plugin-loads` and `plugin-survives`. This repo keeps its own commands. Beside 2.11, 2.13, 5.2 |
 
@@ -112,7 +112,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | [2.10 session-tabs](sprints/phase-2/sprint-2.10-session-tabs.md) | 🟢 | Shells in a panel under the tabs (⌘J); open files as tabs in *Files*, each keeping its edits and place; T2-13, T2-15 |
 | [2.11 session-cards](sprints/phase-2/sprint-2.11-session-cards.md) | ⚪ | Two-line session cards, titles that stand out, a gone worktree made plain, a PR badge and a compaction tick; from a spike |
 | [2.12 artifacts](sprints/phase-2/sprint-2.12-artifacts.md) | ⚪ | A published artifact's badge on the card, and a watch that isn't lit as *background*; trial first; depends on 2.11 |
-| [2.13 chrome-spike](sprints/phase-2/sprint-2.13-chrome-spike.md) | ⚪ | Spike: a browser per session for Claude in Chrome, apart from the maintainer's own |
+| [2.13 chrome-spike](sprints/phase-2/sprint-2.13-chrome-spike.md) | 🟡 | Spike: a browser per session for Claude in Chrome, apart from the maintainer's own |
 
 The git panel's actions (stage, commit, push, pull, switch branch) are on hold (maintainer, 2026-12-06; Deferred).
 
@@ -216,6 +216,9 @@ a sprint here.
 | A shell's paths read from its own folder after `cd` (OSC 7, when the shell sends it), not the session's (sprint 2.9) | The maintainer ⌘-clicks a path in a shell that missed after a `cd` |
 
 ## Changelog
+
+### 2026-12-08 — sprint 2.13 open
+- open: 2.13 chrome-spike 🟡, in a worktree beside T1-10, T2-18, 2.11, 5.2 and 5.3; Phase 2 stays 🟢 until 2.11 opens, as planned. The Plan is unchanged; the maintainer signs in to the throwaway Chrome profile when the trial asks (maintainer)
 
 ### 2026-12-08 — sprints 5.2 and 5.3 plan
 - plan: 5.2 start-from-plan ⚪, queued at #25: a hover *Start* and a right-click menu; sprints and tasks start in a new worktree by default, set app-wide and per repo (maintainer)

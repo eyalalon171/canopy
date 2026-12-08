@@ -2,12 +2,12 @@
 sprint: "2.13"
 phase: 2
 title: Chrome spike
-status: planned
+status: in-progress
 planned: 2026-12-08
-opened:
+opened: 2026-12-08
 closed:
 branch: sprint-2.13-chrome-spike
-base:
+base: main
 depends_on: []
 touches:
   - docs/sprints/phase-2/sprint-2.13-chrome-spike.md
@@ -49,17 +49,41 @@ and the maintainer's own Chrome profile is never opened or changed. Each answer 
   process it launches: ADR 0015 names what settings may run, so a new ADR), and a recommendation. The maintainer
   picks; the follow-up is planned (`/sprint-plan` or `/task`), or a Deferred row is added.
 
+## Parallel work
+
+Other worktrees cut from `main` at `85fe6e0` and open at the same time (2026-12-08): T1-10, T2-18, sprints 2.11
+session-cards, 5.2 start-from-plan and 5.3 workflow-plugin. Merge order (maintainer): T1-10, T2-18, 2.11, 5.2, 5.3;
+this sprint is docs only and can merge at any time. Before `/sprint-close` marks the PR ready, `main` comes in if it
+moved, and `gh pr view <n> --json mergeable` is checked.
+
+- **What this sprint changes:** its own sprint file and its own rows in `docs/roadmap.md` (Execution queue #24, the
+  Phase 2 Sprints table, a Changelog entry). No code, so no other sprint's tests drive anything it reshapes. The other
+  worktrees edit their own rows of the same tables and the Changelog, where conflicts, if any, stay.
+- **Spike files stay out of the repo:** scripts, the Electron script (P4) and browser profiles go in the session's
+  scratchpad or a temporary folder.
+- **The maintainer's own Chrome profile is never opened or changed.** A second Chrome runs only on its own
+  `--user-data-dir` in a temporary folder. Installing anything or signing in is asked first; the maintainer does the
+  sign-in in the throwaway profile themselves (maintainer, 2026-12-08, at the opening).
+- **Never the maintainer's own Canopy:** P4's Electron script is a separate minimal app, launched with no
+  `ELECTRON_RENDERER_URL`, and Canopy itself isn't launched.
+
 ## Open questions
 
 - **Extension install in a fresh profile:** it comes from the Chrome Web Store and needs a sign-in per profile. Is
-  that a one-time step per profile Canopy could keep, or a blocker for a browser per session?
+  that a one-time step per profile Canopy could keep, or a blocker for a browser per session? P2 finds out: the
+  maintainer installs and signs in when asked.
 - **Per session or per repo:** if a separate browser works, is one per session needed, or is one per repo (or one
-  for all of Claude) enough? Claude in Chrome already groups each session's tabs.
+  for all of Claude) enough? Claude in Chrome already groups each session's tabs. Decided at P5, from what the trials
+  cost (maintainer, 2026-12-08).
 
 ## Log
 
 - 2026-12-08 — planned; seed: the maintainer's feedback in a planning session (Seed). Kept to Claude in Chrome and a
   spike first (maintainer).
+- 2026-12-08 — opened (planned 2026-12-08), in a worktree beside T1-10, T2-18, 2.11, 5.2 and 5.3. Plan kept as
+  planned; the maintainer signs in to the throwaway profile when P2 asks; per session or per repo is decided at P5.
+  Environment: Claude Code 2.1.339; Google Chrome is the only Chromium-based browser installed; Playwright's
+  Chromium is cached.
 
 ## Close
 
