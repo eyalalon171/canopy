@@ -48,7 +48,7 @@ and tested), **Claude does the judging** in the session that opens, which is alr
 
 ## Plan
 
-- [ ] **P1 Trial at the opening** (`CLAUDE.md`: a trial while planning when a choice rests on an external tool). In
+- [x] **P1 Trial at the opening** (`CLAUDE.md`: a trial while planning when a choice rests on an external tool). In
   a throwaway repo with a plan in the format, a sibling worktree on a task branch and a Claude Code session running
   in it: a draft `/task start <id>` run with the real `claude` (Haiku) on a one-step row and on a multi-step row.
   Record in the Log: whether it read the whole row from `main` (and from the task's branch, if it has one), marked it
@@ -136,11 +136,9 @@ its own commented 5.5; P5's new field on `PlanPlacesResult` is this sprint's alo
 
 ## Open questions
 
-- **How `/task start` finds Claude Code sessions in the repo** (left to P1's trial; maintainer, 2026-12-08). The
-  registry `~/.claude/sessions/<pid>.json` has each session's `cwd`, but it isn't a documented format, and ADR 0003
-  names only its `status` and `sessionId` for Canopy. The step is Claude reading it in its own session, not Canopy, yet the plugin is Canopy's.
-  *Recommendation:* settle it in P1's trial: what Claude Code offers a session for listing its peers, then the
-  registry's `cwd` as a hint, with a note in ADR 0003 if the plugin's step reads it.
+- ~~How `/task start` finds Claude Code sessions in the repo~~ **Settled by P1's trial (2026-12-08):** with
+  `ListAgents`, loaded first when deferred, matched to worktrees by name; without it, the step says sessions can't be
+  seen. The step reads nothing of the registry, so ADR 0003 needs no note.
 
 ## Log
 
@@ -157,6 +155,33 @@ its own commented 5.5; P5's new field on `PlanPlacesResult` is this sprint's alo
   T2-17, so this sprint's prompt and folder assertions may meet those rows. It expects `worktrees.ts`'s "Couldn't
   create the worktree" twice: reword that and update both. A refusal at the default place, and a `planPlaces`
   refusal, now show on the row; the menu shows failures only for places chosen in it.
+- 2026-12-08 — **P1 trial**, real `claude` 2.1.339 (Haiku), a throwaway repo under `canopy-e1/` with a plan in the
+  format: an open sprint branch touching `cli.js`, T1-2 🟡 in its own worktree with an uncommitted edit to `cli.js`
+  and an idle Claude Code session in it, and worktrees cut for T1-1 (one step), T1-3 (many steps) and T1-4 (one
+  step) as *Start* cuts them. The draft `start` step typed and sent in each, interactive, `acceptEdits`:
+  `/task start T1-1` and `/task start T1-3` with the repo's own command, `/canopy:task start T1-4` with the plugin
+  loaded by `--plugin-dir`.
+  - **Every run** read the row from `main` and from the task's branch, marked it 🟡 on the branch with a concrete next
+    step (that row only), listed the worktrees and the open branches with their diffs, and committed nothing.
+  - **Size:** T1-1 and T1-4 proposed the work with its check and waited for a go-ahead; T1-3 called itself a sprint,
+    offered `/sprint-start` seeded with the row, and left the branch's name alone until asked. Each named the shared
+    file (`cli.js`, `README.md`) and a merge order.
+  - **Sessions:** two runs didn't list them: `ListAgents` is a deferred tool, and Haiku said it "didn't load it". The
+    plugin run named T1-2's session from its folder. With the step amended to load it (`ToolSearch`
+    `select:ListAgents`), a rerun of T1-1 listed the sessions, matched `task-start-t1-2-54` to T1-2's worktree by
+    its name, which starts with the folder's, and set aside sessions in other folders. The registry's `<pid>.json`
+    has a `cwd` (its keys listed for the trial's own session, no values but that one), and `ListAgents` names come
+    from the same entries; reading it from a skill means a read outside the folder (a permission prompt) of an
+    undocumented file, so the step doesn't.
+  - **Permission prompts:** a command with a `for` loop or a shell variable asked "A variable in this command can't
+    be checked before it runs" (one to three times a run). Amended: one git command per call, no loops or variables;
+    the rerun asked nothing. The rerun skipped `git -C <wt> status` in the other worktrees and missed T1-2's
+    uncommitted edit, which the first runs caught.
+  - **Cost and side effects:** four short Haiku turns. `~/.claude.json`'s top-level keys unchanged; one project entry
+    added, the trial repo's own folder, from the folder-trust prompt (accepted in a worktree, recorded for the repo).
+    A rerun adds nothing.
+  - **No e1 check** (maintainer, 2026-12-08): the step leans on `ListAgents` naming sessions by folder, with a
+    fallback when it's missing, and no Canopy code depends on it; `plugin-loads` already checks the skill loads.
 
 ## Close
 
