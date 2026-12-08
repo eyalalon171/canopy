@@ -81,7 +81,7 @@ issues: []
   draft, pending, approved, changes requested; `!` and the number for a GitLab merge request), with the state in its
   tooltip. A click opens the PR in the browser through a `CanopyApi` call that names the session; main opens the URL
   it holds, only `http` and `https` (as ADR 0019), never one the window sends.
-- [ ] **P8** `pnpm e1 checks` gains `statusline-pr` (sprint 2.7 retro): run in a checkout whose branch has an open PR
+- [x] **P8** `pnpm e1 checks` gains `statusline-pr` (sprint 2.7 retro): run in a checkout whose branch has an open PR
   (the harness's own by default, `E1_PR_DIR` to point elsewhere), the status line carries the `pr.number` and
   `pr.url` that `gh pr view` gives, before the first turn; a WARN, not a FAIL, when `gh` finds no PR or isn't signed
   in.
@@ -96,7 +96,7 @@ issues: []
 - [x] **P10** The card's and header's context bar show a tick at that point, and their tooltip says the % is of
   Claude Code's auto-compact window and that the session compacts at about the tick. The bar's levels (high,
   critical) are read against the tick, not against 100%.
-- [ ] **P11** `pnpm e1 checks` gains `autocompact-point`: a session with a small auto-compact window
+- [x] **P11** `pnpm e1 checks` gains `autocompact-point`: a session with a small auto-compact window
   (`CLAUDE_CODE_AUTO_COMPACT_WINDOW=100000`, about 2¢) reads a filler file a turn until it compacts on its own; the
   check asserts that `PreCompact` (`trigger: auto`) came after the last report below the derived point and before a
   request that would have crossed it (the last report's tokens plus one file), and that the window derived from the
@@ -119,7 +119,7 @@ issues: []
 - [ ] e2e: a card shows two lines; a session whose fake status line carries `pr` shows the badge and its tooltip,
   and a click reaches the stubbed opener with that URL; a gone worktree shows its missing mark; the fake `claude`'s
   `pr` sequence comes from the opening trial's real run (cited in its comments)
-- [ ] `pnpm e1 checks --only statusline-pr,autocompact-point` passes; `pnpm e1 analyze` on a saved run keeps its
+- [x] `pnpm e1 checks --only statusline-pr,autocompact-point` passes; `pnpm e1 analyze` on a saved run keeps its
   verdict if `state.ts` changes (`CLAUDE.md`)
 
 ### Manual verification
@@ -135,6 +135,8 @@ issues: []
 Six worktrees were cut from `main` at `85fe6e0` on 2026-12-08 (maintainer). **Merge order:** T1-10
 (`task-t1-10-permission-light`), T2-18 (`task-t2-18-cost-after-resume`), then this sprint, then 5.2
 start-from-plan, then 5.3 workflow-plugin; 2.13 chrome-spike merges at any time. The maintainer merges.
+**Changed** (maintainer, via 5.3's message, 2026-12-08): 5.3 closes now and merges ahead of this sprint (PR #30);
+`main` comes in after it lands, then `pnpm ci:local`.
 
 - **Before `/sprint-close` marks the PR ready,** T1-10 and T2-18 have merged
   (`gh pr list --state merged --head <branch>`). If not, the sprint closes and the PR stays a draft, waiting. After
@@ -149,6 +151,14 @@ start-from-plan, then 5.3 workflow-plugin; 2.13 chrome-spike merges at any time.
   `docs/guide.md` gets its own section.
 - **Stays out of:** `state.ts` (T1-10's; this sprint records the compaction point in `index.ts`), the Settings files
   (5.2, then 5.3) and the Plans view (5.2).
+- **5.3 in this sprint's files** (5.3's message, 2026-12-08): the Claude adapter's `index.ts` stores
+  `workflowPlugin` from `prepare` and passes it to `claudeArgs` as a 5th argument in `launch` when
+  `launchOptions.workflow === true`; `hooks.ts`'s `claudeArgs` adds `--plugin-dir`; e1's `checks.ts` and
+  `checks-run.ts` gain `plugin-loads` and `plugin-survives` after `permission-order`; `api.ts`, preload and
+  `main/index.ts` each a 5.3 block at the end. The merge keeps both sides. In `checks-run.ts`, 5.3's drivers are a
+  `PLUGIN_DRIVES` object declared above `DRIVES` and spread into it (declared after, it hit a temporal dead zone);
+  the spread stays beside this sprint's drivers. 5.3 also adds a `runDir` getter on `Driver` and a comma list for
+  `--only` in `run.ts`.
 - **Other sprints' tests this one reshapes:** the sidebar's session rows, which `e2e/canopy.spec.ts` and other e2e
   tests click; this sprint rewrites those. 5.2's `e2e/plans.spec.ts` updates its selectors after this merges.
 - **5.2 also adds to the adapter** (5.2's message, 2026-12-08): a `ready` block in `src/main/agents/adapter.ts` and
@@ -234,6 +244,12 @@ start-from-plan, then 5.3 workflow-plugin; 2.13 chrome-spike merges at any time.
   is gone, not disabled: with ⚠ and the chip, a narrow sidebar cut its name to two letters. The fake `claude` gains
   `pr` and `nopr`, and the screenshots show a PR badge, a bar past its tick and a gone worktree. `pnpm check` and
   `pnpm e2e` green (546 unit, 21 e2e).
+- 2026-12-08 — **P8, P11:** `statusline-pr` and `autocompact-point` in `checks.ts`, after `permission-order`.
+  `pnpm e1 analyze` on the two opening trial runs (the same drivers, unchanged since) passes both: `pr` 428 ms after
+  ready, the window 100371 from 66245 tokens at 66%, the compaction in the turn that reached the tick at 67.1%. A
+  `review_state` other than gh's is a WARN, since only `draft` has been measured. The check keeps its own copy of
+  the 33k buffer (plain Node can't load `statusline.ts`'s extensionless imports); a unit test keeps it equal to the
+  adapter's. This sprint doesn't touch `state.ts`, so the analyze half of that Testing line holds as is.
 
 ## Close
 

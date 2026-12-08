@@ -302,6 +302,13 @@ function describeLight(points: readonly LightPoint[], from: number, to: number):
 // ---------------------------------------------------------------------------------------------------------------
 // The checks
 
+/**
+ * How far below the auto-compact window Claude Code compacts on its own: Canopy's `AUTOCOMPACT_BUFFER_TOKENS` (the
+ * Claude adapter's `statusline.ts`, sprint 2.11). Copied, since plain Node can't load that file's imports; a unit
+ * test keeps the two equal.
+ */
+export const COMPACT_BUFFER_TOKENS = 33_000;
+
 const isNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 
@@ -1095,6 +1102,132 @@ export const CHECKS: readonly Check[] = [
               describeLight(light, asked.at, Math.min(answerAt - 1, asked.at + 20_000)),
             )
             .join('; '),
+        ),
+      ];
+    },
+  },
+  // Sprint 2.11: the session card's PR badge and its compaction tick.
+  {
+    name: 'statusline-pr',
+    scenario: 'pr',
+    source: 'ADR 0011 (2.11 amendment), sprint 2.11',
+    why: "A session card's PR badge is the status line's `pr`, and a click opens its `url`.",
+    score: (rec) => {
+      const gh = str(rec, 'ghPr');
+      const promptAt = num(rec, 'promptAt');
+      const readyAt = num(rec, 'readyAt');
+      const compare = "`gh pr view` finds the branch's open PR, to compare with";
+      if (gh.startsWith('none')) return [{ what: compare, verdict: 'WARN', measured: gh }];
+      const want = JSON.parse(gh) as {
+        number: number;
+        url: string;
+        state: string;
+        isDraft: boolean;
+        reviewDecision: string;
+      };
+      if (want.state !== 'OPEN') {
+        return [
+          { what: compare, verdict: 'WARN', measured: `#${String(want.number)} is ${want.state}` },
+        ];
+      }
+      const prOf = (s: ReceivedStatus) => field(s.status, 'pr');
+      const first = rec.statuses.find((s) => prOf(s) !== undefined);
+      const shown = first === undefined ? undefined : prOf(first);
+      const review = want.isDraft
+        ? 'draft'
+        : want.reviewDecision === 'APPROVED'
+          ? 'approved'
+          : want.reviewDecision === 'CHANGES_REQUESTED'
+            ? 'changes_requested'
+            : 'pending';
+      const later = first === undefined ? [] : rec.statuses.filter((s) => s.at >= first.at);
+      const kept = later.filter((s) => JSON.stringify(prOf(s)) === JSON.stringify(shown));
+      return [
+        ok(
+          'before the first prompt, a report carries `pr.number` and `pr.url` as `gh pr view` gives them',
+          first !== undefined &&
+            first.at < promptAt &&
+            field(shown, 'number') === want.number &&
+            field(shown, 'url') === want.url,
+          first === undefined
+            ? `no \`pr\` in ${String(rec.statuses.length)} report(s); gh: #${String(want.number)}`
+            : `${ms(first.at - readyAt)} after ready: #${String(field(shown, 'number'))} ${String(field(shown, 'url'))}`,
+        ),
+        {
+          what: "`pr.review_state` is gh's: `draft`, or its review decision (`pending`, `approved`, `changes_requested`)",
+          // Only `draft` has been measured (the opening trial); another state's name is a WARN, since the badge then
+          // shows no colour rather than a wrong one.
+          verdict: field(shown, 'review_state') === review ? 'PASS' : 'WARN',
+          measured: `status line ${String(field(shown, 'review_state'))}, gh ${review}`,
+        },
+        ok(
+          'every report from then on carries the same `pr`, through the reply',
+          first !== undefined && kept.length === later.length,
+          `${String(kept.length)} of ${String(later.length)} report(s)`,
+        ),
+      ];
+    },
+  },
+  {
+    name: 'autocompact-point',
+    scenario: 'autocompact',
+    source: 'ADR 0011 (2.11 amendment), sprint 2.11',
+    why: "The card's tick is where Claude Code compacts on its own, derived from each report: the window less a buffer.",
+    score: (rec) => {
+      const set = num(rec, 'window');
+      const turn = num(rec, 'compactTurn');
+      const compact = rec.events.find(
+        (e) => e.payload.hook_event_name === 'PreCompact' && e.payload.trigger === 'auto',
+      );
+      const tokensOf = (s: ReceivedStatus) =>
+        field(s.status, 'context_window', 'total_input_tokens');
+      const usedOf = (s: ReceivedStatus) => field(s.status, 'context_window', 'used_percentage');
+      const counted = (s: ReceivedStatus) =>
+        isNumber(tokensOf(s)) && isNumber(usedOf(s)) && (usedOf(s) as number) > 0;
+      const before = rec.statuses.filter(
+        (s) => compact !== undefined && s.at < compact.at && counted(s),
+      );
+      const after = rec.statuses.filter((s) => compact !== undefined && s.at > compact.at);
+      const last = before.at(-1);
+      const tokens = last === undefined ? 0 : (tokensOf(last) as number);
+      const used = last === undefined ? 0 : (usedOf(last) as number);
+      const window = last === undefined ? 0 : (tokens * 100) / used;
+      const tick = ((window - COMPACT_BUFFER_TOKENS) * 100) / window;
+      // One turn's growth: the most the context grew between two reports (a filler file read).
+      const growth = before.reduce(
+        (most, s, i) =>
+          i === 0
+            ? most
+            : Math.max(
+                most,
+                (tokensOf(s) as number) - (tokensOf(before[i - 1] as ReceivedStatus) as number),
+              ),
+        0,
+      );
+      const zero = after.findIndex((s) => usedOf(s) === 0);
+      const next = zero < 0 ? undefined : after.slice(zero + 1).find(counted);
+      return [
+        ok(
+          '`total_input_tokens` × 100 / `used_percentage` is the auto-compact window set (within 2%)',
+          last !== undefined && Math.abs(window - set) <= set * 0.02,
+          last === undefined
+            ? 'no report with a % before `PreCompact`'
+            : `${window.toFixed(0)} from ${String(tokens)} at ${String(used)}%; set ${String(set)}`,
+        ),
+        ok(
+          `it compacts on its own in the turn that reaches the tick, ${String(COMPACT_BUFFER_TOKENS / 1000)}k below that window: the last % before \`PreCompact\` is under it, within one turn's growth`,
+          compact !== undefined &&
+            last !== undefined &&
+            tokens <= window - COMPACT_BUFFER_TOKENS + 1000 &&
+            tokens + growth >= window - COMPACT_BUFFER_TOKENS - 1000,
+          compact === undefined
+            ? `no \`PreCompact\` with \`trigger: auto\` in ${String(turn)} turn(s)`
+            : `turn ${String(turn)}: last ${String(used)}% (${String(tokens)} tokens), tick ${tick.toFixed(1)}%, a turn adds up to ${String(growth)}`,
+        ),
+        ok(
+          'after it, a report at 0, then the context grows again from under the tick',
+          next !== undefined && (usedOf(next) as number) < tick,
+          after.map((s) => `${String(usedOf(s))}%`).join(', ') || 'no report after it',
         ),
       ];
     },
