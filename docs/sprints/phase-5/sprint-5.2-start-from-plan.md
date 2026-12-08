@@ -229,6 +229,11 @@ with `pnpm ci:local`. T1-10, T2-18 and 2.13 were brought in on 2026-12-08.
   reads the box at once, before the save comes back. One run timed out waiting for sprint 1.3's row as *Plans* first
   opened; it didn't recur in the next five runs, and it's noted here in case it does. `pnpm ci:local` passes: 564 unit
   tests, 22 e2e tests.
+- 2026-12-08 — `main` brought in twice: T1-10, T2-18 and 2.13, then 2.11. The conflicts were both sides adding at
+  the same place (`api.ts`, the preload, the e1 checks, their tests and fixture, the roadmap), kept with 2.11's first.
+  `e2e/plans.spec.ts`'s selectors still match 2.11's session cards (`.session[data-session-key]`), so none needed
+  rewriting; a screenshot shows the started session as a selected card under its worktree's title. `pnpm ci:local`
+  passes: 592 unit tests, 23 e2e tests. 5.3 (#30) is still to come.
 
 ## Close
 
