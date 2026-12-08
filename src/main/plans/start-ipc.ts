@@ -4,7 +4,8 @@
  * window sends becomes a branch unchecked. A name the user typed over the branch's is checked as any new worktree's
  * (ADR 0009). The session then starts with the item (`StartSessionRequest.item`), and main types its prompt.
  */
-import { basename } from 'node:path';
+import { stat } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 
 import type { IpcMainInvokeEvent } from 'electron';
 
@@ -26,6 +27,7 @@ import {
   createWorktree,
   listWorktrees,
   localBranches,
+  worktreeFolder,
   type Worktree,
 } from '../worktrees';
 import type { PlansService } from './service';
@@ -33,6 +35,7 @@ import {
   defaultPlace,
   findItem,
   itemBranch,
+  itemFolderName,
   itemLabel,
   startPrompt,
   type FoundItem,
@@ -51,13 +54,15 @@ export interface PlanStartHost {
   /** A worktree Canopy just made: its first session runs the repo's setup script (P9). */
   readonly madeWorktree: (folder: string) => void;
   /** Options for the typed prompt; 5.3 sets the command's prefix for a repo with its plugin on. */
-  readonly promptOptions?: (repoPath: string) => PromptOptions;
+  readonly promptOptions?: (repoPath: string) => PromptOptions | Promise<PromptOptions>;
 }
 
 interface Located {
   readonly repoPath: string;
   readonly item: FoundItem;
   readonly branch: string;
+  /** Where a new worktree for the item goes: `<repo>-<id>`, as `/worktree` names it (sprint 5.5, P5). */
+  readonly folder: string;
   /** The folder already on the item's branch: a linked worktree, or the repo's own folder. */
   readonly existing?: Worktree;
   readonly branchExists: boolean;
@@ -85,6 +90,7 @@ async function locate(host: PlanStartHost, repoPath: string, ref: PlanItemRef): 
     repoPath: repo.path,
     item,
     branch,
+    folder: worktreeFolder(repo.path, itemFolderName(item)),
     ...(existing === undefined ? {} : { existing }),
     branchExists: existing === undefined && branches.includes(branch),
   };
@@ -113,6 +119,7 @@ export async function planPlaces(
     kind: 'places',
     label: itemLabel(found.item),
     branch: found.branch,
+    folder: basename(found.folder),
     ...(found.existing === undefined ? {} : { existing: info(found.existing) }),
     branchExists: found.branchExists,
     ...(base === undefined ? {} : { base }),
@@ -158,13 +165,16 @@ export async function preparePlanStart(
     case 'worktree': {
       if (found.existing !== undefined)
         return { kind: 'refused', reason: `${found.branch} is already checked out.` };
+      // The item's own branch goes in the folder named from its id; a name typed over it names both, as the *New
+      // session* dialog's does (sprint 5.5, P5).
       const name = request.name ?? found.branch;
+      const folder = name === found.branch ? found.folder : worktreeFolder(found.repoPath, name);
       const created =
         name === found.branch && found.branchExists
-          ? await checkoutWorktree(found.repoPath, name)
+          ? await checkoutWorktree(found.repoPath, name, folder)
           : request.baseCommit === undefined
             ? ({ kind: 'refused', reason: 'Bad request.' } as const)
-            : await createWorktree(found.repoPath, name, request.baseCommit);
+            : await createWorktree(found.repoPath, name, request.baseCommit, folder);
       if (created.kind === 'refused') return created;
       // Canopy made it for a session: it's added at once (sprint 2.4, P8), and runs the setup script (P9).
       await store.mark(found.repoPath, [created.path], 'added');
@@ -178,19 +188,49 @@ export async function preparePlanStart(
   }
 }
 
+async function isFile(path: string): Promise<boolean> {
+  try {
+    return (await stat(path)).isFile();
+  } catch {
+    return false;
+  }
+}
+
 /**
- * The prompt to type into a session started from `ref`, from the item as the repo's plan has it now; undefined when
- * it's no longer there, so nothing is typed.
+ * Whether a session's folder has a `task` command or skill of its own (sprint 5.5, P4): `.claude/commands/task.md`
+ * or `.claude/skills/task/SKILL.md`, the two places Claude Code finds one. Only that each exists is looked at, at
+ * these two fixed paths; nothing is read, and nothing the window sends names them.
+ */
+export async function hasTaskCommand(folder: string): Promise<boolean> {
+  const found = await Promise.all([
+    isFile(join(folder, '.claude', 'commands', 'task.md')),
+    isFile(join(folder, '.claude', 'skills', 'task', 'SKILL.md')),
+  ]);
+  return found.includes(true);
+}
+
+/**
+ * The prompt to type into a session started from `ref` in `folder`, from the item as the repo's plan has it now;
+ * undefined when it's no longer there, so nothing is typed.
  */
 export async function promptFor(
   host: PlanStartHost,
   repoPath: string,
   ref: PlanItemRef,
+  folder: string = repoPath,
 ): Promise<string | undefined> {
   const plan = await host.plans.repoPlan(repoPath);
   if (plan?.kind !== 'plan') return undefined;
   const item = findItem(plan, ref);
-  return item === undefined ? undefined : startPrompt(item, host.promptOptions?.(repoPath));
+  if (item === undefined) return undefined;
+  const options = (await host.promptOptions?.(repoPath)) ?? {};
+  if (item.kind === 'sprint') return startPrompt(item, options);
+  const source = (await host.repos()?.get(repoPath))?.plan;
+  return startPrompt(item, {
+    ...options,
+    taskCommand: await hasTaskCommand(folder),
+    ...(source?.kind === 'canopy' ? { planFile: source.path } : {}),
+  });
 }
 
 /** Registers the calls; main's `index.ts` calls `promptFor` when a session starts with an item. */

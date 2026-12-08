@@ -147,7 +147,9 @@ test('a repo’s plan across its open branches, live edits, and the source turne
  * without sending it, in two clicks and under 10 s (the plans brief's step-2 criterion); the repo's setup script runs
  * in a *Setup* tab beside it; a task starts from the right-click menu in the repo's folder; a row with a session shows
  * *Show session*; a task whose branch exists gets a worktree that checks it out. The plan source and setup script are
- * on from the start, in the repos file the run begins with.
+ * on from the start, in the repos file the run begins with. Sprint 5.5: a new worktree's folder is named from the
+ * item's id (`<repo>-1.3`, `<repo>-t2-16`), and a task's prompt is `/canopy:task start <id>` with the plugin on,
+ * `/task start <id>` where the session's folder has a `task` command, and its id and plan file otherwise.
  */
 test('starting sessions from the plan: a worktree on the item’s branch, its prompt typed, the setup script', async () => {
   const startRepo = join(work, 'start-repo');
@@ -161,8 +163,13 @@ test('starting sessions from the plan: a worktree on the item’s branch, its pr
   );
   git(startRepo, 'add', '-A');
   git(startRepo, 'commit', '-q', '-m', 'plan');
-  // T2-16 has a branch already, checked out nowhere.
-  git(startRepo, 'branch', 'task-t2-16-wrap-files');
+  // T2-16 has a branch already, checked out nowhere, which has a `task` command of its own (sprint 5.5).
+  git(startRepo, 'checkout', '-q', '-b', 'task-t2-16-wrap-files');
+  mkdirSync(join(startRepo, '.claude/commands'), { recursive: true });
+  writeFileSync(join(startRepo, '.claude/commands/task.md'), 'A repo’s own /task.\n');
+  git(startRepo, 'add', '-A');
+  git(startRepo, 'commit', '-q', '-m', 'task command');
+  git(startRepo, 'checkout', '-q', 'main');
   // Under the real path, `<data>/run/hooks-<pid>.sock` passes the 104 bytes a Unix socket's path may take.
   const data = join(workLink, 'start-data');
   mkdirSync(data);
@@ -198,7 +205,8 @@ test('starting sessions from the plan: a worktree on the item’s branch, its pr
     page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
   const sprint = (id: string) => plans(page).locator(`tr[data-sprint="${id}"]`);
   try {
-    // Two clicks: Plans, then Start on a sprint on hold. Its default place is a new worktree on its branch name.
+    // Two clicks: Plans, then Start on a sprint on hold. Its default place is a new worktree on its branch name, in a
+    // folder named from its id, as `/worktree` names it (sprint 5.5).
     const clicked = Date.now();
     await plansButton(page).click();
     await sprint('1.3').hover();
@@ -207,7 +215,7 @@ test('starting sessions from the plan: a worktree on the item’s branch, its pr
     await expect(session('s1')).toHaveClass(/selected/);
     await expect(terminal('s1')).toContainText('> /canopy:sprint-start 1.3', { timeout: 10_000 });
     expect(Date.now() - clicked).toBeLessThan(10_000);
-    const folder = join(work, 'start-repo-sprint-1.3-notify');
+    const folder = join(work, 'start-repo-1.3');
     expect(execFileSync('git', ['-C', folder, 'branch', '--show-current']).toString().trim()).toBe(
       'sprint-1.3-notify',
     );
@@ -219,10 +227,10 @@ test('starting sessions from the plan: a worktree on the item’s branch, its pr
     const panel = page.locator('.shell-panel');
     await expect(panel.getByRole('tab', { name: 'Setup · done' })).toBeVisible();
     const setup = page.locator('.session-terminal[data-shell-key="s1-shell1"] .xterm-rows');
-    await expect(setup).toContainText('setup in start-repo-sprint-1.3-notify from start-repo');
+    await expect(setup).toContainText('setup in start-repo-1.3 from start-repo');
     await expect(setup).toContainText('[setup script finished]');
 
-    // A task, from the right-click menu, in the repo's own folder: its line typed, and no setup there.
+    // A task, from the right-click menu, in the repo's own folder: the plugin's step typed, and no setup there.
     await plansButton(page).click();
     await task(page, 'T2-17').click({ button: 'right' });
     const menu = page.getByRole('dialog', { name: /^Start T2-17: / });
@@ -230,11 +238,10 @@ test('starting sessions from the plan: a worktree on the item’s branch, its pr
     await expect(menu.getByLabel('Branch and worktree name')).toHaveValue(
       'task-t2-17-drop-a-file-onto-claude',
     );
+    await expect(menu.getByText(/^start-repo-t2-17, a new branch from main/)).toBeVisible();
     await menu.getByRole('button', { name: /In start-repo's own folder/ }).click();
     await expect(session('s2')).toHaveClass(/selected/);
-    await expect(terminal('s2')).toContainText('> Work on T2-17: Drop a file onto Claude', {
-      timeout: 10_000,
-    });
+    await expect(terminal('s2')).toContainText('> /canopy:task start T2-17', { timeout: 10_000 });
     await expect(panel.getByRole('tab')).toHaveCount(0);
 
     // The sprint's row now shows its session, and goes to it.
@@ -244,7 +251,8 @@ test('starting sessions from the plan: a worktree on the item’s branch, its pr
     await expect(plans(page)).toBeHidden();
     await expect(session('s1')).toHaveClass(/selected/);
 
-    // The setup script turned off on the repo's page: the next new worktree opens no *Setup* tab.
+    // The setup script and the workflow plugin turned off on the repo's page: the next new worktree opens no *Setup*
+    // tab, and a task's prompt follows the session's folder.
     const settings = page.getByRole('region', { name: 'Settings' });
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await settings
@@ -255,21 +263,35 @@ test('starting sessions from the plan: a worktree on the item’s branch, its pr
     // once, before the save comes back).
     await page.locator('#repo-setup').click();
     await expect(page.locator('#repo-setup')).not.toBeChecked();
+    await settings.getByRole('checkbox', { name: 'Workflow plugin' }).click();
+    await expect(settings.getByRole('checkbox', { name: 'Workflow plugin' })).not.toBeChecked();
     await page.getByRole('button', { name: 'Close Settings' }).click();
 
-    // A task whose branch exists: its new worktree checks the branch out rather than cutting it again.
+    // A task whose branch exists: its new worktree checks the branch out rather than cutting it again, in a folder
+    // named from its id; the branch has a `task` command of its own, so the bare step is typed.
     await plansButton(page).click();
     await task(page, 'T2-16').hover();
     await task(page, 'T2-16').getByRole('button', { name: 'Start T2-16' }).click();
     await expect(session('s3')).toHaveClass(/selected/);
-    await expect(terminal('s3')).toContainText('> Work on T2-16: Wrap long lines', {
-      timeout: 10_000,
-    });
+    await expect(terminal('s3')).toContainText('> /task start T2-16', { timeout: 10_000 });
     await expect(panel.getByRole('tab')).toHaveCount(0);
-    const taskFolder = join(work, 'start-repo-task-t2-16-wrap-files');
+    const taskFolder = join(work, 'start-repo-t2-16');
     expect(
       execFileSync('git', ['-C', taskFolder, 'branch', '--show-current']).toString().trim(),
     ).toBe('task-t2-16-wrap-files');
+
+    // A task in a repo with neither the plugin nor a `task` command: its id and the plan's file, never cut.
+    await plansButton(page).click();
+    await task(page, 'T2-15').hover();
+    await task(page, 'T2-15').getByRole('button', { name: 'Start T2-15' }).click();
+    await expect(session('s4')).toHaveClass(/selected/);
+    await expect(terminal('s4')).toContainText('> Work on T2-15 (its row in docs/roadmap.md)', {
+      timeout: 10_000,
+    });
+    const newTask = join(work, 'start-repo-t2-15');
+    expect(execFileSync('git', ['-C', newTask, 'branch', '--show-current']).toString().trim()).toBe(
+      'task-t2-15-rethink-the-tab-for-shells',
+    );
   } finally {
     await app.close();
   }

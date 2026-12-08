@@ -199,8 +199,15 @@ export async function branchExists(repoPath: string, name: string): Promise<bool
   );
 }
 
-/** Why `name` can't be used for a new worktree and its branch, or undefined when it can. */
-export async function checkName(repoPath: string, name: string): Promise<string | undefined> {
+/**
+ * Why `name` can't be used for a new worktree's branch and its folder (`<repo>-<name>`, or `folder` when given:
+ * sprint 5.5's folder from a plan item's id), or undefined when it can.
+ */
+export async function checkName(
+  repoPath: string,
+  name: string,
+  folder = worktreeFolder(repoPath, name),
+): Promise<string | undefined> {
   if (name.trim() === '') return 'Enter a name.';
   // `--branch` expands `@{-1}` and the like instead of checking them; a leading `-` would read as an option.
   const formatted =
@@ -209,7 +216,6 @@ export async function checkName(repoPath: string, name: string): Promise<string 
       : await gitMaybe(repoPath, ['check-ref-format', '--branch', name]);
   if (formatted?.trim() !== name) return `“${name}” can't be a branch name.`;
   if (await branchExists(repoPath, name)) return `A branch named “${name}” already exists.`;
-  const folder = worktreeFolder(repoPath, name);
   if (await exists(folder))
     return `A folder named “${basename(folder)}” already exists beside the repo.`;
   return undefined;
@@ -228,18 +234,18 @@ export type CreateResult =
   | { readonly kind: 'refused'; readonly reason: string };
 
 /**
- * Creates a worktree `<repo>-<name>` on a new branch `<name>` at `baseCommit`, with no upstream, so a later push can't
- * go to the base's branch by mistake. Refused, with nothing changed, when the name is taken; git itself also refuses
- * an existing branch or a non-empty folder, so a race can't overwrite either.
+ * Creates a worktree `<repo>-<name>` (or at `folder`) on a new branch `<name>` at `baseCommit`, with no upstream, so a
+ * later push can't go to the base's branch by mistake. Refused, with nothing changed, when the name or folder is
+ * taken; git itself also refuses an existing branch or a non-empty folder, so a race can't overwrite either.
  */
 export async function createWorktree(
   repoPath: string,
   name: string,
   baseCommit: string,
+  folder = worktreeFolder(repoPath, name),
 ): Promise<CreateResult> {
-  const reason = await checkName(repoPath, name);
+  const reason = await checkName(repoPath, name, folder);
   if (reason !== undefined) return { kind: 'refused', reason };
-  const folder = worktreeFolder(repoPath, name);
   try {
     await git(
       repoPath,
@@ -271,26 +277,32 @@ export async function localBranches(repoPath: string): Promise<string[]> {
  * Why an existing branch `name` can't be checked out in a new worktree beside the repo, or undefined when it can:
  * it must be a branch, not checked out in any of the repo's folders, with nothing at the worktree's path.
  */
-export async function checkCheckout(repoPath: string, name: string): Promise<string | undefined> {
+export async function checkCheckout(
+  repoPath: string,
+  name: string,
+  folder = worktreeFolder(repoPath, name),
+): Promise<string | undefined> {
   if (name.startsWith('-') || name.includes('@{') || !(await branchExists(repoPath, name)))
     return `There’s no branch named “${name}”.`;
   const worktrees = await listWorktrees(repoPath).catch(() => []);
   if (worktrees.some((w) => w.branch === name)) return `“${name}” is already checked out.`;
-  const folder = worktreeFolder(repoPath, name);
   if (await exists(folder))
     return `A folder named “${basename(folder)}” already exists beside the repo.`;
   return undefined;
 }
 
 /**
- * Creates a worktree `<repo>-<name>` with the existing branch `name` checked out, rather than cutting it again (P2).
- * Its upstream, if it has one, is the branch's own. Refused, with nothing changed, when the branch is checked out
- * already or the folder is taken; git itself refuses both too.
+ * Creates a worktree `<repo>-<name>` (or at `folder`) with the existing branch `name` checked out, rather than cutting
+ * it again (P2). Its upstream, if it has one, is the branch's own. Refused, with nothing changed, when the branch is
+ * checked out already or the folder is taken; git itself refuses both too.
  */
-export async function checkoutWorktree(repoPath: string, name: string): Promise<CreateResult> {
-  const reason = await checkCheckout(repoPath, name);
+export async function checkoutWorktree(
+  repoPath: string,
+  name: string,
+  folder = worktreeFolder(repoPath, name),
+): Promise<CreateResult> {
+  const reason = await checkCheckout(repoPath, name, folder);
   if (reason !== undefined) return { kind: 'refused', reason };
-  const folder = worktreeFolder(repoPath, name);
   try {
     await git(repoPath, ['worktree', 'add', '--end-of-options', folder, name], 120_000);
   } catch (error) {

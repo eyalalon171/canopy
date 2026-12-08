@@ -770,6 +770,11 @@ export type PlanPlacesResult =
       readonly label: string;
       /** The format's branch name for the item, or the branch already open for it. */
       readonly branch: string;
+      /**
+       * Sprint 5.5 (P5): the name of the folder a new worktree on that branch gets beside the repo, from the item's id
+       * (`canopy-t1-11`, `canopy-5.5`), as `/worktree` names it. A name typed over the branch's names the folder too.
+       */
+      readonly folder: string;
       /** The worktree already on that branch, if any. */
       readonly existing?: WorktreeInfo;
       /** The branch exists with no worktree: a new worktree checks it out rather than cutting it again. */

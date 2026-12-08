@@ -5,12 +5,12 @@ import {
   defaultPlace,
   findItem,
   itemBranch,
+  itemFolderName,
   itemLabel,
   plainText,
   slugFrom,
   startPrompt,
   taskBranchName,
-  TASK_PROMPT_LENGTH,
   type FoundItem,
 } from './start';
 
@@ -73,6 +73,14 @@ describe('slugFrom', () => {
     expect(slug.length).toBeLessThanOrEqual(40);
     expect(slug).toBe('internationalization-accessibility');
   });
+
+  it('doesn’t end on a filler word, unless the title is nothing else', () => {
+    expect(slugFrom('Make `pnpm e1` watch the registry')).toBe('make-pnpm-e1-watch');
+    expect(slugFrom('Work on the plan of a thing')).toBe('work-on-the-plan');
+    expect(slugFrom('Fix a bug in the')).toBe('fix-a-bug');
+    expect(slugFrom('The a of')).toBe('the');
+    expect(slugFrom('A')).toBe('a');
+  });
 });
 
 describe('branch names', () => {
@@ -103,18 +111,36 @@ describe('startPrompt', () => {
     expect(startPrompt(s, { commandPrefix: 'a b;\n' })).toBe('/absprint-start 5.2');
   });
 
-  it("types a task's id and plain text on one line, cut when long", () => {
-    expect(startPrompt({ kind: 'task', task: task() })).toBe(
-      'Work on T1-10: A permission prompt can show working while its dialog is on screen',
+  it('types /task start <id> for a task where the workflow has it: the plugin’s, else the repo’s own', () => {
+    const t: FoundItem = { kind: 'task', task: task() };
+    expect(startPrompt(t, { commandPrefix: 'canopy:' })).toBe('/canopy:task start T1-10');
+    expect(startPrompt(t, { commandPrefix: 'canopy:', taskCommand: true })).toBe(
+      '/canopy:task start T1-10',
     );
-    const long = startPrompt({
-      kind: 'task',
-      task: task({ text: `line one\nline two\r\u0007 ${'x'.repeat(400)}` }),
-    });
-    expect(long).toMatch(/^Work on T1-10: line one line two x+…$/);
-    expect(long.length).toBe(TASK_PROMPT_LENGTH);
+    expect(startPrompt(t, { taskCommand: true, planFile: 'docs/roadmap.md' })).toBe(
+      '/task start T1-10',
+    );
+  });
+
+  it('names the task and its plan file in a repo without the workflow, never cut', () => {
+    const t: FoundItem = { kind: 'task', task: task() };
+    expect(startPrompt(t, { planFile: 'docs/roadmap.md' })).toBe(
+      'Work on T1-10 (its row in docs/roadmap.md)',
+    );
+    expect(startPrompt(t)).toBe('Work on T1-10 (its row in the plan)');
+    expect(startPrompt(t, { planFile: 'plan\n.md\u0007' })).toBe(
+      'Work on T1-10 (its row in plan .md)',
+    );
+    // The task's text isn't typed, so a long one can't be cut: Claude reads the whole row.
+    const long: FoundItem = { kind: 'task', task: task({ text: `long ${'x'.repeat(300)}` }) };
+    expect(startPrompt(long, { taskCommand: true })).toBe('/task start T1-10');
     // eslint-disable-next-line no-control-regex
-    expect(long).not.toMatch(/[\u0000-\u001f]/);
+    expect(startPrompt(long, { planFile: 'a\nb' })).not.toMatch(/[\u0000-\u001f]/);
+  });
+
+  it('names a new worktree’s folder from the item’s id, as /worktree does', () => {
+    expect(itemFolderName({ kind: 'sprint', sprint: sprint() })).toBe('5.2');
+    expect(itemFolderName({ kind: 'task', task: task() })).toBe('t1-10');
   });
 
   it('labels items for the menu', () => {

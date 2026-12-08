@@ -80,6 +80,11 @@ export function PlanStartMenu({
   };
 
   const checksOut = places.branchExists && name.trim() === places.branch;
+  // The item's own branch goes in the folder main named from its id (sprint 5.5); a typed name names both.
+  const folder =
+    name.trim() === places.branch
+      ? places.folder
+      : `${repoName}-${name.trim().replaceAll('/', '-')}`;
   const canMake =
     places.existing === undefined && name.trim() !== '' && (checksOut || places.base !== undefined);
   const left = Math.max(8, Math.min(at.x, window.innerWidth - WIDTH - 8));
@@ -140,10 +145,10 @@ export function PlanStartMenu({
           {places.existing !== undefined
             ? `${places.branch} is already checked out.`
             : checksOut
-              ? `${repoName}-${name.trim().replaceAll('/', '-')}, checking out the existing ${places.branch}.`
+              ? `${folder}, checking out the existing ${places.branch}.`
               : places.base === undefined
                 ? 'The repo has no commits to start a branch from.'
-                : `${repoName}-${name.trim().replaceAll('/', '-')}, a new branch from ${places.base.label} at ${places.base.short} (committed ${agoText(now - places.base.time * 1000)}).`}
+                : `${folder}, a new branch from ${places.base.label} at ${places.base.short} (committed ${agoText(now - places.base.time * 1000)}).`}
         </span>
         <button
           type="button"

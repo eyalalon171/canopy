@@ -1,5 +1,5 @@
 /** Main's calls to start from the plan (sprint 5.2), against real git and a real repo list. */
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -15,6 +15,7 @@ import {
   isPlanStartRequest,
   planPlaces,
   preparePlanStart,
+  hasTaskCommand,
   promptFor,
   type PlanStartHost,
 } from './start-ipc';
@@ -86,6 +87,7 @@ describe('planPlaces', () => {
       kind: 'places',
       label: '5.2 start-from-plan',
       branch: 'sprint-5.2-start-from-plan',
+      folder: 'app-5.2',
       branchExists: false,
       base: { label: 'main', commit: sh(paths.repo, 'rev-parse', 'HEAD') },
       place: 'worktree',
@@ -96,6 +98,7 @@ describe('planPlaces', () => {
     await store.setStartIn(paths.repo, 'task', 'ask');
     expect(await planPlaces(host, paths.repo, { kind: 'task', id: 'T1-10' })).toMatchObject({
       branch: 'task-t1-10-permission-light',
+      folder: 'app-t1-10',
       place: 'ask',
     });
     sh(paths.repo, 'worktree', 'add', '-q', '-b', 'task-t1-10-other', join(paths.dir, 'wt'));
@@ -119,29 +122,28 @@ describe('planPlaces', () => {
 });
 
 describe('preparePlanStart', () => {
-  it('makes a new worktree on the item’s branch at the base, adds it, and marks it for setup', async () => {
+  it('makes a new worktree on the item’s branch at the base, in a folder named from its id, adds it, and marks it for setup', async () => {
     const base = sh(paths.repo, 'rev-parse', 'HEAD');
     const result = await preparePlanStart(host, request({ baseCommit: base }));
-    const folder = join(paths.dir, 'app-sprint-5.2-start-from-plan');
+    const folder = join(paths.dir, 'app-5.2');
     expect(result).toEqual({
       kind: 'ready',
       folder,
-      worktree: {
-        path: folder,
-        name: 'app-sprint-5.2-start-from-plan',
-        branch: 'sprint-5.2-start-from-plan',
-      },
+      worktree: { path: folder, name: 'app-5.2', branch: 'sprint-5.2-start-from-plan' },
     });
     expect(await currentBranch(folder)).toBe('sprint-5.2-start-from-plan');
     expect(store.marks(paths.repo)?.added).toEqual([folder]);
     expect(made).toEqual([folder]);
   });
 
-  it('takes a name typed over the branch’s, checked as any new worktree’s', async () => {
+  it('takes a name typed over the branch’s for both branch and folder, checked as any new worktree’s', async () => {
     const base = sh(paths.repo, 'rev-parse', 'HEAD');
     expect(
       await preparePlanStart(host, request({ name: 'my-name', baseCommit: base })),
-    ).toMatchObject({ kind: 'ready', worktree: { branch: 'my-name' } });
+    ).toMatchObject({
+      kind: 'ready',
+      worktree: { path: join(paths.dir, 'app-my-name'), branch: 'my-name' },
+    });
     expect(await preparePlanStart(host, request({ name: 'main', baseCommit: base }))).toEqual({
       kind: 'refused',
       reason: 'A branch named “main” already exists.',
@@ -156,8 +158,24 @@ describe('preparePlanStart', () => {
     const result = await preparePlanStart(host, request({}));
     expect(result).toMatchObject({
       kind: 'ready',
-      worktree: { branch: 'sprint-5.2-start-from-plan' },
+      worktree: { path: join(paths.dir, 'app-5.2'), branch: 'sprint-5.2-start-from-plan' },
     });
+  });
+
+  it('refuses when the id’s folder is taken, naming it, and makes no branch', async () => {
+    const base = sh(paths.repo, 'rev-parse', 'HEAD');
+    mkdirSync(join(paths.dir, 'app-t1-10'));
+    expect(
+      await preparePlanStart(
+        host,
+        request({ item: { kind: 'task', id: 'T1-10' }, baseCommit: base }),
+      ),
+    ).toEqual({
+      kind: 'refused',
+      reason: 'A folder named “app-t1-10” already exists beside the repo.',
+    });
+    expect(sh(paths.repo, 'branch', '--list')).toBe('* main');
+    expect(made).toEqual([]);
   });
 
   it('starts in the repo’s folder or the worktree on the branch, making nothing', async () => {
@@ -193,7 +211,7 @@ describe('preparePlanStart', () => {
       ),
     ).toMatchObject({ kind: 'refused' });
     expect(sh(paths.repo, 'branch', '--list')).toBe('* main');
-    expect(existsSync(join(paths.dir, 'app-task-t9-9'))).toBe(false);
+    expect(existsSync(join(paths.dir, 'app-t9-9'))).toBe(false);
   });
 });
 
@@ -213,8 +231,38 @@ describe('requests and prompts', () => {
       '/sprint-start 5.2',
     );
     expect(await promptFor(host, paths.repo, { kind: 'task', id: 'T1-10' })).toBe(
-      'Work on T1-10: Permission light',
+      'Work on T1-10 (its row in the plan)',
+    );
+    await store.setPlan(paths.repo, { kind: 'canopy', path: 'docs/roadmap.md' });
+    expect(await promptFor(host, paths.repo, { kind: 'task', id: 'T1-10' })).toBe(
+      'Work on T1-10 (its row in docs/roadmap.md)',
     );
     expect(await promptFor(host, paths.repo, { kind: 'sprint', id: '1.1' })).toBeUndefined();
+  });
+
+  it('types /task start for a task where the session’s folder has a task command or skill, or the plugin is on (5.5)', async () => {
+    const t = { kind: 'task', id: 'T1-10' } as const;
+    const wt = join(paths.dir, 'wt');
+    mkdirSync(join(wt, '.claude', 'skills', 'task'), { recursive: true });
+    writeFileSync(join(wt, '.claude', 'skills', 'task', 'SKILL.md'), '');
+    expect(await promptFor(host, paths.repo, t, wt)).toBe('/task start T1-10');
+    const wt2 = join(paths.dir, 'wt2');
+    mkdirSync(join(wt2, '.claude', 'commands'), { recursive: true });
+    writeFileSync(join(wt2, '.claude', 'commands', 'task.md'), '');
+    expect(await hasTaskCommand(wt2)).toBe(true);
+    expect(await hasTaskCommand(paths.repo)).toBe(false);
+    mkdirSync(join(paths.repo, '.claude', 'commands', 'task.md'), { recursive: true });
+    expect(await hasTaskCommand(paths.repo)).toBe(false); // a folder named task.md isn't a command
+    mkdirSync(join(paths.repo, '.claude', 'commands'), { recursive: true });
+    writeFileSync(join(paths.repo, '.claude', 'commands', 'other.md'), '');
+    expect(await promptFor(host, paths.repo, t)).toBe('Work on T1-10 (its row in the plan)');
+    const plugin: PlanStartHost = {
+      ...host,
+      promptOptions: () => Promise.resolve({ commandPrefix: 'canopy:' }),
+    };
+    expect(await promptFor(plugin, paths.repo, t)).toBe('/canopy:task start T1-10');
+    expect(await promptFor(plugin, paths.repo, { kind: 'sprint', id: '5.2' })).toBe(
+      '/canopy:sprint-start 5.2',
+    );
   });
 });
