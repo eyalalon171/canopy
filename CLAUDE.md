@@ -75,9 +75,10 @@ hook payloads and status line JSON carry local folder and transcript paths.
   `CanopyApi` call with its own check, never a path passed through. Writes never replace a file changed on disk
   without asking, and delete only to the Trash after main asks.
 - **Settings run only what ADR 0015 names** (maintainer, 2026-12-06, sprint 2.4 retro): the chosen editor, when the
-  user clicks *Open in…* or ⌘-clicks a file outside the session's folder in a terminal (ADR 0019), and `claude` with
-  extra arguments its adapter checked. Never through a shell; every value is checked in main before it's saved or
-  used.
+  user clicks *Open in…* or ⌘-clicks a file outside the session's folder in a terminal (ADR 0019), `claude` with
+  extra arguments its adapter checked, and a repo's setup script, which the user turned on for that repo, once in
+  each worktree Canopy makes (sprint 5.2). Never through a shell; every value is checked in main before it's saved
+  or used.
 - **Links from the terminals open only as ADR 0019 allows** (maintainer, 2026-12-07, sprint 2.9 close): the window
   sends the text it found, never a resolved path; main sends `http` and `https` URLs to the browser, paths inside the
   session's folder to *Files*' own calls, and an existing regular file outside it to the editor. A drop types paths
