@@ -21,6 +21,7 @@ interface Props {
   readonly at: { readonly x: number; readonly y: number };
   /** Why the last try was refused, shown at the top. */
   readonly reason?: string;
+  /** The chosen place is being made ready: every choice waits, and the menu says *Starting…* (T5-5). */
   readonly busy: boolean;
   readonly now: number;
   readonly onChoose: (request: PlanStartRequest) => void;
@@ -97,6 +98,12 @@ export function PlanStartMenu({
       {reason !== undefined && (
         <p className="plan-start-reason" role="alert">
           {reason}
+        </p>
+      )}
+      {busy && (
+        <p className="plan-start-busy" role="status">
+          <span className="plans-spinner" aria-hidden="true" />
+          Starting…
         </p>
       )}
       {places.existing !== undefined && (

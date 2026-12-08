@@ -5,8 +5,10 @@ import {
   canStartSprint,
   canStartTask,
   inlinePieces,
+  isRow,
   openSprints,
   openTasks,
+  refusedOnError,
   splitDone,
   sprintSessions,
   taskSessions,
@@ -153,5 +155,27 @@ describe('marks and lists', () => {
     ]);
     expect(done.map((s) => s.row.id)).toEqual(['1.1']);
     expect(rest.map((s) => s.row.id)).toEqual(['1.2', '1.3']);
+  });
+});
+
+describe('a busy Start (T5-5)', () => {
+  const row = { repoPath: '/r', item: { kind: 'task', id: 'T1-2' } } as const;
+
+  it('matches only the same item of the same repo', () => {
+    expect(isRow(row, '/r', { kind: 'task', id: 'T1-2' })).toBe(true);
+    expect(isRow(row, '/other', { kind: 'task', id: 'T1-2' })).toBe(false);
+    expect(isRow(row, '/r', { kind: 'task', id: 'T1-3' })).toBe(false);
+    expect(isRow(row, '/r', { kind: 'sprint', id: 'T1-2' })).toBe(false);
+    expect(isRow(undefined, '/r', { kind: 'task', id: 'T1-2' })).toBe(false);
+  });
+
+  it('turns a call that throws into a refusal with its message', async () => {
+    await expect(refusedOnError(Promise.resolve({ kind: 'places' }))).resolves.toEqual({
+      kind: 'places',
+    });
+    await expect(refusedOnError(Promise.reject(new Error('gone')))).resolves.toEqual({
+      kind: 'refused',
+      reason: 'Couldn’t start: gone',
+    });
   });
 });

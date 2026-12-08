@@ -174,3 +174,36 @@ export function splitDone(sprints: readonly Overlaid<PlanSprint>[]): {
   }
   return { done, rest };
 }
+
+// A busy *Start* (T5-5).
+
+/** An item of one repo's plan: the row a *Start* is working on, or the row its failure shows on. */
+export interface RowItem {
+  readonly repoPath: string;
+  readonly item: PlanItemRef;
+}
+
+/** Whether `row` is the repo's item: the same kind and id, in the same repo. */
+export function isRow(row: RowItem | undefined, repoPath: string, item: PlanItemRef): boolean {
+  return (
+    row !== undefined &&
+    row.repoPath === repoPath &&
+    row.item.kind === item.kind &&
+    row.item.id === item.id
+  );
+}
+
+/**
+ * A call to main that resolves a refusal rather than rejecting: an error the call threw becomes the refusal's reason,
+ * so a *Start* never stays busy, and its row says why.
+ */
+export async function refusedOnError<T>(
+  call: Promise<T>,
+): Promise<T | { readonly kind: 'refused'; readonly reason: string }> {
+  try {
+    return await call;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return { kind: 'refused', reason: `Couldn’t start: ${message}` };
+  }
+}
