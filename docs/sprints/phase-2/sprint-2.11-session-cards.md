@@ -104,7 +104,7 @@ issues: []
 
 ### Docs
 
-- [ ] **P12** `docs/guide.md` describes the card, the PR badge, the compaction tick and a missing worktree;
+- [x] **P12** `docs/guide.md` describes the card, the PR badge, the compaction tick and a missing worktree;
   `pnpm screenshots` is rerun and the README's images updated.
 
 ## Testing
@@ -254,6 +254,11 @@ start-from-plan, then 5.3 workflow-plugin; 2.13 chrome-spike merges at any time.
   session compacts (91.6%) with 81% yellow against it, a fake `pr` badge with its review state, and a click that
   reaches the stubbed `shell.openExternal` with the GitHub URL, then a GitLab `!7`'s; the URL is never in the
   window's page. The gone worktree's mark is in the found-worktrees test.
+- 2026-12-08 — **P12:** the guide gains *A session's card* (its two lines, the badge and its colours, a click to the
+  browser), the tick and the bar's levels under *Usage*, and the gone worktree's ⚠ and chip; a session's "row" is
+  its "card" throughout, and the README's list says so too. It says the badge comes when Claude Code finds a PR, as
+  its footer does, and not how: the trials didn't measure what it asks. The screenshots are step 3's: nothing has
+  changed on screen since.
 
 ## Close
 
