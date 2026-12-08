@@ -2,10 +2,10 @@
 sprint: "2.11"
 phase: 2
 title: Session cards
-status: in-progress
+status: closed
 planned: 2026-12-08
 opened: 2026-12-08
-closed:
+closed: 2026-12-08
 branch: sprint-2.11-session-cards
 base: main
 depends_on: []
@@ -111,11 +111,11 @@ issues: []
 
 ### Automated tests
 - [ ] `pnpm check` passes locally and in CI on the sprint PR (`pnpm ci:local` before marking it ready)
-- [ ] Unit: the second line's parts (P2, P3), dropping the folder name under its own worktree title; the status
+- [x] Unit: the second line's parts (P2, P3), dropping the folder name under its own worktree title; the status
   line's `pr` parsed (present, absent, GitLab `mr`, unknown state); the compaction point derived from reports cut from
   the trial's runs (100k, 150k and a 1M model's default window), with and without the override, and a report with
   no % yet; the bar's level against the tick
-- [ ] Unit: the PR call in main opens only the URL it holds for that session, and only `http`/`https`
+- [x] Unit: the PR call in main opens only the URL it holds for that session, and only `http`/`https`
 - [x] e2e: a card shows two lines; a session whose fake status line carries `pr` shows the badge and its tooltip,
   and a click reaches the stubbed opener with that URL; a gone worktree shows its missing mark; the fake `claude`'s
   `pr` sequence comes from the opening trial's real run (cited in its comments)
@@ -127,7 +127,7 @@ issues: []
   case), cards read as two lines, and a switch to another session and back keeps them so
 - [ ] A real session that opens a PR (`gh pr create` in a throwaway repo) shows the badge within one reply, its
   state follows a review, a click opens the PR, and it goes once the PR is merged or closed
-- [ ] A long real session compacts near the tick
+- [x] A long real session compacts near the tick (the opening trial and `autocompact-point` stand for it; maintainer)
 - [ ] A worktree removed with `git worktree remove` outside Canopy shows as missing at a glance
 
 ## Parallel work
@@ -171,9 +171,9 @@ start-from-plan, then 5.3 workflow-plugin; 2.13 chrome-spike merges at any time.
 
 - **An override in the user's settings files** (`CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` or `autoCompactWindow` in their
   `env`) isn't seen: ADR 0011 names only `statusLine`. A window set there still shows right, as it's derived from the
-  reports; only a lowered % isn't.
+  reports; only a lowered % isn't. → T2-26 (close).
 - **The branch on the card** repeats the title of the worktree it sits under; the maintainer asked for it on the
-  card. The spike can show it both ways.
+  card. The spike can show it both ways. → Settled by the spike: hidden when it's the title's (maintainer).
 
 ## Log
 
@@ -262,17 +262,41 @@ start-from-plan, then 5.3 workflow-plugin; 2.13 chrome-spike merges at any time.
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+- **Outcome:** each session is a two-line card (label, PR badge and actions; its branch when it isn't the title's, its
+  context bar with a tick at the compaction point, its age), the cost only in the pane's header; worktree titles on a
+  band of the repo's hue; a gone worktree or repo with ⚠, a struck name and a *folder gone* chip. The Claude adapter
+  reads the status line's `pr` and derives the compaction point from each report (`statusline.ts`); main keeps the
+  PR's URL and opens it on `openPullRequest` (`pull-requests.ts`). `pnpm e1 checks` gains `statusline-pr` and
+  `autocompact-point`. The guide and README describe it. PR #29.
+- **Tests:** `pnpm ci:local` passed on 2026-12-08 (550 unit, 22 e2e); `statusline-pr` and `autocompact-point` pass on
+  the opening trials' runs (`pnpm e1 analyze`). CI: pending, once 5.3 (#30) is in and the PR is marked ready.
+- **Manual verification:** the compaction near the tick stands on the trial and `autocompact-point` (maintainer).
+  The titles in the maintainer's own sidebar, a real PR's badge, and a worktree removed by hand are checked on `main`
+  after the merge: T2-25.
+- **ADRs written:** none new; ADR 0011 amended (`total_input_tokens` and the override, `pr` with its URL kept in main,
+  the tick and the bar's levels against it, the PR badge).
 - **Retro:**
-- **Deferred:**
+  - *Surprises:* the opening trial's commit added the `pr` and `autocompact` scenarios without fixtures, so
+    `pnpm check` failed until a fix commit, and a rerun spent 2¢ more. Compaction sits about 33k tokens below the
+    window rather than at a fixed %, so the tick is derived from each report and nothing is remembered. 5.3 moved
+    ahead of this sprint in the merge order mid-sprint. Plain Node can't load the adapter's `statusline.ts` from the
+    harness, so the check copies the 33k and a unit test keeps the two equal.
+  - *Durable:* none chosen at the close.
+- **Deferred:** the manual checks of the titles, a real PR's badge and a worktree removed by hand → T2-25. A lowered
+  compaction % set in the user's settings files' `env` isn't seen (ADR 0011 names only `statusLine` there) → T2-26.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: add
+    target: roadmap Phase 2 Tasks
+    change: T2-25 run 2.11's manual checks on main after its merge
+    rationale: the maintainer checks them in daily use, as T2-19 and T2-20 did for 2.9 and 2.10
+  - action: add
+    target: roadmap Phase 2 Tasks
+    change: T2-26 see a CLAUDE_AUTOCOMPACT_PCT_OVERRIDE set in the user's settings files' env
+    rationale: the sprint's open question; reading it needs an ADR 0011 amendment (maintainer)
+  - action: reshape
+    target: sprint 2.11, P5
+    change: a gone worktree's + is gone, not disabled
+    rationale: with ⚠ and the chip, a narrow sidebar cut its name to two letters
   ```
-- **Next hint:**
+- **Next hint:** 2.12 artifacts can start: its badge sits beside the PR badge on the card's first line.
