@@ -17,6 +17,7 @@ a session).
 | 3 | Worktree lifecycle | Per-repo setup script, squash-aware merge detection, safe removal with carry-over (ADR 0005). On hold (maintainer, 2026-12-06; Deferred) | Worktrees are created and removed without leaving Canopy | ⏸ |
 | 4 | Public release | Builds, docs, screenshots, name check | A stranger can install Canopy and start a session from the README | 🟢 |
 | 5 | Plans | A view of each repo's plan across its open branches, in a documented format; sessions started from plan items; the workflow as a per-repo plugin; a session API, each action confirmed in the window ([plans brief](research/briefs/plans-design-brief.md)) | The maintainer starts work from the plans view, and sessions keep the plan readable without per-repo setup | 🟡 |
+| 6 | Phone | Canopy controlled from a phone over the user's own VPN (Tailscale Serve): a web app each Canopy serves, paired by QR code per Mac, showing every session's light, answering prompts, sending prompts, starting and stopping sessions; opt-in push; several Macs in one list ([phone brief](research/briefs/phone-design-brief.md)). After Phase 5 | The maintainer, away from the desk, learns from the phone that a session needs them and unblocks it from the phone, on any of their Macs | ⚪ |
 
 ## Execution queue
 
@@ -45,6 +46,9 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 19 | [1.6 lights-agents](sprints/phase-1/sprint-1.6-lights-agents.md) | 🟢 | A background agent's light stays *background* through its own hooks (they carry `agent_id`), *needs you* at its prompt and *background* again once answered; an Esc before the first registry read ends the turn (a registry still `idle` 1 s after the last hook); ADR 0003 amended; `pnpm e1 checks` gains `background-agent` and `esc-early`. T1-9, T1-6. Beside 5.1, 2.9 and 2.10 |
 | 20 | [2.9 terminal-links](sprints/phase-2/sprint-2.9-terminal-links.md) | 🟢 | ⌘-click a path in Claude's terminal or a shell: inside the session's folder it opens in *Files* (at its line), outside it in the *Open in…* editor; ⌘-click an `http`/`https` link to open the browser; drop a file from the Finder or *Files* onto a terminal to type its escaped absolute path; ADR 0019. T2-12, T2-14, T2-17 |
 | 21 | [2.10 session-tabs](sprints/phase-2/sprint-2.10-session-tabs.md) | 🟢 | Picked from a spike: the shells move into a panel under the session's tabs, as VS Code's terminal panel, shown under *Claude*, *Changes* and *Files* alike (⌘J, resizable); files open in *Files* as tabs above the editor, each keeping its unsaved edits and place, every file a tab; T2-13, T2-15. Merges after 1.6, 2.9 and 5.1 |
+| 22 | [2.11 session-cards](sprints/phase-2/sprint-2.11-session-cards.md) | ⚪ | From a spike: two-line session cards (label; branch, context bar, age), cost only in the header; worktree titles that stand out from the repo's tint; a gone worktree that can't be missed; an open PR's badge from the status line's `pr`; a tick on the context bar where the session auto-compacts; `pnpm e1 checks` gains `statusline-pr` and `autocompact-point` |
+| 23 | [2.12 artifacts](sprints/phase-2/sprint-2.12-artifacts.md) | ⚪ | A trial at its opening, then a badge on the card that opens the session's published artifact, and a watched artifact no longer lit as *background*; ADR 0003 amended. Depends on 2.11 |
+| 24 | [2.13 chrome-spike](sprints/phase-2/sprint-2.13-chrome-spike.md) | ⚪ | A spike, no code: can each session get its own browser that Claude in Chrome drives, apart from the maintainer's own Chrome (a second profile or browser, `/chrome` per session, an Electron view)? A verdict and a follow-up plan |
 
 ## Phases
 
@@ -101,6 +105,9 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | [2.8 lights-usage](sprints/phase-2/sprint-2.8-lights-usage.md) | 🟢 | A light that takes the row (an edge bar) and a header pill; spend and session time over time in a *Usage* view, local only; ADR 0017 |
 | [2.9 terminal-links](sprints/phase-2/sprint-2.9-terminal-links.md) | 🟢 | Paths and web links clickable in the terminals (⌘-click), files dropped onto a terminal typed as paths; ADR 0019; T2-12, T2-14, T2-17 |
 | [2.10 session-tabs](sprints/phase-2/sprint-2.10-session-tabs.md) | 🟢 | Shells in a panel under the tabs (⌘J); open files as tabs in *Files*, each keeping its edits and place; T2-13, T2-15 |
+| [2.11 session-cards](sprints/phase-2/sprint-2.11-session-cards.md) | ⚪ | Two-line session cards, titles that stand out, a gone worktree made plain, a PR badge and a compaction tick; from a spike |
+| [2.12 artifacts](sprints/phase-2/sprint-2.12-artifacts.md) | ⚪ | A published artifact's badge on the card, and a watch that isn't lit as *background*; trial first; depends on 2.11 |
+| [2.13 chrome-spike](sprints/phase-2/sprint-2.13-chrome-spike.md) | ⚪ | Spike: a browser per session for Claude in Chrome, apart from the maintainer's own |
 
 The git panel's actions (stage, commit, push, pull, switch branch) are on hold (maintainer, 2026-12-06; Deferred).
 
@@ -173,6 +180,16 @@ workflow as a per-repo plugin, 5.4 the session API, in that order.
 |---|---|---|---|---|---|
 | T5-1 | Run 5.1's manual checks once it and the sprints beside it are on `main`: turn *Plan source* on for this repo and compare the *Plans* view with `docs/roadmap.md`, and each open sprint or task branch's rows over it; with a Claude session editing the roadmap in a worktree, see the view follow the edit without a commit; switch to another session and back, and open and leave *Settings* and *Usage*: the view keeps its repo, scroll and folded sprints | 🟢 | sprint 5.1 close | Done 2026-12-07 on `main` (maintainer), except a branch's rows over main's and the view following an uncommitted edit in a worktree: not run by hand (tested in `e2e/` and `service.test.ts`). A problem the maintainer meets in daily use becomes a task | |
 
+### 6 — Phone
+
+From the [phone brief](research/briefs/phone-design-brief.md): 6.1 phone-watch, 6.2 phone-push, 6.3 phone-act, 6.4
+phone-macs, in that order, after Phase 5 (maintainer). Its deferred items are in the brief's Deferred pile.
+
+**Tasks**
+
+| Id | Task | Status | Source | Next step | Due |
+|---|---|---|---|---|---|
+
 ## Deferred
 
 Items the brief deferred, each with the trigger that brings it back. When a trigger fires, the item becomes a task or
@@ -194,6 +211,13 @@ a sprint here.
 | A shell's paths read from its own folder after `cd` (OSC 7, when the shell sends it), not the session's (sprint 2.9) | The maintainer ⌘-clicks a path in a shell that missed after a `cd` |
 
 ## Changelog
+
+### 2026-12-08 — feedback; sprints 2.11–2.13 plan; Phase 6 Phone
+- plan: 2.11 session-cards ⚪, queued at #22: two-line cards, titles that stand out, a gone worktree made plain, an open PR's badge and a compaction tick, from a spike (maintainer)
+- plan: 2.12 artifacts ⚪, queued at #23, after 2.11: an artifact's badge and a watch not lit as *background*, its trial at the opening (maintainer)
+- plan: 2.13 chrome-spike ⚪, queued at #24: a browser per session for Claude in Chrome, spiked before anything is built (maintainer)
+- Phase 2 stays 🟢 until 2.11 opens (maintainer)
+- add: Phase 6 Phone ⚪, from the [phone brief](research/briefs/phone-design-brief.md) (`/interview`, maintainer): Canopy controlled from a phone over the user's own VPN, after Phase 5
 
 ### 2026-12-07 — v0.2.0
 - add: T4-5 🟢, v0.2.0 published

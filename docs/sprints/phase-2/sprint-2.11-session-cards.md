@@ -1,0 +1,164 @@
+---
+sprint: "2.11"
+phase: 2
+title: Session cards
+status: planned
+planned: 2026-12-08
+opened:
+closed:
+branch: sprint-2.11-session-cards
+base:
+depends_on: []
+touches:
+  - src/renderer/src/App.tsx
+  - src/renderer/src/model.ts
+  - src/renderer/src/worktree-rows.ts
+  - src/renderer/src/UsageBar.tsx
+  - src/renderer/src/styles.css
+  - src/main/agents/claude/statusline.ts
+  - src/main/agents/claude/state.ts
+  - src/main/agents/claude/index.ts
+  - src/main/
+  - src/shared/api.ts
+  - src/preload/
+  - tools/e1-harness/src/checks.ts
+  - tools/e1-harness/src/scenarios.ts
+  - e2e/
+  - e2e/fake-agent/
+  - tools/screenshots/
+  - docs/images/
+  - docs/guide.md
+  - docs/adr/0011-usage-from-the-status-line.md
+issues: []
+---
+
+# Sprint 2.11 — Session cards
+
+- **Phase:** 2 — Workspace
+- **Artifact:** a sidebar where each session card has two lines (its label; then branch, context bar and age),
+  shows its open pull request as a badge, and marks on the context bar where the session compacts; worktree and
+  branch titles that stand out from the repo's tint; and a worktree whose folder is gone that can't be missed.
+- **Goal:** make the sidebar readable at a glance: less text per card, the groups clearly titled, and the state
+  that matters (a PR, a coming compaction, a lost folder) visible without opening the session.
+- **Seed:** the maintainer's feedback, 2026-12-08 (this sprint's planning session): group titles that don't stand
+  out (a screenshot), two-line cards with cost only in the header, a PR shown on the card as Claude Code shows it
+  under the session, a missing worktree that is only greyed, and sessions compacting at about 90% of the bar.
+
+## Plan
+
+### Spike first
+
+- [ ] **P1** A UI spike at the opening, as `CLAUDE.md` describes (a static HTML page in the scratchpad with a
+  switcher per choice, rendered to screenshots with Playwright's Chromium), settles: how worktree and branch titles
+  stand out from the repo's tint and the cards under them; the second line's order and what's cut first when the
+  sidebar is narrow; the PR badge's look per review state; the compaction tick; and how a gone worktree looks. The
+  maintainer picks; the choices go in the Log.
+
+### Two-line cards
+
+- [ ] **P2** A running session's card has two lines: its label, then its branch (or *detached*), its context bar with
+  the %, and the age of its light (as today: the time since the light last changed). The cost leaves the card and
+  stays in the session pane's header with the context, as today. A card's worktree folder name is dropped when the
+  card sits under that worktree's own title.
+- [ ] **P3** A card with no usage yet (before the first reply) or a closed card (Reopen) keeps two lines: label, then
+  branch and age. A gone folder still says so first on the second line (sprint 1.5, P5).
+
+### Titles and missing worktrees
+
+- [ ] **P4** Worktree and branch titles (the repo's own folder row and each worktree row) stand out from the repo's
+  tint and from the cards under them, per the spike's choice, in both themes, and stay readable when collapsed with
+  their group light.
+- [ ] **P5** A worktree whose folder is gone is marked as missing per the spike's choice (not only greyed and
+  italic): a missing mark on its title, its tooltip saying the folder is gone and how to clear it (Hide), and its +
+  still disabled. A repo whose folder is gone gets the same treatment.
+
+### Pull request badge
+
+- [ ] **P6** The Claude adapter reads the status line's `pr` (`number`, `url`, `review_state`, `kind`), which Claude
+  Code documents as mirroring the PR badge in its footer, and passes it on with the session's usage; it is absent
+  until a PR is found, and goes away when the PR merges or closes. ADR 0011 is amended to name the field.
+- [ ] **P7** A session with an open PR shows a badge on its card's first line (`#<number>`, coloured by review state:
+  draft, pending, approved, changes requested; `!` and the number for a GitLab merge request), with the state in its
+  tooltip. A click opens the PR in the browser through a `CanopyApi` call that names the session; main opens the URL
+  it holds, only `http` and `https` (as ADR 0019), never one the window sends.
+- [ ] **P8** `pnpm e1 checks` gains `statusline-pr` (sprint 2.7 retro): in a throwaway repo with a PR the check can
+  read, the status line carries `pr.number` and `pr.url`; a WARN, not a FAIL, when `gh` isn't signed in.
+
+### Compaction point
+
+- [ ] **P9** The adapter records, per session, the context % at an automatic compaction (`PreCompact` with
+  `trigger: auto`, already observed since sprint 2.7): the last status line's % before it, or the opening trial's
+  better source. Until a session has compacted, the point is the default the trial measured.
+- [ ] **P10** The card's and header's context bar show a tick at that point, and their tooltip says the % is of
+  Claude Code's auto-compact window and that the session compacts at about the tick. The bar's levels (high,
+  critical) are read against the tick, not against 100%.
+- [ ] **P11** `pnpm e1 checks` gains `autocompact-point`: a session with a small auto-compact window
+  (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`, kept cheap) is filled until it compacts on its own, and the check records the
+  last % before `PreCompact` (`trigger: auto`) and asserts it lies within the trial's range.
+
+### Docs
+
+- [ ] **P12** `docs/guide.md` describes the card, the PR badge, the compaction tick and a missing worktree;
+  `pnpm screenshots` is rerun and the README's images updated.
+
+## Testing
+
+### Automated tests
+- [ ] `pnpm check` passes locally and in CI on the sprint PR (`pnpm ci:local` before marking it ready)
+- [ ] Unit: the second line's parts (P2, P3), dropping the folder name under its own worktree title; the status
+  line's `pr` parsed (present, absent, GitLab `mr`, unknown state); the compaction point from a `PreCompact` sequence
+  (auto vs manual, before and after the first compaction); the bar's level against the tick
+- [ ] Unit: the PR call in main opens only the URL it holds for that session, and only `http`/`https`
+- [ ] e2e: a card shows two lines; a session whose fake status line carries `pr` shows the badge and its tooltip,
+  and a click reaches the stubbed opener with that URL; a gone worktree shows its missing mark; the fake `claude`'s
+  `pr` and `PreCompact` sequences come from the opening trial's real run (cited in its comments)
+- [ ] `pnpm e1 checks --only statusline-pr,autocompact-point` passes; `pnpm e1 analyze` on a saved run keeps its
+  verdict if `state.ts` changes (`CLAUDE.md`)
+
+### Manual verification
+- [ ] The maintainer's own sidebar: titles stand out from the tint in a repo with several worktrees (the screenshot's
+  case), cards read as two lines, and a switch to another session and back keeps them so
+- [ ] A real session that opens a PR (`gh pr create` in a throwaway repo) shows the badge within one reply, its
+  state follows a review, a click opens the PR, and it goes once the PR is merged or closed
+- [ ] A long real session compacts near the tick
+- [ ] A worktree removed with `git worktree remove` outside Canopy shows as missing at a glance
+
+## Open questions
+
+- **Where the compaction point comes from.** The status line reports after each reply, so the last % before an
+  automatic `PreCompact` may sit below the real trigger (the context grows mid-turn). The opening trial measures how
+  far below; if it's too far, use the documented default (about 92% of the auto-compact window, per the docs as read
+  on 2026-12-08, unverified) plus `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` from Canopy's own environment. Canopy can't see
+  an override set in the user's settings files, which ADR 0011 doesn't name.
+- **Is the point remembered** across a restart (in `sessions.json`, ADR 0010), or learned again per run?
+- **The branch on the card** repeats the title of the worktree it sits under; the maintainer asked for it on the
+  card. The spike can show it both ways.
+
+## Log
+
+- 2026-12-08 — planned; seed: the maintainer's feedback in a planning session (Seed). From Claude Code's docs, read
+  during planning: the status line's `pr` mirrors the footer's PR badge; `used_percentage` is of the auto-compact
+  window, which compacts before 100%; `PreCompact` carries `trigger` and no token counts. The PR badge and the
+  compaction tick were folded in here rather than kept as tasks (maintainer).
+- 2026-12-08 — the maintainer's screenshot (P1's seed): in a repo with three worktrees, each title (`⑂ main`,
+  `⑂ sprint-1.6-lights-…`) is in the same colour and nearly the same size as the cards' labels, on the sidebar's own
+  background, with only the cards' lighter panels between them, so the eye finds the cards and not the groups. Each
+  card's second line repeats the title's branch and then the worktree's folder (`sprint-1.6-lights-agents · c…`),
+  which is cut off before the age shows (P2).
+
+## Close
+
+- **Outcome:**
+- **Tests:**
+- **Manual verification:**
+- **ADRs written:**
+- **Retro:**
+- **Deferred:**
+- **Deviations:**
+  ```yaml
+  - action:
+    target:
+    change:
+    rationale:
+  ```
+- **Next hint:**
