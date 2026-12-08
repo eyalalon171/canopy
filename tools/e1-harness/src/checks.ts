@@ -690,6 +690,17 @@ export const CHECKS: readonly Check[] = [
           field(s.status, 'session_id') !== x &&
           field(s.status, 'session_id') !== y,
       );
+      // T2-18: x's report of its turn's full cost comes 0.3–0.6 s after its `Stop`. When x's `/exit` beat it, the last
+      // report seen is from mid-turn and `/resume` rightly reports more: the run raced, Claude Code didn't change.
+      const xStopAt = hooks(
+        rec,
+        0,
+        compactAt,
+        named('Stop', (p) => p.session_id === x),
+      ).at(-1)?.at;
+      const xLastAt = reports(x, 0, compactAt).at(-1)?.at;
+      const xLost = xStopAt !== undefined && xLastAt !== undefined && xLastAt < xStopAt;
+      const resumeMeasured = `${short(x)} last ${String(xBefore)}, on resume ${String(xResumed)} (from ${String(costOf(reports(y, 0, resumeAt).at(-1)))} under ${short(y)})`;
       return [
         ok(
           '`/compact` keeps the id and its cost never drops below the last before it',
@@ -698,11 +709,17 @@ export const CHECKS: readonly Check[] = [
             yAfter.every((s) => isNumber(costOf(s)) && (costOf(s) as number) >= yBefore),
           `before ${String(yBefore)}; after ${costs(yAfter)}`,
         ),
-        ok(
-          "`/resume <id>` reports that conversation's own total, as it last reported it",
-          isNumber(xBefore) && xBefore > 0 && xResumed === xBefore,
-          `${short(x)} last ${String(xBefore)}, on resume ${String(xResumed)} (from ${String(costOf(reports(y, 0, resumeAt).at(-1)))} under ${short(y)})`,
-        ),
+        xLost && isNumber(xBefore) && isNumber(xResumed) && xResumed >= xBefore
+          ? {
+              what: "`/resume <id>` reports that conversation's own total, as it last reported it",
+              verdict: 'WARN',
+              measured: `${resumeMeasured}; its last report after \`Stop\` was lost to \`/exit\`, so its total wasn't seen`,
+            }
+          : ok(
+              "`/resume <id>` reports that conversation's own total, as it last reported it",
+              isNumber(xBefore) && xBefore > 0 && xResumed === xBefore,
+              resumeMeasured,
+            ),
         ok(
           '`/clear` reports 0 under the new id',
           cleared !== undefined && costOf(cleared) === 0,

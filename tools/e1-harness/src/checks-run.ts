@@ -146,6 +146,23 @@ class Driver {
     }
   }
 
+  /**
+   * Waits up to `timeoutMs` for a status line report for conversation `id` after `since`; false if none came. The
+   * report with a turn's full cost arrives 0.3–0.6 s after its `Stop` (T2-18): an `/exit` before it loses it.
+   */
+  async statusAfter(id: string, since: number, timeoutMs = 5000): Promise<boolean> {
+    const deadline = now() + timeoutMs;
+    const seen = () =>
+      this.ctx.listener.statuses.some(
+        (s) => s.tag === this.scenario && s.at > since && s.status['session_id'] === id,
+      );
+    while (!seen()) {
+      if (now() >= deadline) return false;
+      await delay(100);
+    }
+    return true;
+  }
+
   async exit(session: PtySession): Promise<void> {
     if (session.exitedAt !== undefined) return;
     await session.type('/exit');
@@ -163,14 +180,18 @@ class Driver {
 
 type Drive = (d: Driver) => Promise<void>;
 
-/** A conversation to resume later: one prompt, then `/exit`. */
+/**
+ * A conversation to resume later: one prompt, then `/exit` once the status line reported the turn's cost, so its last
+ * report is its total (T2-18: on 2026-12-07 an `/exit` 1 s after `Stop` beat that report, and the switch check failed).
+ */
 async function conversation(d: Driver, key: string): Promise<string> {
   const id = randomUUID();
   d.mark(key, id);
   const launchedAt = now();
   const session = d.launch(['--session-id', id], key);
   await d.ready(session, launchedAt, id);
-  await d.turn(session, 'Reply with just the word ok.');
+  const { stop } = await d.turn(session, 'Reply with just the word ok.');
+  if (!(await d.statusAfter(id, stop.at))) d.log('no status line report after the Stop; exiting');
   await d.exit(session);
   return id;
 }
