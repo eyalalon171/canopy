@@ -231,11 +231,12 @@ all cut from `main` at `85fe6e0`.
 - 2026-12-08 — **merge order changed** (maintainer): 5.3 closes and merges ahead of 2.11 and 5.2, which bring `main` in
   and resolve their overlaps with it at their own merges; 5.2 passes `canopy:` to `startPrompt` itself when the repo's
   *Workflow plugin* is on (both told).
-- 2026-12-08 — the ready PR's Release dry run failed on Linux in `terminal-links.spec.ts:164` (a shell path's hover tip
-  empty), a test 5.3 doesn't touch; v0.2.0's Linux build passed it with the same renderer. The failure went unseen
-  while the watch followed CI alone, until its slowest job ended. The maintainer asked for a lasting fix, so
-  `/sprint-close` and `/task close` (and the plugin's `sprint-close` and `task`) now watch every run on the head
-  commit job by job, reporting each job as it ends. The failed job is re-run once the run ends.
+- 2026-12-08 — the ready PR's Release dry run failed on Linux in `terminal-links.spec.ts:164` (a shell path's hover
+  tip empty), a test 5.3 doesn't touch: the flake [T2-22](../../roadmap.md#2--workspace) already records from v0.2.0's
+  Release run. The failure went unseen while the watch followed CI alone, until its slowest job ended. The maintainer
+  asked for a lasting fix, so `/sprint-close` and `/task close` (and the plugin's `sprint-close` and `task`) now watch
+  every run on the head commit job by job, reporting each job as it ends. Re-run (attempt 2), the Linux build passed;
+  T2-22 notes the second occurrence.
 
 ## Close
 
