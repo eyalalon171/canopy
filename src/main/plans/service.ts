@@ -71,6 +71,12 @@ export class PlansService {
     return this.#list();
   }
 
+  /** One repo's plan, read now (sprint 5.2: an item is found again in it before it starts). */
+  async repoPlan(path: string): Promise<RepoPlan | undefined> {
+    await this.refresh(path);
+    return this.#kept.get(path)?.result.plan;
+  }
+
   #list(): RepoPlan[] {
     return this.#order.flatMap((path) => {
       const kept = this.#kept.get(path);

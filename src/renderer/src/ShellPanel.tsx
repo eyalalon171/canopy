@@ -7,7 +7,7 @@
  */
 import { useRef, type ReactNode } from 'react';
 
-import { canOpenShell, shellLabel, type SessionEntry, type ShellTab } from './model';
+import { canOpenShell, shellLabel, shellName, type SessionEntry, type ShellTab } from './model';
 import { tabDropHandlers } from './terminal-linker';
 
 export interface ShellPanelProps {
@@ -99,9 +99,9 @@ export function ShellPanel({
               <button
                 type="button"
                 className="tab-close"
-                aria-label={`Close Shell ${String(shell.number)}`}
-                title="Close this shell"
-                disabled={shell.id === undefined}
+                aria-label={`Close ${shellName(shell)}`}
+                title={shell.setup === true ? 'Close the setup tab' : 'Close this shell'}
+                disabled={shell.id === undefined && shell.ended === undefined}
                 onClick={() => {
                   onClose(shell);
                 }}

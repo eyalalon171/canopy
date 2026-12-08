@@ -6,13 +6,28 @@
  *
  * Once opened it stays mounted and is only hidden, so it keeps its place (repo, scroll, folded sprints) across
  * sessions, *Settings* and *Usage*.
+ *
+ * Sprint 5.2: each sprint and open task row starts a session (*Start*, on hover, or a right-click for every place), or
+ * shows the one already running for it. The view names the repo and the item; main finds the item and its branch.
  */
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-
-import type { Repo } from '../../shared/api';
-import type { Overlaid, PlanSprint, PlanStatus, PlanTask, RepoPlan } from '../../shared/plan';
-import { Light, lightTitle } from './Light';
 import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
+
+import type { PlanPlacesResult, PlanStartRequest, Repo } from '../../shared/api';
+import type { Overlaid, PlanSprint, PlanStatus, PlanTask, RepoPlan } from '../../shared/plan';
+import type { PlanItemRef } from '../../shared/start';
+import { Light, lightTitle } from './Light';
+import { PlanStartMenu } from './PlanStartMenu';
+import {
+  canStartSprint,
+  canStartTask,
   CHANGE_SIGN,
   CHANGE_WORD,
   hasBranch,
@@ -37,15 +52,50 @@ interface Props {
   readonly onClose: () => void;
   /** Opens Settings on a repo's page, or the first repo's. */
   readonly onSettings: (repo?: Repo) => void;
+  /** An item's folder is ready: start its session there (sprint 5.2). */
+  readonly onStart: (repoPath: string, folder: string, item: PlanItemRef) => void;
+  /** Selects a session running for an item, and closes the view. */
+  readonly onShowSession: (key: string) => void;
+  readonly now: number;
+}
+
+/** What a row's *Start* or right-click does: start, with a menu when asked or when the repo is set to *ask*. */
+interface StartActions {
+  readonly start: (item: PlanItemRef, at: { x: number; y: number }, ask: boolean) => void;
+  readonly show: (key: string) => void;
+  readonly busy: boolean;
+}
+
+interface Menu {
+  readonly repoPath: string;
+  readonly item: PlanItemRef;
+  readonly places: Extract<PlanPlacesResult, { kind: 'places' }>;
+  readonly at: { readonly x: number; readonly y: number };
+  readonly reason?: string;
 }
 
 const CHANGELOG_SHOWN = 5;
 
-export function PlansView({ repos, sessions, hidden, onClose, onSettings }: Props) {
+export function PlansView({
+  repos,
+  sessions,
+  hidden,
+  onClose,
+  onSettings,
+  onStart,
+  onShowSession,
+  now,
+}: Props) {
   const [plans, setPlans] = useState<readonly RepoPlan[]>();
   const [selected, setSelected] = useState<string>();
   const [showDone, setShowDone] = useState(false);
+  const [menu, setMenu] = useState<Menu>();
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string>();
   const root = useRef<HTMLDivElement>(null);
+  const closeMenu = useCallback(() => {
+    setMenu(undefined);
+  }, []);
 
   useEffect(() => window.canopy.onPlans(setPlans), []);
 
@@ -68,6 +118,58 @@ export function PlansView({ repos, sessions, hidden, onClose, onSettings }: Prop
   const nameOf = (path: string) =>
     repos.find((r) => r.path === path)?.name ?? path.split('/').at(-1) ?? path;
   const shown = plans?.find((p) => p.repo === selected) ?? plans?.[0];
+
+  /** Makes the folder ready and starts the session there; a refusal opens the menu with the reason. */
+  const prepare = async (request: PlanStartRequest, places: Menu['places'], at: Menu['at']) => {
+    setBusy(true);
+    const result = await window.canopy.preparePlanStart(request);
+    setBusy(false);
+    if (result.kind === 'refused') {
+      setMenu({
+        repoPath: request.repoPath,
+        item: request.item,
+        places,
+        at,
+        reason: result.reason,
+      });
+      return;
+    }
+    setMenu(undefined);
+    onStart(request.repoPath, result.folder, request.item);
+  };
+
+  /** *Start* (P1) or a right-click (P2): the item's places from main, then its default place or the menu. */
+  const start = async (repoPath: string, item: PlanItemRef, at: Menu['at'], ask: boolean) => {
+    setNotice(undefined);
+    setBusy(true);
+    const places = await window.canopy.planPlaces(repoPath, item);
+    setBusy(false);
+    if (places.kind === 'refused') {
+      setNotice(places.reason);
+      return;
+    }
+    if (ask || places.place === 'ask') {
+      setMenu({ repoPath, item, places, at });
+      return;
+    }
+    const newBranch = places.place === 'worktree' && !places.branchExists;
+    await prepare(
+      {
+        repoPath,
+        item,
+        place: places.place,
+        ...(newBranch && places.base !== undefined ? { baseCommit: places.base.commit } : {}),
+      },
+      places,
+      at,
+    );
+  };
+
+  const actions = (repoPath: string): StartActions => ({
+    start: (item, at, ask) => void start(repoPath, item, at, ask),
+    show: onShowSession,
+    busy,
+  });
 
   return (
     <div
@@ -135,10 +237,36 @@ export function PlansView({ repos, sessions, hidden, onClose, onSettings }: Prop
             </button>
           </p>
         )}
+        {notice !== undefined && (
+          <p className="plans-missing" role="alert">
+            {notice}
+          </p>
+        )}
         {shown?.kind === 'plan' && (
-          <PlanBody plan={shown} sessions={sessions} showDone={showDone} onShowDone={setShowDone} />
+          <PlanBody
+            plan={shown}
+            sessions={sessions}
+            showDone={showDone}
+            onShowDone={setShowDone}
+            actions={actions(shown.repo)}
+          />
         )}
       </div>
+      {menu !== undefined && !hidden && (
+        <PlanStartMenu
+          key={`${menu.repoPath}\0${menu.item.id}`}
+          repoName={nameOf(menu.repoPath)}
+          repoPath={menu.repoPath}
+          item={menu.item}
+          places={menu.places}
+          at={menu.at}
+          {...(menu.reason === undefined ? {} : { reason: menu.reason })}
+          busy={busy}
+          now={now}
+          onChoose={(request) => void prepare(request, menu.places, menu.at)}
+          onClose={closeMenu}
+        />
+      )}
     </div>
   );
 }
@@ -148,11 +276,13 @@ function PlanBody({
   sessions,
   showDone,
   onShowDone,
+  actions,
 }: {
   readonly plan: Loaded;
   readonly sessions: readonly PlanSession[];
   readonly showDone: boolean;
   readonly onShowDone: (show: boolean) => void;
+  readonly actions: StartActions;
 }) {
   const { done, rest } = splitDone(plan.sprints);
   const tasks = openTasks(plan.tasks);
@@ -218,7 +348,7 @@ function PlanBody({
                 {done.length > 0 && (
                   <tr className="plans-folded">
                     <td className="plans-mark">{MARK_SYMBOL.done}</td>
-                    <td colSpan={2}>
+                    <td colSpan={3}>
                       <button
                         type="button"
                         className="plans-link"
@@ -238,6 +368,7 @@ function PlanBody({
                     plan={plan}
                     sprint={s}
                     sessions={sessions}
+                    actions={actions}
                   />
                 ))}
               </tbody>
@@ -255,6 +386,7 @@ function PlanBody({
                     plan={plan}
                     task={t}
                     sessions={sessions}
+                    actions={actions}
                   />
                 ))}
               </tbody>
@@ -340,16 +472,24 @@ function SprintRow({
   plan,
   sprint,
   sessions,
+  actions,
 }: {
   readonly plan: Loaded;
   readonly sprint: Overlaid<PlanSprint>;
   readonly sessions: readonly PlanSession[];
+  readonly actions: StartActions;
 }) {
   const s = sprint.row;
   const running = sprintSessions(plan.repo, s, sessions);
   const open = s.status.mark === 'in-progress' || hasBranch(plan, s.branch);
+  const item: PlanItemRef = { kind: 'sprint', id: s.id };
+  const startable = canStartSprint(sprint);
   return (
-    <tr className={rowClass('', sprint)} data-sprint={s.id}>
+    <tr
+      className={rowClass('', sprint)}
+      data-sprint={s.id}
+      onContextMenu={startable ? onMenu(item, actions) : undefined}
+    >
       <td className="plans-mark">
         <Mark status={s.status} />
       </td>
@@ -367,7 +507,63 @@ function SprintRow({
           </div>
         )}
       </td>
+      <StartCell item={item} startable={startable} running={running} actions={actions} />
     </tr>
+  );
+}
+
+/** A right-click on a row: the menu of every place, at the pointer (P2). */
+function onMenu(item: PlanItemRef, actions: StartActions) {
+  return (event: MouseEvent) => {
+    event.preventDefault();
+    if (!actions.busy) actions.start(item, { x: event.clientX, y: event.clientY }, true);
+  };
+}
+
+/** *Start* on a row's hover, or *Show session* when one runs for the item (P1). */
+function StartCell({
+  item,
+  startable,
+  running,
+  actions,
+}: {
+  readonly item: PlanItemRef;
+  readonly startable: boolean;
+  readonly running: readonly PlanSession[];
+  readonly actions: StartActions;
+}) {
+  const first = running[0];
+  return (
+    <td className="plans-start">
+      {first !== undefined ? (
+        <button
+          type="button"
+          className="plans-start-button shown"
+          title={`Show ${first.label}`}
+          onClick={() => {
+            actions.show(first.key);
+          }}
+        >
+          Show session
+        </button>
+      ) : (
+        startable && (
+          <button
+            type="button"
+            className="plans-start-button"
+            aria-label={`Start ${item.id}`}
+            title={`Start a session on ${item.id} (right-click for every place)`}
+            disabled={actions.busy}
+            onClick={(event) => {
+              const box = event.currentTarget.getBoundingClientRect();
+              actions.start(item, { x: box.right - 360, y: box.bottom + 4 }, false);
+            }}
+          >
+            Start
+          </button>
+        )
+      )}
+    </td>
   );
 }
 
@@ -375,15 +571,24 @@ function TaskRow({
   plan,
   task,
   sessions,
+  actions,
 }: {
   readonly plan: Loaded;
   readonly task: Overlaid<PlanTask>;
   readonly sessions: readonly PlanSession[];
+  readonly actions: StartActions;
 }) {
   const t = task.row;
   const branch = taskBranch(plan, t);
+  const item: PlanItemRef = { kind: 'task', id: t.id };
+  const startable = canStartTask(task);
+  const running = taskSessions(plan.repo, t, sessions);
   return (
-    <tr className={rowClass('', task)} data-task={t.id}>
+    <tr
+      className={rowClass('', task)}
+      data-task={t.id}
+      onContextMenu={startable ? onMenu(item, actions) : undefined}
+    >
       <td className="plans-mark">
         <Mark status={t.status} />
       </td>
@@ -396,13 +601,14 @@ function TaskRow({
         {branch !== undefined && !task.branches.includes(branch) && (
           <span className="plans-branch-name"> {branch}</span>
         )}
-        <Sessions running={taskSessions(plan.repo, t, sessions)} />
+        <Sessions running={running} />
       </td>
       <td className="plans-dim plans-next">
         <div className="plans-clip" title={t.next}>
           <Inline text={t.next} />
         </div>
       </td>
+      <StartCell item={item} startable={startable} running={running} actions={actions} />
     </tr>
   );
 }

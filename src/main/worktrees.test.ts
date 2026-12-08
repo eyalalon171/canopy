@@ -10,10 +10,12 @@ import { commit, sh, useTempRepo } from './test-git';
 import {
   baseFor,
   checkName,
+  checkoutWorktree,
   createWorktree,
   defaultBase,
   folderBase,
   listWorktrees,
+  localBranches,
   parseWorktreeList,
   resolveRepo,
   suggestName,
@@ -149,6 +151,44 @@ describe('createWorktree', () => {
     sh(repo, 'branch', 'session-3');
     mkdirSync(join(dir, 'app-session-4'));
     expect(await suggestName(repo)).toBe('session-5');
+  });
+});
+
+describe('checkoutWorktree (sprint 5.2, P2)', () => {
+  it('checks out an existing branch with no worktree in <repo>-<branch>, where it was, not cut again', async () => {
+    sh(repo, 'branch', 'sprint-5.2-start-from-plan');
+    commit(repo, 'two');
+    const at = sh(repo, 'rev-parse', 'sprint-5.2-start-from-plan');
+    expect(await localBranches(repo)).toEqual(['main', 'sprint-5.2-start-from-plan']);
+    const result = await checkoutWorktree(repo, 'sprint-5.2-start-from-plan');
+    const folder = join(dir, 'app-sprint-5.2-start-from-plan');
+    expect(result).toEqual({ kind: 'created', path: folder, branch: 'sprint-5.2-start-from-plan' });
+    expect(await currentBranch(folder)).toBe('sprint-5.2-start-from-plan');
+    expect(sh(folder, 'rev-parse', 'HEAD')).toBe(at);
+  });
+
+  it('refuses a branch that is checked out already, one that is missing, and a taken folder', async () => {
+    expect(await checkoutWorktree(repo, 'main')).toEqual({
+      kind: 'refused',
+      reason: '“main” is already checked out.',
+    });
+    expect(await checkoutWorktree(repo, 'nope')).toEqual({
+      kind: 'refused',
+      reason: 'There’s no branch named “nope”.',
+    });
+    expect(await checkoutWorktree(repo, '-x')).toMatchObject({ kind: 'refused' });
+    sh(repo, 'branch', 'taken');
+    mkdirSync(join(dir, 'app-taken'));
+    expect(await checkoutWorktree(repo, 'taken')).toEqual({
+      kind: 'refused',
+      reason: 'A folder named “app-taken” already exists beside the repo.',
+    });
+  });
+
+  it('cuts a new branch for an item whose branch does not exist yet, at the base', async () => {
+    const base = await defaultBase(repo);
+    const result = await createWorktree(repo, 'task-t1-10-permission-light', base?.commit ?? '');
+    expect(result).toMatchObject({ kind: 'created', branch: 'task-t1-10-permission-light' });
   });
 });
 

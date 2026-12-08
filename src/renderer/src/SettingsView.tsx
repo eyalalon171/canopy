@@ -17,7 +17,9 @@ import type {
   WorktreeChoice,
 } from '../../shared/api';
 import type { PlanSource } from '../../shared/plan';
+import type { PlanItemRef, StartIn } from '../../shared/start';
 import { PlanSourceField } from './PlanSourceField';
+import { RepoStartInFields, SetupScriptField, START_IN_CHOICES } from './RepoStartFields';
 
 export type SettingsPage = 'general' | 'terminal' | 'claude' | `repo:${string}`;
 
@@ -55,6 +57,9 @@ interface Props {
   readonly onAddWorktree: (repo: Repo, path: string) => void;
   /** Sets the repo's plan source (sprint 5.1, P4); resolves why main refused it. */
   readonly onRepoPlan: (repo: Repo, source: PlanSource) => Promise<string | undefined>;
+  /** Sprint 5.2: a repo's own *start in* choice, and its setup script. */
+  readonly onRepoStartIn: (repo: Repo, kind: PlanItemRef['kind'], value?: StartIn) => void;
+  readonly onRepoSetupScript: (repo: Repo, path?: string) => Promise<string | undefined>;
   readonly onClose: () => void;
 }
 
@@ -71,6 +76,8 @@ export function SettingsView({
   hidden,
   onAddWorktree,
   onRepoPlan,
+  onRepoStartIn,
+  onRepoSetupScript,
   onClose,
 }: Props) {
   const [errors, setErrors] = useState<Errors>({});
@@ -154,6 +161,21 @@ export function SettingsView({
                 },
                 { value: 'folder-branch', label: "The branch checked out in the repo's folder" },
               ]}
+            />
+            <h4>Plans</h4>
+            <SelectField
+              {...field}
+              k="plans.sprintsStartIn"
+              label="Sprints start in"
+              options={START_IN_CHOICES}
+              help="Where Start in Plans puts a sprint's session. Right-click a row for every place."
+            />
+            <SelectField
+              {...field}
+              k="plans.tasksStartIn"
+              label="Tasks start in"
+              options={START_IN_CHOICES}
+              help="The same for a task. Each repo can change both on its own page."
             />
             <h4>Open in…</h4>
             <SelectField
@@ -297,8 +319,10 @@ export function SettingsView({
                 </ul>
               </div>
             )}
+            <SetupScriptField repo={repo} onChange={onRepoSetupScript} />
             <h4>Plan</h4>
             <PlanSourceField repo={repo} onChange={onRepoPlan} />
+            <RepoStartInFields repo={repo} settings={settings} onChange={onRepoStartIn} />
           </>
         )}
       </div>

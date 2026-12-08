@@ -29,6 +29,7 @@ import {
   limitParts,
   sessionDetail,
   sessionLabel,
+  shellName,
   stamp,
   usageParts,
   type UsageParts,
@@ -51,6 +52,8 @@ import { ShellPanel } from './ShellPanel';
 import { UsageBar } from './UsageBar';
 import { UsageView } from './UsageView';
 import { PlansView } from './PlansView';
+import { withOptional } from '../../shared/optional';
+import { withStartIn, type PlanItemRef, type StartIn } from '../../shared/start';
 import { TerminalPane } from './TerminalPane';
 import { tabDropHandlers, type FilesTarget } from './terminal-linker';
 import { useChangeList } from './useChangeList';
@@ -182,8 +185,8 @@ export function App() {
     const offBranch = window.canopy.onBranch(({ sessionId, branch }) => {
       dispatch({ type: 'branch', id: sessionId, branch });
     });
-    const offShellExit = window.canopy.onShellExit(({ shellId }) => {
-      dispatch({ type: 'shellExited', id: shellId });
+    const offShellExit = window.canopy.onShellExit(({ shellId, exitCode }) => {
+      dispatch({ type: 'shellExited', id: shellId, exitCode });
     });
     const offShellProgram = window.canopy.onShellProgram(({ shellId, program }) => {
       dispatch({ type: 'shellProgram', id: shellId, program });
@@ -274,6 +277,23 @@ export function App() {
     return reason;
   };
 
+  /** A repo's own *Sprints/Tasks start in* (sprint 5.2, P3); undefined follows *General*. */
+  const setRepoStartIn = async (repo: Repo, kind: PlanItemRef['kind'], value?: StartIn) => {
+    if (!(await window.canopy.setRepoStartIn(repo.path, kind, value))) return;
+    dispatch({
+      type: 'repoChanged',
+      repo: withOptional(repo, 'startIn', withStartIn(repo.startIn, kind, value)),
+    });
+  };
+
+  /** A repo's setup script (sprint 5.2, P8), checked in main; undefined turns it off. */
+  const setSetupScript = async (repo: Repo, path?: string): Promise<string | undefined> => {
+    const reason = await window.canopy.setSetupScript(repo.path, path);
+    if (reason === undefined)
+      dispatch({ type: 'repoChanged', repo: withOptional(repo, 'setupScript', path) });
+    return reason;
+  };
+
   /** Collapses or expands a repo, or with `group` one of its folders' sessions (sprint 2.4, P13). */
   const setCollapsed = async (repo: Repo, collapsed: boolean, group?: string) => {
     if (!(await window.canopy.setCollapsed(repo.path, collapsed, group))) return;
@@ -309,6 +329,19 @@ export function App() {
     setDialog(undefined);
     expandFor(repo.path, folder);
     dispatch({ type: 'sessionRequested', repoPath: repo.path, folder });
+  };
+
+  /**
+   * A session on an item of the plan (sprint 5.2, P6, P7): its folder is ready, so it starts there with the item, whose
+   * prompt main types. Its row shows under its folder, selected, with the view closed.
+   */
+  const startFromPlan = (repoPath: string, folder: string, item: PlanItemRef) => {
+    setMessage(undefined);
+    setNotice(undefined);
+    setPlansOpen(false);
+    expandFor(repoPath, folder);
+    dispatch({ type: 'sessionRequested', repoPath, folder, item });
+    if (folder !== repoPath) worktrees.refresh();
   };
 
   /**
@@ -432,8 +465,9 @@ export function App() {
 
   /** Asks main to end a shell; it asks the user first if a command runs there. The tab goes when the shell ends. */
   const closeShell = (shell: ShellTab) => {
-    if (shell.id !== undefined)
-      void window.canopy.closeShell(shell.id, `Shell ${String(shell.number)}`);
+    // An ended *Setup* tab (sprint 5.2) has no shell left in main: it just goes.
+    if (shell.ended !== undefined) dispatch({ type: 'shellDismissed', shellKey: shell.key });
+    else if (shell.id !== undefined) void window.canopy.closeShell(shell.id, shellName(shell));
   };
 
   const openSettings = (page?: SettingsPage) => {
@@ -1099,10 +1133,11 @@ export function App() {
                   repoPath={entry.repoPath}
                   folder={entry.folder}
                   resumeId={entry.resumeId}
+                  item={entry.item}
                   active={!covered && entry.key === model.selected && entry.tab === CLAUDE_TAB}
                   focused={!entry.panel.focus}
-                  onStarted={(id, branch) => {
-                    dispatch({ type: 'sessionStarted', key: entry.key, id, branch });
+                  onStarted={(id, branch, setup) => {
+                    dispatch({ type: 'sessionStarted', key: entry.key, id, branch, setup });
                     // Main adds a worktree a session starts in to the sidebar.
                     if (entry.folder !== entry.repoPath) worktrees.refresh();
                   }}
@@ -1150,6 +1185,7 @@ export function App() {
                       key={shell.key}
                       shellKey={shell.key}
                       sessionId={entry.id ?? ''}
+                      setup={shell.setup === true}
                       active={
                         !covered &&
                         entry.key === model.selected &&
@@ -1176,12 +1212,20 @@ export function App() {
           <PlansView
             repos={model.repos}
             sessions={model.sessions.filter(isRunning).map((entry) => ({
+              key: entry.key,
               repoPath: entry.repoPath,
               branch: entry.branch,
               light: lightOf(entry),
               label: sessionLabel(entry),
+              ...(entry.item === undefined ? {} : { item: entry.item }),
             }))}
             hidden={!plansOpen}
+            now={now}
+            onStart={startFromPlan}
+            onShowSession={(key) => {
+              setPlansOpen(false);
+              dispatch({ type: 'select', key });
+            }}
             onClose={() => {
               setPlansOpen(false);
             }}
@@ -1211,6 +1255,8 @@ export function App() {
             hidden={(repo) => hiddenWorktrees(repo, worktrees.listed[repo.path], model.sessions)}
             onAddWorktree={(repo, path) => void markWorktree(repo, path, 'added')}
             onRepoPlan={setPlanSource}
+            onRepoStartIn={(repo, kind, value) => void setRepoStartIn(repo, kind, value)}
+            onRepoSetupScript={setSetupScript}
             onClose={() => {
               setSettingsOpen(false);
             }}

@@ -310,6 +310,56 @@ describe('RepoStore', () => {
     expect(seen).toEqual([]);
   });
 
+  it("keeps a repo's start-in choices and setup script, optional, with no new version (sprint 5.2)", async () => {
+    const store = new RepoStore(file);
+    await store.load();
+    await store.add({ path: app, name: 'app' });
+    await store.setStartIn(app, 'task', 'folder');
+    await store.setStartIn(app, 'sprint', 'ask');
+    await store.setSetupScript(app, '.canopy/setup.sh');
+    const saved = JSON.parse(readFileSync(file, 'utf8')) as { version: number; repos: unknown[] };
+    expect(saved.version).toBe(4);
+    expect(saved.repos[0]).toMatchObject({
+      startIn: { tasks: 'folder', sprints: 'ask' },
+      setupScript: '.canopy/setup.sh',
+    });
+    expect((await new RepoStore(file).load()).repos[0]).toMatchObject({
+      startIn: { tasks: 'folder', sprints: 'ask' },
+      setupScript: '.canopy/setup.sh',
+    });
+
+    // Back to the app-wide choice, and off: the fields go.
+    await store.setStartIn(app, 'task', undefined);
+    await store.setStartIn(app, 'sprint', undefined);
+    await store.setSetupScript(app, undefined);
+    const repo = (await store.list())[0];
+    expect(repo).not.toHaveProperty('startIn');
+    expect(repo).not.toHaveProperty('setupScript');
+  });
+
+  it('reads a start-in choice or setup script that doesn’t check out as absent, keeping the repo', async () => {
+    mkdirSync(join(dir, 'data'));
+    writeFileSync(
+      file,
+      JSON.stringify({
+        version: 4,
+        repos: [
+          {
+            path: app,
+            name: 'app',
+            worktrees: 'ask',
+            ...FRESH,
+            startIn: { sprints: 'somewhere', tasks: 'folder' },
+            setupScript: '../outside.sh',
+          },
+        ],
+      }),
+    );
+    const repo = (await new RepoStore(file).load()).repos[0];
+    expect(repo?.startIn).toEqual({ tasks: 'folder' });
+    expect(repo).not.toHaveProperty('setupScript');
+  });
+
   it('never overwrites a file from a newer Canopy', async () => {
     mkdirSync(join(dir, 'data'));
     // A newer shape that this version can't read must still be left alone, not set aside.

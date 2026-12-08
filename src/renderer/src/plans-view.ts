@@ -11,6 +11,7 @@ import type {
   RepoPlan,
 } from '../../shared/plan';
 import { taskBranchPrefix } from '../../shared/plan';
+import type { PlanItemRef } from '../../shared/start';
 import type { Light } from './model';
 
 /** A piece of a cell's text: plain, code, bold or emphasised. Links keep their text only: the view opens nothing. */
@@ -79,24 +80,30 @@ export const CHANGE_WORD: Readonly<Record<OverlayChange, string>> = {
   deleted: 'Deleted on',
 };
 
-/** A session the view can mark: its repo, branch and light. */
+/** A session the view can mark: its repo, branch and light, and (sprint 5.2) its key and the item it started from. */
 export interface PlanSession {
+  readonly key: string;
   readonly repoPath: string;
   readonly branch: string | undefined;
   readonly light: Light;
   readonly label: string;
+  readonly item?: PlanItemRef;
 }
 
-/** The sessions running on a sprint's branch. */
+/** The sessions running on a sprint's branch, or started from it in this run (sprint 5.2, P1). */
 export function sprintSessions(
   repo: string,
   sprint: PlanSprint,
   sessions: readonly PlanSession[],
 ): PlanSession[] {
-  return sessions.filter((s) => s.repoPath === repo && s.branch === sprint.branch);
+  return sessions.filter(
+    (s) =>
+      s.repoPath === repo &&
+      (s.branch === sprint.branch || (s.item?.kind === 'sprint' && s.item.id === sprint.id)),
+  );
 }
 
-/** The sessions running on a task's branch (`task-t<phase>-<n>-…`). */
+/** The sessions running on a task's branch (`task-t<phase>-<n>-…`), or started from it in this run. */
 export function taskSessions(
   repo: string,
   task: PlanTask,
@@ -104,8 +111,22 @@ export function taskSessions(
 ): PlanSession[] {
   const prefix = taskBranchPrefix(task.id);
   return sessions.filter(
-    (s) => s.repoPath === repo && s.branch?.toLowerCase().startsWith(prefix) === true,
+    (s) =>
+      s.repoPath === repo &&
+      (s.branch?.toLowerCase().startsWith(prefix) === true ||
+        (s.item?.kind === 'task' && s.item.id === task.id)),
   );
+}
+
+/** Whether a sprint row can start a session (sprint 5.2, P1): planned, in progress or on hold, and not deleted. */
+export function canStartSprint(sprint: Overlaid<PlanSprint>): boolean {
+  const mark = sprint.row.status.mark;
+  return sprint.change !== 'deleted' && mark !== 'done' && mark !== 'dropped';
+}
+
+/** Whether a task row can start a session: open, and not deleted. */
+export function canStartTask(task: Overlaid<PlanTask>): boolean {
+  return task.change !== 'deleted' && OPEN_TASK.has(task.row.status.mark);
 }
 
 /** The open branch that is a task's, if the plan read one. */

@@ -11,6 +11,7 @@ import {
   PANEL_HEIGHT,
   panelShell,
   shellLabel,
+  shellName,
   goneAtClose,
   agoText,
   initialModel,
@@ -559,6 +560,51 @@ describe('tabs and shells', () => {
     expect(entry.panel).toMatchObject({ shown: true, shell: entry.shells[1]?.key, focus: true });
     expect(panelShell(entry)).toBe(entry.shells[1]);
     expect(entry.shells.map(shellLabel)).toEqual(['Shell 1', 'Shell 2']);
+  });
+
+  it('opens a Setup tab for a session that starts in a new worktree with a setup script, Claude keeping the keys (sprint 5.2)', () => {
+    const model = apply(
+      initialModel,
+      { type: 'repoAdded', repo: REPO },
+      { type: 'sessionRequested', repoPath: REPO.path, item: { kind: 'sprint', id: '5.2' } },
+      { type: 'sessionStarted', key: 's1', id: 'id1', setup: true },
+    );
+    const entry = entryOf(model);
+    expect(entry.item).toEqual({ kind: 'sprint', id: '5.2' });
+    expect(entry.shells).toEqual([{ key: 's1-shell1', number: 1, setup: true }]);
+    expect(entry.panel).toMatchObject({ shown: true, shell: 's1-shell1', focus: false });
+    expect(entry.shells.map(shellLabel)).toEqual(['Setup']);
+    expect(entry.shells.map(shellName)).toEqual(['Setup']);
+    expect(entryOf(oneSession()).shells).toEqual([]);
+  });
+
+  it('keeps a Setup tab once its script ends, with how it ended, until it is closed', () => {
+    let model = apply(
+      initialModel,
+      { type: 'repoAdded', repo: REPO },
+      { type: 'sessionRequested', repoPath: REPO.path },
+      { type: 'sessionStarted', key: 's1', id: 'id1', setup: true },
+      { type: 'shellOpened', shellKey: 's1-shell1', id: 'sh1' },
+      { type: 'shellProgram', id: 'sh1', program: 'setup.sh' },
+    );
+    expect(entryOf(model).shells.map(shellLabel)).toEqual(['Setup · setup.sh']);
+    model = apply(model, { type: 'shellExited', id: 'sh1', exitCode: 0 });
+    expect(entryOf(model).shells.map(shellLabel)).toEqual(['Setup · done']);
+    expect(entryOf(model).shells[0]?.ended).toBe(0);
+    model = apply(model, { type: 'shellRequested', key: 's1' });
+    expect(entryOf(model).shells.map(shellLabel)).toEqual(['Setup · done', 'Shell 2']);
+    model = apply(model, { type: 'shellDismissed', shellKey: 's1-shell1' });
+    expect(entryOf(model).shells.map(shellLabel)).toEqual(['Shell 2']);
+
+    const failed = apply(
+      initialModel,
+      { type: 'repoAdded', repo: REPO },
+      { type: 'sessionRequested', repoPath: REPO.path },
+      { type: 'sessionStarted', key: 's1', id: 'id1', setup: true },
+      { type: 'shellOpened', shellKey: 's1-shell1', id: 'sh1' },
+      { type: 'shellExited', id: 'sh1', exitCode: 2 },
+    );
+    expect(entryOf(failed).shells.map(shellLabel)).toEqual(['Setup · exit 2']);
   });
 
   it('never reuses a shell number within a session', () => {

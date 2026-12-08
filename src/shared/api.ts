@@ -3,6 +3,7 @@
  * call goes through a named IPC channel the main process validates.
  */
 import type { PlanSource, RepoPlan } from './plan';
+import type { PlanItemRef, StartIn } from './start';
 
 /** Whether a second session on a repo gets a worktree: ask each time, always, or never (brief decision 4). */
 export type WorktreeChoice = 'ask' | 'always' | 'never';
@@ -24,6 +25,12 @@ export interface Repo {
   readonly collapsedGroups: readonly string[];
   /** Where the repo's plan comes from (sprint 5.1, P4; ADR 0018). */
   readonly plan: PlanSource;
+  /** Where this repo's sprints and tasks start from *Plans*, when it differs from the app-wide choice (sprint 5.2). */
+  readonly startIn?: { readonly sprints?: StartIn; readonly tasks?: StartIn };
+  /**
+   * The script each new worktree Canopy makes runs (sprint 5.2, P8): a path inside the repo's folder. Absent: none.
+   */
+  readonly setupScript?: string;
   /** The folder is gone (moved or deleted since it was added); no session can start in it. */
   readonly missing?: true;
 }
@@ -50,6 +57,11 @@ export interface StartSessionRequest {
   readonly folder?: string;
   readonly cols: number;
   readonly rows: number;
+  /**
+   * Started from this item of the repo's plan (sprint 5.2): main finds it in the plan again and types its prompt once
+   * the session is ready for input, never sending it.
+   */
+  readonly item?: PlanItemRef;
 }
 
 /** Reopens a saved session with `--resume` in the folder it was saved with (sprint 1.5). */
@@ -66,6 +78,8 @@ export type StartSessionResult =
       readonly folder: string;
       /** The branch checked out in `folder`; undefined when HEAD is detached. */
       readonly branch: string | undefined;
+      /** A new worktree Canopy made, whose repo has a setup script: open its *Setup* tab (sprint 5.2, P9). */
+      readonly setup?: true;
     }
   | { readonly kind: 'failed'; readonly reason: string };
 
@@ -277,6 +291,8 @@ export interface OpenShellRequest {
   readonly sessionId: string;
   readonly cols: number;
   readonly rows: number;
+  /** The session's *Setup* tab (sprint 5.2, P9): main runs the repo's setup script in it, once, not a shell. */
+  readonly setup?: true;
 }
 
 export type OpenShellResult =
@@ -692,7 +708,57 @@ export interface CanopyApi {
   setPlanSource(repoPath: string, source: PlanSource): Promise<string | undefined>;
   /** True when the repo's source is off and its `docs/roadmap.md` has the format's headings: offer to turn it on. */
   suggestPlan(repoPath: string): Promise<boolean>;
+
+  // Start from the plan (sprint 5.2): the window names a repo and an item's id; main finds the item in the repo's plan
+  // and derives its branch name and prompt itself.
+  /** Where an item of a repo's plan can start, and where it starts by default. */
+  planPlaces(repoPath: string, item: PlanItemRef): Promise<PlanPlacesResult>;
+  /**
+   * Makes ready the folder an item starts in: a new worktree on the item's branch (or the name the user typed), the
+   * worktree already on that branch, or the repo's folder. The session itself is then started with the item.
+   */
+  preparePlanStart(request: PlanStartRequest): Promise<PlanStartResult>;
+  /** Sets where a repo's sprints or tasks start, or with undefined follows the app-wide choice. */
+  setRepoStartIn(repoPath: string, kind: PlanItemRef['kind'], value?: StartIn): Promise<boolean>;
+  /** Sets a repo's setup script, checked in main, or with undefined turns it off. Resolves why it was refused. */
+  setSetupScript(repoPath: string, path?: string): Promise<string | undefined>;
 }
+
+/** Where an item can start (sprint 5.2, P2). */
+export type PlanPlacesResult =
+  | {
+      readonly kind: 'places';
+      /** The item's id and title, for the menu. */
+      readonly label: string;
+      /** The format's branch name for the item, or the branch already open for it. */
+      readonly branch: string;
+      /** The worktree already on that branch, if any. */
+      readonly existing?: WorktreeInfo;
+      /** The branch exists with no worktree: a new worktree checks it out rather than cutting it again. */
+      readonly branchExists: boolean;
+      /** Where a new branch would start; undefined when the repo has no commits. */
+      readonly base?: WorktreeBase;
+      /** Where *Start* puts it without asking, or `ask`. */
+      readonly place: PlanPlace | 'ask';
+    }
+  | { readonly kind: 'refused'; readonly reason: string };
+
+/** Where an item starts. */
+export type PlanPlace = 'worktree' | 'existing' | 'folder';
+
+export interface PlanStartRequest {
+  readonly repoPath: string;
+  readonly item: PlanItemRef;
+  readonly place: PlanPlace;
+  /** For a new worktree: the name the user typed (the branch's, by default). */
+  readonly name?: string;
+  /** For a new worktree on a new branch: the base commit the menu showed. */
+  readonly baseCommit?: string;
+}
+
+export type PlanStartResult =
+  | { readonly kind: 'ready'; readonly folder: string; readonly worktree?: WorktreeInfo }
+  | { readonly kind: 'refused'; readonly reason: string };
 
 /** What a path in a terminal names (sprint 2.9, ADR 0019). The window never learns an outside file's path. */
 export type TerminalPath =
@@ -743,6 +809,11 @@ export interface Settings {
       readonly args: string;
     };
   };
+  /** Where *Plans*' *Start* puts a sprint's or a task's session (sprint 5.2, P3); a repo may choose otherwise. */
+  readonly plans: {
+    readonly sprintsStartIn: StartIn;
+    readonly tasksStartIn: StartIn;
+  };
 }
 
 /** One setting, by its place in `Settings`, and the value it takes. */
@@ -758,6 +829,8 @@ export interface SettingValues {
   'terminal.editorWrap': boolean;
   'agents.claude.path': string;
   'agents.claude.args': string;
+  'plans.sprintsStartIn': StartIn;
+  'plans.tasksStartIn': StartIn;
 }
 
 export type SettingKey = keyof SettingValues;
@@ -847,4 +920,10 @@ export const CHANNELS = {
   plansChanged: 'plans:changed',
   setPlanSource: 'plans:set-source',
   suggestPlan: 'plans:suggest',
+
+  // Start from the plan (sprint 5.2)
+  planPlaces: 'plans:places',
+  preparePlanStart: 'plans:prepare-start',
+  setRepoStartIn: 'repo:set-start-in',
+  setSetupScript: 'repo:set-setup-script',
 } as const;
