@@ -44,7 +44,6 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 17 | [2.8 lights-usage](sprints/phase-2/sprint-2.8-lights-usage.md) | 🟢 | Each session's light as a thick bar down its sidebar row's left edge (spike choice), and a pill naming it in the header; a *Usage* view of spend and session time per day, split by light, with totals per repo and per session, from a new `usage.json` (ADR 0017). Cost is Claude Code's own estimate, its increase counted per conversation so `/clear` and `/resume` don't break it; `pnpm e1 checks` gains `statusline-cost`. Before T4-2 |
 | 18 | [5.1 plans-view](sprints/phase-5/sprint-5.1-plans-view.md) | 🟢 | Placement from a spike (a *Plans* view beside *Usage*); the plan format written down (`docs/plan-format.md`, ADR 0018); a per-repo *Plan source*; a read-only view of each repo's phases, sprints, open tasks, sprint progress, Deferred and Changelog, with each open branch's rows over the default branch's; ADR 0013 amended. Seed: the plans brief |
 | [5.2 start-from-plan](sprints/phase-5/sprint-5.2-start-from-plan.md) | ⚪ | Start a session from a sprint or task row: a new worktree on its branch name or a folder, its prompt typed; defaults in Settings |
-| [5.3 workflow-plugin](sprints/phase-5/sprint-5.3-workflow-plugin.md) | ⚪ | The workflow commands as a generic plugin, opted into per repo with `--plugin-dir`; its trial and e1 checks |
 | 19 | [1.6 lights-agents](sprints/phase-1/sprint-1.6-lights-agents.md) | 🟢 | A background agent's light stays *background* through its own hooks (they carry `agent_id`), *needs you* at its prompt and *background* again once answered; an Esc before the first registry read ends the turn (a registry still `idle` 1 s after the last hook); ADR 0003 amended; `pnpm e1 checks` gains `background-agent` and `esc-early`. T1-9, T1-6. Beside 5.1, 2.9 and 2.10 |
 | 20 | [2.9 terminal-links](sprints/phase-2/sprint-2.9-terminal-links.md) | 🟢 | ⌘-click a path in Claude's terminal or a shell: inside the session's folder it opens in *Files* (at its line), outside it in the *Open in…* editor; ⌘-click an `http`/`https` link to open the browser; drop a file from the Finder or *Files* onto a terminal to type its escaped absolute path; ADR 0019. T2-12, T2-14, T2-17 |
 | 21 | [2.10 session-tabs](sprints/phase-2/sprint-2.10-session-tabs.md) | 🟢 | Picked from a spike: the shells move into a panel under the session's tabs, as VS Code's terminal panel, shown under *Claude*, *Changes* and *Files* alike (⌘J, resizable); files open in *Files* as tabs above the editor, each keeping its unsaved edits and place, every file a tab; T2-13, T2-15. Merges after 1.6, 2.9 and 5.1 |
@@ -52,7 +51,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 23 | [2.12 artifacts](sprints/phase-2/sprint-2.12-artifacts.md) | ⚪ | A trial at its opening, then a badge on the card that opens the session's published artifact, and a watched artifact no longer lit as *background*; ADR 0003 amended. Depends on 2.11 |
 | 24 | [2.13 chrome-spike](sprints/phase-2/sprint-2.13-chrome-spike.md) | ⚪ | A spike, no code: can each session get its own browser that Claude in Chrome drives, apart from the maintainer's own Chrome (a second profile or browser, `/chrome` per session, an Electron view)? A verdict and a follow-up plan |
 | 25 | [5.2 start-from-plan](sprints/phase-5/sprint-5.2-start-from-plan.md) | ⚪ | A *Start* on each sprint and open task row in *Plans* (hover, or a right-click menu of places): a session in a new worktree on the format's branch name, the repo's folder or the worktree on that branch, its prompt typed and not sent; *Sprints start in* and *Tasks start in* in Settings, a new worktree by default. Beside 2.11, 2.13, 5.3 |
-| 26 | [5.3 workflow-plugin](sprints/phase-5/sprint-5.3-workflow-plugin.md) | ⚪ | The eight workflow commands as a generic plugin shipped in Canopy, turned on per repo (*Workflow plugin*, off by default) with `--plugin-dir`; a trial at the opening; `pnpm e1 checks` gains `plugin-loads` and `plugin-survives`. This repo keeps its own commands. Beside 2.11, 2.13, 5.2 |
+| 26 | [5.3 workflow-plugin](sprints/phase-5/sprint-5.3-workflow-plugin.md) | 🟡 | The eight workflow commands as a generic plugin shipped in Canopy, turned on per repo (*Workflow plugin*, off by default) with `--plugin-dir`; a trial at the opening; `pnpm e1 checks` gains `plugin-loads` and `plugin-survives`. This repo keeps its own commands. Beside 2.11, 2.13, 5.2 |
 
 ## Phases
 
@@ -178,12 +177,14 @@ workflow as a per-repo plugin, 5.4 the session API, in that order.
 | Sprint | Status | Focus |
 |---|---|---|
 | [5.1 plans-view](sprints/phase-5/sprint-5.1-plans-view.md) | 🟢 | A read-only view of each repo's plan across its open branches; the plan format and ADR 0018; *Plan source* per repo |
+| [5.3 workflow-plugin](sprints/phase-5/sprint-5.3-workflow-plugin.md) | 🟡 | The workflow as a generic plugin named `canopy`, its steps as skills (`/canopy:sprint-start`), shipped in Canopy and turned on per repo with `--plugin-dir`; its trial and e1 checks |
 
 **Tasks**
 
 | Id | Task | Status | Source | Next step | Due |
 |---|---|---|---|---|---|
 | T5-1 | Run 5.1's manual checks once it and the sprints beside it are on `main`: turn *Plan source* on for this repo and compare the *Plans* view with `docs/roadmap.md`, and each open sprint or task branch's rows over it; with a Claude session editing the roadmap in a worktree, see the view follow the edit without a commit; switch to another session and back, and open and leave *Settings* and *Usage*: the view keeps its repo, scroll and folded sprints | 🟢 | sprint 5.1 close | Done 2026-12-07 on `main` (maintainer), except a branch's rows over main's and the view following an uncommitted edit in a worktree: not run by hand (tested in `e2e/` and `service.test.ts`). A problem the maintainer meets in daily use becomes a task | |
+| T5-2 | Run 5.3's manual checks once it's on `main`: in a throwaway repo with a plan in the format and *Workflow plugin* on, `/canopy:task add …` adds a row the *Plans* view shows within 2 s and `/canopy:sprint-plan` writes a sprint file it reads with no "couldn't read" rows; with it off, a new session has no `canopy:` skills; a session in this repo (off) still runs its own commands | ⚪ | sprint 5.3 (maintainer) | After 5.3 merges | |
 
 ### 6 — Phone
 
@@ -216,6 +217,13 @@ a sprint here.
 | A shell's paths read from its own folder after `cd` (OSC 7, when the shell sends it), not the session's (sprint 2.9) | The maintainer ⌘-clicks a path in a shell that missed after a `cd` |
 
 ## Changelog
+
+### 2026-12-08 — sprint 5.3 open
+- reshape: 5.3 workflow-plugin 🟡, in its own worktree; merges last, after T1-10, T2-18, 2.11 and 5.2 (maintainer)
+- 5.3's opening trial on Claude Code 2.1.339: `--plugin-dir` loads with no prompt of its own and survives `/clear`, `/compact`, `/resume` and `--resume`; a plugin command typed with arguments must be namespaced (`/canopy:sprint-start <id>`), which 5.2's typed prompt follows
+- 5.3: the plugin is named `canopy` and its steps are skills (maintainer)
+- 5.3's duplicate unnumbered row in the Execution queue dropped; #26 is its row
+- add: T5-2 5.3's manual checks, deferred until it's on `main` (maintainer)
 
 ### 2026-12-08 — sprints 5.2 and 5.3 plan
 - plan: 5.2 start-from-plan ⚪, queued at #25: a hover *Start* and a right-click menu; sprints and tasks start in a new worktree by default, set app-wide and per repo (maintainer)
