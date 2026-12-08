@@ -15,6 +15,7 @@ export {
   INITIAL_RULE_STATE,
   nextState as signalState,
   registryState,
+  toolCall,
   type RuleState,
   type Signal,
   type AgentState as SignalState,
