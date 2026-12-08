@@ -111,6 +111,19 @@ Canopy derives each session's state from three signals:
   - Still read: only the registry's `status` and `sessionId`. `pnpm e1 checks` re-measures both (`background-agent`,
     `esc-early`), and re-scoring the E1 run with the changed rule gives the same verdict.
 
+- *Amended 2026-12-08 (T1-10):* **a permission prompt's late `PreToolUse` doesn't end *needs you*.** Command hooks
+  are async, so a prompt's `PreToolUse` can arrive after its `PermissionRequest`: in every saved E1 and checks run to
+  2026-12-08 (79 permission prompts, 2.1.337 and 2.1.339), 2 did, 58 and 72 ms after. The light turned *working* with
+  the dialog on screen, until the user answered; Esc still ended the turn.
+  - `PermissionRequest` carries no `tool_use_id`, but its `tool_name` and `tool_input` equal its `PreToolUse`'s, key
+    order included, in all 79. So **the rule remembers the tool call a waiting prompt asked about** (`advance` in the
+    adapter's `state.ts`), and a `PreToolUse` for that same call, while the light is *needs you*, leaves it as it is,
+    once. A `PreToolUse` for another call still ends the wait, as do the registry (Esc, an approval) and the tool's own
+    `PostToolUse`. The call is forgotten when the light leaves *needs you*.
+  - `pnpm e1 checks` asserts the race in `permission-order` (a WARN when every `PreToolUse` came first); its fixture
+    is the 2026-12-07 run where it happened, which `main`'s rule failed in `esc-on-dialog`. Re-scoring the E1 runs with
+    the changed rule gives the same verdict.
+
 - *Amended 2026-12-08 (sprint [5.3](../sprints/phase-5/sprint-5.3-workflow-plugin.md)): the workflow plugin, beside
   the hooks.* A repo with *Workflow plugin* on ([ADR 0015](0015-settings.md), amended) has its sessions launched as
   `claude --settings <canopy-hooks.json> --session-id <uuid> --plugin-dir <Canopy's plugin>` (or `--resume <id>` in
