@@ -180,6 +180,48 @@ describe('the checks fail, naming what differed', () => {
     ]);
   });
 
+  it('statusline-cost-switch: a resumed conversation whose last report /exit beat is a WARN, not a FAIL (T2-18)', () => {
+    // The 2026-12-07 run: x exited 1 s after its Stop, before the report of the turn's full cost, so the last one
+    // seen was from mid-turn (0.000123) and `/resume x` reported its total.
+    const lost = recordingOf('switch', (f) => {
+      const x = f.marks.find((m) => m.key === 'idX')?.value;
+      const stopAt = f.events.find(
+        (e) => e.payload.session_id === x && e.payload.hook_event_name === 'Stop',
+      )?.at;
+      const compactAt = mark(f, 'compactAt');
+      return {
+        ...f,
+        statuses: f.statuses.filter(
+          (s) => !(s.status['session_id'] === x && s.at > (stopAt ?? 0) && s.at < compactAt),
+        ),
+      };
+    });
+    const resumed = resultOf('statusline-cost-switch', lost).assertions[1];
+    expect(resumed?.verdict).toBe('WARN');
+    expect(resumed?.measured).toMatch(/last 0\.000123, on resume 0\.00396.*lost to `\/exit`/);
+    // A resume that reports less than the last report seen is still a FAIL, lost report or not.
+    const dropped = recordingOf('switch', (f) => {
+      const x = f.marks.find((m) => m.key === 'idX')?.value;
+      const resumeAt = mark(f, 'resumeAt');
+      const stopAt = f.events.find(
+        (e) => e.payload.session_id === x && e.payload.hook_event_name === 'Stop',
+      )?.at;
+      return {
+        ...f,
+        statuses: f.statuses
+          .filter((s) => !(s.status['session_id'] === x && s.at > (stopAt ?? 0) && s.at < resumeAt))
+          .map((s) =>
+            s.status['session_id'] === x && s.at >= resumeAt
+              ? { ...s, status: { ...s.status, cost: { total_cost_usd: 0 } } }
+              : s,
+          ),
+      };
+    });
+    expect(failed('statusline-cost-switch', dropped)).toEqual([
+      "`/resume <id>` reports that conversation's own total, as it last reported it",
+    ]);
+  });
+
   it('statusline-cost-switch: a /compact that reset the cost', () => {
     const rec = recordingOf('switch', (f) => {
       const compactAt = mark(f, 'compactAt');
