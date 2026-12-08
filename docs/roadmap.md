@@ -50,7 +50,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 21 | [2.10 session-tabs](sprints/phase-2/sprint-2.10-session-tabs.md) | 🟢 | Picked from a spike: the shells move into a panel under the session's tabs, as VS Code's terminal panel, shown under *Claude*, *Changes* and *Files* alike (⌘J, resizable); files open in *Files* as tabs above the editor, each keeping its unsaved edits and place, every file a tab; T2-13, T2-15. Merges after 1.6, 2.9 and 5.1 |
 | 22 | [2.11 session-cards](sprints/phase-2/sprint-2.11-session-cards.md) | 🟡 | From a spike: two-line session cards (label; branch, context bar, age), cost only in the header; worktree titles that stand out from the repo's tint; a gone worktree that can't be missed; an open PR's badge from the status line's `pr`; a tick on the context bar where the session auto-compacts; `pnpm e1 checks` gains `statusline-pr` and `autocompact-point` |
 | 23 | [2.12 artifacts](sprints/phase-2/sprint-2.12-artifacts.md) | ⚪ | A trial at its opening, then a badge on the card that opens the session's published artifact, and a watched artifact no longer lit as *background*; ADR 0003 amended. Depends on 2.11 |
-| 24 | [2.13 chrome-spike](sprints/phase-2/sprint-2.13-chrome-spike.md) | ⚪ | A spike, no code: can each session get its own browser that Claude in Chrome drives, apart from the maintainer's own Chrome (a second profile or browser, `/chrome` per session, an Electron view)? A verdict and a follow-up plan |
+| 24 | [2.13 chrome-spike](sprints/phase-2/sprint-2.13-chrome-spike.md) | 🟢 | A spike, no code: can each session get its own browser that Claude in Chrome drives, apart from the maintainer's own Chrome (a second profile or browser, `/chrome` per session, an Electron view)? A verdict and a follow-up plan |
 | 25 | [5.2 start-from-plan](sprints/phase-5/sprint-5.2-start-from-plan.md) | ⚪ | A *Start* on each sprint and open task row in *Plans* (hover, or a right-click menu of places): a session in a new worktree on the format's branch name, the repo's folder or the worktree on that branch, its prompt typed and not sent; *Sprints start in* and *Tasks start in* in Settings, a new worktree by default. Beside 2.11, 2.13, 5.3 |
 | 26 | [5.3 workflow-plugin](sprints/phase-5/sprint-5.3-workflow-plugin.md) | ⚪ | The eight workflow commands as a generic plugin shipped in Canopy, turned on per repo (*Workflow plugin*, off by default) with `--plugin-dir`; a trial at the opening; `pnpm e1 checks` gains `plugin-loads` and `plugin-survives`. This repo keeps its own commands. Beside 2.11, 2.13, 5.2 |
 
@@ -112,7 +112,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | [2.10 session-tabs](sprints/phase-2/sprint-2.10-session-tabs.md) | 🟢 | Shells in a panel under the tabs (⌘J); open files as tabs in *Files*, each keeping its edits and place; T2-13, T2-15 |
 | [2.11 session-cards](sprints/phase-2/sprint-2.11-session-cards.md) | 🟡 | Two-line session cards, titles that stand out, a gone worktree made plain, a PR badge and a compaction tick; from a spike |
 | [2.12 artifacts](sprints/phase-2/sprint-2.12-artifacts.md) | ⚪ | A published artifact's badge on the card, and a watch that isn't lit as *background*; trial first; depends on 2.11 |
-| [2.13 chrome-spike](sprints/phase-2/sprint-2.13-chrome-spike.md) | ⚪ | Spike: a browser per session for Claude in Chrome, apart from the maintainer's own |
+| [2.13 chrome-spike](sprints/phase-2/sprint-2.13-chrome-spike.md) | 🟢 | Spike: a browser per session for Claude in Chrome, apart from the maintainer's own |
 
 The git panel's actions (stage, commit, push, pull, switch branch) are on hold (maintainer, 2026-12-06; Deferred).
 
@@ -142,6 +142,8 @@ The git panel's actions (stage, commit, push, pull, switch branch) are on hold (
 | T2-20 | Run 2.10's manual checks once it and the sprints beside it are on `main`: a test watcher in the shells' panel while Claude works, under each of the three tabs; ⌘J, the panel's resize and a switch to another session and back; several files open in *Files* with unsaved edits, then closed (the question) and renamed in the tree | 🟢 | sprint 2.10 close | Done 2026-12-07 on `main`: every check passed (maintainer) | |
 | T2-21 | Reorder file tabs and shell tabs by dragging them, as VS Code does. A dragged tab carries no path today, so a drop on a terminal must still ignore it | ⚪ | sprint 2.10 close | Pick up if missed in daily use | |
 | T2-22 | `e2e/terminal-links.spec.ts` is flaky on Linux: in the v0.2.0 Release run (2026-12-07), the first time it ran on Linux, hovering `src/app.ts:3` in a shell never showed the link's tooltip (`.terminal-link-tip` stayed hidden); the job's rerun passed. CI runs the end-to-end tests on macOS only, so only the Release workflow meets it | ⚪ | maintainer | Run it on Linux a few times (`gh workflow run Release --ref <branch>`, a dry run) and read the trace: the hover's position, main's answer for the path, the tip's 500 ms delay | |
+| T2-23 | A Claude browser apart from your own (sprint 2.13): the README says how to give Claude in Chrome its own Chrome profile, signed in once and chosen once with `/chrome`, so every session's browsing stays out of your Chrome. Canopy needs no code for it | ⚪ | sprint 2.13 | Make a lasting Chrome profile for Claude, pick it with `/chrome`, live with it a few days, then write the README note | |
+| T2-24 | macOS showed "Canopy tried to access your data from other apps and was blocked" while `claude --chrome` ran under Canopy (sprint 2.13). `claude --chrome` looks into the browsers' folders when it starts, and macOS counts it as Canopy, so Canopy's users may see the same notice when a session starts with Chrome on | ⚪ | sprint 2.13 | With Canopy's access to other apps' data off, start a session with Chrome on and watch for the notice; `fs_usage` names the path read. Then decide: a README note, or nothing | |
 
 ### 3 — Worktree lifecycle
 
@@ -207,6 +209,7 @@ a sprint here.
 | Embedding real VS Code (openvscode-server) | The light workspace forces the maintainer back to VS Code for more than heavy edits, more than occasionally |
 | Adapters for other agents | A contributor offers one |
 | Windows support | A contributor takes it on |
+| A browser per repo or per session that Canopy launches for Claude in Chrome, each session pinned to it ([sprint 2.13](sprints/phase-2/sprint-2.13-chrome-spike.md): it works through Claude Code's undocumented `CLAUDE_CHROME_PAIRED_DEVICE_ID`, with no documented way to learn a launched browser's id) | Claude Code documents choosing a browser at launch, and the one Claude browser of T2-23 isn't enough |
 | Signed and notarized macOS builds | Outside users ask for them |
 | PR creation, rebase and conflict resolution in the git panel | Needed weekly in practice |
 | Git panel actions: stage/unstage, commit, push, pull, switch branch (on hold 2026-12-06) | The maintainer leaves Canopy for them more than occasionally, or users ask for them |
@@ -219,6 +222,15 @@ a sprint here.
 
 ### 2026-12-08 — sprint 2.11 open
 - reshape: 2.11 session-cards 🟡, in its own worktree; Phase 2 🟡 again. The Plan stands; `state.ts` is left to T1-10. Its `pr` trial runs on its own draft PR, and the compaction trial before the spike (maintainer)
+
+### 2026-12-08 — sprint 2.13 close
+- reshape: 2.13 chrome-spike 🟢: one Claude browser for every session works today; a browser per repo or session rests on an undocumented variable; a browser in Canopy's pane is blocked
+- add: T2-23 a README note on giving Claude in Chrome its own Chrome profile, chosen once with `/chrome` (maintainer)
+- add: T2-24 the macOS "access your data from other apps" notice when `claude --chrome` runs under Canopy (maintainer)
+- defer: a browser per repo or session that Canopy launches, until Claude Code documents choosing a browser at launch (maintainer)
+
+### 2026-12-08 — sprint 2.13 open
+- open: 2.13 chrome-spike 🟡, in a worktree beside T1-10, T2-18, 2.11, 5.2 and 5.3; Phase 2 stays 🟢 until 2.11 opens, as planned. The Plan is unchanged; the maintainer signs in to the throwaway Chrome profile when the trial asks (maintainer)
 
 ### 2026-12-08 — T2-18
 - reshape: T2-18 🟢: the 2026-12-07 `statusline-cost-switch` FAIL was the harness's `/exit` beating the status line's last report, not a Claude Code change; the harness waits for it, and the check calls a lost one a WARN (#27)
