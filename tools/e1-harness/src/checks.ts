@@ -34,6 +34,8 @@ export const SCENARIOS = [
   'esc-early',
   // Sprint 2.9: what Claude's prompt makes of a dropped path.
   'paste',
+  // Sprint 5.2: when typed text reaches the input, for a prompt started from the plan.
+  'ready',
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -1015,6 +1017,60 @@ export const CHECKS: readonly Check[] = [
           'a pasted path with an escaped space shows as pasted',
           escaped.includes('notes\\ dir/a\\ file.md'),
           escaped,
+        ),
+      ];
+    },
+  },
+  // Sprint 5.2: the adapter's ready signal, on which main types a prompt started from the plan.
+  {
+    name: 'ready-after-trust',
+    scenario: 'ready',
+    source: 'sprint 5.2 (P4, P5), ADR 0003',
+    why: 'Canopy types a sprint’s or task’s prompt when the registry entry first appears: keys sent earlier, into the folder-trust prompt, are lost.',
+    score: (rec) => {
+      const freshPid = num(rec, 'freshPid');
+      const freshEnd = num(rec, 'freshEndAt');
+      const shown = str(rec, 'freshTrust');
+      const afterTyping = str(rec, 'freshAfterTyping');
+      const freshStatuses = [
+        ...new Set(
+          registryOf(rec, freshPid)
+            .filter((r) => r.at <= freshEnd)
+            .map((r) => r.status),
+        ),
+      ];
+      const typedAt = num(rec, 'typedAt');
+      const inputBoxAt = num(rec, 'inputBoxAt');
+      const promptLine = str(rec, 'promptLine');
+      const text = 'Work on a test of when text lands';
+      return [
+        // A fresh folder that showed no prompt didn't test the case: something above it is trusted.
+        shown === 'prompt'
+          ? ok('a fresh folder shows the folder-trust prompt', true, 'shown')
+          : {
+              what: 'a fresh folder shows the folder-trust prompt',
+              verdict: 'WARN',
+              measured: 'not shown: a folder above the temporary folder may be trusted',
+            },
+        ok(
+          'its registry entry stays missing while the prompt shows',
+          freshStatuses.length > 0 && freshStatuses.every((st) => st === 'missing'),
+          freshStatuses.join(', ') || 'no reads',
+        ),
+        ok(
+          'text typed into the prompt is dropped, leaving it shown',
+          afterTyping === 'trust prompt still shown',
+          afterTyping,
+        ),
+        ok(
+          'in a trusted folder the entry appears once the input box is drawn, not before',
+          typedAt >= inputBoxAt,
+          `entry ${ms(typedAt - inputBoxAt)} after the input box`,
+        ),
+        ok(
+          'text typed on its first status lands in the input box',
+          promptLine.includes(text),
+          promptLine,
         ),
       ];
     },
