@@ -110,7 +110,7 @@ issues: []
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally and in CI on the sprint PR (`pnpm ci:local` before marking it ready)
+- [x] `pnpm check` passes locally and in CI on the sprint PR (`pnpm ci:local` before marking it ready)
 - [x] Unit: the second line's parts (P2, P3), dropping the folder name under its own worktree title; the status
   line's `pr` parsed (present, absent, GitLab `mr`, unknown state); the compaction point derived from reports cut from
   the trial's runs (100k, 150k and a 1M model's default window), with and without the override, and a report with
@@ -269,7 +269,9 @@ start-from-plan, then 5.3 workflow-plugin; 2.13 chrome-spike merges at any time.
   PR's URL and opens it on `openPullRequest` (`pull-requests.ts`). `pnpm e1 checks` gains `statusline-pr` and
   `autocompact-point`. The guide and README describe it. PR #29.
 - **Tests:** `pnpm ci:local` passed on 2026-12-08 (550 unit, 22 e2e); `statusline-pr` and `autocompact-point` pass on
-  the opening trials' runs (`pnpm e1 analyze`). CI: pending, once 5.3 (#30) is in and the PR is marked ready.
+  the opening trials' runs (`pnpm e1 analyze`). CI on the PR: [#29](https://github.com/eyalalon171/canopy/pull/29),
+  [run](https://github.com/eyalalon171/canopy/actions/runs/48092012090) passed on Ubuntu and macOS. Marked ready
+  before 5.3 (#30) merged (maintainer): if #30 lands first, `main` comes in and CI runs again before the merge.
 - **Manual verification:** the compaction near the tick stands on the trial and `autocompact-point` (maintainer).
   The titles in the maintainer's own sidebar, a real PR's badge, and a worktree removed by hand are checked on `main`
   after the merge: T2-25.
