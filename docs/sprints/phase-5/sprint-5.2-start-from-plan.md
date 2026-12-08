@@ -56,21 +56,21 @@ issues: []
 
 ## Plan
 
-- [ ] **P1** A sprint row (planned, in progress or on hold, never done) and an open task row show a *Start* button on
+- [x] **P1** A sprint row (planned, in progress or on hold, never done) and an open task row show a *Start* button on
   hover. A click starts a session in the item's default place (P3) with its prompt typed (P4). A row whose item
   already has a running session (on its branch, or started from it in this run) shows *Show session* instead, which
   selects that session and closes the view.
-- [ ] **P2** A right-click on the same rows opens a menu of every place:
+- [x] **P2** A right-click on the same rows opens a menu of every place:
   - a new worktree on the format's branch name: `sprint-<phase>.<n>-<slug>` for a sprint,
     `task-t<phase>-<n>-<slug>` for a task, the slug from the item's title, editable before it's made (ADR 0009);
   - the repo's own folder;
   - the existing worktree already on that branch, when there is one (offered first, and the default then).
 
   A branch that exists with no worktree is checked out in the new worktree rather than cut again.
-- [ ] **P3** **Defaults in Settings** (maintainer): app-wide, with a per-repo override, *Sprints start in* and
+- [x] **P3** **Defaults in Settings** (maintainer): app-wide, with a per-repo override, *Sprints start in* and
   *Tasks start in*, each *a new worktree* (the default for both), *the repo's folder* or *ask* (the P2 menu). ADR
   0015 amended.
-- [ ] **P4** **The typed prompt** (brief, decision 9):
+- [x] **P4** **The typed prompt** (brief, decision 9):
   - a sprint: `/sprint-start <id>`;
   - a task: `Work on T<phase>-<n>: <task>`.
 
@@ -79,57 +79,57 @@ issues: []
   drops typed text. Nothing is sent: nothing runs until the user presses Enter. The prompt is built by one function in
   `src/main/plans/`, whose command prefix 5.3 sets when a repo's *Workflow plugin* is on (`/canopy:sprint-start`, from
   5.3's trial).
-- [ ] **P5** **The adapter's ready signal** (ADR 0004): `AgentAdapter` gains a way to say a session is ready for input.
+- [x] **P5** **The adapter's ready signal** (ADR 0004): `AgentAdapter` gains a way to say a session is ready for input.
   Claude's: its registry entry (`~/.claude/sessions/<pid>.json`, the `status` ADR 0003 already reads) first seen,
   which appears only after the trust prompt is accepted. If the user answers *No, exit*, nothing is typed. ADR 0003
   noted (a new use of a field it already names).
-- [ ] **P6** Starting from an item uses the same main-side calls as *New session* and its worktree (ADR 0009). The
+- [x] **P6** Starting from an item uses the same main-side calls as *New session* and its worktree (ADR 0009). The
   window names the repo and the item's id; main finds the item in the repo's plan again and derives the branch name
   and the prompt there, so nothing the window sends becomes a branch name or a typed command unchecked.
-- [ ] **P7** The new session's row shows in the sidebar under its worktree, selected, with the view closed. The
+- [x] **P7** The new session's row shows in the sidebar under its worktree, selected, with the view closed. The
   *Plans* row then shows *Show session* (P1).
-- [ ] **P8** **A per-repo setup script** (maintainer, 2026-12-08): Settings → repo → *Setup script*, off by default,
+- [x] **P8** **A per-repo setup script** (maintainer, 2026-12-08): Settings → repo → *Setup script*, off by default,
   a path inside the repo (e.g. `.canopy/setup.sh`) checked as *Plan source*'s path is (relative, no `..`, not under
   `.git`, no control characters), and at run time as an executable regular file inside the repo. Kept in `repos.json`.
-- [ ] **P9** **When it runs:** in every new worktree Canopy makes (from *Plans*, the *New session* dialog, or a repo
+- [x] **P9** **When it runs:** in every new worktree Canopy makes (from *Plans*, the *New session* dialog, or a repo
   set to *always*), never in a folder Canopy only found or the user added. The session's shell panel opens with a
   *Setup* tab that runs the script directly (no shell between Canopy and it), in the new worktree, with the repo's
   folder in `CANOPY_REPO_PATH`. Claude starts at the same time with its prompt typed, so the 10 s criterion holds; the
   tab shows the script's output and its exit code when it ends. Canopy itself links no files and assigns no ports:
   that is the script's work.
-- [ ] **P10** ADR 0009 amended (a worktree named by the plan's branch name, an existing branch checked out, the setup
+- [x] **P10** ADR 0009 amended (a worktree named by the plan's branch name, an existing branch checked out, the setup
   script); ADR 0015 amended (*start in* defaults, *Setup script*: what it may run); the design brief's decision 4 noted
   (the setup script off hold, Canopy linking nothing); `CLAUDE.md`'s *Settings run only what ADR 0015 names* names
   the setup script.
-- [ ] **P11** `docs/guide.md` describes starting from the plan, the two settings, and the setup script with an example
+- [x] **P11** `docs/guide.md` describes starting from the plan, the two settings, and the setup script with an example
   (`pnpm install`, linking `.env` files from `$CANOPY_REPO_PATH`).
 
 ## Testing
 
 ### Automated tests
 - [ ] `pnpm check` passes locally and in CI on the sprint PR (`pnpm ci:local` before marking it ready)
-- [ ] Unit: the branch name from a sprint and from a task, with a slug from a title with spaces, punctuation and
+- [x] Unit: the branch name from a sprint and from a task, with a slug from a title with spaces, punctuation and
   non-ASCII; the default place from the settings (app-wide, per repo, *ask*); the typed prompt per kind, and with a
   prefix; main refuses an id that isn't in the repo's plan
-- [ ] Unit (`worktrees.test.ts`, real git): a new worktree on a branch that doesn't exist, and on one that exists
+- [x] Unit (`worktrees.test.ts`, real git): a new worktree on a branch that doesn't exist, and on one that exists
   with no worktree
-- [ ] Unit: the Claude adapter's ready signal from a registry entry appearing (a test registry folder); nothing typed
+- [x] Unit: the Claude adapter's ready signal from a registry entry appearing (a test registry folder); nothing typed
   when the session exits first
-- [ ] Unit: the setup script's path check, and its run-time check (a missing file, a link out of the repo, a file
+- [x] Unit: the setup script's path check, and its run-time check (a missing file, a link out of the repo, a file
   that isn't executable)
-- [ ] e2e (`e2e/plans.spec.ts`, fake `claude`): from a sprint row to a session in a new worktree on its branch name
+- [x] e2e (`e2e/plans.spec.ts`, fake `claude`): from a sprint row to a session in a new worktree on its branch name
   with `/sprint-start <id>` typed and not submitted; from a task row the same with the task line; right-click lists
   the places; a row with a running session shows *Show session*, which selects it. The fake `claude` writes a registry
   entry as the real one does (measured in this sprint's opening trial, cited in its comments)
-- [ ] e2e: a repo with a setup script on: a new worktree opens a *Setup* tab running it beside Claude, with its output
+- [x] e2e: a repo with a setup script on: a new worktree opens a *Setup* tab running it beside Claude, with its output
   and exit code; with it off, no tab
-- [ ] **Brief criterion (step 2):** from an item to a session with its prompt typed, in a new worktree, in two
+- [x] **Brief criterion (step 2):** from an item to a session with its prompt typed, in a new worktree, in two
   clicks and under 10 s (a timed e2e step, and the manual check below)
-- [ ] `pnpm e1 checks` gains **`ready-after-trust`** (CLAUDE.md: a sprint that depends on a trial adds its check): in
+- [x] `pnpm e1 checks` gains **`ready-after-trust`** (CLAUDE.md: a sprint that depends on a trial adds its check): in
   a fresh folder the trust prompt shows and the registry entry stays missing, then the session ends without accepting
   (no trust written to the user's Claude Code config); in a trusted folder text typed on the entry's first `idle` lands
   in the input box intact. No tokens
-- [ ] **Keys with the real `claude`** (CLAUDE.md: a change to how keys reach a session): in the hidden window, start
+- [x] **Keys with the real `claude`** (CLAUDE.md: a change to how keys reach a session): in the hidden window, start
   from an item in a trusted folder and in a new worktree, accept the trust prompt, read the screen: the prompt typed
   once, not submitted
 
@@ -165,9 +165,9 @@ the PR ready, T1-10, T2-18 and 2.11 have merged; `main` is brought in (a merge) 
 
 ## Open questions
 
-- **The typed command in a repo using 5.3's plugin:** settled by 5.3's trial (2026-12-08): with the plugin on it must
-  be `/canopy:sprint-start <id>`; bare `/sprint-start` with an argument doesn't reach a plugin command. 5.2 types the
-  bare form, and 5.3 sets the prefix (P4).
+- **The typed command in a repo using 5.3's plugin:** settled by 5.3's trial (2026-12-08): with the plugin on, 5.2
+  types `/canopy:sprint-start <id>`, the one form that always reaches the plugin's skill; a bare name runs the repo's
+  own command when it has one of that name. 5.2 types the bare form, and 5.3 sets the prefix (P4).
 
 ## Log
 
@@ -190,6 +190,40 @@ the PR ready, T1-10, T2-18 and 2.11 have merged; `main` is brought in (a merge) 
   the Claude adapter beside 2.11 and 5.3; and the setup script comes back from Phase 3's hold (P8, P9): a repo file
   turned on per repo, run in a *Setup* tab beside Claude in every new worktree Canopy makes, linking and ports left to
   the script.
+- 2026-12-08 — built P1–P9 with their unit tests, and the plans e2e test of starting from the plan. Three findings on
+  the way to its first pass:
+  - **A test whose app data sits under the temporary folder's real path opens no window.** `/private/var/…` makes
+    `<data>/run/hooks-<pid>.sock` 105 bytes, past the 104 a Unix socket's path may take: `listenForHooks` throws, and
+    `void main()` drops the rejection, so the app hangs with no window and no message. The test keeps its app data
+    under the link macOS gives the folder. The silent hang predates this sprint (a task for the maintainer to
+    weigh: say why, and quit, when startup fails).
+  - **The *Start* column hid under the right column.** The open tasks table took its width from its longest
+    unbreakable words, and the new column pushed it past its card, under *Deferred*: a click on a task's *Start*
+    reached the card instead. Its cells now break long words (`overflow-wrap: anywhere`), and the table fits.
+  - **The fake `claude` wrote its registry entry before drawing its prompt**, the reverse of the order measured above,
+    so the typed text sometimes landed before `> `. It now writes it once the prompt is drawn. All 22 e2e tests pass.
+- 2026-12-08 — `pnpm e1 checks` gains the `ready` scenario and its check **`ready-after-trust`**, real `claude`
+  2.1.339, nothing submitted. Its fixture is cut from the first run, which went through the trust prompt. PASS on
+  that run and on a second in the then-trusted folder:
+  - in a fresh folder the trust prompt shows, the registry entry stays missing, and letters typed into the prompt are
+    dropped; the session is killed there, so the folder is never trusted;
+  - in a trusted folder the entry appears 57 ms after the input box is drawn (36 ms on the second run), and text typed
+    the moment it appears lands whole: `❯ Work on a test of when text lands`.
+- 2026-12-08 — **keys check with the real `claude`** (CLAUDE.md), in the hidden built app, with the fixture plan in a
+  scratch repo; nothing submitted:
+  - a task started in the repo's folder, and a sprint started in a new worktree, both showed the trust prompt with
+    nothing typed into it. A parent folder's trust doesn't carry to a repo inside it;
+  - with the repo's trust accepted in the first session, its prompt (`❯ Work on T2-17: Drop a file onto Claude's
+    tab…`) appeared 188 ms later, whole and not sent;
+  - the sprint started after that went straight to its input box, since trusting a repo covers its worktrees (as the
+    worktree's trust prompt says), and `❯ /sprint-start 1.3` was typed, not sent.
+
+  Accepting the scratch repo's trust wrote it into the maintainer's Claude Code config, as the opening trial did.
+- 2026-12-08 — the e2e test also turns the setup script off on the repo's page, and checks that the next new worktree
+  opens no *Setup* tab. Its checkbox shows what main saved, so the test clicks it and waits: Playwright's `uncheck()`
+  reads the box at once, before the save comes back. One run timed out waiting for sprint 1.3's row as *Plans* first
+  opened; it didn't recur in the next five runs, and it's noted here in case it does. `pnpm ci:local` passes: 564 unit
+  tests, 22 e2e tests.
 
 ## Close
 
