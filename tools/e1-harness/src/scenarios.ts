@@ -15,7 +15,8 @@ export const SCREEN = {
   ready: /^❯[ \u00a0]/m, // the input box draws ❯ and a non-breaking space
   busy: /esc to interrupt/,
   permission: /Do you want to proceed\?/,
-  question: /Enter to select · ↑\/↓ to navigate/,
+  // 2.1.336 drew "Enter to select · ↑/↓ to navigate"; 2.1.339 swapped them and added "· Esc to cancel" (T1-12).
+  question: /Enter to select · ↑\/↓ to navigate|↑\/↓ to navigate · Enter to select/,
 } as const;
 
 export type ExitMethod = 'slash-exit' | 'ctrl-c' | 'kill';
