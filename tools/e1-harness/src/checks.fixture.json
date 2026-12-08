@@ -336,7 +336,7 @@
     ]
   },
   "dialogs": {
-    "source": "2026-12-06T10-28-13.778Z-checks",
+    "source": "2026-12-07T08-32-44.347Z-checks",
     "marks": [
       {
         "scenario": "dialogs",
@@ -346,166 +346,224 @@
       {
         "scenario": "dialogs",
         "key": "id",
-        "value": "afe3a1e5-e8ea-4c10-a80a-010ddf560316"
+        "value": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6"
       },
       {
         "scenario": "dialogs",
         "key": "pid",
-        "value": 59215
+        "value": 75327
       },
       {
         "scenario": "dialogs",
         "key": "esc1At",
-        "value": 5493.0
+        "value": 6073.5
       },
       {
         "scenario": "dialogs",
         "key": "esc2At",
-        "value": 11193.6
+        "value": 11649.3
       },
       {
         "scenario": "dialogs",
         "key": "approveAt",
-        "value": 17118.1
+        "value": 17082.3
       },
       {
         "scenario": "dialogs",
         "key": "stopAt",
-        "value": 29171.0
+        "value": 28382.9
       },
       {
         "scenario": "dialogs",
         "key": "endAt",
-        "value": 31130.1
+        "value": 30399.7
       }
     ],
     "events": [
       {
-        "at": 1352.5,
+        "at": 2172.0,
         "transport": "command",
         "payload": {
+          "session_id": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6",
           "hook_event_name": "SessionStart",
-          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
           "source": "startup"
         },
         "tag": "dialogs"
       },
       {
-        "at": 3463.2,
+        "at": 4195.4,
         "transport": "command",
         "payload": {
+          "session_id": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6",
           "hook_event_name": "UserPromptSubmit",
-          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
           "prompt": "Use the Bash tool to run: touch e1-esc.txt"
         },
         "tag": "dialogs"
       },
       {
-        "at": 4593.5,
+        "at": 5212.7,
         "transport": "command",
         "payload": {
-          "hook_event_name": "PreToolUse",
-          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
-          "tool_name": "Bash"
-        },
-        "tag": "dialogs"
-      },
-      {
-        "at": 4632.9,
-        "transport": "command",
-        "payload": {
+          "session_id": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6",
           "hook_event_name": "PermissionRequest",
-          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
-          "tool_name": "Bash"
+          "tool_name": "Bash",
+          "tool_input": {
+            "command": "touch e1-esc.txt",
+            "description": "Create empty file e1-esc.txt in working directory"
+          }
         },
         "tag": "dialogs"
       },
       {
-        "at": 9326.9,
+        "at": 5284.4,
         "transport": "command",
         "payload": {
-          "hook_event_name": "UserPromptSubmit",
-          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
-          "prompt": "Use the AskUserQuestion tool to ask me: tea or coffee? Optio"
-        },
-        "tag": "dialogs"
-      },
-      {
-        "at": 10340.8,
-        "transport": "command",
-        "payload": {
+          "session_id": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6",
           "hook_event_name": "PreToolUse",
-          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
-          "tool_name": "AskUserQuestion"
+          "tool_name": "Bash",
+          "tool_input": {
+            "command": "touch e1-esc.txt",
+            "description": "Create empty file e1-esc.txt in working directory"
+          }
         },
         "tag": "dialogs"
       },
       {
-        "at": 10381.3,
+        "at": 9860.9,
         "transport": "command",
         "payload": {
-          "hook_event_name": "PermissionRequest",
-          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
-          "tool_name": "AskUserQuestion"
-        },
-        "tag": "dialogs"
-      },
-      {
-        "at": 15032.6,
-        "transport": "command",
-        "payload": {
+          "session_id": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6",
           "hook_event_name": "UserPromptSubmit",
-          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
+          "prompt": "Use the AskUserQuestion tool to ask me: tea or coffee? Options: Tea, Coffee. Then reply with my answer in one word."
+        },
+        "tag": "dialogs"
+      },
+      {
+        "at": 10786.8,
+        "transport": "command",
+        "payload": {
+          "session_id": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6",
+          "hook_event_name": "PreToolUse",
+          "tool_name": "AskUserQuestion",
+          "tool_input": {
+            "questions": [
+              {
+                "question": "Tea or coffee?",
+                "header": "Drink",
+                "options": [
+                  {
+                    "label": "Tea",
+                    "description": "Tea"
+                  },
+                  {
+                    "label": "Coffee",
+                    "description": "Coffee"
+                  }
+                ],
+                "multiSelect": false
+              }
+            ]
+          }
+        },
+        "tag": "dialogs"
+      },
+      {
+        "at": 10845.0,
+        "transport": "command",
+        "payload": {
+          "session_id": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6",
+          "hook_event_name": "PermissionRequest",
+          "tool_name": "AskUserQuestion",
+          "tool_input": {
+            "questions": [
+              {
+                "question": "Tea or coffee?",
+                "header": "Drink",
+                "options": [
+                  {
+                    "label": "Tea",
+                    "description": "Tea"
+                  },
+                  {
+                    "label": "Coffee",
+                    "description": "Coffee"
+                  }
+                ],
+                "multiSelect": false
+              }
+            ]
+          }
+        },
+        "tag": "dialogs"
+      },
+      {
+        "at": 15547.2,
+        "transport": "command",
+        "payload": {
+          "session_id": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6",
+          "hook_event_name": "UserPromptSubmit",
           "prompt": "Use the Bash tool to run: sleep 10 && touch e1-slow.txt"
         },
         "tag": "dialogs"
       },
       {
-        "at": 16274.7,
+        "at": 16183.9,
         "transport": "command",
         "payload": {
+          "session_id": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6",
           "hook_event_name": "PreToolUse",
-          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
-          "tool_name": "Bash"
+          "tool_name": "Bash",
+          "tool_input": {
+            "command": "sleep 10 && touch e1-slow.txt",
+            "description": "Wait 10 seconds then create e1-slow.txt"
+          }
         },
         "tag": "dialogs"
       },
       {
-        "at": 16315.5,
+        "at": 16229.4,
         "transport": "command",
         "payload": {
+          "session_id": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6",
           "hook_event_name": "PermissionRequest",
-          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
-          "tool_name": "Bash"
+          "tool_name": "Bash",
+          "tool_input": {
+            "command": "sleep 10 && touch e1-slow.txt",
+            "description": "Wait 10 seconds then create e1-slow.txt"
+          }
         },
         "tag": "dialogs"
       },
       {
-        "at": 27933.2,
+        "at": 27436.2,
         "transport": "command",
         "payload": {
+          "session_id": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6",
           "hook_event_name": "PostToolUse",
-          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
-          "tool_name": "Bash"
+          "tool_name": "Bash",
+          "tool_input": {
+            "command": "sleep 10 && touch e1-slow.txt",
+            "description": "Wait 10 seconds then create e1-slow.txt"
+          }
         },
         "tag": "dialogs"
       },
       {
-        "at": 29171.0,
+        "at": 28382.9,
         "transport": "command",
         "payload": {
+          "session_id": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6",
           "hook_event_name": "Stop",
-          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
           "background_tasks": []
         },
         "tag": "dialogs"
       },
       {
-        "at": 30951.4,
+        "at": 30152.0,
         "transport": "command",
         "payload": {
+          "session_id": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6",
           "hook_event_name": "SessionEnd",
-          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
           "reason": "prompt_input_exit"
         },
         "tag": "dialogs"
@@ -513,114 +571,114 @@
     ],
     "registry": [
       {
-        "at": 5.1,
+        "at": 1.5,
         "label": "dialogs",
         "sessionId": "A",
-        "pid": 59215,
+        "pid": 75327,
         "status": "missing"
       },
       {
-        "at": 1209.9,
+        "at": 2006.5,
         "label": "dialogs",
         "sessionId": "A",
-        "pid": 59215,
+        "pid": 75327,
         "status": "idle",
-        "entrySessionId": "afe3a1e5-e8ea-4c10-a80a-010ddf560316"
+        "entrySessionId": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6"
       },
       {
-        "at": 3421.1,
+        "at": 4215.6,
         "label": "dialogs",
         "sessionId": "A",
-        "pid": 59215,
+        "pid": 75327,
         "status": "busy",
-        "entrySessionId": "afe3a1e5-e8ea-4c10-a80a-010ddf560316"
+        "entrySessionId": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6"
       },
       {
-        "at": 4625.1,
+        "at": 5220.5,
         "label": "dialogs",
         "sessionId": "A",
-        "pid": 59215,
+        "pid": 75327,
         "status": "waiting",
-        "entrySessionId": "afe3a1e5-e8ea-4c10-a80a-010ddf560316"
+        "entrySessionId": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6"
       },
       {
-        "at": 5629.2,
+        "at": 6223.3,
         "label": "dialogs",
         "sessionId": "A",
-        "pid": 59215,
+        "pid": 75327,
         "status": "idle",
-        "entrySessionId": "afe3a1e5-e8ea-4c10-a80a-010ddf560316"
+        "entrySessionId": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6"
       },
       {
-        "at": 9246.9,
+        "at": 9841.4,
         "label": "dialogs",
         "sessionId": "A",
-        "pid": 59215,
+        "pid": 75327,
         "status": "busy",
-        "entrySessionId": "afe3a1e5-e8ea-4c10-a80a-010ddf560316"
+        "entrySessionId": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6"
       },
       {
-        "at": 10251.2,
+        "at": 10845.3,
         "label": "dialogs",
         "sessionId": "A",
-        "pid": 59215,
+        "pid": 75327,
         "status": "waiting",
-        "entrySessionId": "afe3a1e5-e8ea-4c10-a80a-010ddf560316"
+        "entrySessionId": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6"
       },
       {
-        "at": 11456.3,
+        "at": 11850.0,
         "label": "dialogs",
         "sessionId": "A",
-        "pid": 59215,
+        "pid": 75327,
         "status": "idle",
-        "entrySessionId": "afe3a1e5-e8ea-4c10-a80a-010ddf560316"
+        "entrySessionId": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6"
       },
       {
-        "at": 15073.3,
+        "at": 15463.8,
         "label": "dialogs",
         "sessionId": "A",
-        "pid": 59215,
+        "pid": 75327,
         "status": "busy",
-        "entrySessionId": "afe3a1e5-e8ea-4c10-a80a-010ddf560316"
+        "entrySessionId": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6"
       },
       {
-        "at": 16279.1,
+        "at": 16267.1,
         "label": "dialogs",
         "sessionId": "A",
-        "pid": 59215,
+        "pid": 75327,
         "status": "waiting",
-        "entrySessionId": "afe3a1e5-e8ea-4c10-a80a-010ddf560316"
+        "entrySessionId": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6"
       },
       {
-        "at": 17285.3,
+        "at": 17270.3,
         "label": "dialogs",
         "sessionId": "A",
-        "pid": 59215,
+        "pid": 75327,
         "status": "busy",
-        "entrySessionId": "afe3a1e5-e8ea-4c10-a80a-010ddf560316"
+        "entrySessionId": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6"
       },
       {
-        "at": 29138.6,
+        "at": 28315.3,
         "label": "dialogs",
         "sessionId": "A",
-        "pid": 59215,
+        "pid": 75327,
         "status": "idle",
-        "entrySessionId": "afe3a1e5-e8ea-4c10-a80a-010ddf560316"
+        "entrySessionId": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6"
       },
       {
-        "at": 30747.4,
+        "at": 29922.8,
         "label": "dialogs",
         "sessionId": "A",
-        "pid": 59215,
+        "pid": 75327,
         "status": "missing"
       }
     ],
     "statuses": [
       {
-        "at": 1307.6,
+        "at": 2126.4,
         "tag": "dialogs",
         "status": {
-          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
+          "session_id": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6",
           "cost": {
             "total_cost_usd": 0
           },
@@ -630,10 +688,10 @@
         }
       },
       {
-        "at": 1741.2,
+        "at": 2480.0,
         "tag": "dialogs",
         "status": {
-          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
+          "session_id": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6",
           "cost": {
             "total_cost_usd": 0
           },
@@ -643,140 +701,67 @@
         }
       },
       {
-        "at": 4390.1,
+        "at": 6308.1,
         "tag": "dialogs",
         "status": {
-          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
+          "session_id": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6",
           "cost": {
-            "total_cost_usd": 0.0001286
-          },
-          "context_window": {
-            "used_percentage": null
-          },
-          "rate_limits": {
-            "five_hour": {
-              "used_percentage": 11,
-              "resets_at": 1796569200
-            },
-            "seven_day": {
-              "used_percentage": 48,
-              "resets_at": 1796673600
-            }
-          }
-        }
-      },
-      {
-        "at": 5759.0,
-        "tag": "dialogs",
-        "status": {
-          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
-          "cost": {
-            "total_cost_usd": 0.00401372
+            "total_cost_usd": 0.0040132200000000005
           },
           "context_window": {
             "used_percentage": 10
-          },
-          "rate_limits": {
-            "five_hour": {
-              "used_percentage": 11,
-              "resets_at": 1796569200
-            },
-            "seven_day": {
-              "used_percentage": 48,
-              "resets_at": 1796673600
-            }
           }
         }
       },
       {
-        "at": 11437.0,
+        "at": 11847.4,
         "tag": "dialogs",
         "status": {
-          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
+          "session_id": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6",
           "cost": {
-            "total_cost_usd": 0.00455802
+            "total_cost_usd": 0.004557520000000001
           },
           "context_window": {
             "used_percentage": 10
-          },
-          "rate_limits": {
-            "five_hour": {
-              "used_percentage": 11,
-              "resets_at": 1796569200
-            },
-            "seven_day": {
-              "used_percentage": 48,
-              "resets_at": 1796673600
-            }
           }
         }
       },
       {
-        "at": 17336.4,
+        "at": 17295.5,
         "tag": "dialogs",
         "status": {
-          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
+          "session_id": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6",
           "cost": {
-            "total_cost_usd": 0.005126820000000001
+            "total_cost_usd": 0.005094320000000001
           },
           "context_window": {
             "used_percentage": 10
-          },
-          "rate_limits": {
-            "five_hour": {
-              "used_percentage": 11,
-              "resets_at": 1796569200
-            },
-            "seven_day": {
-              "used_percentage": 48,
-              "resets_at": 1796673600
-            }
           }
         }
       },
       {
-        "at": 29495.0,
+        "at": 28711.8,
         "tag": "dialogs",
         "status": {
-          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
+          "session_id": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6",
           "cost": {
-            "total_cost_usd": 0.005648380000000001
+            "total_cost_usd": 0.0056020800000000015
           },
           "context_window": {
             "used_percentage": 11
-          },
-          "rate_limits": {
-            "five_hour": {
-              "used_percentage": 11,
-              "resets_at": 1796569200
-            },
-            "seven_day": {
-              "used_percentage": 48,
-              "resets_at": 1796673600
-            }
           }
         }
       },
       {
-        "at": 30717.3,
+        "at": 29926.8,
         "tag": "dialogs",
         "status": {
-          "session_id": "afe3a1e5-e8ea-4c10-a80a-010ddf560316",
+          "session_id": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6",
           "cost": {
-            "total_cost_usd": 0.0062030900000000005
+            "total_cost_usd": 0.0061227500000000015
           },
           "context_window": {
             "used_percentage": 11
-          },
-          "rate_limits": {
-            "five_hour": {
-              "used_percentage": 11,
-              "resets_at": 1796569200
-            },
-            "seven_day": {
-              "used_percentage": 48,
-              "resets_at": 1796673600
-            }
           }
         }
       }
@@ -1062,17 +1047,17 @@
       {
         "scenario": "paste",
         "key": "pastedImage",
-        "value": "❯ [Image #1]"
+        "value": "\u276f\u00a0[Image #1]"
       },
       {
         "scenario": "paste",
         "key": "typedImage",
-        "value": "❯ <cwd>/dot.png"
+        "value": "\u276f\u00a0<cwd>/dot.png"
       },
       {
         "scenario": "paste",
         "key": "pastedEscaped",
-        "value": "❯ <cwd>/notes\\ dir/a\\ file.md"
+        "value": "\u276f\u00a0<cwd>/notes\\ dir/a\\ file.md"
       }
     ],
     "events": [],

@@ -58,6 +58,7 @@ the scenario's name. Each check scores one scenario:
 | `background-agent` | background-agent | a background agent: `Stop` lists it (`type: subagent`); its tool hooks and its `PermissionRequest` carry `agent_id`; the registry never goes `idle` while it runs; the light stays *background* through them and after its prompt | ADR 0003 |
 | `esc-early` | esc-early | Esc 20 ms after Enter: no `Stop`, the registry `idle`, often already when the prompt's hook arrives (WARN when not); the light leaves *working* within 1.5 s | ADR 0003 |
 | `drop-paste` | paste | an image path pasted into the prompt becomes `[Image #N]`, typed it stays text; an escaped path shows as pasted (typed and cleared, never submitted) | ADR 0019 |
+| `permission-order` | dialogs | each `PermissionRequest` names its `PreToolUse`'s tool call (`tool_name`, `tool_input`); a `PreToolUse` sometimes arrives after it (WARN when not); the light stays *needs you* until the prompt is answered | ADR 0003 |
 
 The checks about the light also replay their hooks and registry reads through Canopy's own rule
 (`src/main/agents/claude/state.ts`). They poll the registry as the adapter does, so a FAIL can mean Claude Code
