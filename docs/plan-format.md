@@ -114,7 +114,10 @@ row it changed. A branch for one item is named so Canopy can tie it to that item
 | A sprint | `sprint-<id>-<slug>`, or the sprint file's `branch:` | `sprint-2.4-settings` |
 | A task | `task-<id in lower case>-<slug>` | `task-t2-16-wrap-files` |
 
-A sprint's slug in a branch name has its spaces as `-`: `2.5 git history` is `sprint-2.5-git-history`.
+A sprint's slug in a branch name has its spaces as `-`: `2.5 git history` is `sprint-2.5-git-history`. A task's slug is
+the first words of its text, lower case, at most five words and 40 characters, without a filler word (`a`, `an`,
+`the`, `of`, `to`, `and`, `for`, `in`, `on`, `with`) at its end: T1-11 *Make `pnpm e1` watch the …* is
+`task-t1-11-make-pnpm-e1-watch`.
 
 ## What's free
 
