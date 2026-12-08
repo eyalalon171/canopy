@@ -92,6 +92,9 @@
     start with `--plugin-dir` pointing at the plugin inside Canopy's own files. Nothing is written to the repo or to
     the user's Claude Code settings. A repo with its own commands (this one) keeps them until it moves over. This
     settles the design brief's deferred "extracting the workflow commands" (decision 13).
+    *Note, 2026-12-08 (sprint 5.3):* the plugin is named `canopy` and carries the workflow as skills, invoked as
+    `/canopy:<name>`. A repo's own command of the same name wins over a bare `/<name>`, so decision 9's typed command
+    takes the prefixed form when the repo's *Workflow plugin* is on.
 11. **The session API** is an MCP server in that plugin, talking to Canopy over a local socket and identified by
     the session's `CANOPY_SESSION`. Its first version:
     - **reads plans across repos**, including repos other than the session's own;

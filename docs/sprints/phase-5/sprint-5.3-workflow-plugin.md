@@ -2,10 +2,10 @@
 sprint: "5.3"
 phase: 5
 title: The workflow as a plugin
-status: in-progress
+status: closed
 planned: 2026-12-08
 opened: 2026-12-08
-closed:
+closed: 2026-12-08
 branch: sprint-5.3-workflow-plugin
 base: main
 depends_on: []
@@ -224,20 +224,54 @@ all cut from `main` at `85fe6e0`.
   draft PR opened; it waits for T1-10, T2-18, 2.11 and 5.2 to merge, then brings `main` in.
 - 2026-12-08 — the built app, hidden, with the fake `claude`: *Workflow plugin* under *Plan* on the repo's page, the
   note after a change, and the box still on after switching to the session and back (screenshots, not kept).
+- 2026-12-08 — T1-10 (#28), T2-18 (#27) and 2.13 (#31) merged; `main` brought in with a merge (conflicts in ADR 0003,
+  the e1 harness's `checks.ts` and the roadmap, each side kept). `pnpm ci:local` passed: 547 unit tests, 22 end-to-end.
+  CI on demand ([run](https://github.com/eyalalon171/canopy/actions/runs/48082499585)) passed on Ubuntu and macOS,
+  the macOS job after a re-run: its first attempt sat queued with no cause found.
+- 2026-12-08 — **merge order changed** (maintainer): 5.3 closes and merges ahead of 2.11 and 5.2, which bring `main` in
+  and resolve their overlaps with it at their own merges; 5.2 passes `canopy:` to `startPrompt` itself when the repo's
+  *Workflow plugin* is on (both told).
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+- **Outcome:** Canopy ships a Claude Code plugin named `canopy` ([`plugin/`](../../../plugin/)): the eight
+  plan-keeping steps as generic skills (`/canopy:task`, `/canopy:sprint-plan`, `/canopy:sprint-start`,
+  `/canopy:sprint-resume`, `/canopy:sprint-close`, `/canopy:interview`, `/canopy:commit-message`, `/canopy:worktree`),
+  sharing one `reference/conventions.md` that reads the repo's own rules first. A per-repo *Workflow plugin* setting
+  (off by default, under *Plan* on the repo's page) starts that repo's new and reopened sessions with
+  `--plugin-dir <Canopy's plugin>`, added by the Claude adapter beside `--settings`; nothing is written to the repo or
+  the user's Claude Code settings. The packaged app carries `plugin/` outside the asar. `pnpm e1 checks` gains
+  `plugin-loads` and `plugin-survives`. This repo keeps its own `.claude/commands/`. PR
+  [#30](https://github.com/eyalalon171/canopy/pull/30).
+- **Tests:** `pnpm ci:local` passes at the close: 547 unit tests, 22 end-to-end (among them
+  `e2e/workflow-plugin.spec.ts`). `pnpm dist` + `pnpm e2e:packaged`: 22 pass, `Resources/plugin/` complete.
+  `pnpm e1 checks --only plugin-loads,plugin-survives` PASS with the real `claude` 2.1.339 (the bare skill name a
+  WARN-if-changed). CI on demand before the close: [run](https://github.com/eyalalon171/canopy/actions/runs/48082499585)
+  passed on Ubuntu and macOS. CI on the ready PR: pending.
+- **Manual verification:** deferred until 5.3 is on `main` (maintainer), as
+  [T5-2](../../roadmap.md#5--plans). Looked at in the built app, hidden, with the fake `claude` (Log).
+- **ADRs written:** none new. Amended: 0003 (`--plugin-dir` beside `--settings`), 0015 (the per-repo `workflow`
+  field), 0016 (`plugin/` in `extraResources`). The plans brief's decision 10 gains a dated note: the name, skills,
+  and the `/canopy:<name>` form decision 9 types when the setting is on.
 - **Retro:**
-- **Deferred:**
+  - *Surprised us:* the opening trial tested a plugin's old-style `commands/` and concluded a bare name never reaches
+    a plugin; skills do when the repo has nothing of that name. The e1 check, written in the same sprint, caught it,
+    and 5.2's prefixed prompt stood. Optional new `Repo` fields with no `repos.json` version bump kept the parallel
+    branches' fixtures from breaking.
+  - *Durable (maintainer):* `CLAUDE.md` → *Working together*: a trial uses the exact form being shipped, not a
+    stand-in. `CLAUDE.md` → *Where things go*: a change to `.claude/commands/` is weighed for `plugin/`'s skills,
+    and the reverse. Both applied in this close.
+- **Deferred:** the manual checks → T5-2 (added at the opening). Moving this repo from `.claude/commands/` onto the
+  plugin → the Deferred table, triggered once the plugin has been lived with in another repo (P5).
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: reorder
+    target: 5.3 workflow-plugin, 2.11 session-cards, 5.2 start-from-plan
+    change: 5.3 merges before 2.11 and 5.2 instead of last; they bring main in and resolve their overlaps with it, and 5.2 passes `canopy:` to its typed prompt when Workflow plugin is on
+    rationale: 5.3 was finished and green while 2.11 and 5.2 were still open (maintainer, 2026-12-08)
+  - action: reshape
+    target: Deferred — "Extracting the workflow commands into a shared plugin"
+    change: done in 5.3; the row becomes "Moving this repo's own commands onto the canopy plugin", triggered once the plugin has been lived with in another repo
+    rationale: P5 kept this repo on its own commands for now (maintainer)
   ```
-- **Next hint:**
+- **Next hint:** 5.2 brings `main` in and wires `commandPrefix: 'canopy:'` from `repos.workflow(repoPath)`; then T5-2.

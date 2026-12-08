@@ -51,7 +51,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 23 | [2.12 artifacts](sprints/phase-2/sprint-2.12-artifacts.md) | ⚪ | A trial at its opening, then a badge on the card that opens the session's published artifact, and a watched artifact no longer lit as *background*; ADR 0003 amended. Depends on 2.11 |
 | 24 | [2.13 chrome-spike](sprints/phase-2/sprint-2.13-chrome-spike.md) | 🟢 | A spike, no code: can each session get its own browser that Claude in Chrome drives, apart from the maintainer's own Chrome (a second profile or browser, `/chrome` per session, an Electron view)? A verdict and a follow-up plan |
 | 25 | [5.2 start-from-plan](sprints/phase-5/sprint-5.2-start-from-plan.md) | ⚪ | A *Start* on each sprint and open task row in *Plans* (hover, or a right-click menu of places): a session in a new worktree on the format's branch name, the repo's folder or the worktree on that branch, its prompt typed and not sent; *Sprints start in* and *Tasks start in* in Settings, a new worktree by default. Beside 2.11, 2.13, 5.3 |
-| 26 | [5.3 workflow-plugin](sprints/phase-5/sprint-5.3-workflow-plugin.md) | 🟡 | The eight workflow commands as a generic plugin shipped in Canopy, turned on per repo (*Workflow plugin*, off by default) with `--plugin-dir`; a trial at the opening; `pnpm e1 checks` gains `plugin-loads` and `plugin-survives`. This repo keeps its own commands. Beside 2.11, 2.13, 5.2 |
+| 26 | [5.3 workflow-plugin](sprints/phase-5/sprint-5.3-workflow-plugin.md) | 🟢 | The eight workflow commands as a generic plugin shipped in Canopy, turned on per repo (*Workflow plugin*, off by default) with `--plugin-dir`; a trial at the opening; `pnpm e1 checks` gains `plugin-loads` and `plugin-survives`. This repo keeps its own commands. Beside 2.11, 2.13, 5.2 |
 
 ## Phases
 
@@ -179,7 +179,7 @@ workflow as a per-repo plugin, 5.4 the session API, in that order.
 | Sprint | Status | Focus |
 |---|---|---|
 | [5.1 plans-view](sprints/phase-5/sprint-5.1-plans-view.md) | 🟢 | A read-only view of each repo's plan across its open branches; the plan format and ADR 0018; *Plan source* per repo |
-| [5.3 workflow-plugin](sprints/phase-5/sprint-5.3-workflow-plugin.md) | 🟡 | The workflow as a generic plugin named `canopy`, its steps as skills (`/canopy:sprint-start`), shipped in Canopy and turned on per repo with `--plugin-dir`; its trial and e1 checks |
+| [5.3 workflow-plugin](sprints/phase-5/sprint-5.3-workflow-plugin.md) | 🟢 | The workflow as a generic plugin named `canopy`, its steps as skills (`/canopy:sprint-start`), shipped in Canopy and turned on per repo with `--plugin-dir`; its trial and e1 checks |
 
 **Tasks**
 
@@ -215,11 +215,15 @@ a sprint here.
 | PR creation, rebase and conflict resolution in the git panel | Needed weekly in practice |
 | Git panel actions: stage/unstage, commit, push, pull, switch branch (on hold 2026-12-06) | The maintainer leaves Canopy for them more than occasionally, or users ask for them |
 | Phase 3 worktree lifecycle: squash-aware merge detection, safe removal with carry-over (ADR 0005) (on hold 2026-12-06) | Removing worktrees by hand becomes a chore, or users ask for it |
-| Extracting the workflow commands into a shared plugin | Scheduled 2026-12-07: Phase 5, step 5.3, as a per-repo plugin Canopy passes to its sessions (plans brief, decision 10) |
+| Moving this repo's own `.claude/commands/` onto the `canopy` plugin ([sprint 5.3](sprints/phase-5/sprint-5.3-workflow-plugin.md) extracted the commands into it, P5) | The plugin has been lived with in another repo |
 | Notifications, Dock badge, per-session mute, Focus (sprint 1.3, on hold 2026-12-05) | The maintainer misses a session waiting on them, or users ask for it |
 | A shell's paths read from its own folder after `cd` (OSC 7, when the shell sends it), not the session's (sprint 2.9) | The maintainer ⌘-clicks a path in a shell that missed after a `cd` |
 
 ## Changelog
+
+### 2026-12-08 — sprint 5.3 close
+- reorder: 5.3 workflow-plugin 🟢 merges ahead of 2.11 and 5.2 instead of last; they bring `main` in and resolve their overlaps with it, and 5.2 passes `canopy:` to its typed prompt when *Workflow plugin* is on (maintainer)
+- reshape: the Deferred row on extracting the workflow commands is done; it becomes moving this repo's own commands onto the plugin, once the plugin has been lived with in another repo
 
 ### 2026-12-08 — sprint 2.13 close
 - reshape: 2.13 chrome-spike 🟢: one Claude browser for every session works today; a browser per repo or session rests on an undocumented variable; a browser in Canopy's pane is blocked
