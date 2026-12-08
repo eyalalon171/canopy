@@ -354,6 +354,37 @@ describe('the checks fail, naming what differed', () => {
     ]);
   });
 
+  // T1-10: the fixture is a run where the first prompt's `PreToolUse` came 72 ms after its `PermissionRequest`.
+  it('permission-order: a late PreToolUse for another call ends needs you', () => {
+    const rec = recordingOf('dialogs', (f) => {
+      const esc1At = mark(f, 'esc1At');
+      const pre = f.events.find((e) => e.at < esc1At && e.payload.hook_event_name === 'PreToolUse');
+      if (pre === undefined) throw new Error('no PreToolUse');
+      (pre.payload as { tool_input?: unknown }).tool_input = { command: 'ls' };
+      return f;
+    });
+    expect(failed('permission-order', rec)).toEqual([
+      'each `PermissionRequest` names its `PreToolUse`’s tool call (`tool_name` and `tool_input`; it carries no `tool_use_id`)',
+      "Canopy's light: *needs you* from each prompt until it's answered",
+    ]);
+  });
+
+  it('permission-order: a WARN when every PreToolUse came first (the race not tested)', () => {
+    const rec = recordingOf('dialogs', (f) => {
+      const esc1At = mark(f, 'esc1At');
+      const asked = f.events.find(
+        (e) => e.at < esc1At && e.payload.hook_event_name === 'PermissionRequest',
+      );
+      const pre = f.events.find((e) => e.at < esc1At && e.payload.hook_event_name === 'PreToolUse');
+      if (asked === undefined || pre === undefined) throw new Error('no prompt');
+      (pre as { at: number }).at = asked.at - 40;
+      return f;
+    });
+    const result = resultOf('permission-order', rec);
+    expect(result.verdict).toBe('WARN');
+    expect(result.assertions.map((a) => a.verdict)).toEqual(['PASS', 'WARN', 'PASS']);
+  });
+
   it('a scenario that stopped early fails the checks it never reached, with its error', () => {
     const rec = recordingOf('switch', (f) => ({
       ...f,
