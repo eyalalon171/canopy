@@ -4,8 +4,10 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import { AUTOCOMPACT_BUFFER_TOKENS } from '../../../src/main/agents/claude/statusline.ts';
 import {
   CHECKS,
+  COMPACT_BUFFER_TOKENS,
   lightAt,
   recordings,
   renderChecks,
@@ -425,6 +427,61 @@ describe('the checks fail, naming what differed', () => {
     const result = resultOf('permission-order', rec);
     expect(result.verdict).toBe('WARN');
     expect(result.assertions.map((a) => a.verdict)).toEqual(['PASS', 'WARN', 'PASS']);
+  });
+
+  // Sprint 2.11: the fixtures are the opening trials' runs, in this repo on its draft PR and with a 100k window.
+  it('statusline-pr: a WARN, not a FAIL, when gh finds no PR', () => {
+    const rec = recordingOf('pr', (f) => ({
+      ...f,
+      marks: f.marks.map((m) =>
+        m.key === 'ghPr' ? { ...m, value: 'none: no pull requests found for branch "x"' } : m,
+      ),
+    }));
+    const result = resultOf('statusline-pr', rec);
+    expect(result.verdict).toBe('WARN');
+    expect(result.assertions).toHaveLength(1);
+  });
+
+  it('statusline-pr: a PR other than gh’s, or one that comes only after the prompt', () => {
+    const other = recordingOf('pr', (f) => {
+      for (const s of f.statuses) {
+        const pr = (s.status as { pr?: { number: number } }).pr;
+        if (pr !== undefined) pr.number = 30;
+      }
+      return f;
+    });
+    expect(failed('statusline-pr', other)).toEqual([
+      'before the first prompt, a report carries `pr.number` and `pr.url` as `gh pr view` gives them',
+    ]);
+    const late = recordingOf('pr', (f) => {
+      const promptAt = mark(f, 'promptAt');
+      for (const s of f.statuses) if (s.at < promptAt) delete (s.status as { pr?: unknown }).pr;
+      return f;
+    });
+    expect(failed('statusline-pr', late)).toEqual([
+      'before the first prompt, a report carries `pr.number` and `pr.url` as `gh pr view` gives them',
+    ]);
+  });
+
+  it('autocompact-point: a compaction a turn early, or none', () => {
+    const early = recordingOf('autocompact', (f) => {
+      const pre = f.events.find((e) => e.payload.hook_event_name === 'PreCompact');
+      if (pre === undefined) throw new Error('no PreCompact');
+      (pre as { at: number }).at = mark(f, 'stop5At') + 1;
+      return f;
+    });
+    expect(failed('autocompact-point', early)).toEqual([
+      "it compacts on its own in the turn that reaches the tick, 33k below that window: the last % before `PreCompact` is under it, within one turn's growth",
+    ]);
+    const none = recordingOf('autocompact', (f) => ({
+      ...f,
+      events: f.events.filter((e) => e.payload.hook_event_name !== 'PreCompact'),
+    }));
+    expect(failed('autocompact-point', none)).toHaveLength(3);
+  });
+
+  it("autocompact-point: the buffer is Canopy's own", () => {
+    expect(COMPACT_BUFFER_TOKENS).toBe(AUTOCOMPACT_BUFFER_TOKENS);
   });
 
   it('ready-after-trust: keys that moved the trust prompt, and an entry before the input box', () => {

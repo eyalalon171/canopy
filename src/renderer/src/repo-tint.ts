@@ -16,11 +16,15 @@ export function repoHue(path: string): number {
   return hash % 360;
 }
 
-/** The variables `.repo` reads in styles.css: the background tint and the stripe on its left. */
+/**
+ * The variables `.repo` reads in styles.css: the background tint and the stripe on its left, and the band behind its
+ * worktree titles (sprint 2.11, P4; spike: a band of the repo's hue, so the titles stand out from the tint).
+ */
 export function repoTintStyle(path: string): CSSProperties {
   const hue = repoHue(path);
   return {
     '--repo-tint': `hsl(${String(hue)} 30% 50% / 9%)`,
     '--repo-stripe': `hsl(${String(hue)} 45% 55% / 70%)`,
+    '--repo-band': `hsl(${String(hue)} 35% 50% / 20%)`,
   } as CSSProperties;
 }

@@ -104,6 +104,8 @@ import { promptFor, registerPlanStart, type PlanStartHost } from './plans/start-
 import { REPO_PATH_VARIABLE, setupFile } from './setup-script';
 import { isPlanItemRef } from '../shared/start';
 import type { PlansService } from './plans/service';
+// Session cards (sprint 2.11)
+import { PullRequestLinks } from './pull-requests';
 
 // Development runs keep their data in `canopy-dev`, and tests and checks in a folder of their own, packaged or not
 // (sprint 1.2, P10; sprint 4.1, ADR 0016).
@@ -327,6 +329,8 @@ const shells = new Shells({
 });
 
 const adapter = defaultAdapter();
+/** Each running session's PR address, which the window never gets (sprint 2.11, P7). */
+const pullRequests = new PullRequestLinks();
 const sessions = new Sessions(
   adapter,
   {
@@ -338,7 +342,8 @@ const sessions = new Sessions(
       usageStore?.ledger.state(sessionId, state, Date.now());
       if (state === 'turn_ended') remember(turnEnded(sessionId));
     },
-    usage: (sessionId, usage, limits) => {
+    usage: (sessionId, usage, limits, pullRequestUrl) => {
+      pullRequests.record(sessionId, pullRequestUrl);
       send(CHANNELS.usage, { sessionId, usage });
       if (usage.costUsd !== undefined && usage.conversationId !== undefined) {
         usageStore?.ledger.cost(sessionId, usage.conversationId, usage.costUsd, Date.now());
@@ -356,6 +361,7 @@ const sessions = new Sessions(
     },
     exit: (exit) => {
       running.delete(exit.sessionId);
+      pullRequests.ended(exit.sessionId);
       usageStore?.ledger.ended(exit.sessionId, Date.now());
       send(CHANNELS.exit, exit);
       remember(saved?.exited(exit.sessionId, Date.now()));
@@ -1091,6 +1097,12 @@ function registerIpc(): void {
     } catch {
       return false;
     }
+  });
+
+  // Session cards (sprint 2.11, P7): the window names a session; main opens the address it holds for it.
+  ipcMain.handle(CHANNELS.openPullRequest, (event, sessionId: unknown): Promise<boolean> => {
+    if (!fromOurWindow(event)) return Promise.resolve(false);
+    return pullRequests.open(sessionId, (url) => shell.openExternal(url));
   });
 }
 

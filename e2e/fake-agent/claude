@@ -53,7 +53,14 @@
 #   resume <id>  /resume <id>: switches to that conversation (one with earlier prompts)
 #   /exit     SessionEnd, then exits 0
 #   prompt <text>  UserPromptSubmit with that prompt, the row's label (no quotes or backslashes) → working
-#   usage <percent> <dollars>  the status line after a reply, with that context use and cost (the shape of `done`'s)
+#   usage <percent> <dollars>  the status line after a reply, with that context use and cost (the shape of `done`'s).
+#             Its tokens are the % of a 1M model's default auto-compact window, about 392k: 39247 tokens at 10% in
+#             T1-12's run on 2.1.339, so the compaction tick sits where a real session's would (sprint 2.11)
+#   pr <number> <state> [mr]  the branch has an open pull request (a GitLab merge request with `mr`), its review
+#             state draft, pending, approved or changes_requested (or `-` for none): a status line now, and `pr` in
+#             every one after. Measured on 2.1.339 (sprint 2.11 Log): `pr` came 1.6 s after start, before any turn,
+#             as {"number":29,"url":"…/pull/29","review_state":"draft"}, and stayed in every report
+#   nopr      the PR merged or closed: a status line without `pr` (the docs: absent once it merges or closes)
 #   screen <name>  clears the terminal and replays screens/<name>.ans, bytes the real `claude` sent to Canopy's
 #             terminal, for the screenshots (tools/screenshots). edit-permission: Claude Code 2.1.337 asking to
 #             overwrite a file, with its diff (sprint 4.2 Log); its plan name and folder scrubbed, and the terminal
@@ -91,6 +98,10 @@ fi
 registry="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/sessions"
 conversations="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/fake-conversations"
 
+# The `pr` field every status line carries once `pr` has run (sprint 2.11), with its leading comma; empty without one.
+pr_json=""
+last_json=""
+
 hook() {
   # $1: event name, $2: extra JSON fields (with a leading comma) or empty
   printf '{"session_id":"%s","hook_event_name":"%s"%s}' "$session" "$1" "${2:-}" | sh -c "$hook_command"
@@ -109,8 +120,11 @@ prompted() {
   hook UserPromptSubmit ",\"prompt\":\"$1\""
 }
 
-# Runs the status line command from the settings file with the JSON in $1, and shows what it prints.
+# Runs the status line command from the settings file with the JSON in $1, and shows what it prints. The JSON gets
+# the session's `pr`, if any (sprint 2.11), and is kept, so `pr` and `nopr` can send the same report again with it.
 statusline() {
+  last_json="$1"
+  set -- "${1%\}}$pr_json}"
   [ -n "$settings" ] || return 0
   command=$(node -e 'const s = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
 process.stdout.write((s.statusLine && s.statusLine.command) || "")' "$settings")
@@ -122,6 +136,7 @@ process.stdout.write((s.statusLine && s.statusLine.command) || "")' "$settings")
 statusline_start() {
   statusline "{\"session_id\":\"$session\",\"context_window\":{\"used_percentage\":null,\"total_input_tokens\":0},\"cost\":{\"total_cost_usd\":0}}"
 }
+
 
 statusline_reply() {
   now=$(date +%s)
@@ -135,7 +150,8 @@ limits() {
 }
 
 statusline_usage() {
-  statusline "{\"session_id\":\"$session\",\"model\":{\"display_name\":\"Fake\"},\"context_window\":{\"used_percentage\":$1,\"total_input_tokens\":39147,\"context_window_size\":1000000},\"cost\":{\"total_cost_usd\":$2},\"rate_limits\":$(limits)}"
+  tokens=$(awk -v p="$1" 'BEGIN { printf "%d", p * 3924.7 }')
+  statusline "{\"session_id\":\"$session\",\"model\":{\"display_name\":\"Fake\"},\"context_window\":{\"used_percentage\":$1,\"total_input_tokens\":$tokens,\"context_window_size\":1000000},\"cost\":{\"total_cost_usd\":$2},\"rate_limits\":$(limits)}"
 }
 
 statusline_cleared() {
@@ -243,6 +259,17 @@ while IFS= read -r line; do
       statusline_resumed ;;
     prompt\ *) prompted "${line#prompt }" ;;
     usage\ *) set -- ${line#usage }; statusline_usage "$1" "$2" ;;
+    pr\ *)
+      set -- ${line#pr }
+      state=""
+      [ "$2" != "-" ] && state=",\"review_state\":\"$2\""
+      if [ "${3:-}" = "mr" ]; then
+        pr_json=",\"pr\":{\"number\":$1,\"url\":\"https://gitlab.example.com/team/app/-/merge_requests/$1\"$state,\"kind\":\"mr\"}"
+      else
+        pr_json=",\"pr\":{\"number\":$1,\"url\":\"https://github.com/example/app/pull/$1\"$state}"
+      fi
+      statusline "$last_json" ;;
+    nopr) pr_json=""; statusline "$last_json" ;;
     screen\ *)
       printf '\033[2J\033[3J\033[H'
       cat "$(dirname "$0")/screens/${line#screen }.ans"

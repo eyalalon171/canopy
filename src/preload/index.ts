@@ -160,6 +160,11 @@ const api: CanopyApi = {
   suggestPlan: (repoPath) =>
     ipcRenderer.invoke(CHANNELS.suggestPlan, repoPath) as ReturnType<CanopyApi['suggestPlan']>,
 
+  // Session cards (sprint 2.11)
+  openPullRequest: (sessionId) =>
+    ipcRenderer.invoke(CHANNELS.openPullRequest, sessionId) as ReturnType<
+      CanopyApi['openPullRequest']
+    >,
   // Start from the plan (sprint 5.2)
   planPlaces: (repoPath, item) =>
     ipcRenderer.invoke(CHANNELS.planPlaces, repoPath, item) as ReturnType<CanopyApi['planPlaces']>,

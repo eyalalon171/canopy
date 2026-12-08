@@ -86,6 +86,19 @@
   --usage: #4e86c4;
   --usage-high: #d7ba4a;
   --usage-critical: #d9665f;
+  --usage-tick: #ddd;
+
+  /* Session cards (sprint 2.11, spike): a PR's review state, and a folder that's gone */
+  --pr-line: #555;
+  --pr-text: #ddd;
+  --pr-draft: #8b949e;
+  --pr-pending: #d7ba4a;
+  --pr-approved: #3fb950;
+  --pr-changes: #f85149;
+  --gone: #cca700;
+  --gone-chip-bg: rgb(204 167 0 / 18%);
+  --gone-chip-text: #e8d18a;
+  --gone-strike: rgb(204 167 0 / 60%);
   --banner-bg: #4b3d13;
   --banner-text: #e8d7a4;
 
@@ -373,11 +386,6 @@ body,
   min-width: 0;
 }
 
-.repo-name.missing {
-  color: var(--text-muted);
-  font-style: italic;
-}
-
 /* Out of the layout until hover, so the repo's name has the row's width (sprint 2.4: the ▾ took some of it). */
 .repo-remove {
   font-size: 11px;
@@ -402,25 +410,57 @@ body,
   background: var(--bg-selected-session);
 }
 
+/*
+ * A session card (sprint 2.11, P2): the select button covers the whole card, under its text, so the PR badge and the
+ * actions can be buttons of their own above it, never inside it.
+ */
+.session {
+  padding: 4px 6px 4px 16px;
+}
+
 .session-select {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 6px;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0;
   border: 0;
+  border-radius: 4px;
   background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
   cursor: pointer;
 }
 
+.session > .light,
+.session-card {
+  position: relative;
+  pointer-events: none;
+}
+
+.session-card {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.session-card button {
+  pointer-events: auto;
+}
+
+.session-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
 .session-label {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: var(--text-bright);
 }
 
 /* Shown on hover or selection only, and out of the layout otherwise, so the label has the row's full width. */
@@ -448,31 +488,60 @@ body,
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 3px 0 3px 8px;
+  margin: 4px 0 2px;
+  padding: 3px 4px 3px 6px;
+  border-radius: 5px;
+  background: var(--repo-band, transparent);
   font-size: 12px;
 }
 
+/* Titles stand out from the repo's tint and the cards under them (sprint 2.11, P4): bold, on a band of its hue. */
 .worktree-name {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--text);
+  color: var(--text-heading);
+  font-weight: 600;
 }
 
 .worktree-name::before {
   content: '⑂ ';
-  color: var(--text-muted);
+  color: var(--repo-stripe, var(--text-muted));
 }
 
-.worktree-name.missing {
+/* A folder that's gone (sprint 2.11, P5): ⚠, the name struck through, a chip; its tooltip says how to clear it. */
+.worktree-name.missing,
+.repo-name.missing {
   color: var(--text-muted);
-  font-style: italic;
+  text-decoration: line-through;
+  text-decoration-color: var(--gone-strike);
+}
+
+/* The ⚠ takes the ⑂'s place, so the name keeps its room beside the chip. */
+.worktree-name.missing::before {
+  content: none;
+}
+
+.gone-mark {
+  color: var(--gone);
+  text-decoration: none;
+  display: inline-block;
+}
+
+.gone-chip {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--gone-chip-bg);
+  color: var(--gone-chip-text);
+  font-size: 10px;
+  line-height: 15px;
 }
 
 .worktree .sessions {
-  padding-left: 10px;
+  padding-left: 6px;
 }
 
 /* The ▾/▸ that collapses a repo or a group (P13), and the space where a group with no sessions has none. */
@@ -499,9 +568,14 @@ body,
   margin-right: -4px;
 }
 
+.worktree.found .worktree-row {
+  background: none;
+}
+
 .worktree.found .worktree-name {
   color: var(--text-faint);
   font-style: italic;
+  font-weight: normal;
 }
 
 .worktree-row button {
@@ -1005,23 +1079,81 @@ body,
   margin-left: 6px;
 }
 
-/* A session row: label, and a second line with branch, worktree and age (P7). */
-.session-text {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-
+/*
+ * A card's second line (sprint 2.11, P2; spike): a gone folder first, the branch (cut first when narrow), then the
+ * context bar, its % and the age pinned right, so they line up down the list.
+ */
 .session-detail {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
   font-size: 11px;
   color: var(--text-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.session-detail:empty {
-  display: none;
+.session-gone {
+  flex: none;
+  color: var(--gone);
+}
+
+.session-branch {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.session-detail .session-usage {
+  flex: none;
+  margin-left: auto;
+}
+
+.session-age {
+  min-width: 24px;
+  text-align: right;
+}
+
+/* A session's open PR (sprint 2.11, P7; spike): an outline pill, a dot in its review state's colour. */
+.pr-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 5px 0 4px;
+  border: 1px solid var(--pr-line);
+  border-radius: 8px;
+  background: none;
+  color: var(--pr-text);
+  font: inherit;
+  font-size: 10.5px;
+  line-height: 15px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.pr-badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pr-draft);
+}
+
+.pr-badge[data-review='pending']::before {
+  background: var(--pr-pending);
+}
+
+.pr-badge[data-review='approved']::before {
+  background: var(--pr-approved);
+}
+
+.pr-badge[data-review='changes_requested']::before {
+  background: var(--pr-changes);
+}
+
+.pr-badge:hover {
+  border-color: var(--pr-text);
 }
 
 /* A session's context and cost (sprint 2.1, P10). */
@@ -1039,7 +1171,7 @@ body,
 }
 
 .session-usage .usage-bar {
-  width: 40px;
+  width: 56px;
 }
 
 .pane-usage .usage-bar {
@@ -1064,17 +1196,28 @@ body,
  * and red, so a bar isn't read as a status light.
  */
 .usage-bar {
+  position: relative;
   display: inline-block;
   flex: none;
   height: 4px;
   border-radius: 2px;
   background: var(--bg-input);
-  overflow: hidden;
 }
 
 .plan-limit .usage-bar {
   display: block;
   width: 100%;
+}
+
+/* Where the session compacts on its own (sprint 2.11, P10; spike): a thin line across the bar. */
+.usage-tick {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--usage-tick);
 }
 
 .usage-fill {

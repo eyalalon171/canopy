@@ -243,8 +243,8 @@ export function whereText(entry: SessionEntry): string {
 }
 
 /**
- * The session row's second line (sprint 1.4, P7): where it runs, and how long since its light changed. A folder
- * that's gone says so first, where a narrow row doesn't cut it off (sprint 1.5, P5).
+ * Where a session runs and how long since its light changed, as one line (sprint 1.4, P7): the card's tooltip. A
+ * folder that's gone says so first (sprint 1.5, P5).
  */
 export function sessionDetail(entry: SessionEntry, now: number): string {
   const where = entry.gone
@@ -252,6 +252,34 @@ export function sessionDetail(entry: SessionEntry, now: number): string {
     : whereText(entry);
   if (entry.since === 0) return where;
   return where === '' ? ageText(now - entry.since) : `${where} · ${ageText(now - entry.since)}`;
+}
+
+/** A session card's second line (sprint 2.11, P2, P3): what it shows besides the context bar. */
+export interface CardDetail {
+  /** The folder is gone: said first, where a narrow card doesn't cut it off (sprint 1.5, P5). */
+  readonly gone: boolean;
+  /** Its branch (or "detached"), unless it's the branch of the title the card sits under. */
+  readonly branch?: string;
+  /** How long since its light changed. */
+  readonly age?: string;
+}
+
+/**
+ * A card's second line (sprint 2.11, spike): its branch, the bar and the age. The worktree's folder name has gone,
+ * since the card sits under that worktree's own title; the branch goes too when it's the title's (`titleBranch`),
+ * so it shows only when the session's branch differs, e.g. after a switch inside it.
+ */
+export function cardDetail(
+  entry: SessionEntry,
+  titleBranch: string | undefined,
+  now: number,
+): CardDetail {
+  const branch = entry.branch ?? (entry.detached ? 'detached' : undefined);
+  return {
+    gone: entry.gone,
+    ...(branch === undefined || branch === titleBranch ? {} : { branch }),
+    ...(entry.since === 0 ? {} : { age: ageText(now - entry.since) }),
+  };
 }
 
 /** Whether a session is running (or starting) in this run: not ended, and not a closed row from an earlier one. */
@@ -304,10 +332,20 @@ export function stamp(before: Model, after: Model, now: number): Model {
   };
 }
 
-/** How full a usage bar is (maintainer, 2026-12-05): under 75% is fine, up to 90% high, above that critical. */
+/**
+ * How full a usage bar is (maintainer, 2026-12-05): under 75% is fine, up to 90% high, above that critical. A context
+ * bar with a compaction point (sprint 2.11, P10) is read against the point instead: under 80% of the way to it fine,
+ * under 95% high, then critical.
+ */
 export type UsageLevel = 'ok' | 'high' | 'critical';
 
-export function usageLevel(percent: number): UsageLevel {
+export function usageLevel(percent: number, point?: number): UsageLevel {
+  if (point !== undefined && point > 0) {
+    const way = percent / point;
+    if (way < 0.8) return 'ok';
+    if (way < 0.95) return 'high';
+    return 'critical';
+  }
   if (percent < 75) return 'ok';
   if (percent <= 90) return 'high';
   return 'critical';
@@ -316,6 +354,8 @@ export function usageLevel(percent: number): UsageLevel {
 /** A session's usage line (sprint 2.1, P10): its context % (shown as a bar) and its cost, e.g. "$0.16". */
 export interface UsageParts {
   readonly contextPercent?: number;
+  /** Where the session compacts on its own, on the bar's scale (sprint 2.11, P10). */
+  readonly compactPercent?: number;
   readonly cost?: string;
 }
 
@@ -331,8 +371,10 @@ export function usageParts(usage: SessionUsage | undefined): UsageParts | undefi
       ? `$${usage.costUsd.toFixed(2)}`
       : undefined;
   if (context === undefined && cost === undefined) return undefined;
+  const point = context === undefined ? undefined : usage.compactPercent;
   return {
     ...(context === undefined ? {} : { contextPercent: context }),
+    ...(point === undefined ? {} : { compactPercent: point }),
     ...(cost === undefined ? {} : { cost }),
   };
 }

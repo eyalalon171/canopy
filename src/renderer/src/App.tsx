@@ -4,6 +4,8 @@ import type {
   FoundWorktrees,
   MenuCommand,
   Repo,
+  ReviewState,
+  SessionPullRequest,
   Settings,
   SettingsInfo,
   WorktreeChoice,
@@ -27,6 +29,7 @@ import {
   reduce,
   runningIn,
   limitParts,
+  cardDetail,
   sessionDetail,
   sessionLabel,
   shellName,
@@ -67,24 +70,80 @@ function reduceNow(model: Model, action: Action): Model {
   return stamp(model, reduce(model, action), Date.now());
 }
 
-/** What a session's usage line means (sprint 2.1, P10). */
-const USAGE_TITLE =
-  'How full the context is (of the point where Claude Code compacts it), and the estimated cost at list ' +
-  'price: not what a subscription bills.';
+/** What a context bar means (sprint 2.1, P10; sprint 2.11, P10: the tick). */
+function contextTitle(parts: UsageParts): string {
+  const of = "How full the context is, as a % of Claude Code's auto-compact window.";
+  return parts.compactPercent === undefined
+    ? of
+    : `${of} The session compacts on its own at about the tick (${String(Math.round(parts.compactPercent))}%).`;
+}
 
-/** A session's usage: a context bar with its %, then the cost (sprint 2.1, P10). */
+/** What the header's usage line means (sprint 2.1, P10). */
+function usageTitle(parts: UsageParts): string {
+  return `${contextTitle(parts)} The cost is an estimate at list price: not what a subscription bills.`;
+}
+
+/** A session's context bar with its tick and its % (sprint 2.11, P10). */
+function ContextBar({ parts }: { parts: UsageParts }) {
+  if (parts.contextPercent === undefined) return null;
+  return (
+    <>
+      <UsageBar percent={parts.contextPercent} label="Context used" point={parts.compactPercent} />
+      <span className="usage-percent">{Math.round(parts.contextPercent)}%</span>
+    </>
+  );
+}
+
+/** The header's usage: a context bar with its %, then the cost (sprint 2.1, P10); the cost is only here (2.11). */
 function SessionUsageLine({ parts, className }: { parts: UsageParts; className: string }) {
   return (
-    <span className={className} title={USAGE_TITLE}>
+    <span className={className} title={usageTitle(parts)}>
       {parts.contextPercent !== undefined && (
         <>
           <span className="usage-label">ctx</span>
-          <UsageBar percent={parts.contextPercent} label="Context used" />
-          <span>{Math.round(parts.contextPercent)}%</span>
+          <ContextBar parts={parts} />
         </>
       )}
       {parts.contextPercent !== undefined && parts.cost !== undefined && <span>·</span>}
       {parts.cost !== undefined && <span>{parts.cost}</span>}
+    </span>
+  );
+}
+
+const REVIEW_TEXT: Record<ReviewState, string> = {
+  draft: 'draft',
+  pending: 'review pending',
+  approved: 'approved',
+  changes_requested: 'changes requested',
+};
+
+/**
+ * A session's open pull request, on its card's first line (sprint 2.11, P7; spike: an outline pill, a dot in the
+ * review state's colour). A click asks main to open it: the window never holds its address.
+ */
+function PullRequestBadge({ sessionId, pr }: { sessionId: string; pr: SessionPullRequest }) {
+  const name = `${pr.kind === 'mr' ? 'Merge request !' : 'Pull request #'}${String(pr.number)}`;
+  const state = pr.reviewState === undefined ? '' : `, ${REVIEW_TEXT[pr.reviewState]}`;
+  return (
+    <button
+      type="button"
+      className="pr-badge"
+      data-review={pr.reviewState ?? 'unknown'}
+      aria-label={`${name}${state}: open in the browser`}
+      title={`${name}${state}. Click to open it in the browser.`}
+      onClick={() => void window.canopy.openPullRequest(sessionId)}
+    >
+      {pr.kind === 'mr' ? '!' : '#'}
+      {pr.number}
+    </button>
+  );
+}
+
+/** The ⚠ before a repo or worktree title whose folder is gone (sprint 2.11, P5). */
+function GoneMark() {
+  return (
+    <span className="gone-mark" aria-hidden="true">
+      ⚠{' '}
     </span>
   );
 }
@@ -568,9 +627,17 @@ export function App() {
   const reopenable = openAtClose(model);
   const goneOnes = goneAtClose(model);
 
-  /** A session's row in the sidebar, under its repo or its worktree. */
-  const sessionRow = (entry: SessionEntry) => {
+  /**
+   * A session's card in the sidebar, under its repo or its worktree (sprint 2.11, P2): its label, then its branch (when
+   * it isn't the title's, `titleBranch`), the context bar and the age. The select button covers the card, so the PR
+   * badge and the actions sit above it as buttons of their own, never inside it.
+   */
+  const sessionRow = (entry: SessionEntry, titleBranch: string | undefined) => {
     const light = lightOf(entry);
+    const label = sessionLabel(entry);
+    const detail = cardDetail(entry, titleBranch, now);
+    const parts = usageParts(entry.usage);
+    const pr = isRunning(entry) ? entry.usage?.pullRequest : undefined;
     return (
       <li
         key={entry.key}
@@ -582,60 +649,72 @@ export function App() {
         <button
           type="button"
           className="session-select"
-          title={`${sessionLabel(entry)} · ${lightTitle(light)}`}
+          aria-label={label}
+          title={`${label} · ${lightTitle(light)}\n${sessionDetail(entry, now)}`}
           onClick={() => {
             setSettingsOpen(false);
             setUsageOpen(false);
             setPlansOpen(false);
             dispatch({ type: 'select', key: entry.key });
           }}
-        >
-          <Light light={light} />
-          <span className="session-text">
-            <span className="session-label">{sessionLabel(entry)}</span>
-            <span className="session-detail">{sessionDetail(entry, now)}</span>
-            {usageParts(entry.usage) !== undefined && (
-              <SessionUsageLine parts={usageParts(entry.usage) ?? {}} className="session-usage" />
+        />
+        <Light light={light} />
+        <span className="session-card">
+          <span className="session-line">
+            <span className="session-label">{label}</span>
+            {pr !== undefined && entry.id !== undefined && (
+              <PullRequestBadge sessionId={entry.id} pr={pr} />
             )}
-          </span>
-        </button>
-        {isRunning(entry) ? (
-          <button
-            type="button"
-            className="session-action"
-            title="End this session"
-            disabled={entry.id === undefined}
-            onClick={() => void stop(entry)}
-          >
-            Stop
-          </button>
-        ) : (
-          <>
-            {canReopen(entry) && (
+            {isRunning(entry) ? (
               <button
                 type="button"
                 className="session-action"
-                title="Reopen this session's conversation in its folder"
-                onClick={() => {
-                  reopen(entry);
-                }}
+                title="End this session"
+                disabled={entry.id === undefined}
+                onClick={() => void stop(entry)}
               >
-                Reopen
+                Stop
               </button>
+            ) : (
+              <>
+                {canReopen(entry) && (
+                  <button
+                    type="button"
+                    className="session-action"
+                    title="Reopen this session's conversation in its folder"
+                    onClick={() => {
+                      reopen(entry);
+                    }}
+                  >
+                    Reopen
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="session-action session-remove"
+                  aria-label="Remove"
+                  title="Remove from the list (its conversation stays with Claude Code)"
+                  onClick={() => {
+                    void removeSession(entry);
+                  }}
+                >
+                  ×
+                </button>
+              </>
             )}
-            <button
-              type="button"
-              className="session-action session-remove"
-              aria-label="Remove"
-              title="Remove from the list (its conversation stays with Claude Code)"
-              onClick={() => {
-                void removeSession(entry);
-              }}
+          </span>
+          <span className="session-detail">
+            {detail.gone && <span className="session-gone">folder gone</span>}
+            {detail.branch !== undefined && <span className="session-branch">{detail.branch}</span>}
+            <span
+              className="session-usage"
+              title={parts === undefined ? undefined : contextTitle(parts)}
             >
-              ×
-            </button>
-          </>
-        )}
+              {parts !== undefined && <ContextBar parts={parts} />}
+              {detail.age !== undefined && <span className="session-age">{detail.age}</span>}
+            </span>
+          </span>
+        </span>
       </li>
     );
   };
@@ -692,7 +771,11 @@ export function App() {
                 >
                   <div
                     className="repo-row"
-                    title={repo.missing === true ? `${repo.path} — folder not found` : repo.path}
+                    title={
+                      repo.missing === true
+                        ? `${repo.path} — the folder is gone. Remove the repo to clear it from the list${busy ? ' (stop its sessions first)' : ''}.`
+                        : repo.path
+                    }
                   >
                     <Disclosure
                       name={repo.name}
@@ -700,9 +783,10 @@ export function App() {
                       onToggle={() => void setCollapsed(repo, !repo.collapsed)}
                     />
                     <span className={repo.missing === true ? 'repo-name missing' : 'repo-name'}>
+                      {repo.missing === true && <GoneMark />}
                       {repo.name}
-                      {repo.missing === true && ' (missing)'}
                     </span>
+                    {repo.missing === true && <span className="gone-chip">folder gone</span>}
                     {repo.collapsed && <GroupLight sessions={inRepo} />}
                     <button
                       type="button"
@@ -732,7 +816,7 @@ export function App() {
                     </button>
                   </div>
                   {!repo.collapsed && !ownRow && (
-                    <ul className="sessions">{own.map(sessionRow)}</ul>
+                    <ul className="sessions">{own.map((e) => sessionRow(e, undefined))}</ul>
                   )}
                   {!repo.collapsed && rows.length > 0 && (
                     <ul className="worktrees">
@@ -759,7 +843,7 @@ export function App() {
                             )}
                           </div>
                           {!repo.collapsedGroups.includes(repo.path) && (
-                            <ul className="sessions">{own.map(sessionRow)}</ul>
+                            <ul className="sessions">{own.map((e) => sessionRow(e, ownLabel))}</ul>
                           )}
                         </li>
                       )}
@@ -801,7 +885,11 @@ export function App() {
                           <li key={row.path} className="worktree" data-worktree={row.path}>
                             <div
                               className="worktree-row"
-                              title={row.gone ? `${row.path} — folder gone` : row.path}
+                              title={
+                                row.gone
+                                  ? `${row.path} — the folder is gone. ${inRow.length > 0 ? 'Remove its sessions, then hide it (×)' : 'Hide it (×)'} to clear it from the sidebar.`
+                                  : row.path
+                              }
                             >
                               {inRow.length > 0 ? (
                                 <Disclosure
@@ -815,9 +903,10 @@ export function App() {
                               <span
                                 className={row.gone ? 'worktree-name missing' : 'worktree-name'}
                               >
+                                {row.gone && <GoneMark />}
                                 {label}
-                                {row.gone && ' (folder gone)'}
                               </span>
+                              {row.gone && <span className="gone-chip">folder gone</span>}
                               {rowCollapsed && <GroupLight sessions={inRow} />}
                               <button
                                 type="button"
@@ -833,24 +922,28 @@ export function App() {
                               >
                                 ×
                               </button>
-                              <button
-                                type="button"
-                                className="worktree-new-session"
-                                aria-label={`Start a session in ${label}`}
-                                title={
-                                  row.gone ? 'The folder is gone' : `New session in ${row.path}`
-                                }
-                                disabled={row.gone}
-                                onClick={() => {
-                                  setMessage(undefined);
-                                  setNotice(undefined);
-                                  startIn(repo, row.path);
-                                }}
-                              >
-                                +
-                              </button>
+                              {/* None on a gone folder (sprint 2.11): the name needs the room. */}
+                              {!row.gone && (
+                                <button
+                                  type="button"
+                                  className="worktree-new-session"
+                                  aria-label={`Start a session in ${label}`}
+                                  title={`New session in ${row.path}`}
+                                  onClick={() => {
+                                    setMessage(undefined);
+                                    setNotice(undefined);
+                                    startIn(repo, row.path);
+                                  }}
+                                >
+                                  +
+                                </button>
+                              )}
                             </div>
-                            {!rowCollapsed && <ul className="sessions">{inRow.map(sessionRow)}</ul>}
+                            {!rowCollapsed && (
+                              <ul className="sessions">
+                                {inRow.map((e) => sessionRow(e, row.branch))}
+                              </ul>
+                            )}
                           </li>
                         );
                       })}

@@ -5,10 +5,12 @@
  *
  * Measured sequences this re-checks, and where they were first measured, are cited on each check there.
  */
-import { randomUUID } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import type { MarkRecord, MarkValue, Scenario } from './checks.ts';
 import { now } from './clock.ts';
@@ -36,7 +38,10 @@ const DIALOG_TIMEOUT = 45_000;
 /** One scenario's handle on the harness: its settings, sessions, marks and hooks. */
 class Driver {
   readonly scenario: Scenario;
-  readonly cwd: string;
+  /** The scenario's folder. A scenario may move it before its first launch (sprint 2.11's `pr`). */
+  cwd: string;
+  /** Environment added to the harness's for this scenario's sessions (sprint 2.11's `autocompact`). */
+  extraEnv: Readonly<Record<string, string>> = {};
   private readonly ctx: ChecksContext;
   private readonly sessions: { session: PtySession; stop: () => void }[] = [];
   private settingsPath: string;
@@ -61,6 +66,13 @@ class Driver {
     return path;
   }
 
+  /** This scenario's command-transport hooks received at or after `since`. */
+  eventsSince(since: number): ReceivedEvent[] {
+    return this.ctx.listener.events.filter(
+      (e) => e.tag === this.scenario && e.transport === 'command' && e.at >= since,
+    );
+  }
+
   mark(key: string, value: MarkValue): void {
     this.ctx.recordMark({ scenario: this.scenario, key, value });
   }
@@ -75,7 +87,7 @@ class Driver {
       label: `${this.scenario}:${label}`,
       cwd,
       args: ['--settings', this.settingsPath, '--model', this.ctx.model, ...args],
-      env: this.ctx.env,
+      env: { ...this.ctx.env, ...this.extraEnv },
     });
     // Registry records carry the scenario as their label and the launch's label in place of a session id: the
     // entry's own `sessionId` is what the checks read.
@@ -504,6 +516,70 @@ const DRIVES: Record<Scenario, Drive> = {
     await d.exit(session);
   },
 
+  // Sprint 2.11.
+
+  /**
+   * The status line's `pr` (sprint 2.11 trial): run in a checkout on a branch with an open pull request, the harness's
+   * own by default (`E1_PR_DIR` to point elsewhere). `gh`'s view of the branch's PR is marked first, so the check can
+   * compare and WARN when there is none. A status line every 2 s shows whether `pr` comes before any turn.
+   */
+  async pr(d) {
+    d.cwd = process.env['E1_PR_DIR'] ?? repoTop();
+    d.mark('ghPr', ghPr(d.cwd));
+    d.writeSettings({ refreshInterval: 2 });
+    const id = randomUUID();
+    const launchedAt = now();
+    const session = d.launch(['--session-id', id], 'A');
+    await d.ready(session, launchedAt, id);
+    d.mark('readyAt', now());
+    await delay(15_000);
+    d.mark('promptAt', now());
+    const { stop } = await d.turn(session, 'Reply with just the word ok.');
+    d.mark('stopAt', stop.at);
+    await delay(6000);
+    await d.exit(session);
+  },
+
+  /**
+   * An automatic compaction (sprint 2.11 trial): a session with the smallest auto-compact window Claude Code takes
+   * reads filler files, one a turn, until `PreCompact` comes with `trigger: auto`; then one more turn. The status
+   * line's last % before it is where the session compacts.
+   */
+  async autocompact(d) {
+    const window = process.env['E1_AUTOCOMPACT_WINDOW'] ?? String(AUTOCOMPACT_WINDOW);
+    d.extraEnv = { CLAUDE_CODE_AUTO_COMPACT_WINDOW: window };
+    d.mark('window', Number(window));
+    for (let i = 1; i <= AUTOCOMPACT_MAX_TURNS; i++) {
+      writeFileSync(join(d.cwd, `filler-${String(i)}.txt`), filler(i));
+    }
+    const id = randomUUID();
+    d.mark('id', id);
+    const launchedAt = now();
+    const session = d.launch(['--session-id', id], 'A');
+    await d.ready(session, launchedAt, id);
+    const compacted = (since: number) =>
+      d
+        .eventsSince(since)
+        .some((e) => e.payload.hook_event_name === 'PreCompact' && e.payload.trigger === 'auto');
+    for (let i = 1; i <= AUTOCOMPACT_MAX_TURNS; i++) {
+      const { typedAt, stop } = await d.turn(
+        session,
+        `Use the Read tool to read filler-${String(i)}.txt in full, then reply with just its last line.`,
+      );
+      d.mark(`turn${String(i)}At`, typedAt);
+      d.mark(`stop${String(i)}At`, stop.at);
+      if (compacted(launchedAt)) {
+        d.mark('compactTurn', i);
+        break;
+      }
+    }
+    await delay(1500);
+    const { stop } = await d.turn(session, 'Reply with just the word ok.');
+    d.mark('afterStopAt', stop.at);
+    await delay(3000);
+    await d.exit(session);
+  },
+
   /**
    * When typed text reaches Claude's input (sprint 5.2 trial), as Canopy types a prompt started from the plan: not
    * while the folder-trust prompt shows, where the registry entry is missing; on the entry's first status, which
@@ -598,6 +674,37 @@ const DRIVES: Record<Scenario, Drive> = {
     await d.exit(session);
   },
 };
+
+/** The top of the git checkout the harness runs from. */
+function repoTop(): string {
+  const here = dirname(fileURLToPath(import.meta.url));
+  return spawnSync('git', ['rev-parse', '--show-toplevel'], {
+    cwd: here,
+    encoding: 'utf8',
+  }).stdout.trim();
+}
+
+/** `gh`'s view of the branch's open PR in `folder`, as JSON, or `none` (no PR, or `gh` missing or signed out). */
+function ghPr(folder: string): string {
+  const r = spawnSync('gh', ['pr', 'view', '--json', 'number,url,state,isDraft,reviewDecision'], {
+    cwd: folder,
+    encoding: 'utf8',
+  });
+  return r.status === 0 ? r.stdout.trim() : `none: ${(r.stderr || r.error?.message || '').trim()}`;
+}
+
+/** The smallest auto-compact window Claude Code takes (docs, read 2026-12-08), so a compaction is cheap to reach. */
+const AUTOCOMPACT_WINDOW = 100_000;
+const AUTOCOMPACT_MAX_TURNS = 40;
+
+/** About 4k tokens of text that can't be summarised away: lines of random hex. */
+function filler(file: number): string {
+  const lines: string[] = [];
+  for (let n = 1; n <= 100; n++) {
+    lines.push(`${String(file)}-${String(n)}: ${randomBytes(24).toString('hex')}`);
+  }
+  return `${lines.join('\n')}\n`;
+}
 
 /** A 1×1 PNG, for the paste scenario. */
 const DOT_PNG =

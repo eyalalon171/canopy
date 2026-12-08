@@ -23,7 +23,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 
 import { FAKE_AGENT, launchCanopy, PACKAGED, type Run } from './app';
 
@@ -66,6 +66,8 @@ const answerNext = (app: ElectronApplication, response: number) =>
   }, response);
 
 const session = (page: Page, key: string) => page.locator(`.session[data-session-key="${key}"]`);
+/** A session's tooltip, whose second line says where it runs (sprint 2.11: the card shows only a branch off its title's). */
+const where = (row: Locator) => row.locator('.session-select');
 const terminal = (page: Page, key: string) =>
   page.locator(`.session-terminal[data-session-key="${key}"]`);
 
@@ -455,7 +457,8 @@ test('worktrees: a second session gets its own folder and branch, and nothing is
   await expect(dialog.getByRole('radio', { name: /repo's own folder/ })).toBeChecked();
   await dialog.getByRole('button', { name: 'Start' }).click();
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
-  await expect(session(page, 's1').locator('.session-detail')).toHaveText(/^main · /);
+  await expect(where(session(page, 's1'))).toHaveAttribute('title', /\nmain · /);
+  await expect(session(page, 's1').locator('.session-branch')).toHaveCount(0);
 
   // The second defaults to a new worktree from origin/main, not the local main (P2); a taken name is refused.
   await page.getByRole('button', { name: 'New session' }).click();
@@ -474,16 +477,19 @@ test('worktrees: a second session gets its own folder and branch, and nothing is
   await expect(terminal(page, 's2').locator('.xterm-rows')).toContainText(
     `cwd: ${sibling('shop-feat-search')}`,
   );
-  await expect(session(page, 's2').locator('.session-detail')).toHaveText(
-    /^feat\/search · shop-feat-search · /,
+  await expect(where(session(page, 's2'))).toHaveAttribute(
+    'title',
+    /\nfeat\/search · shop-feat-search · /,
   );
+  await expect(session(page, 's2').locator('.session-branch')).toHaveCount(0);
   expect(git(sibling('shop-feat-search'), 'rev-parse', 'HEAD')).toBe(originMain);
   expect(() => git(shop, 'rev-parse', '--abbrev-ref', 'feat/search@{upstream}')).toThrow();
 
   // Claude switching branches shows at the end of the turn (P7).
   await type(page, 's2', 'newbranch');
-  await expect(session(page, 's2').locator('.session-detail')).toHaveText(
-    /^from-claude · shop-feat-search · /,
+  await expect(where(session(page, 's2'))).toHaveAttribute(
+    'title',
+    /\nfrom-claude · shop-feat-search · /,
   );
 
   // An existing worktree can be picked (P3).
@@ -509,13 +515,14 @@ test('worktrees: a second session gets its own folder and branch, and nothing is
   await expect(page.locator('.repo select')).toHaveCount(0);
   await secondSession(page, 'shop', 'A new worktree');
   await page.getByRole('button', { name: 'New session' }).click();
-  await expect(session(page, 's4').locator('.session-detail')).toHaveText(
-    /^session-2 · shop-session-2 · /,
+  await expect(where(session(page, 's4'))).toHaveAttribute(
+    'title',
+    /\nsession-2 · shop-session-2 · /,
   );
   await expect(dialog).toBeHidden();
   await secondSession(page, 'shop', "The repo's own folder");
   await page.getByRole('button', { name: 'New session' }).click();
-  await expect(session(page, 's5').locator('.session-detail')).toHaveText(/^main · /);
+  await expect(where(session(page, 's5'))).toHaveAttribute('title', /\nmain · /);
   await expect(page.locator('.pane-header .note')).toContainText(
     'Another session is running in this folder',
   );
@@ -627,12 +634,12 @@ test('found worktrees: made outside Canopy, shown greyed, added or dismissed, an
   // A worktree removed by hand keeps its row as gone, until it's hidden; Canopy removes nothing.
   rmSync(sibling('found-third'), { recursive: true });
   await refocus(page);
-  await expect(row(page, 'found-third').locator('.worktree-name')).toHaveText(
-    'third (folder gone)',
-  );
+  // Its title says so with ⚠ and a chip, and offers no + (sprint 2.11, P5).
+  await expect(row(page, 'found-third').locator('.worktree-name')).toHaveText('⚠ third');
+  await expect(row(page, 'found-third').locator('.gone-chip')).toHaveText('folder gone');
   await expect(
     row(page, 'found-third').getByRole('button', { name: 'Start a session in third' }),
-  ).toBeDisabled();
+  ).toHaveCount(0);
   await row(page, 'found-third').locator('.worktree-row').hover();
   await row(page, 'found-third').getByRole('button', { name: 'Hide third' }).click();
   await expect(row(page, 'found-third')).toHaveCount(0);
@@ -753,8 +760,9 @@ test('restart: sessions come back in their own folders, a worktree included, and
   const dialog = first.page.getByRole('dialog', { name: 'New session in cafe' });
   await first.page.getByRole('button', { name: 'New session' }).click();
   await dialog.getByRole('button', { name: 'Start' }).click();
-  await expect(session(first.page, 's2').locator('.session-detail')).toHaveText(
-    /^session-2 · cafe-session-2 · /,
+  await expect(where(session(first.page, 's2'))).toHaveAttribute(
+    'title',
+    /\nsession-2 · cafe-session-2 · /,
   );
   await turn(first.page, 's2');
   await first.page.getByRole('button', { name: 'New session' }).click();
@@ -765,10 +773,11 @@ test('restart: sessions come back in their own folders, a worktree included, and
   // After the restart: both come back closed and offered, in start order; the one with no prompt doesn't.
   const second = await launch(data, cafe);
   await expect(rows(second.page)).toHaveCount(2);
-  await expect(rows(second.page).locator('.session-detail')).toHaveText([
-    /^main · /,
-    /^session-2 · cafe-session-2 · /,
-  ]);
+  await expect(where(rows(second.page).nth(0))).toHaveAttribute('title', /\nmain · /);
+  await expect(where(rows(second.page).nth(1))).toHaveAttribute(
+    'title',
+    /\nsession-2 · cafe-session-2 · /,
+  );
   const bar = second.page.getByRole('region', { name: 'Sessions to reopen' });
   await expect(bar).toContainText('2 sessions were open when Canopy closed.');
 
@@ -795,8 +804,10 @@ test('restart: sessions come back in their own folders, a worktree included, and
   // The worktree's folder removed by hand: its session says so and can only be removed; Reopen all skips it.
   rmSync(real('cafe-session-2'), { recursive: true });
   const third = await launch(data, cafe);
-  await expect(rows(third.page).nth(1).locator('.session-detail')).toHaveText(
-    /^folder gone · session-2 · cafe-session-2/,
+  await expect(rows(third.page).nth(1).locator('.session-gone')).toHaveText('folder gone');
+  await expect(where(rows(third.page).nth(1))).toHaveAttribute(
+    'title',
+    /\nfolder gone · session-2 · cafe-session-2/,
   );
   const thirdBar = third.page.getByRole('region', { name: 'Sessions to reopen' });
   await expect(thirdBar).toContainText(
@@ -886,15 +897,17 @@ test("usage: each session's context and cost, the plan's limits, and the user's 
 
   // Before the first reply there's nothing to show (cost 0, context unknown, no limits).
   await expect(terminal(page, 's1').locator('.xterm-rows')).toContainText('status: MY-STATUS');
-  await expect(session(page, 's1').locator('.session-usage')).toHaveCount(0);
+  await expect(session(page, 's1').getByRole('meter')).toHaveCount(0);
   await expect(page.locator('.plan-usage')).toHaveCount(0);
 
   // After a reply: the session's line, the same in its header, and the plan's limits at the bottom of the sidebar.
   await type(page, 's1', 'work');
   await type(page, 's1', 'done');
-  // Each % is a bar beside its number (blue under 75%).
+  // Each % is a bar beside its number (blue under 75%). The card keeps the context only; the cost is in the header
+  // (sprint 2.11, P10).
   const rowUsage = session(page, 's1').locator('.session-usage');
-  await expect(rowUsage).toHaveText('ctx10%·$0.16');
+  await expect(rowUsage.locator('.usage-percent')).toHaveText('10%');
+  await expect(rowUsage).not.toContainText('$');
   await expect(rowUsage.getByRole('meter', { name: 'Context used' })).toHaveAttribute(
     'aria-valuenow',
     '10',
@@ -916,6 +929,78 @@ test("usage: each session's context and cost, the plan's limits, and the user's 
   await app.close();
 });
 
+test("session cards: two lines, a compaction tick, and a PR badge that opens main's address (sprint 2.11)", async () => {
+  const { app, page } = await launch(join(work, 'data-cards'));
+  // The browser, stubbed: what main would open is recorded instead.
+  await app.evaluate(({ shell }) => {
+    const opened: string[] = [];
+    (globalThis as unknown as { __opened: string[] }).__opened = opened;
+    shell.openExternal = (url: string) => {
+      opened.push(url);
+      return Promise.resolve();
+    };
+  });
+  const opened = () =>
+    app.evaluate(() => (globalThis as unknown as { __opened: string[] }).__opened);
+  await page.getByRole('button', { name: 'Add repository…' }).click();
+  await page.getByRole('button', { name: 'New session' }).click();
+  const card = session(page, 's1');
+  await expect(card).toHaveAttribute('data-light', 'idle');
+
+  // Two lines: the label, then the second line below it (P2).
+  await type(page, 's1', 'usage 81 1.27');
+  const first = await card.locator('.session-line').boundingBox();
+  const second = await card.locator('.session-detail').boundingBox();
+  expect(first).not.toBeNull();
+  expect(second).not.toBeNull();
+  expect(second?.y ?? 0).toBeGreaterThanOrEqual((first?.y ?? 0) + (first?.height ?? 0) - 1);
+
+  // The context bar's tick, where a 1M model's session compacts (the fake's tokens are T1-12's), and its level read
+  // against the tick: 81% is past 80% of the way to it, so yellow (P10). The cost stays in the header.
+  const meter = card.getByRole('meter', { name: 'Context used' });
+  await expect(meter).toHaveAttribute('aria-valuenow', '81');
+  await expect(meter).toHaveAttribute('data-level', 'high');
+  await expect(meter.locator('.usage-tick')).toHaveAttribute('style', /left: 91\.\d+%/);
+  await expect(card.locator('.session-usage')).toHaveAttribute(
+    'title',
+    /compacts on its own at about the tick \(92%\)/,
+  );
+  await expect(card.locator('.session-usage')).not.toContainText('$');
+  await expect(page.locator('.pane-usage')).toContainText('$1.27');
+
+  // No PR, no badge; the status line's `pr` brings one, coloured by its review state, its state in its tooltip (P7).
+  await expect(card.locator('.pr-badge')).toHaveCount(0);
+  await type(page, 's1', 'pr 14 pending');
+  const badge = card.getByRole('button', {
+    name: 'Pull request #14, review pending: open in the browser',
+  });
+  await expect(badge).toHaveText('#14');
+  await expect(badge).toHaveAttribute('data-review', 'pending');
+  await expect(badge).toHaveAttribute('title', /review pending/);
+  // A click opens the address main holds for the session, which never reached the window.
+  await badge.click();
+  await expect.poll(opened).toEqual(['https://github.com/example/app/pull/14']);
+  expect(await page.content()).not.toContain('example/app/pull/14');
+
+  // A GitLab merge request reads `!`, and the address follows the latest report.
+  await type(page, 's1', 'pr 7 approved mr');
+  const mr = card.getByRole('button', { name: 'Merge request !7, approved: open in the browser' });
+  await expect(mr).toHaveText('!7');
+  await mr.click();
+  await expect
+    .poll(opened)
+    .toEqual([
+      'https://github.com/example/app/pull/14',
+      'https://gitlab.example.com/team/app/-/merge_requests/7',
+    ]);
+
+  // Merged or closed: the badge goes, and the bar stays.
+  await type(page, 's1', 'nopr');
+  await expect(card.locator('.pr-badge')).toHaveCount(0);
+  await expect(meter).toHaveAttribute('aria-valuenow', '81');
+  await app.close();
+});
+
 test('switching conversation: /clear and /resume inside a session keep its light and usage, and Reopen resumes the latest', async () => {
   const data = join(work, 'data-switch');
   // A conversation from before, for /resume to switch to.
@@ -931,20 +1016,21 @@ test('switching conversation: /clear and /resume inside a session keep its light
   await expect(row).toHaveAttribute('data-light', 'idle');
   await type(first.page, 's1', 'work');
   await type(first.page, 's1', 'done');
-  await expect(row.locator('.session-usage')).toHaveText('ctx10%·$0.16');
+  await expect(row.locator('.usage-percent')).toHaveText('10%');
 
   // /clear: the session goes on in a new conversation, and its usage starts again.
   await type(first.page, 's1', 'clear');
-  await expect(row.locator('.session-usage')).toHaveCount(0);
+  await expect(row.locator('.usage-percent')).toHaveCount(0);
   await type(first.page, 's1', 'work');
   await expect(row).toHaveAttribute('data-light', 'working');
   await type(first.page, 's1', 'done');
   await expect(row).toHaveAttribute('data-light', 'idle');
-  await expect(row.locator('.session-usage')).toHaveText('ctx10%·$0.16');
+  await expect(row.locator('.usage-percent')).toHaveText('10%');
 
   // /resume: the resumed conversation's usage at once, and the light follows it.
   await type(first.page, 's1', `resume ${older}`);
-  await expect(row.locator('.session-usage')).toHaveText('ctx4%·$0.34');
+  await expect(row.locator('.usage-percent')).toHaveText('4%');
+  await expect(first.page.locator('.pane-usage')).toHaveText('ctx4%·$0.34');
   await type(first.page, 's1', 'work');
   await expect(row).toHaveAttribute('data-light', 'working');
   await type(first.page, 's1', 'done');
