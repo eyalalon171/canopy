@@ -2,12 +2,12 @@
 sprint: "2.11"
 phase: 2
 title: Session cards
-status: planned
+status: in-progress
 planned: 2026-12-08
-opened:
+opened: 2026-12-08
 closed:
 branch: sprint-2.11-session-cards
-base:
+base: main
 depends_on: []
 touches:
   - src/renderer/src/App.tsx
@@ -16,7 +16,6 @@ touches:
   - src/renderer/src/UsageBar.tsx
   - src/renderer/src/styles.css
   - src/main/agents/claude/statusline.ts
-  - src/main/agents/claude/state.ts
   - src/main/agents/claude/index.ts
   - src/main/
   - src/shared/api.ts
@@ -123,6 +122,30 @@ issues: []
 - [ ] A long real session compacts near the tick
 - [ ] A worktree removed with `git worktree remove` outside Canopy shows as missing at a glance
 
+## Parallel work
+
+Six worktrees were cut from `main` at `85fe6e0` on 2026-12-08 (maintainer). **Merge order:** T1-10
+(`task-t1-10-permission-light`), T2-18 (`task-t2-18-cost-after-resume`), then this sprint, then 5.2
+start-from-plan, then 5.3 workflow-plugin; 2.13 chrome-spike merges at any time. The maintainer merges.
+
+- **Before `/sprint-close` marks the PR ready,** T1-10 and T2-18 have merged
+  (`gh pr list --state merged --head <branch>`). If not, the sprint closes and the PR stays a draft, waiting. After
+  each one merges, `main` comes in (a merge) and `pnpm ci:local` runs again. T1-10 changes `state.ts`, which this
+  sprint's compaction point sits beside.
+- **This sprint owns:** the Claude adapter's `index.ts` and `statusline.ts` (`pr`, `PreCompact`); the sidebar's
+  session rows in `App.tsx`; `e2e/fake-agent/` (its `pr` and `PreCompact` sequences); `tools/screenshots/` and
+  `docs/images/` (only this sprint reruns the screenshots); ADR 0011's amendment.
+- **Shared:** `src/shared/api.ts`, `src/preload/` and `src/main/index.ts` get this sprint's calls in a block of its own
+  at the end; 5.2 and 5.3 add theirs, and the second of them to merge keeps both. In e1's `checks.ts` and
+  `scenarios.ts`, `statusline-pr` and `autocompact-point` go in a block of their own, after T1-10's and T2-18's.
+  `docs/guide.md` gets its own section.
+- **Stays out of:** `state.ts` (T1-10's; this sprint records the compaction point in `index.ts`), the Settings files
+  (5.2, then 5.3) and the Plans view (5.2).
+- **Other sprints' tests this one reshapes:** the sidebar's session rows, which `e2e/canopy.spec.ts` and other e2e
+  tests click; this sprint rewrites those. 5.2's `e2e/plans.spec.ts` updates its selectors after this merges.
+- **Running the app:** only with a temporary `CANOPY_USER_DATA_DIR`, `CANOPY_HIDE_WINDOW=1` and no
+  `ELECTRON_RENDERER_URL`; never `pnpm dev` (`CLAUDE.md`).
+
 ## Open questions
 
 - **Where the compaction point comes from.** The status line reports after each reply, so the last % before an
@@ -145,6 +168,14 @@ issues: []
   background, with only the cards' lighter panels between them, so the eye finds the cards and not the groups. Each
   card's second line repeats the title's branch and then the worktree's folder (`sprint-1.6-lights-agents · c…`),
   which is cut off before the age shows (P2).
+
+- 2026-12-08 — opened (planned 2026-12-08), in its own worktree. Re-checked with the maintainer: the Plan stands,
+  with `state.ts` left to T1-10 (the compaction point lives in the adapter's `index.ts`). The `pr` trial runs on this
+  sprint's own draft PR; the compaction trial runs now, before the spike. No saved E1 run has caught an automatic
+  compaction or a `pr` field. Claude Code's docs, as read today: `used_percentage` is of the auto-compact window
+  (since 2.1.336); `CLAUDE_CODE_AUTO_COMPACT_WINDOW` sets that window (100000 tokens or more), and
+  `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` the % of it where compaction triggers; a 1M model compacts at about 367K of a
+  400K window (about 92%); `PreCompact` carries `trigger` (`manual`, `auto`) and no token counts.
 
 ## Close
 
