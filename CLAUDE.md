@@ -71,8 +71,8 @@ hook payloads and status line JSON carry local folder and transcript paths.
 - **Never modify the user's Claude Code settings** (`~/.claude/settings.json`). Canopy passes its hooks per session
   (ADR 0003).
 - **Read Claude Code's own files read-only, and only what an ADR names** — today the `status` and `sessionId` of
-  `~/.claude/sessions/<pid>.json` (ADR 0003), and the `statusLine` key of the user's and the folder's settings files
-  (ADR 0011). Never the `.key` files beside them.
+  `~/.claude/sessions/<pid>.json` (ADR 0003), and the `statusLine` key and `env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` of the
+  user's and the folder's settings files (ADR 0011; the second since T2-26). Never the `.key` files beside them.
 - **The window reads and writes the user's files only as ADRs 0013 and 0014 allow** (maintainer, 2026-12-05, sprint
   2.2 retro; writing, sprint 2.3): it names a session and a path inside its folder, never a folder or an absolute
   path, checked again in main; *Changes* reads only what main listed. Each new kind of read or write is a named

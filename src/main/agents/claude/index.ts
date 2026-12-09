@@ -29,7 +29,7 @@ import {
   type Signal,
 } from './state';
 import {
-  compactOverride,
+  sessionCompactOverride,
   settingsFiles,
   STATUSLINE_SCRIPT,
   statusLineSetting,
@@ -85,7 +85,7 @@ class ClaudeWatcher implements SessionWatcher {
     private readonly heldIdleMs: number,
     /** The session's own settings file, removed once it ends. */
     private readonly settingsPath: string | undefined,
-    /** Where sessions compact, if Canopy's environment overrides it (sprint 2.11, P9). */
+    /** Where the session compacts, if its settings or Canopy's environment override it (sprint 2.11, P9; T2-26). */
     private readonly override: number | undefined,
   ) {}
 
@@ -270,7 +270,7 @@ export function createClaudeAdapter(options: ClaudeAdapterOptions = {}): AgentAd
   const dir = options.registryDir ?? registryDir(process.env);
   const pollMs = options.pollMs ?? REGISTRY_POLL_MS;
   const heldIdleMs = options.heldIdleMs ?? HELD_IDLE_MS;
-  /** Each launched session's compaction override, from the environment it starts with, until its watcher takes it. */
+  /** Each launched session's compaction override, from its settings or environment, until its watcher takes it. */
   const overrides = new Map<string, number | undefined>();
 
   return {
@@ -293,13 +293,12 @@ export function createClaudeAdapter(options: ClaudeAdapterOptions = {}): AgentAd
       if (runDir === undefined || scriptPath === undefined || socketPath === undefined) {
         throw new Error('the Claude adapter was not prepared');
       }
-      // The user's own status line, read-only, for the folder the session runs in (ADR 0011).
-      const user =
-        launchOptions.cwd === undefined
-          ? undefined
-          : userStatusLine(settingsFiles(launchOptions.cwd, baseEnv));
+      // The user's own status line and compaction override, read-only, for the folder the session runs in (ADR 0011).
+      const files =
+        launchOptions.cwd === undefined ? [] : settingsFiles(launchOptions.cwd, baseEnv);
+      const user = userStatusLine(files);
       const settingsPath = settingsOf(sessionId);
-      overrides.set(sessionId, compactOverride(baseEnv));
+      overrides.set(sessionId, sessionCompactOverride(files, baseEnv));
       // The session API (sprint 5.4, P4): only with this launch's secret, so the API knows the caller.
       const secret = launchOptions.apiSecret;
       const withApi = api !== undefined && secret !== undefined ? api : undefined;
