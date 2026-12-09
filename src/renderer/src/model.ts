@@ -121,6 +121,8 @@ export interface SessionEntry {
   readonly item?: PlanItemRef;
   /** Started by *Add to plan* on this issue of its repo (sprint 5.8, P7). */
   readonly issue?: number;
+  /** Started by *Start a plan* (sprint 5.9, P4): main types `/canopy:plan-init` into it. */
+  readonly planInit?: true;
 }
 
 export interface Model {
@@ -155,6 +157,7 @@ export type Action =
       readonly folder?: string;
       readonly item?: PlanItemRef;
       readonly issue?: number;
+      readonly planInit?: true;
     }
   | {
       readonly type: 'sessionStarted';
@@ -612,6 +615,7 @@ export function reduce(model: Model, action: Action): Model {
         nextShell: 1,
         ...(action.item === undefined ? {} : { item: action.item }),
         ...(action.issue === undefined ? {} : { issue: action.issue }),
+        ...(action.planInit === true ? { planInit: true as const } : {}),
       };
       return {
         ...model,
