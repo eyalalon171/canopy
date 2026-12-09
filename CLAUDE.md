@@ -90,7 +90,9 @@ hook payloads and status line JSON carry local folder and transcript paths.
   and reads nothing.
 - **Nothing leaves the user's machine.** No telemetry, no network calls except those the user asks for (e.g. git push),
   and a repo's open issues, read through the user's own `gh` or `glab` while *Plans* shows, once its *Issues* setting
-  is on (ADR 0020).
+  is on (ADR 0020). **A CLI Canopy runs makes no call of its own** (maintainer, 2026-12-09, sprint 5.8 retro): its
+  update checks and telemetry are turned off in its environment, and a trial checks it calls nothing else. `glab`
+  checked gitlab.com for a new version on every run until `GLAB_CHECK_UPDATE=false`.
 - **Never destroy user work.** No `git worktree remove --force`, `rm -rf`, `reset --hard` or branch deletion without
   the user's explicit yes in the UI; worktree removal follows ADR 0005.
 - **Claude first, behind an adapter** (ADR 0004). Agent-specific code lives in its adapter.

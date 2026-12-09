@@ -1,6 +1,6 @@
 # 0020 — Reading a repo's issues through `gh` and `glab`
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-09
 - **Sprint / PR:** [5.8](../sprints/phase-5/sprint-5.8-issues.md)
 

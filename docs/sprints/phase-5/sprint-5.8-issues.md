@@ -2,10 +2,10 @@
 sprint: "5.8"
 phase: 5
 title: Issues in Plans
-status: in-progress
+status: closed
 planned: 2026-12-09
 opened: 2026-12-09
-closed:
+closed: 2026-12-09
 branch: sprint-5.8-issues
 base: main
 depends_on: []
@@ -85,15 +85,16 @@ issues: []
 
 ### Automated tests
 - [ ] `pnpm check` passes locally and in CI on the sprint PR
-- [ ] Unit tests in `src/main/issues/`: the host from `origin` (GitHub, gitlab.com, a self-hosted GitLab, other); the
+- [x] Unit tests in `src/main/issues/`: the host from `origin` (GitHub, gitlab.com, a self-hosted GitLab, other); the
   CLI's JSON parsed; *missing*, *logged out* and *offline* from the CLI's measured output; no process started for a
   repo with *Issues* off
-- [ ] `plans` tests: a row names an issue only in *Source*, a sprint only in `issues:`; a `#<n>` in *Next step* names
+- [x] `plans` tests: a row names an issue only in *Source*, a sprint only in `issues:`; a `#<n>` in *Next step* names
   nothing
-- [ ] e2e (`plans.spec.ts`, a fake `gh` on `PATH` replaying P1's output): the section lists the issues; an issue the
+- [x] e2e (`issues.spec.ts`, its own file; a fake `gh` on `PATH` replaying P1's output): the section lists the issues; an issue the
   plan names shows "→ <id>"; a title with HTML and Markdown shows as the literal text; *Add to plan* types
   `/canopy:task add #<n>` with the plugin on, not sent
-- [ ] **Brief criteria:**
+- [x] **Brief criteria:** the tested ones pass (e2e and unit); the two with the real CLIs and the manual one run on
+  `main` in T5-9
   - a GitHub repo with *Issues* on (trial, real `gh`): every open issue listed within 3 s of opening *Plans*,
     matching `gh issue list --state open`;
   - a GitLab repo with *Issues* on (trial, real `glab`): the same, matching `glab issue list`;
@@ -105,6 +106,8 @@ issues: []
   - *Add to plan* with the plugin on: `/canopy:task add #<n>` typed, not sent (e2e)
 
 ### Manual verification
+Deferred by the maintainer to after the merge, on `main`: T5-9.
+
 - [ ] This repo with *Issues* on: the list matches GitHub's; a closed issue a row names shows closed after a refresh
 - [ ] A GitLab repo with *Issues* on: the list matches GitLab's
 - [ ] *Add to plan* on an issue, then Enter: `/task add` fills a row from the issue, its *Source* `#<n>`, and the issue
@@ -223,6 +226,8 @@ artifacts, T2-27, T5-7, T1-13, T1-11. The four tasks merge first, then the sprin
   out, a refused token and offline (a proxy on a closed port) use an empty config folder or the environment, never
   the real login. P10 trial: `cli/cli` #2 is a closed issue, #1 a merged PR, 999999999 neither. All 12 PASS; the
   fixture is that run, with assignees dropped.
+- 2026-12-09 — maintainer: the manual checks run after the merge, on `main` (T5-9), as 2.12's did (T2-28); `/task
+  add #<n>` from *Add to plan* needs `main`'s command anyway.
 - 2026-12-09 — coordinator: on Claude Code 2.1.340 `plugin-survives` fails on wording alone (`PLUGIN-PROBE: 3`),
   fixed in 5.4, so on `main` only once 5.4 merges: a full run before then records that FAIL as known and 5.8 leaves
   it alone; P10 runs `pnpm e1 checks --only issues-cli`, which starts no Claude session and doesn't use
@@ -230,17 +235,42 @@ artifacts, T2-27, T5-7, T1-13, T1-11. The four tasks merge first, then the sprin
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+- **Outcome:** *Plans* lists a repo's open GitHub or GitLab issues below its plan, once the repo's *Issues* setting
+  is on, read through the user's own `gh` or `glab` with fixed arguments and the repo built from `origin`
+  (`src/main/issues/`, `src/renderer/src/IssuesSection.tsx`). It reads when *Plans* opens, on focus, every 5 minutes
+  while it shows and on *Refresh*; missing, logged out and offline are states with the fixing command. Rows and
+  issues point at each other (a task's `Source` `#<n>`, a sprint's `issues:`); *Add to plan* types the workflow's
+  add step, never sent; `/task add #<n>` reads the issue (`.claude/commands/task.md`, `plugin/skills/task/`).
+  `pnpm e1 checks --only issues-cli` re-measures the CLIs' output. ADR 0020; ADR 0015 amended; the guide's *Issues*.
+- **Tests:** `pnpm ci:local` passed on the closing commit's tree: 715 unit tests, 28 e2e. `issues-cli` passed live
+  (12 of 12, `gh` 2.106.1, `glab` 1.131.0). CI: on the PR once it's marked ready.
+- **Manual verification:** deferred by the maintainer to after the merge, on `main`, as T5-9 (as 2.12's T2-28):
+  `/task add #<n>` from *Add to plan* needs `main`'s command anyway.
+- **ADRs written:** [0020](../../adr/0020-reading-issues.md) reading a repo's issues (Accepted); 0015 amended (the
+  per-repo *Issues* setting); 0018 noted (where a plan names an issue).
 - **Retro:**
-- **Deferred:**
+  - *Surprises:* run in a folder, `glab` reads the `upstream` remote before `origin`, so a fork would have shown its
+    parent's issues; the opening trial caught it, and the repo is passed as `-R https://<host>/<path>`. `glab`
+    checked gitlab.com for its own new version on every run, a call nobody asked for, until
+    `GLAB_CHECK_UPDATE=false`. `gh issue view` answers for pull requests too, so a `Source` naming a PR's number got
+    a state of its own rather than *closed*. *Add to plan* wrapped onto two lines with the e2e passing; the
+    screenshot look caught it, as the existing rule intends.
+  - *Differently:* nothing (maintainer); the opening trials settled the CLI questions before any code.
+  - *Durable:* `CLAUDE.md` → *Nothing leaves the user's machine* gains: a CLI Canopy runs has its own update checks
+    and telemetry turned off, checked in a trial (applied).
+- **Deferred:** the manual checks → T5-9. A plan source made of issues, other hosts and issue bodies stay in the
+  issues brief's Deferred pile.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: add
+    target: T5-9
+    change: run 5.8's manual checks on main after the merge
+    rationale: the maintainer deferred them; /task add from Add to plan needs main's command
+  - action: reshape
+    target: docs/research/briefs/issues-design-brief.md
+    change: a dated note for the sprint's decisions (placement, no section without a plan source, glab for every
+      other host, memory only, the offer for github.com and gitlab.com)
+    rationale: decisions taken during the sprint refine the brief's
   ```
-- **Next hint:**
+- **Next hint:** 5.9's *Start a plan* is the way into issues for a repo with no plan source; its view work sits
+  beside the *Issues* section.
