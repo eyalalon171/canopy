@@ -67,7 +67,7 @@ change, and *Usage* counts `turn_ended` and `idle` as one (ADR 0017), so this is
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally and in CI on the sprint PR
+- [x] `pnpm check` passes locally and in CI on the sprint PR (`pnpm ci:report`, T4-8)
 - [x] `model.test.ts`: a turn ends unseen → *finished*; seen in *Claude* → the new light; another turn → *finished*
   again; an `idle` notice (`/clear`) → *idle*; `/compact` (no notice) keeps the new light; a reopened row starts at
   the new light once it has started, and an `idle` notice in it → *idle*
@@ -144,6 +144,9 @@ the plans race), **T2-22** (flaky Linux link test), **T2-26** (autocompact env),
   fake's `work` leaves the registry idle (T5-11), so the held idle had already ended the turn at 1 s, and the light
   read *finished* before the `Stop` was sent. The test now waits until that `Stop` is due before `compact`: 15 of 15
   passed.
+- 2026-12-09 — `main` brought in at 88d532c (T5-11, T5-8, T2-22, T4-8, T4-9, T2-26); the Changelog conflict kept
+  both sides. With T5-11's fix `later`'s `Stop` ends the turn, so the test's comment now says so; the wait before
+  `compact` stays as a guard. `pnpm ci:report` passed on b201172.
 
 ## Close
 
@@ -155,7 +158,9 @@ the plans race), **T2-22** (flaky Linux link test), **T2-26** (autocompact env),
 - **Tests:** `pnpm ci:local` passed on 2026-12-09: 760 unit tests, 30 e2e, the new
   `lights-agents.spec.ts` test of the seen light with them. Eight e2e tests that waited for `idle` after a turn (and
   the legend's count) were rewritten to `seen`, with new checks of a reopened row, `/clear` and `/resume` in the real
-  app. CI on the PR: pending.
+  app. CI on [PR #48](https://github.com/eyalalon171/canopy/pull/48): `pnpm ci:report` on b201172 posted
+  `ci:local (macOS)` (`pnpm ci:local`, 2m46s) and `ci:local (Linux)` (`pnpm check` in Docker, 1m48s), both green
+  (T4-8's gate; no GitHub job).
 - **Manual verification:** both deferred to T2-31, after the merge (maintainer).
 - **ADRs written:** none. ADR 0017 amended (a seen turn is *seen*; *Usage* still counts it as *idle*), and ADR
   0003's subagent note names *seen*.
