@@ -60,34 +60,20 @@ export function statusText(entry: MessageEntry): string {
 }
 
 /**
- * The messages delivered to each session since it was last selected (the card's *✉ N new*), by id so an entry
- * reported twice counts once.
+ * The deliveries the user has seen (the card's *✉ N new*, P8), by message id: those already delivered when the
+ * window loaded the log, and those to a session while it was selected.
  */
-export type Unseen = ReadonlyMap<string, ReadonlySet<string>>;
+export type Seen = ReadonlySet<string>;
 
-/** `entry` changed: a delivery to a session not selected now is one more it hasn't seen. */
-export function noteDelivered(
-  unseen: Unseen,
-  entry: MessageEntry,
-  selected: string | undefined,
-): Unseen {
-  if (entry.status !== 'delivered' || entry.to.sessionId === selected) return unseen;
-  const ids = unseen.get(entry.to.sessionId);
-  if (ids?.has(entry.id) === true) return unseen;
-  const next = new Map(unseen);
-  next.set(entry.to.sessionId, new Set([...(ids ?? []), entry.id]));
-  return next;
+/** The messages delivered to a session that the user hasn't seen yet. */
+export function unseenIds(log: MessageMap, seen: Seen, sessionId: string): string[] {
+  return [...log.values()]
+    .filter((e) => e.status === 'delivered' && e.to.sessionId === sessionId && !seen.has(e.id))
+    .map((e) => e.id);
 }
 
-/** The session was selected: what it got has been seen. */
-export function seen(unseen: Unseen, sessionId: string | undefined): Unseen {
-  if (sessionId === undefined || !unseen.has(sessionId)) return unseen;
-  const next = new Map(unseen);
-  next.delete(sessionId);
-  return next;
-}
-
-/** How many a session hasn't seen. */
-export function unseenCount(unseen: Unseen, sessionId: string): number {
-  return unseen.get(sessionId)?.size ?? 0;
+/** `seen` with `ids` added; the same set when there's nothing new. */
+export function withSeen(seen: Seen, ids: readonly string[]): Seen {
+  if (ids.every((id) => seen.has(id))) return seen;
+  return new Set([...seen, ...ids]);
 }

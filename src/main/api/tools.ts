@@ -108,7 +108,8 @@ export const TOOLS: readonly ToolDefinition[] = [
       properties: {
         to: {
           type: 'string',
-          description: "The receiving session's name or id, as the `sessions` tool gives it.",
+          description:
+            "The receiving session's id, its name, or its label when it has no name, as the `sessions` tool gives them.",
         },
         text: { type: 'string', description: 'The message, at most 8 KB.' },
       },

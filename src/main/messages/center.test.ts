@@ -116,6 +116,17 @@ describe('MessageCenter.send: the trust rule', () => {
     expect(f.posted[0]?.sessionId).toBe('named');
   });
 
+  it('names a session with no name by its label, the name its messages are signed with', async () => {
+    const f = fake();
+    const answer = await new MessageCenter(f.world).send('me', 'Fix the flaky link test', 'hello');
+    expect(answer).toMatchObject({ kind: 'ok', value: { status: 'delivered' } });
+    expect(f.posted[0]?.sessionId).toBe('peer');
+    // A named session is found by its name, not its label.
+    expect(await new MessageCenter(fake().world).send('me', 'x', 'hello')).toMatchObject({
+      kind: 'error',
+    });
+  });
+
   it('holds a message for a session in another repo, and posts nothing until the user delivers it', async () => {
     const f = fake();
     const center = new MessageCenter(f.world);

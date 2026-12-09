@@ -21,6 +21,7 @@ import {
   CHANGES_TAB,
   CLAUDE_TAB,
   FILES_TAB,
+  MESSAGES_TAB,
   goneAtClose,
   initialModel,
   isRunning,
@@ -64,6 +65,12 @@ import { useChangeList } from './useChangeList';
 import { useGitHistory } from './useGitHistory';
 import { useFolders } from './useFolders';
 import { useRepoWorktrees } from './useRepoWorktrees';
+// Sprint 5.6: messages between sessions.
+import { HeldMessageBar } from './HeldMessageBar';
+import { MessagesLog } from './MessagesLog';
+import { heldCount, heldMessages, queuedFor, repoLog } from './messages-view';
+import { QueuedMessagesDialog } from './QueuedMessagesDialog';
+import { useMessages } from './useMessages';
 import { folderLabel, groupLight, hiddenWorktrees, rowLabel, worktreeRows } from './worktree-rows';
 
 /** The reducer, with each light change stamped with the time (for the row's age). */
@@ -224,7 +231,12 @@ export function App() {
   /** The Plans view, over the session pane as Usage is (sprint 5.1, P7); kept mounted once opened, so it keeps its place. */
   const [plansOpen, setPlansOpen] = useState(false);
   const [plansMounted, setPlansMounted] = useState(false);
-  const covered = settingsOpen || usageOpen || plansOpen;
+  /** A repo's message log, over the session pane as Plans is, opened from its row (sprint 5.6, P7). */
+  const [messagesRepo, setMessagesRepo] = useState<string>();
+  // Another view opened over it hides the repo's log until that view closes.
+  const messagesShown = messagesRepo !== undefined && !settingsOpen && !usageOpen && !plansOpen;
+  const covered = settingsOpen || usageOpen || plansOpen || messagesShown;
+  const messagesOf = (path: string) => messagesShown && messagesRepo === path;
   const [settingsPage, setSettingsPage] = useState<SettingsPage>('general');
   /** Hide whitespace-only changes in diffs (maintainer, 2026-12-05): the default, until Canopy quits. */
   const [ignoreWhitespace, setIgnoreWhitespace] = useState(true);
@@ -625,6 +637,7 @@ export function App() {
   };
 
   const selected = model.sessions.find((s) => s.key === model.selected);
+  const messages = useMessages(selected?.id);
   const changes = useChangeList(
     selected?.id,
     selected?.state,
@@ -670,6 +683,10 @@ export function App() {
   const limits = limitParts(model.limits, now);
   const selectedRepo = model.repos.find((r) => r.path === selected?.repoPath);
   const reopenable = openAtClose(model);
+  // Sprint 5.6 (P6): a reopened session with messages queued for it asks which to deliver, one session at a time.
+  const asking = model.sessions.find(
+    (s) => isRunning(s) && s.id !== undefined && queuedFor(messages.log, s.id).length > 0,
+  );
   const goneOnes = goneAtClose(model);
 
   /**
@@ -684,6 +701,10 @@ export function App() {
     const parts = usageParts(entry.usage);
     const pr = isRunning(entry) ? entry.usage?.pullRequest : undefined;
     const artifact = isRunning(entry) ? entry.artifact : undefined;
+    // Sprint 5.6 (P6, P8): what waits for a closed session, and what a running one got since it was last selected.
+    const waiting =
+      entry.id !== undefined && !isRunning(entry) ? queuedFor(messages.log, entry.id).length : 0;
+    const fresh = entry.id === undefined ? 0 : messages.unseen(entry.id);
     return (
       <li
         key={entry.key}
@@ -701,6 +722,7 @@ export function App() {
             setSettingsOpen(false);
             setUsageOpen(false);
             setPlansOpen(false);
+            setMessagesRepo(undefined);
             dispatch({ type: 'select', key: entry.key });
           }}
         />
@@ -713,6 +735,14 @@ export function App() {
             )}
             {artifact !== undefined && entry.id !== undefined && (
               <ArtifactBadge sessionId={entry.id} artifact={artifact} />
+            )}
+            {waiting > 0 && (
+              <span
+                className="messages-waiting"
+                title="Messages sent while it was closed: you choose which to deliver when you reopen it"
+              >
+                {waiting} waiting
+              </span>
             )}
             {isRunning(entry) ? (
               <button
@@ -755,6 +785,11 @@ export function App() {
           <span className="session-detail">
             {detail.gone && <span className="session-gone">folder gone</span>}
             {detail.branch !== undefined && <span className="session-branch">{detail.branch}</span>}
+            {fresh > 0 && (
+              <span className="messages-new" title="Messages delivered since you last looked at it">
+                ✉ {fresh} new
+              </span>
+            )}
             <span
               className="session-usage"
               title={parts === undefined ? undefined : contextTitle(parts)}
@@ -802,6 +837,11 @@ export function App() {
               </button>
             </div>
           )}
+          <HeldMessageBar
+            held={heldMessages(messages.log)}
+            onDeliver={(id) => void window.canopy.deliverMessage(id)}
+            onDecline={(id) => void window.canopy.declineMessage(id)}
+          />
           <ul className="repos">
             {model.repos.map((repo) => {
               const busy = model.sessions.some((s) => s.repoPath === repo.path && isRunning(s));
@@ -849,6 +889,26 @@ export function App() {
                       onClick={() => void removeRepo(repo.path)}
                     >
                       Remove
+                    </button>
+                    <button
+                      type="button"
+                      className={messagesOf(repo.path) ? 'repo-messages on' : 'repo-messages'}
+                      aria-label={`Messages in ${repo.name}`}
+                      aria-pressed={messagesOf(repo.path)}
+                      title={`Messages between ${repo.name}'s sessions, and with other repos`}
+                      onClick={() => {
+                        setSettingsOpen(false);
+                        setUsageOpen(false);
+                        setPlansOpen(false);
+                        setMessagesRepo(messagesOf(repo.path) ? undefined : repo.path);
+                      }}
+                    >
+                      ✉
+                      {heldCount(messages.log, repo.path) > 0 && (
+                        <span className="repo-messages-held">
+                          {heldCount(messages.log, repo.path)}
+                        </span>
+                      )}
                     </button>
                     <button
                       type="button"
@@ -1168,6 +1228,26 @@ export function App() {
               Files
               {anyDirty(selectedFiles) && <span className="unsaved-dot" aria-label="unsaved" />}
             </button>
+            <button
+              type="button"
+              role="tab"
+              className="tab"
+              aria-selected={selected.tab === MESSAGES_TAB}
+              title="Messages between this repo's sessions, and with other repos"
+              onClick={() => {
+                dispatch({ type: 'tab', key: selected.key, tab: MESSAGES_TAB });
+              }}
+            >
+              Messages
+              {heldCount(messages.log, selected.repoPath) > 0 && (
+                <>
+                  {' '}
+                  <span className="tab-count held">
+                    {heldCount(messages.log, selected.repoPath)}
+                  </span>
+                </>
+              )}
+            </button>
             <span className="spacer" />
             <button
               type="button"
@@ -1265,6 +1345,18 @@ export function App() {
                 sessionState={selected.state}
                 closeRequest={closeFileTab}
               />
+            )}
+            {selected?.tab === MESSAGES_TAB && (
+              <div className="messages-pane">
+                <MessagesLog
+                  repoName={model.repos.find((r) => r.path === selected.repoPath)?.name ?? ''}
+                  entries={repoLog(messages.log, selected.repoPath)}
+                  {...(selected.id === undefined ? {} : { sessionId: selected.id })}
+                  {...(messages.warning === undefined ? {} : { warning: messages.warning })}
+                  onDeliver={(id) => void window.canopy.deliverMessage(id)}
+                  onDecline={(id) => void window.canopy.declineMessage(id)}
+                />
+              </div>
             )}
             {model.sessions
               .filter((entry) => !entry.closed)
@@ -1380,6 +1472,37 @@ export function App() {
             onAddIssue={addIssueToPlan}
           />
         )}
+        {messagesShown && (
+          <div
+            className="settings-overlay messages-overlay"
+            role="region"
+            aria-label="Repo messages"
+            tabIndex={-1}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && !event.defaultPrevented) setMessagesRepo(undefined);
+            }}
+          >
+            <div className="settings-body messages-body">
+              <button
+                type="button"
+                className="settings-close"
+                aria-label="Close messages"
+                onClick={() => {
+                  setMessagesRepo(undefined);
+                }}
+              >
+                ×
+              </button>
+              <MessagesLog
+                repoName={model.repos.find((r) => r.path === messagesRepo)?.name ?? ''}
+                entries={repoLog(messages.log, messagesRepo)}
+                {...(messages.warning === undefined ? {} : { warning: messages.warning })}
+                onDeliver={(id) => void window.canopy.deliverMessage(id)}
+                onDecline={(id) => void window.canopy.declineMessage(id)}
+              />
+            </div>
+          </div>
+        )}
         {usageOpen && (
           <UsageView
             repos={model.repos}
@@ -1421,6 +1544,16 @@ export function App() {
           }}
           onCancel={() => {
             setDialog(undefined);
+          }}
+        />
+      )}
+      {asking !== undefined && asking.id !== undefined && (
+        <QueuedMessagesDialog
+          key={asking.id}
+          sessionName={sessionLabel(asking)}
+          queued={queuedFor(messages.log, asking.id)}
+          onAnswer={(deliver) => {
+            if (asking.id !== undefined) void window.canopy.answerQueued(asking.id, deliver);
           }}
         />
       )}

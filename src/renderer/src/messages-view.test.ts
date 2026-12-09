@@ -5,12 +5,11 @@ import {
   heldCount,
   heldMessages,
   newestFirst,
-  noteDelivered,
   queuedFor,
   repoLog,
-  seen,
-  unseenCount,
+  unseenIds,
   withEntry,
+  withSeen,
   type MessageMap,
 } from './messages-view';
 
@@ -70,21 +69,15 @@ describe('the log', () => {
 });
 
 describe('unseen deliveries (the card mark)', () => {
-  const delivered = entry('x', 9, 'delivered', ['s1', '/canopy'], ['s2', '/canopy']);
-
-  it('counts a delivery to a session not selected, once, until it is selected', () => {
-    let unseen = noteDelivered(new Map(), delivered, 's1');
-    unseen = noteDelivered(unseen, delivered, 's1');
-    unseen = noteDelivered(unseen, { ...delivered, id: 'y' }, undefined);
-    expect(unseenCount(unseen, 's2')).toBe(2);
-    expect(unseenCount(seen(unseen, 's2'), 's2')).toBe(0);
-    expect(seen(unseen, 's1')).toBe(unseen);
+  it('counts delivered messages to a session not yet seen', () => {
+    expect(unseenIds(LOG, new Set(), 's2')).toEqual(['a']);
+    expect(unseenIds(LOG, new Set(['a']), 's2')).toEqual([]);
+    expect(unseenIds(LOG, new Set(), 'old')).toEqual([]);
   });
 
-  it('counts nothing for the selected session, or for an entry not delivered', () => {
-    expect(unseenCount(noteDelivered(new Map(), delivered, 's2'), 's2')).toBe(0);
-    expect(
-      unseenCount(noteDelivered(new Map(), { ...delivered, status: 'pending' }, 's1'), 's2'),
-    ).toBe(0);
+  it('adds what was seen, and keeps the same set when nothing is new', () => {
+    const seen = withSeen(new Set(), ['a']);
+    expect([...seen]).toEqual(['a']);
+    expect(withSeen(seen, ['a'])).toBe(seen);
   });
 });

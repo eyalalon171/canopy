@@ -136,9 +136,12 @@ export class MessageCenter {
     return { kind: 'ok', value: this.answer(entry) };
   }
 
-  /** The session `to` names: a running one by id or name first, then a saved one. */
+  /**
+   * The session `to` names: a running one first, then a saved one. By id, or by the name it's shown by: its name, else
+   * its label, the name a message from it is signed with, so a receiver can answer by it.
+   */
   private find(to: string): MessageSession | string {
-    const matches = (s: MessageSession) => s.id === to || s.name === to;
+    const matches = (s: MessageSession) => s.id === to || displayName(s) === to;
     const running = this.world.running().filter(matches);
     if (running.length === 1 && running[0] !== undefined) return running[0];
     if (running.length > 1) {

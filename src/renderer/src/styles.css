@@ -108,6 +108,17 @@
   --banner-bg: #4b3d13;
   --banner-text: #e8d7a4;
 
+  /* Messages between sessions (sprint 5.6): held for the user in red, delivered green, waiting yellow. */
+  --message-held-bg: rgb(241 76 76 / 8%);
+  --message-held-line: #7a3a3a;
+  --message-held-text: #f48771;
+  --message-held-chip: #5a2a2a;
+  --message-delivered-chip: #2d4a2d;
+  --message-delivered-text: #89d185;
+  --message-waiting-chip: #4a3f1a;
+  --message-waiting-text: #cca700;
+  --message-waiting-line: #6b5a1e;
+
   /* The Plans view (sprint 5.1, P7): a branch's rows carry its colour, as the spike showed */
   --plan-branch: #c5a5f5;
   --plan-branch-bg: rgb(197 165 245 / 12%);
@@ -2897,4 +2908,231 @@ button.plan-start-place:hover:not(:disabled) {
 .plan-start-new .primary {
   align-self: flex-end;
   margin-top: 4px;
+}
+
+/*
+ * Messages between sessions (sprint 5.6; spike B, C, H1, H3, M3): a repo's log from its row's ✉ and from each
+ * session's *Messages* tab, a held message's bar at the top of the sidebar, the cards' marks, the reopen question.
+ */
+.repo-messages {
+  padding: 1px 6px;
+}
+
+.repo-messages.on {
+  background: var(--button-hover);
+}
+
+.repo-messages-held,
+.tab-count.held {
+  margin-left: 3px;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: var(--message-held-chip);
+  color: var(--message-held-text);
+  font-size: 11px;
+}
+
+.held-bar {
+  margin: 8px 0;
+  padding: 8px;
+  border: 1px solid var(--message-held-line);
+  border-radius: 4px;
+  background: var(--message-held-bg);
+}
+
+.held-bar p {
+  margin: 0 0 6px;
+}
+
+.held-title {
+  font-weight: 600;
+  color: var(--text-bright);
+}
+
+.held-more,
+.held-who {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: normal;
+}
+
+.held-text {
+  padding: 5px 7px;
+  border-radius: 3px;
+  background: var(--bg);
+  color: var(--text-bright);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+.held-bar button + button {
+  margin-left: 6px;
+}
+
+.messages-waiting {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid var(--message-waiting-line);
+  border-radius: 8px;
+  color: var(--message-waiting-text);
+  font-size: 11px;
+  white-space: nowrap;
+  position: relative;
+}
+
+.messages-new {
+  flex: none;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.messages-pane {
+  position: absolute;
+  inset: 0;
+  padding: 16px 22px;
+  overflow-y: auto;
+  background: var(--bg);
+}
+
+.messages-log h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  color: var(--text-heading);
+  font-weight: 600;
+}
+
+.messages-sub,
+.messages-empty {
+  color: var(--text-muted);
+  margin: 0 0 12px;
+}
+
+.messages-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.message-row {
+  display: grid;
+  grid-template-columns: 54px minmax(160px, 260px) 1fr 130px;
+  gap: 10px;
+  padding: 7px 10px;
+  align-items: start;
+}
+
+.message-row + .message-row {
+  border-top: 1px solid var(--line);
+}
+
+.message-row.held {
+  background: var(--message-held-bg);
+}
+
+.message-row.own .message-who b {
+  color: var(--text-strong);
+}
+
+.message-time,
+.message-repo {
+  color: var(--text-muted);
+}
+
+.message-who b {
+  color: var(--text-bright);
+  font-weight: 500;
+}
+
+.message-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.message-status {
+  justify-self: start;
+  padding: 1px 7px;
+  border-radius: 8px;
+  background: var(--bg-input);
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.message-status[data-status='delivered'] {
+  background: var(--message-delivered-chip);
+  color: var(--message-delivered-text);
+}
+
+.message-status[data-status='held'] {
+  background: var(--message-held-chip);
+  color: var(--message-held-text);
+}
+
+.message-status[data-status='queued'],
+.message-status[data-status='pending'] {
+  background: var(--message-waiting-chip);
+  color: var(--message-waiting-text);
+}
+
+.message-actions {
+  grid-column: 3 / 5;
+  display: flex;
+  gap: 6px;
+}
+
+.queued-dialog {
+  width: 520px;
+  padding: 16px 20px;
+  color: var(--text);
+  background: var(--bg-panel);
+  border: 1px solid var(--line-dialog);
+  border-radius: 6px;
+}
+
+.queued-dialog::backdrop {
+  background: var(--backdrop);
+}
+
+.queued-dialog h2 {
+  font-size: 14px;
+  margin: 0 0 6px;
+}
+
+.queued-dialog .hint {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin: 0 0 8px;
+}
+
+.queued-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.queued-list label {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 6px 0;
+  border-top: 1px solid var(--line-strong);
+}
+
+.queued-text {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.queued-dialog .dialog-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
 }
