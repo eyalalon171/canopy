@@ -2,10 +2,10 @@
 sprint: "5.10"
 phase: 5
 title: One name for a session in messages
-status: in-progress
+status: closed
 planned:
 opened: 2026-12-09
-closed:
+closed: 2026-12-09
 branch: sprint-5.10-message-names
 base: main
 depends_on: []
@@ -101,7 +101,7 @@ issues: []
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally, and `pnpm ci:local` (both 2026-12-09: 845 unit tests, 33 e2e); `pnpm ci:report` on the PR's pushed head
+- [ ] `pnpm check` passes locally, and `pnpm ci:local` (both 2026-12-09, after `main` came in: 846 unit tests, 33 e2e); `pnpm ci:report` on the PR's pushed head
 - [x] `label.test.ts`: name, else label, else *Session N*; a number from the window is a whole number from 1
 - [x] `center.test.ts`: an unnamed session named *Session N* in its entry and found by it; *Session 2* in two repos
   (the sender's wins) and twice in one (refused); a label with spaces and `…` found by `to`
@@ -121,13 +121,13 @@ issues: []
 In the dev Canopy with `CANOPY_USER_DATA_DIR` set to a temporary folder, beside the maintainer's own Canopy (the exact
 steps are given at the close):
 
-- [ ] In one repo, start two sessions and send no prompt to the second. In the first, with a first prompt with
+- [ ] *(deferred to T5-14, on `main`)* In one repo, start two sessions and send no prompt to the second. In the first, with a first prompt with
   spaces long enough that its label ends in `…`, ask Claude to tell *Session 2* something and ask for an answer. The
   second, which has had no prompt of the user's, answers with the reply line's `to`, and the answer arrives with no
   refusal.
-- [ ] The first's screen shows *Message from @Session-2*; the sidebar, the log and the sessions tool all call the
+- [ ] *(deferred to T5-14, on `main`)* The first's screen shows *Message from @Session-2*; the sidebar, the log and the sessions tool all call the
   second *Session 2*.
-- [ ] Each session's *Messages* tab shows only its own messages, as a chat (sent on the right); the repo row's ✉
+- [ ] *(deferred to T5-14, on `main`)* Each session's *Messages* tab shows only its own messages, as a chat (sent on the right); the repo row's ✉
   shows them all. Open another session's tab, then the first's again: each shows its own.
 
 ## Parallel work
@@ -141,12 +141,6 @@ steps are given at the close):
 - New `CanopyApi` calls, if any, go in a 5.10 block at the end of `src/shared/api.ts`, `CHANNELS` and the preload. The
   `number` field on the two start requests is not a new call.
 - Roadmap: only 5.10's rows and T5-13's.
-
-## Open questions
-
-- **A log entry keeps the names it was sent under.** A session that was *Session 2* when it sent and has a label now
-  still shows *Session 2* on that message; the window can't rename it by id, since it doesn't know a session's
-  Canopy name. Fine as a record, unless it confuses in use.
 
 ## Log
 
@@ -184,20 +178,42 @@ steps are given at the close):
 - 2026-12-09 — P7: ADR 0022 amended (dated), a dated note in the sessions brief, and the guide's *Messages* lines.
 - 2026-12-09 — `pnpm ci:local` passed (845 unit tests, 33 e2e). The manual checks run once everything is on `main`
   (maintainer): a task at the close, as 5.9's T5-12.
+- 2026-12-09 — **close**: `main` merged in (T4-10, #56; no conflict). The open question settled (maintainer): a log
+  entry keeps the name it was sent under, as a record; reopened only if it confuses in use.
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
-- **Retro:**
-- **Deferred:**
+- **Outcome:** a session with no name or label is *Session N* everywhere a message names it, from `shownName()` in
+  `src/shared/label.ts`: the sidebar, the log, the sessions tool's `label`, `to` and the `from-name`; the window sends
+  its number with the start request. A message's reply line gives the sender's session id, so an answer reaches a
+  sender whatever its label; a name several repos share goes to the sender's repo first. A session's *Messages* tab
+  shows and counts only its own messages, as a chat (spike D); the repo row's ✉ keeps the repo's log. ADR 0022
+  amended. Branch `sprint-5.10-message-names`.
+- **Tests:** `pnpm check` and `pnpm ci:local` pass, before `main` came in (845 unit tests, 33 e2e) and after (846, 33); each
+  fix taken out once failed its unit and e2e tests (Log); `pnpm e1 checks --only inbox-post` PASS on 2.1.341.
+  `pnpm ci:report` on the PR's head: pending.
+- **Manual verification:** deferred to after the merge (maintainer): T5-14, run on `main`.
+- **ADRs written:** none new; ADR 0022 amended (dated).
+- **Retro:** the spike settled the layout in one question of four variants, as CLAUDE.md asks. Two surprises, kept in
+  the Log only (maintainer): the first look at the built app ran on a stale `out/` from a fix-taken-out e2e run, and
+  showed a bug that wasn't there until rebuilt; `git stash` was refused in auto mode, so the hand-split names commit
+  was checked by typechecking the index exported to the scratchpad. The tab's red count, still the repo's, was found
+  only by looking at the built app.
+- **Deferred:** the manual checks → T5-14. The open question (a log entry's old name) settled as a record, not
+  deferred.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: reshape
+    target: 5.10 message-names (Execution queue, Phase 5 table)
+    change: 🟢
+    rationale: closed; P1–P7 done
+  - action: reshape
+    target: T5-13
+    change: 🟢 sprint 5.10
+    rationale: built by this sprint
+  - action: add
+    target: T5-14
+    change: run 5.10's manual checks once it's on main
+    rationale: the maintainer runs them on main after the merge
   ```
-- **Next hint:**
+- **Next hint:** none.
