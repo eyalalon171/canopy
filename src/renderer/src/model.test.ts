@@ -748,7 +748,7 @@ describe('tabs and shells', () => {
     expect(entryOf(model).panel.shown).toBe(false);
   });
 
-  it("remembers each session's tab and panel across switches", () => {
+  it("remembers each session's panel across switches, and a click on a session opens its Claude tab (T2-27)", () => {
     let model = apply(
       oneSession(),
       { type: 'shellRequested', key: 's1' },
@@ -760,7 +760,7 @@ describe('tabs and shells', () => {
       { type: 'sessionRequested', repoPath: REPO.path },
       { type: 'select', key: 's1' },
     );
-    expect(entryOf(model).tab).toBe(FILES_TAB);
+    expect(entryOf(model).tab).toBe(CLAUDE_TAB);
     expect(entryOf(model).panel).toEqual(panel);
     expect(entryOf(model, 's2').tab).toBe(CLAUDE_TAB);
     expect(entryOf(model, 's2').panel).toEqual(NO_PANEL);
@@ -802,6 +802,31 @@ describe('tabs and shells', () => {
       { type: 'state', id: 'id1', state: 'working' },
       { type: 'state', id: 'id1', state: 'turn_ended' },
     );
+    expect(lightOfKey(model, 's1')).toBe('idle');
+  });
+
+  it('a turn finished on Files is seen once a click on the session opens Claude (T2-27)', () => {
+    let model = apply(
+      oneSession(),
+      { type: 'tab', key: 's1', tab: FILES_TAB },
+      { type: 'state', id: 'id1', state: 'working' },
+      { type: 'state', id: 'id1', state: 'turn_ended' },
+      { type: 'sessionRequested', repoPath: REPO.path },
+    );
+    expect(lightOfKey(model, 's1')).toBe('finished');
+    model = apply(model, { type: 'select', key: 's1' });
+    expect(entryOf(model).tab).toBe(CLAUDE_TAB);
+    expect(lightOfKey(model, 's1')).toBe('idle');
+    // A click on the selected session, left on Files, opens Claude too.
+    model = apply(
+      model,
+      { type: 'tab', key: 's1', tab: FILES_TAB },
+      { type: 'state', id: 'id1', state: 'working' },
+      { type: 'state', id: 'id1', state: 'turn_ended' },
+    );
+    expect(lightOfKey(model, 's1')).toBe('finished');
+    model = apply(model, { type: 'select', key: 's1' });
+    expect(entryOf(model).tab).toBe(CLAUDE_TAB);
     expect(lightOfKey(model, 's1')).toBe('idle');
   });
 

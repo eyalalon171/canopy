@@ -356,13 +356,29 @@ test('files: open files as tabs, each keeping its edits, place and undo, closed 
   await expect(editor).toContainText('line0');
   await expect(editor).not.toContainText('again');
 
+  // A turn that ends while Files is shown stays finished: it's seen only with Claude shown.
+  const claudeTab = top.getByRole('tab').first();
+  await claudeTab.click();
+  await terminal(page, 's1').click();
+  await page.keyboard.type('work');
+  await page.keyboard.press('Enter');
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'working');
+  await page.keyboard.type('later');
+  await page.keyboard.press('Enter');
+  await filesTab.click();
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'finished');
+
   // Kept per session (P6): another session's Files has no tabs.
   await secondSessionsInFolder(page, 'files-tabs-repo');
   await startSession(page, 's2');
   await filesTab.click();
   await expect(open).toHaveCount(0);
+  // A click on a session left on Files opens its Claude tab, so its finished turn is seen (T2-27); its open files
+  // are still there under Files.
   await session(page, 's1').locator('.session-select').click();
-  await expect(filesTab).toHaveAttribute('aria-selected', 'true');
+  await expect(claudeTab).toHaveAttribute('aria-selected', 'true');
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
+  await filesTab.click();
   await expect(open.getByRole('tab')).toHaveText(['index.ts', 'todo.md', 'a.ts']);
 
   expect(problems).toEqual([]);
