@@ -80,9 +80,9 @@ test("a background agent's light: background through its own hooks and after its
   await page.waitForTimeout(600);
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'background');
 
-  // Its end wakes the session, whose next Stop lists nothing: the turn ended (seen, so idle).
+  // Its end wakes the session, whose next Stop lists nothing: the turn ended, and seen (sprint 2.14).
   await type(page, 's1', 'agentdone');
-  await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'seen');
 });
 
 test('an Esc so early that the registry is idle before the prompt arrives leaves working (T1-6)', async () => {
@@ -90,6 +90,50 @@ test('an Esc so early that the registry is idle before the prompt arrives leaves
 
   await type(page, 's1', 'escearly');
   await expect(session(page, 's1').locator('.session-label')).toHaveText('stopped at once');
-  // No hook and no registry change ends it: the registry's idle held for a second after the prompt does.
-  await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle', { timeout: 2_500 });
+  // No hook and no registry change ends it: the registry's idle held for a second after the prompt does. The turn
+  // ended while seen (sprint 2.14).
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'seen', { timeout: 2_500 });
+});
+
+test('a finished turn stays green once seen: a green ring, until /clear makes it grey (sprint 2.14)', async () => {
+  const page = await oneSession('seen');
+
+  // A second session in the same folder, never prompted, to look at while s1's turn ends.
+  await page.getByRole('button', { name: 'New session' }).click();
+  const where = page.getByRole('dialog', { name: 'New session in agents-repo' });
+  await where.getByRole('radio', { name: /repo's own folder/ }).check();
+  await where.getByRole('button', { name: 'Start' }).click();
+  await expect(where).toBeHidden();
+  await expect(session(page, 's2')).toHaveAttribute('data-light', 'idle');
+
+  await session(page, 's1').locator('.session-select').click();
+  await type(page, 's1', 'work');
+  await type(page, 's1', 'later');
+  await session(page, 's2').locator('.session-select').click();
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'finished');
+
+  // Seen in Claude: the green ring on the dot, the edge bar and the pill, not idle's grey.
+  await session(page, 's1').locator('.session-select').click();
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'seen');
+  await expect(session(page, 's1').locator('.light')).toHaveClass(/\blight-seen\b/);
+  await expect(session(page, 's1').locator('.light')).not.toHaveClass(/\blight-idle\b/);
+  await expect(session(page, 's1').locator('.light')).toHaveCSS(
+    'border-top-color',
+    'rgb(137, 209, 133)',
+  );
+  await expect(session(page, 's1').locator('.light-edge')).toHaveClass(/\blight-edge-seen\b/);
+  await expect(page.locator('.pane-header .light-pill')).toHaveText('Seen');
+  await expect(page.locator('.pane-header .light-pill')).toHaveClass(/\blight-pill-seen\b/);
+  // The session never prompted is still grey.
+  await expect(session(page, 's2')).toHaveAttribute('data-light', 'idle');
+
+  // `/compact` keeps the conversation: working, then seen again.
+  await type(page, 's1', 'compact');
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'working');
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'seen', { timeout: 5_000 });
+
+  // `/clear` starts a conversation with no turn yet: grey.
+  await type(page, 's1', 'clear');
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
+  await expect(session(page, 's1').locator('.light')).toHaveClass(/\blight-idle\b/);
 });
