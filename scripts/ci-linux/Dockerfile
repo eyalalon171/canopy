@@ -31,7 +31,9 @@ RUN test -n "$NODE_MAJOR" \
 # Chromium won't run as root with its sandbox on, and a runner doesn't either.
 RUN useradd --create-home ci
 USER ci
-# The script mounts a volume here: pnpm's store and Electron's download, kept between runs as CI's cache keeps them.
+# The script mounts a volume here, kept between runs as CI's cache keeps them: pnpm's store (named by the script's
+# `--store-dir`; pnpm 11 ignores `npm_config_store_dir`) and metadata, corepack's pnpm, Electron's download and
+# node-gyp's headers.
 RUN mkdir -p /home/ci/.cache
-ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 npm_config_store_dir=/home/ci/.cache/pnpm-store
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 WORKDIR /home/ci

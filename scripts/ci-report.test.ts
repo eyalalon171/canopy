@@ -2,7 +2,9 @@ import { describe as group, expect, it } from 'vitest';
 import {
   describe,
   formatDuration,
+  LINUX_CACHE_DIR,
   LINUX_SCRIPT,
+  LINUX_STORE_DIR,
   lockRefusal,
   nodeRefusal,
   parseArgs,
@@ -168,7 +170,13 @@ group('LINUX_SCRIPT', () => {
   it('stops at the first failing step, and installs from the lockfile only', () => {
     const lines = LINUX_SCRIPT.split('\n');
     expect(lines[0]).toBe('set -e');
-    expect(lines).toContain('pnpm install --frozen-lockfile --prefer-offline');
+    expect(lines).toContain(
+      `pnpm install --frozen-lockfile --prefer-offline --store-dir ${LINUX_STORE_DIR}`,
+    );
     expect(lines.indexOf('pnpm check')).toBeGreaterThan(lines.indexOf('cd work'));
+  });
+
+  it("keeps pnpm's store in the cache volume, so a second run downloads nothing (T4-10)", () => {
+    expect(LINUX_STORE_DIR.startsWith(`${LINUX_CACHE_DIR}/`)).toBe(true);
   });
 });

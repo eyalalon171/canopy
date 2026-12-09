@@ -184,13 +184,22 @@ export function parseArgs(argv: readonly string[], platform: NodeJS.Platform): O
   };
 }
 
-/** What the container runs: a clone of the commit, a frozen install, the check, and the e2e tests when asked. */
+/** Where the container's cache volume is mounted (`canopy-ci-cache-<platform>`), kept between runs. */
+export const LINUX_CACHE_DIR = '/home/ci/.cache';
+/** Where the container keeps pnpm's store: in the cache volume, so it outlives the run. */
+export const LINUX_STORE_DIR = `${LINUX_CACHE_DIR}/pnpm-store`;
+
+/**
+ * What the container runs: a clone of the commit, a frozen install, the check, and the e2e tests when asked. The store
+ * is named on the install itself (T4-10): pnpm 11 ignores `npm_config_store_dir`, and put its store in the container,
+ * so every run downloaded every package again.
+ */
 export const LINUX_SCRIPT = [
   'set -e',
   "git -c safe.directory='*' clone --quiet /repo.git work",
   'cd work',
   'git -c advice.detachedHead=false checkout --quiet --detach "$SHA"',
-  'pnpm install --frozen-lockfile --prefer-offline',
+  `pnpm install --frozen-lockfile --prefer-offline --store-dir ${LINUX_STORE_DIR}`,
   'pnpm check',
   'if [ "$LINUX_E2E" = 1 ]; then CANOPY_E2E_SHOW=1 xvfb-run -a pnpm e2e; fi',
 ].join('\n');
@@ -500,7 +509,7 @@ function runInContainer(sha: string, nvmrc: string, options: Options, target: Ta
       '-v',
       `${gitDir}:/repo.git:ro`,
       '-v',
-      `canopy-ci-cache-${options.linuxPlatform}:/home/ci/.cache`,
+      `canopy-ci-cache-${options.linuxPlatform}:${LINUX_CACHE_DIR}`,
       image,
       'bash',
       '-c',
