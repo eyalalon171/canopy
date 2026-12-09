@@ -128,6 +128,15 @@ function str(rec: ScenarioRecording, key: string): string {
   return value;
 }
 
+/**
+ * Whether a probe skill's reply on screen is `<word> <args>`, as its text asks. On 2.1.340 Haiku sometimes keeps the
+ * colon of "followed by:" (`PLUGIN-PROBE: 3`, after `/compact`; sprint 5.4 Log): the word still says which skill ran.
+ */
+export function probeReplied(reply: string, word: string, args: string): boolean {
+  const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`${escaped(word)}:? ${escaped(args)}`).test(reply);
+}
+
 const ok = (what: string, pass: boolean, measured: string): Assertion => ({
   what,
   verdict: pass ? 'PASS' : 'FAIL',
@@ -1274,7 +1283,7 @@ export const CHECKS: readonly Check[] = [
         ),
         ok(
           'a prefixed command with arguments runs the plugin’s',
-          prefixedSolo.includes('PLUGIN-SOLO 9.8'),
+          probeReplied(prefixedSolo, 'PLUGIN-SOLO', '9.8'),
           prefixedSolo,
         ),
         // A bare skill name with arguments reached the plugin's skill when the repo had nothing of that name (2.1.339;
@@ -1282,17 +1291,17 @@ export const CHECKS: readonly Check[] = [
         // WARN, to read, not a failure.
         {
           what: 'a bare skill name with arguments, which only the plugin has, runs the plugin’s',
-          verdict: bareSolo.includes('PLUGIN-SOLO 9.9') ? 'PASS' : 'WARN',
+          verdict: probeReplied(bareSolo, 'PLUGIN-SOLO', '9.9') ? 'PASS' : 'WARN',
           measured: bareSolo,
         },
         ok(
           "a bare command the repo also has runs the repo's own",
-          bareClash.includes('REPO-PROBE 9.9'),
+          probeReplied(bareClash, 'REPO-PROBE', '9.9'),
           bareClash,
         ),
         ok(
           "the prefixed one runs the plugin's",
-          prefixedClash.includes('PLUGIN-PROBE 9.7'),
+          probeReplied(prefixedClash, 'PLUGIN-PROBE', '9.7'),
           prefixedClash,
         ),
       ];
@@ -1370,7 +1379,7 @@ export const CHECKS: readonly Check[] = [
         const reply = str(rec, key);
         return ok(
           `a plugin command runs ${when}`,
-          reply.includes(`PLUGIN-PROBE ${String(n)}`),
+          probeReplied(reply, 'PLUGIN-PROBE', String(n)),
           reply,
         );
       }),

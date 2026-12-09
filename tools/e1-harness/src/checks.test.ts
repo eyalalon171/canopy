@@ -9,6 +9,7 @@ import {
   CHECKS,
   COMPACT_BUFFER_TOKENS,
   lightAt,
+  probeReplied,
   recordings,
   renderChecks,
   replayLight,
@@ -694,5 +695,31 @@ describe('the workflow plugin checks', () => {
         recordingOf('plugin-survives', (f) => setMark(f, 'compact', '⏺ PLUGIN-PROBE 2')),
       ),
     ).toEqual(['a plugin command runs after `/compact`']);
+  });
+
+  it('plugin-survives: a reply that keeps the colon of "followed by:" passes, as on 2.1.340 after /compact', () => {
+    for (const reply of ['⏺ PLUGIN-PROBE 3', '⏺ PLUGIN-PROBE: 3']) {
+      expect(
+        failed(
+          'plugin-survives',
+          recordingOf('plugin-survives', (f) => setMark(f, 'compact', reply)),
+        ),
+      ).toEqual([]);
+    }
+    expect(
+      failed(
+        'plugin-loads',
+        recordingOf('plugin-loads', (f) => setMark(f, 'prefixedClash', '⏺ PLUGIN-PROBE: 9.7')),
+      ),
+    ).toEqual([]);
+  });
+
+  it('probeReplied: the word, an optional colon, then the arguments', () => {
+    expect(probeReplied('⏺ PLUGIN-PROBE 3', 'PLUGIN-PROBE', '3')).toBe(true);
+    expect(probeReplied('⏺ PLUGIN-PROBE: 3', 'PLUGIN-PROBE', '3')).toBe(true);
+    expect(probeReplied('⏺ PLUGIN-PROBE 9.7', 'PLUGIN-PROBE', '9.7')).toBe(true);
+    expect(probeReplied('⏺ PLUGIN-PROBE 947', 'PLUGIN-PROBE', '9.7')).toBe(false);
+    expect(probeReplied('⏺ PLUGIN-PROBE:: 3', 'PLUGIN-PROBE', '3')).toBe(false);
+    expect(probeReplied('⏺ REPO-PROBE 3', 'PLUGIN-PROBE', '3')).toBe(false);
   });
 });
