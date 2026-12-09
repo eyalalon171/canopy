@@ -2,12 +2,12 @@
 sprint: "5.4"
 phase: 5
 title: The session API
-status: planned
+status: in-progress
 planned: 2026-12-09
-opened:
+opened: 2026-12-09
 closed:
 branch: sprint-5.4-session-api
-base:
+base: main
 depends_on: []
 touches:
   - src/main/api/
@@ -51,6 +51,10 @@ put the deny rule in 5.4).
 
 ## Plan
 
+- [ ] **P0 The upgrade regression first** (maintainer, 2026-12-09, at the opening): Claude Code is 2.1.340 here, and
+  the last `pnpm e1 checks` run was on 2.1.339. `pnpm e1 run --rounds 2 --sessions 2`, `pnpm e1 merge` and
+  `pnpm e1 checks` (`CLAUDE.md`), so P1 measures on a version whose signals are known; the verdict in the Log, and a
+  FAIL read in its report before P1
 - [ ] **P1 Trial at the opening** (`CLAUDE.md`: the exact form shipped; nothing written that every session reads:
   `~/.claude.json`'s keys listed before and after), the real `claude` (Haiku) in the hidden window, one short session
   each:
@@ -116,10 +120,30 @@ put the deny rule in 5.4).
 
 ## Parallel work
 
-Can run beside **5.8 issues** (queued first): neither needs the other. Both add a new ADR and edit `CLAUDE.md`,
-`src/main/index.ts` and maybe `src/shared/`: the second to merge takes the next free ADR number and keeps the other's
-blocks. Overlaps **2.12 artifacts** in the Claude adapter's `index.ts` and `tools/e1-harness/src/checks.ts`: whichever
-is second brings `main` in first and keeps the other's checks in order.
+One of seven worktrees started 2026-12-09, coordinated by the session `canopy-19`: sprints **5.8 issues**, **5.4**
+and **2.12 artifacts**, tasks **T2-27**, **T5-7**, **T1-13** and **T1-11**. **Merge order:** the four tasks first, in
+any order; then the sprints in the order they finish. Before the PR is marked ready, `main` comes in with a merge if
+anything has merged, and `pnpm ci:local` runs again.
+
+- **Owned here:** `src/main/api/` (new); the adapter's `args.ts` and `hooks.ts` changes (`--mcp-config`, `-n`,
+  `SessionStart` reporting the inbox); `e2e/session-api.spec.ts`; the new session-API ADR.
+- **Shared, one block each, commented `5.4`:** `src/main/index.ts`, `src/shared/api.ts`, `src/preload/index.ts`. The
+  second to merge keeps both blocks. **T1-13** edits `main()` in `src/main/index.ts` and merges before this sprint
+  (PR #35): five `startupStep = …` lines inside it, and a catch at the end of the file in place of `void main()`.
+  Beside a `startupStep` line, keep both sides; the API socket (P2) starts under a `startupStep` of its own, so a
+  failure to listen is named rather than reported under the step before it.
+- **2.12 artifacts** also edits the adapter's `index.ts` (maybe `state.ts`), `tools/e1-harness/src/checks.ts` and ADR
+  0003. This sprint's e1 checks (`session-api`, `session-name`) go in a block of their own; whichever merges second
+  brings `main` in first and keeps the other's checks. Both amend ADR 0003 with a dated note: keep both.
+- **5.8 issues** also writes a new ADR, edits `CLAUDE.md`'s product rules, `README.md`, `src/main/plans/` and
+  `e2e/fake-agent/`. Whichever merges second takes the next free ADR number and keeps both rule lines. The *plan* tool
+  (P3) reads plans through `src/main/plans/` as it stands and changes it only if it must. Two more shared files
+  (coordinator, 2026-12-09): the plans brief, where 5.8 marks the Deferred row *GitHub Issues as a plan source*
+  settled and this sprint dates a note on decision 11; and `tools/e1-harness/src/checks.ts`, where 5.8 adds
+  `issues-cli` in a block commented `5.8`. The second to merge keeps both notes and every block.
+- **T1-11** edits the e1 harness's `watch`, by its row, not its checks.
+- No other sprint's e2e test drives what this one reshapes: it adds an MCP server and launch flags, and moves nothing
+  in the window.
 
 ## Open questions
 
@@ -131,6 +155,18 @@ is second brings `main` in first and keeps the other's checks in order.
 
 - 2026-12-09 — planned; seed: docs/research/briefs/sessions-design-brief.md; the API in every Canopy session, apart
   from the workflow plugin (maintainer, 2026-12-09); the `SendMessage` deny rule trialled here, applied in 5.6.
+- 2026-12-09 — opened (planned 2026-12-09), in a worktree beside 5.8, 2.12, T2-27, T5-7, T1-13 and T1-11. The Plan
+  kept as written; the caller-identity question left to P1 (maintainer). Claude Code 2.1.340, newer than the last
+  checks run (2.1.339): the upgrade regression runs first, as P0 (maintainer).
+- 2026-12-09 — P0 on 2.1.340. `pnpm e1 run --rounds 2 --sessions 2`: every command+registry row PASS (C1–C4); the
+  hooks-only interrupt FAIL as on every version. `pnpm e1 merge`: PASS. `pnpm e1 checks`: 20 PASS; WARN for
+  `esc-early` and `permission-order` (the race didn't happen this run) and `statusline-pr` (no PR yet); **FAIL
+  `plugin-survives`**, twice (`--only` rerun), at one assertion: after `/compact` the probe replies `PLUGIN-PROBE: 3`
+  where it replied `PLUGIN-PROBE 3` on 2.1.339. Every other step's reply is unchanged. Claude Code took
+  `/canopy-probe:probe 3` (its `UserPromptSubmit` came, no *Unknown command* on screen) and the reply carries the
+  plugin's word, so the plugin survives `/compact`; the model's wording of the skill's reply changed after a
+  compaction. The assertion is 5.3's, in a shared file: its fix waits on the maintainer. `~/.claude.json`: the same
+  keys and projects before and after.
 
 ## Close
 
