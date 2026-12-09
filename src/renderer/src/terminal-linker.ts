@@ -160,29 +160,6 @@ function rangeOf(line: LineText, start: number, end: number): IBufferRange | und
 /** Attaches links and drops to `term`, open in `element`. Dispose to detach. */
 export function attachLinks(term: Terminal, element: HTMLElement, host: LinkHost): IDisposable {
   let meta = false;
-  term.onResize((e) => {
-    console.log('T222 resize', host.key, e.cols, e.rows, performance.now().toFixed(0));
-  });
-  term.onRender((e) => {
-    console.log('T222 render', host.key, e.start, e.end, performance.now().toFixed(0));
-  });
-  term.onScroll((y) => {
-    console.log('T222 scroll', host.key, y, performance.now().toFixed(0));
-  });
-  // T2-22, temporary: every pointer event the terminal gets, to catch what drops a hovered link on Linux CI.
-  for (const type of ['mouseenter', 'mouseleave', 'mousemove'] as const) {
-    (term.element ?? element).addEventListener(type, (e) => {
-      console.log(
-        'T222',
-        type,
-        host.key,
-        e.clientX,
-        e.clientY,
-        (e.target as HTMLElement).className,
-        performance.now().toFixed(0),
-      );
-    });
-  }
   /** The link under the pointer, whose underline follows ⌘. */
   let hovered: ILink | undefined;
 
@@ -203,9 +180,7 @@ export function attachLinks(term: Terminal, element: HTMLElement, host: LinkHost
   const showTip = (event: MouseEvent, text: string) => {
     clearTimeout(tipTimer);
     if (noteTimer !== undefined) return;
-    console.log('T222 showTip', host.key, text, performance.now().toFixed(0));
     tipTimer = setTimeout(() => {
-      console.log('T222 tipShown', host.key, performance.now().toFixed(0));
       tip.textContent = text;
       tip.classList.remove('note');
       place(event);
@@ -213,12 +188,6 @@ export function attachLinks(term: Terminal, element: HTMLElement, host: LinkHost
     }, TIP_DELAY_MS);
   };
   const hideTip = () => {
-    console.log(
-      'T222 hideTip',
-      host.key,
-      performance.now().toFixed(0),
-      (new Error().stack ?? '').split('\n').slice(2, 6).join(' | '),
-    );
     clearTimeout(tipTimer);
     if (noteTimer === undefined) tip.hidden = true;
   };
@@ -328,15 +297,6 @@ export function attachLinks(term: Terminal, element: HTMLElement, host: LinkHost
   const provider = term.registerLinkProvider({
     provideLinks(bufferLine, callback) {
       const line = lineAt(term, bufferLine);
-      console.log(
-        'T222 provide',
-        host.key,
-        bufferLine,
-        JSON.stringify(line?.text),
-        'ydisp',
-        term.buffer.active.viewportY,
-        performance.now().toFixed(0),
-      );
       const sessionId = host.sessionId();
       if (line === undefined) {
         callback(undefined);
@@ -363,13 +323,6 @@ export function attachLinks(term: Terminal, element: HTMLElement, host: LinkHost
         }),
       ).then((links) => {
         const usable = links.filter((l): l is ILink => l !== undefined);
-        console.log(
-          'T222 provided',
-          host.key,
-          bufferLine,
-          usable.length,
-          performance.now().toFixed(0),
-        );
         callback(usable.length === 0 ? undefined : usable);
       });
     },
