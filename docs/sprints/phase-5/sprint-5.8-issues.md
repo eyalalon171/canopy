@@ -84,7 +84,7 @@ issues: []
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally and in CI on the sprint PR
+- [x] `pnpm check` passes locally and in CI on the sprint PR
 - [x] Unit tests in `src/main/issues/`: the host from `origin` (GitHub, gitlab.com, a self-hosted GitLab, other); the
   CLI's JSON parsed; *missing*, *logged out* and *offline* from the CLI's measured output; no process started for a
   repo with *Issues* off
@@ -243,7 +243,11 @@ artifacts, T2-27, T5-7, T1-13, T1-11. The four tasks merge first, then the sprin
   add step, never sent; `/task add #<n>` reads the issue (`.claude/commands/task.md`, `plugin/skills/task/`).
   `pnpm e1 checks --only issues-cli` re-measures the CLIs' output. ADR 0020; ADR 0015 amended; the guide's *Issues*.
 - **Tests:** `pnpm ci:local` passed on the closing commit's tree: 715 unit tests, 28 e2e. `issues-cli` passed live
-  (12 of 12, `gh` 2.106.1, `glab` 1.131.0). CI: on the PR once it's marked ready.
+  (12 of 12, `gh` 2.106.1, `glab` 1.131.0). CI on [#40](https://github.com/eyalalon171/canopy/pull/40): the first
+  run failed on macOS, `issues.spec.ts` meeting the runner's own `gh`: CI sets no `TERM`, so main took the login
+  shell's PATH (sprint 4.1, P7), whose system folders come before the fake's; the test's launch now sets `TERM`
+  (db41555), and the whole suite passed without `TERM` locally. Then
+  [green](https://github.com/eyalalon171/canopy/actions/runs/48301445057) on db41555, both jobs.
 - **Manual verification:** deferred by the maintainer to after the merge, on `main`, as T5-9 (as 2.12's T2-28):
   `/task add #<n>` from *Add to plan* needs `main`'s command anyway.
 - **ADRs written:** [0020](../../adr/0020-reading-issues.md) reading a repo's issues (Accepted); 0015 amended (the
@@ -254,7 +258,8 @@ artifacts, T2-27, T5-7, T1-13, T1-11. The four tasks merge first, then the sprin
     checked gitlab.com for its own new version on every run, a call nobody asked for, until
     `GLAB_CHECK_UPDATE=false`. `gh issue view` answers for pull requests too, so a `Source` naming a PR's number got
     a state of its own rather than *closed*. *Add to plan* wrapped onto two lines with the e2e passing; the
-    screenshot look caught it, as the existing rule intends.
+    screenshot look caught it, as the existing rule intends. CI's first run met the runner's real `gh`: a launch with
+    no `TERM` takes the login shell's PATH, which `pnpm ci:local` from a terminal never does.
   - *Differently:* nothing (maintainer); the opening trials settled the CLI questions before any code.
   - *Durable:* `CLAUDE.md` → *Nothing leaves the user's machine* gains: a CLI Canopy runs has its own update checks
     and telemetry turned off, checked in a trial (applied).
