@@ -58,6 +58,8 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 31 | [5.9 plan-init](sprints/phase-5/sprint-5.9-plan-init.md) | 🟢 | A `/canopy:plan-init` skill that drafts a roadmap in the plan format from a repo, and *Start a plan* in *Plans* for a repo with none. After 5.8, which edits the same view |
 | 32 | [5.6 messages](sprints/phase-5/sprint-5.6-messages.md) | 🟢 | From the sessions brief: a `message` tool in the session API, delivered to the receiver's inbox (it wakes) within one repo, held in the window from another repo or while the receiver waits on a prompt, queued for a closed session and asked on reopen; a per-repo log and a mark on the card; `SendMessage` off in Canopy's sessions; ADR 0022; `inbox-post` in `pnpm e1 checks`. Merges last of its batch, after 2.14 and T2-26 |
 | 33 | [5.10 message-names](sprints/phase-5/sprint-5.10-message-names.md) | 🟢 | From T5-13: one name for a session with none (*Session N*, numbered by the window and kept in main) in the sidebar, the log, the sessions tool and the `from-name`; the reply line gives the sender's id; a session's *Messages* tab shows only its messages, as a chat (spike D); ADR 0022 amended. Beside T4-10 |
+| [5.7 merge-order](sprints/phase-5/sprint-5.7-merge-order.md) | ⚪ | A batch's merge order kept by Canopy, worked out as the branches go; *clear* and *merged* notices; waiting marks; a hold and a put-ahead; the close steps fetch after a merge ([sessions brief](research/briefs/sessions-design-brief.md), decision 9 amended) |
+| 34 | [5.7 merge-order](sprints/phase-5/sprint-5.7-merge-order.md) | ⚪ | From the sessions brief, split in three (5.7, then 5.11 session-actions, 5.12 batch-coordination): a batch's merge order kept by Canopy, dynamic within each branch's constraints (`depends_on`, a declared *merges after*, its gate on its head, `main` unchanged since), with a hold and a put-ahead in the window; merges seen when `origin/<default>` moves after the close step's fetch; *clear*, *merged* and *ended* notices; waiting marks on the cards; tools `batch`, `gate`, `merge_after` |
 
 ## Phases
 
@@ -260,6 +262,9 @@ a sprint here.
 | A shell's paths read from its own folder after `cd` (OSC 7, when the shell sends it), not the session's (sprint 2.9) | The maintainer ⌘-clicks a path in a shell that missed after a `cd` |
 
 ## Changelog
+
+### 2026-12-10 — sprint 5.7 plan
+- add: 5.7 merge-order planned: the sessions brief's step 5.7 split into 5.7 (the merge order, notices, waiting marks), 5.11 session-actions (`start_session`, `remove_worktree`, `end_session`, confirmed in the window; `show`, `rename_session`) and 5.12 batch-coordination (ownership warnings, the coordinator setting); the merge order dynamic, not set by the user (decision 9 amended; maintainer)
 
 ### 2026-12-10 — T5-14
 - reshape: T5-14 🟢: 5.10's manual checks passed on `main` (maintainer)
