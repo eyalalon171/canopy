@@ -102,7 +102,7 @@ put the deny rule in 5.4).
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally and in CI on the sprint PR
+- [x] `pnpm check` passes locally and in CI on the sprint PR
 - [x] Unit tests in `src/main/api/`: each tool's answer from a model of sessions and plans; an unknown caller
   refused; a malformed request answered with an error, the socket left open for the next
 - [x] `args.test.ts`: `--mcp-config` and `-n` refused in *Extra arguments*, with the reason
@@ -275,12 +275,15 @@ anything has merged, and `pnpm ci:local` runs again.
   `SessionStart` reports each session's inbox, kept in memory for 5.6. Settings refuse `--mcp-config`, `-n` and
   `--name`. The adapter's shell commands live in an import-free `commands.ts`.
   [ADR 0021](../../adr/0021-session-api.md); the README and the user guide say what sessions can ask. PR: to be
-  opened.
+  opened as [#41](https://github.com/eyalalon171/canopy/pull/41).
 - **Tests:** `pnpm ci:local` green on the branch with `main` (2.12, 5.8) merged in: 757 unit tests, 29 e2e tests,
   `session-api.spec.ts` among them. Unit tests run the real `sh` and `nc` bridge against the socket. `pnpm e1
   checks` on 2.1.340: `session-api` and `session-name` PASS; P0's full regression on 2.1.340 before the trial, with
   `plugin-survives` fixed (`probeReplied`). The real `claude` in the hidden built app answered which sessions run
-  from the API. CI: once the PR is marked ready.
+  from the API. CI on [#41](https://github.com/eyalalon171/canopy/pull/41): the first run failed on macOS in
+  `session-api.spec.ts`, which sent Enter before Canopy had typed the sprint's prompt (CI's runner is slower); the
+  test now waits for it and for the fake's next `> `, as `plans.spec.ts` does (5e33c82). Then
+  [green](https://github.com/eyalalon171/canopy/actions/runs/48309700157), both jobs.
 - **Manual verification:** deferred to after the merge (maintainer), as T5-10: the maintainer's own Canopy runs
   `main`.
 - **ADRs written:** 0021 (accepted); 0003 and 0004 amended.
