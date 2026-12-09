@@ -171,6 +171,17 @@ Canopy derives each session's state from three signals:
     wake does (not measured).
   - Re-scoring the E1 runs with the changed rule gives the same verdict.
 
+- *Amended 2026-12-09 (sprint [5.4](../sprints/phase-5/sprint-5.4-session-api.md), [ADR 0021](0021-session-api.md)):
+  the session API, a name, and the inbox.* Every session is also launched with `--mcp-config '<JSON>'`, placed before
+  `--session-id` or `--resume`. It names Canopy's MCP server, a bridge to Canopy's API socket. The session's own
+  `--settings` allows the server's read tools (`permissions.allow`, `mcp__canopy__<tool>`), so in default mode they
+  run with no prompt. A session started from a plan item also gets `-n <repo>-<id>`, passed again on a reopen.
+  `SessionStart` runs a forwarder of its own, which adds the session's inbox (`CLAUDE_CODE_MESSAGING_SOCKET`) to the
+  report as `canopy_inbox`. Every other hook keeps the forwarder it had. Measured on 2.1.340 (sprint 5.4 Log, and
+  `pnpm e1 checks`' `session-api` and `session-name`): the server loads with no prompt and nothing is saved to
+  `~/.claude.json`, and `SessionStart` carries the name as `session_title`. Nothing here changes a light. The
+  `SendMessage` deny rule the sessions brief plans is 5.6's.
+
 The mapping from signals to states lives in the Claude Code adapter ([ADR 0004](0004-agent-adapter-boundary.md)).
 Its reference implementation and the measurements are in `tools/e1-harness/`; re-scoring the E1 run with this exact
 rule passes every criterion.

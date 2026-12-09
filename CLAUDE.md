@@ -21,7 +21,7 @@ hook payloads and status line JSON carry local folder and transcript paths.
 | `docs/plan-format.md` | The plan format Canopy reads (ADR 0018); this repo's roadmap and sprint files follow it |
 | `.claude/commands/` | The maintainer's workflow commands |
 | `plugin/` | Canopy's workflow plugin (sprint 5.3): the plan-keeping steps as generic skills, shipped in the app and passed to a repo's sessions with `--plugin-dir` when it turns *Workflow plugin* on. This repo keeps its own `.claude/commands/` |
-| `src/` | The Electron app: `main/` (process, PTYs, hook socket; agents in `main/agents/<agent>/`), `preload/`, `renderer/` (React), `shared/` (ADR 0007) |
+| `src/` | The Electron app: `main/` (process, PTYs, hook socket; agents in `main/agents/<agent>/`; the session API's socket and tools in `main/api/`, ADR 0021), `preload/`, `renderer/` (React), `shared/` (ADR 0007) |
 | `e2e/` | End-to-end test of the built app (`pnpm e2e`), with a fake `claude` in `e2e/fake-agent/` |
 | `tools/e1-harness/` | The status-detection harness (`pnpm e1`), a regression check after Claude Code upgrades |
 | `tools/screenshots/` | The README's screenshots, from the hidden built app and the fake `claude` (`pnpm screenshots`); rerun when the window's look changes |
@@ -87,6 +87,11 @@ hook payloads and status line JSON carry local folder and transcript paths.
   sends the text it found, never a resolved path; main sends `http` and `https` URLs to the browser, paths inside the
   session's folder to *Files*' own calls, and an existing regular file outside it to the editor. A drop types paths
   and reads nothing.
+- **Sessions ask Canopy only through the session API** (ADR 0021, sprint 5.4): every session Canopy starts gets its
+  MCP server, and a caller is the session its secret names. A read tool returns only what the sidebar and *Plans*
+  already show, and only read tools are allowed in a session's `--settings`. **A session's request to Canopy acts
+  only after the user confirms it in the window**, whatever Claude's permission mode (plans brief, decision 12). The
+  inbox a session reports is kept in memory; nothing is posted to it before 5.6, and nothing is read from it.
 - **Nothing leaves the user's machine.** No telemetry, no network calls except those the user asks for (e.g. git push).
 - **Never destroy user work.** No `git worktree remove --force`, `rm -rf`, `reset --hard` or branch deletion without
   the user's explicit yes in the UI; worktree removal follows ADR 0005.

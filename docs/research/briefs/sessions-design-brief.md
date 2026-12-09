@@ -94,6 +94,11 @@
     on ("waits on T5-5 to merge", "waits on 5.5's answer"), cleared when the wait ends.
 13. **Canopy names the sessions it starts** with `claude -n`, after the item's id when started from the plan (e.g.
     `canopy-5.5`), and keeps the name a user gives a session.
+    *Note, 2026-12-09 (sprint 5.4, [ADR 0021](../../adr/0021-session-api.md)):* built as `<repo>-<id>` for a
+    session from the plan, kept in `sessions.json` and passed again on a reopen; other sessions keep Claude Code's
+    own name. The session API is in every session Canopy starts, read-only for now (sessions, repos, plans). The
+    inbox is learned at `SessionStart` and kept in memory, with nothing posted to it until 5.6. The P1 trial confirmed
+    the step's criteria on 2.1.340, and `pnpm e1 checks` (`session-api`, `session-name`) re-checks them.
 
 ## Accepted defaults (stated with veto; not vetoed)
 

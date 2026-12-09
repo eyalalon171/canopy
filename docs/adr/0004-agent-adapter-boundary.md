@@ -25,3 +25,10 @@ adapter is built; its shape is settled in Phase 1, informed by E1.
 
 A small indirection in Phase 1. Status states are defined by Canopy, not by Claude Code, so an adapter that can't
 detect a state (e.g. *needs you*) must say so rather than guess.
+
+- *Amended 2026-12-09 (sprint [5.4](../sprints/phase-5/sprint-5.4-session-api.md), [ADR 0021](0021-session-api.md)):*
+  how an agent reaches the session API is the adapter's concern. Main gives it the socket and the read tools' names
+  (`AgentContext.api`), and a secret and an optional name for each launch (`LaunchOptions.apiSecret`, `name`). The
+  Claude adapter turns them into `--mcp-config`, allow rules, environment variables and `-n`. An adapter reports a
+  session's inbox with `SessionEvents.inbox`; one whose agent has no inbox never calls it. The API's socket and
+  tools (`src/main/api/`) know nothing of Claude Code.

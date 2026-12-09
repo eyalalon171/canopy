@@ -1,0 +1,135 @@
+# 0021 — The session API: what sessions may ask Canopy
+
+- **Status:** Proposed
+- **Date:** 2026-12-09
+- **Sprint / PR:** [5.4](../sprints/phase-5/sprint-5.4-session-api.md); the
+  [plans brief](../research/briefs/plans-design-brief.md)'s decisions 11 and 12, as the
+  [sessions brief](../research/briefs/sessions-design-brief.md) amends them
+
+## Context
+
+Claude sessions running in parallel, in several worktrees of one repo or in several repos, need to know what the
+others are doing: which sessions run where, on which branch and plan item, and with which light. Until now a
+coordinating session relayed each fact between worktrees by hand (the sessions brief's evidence). Canopy already
+holds all of it: the sidebar's sessions, the repos, and the plans *Plans* shows (ADR 0018).
+
+The plans brief (decision 11) planned a session API as an MCP server inside the workflow plugin, identified by the
+session's `CANOPY_SESSION`. Its first version would read plans and state, start sessions and type into them. Decision
+12 confirms every action in Canopy's window. The sessions brief then amended both: messages replace typing into a
+session (5.6), starting a session moves to 5.7, and Canopy names the sessions it starts with `claude -n`.
+
+What's already load-bearing:
+
+- the hook socket ([ADR 0006](0006-hook-transport.md)) is one-way: sessions report, Canopy never replies;
+- a Unix socket's path takes at most 104 bytes with its NUL (T1-13);
+- the user's own Claude Code settings are never written ([ADR 0003](0003-per-session-hook-injection.md)). A
+  session's settings are passed with `--settings`;
+- a session runs in the user's own permission mode, which may be auto or bypass;
+- `ps` shows any process's command line to every user on the machine, and its environment only to its owner.
+
+Measured on Claude Code 2.1.340 (sprint 5.4's P1 trial and its e1 checks, `session-api` and `session-name`):
+
+- `--mcp-config` takes a JSON string, so no file is written. The server it names loads with no trust prompt, before
+  the input box, beside the user's own servers and plugins, and nothing is saved to `~/.claude.json`.
+- A stdio server's process inherits the session's environment.
+- `nc -U` carries MCP's JSON-RPC lines unchanged.
+- Claude Code sends `server/discover`, then `initialize`, `notifications/initialized` and `tools/list` at launch.
+- A tool allowed in the session's `--settings` (`permissions.allow`) runs with no prompt in default mode.
+- MCP tools may be deferred: Claude may run `ToolSearch` before its first call.
+- Tool hooks carry `mcp_server: {name, source: "dynamic"}`.
+- `-n <name>` shows in `/status`, on the input box and in other sessions' `ListAgents`, and `SessionStart`'s payload
+  carries it as `session_title`.
+- Every hook's environment carries `CLAUDE_CODE_MESSAGING_SOCKET`, the session's inbox, which is its *Peer address*
+  (`/tmp/cc-socks/<pid>.sock`). `SessionStart` is the session's first hook, about 230 ms after launch.
+
+## Decision
+
+**Every session Canopy starts or reopens gets Canopy's MCP server**, named `canopy`. The Claude adapter passes it
+([ADR 0004](0004-agent-adapter-boundary.md)), whatever the repo's settings.
+
+- **Transport.**
+  - The adapter passes `claude --mcp-config '<JSON>'` before `--session-id` or `--resume`, because the flag takes
+    several values.
+  - The server is a stdio command, `sh -c` with a bridge: it prints `"$CANOPY_SESSION $CANOPY_API_SECRET"` as its
+    first line, then `cat` carries MCP both ways through `nc -U "$CANOPY_API_SOCKET"`. Like the hooks' forwarder, it
+    needs only `sh` and `nc`.
+  - The config is the same for every session and holds no secret.
+- **The socket.**
+  - Main listens on **one** socket, `<run dir>/api-<pid>.sock`, made 0600 in a folder that is 0700, with the hook
+    socket's 104-byte check.
+  - It speaks newline-delimited JSON-RPC 2.0: MCP's `initialize`, `ping`, `tools/list` and `tools/call`.
+    Notifications get no answer, and any other method gets *method not found*.
+  - It is request and response, separate from ADR 0006's one-way hook socket.
+  - A malformed line gets an error, and the connection stays open. A line over 1 MB closes the connection.
+- **How a caller is identified** (maintainer, 2026-12-09, after P1):
+  - Main makes a **secret for each launch**: 32 random bytes, as hex. It reaches only the session's environment
+    (`CANOPY_API_SECRET`, beside `CANOPY_API_SOCKET`) and main's memory, and is never written to disk.
+  - A connection's first line must name a running session and its secret, compared in constant time. The pair is
+    checked again on every request, so a session that has ended is refused even on a connection still open. Main
+    also closes that session's connections and forgets its secret.
+  - A refused request is answered *Canopy doesn't know this session.*
+  - The adapter drops `CANOPY_API_SOCKET` and `CANOPY_API_SECRET` inherited from an enclosing Canopy session. A
+    `claude` started inside a Canopy session therefore can't call the outer session's API under its name.
+- **The read tools**, the first version. All three are marked `readOnlyHint` and answered from what main already
+  holds:
+  - **`sessions`**: every session Canopy runs, in any repo, with its name, label, repo, folder, branch, plan item,
+    light, and pull request (number, kind, review state and address). The caller's own entry is marked `you`.
+  - **`repos`**: the repos Canopy knows, and each one's plan source.
+  - **`plan`**: one known repo's plan, named by its name or folder, across its open branches. It holds the same rows
+    *Plans* shows, without the Changelog, and any repo's plan can be asked for, not only the caller's.
+
+  No tool reads a file a caller names, or anything beyond what the sidebar and *Plans* show
+  ([ADR 0013](0013-what-the-window-may-read.md)). The one exception is a session's PR address, which the window
+  never gets (sprint 2.11). A session can get the same address from `gh`, so the API gives it too.
+- **The read tools run with no prompt.** Each session's own `--settings` allows `mcp__canopy__<tool>` for each read
+  tool, and only for the read tools.
+- **Actions are confirmed in Canopy's window** (plans brief, decision 12). A tool that writes to disk, starts a session
+  or messages one (5.6, 5.7) is never in that allow list, and it acts only after the user confirms it in Canopy's
+  window, whatever Claude's permission mode said. Claude Code's own permission prompt is not that confirmation: a
+  session in auto or bypass mode never shows it. The confirm names exactly what will happen. Messages between sessions
+  follow the sessions brief's trust rule (decision 6), in 5.6's own ADR.
+- **Names** (sessions brief, decision 13).
+  - A session started from a plan item is launched with `-n <repo>-<id>`, made of plain characters only, for example
+    `canopy-5.4`. The name is kept in `sessions.json` ([ADR 0008](0008-app-data-on-disk.md); an optional field, so
+    the file stays version 1) and passed again on a reopen.
+  - Any other session keeps Claude Code's own name, or the one its user gives it.
+  - *Claude's extra arguments* in Settings refuse `--mcp-config`, `-n` and `--name` as Canopy's own flags
+    ([ADR 0015](0015-settings.md)). `--strict-mcp-config` is allowed: it drops the user's servers, never Canopy's.
+- **The inbox.**
+  - `SessionStart` runs a forwarder of its own: the hooks' forwarder, plus `canopy_inbox`, the value of
+    `CLAUDE_CODE_MESSAGING_SOCKET`. The value is sent only when it is an absolute path of plain characters, so the
+    report stays valid JSON.
+  - Main keeps the inbox per session, in memory only. Canopy posts nothing to it until 5.6 and never reads from it.
+    The messaging token beside it is never read.
+
+## Alternatives considered
+
+- **The server inside the workflow plugin** (plans brief, decision 11). Only sessions of repos with *Workflow
+  plugin* on would get it, and the sessions brief wants every session. `--mcp-config` needs no plugin.
+- **A socket per session**, identified by its path. It needs a listener per session and a longer path for each
+  (104 bytes). One socket and a secret was chosen (maintainer).
+- **The secret in the config or the command line.** `ps` shows it to anyone on the machine, while the environment is
+  visible only to its owner.
+- **A Node script run by Canopy's own binary** (`ELECTRON_RUN_AS_NODE`) as the server. That is heavier than `sh` and
+  `nc`, which the hooks already depend on (ADR 0006).
+- **A local HTTP server.** Any local process or web page could reach a port, and it needs a port.
+- **An `.mcp.json` in the repo.** It writes into the user's repo and meets Claude Code's approval of project servers.
+- **Relying on Claude's permission prompt for actions.** Auto and bypass modes never show it, and text a session read
+  could steer it (plans brief, decision 12).
+
+## Consequences
+
+- **New dependencies on Claude Code**, re-checked by `pnpm e1 checks` (`session-api`, `session-name`) after every
+  upgrade: `--mcp-config` as a string, the stdio server inheriting the session's environment, `-n`, and
+  `CLAUDE_CODE_MESSAGING_SOCKET` in the hooks' environment.
+- **The user's own MCP servers and plugins still load.** Canopy's tools are listed beside them.
+- **Each session holds an `sh` and an `nc` for its life.** Linux's `nc` may not exit when its input ends, so main
+  closes a session's connections when the session ends.
+- **The boundary is the user's account.** Any process running as the user can read a session's environment, so it can
+  call the API under that session's name. That is the same reach it already has over the user's files and terminals.
+  The secret keeps out other users and other sessions, not the user's own processes.
+- **Every new tool is a decision.** A read tool must stay within what the window already shows. An action needs the
+  window's confirm, and this ADR amended.
+- **Revisit** if Claude Code starts asking before it loads a server passed with `--mcp-config`, or stops passing the
+  session's environment to a stdio server. Also revisit if a session should reach Canopy from another machine (the
+  phone brief).
