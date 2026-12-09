@@ -70,7 +70,7 @@ issues: []
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally and in CI on the sprint PR (`pnpm ci:local` before marking it ready)
+- [x] `pnpm check` passes locally and in CI on the sprint PR (`pnpm ci:local` before marking it ready)
 - [x] Unit: the artifact's link and title from the trial's hook payloads (and a payload without one); the state rule
   for a watch vs a shell, a monitor and an agent in `background_tasks`
 - [x] `pnpm e1 analyze` on a saved E1 run keeps its verdict (`state.ts` changes)
@@ -168,10 +168,11 @@ before its PR is marked ready, and reruns `pnpm ci:local`.
   only. An artifact's watch no longer lights *background* (`isArtifactWatch` in `state.ts`): the ring came from a
   registry read landing between its `idle` and the `Stop`. `pnpm e1 checks` gains `artifact-watch`, live only with
   `--live-artifacts`. PR #39.
-- **Tests:** `pnpm ci:local` passed on 2026-12-09 after bringing in `main` (T1-13, T2-27, T1-11): 663 unit, 27 e2e.
-  The adapter's race test and `e2e/artifacts.spec.ts` fail with the fix taken out. `artifact-watch` passes on the
-  trial's run (`pnpm e1 analyze`). Re-scoring the saved E1 runs keeps their verdicts. CI on the PR: after the close
-  is pushed and the PR marked ready.
+- **Tests:** `pnpm ci:local` passed on 2026-12-09 after bringing in `main` (T1-13, T2-27, T1-11, T5-7): 664 unit,
+  27 e2e. The adapter's race test and `e2e/artifacts.spec.ts` fail with the fix taken out. `artifact-watch` passes on
+  the trial's run (`pnpm e1 analyze`). Re-scoring the saved E1 runs keeps their verdicts. CI on the PR:
+  [#39](https://github.com/eyalalon171/canopy/pull/39),
+  [run](https://github.com/eyalalon171/canopy/actions/runs/48294347882) passed on Ubuntu and macOS.
 - **Manual verification:** deferred to `main` after the merge (maintainer): T2-28.
 - **ADRs written:** none new; ADR 0003 amended (a published artifact's link and title, where its address is kept, and
   the watch, which isn't background work).
