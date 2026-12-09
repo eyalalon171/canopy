@@ -696,3 +696,62 @@ describe('the workflow plugin checks', () => {
     ).toEqual(['a plugin command runs after `/compact`']);
   });
 });
+
+// Sprint 2.12: the artifact's link and its watch, against the trial's run (2.1.340).
+describe('artifact-watch', () => {
+  type Task = { description?: string; command?: string };
+  /** Every Stop's tasks, changed by `change`. */
+  const tasks = (change: (task: Task) => void) => (f: Fixture) => {
+    for (const e of f.events) {
+      const list = (e.payload as unknown as { background_tasks?: Task[] }).background_tasks;
+      if (list !== undefined) list.forEach(change);
+    }
+    return f;
+  };
+
+  it('fails when the watch is described otherwise, and the light falls back to background', () => {
+    const rec = recordingOf(
+      'artifact',
+      tasks((t) => {
+        if (t.description?.startsWith('live updates for artifact') === true) {
+          t.description = 'artifact comments';
+        }
+      }),
+    );
+    expect(failed('artifact-watch', rec)).toEqual([
+      'every later `Stop` lists the watch as a `monitor` with no `command` and its description',
+      "Canopy's light: *finished* with only the watch, *background* with the monitor, *finished* once it ends",
+    ]);
+  });
+
+  it('fails when the publish answers without a link', () => {
+    const rec = recordingOf('artifact', (f) => {
+      for (const e of f.events) {
+        const p = e.payload as { tool_response?: unknown };
+        if (p.tool_response !== undefined) p.tool_response = [{ type: 'text', text: '{}' }];
+      }
+      return f;
+    });
+    expect(failed('artifact-watch', rec)).toEqual([
+      "the publish's `PostToolUse` carries an `https` link and the title, as the adapter reads them",
+    ]);
+  });
+
+  it("is a WARN, not a FAIL, when the registry's idle never came before such a Stop", () => {
+    const rec = recordingOf('artifact', (f) => {
+      const stop4At = mark(f, 'stop4At');
+      // The idle read just before the last Stop comes 30 ms after it instead.
+      const registry = f.registry
+        .map((r) =>
+          r.status === 'idle' && r.at < stop4At && r.at > stop4At - 500
+            ? { ...r, at: stop4At + 30 }
+            : r,
+        )
+        .sort((a, b) => a.at - b.at);
+      return { ...f, registry };
+    });
+    const result = resultOf('artifact-watch', rec);
+    expect(result.verdict).toBe('WARN');
+    expect(failed('artifact-watch', rec)).toEqual([]);
+  });
+});

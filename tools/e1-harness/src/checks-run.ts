@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { MarkRecord, MarkValue, Scenario } from './checks.ts';
+import { ARTIFACT_TITLE, type MarkRecord, type MarkValue, type Scenario } from './checks.ts';
 import { now } from './clock.ts';
 import { buildHookSettings, shellQuote } from './hooks-config.ts';
 import type { Listener, ReceivedEvent } from './listener.ts';
@@ -390,9 +390,6 @@ const PLUGIN_DRIVES: Record<'plugin-loads' | 'plugin-survives', Drive> = {
 
 // ---------------------------------------------------------------------------------------------------------------
 // Sprint 2.12: artifacts
-
-/** The probe artifact's title, so a leftover is easy to find and delete. */
-export const ARTIFACT_TITLE = 'Canopy e1 probe';
 
 /** A hook's `tool_response` (or anything else) as text, cut to `max` characters, for a mark. */
 function asText(value: unknown, max = 4000): string {
