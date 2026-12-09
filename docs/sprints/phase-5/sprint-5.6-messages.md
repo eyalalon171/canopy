@@ -107,24 +107,24 @@ A message to every session of a repo at once comes with 5.7's coordinator.
   message starts fires `UserPromptSubmit` with the message as its prompt (P1): it never labels the session or counts
   as the user's first prompt. A post that fails (no inbox yet, a refused connection) leaves the message queued and the log says
   why; it's retried when the inbox is known, never sent twice
-- [ ] **P5 The trust rule** (brief, decision 6):
+- [x] **P5 The trust rule** (brief, decision 6):
   - one repo: delivered at once;
   - another repo: held. The window shows its sender, receiver and full text with *Deliver* and *Decline*; nothing is
     posted before *Deliver*. A held message waits for the user, it doesn't expire;
   - a receiver on a permission prompt or a question: posted at once. Claude Code holds it until the user answers
     (P1), so it can't answer the prompt. Canopy keeps no hold of its own, and P10's check asserts Claude Code's
     after every upgrade (settled after P1)
-- [ ] **P6 The queue** (brief, decision 11): a message to a session saved but not running is kept on disk with the
+- [x] **P6 The queue** (brief, decision 11): a message to a session saved but not running is kept on disk with the
   log. Its card shows how many wait. On reopen, before anything is posted, the window lists them and asks which to
   deliver (all, some or none); the ones not chosen are marked declined. A queued message survives a Canopy restart
-- [ ] **P7 The log** (brief, decision 7): every message in Canopy's data (`messages.json`, ADR 0008), with its sender,
+- [x] **P7 The log** (brief, decision 7): every message in Canopy's data (`messages.json`, ADR 0008), with its sender,
   receiver, time, text, and whether it was delivered, held, waited on a prompt, queued or declined. Entries settled
   more than 30 days ago are dropped at startup. A per-repo view in the window lists them, newest first, and follows
   new ones live. From the spike (maintainer, 2026-12-09): **one per-repo log, reached two ways**, from a button on
   the repo's row in the sidebar (showing how many wait for the user) and from a *Messages* tab in each session, beside
   *Claude*, *Changes* and *Files*, showing its repo's log. A held message (P5) shows **both** as a bar at the top of
   the sidebar, as the *Reopen all* bar does, and on its row in the log, each with *Deliver* and *Decline*
-- [ ] **P8 The card's mark** (brief, decision 7, and *Touchpoints*): a session's card shows *✉ N new* on its second
+- [x] **P8 The card's mark** (brief, decision 7, and *Touchpoints*): a session's card shows *✉ N new* on its second
   line, beside the branch, when N messages were delivered to it since it was last selected, cleared on selecting it
   (spike, maintainer, 2026-12-09); a closed session's card shows *N waiting*.
   Built after 2.14 merges and `main` comes in (*Parallel work*)
@@ -139,7 +139,7 @@ A message to every session of a repo at once comes with 5.7's coordinator.
   preview, delivered during the prompt). Its fixture is cut from the run and keeps only the fields the
   check reads; unit tests show it fails on each of its causes. Its row goes in the harness README's checks table once
   T1-14 has merged
-- [ ] **P11 Docs:** `CLAUDE.md`'s product rules, after T2-26 merges: the rule on Claude Code's files gains the inbox
+- [x] **P11 Docs:** `CLAUDE.md`'s product rules, after T2-26 merges: the rule on Claude Code's files gains the inbox
   (Canopy posts only the messages the trust rule let through, and reads nothing from it), and the session API rule
   allows the `message` tool and says "a session's message reaches a session in another repo only after the user
   confirms it in the window". A dated note in the sessions brief (decisions 3, 6, 7, 11 as built). The README and
@@ -150,19 +150,19 @@ A message to every session of a repo at once comes with 5.7's coordinator.
 ### Automated tests
 - [ ] `pnpm check` passes locally, and `pnpm ci:report` posts green `ci:local (macOS)` and `ci:local (Linux)` on the
   sprint PR's pushed head (T4-8)
-- [ ] Unit tests in `src/main/messages/` and `src/main/api/`: the trust rule for each case (one repo, another repo,
+- [x] Unit tests in `src/main/messages/` and `src/main/api/`: the trust rule for each case (one repo, another repo,
   not running), with what `message` answers; a held message never posted before *Deliver*, and posted once; the queue saved and read back across a
   restart; the 30-day pruning leaves queued and held entries; refused calls (unknown receiver, itself, too long, empty)
-- [ ] Adapter tests: the post's bytes as P1 measured them, against a real Unix socket; a refused connection leaves the
+- [x] Adapter tests: the post's bytes as P1 measured them, against a real Unix socket; a refused connection leaves the
   message queued; the `SendMessage` and `ListAgents` deny rules and the `message` allow rule in the session's
   `--settings`
-- [ ] e2e (`messages.spec.ts`, fake `claude`): the fake's inbox, a socket of its own, receives a same-repo message and
+- [x] e2e (`messages.spec.ts`, fake `claude`): the fake's inbox, a socket of its own, receives a same-repo message and
   replays the measured turn (its `UserPromptSubmit`); a cross-repo message shows held in the window, and *Deliver*
   posts it; a message-started turn doesn't label the session; a message to a
   closed session is listed on reopen, and only the chosen ones are posted; the log lists them all; the card's mark
   shows and clears on selection (asserted in the DOM). Each test of a hold is run once with the hold taken out, and
   must fail (`CLAUDE.md`)
-- [ ] **Brief criteria** (sessions brief, step 5.6), by P1 then `inbox-post`: idle, a turn within 5 s, as from another
+- [x] **Brief criteria** (sessions brief, step 5.6), by P1 then `inbox-post`: idle, a turn within 5 s, as from another
   session; busy, read before the turn ends; on a permission prompt, the prompt not answered and the message delivered
   after the user answers (Claude Code's own hold, P1 then `inbox-post`); after an upgrade, `inbox-post` PASS or a FAIL
   naming the changed format
@@ -311,6 +311,25 @@ targeted tests are fine.
   and on the session API (`message` allowed, the deny rules, a message from another repo only after *Deliver*), and
   the harness README's `inbox-post` row, scenario count and side effects. Targeted tests only (harness, agents,
   messages, API: 285 pass); the full suites wait for 5.6's turn.
+- 2026-12-09 — **`main` in after 2.14** (181410c), then **after 5.9** (12b750c), each keeping both sides: 5.9's
+  blocks first in `src/main/index.ts` and `src/preload/index.ts`. The roadmap's merge showed a slip from this
+  sprint's opening: its Phase 5 row had gone into the Execution queue; it's now in the Phase 5 table, after 5.9.
+- 2026-12-09 — **the window wired** (P5–P8): `useMessages` keeps the window's copy of the log (loaded once, then each
+  entry from `onMessage`) and what the user has seen. The repo row's ✉ opens the repo's log over the session pane, as
+  *Plans* does, with the held count; a *Messages* tab after *Files* shows the session's repo's log (not one of the
+  ⌘1…⌘3 tabs); the held bar sits under the reopen bar; the card shows *✉ N new* on its second line and a closed one
+  *N waiting*; a running session with queued messages shows the reopen question, which Esc doesn't dismiss.
+- 2026-12-09 — **found by the e2e test:** `message` named a session by id or name only, but a session with no name is
+  shown, and signs its messages, by its label, so its receiver couldn't answer it. `find` now matches the name a
+  session is shown by (`displayName`): its name, else its label. Unit test added; the tool's `to` says so.
+- 2026-12-09 — **e2e `messages.spec.ts`** passes, with the fake `claude`'s inbox (`e2e/fake-agent/inbox.ts`, the
+  measured turn: preview, `busy`, `UserPromptSubmit` 80 ms after the post, `idle`, `Stop`). Run once with each guard
+  taken out, and each run failed: the cross-repo hold (*status=delivered* where *held* was asked), the reopen choice
+  (*queued-second* arrived), and `isUserPrompt`'s skip (the card's label became the wrapper). Three tests that list
+  the session tabs exactly (`canopy.spec.ts` twice, `session-tabs.spec.ts`) gain *Messages*. Looked at in the built
+  app, hidden, with screenshots of each state; the log's time column was widened so it doesn't wrap.
+- 2026-12-09 — **P11:** the user guide's *Messages between sessions*, the README's feature and settings lines, and a
+  dated note in the sessions brief. `pnpm check` (838 tests) and `pnpm ci:local` (32 e2e) pass.
 
 ## Close
 

@@ -100,6 +100,15 @@
     inbox is learned at `SessionStart` and kept in memory, with nothing posted to it until 5.6. The P1 trial confirmed
     the step's criteria on 2.1.340, and `pnpm e1 checks` (`session-api`, `session-name`) re-checks them.
 
+*Note, 2026-12-09 (sprint [5.6](../../sprints/phase-5/sprint-5.6-messages.md),
+[ADR 0022](../../adr/0022-messages-between-sessions.md)):* decisions 3, 6, 7 and 11 are built. The inbox takes one
+line of JSON with no token, and Claude Code itself holds a message while a prompt or question waits, so Canopy keeps
+no hold of its own for decision 6's third point. Canopy's posts use Claude Code's own `<cross-session-message>`
+wrapper, signed with the sender's name, and a receiver answers by that name, its label when it has none.
+`SendMessage` and `ListAgents` are both denied. Decision 7's log is reached from the repo's row and from each
+session's *Messages* tab; the card's mark is *✉ N new* on its second line; a held message shows in a bar at the top
+of the sidebar and on its log row. `pnpm e1 checks`' `inbox-post` re-checks the inbox after each upgrade.
+
 ## Accepted defaults (stated with veto; not vetoed)
 
 - This is a brief of its own, amending the plans brief's decisions 11 and 12 by reference.
