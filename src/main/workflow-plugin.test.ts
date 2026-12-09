@@ -73,6 +73,7 @@ describe("the workflow plugin's files", () => {
     'interview',
     'commit-message',
     'worktree',
+    'plan-init', // sprint 5.9
   ];
 
   /** Every text file in the plugin, relative to it. */
@@ -92,7 +93,7 @@ describe("the workflow plugin's files", () => {
     expect(manifest['version']).toBe(pkg.version);
   });
 
-  it('has the eight workflow steps as skills, each named for its folder and reading the conventions', () => {
+  it('has the workflow steps as skills, each named for its folder and reading the conventions', () => {
     expect(readdirSync(join(plugin, 'skills')).sort()).toEqual([...SKILLS].sort());
     for (const skill of SKILLS) {
       const text = readFileSync(join(plugin, 'skills', skill, 'SKILL.md'), 'utf8');
