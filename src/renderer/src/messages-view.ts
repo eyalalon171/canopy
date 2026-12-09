@@ -24,6 +24,16 @@ export function repoLog(log: MessageMap, repoPath: string): MessageEntry[] {
   return newestFirst(log).filter((e) => e.from.repoPath === repoPath || e.to.repoPath === repoPath);
 }
 
+/**
+ * A session's own messages: those it sent and those sent to it, newest first (sprint 5.10, P5). Its *Messages* tab
+ * shows them; the repo row's ✉ shows the repo's.
+ */
+export function sessionLog(log: MessageMap, sessionId: string): MessageEntry[] {
+  return newestFirst(log).filter(
+    (e) => e.from.sessionId === sessionId || e.to.sessionId === sessionId,
+  );
+}
+
 /** The messages that wait for the user's OK (from another repo), oldest first: the order they're asked in. */
 export function heldMessages(log: MessageMap): MessageEntry[] {
   return newestFirst(log)

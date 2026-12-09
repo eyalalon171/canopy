@@ -1,15 +1,28 @@
 /**
- * A repo's message log (sprint 5.6, P7; spike B and C): every message from or to one of its sessions, newest first,
- * with *Deliver* and *Decline* on a message held from another repo (spike H3). Reached from the repo's row in the
- * sidebar and from each session's *Messages* tab.
+ * A message log (sprint 5.6, P7), as a chat (sprint 5.10, P6; spike D): oldest first, opening on the newest, with
+ * *Deliver* and *Decline* under a message held from another repo (5.6, spike H3).
+ *
+ * Two places show it: a repo's row (every message from or to one of its sessions, each under *From → To*) and a
+ * session's *Messages* tab (only that session's messages, sprint 5.10, P5: what it sent on the right, what it got on
+ * the left, under the other side's name).
  */
-import type { MessageEntry } from '../../shared/api';
+import { useEffect, useRef } from 'react';
+
+import type { MessageEntry, MessageParty } from '../../shared/api';
 import { statusText } from './messages-view';
 
 interface Props {
-  readonly repoName: string;
+  /** The log's title, and its region's name: *Messages in <repo>*, or *Messages of <session>*. */
+  readonly title: string;
+  /** Shown beside the title, dimmer: the session's branch. */
+  readonly detail?: string;
+  /** What the log holds. */
+  readonly sub: string;
+  /** Newest first, as the window keeps them; shown oldest first. */
   readonly entries: readonly MessageEntry[];
-  /** The session whose tab shows it: its own messages stand out. */
+  /** The repo whose log, or whose session's, this is: a party from another repo is shown with its repo's name. */
+  readonly repoPath: string;
+  /** The session whose tab shows it: what it sent is on the right. */
   readonly sessionId?: string;
   /** Why the log isn't kept on disk, if it isn't. */
   readonly warning?: string;
@@ -22,20 +35,40 @@ function time(at: number): string {
 }
 
 export function MessagesLog({
-  repoName,
+  title,
+  detail,
+  sub,
   entries,
+  repoPath,
   sessionId,
   warning,
   onDeliver,
   onDecline,
 }: Props) {
+  const end = useRef<HTMLDivElement>(null);
+  const newest = entries[0]?.id;
+  // Opens on the newest message, and follows one that arrives.
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'end' });
+  }, [newest]);
+
+  /** A party's name, with its repo's when it's another repo's. */
+  const who = (party: MessageParty) => (
+    <>
+      <b className="message-name">{party.name}</b>
+      {party.repoPath !== repoPath && (
+        <span className="message-repo"> ({party.repoPath.split('/').pop()})</span>
+      )}
+    </>
+  );
+
   return (
-    <section className="messages-log" aria-label={`Messages in ${repoName}`}>
-      <h2>Messages in {repoName}</h2>
-      <p className="messages-sub">
-        Every message between this repo&apos;s sessions, and with other repos, newest first. Kept 30
-        days.
-      </p>
+    <section className="messages-log" aria-label={title}>
+      <h2>
+        {title}
+        {detail !== undefined && <span className="messages-detail"> {detail}</span>}
+      </h2>
+      <p className="messages-sub">{sub}</p>
       {warning !== undefined && <p className="notice">{warning}</p>}
       {entries.length === 0 ? (
         <p className="messages-empty">
@@ -43,62 +76,78 @@ export function MessagesLog({
         </p>
       ) : (
         <ul className="messages-list">
-          {entries.map((e) => {
-            const own =
-              sessionId !== undefined &&
-              (e.from.sessionId === sessionId || e.to.sessionId === sessionId);
-            const crossRepo = e.from.repoPath !== e.to.repoPath;
+          {[...entries].reverse().map((e) => {
+            const out = sessionId !== undefined && e.from.sessionId === sessionId;
+            const side = out ? 'out' : 'in';
             return (
               <li
                 key={e.id}
-                className={`message-row${e.status === 'held' ? ' held' : ''}${own ? ' own' : ''}`}
+                className={`message-row ${side}${e.status === 'held' ? ' held' : ''}`}
                 data-message={e.id}
                 data-status={e.status}
+                data-side={side}
               >
-                <span className="message-time" title={new Date(e.at).toLocaleString()}>
-                  {time(e.at)}
-                </span>
-                <span className="message-who">
-                  <b>{e.from.name}</b>
-                  {crossRepo && (
-                    <span className="message-repo"> ({e.from.repoPath.split('/').pop()})</span>
+                <span className="message-meta">
+                  {sessionId === undefined ? (
+                    <>
+                      {who(e.from)}
+                      {' → '}
+                      {who(e.to)}
+                    </>
+                  ) : out ? (
+                    <>
+                      {'to '}
+                      {who(e.to)}
+                      {e.to.branch !== undefined && (
+                        <span className="message-branch"> {e.to.branch}</span>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      {who(e.from)}
+                      {e.from.branch !== undefined && (
+                        <span className="message-branch"> {e.from.branch}</span>
+                      )}
+                    </>
                   )}
-                  {' → '}
-                  <b>{e.to.name}</b>
-                  {crossRepo && (
-                    <span className="message-repo"> ({e.to.repoPath.split('/').pop()})</span>
-                  )}
+                  {' · '}
+                  <span className="message-time" title={new Date(e.at).toLocaleString()}>
+                    {time(e.at)}
+                  </span>
                 </span>
                 <span className="message-text">{e.text}</span>
-                <span className="message-status" data-status={e.status} title={e.note}>
-                  {statusText(e)}
-                </span>
-                {e.status === 'held' && (
-                  <span className="message-actions">
-                    <button
-                      type="button"
-                      className="primary"
-                      onClick={() => {
-                        onDeliver(e.id);
-                      }}
-                    >
-                      Deliver
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onDecline(e.id);
-                      }}
-                    >
-                      Decline
-                    </button>
+                <span className="message-foot">
+                  <span className="message-status" data-status={e.status} title={e.note}>
+                    {statusText(e)}
                   </span>
-                )}
+                  {e.status === 'held' && (
+                    <>
+                      <button
+                        type="button"
+                        className="primary"
+                        onClick={() => {
+                          onDeliver(e.id);
+                        }}
+                      >
+                        Deliver
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onDecline(e.id);
+                        }}
+                      >
+                        Decline
+                      </button>
+                    </>
+                  )}
+                </span>
               </li>
             );
           })}
         </ul>
       )}
+      <div ref={end} />
     </section>
   );
 }

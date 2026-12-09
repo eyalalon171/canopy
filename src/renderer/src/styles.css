@@ -118,6 +118,8 @@
   --message-waiting-chip: #4a3f1a;
   --message-waiting-text: #cca700;
   --message-waiting-line: #6b5a1e;
+  --message-bubble-in: #2d2d30;
+  --message-bubble-out: #1f3a5a;
 
   /* The Plans view (sprint 5.1, P7): a branch's rows carry its colour, as the spike showed */
   --plan-branch: #c5a5f5;
@@ -3042,56 +3044,86 @@ button.plan-start-place:hover:not(:disabled) {
   margin: 0 0 12px;
 }
 
+.messages-detail {
+  color: var(--text-faint);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+/* Sprint 5.10, P6: the log as a chat (spike D). */
 .messages-list {
   list-style: none;
   margin: 0;
   padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .message-row {
-  display: grid;
-  grid-template-columns: 72px minmax(160px, 260px) 1fr 130px;
-  gap: 10px;
-  padding: 7px 10px;
-  align-items: start;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 76%;
 }
 
-.message-row + .message-row {
-  border-top: 1px solid var(--line);
+.message-row.out {
+  align-self: flex-end;
+  align-items: flex-end;
 }
 
-.message-row.held {
-  background: var(--message-held-bg);
+.message-meta {
+  margin: 0 6px 3px;
+  color: var(--text-muted);
+  font-size: 11px;
 }
 
-.message-row.own .message-who b {
-  color: var(--text-strong);
+.message-name {
+  color: var(--text-bright);
+  font-weight: 600;
 }
 
 .message-time,
-.message-repo {
+.message-repo,
+.message-branch {
   color: var(--text-muted);
 }
 
-.message-who b {
-  color: var(--text-bright);
-  font-weight: 500;
-}
-
 .message-text {
+  padding: 7px 11px;
+  border-radius: 12px;
+  border-bottom-left-radius: 4px;
+  background: var(--message-bubble-in);
+  color: var(--text-bright);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
+.message-row.out .message-text {
+  border-radius: 12px;
+  border-bottom-right-radius: 4px;
+  background: var(--message-bubble-out);
+}
+
+.message-row.held .message-text {
+  background: var(--message-held-bg);
+  outline: 1px solid var(--message-held-chip);
+}
+
+.message-foot {
+  margin: 4px 6px 0;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
 .message-status {
-  justify-self: start;
   padding: 1px 7px;
   border-radius: 8px;
   background: var(--bg-input);
   color: var(--text-muted);
   font-size: 11px;
+  white-space: nowrap;
 }
 
 .message-status[data-status='delivered'] {
@@ -3108,12 +3140,6 @@ button.plan-start-place:hover:not(:disabled) {
 .message-status[data-status='pending'] {
   background: var(--message-waiting-chip);
   color: var(--message-waiting-text);
-}
-
-.message-actions {
-  grid-column: 3 / 5;
-  display: flex;
-  gap: 6px;
 }
 
 .queued-dialog {
