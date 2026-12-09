@@ -54,7 +54,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 27 | [5.5 task-start](sprints/phase-5/sprint-5.5-task-start.md) | 🟢 | From T5-6: *Start* on a task types `/task start <id>`, a new workflow step that reads the whole row, marks it 🟡, checks the other open work and offers a sprint when it's bigger; *Start* names worktree folders as `/worktree` does. Runs beside T5-5, which merges first |
 | 28 | [5.8 issues](sprints/phase-5/sprint-5.8-issues.md) | 🟢 | From the issues brief: an *Issues* section in *Plans*, read through the user's `gh` or `glab` once the repo's *Issues* setting is on; links both ways with the plan's rows; *Add to plan*. Before 5.4, and can run beside it |
 | 29 | [5.4 session-api](sprints/phase-5/sprint-5.4-session-api.md) | 🟢 | From the sessions brief: an MCP server Canopy passes to every session it starts, read-only for now (sessions, repos, any repo's plan); sessions from the plan named after their item; each session's inbox learned for 5.6. Can run beside 5.8 |
-| 30 | [2.14 seen-light](sprints/phase-2/sprint-2.14-seen-light.md) | ⚪ | A finished turn stays green once seen: bright until looked at, dimmer after, grey only before any turn. After 2.12, which edits the same light and card files |
+| 30 | [2.14 seen-light](sprints/phase-2/sprint-2.14-seen-light.md) | 🟢 | A finished turn stays green once seen: bright until looked at, a green ring (*Seen*) after, grey only before any turn. After 2.12, which edits the same light and card files |
 | 31 | [5.9 plan-init](sprints/phase-5/sprint-5.9-plan-init.md) | ⚪ | A `/canopy:plan-init` skill that drafts a roadmap in the plan format from a repo, and *Start a plan* in *Plans* for a repo with none. After 5.8, which edits the same view |
 
 ## Phases
@@ -118,7 +118,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | [2.11 session-cards](sprints/phase-2/sprint-2.11-session-cards.md) | 🟢 | Two-line session cards, titles that stand out, a gone worktree made plain, a PR badge and a compaction tick; from a spike |
 | [2.12 artifacts](sprints/phase-2/sprint-2.12-artifacts.md) | 🟢 | A published artifact's badge on the card, and a watch that isn't lit as *background*; from a trial |
 | [2.13 chrome-spike](sprints/phase-2/sprint-2.13-chrome-spike.md) | 🟢 | Spike: a browser per session for Claude in Chrome, apart from the maintainer's own |
-| [2.14 seen-light](sprints/phase-2/sprint-2.14-seen-light.md) | ⚪ | Three lights after a turn: *finished* (bright green, not seen), a dimmer green once seen, *idle* (grey) only before any turn; reopened sessions with turns dim, `/clear` grey |
+| [2.14 seen-light](sprints/phase-2/sprint-2.14-seen-light.md) | 🟢 | Three lights after a turn: *finished* (bright green, not seen), *seen* (a green ring) once looked at, *idle* (grey) only before any turn; reopened sessions with turns seen, `/clear` grey |
 
 The git panel's actions (stage, commit, push, pull, switch branch) are on hold (maintainer, 2026-12-06; Deferred).
 
@@ -154,6 +154,9 @@ The git panel's actions (stage, commit, push, pull, switch branch) are on hold (
 | T2-26 | The compaction tick misses a lowered % set in the user's settings files (`CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` in their `env`): Canopy reads only its own launch environment, since ADR 0011 names only `statusLine` in those files. A window size set there still shows right, as it's derived from the reports | 🟢 | sprint 2.11 close | Done 2026-12-09, #47: Canopy reads `env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` from the same settings files as `statusLine`, before its launch environment (ADR 0011 amended; e1 check `settings-env`) | |
 | T2-27 | A click on a session in the sidebar opens its *Claude* tab: today each session keeps the tab it was left on, so a session left on *Files* opens there, and its finished turn isn't marked seen (a turn is seen only with *Claude* shown) | 🟢 | maintainer | Done 2026-12-09, #36: the `select` action opens the session's *Claude* tab, keeping its shells, panel and open files, so a click on its row marks a finished turn seen; a test in `model.test.ts` and a step in `e2e/session-tabs.spec.ts` | |
 | T2-28 | Run 2.12's manual check once it's on `main`: a real session that publishes an artifact shows the badge within a second of the publish, its title in the tooltip, and a click opens it; the light settles on *finished* (or *idle* once seen), and a session with a background shell still shows *background* | 🟢 | sprint 2.12 close | Done 2026-12-09: checked on `main` by the maintainer: a real session's artifact showed the badge within a second, its title on hover, and a click opened it; the light settled on *finished*, then *idle* once seen, and a background shell still showed *background* | |
+| T2-29 | Tell `/resume` from `/clear` in the light: the adapter reports a `SessionStart`'s source to the window, so a session that `/resume`s a conversation with turns stays *seen*, and a `/clear` in a reopened session before any prompt goes *idle*. Today the window sees the same `idle` for both, and nothing for a `/clear` from `idle` (sprint 2.14, the gaps accepted at its opening) | ⚪ | sprint 2.14 close | Touches `src/main/agents/claude/` and `api.ts`; a new signal gets a one-session trial first, and an e1 check | |
+| T2-30 | The session API's light in the window's words: `list_sessions` reports main's *turn ended*, not *finished* or *seen*, so a session reading the others can't tell a turn the user has looked at. Pass the window's light, if sessions reading each other need it | ⚪ | sprint 2.14 close | Wait for 5.6, which owns `src/main/api/` | |
+| T2-31 | Run 2.14's manual checks once it's on `main`: in your own sidebar for a day, a session started and never prompted is grey, one that finished and was looked at is a green ring, and a new turn makes it bright again; after a quit and reopen, a reopened session with a conversation is a green ring, and after a turn in it `/clear` makes it grey | ⚪ | sprint 2.14 close | The maintainer, after the merge | |
 
 ### 3 — Worktree lifecycle
 
@@ -250,6 +253,12 @@ a sprint here.
 
 ## Changelog
 
+### 2026-12-09 — sprint 2.14 close
+- reshape: 2.14 seen-light 🟢, and Phase 2 🟢 again: a seen turn is a green ring (*Seen*), *idle* only before any turn; ADRs 0003 and 0017 amended, the guide's light table updated
+- add: T2-29 tell `/resume` from `/clear` in the light (the adapter reports a `SessionStart`'s source), the gaps accepted at 2.14's opening (maintainer)
+- add: T2-30 the session API's light in the window's words, after 5.6 (maintainer)
+- add: T2-31 run 2.14's manual checks on `main` after its merge (maintainer)
+
 ### 2026-12-09 — T2-26
 - reshape: T2-26 🟢, the compaction tick follows a `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` in the user's and the folder's settings files' `env`; ADR 0011 amended; e1 check `settings-env` (#47)
 
@@ -270,6 +279,9 @@ a sprint here.
 
 ### 2026-12-09 — T5-11
 - add: T5-11 the fake `claude`'s `work` leaves the registry idle, so `session-api.spec.ts` flakes on CI's macOS (maintainer)
+
+### 2026-12-09 — sprint 2.14 open
+- reshape: 2.14 seen-light 🟡, and Phase 2 🟡 while it runs; P3 decided in the window from main's existing state notices, with two gaps accepted: `/resume` inside a session goes grey until its next turn, and `/clear` in a reopened session before any prompt stays dim (maintainer)
 
 ### 2026-12-09 — manual checks
 - reshape: T2-28, T5-9, T5-10 🟢: 2.12's, 5.8's and 5.4's manual checks passed on `main` (maintainer); T5-9's not-logged-in step left to the e2e test

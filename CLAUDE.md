@@ -139,6 +139,10 @@ hook payloads and status line JSON carry local folder and transcript paths.
   underline never showed, which only the screenshot look caught. **A test of a fix is run once with the fix taken out,
   and must fail** (maintainer, 2026-12-09, sprint 2.12 retro): 2.12's first e2e test of the artifact watch passed
   without the fix, as the fake's order never met the race the fix is for.
+- **A change to what a light or state means finds the tests it breaks with a full `pnpm e2e` run** (maintainer,
+  2026-12-09, sprint 2.14 retro), before naming another sprint's files in *Parallel work*: a grep for the old value
+  finds waits before a turn as well as after. 2.14 named T2-22's and 5.6's spec files from a grep for `idle`; the run
+  showed they waited for it only before a turn, and needed nothing.
 - **Changing the state rule** (`src/main/agents/claude/state.ts`) means re-running `pnpm e1 analyze` on a saved E1 run
   and checking the verdict didn't change (maintainer, 2026-12-04, sprint 1.2 retro).
 - **After a Claude Code upgrade**, run `pnpm e1 run --rounds 2 --sessions 2`, `pnpm e1 merge` and `pnpm e1 checks`

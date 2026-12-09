@@ -1,7 +1,7 @@
 /**
  * A session's light. Each state has its own colour *and* shape, so it reads without colour too: a pulsing dot for
- * working, a pulsing ring for background work, a dot with a halo for needs you, a solid dot for finished, a ring for
- * idle, a dashed ring for exited, a ring around a dot for closed (from an earlier run, sprint 1.5). Each tooltip says
+ * working, a pulsing ring for background work, a dot with a halo for needs you, a solid dot for finished, a green ring
+ * for seen (sprint 2.14), a grey ring for idle, a dashed ring for exited, a ring around a dot for closed (from an earlier run, sprint 1.5). Each tooltip says
  * what its light means, and the legend lists them all (sprint 2.6, P5).
  *
  * Sprint 2.8 makes it louder: a bar down the session row's left edge with the same colour and shape cues (P2, the
@@ -15,6 +15,7 @@ export const LIGHT_NAMES: Readonly<Record<LightState, string>> = {
   background: 'Running in the background',
   needs_you: 'Needs you',
   finished: 'Finished',
+  seen: 'Seen',
   idle: 'Idle',
   exited: 'Exited',
   closed: 'Closed',
@@ -28,7 +29,8 @@ export const LIGHT_MEANINGS: Readonly<Record<LightState, string>> = {
     "The turn ended, but something Claude started is still running. An artifact's watch doesn't count.",
   needs_you: 'Waiting for your answer: a permission or a question.',
   finished: "The turn ended and you haven't looked at it yet.",
-  idle: "You've seen the last turn, or nothing has started.",
+  seen: "The turn ended and you've seen it.",
+  idle: 'Nothing has run in this conversation yet.',
   exited: 'Claude has exited.',
   closed: 'From an earlier run. Reopen it to go on.',
 };
@@ -46,6 +48,7 @@ const LEGEND_ORDER: readonly LightState[] = [
   'background',
   'needs_you',
   'finished',
+  'seen',
   'idle',
   'exited',
   'closed',
@@ -78,7 +81,7 @@ export function LightPill({ light }: { readonly light: LightState }) {
 }
 
 /**
- * The ? beside the sidebar's title and the legend it opens (sprint 2.6, P5): all eight lights with their meanings, each with its edge bar (sprint 2.8). A
+ * The ? beside the sidebar's title and the legend it opens (sprint 2.6, P5): all nine lights with their meanings, each with its edge bar (sprint 2.8). A
  * native popover, so Esc and a click elsewhere close it, and it sits above the sidebar's scrolling list.
  */
 export function LightLegend() {

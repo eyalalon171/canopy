@@ -29,6 +29,7 @@ function session(folder: string, extra: Partial<SessionEntry> = {}): SessionEntr
     detached: false,
     since: 0,
     unseen: false,
+    hasTurn: false,
     closed: false,
     openAtClose: false,
     gone: false,
@@ -112,11 +113,15 @@ describe('hiddenWorktrees', () => {
 describe('groupLight and folderLabel (sprint 2.4, P13)', () => {
   it('gives the most urgent light of a group, so collapsing never hides a session waiting on the user', () => {
     const working = session('/r/app', { id: 'a', state: 'working' });
-    const idle = session('/r/app', { id: 'b', state: 'turn_ended' });
+    const seen = session('/r/app', { id: 'b', state: 'turn_ended', hasTurn: true });
     const finished = session('/r/app', { id: 'c', state: 'turn_ended', unseen: true });
     const asking = session('/r/app', { id: 'd', state: 'needs_you' });
-    expect(groupLight([idle, working])).toBe('working');
-    expect(groupLight([idle, working, finished])).toBe('finished');
+    const idle = session('/r/app', { id: 'e', state: 'idle' });
+    expect(groupLight([seen, working])).toBe('working');
+    expect(groupLight([seen, working, finished])).toBe('finished');
+    // Seen sits between finished and idle (sprint 2.14, P4).
+    expect(groupLight([idle, seen])).toBe('seen');
+    expect(groupLight([seen, finished])).toBe('finished');
     expect(groupLight([finished, asking, working])).toBe('needs_you');
     expect(groupLight([])).toBeUndefined();
   });
