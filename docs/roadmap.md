@@ -99,7 +99,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | T1-11 | Make `pnpm e1 watch` (the live light for a session driven by hand) run the adapter's rule: it still calls `hookState` and `combinedState` per signal, so it has no `advance` (sprint 1.6), no held idle (T1-6) and no registry `previous` (T1-8, sprint 2.4), and shows a background agent as *working* | 🟢 | sprint 1.6 close | Done 2026-12-09, #37: `watch.ts` feeds each conversation to `LiveLight` (`tools/e1-harness/src/live-light.ts`), which keeps the light through `advance` and polls as the adapter does (a baseline per polling stretch, `previous`, the held idle); polled live, every saved checks session matches `replayLight`. Follow-up, if wanted: `replayLight` on `LiveLight` too, once `checks.ts` is free | |
 | T1-12 | Re-measure Claude Code's signals after the upgrade from 2.1.337 to 2.1.339 (the last `pnpm e1 checks` run was 2026-12-07), before the parallel worktrees for 2.11, 2.13, 5.2, 5.3, T1-10 and T2-18 start on them | 🟢 | maintainer | Done 2026-12-08: 2.1.339 draws the `AskUserQuestion` dialog with its hints swapped (`↑/↓ to navigate · Enter to select · Esc to cancel`), which stalled every `pnpm e1 run` round; the harness's pattern takes both orders. Then E1 passed for `command+registry` (hooks alone miss Esc, as before), `merge` passed, and all 18 checks passed, `esc-early` a WARN (the race didn't happen). `statusline-cost-switch` passed (T2-18) and `esc-on-dialog` passed (T1-10) | |
 | T1-13 | When Canopy's startup fails, say why and quit, instead of hanging with no window: `main()` runs as `void main()`, so a rejection (sprint 5.2's was the hook socket's path past 103 bytes, from an app data folder with a long path) leaves the app running with nothing on screen and nothing logged | 🟢 | sprint 5.2 Log | Done 2026-12-09, #35: `main()`'s rejection names the step and the error on stderr and in an error box (not in a hidden run), then exits with 1; `e2e/startup.spec.ts` starts the built app with a too-long `CANOPY_USER_DATA_DIR` and sees it quit | |
-| T1-14 | The e1 harness README's checks table lacks 5.2's and 5.3's checks (`ready-*`, `plugin-*`), and still says nine scenarios run at once | ⚪ | sprint 5.4 close (maintainer) | Add their rows from `CHECKS` in `checks.ts`, with what each re-measures and its ADR, and the scenario count | |
+| T1-14 | The e1 harness README's checks table lacks 5.2's and 5.3's checks (`ready-*`, `plugin-*`), and still says nine scenarios run at once | 🟢 | sprint 5.4 close (maintainer) | Done 2026-12-09, #44: rows for `ready-after-trust`, `plugin-loads`, `plugin-survives` and 5.8's `issues-cli`; seventeen scenarios at once (eighteen with `--live-artifacts`); what the new scenarios touch. *Running it*'s "~15 short turns" for `checks` left as is | |
 
 ### 2 — Workspace
 
@@ -248,6 +248,9 @@ a sprint here.
 | A shell's paths read from its own folder after `cd` (OSC 7, when the shell sends it), not the session's (sprint 2.9) | The maintainer ⌘-clicks a path in a shell that missed after a `cd` |
 
 ## Changelog
+
+### 2026-12-09 — T1-14
+- reshape: T1-14 🟢, the e1 harness README's checks table gains `ready-after-trust`, `plugin-loads`, `plugin-survives` and `issues-cli`, and says seventeen scenarios run at once (#44)
 
 ### 2026-12-09 — T5-11
 - add: T5-11 the fake `claude`'s `work` leaves the registry idle, so `session-api.spec.ts` flakes on CI's macOS (maintainer)
