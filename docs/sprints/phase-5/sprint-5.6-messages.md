@@ -148,7 +148,7 @@ A message to every session of a repo at once comes with 5.7's coordinator.
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally, and `pnpm ci:report` posts green `ci:local (macOS)` and `ci:local (Linux)` on the
+- [x] `pnpm check` passes locally, and `pnpm ci:report` posts green `ci:local (macOS)` and `ci:local (Linux)` on the
   sprint PR's pushed head (T4-8)
 - [x] Unit tests in `src/main/messages/` and `src/main/api/`: the trust rule for each case (one repo, another repo,
   not running), with what `message` answers; a held message never posted before *Deliver*, and posted once; the queue saved and read back across a
@@ -343,7 +343,10 @@ targeted tests are fine.
   `pnpm e1 checks --only inbox-post` re-measures the inbox after an upgrade. Branch `sprint-5.6-messages`.
 - **Tests:** `pnpm check` passes (838 tests); `pnpm ci:local` passes (32 end-to-end, the new `messages.spec.ts`
   among them, each of its guards run once taken out, each run failing); `inbox-post` PASS on Claude Code 2.1.340
-  (idle, busy, a permission prompt), twice. `pnpm ci:report` on the PR: to come (step 14).
+  (idle, busy, a permission prompt), twice. `pnpm ci:report` on
+  [PR #54](https://github.com/eyalalon171/canopy/pull/54)'s head f168c63: `ci:local (macOS)` passed (2m56s, Node
+  24.23.0), `ci:local (Linux)` passed (6m36s, amd64 in Docker, Node 24.24.0; most of it a `pnpm install` that
+  downloaded every package again).
 - **Manual verification:** deferred by the maintainer (2026-12-09) until everything is on `main`: the five checks
   in *Testing*, walked after the merge.
 - **ADRs written:** 0022 (messages between sessions), accepted at this close; amended 0003, 0004, 0008 and 0021.
