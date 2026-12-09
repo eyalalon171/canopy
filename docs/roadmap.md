@@ -223,6 +223,7 @@ workflow as a per-repo plugin, 5.4 the session API, in that order.
 | T5-10 | Run 5.4's manual checks once it's on `main`: in a session Canopy started, ask Claude which other sessions are running and on which branches, and see it answer from the API with no permission prompt, matching the sidebar; ask it for another repo's plan, and see the rows match that repo's *Plans* view; start a sprint from *Plans*, and see its name in `/status` is `<repo>-<id>` | 🟢 | sprint 5.4 close (maintainer) | Done 2026-12-09: checked on `main` by the maintainer: a session answered which sessions run on which branches from the `canopy` server with no prompt, matching the sidebar; a session in another repo read this repo's plan, matching *Plans*; a sprint started from *Plans* was named `<repo>-<id>` in `/status` | |
 | T5-11 | `e2e/session-api.spec.ts` is flaky on CI's macOS: on PR #44 (2026-12-09) line 130 expected the sprint session's light `working` and `api sessions` answered `turn ended`; 5.4's own PR had a failed run before its green one. The fake `claude`'s `work` sends `UserPromptSubmit` but never sets the registry `busy`, which the real one does within 0.11 s, so when starting the second session takes over 1 s the held idle (T1-6, `HELD_IDLE_MS`) rightly ends the first one's turn | 🟢 | T1-14's CI run (maintainer) | Done 2026-12-09, #45: the fake's `work` sets registry `busy` before its hook, the order of all 152 typed prompts in the saved E1 runs; `session-api.spec.ts` with a 1.5 s pause failed without it and passed with it. Follow-up for a later task: the fake's `prompt <text>` has the same missing `busy`, and its `done` leaves the registry `busy` after the turn | |
 | T5-12 | Run 5.9's manual checks once it's on `main`: in a throwaway repo, *Start a plan* in *Plans*, turn the plugin on, press Enter and answer the questions: a `docs/roadmap.md` that the tab offers to turn on and then reads with no "couldn't read" rows, and nothing committed; in a repo with a plan, `/canopy:plan-init` refuses and points at `/canopy:task` | ⚪ | sprint 5.9 close (maintainer) | After the merge, on `main` | |
+| T5-13 | A message's reply address doesn't work when its sender has no name: the line *To answer, use Canopy's message tool with to "…"* gives the sender's name cleaned for the `from-name` attribute (`attribute()` in `src/main/agents/claude/inbox.ts`: anything but letters, digits, `.`, `_` and `-` becomes `-`), while the message tool (`find()` in `src/main/messages/center.ts`) accepts only a session's id or its exact name or label. Found in 5.6's manual checks (2026-12-09): a reply to `Tell-the-other-canopy-session-through-`, the label *Tell the other canopy session through…* cleaned, was refused, and went through only by the id from the sessions tool | ⚪ | sprint 5.6 manual checks (maintainer) | The reply line names the sender's session id (keep the cleaned name in the attribute); a test that a label with spaces and `…` gets a reply address the message tool accepts, run once without the fix | |
 
 ### 6 — Phone
 
@@ -256,6 +257,9 @@ a sprint here.
 | A shell's paths read from its own folder after `cd` (OSC 7, when the shell sends it), not the session's (sprint 2.9) | The maintainer ⌘-clicks a path in a shell that missed after a `cd` |
 
 ## Changelog
+
+### 2026-12-09 — T5-13
+- add: T5-13 a message's reply address doesn't work when its sender has no name (maintainer, 5.6's manual checks)
 
 ### 2026-12-09 — T4-10
 - add: T4-10 `pnpm ci:report`'s Linux run keeps no pnpm store between runs, so it downloads every package again (maintainer)
