@@ -106,9 +106,13 @@ test('the session API: each session reads the others through the server Canopy p
   await expect(session('s1')).toHaveAttribute('data-light', 'idle');
   await expect(terminal(page, 's1')).toContainText('name: api-repo-1.3');
   await expect(terminal(page, 's1')).toContainText('mcp: canopy');
-  // Its typed prompt is sent as an unknown line, so the fake draws a fresh prompt; then a turn that keeps going.
+  // Its typed prompt is sent as an unknown line, so the fake draws a fresh prompt; then a turn that keeps going. Enter
+  // waits for the prompt Canopy types once Claude is ready, and `work` for the fake's next `> `: on CI's slower Mac,
+  // Enter once came before the prompt, and the line the fake read was never `work`.
+  await expect(terminal(page, 's1')).toContainText('> /sprint-start 1.3', { timeout: 10_000 });
   await page.locator('.session-terminal[data-session-key="s1"]').click();
   await page.keyboard.press('Enter');
+  await expect(terminal(page, 's1')).toContainText(/sprint-start 1\.3\s*>/);
   await type(page, 's1', 'work');
   await expect(session('s1')).toHaveAttribute('data-light', 'working');
 
