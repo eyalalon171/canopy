@@ -116,14 +116,22 @@ hook payloads and status line JSON carry local folder and transcript paths.
   error that way. End with `; echo $?`, or write the output to a file and read its end.
 - **`pnpm ci:local` before anything that runs CI** (maintainer, 2026-12-04, sprint 1.4): it runs CI's steps
   (`pnpm check && pnpm e2e`), and the end-to-end test uses CI's kind of scrollbars, so a local pass means CI should
-  pass. **No push runs CI** (maintainer, 2026-12-05), not to `main` and not to a PR: it runs when a PR is opened
-  ready or marked ready, and on demand (`gh workflow run CI --ref <branch>`). A sprint PR stays a draft until
-  `/sprint-close` is committed, then is marked ready, so CI runs once (sprint 1.5 retro). A push to a ready PR
-  after that needs a run on demand before the PR merges, **unless everything pushed since the last green run is
-  Markdown (`*.md`: no code, config, lockfile or test) and `pnpm check` passes**
-  (maintainer, 2026-12-05, sprint 2.2 close). (`pnpm ci` is pnpm's own clean install, not this.) **Before waiting
-  on a PR's runs, check that it merges cleanly** (`gh pr view <n> --json mergeable`; maintainer, 2026-12-06, sprint
-  4.1 retro): a PR with a conflict starts no `pull_request` workflow, and nothing says so.
+  pass. **The gate for a sprint or task PR is `pnpm ci:report`** (maintainer, 2026-12-09, T4-8): on the PR's pushed
+  head, with a clean tree and one run at a time, it runs `pnpm ci:local` in a throwaway worktree (its own install, a
+  scrubbed environment, `.nvmrc`'s Node) and `pnpm check` in a new Ubuntu 24.04 container (Docker, x64 emulated), and
+  posts each exit code to that commit as the `ci:local (macOS)` and `ci:local (Linux)` statuses. GitHub's runners don't
+  run for a PR from a branch of this repo: its free macOS runners are scarce (jobs dropped after 15 min with no runner).
+  CI's Ubuntu job runs on a contributor's PR (from a fork) when it is opened ready or marked ready, on a push to `main`
+  and on demand; its macOS job on a push to `main`, on demand (`gh workflow run CI --ref <branch>`, whose `e2e` input
+  picks where the end-to-end tests run: `macos`, `linux` under xvfb, `both` or `none`), and on a PR labelled `macos-e2e`
+  (a contributor's). **No push to a PR runs CI** (maintainer, 2026-12-05). A sprint or task PR stays a draft until
+  `/sprint-close` or `/task close` is committed; then `pnpm ci:report` runs on its pushed head, and it is marked ready
+  (sprint 1.5 retro). A push after that needs `pnpm ci:report` again before the PR merges, **unless everything pushed
+  since the last green run is Markdown (`*.md`: no code, config, lockfile or test) and `pnpm check` passes**
+  (maintainer, 2026-12-05, sprint 2.2 close). A macOS job on `main` that GitHub drops with no runner and no steps is not
+  a test failure: run it again on demand. (`pnpm ci` is pnpm's own clean install, not this.) **Before waiting on a PR's
+  runs, check that it merges cleanly** (`gh pr view <n> --json mergeable`; maintainer, 2026-12-06, sprint 4.1 retro): a
+  PR with a conflict starts no `pull_request` workflow, and nothing says so.
 - Tests: Vitest, next to the code (`*.test.ts`). `pnpm e2e` drives the built window with Playwright and a fake `claude`
   (`e2e/`); CI runs it on macOS. **An e2e test of a hover or key-held effect asserts the effect itself in the DOM**
   (maintainer, 2026-12-07, sprint 2.9 retro), not only that the click works: 2.9's first link test passed while the ⌘
@@ -140,8 +148,9 @@ hook payloads and status line JSON carry local folder and transcript paths.
 - `pnpm dev` runs the app with hot reload. The window is sandboxed (ADR 0007): anything it needs from the machine is
   added to `CanopyApi` in `src/shared/api.ts` and validated in main.
 - `pnpm dist` packages the app for this machine into `dist/` (ADR 0016); `pnpm e2e:packaged` runs the end-to-end
-  tests against that build. A pushed `v<version>` tag makes a draft release (`.github/workflows/release.yml`); the
-  same workflow dry-runs on a PR that changes packaging, when CI does (maintainer, 2026-12-06, sprint 4.1). An
+  tests against that build. A pushed `v<version>` tag makes a draft release (`.github/workflows/release.yml`). A PR
+  that changes packaging runs both here, which covers the Apple silicon build; the same workflow's dry run, on
+  demand on `main` before each tag, covers the Intel build and the Linux AppImage (maintainer, 2026-12-09, T4-8). An
   unpackaged run keeps its data in `canopy-dev`, a packaged one in `Canopy`. **A release build is checked as a
   stranger gets it** (maintainer, 2026-12-06, sprint 4.1 retro): downloaded in a browser, so it carries the quarantine
   flag, and opened from the Finder. `gh run download` sets no flag, and the e2e tests start the binary directly, so
