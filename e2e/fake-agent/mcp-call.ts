@@ -4,7 +4,7 @@
  * launch with the session's environment and keeps it for the session; this starts it for each call instead, which
  * Canopy's server answers the same way (`initialize`, `notifications/initialized`, then `tools/call`).
  *
- * Prints what a test reads, one line each: `api: you repo=… branch=… light=… name=… item=…` per session,
+ * Prints what a test reads, one line each: `api: you repo=… branch=… light=… name=… item=… id=… label="…"` per session,
  * `api: plan repo=… sprints=…` for a plan, `api: repo …` per repo, `api: message to=… status=…` for a message (sprint
  * 5.6), or `api error: …`.
  *
@@ -35,6 +35,8 @@ interface Session {
   readonly item?: { readonly id: string };
   /** Canopy's id for it, the receiver a message to a session with no name or label takes (sprint 5.6). */
   readonly id?: string;
+  /** Its label as the sidebar shows it, *Session N* before its first prompt (sprint 5.10). */
+  readonly label?: string;
 }
 
 const [config = '{}', tool = '', args = '{}'] = process.argv.slice(2);
@@ -85,7 +87,8 @@ function show(message: Response): void {
     for (const s of value.sessions) {
       console.log(
         `api: ${s.you === true ? 'you' : 'other'} repo=${s.repo} branch=${s.branch ?? '-'} ` +
-          `light=${s.light} name=${s.name ?? '-'} item=${s.item?.id ?? '-'} id=${s.id ?? '-'}`,
+          `light=${s.light} name=${s.name ?? '-'} item=${s.item?.id ?? '-'} id=${s.id ?? '-'} ` +
+          `label=${JSON.stringify(s.label ?? '-')}`,
       );
     }
   } else if (value.status !== undefined && value.to !== undefined) {
