@@ -67,6 +67,11 @@ export interface StartSessionRequest {
    * the session is ready for input, never sending it.
    */
   readonly item?: PlanItemRef;
+  /**
+   * Started by *Add to plan* on this issue of the repo (sprint 5.8, P7): main types the workflow's add step for it once
+   * the session is ready, never sending it.
+   */
+  readonly issue?: number;
 }
 
 /** Reopens a saved session with `--resume` in the folder it was saved with (sprint 1.5). */

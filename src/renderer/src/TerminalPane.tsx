@@ -29,6 +29,8 @@ interface Props {
   readonly resumeId: string | undefined;
   /** Started from an item of the plan (sprint 5.2): main types its prompt once the session is ready. */
   readonly item?: PlanItemRef | undefined;
+  /** Started by *Add to plan* on this issue (sprint 5.8, P7): main types the add step once the session is ready. */
+  readonly issue?: number | undefined;
   /** Shown: the selected session's, under its tab or in its panel. */
   readonly active: boolean;
   /**
@@ -57,6 +59,7 @@ function startOnce(
   folder: string,
   resumeId: string | undefined,
   item: PlanItemRef | undefined,
+  issue: number | undefined,
   cols: number,
   rows: number,
 ) {
@@ -70,6 +73,7 @@ function startOnce(
             cols,
             rows,
             ...(item === undefined ? {} : { item }),
+            ...(issue === undefined ? {} : { issue }),
           })
         : window.canopy.reopenSession({ sessionId: resumeId, cols, rows });
     starts.set(key, start);
@@ -83,6 +87,7 @@ export function TerminalPane({
   folder,
   resumeId,
   item,
+  issue,
   active,
   focused,
   onStarted,
@@ -153,7 +158,7 @@ export function TerminalPane({
       if (sessionId !== undefined) window.canopy.resize(sessionId, cols, rows);
     });
 
-    void startOnce(sessionKey, repoPath, folder, resumeId, item, term.cols, term.rows).then(
+    void startOnce(sessionKey, repoPath, folder, resumeId, item, issue, term.cols, term.rows).then(
       (result) => {
         if (disposed) return;
         if (result.kind === 'failed') {
@@ -186,7 +191,7 @@ export function TerminalPane({
       links.dispose();
       term.dispose();
     };
-  }, [sessionKey, repoPath, folder, resumeId, item]);
+  }, [sessionKey, repoPath, folder, resumeId, item, issue]);
 
   useEffect(() => {
     if (active && focused) terminal.current?.focus();

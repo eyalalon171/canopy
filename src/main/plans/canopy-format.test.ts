@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
+  issueNumbers,
   looksLikeCanopyFormat,
   parseRoadmap,
   parseSprintFile,
@@ -282,5 +283,38 @@ describe('a sprint file', () => {
         ],
       },
     });
+  });
+});
+
+// Issues (sprint 5.8): a row names an issue only in its Source cell, a sprint only in its `issues:`.
+describe('the issues a plan names', () => {
+  it('reads a task’s Source cell and nothing else: T2-7 names #12, T2-4’s “Done in #11” names nothing', () => {
+    const plan = parseRoadmap(ROADMAP, 'docs/roadmap.md');
+    expect(plan.tasks.find((t) => t.id === 'T2-7')?.issues).toEqual([12]);
+    const t24 = plan.tasks.find((t) => t.id === 'T2-4');
+    expect(t24?.next).toContain('#11');
+    expect(t24?.issues).toBeUndefined();
+    expect(plan.tasks.filter((t) => t.issues !== undefined).map((t) => t.id)).toEqual(['T2-7']);
+  });
+
+  it('finds each #<n> in a cell once, not an HTML entity or an anchor', () => {
+    expect(issueNumbers('#12')).toEqual([12]);
+    expect(issueNumbers('#12, #15 and #12 (maintainer)')).toEqual([12, 15]);
+    expect(issueNumbers('maintainer')).toEqual([]);
+    expect(issueNumbers('&#123; docs/guide.md#3 ##4 #0')).toEqual([]);
+  });
+
+  it('reads a sprint file’s issues: in each form, and sprint 2.4’s [12] through the source', async () => {
+    const front = (lines: string[]) =>
+      parseSprintFile(['---', ...lines, '---', '## Plan'].join('\n'));
+    expect(front(['issues: [12, 15]']).issues).toEqual([12, 15]);
+    expect(front(['issues: 7 # one']).issues).toEqual([7]);
+    expect(front(['issues:', '  - 3', '  - "#4"', 'branch: b']).issues).toEqual([3, 4]);
+    expect(front(['issues: []']).issues).toBeUndefined();
+    expect(front(['branch: b']).issues).toBeUndefined();
+    const read = await new CanopyFormatSource('docs/roadmap.md').read(fixtureReader);
+    const sprints = read.kind === 'plan' ? read.plan.sprints : [];
+    expect(sprints.find((s) => s.id === '2.4')?.issues).toEqual([12]);
+    expect(sprints.filter((s) => s.issues !== undefined).map((s) => s.id)).toEqual(['2.4']);
   });
 });

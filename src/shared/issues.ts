@@ -2,6 +2,7 @@
  * A repo's open issues as Canopy reads them (sprint 5.8, issues brief): read in main through the user's own `gh` or
  * `glab`, shown in *Plans* as plain text. Shared by main, which reads, and the window, which only shows.
  */
+import type { RepoPlan } from './plan';
 
 /** The command that reads a repo's issues: GitHub's `gh` or GitLab's `glab`. */
 export type IssueCli = 'gh' | 'glab';
@@ -61,4 +62,23 @@ export interface RepoIssues {
   readonly reading: boolean;
   /** The issues the plan names that aren't open, each read once (P6). */
   readonly named: readonly NamedIssue[];
+}
+
+/**
+ * Each issue the plan names, with the ids that name it (sprint 5.8, P6): tasks by their *Source* cell, sprints by
+ * their file's `issues:`, on the default branch or an open branch. A deleted row names nothing.
+ */
+export function namedIssues(plan: RepoPlan | undefined): ReadonlyMap<number, readonly string[]> {
+  const named = new Map<number, string[]>();
+  if (plan?.kind !== 'plan') return named;
+  const add = (numbers: readonly number[] | undefined, id: string) => {
+    for (const n of numbers ?? []) {
+      const ids = named.get(n) ?? [];
+      if (!ids.includes(id)) ids.push(id);
+      named.set(n, ids);
+    }
+  };
+  for (const s of plan.sprints) if (s.change !== 'deleted') add(s.row.issues, s.row.id);
+  for (const t of plan.tasks) if (t.change !== 'deleted') add(t.row.issues, t.row.id);
+  return named;
 }

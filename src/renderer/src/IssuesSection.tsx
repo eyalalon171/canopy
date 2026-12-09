@@ -10,7 +10,7 @@ import { useState } from 'react';
 
 import type { Repo } from '../../shared/api';
 import type { RepoIssues } from '../../shared/issues';
-import { filterIssues, issueAge, issuesStatus } from './issues-view';
+import { filterIssues, issueAge, issueRef, issuesStatus, ISSUE_STATE_WORD } from './issues-view';
 
 interface Props {
   readonly repo: Repo;
@@ -20,10 +20,14 @@ interface Props {
   readonly loaded: boolean;
   /** `origin`'s host, when *Issues* is off and Canopy offers to turn it on. */
   readonly suggestion: string | undefined;
+  /** The ids of the plan's items that name each issue (P6). */
+  readonly named: ReadonlyMap<number, readonly string[]>;
   readonly now: number;
   readonly onTurnOn: () => void;
   readonly onRefresh: () => void;
   readonly onOpen: (number: number) => void;
+  /** *Add to plan* (P7): a session with the workflow's add step typed, not sent. */
+  readonly onAdd: (number: number) => void;
 }
 
 export function IssuesSection({
@@ -31,10 +35,12 @@ export function IssuesSection({
   issues,
   loaded,
   suggestion,
+  named,
   now,
   onTurnOn,
   onRefresh,
   onOpen,
+  onAdd,
 }: Props) {
   const [filter, setFilter] = useState('');
 
@@ -136,9 +142,29 @@ export function IssuesSection({
                         {label}
                       </span>
                     ))}
+                    {(named.get(issue.number) ?? []).map((id) => (
+                      <span key={id} className="issues-named" title={`The plan names it: ${id}`}>
+                        → {id}
+                      </span>
+                    ))}
                   </td>
                   <td className="plans-dim issues-assignee">{issue.assignees.join(', ')}</td>
                   <td className="plans-dim issues-age">{issueAge(issue.createdAt, now)}</td>
+                  <td className="issues-add-cell">
+                    {!named.has(issue.number) && (
+                      <button
+                        type="button"
+                        className="issues-add"
+                        aria-label={`Add #${String(issue.number)} to plan`}
+                        title="Start a session in the repo's folder with the step that adds it to the plan typed, not sent"
+                        onClick={() => {
+                          onAdd(issue.number);
+                        }}
+                      >
+                        Add to plan
+                      </button>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -149,5 +175,46 @@ export function IssuesSection({
         <p className="plans-dim">{filter === '' ? 'No open issues.' : 'No issue matches.'}</p>
       )}
     </section>
+  );
+}
+
+/**
+ * The issues a task's *Source* or a sprint's `issues:` names, on its row in *Plans* (P6): each with its state once main
+ * has read it, a click opening it. With *Issues* off, the number alone.
+ */
+export function IssueRefs({
+  numbers,
+  issues,
+  onOpen,
+}: {
+  readonly numbers: readonly number[] | undefined;
+  readonly issues: RepoIssues | undefined;
+  readonly onOpen: (number: number) => void;
+}) {
+  if (numbers === undefined || numbers.length === 0) return null;
+  return (
+    <>
+      {numbers.map((n) => {
+        const ref = issueRef(n, issues);
+        const text = `#${String(n)}${ref.state === undefined ? '' : ` ${ISSUE_STATE_WORD[ref.state]}`}`;
+        return ref.openable ? (
+          <button
+            key={n}
+            type="button"
+            className="issues-ref"
+            data-state={ref.state}
+            onClick={() => {
+              onOpen(n);
+            }}
+          >
+            {text}
+          </button>
+        ) : (
+          <span key={n} className="issues-ref" data-state={ref.state}>
+            {text}
+          </span>
+        );
+      })}
+    </>
   );
 }

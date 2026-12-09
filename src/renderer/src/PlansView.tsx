@@ -27,10 +27,10 @@ import {
 } from 'react';
 
 import type { PlanPlacesResult, PlanStartRequest, Repo } from '../../shared/api';
-import type { RepoIssues } from '../../shared/issues';
+import { namedIssues, type RepoIssues } from '../../shared/issues';
 import type { Overlaid, PlanSprint, PlanStatus, PlanTask, RepoPlan } from '../../shared/plan';
 import type { PlanItemRef } from '../../shared/start';
-import { IssuesSection } from './IssuesSection';
+import { IssueRefs, IssuesSection } from './IssuesSection';
 import { Light, lightTitle } from './Light';
 import { PlanStartMenu } from './PlanStartMenu';
 import {
@@ -69,6 +69,8 @@ interface Props {
   readonly onShowSession: (key: string) => void;
   /** Turns a repo's *Issues* on (sprint 5.8); resolves false when main refused it. */
   readonly onRepoIssues: (repo: Repo, on: boolean) => Promise<boolean>;
+  /** *Add to plan* on an issue (sprint 5.8, P7): a session in the repo's folder with the add step typed. */
+  readonly onAddIssue: (repoPath: string, issue: number) => void;
   readonly now: number;
 }
 
@@ -94,6 +96,9 @@ interface Menu {
 
 const CHANGELOG_SHOWN = 5;
 
+/** Draws a row's issues (sprint 5.8, P6). */
+type IssueRefsOf = (numbers: readonly number[] | undefined) => ReactNode;
+
 export function PlansView({
   repos,
   sessions,
@@ -103,6 +108,7 @@ export function PlansView({
   onStart,
   onShowSession,
   onRepoIssues,
+  onAddIssue,
   now,
 }: Props) {
   const [plans, setPlans] = useState<readonly RepoPlan[]>();
@@ -160,6 +166,7 @@ export function PlansView({
     repos.find((r) => r.path === path)?.name ?? path.split('/').at(-1) ?? path;
   const shown = plans?.find((p) => p.repo === selected) ?? plans?.[0];
   const shownRepo = repos.find((r) => r.path === shown?.repo);
+  const shownIssues = issues?.find((i) => i.repo === shownRepo?.path);
   const offerFor =
     shownRepo !== undefined && shownRepo.issues !== true ? shownRepo.path : undefined;
   useEffect(() => {
@@ -309,19 +316,30 @@ export function PlansView({
             showDoneTasks={showDoneTasks}
             onShowDoneTasks={setShowDoneTasks}
             actions={actions(shown.repo)}
+            issueRefs={(numbers) => (
+              <IssueRefs
+                numbers={numbers}
+                issues={shownRepo?.issues === true ? shownIssues : undefined}
+                onOpen={(number) => void window.canopy.openIssue(shown.repo, number)}
+              />
+            )}
           />
         )}
         {shownRepo !== undefined && (
           <IssuesSection
             key={shownRepo.path}
             repo={shownRepo}
-            issues={issues?.find((i) => i.repo === shownRepo.path)}
+            issues={shownIssues}
             loaded={issues !== undefined}
             suggestion={offers[shownRepo.path]}
+            named={namedIssues(shown)}
             now={now}
             onTurnOn={() => void onRepoIssues(shownRepo, true)}
             onRefresh={() => void window.canopy.refreshIssues(shownRepo.path)}
             onOpen={(number) => void window.canopy.openIssue(shownRepo.path, number)}
+            onAdd={(number) => {
+              onAddIssue(shownRepo.path, number);
+            }}
           />
         )}
       </div>
@@ -352,6 +370,7 @@ function PlanBody({
   showDoneTasks,
   onShowDoneTasks,
   actions,
+  issueRefs,
 }: {
   readonly plan: Loaded;
   readonly sessions: readonly PlanSession[];
@@ -360,6 +379,8 @@ function PlanBody({
   readonly showDoneTasks: boolean;
   readonly onShowDoneTasks: (show: boolean) => void;
   readonly actions: StartActions;
+  /** A row's issues, with their states (sprint 5.8, P6). */
+  readonly issueRefs: IssueRefsOf;
 }) {
   const { done, rest } = splitDone(plan.sprints);
   const tasks = splitTasks(plan.tasks);
@@ -446,6 +467,7 @@ function PlanBody({
                     sprint={s}
                     sessions={sessions}
                     actions={actions}
+                    issueRefs={issueRefs}
                   />
                 ))}
               </tbody>
@@ -481,6 +503,7 @@ function PlanBody({
                     task={t}
                     sessions={sessions}
                     actions={actions}
+                    issueRefs={issueRefs}
                   />
                 ))}
               </tbody>
@@ -567,11 +590,13 @@ function SprintRow({
   sprint,
   sessions,
   actions,
+  issueRefs,
 }: {
   readonly plan: Loaded;
   readonly sprint: Overlaid<PlanSprint>;
   readonly sessions: readonly PlanSession[];
   readonly actions: StartActions;
+  readonly issueRefs: IssueRefsOf;
 }) {
   const s = sprint.row;
   const running = sprintSessions(plan.repo, s, sessions);
@@ -593,6 +618,7 @@ function SprintRow({
       <td>
         {s.slug}
         <Tags overlaid={sprint} />
+        {issueRefs(s.issues)}
         {open && sprint.change === undefined && (
           <span className="plans-branch-name"> {s.branch}</span>
         )}
@@ -696,11 +722,13 @@ function TaskRow({
   task,
   sessions,
   actions,
+  issueRefs,
 }: {
   readonly plan: Loaded;
   readonly task: Overlaid<PlanTask>;
   readonly sessions: readonly PlanSession[];
   readonly actions: StartActions;
+  readonly issueRefs: IssueRefsOf;
 }) {
   const t = task.row;
   const branch = taskBranch(plan, t);
@@ -724,6 +752,7 @@ function TaskRow({
           <Inline text={t.text} />
         </div>
         <Tags overlaid={task} />
+        {issueRefs(t.issues)}
         {branch !== undefined && !task.branches.includes(branch) && (
           <span className="plans-branch-name"> {branch}</span>
         )}

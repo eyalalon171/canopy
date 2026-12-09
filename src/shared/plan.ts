@@ -49,6 +49,8 @@ export interface PlanSprint {
   readonly branch: string;
   /** From the sprint file; undefined when there's no file, or it couldn't be read. */
   readonly progress?: PlanProgress;
+  /** The issues its file's front matter lists (`issues: [12, 15]`, sprint 5.8); absent when none. */
+  readonly issues?: readonly number[];
   readonly line: number;
 }
 
@@ -60,6 +62,8 @@ export interface PlanTask {
   readonly text: string;
   readonly status: PlanStatus;
   readonly next: string;
+  /** The issues its *Source* cell names as `#<n>` (sprint 5.8); absent when none. Other cells name nothing. */
+  readonly issues?: readonly number[];
   readonly line: number;
 }
 

@@ -295,6 +295,16 @@ export async function readNamedIssue(
     env: cliEnv(deps.env),
     timeoutMs: VIEW_TIMEOUT_MS,
   });
+  return namedIssueFrom(remote, number, result, deps.platform);
+}
+
+/** What one `issue view` run says of issue `number` (pure, so `pnpm e1 checks` scores a saved run with it). */
+export function namedIssueFrom(
+  remote: IssueRemote,
+  number: number,
+  result: RunResult,
+  platform: NodeJS.Platform,
+): NamedIssueRead {
   if (result.failed === undefined && result.code !== 0) {
     const text = failureText(remote.cli, result);
     if (
@@ -304,7 +314,7 @@ export async function readNamedIssue(
       return { kind: 'ok', issue: { number, state: 'not-found' } };
   }
   if (result.failed !== undefined || result.code !== 0)
-    return { kind: 'problem', problem: problemFrom(remote, result, deps.platform) };
+    return { kind: 'problem', problem: problemFrom(remote, result, platform) };
   let data: Record<string, unknown> | undefined;
   try {
     data = record(JSON.parse(result.stdout));

@@ -3,7 +3,10 @@
  * *Plans* offers to turn *Issues* on and reads nothing before; once on, it lists the open issues from the fake `gh`
  * (`e2e/fake-agent/gh`, replaying what the P1 trial measured), a title with HTML and Markdown as its literal text, a
  * filter, and a click that opens the issue's page; logged out, the section shows `gh auth login` and no dialog;
- * offline, the last list stays with its time. A test of its own, apart from `plans.spec.ts`'s live-edit check (T5-8).
+ * offline, the last list stays with its time. P6: an issue the plan names (the fixture's T2-7 *Source* and sprint 2.4's
+ * `issues:` both name #12) shows "→ <id>", and their rows show it open, then closed one refresh after it closes. P7:
+ * *Add to plan* with the plugin on types `/canopy:task add #<n>` into a session in the repo's folder, not sent. A test
+ * of its own, apart from `plans.spec.ts`'s live-edit check (T5-8).
  */
 import { execFileSync } from 'node:child_process';
 import {
@@ -65,6 +68,14 @@ const LIST = [
     number: 17,
     title: TITLE,
     url: 'https://github.com/example/issues-repo/issues/17',
+  },
+  {
+    assignees: [],
+    createdAt: '2026-11-02T10:00:00Z',
+    labels: [],
+    number: 12,
+    title: 'Keys typed before a session starts are dropped',
+    url: 'https://github.com/example/issues-repo/issues/12',
   },
 ];
 
@@ -138,6 +149,8 @@ test('a repo’s open issues in Plans: offered, listed as text, filtered, opened
           collapsed: false,
           collapsedGroups: [],
           plan: { kind: 'canopy', path: 'docs/roadmap.md' },
+          // 5.3's workflow plugin on: *Add to plan* types the plugin's step (P7).
+          workflow: true,
         },
       ],
     }),
@@ -159,8 +172,8 @@ test('a repo’s open issues in Plans: offered, listed as text, filtered, opened
     // On: every open issue, one line each, read through gh with the repo named by its origin.
     await issues(page).getByRole('button', { name: 'Turn on Issues' }).click();
     const rows = issues(page).locator('tbody tr');
-    await expect(rows).toHaveCount(2);
-    await expect(issues(page)).toContainText('2 open on github.com');
+    await expect(rows).toHaveCount(3);
+    await expect(issues(page)).toContainText('3 open on github.com');
     await expect(rows.nth(0)).toContainText('#42');
     await expect(rows.nth(0)).toContainText('Crash when a repo has no origin');
     await expect(rows.nth(0)).toContainText('bug');
@@ -177,7 +190,7 @@ test('a repo’s open issues in Plans: offered, listed as text, filtered, opened
     // The filter.
     await issues(page).getByLabel('Filter issues').fill('crash');
     await expect(rows).toHaveCount(1);
-    await expect(issues(page)).toContainText('1 of 2');
+    await expect(issues(page)).toContainText('1 of 3');
     await issues(page).getByLabel('Filter issues').fill('');
 
     // A click opens the issue's page in the browser.
@@ -185,6 +198,48 @@ test('a repo’s open issues in Plans: offered, listed as text, filtered, opened
     await expect
       .poll(() => opened(app))
       .toEqual(['https://github.com/example/issues-repo/issues/42']);
+
+    // P6: the plan names #12 (T2-7's Source, sprint 2.4's issues:), and only there: both show it, and the issue shows
+    // them. Both items are done, so folded.
+    const plan = page.getByRole('region', { name: 'Plans' });
+    await expect(rows.nth(2)).toContainText('→ 2.4');
+    await expect(rows.nth(2)).toContainText('→ T2-7');
+    await expect(rows.nth(0)).not.toContainText('→');
+    await plan
+      .getByRole('region', { name: 'Sprints' })
+      .getByRole('button', { name: /done/ })
+      .click();
+    await plan
+      .getByRole('region', { name: 'Tasks' })
+      .getByRole('button', { name: /done or dropped/ })
+      .click();
+    const t27 = plan.locator('tr[data-task="T2-7"]');
+    const s24 = plan.locator('tr[data-sprint="2.4"]');
+    await expect(t27.locator('.issues-ref')).toHaveText('#12 open');
+    await expect(s24.locator('.issues-ref')).toHaveText('#12 open');
+    await expect(plan.locator('tr[data-task="T2-4"] .issues-ref')).toHaveCount(0);
+
+    // Closed on the host: one refresh later, the rows say so, read once with `gh issue view`.
+    writeFileSync(join(fakeGh, 'list.json'), JSON.stringify(LIST.filter((i) => i.number !== 12)));
+    writeFileSync(
+      join(fakeGh, 'view-12.json'),
+      JSON.stringify({
+        number: 12,
+        state: 'CLOSED',
+        url: 'https://github.com/example/issues-repo/issues/12',
+      }),
+    );
+    await issues(page).getByRole('button', { name: 'Refresh issues' }).click();
+    await expect(t27.locator('.issues-ref')).toHaveText('#12 closed');
+    await expect(s24.locator('.issues-ref')).toHaveText('#12 closed');
+    await expect(rows).toHaveCount(2);
+    expect(ghCalls().filter((c) => c.startsWith('issue view'))).toEqual([
+      'issue view 12 -R https://github.com/example/issues-repo --json number,state,url',
+    ]);
+    await t27.locator('.issues-ref').click();
+    await expect
+      .poll(() => opened(app))
+      .toContain('https://github.com/example/issues-repo/issues/12');
 
     // Logged out: the section says so, with the command that fixes it, and no dialog. The list stays.
     mode('logged-out');
@@ -208,6 +263,26 @@ test('a repo’s open issues in Plans: offered, listed as text, filtered, opened
     mode('ok');
     await issues(page).getByRole('button', { name: 'Refresh issues' }).click();
     await expect(issues(page).getByRole('status')).toHaveCount(0);
+
+    // P7: an issue the plan names has no Add to plan; one it doesn't starts a session in the repo's folder with the
+    // plugin's add step typed, not sent.
+    mode('ok');
+    writeFileSync(join(fakeGh, 'list.json'), JSON.stringify(LIST));
+    await issues(page).getByRole('button', { name: 'Refresh issues' }).click();
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(2).getByRole('button', { name: /to plan/ })).toHaveCount(0);
+    // Shown on hover only, as Start is.
+    const add = rows.nth(0).getByRole('button', { name: 'Add #42 to plan' });
+    await page.mouse.move(0, 0);
+    await expect(add).toBeHidden();
+    await rows.nth(0).hover();
+    await expect(add).toBeVisible();
+    await add.click();
+    await expect(page.getByRole('region', { name: 'Plans' })).toBeHidden();
+    const terminal = page.locator('.session-terminal[data-session-key="s1"] .xterm-rows');
+    await expect(terminal).toContainText('> /canopy:task add #42', { timeout: 10_000 });
+    await page.waitForTimeout(500);
+    await expect(terminal).not.toContainText(/task add #42\s*>/);
   } finally {
     await app.close();
   }

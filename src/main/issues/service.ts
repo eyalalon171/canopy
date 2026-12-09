@@ -6,7 +6,7 @@
  * Nothing runs for a repo with *Issues* off, or with no `origin` Canopy can name. The last good list is kept in memory
  * with its time, and stays through a failed read (maintainer, 2026-12-09): nothing about issues is written to disk.
  */
-import type { NamedIssue, RepoIssues } from '../../shared/issues';
+import type { Issue, NamedIssue, RepoIssues } from '../../shared/issues';
 import { withOptional } from '../../shared/optional';
 import { readNamedIssue, readOpenIssues, type IssueDeps } from './cli';
 import { originRemote, type IssueRemote } from './remote';
@@ -67,6 +67,11 @@ export class IssuesService {
       const kept = this.#kept.get(path);
       return kept === undefined ? [] : [kept.state];
     });
+  }
+
+  /** One of a repo's open issues as last read (P7: *Add to plan*'s title and link). */
+  issue(path: string, number: number): Issue | undefined {
+    return this.#kept.get(path)?.state.issues.find((i) => i.number === number);
   }
 
   /** The page main read for one of a repo's issues, open or named by the plan; undefined when it has none. */

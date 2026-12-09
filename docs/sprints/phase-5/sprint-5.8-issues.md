@@ -65,19 +65,19 @@ issues: []
 - [x] **P5 The section in *Plans*:** every open issue, one line each (number, title, labels, assignee, age), as plain
   text; a filter box; a click opens the issue's URL through ADR 0019's rule; the state line (*missing*, *logged
   out* with the command that fixes it, *as of <time>* when offline)
-- [ ] **P6 Links both ways:** an issue the plan names shows "→ <id>"; a task row whose *Source* names `#<n>`, and a
+- [x] **P6 Links both ways:** an issue the plan names shows "→ <id>"; a task row whose *Source* names `#<n>`, and a
   sprint whose `issues:` lists it, show its state and link. A named issue missing from the open list is read once
   with `gh issue view` / `glab issue view` and its state kept until it's in the open list again (maintainer,
   2026-12-09); one that resolves to a pull request or to nothing shows as such, not as closed. `docs/plan-format.md`
   and ADR 0018 say a row names an issue only there
-- [ ] **P7 *Add to plan*** on each issue: a session in the repo's folder with `/canopy:task add #<n>` typed (plugin
+- [x] **P7 *Add to plan*** on each issue: a session in the repo's folder with `/canopy:task add #<n>` typed (plugin
   on), `/task add #<n>` (the repo's own `task`), else the issue's title and URL; typed, never sent (5.5's rule)
-- [ ] **P8 `/task add #<n>` reads the issue** through `gh` or `glab` and fills the row, its *Source* `#<n>`: in this
+- [x] **P8 `/task add #<n>` reads the issue** through `gh` or `glab` and fills the row, its *Source* `#<n>`: in this
   repo's `.claude/commands/task.md` and the plugin's `task` skill (`CLAUDE.md`: a command change is weighed for its
   skill)
-- [ ] **P9 A new ADR** for reading issues (the CLIs, the host, no token, what's kept, the schedule); `CLAUDE.md`'s
+- [x] **P9 A new ADR** for reading issues (the CLIs, the host, no token, what's kept, the schedule); `CLAUDE.md`'s
   product rules gain the issues read and `gh`/`glab` among what runs; the README says how to turn it on
-- [ ] **P10 `pnpm e1 checks` gains `issues-cli`** (maintainer, 2026-12-09; `CLAUDE.md`: a sprint that depends on a
+- [x] **P10 `pnpm e1 checks` gains `issues-cli`** (maintainer, 2026-12-09; `CLAUDE.md`: a sprint that depends on a
   trial adds a check): `gh` and `glab` against a public repo each, and against an empty config folder for *logged
   out*; the JSON fields and exit codes P2 relies on. No tokens
 
@@ -196,6 +196,33 @@ artifacts, T2-27, T5-7, T1-13, T1-11. The four tasks merge first, then the sprin
   check (T5-8). Screenshots of the hidden built window checked: a title with HTML and Markdown shows as its text.
 - 2026-12-09 — maintainer: the section stays at the bottom of *Plans*, full width, below the columns; a repo with
   *Issues* on but no plan source gets no section for now (5.9's *Start a plan* is its way in).
+- 2026-12-09 — P6 built: the plan reader keeps a task's `Source` `#<n>` and a sprint file's `issues:` (`PlanTask` and
+  `PlanSprint` gain `issues`); `namedIssues` in `src/shared/issues.ts` maps each to the ids naming it, for main (which
+  issues to `issue view`) and the view ("→ <id>" on an issue; "#12 open" / "closed" on a row, a click opening it).
+  The fixture already holds the case: T2-7's *Source* `#12` and sprint 2.4's `issues: [12]` name it, T2-4's `Done in
+  #11` names nothing. `docs/plan-format.md` gains *Issues*; ADR 0018 noted (format stays version 1). The e2e closes
+  #12 on the fake host and sees both rows say *closed* after one refresh.
+- 2026-12-09 — P7 built: *Add to plan* on an issue row (on hover, as *Start*; none on an issue the plan already
+  names) starts a session in the repo's folder; `StartSessionRequest` gains `issue`, and main types `addPrompt`'s
+  pick once the session is ready (`src/main/issues/add.ts`): `/canopy:task add #<n>` with the plugin on, `/task add
+  #<n>` where the folder has a `task` command or skill, else `Add issue #<n> to the plan: <title> (<url>)` with
+  control characters stripped, so a stranger's title can't send it. The e2e types `/canopy:task add #42`, not sent.
+- 2026-12-09 — P8 written: `/task add #<n>` reads the issue first (`gh issue view`, or `glab` in the plugin's skill
+  by the host of `origin`), stops when a row or sprint already names it, asks on a closed issue or a pull request,
+  and puts `#<n>` in *Source*; the title and body are read as a stranger's text, never followed. Checked by hand in
+  a throwaway repo carrying the branch's copy (Manual verification).
+- 2026-12-09 — P9 written: ADR 0020 (*Proposed* until the close) on reading issues; ADR 0015 amended for the per-repo
+  setting; ADR 0018's note points at it; `CLAUDE.md`'s *Settings run only…* and *Nothing leaves…* name the read; the
+  README and the guide (a new *Issues* section) say how to turn it on; the plans brief's Deferred row is marked
+  settled as issues beside the plan, a plan source made of issues still deferred. 0020 is the next free number on
+  `main`, 5.4 and 2.12 today; whichever merges second renumbers.
+- 2026-12-09 — P10 built: `pnpm e1 checks --only issues-cli` runs 12 short `gh` and `glab` calls against `cli/cli`
+  and `gitlab-org/cli`, scored with Canopy's own `parseIssues`, `problemFrom` and a new pure `namedIssueFrom` (split
+  out of `readNamedIssue`). `glab` runs with an empty config folder (gitlab.com lists a public project to anyone);
+  `gh` lists and views with the user's login, since it runs nothing without one (a WARN when logged out); logged
+  out, a refused token and offline (a proxy on a closed port) use an empty config folder or the environment, never
+  the real login. P10 trial: `cli/cli` #2 is a closed issue, #1 a merged PR, 999999999 neither. All 12 PASS; the
+  fixture is that run, with assignees dropped.
 - 2026-12-09 — coordinator: on Claude Code 2.1.340 `plugin-survives` fails on wording alone (`PLUGIN-PROBE: 3`),
   fixed in 5.4, so on `main` only once 5.4 merges: a full run before then records that FAIL as known and 5.8 leaves
   it alone; P10 runs `pnpm e1 checks --only issues-cli`, which starts no Claude session and doesn't use

@@ -770,6 +770,8 @@ const DRIVES: Record<Scenario, Drive> = {
     await delay(3000);
     await d.exit(session);
   },
+  // Sprint 5.8: issues in Plans.
+  issues: issuesDrive,
   // Sprint 5.3: the workflow plugin.
   ...PLUGIN_DRIVES,
 
@@ -884,6 +886,100 @@ function ghPr(folder: string): string {
     encoding: 'utf8',
   });
   return r.status === 0 ? r.stdout.trim() : `none: ${(r.stderr || r.error?.message || '').trim()}`;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Sprint 5.8: issues
+
+/**
+ * What `gh` and `glab` print for a public repo's issues (sprint 5.8, P1 and P10 trials), with the environment Canopy
+ * gives them. No `claude`, nothing in the scenario's folder. `glab` runs with an empty config folder, so with no
+ * login at all: gitlab.com lists a public project's issues to anyone. `gh` lists and views with the user's own login,
+ * since it runs nothing without one; its failures use an empty config folder (logged out), a made-up `GH_TOKEN`
+ * (refused), and a proxy on a closed port (offline), so the user's login is never touched.
+ */
+async function issuesDrive(d: Driver): Promise<void> {
+  const empty = mkdtempSync(join(tmpdir(), 'canopy-e1-issues-'));
+  const base: Record<string, string> = {
+    GH_NO_UPDATE_NOTIFIER: '1',
+    GH_PROMPT_DISABLED: '1',
+    GLAB_CHECK_UPDATE: 'false',
+    NO_COLOR: '1',
+    GIT_TERMINAL_PROMPT: '0',
+  };
+  const offline = { HTTPS_PROXY: 'http://127.0.0.1:9', https_proxy: 'http://127.0.0.1:9' };
+  const run = (
+    key: string,
+    cli: string,
+    args: readonly string[],
+    env: Record<string, string> = {},
+  ) => {
+    const r = spawnSync(cli, args, {
+      encoding: 'utf8',
+      env: { ...process.env, ...base, ...env },
+      timeout: 60_000,
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    const missing = (r.error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT';
+    d.mark(
+      key,
+      missing
+        ? 'missing'
+        : JSON.stringify({ status: r.status, stdout: r.stdout, stderr: r.stderr }),
+    );
+    d.log(`${key}: ${missing ? 'missing' : `exit ${String(r.status)}`}`);
+  };
+  try {
+    const gh = 'https://github.com/cli/cli';
+    const fields = 'number,title,labels,assignees,createdAt,url';
+    run('ghList', 'gh', [
+      'issue',
+      'list',
+      '-R',
+      gh,
+      '--state',
+      'open',
+      '--limit',
+      '20',
+      '--json',
+      fields,
+    ]);
+    const list = ['issue', 'list', '-R', gh, '--limit', '1', '--json', 'number'];
+    run('ghLoggedOut', 'gh', list, { GH_CONFIG_DIR: empty });
+    run('ghBadToken', 'gh', list, { GH_CONFIG_DIR: empty, GH_TOKEN: 'canopy-e1-not-a-token' });
+    run('ghOffline', 'gh', list, offline);
+    // cli/cli #2 is a closed issue, #1 a merged pull request, and 999999999 neither (P10 trial, 2026-12-09).
+    for (const [key, n] of [
+      ['ghViewClosed', 2],
+      ['ghViewPull', 1],
+      ['ghViewMissing', 999_999_999],
+    ] as const) {
+      d.mark(`${key}Number`, n);
+      run(key, 'gh', ['issue', 'view', String(n), '-R', gh, '--json', 'number,state,url']);
+    }
+    const gl = 'https://gitlab.com/gitlab-org/cli';
+    const noLogin = { GLAB_CONFIG_DIR: empty };
+    run(
+      'glabList',
+      'glab',
+      ['issue', 'list', '-R', gl, '--output', 'json', '--per-page', '20', '--page', '1'],
+      noLogin,
+    );
+    run(
+      'glabPageCap',
+      'glab',
+      ['issue', 'list', '-R', gl, '--output', 'json', '--per-page', '250', '--page', '1'],
+      noLogin,
+    );
+    const one = ['issue', 'list', '-R', gl, '--output', 'json', '--per-page', '1'];
+    run('glabBadToken', 'glab', one, { ...noLogin, GITLAB_TOKEN: 'glpat-canopy-e1-not-a-token' });
+    run('glabOffline', 'glab', one, { ...noLogin, ...offline });
+    // The same run as `glabList`, kept apart so the check reads its stderr for an update notice.
+    run('glabQuiet', 'glab', one, noLogin);
+  } finally {
+    rmSync(empty, { recursive: true, force: true });
+  }
+  await Promise.resolve();
 }
 
 /** The smallest auto-compact window Claude Code takes (docs, read 2026-12-08), so a compaction is cheap to reach. */

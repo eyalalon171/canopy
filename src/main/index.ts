@@ -92,6 +92,7 @@ import {
 import { SessionStore } from './session-store';
 import { Sessions, type AgentLaunchSettings } from './sessions';
 import { DEFAULT_SETTINGS, SettingsStore, type MachineCheck } from './settings-store';
+import { namedIssues, type Issue } from '../shared/issues';
 import { labelFromPrompt } from '../shared/label';
 import { quitQuestion, withUnsaved } from './quit';
 import { isUsageRange, UsageStore } from './usage-store';
@@ -99,11 +100,17 @@ import { shellEnv, Shells } from './shells';
 import { resolveRepo } from './worktrees';
 import { browserUrl, resolveTerminalPath } from './terminal-links';
 // Plans (sprint 5.1)
+import { addPrompt } from './issues/add';
 import { runCli } from './issues/cli';
 import { registerIssues } from './issues/ipc';
 import type { IssuesService } from './issues/service';
 import { registerPlans, suggestsPlan } from './plans/ipc';
-import { promptFor, registerPlanStart, type PlanStartHost } from './plans/start-ipc';
+import {
+  hasTaskCommand,
+  promptFor,
+  registerPlanStart,
+  type PlanStartHost,
+} from './plans/start-ipc';
 import { REPO_PATH_VARIABLE, setupFile } from './setup-script';
 import { isPlanItemRef } from '../shared/start';
 import type { PlansService } from './plans/service';
@@ -464,8 +471,19 @@ function isStartRequest(value: unknown): value is StartSessionRequest {
     (v['folder'] === undefined || typeof v['folder'] === 'string') &&
     typeof v['cols'] === 'number' &&
     typeof v['rows'] === 'number' &&
-    (v['item'] === undefined || isPlanItemRef(v['item']))
+    (v['item'] === undefined || isPlanItemRef(v['item'])) &&
+    (v['issue'] === undefined || isIssueNumber(v['issue']))
   );
+}
+
+/** An issue's number as the window may send it (sprint 5.8). */
+function isIssueNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 && value < 1e9;
+}
+
+/** The issue main read, as `addPrompt` takes it: absent when main has none. */
+function withIssue(issue: Issue | undefined): { issue?: Issue } {
+  return issue === undefined ? {} : { issue };
 }
 
 // Start from the plan (sprint 5.2).
@@ -487,6 +505,17 @@ async function setupFor(repoPath: string, folder: string, sessionId: string): Pr
 
 /** A session started from an item: main finds the item again and types its prompt once the session is ready (P4). */
 async function typeStartPrompt(sessionId: string, request: StartSessionRequest): Promise<void> {
+  // *Add to plan* on an issue (sprint 5.8, P7): the add step, picked as *Start* picks its prompt.
+  if (request.issue !== undefined) {
+    const folder = request.folder ?? request.repoPath;
+    const prompt = addPrompt(request.issue, {
+      plugin: repos?.workflow(request.repoPath) === true,
+      taskCommand: await hasTaskCommand(folder).catch(() => false),
+      ...withIssue(issues?.issue(request.repoPath, request.issue)),
+    });
+    sessions.typeWhenReady(sessionId, prompt);
+    return;
+  }
   if (request.item === undefined || planStart === undefined) return;
   const prompt = await promptFor(
     planStart,
@@ -1230,7 +1259,8 @@ async function main(): Promise<void> {
     fromOurWindow,
     repos: () => repos,
     send,
-    named: () => Promise.resolve([]),
+    // The issues the repo's plan names (P6), from the plan read again now.
+    named: async (path) => [...namedIssues(await plans?.repoPlan(path)).keys()],
     openExternal: (url) => shell.openExternal(url),
     deps: { find: findExecutable, run: runCli, env: process.env, platform: process.platform },
   });

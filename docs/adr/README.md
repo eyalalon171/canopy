@@ -45,3 +45,4 @@ Not for: choices a later refactor can undo cheaply, style, or anything the code 
 | [0017](0017-usage-over-time.md) | Usage over time, recorded on this machine | Accepted |
 | [0018](0018-plan-format.md) | Canopy's plan format, and plan sources | Accepted |
 | [0019](0019-links-and-drops-in-the-terminals.md) | Links and drops in the terminals | Accepted |
+| [0020](0020-reading-issues.md) | Reading a repo's issues through `gh` and `glab` | Proposed |

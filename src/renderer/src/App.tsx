@@ -417,6 +417,15 @@ export function App() {
     if (folder !== repoPath) worktrees.refresh();
   };
 
+  /** *Add to plan* on an issue (sprint 5.8, P7): a session in the repo's folder, the add step typed by main. */
+  const addIssueToPlan = (repoPath: string, issue: number) => {
+    setMessage(undefined);
+    setNotice(undefined);
+    setPlansOpen(false);
+    expandFor(repoPath, repoPath);
+    dispatch({ type: 'sessionRequested', repoPath, folder: repoPath, issue });
+  };
+
   /**
    * New session (sprint 1.4, P1, P4): straight into the repo's folder when nothing else is going on in the repo (or
    * the repo is set to *never*); straight into a new worktree when the repo's folder is taken and it's set to
@@ -1241,6 +1250,7 @@ export function App() {
                   folder={entry.folder}
                   resumeId={entry.resumeId}
                   item={entry.item}
+                  issue={entry.issue}
                   active={!covered && entry.key === model.selected && entry.tab === CLAUDE_TAB}
                   focused={!entry.panel.focus}
                   onStarted={(id, branch, setup) => {
@@ -1341,6 +1351,7 @@ export function App() {
               openSettings(first === undefined ? undefined : `repo:${first.path}`);
             }}
             onRepoIssues={setIssues}
+            onAddIssue={addIssueToPlan}
           />
         )}
         {usageOpen && (

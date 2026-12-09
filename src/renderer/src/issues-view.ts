@@ -2,7 +2,7 @@
  * What the *Issues* section in *Plans* shows (sprint 5.8, P5), worked out apart from React so it can be tested: the
  * filter, an issue's age, and the line that says why there's no fresh list.
  */
-import type { Issue, IssueCli, RepoIssues } from '../../shared/issues';
+import type { Issue, IssueCli, NamedIssueState, RepoIssues } from '../../shared/issues';
 
 /** The issues whose number, title, labels or assignees hold every word of `text`, case aside. */
 export function filterIssues(issues: readonly Issue[], text: string): readonly Issue[] {
@@ -79,3 +79,27 @@ export function issuesStatus(repo: RepoIssues, now: number): IssuesStatus | unde
       return { text: `${repo.cli} said: ${p.message}${asOf}` };
   }
 }
+
+/** What a row shows for an issue it names (P6): its state when main has read it, and whether a click opens it. */
+export interface IssueRef {
+  readonly number: number;
+  /** Undefined while unread, or with *Issues* off. */
+  readonly state?: NamedIssueState;
+  readonly openable: boolean;
+}
+
+export function issueRef(number: number, repo: RepoIssues | undefined): IssueRef {
+  if (repo?.issues.some((i) => i.number === number) === true)
+    return { number, state: 'open', openable: true };
+  const named = repo?.named.find((i) => i.number === number);
+  if (named === undefined) return { number, openable: false };
+  return { number, state: named.state, openable: named.url !== undefined };
+}
+
+/** A state as a row says it. */
+export const ISSUE_STATE_WORD: Record<NamedIssueState, string> = {
+  open: 'open',
+  closed: 'closed',
+  'pull-request': 'a pull request',
+  'not-found': 'not found',
+};

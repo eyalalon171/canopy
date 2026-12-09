@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Issue, RepoIssues } from '../../shared/issues';
-import { filterIssues, issueAge, issuesStatus } from './issues-view';
+import { filterIssues, issueAge, issueRef, issuesStatus } from './issues-view';
 
 const issue = (
   number: number,
@@ -99,5 +99,22 @@ describe('issuesStatus', () => {
       NOW,
     );
     expect(status?.text).toMatch(/^Can’t reach github\.com\. Showing the list as of .+\.$/);
+  });
+});
+
+describe('issueRef', () => {
+  it('is open when in the list, else as main read it, else unread', () => {
+    const r = repo({
+      issues: [issue(12, 'Open one')],
+      named: [
+        { number: 3, state: 'closed', url: 'https://github.com/owner/repo/issues/3' },
+        { number: 4, state: 'not-found' },
+      ],
+    });
+    expect(issueRef(12, r)).toEqual({ number: 12, state: 'open', openable: true });
+    expect(issueRef(3, r)).toEqual({ number: 3, state: 'closed', openable: true });
+    expect(issueRef(4, r)).toEqual({ number: 4, state: 'not-found', openable: false });
+    expect(issueRef(5, r)).toEqual({ number: 5, openable: false });
+    expect(issueRef(12, undefined)).toEqual({ number: 12, openable: false });
   });
 });

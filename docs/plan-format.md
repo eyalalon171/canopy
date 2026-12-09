@@ -44,7 +44,7 @@ ignored**. A `|` inside a cell is written `\|`.
 | Phase overview | **`#`** (the phase number), **`Phase`** (its name), **`Status`**, `Done when`, `Ships` |
 | Execution queue | **`Sprint`**, **`Status`**, `Notes` |
 | A phase's sprints | **`Sprint`**, **`Status`**, `Focus` |
-| A phase's tasks | **`Id`**, **`Task`**, **`Status`**, `Next step` |
+| A phase's tasks | **`Id`**, **`Task`**, **`Status`**, `Next step`, `Source` |
 | Deferred | **`Item`**, **`Trigger`** |
 
 A row Canopy can't read, such as one with a cell missing, without an id, or with a status it doesn't know, shows
@@ -83,6 +83,9 @@ table; the queue gives the order, and either may give the status (the queue's wi
 
 A task's id is `T<phase>-<n>`, with `<n>` counting from 1 within the phase and never reused: `T2-16`.
 
+A task names an issue in its `Source` cell, as `#<n>`: `#12`, or `#12, #15`. Only that cell counts (see
+[Issues](#issues)).
+
 ### Deferred
 
 Each row is an item and its trigger. An item is known by its text, so rewording one reads as removing it and adding
@@ -103,6 +106,19 @@ Canopy reads three things from it:
 - **`## Plan`:** each checkbox in its list, `- [ ]` or `- [x]` at any depth, counts towards the sprint's progress
   (ticked out of total). Checkboxes in other sections don't count.
 - **`## Log`:** its last top-level list item is shown as the sprint's latest news.
+- **`issues:`** in the front matter (optional) lists the issues the sprint works on: `issues: [12, 15]`, or one
+  `- 12` per line below `issues:`.
+
+## Issues
+
+With a repo's *Issues* setting on, *Plans* shows its open issues beside the plan and links the two both ways
+([ADR 0018](adr/0018-plan-format.md), noted 2026-12-09). The plan names an issue in two places only:
+
+- a task's `Source` cell: each `#<n>` in it;
+- a sprint file's front matter `issues:`.
+
+A `#<n>` anywhere else names nothing: other cells cite pull requests the same way (`Done in #28`), and GitHub numbers
+issues and pull requests from one sequence.
 
 ## Branches
 
