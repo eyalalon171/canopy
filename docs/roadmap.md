@@ -56,6 +56,8 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 29 | [5.4 session-api](sprints/phase-5/sprint-5.4-session-api.md) | 🟢 | From the sessions brief: an MCP server Canopy passes to every session it starts, read-only for now (sessions, repos, any repo's plan); sessions from the plan named after their item; each session's inbox learned for 5.6. Can run beside 5.8 |
 | 30 | [2.14 seen-light](sprints/phase-2/sprint-2.14-seen-light.md) | ⚪ | A finished turn stays green once seen: bright until looked at, dimmer after, grey only before any turn. After 2.12, which edits the same light and card files |
 | 31 | [5.9 plan-init](sprints/phase-5/sprint-5.9-plan-init.md) | ⚪ | A `/canopy:plan-init` skill that drafts a roadmap in the plan format from a repo, and *Start a plan* in *Plans* for a repo with none. After 5.8, which edits the same view |
+| [5.6 messages](sprints/phase-5/sprint-5.6-messages.md) | 🟡 | Messages between sessions through Canopy: the `message` tool, delivery to the inbox, the same-repo / other-repo rule, the hold during a prompt, the queue and its question on reopen, a per-repo log, the card's mark; `SendMessage` denied per session; ADR 0022 ([sessions brief](research/briefs/sessions-design-brief.md)) |
+| 32 | [5.6 messages](sprints/phase-5/sprint-5.6-messages.md) | 🟡 | From the sessions brief: a `message` tool in the session API, delivered to the receiver's inbox (it wakes) within one repo, held in the window from another repo or while the receiver waits on a prompt, queued for a closed session and asked on reopen; a per-repo log and a mark on the card; `SendMessage` off in Canopy's sessions; ADR 0022; `inbox-post` in `pnpm e1 checks`. Merges last of its batch, after 2.14 and T2-26 |
 
 ## Phases
 
@@ -247,6 +249,9 @@ a sprint here.
 | A shell's paths read from its own folder after `cd` (OSC 7, when the shell sends it), not the session's (sprint 2.9) | The maintainer ⌘-clicks a path in a shell that missed after a `cd` |
 
 ## Changelog
+
+### 2026-12-09 — sprint 5.6 open
+- open: 5.6 messages 🟡, from the sessions brief, in a worktree beside 2.14, 5.9, T5-8, T2-22, T2-26 and T1-14, merging last; the `message` tool runs with no Claude Code prompt, the log keeps 30 days (maintainer)
 
 ### 2026-12-09 — manual checks
 - reshape: T2-28, T5-9, T5-10 🟢: 2.12's, 5.8's and 5.4's manual checks passed on `main` (maintainer); T5-9's not-logged-in step left to the e2e test
