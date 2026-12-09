@@ -2,12 +2,12 @@
 sprint: "5.8"
 phase: 5
 title: Issues in Plans
-status: planned
+status: in-progress
 planned: 2026-12-09
-opened:
+opened: 2026-12-09
 closed:
 branch: sprint-5.8-issues
-base:
+base: main
 depends_on: []
 touches:
   - src/main/issues/
@@ -27,8 +27,11 @@ touches:
   - plugin/skills/task/
   - docs/plan-format.md
   - docs/adr/
+  - docs/research/briefs/plans-design-brief.md
+  - tools/e1-harness/src/checks.ts
   - CLAUDE.md
   - README.md
+  - docs/guide.md
 issues: []
 ---
 
@@ -43,13 +46,18 @@ issues: []
 
 ## Plan
 
-- [ ] **P1 Trial at the opening** (`CLAUDE.md`: trial while planning, the exact form shipped): the real `gh` and
+- [x] **P1 Trial at the opening** (`CLAUDE.md`: trial while planning, the exact form shipped): the real `gh` and
   `glab` on a GitHub repo and a GitLab repo: the arguments and JSON fields for open issues (number, title, labels,
   assignees, created time, URL); what each prints when missing, logged out, or offline; how `origin` names the host
   for a self-hosted GitLab. Recorded in the Log; the e2e fakes replay what it measured
-- [ ] **P2 Reading issues in main** (`src/main/issues/`): the host from `origin`; `gh` or `glab` run with fixed
-  arguments, never through a shell, never a token read; open issues as a list; *missing*, *logged out* and
-  *offline* as states, not errors; the last good list kept with its time
+- [x] **P2 Reading issues in main** (`src/main/issues/`): the host from `origin` (`https`, `ssh://` with a port, and
+  `git@host:` forms): `github.com` → `gh`, `gitlab.com` → `glab`, any other host → `glab`, whose answer for a host it
+  has no login for is the *logged out* state with `glab auth login --hostname <host>` (maintainer, 2026-12-09); `gh`
+  or `glab` run with fixed arguments, the repo named with `-R` as an `https` URL built from `origin` (P2 trial), never
+  through a shell, never a token read, with their own update checks and prompts off (`GH_NO_UPDATE_NOTIFIER`,
+  `GH_PROMPT_DISABLED`, `GLAB_CHECK_UPDATE=false`); `glab` paged 100 at a time; open issues as a list of number, title, labels, assignees, created time and URL, the rest of
+  the JSON (`glab`'s includes the body) dropped; *missing*, *logged out* and *offline* as states, not errors; the
+  last good list kept **in memory** with its time (maintainer, 2026-12-09), nothing written to disk
 - [ ] **P3 The *Issues* setting**, per repo, off by default, beside *Plan source* (ADR 0015 amended); *Plans* suggests
   it for a repo whose `origin` is on GitHub or GitLab. Nothing runs for a repo with it off
 - [ ] **P4 Freshness:** read when *Plans* opens, when the window regains focus and every 5 minutes while *Plans*
@@ -58,8 +66,10 @@ issues: []
   text; a filter box; a click opens the issue's URL through ADR 0019's rule; the state line (*missing*, *logged
   out* with the command that fixes it, *as of <time>* when offline)
 - [ ] **P6 Links both ways:** an issue the plan names shows "→ <id>"; a task row whose *Source* names `#<n>`, and a
-  sprint whose `issues:` lists it, show its state and link. `docs/plan-format.md` and ADR 0018 say a row names an
-  issue only there
+  sprint whose `issues:` lists it, show its state and link. A named issue missing from the open list is read once
+  with `gh issue view` / `glab issue view` and its state kept until it's in the open list again (maintainer,
+  2026-12-09); one that resolves to a pull request or to nothing shows as such, not as closed. `docs/plan-format.md`
+  and ADR 0018 say a row names an issue only there
 - [ ] **P7 *Add to plan*** on each issue: a session in the repo's folder with `/canopy:task add #<n>` typed (plugin
   on), `/task add #<n>` (the repo's own `task`), else the issue's title and URL; typed, never sent (5.5's rule)
 - [ ] **P8 `/task add #<n>` reads the issue** through `gh` or `glab` and fills the row, its *Source* `#<n>`: in this
@@ -67,6 +77,9 @@ issues: []
   skill)
 - [ ] **P9 A new ADR** for reading issues (the CLIs, the host, no token, what's kept, the schedule); `CLAUDE.md`'s
   product rules gain the issues read and `gh`/`glab` among what runs; the README says how to turn it on
+- [ ] **P10 `pnpm e1 checks` gains `issues-cli`** (maintainer, 2026-12-09; `CLAUDE.md`: a sprint that depends on a
+  trial adds a check): `gh` and `glab` against a public repo each, and against an empty config folder for *logged
+  out*; the JSON fields and exit codes P2 relies on. No tokens
 
 ## Testing
 
@@ -100,13 +113,84 @@ issues: []
 
 ## Parallel work
 
-Queued before 5.4 and can run beside it: it shares nothing with the session API. Overlaps **5.9 plan-init** in
-`PlansView.tsx`, `plans-view.ts`, `src/shared/api.ts` and `e2e/plans.spec.ts`; if they run at once, 5.8 merges first
-and each adds its `CanopyApi` calls in a block of its own.
+One of seven worktrees opened 2026-12-09 (coordinator: another Claude session): 5.8, 5.4 session-api, 2.12
+artifacts, T2-27, T5-7, T1-13, T1-11. The four tasks merge first, then the sprints in the order they finish.
+
+- **T5-7 done-tasks** merges before this sprint. In `plans-view.ts`, `splitTasks` replaces `openTasks`; `PlansView.tsx`
+  gains a "N done or dropped ▸" fold row atop the tasks table (its own `showDoneTasks` state) and the section is
+  renamed *Tasks*; one e2e block in the first `plans.spec.ts` test, after the live-edit check; one sentence in
+  `docs/guide.md`'s *Plans* paragraph. 5.8 brings `main` in after it and keeps all of it. The *Issues* section sits
+  beside the tasks table, not inside it, so T5-7's step should need no rewrite. 5.8's e2e steps go in a test of
+  their own, not before that test's live-edit check: T5-7 found `#readAll` in `src/main/plans/service.ts` takes the
+  file signatures after reading, so an edit landing between is never reread, and the "shows within 2 s" step can
+  flake.
+- **T1-13 startup-failure** ([#35](https://github.com/eyalalon171/canopy/pull/35)) merges before this sprint: five
+  `startupStep = …` lines inside `main()` in `src/main/index.ts`, and a catch at the end of the file in place of
+  `void main()`. 5.8's block there keeps both sides; placed after `startupStep = 'opening the window'`, a failure in
+  it is reported under that step.
+- **5.4 session-api** also writes an ADR, edits `CLAUDE.md`'s product rules, `src/main/index.ts`, `src/shared/`,
+  `src/main/plans/`, `e2e/fake-agent/`, `README.md` and `tools/e1-harness/src/checks.ts`. Whichever merges second
+  takes the next free ADR number and keeps both rule lines. 5.8 reads `plans/` and adds the issue link to a row; it
+  doesn't change how a plan is read, so 5.4's plan reads are unaffected.
+- **2.12 artifacts** ([#39](https://github.com/eyalalon171/canopy/pull/39), likely merging before 5.8): in
+  `src/main/index.ts` a sink `link:` entry, a `sessionLinks.ended` line and an IPC handler after `openPullRequest`'s,
+  each commented 2.12; a block each in `api.ts` and `preload/index.ts`; its `checks.ts` block at the end of `CHECKS`,
+  so 5.8's `issues-cli` goes in a place of its own; the adapter's `SessionEvents` gains `link`, which a fake
+  implementing it must add.
+- **Shared files** (`src/main/index.ts`, `src/shared/api.ts`, `src/preload/index.ts`, `tools/e1-harness/src/checks.ts`)
+  get one block of 5.8's own, commented `5.8`; the second to merge keeps both.
+- **5.9 plan-init** (planned, not open) edits the same view and merges after 5.8.
 
 ## Log
 
 - 2026-12-09 — planned; seed: docs/research/briefs/issues-design-brief.md.
+- 2026-12-09 — opened (planned 2026-12-09), in its own worktree.
+- 2026-12-09 — P1 trial, `gh` 2.106.1 and `glab` 1.131.0 (no Claude tokens; logged out simulated with an empty
+  `GH_CONFIG_DIR` / `GLAB_CONFIG_DIR`, the real logins untouched):
+  - **`gh issue list --state open --limit <n> --json number,title,labels,assignees,createdAt,url`**: an array;
+    `labels` are objects with `name` (and `color`, `description`), `assignees` objects with `login`, `createdAt`
+    ISO. This repo has no open issues (`[]`, 0.6 s). `cli/cli` at `--limit 1000`: 1,000 issues in 11.5 s, so the
+    brief's 3 s holds for a repo of ordinary size, not a thousand open issues.
+  - `gh` logged out: exit 4, stderr `To get started with GitHub CLI, please run:  gh auth login`, nothing on stdout.
+    Offline (a refused proxy): exit 1, stderr `Post "https://api.github.com/graphql": … connection refused`. Outside
+    a git repo: exit 1, `failed to run git: fatal: not a git repository`.
+  - `gh issue view <n> --json number,state,url` resolves pull requests too (`cli/cli` #1: `"state":"MERGED"`, a
+    `/pull/` URL); a number that's neither prints `GraphQL: Could not resolve to an issue or pull request with the
+    number of <n>.`
+  - **`glab issue list -O json -P 100`**: an array; `iid`, `title`, `state` (`opened`), `web_url`, `created_at`,
+    `labels` as names, `assignees` objects with `username`; also the whole `description` (the body), which Canopy
+    drops. `-P` is capped at 100 (`-P 250` gave 100), so a list is paged with `-p`. `gitlab-org/cli` answers without
+    a login (1.4 s).
+  - `glab` errors with `-O json`: exit 1, `{"error":{"message":…}}` on **stdout**, a banner on stderr. Offline:
+    `… connection refused` in the message. A repo whose host glab has no login for, and a repo on a host that isn't
+    GitLab, give the same message: `none of the git remotes configured for this repository point to a known GitLab
+    host. Please use \`glab auth login\` …` with `Configured remotes: <host>`.
+  - A self-hosted GitLab reached over SSH on a non-standard port (`ssh://<host>:<port>/<group>/<repo>.git`): `glab`
+    run in the folder finds it from the remote (logged in: `[]`, 1.1 s), and `-R` with the remote's URL works too.
+  - `glab -R owner/repo` with no host goes to glab's *default* host, not gitlab.com (the P2 trial settles how the repo
+    is named). `glab` checks for its own updates on a run and writes the time to its config
+    (a call to gitlab.com nobody asked for); `GLAB_CHECK_UPDATE=false` stops it.
+- 2026-12-09 — maintainer, at the opening: any non-GitHub host tries `glab`; a named issue missing from the open list
+  is read once with `issue view`; the last list is kept in memory; P10 adds an `issues-cli` e1 check.
+- 2026-12-09 — P2 trial, how to name the repo (same versions, no tokens):
+  - `glab` run in a folder with `origin` on one host and `upstream` on gitlab.com read **`upstream`**, so the folder
+    alone doesn't follow the brief's "`origin` picks the host". `-R https://<host>/<path>` goes to that host itself,
+    logged in or not (a refused proxy showed the URL), and works for gitlab.com, a self-hosted GitLab reached over SSH
+    on its own port, and `gh` (`-R` also takes `git@…`, `https://…` and `host/owner/repo`). Canopy names the repo with
+    `-R`, built from `origin`'s checked host and path.
+  - With `-R`, a host `glab` has no login for answers `404 Not Found` (a private project is hidden), not the folder's
+    "no known GitLab host"; read as *logged out*. A refused token: `glab` `401 Unauthorized`, `gh` `HTTP 401: Bad
+    credentials` and `gh auth login -h github.com`. Unreachable by name: `gh` `error connecting to <host>` and `check
+    your internet connection`, `glab` `no such host`.
+  - `glab issue view` takes `-F`/`--output json`, `glab issue list` `-O`/`--output json`: Canopy uses `--output` for
+    both. A closed GitLab issue reads `"state":"closed"`.
+- 2026-12-09 — P2 built: `src/main/issues/` (`remote.ts` the repo from `origin`, `cli.ts` the runs and what they
+  print, `service.ts` the in-memory list and its schedule), `src/shared/issues.ts`; 29 unit tests from the trials'
+  output.
+- 2026-12-09 — coordinator: on Claude Code 2.1.340 `plugin-survives` fails on wording alone (`PLUGIN-PROBE: 3`),
+  fixed in 5.4, so on `main` only once 5.4 merges: a full run before then records that FAIL as known and 5.8 leaves
+  it alone; P10 runs `pnpm e1 checks --only issues-cli`, which starts no Claude session and doesn't use
+  `canopy-e1/`.
 
 ## Close
 
