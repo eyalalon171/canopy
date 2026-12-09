@@ -14,6 +14,7 @@ touches:
   - src/renderer/src/Light.tsx
   - src/renderer/src/App.tsx
   - src/renderer/src/styles.css
+  - src/renderer/src/worktree-rows.ts
   - e2e/lights-agents.spec.ts
   - e2e/canopy.spec.ts
   - e2e/artifacts.spec.ts
@@ -45,32 +46,32 @@ change, and *Usage* counts `turn_ended` and `idle` as one (ADR 0017), so this is
 
 ## Plan
 
-- [ ] **P1 Spike for the look** (`CLAUDE.md`: a UI spike is a static HTML page with a switcher, rendered with
+- [x] **P1 Spike for the look** (`CLAUDE.md`: a UI spike is a static HTML page with a switcher, rendered with
   Playwright's Chromium): the dim green beside today's lights, in the sidebar card, the edge bar and the pill, light
   and dark; two or three candidates (a dimmer solid, a green ring, a solid with lower opacity) and the new light's
   name (*Seen*, *Done*, *Waiting on you*). The maintainer picks from screenshots
-- [ ] **P2 The new light** (`Light` in `model.ts`, `LIGHT_NAMES`, `LIGHT_MEANINGS` in `Light.tsx`): a turn ended and
+- [x] **P2 The new light** (`Light` in `model.ts`, `LIGHT_NAMES`, `LIGHT_MEANINGS` in `Light.tsx`): a turn ended and
   seen shows the new light; *idle* means only "nothing has run in this conversation yet"
-- [ ] **P3 What has a turn,** decided in the window from the state notices main already sends (maintainer,
+- [x] **P3 What has a turn,** decided in the window from the state notices main already sends (maintainer,
   2026-12-09, at the opening): a `turn_ended` marks the session as having a turn; an `idle` notice clears it (main
   sends `idle` on a `SessionStart` other than `compact`: `/clear`, `/resume`); a reopened row (ADR 0010: saved only
   once it had a prompt) starts with it; `/compact` keeps it (main's state doesn't change). Nothing in
   `src/main/agents/claude/` changes. Two known gaps, accepted: `/resume <id>` inside a session goes grey until its
   next turn (it reaches the window as `/clear` does), and `/clear` in a reopened session before any prompt stays dim
   until the next turn (main starts at `idle` and reports only changes, so no notice comes)
-- [ ] **P4 Everywhere a light shows:** the card, the edge bar, the pill, the legend and the tooltips; the order of
+- [x] **P4 Everywhere a light shows:** the card, the edge bar, the pill, the legend and the tooltips; the order of
   lights wherever they're sorted or counted (the edge bar) puts the new light between *finished* and *idle*
-- [ ] **P5 The design brief's decision 3 gets a dated note** naming the three lights after a turn
-- [ ] **P6 `pnpm screenshots`** rerun; `lights.png` shows the new light; the README's light list says what it means
+- [x] **P5 The design brief's decision 3 gets a dated note** naming the three lights after a turn
+- [x] **P6 `pnpm screenshots`** rerun; `lights.png` shows the new light; the README's light list says what it means
 
 ## Testing
 
 ### Automated tests
 - [ ] `pnpm check` passes locally and in CI on the sprint PR
-- [ ] `model.test.ts`: a turn ends unseen → *finished*; seen in *Claude* → the new light; another turn → *finished*
+- [x] `model.test.ts`: a turn ends unseen → *finished*; seen in *Claude* → the new light; another turn → *finished*
   again; an `idle` notice (`/clear`) → *idle*; `/compact` (no notice) keeps the new light; a reopened row starts at
   the new light once its `turn_ended` is seen, and an `idle` notice in it → *idle*
-- [ ] e2e (`lights-agents.spec.ts`, fake `claude`): a session's turn ends while another is selected (*finished*), then
+- [x] e2e (`lights-agents.spec.ts`, fake `claude`): a session's turn ends while another is selected (*finished*), then
   it's selected with *Claude* shown: its light's class is the new light's, not *idle*'s, in the DOM (`CLAUDE.md`: the
   effect itself is asserted)
 
@@ -98,18 +99,15 @@ the plans race), **T2-22** (flaky Linux link test), **T2-26** (autocompact env),
   (its own sections): no order needed.
 - **`e2e/fake-agent/`:** additive only, as 5.6 and 5.9 touch it too; it replays measured sequences in their measured
   order.
-- **Tests that read a light:** an e2e wait for `idle` *after* a turn now meets the new light once the turn is seen.
-  `idle` is asserted in `canopy.spec.ts` (30 times, the reopen and restart tests of T2-3 among them),
-  `artifacts.spec.ts`, `session-api.spec.ts`, `session-tabs.spec.ts`, `workflow-plugin.spec.ts`,
-  `lights-agents.spec.ts`, `terminal-links.spec.ts`, `wrap.spec.ts` and `tools/screenshots/`; this sprint rewrites
-  each wait that comes after a turn, and leaves those before one. Two belong to work beside it: `session-api.spec.ts`
-  (5.6 is likely to extend it: whichever merges second fixes the other's waits) and `terminal-links.spec.ts` (T2-22's
-  flaky test: if that file's waits need the change, it's a one-line edit there after T2-22 merges, or T2-22 takes it
-  when it brings `main` in).
+- **Tests that read a light:** an e2e wait for `idle` *after* a turn meets the new light once the turn is seen. The
+  first e2e run found them in `canopy.spec.ts`, `artifacts.spec.ts`, `session-tabs.spec.ts` and
+  `lights-agents.spec.ts`, all rewritten here, and in `tools/screenshots/`. `session-api.spec.ts`,
+  `terminal-links.spec.ts`, `wrap.spec.ts` and `workflow-plugin.spec.ts` wait for `idle` only before a turn and pass
+  unchanged, so T2-22 and 5.6 need nothing from this sprint there. A new e2e test of theirs that waits for `idle`
+  after a turn, written before they bring `main` in, meets `seen`.
 
 ## Open questions
 
-- **The new light's name and look:** settled by P1's spike.
 - **A light to the session API?** `src/main/api/tools.ts` names main's states, not the window's lights, so the new
   light doesn't reach it; left as it is unless the maintainer wants it.
 
@@ -120,6 +118,20 @@ the plans race), **T2-22** (flaky Linux link test), **T2-26** (autocompact env),
 - 2026-12-09 — opened (planned 2026-12-09), worktree mode. Found at the opening: main starts every session at `idle`
   and reports only changes, and sends `idle` on `/clear` and `/resume` alike. P3 decided from those notices in the
   window, with two gaps accepted (maintainer); Parallel work rewritten for the sprints beside it.
+- 2026-12-09 — P1: a static page on the real `styles.css`, four looks for the new light in the card, edge bar, pill
+  and legend, rendered with Playwright's cached Chromium (the repo's Playwright wanted one not cached). Dark only:
+  Canopy has no light theme. Candidates: A a dimmer solid, B a green ring, C finished's green at 40%, D a bright rim
+  around a half fill. The maintainer picked **B, a green ring**, named **Seen**, knowing it differs from *idle*'s
+  ring by colour alone (the lights' rule is colour and shape; D was the shape of its own). The pill: outlined in
+  green. `worktree-rows.ts` joins `touches`: its `URGENCY` order is where P4's "between finished and idle" lives.
+- 2026-12-09 — P2–P6 built. The window keeps `hasTurn` per session (P3); `lightOf` gives *seen* for a seen turn and
+  for a started session with a turn but no state yet (a reopened one); `URGENCY` puts *seen* just above *idle*. The
+  full e2e run found eight tests waiting for `idle` after a turn (and the legend's count of 8): rewritten to `seen`,
+  with new checks in the real app that a reopened row is *seen* before its prompt, that `/clear` makes a session
+  grey, and that `/resume` does too (the accepted gap, written into the test). The rerun of the four specs passed,
+  21 tests, the new one with them. `pnpm screenshots` rerun: all six images rewritten, as each rerun does; `lights.png`
+  shows *Seen* in the legend and on the tag-tests card.
+- 2026-12-09 — the manual checks wait until 2.14 is on `main` (maintainer).
 
 ## Close
 
