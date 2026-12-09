@@ -37,6 +37,7 @@ The maintainer chose to keep the user's own status line (2026-12-05).
   Claude Code's settings files in its order: the folder's `.claude/settings.local.json`, then
   `.claude/settings.json`, then the user's `settings.json` (in `$CLAUDE_CONFIG_DIR`, or `~/.claude`). The first file
   that has the key wins. Only that key is used; nothing else in those files is read or kept, and none is written.
+  *Amended 2026-12-09 (T2-26):* one more key, `env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`, is read the same way, below.
   - Its command is passed to the script in `CANOPY_USER_STATUSLINE`. The script runs it with `sh -c` and the same
     input, and prints its output, so the terminal shows what it shows outside Canopy.
   - Its `padding` and `refreshInterval` go into Canopy's `statusLine`.
@@ -49,7 +50,13 @@ The maintainer chose to keep the user's own status line (2026-12-05).
     (`SessionUsage.compactPercent`). `used_percentage` is that count over the auto-compact window, so each report
     gives the window. A session compacts about 33k tokens below it (trial on 2.1.339; the docs' 367K of 400K), and
     the point is that as a % of the window. A `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` in the environment Canopy starts
-    the session with lowers it. One in the user's settings files isn't seen: only `statusLine` is read from them.
+    the session with lowers it. *Amended 2026-12-09 (T2-26):* so does one in the `env` of the same three settings
+    files, read-only and in the same order, and only that key of `env`. A trial on 2.1.340 (no prompt) found a
+    settings file's `env` beats the environment Claude Code is launched with, and the files merge key by key, the
+    folder's local file over its project file; a number is taken as its string. So the first file whose `env` sets
+    the key gives the session's value, even one outside 1–100 (no override then), and only with none does Canopy's
+    launch environment count. The user's file wasn't in the trial, as a trial never writes it; it ranks below the
+    folder's as for `statusLine`. Managed settings aren't read, as for `statusLine`.
   - `pr` (`number`, `url`, `review_state`, `kind`) is the open pull request for the session's branch, or a GitLab
     merge request (`SessionUsage.pullRequest`). The window gets the number, the kind and the state. The URL stays in
     main, which opens it in the browser when the window asks for the session's PR, only `http` or `https` as
@@ -83,13 +90,14 @@ The maintainer chose to keep the user's own status line (2026-12-05).
 ## Consequences
 
 - Canopy now reads one more key of Claude Code's files: `statusLine`, in three settings files. CLAUDE.md's product
-  rule lists it. Settings are still never modified.
+  rule lists it. Settings are still never modified. *Since T2-26* it also reads `env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`
+  in the same files, and the rule lists that too.
 - The status line JSON's shape is a dependency, as hooks are. If a release renames a field, the usage lines go
   blank; the state lights don't depend on it. The fake `claude` in `e2e/` replays the measured JSON, and the trial is
   quick to repeat after an upgrade (sprint 2.1 Log). *Since sprint 2.7,* `pnpm e1 checks` repeats it
   (`statusline-shape`, `statusline-replaces`, `statusline-refresh`; since sprint 2.8 also `statusline-cost-switch`
   and `statusline-cost-resume`, for how the cost moves on `/clear`, `/resume`, `--resume` and `/compact`; since
-  sprint 2.11 `statusline-pr` and `autocompact-point`). Its first run on 2.1.337 also found that
+  sprint 2.11 `statusline-pr` and `autocompact-point`; since T2-26 `settings-env`). Its first run on 2.1.337 also found that
   the plan's limits now come before the first reply, from the second report at start, and that a report can come
   mid-turn with a cost but no context yet. Neither changes what Canopy shows: limits show as soon as they come, and
   a session's context bar waits for a number.
