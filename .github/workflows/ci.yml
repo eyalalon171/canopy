@@ -8,8 +8,11 @@ name: CI
 # - `check` (Ubuntu, `pnpm check`) on a contributor's PR (from a fork) when it is opened ready or marked ready, on
 #   demand, and on a push to `main`. A draft PR runs nothing, and no push to a PR runs CI.
 # - `e2e` (`pnpm check && pnpm e2e`) on macOS:
-#   - on a push to `main`, after a merge, to catch what a Mac with a warm cache doesn't (CI's scrollbars, a clean
-#     image). A job GitHub drops with no runner and no steps isn't a test failure: run it again on demand.
+#   - nightly on `main` (T4-9, 2026-12-09), to catch what a Mac with a warm cache doesn't (CI's scrollbars, a clean
+#     image), and only if `main` moved: the `changed` job compares its head with the last nightly run that succeeded
+#     (`gh run list`). It left pushes to `main`, where every merge queued a scarce macOS runner and the next merge
+#     mostly cancelled it. A dropped or failed night is tried again the next night; a job GitHub drops with no runner
+#     and no steps isn't a test failure. GitHub turns a schedule off after 60 days with no activity in the repo.
 #   - on a PR once it carries the `macos-e2e` label, for a contributor's PR: nobody ran `pnpm ci:local` for it.
 #   - on demand (`gh workflow run CI --ref <branch>`), before a release tag, say. The `e2e` input picks macOS, Linux
 #     (under xvfb, for a flake hunt such as T2-22's), both, or none.
@@ -18,6 +21,9 @@ on:
     types: [opened, reopened, ready_for_review, labeled]
   push:
     branches: [main]
+  # 03:17 UTC: off the hour, when GitHub delays or drops the most scheduled runs.
+  schedule:
+    - cron: '17 3 * * *'
   workflow_dispatch:
     inputs:
       e2e:
@@ -30,15 +36,19 @@ permissions:
   contents: read
 
 concurrency:
-  # A label added to a PR gets its own group, so it doesn't cancel the PR's `check`.
-  group: ci-${{ github.ref }}-${{ github.event.action == 'labeled' && 'label' || 'run' }}
+  # A label added to a PR gets its own group, so it doesn't cancel the PR's `check`; the nightly run too, so a merge
+  # to `main` doesn't cancel it.
+  group: >-
+    ci-${{ github.ref }}-${{ github.event_name == 'schedule' && 'nightly' ||
+    github.event.action == 'labeled' && 'label' || 'run' }}
   cancel-in-progress: true
 
 jobs:
   check:
+    # Not nightly: the macOS `e2e` job runs `pnpm check` itself.
     if: >-
-      github.event_name != 'pull_request' ||
-      (!github.event.pull_request.draft && github.event.action != 'labeled' &&
+      github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && !github.event.pull_request.draft && github.event.action != 'labeled' &&
        github.event.pull_request.head.repo.full_name != github.repository)
     runs-on: ubuntu-latest
     steps:
@@ -51,12 +61,34 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
 
+  # Nightly only: whether `main` moved since the last nightly run that succeeded. That run's head is the one it
+  # tested, or one it found unchanged; a night that failed or was dropped doesn't count, so the next one tries again.
+  changed:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.compare.outputs.run }}
+    steps:
+      - id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          last=$(gh run list --workflow ci.yml --event schedule --branch main --status success --limit 1 \
+            --json headSha --jq '.[0].headSha // ""')
+          echo "Last successful nightly run: ${last:-none}; main: $GITHUB_SHA"
+          if [ "$last" = "$GITHUB_SHA" ]; then echo run=false; else echo run=true; fi >> "$GITHUB_OUTPUT"
+
   e2e:
+    needs: changed
+    # `!cancelled()` because `changed` is skipped on every other event, which would skip this job too.
     if: >-
-      github.event_name == 'push' ||
-      (github.event_name == 'workflow_dispatch' && inputs.e2e != 'none') ||
-      (github.event_name == 'pull_request' && github.event.action == 'labeled' &&
-       github.event.label.name == 'macos-e2e')
+      ((github.event_name == 'schedule' && needs.changed.outputs.run == 'true') ||
+       (github.event_name == 'workflow_dispatch' && inputs.e2e != 'none') ||
+       (github.event_name == 'pull_request' && github.event.action == 'labeled' &&
+        github.event.label.name == 'macos-e2e')) && !cancelled()
     strategy:
       fail-fast: false
       matrix:
