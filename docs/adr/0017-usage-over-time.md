@@ -21,7 +21,7 @@ conversation and moved by a switch:
 - a session's last report before it exits can be lost.
 
 Main sees the agent's states (`working`, `background`, `needs_you`, `turn_ended`, `idle`, `exited`); whether the user
-has looked at a finished turn (*finished* or *idle*) is decided in the window.
+has looked at a finished turn (*finished* or *idle*; *seen* since sprint 2.14) is decided in the window.
 
 ## Decision
 
@@ -44,6 +44,9 @@ has looked at a finished turn (*finished* or *idle*) is decided in the window.
 - **Read** only by main. The window asks with one call, `usageSummary(range)` (7, 30 or 90 days, or all), checked in
   main (ADR 0007), and gets totals per day, repo and session; it reads no file.
 - **Kept** until the user deletes the file. Nothing in it leaves the machine.
+- *Amended 2026-12-09 (sprint [2.14](../sprints/phase-2/sprint-2.14-seen-light.md), maintainer):* a seen turn is now
+  the window's *seen* light, a green ring, and *idle* is left for a conversation with no turn yet. Main's states
+  don't change, so *Usage* still counts `turn_ended` and `idle` as one, *idle*: *finished*, *seen* and *idle* alike.
 
 ## Alternatives considered
 

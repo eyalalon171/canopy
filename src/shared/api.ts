@@ -194,7 +194,8 @@ export interface SessionExit {
 
 /**
  * A session's state as its agent adapter reports it (ADR 0003, ADR 0004). The window splits `turn_ended` into the
- * *finished* and *idle* lights by whether the user has looked at the session since.
+ * *finished* and *seen* lights by whether the user has looked at the session since (sprint 2.14); `idle` is a
+ * conversation with no turn yet.
  */
 export type SessionState =
   'idle' | 'working' | 'background' | 'needs_you' | 'turn_ended' | 'exited';
@@ -289,7 +290,7 @@ export interface PlanLimits {
 
 /**
  * The lights a session's time is counted in (sprint 2.8, P5, ADR 0017). Main sees the agent's states, so *idle* holds
- * both *finished* and *idle*: Claude is waiting either way.
+ * *finished*, *seen* and *idle* alike: Claude is waiting either way.
  */
 export const USAGE_LIGHTS = ['working', 'background', 'needs_you', 'idle'] as const;
 export type UsageLight = (typeof USAGE_LIGHTS)[number];

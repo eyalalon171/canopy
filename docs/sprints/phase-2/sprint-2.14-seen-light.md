@@ -2,10 +2,10 @@
 sprint: "2.14"
 phase: 2
 title: A finished turn stays green once seen
-status: in-progress
+status: closed
 planned: 2026-12-09
 opened: 2026-12-09
-closed:
+closed: 2026-12-09
 branch: sprint-2.14-seen-light
 base: main
 depends_on: []
@@ -70,16 +70,16 @@ change, and *Usage* counts `turn_ended` and `idle` as one (ADR 0017), so this is
 - [ ] `pnpm check` passes locally and in CI on the sprint PR
 - [x] `model.test.ts`: a turn ends unseen → *finished*; seen in *Claude* → the new light; another turn → *finished*
   again; an `idle` notice (`/clear`) → *idle*; `/compact` (no notice) keeps the new light; a reopened row starts at
-  the new light once its `turn_ended` is seen, and an `idle` notice in it → *idle*
+  the new light once it has started, and an `idle` notice in it → *idle*
 - [x] e2e (`lights-agents.spec.ts`, fake `claude`): a session's turn ends while another is selected (*finished*), then
   it's selected with *Claude* shown: its light's class is the new light's, not *idle*'s, in the DOM (`CLAUDE.md`: the
   effect itself is asserted)
 
 ### Manual verification
 - [ ] In the maintainer's own sidebar for a day: a session started and never prompted is grey; one that finished and
-  was looked at is dim green; a new turn makes it bright again
-- [ ] Quit and reopen Canopy: a reopened session with a conversation shows dim green; after a turn in it, `/clear`
-  makes it grey
+  was looked at is a green ring; a new turn makes it bright again. Deferred to T2-31, after the merge (maintainer)
+- [ ] Quit and reopen Canopy: a reopened session with a conversation shows a green ring; after a turn in it, `/clear`
+  makes it grey. Deferred to T2-31, after the merge (maintainer)
 
 ## Parallel work
 
@@ -96,7 +96,10 @@ the plans race), **T2-22** (flaky Linux link test), **T2-26** (autocompact env),
   `main` in after it. Any test of 5.6's that finds a card by its light (`data-light`, `.light-idle`) meets the new
   light there.
 - **5.9 plan-init** shares `styles.css` (the *Plans* rules, apart from the lights'), `e2e/fake-agent/` and `README.md`
-  (its own sections): no order needed.
+  (its own sections): no order needed. It also adds `planInit` to `model.ts` beside `issue` (the entry, the
+  `sessionRequested` action and the reducer) and `startPlanInit` to `App.tsx`, away from the lights (5.9, 2026-12-09):
+  whichever merges second checks it. `SessionEntry` now requires `hasTurn`, so any entry literal 5.9 adds needs it;
+  typecheck names one.
 - **`e2e/fake-agent/`:** additive only, as 5.6 and 5.9 touch it too; it replays measured sequences in their measured
   order.
 - **Tests that read a light:** an e2e wait for `idle` *after* a turn meets the new light once the turn is seen. The
@@ -109,7 +112,7 @@ the plans race), **T2-22** (flaky Linux link test), **T2-26** (autocompact env),
 ## Open questions
 
 - **A light to the session API?** `src/main/api/tools.ts` names main's states, not the window's lights, so the new
-  light doesn't reach it; left as it is unless the maintainer wants it.
+  light doesn't reach it. Settled at the close: T2-30, after 5.6 (maintainer).
 
 ## Log
 
@@ -132,20 +135,48 @@ the plans race), **T2-22** (flaky Linux link test), **T2-26** (autocompact env),
   21 tests, the new one with them. `pnpm screenshots` rerun: all six images rewritten, as each rerun does; `lights.png`
   shows *Seen* in the legend and on the tag-tests card.
 - 2026-12-09 — the manual checks wait until 2.14 is on `main` (maintainer).
+- 2026-12-09 — close. `pnpm ci:local` passed (760 unit, 30 e2e). Drift: `docs/guide.md`'s light table, comments in
+  `src/shared/api.ts` and `src/main/api/tools.ts` (comment only, the maintainer's choice despite the boundary), and
+  ADRs 0003 and 0017 amended for *seen*. The public-content scan found nothing; no third-party code.
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+- **Outcome:** a finished turn stays green once seen. *Finished* (bright green) until looked at in *Claude*, then
+  *Seen* (a green ring, an outlined green pill), and *Idle* (grey) only for a conversation with no turn yet: a new
+  session, or one after `/clear` or `/resume`. A reopened session with a conversation starts *Seen*. The window
+  decides it from main's existing state notices (`hasTurn` in `src/renderer/src/model.ts`); main's states and
+  *Usage* are unchanged. The README, the guide and `lights.png` show the new light.
+- **Tests:** `pnpm ci:local` passed on 2026-12-09: 760 unit tests, 30 e2e, the new
+  `lights-agents.spec.ts` test of the seen light with them. Eight e2e tests that waited for `idle` after a turn (and
+  the legend's count) were rewritten to `seen`, with new checks of a reopened row, `/clear` and `/resume` in the real
+  app. CI on the PR: pending.
+- **Manual verification:** both deferred to T2-31, after the merge (maintainer).
+- **ADRs written:** none. ADR 0017 amended (a seen turn is *seen*; *Usage* still counts it as *idle*), and ADR
+  0003's subagent note names *seen*.
 - **Retro:**
-- **Deferred:**
+  - *Surprises:* main starts every session at `idle` and sends only changes, so the window can't see a `/clear`
+    before any turn or tell `/resume` from `/clear`; found at the opening, before any code, and the gaps were
+    accepted rather than widening the sprint into the adapter (T2-29). The opening named T2-22's and 5.6's spec files
+    as overlapping from a grep for `idle`; the first e2e run showed they wait for it only before a turn. P1 asked for
+    light and dark, and Canopy has only dark. Spike D's faint fill didn't show in a 10px dot, which the screenshot
+    caught before the question went out.
+  - *Durable:* `CLAUDE.md` → *Toolchain*: a change to what a light or state means finds the tests it breaks with a
+    full `pnpm e2e` run before naming another sprint's files (maintainer).
+- **Deferred:** T2-29 (`/resume` vs `/clear` in the light), T2-30 (the session API's light), T2-31 (the manual
+  checks).
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: add
+    target: Phase 2 Tasks
+    change: T2-29 tell /resume from /clear in the light (the adapter reports a SessionStart's source)
+    rationale: the gaps accepted at the opening (maintainer)
+  - action: add
+    target: Phase 2 Tasks
+    change: T2-30 the session API's light in the window's words, after 5.6
+    rationale: the open question, settled at the close (maintainer)
+  - action: add
+    target: Phase 2 Tasks
+    change: T2-31 run 2.14's manual checks on main after its merge
+    rationale: the manual checks wait until 2.14 is on main (maintainer)
   ```
-- **Next hint:**
+- **Next hint:** 5.6 brings `main` in after 2.14 merges; a wait of its own for `idle` after a seen turn becomes `seen`.
