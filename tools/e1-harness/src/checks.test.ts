@@ -680,6 +680,25 @@ describe('the workflow plugin checks', () => {
     ).toEqual(["a bare command the repo also has runs the repo's own"]);
   });
 
+  it('plugin-loads: every skill the plugin ships is listed, eight in a run from before it recorded how many (sprint 5.9)', () => {
+    const shipped = (f: Fixture, n: number): Fixture => ({
+      ...f,
+      marks: [...f.marks, { scenario: 'plugin-loads', key: 'canopyShipped', value: n }],
+    });
+    expect(
+      failed(
+        'plugin-loads',
+        recordingOf('plugin-loads', (f) => shipped(f, 9)),
+      ),
+    ).toEqual(["Canopy's skills are all listed as `canopy:<name>`"]);
+    expect(
+      resultOf(
+        'plugin-loads',
+        recordingOf('plugin-loads', (f) => shipped(setMark(f, 'canopySkills', 9), 9)),
+      ).verdict,
+    ).toBe('PASS');
+  });
+
   it('plugin-loads: a bare skill name that stops reaching the plugin is a WARN, since nothing relies on it', () => {
     const result = resultOf(
       'plugin-loads',

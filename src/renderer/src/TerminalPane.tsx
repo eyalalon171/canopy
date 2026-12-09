@@ -31,6 +31,8 @@ interface Props {
   readonly item?: PlanItemRef | undefined;
   /** Started by *Add to plan* on this issue (sprint 5.8, P7): main types the add step once the session is ready. */
   readonly issue?: number | undefined;
+  /** Started by *Start a plan* (sprint 5.9, P4): main types `/canopy:plan-init` once the session is ready. */
+  readonly planInit?: true | undefined;
   /** Shown: the selected session's, under its tab or in its panel. */
   readonly active: boolean;
   /**
@@ -60,6 +62,7 @@ function startOnce(
   resumeId: string | undefined,
   item: PlanItemRef | undefined,
   issue: number | undefined,
+  planInit: true | undefined,
   cols: number,
   rows: number,
 ) {
@@ -74,6 +77,7 @@ function startOnce(
             rows,
             ...(item === undefined ? {} : { item }),
             ...(issue === undefined ? {} : { issue }),
+            ...(planInit === true ? { planInit } : {}),
           })
         : window.canopy.reopenSession({ sessionId: resumeId, cols, rows });
     starts.set(key, start);
@@ -88,6 +92,7 @@ export function TerminalPane({
   resumeId,
   item,
   issue,
+  planInit,
   active,
   focused,
   onStarted,
@@ -158,26 +163,34 @@ export function TerminalPane({
       if (sessionId !== undefined) window.canopy.resize(sessionId, cols, rows);
     });
 
-    void startOnce(sessionKey, repoPath, folder, resumeId, item, issue, term.cols, term.rows).then(
-      (result) => {
-        if (disposed) return;
-        if (result.kind === 'failed') {
-          starts.delete(sessionKey);
-          failed(result.reason);
-          return;
-        }
-        sessionId = result.sessionId;
-        const drawnAlready = (early.get(sessionId) ?? []).length > 0;
-        for (const chunk of early.get(sessionId) ?? []) term.write(chunk);
-        early.clear();
-        if (drawnAlready) sendTyped();
-        // An agent that draws nothing for a while still gets the keys.
-        else fallback = setTimeout(sendTyped, TYPED_EARLY_FALLBACK_MS);
-        // The pane may have been resized between measuring and the start.
-        window.canopy.resize(sessionId, term.cols, term.rows);
-        started(sessionId, result.branch, result.setup === true);
-      },
-    );
+    void startOnce(
+      sessionKey,
+      repoPath,
+      folder,
+      resumeId,
+      item,
+      issue,
+      planInit,
+      term.cols,
+      term.rows,
+    ).then((result) => {
+      if (disposed) return;
+      if (result.kind === 'failed') {
+        starts.delete(sessionKey);
+        failed(result.reason);
+        return;
+      }
+      sessionId = result.sessionId;
+      const drawnAlready = (early.get(sessionId) ?? []).length > 0;
+      for (const chunk of early.get(sessionId) ?? []) term.write(chunk);
+      early.clear();
+      if (drawnAlready) sendTyped();
+      // An agent that draws nothing for a while still gets the keys.
+      else fallback = setTimeout(sendTyped, TYPED_EARLY_FALLBACK_MS);
+      // The pane may have been resized between measuring and the start.
+      window.canopy.resize(sessionId, term.cols, term.rows);
+      started(sessionId, result.branch, result.setup === true);
+    });
 
     return () => {
       disposed = true;
@@ -191,7 +204,7 @@ export function TerminalPane({
       links.dispose();
       term.dispose();
     };
-  }, [sessionKey, repoPath, folder, resumeId, item, issue]);
+  }, [sessionKey, repoPath, folder, resumeId, item, issue, planInit]);
 
   useEffect(() => {
     if (active && focused) terminal.current?.focus();

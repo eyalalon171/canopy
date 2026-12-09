@@ -35,7 +35,8 @@ branch, the work itself uses the repo's own prefixes.
 
 - **The roadmap** is `docs/roadmap.md` unless the repo says otherwise. If it isn't there, look for a Markdown file
   with both `## Phase overview` and `## Execution queue` (`git grep -l -i '^## execution queue'`). If there is
-  none, a skill that writes to the plan offers to start one from the shape below, and stops if the user declines.
+  none, a skill that writes to the plan offers `/canopy:plan-init`, which drafts one from what the repo has, or to
+  start one from the shape below, and stops if the user declines.
 - **Sprint files** are where the roadmap's sprint links point; by convention
   `docs/sprints/phase-<phase>/sprint-<id>-<slug>.md`. A new one starts from the repo's own template if it has one
   (often `docs/sprints/_template.md`), otherwise from `${CLAUDE_PLUGIN_ROOT}/reference/sprint-template.md`.

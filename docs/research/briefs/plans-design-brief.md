@@ -83,6 +83,10 @@
    - a panel on the repo's row.
    *Settled 2026-12-07 (maintainer, sprint 5.1):* a *Plans* view for all repos, beside *Usage*, with a tab per repo
    that has a source on.
+   *Note, 2026-12-09 (sprint [5.9](../../sprints/phase-5/sprint-5.9-plan-init.md), maintainer):* every repo has a
+   tab. One with no plan says so: *Start a plan* opens a session with `/canopy:plan-init` typed when nothing is at
+   its plan path, and the tab offers to turn the source on once a roadmap in the format is there. It shows no
+   *Issues* section until the source is on (the issues brief's note from 5.8).
 9. **Starting from an item types a prompt and doesn't send it.**
    - A sprint gets a session, in a new worktree on the format's branch name or in the repo's folder, with
      `/sprint-start <id>` typed.

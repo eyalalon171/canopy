@@ -1320,6 +1320,9 @@ export const CHECKS: readonly Check[] = [
       const serversWithout = num(rec, 'serversWithout');
       const serversWith = num(rec, 'serversWith');
       const canopy = num(rec, 'canopySkills');
+      // Sprint 5.9: as many as the plugin ships (a run before 5.9 recorded none, and shipped eight).
+      const shipped = rec.marks.get('canopyShipped');
+      const expected = typeof shipped === 'number' ? shipped : 8;
       const launch = str(rec, 'launchScreen');
       const bareSolo = str(rec, 'bareSolo');
       const prefixedSolo = str(rec, 'prefixedSolo');
@@ -1328,9 +1331,9 @@ export const CHECKS: readonly Check[] = [
       return [
         ok('the session starts with no prompt of the plugin’s own', launch === 'ready', launch),
         ok(
-          "Canopy's eight skills are listed as `canopy:<name>`",
-          canopy === 8,
-          `${String(canopy)} listed`,
+          "Canopy's skills are all listed as `canopy:<name>`",
+          canopy === expected,
+          `${String(canopy)} listed of ${String(expected)}`,
         ),
         ok(
           "the user's own skills still load: the plugins' skills are added to them",
