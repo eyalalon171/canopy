@@ -779,6 +779,11 @@ export type PlanPlacesResult =
       readonly existing?: WorktreeInfo;
       /** The branch exists with no worktree: a new worktree checks it out rather than cutting it again. */
       readonly branchExists: boolean;
+      /**
+       * Sprint 5.5: the folder name of a worktree that still holds the branch though its folder is gone, until
+       * `git worktree prune`. The branch can't be checked out again until then; a typed name still makes a new one.
+       */
+      readonly staleFolder?: string;
       /** Where a new branch would start; undefined when the repo has no commits. */
       readonly base?: WorktreeBase;
       /** Where *Start* puts it without asking, or `ask`. */

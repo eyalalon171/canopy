@@ -185,6 +185,18 @@ describe('checkoutWorktree (sprint 5.2, P2)', () => {
     });
   });
 
+  it('refuses a branch still held by a worktree whose folder was deleted, naming it and the prune (sprint 5.5)', async () => {
+    sh(repo, 'worktree', 'add', '-q', '-b', 'held', join(dir, 'app-held'));
+    rmSync(join(dir, 'app-held'), { recursive: true });
+    expect(await checkoutWorktree(repo, 'held')).toEqual({
+      kind: 'refused',
+      reason:
+        'held is still checked out in app-held, a folder that’s gone: git worktree prune clears it.',
+    });
+    sh(repo, 'worktree', 'prune');
+    expect(await checkoutWorktree(repo, 'held')).toMatchObject({ kind: 'created', branch: 'held' });
+  });
+
   it('cuts a new branch for an item whose branch does not exist yet, at the base', async () => {
     const base = await defaultBase(repo);
     const result = await createWorktree(repo, 'task-t1-10-permission-light', base?.commit ?? '');

@@ -66,6 +66,8 @@ interface Located {
   /** The folder already on the item's branch: a linked worktree, or the repo's own folder. */
   readonly existing?: Worktree;
   readonly branchExists: boolean;
+  /** A worktree whose folder is gone that still holds the item's branch (sprint 5.5). */
+  readonly stale?: Worktree;
 }
 
 type Lookup = Located | { readonly refused: string };
@@ -86,6 +88,7 @@ async function locate(host: PlanStartHost, repoPath: string, ref: PlanItemRef): 
   ]);
   const branch = itemBranch(item, branches);
   const existing = worktrees.find((w) => !w.bare && !w.missing && w.branch === branch);
+  const stale = worktrees.find((w) => !w.bare && w.missing && w.branch === branch);
   return {
     repoPath: repo.path,
     item,
@@ -93,6 +96,7 @@ async function locate(host: PlanStartHost, repoPath: string, ref: PlanItemRef): 
     folder: worktreeFolder(repo.path, itemFolderName(item)),
     ...(existing === undefined ? {} : { existing }),
     branchExists: existing === undefined && branches.includes(branch),
+    ...(existing === undefined && stale !== undefined ? { stale } : {}),
   };
 }
 
@@ -121,6 +125,7 @@ export async function planPlaces(
     folder: basename(found.folder),
     ...(found.existing === undefined ? {} : { existing: info(found.existing) }),
     branchExists: found.branchExists,
+    ...(found.stale === undefined ? {} : { staleFolder: basename(found.stale.path) }),
     ...(base === undefined ? {} : { base }),
     place: defaultPlace(found.existing !== undefined, appWide, repo?.startIn?.[kind]),
   };

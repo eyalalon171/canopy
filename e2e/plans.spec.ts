@@ -170,6 +170,17 @@ test('starting sessions from the plan: a worktree on the item’s branch, its pr
   git(startRepo, 'add', '-A');
   git(startRepo, 'commit', '-q', '-m', 'task command');
   git(startRepo, 'checkout', '-q', 'main');
+  // T2-14's branch is still held by a worktree whose folder was deleted, never pruned (sprint 5.5).
+  git(
+    startRepo,
+    'worktree',
+    'add',
+    '-q',
+    '-b',
+    'task-t2-14-web-links',
+    join(work, 'start-repo-gone'),
+  );
+  rmSync(join(work, 'start-repo-gone'), { recursive: true });
   // Under the real path, `<data>/run/hooks-<pid>.sock` passes the 104 bytes a Unix socket's path may take.
   const data = join(workLink, 'start-data');
   mkdirSync(data);
@@ -292,6 +303,23 @@ test('starting sessions from the plan: a worktree on the item’s branch, its pr
     expect(execFileSync('git', ['-C', newTask, 'branch', '--show-current']).toString().trim()).toBe(
       'task-t2-15-rethink-the-tab-for-shells',
     );
+
+    // A branch held by a deleted worktree folder: the menu says so before a click and won't check it out, and a name
+    // typed over it is a new branch from the base, in a folder of that name (sprint 5.5).
+    await plansButton(page).click();
+    await task(page, 'T2-14').click({ button: 'right' });
+    const held = page.getByRole('dialog', { name: /^Start T2-14: / });
+    await expect(
+      held.getByText(
+        'task-t2-14-web-links is still checked out in start-repo-gone, a folder that’s gone: git worktree prune clears it.',
+      ),
+    ).toBeVisible();
+    await expect(held.getByRole('button', { name: 'Create and start' })).toBeDisabled();
+    await held.getByLabel('Branch and worktree name').fill('my-own-name');
+    await expect(held.getByText(/^start-repo-my-own-name, a new branch from main/)).toBeVisible();
+    await expect(held.getByRole('button', { name: 'Create and start' })).toBeEnabled();
+    await page.keyboard.press('Escape');
+    await expect(held).toBeHidden();
   } finally {
     await app.close();
   }

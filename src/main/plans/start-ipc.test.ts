@@ -1,5 +1,5 @@
 /** Main's calls to start from the plan (sprint 5.2), against real git and a real repo list. */
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -172,6 +172,24 @@ describe('preparePlanStart', () => {
       kind: 'ready',
       worktree: { path: join(paths.dir, 'app-my-name'), branch: 'my-name' },
     });
+  });
+
+  it('names a deleted worktree folder that still holds the item’s branch, and refuses to check it out (5.5)', async () => {
+    const base = sh(paths.repo, 'rev-parse', 'HEAD');
+    const gone = join(paths.dir, 'app-gone');
+    sh(paths.repo, 'worktree', 'add', '-q', '-b', 'sprint-5.2-start-from-plan', gone);
+    rmSync(gone, { recursive: true });
+    const places = await planPlaces(host, paths.repo, { kind: 'sprint', id: '5.2' });
+    expect(places).toMatchObject({ branchExists: true, staleFolder: 'app-gone' });
+    expect(places).not.toHaveProperty('existing');
+    expect(await preparePlanStart(host, request({}))).toEqual({
+      kind: 'refused',
+      reason:
+        'sprint-5.2-start-from-plan is still checked out in app-gone, a folder that’s gone: git worktree prune clears it.',
+    });
+    expect(
+      await preparePlanStart(host, request({ name: 'my-name', baseCommit: base })),
+    ).toMatchObject({ kind: 'ready', worktree: { branch: 'my-name' } });
   });
 
   it('refuses when the id’s folder is taken, naming it, and makes no branch', async () => {

@@ -274,6 +274,14 @@ export async function localBranches(repoPath: string): Promise<string[]> {
 }
 
 /**
+ * Why a branch can't be checked out again while a worktree whose folder is gone still holds it: git keeps the record
+ * until `git worktree prune`, which Canopy leaves to the user (sprint 5.5). The *Start* menu says the same.
+ */
+export function staleCheckout(branch: string, folderName: string): string {
+  return `${branch} is still checked out in ${folderName}, a folder that’s gone: git worktree prune clears it.`;
+}
+
+/**
  * Why an existing branch `name` can't be checked out in a new worktree beside the repo, or undefined when it can:
  * it must be a branch, not checked out in any of the repo's folders, with nothing at the worktree's path.
  */
@@ -285,7 +293,10 @@ export async function checkCheckout(
   if (name.startsWith('-') || name.includes('@{') || !(await branchExists(repoPath, name)))
     return `There’s no branch named “${name}”.`;
   const worktrees = await listWorktrees(repoPath).catch(() => []);
-  if (worktrees.some((w) => w.branch === name)) return `“${name}” is already checked out.`;
+  const holder = worktrees.find((w) => w.branch === name);
+  // A worktree whose folder was deleted keeps the branch until it's pruned, and git refuses it too (sprint 5.5).
+  if (holder?.missing === true) return staleCheckout(name, basename(holder.path));
+  if (holder !== undefined) return `“${name}” is already checked out.`;
   if (await exists(folder))
     return `A folder named “${basename(folder)}” already exists beside the repo.`;
   return undefined;
