@@ -857,6 +857,25 @@ describe('tabs and shells', () => {
   });
 });
 
+describe('session links (sprint 2.12)', () => {
+  it("keeps a session's latest artifact until it exits", () => {
+    const first = { kind: 'artifact', title: 'First' } as const;
+    const latest = { kind: 'artifact', title: 'Latest' } as const;
+    let model = apply(
+      oneSession(),
+      { type: 'link', id: 'id1', link: first },
+      { type: 'link', id: 'id1', link: latest },
+      { type: 'link', id: 'nobody', link: first },
+    );
+    expect(model.sessions[0]?.artifact).toEqual(latest);
+    model = apply(model, {
+      type: 'exited',
+      exit: { sessionId: 'id1', exitCode: 0, signal: undefined },
+    });
+    expect(model.sessions[0]).not.toHaveProperty('artifact');
+  });
+});
+
 describe('usage', () => {
   const format = {
     time: (ms: number) => `t${String(ms)}`,

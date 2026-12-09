@@ -24,7 +24,8 @@ export const LIGHT_NAMES: Readonly<Record<LightState, string>> = {
 export const LIGHT_MEANINGS: Readonly<Record<LightState, string>> = {
   starting: 'Claude is starting up.',
   working: 'Claude is working on your prompt.',
-  background: 'The turn ended, but something Claude started is still running.',
+  background:
+    "The turn ended, but something Claude started is still running. An artifact's watch doesn't count.",
   needs_you: 'Waiting for your answer: a permission or a question.',
   finished: "The turn ended and you haven't looked at it yet.",
   idle: "You've seen the last turn, or nothing has started.",
