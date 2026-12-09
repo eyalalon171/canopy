@@ -93,7 +93,7 @@ describe('lights', () => {
     expect(seen).toEqual(['working', 'needs_you', 'working', 'finished']);
   });
 
-  it('finished turns idle once the user looks: selected while the window has focus', () => {
+  it('finished turns seen once the user looks: selected while the window has focus', () => {
     let model = apply(
       oneSession(),
       { type: 'sessionRequested', repoPath: OTHER.path },
@@ -103,7 +103,7 @@ describe('lights', () => {
     model = apply(model, { type: 'focus', focused: false }, { type: 'select', key: 's1' });
     expect(lightOfKey(model, 's1')).toBe('finished');
     model = apply(model, { type: 'focus', focused: true });
-    expect(lightOfKey(model, 's1')).toBe('idle');
+    expect(lightOfKey(model, 's1')).toBe('seen');
   });
 
   it('shows background work, then finished once it ends unseen', () => {
@@ -117,9 +117,60 @@ describe('lights', () => {
     expect(lightOfKey(model, 's1')).toBe('finished');
   });
 
-  it('a turn that ends while the user is looking goes straight to idle', () => {
+  it('a turn that ends while the user is looking goes straight to seen', () => {
     const model = apply(oneSession(), { type: 'state', id: 'id1', state: 'turn_ended' });
+    expect(lightOfKey(model, 's1')).toBe('seen');
+  });
+
+  it('after a turn: finished until seen, seen after, idle again after /clear (sprint 2.14, P3)', () => {
+    let model = apply(
+      oneSession(),
+      { type: 'sessionRequested', repoPath: OTHER.path },
+      { type: 'state', id: 'id1', state: 'working' },
+      { type: 'state', id: 'id1', state: 'turn_ended' },
+    );
+    expect(lightOfKey(model, 's1')).toBe('finished');
+    model = apply(model, { type: 'select', key: 's1' });
+    expect(lightOfKey(model, 's1')).toBe('seen');
+    // Another turn while the user looks elsewhere is bright again.
+    model = apply(
+      model,
+      { type: 'select', key: 's2' },
+      { type: 'state', id: 'id1', state: 'working' },
+      { type: 'state', id: 'id1', state: 'turn_ended' },
+    );
+    expect(lightOfKey(model, 's1')).toBe('finished');
+    model = apply(model, { type: 'select', key: 's1' });
+    // A manual `/compact` is working, then ended by the registry; its `SessionStart` sends nothing (sprint 2.7).
+    model = apply(
+      model,
+      { type: 'state', id: 'id1', state: 'working' },
+      { type: 'state', id: 'id1', state: 'turn_ended' },
+    );
+    expect(lightOfKey(model, 's1')).toBe('seen');
+    // `/clear` (and `/resume`): main's `SessionStart` turns the state `idle`, a new conversation with no turn yet.
+    model = apply(model, { type: 'state', id: 'id1', state: 'idle' });
     expect(lightOfKey(model, 's1')).toBe('idle');
+    model = apply(
+      model,
+      { type: 'state', id: 'id1', state: 'working' },
+      { type: 'state', id: 'id1', state: 'turn_ended' },
+    );
+    expect(lightOfKey(model, 's1')).toBe('seen');
+  });
+
+  it('keeps the turn through background work and a wait, not through a new conversation', () => {
+    let model = apply(
+      oneSession(),
+      { type: 'state', id: 'id1', state: 'working' },
+      { type: 'state', id: 'id1', state: 'turn_ended' },
+      { type: 'state', id: 'id1', state: 'background' },
+      { type: 'state', id: 'id1', state: 'needs_you' },
+      { type: 'state', id: 'id1', state: 'turn_ended' },
+    );
+    expect(lightOfKey(model, 's1')).toBe('seen');
+    model = apply(model, { type: 'state', id: 'id1', state: 'idle' });
+    expect(model.sessions[0]?.hasTurn).toBe(false);
   });
 
   it('a turn that ends while the window is in the background is finished', () => {
@@ -483,6 +534,21 @@ describe('saved sessions', () => {
     expect(openAtClose(model).map((s) => s.id)).toEqual(['a']);
   });
 
+  it('a reopened row starts at seen, its conversation having had a turn; /clear in it makes it idle (P3)', () => {
+    let model = apply(loaded(saved('a')), { type: 'reopenRequested', key: 's1' });
+    expect(lightOfKey(model, 's2')).toBe('starting');
+    // Main starts it at `idle` and its `SessionStart` (`source: resume`) changes nothing, so no state comes.
+    model = apply(model, { type: 'sessionStarted', key: 's2', id: 'a', branch: 'main' });
+    expect(lightOfKey(model, 's2')).toBe('seen');
+    model = apply(
+      model,
+      { type: 'state', id: 'a', state: 'working' },
+      { type: 'state', id: 'a', state: 'turn_ended' },
+      { type: 'state', id: 'a', state: 'idle' },
+    );
+    expect(lightOfKey(model, 's2')).toBe('idle');
+  });
+
   it('go back to closed when reopening is refused', () => {
     let model = apply(loaded(saved('a')), { type: 'reopenRequested', key: 's1' });
     model = apply(model, { type: 'reopenFailed', key: 's2' });
@@ -794,7 +860,7 @@ describe('tabs and shells', () => {
     );
     expect(lightOfKey(model, 's1')).toBe('finished');
     model = apply(model, { type: 'tab', key: 's1', tab: CLAUDE_TAB });
-    expect(lightOfKey(model, 's1')).toBe('idle');
+    expect(lightOfKey(model, 's1')).toBe('seen');
     // Claude's terminal stays in view over the panel, so a turn ending while the shell has focus is seen.
     model = apply(
       model,
@@ -802,7 +868,7 @@ describe('tabs and shells', () => {
       { type: 'state', id: 'id1', state: 'working' },
       { type: 'state', id: 'id1', state: 'turn_ended' },
     );
-    expect(lightOfKey(model, 's1')).toBe('idle');
+    expect(lightOfKey(model, 's1')).toBe('seen');
   });
 
   it('a turn finished on Files is seen once a click on the session opens Claude (T2-27)', () => {
@@ -816,7 +882,7 @@ describe('tabs and shells', () => {
     expect(lightOfKey(model, 's1')).toBe('finished');
     model = apply(model, { type: 'select', key: 's1' });
     expect(entryOf(model).tab).toBe(CLAUDE_TAB);
-    expect(lightOfKey(model, 's1')).toBe('idle');
+    expect(lightOfKey(model, 's1')).toBe('seen');
     // A click on the selected session, left on Files, opens Claude too.
     model = apply(
       model,
@@ -827,7 +893,7 @@ describe('tabs and shells', () => {
     expect(lightOfKey(model, 's1')).toBe('finished');
     model = apply(model, { type: 'select', key: 's1' });
     expect(entryOf(model).tab).toBe(CLAUDE_TAB);
-    expect(lightOfKey(model, 's1')).toBe('idle');
+    expect(lightOfKey(model, 's1')).toBe('seen');
   });
 
   it('offers shells for a session started in this run, running or exited, not for a closed row', () => {

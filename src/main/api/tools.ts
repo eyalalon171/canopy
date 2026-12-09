@@ -119,7 +119,7 @@ export const TOOLS: readonly ToolDefinition[] = [
   },
 ];
 
-/** The light, in the window's words. The window splits *turn ended* into *finished* and *idle* by whether it was seen. */
+/** The light, in the window's words. The window splits *turn ended* into *finished* and *seen* by whether it was seen. */
 const LIGHT: Readonly<Record<SessionState, string>> = {
   idle: 'idle',
   working: 'working',

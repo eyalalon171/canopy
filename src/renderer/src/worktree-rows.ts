@@ -79,6 +79,7 @@ const URGENCY: readonly Light[] = [
   'working',
   'background',
   'starting',
+  'seen',
   'idle',
   'exited',
   'closed',

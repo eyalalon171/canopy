@@ -82,10 +82,10 @@ test("an artifact's badge opens main's address, and its watch leaves the light a
     (line?.y ?? 0) + (line?.height ?? 0) + 1,
   );
 
-  // Only the watch is left after the turn: the turn ended (seen, so idle), never background (P4).
-  await expect(card).toHaveAttribute('data-light', 'idle');
+  // Only the watch is left after the turn: the turn ended (seen, sprint 2.14), never background (P4).
+  await expect(card).toHaveAttribute('data-light', 'seen');
   await page.waitForTimeout(600);
-  await expect(card).toHaveAttribute('data-light', 'idle');
+  await expect(card).toHaveAttribute('data-light', 'seen');
 
   // A click opens the address main holds for the session, which never reached the window.
   await badge.click();

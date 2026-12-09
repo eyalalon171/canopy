@@ -99,8 +99,8 @@ Canopy derives each session's state from three signals:
     the session with a `<task-notification>`, as a shell's does. The maintainer saw the light stay *working*: the
     agent's tool hooks were read as the session's.
   - **A hook carrying `agent_id` comes from a subagent.** Its tool calls never start a turn: they leave *background*
-    (and *finished* or *idle*) as they are. Inside a running turn the light is *working* anyway, so a subagent there
-    changes nothing.
+    (and *finished*, *seen* or *idle*: *seen* since sprint 2.14) as they are. Inside a running turn the light is
+    *working* anyway, so a subagent there changes nothing.
   - **The rule remembers that the turn ended** (`advance` in the adapter's `state.ts`), through a *needs you* that
     came after *background*. So a background agent's prompt is *needs you*, and once answered (the registry `waiting`
     → `busy`, or the agent's next tool hook) the light goes back to *background*, not *working*.
