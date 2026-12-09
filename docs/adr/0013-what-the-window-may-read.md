@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (2026-12-05, maintainer)
 - **Date:** 2026-12-05
-- **Sprint / PR:** [2.2](../sprints/phase-2/sprint-2.2-changes.md); amended in [2.5](../sprints/phase-2/sprint-2.5-git-history.md) and [5.1](../sprints/phase-5/sprint-5.1-plans-view.md)
+- **Sprint / PR:** [2.2](../sprints/phase-2/sprint-2.2-changes.md); amended in [2.5](../sprints/phase-2/sprint-2.5-git-history.md) and [5.1](../sprints/phase-5/sprint-5.1-plans-view.md); noted in [5.9](../sprints/phase-5/sprint-5.9-plan-init.md)
 
 ## Context
 
@@ -55,6 +55,10 @@ The window names **a session, never a folder or an absolute path**, and main dec
   - **The window names a repo, never a folder, branch or path, and gets parsed plans, never a file's text.** Main reads
     only for a repo whose *Plan source* is on, and only the roadmap at its path and the sprint files the roadmap links.
     With the source off it reads one thing: the default path's headings, to offer turning it on.
+    *Noted 2026-12-09 (sprint [5.9](../sprints/phase-5/sprint-5.9-plan-init.md), maintainer):* that one read (the
+    source's path when it's on and its file is missing, else the default) tells the window one of three answers: a
+    roadmap in the format, another file, or nothing, where *Plans* offers *Start a plan* (`noPlanState`). Still the
+    headings only, under the rules below, and never the text. A tab with no plan asks every second while it shows.
   - **The folders are the ones Canopy knows:** the repo's own and the worktrees the user added, not only a session's.
     A plan file there is read live (Claude's uncommitted edits show), under this ADR's rules: a path checked as above
     and not under `.git`, a link never read, the file resolving inside the folder and opened with `O_NOFOLLOW`, at most
