@@ -102,7 +102,7 @@ and tested), **Claude does the judging** in the session that opens, which is alr
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally and in CI on the sprint PR
+- [x] `pnpm check` passes locally and in CI on the sprint PR
 - [x] `start.test.ts`: each prompt case of P4, a 300-character task typed whole, the filler words of P6 dropped and a
   slug of only filler words still non-empty
 - [x] `worktrees.test.ts`: a folder named from an item's id, and an existing folder refused with its name
@@ -223,7 +223,8 @@ its own commented 5.5; P5's new field on `PlanPlacesResult` is this sprint's alo
   filler words. The manual checks found two *Start* bugs from 5.2, fixed here: no base when the item's branch existed,
   and a branch held by a deleted worktree folder (`staleFolder`, said in the menu before a click).
 - **Tests:** `pnpm ci:local` green on 2026-12-09 (622 unit tests, 25 e2e). `pnpm e1 checks --only plugin-loads`
-  PASS. CI on the PR: pending.
+  PASS. CI green on [#34](https://github.com/eyalalon171/canopy/pull/34):
+  [run 48238836612](https://github.com/eyalalon171/canopy/actions/runs/48238836612) (`check` on ubuntu and macOS).
 - **Manual verification:** all four confirmed by the maintainer (2026-12-09), in throwaway repos carrying the branch's
   `/task`, as the Log says; the typed name's folder line too, after the two fixes.
 - **ADRs written:** none; ADR 0009 amended (a worktree started from the plan is named from the item's id).
