@@ -1,7 +1,7 @@
 /**
  * The session API (sprint 5.4): every session Canopy starts gets its MCP server with `--mcp-config`, and a session
  * started from a plan item is named `<repo>-<id>` with `-n`, a name kept when it reopens. The fake `claude` starts the
- * server from the config Canopy passed, through the bridge it names, and calls its tools (`mcp-call.mjs`): *sessions*
+ * server from the config Canopy passed, through the bridge it names, and calls its tools (`mcp-call.ts`): *sessions*
  * gives its own entry, marked, and the other session's with its repo, branch, name and light; *plan* gives the repo's
  * plan; *repos* the repos Canopy knows. The built app, its own app data and the fake `claude`.
  */

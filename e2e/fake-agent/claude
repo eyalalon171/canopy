@@ -74,7 +74,7 @@
 #             queries and modes it set taken out, so xterm sends nothing back
 #   <text> ESC CR  Shift+Enter: prints "new line after: <text>" and runs nothing, as Claude Code starts a new line
 #   api <tool> [<arguments JSON>]  calls a tool of the MCP server `--mcp-config` names (Canopy's session API, sprint
-#             5.4) with mcp-call.mjs, and prints its answer as `api: …` lines
+#             5.4) with mcp-call.ts, and prints its answer as `api: …` lines
 #
 # The session API, as measured on 2.1.340 (sprint 5.4 Log, P1): `-n <name>` names the session, shown here at start as
 # "name: <name>"; `--mcp-config` is shown as "mcp: <servers>"; every hook's environment carries
@@ -300,7 +300,7 @@ while IFS= read -r line; do
       args="${2:-}"
       [ -n "$args" ] || args='{}'
       if [ -z "$mcp" ]; then echo "api error: no --mcp-config"
-      else node "$(dirname "$0")/mcp-call.mjs" "$mcp" "$1" "$args"
+      else node "$(dirname "$0")/mcp-call.ts" "$mcp" "$1" "$args"
       fi ;;
     usage\ *) set -- ${line#usage }; statusline_usage "$1" "$2" ;;
     pr\ *)
