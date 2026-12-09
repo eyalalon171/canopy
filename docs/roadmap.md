@@ -55,7 +55,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 28 | [5.8 issues](sprints/phase-5/sprint-5.8-issues.md) | 🟢 | From the issues brief: an *Issues* section in *Plans*, read through the user's `gh` or `glab` once the repo's *Issues* setting is on; links both ways with the plan's rows; *Add to plan*. Before 5.4, and can run beside it |
 | 29 | [5.4 session-api](sprints/phase-5/sprint-5.4-session-api.md) | 🟢 | From the sessions brief: an MCP server Canopy passes to every session it starts, read-only for now (sessions, repos, any repo's plan); sessions from the plan named after their item; each session's inbox learned for 5.6. Can run beside 5.8 |
 | 30 | [2.14 seen-light](sprints/phase-2/sprint-2.14-seen-light.md) | ⚪ | A finished turn stays green once seen: bright until looked at, dimmer after, grey only before any turn. After 2.12, which edits the same light and card files |
-| 31 | [5.9 plan-init](sprints/phase-5/sprint-5.9-plan-init.md) | 🟡 | A `/canopy:plan-init` skill that drafts a roadmap in the plan format from a repo, and *Start a plan* in *Plans* for a repo with none. After 5.8, which edits the same view |
+| 31 | [5.9 plan-init](sprints/phase-5/sprint-5.9-plan-init.md) | 🟢 | A `/canopy:plan-init` skill that drafts a roadmap in the plan format from a repo, and *Start a plan* in *Plans* for a repo with none. After 5.8, which edits the same view |
 
 ## Phases
 
@@ -198,7 +198,7 @@ workflow as a per-repo plugin, 5.4 the session API, in that order.
 | [5.5 task-start](sprints/phase-5/sprint-5.5-task-start.md) | 🟢 | *Start* on a task types `/task start <id>` (or `/canopy:task start <id>`, or an uncut fallback in a repo without the workflow); the new step reads the row, marks it 🟡, runs `/worktree`'s overlap check and offers a sprint when the task is bigger; worktree folders named from the item's id; slugs without trailing filler words |
 | [5.4 session-api](sprints/phase-5/sprint-5.4-session-api.md) | 🟢 | The session API, read-only: an MCP server in every Canopy session (sessions, repos, plans across repos), sessions named `<repo>-<id>`, the inbox learned at `SessionStart`; an ADR ([sessions brief](research/briefs/sessions-design-brief.md)) |
 | [5.8 issues](sprints/phase-5/sprint-5.8-issues.md) | 🟢 | Open GitHub and GitLab issues in *Plans* through `gh` and `glab`, per repo and off by default; rows and issues linked both ways; *Add to plan*; `/task add #<n>` fills the row; an ADR ([issues brief](research/briefs/issues-design-brief.md)) |
-| [5.9 plan-init](sprints/phase-5/sprint-5.9-plan-init.md) | 🟡 | `/canopy:plan-init` drafts a first roadmap from what a repo has, asks before writing, commits nothing; *Start a plan* in *Plans* for a repo with none |
+| [5.9 plan-init](sprints/phase-5/sprint-5.9-plan-init.md) | 🟢 | `/canopy:plan-init` drafts a first roadmap from what a repo has, asks before writing, commits nothing; *Start a plan* in *Plans* for a repo with none |
 
 **Tasks**
 
@@ -215,6 +215,7 @@ workflow as a per-repo plugin, 5.4 the session API, in that order.
 | T5-9 | Run 5.8's manual checks once it's on `main`: this repo with *Issues* on lists what GitHub lists, and a closed issue a row names shows closed after a refresh; a GitLab repo lists what GitLab lists; *Add to plan* then Enter fills a row from the issue with *Source* `#<n>`, and the issue then shows "→ <id>"; a host `gh` or `glab` isn't logged in to shows the fixing command, no dialog | 🟢 | sprint 5.8 (maintainer) | Done 2026-12-09: checked on `main` by the maintainer: this repo's issues matched GitHub's, a closed issue a row named showed closed after *Refresh*, a self-hosted GitLab repo matched GitLab's, and *Add to plan* then Enter added a row with *Source* `#<n>` and the issue showed "→ <id>". The not-logged-in step wasn't run with the real `gh`; `e2e/issues.spec.ts`'s logged-out mode covers it | |
 | T5-10 | Run 5.4's manual checks once it's on `main`: in a session Canopy started, ask Claude which other sessions are running and on which branches, and see it answer from the API with no permission prompt, matching the sidebar; ask it for another repo's plan, and see the rows match that repo's *Plans* view; start a sprint from *Plans*, and see its name in `/status` is `<repo>-<id>` | 🟢 | sprint 5.4 close (maintainer) | Done 2026-12-09: checked on `main` by the maintainer: a session answered which sessions run on which branches from the `canopy` server with no prompt, matching the sidebar; a session in another repo read this repo's plan, matching *Plans*; a sprint started from *Plans* was named `<repo>-<id>` in `/status` | |
 | T5-11 | `e2e/session-api.spec.ts` is flaky on CI's macOS: on PR #44 (2026-12-09) line 130 expected the sprint session's light `working` and `api sessions` answered `turn ended`; 5.4's own PR had a failed run before its green one. The fake `claude`'s `work` sends `UserPromptSubmit` but never sets the registry `busy`, which the real one does within 0.11 s, so when starting the second session takes over 1 s the held idle (T1-6, `HELD_IDLE_MS`) rightly ends the first one's turn | ⚪ | T1-14's CI run (maintainer) | The fake's `work` also sets registry `busy`, in the order a saved E1 run measured (its other commands set `busy` before the hook), cited in its comment; check no other spec relies on `work` leaving the registry idle; run the test once with the fix taken out | |
+| T5-12 | Run 5.9's manual checks once it's on `main`: in a throwaway repo, *Start a plan* in *Plans*, turn the plugin on, press Enter and answer the questions: a `docs/roadmap.md` that the tab offers to turn on and then reads with no "couldn't read" rows, and nothing committed; in a repo with a plan, `/canopy:plan-init` refuses and points at `/canopy:task` | ⚪ | sprint 5.9 close (maintainer) | After the merge, on `main` | |
 
 ### 6 — Phone
 
@@ -248,6 +249,12 @@ a sprint here.
 | A shell's paths read from its own folder after `cd` (OSC 7, when the shell sends it), not the session's (sprint 2.9) | The maintainer ⌘-clicks a path in a shell that missed after a `cd` |
 
 ## Changelog
+
+### 2026-12-09 — sprint 5.9 close
+- reshape: 5.9 plan-init 🟢: `/canopy:plan-init` drafts a first roadmap from what a repo has; *Plans* has a tab per repo, one with no plan offering *Start a plan* (the plugin turned on first if off) and then *Turn on Plan source*; `plugin-loads` counts the plugin's skills
+- add: T5-12 run 5.9's manual checks on `main` after its merge (maintainer)
+- reshape: plans brief, decision 8 noted: every repo has a tab
+- reshape: `/sprint-start` and the plugin's skill read a Next hint against the briefs' dated notes (sprint 5.9 retro)
 
 ### 2026-12-09 — T1-14
 - reshape: T1-14 🟢, the e1 harness README's checks table gains `ready-after-trust`, `plugin-loads`, `plugin-survives` and `issues-cli`, and says seventeen scenarios run at once (#44)

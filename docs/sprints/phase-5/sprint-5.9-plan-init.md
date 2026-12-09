@@ -2,10 +2,10 @@
 sprint: "5.9"
 phase: 5
 title: Start a plan for a repo
-status: in-progress
+status: closed
 planned: 2026-12-09
 opened: 2026-12-09
-closed:
+closed: 2026-12-09
 branch: sprint-5.9-plan-init
 base: main
 depends_on: []
@@ -73,7 +73,7 @@ issues: []
 - [x] **P5 After the skill writes:** a repo with no source whose default file has the format's headings shows, in
   its tab, the offer to turn on *Plan source* that Settings shows today (5.1), within 2 s of the file appearing;
   one click turns it on and the tab shows the plan
-- [ ] **P6 `pnpm e1 checks`' `plugin-loads`** counts the new skill (`CLAUDE.md`: a sprint that depends on a trial adds
+- [x] **P6 `pnpm e1 checks`' `plugin-loads`** counts the new skill (`CLAUDE.md`: a sprint that depends on a trial adds
   its check); its row in the e1 harness README's checks table, after T1-14 adds that table
 - [x] **P7 The docs** list `/canopy:plan-init` and *Start a plan*: the plugin's README, the README, the guide's
   *Plans* and *The workflow plugin*, and `docs/plan-format.md`'s *Keeping a plan in the format*
@@ -82,13 +82,13 @@ issues: []
 
 ### Automated tests
 - [ ] `pnpm check` passes locally and in CI on the sprint PR
-- [ ] The plugin's skill parses and is listed (`workflow-plugin.test.ts`); `pnpm e1 checks --only plugin-loads`
+- [x] The plugin's skill parses and is listed (`workflow-plugin.test.ts`); `pnpm e1 checks --only plugin-loads`
   passes with it
-- [ ] `plans-view.test.ts`: which tab shows the plan, "No plan yet" with *Start a plan*, the *Plan source* offer, or
+- [x] `plans-view.test.ts`: which tab shows the plan, "No plan yet" with *Start a plan*, the *Plan source* offer, or
   a missing file with *Start a plan*
-- [ ] Main: a start with the plan-init flag types `/canopy:plan-init` (with the path when the source is on) only for
+- [x] Main: a start with the plan-init flag types `/canopy:plan-init` (with the path when the source is on) only for
   a listed repo with the plugin on; refused otherwise
-- [ ] e2e (`plans.spec.ts`, fake `claude`): a repo with no plan has a tab with *Start a plan*; with the plugin off the
+- [x] e2e (`plans.spec.ts`, fake `claude`): a repo with no plan has a tab with *Start a plan*; with the plugin off the
   click offers to turn it on, and after it a session starts in the repo's folder with `/canopy:plan-init` typed, not
   sent; a roadmap written then shows the *Plan source* offer, and its click shows the plan
 
@@ -185,20 +185,50 @@ e1 README table. Who owns what (from the maintainer's planning session):
   PASS, 9 listed of 9, the user's 14 skills and 32 MCP servers still loaded. Its row in the e1 README's table waits
   for T1-14. **P7:** the README, the plugin's README, the guide's *Plans* and *The workflow plugin*, and the plan
   format's opening name `/canopy:plan-init` and *Start a plan*.
+- 2026-12-09 — `main` brought in (T1-14, #44; T5-11's row): a Changelog conflict, both kept. The e1 README's
+  `plugin-loads` row now says it lists every skill the plugin ships, nine since 5.9; no scenario was added, so the
+  count of scenarios stands. P6 done.
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+- **Outcome:** a repo with no plan gets one from a session. The workflow plugin has a ninth skill,
+  `/canopy:plan-init` (`plugin/skills/plan-init/SKILL.md`): it reads what the repo has, proposes phases and tasks,
+  asks one round of questions, writes the roadmap in the plan format after a yes, refuses when a plan is there, and
+  commits nothing. *Plans* has a tab for every repo (`PlansView.tsx`, `plans-view.ts`). One with no plan shows "No
+  plan yet" and *Start a plan*, which opens a session in the repo's own folder with the skill typed by main, never
+  sent, first offering to turn the repo's *Workflow plugin* on. Once a roadmap in the format is there, the tab offers
+  *Turn on Plan source* within 2 s. A source whose file is missing gets *Start a plan* too. Main's side is
+  `src/main/plans/init.ts` (`noPlanState`, the prompt) and a `planInit` flag on `StartSessionRequest`. `plugin-loads`
+  in `pnpm e1 checks` counts the skills the plugin ships. The README, the plugin's README, the guide and the plan
+  format name it. Branch `sprint-5.9-plan-init`; no PR yet (CI is run by the batch's coordinating session, in merge
+  order).
+- **Tests:** `pnpm ci:local` passed on the closing tree: 774 unit tests, 30 e2e. The P1 trial and `pnpm e1 checks
+  --only plugin-loads` passed live on Claude Code 2.1.340 (9 of 9 skills listed). CI on the PR: not yet run; the
+  coordinating session starts it after T5-11, T5-8, T2-26 and 2.14 (maintainer's CI hold, 2026-12-09).
+- **Manual verification:** deferred by the maintainer to after the merge, on `main`, as T5-12.
+- **ADRs written:** none. ADR 0013 noted (the one read of a plan path now answers format, other file or nothing).
 - **Retro:**
-- **Deferred:**
+  - *Surprises* (observed; none chosen by the maintainer): 5.8's Next hint was read as putting *Issues* under a tab
+    with no plan, against the issues brief's own note from 5.8, and corrected mid-sprint. The opening trial's skill
+    worked as drafted on Haiku in both repos, with no rewrite. Once in ~15 look runs, the first open of *Plans* missed
+    a repo's plan for 5 s, T5-4's symptom, passed to T5-8.
+  - *Durable:* `/sprint-start` step 3, and the plugin's `sprint-start` skill: a Next hint is read against the briefs'
+    dated notes, and when they seem to disagree the brief wins and the question goes to the maintainer before the
+    Plan is written (applied).
+- **Deferred:** the manual checks → T5-12.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: add
+    target: T5-12
+    change: run 5.9's manual checks on main after the merge
+    rationale: the maintainer deferred them to after the merge
+  - action: reshape
+    target: docs/research/briefs/plans-design-brief.md
+    change: a dated note on decision 8, every repo has a tab and one with no plan offers Start a plan
+    rationale: 5.9 changed where the view's tabs come from
+  - action: reshape
+    target: .claude/commands/sprint-start.md, plugin/skills/sprint-start/SKILL.md
+    change: a Next hint is read against the briefs' dated notes; the brief wins
+    rationale: the sprint's retro
   ```
 - **Next hint:**
