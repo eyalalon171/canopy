@@ -81,7 +81,7 @@ issues: []
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally and in CI on the sprint PR
+- [x] `pnpm check` passes locally and in CI on the sprint PR
 - [x] The plugin's skill parses and is listed (`workflow-plugin.test.ts`); `pnpm e1 checks --only plugin-loads`
   passes with it
 - [x] `plans-view.test.ts`: which tab shows the plan, "No plan yet" with *Start a plan*, the *Plan source* offer, or
@@ -200,11 +200,12 @@ e1 README table. Who owns what (from the maintainer's planning session):
   *Turn on Plan source* within 2 s. A source whose file is missing gets *Start a plan* too. Main's side is
   `src/main/plans/init.ts` (`noPlanState`, the prompt) and a `planInit` flag on `StartSessionRequest`. `plugin-loads`
   in `pnpm e1 checks` counts the skills the plugin ships. The README, the plugin's README, the guide and the plan
-  format name it. Branch `sprint-5.9-plan-init`; no PR yet (CI is run by the batch's coordinating session, in merge
-  order).
+  format name it. Branch `sprint-5.9-plan-init`, [PR #49](https://github.com/eyalalon171/canopy/pull/49).
 - **Tests:** `pnpm ci:local` passed on the closing tree: 774 unit tests, 30 e2e. The P1 trial and `pnpm e1 checks
-  --only plugin-loads` passed live on Claude Code 2.1.340 (9 of 9 skills listed). CI on the PR: not yet run; the
-  coordinating session starts it after T5-11, T5-8, T2-26 and 2.14 (maintainer's CI hold, 2026-12-09).
+  --only plugin-loads` passed live on Claude Code 2.1.340 (9 of 9 skills listed). After `main` came in
+  (T5-11, T5-8, T2-22, T4-8, T4-9, T2-26 and 2.14), `pnpm check` passed (802 tests), and `pnpm ci:report` on the PR's
+  head `0f93e89` posted `ci:local (macOS)` success (`pnpm ci:local`, 2m43s) and `ci:local (Linux)` success (`pnpm
+  check` in Docker, 1m51s), in the batch's merge order.
 - **Manual verification:** deferred by the maintainer to after the merge, on `main`, as T5-12.
 - **ADRs written:** none. ADR 0013 noted (the one read of a plan path now answers format, other file or nothing).
 - **Retro:**
