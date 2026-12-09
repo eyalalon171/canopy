@@ -275,7 +275,7 @@ test('screenshots', async () => {
     write(tree, 'src/forecast.ts', FORECAST_DAYS);
     write(tree, 'src/table.ts', TABLE);
 
-    // notes-app: one finished and not yet seen, one in the background, one seen (idle).
+    // notes-app: one finished and not yet seen, one in the background, one seen.
     await pick(app, notes);
     await page.getByRole('button', { name: 'Add repository…' }).click();
     const notesRepo = page.locator('.repo').filter({ hasText: 'notes-app' });
@@ -314,8 +314,8 @@ test('screenshots', async () => {
     await type(page, 's5', 'prompt Write tests for renaming a tag');
     await expect(session(page, 's5')).toHaveAttribute('data-light', 'working');
     await type(page, 's5', 'done');
-    // Ended while on screen: seen, so idle.
-    await expect(session(page, 's5')).toHaveAttribute('data-light', 'idle');
+    // Ended while on screen: seen, a green ring (sprint 2.14).
+    await expect(session(page, 's5')).toHaveAttribute('data-light', 'seen');
     // After `done`, whose own status line it replaces.
     await type(page, 's5', 'usage 15 0.33');
     await expect(session(page, 's5')).toContainText('15%');

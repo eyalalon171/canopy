@@ -377,7 +377,7 @@ test('files: open files as tabs, each keeping its edits, place and undo, closed 
   // are still there under Files.
   await session(page, 's1').locator('.session-select').click();
   await expect(claudeTab).toHaveAttribute('aria-selected', 'true');
-  await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'seen');
   await filesTab.click();
   await expect(open.getByRole('tab')).toHaveText(['index.ts', 'todo.md', 'a.ts']);
 

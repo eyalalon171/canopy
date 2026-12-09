@@ -23,8 +23,9 @@ one you select.
 
 - **Every session in one list, with a light.** Sessions are cards grouped by repo and worktree, each with its branch,
   its context and its pull request. The light, a bar down the card's edge and a dot, says whether Claude is *working*,
-  *needs you* (a permission or a question), has *finished* a turn you haven't looked at, is *idle*, still *running*
-  something *in the background*, or has *exited*. The **?** beside *Canopy* explains each one.
+  *needs you* (a permission or a question), has *finished* a turn you haven't looked at (bright green) or one you
+  have (*seen*, a green ring), is *idle* with no turn yet (grey), still *running* something *in the background*, or
+  has *exited*. The **?** beside *Canopy* explains each one.
 - **Real Claude Code.** Each session is the `claude` CLI in a terminal that Canopy starts, so you type into any of them
   from one window, with your own Claude Code settings, hooks and status line.
 - **A worktree for a second session.** When a repo already has a session, Canopy offers a new git worktree for the
@@ -122,8 +123,8 @@ Follow [Development setup](CONTRIBUTING.md#development-setup). `pnpm dist` build
 2. **Start a session.** Click the **+** on the repo's row. Claude Code starts in the repo's folder, in the *Claude* tab.
 3. **Trust the folder, if asked.** The first time Claude Code runs in a folder it asks whether you trust it. Its
    default answer is *No, exit*: pick *Yes, I trust this folder* in the terminal. Canopy never answers for you.
-4. **Give it a prompt.** The light turns blue while Claude works, red when it needs you, and green when the turn ends
-   while you're looking elsewhere. Click a session to see it.
+4. **Give it a prompt.** The light turns blue while Claude works, red when it needs you, and bright green when the
+   turn ends while you're looking elsewhere. Click a session to see it: its light becomes a green ring.
 5. **Start another.** Click the repo's **+** again: Canopy offers a new worktree, so the two sessions don't edit the
    same folder.
 

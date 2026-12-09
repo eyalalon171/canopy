@@ -60,6 +60,8 @@
   --light-needs-you: #f14c4c;
   --light-needs-you-halo: rgb(241 76 76 / 35%);
   --light-finished: #89d185;
+  /* Seen (sprint 2.14, spike B): idle's ring in finished's green */
+  --light-seen: #89d185;
   --light-idle: #888;
   --light-exited: #555;
   --light-closed: #666;
@@ -69,6 +71,8 @@
   --pill-working: #1f5fa8;
   --pill-needs-you: #b83232;
   --pill-finished: #3f7a3b;
+  /* Seen's pill is outlined, not filled: green text on the header */
+  --pill-seen-text: #c4dfc2;
   --pill-background: rgb(55 148 255 / 22%);
   --pill-background-text: #cfe3ff;
 
@@ -634,6 +638,10 @@ body,
   background: var(--light-finished);
 }
 
+.light-seen {
+  border: 2px solid var(--light-seen);
+}
+
 .light-idle {
   border: 2px solid var(--light-idle);
 }
@@ -650,7 +658,8 @@ body,
 /*
  * The light as a bar down a session row's left edge (sprint 2.8, P2: the spike's thick edge bar), beside the dot. Its
  * shape carries the state as the dot's does: solid and pulsing for working, striped for background, wider with a glow
- * for needs you, solid for finished, hollow for idle, dashed for exited, dotted for starting, none for closed.
+ * for needs you, solid for finished, hollow green for seen (sprint 2.14), hollow grey for idle, dashed for exited,
+ * dotted for starting, none for closed.
  */
 .light-edge {
   position: absolute;
@@ -679,6 +688,10 @@ body,
 
 .light-edge-finished {
   background: var(--light-finished);
+}
+
+.light-edge-seen {
+  border: 2px solid var(--light-seen);
 }
 
 .light-edge-idle {
@@ -735,6 +748,12 @@ body,
 .light-pill-finished {
   background: var(--pill-finished);
   color: var(--pill-text);
+}
+
+.light-pill-seen {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--light-seen);
+  color: var(--pill-seen-text);
 }
 
 .light-pill-background {

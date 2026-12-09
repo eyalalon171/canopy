@@ -36,6 +36,9 @@
    count of sessions waiting on the user.
    *On hold 2026-12-05 (maintainer):* the lights alone are enough for now. Notifications, the Dock badge, mute and
    Focus wait in the deferred pile until there's demand.
+   *2026-12-09 (maintainer, sprint 2.14):* a finished turn has three lights. It is *finished* (a solid bright green)
+   until the user looks at it in *Claude*, then *seen* (a green ring); *idle* (a grey ring) is left for a
+   conversation with no turn yet, a new session's or one after `/clear`.
 4. **Worktrees only when two sessions share a repo.** The first session on a repo runs in the repo's own folder.
    A second one makes Canopy offer a worktree: a sibling folder `<repo>-<slug>` on a new branch. A per-repo setting
    can force *always* or *never*. An optional per-repo setup script (e.g. `.canopy/setup.sh`) installs dependencies,

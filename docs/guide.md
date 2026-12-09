@@ -77,12 +77,15 @@ click the **?** beside *Canopy* for all of them.
 | **Running in the background** (blue ring, striped bar) | The turn ended, but something Claude started is still running: a background shell, a monitor or an agent. The watch Claude keeps on an artifact it published doesn't count: with only that left, the turn is *finished*. |
 | **Needs you** (red, a wider bar with a glow) | Waiting for your answer: a permission or a question. |
 | **Finished** (green) | The turn ended and you haven't looked at it yet. |
-| **Idle** (grey ring, hollow bar) | You've seen the last turn, or nothing has started. |
+| **Seen** (green ring, hollow green bar) | The turn ended and you've seen it. |
+| **Idle** (grey ring, hollow bar) | Nothing has run in this conversation yet. |
 | **Exited** | Claude has exited. |
 | **Closed** | From an earlier run. Reopen it to go on. |
 
-A *finished* session turns *idle* once you select it. A compacting session (`/compact`) shows *working* until it's
-done. `/resume` and `/clear` inside a session keep its card; it follows the conversation it switched to.
+A *finished* session turns *seen* once you select it, and stays green until its conversation starts again: `/clear`
+makes it *idle*, and so does `/resume`, until the resumed conversation's next turn. A reopened session with a
+conversation starts *seen*. A compacting session (`/compact`) shows *working* until it's done, then *seen* again.
+`/resume` and `/clear` inside a session keep its card; it follows the conversation it switched to.
 
 The lights come from hooks Canopy passes to each session, plus Claude Code's own record of each session's state
 (`~/.claude/sessions/`), read-only. If a light looks wrong, see [Troubleshooting](#troubleshooting).

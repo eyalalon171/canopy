@@ -1,28 +1,56 @@
 name: CI
 
-# Only when we mean it (maintainer, 2026-12-05): no push runs CI, not to main and not to a PR. It runs when a PR is
-# opened ready or marked ready, and on demand (`gh workflow run CI --ref <branch>`), e.g. after pushing a fix to a
-# ready PR. A draft PR runs nothing. Run `pnpm ci:local` first: the same steps, on your machine.
+# Only when we mean it (maintainer, 2026-12-05), and only where nothing local stands in for it (T4-8, 2026-12-09).
+# GitHub's free macOS runners are scarce: jobs waited up to 10 min, and some were dropped after 15 min with no runner.
+# The maintainer's own sprint and task PRs (branches of this repo) are gated by `pnpm ci:report` instead:
+# `pnpm ci:local` on the Mac and `pnpm check` in an Ubuntu container, on the PR's pushed head, posted to that commit
+# as the `ci:local (macOS)` and `ci:local (Linux)` statuses. So this workflow runs:
+# - `check` (Ubuntu, `pnpm check`) on a contributor's PR (from a fork) when it is opened ready or marked ready, on
+#   demand, and on a push to `main`. A draft PR runs nothing, and no push to a PR runs CI.
+# - `e2e` (`pnpm check && pnpm e2e`) on macOS:
+#   - nightly on `main` (T4-9, 2026-12-09), to catch what a Mac with a warm cache doesn't (CI's scrollbars, a clean
+#     image), and only if `main` moved: the `changed` job compares its head with the last nightly run that succeeded
+#     (`gh run list`). It left pushes to `main`, where every merge queued a scarce macOS runner and the next merge
+#     mostly cancelled it. A dropped or failed night is tried again the next night; a job GitHub drops with no runner
+#     and no steps isn't a test failure. GitHub turns a schedule off after 60 days with no activity in the repo.
+#   - on a PR once it carries the `macos-e2e` label, for a contributor's PR: nobody ran `pnpm ci:local` for it.
+#   - on demand (`gh workflow run CI --ref <branch>`), before a release tag, say. The `e2e` input picks macOS, Linux
+#     (under xvfb, for a flake hunt such as T2-22's), both, or none.
 on:
   pull_request:
-    types: [opened, reopened, ready_for_review]
+    types: [opened, reopened, ready_for_review, labeled]
+  push:
+    branches: [main]
+  # 03:17 UTC: off the hour, when GitHub delays or drops the most scheduled runs.
+  schedule:
+    - cron: '17 3 * * *'
   workflow_dispatch:
+    inputs:
+      e2e:
+        description: Where the end-to-end tests run
+        type: choice
+        options: [macos, linux, both, none]
+        default: macos
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # A label added to a PR gets its own group, so it doesn't cancel the PR's `check`; the nightly run too, so a merge
+  # to `main` doesn't cancel it.
+  group: >-
+    ci-${{ github.ref }}-${{ github.event_name == 'schedule' && 'nightly' ||
+    github.event.action == 'labeled' && 'label' || 'run' }}
   cancel-in-progress: true
 
 jobs:
   check:
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    # Not nightly: the macOS `e2e` job runs `pnpm check` itself.
+    if: >-
+      github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && !github.event.pull_request.draft && github.event.action != 'labeled' &&
+       github.event.pull_request.head.repo.full_name != github.repository)
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -32,14 +60,68 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
-      # Builds the app and drives it with Playwright and a fake claude (sprint 1.2). macOS only: Linux ships in Phase 4.
+
+  # Nightly only: whether `main` moved since the last nightly run that succeeded. That run's head is the one it
+  # tested, or one it found unchanged; a night that failed or was dropped doesn't count, so the next one tries again.
+  changed:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.compare.outputs.run }}
+    steps:
+      - id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          last=$(gh run list --workflow ci.yml --event schedule --branch main --status success --limit 1 \
+            --json headSha --jq '.[0].headSha // ""')
+          echo "Last successful nightly run: ${last:-none}; main: $GITHUB_SHA"
+          if [ "$last" = "$GITHUB_SHA" ]; then echo run=false; else echo run=true; fi >> "$GITHUB_OUTPUT"
+
+  e2e:
+    needs: changed
+    # `!cancelled()` because `changed` is skipped on every other event, which would skip this job too.
+    if: >-
+      ((github.event_name == 'schedule' && needs.changed.outputs.run == 'true') ||
+       (github.event_name == 'workflow_dispatch' && inputs.e2e != 'none') ||
+       (github.event_name == 'pull_request' && github.event.action == 'labeled' &&
+        github.event.label.name == 'macos-e2e')) && !cancelled()
+    strategy:
+      fail-fast: false
+      matrix:
+        os: >-
+          ${{ fromJSON(github.event_name != 'workflow_dispatch' && '["macos-latest"]' ||
+          inputs.e2e == 'both' && '["macos-latest", "ubuntu-latest"]' ||
+          inputs.e2e == 'linux' && '["ubuntu-latest"]' || '["macos-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # On macOS the job is `pnpm ci:local`'s twin; on Linux, `check` already ran it on the same runner type.
+      - if: runner.os == 'macOS'
+        run: pnpm check
+      # As in release.yml: Ubuntu 24.04 stops the unprivileged user namespaces Electron's sandbox needs, and a window
+      # never shown on xvfb's screen never paints (sprint 4.1 Log).
+      - name: Allow Electron's sandbox (Linux)
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # Builds the app and drives it with Playwright and a fake claude (sprint 1.2).
       - name: Build the app and run the end-to-end test
-        if: runner.os == 'macOS'
-        run: pnpm e2e
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}pnpm e2e
+        env:
+          CANOPY_E2E_SHOW: ${{ runner.os == 'Linux' && '1' || '' }}
       - name: Keep the end-to-end test's traces
-        if: failure() && runner.os == 'macOS'
+        if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-results
+          name: e2e-results-${{ runner.os }}
           path: test-results/
           retention-days: 7

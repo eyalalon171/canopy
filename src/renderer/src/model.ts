@@ -2,7 +2,8 @@
  * The window's model of its sessions, as a pure reducer so the light rules are testable without a DOM.
  *
  * Lights (sprint 1.2): *working*, *background*, *needs you* and *exited* come straight from the adapter; a turn that
- * ended is *finished* until the user looks at the session (selected while the window has focus), then *idle*.
+ * ended is *finished* until the user looks at the session (selected while the window has focus), then *seen* (sprint
+ * 2.14). *Idle* is left for a conversation with no turn yet: a new session, or one after `/clear` or `/resume`.
  *
  * Folders (sprint 1.4): a session runs in its repo's own folder or in one of the repo's worktrees; its row shows the
  * branch, the worktree and how long since its light last changed (`stamp`).
@@ -30,7 +31,15 @@ import { withOptional } from '../../shared/optional';
 import type { PlanItemRef } from '../../shared/start';
 
 export type Light =
-  'starting' | 'working' | 'background' | 'needs_you' | 'finished' | 'idle' | 'exited' | 'closed';
+  | 'starting'
+  | 'working'
+  | 'background'
+  | 'needs_you'
+  | 'finished'
+  | 'seen'
+  | 'idle'
+  | 'exited'
+  | 'closed';
 
 /** The *Claude* tab's id. */
 export const CLAUDE_TAB = 'claude';
@@ -91,6 +100,14 @@ export interface SessionEntry {
   readonly state?: SessionState;
   /** The last turn ended and the user hasn't looked since. */
   readonly unseen: boolean;
+  /**
+   * Its conversation has had a turn (sprint 2.14, P3): set by a turn's end, cleared by an `idle` notice, which main
+   * sends on a `SessionStart` other than `/compact`'s (`/clear`, `/resume`). A reopened row starts with it: it was
+   * saved only once it had a prompt (ADR 0010). Main starts every session at `idle` and reports only changes, so a
+   * `/clear` before any turn sends nothing, and a `/resume` reaches the window as a `/clear` does (both accepted at
+   * the opening, maintainer).
+   */
+  readonly hasTurn: boolean;
   readonly exit?: SessionExit;
   /** The user ended it with Stop, so its exit code says nothing worth showing. */
   readonly stopped?: boolean;
@@ -205,9 +222,10 @@ export function lightOf(entry: SessionEntry): Light {
   if (entry.exit !== undefined) return 'exited';
   switch (entry.state) {
     case undefined:
-      return entry.id === undefined ? 'starting' : 'idle';
+      if (entry.id === undefined) return 'starting';
+      return entry.hasTurn ? 'seen' : 'idle';
     case 'turn_ended':
-      return entry.unseen ? 'finished' : 'idle';
+      return entry.unseen ? 'finished' : 'seen';
     default:
       return entry.state;
   }
@@ -552,6 +570,7 @@ function withState(model: Model, entry: SessionEntry, state: SessionState): Sess
     ...entry,
     state,
     unseen: state === 'turn_ended' ? !looking(model, entry.key) : false,
+    hasTurn: state === 'turn_ended' || (state !== 'idle' && entry.hasTurn),
   };
 }
 
@@ -605,6 +624,7 @@ export function reduce(model: Model, action: Action): Model {
         branch: undefined,
         detached: false,
         unseen: false,
+        hasTurn: false,
         since: 0,
         closed: false,
         openAtClose: false,
@@ -759,6 +779,7 @@ export function reduce(model: Model, action: Action): Model {
           id: saved.id,
           label: saved.label,
           unseen: false,
+          hasTurn: true,
           closed: true,
           openAtClose: saved.open,
           gone: saved.gone === true,
@@ -788,6 +809,8 @@ export function reduce(model: Model, action: Action): Model {
         detached: entry.detached,
         since: 0,
         unseen: false,
+        // Saved or listed only once it had a prompt (`canReopen`), so its conversation has had a turn (P3).
+        hasTurn: true,
         closed: false,
         // Kept, so a refused reopen leaves it offered; it only counts while the row is closed.
         openAtClose: entry.openAtClose,

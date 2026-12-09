@@ -172,12 +172,12 @@ test('sessions, lights, switching, stop and quit, and repos and sessions kept ac
   );
   await page.getByRole('button', { name: 'What the lights mean' }).click();
   const legend = page.getByRole('region', { name: 'What the lights mean' });
-  await expect(legend.locator('li')).toHaveCount(8);
+  await expect(legend.locator('li')).toHaveCount(9);
   await expect(legend).toContainText('Needs you — Waiting for your answer');
   await page.keyboard.press('Escape');
   await expect(legend).toBeHidden();
   await session(page, 's1').locator('.session-select').click();
-  await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'seen');
 
   // An interrupt fires no hook: the registry going busy → idle ends the turn (ADR 0003).
   await type(page, 's1', 'work');
@@ -185,7 +185,7 @@ test('sessions, lights, switching, stop and quit, and repos and sessions kept ac
   await type(page, 's1', 'busy');
   await page.waitForTimeout(600);
   await type(page, 's1', 'interrupt');
-  await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle', { timeout: 2_000 });
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'seen', { timeout: 2_000 });
 
   // Esc on a permission prompt fires no hook: the registry going waiting → idle ends it.
   await type(page, 's1', 'work');
@@ -193,7 +193,7 @@ test('sessions, lights, switching, stop and quit, and repos and sessions kept ac
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'needs_you');
   await page.waitForTimeout(600);
   await type(page, 's1', 'escape');
-  await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle', { timeout: 2_000 });
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'seen', { timeout: 2_000 });
 
   // Approving a slow tool fires no hook until it ends; the registry going waiting → busy turns the light working
   // (measured on 2.1.337, sprint 2.4 Log, T1-8).
@@ -205,14 +205,14 @@ test('sessions, lights, switching, stop and quit, and repos and sessions kept ac
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'working', { timeout: 2_000 });
   await type(page, 's1', 'allow');
   await type(page, 's1', 'done');
-  await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'seen');
 
   // Background work after the turn: its own light; the wake-up prompt isn't the user's, so the label stays.
   await type(page, 's1', 'work');
   await type(page, 's1', 'bg');
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'background');
   await type(page, 's1', 'bgdone');
-  await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'seen');
   await expect(session(page, 's1').locator('.session-label')).toHaveText('work on the fake task');
 
   // Scrollback survives a switch: 300 lines, switch away and back, scroll to the top.
@@ -333,7 +333,7 @@ test('reopen: a saved session resumes under its id, not while open elsewhere, an
   await first.page.getByRole('button', { name: 'New session' }).click();
   await expect(session(first.page, 's1')).toHaveAttribute('data-light', 'idle');
   await turn(first.page, 's1');
-  await expect(session(first.page, 's1')).toHaveAttribute('data-light', 'idle');
+  await expect(session(first.page, 's1')).toHaveAttribute('data-light', 'seen');
   const closed = first.app.waitForEvent('close');
   await first.app.evaluate(({ app: electronApp }) => {
     electronApp.quit();
@@ -380,10 +380,12 @@ test('reopen: a saved session resumes under its id, not while open elsewhere, an
   );
   await expect(page.getByRole('region', { name: 'Sessions to reopen' })).toBeHidden();
   await expect(page.locator('.session-label')).toHaveText('work on the fake task');
+  // Its conversation had a turn: seen before its next prompt (sprint 2.14, P3).
+  await expect(session(page, key)).toHaveAttribute('data-light', 'seen');
   await type(page, key, 'work');
   await expect(session(page, key)).toHaveAttribute('data-light', 'working');
   await type(page, key, 'done');
-  await expect(session(page, key)).toHaveAttribute('data-light', 'idle');
+  await expect(session(page, key)).toHaveAttribute('data-light', 'seen');
   await expect
     .poll(
       () => (JSON.parse(readFileSync(join(data, 'sessions.json'), 'utf8')) as typeof file).sessions,
@@ -707,8 +709,8 @@ test('collapsing: a repo and its groups fold away, show their most urgent light,
   await again.page.getByRole('button', { name: 'Reopen all' }).click();
   await expect(again.page.getByRole('button', { name: 'Collapse main' })).toBeVisible();
   await expect(again.page.locator('.session')).toHaveCount(2);
-  // Quit once both have started, as a user would.
-  await expect(again.page.locator('.session[data-light="idle"]')).toHaveCount(2);
+  // Quit once both have started, as a user would: seen, as each conversation had a turn (sprint 2.14).
+  await expect(again.page.locator('.session[data-light="seen"]')).toHaveCount(2);
   await again.app.close();
   const saved = JSON.parse(readFileSync(join(data, 'repos.json'), 'utf8')) as {
     repos: { collapsed: boolean; collapsedGroups: string[] }[];
@@ -1001,7 +1003,7 @@ test("session cards: two lines, a compaction tick, and a PR badge that opens mai
   await app.close();
 });
 
-test('switching conversation: /clear and /resume inside a session keep its light and usage, and Reopen resumes the latest', async () => {
+test('switching conversation: /clear and /resume inside a session follow its light and usage, and Reopen resumes the latest', async () => {
   const data = join(work, 'data-switch');
   // A conversation from before, for /resume to switch to.
   const older = '99999999-9999-4999-8999-999999999999';
@@ -1020,26 +1022,31 @@ test('switching conversation: /clear and /resume inside a session keep its light
 
   // /clear: the session goes on in a new conversation, and its usage starts again.
   await type(first.page, 's1', 'clear');
+  // A new conversation with no turn yet: grey (sprint 2.14).
+  await expect(row).toHaveAttribute('data-light', 'idle');
   await expect(row.locator('.usage-percent')).toHaveCount(0);
   await type(first.page, 's1', 'work');
   await expect(row).toHaveAttribute('data-light', 'working');
   await type(first.page, 's1', 'done');
-  await expect(row).toHaveAttribute('data-light', 'idle');
+  await expect(row).toHaveAttribute('data-light', 'seen');
   await expect(row.locator('.usage-percent')).toHaveText('10%');
 
   // /resume: the resumed conversation's usage at once, and the light follows it.
   await type(first.page, 's1', `resume ${older}`);
   await expect(row.locator('.usage-percent')).toHaveText('4%');
+  // The accepted gap (sprint 2.14): main's `SessionStart` after /resume is the same `idle` as after /clear, so the
+  // light is grey until the resumed conversation's next turn.
+  await expect(row).toHaveAttribute('data-light', 'idle');
   await expect(first.page.locator('.pane-usage')).toHaveText('ctx4%·$0.34');
   await type(first.page, 's1', 'work');
   await expect(row).toHaveAttribute('data-light', 'working');
   await type(first.page, 's1', 'done');
-  await expect(row).toHaveAttribute('data-light', 'idle');
+  await expect(row).toHaveAttribute('data-light', 'seen');
 
   // /compact: working while it compacts, then back, in the same conversation (sprint 2.7, P8).
   await type(first.page, 's1', 'compact');
   await expect(row).toHaveAttribute('data-light', 'working', { timeout: 1_000 });
-  await expect(row).toHaveAttribute('data-light', 'idle', { timeout: 4_000 });
+  await expect(row).toHaveAttribute('data-light', 'seen', { timeout: 4_000 });
 
   // The Usage view (sprint 2.8, P7): the two replies' spend, counted per conversation. /clear started a new one at
   // $0, and /resume took the older one's own total, which Canopy never saw grow, so it adds nothing.
