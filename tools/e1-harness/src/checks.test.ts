@@ -782,3 +782,81 @@ describe('artifact-watch', () => {
     expect(failed('artifact-watch', rec)).toEqual([]);
   });
 });
+
+// Sprint 5.4: the session API and a session's name (fixture: the sprint's run on Claude Code 2.1.340, Haiku,
+// 2026-12-09).
+describe('the session API checks', () => {
+  const setMark = (f: Fixture, key: string, value: number | string): Fixture => ({
+    ...f,
+    marks: f.marks.map((m) => (m.key === key ? { ...m, value } : m)),
+  });
+
+  it('pass on the real run', () => {
+    expect(resultOf('session-api', recordingOf('session-api')).verdict).toBe('PASS');
+    expect(resultOf('session-name', recordingOf('session-name')).verdict).toBe('PASS');
+  });
+
+  it('session-api: a prompt at launch or for the read, a bridge without the session, or no answer fails', () => {
+    expect(
+      failed(
+        'session-api',
+        recordingOf('session-api', (f) => setMark(f, 'launchScreen', 'New MCP server found')),
+      ),
+    ).toEqual(['the session starts with no prompt of the server’s own']);
+    expect(
+      failed(
+        'session-api',
+        recordingOf('session-api', (f) => setMark(f, 'hello', 'other (37 characters)')),
+      ),
+    ).toEqual([
+      'the bridge starts with the session’s environment: its first line names the session and its secret',
+    ]);
+    const asked = recordingOf('session-api', (f) => {
+      const call = f.events.find((e) => e.payload.hook_event_name === 'PreToolUse');
+      if (call === undefined) throw new Error('fixture has no PreToolUse');
+      return {
+        ...f,
+        events: [
+          ...f.events,
+          {
+            ...call,
+            at: call.at - 1,
+            payload: { ...call.payload, hook_event_name: 'PermissionRequest' },
+          },
+        ],
+      };
+    });
+    expect(failed('session-api', asked)).toEqual([
+      'the allow rule in `--settings` lets it run with no permission prompt',
+    ]);
+    expect(
+      failed(
+        'session-api',
+        recordingOf('session-api', (f) => setMark(f, 'reply', 'no line with the branch')),
+      ),
+    ).toEqual(['the answer reaches Claude: the reply names the branch']);
+  });
+
+  it('session-name: no name, an inbox that is not the peer address, or a broken envelope fails', () => {
+    expect(
+      failed(
+        'session-name',
+        recordingOf('session-name', (f) =>
+          setMark(f, 'statusName', 'Session name:      swift-otter'),
+        ),
+      ),
+    ).toEqual(['`/status` shows the name `-n` gave']);
+    expect(
+      failed(
+        'session-name',
+        recordingOf('session-name', (f) => setMark(f, 'inbox', '/tmp/cc-socks/1.sock')),
+      ),
+    ).toEqual(['the inbox is the session’s own peer address in `/status`']);
+    expect(
+      failed(
+        'session-name',
+        recordingOf('session-name', (f) => setMark(f, 'reportSession', 'not JSON (12 characters)')),
+      ),
+    ).toEqual(["`SessionStart`'s own forwarder sends valid JSON with Canopy's id for the session"]);
+  });
+});

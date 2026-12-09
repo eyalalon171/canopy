@@ -48,6 +48,9 @@ export const SCENARIOS = [
   'ready',
   // Sprint 2.12: a published artifact, and the watch it arms. Live only when asked (`LIVE_ONLY`).
   'artifact',
+  // Sprint 5.4: the session API, passed with --mcp-config, and a session's name and inbox.
+  'session-api',
+  'session-name',
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -1476,6 +1479,98 @@ export const CHECKS: readonly Check[] = [
           verdict: idleFirst.length > 0 ? 'PASS' : 'WARN',
           measured: `${String(idleFirst.length)} of ${String(watchOnly.length)} such Stops`,
         },
+      ];
+    },
+  },
+
+  // Sprint 5.4: the session API, passed with --mcp-config, and a session's name and inbox.
+  {
+    name: 'session-api',
+    scenario: 'session-api',
+    source: 'sprint 5.4 (P1, P4), ADRs 0003 and 0021',
+    why: 'Every session Canopy starts reads the others through its MCP server, unasked and with no prompt.',
+    score: (rec) => {
+      const launch = str(rec, 'launchScreen');
+      const hello = str(rec, 'hello');
+      const methods = str(rec, 'methods');
+      const branch = str(rec, 'branch');
+      const reply = str(rec, 'reply');
+      const typedAt = num(rec, 'typedAt');
+      const stopAt = num(rec, 'stopAt');
+      const turn = hooks(rec, typedAt, stopAt + 1);
+      const tools = turn
+        .filter((e) => e.payload.hook_event_name === 'PreToolUse')
+        .map((e) => String(e.payload.tool_name));
+      const asked = turn.filter((e) => e.payload.hook_event_name === 'PermissionRequest');
+      const call = turn.find(
+        (e) =>
+          e.payload.hook_event_name === 'PreToolUse' &&
+          e.payload.tool_name === 'mcp__canopy__sessions',
+      );
+      const server = (call?.payload as Record<string, unknown> | undefined)?.['mcp_server'];
+      return [
+        ok('the session starts with no prompt of the server’s own', launch === 'ready', launch),
+        ok(
+          'the bridge starts with the session’s environment: its first line names the session and its secret',
+          hello === 'ok',
+          hello,
+        ),
+        ok(
+          'Claude Code initializes the server and lists its tools',
+          /initialize/.test(methods) && /tools\/list/.test(methods),
+          methods,
+        ),
+        ok(
+          'the read runs as `mcp__canopy__sessions` and reaches the server',
+          call !== undefined && /tools\/call sessions/.test(methods),
+          `tools: ${tools.join(', ') || 'none'}; mcp_server: ${JSON.stringify(server ?? null)}`,
+        ),
+        ok(
+          'the allow rule in `--settings` lets it run with no permission prompt',
+          asked.length === 0,
+          asked.length === 0
+            ? 'no PermissionRequest'
+            : asked.map((e) => String(e.payload.tool_name)).join(', '),
+        ),
+        ok('the answer reaches Claude: the reply names the branch', reply.includes(branch), reply),
+      ];
+    },
+  },
+  {
+    name: 'session-name',
+    scenario: 'session-name',
+    source: 'sprint 5.4 (P1, P5, P6), ADR 0021',
+    why: "A plan item's session is named with -n, and Canopy learns each session's inbox at its `SessionStart`.",
+    score: (rec) => {
+      const name = str(rec, 'statusName');
+      const peer = str(rec, 'statusPeer');
+      const session = str(rec, 'reportSession');
+      const event = str(rec, 'reportEvent');
+      const inbox = str(rec, 'inbox');
+      const reportAt = num(rec, 'reportAt');
+      const startAt = num(rec, 'sessionStartAt');
+      return [
+        ok('`/status` shows the name `-n` gave', name.includes('canopy-e1-probe'), name),
+        ok(
+          "`SessionStart`'s own forwarder sends valid JSON with Canopy's id for the session",
+          session === 'ok' && event === 'SessionStart',
+          `${session}, ${event}`,
+        ),
+        ok(
+          'it reports the inbox, an absolute path the forwarder passes',
+          /^\/[A-Za-z0-9/._-]+$/.test(inbox),
+          inbox === '' ? 'empty' : inbox,
+        ),
+        ok(
+          'the inbox is the session’s own peer address in `/status`',
+          inbox !== '' && peer.includes(inbox),
+          peer,
+        ),
+        ok(
+          `known within ${String(LIMIT_MS)} ms of the session's first hook`,
+          reportAt - startAt <= LIMIT_MS,
+          `${String(Math.round(reportAt - startAt))} ms`,
+        ),
       ];
     },
   },

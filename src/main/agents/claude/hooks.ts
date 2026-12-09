@@ -3,6 +3,15 @@
  * arguments. Used by the Claude adapter (`index.ts`) behind the boundary of ADR 0004.
  */
 
+import {
+  API_SECRET_ENV,
+  apiAllowRules,
+  API_SOCKET_ENV,
+  FORWARD_COMMAND,
+  SESSION_ENV,
+  SESSION_START_COMMAND,
+  SOCKET_ENV,
+} from './commands';
 import { USER_STATUSLINE_ENV } from './statusline';
 
 /** Events Canopy observes. Those that take a matcher get `*`. */
@@ -22,73 +31,7 @@ const PLAIN_EVENTS = ['UserPromptSubmit', 'Stop'] as const;
 
 export const OBSERVED_EVENTS: readonly string[] = [...MATCHER_EVENTS, ...PLAIN_EVENTS];
 
-/** The environment variable that carries the socket path to each hook. */
-export const SOCKET_ENV = 'CANOPY_HOOK_SOCKET';
-
-/**
- * The environment variable that carries Canopy's own id for the session (sprint 2.1, P13). Claude Code's
- * `session_id` changes when the user runs `/resume` or `/clear` inside the session (trial, sprint 2.1 Log), so every
- * report is tagged with this instead, and main routes by it (ADR 0006, amended).
- */
-export const SESSION_ENV = 'CANOPY_SESSION';
-
-/** The key that carries Canopy's session id in every report on the socket. */
-export const ENVELOPE_SESSION_KEY = 'canopy_session';
-
-/** The variable Claude Code names each session's inbox in (sessions brief; P1 trial). */
-export const INBOX_ENV = 'CLAUDE_CODE_MESSAGING_SOCKET';
-
-/** The key that carries the session's inbox in its `SessionStart` report (sprint 5.4, P6). */
-export const ENVELOPE_INBOX_KEY = 'canopy_inbox';
-
-/**
- * The forwarder every hook runs: the payload arrives on stdin, is wrapped as `{"canopy_session": …, "hook": …}`, and
- * `nc` sends it to Canopy's socket, one connection per event. ~5 ms per event on macOS and no Node needed (sprint 1.1
- * Log). `nc` prints nothing because Canopy never replies, so the hook can't return a decision; a missing socket only
- * makes `nc` fail, which an async hook ignores. Canopy's id is a UUID it made, so it needs no escaping.
- */
-export const FORWARD_COMMAND = `{ printf '{"${ENVELOPE_SESSION_KEY}":"%s","hook":' "$${SESSION_ENV}"; cat; printf '}'; } | nc -U "$${SOCKET_ENV}"`;
-
-/**
- * The session API (sprint 5.4): the socket and the session's secret reach the MCP bridge in the session's
- * environment, which the bridge's process inherits (P1 trial, 2.1.340).
- */
-export const API_SOCKET_ENV = 'CANOPY_API_SOCKET';
-export const API_SECRET_ENV = 'CANOPY_API_SECRET';
-
-/** The MCP server's name in the session: its tools are `mcp__canopy__<tool>`. */
-export const API_SERVER_NAME = 'canopy';
-
-/**
- * The MCP server Claude Code starts for the session API: a bridge to Canopy's API socket, `sh` and `nc` only, as the
- * hooks' forwarder. Its first line names the caller, Canopy's id for the session and its secret; then `cat` carries
- * MCP's JSON-RPC lines both ways. Measured in the P1 trial (2.1.340): the server loads with no prompt, before the
- * input box, and `nc -U` passes MCP through unchanged. Every value comes from the environment, so the config is the
- * same for every session and holds no secret: `ps` shows a command line to anyone, an environment only to its user.
- */
-export const API_BRIDGE_COMMAND = `{ printf '%s %s\\n' "$${SESSION_ENV}" "$${API_SECRET_ENV}"; cat; } | nc -U "$${API_SOCKET_ENV}"`;
-
-/** The `--mcp-config` value, a JSON string: no file is written (P1 trial). */
-export function apiMcpConfig(): string {
-  return JSON.stringify({
-    mcpServers: {
-      [API_SERVER_NAME]: { type: 'stdio', command: 'sh', args: ['-c', API_BRIDGE_COMMAND] },
-    },
-  });
-}
-
-/** The allow rules for the API's read tools: in default mode they run with no prompt (P1 trial). */
-export function apiAllowRules(tools: readonly string[]): string[] {
-  return tools.map((tool) => `mcp__${API_SERVER_NAME}__${tool}`);
-}
-
-/**
- * The forwarder `SessionStart` runs (sprint 5.4, P6): the hooks' own, plus the session's inbox, Claude Code's
- * messaging socket, which every hook's environment carries (P1 trial: `/tmp/cc-socks/<pid>.sock`). Only a path of
- * plain characters is sent, so the envelope stays valid JSON whatever the variable holds; the token beside it is
- * never read.
- */
-export const SESSION_START_COMMAND = `i=$${INBOX_ENV}; case "$i" in /*) case "$i" in *[!A-Za-z0-9/._-]*) i= ;; esac ;; *) i= ;; esac; { printf '{"${ENVELOPE_SESSION_KEY}":"%s","${ENVELOPE_INBOX_KEY}":"%s","hook":' "$${SESSION_ENV}" "$i"; cat; printf '}'; } | nc -U "$${SOCKET_ENV}"`;
+export * from './commands';
 
 interface Handler {
   type: 'command';
