@@ -9,8 +9,8 @@
  *
  * Saved sessions (sprint 1.5): sessions remembered from an earlier run come back as *closed* rows, not running.
  *
- * Tabs (sprint 2.1): each session's pane has *Claude* and its shells; the row remembers which is open. A finished turn
- * is seen only once *Claude* is shown.
+ * Tabs (sprint 2.1): each session's pane has *Claude* and its shells; the row remembers which is open, and a click on
+ * the row opens *Claude* (T2-27). A finished turn is seen only once *Claude* is shown.
  *
  * Usage (sprint 2.1, P10-P11): each session's context and cost, and the plan's limits for the whole account, as the
  * agent's status line last reported them.
@@ -701,7 +701,15 @@ export function reduce(model: Model, action: Action): Model {
       };
 
     case 'select':
-      return see({ ...model, selected: action.key });
+      // A click on a session opens its *Claude* tab (T2-27), so a finished turn is seen; its shells, panel and
+      // open files stay as they were.
+      return see({
+        ...model,
+        selected: action.key,
+        sessions: model.sessions.map((s) =>
+          s.key === action.key && s.tab !== CLAUDE_TAB ? { ...s, tab: CLAUDE_TAB } : s,
+        ),
+      });
 
     case 'remove': {
       const entry = model.sessions.find((s) => s.key === action.key);
