@@ -93,7 +93,7 @@ The lights come from hooks Canopy passes to each session, plus Claude Code's own
 ## A session's tabs
 
 The pane on the right shows the selected session, in tabs. The header above them shows its repo, branch, label and
-usage, and *Open in…*. A *Messages* tab after *Files* shows its repo's [message log](#messages-between-sessions).
+usage, and *Open in…*. A *Messages* tab after *Files* shows the session's own [messages](#messages-between-sessions), sent and received.
 
 ### Claude
 
@@ -364,11 +364,11 @@ stop another; when it can, each such request will wait for you to confirm it in 
 ### Messages between sessions
 
 A session can tell another what it found: *"tell the session on the forecast branch that the API now returns
-`tempC`"*. Claude sends it with Canopy's `message` tool, to a session's name, or its label when it has none, and
-Canopy decides what happens to it:
+`tempC`"*. Claude sends it with Canopy's `message` tool, to a session by its name, or its label when it has
+none (*Session 2*, as the sidebar says, before its first prompt), and Canopy decides what happens to it:
 
 - **To a session of the same repo:** delivered at once. The receiver starts a turn with it, marked as from another
-  session, never from you, with the sender's name to answer to.
+  session, never from you, with the sender's name and the address to answer to.
 - **From another repo:** held. A bar at the top of the sidebar shows who sent it, to whom, and the full text, with
   *Deliver* and *Decline*; nothing reaches the receiver before *Deliver*.
 - **To a closed session:** it waits. Its card shows *N waiting*, and when you reopen it Canopy asks which to deliver.
@@ -376,8 +376,8 @@ Canopy decides what happens to it:
   a message never answers a prompt.
 
 A card shows *✉ N new* under its label until you look at the session. Each repo has a log of every message to or
-from its sessions, newest first, from the ✉ on its row or a session's *Messages* tab; it's kept for 30 days, on your
-machine only. Claude Code's own `SendMessage` is turned off in the sessions Canopy starts, so every message goes
+from its sessions, from the ✉ on its row, and a session's *Messages* tab shows its own, what it sent on the right;
+both read as a chat, newest at the bottom, kept for 30 days on your machine only. Claude Code's own `SendMessage` is turned off in the sessions Canopy starts, so every message goes
 through Canopy.
 
 ## What Canopy never does

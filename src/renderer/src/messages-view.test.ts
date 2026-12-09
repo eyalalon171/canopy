@@ -7,6 +7,7 @@ import {
   newestFirst,
   queuedFor,
   repoLog,
+  sessionLog,
   unseenIds,
   withEntry,
   withSeen,
@@ -53,6 +54,12 @@ describe('the log', () => {
   it("a repo's log has every message from or to its sessions", () => {
     expect(repoLog(LOG, '/canopy').map((e) => e.id)).toEqual(['e', 'd', 'c', 'b', 'a']);
     expect(repoLog(LOG, '/site').map((e) => e.id)).toEqual(['f', 'd', 'b']);
+  });
+
+  it("a session's own log: what it sent and what was sent to it, newest first (sprint 5.10)", () => {
+    expect(sessionLog(LOG, 's1').map((e) => e.id)).toEqual(['c', 'b', 'a']);
+    expect(sessionLog(LOG, 's2').map((e) => e.id)).toEqual(['e', 'd', 'a']);
+    expect(sessionLog(LOG, 'nobody')).toEqual([]);
   });
 
   it('held messages are asked oldest first, and counted on each repo involved', () => {

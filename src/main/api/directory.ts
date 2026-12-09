@@ -21,6 +21,8 @@ export interface DirectoryStart {
   readonly name?: string;
   /** Its label, when it already has one: a reopened session's, saved from its first prompt. */
   readonly label?: string;
+  /** Its *Session N* in the sidebar, as the window numbered it (sprint 5.10, P1): its name until it has a label. */
+  readonly number?: number;
 }
 
 export interface DirectoryEntry extends DirectoryStart {

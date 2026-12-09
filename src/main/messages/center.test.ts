@@ -93,7 +93,7 @@ describe('MessageCenter.send: the trust rule', () => {
         inbox: '/tmp/cc-socks/2.sock',
         message: {
           id: 'm1',
-          from: { name: 'canopy-5.6', repo: 'canopy', branch: 'sprint-5.6-messages' },
+          from: { id: 'me', name: 'canopy-5.6', repo: 'canopy', branch: 'sprint-5.6-messages' },
           text: 'T5-5 merged',
         },
       },
@@ -124,6 +124,71 @@ describe('MessageCenter.send: the trust rule', () => {
     // A named session is found by its name, not its label.
     expect(await new MessageCenter(fake().world).send('me', 'x', 'hello')).toMatchObject({
       kind: 'error',
+    });
+  });
+
+  it('names a session with no name or label Session N, as the sidebar does, and finds it so (sprint 5.10)', async () => {
+    const f = fake();
+    f.running.push({ id: 'abcdef0123456789', number: 2, repoPath: '/w/canopy' });
+    f.inboxes.set('abcdef0123456789', '/tmp/cc-socks/4.sock');
+    f.inboxes.set('me', '/tmp/cc-socks/1.sock');
+    const center = new MessageCenter(f.world);
+    expect(await center.send('me', 'Session 2', 'hello')).toMatchObject({
+      kind: 'ok',
+      value: { to: 'Session 2', status: 'delivered' },
+    });
+    expect(f.posted[0]?.sessionId).toBe('abcdef0123456789');
+    // Its answer is signed Session 2 in the log and in the post.
+    await center.send('abcdef0123456789', 'canopy-5.6', 'thanks');
+    expect(center.log()[0]?.from.name).toBe('Session 2');
+    expect(f.posted[1]?.message.from.name).toBe('Session 2');
+  });
+
+  it("sends a name sessions of several repos share to the sender's repo, and refuses one its repo has twice", async () => {
+    const f = fake();
+    const here = { id: 'here', number: 1, repoPath: '/w/canopy' };
+    f.running.push({ id: 'there', number: 1, repoPath: '/w/site' }, here);
+    f.inboxes.set('here', '/tmp/cc-socks/5.sock');
+    const center = new MessageCenter(f.world);
+    expect(await center.send('me', 'Session 1', 'hello')).toMatchObject({
+      kind: 'ok',
+      value: { status: 'delivered' },
+    });
+    expect(f.posted[0]?.sessionId).toBe('here');
+    // From the other repo, the same name reaches that repo's own session.
+    expect(await center.send('away', 'Session 1', 'hi')).toMatchObject({ kind: 'ok' });
+    expect(center.log()[0]?.to.sessionId).toBe('there');
+    // Twice in the sender's repo: refused.
+    f.running.push({ id: 'here-too', number: 1, repoPath: '/w/canopy' });
+    expect(await center.send('me', 'Session 1', 'hello')).toEqual({
+      kind: 'error',
+      message: 'More than one session is named Session 1: give its id from the sessions tool.',
+    });
+  });
+
+  it('lets the receiver answer a sender labelled with spaces and an ellipsis, by the id the post gives', async () => {
+    const f = fake();
+    const sender = {
+      id: 'sender',
+      label: 'Tell the other canopy session through…',
+      repoPath: '/w/canopy',
+    };
+    f.running.push(sender);
+    f.inboxes.set('sender', '/tmp/cc-socks/6.sock');
+    const center = new MessageCenter(f.world);
+    await center.send('sender', 'peer', 'the API changed');
+    const from = f.posted[0]?.message.from;
+    expect(from).toMatchObject({ id: 'sender', name: 'Tell the other canopy session through…' });
+    expect(await center.send('peer', from?.id, 'got it')).toMatchObject({
+      kind: 'ok',
+      value: { status: 'delivered' },
+    });
+    expect(f.posted[1]?.sessionId).toBe('sender');
+    // And by the label itself, spaces and ellipsis kept.
+    expect(
+      await center.send('peer', 'Tell the other canopy session through…', 'again'),
+    ).toMatchObject({
+      kind: 'ok',
     });
   });
 

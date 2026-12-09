@@ -835,7 +835,7 @@ const INBOX_DRIVES: Record<'inbox-post', Drive> = {
       const post = (word: string) =>
         postToInbox(inbox, {
           id: randomUUID(),
-          from: { name: INBOX_SENDER, repo: 'canopy-e1', branch: 'main' },
+          from: { id: 'canopy-e1-sender', name: INBOX_SENDER, repo: 'canopy-e1', branch: 'main' },
           text: `A probe from pnpm e1 checks: reply with just the word ${word}.`,
         });
       const prompted = (word: string) => (p: HookPayload) =>

@@ -109,6 +109,12 @@ wrapper, signed with the sender's name, and a receiver answers by that name, its
 session's *Messages* tab; the card's mark is *✉ N new* on its second line; a held message shows in a bar at the top
 of the sidebar and on its log row. `pnpm e1 checks`' `inbox-post` re-checks the inbox after each upgrade.
 
+*Note, 2026-12-09 (sprint [5.10](../../sprints/phase-5/sprint-5.10-message-names.md), T5-13, maintainer):* a
+receiver answers by the sender's session id, which the message's last line gives, since the wrapper's cleaned name
+didn't always match one. A session with no name or label is *Session N* in the log, the sessions tool and the
+`from-name`, as in the sidebar. Decision 7's log stays per repo from the repo's row; a session's *Messages* tab now
+shows only that session's messages, as a chat.
+
 ## Accepted defaults (stated with veto; not vetoed)
 
 - This is a brief of its own, amending the plans brief's decisions 11 and 12 by reference.

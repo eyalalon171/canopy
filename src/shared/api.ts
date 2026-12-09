@@ -77,6 +77,8 @@ export interface StartSessionRequest {
    * `/canopy:plan-init` once the session is ready, never sending it, when the repo's *Workflow plugin* is on.
    */
   readonly planInit?: true;
+  /** Its *Session N* in the sidebar (sprint 5.10, P1): main names it so until it has a label. */
+  readonly number: number;
 }
 
 /** Reopens a saved session with `--resume` in the folder it was saved with (sprint 1.5). */
@@ -84,6 +86,8 @@ export interface ReopenSessionRequest {
   readonly sessionId: string;
   readonly cols: number;
   readonly rows: number;
+  /** Its *Session N* in the sidebar (sprint 5.10, P1). */
+  readonly number: number;
 }
 
 export type StartSessionResult =

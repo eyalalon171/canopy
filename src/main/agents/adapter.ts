@@ -90,8 +90,16 @@ export interface SessionEvents {
 export interface AgentMessage {
   /** Canopy's id for the message. */
   readonly id: string;
-  /** The sending session: its name as Canopy shows it, its repo's name and its branch. */
-  readonly from: { readonly name: string; readonly repo: string; readonly branch?: string };
+  /**
+   * The sending session: its id, which the receiver answers to (sprint 5.10, P4), its name as Canopy shows it, its
+   * repo's name and its branch.
+   */
+  readonly from: {
+    readonly id: string;
+    readonly name: string;
+    readonly repo: string;
+    readonly branch?: string;
+  };
   readonly text: string;
 }
 

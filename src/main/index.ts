@@ -95,7 +95,7 @@ import { SessionStore } from './session-store';
 import { Sessions, type AgentLaunchSettings } from './sessions';
 import { DEFAULT_SETTINGS, SettingsStore, type MachineCheck } from './settings-store';
 import { namedIssues, type Issue } from '../shared/issues';
-import { labelFromPrompt } from '../shared/label';
+import { isSessionNumber, labelFromPrompt } from '../shared/label';
 import { quitQuestion, withUnsaved } from './quit';
 import { isUsageRange, UsageStore } from './usage-store';
 import { shellEnv, Shells } from './shells';
@@ -501,7 +501,8 @@ function isStartRequest(value: unknown): value is StartSessionRequest {
     typeof v['rows'] === 'number' &&
     (v['item'] === undefined || isPlanItemRef(v['item'])) &&
     (v['issue'] === undefined || isIssueNumber(v['issue'])) &&
-    (v['planInit'] === undefined || v['planInit'] === true) // sprint 5.9
+    (v['planInit'] === undefined || v['planInit'] === true) && // sprint 5.9
+    isSessionNumber(v['number']) // sprint 5.10
   );
 }
 
@@ -601,6 +602,7 @@ async function startSession(request: StartSessionRequest): Promise<StartSessionR
     branch: place.branch,
     ...(request.item === undefined ? {} : { item: request.item }),
     ...(name === undefined ? {} : { name }),
+    number: request.number, // 5.10
   });
   folders.set(started.sessionId, place.folder);
   remember(
@@ -630,7 +632,8 @@ function isReopenRequest(value: unknown): value is ReopenSessionRequest {
   return (
     typeof v['sessionId'] === 'string' &&
     typeof v['cols'] === 'number' &&
-    typeof v['rows'] === 'number'
+    typeof v['rows'] === 'number' &&
+    isSessionNumber(v['number']) // sprint 5.10
   );
 }
 
@@ -677,6 +680,7 @@ async function reopenSession(request: ReopenSessionRequest): Promise<StartSessio
     branch: check.branch,
     label: check.session.label,
     ...(check.session.name === undefined ? {} : { name: check.session.name }),
+    number: request.number, // 5.10
   });
   folders.set(started.sessionId, check.folder);
   remember(
@@ -1518,6 +1522,7 @@ function messageDeps(): MessageDeps {
         repoPath: s.repoPath,
         ...(s.name === undefined ? {} : { name: s.name }),
         ...(s.label === undefined ? {} : { label: s.label }),
+        ...(s.number === undefined ? {} : { number: s.number }), // 5.10
         ...(s.branch === undefined ? {} : { branch: s.branch }),
       })),
     saved: () =>

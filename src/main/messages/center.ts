@@ -13,6 +13,7 @@
  * of its own (maintainer, 2026-12-09).
  */
 import type { MessageEntry, MessageParty } from '../../shared/api';
+import { shownName } from '../../shared/label';
 import type { AgentMessage } from '../agents';
 
 /** The most a message may carry, in UTF-8 bytes. */
@@ -24,6 +25,8 @@ export interface MessageSession {
   /** The name Canopy gave it, if any. */
   readonly name?: string;
   readonly label?: string;
+  /** Its *Session N* in the sidebar (sprint 5.10), while it's running. */
+  readonly number?: number;
   readonly repoPath: string;
   readonly branch?: string;
 }
@@ -61,9 +64,9 @@ export type SendAnswer =
     }
   | { readonly kind: 'error'; readonly message: string };
 
-/** How a session is named in the log and to other sessions. */
+/** How a session is named in the log and to other sessions: as the sidebar names it (sprint 5.10, P1). */
 export function displayName(session: MessageSession): string {
-  return session.name ?? session.label ?? `session-${session.id.slice(0, 8)}`;
+  return shownName(session);
 }
 
 function party(session: MessageSession): MessageParty {
@@ -116,7 +119,7 @@ export class MessageCenter {
         message: `The message is ${String(bytes)} bytes; Canopy takes at most ${String(MESSAGE_MAX_BYTES)}.`,
       };
     }
-    const found = this.find(to.trim());
+    const found = this.find(to.trim(), caller.repoPath);
     if (typeof found === 'string') return { kind: 'error', message: found };
     if (found.id === callerId) {
       return { kind: 'error', message: "That's this session: a message goes to another one." };
@@ -138,18 +141,26 @@ export class MessageCenter {
 
   /**
    * The session `to` names: a running one first, then a saved one. By id, or by the name it's shown by: its name, else
-   * its label, the name a message from it is signed with, so a receiver can answer by it.
+   * its label, else *Session N*, the name a message from it is signed with. A name that sessions of several repos share
+   * goes to the sender's repo when exactly one of its sessions has it (sprint 5.10, P3).
    */
-  private find(to: string): MessageSession | string {
+  private find(to: string, callerRepo: string): MessageSession | string {
     const matches = (s: MessageSession) => s.id === to || displayName(s) === to;
+    const one = (found: readonly MessageSession[]): MessageSession | undefined => {
+      if (found.length === 1) return found[0];
+      const own = found.filter((s) => s.repoPath === callerRepo);
+      return own.length === 1 ? own[0] : undefined;
+    };
     const running = this.world.running().filter(matches);
-    if (running.length === 1 && running[0] !== undefined) return running[0];
+    const live = one(running);
+    if (live !== undefined) return live;
     if (running.length > 1) {
       return `More than one session is named ${to}: give its id from the sessions tool.`;
     }
     const runningIds = new Set(this.world.running().map((s) => s.id));
     const saved = this.world.saved().filter((s) => !runningIds.has(s.id) && matches(s));
-    if (saved.length === 1 && saved[0] !== undefined) return saved[0];
+    const closed = one(saved);
+    if (closed !== undefined) return closed;
     if (saved.length > 1) {
       return `More than one closed session is named ${to}: give its id from the sessions tool.`;
     }
@@ -186,6 +197,7 @@ export class MessageCenter {
       await this.world.deliver(entry.to.sessionId, inbox, {
         id: entry.id,
         from: {
+          id: entry.from.sessionId,
           name: entry.from.name,
           repo: await this.world.repoName(entry.from.repoPath),
           ...(entry.from.branch === undefined ? {} : { branch: entry.from.branch }),

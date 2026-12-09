@@ -68,6 +68,10 @@ async function turn(line: string): Promise<void> {
   if (typeof content !== 'string') return;
   const fromName = /from-name="([^"]*)"/.exec(content)?.[1] ?? post.from ?? 'unknown';
   process.stdout.write(`\r\n› Message from @${fromName}: ${preview(content)}\r\n`);
+  // Not Claude Code's screen: the address the content's last line gives for an answer, which the real one reads in the
+  // prompt and this one can't, shown so a test can answer by it (sprint 5.10).
+  const replyTo = /To answer, use Canopy's message tool with to "([^"]*)"/.exec(content)?.[1];
+  if (replyTo !== undefined) process.stdout.write(`  reply-to: ${replyTo}\r\n`);
   await sleep(80);
   status('busy');
   await hook('UserPromptSubmit', { prompt: content });

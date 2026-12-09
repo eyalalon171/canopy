@@ -307,11 +307,14 @@ while IFS= read -r line; do
       statusline_resumed ;;
     prompt\ *) prompted "${line#prompt }" ;;
     api\ *)
-      set -- ${line#api }
-      args="${2:-}"
+      # The tool, then the rest of the line as its arguments, spaces kept (sprint 5.10: "Session 2").
+      rest="${line#api }"
+      tool="${rest%% *}"
+      args="${rest#"$tool"}"
+      args="${args# }"
       [ -n "$args" ] || args='{}'
       if [ -z "$mcp" ]; then echo "api error: no --mcp-config"
-      else node "$(dirname "$0")/mcp-call.ts" "$mcp" "$1" "$args"
+      else node "$(dirname "$0")/mcp-call.ts" "$mcp" "$tool" "$args"
       fi ;;
     usage\ *) set -- ${line#usage }; statusline_usage "$1" "$2" ;;
     pr\ *)

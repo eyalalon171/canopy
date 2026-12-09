@@ -68,7 +68,7 @@ import { useRepoWorktrees } from './useRepoWorktrees';
 // Sprint 5.6: messages between sessions.
 import { HeldMessageBar } from './HeldMessageBar';
 import { MessagesLog } from './MessagesLog';
-import { heldCount, heldMessages, queuedFor, repoLog } from './messages-view';
+import { heldCount, heldMessages, queuedFor, repoLog, sessionLog } from './messages-view';
 import { QueuedMessagesDialog } from './QueuedMessagesDialog';
 import { useMessages } from './useMessages';
 import { folderLabel, groupLight, hiddenWorktrees, rowLabel, worktreeRows } from './worktree-rows';
@@ -647,6 +647,11 @@ export function App() {
 
   const selected = model.sessions.find((s) => s.key === model.selected);
   const messages = useMessages(selected?.id);
+  /** The held messages the selected session's *Messages* tab shows (sprint 5.10). */
+  const selectedHeld =
+    selected?.id === undefined
+      ? 0
+      : sessionLog(messages.log, selected.id).filter((e) => e.status === 'held').length;
   const changes = useChangeList(
     selected?.id,
     selected?.state,
@@ -1242,18 +1247,17 @@ export function App() {
               role="tab"
               className="tab"
               aria-selected={selected.tab === MESSAGES_TAB}
-              title="Messages between this repo's sessions, and with other repos"
+              title="What this session sent and received"
               onClick={() => {
                 dispatch({ type: 'tab', key: selected.key, tab: MESSAGES_TAB });
               }}
             >
               Messages
-              {heldCount(messages.log, selected.repoPath) > 0 && (
+              {/* Sprint 5.10: the held messages its tab shows, this session's; the repo row counts the repo's. */}
+              {selectedHeld > 0 && (
                 <>
                   {' '}
-                  <span className="tab-count held">
-                    {heldCount(messages.log, selected.repoPath)}
-                  </span>
+                  <span className="tab-count held">{selectedHeld}</span>
                 </>
               )}
             </button>
@@ -1357,10 +1361,14 @@ export function App() {
             )}
             {selected?.tab === MESSAGES_TAB && (
               <div className="messages-pane">
+                {/* Sprint 5.10, P5: only this session's messages; the repo row's ✉ shows the repo's. */}
                 <MessagesLog
-                  repoName={model.repos.find((r) => r.path === selected.repoPath)?.name ?? ''}
-                  entries={repoLog(messages.log, selected.repoPath)}
-                  {...(selected.id === undefined ? {} : { sessionId: selected.id })}
+                  title={`Messages of ${sessionLabel(selected)}`}
+                  {...(selected.branch === undefined ? {} : { detail: selected.branch })}
+                  sub="What this session sent and received. The ✉ on its repo's row shows every session's."
+                  entries={selected.id === undefined ? [] : sessionLog(messages.log, selected.id)}
+                  repoPath={selected.repoPath}
+                  sessionId={selected.id ?? ''}
                   {...(messages.warning === undefined ? {} : { warning: messages.warning })}
                   onDeliver={(id) => void window.canopy.deliverMessage(id)}
                   onDecline={(id) => void window.canopy.declineMessage(id)}
@@ -1379,6 +1387,7 @@ export function App() {
                   item={entry.item}
                   issue={entry.issue}
                   planInit={entry.planInit}
+                  number={entry.number}
                   active={!covered && entry.key === model.selected && entry.tab === CLAUDE_TAB}
                   focused={!entry.panel.focus}
                   onStarted={(id, branch, setup) => {
@@ -1507,8 +1516,10 @@ export function App() {
                 ×
               </button>
               <MessagesLog
-                repoName={model.repos.find((r) => r.path === messagesRepo)?.name ?? ''}
+                title={`Messages in ${model.repos.find((r) => r.path === messagesRepo)?.name ?? ''}`}
+                sub="Every message between this repo's sessions, and with other repos. Kept 30 days."
                 entries={repoLog(messages.log, messagesRepo)}
+                repoPath={messagesRepo}
                 {...(messages.warning === undefined ? {} : { warning: messages.warning })}
                 onDeliver={(id) => void window.canopy.deliverMessage(id)}
                 onDecline={(id) => void window.canopy.declineMessage(id)}

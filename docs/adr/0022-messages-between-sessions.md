@@ -3,7 +3,8 @@
 - **Status:** Accepted (2026-12-09, maintainer)
 - **Date:** 2026-12-09
 - **Sprint / PR:** [5.6](../sprints/phase-5/sprint-5.6-messages.md); the
-  [sessions brief](../research/briefs/sessions-design-brief.md)'s decisions 3, 6, 7 and 11
+  [sessions brief](../research/briefs/sessions-design-brief.md)'s decisions 3, 6, 7 and 11; amended in
+  [5.10](../sprints/phase-5/sprint-5.10-message-names.md)
 - **Amends:** [0003](0003-per-session-hook-injection.md), [0004](0004-agent-adapter-boundary.md),
   [0008](0008-app-data-on-disk.md), [0021](0021-session-api.md)
 
@@ -68,6 +69,14 @@ The sprint's opening trial (P1, real `claude` 2.1.340) measured the inbox by rel
   then each entry as it changes; it shows one log per repo, reached from a button on the repo's row and from each
   session's *Messages* tab.
 - **Canopy posts to an inbox; it never reads from one**, and it never reads the messaging token beside it.
+- *Amended 2026-12-09 (sprint [5.10](../sprints/phase-5/sprint-5.10-message-names.md), T5-13, maintainer):*
+  **a session is named one way everywhere**: its Canopy name, else its label, else *Session N*, as the sidebar
+  numbers it per repo (`shownName()` in `src/shared/label.ts`). The window sends that number with the session's
+  start, checked in main; the log, `sessions` (its `label`), `to` and the wrapper's `from-name` all use the name.
+  **`to` takes that name**, and a name sessions of several repos share goes to the one in the sender's repo when it
+  is the only one there. **The reply line gives the sender's session id**, not its name: the `from-name` is reduced
+  to plain characters, and a label so reduced matched no session. **A session's *Messages* tab shows only its own
+  messages**, sent and received, as a chat; the repo row's button keeps the repo's whole log.
 
 ## Alternatives considered
 
