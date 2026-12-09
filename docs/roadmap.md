@@ -98,7 +98,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | T1-10 | A permission prompt can show *working* while its dialog is on screen: hooks are async, and a prompt's `PreToolUse` can arrive after its `PermissionRequest` (70 ms after, in a full `pnpm e1 checks` run on 2026-12-07), so `needs you` turns `working`. Esc on it still ends the turn. `esc-on-dialog` fails when it happens, with `main`'s rule too | 🟢 | sprint 1.6 Log | Done 2026-12-08, #28: `PermissionRequest` carries no `tool_use_id`, but its `tool_name` and `tool_input` equal its `PreToolUse`'s (79 of 79 prompts in the saved runs; 2 flipped, 58 and 72 ms late). `advance` remembers the asked call while *needs you* and skips its late `PreToolUse` once (ADR 0003, amended); `permission-order` in `pnpm e1 checks` asserts the race | |
 | T1-11 | Make `pnpm e1 watch` (the live light for a session driven by hand) run the adapter's rule: it still calls `hookState` and `combinedState` per signal, so it has no `advance` (sprint 1.6), no held idle (T1-6) and no registry `previous` (T1-8, sprint 2.4), and shows a background agent as *working* | ⚪ | sprint 1.6 close | Share the adapter's polling (a baseline, `previous`, the held idle) with `watch.ts`, as `replayLight` does for recordings | |
 | T1-12 | Re-measure Claude Code's signals after the upgrade from 2.1.337 to 2.1.339 (the last `pnpm e1 checks` run was 2026-12-07), before the parallel worktrees for 2.11, 2.13, 5.2, 5.3, T1-10 and T2-18 start on them | 🟢 | maintainer | Done 2026-12-08: 2.1.339 draws the `AskUserQuestion` dialog with its hints swapped (`↑/↓ to navigate · Enter to select · Esc to cancel`), which stalled every `pnpm e1 run` round; the harness's pattern takes both orders. Then E1 passed for `command+registry` (hooks alone miss Esc, as before), `merge` passed, and all 18 checks passed, `esc-early` a WARN (the race didn't happen). `statusline-cost-switch` passed (T2-18) and `esc-on-dialog` passed (T1-10) | |
-| T1-13 | When Canopy's startup fails, say why and quit, instead of hanging with no window: `main()` runs as `void main()`, so a rejection (sprint 5.2's was the hook socket's path past 103 bytes, from an app data folder with a long path) leaves the app running with nothing on screen and nothing logged | ⚪ | sprint 5.2 Log | Catch `main()`'s rejection: an error dialog naming the step that failed, then quit; a test that starts the built app with a too-long `CANOPY_USER_DATA_DIR` and sees it quit | |
+| T1-13 | When Canopy's startup fails, say why and quit, instead of hanging with no window: `main()` runs as `void main()`, so a rejection (sprint 5.2's was the hook socket's path past 103 bytes, from an app data folder with a long path) leaves the app running with nothing on screen and nothing logged | 🟢 | sprint 5.2 Log | Done 2026-12-09, #35: `main()`'s rejection names the step and the error on stderr and in an error box (not in a hidden run), then exits with 1; `e2e/startup.spec.ts` starts the built app with a too-long `CANOPY_USER_DATA_DIR` and sees it quit | |
 
 ### 2 — Workspace
 
@@ -241,6 +241,9 @@ a sprint here.
 | A shell's paths read from its own folder after `cd` (OSC 7, when the shell sends it), not the session's (sprint 2.9) | The maintainer ⌘-clicks a path in a shell that missed after a `cd` |
 
 ## Changelog
+
+### 2026-12-09 — T1-13
+- reshape: T1-13 🟢, a failed startup says why and quits (#35)
 
 ### 2026-12-09 — maintainer's comments
 - add: T2-27 a click on a session opens its *Claude* tab (maintainer)
