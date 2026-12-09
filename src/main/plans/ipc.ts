@@ -5,11 +5,10 @@
 import type { IpcMainInvokeEvent } from 'electron';
 
 import { CHANNELS } from '../../shared/api';
-import { DEFAULT_PLAN_PATH, type PlanSource } from '../../shared/plan';
+import type { PlanSource } from '../../shared/plan';
 import type { RepoStore } from '../repo-store';
-import { looksLikeCanopyFormat } from './canopy-format';
+import { noPlanState } from './init';
 import { planPathProblem } from './plan-source';
-import { folderReader } from './read';
 import { PlansService, type PlanRepo } from './service';
 
 export interface PlansIpcHost {
@@ -55,9 +54,8 @@ export async function suggestsPlan(
   repoPath: string,
 ): Promise<boolean> {
   const repo = await store?.get(repoPath);
-  if (repo === undefined || repo.missing === true || repo.plan.kind !== 'none') return false;
-  const read = await folderReader(repo.path)(DEFAULT_PLAN_PATH);
-  return read.kind === 'text' && looksLikeCanopyFormat(read.text);
+  if (repo?.plan.kind !== 'none') return false;
+  return (await noPlanState(store, repoPath)) === 'format';
 }
 
 /** Registers the plan calls and returns the service, to start and to tell about focus. */

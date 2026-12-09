@@ -207,6 +207,9 @@ const api: CanopyApi = {
     ipcRenderer.invoke(CHANNELS.setSetupScript, repoPath, path) as ReturnType<
       CanopyApi['setSetupScript']
     >,
+  // Start a plan (sprint 5.9)
+  noPlanState: (repoPath) =>
+    ipcRenderer.invoke(CHANNELS.noPlanState, repoPath) as ReturnType<CanopyApi['noPlanState']>,
 };
 
 contextBridge.exposeInMainWorld('canopy', api);
