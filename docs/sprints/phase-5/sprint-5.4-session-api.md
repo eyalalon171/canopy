@@ -11,6 +11,9 @@ base: main
 depends_on: []
 touches:
   - src/main/api/
+  - src/main/sessions.ts
+  - src/main/session-store.ts
+  - src/main/agents/adapter.ts
   - src/main/agents/claude/args.ts
   - src/main/agents/claude/hooks.ts
   - src/main/agents/claude/index.ts
@@ -51,11 +54,11 @@ put the deny rule in 5.4).
 
 ## Plan
 
-- [ ] **P0 The upgrade regression first** (maintainer, 2026-12-09, at the opening): Claude Code is 2.1.340 here, and
+- [x] **P0 The upgrade regression first** (maintainer, 2026-12-09, at the opening): Claude Code is 2.1.340 here, and
   the last `pnpm e1 checks` run was on 2.1.339. `pnpm e1 run --rounds 2 --sessions 2`, `pnpm e1 merge` and
   `pnpm e1 checks` (`CLAUDE.md`), so P1 measures on a version whose signals are known; the verdict in the Log, and a
   FAIL read in its report before P1
-- [ ] **P1 Trial at the opening** (`CLAUDE.md`: the exact form shipped; nothing written that every session reads:
+- [x] **P1 Trial at the opening** (`CLAUDE.md`: the exact form shipped; nothing written that every session reads:
   `~/.claude.json`'s keys listed before and after), the real `claude` (Haiku) in the hidden window, one short session
   each:
   - an MCP server passed with `--mcp-config` (a string, not a file in the repo): it loads with no trust prompt, its
@@ -70,10 +73,10 @@ put the deny rule in 5.4).
     (brief criterion; applied in 5.6);
   - the `SessionStart` hook's environment carries `CLAUDE_CODE_MESSAGING_SOCKET` (brief criterion).
   Recorded in the Log; the e2e fake replays what it measured
-- [ ] **P2 The API socket in main** (`src/main/api/`): request and response, apart from the one-way hook socket (ADR
+- [x] **P2 The API socket in main** (`src/main/api/`): request and response, apart from the one-way hook socket (ADR
   0006); each caller identified as one Canopy session (per-session socket path or a per-session secret in its
   environment, settled by P1 and the ADR); a call from an unknown caller is refused
-- [ ] **P3 The read tools**, each answered by main from what it already holds:
+- [x] **P3 The read tools**, each answered by main from what it already holds:
   - **sessions**: every session Canopy runs, in any repo: its name, repo, folder, branch, plan item (sprint 5.2),
     light, and PR (sprint 2.11);
   - **repos**: the repos Canopy knows, with whether each has a plan source;
@@ -141,15 +144,20 @@ anything has merged, and `pnpm ci:local` runs again.
   (coordinator, 2026-12-09): the plans brief, where 5.8 marks the Deferred row *GitHub Issues as a plan source*
   settled and this sprint dates a note on decision 11; and `tools/e1-harness/src/checks.ts`, where 5.8 adds
   `issues-cli` in a block commented `5.8`. The second to merge keeps both notes and every block.
+- **2.12's draft PR #39** likely merges first (coordinator, 2026-12-09): the adapter interface gains
+  `SessionEvents.link`, so any `SessionEvents` or `SessionSink` fake here needs it once `main` comes in;
+  `src/main/index.ts` gets a sink `link:` entry, a `sessionLinks.ended` line and an IPC handler after
+  `openPullRequest`'s, each commented `2.12`; `api.ts`, `preload/index.ts` and the end of `CHECKS` get 2.12 blocks.
+  Its close adds three lines to `CLAUDE.md` and a dated note on the design brief's *Light states*. Keep them all;
+  `main` comes in once #39 merges, which also settles the `adapter.ts` and `sessions.ts` overlap.
 - **T1-11** edits the e1 harness's `watch`, by its row, not its checks.
 - No other sprint's e2e test drives what this one reshapes: it adds an MCP server and launch flags, and moves nothing
   in the window.
 
 ## Open questions
 
-- **How a caller is identified:** a socket path per session, or one socket and a secret per session in its
-  environment. *Recommendation:* whichever P1's transport makes simplest, written in the ADR; both keep one session
-  from speaking as another.
+- ~~**How a caller is identified:** a socket path per session, or one socket and a secret per session in its
+  environment.~~ Settled after P1 (maintainer, 2026-12-09): **one socket and a secret**, see the Log.
 
 ## Log
 
@@ -165,8 +173,61 @@ anything has merged, and `pnpm ci:local` runs again.
   where it replied `PLUGIN-PROBE 3` on 2.1.339. Every other step's reply is unchanged. Claude Code took
   `/canopy-probe:probe 3` (its `UserPromptSubmit` came, no *Unknown command* on screen) and the reply carries the
   plugin's word, so the plugin survives `/compact`; the model's wording of the skill's reply changed after a
-  compaction. The assertion is 5.3's, in a shared file: its fix waits on the maintainer. `~/.claude.json`: the same
-  keys and projects before and after.
+  compaction. `~/.claude.json`: the same keys and projects before and after.
+- 2026-12-09 — **P0's FAIL fixed here** (maintainer, through the coordinator; no T1-14): 5.3's `plugin-loads` and
+  `plugin-survives` take each probe reply as the word, an optional colon, then the arguments (`probeReplied` in
+  `checks.ts`), with unit tests for both forms; its own `fix:` commit. Re-scored with `pnpm e1 analyze`, both saved
+  2.1.340 runs have no FAIL. 2.12 and 5.8 treat the FAIL as known until 5.4 merges.
+- 2026-12-09 — commit of the opening; `main` brought in (T1-13, T5-8), the Changelog's conflict kept both sides.
+- 2026-12-09 — **P1 trial**, real `claude` 2.1.340 (Haiku), three short sessions in `canopy-e1/check-session-api`
+  (trusted once, beforehand: the folder P8's check will use), `--permission-mode default`, about six turns. Every
+  criterion passed:
+  - **`--mcp-config` with a JSON string** naming two stdio servers: both connected ~220 ms after launch, before the
+    input box, with no dialog or prompt of their own. `/mcp` listed 34 servers, the two with "1 tool" each, beside the
+    user's own connectors and servers. MCP tools are deferred: Claude ran `ToolSearch` before its first call.
+  - **The transport: `nc -U <socket>`** as the server's command, the socket one the trial listened on, speaking
+    newline-delimited JSON-RPC (`initialize`, `tools/list`, `tools/call`). It passed, so Electron's binary as Node
+    wasn't tried. **The server's process inherits the session's environment:** a second form,
+    `sh -c '{ printf … "$CANOPY_SESSION" …; cat; } | nc -U <socket>'` as the hooks' forwarder does (ADR 0006), sent
+    the session's own `CANOPY_SESSION` and a second variable as its first line.
+  - **The allow rule** `mcp__canopy__sessions` in `--settings`' `permissions.allow`: the call ran with no prompt. The
+    other server's tool, without a rule, showed a permission prompt (`PermissionRequest`): the rule is what lets it
+    through. Tool hooks for these servers carry `tool_name: mcp__<server>__<tool>` and
+    `mcp_server: {name, source: "dynamic"}`.
+  - **`-n trial-5.4-a`:** `/status` shows *Session name: trial-5.4-a* and a *Peer address*
+    (`uds:/tmp/cc-socks/<pid>.sock`), and the name sits on the input box's top border. Another session's `ListAgents`
+    listed it; its `SendMessage` to the name arrived ~3 s later and started a turn: the receiver's `UserPromptSubmit`
+    prompt is `<cross-session-message from="uds:…" from-name="trial-5.4-b" from-mode="prompting">…`, and its screen
+    shows *Message from @trial-5.4-b*. (For 5.6: such a prompt isn't the user's.)
+  - **`SendMessage` denied** in one session's `--settings` (`permissions.deny`): the tool is gone, `ToolSearch` finds
+    no match, nothing was sent; the session without the rule sent. Applied in 5.6.
+  - **The inbox at `SessionStart`:** in all three sessions the hook's environment carried
+    `CLAUDE_CODE_MESSAGING_SOCKET` (`/tmp/cc-socks/<claude's pid>.sock`, the *Peer address*) and a
+    `CLAUDE_CODE_MESSAGING_TOKEN` (recorded as set, never its value). `SessionStart` (`source: startup`) came ~230 ms
+    after launch, the session's first hook, before any prompt.
+  - `~/.claude.json`, hashed per key before and after: only Claude Code's usual counters, tips and per-folder `last*`
+    stats changed; no `mcpServers`, `enabledMcpjsonServers` or `allowedTools` in any folder, no new key. The trial
+    addressed only its own sessions' names.
+- 2026-12-09 — **how a caller is identified** (maintainer, after P1): **one API socket**, and the server's command is
+  `sh` and `nc`, as the hooks' forwarder is: its first line is the session's `CANOPY_SESSION` and a secret Canopy makes
+  for each launch, passed in the session's environment and kept only in main's memory; main answers no call before
+  that line matches a running session. Chosen over a socket per session: one short path (T1-13's 104-byte limit), and
+  the secret isn't in `claude`'s command line, which `ps` shows.
+- 2026-12-09 — **P2–P6 built**, unit-tested, `pnpm check` green (663 tests):
+  - `src/main/api/`: `server.ts` listens on `<run dir>/api-<pid>.sock` (0600, its folder 0700, the hook socket's
+    104-byte check); each connection's first line is `<session id> <secret>`, checked again at every request, so a
+    session that ended is refused on a connection still open, and its connections are closed. `protocol.ts` answers
+    MCP's `initialize`, `ping`, `tools/list` and `tools/call`; a malformed line gets an error and the connection
+    stays. `tools.ts` holds `sessions`, `repos` and `plan` (by name or folder, any known repo, without the
+    Changelog), all `readOnlyHint`. `directory.ts` is main's in-memory view of the running sessions and their inboxes;
+    `callers.ts` the per-launch secrets. Tests run the real bridge (`sh` and `nc`) against the socket.
+  - The adapter: `--mcp-config` sits before `--session-id`, since it takes several values; `-n` after
+    `--plugin-dir`; the allow rules in the session's own `--settings`; `CANOPY_API_SOCKET` and `CANOPY_API_SECRET`
+    in its environment, never inherited from an enclosing Canopy session. `SessionStart` runs its own forwarder,
+    which adds `canopy_inbox`, only an absolute path of plain characters, so the envelope stays JSON. Settings refuse
+    `--mcp-config`, `-n` and `--name`; `--strict-mcp-config` is allowed (it keeps Canopy's server).
+  - Main: a session from a plan item is named `<repo>-<id>`; `sessions.json` keeps the name (optional, still
+    version 1), and a reopen passes it again.
 
 ## Close
 
