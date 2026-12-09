@@ -37,8 +37,9 @@ export interface LaunchOptions {
 /** Launches the built app (`out/`) hidden, with its own app data and stubbed dialogs. */
 export async function launchCanopy(options: LaunchOptions): Promise<Run> {
   // Main listens for hooks on `<data>/run/hooks-<pid>.sock`, and a Unix socket's path takes at most 103 bytes (104
-  // with its NUL; `MAX_SOCKET_PATH` in main). Past that the app starts no window and says nothing (sprint 5.2 Log):
-  // a test under macOS's real temporary folder (`/private/var/…`) hit it. Said here, not as a 30 s wait for a window.
+  // with its NUL; `MAX_SOCKET_PATH` in main). Past that the app starts no window and quits, saying why on stderr
+  // (sprint 5.2 Log, T1-13): a test under macOS's real temporary folder (`/private/var/…`) hit it. Said here too, as
+  // a test's own error rather than Playwright's on an app that closed.
   const socket = join(options.data, 'run', 'hooks-99999.sock');
   if (Buffer.byteLength(socket) > 103) {
     throw new Error(`app data path too long for the hook socket (${socket}): use a shorter one`);
