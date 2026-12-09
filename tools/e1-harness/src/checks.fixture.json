@@ -4422,5 +4422,437 @@
     "events": [],
     "registry": [],
     "statuses": []
+  },
+  "artifact": {
+    "source": "2026-12-09T09-03-26.352Z-checks",
+    "marks": [
+      {
+        "scenario": "artifact",
+        "key": "startAt",
+        "value": 0.0
+      },
+      {
+        "scenario": "artifact",
+        "key": "id",
+        "value": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993"
+      },
+      {
+        "scenario": "artifact",
+        "key": "pid",
+        "value": 84484
+      },
+      {
+        "scenario": "artifact",
+        "key": "publishTypedAt",
+        "value": 2224.3
+      },
+      {
+        "scenario": "artifact",
+        "key": "stop1At",
+        "value": 5811.0
+      },
+      {
+        "scenario": "artifact",
+        "key": "publishAt",
+        "value": 5096.5
+      },
+      {
+        "scenario": "artifact",
+        "key": "publishToolName",
+        "value": "mcp__claude-artifacts__publish_version"
+      },
+      {
+        "scenario": "artifact",
+        "key": "idleUntil",
+        "value": 25859.0
+      },
+      {
+        "scenario": "artifact",
+        "key": "stop2At",
+        "value": 28843.3
+      },
+      {
+        "scenario": "artifact",
+        "key": "stop3At",
+        "value": 33153.6
+      },
+      {
+        "scenario": "artifact",
+        "key": "wakeAt",
+        "value": 53276.5
+      },
+      {
+        "scenario": "artifact",
+        "key": "stop4At",
+        "value": 54292.0
+      },
+      {
+        "scenario": "artifact",
+        "key": "afterUntil",
+        "value": 59312.1
+      },
+      {
+        "scenario": "artifact",
+        "key": "endAt",
+        "value": 60336.9
+      }
+    ],
+    "events": [
+      {
+        "at": 305.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993",
+          "source": "startup"
+        },
+        "tag": "artifact"
+      },
+      {
+        "at": 2456.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993",
+          "prompt": "Publish a new artifact with the artifacts MCP server's publi"
+        },
+        "tag": "artifact"
+      },
+      {
+        "at": 3950.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993",
+          "tool_name": "mcp__claude-artifacts__publish_version",
+          "mcp_server": {
+            "name": "claude-artifacts",
+            "source": "dynamic"
+          }
+        },
+        "tag": "artifact"
+      },
+      {
+        "at": 3953.9,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PermissionRequest",
+          "session_id": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993",
+          "tool_name": "mcp__claude-artifacts__publish_version",
+          "mcp_server": {
+            "name": "claude-artifacts",
+            "source": "dynamic"
+          }
+        },
+        "tag": "artifact"
+      },
+      {
+        "at": 5096.5,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993",
+          "tool_name": "mcp__claude-artifacts__publish_version",
+          "mcp_server": {
+            "name": "claude-artifacts",
+            "source": "dynamic"
+          },
+          "tool_response": [
+            {
+              "type": "text",
+              "text": "{\"title\":\"Canopy e1 probe\",\"url\":\"https://claude.ai/artifact/Aj9RfEWHkR1iJCUf67o9Wx\"}"
+            }
+          ]
+        },
+        "tag": "artifact"
+      },
+      {
+        "at": 5811.0,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993",
+          "background_tasks": [
+            {
+              "id": "sb1yh32w1",
+              "type": "monitor",
+              "status": "running",
+              "description": "live updates for artifact https://claude.ai/artifact/Aj9RfEWHkR1iJCUf67o9Wx (auto-armed on publish)"
+            }
+          ]
+        },
+        "tag": "artifact"
+      },
+      {
+        "at": 26083.5,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993",
+          "prompt": "Use the Monitor tool to watch the output of this command: sl"
+        },
+        "tag": "artifact"
+      },
+      {
+        "at": 27121.1,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993",
+          "tool_name": "ToolSearch"
+        },
+        "tag": "artifact"
+      },
+      {
+        "at": 27130.8,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993",
+          "tool_name": "ToolSearch"
+        },
+        "tag": "artifact"
+      },
+      {
+        "at": 28070.0,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993",
+          "tool_name": "Monitor"
+        },
+        "tag": "artifact"
+      },
+      {
+        "at": 28220.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993",
+          "tool_name": "Monitor"
+        },
+        "tag": "artifact"
+      },
+      {
+        "at": 28843.3,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993",
+          "background_tasks": [
+            {
+              "id": "sb1yh32w1",
+              "type": "monitor",
+              "status": "running",
+              "description": "live updates for artifact https://claude.ai/artifact/Aj9RfEWHkR1iJCUf67o9Wx (auto-armed on publish)"
+            },
+            {
+              "id": "bklecmxbp",
+              "type": "monitor",
+              "status": "running",
+              "description": "e1 monitor completion marker",
+              "command": "sleep 25; echo e1-monitor-done"
+            }
+          ]
+        },
+        "tag": "artifact"
+      },
+      {
+        "at": 29072.9,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993",
+          "prompt": "Use the TaskStop tool to stop the background task whose desc"
+        },
+        "tag": "artifact"
+      },
+      {
+        "at": 31704.6,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993",
+          "tool_name": "ToolSearch"
+        },
+        "tag": "artifact"
+      },
+      {
+        "at": 31706.6,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993",
+          "tool_name": "ToolSearch"
+        },
+        "tag": "artifact"
+      },
+      {
+        "at": 33153.6,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993",
+          "background_tasks": [
+            {
+              "id": "sb1yh32w1",
+              "type": "monitor",
+              "status": "running",
+              "description": "live updates for artifact https://claude.ai/artifact/Aj9RfEWHkR1iJCUf67o9Wx (auto-armed on publish)"
+            },
+            {
+              "id": "bklecmxbp",
+              "type": "monitor",
+              "status": "running",
+              "description": "e1 monitor completion marker",
+              "command": "sleep 25; echo e1-monitor-done"
+            }
+          ]
+        },
+        "tag": "artifact"
+      },
+      {
+        "at": 53276.5,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993",
+          "prompt": "<task-notification>\n<task-id>bklecmxbp</task-id>\n<tool-use-i"
+        },
+        "tag": "artifact"
+      },
+      {
+        "at": 54292.0,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993",
+          "background_tasks": [
+            {
+              "id": "sb1yh32w1",
+              "type": "monitor",
+              "status": "running",
+              "description": "live updates for artifact https://claude.ai/artifact/Aj9RfEWHkR1iJCUf67o9Wx (auto-armed on publish)"
+            }
+          ]
+        },
+        "tag": "artifact"
+      },
+      {
+        "at": 60028.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd",
+          "session_id": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993",
+          "reason": "prompt_input_exit"
+        },
+        "tag": "artifact"
+      }
+    ],
+    "registry": [
+      {
+        "at": 6.7,
+        "label": "artifact",
+        "sessionId": "A",
+        "pid": 84484,
+        "status": "missing"
+      },
+      {
+        "at": 412.6,
+        "label": "artifact",
+        "sessionId": "A",
+        "pid": 84484,
+        "status": "idle",
+        "entrySessionId": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993"
+      },
+      {
+        "at": 2421.3,
+        "label": "artifact",
+        "sessionId": "A",
+        "pid": 84484,
+        "status": "busy",
+        "entrySessionId": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993"
+      },
+      {
+        "at": 4024.2,
+        "label": "artifact",
+        "sessionId": "A",
+        "pid": 84484,
+        "status": "waiting",
+        "entrySessionId": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993"
+      },
+      {
+        "at": 4627.0,
+        "label": "artifact",
+        "sessionId": "A",
+        "pid": 84484,
+        "status": "busy",
+        "entrySessionId": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993"
+      },
+      {
+        "at": 5858.5,
+        "label": "artifact",
+        "sessionId": "A",
+        "pid": 84484,
+        "status": "idle",
+        "entrySessionId": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993"
+      },
+      {
+        "at": 26154.0,
+        "label": "artifact",
+        "sessionId": "A",
+        "pid": 84484,
+        "status": "busy",
+        "entrySessionId": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993"
+      },
+      {
+        "at": 28967.5,
+        "label": "artifact",
+        "sessionId": "A",
+        "pid": 84484,
+        "status": "shell",
+        "entrySessionId": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993"
+      },
+      {
+        "at": 29167.9,
+        "label": "artifact",
+        "sessionId": "A",
+        "pid": 84484,
+        "status": "busy",
+        "entrySessionId": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993"
+      },
+      {
+        "at": 33183.3,
+        "label": "artifact",
+        "sessionId": "A",
+        "pid": 84484,
+        "status": "shell",
+        "entrySessionId": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993"
+      },
+      {
+        "at": 53275.4,
+        "label": "artifact",
+        "sessionId": "A",
+        "pid": 84484,
+        "status": "busy",
+        "entrySessionId": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993"
+      },
+      {
+        "at": 54270.0,
+        "label": "artifact",
+        "sessionId": "A",
+        "pid": 84484,
+        "status": "idle",
+        "entrySessionId": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993"
+      },
+      {
+        "at": 59895.1,
+        "label": "artifact",
+        "sessionId": "A",
+        "pid": 84484,
+        "status": "missing"
+      }
+    ],
+    "statuses": []
   }
 }

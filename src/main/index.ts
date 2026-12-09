@@ -116,6 +116,7 @@ import { isPlanItemRef } from '../shared/start';
 import type { PlansService } from './plans/service';
 // Session cards (sprint 2.11)
 import { PullRequestLinks } from './pull-requests';
+import { SessionLinks } from './session-links';
 // The workflow plugin (sprint 5.3)
 import { findWorkflowPlugin } from './workflow-plugin';
 import { startupFailure } from './startup-failure';
@@ -346,6 +347,8 @@ const shells = new Shells({
 const adapter = defaultAdapter();
 /** Each running session's PR address, which the window never gets (sprint 2.11, P7). */
 const pullRequests = new PullRequestLinks();
+/** Each running session's latest link of each kind, such as a published artifact; never sent (sprint 2.12, P3). */
+const sessionLinks = new SessionLinks();
 const sessions = new Sessions(
   adapter,
   {
@@ -368,6 +371,11 @@ const sessions = new Sessions(
     conversation: (sessionId, conversationId) => {
       remember(saved?.conversation(sessionId, conversationId));
     },
+    // Sprint 2.12, P3: main keeps the address, the window gets the kind and title.
+    link: (sessionId, link, url) => {
+      if (sessionLinks.record(sessionId, link, url))
+        send(CHANNELS.sessionLink, { sessionId, link });
+    },
     prompt: (sessionId, text) => {
       send(CHANNELS.prompt, { sessionId, text });
       remember(saved?.prompted(sessionId, text, Date.now()));
@@ -377,6 +385,7 @@ const sessions = new Sessions(
     exit: (exit) => {
       running.delete(exit.sessionId);
       pullRequests.ended(exit.sessionId);
+      sessionLinks.ended(exit.sessionId);
       usageStore?.ledger.ended(exit.sessionId, Date.now());
       send(CHANNELS.exit, exit);
       remember(saved?.exited(exit.sessionId, Date.now()));
@@ -1148,6 +1157,15 @@ function registerIpc(): void {
     if (!fromOurWindow(event)) return Promise.resolve(false);
     return pullRequests.open(sessionId, (url) => shell.openExternal(url));
   });
+
+  // Session links (sprint 2.12, P3): the window names a session and a kind; main opens the address it holds.
+  ipcMain.handle(
+    CHANNELS.openSessionLink,
+    (event, sessionId: unknown, kind: unknown): Promise<boolean> => {
+      if (!fromOurWindow(event)) return Promise.resolve(false);
+      return sessionLinks.open(sessionId, kind, (url) => shell.openExternal(url));
+    },
+  );
 }
 
 /** What `main()` is doing, for the error box if it fails (T1-13). */

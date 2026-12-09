@@ -19,6 +19,7 @@ pnpm e1 run --rounds 7 --sessions 3    # the E1 scenarios (~84 short turns, ~3 m
 pnpm e1 merge                          # do --settings hooks add to a project's own hooks? (1 turn)
 pnpm e1 checks                         # every other behaviour Canopy depends on (~15 short turns, ~30 s)
 pnpm e1 checks --only <name>           # one scenario, or the scenario of one check
+pnpm e1 checks --live-artifacts        # also the scenarios that publish a real private artifact (sprint 2.12)
 pnpm e1 analyze <run dir>              # re-score a finished run, E1 or checks
 pnpm e1 watch                          # the light, live, for a session you drive yourself (no tokens of its own)
 ```
@@ -61,6 +62,7 @@ the scenario's name. Each check scores one scenario:
 | `permission-order` | dialogs | each `PermissionRequest` names its `PreToolUse`'s tool call (`tool_name`, `tool_input`); a `PreToolUse` sometimes arrives after it (WARN when not); the light stays *needs you* until the prompt is answered | ADR 0003 |
 | `statusline-pr` | pr | in a checkout whose branch has an open PR (this one's by default, `E1_PR_DIR` to point elsewhere), the status line's `pr` carries the `number` and `url` `gh pr view` gives, before the first prompt, and keeps them; its `review_state` is gh's (WARN when not, or when gh finds no PR) | ADR 0011 |
 | `autocompact-point` | autocompact | with a 100k auto-compact window (`E1_AUTOCOMPACT_WINDOW` to change it; about 2¢), `total_input_tokens` × 100 / `used_percentage` is that window, and Claude Code compacts on its own in the turn that reaches 33k below it, then reports 0 | ADR 0011 |
+| `artifact-watch` | artifact | **only with `--live-artifacts`** (it publishes a private probe, *Canopy e1 probe*, on your account: delete it after). The publish's `PostToolUse` carries the `https` link and title the adapter reads; every later `Stop` lists the watch it arms as a `monitor` with no `command`, a real `Monitor` beside it still counts as work; the light is *finished* with only the watch; the registry's `idle` came just before such a `Stop` (WARN when not) | ADR 0003 |
 
 The checks about the light also replay their hooks and registry reads through Canopy's own rule
 (`src/main/agents/claude/state.ts`). They poll the registry as the adapter does, so a FAIL can mean Claude Code

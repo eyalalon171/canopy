@@ -21,6 +21,7 @@ import type {
   PlanLimits,
   Repo,
   SessionExit,
+  SessionLink,
   SessionState,
   SessionUsage,
 } from '../../shared/api';
@@ -114,6 +115,8 @@ export interface SessionEntry {
   readonly nextShell: number;
   /** Its usage as last reported in this run (sprint 2.1, P10). */
   readonly usage?: SessionUsage;
+  /** The latest artifact it published in this run (sprint 2.12, P3): a badge that opens it. Gone once it exits. */
+  readonly artifact?: SessionLink;
   /** Started from this item of its repo's plan (sprint 5.2): main types the item's prompt into it. */
   readonly item?: PlanItemRef;
   /** Started by *Add to plan* on this issue of its repo (sprint 5.8, P7). */
@@ -181,6 +184,7 @@ export type Action =
   | { readonly type: 'panelHeight'; readonly key: string; readonly height: number }
   | { readonly type: 'tabAt'; readonly index: number }
   | { readonly type: 'usage'; readonly id: string; readonly usage: SessionUsage }
+  | { readonly type: 'link'; readonly id: string; readonly link: SessionLink }
   | { readonly type: 'limits'; readonly limits: PlanLimits }
   | { readonly type: 'tabStep'; readonly delta: 1 | -1 }
   | { readonly type: 'shellRequested'; readonly key: string }
@@ -683,12 +687,14 @@ export function reduce(model: Model, action: Action): Model {
       }));
 
     case 'exited':
-      return update(model, action.exit.sessionId, (s) => ({
-        ...s,
-        exit: action.exit,
-        state: 'exited',
-        unseen: false,
-      }));
+      // Main forgets an ended session's links (sprint 2.12), so its badge goes too.
+      return update(model, action.exit.sessionId, (s) =>
+        withOptional<SessionEntry, 'artifact'>(
+          { ...s, exit: action.exit, state: 'exited', unseen: false },
+          'artifact',
+          undefined,
+        ),
+      );
 
     case 'stopping':
       return {
@@ -874,6 +880,10 @@ export function reduce(model: Model, action: Action): Model {
 
     case 'usage':
       return update(model, action.id, (s) => ({ ...s, usage: action.usage }));
+
+    // Sprint 2.12, P3: the latest replaces the one before.
+    case 'link':
+      return update(model, action.id, (s) => ({ ...s, artifact: action.link }));
 
     case 'limits':
       return { ...model, limits: freshestLimits(model.limits, action.limits) };

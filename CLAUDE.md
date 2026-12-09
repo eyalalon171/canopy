@@ -115,15 +115,19 @@ hook payloads and status line JSON carry local folder and transcript paths.
   (maintainer, 2026-12-05, sprint 2.2 close). (`pnpm ci` is pnpm's own clean install, not this.) **Before waiting
   on a PR's runs, check that it merges cleanly** (`gh pr view <n> --json mergeable`; maintainer, 2026-12-06, sprint
   4.1 retro): a PR with a conflict starts no `pull_request` workflow, and nothing says so.
-- Tests: Vitest, next to the code (`*.test.ts`). `pnpm e2e` drives the built window with Playwright and a fake
-  `claude` (`e2e/`); CI runs it on macOS. **An e2e test of a hover or key-held effect asserts the effect itself in
-  the DOM** (maintainer, 2026-12-07, sprint 2.9 retro), not only that the click works: 2.9's first link test passed
-  while the ⌘ underline never showed, which only the screenshot look caught.
+- Tests: Vitest, next to the code (`*.test.ts`). `pnpm e2e` drives the built window with Playwright and a fake `claude`
+  (`e2e/`); CI runs it on macOS. **An e2e test of a hover or key-held effect asserts the effect itself in the DOM**
+  (maintainer, 2026-12-07, sprint 2.9 retro), not only that the click works: 2.9's first link test passed while the ⌘
+  underline never showed, which only the screenshot look caught. **A test of a fix is run once with the fix taken out,
+  and must fail** (maintainer, 2026-12-09, sprint 2.12 retro): 2.12's first e2e test of the artifact watch passed
+  without the fix, as the fake's order never met the race the fix is for.
 - **Changing the state rule** (`src/main/agents/claude/state.ts`) means re-running `pnpm e1 analyze` on a saved E1 run
   and checking the verdict didn't change (maintainer, 2026-12-04, sprint 1.2 retro).
 - **After a Claude Code upgrade**, run `pnpm e1 run --rounds 2 --sessions 2`, `pnpm e1 merge` and `pnpm e1 checks`
-  (sprint 2.7): together they re-measure every signal Canopy depends on, in about two minutes of short Haiku turns.
-  A FAIL means a signal changed; read the run's report before changing the adapter.
+  (sprint 2.7): together they re-measure every signal Canopy depends on, in about two minutes of short Haiku turns. A
+  FAIL means a signal changed; read the run's report before changing the adapter. Add `--live-artifacts` to re-measure
+  an artifact's watch (maintainer, 2026-12-09, sprint 2.12 retro): it publishes a private probe, *Canopy e1 probe*, on
+  the signed-in account, to delete after.
 - `pnpm dev` runs the app with hot reload. The window is sandboxed (ADR 0007): anything it needs from the machine is
   added to `CanopyApi` in `src/shared/api.ts` and validated in main.
 - `pnpm dist` packages the app for this machine into `dist/` (ADR 0016); `pnpm e2e:packaged` runs the end-to-end
@@ -142,11 +146,13 @@ hook payloads and status line JSON carry local folder and transcript paths.
 - **Spike before deciding** when an answer is easier to react to than to describe (UI layout, a status signal's
   behaviour): a throwaway prototype in the scratchpad, never merged. **A UI spike is a static HTML page** with a
   switcher for each choice, rendered to screenshots with Playwright's Chromium (maintainer, 2026-12-06, sprint 2.6
-  retro): 2.6's four choices were settled in one question that way. **When the repo's Playwright wants a Chromium
-  that isn't cached, the spike points `executablePath` at a cached one** rather than downloading (maintainer,
-  2026-12-06, sprint 2.8 retro). **A Playwright script that looks at the built app runs from `.look/` in the
-  checkout** (gitignored; maintainer, 2026-12-07, sprint 2.10 retro), and is deleted after: Node finds
-  `@playwright/test` and `e2e/app.ts` only from inside the repo, so a script in the scratchpad fails to import them.
+  retro): 2.6's four choices were settled in one question that way. **A look question offers three or four variants from
+  the start** (maintainer, 2026-12-09, sprint 2.12 retro): 2.12's badge was first asked between two, and a second round
+  of four was needed. **When the repo's Playwright wants a Chromium that isn't cached, the spike points `executablePath`
+  at a cached one** rather than downloading (maintainer, 2026-12-06, sprint 2.8 retro). **A Playwright script that looks
+  at the built app runs from `.look/` in the checkout** (gitignored; maintainer, 2026-12-07, sprint 2.10 retro), and is
+  deleted after: Node finds `@playwright/test` and `e2e/app.ts` only from inside the repo, so a script in the scratchpad
+  fails to import them.
 - **Read the reference before building on an external tool's behaviour** (maintainer, 2026-12-04, sprint 0.2
   retro). The hooks reference showed the permission notification arrives ~6 s late — enough to fail E1 had it been
   the signal.

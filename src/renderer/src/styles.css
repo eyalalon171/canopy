@@ -91,6 +91,8 @@
   /* Session cards (sprint 2.11, spike): a PR's review state, and a folder that's gone */
   --pr-line: #555;
   --pr-text: #ddd;
+  /* The artifact badge's mark (sprint 2.12): Claude's own orange, apart from the PR states' colours. */
+  --artifact-mark: #d97757;
   --pr-draft: #8b949e;
   --pr-pending: #d7ba4a;
   --pr-approved: #3fb950;
@@ -1153,6 +1155,34 @@ body,
 }
 
 .pr-badge:hover {
+  border-color: var(--pr-text);
+}
+
+/* The latest artifact a session published (sprint 2.12, P3): an outline pill as the PR's, holding only a small page
+   with a folded corner in Claude's orange (picked from four in the built app; a square read as *stop*). Its title is in
+   the tooltip. */
+.artifact-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 17px;
+  padding: 0 4px;
+  border: 1px solid var(--pr-line);
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+}
+
+.artifact-badge::before {
+  content: '';
+  width: 9px;
+  height: 11px;
+  background: var(--artifact-mark);
+  mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 12'><path d='M1 0h5l3 3v9H1z M6 0v3h3' fill='none' stroke='black' stroke-width='1.4'/></svg>")
+    center / contain no-repeat;
+}
+
+.artifact-badge:hover {
   border-color: var(--pr-text);
 }
 

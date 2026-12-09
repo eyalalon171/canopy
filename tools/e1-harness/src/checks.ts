@@ -7,6 +7,8 @@
  * recording. Scoring is pure, so a saved run can be re-scored (`pnpm e1 analyze <run dir>`) and every check is
  * unit-tested against recordings cut from a real run.
  */
+// Sprint 2.12: the adapter's own reading of a publish, as `state.ts` is its own rule. It has no imports either.
+import { publishedArtifact } from '../../../src/main/agents/claude/artifacts.ts';
 import type { ReceivedEvent, ReceivedStatus } from './listener.ts';
 import type { RegistryRecord } from './registry.ts';
 import {
@@ -16,6 +18,7 @@ import {
   HELD_IDLE_MS,
   heldIdleEndsTurn,
   INITIAL_RULE_STATE,
+  isArtifactWatch,
   toolCall,
   type HookPayload,
   type RuleState,
@@ -54,8 +57,20 @@ export const SCENARIOS = [
   'plugin-survives',
   // Sprint 5.2: when typed text reaches the input, for a prompt started from the plan.
   'ready',
+  // Sprint 2.12: a published artifact, and the watch it arms. Live only when asked (`LIVE_ONLY`).
+  'artifact',
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
+
+/**
+ * Scenarios a plain `pnpm e1 checks` leaves out, run only with `--live-artifacts` or when `--only` names them; their
+ * checks replay a saved run's fixture always. `artifact` publishes a real private artifact on the user's account
+ * (maintainer, 2026-12-09, sprint 2.12).
+ */
+export const LIVE_ONLY: ReadonlySet<Scenario> = new Set<Scenario>(['artifact']);
+
+/** The `artifact` scenario's probe's title, so a leftover is easy to find and delete (sprint 2.12). */
+export const ARTIFACT_TITLE = 'Canopy e1 probe';
 
 export type MarkValue = number | string;
 
@@ -1393,6 +1408,86 @@ export const CHECKS: readonly Check[] = [
           reply,
         );
       }),
+  },
+  // Sprint 2.12: a published artifact's link, and the watch it arms. Live only with `--live-artifacts`.
+  {
+    name: 'artifact-watch',
+    scenario: 'artifact',
+    source: 'ADR 0003 (2.12 amendment), sprint 2.12',
+    why: "The card's artifact badge, and a watch that isn't lit as *background*.",
+    score: (rec) => {
+      const id = str(rec, 'id');
+      const pid = num(rec, 'pid');
+      const publishAt = num(rec, 'publishAt');
+      const stop1At = num(rec, 'stop1At');
+      const stop2At = num(rec, 'stop2At');
+      const stop4At = num(rec, 'stop4At');
+      const publish = hooks(rec, publishAt, publishAt + 1, named('PostToolUse'))[0];
+      const artifact =
+        publish === undefined
+          ? undefined
+          : publishedArtifact(publish.payload as unknown as Record<string, unknown>);
+      const tasksOf = (e: ReceivedEvent): object[] =>
+        (Array.isArray(e.payload.background_tasks) ? e.payload.background_tasks : []).filter(
+          (t): t is object => typeof t === 'object',
+        );
+      const stops = hooks(rec, publishAt, Number.POSITIVE_INFINITY, named('Stop'));
+      const stop2 = hooks(rec, stop2At, stop2At + 1, named('Stop'))[0];
+      const watchOnly = stops.filter(
+        (e) => tasksOf(e).length > 0 && tasksOf(e).every((t) => isArtifactWatch(t)),
+      );
+      // The race that stuck the light (sprint 2.12 Log): the registry's `idle` just before a Stop listing only the
+      // watch, so a read in the gap ended the turn and the Stop then set background.
+      const idleFirst = watchOnly.filter((e) => {
+        const before = registryOf(rec, pid)
+          .filter((r) => r.at <= e.at)
+          .at(-1);
+        return before?.status === 'idle' && e.at - before.at < 500;
+      });
+      const light = replayLight(rec.events, rec.registry, id, pid);
+      return [
+        ok(
+          "the publish's `PostToolUse` carries an `https` link and the title, as the adapter reads them",
+          artifact !== undefined &&
+            artifact.url.startsWith('https://') &&
+            artifact.title === ARTIFACT_TITLE,
+          artifact === undefined
+            ? `${publish?.payload.tool_name ?? 'no PostToolUse'}: nothing read`
+            : `${publish?.payload.tool_name ?? ''}: ${artifact.title}, ${artifact.url}`,
+        ),
+        ok(
+          'every later `Stop` lists the watch as a `monitor` with no `command` and its description',
+          stops.length > 0 && stops.every((e) => tasksOf(e).some((t) => isArtifactWatch(t))),
+          `${String(stops.filter((e) => tasksOf(e).some((t) => isArtifactWatch(t))).length)}/${String(stops.length)} Stops`,
+        ),
+        ok(
+          'a real `Monitor` beside it is still background work',
+          stop2 !== undefined &&
+            tasksOf(stop2).some((t) => !isArtifactWatch(t)) &&
+            hasRunning(stop2.payload),
+          JSON.stringify(
+            stop2 === undefined
+              ? 'no Stop'
+              : tasksOf(stop2).map((t) => ({
+                  ...(t as Record<string, unknown>),
+                  watch: isArtifactWatch(t),
+                })),
+          ),
+        ),
+        ok(
+          "Canopy's light: *finished* with only the watch, *background* with the monitor, *finished* once it ends",
+          lightAt(light, stop1At + LIMIT_MS) === 'turn_ended' &&
+            lightAt(light, stop2At) === 'background' &&
+            lightAt(light, stop4At + LIMIT_MS) === 'turn_ended',
+          describeLight(light, stop1At - LIMIT_MS, stop4At + LIMIT_MS),
+        ),
+        {
+          what: "the registry's `idle` came just before a `Stop` listing only the watch (the race the rule covers)",
+          verdict: idleFirst.length > 0 ? 'PASS' : 'WARN',
+          measured: `${String(idleFirst.length)} of ${String(watchOnly.length)} such Stops`,
+        },
+      ];
+    },
   },
 ];
 
