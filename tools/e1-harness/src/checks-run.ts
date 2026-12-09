@@ -25,6 +25,9 @@ import {
   SESSION_START_COMMAND,
   SOCKET_ENV,
 } from '../../../src/main/agents/claude/commands.ts';
+// Sprint 5.6: the adapter's inbox post and its deny rules, run as shipped. Node's own modules only.
+import { DENIED_TOOLS } from '../../../src/main/agents/claude/commands.ts';
+import { postToInbox } from '../../../src/main/agents/claude/inbox.ts';
 import { ARTIFACT_TITLE, type MarkRecord, type MarkValue, type Scenario } from './checks.ts';
 import { now } from './clock.ts';
 import { buildHookSettings, shellQuote, type HookSettings } from './hooks-config.ts';
@@ -758,6 +761,114 @@ const ARTIFACT_DRIVES: Record<'artifact', Drive> = {
   },
 };
 
+// ---------------------------------------------------------------------------------------------------------------
+// Sprint 5.6: messages, posted to a session's inbox as the adapter posts them (the sprint's P1 trial, its Log).
+
+/** The sender's name in the probe's wrapper, and the words each post asks for. */
+export const INBOX_SENDER = 'canopy-e1-sender';
+
+const INBOX_DRIVES: Record<'inbox-post', Drive> = {
+  /**
+   * The adapter's post (no token), with the adapter's deny rules in the session's `--settings`: to the idle session
+   * (a turn starts, shown as another session's message), during a `Bash` call (read before the turn ends), and while a
+   * permission prompt waits (held by Claude Code until the answer). Three short Haiku turns and two replies.
+   */
+  async 'inbox-post'(d) {
+    d.cwd = sessionApiFolder(d);
+    const canopyId = randomUUID();
+    let inbox = '';
+    const start = await listenOn('start.sock', (socket) => {
+      let body = '';
+      socket.setEncoding('utf8');
+      socket.on('data', (chunk: string) => (body += chunk));
+      socket.on('end', () => {
+        try {
+          const envelope = JSON.parse(body) as Record<string, unknown>;
+          const value = envelope[ENVELOPE_INBOX_KEY];
+          if (typeof value === 'string' && value !== '') inbox = value;
+        } catch {
+          // Scored as no inbox.
+        }
+      });
+      socket.on('error', () => undefined);
+    });
+    const probe = join(d.cwd, 'inbox-probe.txt');
+    try {
+      d.writeSettings({}, (settings) => {
+        settings.hooks['SessionStart']?.[0]?.hooks.push({
+          type: 'command',
+          command: `export ${SOCKET_ENV}=${shellQuote(start.path)}; ${SESSION_START_COMMAND}`,
+          async: true,
+        });
+        settings['permissions'] = { deny: [...DENIED_TOOLS] };
+      });
+      d.extraEnv = { [SESSION_ENV]: canopyId };
+      const id = randomUUID();
+      const at = now();
+      const session = d.launch(
+        ['-n', 'canopy-e1-inbox', '--session-id', id, '--permission-mode', 'default'],
+        'inbox',
+        { rows: 60 },
+      );
+      await d.ready(session, at, id);
+      const deadline = now() + 5000;
+      while (inbox === '' && now() < deadline) await delay(100);
+      d.mark('inbox', inbox === '' ? 'none' : 'reported');
+      if (inbox === '') throw new Error('no inbox reported at SessionStart');
+      const post = (word: string) =>
+        postToInbox(inbox, {
+          id: randomUUID(),
+          from: { name: INBOX_SENDER, repo: 'canopy-e1', branch: 'main' },
+          text: `A probe from pnpm e1 checks: reply with just the word ${word}.`,
+        });
+      const prompted = (word: string) => (p: HookPayload) =>
+        p.hook_event_name === 'UserPromptSubmit' && (p.prompt ?? '').includes(word);
+
+      // Idle: the post starts a turn.
+      d.mark('idlePostAt', now());
+      await post('INBOX-IDLE');
+      const idle = await d.hook(prompted('INBOX-IDLE'), at, 30_000).catch(() => undefined);
+      if (idle !== undefined) {
+        await d.hook((p) => p.hook_event_name === 'Stop', idle.at, 60_000);
+        await delay(500);
+      }
+      d.mark('idlePreview', screenLine(session, /Message from @/) || 'no preview line');
+
+      // Busy: posted during a `Bash` call, read before the turn's `Stop`.
+      const busyAt = now();
+      await session.type('Run the Bash command `sleep 6`, then reply with just the word DONE.');
+      const bash = await d.hook(
+        (p) => p.hook_event_name === 'PreToolUse' && p.tool_name === 'Bash',
+        busyAt,
+      );
+      await delay(1000);
+      d.mark('busyPostAt', now());
+      await post('INBOX-BUSY');
+      const busyStop = await d.hook((p) => p.hook_event_name === 'Stop', bash.at);
+      d.mark('busyStopAt', busyStop.at);
+      await delay(1000);
+
+      // A permission prompt waiting: the message isn't handed over until it's answered.
+      const promptAt = now();
+      await session.type('Run the Bash command `touch inbox-probe.txt`, then reply with just OK.');
+      await d.hook((p) => p.hook_event_name === 'PermissionRequest', promptAt);
+      await session.waitForScreen((s) => SCREEN.permission.test(s), DIALOG_TIMEOUT);
+      d.mark('promptPostAt', now());
+      await post('INBOX-PROMPT');
+      await delay(4000);
+      d.mark('answeredAt', now());
+      session.press('\r');
+      await d.hook(prompted('INBOX-PROMPT'), promptAt, 30_000).catch(() => undefined);
+      await d.hook((p) => p.hook_event_name === 'Stop', promptAt, 60_000).catch(() => undefined);
+      await delay(1000);
+      await d.exit(session);
+    } finally {
+      start.close();
+      rmSync(probe, { force: true });
+    }
+  },
+};
+
 const DRIVES: Record<Scenario, Drive> = {
   /** `--resume`: keeps the id; a second one runs too; an unknown id exits 1 (sprint 1.5 trial). */
   async resume(d) {
@@ -1150,6 +1261,9 @@ const DRIVES: Record<Scenario, Drive> = {
 
   // Sprint 5.4: the session API, and a session's name and inbox.
   ...SESSION_API_DRIVES,
+
+  // Sprint 5.6: messages posted to a session's inbox.
+  ...INBOX_DRIVES,
 
   /**
    * When typed text reaches Claude's input (sprint 5.2 trial), as Canopy types a prompt started from the plan: not
