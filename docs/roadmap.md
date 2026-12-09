@@ -249,7 +249,7 @@ a sprint here.
 ## Changelog
 
 ### 2026-12-09 — sprint 5.9 open
-- reshape: 5.9 plan-init 🟡: every repo gets a tab in *Plans*, one with no plan showing *Start a plan* and its *Issues*; with the plugin off it offers to turn it on; the session runs in the repo's own folder (maintainer)
+- reshape: 5.9 plan-init 🟡: every repo gets a tab in *Plans*, one with no plan showing *Start a plan*; with the plugin off it offers to turn it on; the session runs in the repo's own folder (maintainer)
 
 ### 2026-12-09 — manual checks
 - reshape: T2-28, T5-9, T5-10 🟢: 2.12's, 5.8's and 5.4's manual checks passed on `main` (maintainer); T5-9's not-logged-in step left to the e2e test
