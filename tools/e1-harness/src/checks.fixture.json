@@ -4854,5 +4854,192 @@
       }
     ],
     "statuses": []
+  },
+  "session-api": {
+    "source": "2026-12-09T12-01-58.642Z-checks",
+    "marks": [
+      {
+        "scenario": "session-api",
+        "key": "startAt",
+        "value": 0.0
+      },
+      {
+        "scenario": "session-api",
+        "key": "branch",
+        "value": "e1-probe-335367"
+      },
+      {
+        "scenario": "session-api",
+        "key": "launchScreen",
+        "value": "ready"
+      },
+      {
+        "scenario": "session-api",
+        "key": "typedAt",
+        "value": 2313.2
+      },
+      {
+        "scenario": "session-api",
+        "key": "stopAt",
+        "value": 3755.1
+      },
+      {
+        "scenario": "session-api",
+        "key": "reply",
+        "value": "⏺ e1-probe-335367"
+      },
+      {
+        "scenario": "session-api",
+        "key": "hello",
+        "value": "ok"
+      },
+      {
+        "scenario": "session-api",
+        "key": "methods",
+        "value": "server/discover, initialize, notifications/initialized, tools/list, tools/call sessions"
+      },
+      {
+        "scenario": "session-api",
+        "key": "endAt",
+        "value": 6031.0
+      }
+    ],
+    "events": [
+      {
+        "at": 414.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart"
+        },
+        "tag": "session-api"
+      },
+      {
+        "at": 2534.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit"
+        },
+        "tag": "session-api"
+      },
+      {
+        "at": 3187.0,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "tool_name": "mcp__canopy__sessions",
+          "mcp_server": {
+            "name": "canopy",
+            "source": "dynamic"
+          }
+        },
+        "tag": "session-api"
+      },
+      {
+        "at": 3195.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "tool_name": "mcp__canopy__sessions",
+          "mcp_server": {
+            "name": "canopy",
+            "source": "dynamic"
+          }
+        },
+        "tag": "session-api"
+      },
+      {
+        "at": 3755.1,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop"
+        },
+        "tag": "session-api"
+      },
+      {
+        "at": 5550.8,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd"
+        },
+        "tag": "session-api"
+      }
+    ],
+    "registry": [],
+    "statuses": []
+  },
+  "session-name": {
+    "source": "2026-12-09T12-01-58.642Z-checks",
+    "marks": [
+      {
+        "scenario": "session-name",
+        "key": "startAt",
+        "value": 0.0
+      },
+      {
+        "scenario": "session-name",
+        "key": "pid",
+        "value": 33578
+      },
+      {
+        "scenario": "session-name",
+        "key": "sessionStartAt",
+        "value": 400.4
+      },
+      {
+        "scenario": "session-name",
+        "key": "reportAt",
+        "value": 350.9
+      },
+      {
+        "scenario": "session-name",
+        "key": "reportSession",
+        "value": "ok"
+      },
+      {
+        "scenario": "session-name",
+        "key": "reportEvent",
+        "value": "SessionStart"
+      },
+      {
+        "scenario": "session-name",
+        "key": "inbox",
+        "value": "/tmp/cc-socks/33578.sock"
+      },
+      {
+        "scenario": "session-name",
+        "key": "statusName",
+        "value": "Session name:      canopy-e1-probe"
+      },
+      {
+        "scenario": "session-name",
+        "key": "statusPeer",
+        "value": "Peer address:      uds:/tmp/cc-socks/33578.sock"
+      },
+      {
+        "scenario": "session-name",
+        "key": "endAt",
+        "value": 6360.4
+      }
+    ],
+    "events": [
+      {
+        "at": 400.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart"
+        },
+        "tag": "session-name"
+      },
+      {
+        "at": 5871.3,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd"
+        },
+        "tag": "session-name"
+      }
+    ],
+    "registry": [],
+    "statuses": []
   }
 }

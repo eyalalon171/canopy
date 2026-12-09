@@ -63,6 +63,13 @@ the scenario's name. Each check scores one scenario:
 | `statusline-pr` | pr | in a checkout whose branch has an open PR (this one's by default, `E1_PR_DIR` to point elsewhere), the status line's `pr` carries the `number` and `url` `gh pr view` gives, before the first prompt, and keeps them; its `review_state` is gh's (WARN when not, or when gh finds no PR) | ADR 0011 |
 | `autocompact-point` | autocompact | with a 100k auto-compact window (`E1_AUTOCOMPACT_WINDOW` to change it; about 2¢), `total_input_tokens` × 100 / `used_percentage` is that window, and Claude Code compacts on its own in the turn that reaches 33k below it, then reports 0 | ADR 0011 |
 | `artifact-watch` | artifact | **only with `--live-artifacts`** (it publishes a private probe, *Canopy e1 probe*, on your account: delete it after). The publish's `PostToolUse` carries the `https` link and title the adapter reads; every later `Stop` lists the watch it arms as a `monitor` with no `command`, a real `Monitor` beside it still counts as work; the light is *finished* with only the watch; the registry's `idle` came just before such a `Stop` (WARN when not) | ADR 0003 |
+| `session-api` | session-api | the session API as the adapter passes it (sprint 5.4): `--mcp-config` with the bridge loads with no prompt, the bridge's first line names the session and its secret from the environment, and in default mode the allowed read runs as `mcp__canopy__sessions` with no permission prompt and its answer reaches Claude (one short turn; the harness answers for Canopy) | ADR 0021 |
+| `session-name` | session-name | `-n` names the session in `/status`; `SessionStart`'s own forwarder reports the inbox, the session's peer address, within 2 s (no tokens). Both 5.4 scenarios run in `check-session-api` | ADR 0021 |
+
+**What a check runs as shipped comes from a module with no imports** (maintainer, 2026-12-09, sprint 5.4 retro).
+Node runs the harness without a bundler, so it can't load the app's extensionless imports. The adapter's code that a
+check must run exactly as Canopy does lives in an import-free module under `src/main/agents/<agent>/`:
+`artifacts.ts` (2.12), and `commands.ts` (5.4: the hooks' forwarders, the session API's bridge and config).
 
 The checks about the light also replay their hooks and registry reads through Canopy's own rule
 (`src/main/agents/claude/state.ts`). They poll the registry as the adapter does, so a FAIL can mean Claude Code

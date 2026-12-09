@@ -21,7 +21,7 @@ hook payloads and status line JSON carry local folder and transcript paths.
 | `docs/plan-format.md` | The plan format Canopy reads (ADR 0018); this repo's roadmap and sprint files follow it |
 | `.claude/commands/` | The maintainer's workflow commands |
 | `plugin/` | Canopy's workflow plugin (sprint 5.3): the plan-keeping steps as generic skills, shipped in the app and passed to a repo's sessions with `--plugin-dir` when it turns *Workflow plugin* on. This repo keeps its own `.claude/commands/` |
-| `src/` | The Electron app: `main/` (process, PTYs, hook socket; agents in `main/agents/<agent>/`), `preload/`, `renderer/` (React), `shared/` (ADR 0007) |
+| `src/` | The Electron app: `main/` (process, PTYs, hook socket; agents in `main/agents/<agent>/`; the session API's socket and tools in `main/api/`, ADR 0021), `preload/`, `renderer/` (React), `shared/` (ADR 0007) |
 | `e2e/` | End-to-end test of the built app (`pnpm e2e`), with a fake `claude` in `e2e/fake-agent/` |
 | `tools/e1-harness/` | The status-detection harness (`pnpm e1`), a regression check after Claude Code upgrades |
 | `tools/screenshots/` | The README's screenshots, from the hidden built app and the fake `claude` (`pnpm screenshots`); rerun when the window's look changes |
@@ -88,6 +88,11 @@ hook payloads and status line JSON carry local folder and transcript paths.
   sends the text it found, never a resolved path; main sends `http` and `https` URLs to the browser, paths inside the
   session's folder to *Files*' own calls, and an existing regular file outside it to the editor. A drop types paths
   and reads nothing.
+- **Sessions ask Canopy only through the session API** (ADR 0021, sprint 5.4): every session Canopy starts gets its
+  MCP server, and a caller is the session its secret names. A read tool returns only what the sidebar and *Plans*
+  already show, and only read tools are allowed in a session's `--settings`. **A session's request to Canopy acts
+  only after the user confirms it in the window**, whatever Claude's permission mode (plans brief, decision 12). The
+  inbox a session reports is kept in memory; nothing is posted to it before 5.6, and nothing is read from it.
 - **Nothing leaves the user's machine.** No telemetry, no network calls except those the user asks for (e.g. git push),
   and a repo's open issues, read through the user's own `gh` or `glab` while *Plans* shows, once its *Issues* setting
   is on (ADR 0020). **A CLI Canopy runs makes no call of its own** (maintainer, 2026-12-09, sprint 5.8 retro): its
@@ -106,7 +111,9 @@ hook payloads and status line JSON carry local folder and transcript paths.
 
 - Node (see `.nvmrc`) and pnpm (pinned in `package.json` → `packageManager`).
 - `pnpm check` = typecheck + lint + format check + tests; CI runs the same. Run it before saying work is done, and
-  report failures with their output.
+  report failures with their output. **Read a check's exit code, not only its trimmed output** (maintainer,
+  2026-12-09, sprint 5.4 retro): `pnpm lint | tail` exits with `tail`'s 0, and 5.4's first e2e commit carried a lint
+  error that way. End with `; echo $?`, or write the output to a file and read its end.
 - **`pnpm ci:local` before anything that runs CI** (maintainer, 2026-12-04, sprint 1.4): it runs CI's steps
   (`pnpm check && pnpm e2e`), and the end-to-end test uses CI's kind of scrollbars, so a local pass means CI should
   pass. **No push runs CI** (maintainer, 2026-12-05), not to `main` and not to a PR: it runs when a PR is opened

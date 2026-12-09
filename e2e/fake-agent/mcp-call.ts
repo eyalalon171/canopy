@@ -1,0 +1,128 @@
+/**
+ * The fake `claude`'s MCP client (sprint 5.4): starts the server the `--mcp-config` it was given names, as Claude
+ * Code does, and calls one tool. Measured on 2.1.340 (sprint 5.4 Log, P1): Claude Code starts each stdio server at
+ * launch with the session's environment and keeps it for the session; this starts it for each call instead, which
+ * Canopy's server answers the same way (`initialize`, `notifications/initialized`, then `tools/call`).
+ *
+ * Prints what a test reads, one line each: `api: you repo=… branch=… light=… name=… item=…` per session,
+ * `api: plan repo=… sprints=…` for a plan, `api: repo …` per repo, or `api error: …`.
+ *
+ * Usage: node mcp-call.ts <config JSON> <tool> [arguments JSON]
+ */
+import { spawn } from 'node:child_process';
+
+interface Server {
+  readonly command: string;
+  readonly args?: readonly string[];
+}
+
+interface Response {
+  readonly id?: number;
+  readonly error?: { readonly message: string };
+  readonly result?: {
+    readonly content: readonly { readonly text: string }[];
+    readonly isError?: boolean;
+  };
+}
+
+interface Session {
+  readonly you?: true;
+  readonly repo: string;
+  readonly branch?: string;
+  readonly light: string;
+  readonly name?: string;
+  readonly item?: { readonly id: string };
+}
+
+const [config = '{}', tool = '', args = '{}'] = process.argv.slice(2);
+const servers = (JSON.parse(config) as { mcpServers: Record<string, Server> }).mcpServers;
+const server = servers['canopy'] ?? Object.values(servers)[0];
+if (server === undefined) {
+  console.log('api error: no server in --mcp-config');
+  process.exit(1);
+}
+const child = spawn(server.command, [...(server.args ?? [])], {
+  env: process.env,
+  stdio: ['pipe', 'pipe', 'inherit'],
+});
+const send = (message: unknown): void => {
+  child.stdin.write(`${JSON.stringify(message)}\n`);
+};
+const finish = (code: number): never => {
+  child.kill();
+  process.exit(code);
+};
+setTimeout(() => {
+  console.log('api error: no answer');
+  finish(1);
+}, 5000);
+
+function show(message: Response): void {
+  if (message.error !== undefined) {
+    console.log(`api error: ${message.error.message}`);
+    return;
+  }
+  const text = message.result?.content[0]?.text ?? '';
+  if (message.result?.isError === true) {
+    console.log(`api error: ${text}`);
+    return;
+  }
+  const value = JSON.parse(text) as {
+    sessions?: Session[];
+    repos?: { name: string; plan: { source: string } }[];
+    kind?: string;
+    repo?: string;
+    sprints?: unknown[];
+    base?: string;
+  };
+  if (value.sessions !== undefined) {
+    for (const s of value.sessions) {
+      console.log(
+        `api: ${s.you === true ? 'you' : 'other'} repo=${s.repo} branch=${s.branch ?? '-'} ` +
+          `light=${s.light} name=${s.name ?? '-'} item=${s.item?.id ?? '-'}`,
+      );
+    }
+  } else if (value.repos !== undefined) {
+    for (const r of value.repos) console.log(`api: repo ${r.name} plan=${r.plan.source}`);
+  } else if (value.kind === 'plan') {
+    console.log(
+      `api: plan repo=${value.repo ?? ''} sprints=${String(value.sprints?.length ?? 0)} base=${value.base ?? ''}`,
+    );
+  } else {
+    console.log(`api: ${text}`);
+  }
+}
+
+let buffer = '';
+child.stdout.setEncoding('utf8');
+child.stdout.on('data', (chunk: string) => {
+  buffer += chunk;
+  let newline: number;
+  while ((newline = buffer.indexOf('\n')) >= 0) {
+    const message = JSON.parse(buffer.slice(0, newline)) as Response;
+    buffer = buffer.slice(newline + 1);
+    if (message.id === 1) {
+      send({ jsonrpc: '2.0', method: 'notifications/initialized' });
+      send({
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: { name: tool, arguments: JSON.parse(args) as unknown },
+      });
+    } else if (message.id === 2) {
+      show(message);
+      finish(0);
+    }
+  }
+});
+
+send({
+  jsonrpc: '2.0',
+  id: 1,
+  method: 'initialize',
+  params: {
+    protocolVersion: '2025-06-18',
+    capabilities: {},
+    clientInfo: { name: 'fake-claude', version: '0' },
+  },
+});

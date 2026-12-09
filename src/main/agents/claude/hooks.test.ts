@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  API_BRIDGE_COMMAND,
+  API_SECRET_ENV,
+  API_SOCKET_ENV,
+  apiMcpConfig,
   buildHookSettings,
   claudeArgs,
   claudeEnv,
   FORWARD_COMMAND,
+  INBOX_ENV,
   OBSERVED_EVENTS,
   SESSION_ENV,
+  SESSION_START_COMMAND,
   SOCKET_ENV,
 } from './hooks';
 
@@ -15,12 +21,25 @@ describe('buildHookSettings', () => {
 
   it('has one async command hook per observed event, forwarding with nc', () => {
     expect(Object.keys(settings.hooks).sort()).toEqual([...OBSERVED_EVENTS].sort());
-    for (const groups of Object.values(settings.hooks)) {
+    for (const [event, groups] of Object.entries(settings.hooks)) {
       expect(groups).toHaveLength(1);
-      expect(groups[0]?.hooks).toEqual([
-        { type: 'command', command: FORWARD_COMMAND, async: true },
-      ]);
+      // `SessionStart`'s forwarder also reports the inbox (sprint 5.4, P6).
+      const command = event === 'SessionStart' ? SESSION_START_COMMAND : FORWARD_COMMAND;
+      expect(groups[0]?.hooks).toEqual([{ type: 'command', command, async: true }]);
     }
+  });
+
+  it("reports the inbox from SessionStart's environment, and never reads the token beside it", () => {
+    expect(SESSION_START_COMMAND).toContain(`$${INBOX_ENV}`);
+    expect(SESSION_START_COMMAND).toContain(`nc -U "$${SOCKET_ENV}"`);
+    expect(SESSION_START_COMMAND).not.toContain('TOKEN');
+  });
+
+  it("allows the session API's read tools only when the session has the API (sprint 5.4, P4)", () => {
+    expect(settings).not.toHaveProperty('permissions');
+    expect(buildHookSettings(undefined, ['sessions', 'plan']).permissions).toEqual({
+      allow: ['mcp__canopy__sessions', 'mcp__canopy__plan'],
+    });
   });
 
   it("reads the socket and Canopy's id from the environment, never a decision-returning handler", () => {
@@ -78,6 +97,59 @@ describe('claudeArgs', () => {
       '--plugin-dir',
       '/app/plugin',
     ]);
+  });
+});
+
+describe('the session API (sprint 5.4)', () => {
+  it('names one stdio server, a bridge of sh and nc that reads every value from the environment', () => {
+    expect(JSON.parse(apiMcpConfig())).toEqual({
+      mcpServers: { canopy: { type: 'stdio', command: 'sh', args: ['-c', API_BRIDGE_COMMAND] } },
+    });
+    expect(API_BRIDGE_COMMAND).toContain(`"$${SESSION_ENV}" "$${API_SECRET_ENV}"`);
+    expect(API_BRIDGE_COMMAND).toContain(`nc -U "$${API_SOCKET_ENV}"`);
+  });
+
+  it("passes the MCP config before a flag of its own, and the name before the user's arguments", () => {
+    expect(
+      claudeArgs('/s.json', 'abc', undefined, ['--model', 'haiku'], '/app/plugin', {
+        mcpConfig: '{"mcpServers":{}}',
+        name: 'app-5.4',
+      }),
+    ).toEqual([
+      '--settings',
+      '/s.json',
+      '--mcp-config',
+      '{"mcpServers":{}}',
+      '--session-id',
+      'abc',
+      '--plugin-dir',
+      '/app/plugin',
+      '-n',
+      'app-5.4',
+      '--model',
+      'haiku',
+    ]);
+    expect(claudeArgs('/s.json', 'abc', 'def', [], undefined, { name: 'app-5.4' })).toEqual([
+      '--settings',
+      '/s.json',
+      '--resume',
+      'def',
+      '-n',
+      'app-5.4',
+    ]);
+  });
+
+  it("sets the API's socket and secret, and never inherits an enclosing session's", () => {
+    const base = { PATH: '/bin', [API_SOCKET_ENV]: '/outer.sock', [API_SECRET_ENV]: 'outer' };
+    const without = claudeEnv(base, '/h.sock', 'k1');
+    expect(without).not.toHaveProperty(API_SOCKET_ENV);
+    expect(without).not.toHaveProperty(API_SECRET_ENV);
+    const own = claudeEnv(base, '/h.sock', 'k1', undefined, {
+      socketPath: '/run/api.sock',
+      secret: 's1',
+    });
+    expect(own[API_SOCKET_ENV]).toBe('/run/api.sock');
+    expect(own[API_SECRET_ENV]).toBe('s1');
   });
 });
 

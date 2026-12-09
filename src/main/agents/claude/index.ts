@@ -9,7 +9,14 @@ import { join } from 'node:path';
 import type { AgentAdapter, AgentContext, SessionEvents, SessionWatcher } from '../adapter';
 import { checkClaudeArgs } from './args';
 import { publishedArtifact } from './artifacts';
-import { buildHookSettings, claudeArgs, claudeEnv, ENVELOPE_SESSION_KEY } from './hooks';
+import {
+  apiMcpConfig,
+  buildHookSettings,
+  claudeArgs,
+  claudeEnv,
+  ENVELOPE_INBOX_KEY,
+  ENVELOPE_SESSION_KEY,
+} from './hooks';
 import { findLiveSession, readRegistryStatus, registryDir } from './registry';
 import {
   advance,
@@ -92,6 +99,15 @@ class ClaudeWatcher implements SessionWatcher {
     }
     const hook = asHookPayload(payload['hook']);
     if (hook === undefined) return;
+    // The inbox, which `SessionStart`'s forwarder adds (sprint 5.4, P6): an absolute path of plain characters.
+    const inbox = payload[ENVELOPE_INBOX_KEY];
+    if (
+      hook.hook_event_name === 'SessionStart' &&
+      typeof inbox === 'string' &&
+      /^\/[A-Za-z0-9/._-]+$/.test(inbox)
+    ) {
+      this.events.inbox(inbox);
+    }
     if (hook.session_id !== this.conversation) {
       if (hook.hook_event_name !== 'SessionStart') return;
       this.switchTo(hook.session_id, hook.source);
@@ -247,6 +263,8 @@ export function createClaudeAdapter(options: ClaudeAdapterOptions = {}): AgentAd
   let socketPath: string | undefined;
   /** Canopy's workflow plugin, for sessions whose repo has it on (sprint 5.3). */
   let workflowPlugin: string | undefined;
+  /** The session API (sprint 5.4), for sessions launched with a secret. */
+  let api: AgentContext['api'];
   /** Each session's own settings file (sprint 2.1): its status line carries the user's padding and refresh. */
   const settingsOf = (sessionId: string) => join(runDir ?? '', `claude-${sessionId}.json`);
   const dir = options.registryDir ?? registryDir(process.env);
@@ -265,6 +283,7 @@ export function createClaudeAdapter(options: ClaudeAdapterOptions = {}): AgentAd
       runDir = context.runDir;
       socketPath = context.socketPath;
       workflowPlugin = context.workflowPlugin;
+      api = context.api;
       scriptPath = join(context.runDir, 'canopy-statusline.sh');
       await writeFile(scriptPath, STATUSLINE_SCRIPT, { mode: 0o700 });
       await chmod(scriptPath, 0o700);
@@ -281,9 +300,16 @@ export function createClaudeAdapter(options: ClaudeAdapterOptions = {}): AgentAd
           : userStatusLine(settingsFiles(launchOptions.cwd, baseEnv));
       const settingsPath = settingsOf(sessionId);
       overrides.set(sessionId, compactOverride(baseEnv));
+      // The session API (sprint 5.4, P4): only with this launch's secret, so the API knows the caller.
+      const secret = launchOptions.apiSecret;
+      const withApi = api !== undefined && secret !== undefined ? api : undefined;
       writeFileSync(
         settingsPath,
-        JSON.stringify(buildHookSettings(statusLineSetting(scriptPath, user)), null, 2),
+        JSON.stringify(
+          buildHookSettings(statusLineSetting(scriptPath, user), withApi?.tools),
+          null,
+          2,
+        ),
         { mode: 0o600 },
       );
       return {
@@ -293,8 +319,20 @@ export function createClaudeAdapter(options: ClaudeAdapterOptions = {}): AgentAd
           launchOptions.resume,
           launchOptions.extraArgs,
           launchOptions.workflow === true ? workflowPlugin : undefined,
+          {
+            ...(withApi === undefined ? {} : { mcpConfig: apiMcpConfig() }),
+            ...(launchOptions.name === undefined ? {} : { name: launchOptions.name }),
+          },
         ),
-        env: claudeEnv(baseEnv, socketPath, sessionId, user?.command),
+        env: claudeEnv(
+          baseEnv,
+          socketPath,
+          sessionId,
+          user?.command,
+          withApi === undefined || secret === undefined
+            ? undefined
+            : { socketPath: withApi.socketPath, secret },
+        ),
       };
     },
 

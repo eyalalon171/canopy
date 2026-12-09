@@ -74,6 +74,8 @@ import {
 import { FileWorkspace } from './files';
 import { findExecutable, loginShellPath, needsLoginShellPath } from './find-executable';
 import { listenForHooks, type HookListener } from './hook-listener';
+// 5.4: the session API.
+import { SessionApi, sessionName } from './api/session-api';
 import { menuTemplate } from './menu';
 import { currentBranch } from './git';
 import { checkReopen, savedForWindow } from './reopen';
@@ -182,6 +184,7 @@ async function turnEnded(sessionId: string): Promise<void> {
   if (running.get(sessionId) !== entry) return;
   if (branch !== entry.branch) {
     entry.branch = branch;
+    sessionApi.directory.branch(sessionId, branch); // 5.4
     send(CHANNELS.branch, { sessionId, branch });
   }
   await saved?.turnEnded(sessionId, branch, Date.now());
@@ -347,6 +350,8 @@ const shells = new Shells({
 const adapter = defaultAdapter();
 /** Each running session's PR address, which the window never gets (sprint 2.11, P7). */
 const pullRequests = new PullRequestLinks();
+// 5.4: what sessions may ask Canopy (sprint 5.4): told what main knows of each session, in memory only.
+const sessionApi = new SessionApi();
 /** Each running session's latest link of each kind, such as a published artifact; never sent (sprint 2.12, P3). */
 const sessionLinks = new SessionLinks();
 const sessions = new Sessions(
@@ -357,11 +362,13 @@ const sessions = new Sessions(
     },
     state: (sessionId, state) => {
       send(CHANNELS.state, { sessionId, state });
+      sessionApi.directory.state(sessionId, state); // 5.4
       usageStore?.ledger.state(sessionId, state, Date.now());
       if (state === 'turn_ended') remember(turnEnded(sessionId));
     },
     usage: (sessionId, usage, limits, pullRequestUrl) => {
       pullRequests.record(sessionId, pullRequestUrl);
+      sessionApi.directory.pullRequest(sessionId, usage.pullRequest, pullRequestUrl); // 5.4
       send(CHANNELS.usage, { sessionId, usage });
       if (usage.costUsd !== undefined && usage.conversationId !== undefined) {
         usageStore?.ledger.cost(sessionId, usage.conversationId, usage.costUsd, Date.now());
@@ -371,6 +378,10 @@ const sessions = new Sessions(
     conversation: (sessionId, conversationId) => {
       remember(saved?.conversation(sessionId, conversationId));
     },
+    // 5.4: the session's inbox, kept for 5.6's messages.
+    inbox: (sessionId, path) => {
+      sessionApi.directory.inbox(sessionId, path);
+    },
     // Sprint 2.12, P3: main keeps the address, the window gets the kind and title.
     link: (sessionId, link, url) => {
       if (sessionLinks.record(sessionId, link, url))
@@ -378,6 +389,7 @@ const sessions = new Sessions(
     },
     prompt: (sessionId, text) => {
       send(CHANNELS.prompt, { sessionId, text });
+      sessionApi.directory.prompt(sessionId, text); // 5.4
       remember(saved?.prompted(sessionId, text, Date.now()));
       const label = labelFromPrompt(text);
       if (label !== undefined) usageStore?.ledger.labelled(sessionId, label);
@@ -385,6 +397,7 @@ const sessions = new Sessions(
     exit: (exit) => {
       running.delete(exit.sessionId);
       pullRequests.ended(exit.sessionId);
+      sessionApi.ended(exit.sessionId); // 5.4
       sessionLinks.ended(exit.sessionId);
       usageStore?.ledger.ended(exit.sessionId, Date.now());
       send(CHANNELS.exit, exit);
@@ -394,6 +407,7 @@ const sessions = new Sessions(
   findExecutable,
   process.env,
   () => agentLaunchSettings(),
+  sessionApi.callers, // 5.4
 );
 
 /** The `claude` and extra arguments Settings name (sprint 2.4, P7), checked when they were saved or loaded. */
@@ -552,11 +566,18 @@ async function startSession(request: StartSessionRequest): Promise<StartSessionR
   // A session in a worktree gives it a row in the sidebar (sprint 2.4, P8).
   if (place.folder !== request.repoPath)
     await repos.mark(request.repoPath, [place.folder], 'added');
+  // 5.4: a session from a plan item is named after it (P5).
+  const repoName = (await repos.get(request.repoPath))?.name;
+  const name =
+    request.item === undefined || repoName === undefined
+      ? undefined
+      : sessionName(repoName, request.item);
   const started = await sessions.start({
     cwd: place.folder,
     cols: request.cols,
     rows: request.rows,
     workflow: repos.workflow(request.repoPath),
+    ...(name === undefined ? {} : { name }),
   });
   if (started.kind !== 'started') return started;
   if (quitting) return endStartedLate(started.sessionId);
@@ -565,6 +586,14 @@ async function startSession(request: StartSessionRequest): Promise<StartSessionR
     repoPath: request.repoPath,
     folder: place.folder,
     branch: place.branch,
+  });
+  // 5.4
+  sessionApi.directory.started(started.sessionId, {
+    repoPath: request.repoPath,
+    folder: place.folder,
+    branch: place.branch,
+    ...(request.item === undefined ? {} : { item: request.item }),
+    ...(name === undefined ? {} : { name }),
   });
   folders.set(started.sessionId, place.folder);
   remember(
@@ -575,6 +604,7 @@ async function startSession(request: StartSessionRequest): Promise<StartSessionR
       folder: place.folder,
       branch: place.branch,
       startedAt: Date.now(),
+      ...(name === undefined ? {} : { name }), // 5.4
     }),
   );
   const setup = await setupFor(request.repoPath, place.folder, started.sessionId);
@@ -620,6 +650,7 @@ async function reopenSession(request: ReopenSessionRequest): Promise<StartSessio
     rows: request.rows,
     resumeId: check.session.id,
     workflow: repos.workflow(check.session.repoPath),
+    ...(check.session.name === undefined ? {} : { name: check.session.name }), // 5.4
     ...(check.session.conversationId === undefined
       ? {}
       : { conversationId: check.session.conversationId }),
@@ -631,6 +662,14 @@ async function reopenSession(request: ReopenSessionRequest): Promise<StartSessio
     repoPath: check.session.repoPath,
     folder: check.folder,
     branch: check.branch,
+  });
+  // 5.4: a reopened session keeps its name and label.
+  sessionApi.directory.started(started.sessionId, {
+    repoPath: check.session.repoPath,
+    folder: check.folder,
+    branch: check.branch,
+    label: check.session.label,
+    ...(check.session.name === undefined ? {} : { name: check.session.name }),
   });
   folders.set(started.sessionId, check.folder);
   remember(
@@ -1186,6 +1225,13 @@ async function main(): Promise<void> {
   hooks = await listenForHooks(join(runDir, `hooks-${String(process.pid)}.sock`), (payload) => {
     sessions.hook(payload);
   });
+  // 5.4: the session API's socket, beside the hooks'.
+  startupStep = 'opening the session API socket';
+  await sessionApi.listen(join(runDir, `api-${String(process.pid)}.sock`), {
+    repos: async () => (await repos?.list()) ?? [],
+    plan: async (repoPath) => plans?.repoPlan(repoPath),
+  });
+  const api = sessionApi.agentContext();
   // Canopy's workflow plugin, for the sessions of repos that turn it on (sprint 5.3).
   const workflowPlugin = findWorkflowPlugin({
     packaged: app.isPackaged,
@@ -1197,6 +1243,7 @@ async function main(): Promise<void> {
     runDir,
     socketPath: hooks.socketPath,
     ...(workflowPlugin === undefined ? {} : { workflowPlugin }),
+    ...(api === undefined ? {} : { api }), // 5.4
   });
   startupStep = 'loading saved data';
   repos = new RepoStore(join(app.getPath('userData'), 'repos.json'), async (path) => {
@@ -1368,6 +1415,7 @@ function requestQuit(): void {
       plans?.stop();
       issues?.stop();
       await hooks?.close();
+      await sessionApi.close(); // 5.4
       app.quit();
     })
     .catch(() => {
@@ -1388,5 +1436,6 @@ main().catch(async (error: unknown) => {
   console.error(`${failure.title}. ${failure.detail}`);
   if (!hideWindow) dialog.showErrorBox(failure.title, failure.detail);
   await hooks?.close().catch(() => undefined);
+  await sessionApi.close().catch(() => undefined); // 5.4
   app.exit(1);
 });

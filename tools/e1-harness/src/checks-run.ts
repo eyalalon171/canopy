@@ -8,13 +8,26 @@
 import { spawnSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, type Server, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Sprint 5.4: the adapter's own commands and config for the session API, run as shipped. It has no imports.
+import {
+  API_SECRET_ENV,
+  API_SOCKET_ENV,
+  apiAllowRules,
+  apiMcpConfig,
+  ENVELOPE_INBOX_KEY,
+  ENVELOPE_SESSION_KEY,
+  SESSION_ENV,
+  SESSION_START_COMMAND,
+  SOCKET_ENV,
+} from '../../../src/main/agents/claude/commands.ts';
 import { ARTIFACT_TITLE, type MarkRecord, type MarkValue, type Scenario } from './checks.ts';
 import { now } from './clock.ts';
-import { buildHookSettings, shellQuote } from './hooks-config.ts';
+import { buildHookSettings, shellQuote, type HookSettings } from './hooks-config.ts';
 import type { Listener, ReceivedEvent } from './listener.ts';
 import { watchRegistry, type RegistryRecord } from './registry.ts';
 import { SCREEN, waitReady } from './scenarios.ts';
@@ -53,13 +66,20 @@ class Driver {
     this.settingsPath = this.writeSettings();
   }
 
-  /** Hooks (Canopy's events, `PreCompact` included) and a status line, both tagged with the scenario. */
-  writeSettings(statusLine: { refreshInterval?: number } = {}): string {
+  /**
+   * Hooks (Canopy's events, `PreCompact` included) and a status line, both tagged with the scenario. `adjust` adds to
+   * them (sprint 5.4: an allow rule, a second `SessionStart` handler).
+   */
+  writeSettings(
+    statusLine: { refreshInterval?: number } = {},
+    adjust: (settings: HookSettings & Record<string, unknown>) => void = () => undefined,
+  ): string {
     const emit = `${shellQuote(process.execPath)} ${shellQuote(this.ctx.emitPath)} ${shellQuote(this.scenario)}`;
     const settings = {
       ...buildHookSettings({ kind: 'command', command: emit }),
       statusLine: { type: 'command', command: `${emit} status`, padding: 0, ...statusLine },
     };
+    adjust(settings);
     const path = join(this.ctx.runDir, `settings-${this.scenario}.json`);
     writeFileSync(path, JSON.stringify(settings, null, 2));
     this.settingsPath = path;
@@ -385,6 +405,254 @@ const PLUGIN_DRIVES: Record<'plugin-loads' | 'plugin-survives', Drive> = {
     await d.turn(again, '/canopy-probe:probe 5');
     d.mark('relaunch', lastReply(again));
     await d.exit(again);
+  },
+};
+
+// ---------------------------------------------------------------------------------------------------------------
+// Sprint 5.4: the session API, an MCP server passed with --mcp-config, and a session's name and inbox (the sprint's
+// P1 trial on 2.1.340, its Log). Both run in `check-session-api`, the folder the trial trusted.
+
+/** The folder both 5.4 scenarios run in, beside the scenario's own: trusted once, so a rerun adds nothing. */
+function sessionApiFolder(d: Driver): string {
+  return join(dirname(d.cwd), 'check-session-api');
+}
+
+/** A Unix socket in a short folder of its own (a socket's path takes at most 103 bytes), and its cleanup. */
+async function listenOn(
+  name: string,
+  onConnection: (socket: Socket) => void,
+): Promise<{ path: string; close: () => void }> {
+  const dir = mkdtempSync(join(tmpdir(), 'e1-api-'));
+  const path = join(dir, name);
+  const server: Server = createServer(onConnection);
+  await new Promise<void>((done) => server.listen(path, done));
+  return {
+    path,
+    close: () => {
+      server.close();
+      rmSync(dir, { recursive: true, force: true });
+    },
+  };
+}
+
+/** One line from the socket at a time. */
+function lines(socket: Socket, onLine: (line: string) => void): void {
+  let buffer = '';
+  socket.setEncoding('utf8');
+  socket.on('data', (chunk: string) => {
+    buffer += chunk;
+    let newline: number;
+    while ((newline = buffer.indexOf('\n')) >= 0) {
+      onLine(buffer.slice(0, newline));
+      buffer = buffer.slice(newline + 1);
+    }
+  });
+  socket.on('error', () => undefined);
+}
+
+/**
+ * A stand-in for Canopy's API socket, as the bridge reaches it: the first line names the caller, then MCP's
+ * JSON-RPC, one message a line. It answers `initialize`, `tools/list` (one read tool, `sessions`) and a call of it,
+ * whose only session carries `branch`. Canopy's own server is tested with the same bridge in `server.test.ts`; this
+ * check is of Claude Code's side. Records what it was sent, never the secret.
+ */
+async function apiStandIn(
+  expectedHello: string,
+  branch: string,
+): Promise<{ path: string; close: () => void; hello: string[]; methods: string[] }> {
+  const hello: string[] = [];
+  const methods: string[] = [];
+  const answer = (socket: Socket, id: unknown, result: unknown) => {
+    socket.write(`${JSON.stringify({ jsonrpc: '2.0', id, result })}\n`);
+  };
+  const listening = await listenOn('api.sock', (socket) => {
+    let first = true;
+    lines(socket, (line) => {
+      if (first) {
+        first = false;
+        hello.push(line === expectedHello ? 'ok' : `other (${String(line.length)} characters)`);
+        return;
+      }
+      let message: { id?: unknown; method?: string; params?: Record<string, unknown> };
+      try {
+        message = JSON.parse(line) as typeof message;
+      } catch {
+        methods.push('unparsed');
+        return;
+      }
+      const method = message.method ?? '';
+      methods.push(
+        method === 'tools/call' ? `tools/call ${String(message.params?.['name'])}` : method,
+      );
+      if (method === 'initialize') {
+        answer(socket, message.id, {
+          protocolVersion: message.params?.['protocolVersion'] ?? '2025-06-18',
+          capabilities: { tools: {} },
+          serverInfo: { name: 'canopy', version: '1' },
+        });
+      } else if (method === 'tools/list') {
+        answer(socket, message.id, {
+          tools: [
+            {
+              name: 'sessions',
+              description: 'The sessions Canopy runs; the caller is marked `you`.',
+              inputSchema: { type: 'object', properties: {} },
+              annotations: { readOnlyHint: true, openWorldHint: false },
+            },
+          ],
+        });
+      } else if (method === 'tools/call') {
+        const text = JSON.stringify({
+          sessions: [{ id: 'e1', you: true, repo: 'e1-repo', branch, light: 'working' }],
+        });
+        answer(socket, message.id, { content: [{ type: 'text', text }] });
+      } else if (message.id !== undefined) {
+        socket.write(
+          `${JSON.stringify({ jsonrpc: '2.0', id: message.id, error: { code: -32601, message: 'unknown method' } })}\n`,
+        );
+      }
+    });
+  });
+  return { ...listening, hello, methods };
+}
+
+/** The first screen line that matches, trimmed, or `''`. */
+function screenLine(session: PtySession, pattern: RegExp): string {
+  return (
+    session
+      .screen()
+      .split('\n')
+      .find((l) => pattern.test(l)) ?? ''
+  ).trim();
+}
+
+/** The session's name the `session-name` scenario gives with `-n`. */
+const PROBE_NAME = 'canopy-e1-probe';
+
+const SESSION_API_DRIVES: Record<'session-api' | 'session-name', Drive> = {
+  /**
+   * The session API as the adapter passes it (P4): `--mcp-config` with the bridge, the socket and secret in the
+   * environment, the read tool allowed in `--settings`, in default mode. The server loads with no prompt, and one
+   * short turn asks for the caller's own branch, which only the stand-in's answer holds.
+   */
+  async 'session-api'(d) {
+    d.cwd = sessionApiFolder(d);
+    const canopyId = randomUUID();
+    const secret = randomBytes(32).toString('hex');
+    const branch = `e1-probe-${randomBytes(3).toString('hex')}`;
+    const api = await apiStandIn(`${canopyId} ${secret}`, branch);
+    try {
+      d.writeSettings({}, (settings) => {
+        settings['permissions'] = { allow: apiAllowRules(['sessions']) };
+      });
+      d.extraEnv = {
+        [API_SOCKET_ENV]: api.path,
+        [API_SECRET_ENV]: secret,
+        [SESSION_ENV]: canopyId,
+      };
+      d.mark('branch', branch);
+      const id = randomUUID();
+      const at = now();
+      const session = d.launch(
+        ['--permission-mode', 'default', '--mcp-config', apiMcpConfig(), '--session-id', id],
+        'api',
+        { rows: 60 },
+      );
+      await session.waitForScreen(
+        (s) => SCREEN.ready.test(s) || /Enter to confirm|Do you want/.test(s),
+        30_000,
+      );
+      d.mark(
+        'launchScreen',
+        SCREEN.ready.test(session.screen())
+          ? 'ready'
+          : (
+              session
+                .screen()
+                .split('\n')
+                .find((l) => l.trim() !== '') ?? ''
+            ).trim(),
+      );
+      await d.ready(session, at, id);
+      d.mark('methodsAtReady', api.methods.join(', '));
+      const { typedAt, stop } = await d.turn(
+        session,
+        'Call the sessions tool of the canopy MCP server, and reply with just the branch of the session marked you.',
+      );
+      d.mark('typedAt', typedAt);
+      d.mark('stopAt', stop.at);
+      await delay(1000);
+      d.mark('reply', screenLine(session, new RegExp(branch)) || 'no line with the branch');
+      d.mark('hello', api.hello.join(', ') || 'none');
+      d.mark('methods', api.methods.join(', '));
+      await d.exit(session);
+    } finally {
+      api.close();
+    }
+  },
+
+  /**
+   * A session's name and inbox (P5, P6): `-n` names it, and `SessionStart` runs the adapter's own forwarder, sent to
+   * a socket of the scenario's, which reports the session's messaging socket. `/status` shows the name and the peer
+   * address, which is that socket (no tokens).
+   */
+  async 'session-name'(d) {
+    d.cwd = sessionApiFolder(d);
+    const canopyId = randomUUID();
+    const reports: { at: number; line: string }[] = [];
+    const start = await listenOn('start.sock', (socket) => {
+      let body = '';
+      socket.setEncoding('utf8');
+      socket.on('data', (chunk: string) => (body += chunk));
+      socket.on('end', () => reports.push({ at: now(), line: body }));
+      socket.on('error', () => undefined);
+    });
+    try {
+      d.writeSettings({}, (settings) => {
+        settings.hooks['SessionStart']?.[0]?.hooks.push({
+          type: 'command',
+          command: `export ${SOCKET_ENV}=${shellQuote(start.path)}; ${SESSION_START_COMMAND}`,
+          async: true,
+        });
+      });
+      d.extraEnv = { [SESSION_ENV]: canopyId };
+      const id = randomUUID();
+      const at = now();
+      const session = d.launch(['-n', PROBE_NAME, '--session-id', id], 'named', { rows: 60 });
+      d.mark('pid', session.pid);
+      await d.ready(session, at, id);
+      const sessionStart = d
+        .eventsSince(at)
+        .find((e) => e.payload.hook_event_name === 'SessionStart');
+      if (sessionStart !== undefined) d.mark('sessionStartAt', sessionStart.at);
+      const deadline = now() + 5000;
+      while (reports.length === 0 && now() < deadline) await delay(100);
+      const report = reports[0];
+      if (report !== undefined) {
+        d.mark('reportAt', report.at);
+        try {
+          const envelope = JSON.parse(report.line) as Record<string, unknown>;
+          const hook = envelope['hook'] as Record<string, unknown> | undefined;
+          d.mark('reportSession', envelope[ENVELOPE_SESSION_KEY] === canopyId ? 'ok' : 'other');
+          d.mark('reportEvent', String(hook?.['hook_event_name']));
+          d.mark('inbox', String(envelope[ENVELOPE_INBOX_KEY]));
+        } catch {
+          d.mark('reportSession', `not JSON (${String(report.line.length)} characters)`);
+        }
+      }
+      session.press('/status');
+      await delay(800);
+      session.press('\r');
+      await session.waitForScreen((s) => /Session name/i.test(s), 15_000).catch(() => undefined);
+      await delay(1000);
+      d.mark('statusName', screenLine(session, /Session name/i) || 'no Session name line');
+      d.mark('statusPeer', screenLine(session, /Peer address/i) || 'no Peer address line');
+      session.press('\x1b');
+      await delay(1000);
+      await d.exit(session);
+    } finally {
+      start.close();
+    }
   },
 };
 
@@ -879,6 +1147,9 @@ const DRIVES: Record<Scenario, Drive> = {
 
   // Sprint 2.12: a published artifact. Live only when asked (`LIVE_ONLY` in checks.ts).
   ...ARTIFACT_DRIVES,
+
+  // Sprint 5.4: the session API, and a session's name and inbox.
+  ...SESSION_API_DRIVES,
 
   /**
    * When typed text reaches Claude's input (sprint 5.2 trial), as Canopy types a prompt started from the plan: not

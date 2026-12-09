@@ -161,6 +161,8 @@ export interface SavedSession {
   readonly folder: string;
   /** From its first prompt (`labelFromPrompt`). */
   readonly label: string;
+  /** The name Canopy gave it with the agent (sprint 5.4, P5): a session from the plan's, `<repo>-<item id>`. */
+  readonly name?: string;
   /** The branch last read in its folder; absent when detached or unknown. */
   readonly branch?: string;
   /** When it started, in ms since 1970: the list's order. */

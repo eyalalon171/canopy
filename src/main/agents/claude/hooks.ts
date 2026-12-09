@@ -3,6 +3,15 @@
  * arguments. Used by the Claude adapter (`index.ts`) behind the boundary of ADR 0004.
  */
 
+import {
+  API_SECRET_ENV,
+  apiAllowRules,
+  API_SOCKET_ENV,
+  FORWARD_COMMAND,
+  SESSION_ENV,
+  SESSION_START_COMMAND,
+  SOCKET_ENV,
+} from './commands';
 import { USER_STATUSLINE_ENV } from './statusline';
 
 /** Events Canopy observes. Those that take a matcher get `*`. */
@@ -22,26 +31,7 @@ const PLAIN_EVENTS = ['UserPromptSubmit', 'Stop'] as const;
 
 export const OBSERVED_EVENTS: readonly string[] = [...MATCHER_EVENTS, ...PLAIN_EVENTS];
 
-/** The environment variable that carries the socket path to each hook. */
-export const SOCKET_ENV = 'CANOPY_HOOK_SOCKET';
-
-/**
- * The environment variable that carries Canopy's own id for the session (sprint 2.1, P13). Claude Code's
- * `session_id` changes when the user runs `/resume` or `/clear` inside the session (trial, sprint 2.1 Log), so every
- * report is tagged with this instead, and main routes by it (ADR 0006, amended).
- */
-export const SESSION_ENV = 'CANOPY_SESSION';
-
-/** The key that carries Canopy's session id in every report on the socket. */
-export const ENVELOPE_SESSION_KEY = 'canopy_session';
-
-/**
- * The forwarder every hook runs: the payload arrives on stdin, is wrapped as `{"canopy_session": …, "hook": …}`, and
- * `nc` sends it to Canopy's socket, one connection per event. ~5 ms per event on macOS and no Node needed (sprint 1.1
- * Log). `nc` prints nothing because Canopy never replies, so the hook can't return a decision; a missing socket only
- * makes `nc` fail, which an async hook ignores. Canopy's id is a UUID it made, so it needs no escaping.
- */
-export const FORWARD_COMMAND = `{ printf '{"${ENVELOPE_SESSION_KEY}":"%s","hook":' "$${SESSION_ENV}"; cat; printf '}'; } | nc -U "$${SOCKET_ENV}"`;
+export * from './commands';
 
 interface Handler {
   type: 'command';
@@ -56,16 +46,29 @@ interface MatcherGroup {
 
 export interface HookSettings {
   hooks: Record<string, MatcherGroup[]>;
+  /** The session API's read tools, allowed (sprint 5.4, P4). */
+  permissions?: { allow: string[] };
   /** Canopy's status line (sprint 2.1, ADR 0011). */
   statusLine?: { type: 'command'; command: string; padding?: number; refreshInterval?: number };
 }
 
-export function buildHookSettings(statusLine?: HookSettings['statusLine']): HookSettings {
+export function buildHookSettings(
+  statusLine?: HookSettings['statusLine'],
+  /** The session API's tools to allow (sprint 5.4); none when the session has no API. */
+  apiTools: readonly string[] = [],
+): HookSettings {
   const handler: Handler = { type: 'command', command: FORWARD_COMMAND, async: true };
+  const start: Handler = { type: 'command', command: SESSION_START_COMMAND, async: true };
   const hooks: Record<string, MatcherGroup[]> = {};
-  for (const event of MATCHER_EVENTS) hooks[event] = [{ matcher: '*', hooks: [handler] }];
+  for (const event of MATCHER_EVENTS) {
+    hooks[event] = [{ matcher: '*', hooks: [event === 'SessionStart' ? start : handler] }];
+  }
   for (const event of PLAIN_EVENTS) hooks[event] = [{ hooks: [handler] }];
-  return statusLine === undefined ? { hooks } : { hooks, statusLine };
+  return {
+    hooks,
+    ...(statusLine === undefined ? {} : { statusLine }),
+    ...(apiTools.length === 0 ? {} : { permissions: { allow: apiAllowRules(apiTools) } }),
+  };
 }
 
 /**
@@ -76,6 +79,10 @@ export function buildHookSettings(statusLine?: HookSettings['statusLine']): Hook
  * changes no file. On 2.1.339 it loads with no prompt of its own, the user's plugins and MCP servers still load, and
  * it stays loaded through `/clear`, `/compact`, `/resume` and `--resume` (sprint 5.3 Log). It's passed on a reopen
  * too: `--resume` doesn't remember it.
+ *
+ * The session API (sprint 5.4, P4): `--mcp-config <JSON>` adds Canopy's MCP server for this session only; the user's
+ * own servers still load (P1 trial). `-n <name>` names the session (P5): Claude Code shows it in `/status`, on the input
+ * box and to other sessions' `ListAgents`, and a message sent to the name arrives (P1 trial).
  *
  * Resuming (sprint 1.5): `--resume <id>` opens the saved conversation and keeps its id in every hook and in the
  * registry, unless `--fork-session` is passed (trial on 2.1.337, sprint 1.5 Log). An id with no conversation prints
@@ -89,13 +96,18 @@ export function claudeArgs(
   extraArgs: readonly string[] = [],
   /** Canopy's workflow plugin, when the session's repo has it on (sprint 5.3). */
   pluginDir?: string,
+  /** The session API (sprint 5.4): its MCP config and the session's name, when Canopy gives them. */
+  api: { readonly mcpConfig?: string; readonly name?: string } = {},
 ): string[] {
+  // `--mcp-config` takes several values: a flag of Canopy's always follows it, so nothing after it is read as one.
+  const mcp = api.mcpConfig === undefined ? [] : ['--mcp-config', api.mcpConfig];
   const own =
     resumeConversation === undefined
-      ? ['--settings', settingsPath, '--session-id', sessionId]
-      : ['--settings', settingsPath, '--resume', resumeConversation];
+      ? ['--settings', settingsPath, ...mcp, '--session-id', sessionId]
+      : ['--settings', settingsPath, ...mcp, '--resume', resumeConversation];
   const plugin = pluginDir === undefined ? [] : ['--plugin-dir', pluginDir];
-  return [...own, ...plugin, ...extraArgs];
+  const name = api.name === undefined ? [] : ['-n', api.name];
+  return [...own, ...plugin, ...name, ...extraArgs];
 }
 
 /** Variables of VS Code's own terminal, inherited when Canopy is started from one. */
@@ -121,14 +133,21 @@ export function claudeEnv(
   sessionId: string,
   /** The user's own status line command, which Canopy's runs (sprint 2.1, ADR 0011). */
   userStatusLine?: string,
+  /** The session API's socket and this session's secret (sprint 5.4). */
+  api?: { readonly socketPath: string; readonly secret: string },
 ): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(base)) {
     if (value === undefined) continue;
     if (key === 'CLAUDECODE' || key.startsWith('CLAUDE_CODE_') || fromVsCodeTerminal(key)) continue;
-    // Never one inherited from an enclosing Canopy session: only the user's own, found for this session.
-    if (key === USER_STATUSLINE_ENV) continue;
+    // Never one inherited from an enclosing Canopy session: only the user's own, found for this session. Nor an
+    // enclosing session's API, which would let this one call it under the other's name.
+    if (key === USER_STATUSLINE_ENV || key === API_SOCKET_ENV || key === API_SECRET_ENV) continue;
     env[key] = value;
+  }
+  if (api !== undefined) {
+    env[API_SOCKET_ENV] = api.socketPath;
+    env[API_SECRET_ENV] = api.secret;
   }
   if (userStatusLine !== undefined) env[USER_STATUSLINE_ENV] = userStatusLine;
   env['TERM'] = 'xterm-256color';

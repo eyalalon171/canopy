@@ -212,7 +212,8 @@ Once Claude is ready for input, Canopy types the item's prompt: `/sprint-start <
 (`/canopy:sprint-start <id>` when the repo has the [workflow plugin](#the-workflow-plugin) on), `Work on <id>: <its
 text>` for a task. It types the prompt but never sends it: read it, change it if you like, and press Enter yourself.
 If Claude first asks whether you trust the folder, nothing is typed until you answer; answer *No, exit* and nothing
-is typed at all.
+is typed at all. The session is named after its repo and item, `<repo>-<id>` (for example `canopy-5.4`, shown in
+Claude's `/status`), and keeps that name when it's reopened.
 
 Right-click a row for every place it can start:
 
@@ -333,11 +334,27 @@ before you quit stay in the list as *closed*; each can be reopened from its card
 
 A session whose folder is gone (a removed worktree, say) shows *folder gone* and isn't reopened anywhere else.
 
+## Sessions can ask Canopy
+
+Every session Canopy starts can ask Canopy what's going on, through a small MCP server named `canopy` that Canopy
+passes to it. Ask Claude *"which other sessions are running, and on which branches?"* or *"what's left in the other
+repo's plan?"*, and it answers from Canopy's own view:
+
+- **sessions:** every session Canopy runs, in any repo: its name, repo, folder, branch, plan item, light and pull
+  request, with the asking session marked;
+- **repos:** the repos Canopy knows, and whether each has a plan;
+- **plan:** any known repo's plan, the rows its *Plans* view shows.
+
+These only read, so Claude runs them without asking, in any permission mode. A session can't yet start, stop or
+message another. When it can, each such request will wait for you to confirm it in Canopy's window. Only sessions
+Canopy started can reach the server: each one proves who it is with a secret Canopy gives it at launch. Your own MCP
+servers and plugins load beside it, and nothing is written to your settings.
+
 ## What Canopy never does
 
 - **Change your Claude Code settings.** `~/.claude/settings.json` is never written. Canopy passes its hooks and status
-  line to each session it starts, with `--settings`, and its workflow plugin, when a repo turns it on, with
-  `--plugin-dir`; sessions you start elsewhere are untouched.
+  line to each session it starts, with `--settings`, its [session API](#sessions-can-ask-canopy) with `--mcp-config`,
+  and its workflow plugin, when a repo turns it on, with `--plugin-dir`; sessions you start elsewhere are untouched.
 - **Send anything anywhere.** No telemetry, no network calls of its own, not even a `git fetch`.
 - **Change your repo behind your back.** *Changes* only reads. The git that Canopy runs itself only reads, apart
   from creating a worktree and its branch, or checking out an existing branch in one, when you ask. A

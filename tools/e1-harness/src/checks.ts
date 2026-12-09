@@ -59,6 +59,9 @@ export const SCENARIOS = [
   'ready',
   // Sprint 2.12: a published artifact, and the watch it arms. Live only when asked (`LIVE_ONLY`).
   'artifact',
+  // Sprint 5.4: the session API, passed with --mcp-config, and a session's name and inbox.
+  'session-api',
+  'session-name',
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -152,6 +155,15 @@ function str(rec: ScenarioRecording, key: string): string {
   const value = rec.marks.get(key);
   if (typeof value !== 'string') throw new Unreached(key);
   return value;
+}
+
+/**
+ * Whether a probe skill's reply on screen is `<word> <args>`, as its text asks. On 2.1.340 Haiku sometimes keeps the
+ * colon of "followed by:" (`PLUGIN-PROBE: 3`, after `/compact`; sprint 5.4 Log): the word still says which skill ran.
+ */
+export function probeReplied(reply: string, word: string, args: string): boolean {
+  const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`${escaped(word)}:? ${escaped(args)}`).test(reply);
 }
 
 const ok = (what: string, pass: boolean, measured: string): Assertion => ({
@@ -1308,7 +1320,7 @@ export const CHECKS: readonly Check[] = [
         ),
         ok(
           'a prefixed command with arguments runs the plugin’s',
-          prefixedSolo.includes('PLUGIN-SOLO 9.8'),
+          probeReplied(prefixedSolo, 'PLUGIN-SOLO', '9.8'),
           prefixedSolo,
         ),
         // A bare skill name with arguments reached the plugin's skill when the repo had nothing of that name (2.1.339;
@@ -1316,17 +1328,17 @@ export const CHECKS: readonly Check[] = [
         // WARN, to read, not a failure.
         {
           what: 'a bare skill name with arguments, which only the plugin has, runs the plugin’s',
-          verdict: bareSolo.includes('PLUGIN-SOLO 9.9') ? 'PASS' : 'WARN',
+          verdict: probeReplied(bareSolo, 'PLUGIN-SOLO', '9.9') ? 'PASS' : 'WARN',
           measured: bareSolo,
         },
         ok(
           "a bare command the repo also has runs the repo's own",
-          bareClash.includes('REPO-PROBE 9.9'),
+          probeReplied(bareClash, 'REPO-PROBE', '9.9'),
           bareClash,
         ),
         ok(
           "the prefixed one runs the plugin's",
-          prefixedClash.includes('PLUGIN-PROBE 9.7'),
+          probeReplied(prefixedClash, 'PLUGIN-PROBE', '9.7'),
           prefixedClash,
         ),
       ];
@@ -1404,7 +1416,7 @@ export const CHECKS: readonly Check[] = [
         const reply = str(rec, key);
         return ok(
           `a plugin command runs ${when}`,
-          reply.includes(`PLUGIN-PROBE ${String(n)}`),
+          probeReplied(reply, 'PLUGIN-PROBE', String(n)),
           reply,
         );
       }),
@@ -1486,6 +1498,98 @@ export const CHECKS: readonly Check[] = [
           verdict: idleFirst.length > 0 ? 'PASS' : 'WARN',
           measured: `${String(idleFirst.length)} of ${String(watchOnly.length)} such Stops`,
         },
+      ];
+    },
+  },
+
+  // Sprint 5.4: the session API, passed with --mcp-config, and a session's name and inbox.
+  {
+    name: 'session-api',
+    scenario: 'session-api',
+    source: 'sprint 5.4 (P1, P4), ADRs 0003 and 0021',
+    why: 'Every session Canopy starts reads the others through its MCP server, unasked and with no prompt.',
+    score: (rec) => {
+      const launch = str(rec, 'launchScreen');
+      const hello = str(rec, 'hello');
+      const methods = str(rec, 'methods');
+      const branch = str(rec, 'branch');
+      const reply = str(rec, 'reply');
+      const typedAt = num(rec, 'typedAt');
+      const stopAt = num(rec, 'stopAt');
+      const turn = hooks(rec, typedAt, stopAt + 1);
+      const tools = turn
+        .filter((e) => e.payload.hook_event_name === 'PreToolUse')
+        .map((e) => String(e.payload.tool_name));
+      const asked = turn.filter((e) => e.payload.hook_event_name === 'PermissionRequest');
+      const call = turn.find(
+        (e) =>
+          e.payload.hook_event_name === 'PreToolUse' &&
+          e.payload.tool_name === 'mcp__canopy__sessions',
+      );
+      const server = (call?.payload as Record<string, unknown> | undefined)?.['mcp_server'];
+      return [
+        ok('the session starts with no prompt of the server’s own', launch === 'ready', launch),
+        ok(
+          'the bridge starts with the session’s environment: its first line names the session and its secret',
+          hello === 'ok',
+          hello,
+        ),
+        ok(
+          'Claude Code initializes the server and lists its tools',
+          /initialize/.test(methods) && /tools\/list/.test(methods),
+          methods,
+        ),
+        ok(
+          'the read runs as `mcp__canopy__sessions` and reaches the server',
+          call !== undefined && /tools\/call sessions/.test(methods),
+          `tools: ${tools.join(', ') || 'none'}; mcp_server: ${JSON.stringify(server ?? null)}`,
+        ),
+        ok(
+          'the allow rule in `--settings` lets it run with no permission prompt',
+          asked.length === 0,
+          asked.length === 0
+            ? 'no PermissionRequest'
+            : asked.map((e) => String(e.payload.tool_name)).join(', '),
+        ),
+        ok('the answer reaches Claude: the reply names the branch', reply.includes(branch), reply),
+      ];
+    },
+  },
+  {
+    name: 'session-name',
+    scenario: 'session-name',
+    source: 'sprint 5.4 (P1, P5, P6), ADR 0021',
+    why: "A plan item's session is named with -n, and Canopy learns each session's inbox at its `SessionStart`.",
+    score: (rec) => {
+      const name = str(rec, 'statusName');
+      const peer = str(rec, 'statusPeer');
+      const session = str(rec, 'reportSession');
+      const event = str(rec, 'reportEvent');
+      const inbox = str(rec, 'inbox');
+      const reportAt = num(rec, 'reportAt');
+      const startAt = num(rec, 'sessionStartAt');
+      return [
+        ok('`/status` shows the name `-n` gave', name.includes('canopy-e1-probe'), name),
+        ok(
+          "`SessionStart`'s own forwarder sends valid JSON with Canopy's id for the session",
+          session === 'ok' && event === 'SessionStart',
+          `${session}, ${event}`,
+        ),
+        ok(
+          'it reports the inbox, an absolute path the forwarder passes',
+          /^\/[A-Za-z0-9/._-]+$/.test(inbox),
+          inbox === '' ? 'empty' : inbox,
+        ),
+        ok(
+          'the inbox is the session’s own peer address in `/status`',
+          inbox !== '' && peer.includes(inbox),
+          peer,
+        ),
+        ok(
+          `known within ${String(LIMIT_MS)} ms of the session's first hook`,
+          reportAt - startAt <= LIMIT_MS,
+          `${String(Math.round(reportAt - startAt))} ms`,
+        ),
       ];
     },
   },

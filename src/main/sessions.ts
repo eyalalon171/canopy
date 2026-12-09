@@ -28,9 +28,17 @@ export interface SessionSink {
   ): void;
   /** The session now holds another conversation: the one to resume (sprint 2.1, P13). */
   conversation(sessionId: string, conversationId: string): void;
+  /** The session's inbox, for 5.6's messages (sprint 5.4, P6). */
+  inbox(sessionId: string, path: string): void;
   /** A link the session made (sprint 2.12, P2). `url` is kept in main, never sent to the window. */
   link(sessionId: string, link: SessionLink, url: string): void;
   exit(exit: SessionExit): void;
+}
+
+/** Who may call the session API (sprint 5.4, P2): a secret per launch, forgotten when the session ends. */
+export interface SessionSecrets {
+  issue(sessionId: string): string;
+  forget(sessionId: string): void;
 }
 
 interface Running {
@@ -54,6 +62,8 @@ export interface StartOptions {
   readonly conversationId?: string;
   /** The session's repo has *Workflow plugin* on (sprint 5.3). */
   readonly workflow?: boolean;
+  /** The name Canopy gives the session (sprint 5.4, P5): a session from the plan's, kept when it reopens. */
+  readonly name?: string;
 }
 
 /** What Settings say about launching the agent (sprint 2.4, P7), read at each start. */
@@ -73,6 +83,8 @@ export class Sessions {
     private readonly findExecutable: (command: string) => Promise<string | undefined>,
     private readonly baseEnv: Readonly<Record<string, string | undefined>> = process.env,
     private readonly launchSettings: () => AgentLaunchSettings = () => ({}),
+    /** The session API's callers (sprint 5.4): none when this run has no API. */
+    private readonly secrets?: SessionSecrets,
   ) {}
 
   async start(options: StartOptions): Promise<StartResult> {
@@ -88,6 +100,7 @@ export class Sessions {
     if (this.#running.has(sessionId)) {
       return { kind: 'failed', reason: 'That session is already running.' };
     }
+    const apiSecret = this.secrets?.issue(sessionId);
     const launch = this.adapter.launch(sessionId, this.baseEnv, {
       ...(options.resumeId === undefined
         ? {}
@@ -95,6 +108,8 @@ export class Sessions {
       cwd: options.cwd,
       ...(extraArgs === undefined ? {} : { extraArgs }),
       ...(options.workflow === true ? { workflow: true } : {}),
+      ...(apiSecret === undefined ? {} : { apiSecret }),
+      ...(options.name === undefined ? {} : { name: options.name }),
     });
     let pty: PtySession;
     try {
@@ -112,6 +127,7 @@ export class Sessions {
         },
       );
     } catch (error) {
+      this.secrets?.forget(sessionId);
       return {
         kind: 'failed',
         reason: `Couldn't start ${this.adapter.name}: ${error instanceof Error ? error.message : String(error)}`,
@@ -138,6 +154,9 @@ export class Sessions {
           conversation: (conversationId) => {
             this.sink.conversation(sessionId, conversationId);
           },
+          inbox: (path) => {
+            this.sink.inbox(sessionId, path);
+          },
           link: (link, url) => {
             this.sink.link(sessionId, link, url);
           },
@@ -151,6 +170,7 @@ export class Sessions {
       session.watcher.exit();
       session.watcher.dispose();
       this.#running.delete(sessionId);
+      this.secrets?.forget(sessionId);
       this.sink.exit({ sessionId, exitCode, signal });
     });
     return { kind: 'started', sessionId };

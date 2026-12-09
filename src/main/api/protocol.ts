@@ -1,0 +1,105 @@
+/**
+ * The session API's protocol (sprint 5.4, P2): MCP over newline-delimited JSON-RPC 2.0, as an MCP stdio server
+ * speaks it. Claude Code starts the bridge Canopy names (`sh` and `nc`, measured in the P1 trial) and talks MCP
+ * through it; this answers each message. Only what the read tools need: `initialize`, `ping`, `tools/list` and
+ * `tools/call`. Notifications get no answer.
+ */
+import { callTool, TOOLS, type ApiModel } from './tools';
+
+/** The MCP revision answered when a client asks for one Canopy doesn't name. */
+const PROTOCOL_VERSION = '2025-06-18';
+
+export const SERVER_INFO = { name: 'canopy', version: '1' } as const;
+
+/** JSON-RPC 2.0's error codes. */
+export const PARSE_ERROR = -32700;
+export const INVALID_REQUEST = -32600;
+export const METHOD_NOT_FOUND = -32601;
+export const INVALID_PARAMS = -32602;
+
+type Id = string | number | null;
+
+export type JsonRpcResponse =
+  | { readonly jsonrpc: '2.0'; readonly id: Id; readonly result: unknown }
+  | {
+      readonly jsonrpc: '2.0';
+      readonly id: Id;
+      readonly error: { readonly code: number; readonly message: string };
+    };
+
+export function errorResponse(id: Id, code: number, message: string): JsonRpcResponse {
+  return { jsonrpc: '2.0', id, error: { code, message } };
+}
+
+function isId(value: unknown): value is Id {
+  return typeof value === 'string' || typeof value === 'number' || value === null;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * The answer to one line from the client, or undefined for a notification. A line that isn't JSON, or isn't a
+ * request, gets an error and leaves the connection open for the next.
+ */
+export async function answerLine(
+  line: string,
+  caller: string,
+  model: ApiModel,
+): Promise<JsonRpcResponse | undefined> {
+  let message: unknown;
+  try {
+    message = JSON.parse(line);
+  } catch {
+    return errorResponse(null, PARSE_ERROR, 'Not JSON.');
+  }
+  if (!isRecord(message) || message['jsonrpc'] !== '2.0' || typeof message['method'] !== 'string') {
+    const id = isRecord(message) && isId(message['id']) ? message['id'] : null;
+    return errorResponse(id, INVALID_REQUEST, 'Not a JSON-RPC 2.0 request.');
+  }
+  // A notification (`notifications/initialized`, a cancel) has no id and gets no answer.
+  if (!('id' in message)) return undefined;
+  const id = message['id'];
+  if (!isId(id)) return errorResponse(null, INVALID_REQUEST, 'Bad id.');
+  const params = isRecord(message['params']) ? message['params'] : {};
+  const result = (value: unknown): JsonRpcResponse => ({ jsonrpc: '2.0', id, result: value });
+
+  switch (message['method']) {
+    case 'initialize': {
+      const asked = params['protocolVersion'];
+      return result({
+        protocolVersion:
+          typeof asked === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : PROTOCOL_VERSION,
+        capabilities: { tools: {} },
+        serverInfo: SERVER_INFO,
+        instructions:
+          'Canopy runs this session beside others. Its tools read, never change: which sessions run where, the ' +
+          "repos Canopy knows, and any known repo's plan.",
+      });
+    }
+    case 'ping':
+      return result({});
+    case 'tools/list':
+      return result({ tools: TOOLS });
+    case 'tools/call': {
+      const name = params['name'];
+      if (typeof name !== 'string') return errorResponse(id, INVALID_PARAMS, 'Name a tool.');
+      const args = isRecord(params['arguments']) ? params['arguments'] : {};
+      const answer = await callTool(model, caller, name, args).catch(
+        (error: unknown) =>
+          ({
+            kind: 'error',
+            message: `Canopy couldn't answer: ${error instanceof Error ? error.message : String(error)}`,
+          }) as const,
+      );
+      return result(
+        answer.kind === 'ok'
+          ? { content: [{ type: 'text', text: JSON.stringify(answer.value, null, 1) }] }
+          : { content: [{ type: 'text', text: answer.message }], isError: true },
+      );
+    }
+    default:
+      return errorResponse(id, METHOD_NOT_FOUND, `Canopy doesn't answer ${message['method']}.`);
+  }
+}

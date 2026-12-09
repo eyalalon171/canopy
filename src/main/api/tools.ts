@@ -1,0 +1,208 @@
+/**
+ * The session API's read tools (sprint 5.4, P3), each answered by main from what it already holds: the running
+ * sessions, the repos Canopy knows, and any known repo's plan as *Plans* shows it. No tool takes a path to read, and
+ * none returns more than the sidebar and *Plans* show (ADR 0013). Read-only: nothing here writes, starts or sends.
+ */
+import type { SessionState } from '../../shared/api';
+import type { PlanSource, RepoPlan } from '../../shared/plan';
+import type { DirectoryEntry } from './directory';
+
+/** A repo Canopy knows, as the API needs it. */
+export interface ApiRepo {
+  readonly name: string;
+  readonly path: string;
+  readonly plan: PlanSource;
+  /** Its folder is gone. */
+  readonly missing?: true;
+}
+
+/** Where the tools read from: main's own state. */
+export interface ApiModel {
+  sessions(): readonly DirectoryEntry[];
+  repos(): Promise<readonly ApiRepo[]>;
+  /** A repo's plan across its open branches, read now; undefined when its source is off. */
+  plan(repoPath: string): Promise<RepoPlan | undefined>;
+}
+
+/** An MCP tool, as `tools/list` describes it. */
+export interface ToolDefinition {
+  readonly name: string;
+  readonly description: string;
+  readonly inputSchema: Readonly<Record<string, unknown>>;
+  readonly annotations: { readonly readOnlyHint: true; readonly openWorldHint: false };
+}
+
+const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
+
+export const TOOLS: readonly ToolDefinition[] = [
+  {
+    name: 'sessions',
+    description:
+      'Lists every Claude Code session Canopy runs now, in any repo: its name and label, repo, folder, branch, the ' +
+      'plan item it was started from, its light (idle, working, background, needs you, turn ended) and its pull ' +
+      'request. The calling session is marked `you`.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: READ_ONLY,
+  },
+  {
+    name: 'repos',
+    description:
+      'Lists the repos Canopy knows: name, folder, and whether each has a plan Canopy reads (its plan source).',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: READ_ONLY,
+  },
+  {
+    name: 'plan',
+    description:
+      "Reads one known repo's plan as Canopy's Plans view shows it: phases, sprints, tasks and the Deferred pile, " +
+      "each open branch's changes over the default branch's, and rows that couldn't be read. Any known repo, not " +
+      'only your own.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        repo: {
+          type: 'string',
+          description: "The repo's name or folder, as the `repos` tool gives it.",
+        },
+      },
+      required: ['repo'],
+      additionalProperties: false,
+    },
+    annotations: READ_ONLY,
+  },
+];
+
+/** The light, in the window's words. The window splits *turn ended* into *finished* and *idle* by whether it was seen. */
+const LIGHT: Readonly<Record<SessionState, string>> = {
+  idle: 'idle',
+  working: 'working',
+  background: 'background',
+  needs_you: 'needs you',
+  turn_ended: 'turn ended',
+  exited: 'exited',
+};
+
+/** What a tool returns: a JSON answer, or a refusal Claude is shown. */
+export type ToolAnswer =
+  | { readonly kind: 'ok'; readonly value: unknown }
+  | { readonly kind: 'error'; readonly message: string };
+
+function repoName(repos: readonly ApiRepo[], path: string): string {
+  return repos.find((r) => r.path === path)?.name ?? path;
+}
+
+async function sessions(model: ApiModel, caller: string): Promise<ToolAnswer> {
+  const repos = await model.repos();
+  return {
+    kind: 'ok',
+    value: {
+      sessions: model.sessions().map((s) => ({
+        id: s.id,
+        ...(s.id === caller ? { you: true } : {}),
+        ...(s.name === undefined ? {} : { name: s.name }),
+        ...(s.label === undefined ? {} : { label: s.label }),
+        repo: repoName(repos, s.repoPath),
+        repoFolder: s.repoPath,
+        folder: s.folder,
+        ...(s.branch === undefined ? {} : { branch: s.branch }),
+        ...(s.item === undefined ? {} : { item: s.item }),
+        light: LIGHT[s.state],
+        ...(s.pullRequest === undefined
+          ? {}
+          : {
+              pullRequest: {
+                number: s.pullRequest.number,
+                kind: s.pullRequest.kind,
+                ...(s.pullRequest.reviewState === undefined
+                  ? {}
+                  : { reviewState: s.pullRequest.reviewState }),
+                ...(s.pullRequest.url === undefined ? {} : { url: s.pullRequest.url }),
+              },
+            }),
+      })),
+    },
+  };
+}
+
+async function repos(model: ApiModel): Promise<ToolAnswer> {
+  return {
+    kind: 'ok',
+    value: {
+      repos: (await model.repos()).map((r) => ({
+        name: r.name,
+        folder: r.path,
+        plan:
+          r.plan.kind === 'canopy' ? { source: 'canopy', path: r.plan.path } : { source: 'none' },
+        ...(r.missing === true ? { missing: true } : {}),
+      })),
+    },
+  };
+}
+
+/** The repo `wanted` names: its folder, else its name when only one repo has it. */
+function findRepo(all: readonly ApiRepo[], wanted: string): ApiRepo | string {
+  const byPath = all.find((r) => r.path === wanted);
+  if (byPath !== undefined) return byPath;
+  const byName = all.filter((r) => r.name === wanted);
+  if (byName.length === 1 && byName[0] !== undefined) return byName[0];
+  if (byName.length > 1) {
+    return `More than one repo is named ${wanted}: give its folder (${byName.map((r) => r.path).join(', ')}).`;
+  }
+  return `Canopy doesn't know a repo named ${wanted}. The repos tool lists the ones it knows.`;
+}
+
+async function plan(model: ApiModel, args: Readonly<Record<string, unknown>>): Promise<ToolAnswer> {
+  const wanted = args['repo'];
+  if (typeof wanted !== 'string' || wanted === '') {
+    return { kind: 'error', message: 'Name a repo: `repo`, its name or folder.' };
+  }
+  const repo = findRepo(await model.repos(), wanted);
+  if (typeof repo === 'string') return { kind: 'error', message: repo };
+  if (repo.plan.kind === 'none') {
+    return {
+      kind: 'error',
+      message: `${repo.name} has no plan source on: the user turns it on in Canopy's Settings.`,
+    };
+  }
+  const read = await model.plan(repo.path);
+  if (read === undefined)
+    return { kind: 'error', message: `${repo.name}'s plan couldn't be read.` };
+  if (read.kind === 'missing') {
+    return { kind: 'ok', value: { repo: repo.name, missing: read.path, reason: read.reason } };
+  }
+  // The Changelog is history, not state: left out, as *Plans* folds it away.
+  const { base, branches, phases, sprints, tasks, deferred, problems } = read;
+  return {
+    kind: 'ok',
+    value: {
+      kind: 'plan',
+      repo: repo.name,
+      base,
+      branches,
+      phases,
+      sprints,
+      tasks,
+      deferred,
+      problems,
+    },
+  };
+}
+
+/** Runs tool `name` for `caller`, Canopy's id for the calling session. */
+export async function callTool(
+  model: ApiModel,
+  caller: string,
+  name: string,
+  args: Readonly<Record<string, unknown>>,
+): Promise<ToolAnswer> {
+  switch (name) {
+    case 'sessions':
+      return sessions(model, caller);
+    case 'repos':
+      return repos(model);
+    case 'plan':
+      return plan(model, args);
+    default:
+      return { kind: 'error', message: `Canopy has no tool named ${name}.` };
+  }
+}

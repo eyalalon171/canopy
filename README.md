@@ -48,6 +48,10 @@ one you select.
 - **The workflow that keeps a plan.** Turn on *Workflow plugin* for a repo, and its sessions get Canopy's skills for
   keeping a plan in that format: `/canopy:task`, `/canopy:sprint-plan`, `/canopy:sprint-start`, `/canopy:sprint-close`
   and more. They're loaded per session; nothing is written to the repo or your Claude Code settings.
+- **Sessions can ask Canopy.** Every session Canopy starts can ask it which sessions are running, in any repo,
+  on which branch and plan item, with which light and pull request; which repos it knows; and any of those repos'
+  plans. Ask Claude *"which other sessions are running?"* and it answers from Canopy's own view. It's read-only for
+  now: a session can't start, stop or message another yet.
 - **Usage at a glance.** Each session shows how full its context is, with a tick where it compacts, and its estimated
   cost; the sidebar shows your plan's 5-hour and weekly limits. A *Usage* view shows spend and session time per day, per repo and per session,
   recorded on your machine only.
@@ -125,7 +129,9 @@ Follow [Development setup](CONTRIBUTING.md#development-setup). `pnpm dist` build
 ## Your machine, your settings
 
 - **Your Claude Code settings are never changed.** Canopy passes its hooks and status line to each session it starts,
-  and still runs your own status line. Its workflow plugin, when you turn it on for a repo, is passed the same way.
+  and still runs your own status line. Its workflow plugin, when you turn it on for a repo, is passed the same way,
+  and so is the MCP server through which a session asks Canopy what's running. That server only reads, and only a
+  session Canopy started can reach it.
 - **Nothing leaves your machine.** No telemetry, no network calls of its own. It never even fetches: whether a branch is
   pushed is measured against your last fetch.
 - **Your files are safe.** *Files* never saves over a file that changed on disk without asking, and deletes only to

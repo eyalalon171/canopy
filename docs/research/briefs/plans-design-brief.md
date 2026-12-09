@@ -106,10 +106,20 @@
     - **reads Canopy's state**: which sessions run where, on which branch and item, with which light;
     - **asks to start a session or worktree** on an item, with a prompt;
     - **asks to type a message into another session.**
+
+    *Note, 2026-12-09 (sprint 5.4, [ADR 0021](../../adr/0021-session-api.md)):*
+    - **every session Canopy starts gets the server**, passed with `--mcp-config`, not only those of a repo with the
+      workflow plugin on;
+    - a caller is identified by its `CANOPY_SESSION` **and a secret** made for each launch;
+    - **the first version is read-only**: sessions, repos and any known repo's plan;
+    - as the [sessions brief](sessions-design-brief.md) amends this decision, messages (5.6) replace typing into a
+      session, and starting one moves to 5.7.
 12. **Every action a session asks for is confirmed in Canopy's window**, whatever Claude's permission mode said.
     That covers anything that writes to disk, starts a session or types into one. The confirm names exactly what will
     happen. This guards against a session being steered by text it read (a file, an issue, a web page) into spawning
     work; the cost is a second click when Claude also asked.
+    *Note, 2026-12-09 (sprint 5.4):* ADR 0021 records the rule: an action is never in the session's allow list, and
+    Claude Code's own prompt doesn't count, since auto and bypass modes never show it.
 
 ## Accepted defaults (stated with veto; not vetoed)
 
