@@ -154,11 +154,23 @@ describe('preparePlanStart', () => {
     sh(paths.repo, 'branch', 'sprint-5.2-start-from-plan');
     const places = await planPlaces(host, paths.repo, { kind: 'sprint', id: '5.2' });
     expect(places).toMatchObject({ branchExists: true });
-    expect(places).not.toHaveProperty('base');
     const result = await preparePlanStart(host, request({}));
     expect(result).toMatchObject({
       kind: 'ready',
       worktree: { path: join(paths.dir, 'app-5.2'), branch: 'sprint-5.2-start-from-plan' },
+    });
+  });
+
+  it('still names a base when the item’s branch exists, for a name typed over it', async () => {
+    const base = sh(paths.repo, 'rev-parse', 'HEAD');
+    sh(paths.repo, 'branch', 'sprint-5.2-start-from-plan');
+    const places = await planPlaces(host, paths.repo, { kind: 'sprint', id: '5.2' });
+    expect(places).toMatchObject({ branchExists: true, base: { label: 'main', commit: base } });
+    expect(
+      await preparePlanStart(host, request({ name: 'my-name', baseCommit: base })),
+    ).toMatchObject({
+      kind: 'ready',
+      worktree: { path: join(paths.dir, 'app-my-name'), branch: 'my-name' },
     });
   });
 

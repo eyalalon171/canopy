@@ -112,9 +112,8 @@ export async function planPlaces(
   const kind = ref.kind === 'sprint' ? 'sprints' : 'tasks';
   const appWide =
     ref.kind === 'sprint' ? settings.plans.sprintsStartIn : settings.plans.tasksStartIn;
-  const base = found.branchExists
-    ? undefined
-    : await baseFor(found.repoPath, settings.worktrees.base);
+  // Even when the item's branch exists: a name typed over it is a new branch, cut from here (sprint 5.5).
+  const base = await baseFor(found.repoPath, settings.worktrees.base);
   return {
     kind: 'places',
     label: itemLabel(found.item),
