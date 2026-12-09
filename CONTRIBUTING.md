@@ -54,8 +54,9 @@ image before committing it.
 
 CI runs `pnpm check` on Ubuntu when a pull request from a fork is opened ready for review or marked ready (not for
 drafts), and on demand; pushes don't run it, so a maintainer re-runs it after you push changes to a ready pull request.
-GitHub's macOS runners are scarce, so the end-to-end test runs on macOS after a merge to `main`, on demand, and on a
-pull request once a maintainer adds the `macos-e2e` label. Run `pnpm ci:local` before marking a pull request ready.
+GitHub's macOS runners are scarce, so the end-to-end test runs on macOS nightly on `main` when it changed, on demand,
+and on a pull request once a maintainer adds the `macos-e2e` label. Run `pnpm ci:local` before marking a pull request
+ready.
 
 The maintainer's own pull requests, from branches of this repo, are checked on the maintainer's machine instead:
 `pnpm ci:report` runs `pnpm ci:local` in a throwaway worktree with its own install and a scrubbed environment, and
