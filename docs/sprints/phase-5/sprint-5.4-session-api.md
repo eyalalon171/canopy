@@ -255,13 +255,16 @@ anything has merged, and `pnpm ci:local` runs again.
   Canopy's sessions tool."* It called `canopy` and answered both sessions on `main`, the other *idle* and itself
   *working (this session)*, as the sidebar showed. The maintainer's own default (auto mode) applied there, so the
   no-prompt rule is `session-api`'s to check, in default mode. `~/.claude.json`: counters and caches only.
-- 2026-12-09 — **P7, P9:** [ADR 0021](../../adr/0021-session-api.md), the session API (*Proposed*, for the
-  maintainer to accept): the transport, the caller's secret, the read tools and what they may return, the allow
+- 2026-12-09 — **P7, P9:** [ADR 0021](../../adr/0021-session-api.md), the session API (accepted by the
+  maintainer the same day): the transport, the caller's secret, the read tools and what they may return, the allow
   rule for reads only, decision 12's confirm for every action 5.6 and 5.7 add, names and the inbox. ADRs 0003 and 0004
   amended; dated notes in the plans brief (decisions 11 and 12) and the sessions brief (decision 13); `CLAUDE.md`'s
   repo map and a product rule; the README says what sessions can ask, read-only for now. ADR 0015 is unchanged: its
   "its own flags" covers `--mcp-config` and `-n`. The harness README lacks 5.2's and 5.3's checks (`ready-*`,
   `plugin-*`), not this sprint's to add.
+- 2026-12-09 — **ADR 0021 accepted** (maintainer). **The manual checks wait until after the merge** (maintainer):
+  run on `main` once 5.4 is in, as a task row added at the close: the maintainer's own Canopy runs `main`, which
+  gets the API only with the merge.
 
 ## Close
 

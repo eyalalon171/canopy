@@ -1,6 +1,6 @@
 # 0021 — The session API: what sessions may ask Canopy
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-09, maintainer)
 - **Date:** 2026-12-09
 - **Sprint / PR:** [5.4](../sprints/phase-5/sprint-5.4-session-api.md); the
   [plans brief](../research/briefs/plans-design-brief.md)'s decisions 11 and 12, as the
