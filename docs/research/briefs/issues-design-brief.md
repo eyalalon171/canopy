@@ -47,6 +47,14 @@
    plus a refresh button. Offline or on an error, the last list stays, marked with the time it was read.
 7. **Issue text is shown as plain text,** never rendered as HTML or Markdown: in a public repo, strangers write it.
 
+*Amended 2026-12-09 (sprint [5.8](../../sprints/phase-5/sprint-5.8-issues.md), maintainer):* the section sits at the
+bottom of *Plans*, full width, below the columns; a repo with *Issues* on but no plan source gets no section for now
+(5.9's *Start a plan* is its way in). Every host other than github.com reads with `glab`, which says when it has no
+login there (decision 4). The last list is kept in memory only, not in Canopy's data. *Plans* offers *Issues* for a
+repo on github.com or gitlab.com (decision 5): a self-hosted GitLab can't be told from its remote alone, and is turned
+on in *Settings*. A named issue missing from the open list is read once with `issue view` (decision 2).
+[ADR 0020](../../adr/0020-reading-issues.md) has the rest.
+
 ## Accepted defaults (stated with veto; not vetoed)
 
 - A row names an issue only in its *Source* cell, and a sprint only in its `issues:` front matter, since other cells

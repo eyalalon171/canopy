@@ -103,6 +103,14 @@ Claude Code's own settings.
     plus `CANOPY_REPO_PATH` (the repo's folder). It runs in a *Setup* tab beside Claude, whose start it doesn't hold
     up, and the tab shows its output and exit code. Canopy passes it no arguments and acts on nothing it prints.
 
+- *Amended 2026-12-09 (sprint [5.8](../sprints/phase-5/sprint-5.8-issues.md)): *Issues*, per repo.* A repo's page
+  gains *Issues* under *Plan*, off by default. Like *Workflow plugin* it's per repo, so it's kept in `repos.json` (an
+  `issues` field written only when on, read as off when absent; no version change).
+  - **What it may do:** run the user's own `gh` or `glab`, with fixed arguments and never through a shell, to read
+    the repo's open issues while *Plans* shows ([ADR 0020](0020-reading-issues.md)). The window passes only a repo and
+    on or off (`setIssues`): the remote, the host and the command are found by main. Nothing runs for a repo with it
+    off.
+
 ## Alternatives considered
 
 - **Settings in `repos.json`, or one file for everything** — one loader, but a corrupt or newer file would then lose

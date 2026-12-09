@@ -53,6 +53,15 @@ now (*Deferred*), but the code that reads a plan shouldn't assume there's only o
 - **The window never reads a plan file.** It calls `plans()`, gets parsed plans, and hears `onPlans` when one changes.
   It names a repo when it sets a source; main checks the path.
 
+- *Noted 2026-12-09 (sprint [5.8](../sprints/phase-5/sprint-5.8-issues.md)): the issues a plan names.* With a repo's
+  *Issues* setting on, *Plans* shows its open issues beside the plan, and each side links to the other. The format
+  reads two more optional things, so a file that has neither reads as before and the format stays version 1:
+  - a task's `Source` column, where each `#<n>` names an issue;
+  - a sprint file's front matter `issues:` (`[12, 15]`, or a list below it).
+
+  A `#<n>` in any other cell names nothing, since cells cite pull requests the same way and GitHub numbers both from
+  one sequence. Reading the issues themselves is [ADR 0020](0020-reading-issues.md).
+
 ## Alternatives considered
 
 - **A format of Canopy's own, such as YAML or JSON** — easy to parse, but people and Claude would keep two plans, or

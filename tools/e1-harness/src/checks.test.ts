@@ -697,6 +697,94 @@ describe('the workflow plugin checks', () => {
   });
 });
 
+// Sprint 5.8: issues in Plans (fixture: the P10 run, `gh` 2.106.1 and `glab` 1.131.0, 2026-12-09; issues of public
+// repos, assignees dropped).
+describe('the issues check', () => {
+  const setRun = (
+    f: Fixture,
+    key: string,
+    change: (r: { status: number | null; stdout: string; stderr: string }) => object | 'missing',
+  ): Fixture => ({
+    ...f,
+    marks: f.marks.map((m) => {
+      if (m.key !== key || typeof m.value !== 'string') return m;
+      const next = change(
+        JSON.parse(m.value) as { status: number | null; stdout: string; stderr: string },
+      );
+      return { ...m, value: next === 'missing' ? 'missing' : JSON.stringify(next) };
+    }),
+  });
+
+  it('passes on the real run', () => {
+    expect(resultOf('issues-cli', recordingOf('issues')).verdict).toBe('PASS');
+  });
+
+  it('fails the step whose output Canopy no longer reads', () => {
+    expect(
+      failed(
+        'issues-cli',
+        recordingOf('issues', (f) =>
+          setRun(f, 'ghLoggedOut', (r) => ({ ...r, status: 1, stderr: 'please sign in first' })),
+        ),
+      ),
+    ).toEqual(['`gh` with no login reads as logged out']);
+    expect(
+      failed(
+        'issues-cli',
+        recordingOf('issues', (f) =>
+          setRun(f, 'ghViewPull', (r) => ({
+            ...r,
+            stdout: r.stdout.replace('MERGED', 'OPEN').replace('/pull/', '/issues/'),
+          })),
+        ),
+      ),
+    ).toEqual(['`gh issue view` of a pull request’s number reads as a pull request']);
+    expect(
+      failed(
+        'issues-cli',
+        recordingOf('issues', (f) =>
+          setRun(f, 'glabPageCap', (r) => ({
+            ...r,
+            stdout: JSON.stringify(Array.from({ length: 250 }, (_, i) => ({ iid: i }))),
+          })),
+        ),
+      ),
+    ).toEqual(['`glab issue list --per-page 250` still gives at most 100, as paging assumes']);
+    expect(
+      failed(
+        'issues-cli',
+        recordingOf('issues', (f) =>
+          setRun(f, 'glabList', (r) => ({
+            ...r,
+            stdout: r.stdout.replaceAll('"web_url"', '"url"'),
+          })),
+        ),
+      ),
+    ).toEqual(['`glab issue list --output json` parses as issues, each with its fields']);
+  });
+
+  it('a CLI that isn’t installed, or a `gh` not logged in for the list, is a WARN', () => {
+    expect(
+      resultOf(
+        'issues-cli',
+        recordingOf('issues', (f) => setRun(f, 'glabList', () => 'missing')),
+      ).verdict,
+    ).toBe('WARN');
+    const loggedOut = resultOf(
+      'issues-cli',
+      recordingOf('issues', (f) =>
+        setRun(f, 'ghList', (r) => ({
+          ...r,
+          status: 4,
+          stdout: '',
+          stderr: 'To get started with GitHub CLI, please run:  gh auth login',
+        })),
+      ),
+    );
+    expect(loggedOut.verdict).toBe('WARN');
+  });
+});
+
 // Sprint 2.12: the artifact's link and its watch, against the trial's run (2.1.340).
 describe('artifact-watch', () => {
   type Task = { description?: string; command?: string };

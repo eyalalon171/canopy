@@ -119,6 +119,8 @@ export interface SessionEntry {
   readonly artifact?: SessionLink;
   /** Started from this item of its repo's plan (sprint 5.2): main types the item's prompt into it. */
   readonly item?: PlanItemRef;
+  /** Started by *Add to plan* on this issue of its repo (sprint 5.8, P7). */
+  readonly issue?: number;
 }
 
 export interface Model {
@@ -152,6 +154,7 @@ export type Action =
       readonly repoPath: string;
       readonly folder?: string;
       readonly item?: PlanItemRef;
+      readonly issue?: number;
     }
   | {
       readonly type: 'sessionStarted';
@@ -608,6 +611,7 @@ export function reduce(model: Model, action: Action): Model {
         tab: CLAUDE_TAB,
         nextShell: 1,
         ...(action.item === undefined ? {} : { item: action.item }),
+        ...(action.issue === undefined ? {} : { issue: action.issue }),
       };
       return {
         ...model,

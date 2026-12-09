@@ -20,6 +20,7 @@ import type { PlanSource } from '../../shared/plan';
 import type { PlanItemRef, StartIn } from '../../shared/start';
 import { PlanSourceField } from './PlanSourceField';
 // The workflow plugin (sprint 5.3)
+import { IssuesField } from './IssuesField';
 import { WorkflowPluginField } from './WorkflowPluginField';
 import { RepoStartInFields, SetupScriptField, START_IN_CHOICES } from './RepoStartFields';
 
@@ -61,6 +62,8 @@ interface Props {
   readonly onRepoPlan: (repo: Repo, source: PlanSource) => Promise<string | undefined>;
   /** Turns the repo's workflow plugin on or off (sprint 5.3); resolves false when main refused it. */
   readonly onRepoWorkflow: (repo: Repo, on: boolean) => Promise<boolean>;
+  /** Turns a repo's *Issues* on or off (sprint 5.8); resolves false when main refused it. */
+  readonly onRepoIssues: (repo: Repo, on: boolean) => Promise<boolean>;
   /** Sprint 5.2: a repo's own *start in* choice, and its setup script. */
   readonly onRepoStartIn: (repo: Repo, kind: PlanItemRef['kind'], value?: StartIn) => void;
   readonly onRepoSetupScript: (repo: Repo, path?: string) => Promise<string | undefined>;
@@ -81,6 +84,7 @@ export function SettingsView({
   onAddWorktree,
   onRepoPlan,
   onRepoWorkflow,
+  onRepoIssues,
   onRepoStartIn,
   onRepoSetupScript,
   onClose,
@@ -330,6 +334,8 @@ export function SettingsView({
             {/* The workflow plugin (sprint 5.3) */}
             <WorkflowPluginField repo={repo} onChange={onRepoWorkflow} />
             <RepoStartInFields repo={repo} settings={settings} onChange={onRepoStartIn} />
+            {/* Issues (sprint 5.8) */}
+            <IssuesField repo={repo} onChange={onRepoIssues} />
           </>
         )}
       </div>

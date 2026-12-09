@@ -25,6 +25,15 @@ import {
   type Signal,
   type SignalState,
 } from './state.ts';
+// Sprint 5.8: Canopy's own reading of `gh` and `glab`, run directly with Node's type stripping (its other imports are
+// types only).
+import {
+  namedIssueFrom,
+  parseIssues,
+  problemFrom,
+  type RunResult,
+} from '../../../src/main/issues/cli.ts';
+import type { IssueRemote } from '../../../src/main/issues/remote.ts';
 
 export const SCENARIOS = [
   'resume',
@@ -41,6 +50,8 @@ export const SCENARIOS = [
   // Sprint 2.11: the status line's `pr`, and where a session compacts on its own.
   'pr',
   'autocompact',
+  // Sprint 5.8: what `gh` and `glab` print for a repo's issues. No `claude` and no tokens.
+  'issues',
   // Sprint 5.3: the workflow plugin, loaded with --plugin-dir.
   'plugin-loads',
   'plugin-survives',
@@ -1253,6 +1264,14 @@ export const CHECKS: readonly Check[] = [
     },
   },
   // Sprint 5.3: the workflow plugin, loaded with --plugin-dir.
+  // Sprint 5.8: issues in Plans, read through `gh` and `glab` (ADR 0020).
+  {
+    name: 'issues-cli',
+    scenario: 'issues',
+    source: 'ADR 0020, sprint 5.8',
+    why: 'Plans lists a repo’s issues, and says why it can’t, from what `gh` and `glab` print.',
+    score: (rec) => issuesCliAssertions(rec),
+  },
   {
     name: 'plugin-loads',
     scenario: 'plugin-loads',
@@ -1500,6 +1519,131 @@ export function scoreChecks(recs: readonly ScenarioRecording[]): CheckResult[] {
     results.push({ check, verdict, assertions });
   }
   return results;
+}
+
+// Sprint 5.8: scoring `issues-cli`. Each mark is a run's `{ status, stdout, stderr }`, or `missing` when the CLI
+// isn't installed, which is a WARN: the check can't say anything then.
+
+const GITHUB: IssueRemote = {
+  host: 'github.com',
+  path: 'cli/cli',
+  cli: 'gh',
+  repoUrl: 'https://github.com/cli/cli',
+};
+const GITLAB: IssueRemote = {
+  host: 'gitlab.com',
+  path: 'gitlab-org/cli',
+  cli: 'glab',
+  repoUrl: 'https://gitlab.com/gitlab-org/cli',
+};
+
+function runMark(rec: ScenarioRecording, key: string): RunResult | 'missing' {
+  const raw = str(rec, key);
+  if (raw === 'missing') return 'missing';
+  const r = JSON.parse(raw) as { status: number | null; stdout: string; stderr: string };
+  return { code: r.status, stdout: r.stdout, stderr: r.stderr };
+}
+
+function issuesCliAssertions(rec: ScenarioRecording): Assertion[] {
+  const out: Assertion[] = [];
+  const each = (
+    key: string,
+    what: string,
+    test: (r: RunResult) => { pass: boolean; measured: string; warn?: boolean },
+  ) => {
+    const r = runMark(rec, key);
+    if (r === 'missing') {
+      out.push({ what, verdict: 'WARN', measured: 'the CLI isn’t installed' });
+      return;
+    }
+    const { pass, measured, warn } = test(r);
+    out.push(warn === true ? { what, verdict: 'WARN', measured } : ok(what, pass, measured));
+  };
+  each('ghList', '`gh issue list --json …` parses as issues, each with its fields', (r) => {
+    // Run with the user's own login: logged out, there's nothing to parse, which says nothing about `gh`.
+    if (r.code !== 0 && problemFrom(GITHUB, r, 'darwin').kind === 'logged-out')
+      return { pass: false, warn: true, measured: '`gh` isn’t logged in to github.com here' };
+    const issues = r.code === 0 ? parseIssues(r.stdout, GITHUB) : undefined;
+    const raw = r.code === 0 ? (JSON.parse(r.stdout) as unknown[]) : [];
+    return {
+      pass: issues !== undefined && issues.length > 0 && issues.length === raw.length,
+      measured: `exit ${String(r.code)}, ${String(issues?.length ?? 0)} of ${String(raw.length)} read`,
+    };
+  });
+  each('ghLoggedOut', '`gh` with no login reads as logged out', (r) => {
+    const p = problemFrom(GITHUB, r, 'darwin');
+    return { pass: p.kind === 'logged-out', measured: `exit ${String(r.code)}: ${p.kind}` };
+  });
+  each('ghBadToken', '`gh` with a refused token reads as logged out', (r) => {
+    const p = problemFrom(GITHUB, r, 'darwin');
+    return { pass: p.kind === 'logged-out', measured: `exit ${String(r.code)}: ${p.kind}` };
+  });
+  each('ghOffline', '`gh` with its host unreachable reads as offline', (r) => {
+    const p = problemFrom(GITHUB, r, 'darwin');
+    return { pass: p.kind === 'offline', measured: `exit ${String(r.code)}: ${p.kind}` };
+  });
+  const named: [string, string, (s: string) => boolean][] = [
+    ['ghViewClosed', '`gh issue view` of a closed issue reads as closed', (s) => s === 'closed'],
+    [
+      'ghViewPull',
+      '`gh issue view` of a pull request’s number reads as a pull request',
+      (s) => s === 'pull-request',
+    ],
+    [
+      'ghViewMissing',
+      '`gh issue view` of a number that is neither reads as not found',
+      (s) => s === 'not-found',
+    ],
+  ];
+  for (const [key, what, want] of named) {
+    const r = runMark(rec, key);
+    if (r === 'missing') {
+      out.push({ what, verdict: 'WARN', measured: 'gh isn’t installed' });
+      continue;
+    }
+    const read = namedIssueFrom(GITHUB, num(rec, `${key}Number`), r, 'darwin');
+    const state = read.kind === 'ok' ? read.issue.state : read.problem.kind;
+    out.push(ok(what, want(state), `exit ${String(r.code)}: ${state}`));
+  }
+  each(
+    'glabList',
+    '`glab issue list --output json` parses as issues, each with its fields',
+    (r) => {
+      const issues = r.code === 0 ? parseIssues(r.stdout, GITLAB) : undefined;
+      const raw = r.code === 0 ? (JSON.parse(r.stdout) as unknown[]) : [];
+      return {
+        pass: issues !== undefined && issues.length > 0 && issues.length === raw.length,
+        measured: `exit ${String(r.code)}, ${String(issues?.length ?? 0)} of ${String(raw.length)} read`,
+      };
+    },
+  );
+  each(
+    'glabPageCap',
+    '`glab issue list --per-page 250` still gives at most 100, as paging assumes',
+    (r) => {
+      const n = r.code === 0 ? (JSON.parse(r.stdout) as unknown[]).length : -1;
+      return { pass: n === 100, measured: `${String(n)} issue(s)` };
+    },
+  );
+  each('glabBadToken', '`glab` with a refused token reads as logged out', (r) => {
+    const p = problemFrom(GITLAB, r, 'darwin');
+    return { pass: p.kind === 'logged-out', measured: `exit ${String(r.code)}: ${p.kind}` };
+  });
+  each('glabOffline', '`glab` with its host unreachable reads as offline', (r) => {
+    const p = problemFrom(GITLAB, r, 'darwin');
+    return { pass: p.kind === 'offline', measured: `exit ${String(r.code)}: ${p.kind}` };
+  });
+  each(
+    'glabQuiet',
+    '`GLAB_CHECK_UPDATE=false` keeps `glab` from checking for a new version',
+    (r) => {
+      return {
+        pass: !/update available|new version/i.test(r.stderr),
+        measured: r.stderr.trim().slice(0, 120) || 'nothing on stderr',
+      };
+    },
+  );
+  return out;
 }
 
 /** `checks.md`. */
