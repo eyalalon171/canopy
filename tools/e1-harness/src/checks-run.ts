@@ -7,7 +7,15 @@
  */
 import { spawnSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer, type Server, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -25,7 +33,14 @@ import {
   SESSION_START_COMMAND,
   SOCKET_ENV,
 } from '../../../src/main/agents/claude/commands.ts';
-import { ARTIFACT_TITLE, type MarkRecord, type MarkValue, type Scenario } from './checks.ts';
+import {
+  ARTIFACT_TITLE,
+  SETTINGS_ENV,
+  SETTINGS_ENV_NAMES,
+  type MarkRecord,
+  type MarkValue,
+  type Scenario,
+} from './checks.ts';
 import { now } from './clock.ts';
 import { buildHookSettings, shellQuote, type HookSettings } from './hooks-config.ts';
 import type { Listener, ReceivedEvent } from './listener.ts';
@@ -1150,6 +1165,43 @@ const DRIVES: Record<Scenario, Drive> = {
 
   // Sprint 5.4: the session API, and a session's name and inbox.
   ...SESSION_API_DRIVES,
+
+  /**
+   * Which `env` a session runs with when its launch environment and the folder's two settings files set the same
+   * keys (T2-26 trial on 2.1.340). Its status line, run at start, first writes what it got; no prompt, no tokens.
+   * Only the variables the scenario set are written.
+   */
+  async 'settings-env'(d) {
+    const dump = join(d.cwd, 'status-env.txt');
+    rmSync(dump, { force: true });
+    mkdirSync(join(d.cwd, '.claude'), { recursive: true });
+    const write = (file: string, env: object) => {
+      writeFileSync(join(d.cwd, '.claude', file), JSON.stringify({ env }, null, 2));
+    };
+    write('settings.json', SETTINGS_ENV.project);
+    write('settings.local.json', SETTINGS_ENV.local);
+    const names = SETTINGS_ENV_NAMES.join('|');
+    d.writeSettings({}, (settings) => {
+      const line = settings['statusLine'] as { command: string };
+      line.command = `env | grep -E '^(${names})=' > ${shellQuote(dump)}; ${line.command}`;
+    });
+    d.extraEnv = SETTINGS_ENV.launch;
+    const id = randomUUID();
+    const at = now();
+    const session = d.launch(['--session-id', id], 'A');
+    await d.ready(session, at, id);
+    await d.statusAfter(id, at);
+    const seen = new Map<string, string>();
+    if (existsSync(dump)) {
+      for (const row of readFileSync(dump, 'utf8').split('\n')) {
+        const eq = row.indexOf('=');
+        if (eq > 0) seen.set(row.slice(0, eq), row.slice(eq + 1));
+      }
+    }
+    d.mark('dumped', existsSync(dump) ? 'yes' : 'no');
+    for (const name of SETTINGS_ENV_NAMES) d.mark(`env.${name}`, seen.get(name) ?? 'unset');
+    await d.exit(session);
+  },
 
   /**
    * When typed text reaches Claude's input (sprint 5.2 trial), as Canopy types a prompt started from the plan: not

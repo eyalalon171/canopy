@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { RepoPlan } from '../../shared/plan';
 import { sh, useTempRepo } from '../test-git';
+import { PlanReader, type PlanRequest } from './read';
 import { FOCUSED_READ_MS, PlansService, type PlanRepo } from './service';
 
 // The plans brief's step-1 criterion: a commit on a branch not checked out anywhere shows within 10 s while the
@@ -51,17 +52,20 @@ describe('PlansService keeps plans fresh (real git)', () => {
     vi.useRealTimers();
   });
 
-  function service() {
+  function service(reader?: PlanReader) {
     const sent: (readonly RepoPlan[])[] = [];
     const repo: PlanRepo = {
       path: temp.repo,
       plan: { kind: 'canopy', path: 'docs/roadmap.md' },
       folders: [temp.repo],
     };
-    const plans = new PlansService({
-      repos: () => Promise.resolve([repo]),
-      send: (list) => sent.push(list),
-    });
+    const plans = new PlansService(
+      {
+        repos: () => Promise.resolve([repo]),
+        send: (list) => sent.push(list),
+      },
+      reader,
+    );
     return { plans, sent };
   }
 
@@ -110,5 +114,53 @@ describe('PlansService keeps plans fresh (real git)', () => {
     await plans.checkLive();
     expect(sent.length).toBe(before + 1);
     expect(t1(sent)).toBe('in-progress');
+  });
+
+  /** A reader that, once armed, runs `during` just after its next read: an edit landing before the read's result is kept. */
+  class EditingReader extends PlanReader {
+    during: (() => void) | undefined;
+    override async read(request: PlanRequest) {
+      const result = await super.read(request);
+      const during = this.during;
+      this.during = undefined;
+      during?.();
+      return result;
+    }
+  }
+
+  // T5-8: the files' signatures were taken after the read, so an edit landing in between was kept with its new
+  // signature over the old rows, and no live check read it again.
+  it('reads again when a live file changed while a later read was reading it', async () => {
+    commitPlan(temp.repo, '⚪');
+    const reader = new EditingReader();
+    const { plans, sent } = service(reader);
+    await plans.refresh();
+    expect(t1(sent)).toBe('planned');
+
+    reader.during = () => {
+      writePlan(temp.repo, '🟡');
+    };
+    await plans.refresh();
+    expect(t1(sent)).toBe('planned');
+    await plans.checkLive();
+    expect(t1(sent)).toBe('in-progress');
+  });
+
+  it('reads again when a live file changed while the first read was reading it', async () => {
+    commitPlan(temp.repo, '⚪');
+    const reader = new EditingReader();
+    reader.during = () => {
+      writePlan(temp.repo, '🟡');
+    };
+    const { plans, sent } = service(reader);
+    await plans.refresh();
+    expect(t1(sent)).toBe('planned');
+    await plans.checkLive();
+    expect(t1(sent)).toBe('in-progress');
+
+    // Settled once read again: a check with nothing changed reads nothing more.
+    const settled = sent.length;
+    await plans.checkLive();
+    expect(sent.length).toBe(settled);
   });
 });

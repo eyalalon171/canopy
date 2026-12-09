@@ -20,7 +20,10 @@
 #
 # Each line typed is a command:
 #
-#   work      UserPromptSubmit           → working
+#   work      registry busy, then UserPromptSubmit → working. Measured in the saved E1 runs to 2026-12-09 (T5-11):
+#             in all 152 typed prompts the registry went busy, read before the hook arrived in 45 (by up to
+#             0.17 s) and at the next read after it in the other 107 (reads 200 ms apart). Without it the registry
+#             stayed idle, so a turn left running over 1 s with no hook was ended by the held idle (T1-6)
 #   ask       PermissionRequest (Bash), registry "waiting" → needs you
 #   escape    registry status idle (no hook): Esc on a question or permission prompt
 #   allow     PostToolUse (Bash)         → working
@@ -229,7 +232,7 @@ while IFS= read -r line; do
       # (measured on 2.1.337, sprint 2.4 Log). The terminal turns the CR into the end of this line.
       echo "new line after: ${line%"$esc"}"
       continue ;;
-    work) prompted 'work on the fake task' ;;
+    work) status busy; prompted 'work on the fake task' ;;
     ask) status waiting; hook PermissionRequest ',"tool_name":"Bash"' ;;
     escape) status idle ;;
     allow) hook PostToolUse ',"tool_name":"Bash"' ;;
