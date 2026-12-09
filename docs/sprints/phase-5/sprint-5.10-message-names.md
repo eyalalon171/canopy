@@ -121,14 +121,14 @@ issues: []
 In the dev Canopy with `CANOPY_USER_DATA_DIR` set to a temporary folder, beside the maintainer's own Canopy (the exact
 steps are given at the close):
 
-- [ ] *(deferred to T5-14, on `main`)* In one repo, start two sessions and send no prompt to the second. In the first, with a first prompt with
+- [x] *(deferred to T5-14, on `main`)* In one repo, start two sessions and send no prompt to the second. In the first, with a first prompt with
   spaces long enough that its label ends in `…`, ask Claude to tell *Session 2* something and ask for an answer. The
   second, which has had no prompt of the user's, answers with the reply line's `to`, and the answer arrives with no
-  refusal.
-- [ ] *(deferred to T5-14, on `main`)* The first's screen shows *Message from @Session-2*; the sidebar, the log and the sessions tool all call the
-  second *Session 2*.
-- [ ] *(deferred to T5-14, on `main`)* Each session's *Messages* tab shows only its own messages, as a chat (sent on the right); the repo row's ✉
-  shows them all. Open another session's tab, then the first's again: each shows its own.
+  refusal. Passed on `main` (2026-12-10, maintainer, T5-14)
+- [x] *(deferred to T5-14, on `main`)* The first's screen shows *Message from @Session-2*; the sidebar, the log and the sessions tool all call the
+  second *Session 2*. Passed on `main` (2026-12-10, maintainer, T5-14)
+- [x] *(deferred to T5-14, on `main`)* Each session's *Messages* tab shows only its own messages, as a chat (sent on the right); the repo row's ✉
+  shows them all. Open another session's tab, then the first's again: each shows its own. Passed on `main` (2026-12-10, maintainer, T5-14)
 
 ## Parallel work
 
