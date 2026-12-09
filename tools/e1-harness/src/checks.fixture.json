@@ -5041,5 +5041,48 @@
     ],
     "registry": [],
     "statuses": []
+  },
+  "settings-env": {
+    "source": "2026-12-09T15-33-24.610Z-checks",
+    "marks": [
+      {
+        "scenario": "settings-env",
+        "key": "startAt",
+        "value": 0.0
+      },
+      {
+        "scenario": "settings-env",
+        "key": "dumped",
+        "value": "yes"
+      },
+      {
+        "scenario": "settings-env",
+        "key": "env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE",
+        "value": "55"
+      },
+      {
+        "scenario": "settings-env",
+        "key": "env.E1_ENV_PROJECT_OVER_LAUNCH",
+        "value": "project"
+      },
+      {
+        "scenario": "settings-env",
+        "key": "env.E1_ENV_PROJECT_ONLY",
+        "value": "project"
+      },
+      {
+        "scenario": "settings-env",
+        "key": "env.E1_ENV_LOCAL_ONLY",
+        "value": "local"
+      },
+      {
+        "scenario": "settings-env",
+        "key": "endAt",
+        "value": 4234.1
+      }
+    ],
+    "events": [],
+    "registry": [],
+    "statuses": []
   }
 }

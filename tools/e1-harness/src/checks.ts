@@ -62,6 +62,8 @@ export const SCENARIOS = [
   // Sprint 5.4: the session API, passed with --mcp-config, and a session's name and inbox.
   'session-api',
   'session-name',
+  // T2-26: which `env` a session runs with, from its settings files and its launch environment. No prompt.
+  'settings-env',
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -71,6 +73,28 @@ export type Scenario = (typeof SCENARIOS)[number];
  * (maintainer, 2026-12-09, sprint 2.12).
  */
 export const LIVE_ONLY: ReadonlySet<Scenario> = new Set<Scenario>(['artifact']);
+
+/**
+ * What the `settings-env` scenario sets where (T2-26): the launch environment, and the `env` of the folder's project
+ * and local settings. The local file's override is a number, as a user may write it.
+ */
+export const SETTINGS_ENV = {
+  launch: { CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: '90', E1_ENV_PROJECT_OVER_LAUNCH: 'launch' },
+  project: {
+    CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: '70',
+    E1_ENV_PROJECT_OVER_LAUNCH: 'project',
+    E1_ENV_PROJECT_ONLY: 'project',
+  },
+  local: { CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: 55, E1_ENV_LOCAL_ONLY: 'local' },
+} as const;
+
+/** The variables `settings-env` reads back, each marked `env.<name>`. */
+export const SETTINGS_ENV_NAMES = [
+  'CLAUDE_AUTOCOMPACT_PCT_OVERRIDE',
+  'E1_ENV_PROJECT_OVER_LAUNCH',
+  'E1_ENV_PROJECT_ONLY',
+  'E1_ENV_LOCAL_ONLY',
+] as const;
 
 /** The `artifact` scenario's probe's title, so a leftover is easy to find and delete (sprint 2.12). */
 export const ARTIFACT_TITLE = 'Canopy e1 probe';
@@ -1589,6 +1613,37 @@ export const CHECKS: readonly Check[] = [
           `known within ${String(LIMIT_MS)} ms of the session's first hook`,
           reportAt - startAt <= LIMIT_MS,
           `${String(Math.round(reportAt - startAt))} ms`,
+        ),
+      ];
+    },
+  },
+  {
+    name: 'settings-env',
+    scenario: 'settings-env',
+    source: 'ADR 0011 (T2-26 amendment), T2-26',
+    why: "Canopy reads `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` from the settings files' `env` before its own environment, in Claude Code's order.",
+    score: (rec) => {
+      const seen = (name: (typeof SETTINGS_ENV_NAMES)[number]) => str(rec, `env.${name}`);
+      return [
+        ok(
+          "the session's status line ran and wrote the environment it got",
+          str(rec, 'dumped') === 'yes',
+          str(rec, 'dumped'),
+        ),
+        ok(
+          "a settings file's `env` beats the launch environment",
+          seen('E1_ENV_PROJECT_OVER_LAUNCH') === 'project',
+          seen('E1_ENV_PROJECT_OVER_LAUNCH'),
+        ),
+        ok(
+          "the folder's local settings beat its project settings, a number taken as its string",
+          seen('CLAUDE_AUTOCOMPACT_PCT_OVERRIDE') === '55',
+          seen('CLAUDE_AUTOCOMPACT_PCT_OVERRIDE'),
+        ),
+        ok(
+          'the files merge key by key: a key only one of them sets is kept',
+          seen('E1_ENV_PROJECT_ONLY') === 'project' && seen('E1_ENV_LOCAL_ONLY') === 'local',
+          `${seen('E1_ENV_PROJECT_ONLY')}, ${seen('E1_ENV_LOCAL_ONLY')}`,
         ),
       ];
     },
