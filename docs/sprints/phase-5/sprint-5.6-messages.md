@@ -202,7 +202,9 @@ targeted tests are fine.
 - **T2-26 merges before this sprint.** It owns `src/main/agents/claude/statusline.ts`, amends ADR 0011 and edits
   `CLAUDE.md`'s product rule on reading Claude Code's files. This sprint's changes to `src/main/agents/claude/` and to
   that bullet (P11) come after it merges, with `main` brought in.
-- **T1-14** owns `tools/e1-harness/README.md`'s checks table; P10's `inbox-post` row is added after it merges.
+- **T1-14** owns `tools/e1-harness/README.md`'s checks table; P10's `inbox-post` row is added after it merges. Done
+  after T2-26's merge, below its `settings-env` row. **5.9 adds no check or scenario** (coordinator, 2026-12-09): it
+  only rewords the `plugin-loads` row, so the count stays nineteen and its merge brings at most that one row's text.
 - **Shared, one block each at the end, commented `sprint 5.6`:** `src/shared/api.ts`, `src/preload/index.ts`,
   `src/main/index.ts`. 5.9 does the same; the second to merge keeps both blocks.
 - **Additive only:** `tools/e1-harness/src/checks.ts` (`inbox-post` in a block of its own; 5.9 and 2.14 add there
