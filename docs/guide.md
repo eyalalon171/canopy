@@ -160,8 +160,9 @@ or a shell) types the path there and opens the tab, which is how a file dragged 
 ## Plans
 
 **Plans**, above *Usage* in the sidebar, shows each repo's plan: its phases, its sprints in the order they're worked,
-its open tasks, each open sprint's progress, the Deferred pile and the last five Changelog entries. It reads a roadmap
-kept in the repo in [Canopy's plan format](plan-format.md), the way this repo keeps `docs/roadmap.md`.
+its tasks, each open sprint's progress, the Deferred pile and the last five Changelog entries. Done sprints, and done
+or dropped tasks, fold away under a toggle. It reads a roadmap kept in the repo in
+[Canopy's plan format](plan-format.md), the way this repo keeps `docs/roadmap.md`.
 
 Turn it on per repo in *Settings* → the repo's page → *Plan source*: *Canopy format*, with the roadmap's path
 (`docs/roadmap.md` by default). When a repo you add already has a roadmap in the format, Canopy offers to turn it on.
