@@ -173,6 +173,7 @@ script, left out of 2.4's Settings, moved to sprint 5.2 (maintainer, 2026-12-08)
 | T4-3 | A `pnpm screenshots` script for the README's screenshots | 🟢 | sprint 4.2 | Done 2026-12-07, #22: `pnpm screenshots` builds the app and rewrites `docs/images/`; CONTRIBUTING and CLAUDE.md's repo map name it | |
 | T4-4 | Recheck the 19 Dependabot alerts dismissed on 2026-12-06 (15 on `tar` 7, 3 on `minimatch` 9 and 10, 1 on `glob` 7): all come in through `electron-builder` 26.18.0 and `node-gyp`, at build time only. The packaged app holds only `out/` and `node-pty` (`npmRebuild: false`), and the build extracts only archives fetched over HTTPS from trusted sources | ⚪ | maintainer | At the next `electron-builder` update: once it takes `tar` 8, update and check that the alerts close; until then nothing to do | |
 | T4-5 | Tag `v0.2.0`, read the draft release and publish it | 🟢 | maintainer | Done: v0.2.0 published 2026-12-07 with hand-written notes (1.6, 2.9, 2.10, 5.1, T2-16); its files matched `SHA256SUMS`, and a browser download opened from the Finder (maintainer). The Linux build passed on a rerun (T2-22) | |
+| T4-6 | Tag `v0.3.0`, read the draft release and publish it | 🟡 | maintainer | Tag pushed; read the draft: its files match `SHA256SUMS`, a browser download opens from the Finder, then hand-written notes (2.11, 5.2, 5.3, 5.5, T5-5, T1-10) and publish (maintainer) | |
 
 ### 5 — Plans
 
@@ -229,6 +230,9 @@ a sprint here.
 | A shell's paths read from its own folder after `cd` (OSC 7, when the shell sends it), not the session's (sprint 2.9) | The maintainer ⌘-clicks a path in a shell that missed after a `cd` |
 
 ## Changelog
+
+### 2026-12-09 — v0.3.0
+- add: T4-6 🟡 tag `v0.3.0` and publish the release (maintainer)
 
 ### 2026-12-09 — sprint 5.5 close
 - reshape: 5.5 task-start 🟢: *Start* on a task types `/task start <id>` (`/canopy:task start <id>` with the plugin on, `Work on <id> (its row in <plan file>)` without the workflow), never cut; the new `start` step in both copies of `/task` reads the whole row, marks it 🟡, lists the other open work and sessions, and offers a sprint when the task is bigger; worktree folders from *Start* named from the item's id; slugs without trailing filler words; ADR 0009 amended. Its manual checks found two *Start* bugs from 5.2, fixed: no base when the item's branch existed, and a branch held by a deleted worktree folder
