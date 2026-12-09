@@ -59,7 +59,18 @@ export function apiMcpConfig(): string {
   });
 }
 
-/** The allow rules for the API's read tools: in default mode they run with no prompt (P1 trial). */
+/**
+ * Claude Code's own messaging tools, denied in every session that has Canopy's API (sprint 5.6, ADR 0022): every
+ * message goes through Canopy's `message` tool, which applies the trust rule and keeps the log, and `sessions` lists
+ * what `ListAgents` would. A deny rule takes the bare tool name (Claude Code's docs); denied, `SendMessage` is gone and
+ * `ToolSearch` finds no match (sprint 5.4, P1), while posts to the session's own inbox still arrive (sprint 5.6, P1).
+ */
+export const DENIED_TOOLS: readonly string[] = ['SendMessage', 'ListAgents'];
+
+/**
+ * The allow rules for the API's tools: in default mode they run with no prompt (sprint 5.4, P1 trial). The read tools,
+ * and since 5.6 `message`, whose trust rule is Canopy's (maintainer, 2026-12-09).
+ */
 export function apiAllowRules(tools: readonly string[]): string[] {
   return tools.map((tool) => `mcp__${API_SERVER_NAME}__${tool}`);
 }

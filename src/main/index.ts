@@ -122,6 +122,8 @@ import { SessionLinks } from './session-links';
 // The workflow plugin (sprint 5.3)
 import { findWorkflowPlugin } from './workflow-plugin';
 import { startupFailure } from './startup-failure';
+import { registerMessages, type MessageDeps, type Messages } from './messages/ipc'; // sprint 5.6
+import type { ApiClosedSession, MessageAnswer } from './api/tools'; // sprint 5.6
 
 // Development runs keep their data in `canopy-dev`, and tests and checks in a folder of their own, packaged or not
 // (sprint 1.2, P10; sprint 4.1, ADR 0016).
@@ -381,6 +383,7 @@ const sessions = new Sessions(
     // 5.4: the session's inbox, kept for 5.6's messages.
     inbox: (sessionId, path) => {
       sessionApi.directory.inbox(sessionId, path);
+      void messages?.center.inboxKnown(sessionId); // 5.6: what's cleared for it goes now
     },
     // Sprint 2.12, P3: main keeps the address, the window gets the kind and title.
     link: (sessionId, link, url) => {
@@ -398,6 +401,7 @@ const sessions = new Sessions(
       running.delete(exit.sessionId);
       pullRequests.ended(exit.sessionId);
       sessionApi.ended(exit.sessionId); // 5.4
+      messages?.center.ended(exit.sessionId); // 5.6
       sessionLinks.ended(exit.sessionId);
       usageStore?.ledger.ended(exit.sessionId, Date.now());
       send(CHANNELS.exit, exit);
@@ -1230,6 +1234,8 @@ async function main(): Promise<void> {
   await sessionApi.listen(join(runDir, `api-${String(process.pid)}.sock`), {
     repos: async () => (await repos?.list()) ?? [],
     plan: async (repoPath) => plans?.repoPlan(repoPath),
+    closed: closedSessions, // 5.6
+    message: sendMessage, // 5.6
   });
   const api = sessionApi.agentContext();
   // Canopy's workflow plugin, for the sessions of repos that turn it on (sprint 5.3).
@@ -1277,6 +1283,9 @@ async function main(): Promise<void> {
       console.error('Canopy: could not load sessions.json:', error);
     },
   );
+
+  // 5.6: the message log, loaded before any session starts, and the window's calls on it.
+  messages = await registerMessages(messageDeps());
 
   // Loaded before any session starts, for the same reason (ADR 0017).
   const usageFile = new UsageStore(join(app.getPath('userData'), 'usage.json'));
@@ -1412,6 +1421,7 @@ function requestQuit(): void {
       await Promise.all([sessions.stopAll(), shells.endAll()]);
       await saved?.flush();
       await usageStore?.close().catch(() => undefined);
+      await messages?.flush().catch(() => undefined); // 5.6
       plans?.stop();
       issues?.stop();
       await hooks?.close();
@@ -1439,3 +1449,62 @@ main().catch(async (error: unknown) => {
   await sessionApi.close().catch(() => undefined); // 5.4
   app.exit(1);
 });
+
+// ---------------------------------------------------------------------------------------------------------------------
+// sprint 5.6: messages between sessions (ADR 0022). The session API's `message` tool hands each one to the rules in
+// `messages/`, which deliver it to the receiver's inbox through the adapter, hold it for the user, or queue it.
+
+/** The log and its rules; loaded with the saved data, before the window opens. */
+let messages: Messages | undefined;
+
+/** The sessions saved and not running, for the `sessions` tool and as receivers. */
+function closedSessions(): ApiClosedSession[] {
+  return (saved?.list() ?? [])
+    .filter((s) => !running.has(s.id))
+    .map((s) => ({
+      id: s.id,
+      label: s.label,
+      repoPath: s.repoPath,
+      folder: s.folder,
+      ...(s.name === undefined ? {} : { name: s.name }),
+      ...(s.branch === undefined ? {} : { branch: s.branch }),
+    }));
+}
+
+async function sendMessage(caller: string, to: unknown, text: unknown): Promise<MessageAnswer> {
+  if (messages === undefined) return { kind: 'error', message: "Canopy's messages aren't loaded." };
+  return messages.center.send(caller, to, text);
+}
+
+function messageDeps(): MessageDeps {
+  return {
+    handle: (channel, listener) => {
+      ipcMain.handle(channel, listener);
+    },
+    fromOurWindow,
+    send,
+    file: join(app.getPath('userData'), 'messages.json'),
+    running: () =>
+      sessionApi.directory.list().map((s) => ({
+        id: s.id,
+        repoPath: s.repoPath,
+        ...(s.name === undefined ? {} : { name: s.name }),
+        ...(s.label === undefined ? {} : { label: s.label }),
+        ...(s.branch === undefined ? {} : { branch: s.branch }),
+      })),
+    saved: () =>
+      (saved?.list() ?? []).map((s) => ({
+        id: s.id,
+        repoPath: s.repoPath,
+        label: s.label,
+        ...(s.name === undefined ? {} : { name: s.name }),
+        ...(s.branch === undefined ? {} : { branch: s.branch }),
+      })),
+    repoName: async (repoPath) => (await repos?.get(repoPath))?.name ?? basename(repoPath),
+    inboxOf: (sessionId) => sessionApi.directory.inboxOf(sessionId),
+    deliver: (_sessionId, inbox, message) =>
+      adapter.deliver === undefined
+        ? Promise.reject(new Error(`${adapter.name} takes no messages`))
+        : adapter.deliver(inbox, message),
+  };
+}

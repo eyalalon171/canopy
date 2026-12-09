@@ -1,0 +1,252 @@
+import { describe, expect, it } from 'vitest';
+
+import type { MessageEntry } from '../../shared/api';
+import type { AgentMessage } from '../agents';
+import { MessageCenter, MESSAGE_MAX_BYTES, type MessageSession, type MessageWorld } from './center';
+
+interface Fake {
+  readonly world: MessageWorld;
+  readonly running: MessageSession[];
+  readonly saved: MessageSession[];
+  readonly inboxes: Map<string, string>;
+  readonly posted: { sessionId: string; inbox: string; message: AgentMessage }[];
+  readonly changes: MessageEntry[];
+  readonly saves: (readonly MessageEntry[])[];
+  /** The next post's failure, if any. */
+  fail: Error | undefined;
+}
+
+const ME: MessageSession = {
+  id: 'me',
+  name: 'canopy-5.6',
+  repoPath: '/w/canopy',
+  branch: 'sprint-5.6-messages',
+};
+const PEER: MessageSession = {
+  id: 'peer',
+  label: 'Fix the flaky link test',
+  repoPath: '/w/canopy',
+};
+const ELSEWHERE: MessageSession = { id: 'away', name: 'site-1.2', repoPath: '/w/site' };
+const CLOSED: MessageSession = {
+  id: 'closed',
+  name: 'canopy-5.3',
+  label: 'x',
+  repoPath: '/w/canopy',
+};
+
+function fake(): Fake {
+  let id = 0;
+  let now = 1000;
+  const f: Fake = {
+    running: [ME, PEER, ELSEWHERE],
+    saved: [CLOSED],
+    inboxes: new Map([
+      ['peer', '/tmp/cc-socks/2.sock'],
+      ['away', '/tmp/cc-socks/3.sock'],
+    ]),
+    posted: [],
+    changes: [],
+    saves: [],
+    fail: undefined,
+    world: {
+      running: () => f.running,
+      saved: () => f.saved,
+      repoName: (path) => Promise.resolve(path.split('/').pop() ?? path),
+      inboxOf: (sessionId) => f.inboxes.get(sessionId),
+      deliver: (sessionId, inbox, message) => {
+        if (f.fail !== undefined) return Promise.reject(f.fail);
+        f.posted.push({ sessionId, inbox, message });
+        return Promise.resolve();
+      },
+      now: () => (now += 1),
+      newId: () => `m${String((id += 1))}`,
+      changed: (entry) => {
+        f.changes.push(entry);
+      },
+      save: (entries) => {
+        f.saves.push(entries);
+        return Promise.resolve();
+      },
+    },
+  };
+  return f;
+}
+
+describe('MessageCenter.send: the trust rule', () => {
+  it('delivers a message to a session of the same repo at once, named and placed', async () => {
+    const f = fake();
+    const center = new MessageCenter(f.world);
+    const answer = await center.send('me', 'peer', 'T5-5 merged');
+    expect(answer).toEqual({
+      kind: 'ok',
+      value: {
+        id: 'm1',
+        to: 'Fix the flaky link test',
+        status: 'delivered',
+        detail: 'Delivered to Fix the flaky link test.',
+      },
+    });
+    expect(f.posted).toEqual([
+      {
+        sessionId: 'peer',
+        inbox: '/tmp/cc-socks/2.sock',
+        message: {
+          id: 'm1',
+          from: { name: 'canopy-5.6', repo: 'canopy', branch: 'sprint-5.6-messages' },
+          text: 'T5-5 merged',
+        },
+      },
+    ]);
+    expect(center.log()[0]).toMatchObject({
+      status: 'delivered',
+      from: { sessionId: 'me', name: 'canopy-5.6' },
+      to: { sessionId: 'peer', name: 'Fix the flaky link test' },
+      settledAt: expect.any(Number) as number,
+    });
+    expect(f.saves.at(-1)?.[0]?.status).toBe('delivered');
+  });
+
+  it('names the receiver by its name too', async () => {
+    const f = fake();
+    f.running.push({ id: 'named', name: 'canopy-t2-22', repoPath: '/w/canopy' });
+    f.inboxes.set('named', '/tmp/cc-socks/9.sock');
+    const answer = await new MessageCenter(f.world).send('me', 'canopy-t2-22', 'hello');
+    expect(answer).toMatchObject({ kind: 'ok', value: { status: 'delivered' } });
+    expect(f.posted[0]?.sessionId).toBe('named');
+  });
+
+  it('holds a message for a session in another repo, and posts nothing until the user delivers it', async () => {
+    const f = fake();
+    const center = new MessageCenter(f.world);
+    const answer = await center.send('me', 'site-1.2', 'the API changed');
+    expect(answer).toMatchObject({ kind: 'ok', value: { status: 'held' } });
+    expect(f.posted).toEqual([]);
+    expect(await center.deliverHeld('m1')).toBe(true);
+    expect(f.posted.map((p) => p.sessionId)).toEqual(['away']);
+    expect(center.log()[0]?.status).toBe('delivered');
+    // Only once.
+    expect(await center.deliverHeld('m1')).toBe(false);
+    expect(f.posted).toHaveLength(1);
+  });
+
+  it('declines a held message: nothing is posted, and the log says declined', async () => {
+    const f = fake();
+    const center = new MessageCenter(f.world);
+    await center.send('me', 'away', 'x');
+    expect(center.declineHeld('m1')).toBe(true);
+    expect(f.posted).toEqual([]);
+    expect(center.log()[0]).toMatchObject({
+      status: 'declined',
+      settledAt: expect.any(Number) as number,
+    });
+    expect(center.declineHeld('m1')).toBe(false);
+  });
+
+  it('queues a message for a closed session, and delivers only what the user chooses on reopening it', async () => {
+    const f = fake();
+    const center = new MessageCenter(f.world);
+    expect(await center.send('me', 'canopy-5.3', 'one')).toMatchObject({
+      kind: 'ok',
+      value: { status: 'queued' },
+    });
+    await center.send('me', 'closed', 'two');
+    expect(f.posted).toEqual([]);
+    // Reopened: running, its inbox known, but nothing goes before the user answers.
+    f.running.push(CLOSED);
+    f.inboxes.set('closed', '/tmp/cc-socks/4.sock');
+    await center.inboxKnown('closed');
+    expect(f.posted).toEqual([]);
+    expect(await center.answerQueued('closed', ['m2'])).toBe(true);
+    expect(f.posted.map((p) => p.message.text)).toEqual(['two']);
+    expect(center.log().map((e) => [e.id, e.status])).toEqual([
+      ['m2', 'delivered'],
+      ['m1', 'declined'],
+    ]);
+    expect(await center.answerQueued('closed', [])).toBe(false);
+  });
+
+  it('a held message delivered to a closed session waits for its reopening', async () => {
+    const f = fake();
+    f.saved.push({ id: 'gone', name: 'site-1.1', label: 'y', repoPath: '/w/site' });
+    const center = new MessageCenter(f.world);
+    await center.send('me', 'site-1.1', 'x');
+    expect(await center.deliverHeld('m1')).toBe(true);
+    expect(center.log()[0]?.status).toBe('queued');
+  });
+
+  it('keeps a message pending until the receiver reports its inbox, then delivers it once', async () => {
+    const f = fake();
+    f.inboxes.delete('peer');
+    const center = new MessageCenter(f.world);
+    const answer = await center.send('me', 'peer', 'x');
+    expect(answer).toMatchObject({ kind: 'ok', value: { status: 'pending' } });
+    expect(center.log()[0]?.note).toMatch(/inbox isn't known/);
+    f.inboxes.set('peer', '/tmp/cc-socks/2.sock');
+    await Promise.all([center.inboxKnown('peer'), center.inboxKnown('peer')]);
+    expect(f.posted).toHaveLength(1);
+    expect(center.log()[0]).toMatchObject({ status: 'delivered' });
+    expect(center.log()[0]).not.toHaveProperty('note');
+  });
+
+  it("keeps a message pending when the inbox doesn't take it, and queues it if the receiver ends first", async () => {
+    const f = fake();
+    f.fail = new Error('connect ECONNREFUSED');
+    const center = new MessageCenter(f.world);
+    await center.send('me', 'peer', 'x');
+    expect(center.log()[0]).toMatchObject({
+      status: 'pending',
+      note: "its inbox didn't take it: connect ECONNREFUSED",
+    });
+    center.ended('peer');
+    expect(center.log()[0]?.status).toBe('queued');
+  });
+});
+
+describe('MessageCenter.send: refusals', () => {
+  it.each([
+    ['an unknown receiver', 'nobody', 'x', /no session named nobody/],
+    ['itself', 'canopy-5.6', 'x', /That's this session/],
+    ['no receiver', '', 'x', /Name the receiver/],
+    ['an empty text', 'peer', '   ', /empty/],
+    ['a text too long', 'peer', 'x'.repeat(MESSAGE_MAX_BYTES + 1), /at most 8192/],
+  ])('refuses %s, and logs nothing', async (_what, to, text, reason) => {
+    const f = fake();
+    const center = new MessageCenter(f.world);
+    const answer = await center.send('me', to, text);
+    expect(answer.kind).toBe('error');
+    expect(answer.kind === 'error' ? answer.message : '').toMatch(reason);
+    expect(center.log()).toEqual([]);
+  });
+
+  it('refuses a caller that is not running, and a name two running sessions share', async () => {
+    const f = fake();
+    f.running.push({ id: 'twin1', name: 'twin', repoPath: '/w/canopy' });
+    f.running.push({ id: 'twin2', name: 'twin', repoPath: '/w/canopy' });
+    const center = new MessageCenter(f.world);
+    expect(await center.send('ghost', 'peer', 'x')).toMatchObject({ kind: 'error' });
+    expect(await center.send('me', 'twin', 'x')).toMatchObject({
+      kind: 'error',
+      message: expect.stringMatching(/More than one session/) as string,
+    });
+    expect(await center.send('me', 'twin2', 'x')).toMatchObject({ kind: 'ok' });
+  });
+});
+
+describe('MessageCenter: the log', () => {
+  it('starts from what was saved, newest first, and goes on from there', async () => {
+    const f = fake();
+    const saved: MessageEntry = {
+      id: 'old',
+      at: 1,
+      from: { sessionId: 'x', name: 'x', repoPath: '/w/canopy' },
+      to: { sessionId: 'closed', name: 'canopy-5.3', repoPath: '/w/canopy' },
+      text: 'from yesterday',
+      status: 'queued',
+    };
+    const center = new MessageCenter(f.world, [saved]);
+    await center.send('me', 'peer', 'today');
+    expect(center.log().map((e) => e.id)).toEqual(['m1', 'old']);
+    expect(f.changes.map((e) => e.status)).toEqual(['pending', 'delivered']);
+  });
+});

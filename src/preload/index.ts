@@ -1,7 +1,7 @@
 /** Exposes `window.canopy` (shared/api.ts) and nothing else. Runs sandboxed (ADR 0007). */
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron';
 
-import { CHANNELS, type CanopyApi } from '../shared/api';
+import { CHANNELS, MESSAGE_CHANNELS, type CanopyApi } from '../shared/api';
 
 /** Main sends exactly the arguments each listener type declares (main/index.ts). */
 function subscribe(channel: string, listener: (...args: never[]) => void) {
@@ -206,6 +206,18 @@ const api: CanopyApi = {
   setSetupScript: (repoPath, path) =>
     ipcRenderer.invoke(CHANNELS.setSetupScript, repoPath, path) as ReturnType<
       CanopyApi['setSetupScript']
+    >,
+
+  // sprint 5.6: messages between sessions.
+  messageLog: () => ipcRenderer.invoke(MESSAGE_CHANNELS.log) as ReturnType<CanopyApi['messageLog']>,
+  onMessage: (listener) => subscribe(MESSAGE_CHANNELS.changed, listener),
+  deliverMessage: (id) =>
+    ipcRenderer.invoke(MESSAGE_CHANNELS.deliver, id) as ReturnType<CanopyApi['deliverMessage']>,
+  declineMessage: (id) =>
+    ipcRenderer.invoke(MESSAGE_CHANNELS.decline, id) as ReturnType<CanopyApi['declineMessage']>,
+  answerQueued: (sessionId, deliver) =>
+    ipcRenderer.invoke(MESSAGE_CHANNELS.answerQueued, sessionId, deliver) as ReturnType<
+      CanopyApi['answerQueued']
     >,
 };
 

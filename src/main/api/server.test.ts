@@ -52,6 +52,8 @@ describe('listenForApi', () => {
         sessions: () => directory.list(),
         repos: () => Promise.resolve([{ name: 'app', path: '/w/app', plan: { kind: 'none' } }]),
         plan: () => Promise.resolve(undefined),
+        closed: () => [],
+        message: () => Promise.resolve({ kind: 'error', message: 'none' }),
       },
       verify: (id, s) => directory.has(id) && callers.verify(id, s),
     });
@@ -186,6 +188,8 @@ describe('listenForApi', () => {
           sessions: () => [],
           repos: () => Promise.resolve([]),
           plan: () => Promise.resolve(undefined),
+          closed: () => [],
+          message: () => Promise.resolve({ kind: 'error', message: 'none' }),
         },
         verify: () => false,
       }),

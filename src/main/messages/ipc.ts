@@ -1,0 +1,92 @@
+/**
+ * Messages in main (sprint 5.6, ADR 0022): the log loaded from `messages.json`, the rules (`MessageCenter`), and the
+ * window's calls. The window reads the log and follows it, and answers what only the user may: a message held from
+ * another repo, and the messages waiting for a session they reopened. It names a message by its id, never an inbox.
+ */
+import { randomUUID } from 'node:crypto';
+
+import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron';
+
+import { MESSAGE_CHANNELS, type MessageEntry, type MessageLog } from '../../shared/api';
+import type { AgentMessage } from '../agents';
+import { MessageCenter, type MessageSession } from './center';
+import { MessageStore } from './store';
+
+export interface MessageDeps {
+  readonly handle: (
+    channel: string,
+    listener: (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown,
+  ) => void;
+  readonly fromOurWindow: (event: IpcMainInvokeEvent | IpcMainEvent) => boolean;
+  readonly send: (channel: string, ...args: unknown[]) => void;
+  /** `messages.json`, in Canopy's data folder. */
+  readonly file: string;
+  readonly running: () => readonly MessageSession[];
+  readonly saved: () => readonly MessageSession[];
+  readonly repoName: (repoPath: string) => Promise<string>;
+  readonly inboxOf: (sessionId: string) => string | undefined;
+  readonly deliver: (sessionId: string, inbox: string, message: AgentMessage) => Promise<void>;
+}
+
+export interface Messages {
+  readonly center: MessageCenter;
+  /** Saves what's still being written, when Canopy quits. */
+  flush(): Promise<void>;
+}
+
+function isStringList(value: unknown): value is readonly string[] {
+  return Array.isArray(value) && value.every((v) => typeof v === 'string');
+}
+
+/** Loads the log, then answers the window. Call it before any session starts, and before the window opens. */
+export async function registerMessages(deps: MessageDeps): Promise<Messages> {
+  const store = new MessageStore(deps.file);
+  const loaded = await store.load().catch((error: unknown) => {
+    console.error('Canopy: could not load messages.json:', error);
+    return [] as MessageEntry[];
+  });
+  const center = new MessageCenter(
+    {
+      running: deps.running,
+      saved: deps.saved,
+      repoName: deps.repoName,
+      inboxOf: deps.inboxOf,
+      deliver: deps.deliver,
+      now: Date.now,
+      newId: randomUUID,
+      changed: (entry) => {
+        deps.send(MESSAGE_CHANNELS.changed, entry);
+      },
+      save: (entries) =>
+        store.save(entries).catch((error: unknown) => {
+          console.error('Canopy: could not save messages.json:', error);
+        }),
+    },
+    loaded,
+  );
+
+  deps.handle(MESSAGE_CHANNELS.log, (event): MessageLog => {
+    if (!deps.fromOurWindow(event)) return { entries: [] };
+    const warning = store.warning;
+    return { entries: center.log(), ...(warning === undefined ? {} : { warning }) };
+  });
+  deps.handle(MESSAGE_CHANNELS.deliver, async (event, id: unknown) => {
+    if (!deps.fromOurWindow(event) || typeof id !== 'string') return false;
+    return center.deliverHeld(id);
+  });
+  deps.handle(MESSAGE_CHANNELS.decline, (event, id: unknown) => {
+    if (!deps.fromOurWindow(event) || typeof id !== 'string') return false;
+    return center.declineHeld(id);
+  });
+  deps.handle(
+    MESSAGE_CHANNELS.answerQueued,
+    async (event, sessionId: unknown, deliver: unknown) => {
+      if (!deps.fromOurWindow(event) || typeof sessionId !== 'string' || !isStringList(deliver)) {
+        return false;
+      }
+      return center.answerQueued(sessionId, deliver);
+    },
+  );
+
+  return { center, flush: () => store.flush() };
+}

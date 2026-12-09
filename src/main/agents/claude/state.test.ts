@@ -151,6 +151,14 @@ describe('isUserPrompt', () => {
       isUserPrompt('<task-notification>\n<status>completed</status>\n</task-notification>'),
     ).toBe(false);
   });
+
+  it("isn't another session's message, which starts or joins a turn with its own UserPromptSubmit (sprint 5.6, P1)", () => {
+    expect(
+      isUserPrompt(
+        '<cross-session-message from="canopy" from-name="canopy-5.4" from-mode="prompting">\nT5-5 merged\n</cross-session-message>',
+      ),
+    ).toBe(false);
+  });
 });
 
 describe('registryState', () => {
