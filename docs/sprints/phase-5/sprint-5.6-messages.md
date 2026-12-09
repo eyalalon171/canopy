@@ -42,9 +42,9 @@ issues: []
 - **Phase:** 5 — Plans
 - **Artifact:** a session Canopy started messages another through Canopy's `message` tool. Canopy delivers it to the
   receiver's inbox, which wakes it, when both are in one repo; holds it for the user's OK in the window when they
-  aren't; holds it while the receiver waits on a prompt; queues it for a session that isn't running and asks on
-  reopen which to deliver. A per-repo log in the window shows every message, and a session's card shows a mark when
-  it got one. Claude Code's own `SendMessage` is off in the sessions Canopy starts.
+  aren't; queues it for a session that isn't running and asks on reopen which to deliver. A per-repo log in the
+  window shows every message, and a session's card shows a mark when it got one. Claude Code's own `SendMessage` and
+  `ListAgents` are off in the sessions Canopy starts.
 - **Goal:** sessions of one batch tell each other what they found without the maintainer relaying it.
 - **Seed:** [the sessions brief](../../research/briefs/sessions-design-brief.md) (2026-12-09): its 5.6 row, decisions
   3, 6, 7, 8 and 11, the 5.6 pre-registered criteria and the *Touchpoints*; [ADR 0021](../../adr/0021-session-api.md)
@@ -64,7 +64,7 @@ A message to every session of a repo at once comes with 5.7's coordinator.
 
 ## Plan
 
-- [ ] **P1 Trial at the opening**, the real `claude` 2.1.340 (Haiku), one short session per case, in the hidden window
+- [x] **P1 Trial at the opening**, the real `claude` 2.1.340 (Haiku), one short session per case, in the hidden window
   or the e1 harness's `canopy-e1/` folder (a stable folder already trusted, so nothing new is written to
   `~/.claude.json`). `CLAUDE.md`'s trial rules apply: the saved e1 runs read first (5.4's `session-name` run has the
   inbox, nothing posted to it); the smallest case first; the exact form to be shipped; `~/.claude.json`'s keys hashed
@@ -88,11 +88,11 @@ A message to every session of a repo at once comes with 5.7's coordinator.
   Recorded in the Log; the open questions below settled from it with the maintainer; the e2e fake replays what it
   measured, in the measured order.
 - [ ] **P2 ADR 0022, messages**, written once P1 is in: posting to Claude Code's inbox (an outside, partly
-  undocumented interface: the format P1 found, the token if it's needed, and how a FAIL is caught); the trust rule;
-  the hold during a prompt; the queue; the log and what it keeps in Canopy's data (ADR 0008). Amends ADR 0003 (the
-  `SendMessage` deny rule and the `message` allow rule in `--settings`; what `SessionStart` reports), ADR 0004 (the
-  inbox and the deny rule in the Claude adapter), ADR 0008 (the new file) and ADR 0021 (the `message` tool, not a read
-  tool, allowed with no prompt; the token, if P1 needs it)
+  undocumented interface: the format P1 found, posted without the token, and how a FAIL is caught); the trust rule;
+  Claude Code's own hold during a prompt; the queue; the log and what it keeps in Canopy's data (ADR 0008). Amends ADR 0003 (the
+  `SendMessage` and `ListAgents` deny rules and the `message` allow rule in `--settings`), ADR 0004 (the
+  inbox's post and the deny rules in the Claude adapter), ADR 0008 (the new file) and ADR 0021 (the `message` tool, not a read
+  tool, allowed with no prompt; the token stays unread)
 - [ ] **P3 The `message` tool** in the session API: `message` with a receiver (a session's name, or its id from
   `sessions`) and a text of at most 8 KB. It answers at once with what happened: *delivered*, *held for the user*,
   *waits for <receiver>'s prompt*, *queued until <receiver> reopens*, or refused (an unknown receiver, the caller
@@ -101,14 +101,19 @@ A message to every session of a repo at once comes with 5.7's coordinator.
 - [ ] **P4 Delivery to the inbox** by the Claude adapter (ADR 0004): main hands the adapter a message, with its
   sender's name, repo and branch, and the adapter posts it to the receiver's inbox in the format P1 found. The
   receiver can tell it came from another session through Canopy, and from which (its name and branch), and can answer
-  with `message`. A post that fails (no inbox yet, a refused connection) leaves the message queued and the log says
+  with `message`. The post is the shape P1 measured, with no token. Its content is Claude Code's own wrapper:
+  `<cross-session-message from="canopy" from-name="<sender>" …>`, then a line saying it came through Canopy, with the
+  sender's repo and branch and how to answer (settled after P1). The screen shows *Message from @<sender>*. A turn a
+  message starts fires `UserPromptSubmit` with the message as its prompt (P1): it never labels the session or counts
+  as the user's first prompt. A post that fails (no inbox yet, a refused connection) leaves the message queued and the log says
   why; it's retried when the inbox is known, never sent twice
 - [ ] **P5 The trust rule** (brief, decision 6):
   - one repo: delivered at once;
   - another repo: held. The window shows its sender, receiver and full text with *Deliver* and *Decline*; nothing is
     posted before *Deliver*. A held message waits for the user, it doesn't expire;
-  - a receiver whose light is *needs you* (a permission prompt or a question): the message waits in Canopy and is
-    posted once the light leaves *needs you*, so it can't answer the prompt, whatever P1 found Claude Code does
+  - a receiver on a permission prompt or a question: posted at once. Claude Code holds it until the user answers
+    (P1), so it can't answer the prompt. Canopy keeps no hold of its own, and P10's check asserts Claude Code's
+    after every upgrade (settled after P1)
 - [ ] **P6 The queue** (brief, decision 11): a message to a session saved but not running is kept on disk with the
   log. Its card shows how many wait. On reopen, before anything is posted, the window lists them and asks which to
   deliver (all, some or none); the ones not chosen are marked declined. A queued message survives a Canopy restart
@@ -120,12 +125,15 @@ A message to every session of a repo at once comes with 5.7's coordinator.
 - [ ] **P8 The card's mark** (brief, decision 7, and *Touchpoints*): a session's card shows a mark when a message was
   delivered to it since it was last selected, cleared on selecting it; a closed session's card shows its queued count.
   Built after 2.14 merges and `main` comes in (*Parallel work*)
-- [ ] **P9 `SendMessage` denied** in every session Canopy starts or reopens: a deny rule in its own `--settings`
-  (ADR 0003); the user's other Claude Code sessions are untouched
+- [ ] **P9 `SendMessage` and `ListAgents` denied** in every session Canopy starts or reopens: deny rules in its own
+  `--settings` (ADR 0003). `sessions` replaces `ListAgents` (settled after P1). Posts to the session's inbox still
+  arrive (P1). The user's other Claude Code sessions are untouched
 - [ ] **P10 `pnpm e1 checks` gains `inbox-post`** (brief criterion, `CLAUDE.md`: a sprint that depends on a trial adds
   its check): the adapter's post, as shipped, reaches an idle session and starts a turn within 5 s that shows it as
-  from another session. It posts to a busy session too and asserts the message was read before the turn ended. A
-  changed format gives a FAIL that names what changed. Its fixture is cut from the run and keeps only the fields the
+  from another session, with *Message from @<sender>* on screen. It also posts to a busy session and asserts the
+  message was read before the turn ended. And it posts during a permission prompt: the prompt stays unanswered and
+  the message's `UserPromptSubmit` comes only after the answer. Each step that fails names what changed (dropped, no
+  preview, delivered during the prompt). Its fixture is cut from the run and keeps only the fields the
   check reads; unit tests show it fails on each of its causes. Its row goes in the harness README's checks table once
   T1-14 has merged
 - [ ] **P11 Docs:** `CLAUDE.md`'s product rules, after T2-26 merges: the rule on Claude Code's files gains the inbox
@@ -139,20 +147,20 @@ A message to every session of a repo at once comes with 5.7's coordinator.
 ### Automated tests
 - [ ] `pnpm check` passes locally and in CI on the sprint PR
 - [ ] Unit tests in `src/main/messages/` and `src/main/api/`: the trust rule for each case (one repo, another repo,
-  *needs you*, not running), with what `message` answers; a held message never posted before *Deliver*; a message
-  waiting on a prompt posted once the light leaves *needs you*, and only once; the queue saved and read back across a
+  not running), with what `message` answers; a held message never posted before *Deliver*, and posted once; the queue saved and read back across a
   restart; the 30-day pruning leaves queued and held entries; refused calls (unknown receiver, itself, too long, empty)
 - [ ] Adapter tests: the post's bytes as P1 measured them, against a real Unix socket; a refused connection leaves the
-  message queued; the `SendMessage` deny rule and the `message` allow rule in the session's `--settings`
+  message queued; the `SendMessage` and `ListAgents` deny rules and the `message` allow rule in the session's
+  `--settings`
 - [ ] e2e (`messages.spec.ts`, fake `claude`): the fake's inbox, a socket of its own, receives a same-repo message and
   replays the measured turn (its `UserPromptSubmit`); a cross-repo message shows held in the window, and *Deliver*
-  posts it; a message to a session on its permission prompt is posted after the prompt is answered; a message to a
+  posts it; a message-started turn doesn't label the session; a message to a
   closed session is listed on reopen, and only the chosen ones are posted; the log lists them all; the card's mark
   shows and clears on selection (asserted in the DOM). Each test of a hold is run once with the hold taken out, and
   must fail (`CLAUDE.md`)
 - [ ] **Brief criteria** (sessions brief, step 5.6), by P1 then `inbox-post`: idle, a turn within 5 s, as from another
   session; busy, read before the turn ends; on a permission prompt, the prompt not answered and the message delivered
-  after the user answers (P1 and the e2e test, since Canopy holds it); after an upgrade, `inbox-post` PASS or a FAIL
+  after the user answers (Claude Code's own hold, P1 then `inbox-post`); after an upgrade, `inbox-post` PASS or a FAIL
   naming the changed format
 
 ### Manual verification
@@ -165,7 +173,7 @@ A message to every session of a repo at once comes with 5.7's coordinator.
   the message arrives
 - [ ] Close a session, message it, quit and restart Canopy, reopen it: the window asks which waiting messages to
   deliver, and only those arrive
-- [ ] In a Canopy session, Claude Code's own `SendMessage` isn't offered
+- [ ] In a Canopy session, Claude Code's own `SendMessage` and `ListAgents` aren't offered
 
 ## Parallel work
 
@@ -190,23 +198,22 @@ not this sprint's.
 - **Additive only:** `tools/e1-harness/src/checks.ts` (`inbox-post` in a block of its own; 5.9 and 2.14 add there
   too) and `e2e/fake-agent/` (5.9 and 2.14 touch it). The fake replays measured sequences in the measured order.
 - **5.4's `e2e/session-api.spec.ts`** (on `main`) asserts the `sessions` tool's answer; P3's saved sessions in that
-  answer are this sprint's to fit there. **Its waits for `data-light="idle"` after a turn break once 2.14 merges**
-  (coordinator, 2026-12-09): a finished turn's light is no longer `idle`. 2.14 rewrites those waits in the files it
-  owns, not in this one: this sprint fixes `session-api.spec.ts`'s waits when it brings `main` in, and every new wait
-  it writes uses the light after a turn that 2.14 settles (ask its session, `canopy-2-14-e7`).
+  answer are this sprint's to fit there. **2.14's new light after a seen turn** (coordinator, 2026-12-09, corrected
+  the same day): a finished turn's light is no longer `idle` once 2.14 merges. `session-api.spec.ts` waits for `idle`
+  only before a turn and passes unchanged. Any new wait of this sprint's own for `idle` after a seen turn becomes
+  `seen` when `main` comes in after 2.14.
 - **T5-8, T2-22** touch `src/main/plans/` and the terminal link test, which this sprint doesn't change.
 
 ## Open questions
 
-- **Which inbox post Canopy ships**, settled by P1 with the maintainer: without the token (it stays unread, as ADR
-  0021 says; may need `crossSessionInbound: accept` in each session's `--settings`, which also accepts the user's
-  other sessions), or with it. The token would then be reported at `SessionStart` as the inbox is, and kept in main's
-  memory only like the API secret; the docs say it marks a post as the session's own. *Leaning:* whichever delivers
-  without Claude Code's approval dialog. With both delivering, without the token.
-- **How the receiver sees the sender**, settled by P1: a name field in the post if the format has one, otherwise a
-  first line Canopy writes ("From canopy-5.4 (branch …), through Canopy:").
+- ~~**Which inbox post Canopy ships.**~~ Settled by P1: the measured shape, **without the token**, which stays unread
+  (ADR 0021). It was delivered in default and auto mode with `crossSessionInbound` unset, so nothing is added for it.
+- ~~**How the receiver sees the sender.**~~ Settled after P1 (maintainer): Claude Code's own wrapper, `from-name` the
+  sender (P4).
+- ~~**Canopy's hold while a prompt waits.**~~ Settled after P1 (maintainer): Claude Code holds it, and `inbox-post`
+  checks it (P5, P10).
 - **A loop guard:** the brief counts on Claude Code's throttling (it queues at most 50 accepted messages) and a success
-  measure (no loop past three wakes without a user turn). Canopy builds no guard of its own unless P1 or the e2e work
+  measure (no loop past three wakes without a user turn). Canopy builds no guard of its own unless the e2e work or use
   shows one is needed.
 
 ## Log
@@ -217,6 +224,44 @@ not this sprint's.
   30-second line timeout, delivery while busy, `crossSessionInbound`, and the `SendMessage` and `ListAgents` deny
   rules. Undocumented: the format after the auth line, a reply, the sender's naming, posts during a prompt. Settled
   (maintainer): the `message` tool runs with no Claude Code prompt; the log keeps 30 days.
+- 2026-12-09 — **P1 trial**, real `claude` 2.1.340 (Haiku), ten short sessions, each launched with `-n` in
+  `canopy-e1/check-session-api` (trusted before), `--permission-mode default` unless noted, `SendMessage` denied in the
+  receiver's `--settings`. A throwaway script posted to the receiver's inbox, which its `SessionStart` hook reported
+  (the token held in the script's memory only, never written). The saved e1 runs had nothing posted to an inbox to
+  read first.
+  - **The format.** A plain text line is dropped silently, with or without the auth line, and so are six guessed JSON
+    shapes (`text`, `content`, `message`, with and without `type`). Nothing is written back on the connection in any
+    case, delivered or not. To learn the format from Claude Code itself, one trial session's `SendMessage` to another
+    passed through a logging relay put on the receiving trial session's own socket path (the socket moved aside, then
+    restored). It wrote `{"type":"auth","token":…}` (the sender's) and one JSON line:
+    `{"msgV":1,"msg_id":"<uuid>","type":"user","message":{"role":"user","content":"<cross-session-message
+    from=\"uds:/tmp/cc-socks/<pid>.sock\" from-name=\"<name>\" from-mode=\"prompting\">\n<text>\n</cross-session-message>"},"priority":"next","from":"uds:…"}`.
+    **The sender writes the wrapper into the content itself**, and the receiver takes it as it is.
+  - **That shape, posted by the script, is delivered**, with `from: "canopy"` and a wrapper naming
+    `canopy-trial-sender`: idle, `UserPromptSubmit` carries the content unchanged ~0.1 s after the post, and the screen
+    shows *› Message from @canopy-trial-sender: …*. The name on screen is the wrapper's `from-name`.
+  - **No token needed:** delivered without the auth line in default mode and in **auto mode**, with
+    `crossSessionInbound` unset. With the receiver's own token it's delivered the same. Bypass mode wasn't tried (its
+    first use asks for an acceptance that may be saved).
+  - **Without the wrapper** the content still arrives as another session's: the receiver's screen shows *Another
+    Claude session sent a message: … This came from another Claude session — not typed by your user …*, and Claude
+    answered that it came from another session. `UserPromptSubmit`'s `prompt` is the bare content.
+  - **Busy** (during an 8 s `Bash`): the message comes as a second `UserPromptSubmit` 50 ms after the tool's
+    `PostToolUse`, mid-turn, and is read before the turn's `Stop`. The receiver, which had no Canopy tool, said it
+    couldn't answer the sender.
+  - **A permission prompt waiting:** the message's preview shows above the prompt; the prompt stays unanswered; the
+    message's `UserPromptSubmit` comes after the user answers (after `PostToolUse`). **An `AskUserQuestion` question
+    waiting:** the same. Claude Code holds it itself.
+  - **For Canopy:** a turn a message starts fires `UserPromptSubmit` with the message as its `prompt`, so the label
+    and the directory's first prompt must skip what Canopy posted.
+  - `~/.claude.json`, hashed per key before and after: counters, tips, caches and `check-session-api`'s `last*` values
+    only. Three new folders appeared under `projects` (`check-settings-env`, `plan-init-app`, `plan-init-bare`). Going
+    by their names they're from the parallel worktrees' trials, not this one. The throwaway scripts are deleted.
+
+- 2026-12-09 — **settled after P1** (maintainer): Canopy posts without the token and keeps no hold of its own while a
+  prompt waits, since Claude Code holds the message and `inbox-post` checks that after every upgrade. A message
+  carries Claude Code's own wrapper, `from="canopy"` and `from-name` the sender. `ListAgents` is denied with
+  `SendMessage`. The coordinator corrected 2.14's note: `session-api.spec.ts` needs no change.
 
 ## Close
 
