@@ -2,10 +2,10 @@
 sprint: "5.5"
 phase: 5
 title: Start a task through the workflow
-status: in-progress
+status: closed
 planned: 2026-12-08
 opened: 2026-12-08
-closed:
+closed: 2026-12-09
 branch: sprint-5.5-task-start
 base: main
 depends_on: []
@@ -199,7 +199,6 @@ its own commented 5.5; P5's new field on `PlanPlacesResult` is this sprint's alo
 - 2026-12-08 — `pnpm e1 checks --only plugin-loads` (Haiku, Claude Code 2.1.339) with the changed skills: PASS, all
   eight `canopy:` skills listed, the user's own skills and MCP servers still loading, prefixed and bare names as
   before. `~/.claude.json`'s keys and project count unchanged.
-
 - 2026-12-09 — Manual checks (maintainer), in two throwaway repos with the branch's commands, since a worktree from
   *Start* is cut from `main`, whose `/task` has no `start` yet: a one-step task, a multi-step task (`/sprint-start`
   offered), the plugin's `/canopy:task start`, and a planned sprint (`/sprint-start 1.2` typed in `<repo>-1.2`). All
@@ -214,17 +213,35 @@ its own commented 5.5; P5's new field on `PlanPlacesResult` is this sprint's alo
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+- **Outcome:** *Start* on a task types `/task start <id>`: `/canopy:task start <id>` with the repo's *Workflow plugin*
+  on, the bare step when the session's folder has its own `task` command or skill, and
+  `Work on <id> (its row in <plan file>)` otherwise; nothing is cut. The new `start` step, in `.claude/commands/task.md`
+  and `plugin/skills/task/SKILL.md`, reads the whole row from `main` and the task's branch, marks it 🟡, lists the other
+  worktrees, branches and Claude Code sessions (`ListAgents`), and proposes the work or offers `/sprint-start`; both
+  copies of `/worktree` point at it. A worktree from *Start* goes in `<repo>-<id>`, and a typed name names both branch
+  and folder (`start-ipc.ts`, `worktrees.ts`, `PlanStartMenu.tsx`, `PlanPlacesResult.folder`). Slugs drop trailing
+  filler words. The manual checks found two *Start* bugs from 5.2, fixed here: no base when the item's branch existed,
+  and a branch held by a deleted worktree folder (`staleFolder`, said in the menu before a click).
+- **Tests:** `pnpm ci:local` green on 2026-12-09 (622 unit tests, 25 e2e). `pnpm e1 checks --only plugin-loads`
+  PASS. CI on the PR: pending.
+- **Manual verification:** all four confirmed by the maintainer (2026-12-09), in throwaway repos carrying the branch's
+  `/task`, as the Log says; the typed name's folder line too, after the two fixes.
+- **ADRs written:** none; ADR 0009 amended (a worktree started from the plan is named from the item's id).
 - **Retro:**
-- **Deferred:**
+  - Surprised: Haiku skipped `ListAgents`, a deferred tool, until the step said to load it, and a shell loop or
+    variable in a step asked for permission. The step now loads it first and runs one git command per call.
+  - Durable: a sprint that changes a workflow command or skill runs its manual checks in a throwaway repo that
+    carries the branch's copy, since sessions from *Start* run `main`'s (`CLAUDE.md`, *Working together*; applied).
+- **Deferred:** none.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: reshape
+    target: T5-6
+    change: 🟢 (sprint 5.5)
+    rationale: the sprint is what T5-6 asked for
+  - action: reshape
+    target: T5-3
+    change: 🟢, its remaining checks finished
+    rationale: the maintainer finished 5.2's manual checks (2026-12-09)
   ```
-- **Next hint:**
+- **Next hint:** 5.4, the session API, is what's left of Phase 5 in the plans brief's order; it has no row yet.

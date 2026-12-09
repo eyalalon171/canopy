@@ -204,6 +204,9 @@ hook payloads and status line JSON carry local folder and transcript paths.
   new repo meets the folder-trust prompt, and accepting it writes that folder into `~/.claude.json`. Keep such a repo
   in one stable folder under the e1 harness's `canopy-e1/`, so a rerun adds nothing; trusting a repo covers its
   worktrees.
+- **A sprint that changes a workflow command or skill runs its manual checks in a throwaway repo that carries the
+  branch's copy** (maintainer, 2026-12-09, sprint 5.5 retro): a worktree from *Start* is cut from `main`, so a session
+  Canopy starts in this repo runs `main`'s commands until the merge. 5.5's `/task start` was checked that way.
 - Dates are absolute (`YYYY-MM-DD`).
 - When the maintainer corrects a repeated kind of mistake, propose a fix to this file or a command rather than just
   noting it.

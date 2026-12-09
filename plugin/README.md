@@ -12,7 +12,7 @@ repo or to your Claude Code settings. A change applies to sessions started or re
 
 | Skill | What it does |
 |---|---|
-| `/canopy:task` | Adds, updates, finishes or lists one-off tasks in the roadmap; `close` finishes a task worked on its own branch |
+| `/canopy:task` | Adds, starts, updates, finishes or lists one-off tasks in the roadmap; `start` reads a task's row, marks it 🟡 and weighs its size; `close` finishes a task worked on its own branch |
 | `/canopy:sprint-plan` | Plans a sprint without starting it: its file and a ⚪ roadmap row, no branch |
 | `/canopy:sprint-start` | Opens a sprint, or starts a planned one: its file, its branch, its rows 🟡 |
 | `/canopy:sprint-resume` | Picks up an open sprint: progress against commits and CI, and the next step |
