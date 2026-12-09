@@ -7,6 +7,7 @@
  * a closed session's waits for its reopening) and keeps the log. Nothing here writes a file or starts a session.
  */
 import type { SessionState } from '../../shared/api';
+import { unlabelled } from '../../shared/label';
 import type { PlanSource, RepoPlan } from '../../shared/plan';
 import type { DirectoryEntry } from './directory';
 
@@ -109,7 +110,8 @@ export const TOOLS: readonly ToolDefinition[] = [
         to: {
           type: 'string',
           description:
-            "The receiving session's id, its name, or its label when it has no name, as the `sessions` tool gives them.",
+            "The receiving session's id, its name, or its label when it has no name, as the `sessions` tool gives them. " +
+            'A name sessions in several repos share reaches the one in your own repo.',
         },
         text: { type: 'string', description: 'The message, at most 8 KB.' },
       },
@@ -139,6 +141,15 @@ function repoName(repos: readonly ApiRepo[], path: string): string {
   return repos.find((r) => r.path === path)?.name ?? path;
 }
 
+/**
+ * A running session's label as the sidebar shows it (sprint 5.10, P2): from its first prompt, else *Session N*, so a
+ * session can name it as the user sees it.
+ */
+function labelOf(s: DirectoryEntry): { label?: string } {
+  if (s.label !== undefined) return { label: s.label };
+  return s.number === undefined ? {} : { label: unlabelled(s.number) };
+}
+
 async function sessions(model: ApiModel, caller: string): Promise<ToolAnswer> {
   const repos = await model.repos();
   const running = model.sessions();
@@ -164,7 +175,7 @@ async function sessions(model: ApiModel, caller: string): Promise<ToolAnswer> {
         id: s.id,
         ...(s.id === caller ? { you: true } : {}),
         ...(s.name === undefined ? {} : { name: s.name }),
-        ...(s.label === undefined ? {} : { label: s.label }),
+        ...labelOf(s),
         repo: repoName(repos, s.repoPath),
         repoFolder: s.repoPath,
         folder: s.folder,

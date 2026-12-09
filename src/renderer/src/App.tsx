@@ -1379,6 +1379,7 @@ export function App() {
                   item={entry.item}
                   issue={entry.issue}
                   planInit={entry.planInit}
+                  number={entry.number}
                   active={!covered && entry.key === model.selected && entry.tab === CLAUDE_TAB}
                   focused={!entry.panel.focus}
                   onStarted={(id, branch, setup) => {

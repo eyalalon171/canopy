@@ -33,6 +33,8 @@ interface Props {
   readonly issue?: number | undefined;
   /** Started by *Start a plan* (sprint 5.9, P4): main types `/canopy:plan-init` once the session is ready. */
   readonly planInit?: true | undefined;
+  /** Its *Session N* (sprint 5.10, P1): main names it so until it has a label. */
+  readonly number: number;
   /** Shown: the selected session's, under its tab or in its panel. */
   readonly active: boolean;
   /**
@@ -63,6 +65,7 @@ function startOnce(
   item: PlanItemRef | undefined,
   issue: number | undefined,
   planInit: true | undefined,
+  number: number,
   cols: number,
   rows: number,
 ) {
@@ -78,8 +81,9 @@ function startOnce(
             ...(item === undefined ? {} : { item }),
             ...(issue === undefined ? {} : { issue }),
             ...(planInit === true ? { planInit } : {}),
+            number,
           })
-        : window.canopy.reopenSession({ sessionId: resumeId, cols, rows });
+        : window.canopy.reopenSession({ sessionId: resumeId, cols, rows, number });
     starts.set(key, start);
   }
   return start;
@@ -93,6 +97,7 @@ export function TerminalPane({
   item,
   issue,
   planInit,
+  number,
   active,
   focused,
   onStarted,
@@ -171,6 +176,7 @@ export function TerminalPane({
       item,
       issue,
       planInit,
+      number,
       term.cols,
       term.rows,
     ).then((result) => {
@@ -204,7 +210,7 @@ export function TerminalPane({
       links.dispose();
       term.dispose();
     };
-  }, [sessionKey, repoPath, folder, resumeId, item, issue, planInit]);
+  }, [sessionKey, repoPath, folder, resumeId, item, issue, planInit, number]);
 
   useEffect(() => {
     if (active && focused) terminal.current?.focus();

@@ -26,7 +26,7 @@ import type {
   SessionState,
   SessionUsage,
 } from '../../shared/api';
-import { labelFromPrompt } from '../../shared/label';
+import { labelFromPrompt, unlabelled } from '../../shared/label';
 import { withOptional } from '../../shared/optional';
 import type { PlanItemRef } from '../../shared/start';
 
@@ -238,7 +238,7 @@ export function lightOf(entry: SessionEntry): Light {
 }
 
 export function sessionLabel(entry: SessionEntry): string {
-  return entry.label ?? `Session ${String(entry.number)}`;
+  return entry.label ?? unlabelled(entry.number);
 }
 
 /** The last part of a path: a folder's name. */

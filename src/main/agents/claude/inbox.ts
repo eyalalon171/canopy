@@ -22,8 +22,13 @@ import { createConnection } from 'node:net';
 export interface InboxMessage {
   /** Canopy's id for the message: the post's `msg_id`. */
   readonly id: string;
-  /** The sending session, as Canopy names it. */
-  readonly from: { readonly name: string; readonly repo: string; readonly branch?: string };
+  /** The sending session: its id, the address an answer goes to (sprint 5.10), and its name as Canopy shows it. */
+  readonly from: {
+    readonly id: string;
+    readonly name: string;
+    readonly repo: string;
+    readonly branch?: string;
+  };
   readonly text: string;
 }
 
@@ -71,7 +76,9 @@ export function inboxContent(message: InboxMessage): string {
     `<${TAG} from="${INBOX_FROM}" from-name="${name}" from-mode="prompting">`,
     body(message.text),
     '',
-    `(Sent through Canopy by the session ${name}, ${where}. To answer, use Canopy's message tool with to "${name}".)`,
+    // The name as shown, and the sender's id to answer to: the attribute's cleaned name may match no session's
+    // (sprint 5.10, P4).
+    `(Sent through Canopy by the session ${oneLine(message.from.name)}, ${where}. To answer, use Canopy's message tool with to "${attribute(message.from.id)}".)`,
     `</${TAG}>`,
   ].join('\n');
 }

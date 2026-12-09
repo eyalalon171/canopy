@@ -30,6 +30,8 @@ const SESSIONS: DirectoryEntry[] = [
     repoPath: '/w/site',
     folder: '/w/site',
     branch: 'main',
+    // Sprint 5.10: no label yet, so the sidebar's *Session 2*.
+    number: 2,
     state: 'turn_ended',
     startedAt: 2,
   },
@@ -223,6 +225,7 @@ describe('the read tools', () => {
       },
       {
         id: 'other',
+        label: 'Session 2',
         repo: 'site',
         repoFolder: '/w/site',
         folder: '/w/site',
