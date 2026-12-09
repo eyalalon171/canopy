@@ -148,7 +148,8 @@ A message to every session of a repo at once comes with 5.7's coordinator.
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally and in CI on the sprint PR
+- [ ] `pnpm check` passes locally, and `pnpm ci:report` posts green `ci:local (macOS)` and `ci:local (Linux)` on the
+  sprint PR's pushed head (T4-8)
 - [ ] Unit tests in `src/main/messages/` and `src/main/api/`: the trust rule for each case (one repo, another repo,
   not running), with what `message` answers; a held message never posted before *Deliver*, and posted once; the queue saved and read back across a
   restart; the 30-day pruning leaves queued and held entries; refused calls (unknown receiver, itself, too long, empty)
@@ -182,9 +183,15 @@ A message to every session of a repo at once comes with 5.7's coordinator.
 
 One of seven worktrees started 2026-12-09, coordinated by the maintainer's planning session (`canopy-b3`): sprints
 **2.14 seen-light**, **5.9 plan-init** and **5.6**, tasks **T5-8** (with T5-4), **T2-22**, **T2-26** and **T1-14**.
-**This sprint merges last of the batch.** Before its PR is marked ready, `main` comes in with a merge and
-`pnpm ci:local` runs again. Workflow changes for coordination (merge order in `/sprint-close`, `/worktree`) are 5.7's,
+**This sprint merges last of the batch** (order from `canopy-b3`, 2026-12-09: T5-11, T5-8, T2-26, 2.14, 5.9, then
+5.6). Before its PR is marked ready, `main` comes in with a merge and its gate, `pnpm ci:report`, runs on the pushed
+head (`CLAUDE.md`, from T4-8). Workflow changes for coordination (merge order in `/sprint-close`, `/worktree`) are 5.7's,
 not this sprint's.
+
+**CI hold** (maintainer, through `canopy-b3`, 2026-12-09): this branch opens no ready PR, marks none ready, starts or
+reruns no CI run, and runs no `pnpm ci:report`. `canopy-b3` runs each branch's gate, one at a time, in merge order,
+and 5.6 is last. **While another branch's gate runs, no full suite runs here** (`pnpm e2e`, `pnpm ci:local`);
+targeted tests are fine.
 
 - **Owned here:** `src/main/messages/` (new), the `message` tool and the delivery in `src/main/api/`, ADR 0022,
   `e2e/messages.spec.ts`, the log view and the held-message and reopen dialogs in the renderer.
