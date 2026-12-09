@@ -102,8 +102,10 @@ Asking for `close` is the maintainer's ask to commit, push and open the PR; **ne
    Changelog keep both sides). A conflict in `pnpm-lock.yaml` is resolved by running `pnpm install` again, not by
    hand (`/worktree` → *What is shared*).
 3. **Evidence.** The row's next step is done in the diff (`git diff main...HEAD` plus uncommitted); say what was
-   checked. `pnpm ci:local` passes, with its output; a UI change was looked at in the built app (`CLAUDE.md` →
-   *Working together*). Scan the diff for secrets and personal data (`/commit-message` → *Rules*).
+   checked. `pnpm ci:local` passes, with its output; a change to packaging (`electron-builder.yml`,
+   `electron.vite.config.ts`, `build/`, `scripts/`, or a dependency) also passes `pnpm dist` and `pnpm e2e:packaged`;
+   a UI change was looked at in the built app (`CLAUDE.md` → *Working together*). Scan the diff for secrets and
+   personal data (`/commit-message` → *Rules*).
 4. **Commit the work and open a draft PR.** Logical commits (`/commit-message`), push with `-u`, then `gh pr create
    --draft`: the title in the commit format naming the task (`chore: … (T2-11)`), and a body with what changed, what
    was checked, and the boundary `/worktree` drafted (what it runs beside, which shared files it owns, its place
@@ -112,19 +114,20 @@ Asking for `close` is the maintainer's ask to commit, push and open the PR; **ne
    …", and any follow-up kept in the row's next step or offered as a new row on `main` (this branch edits only its
    own row). A Changelog line under a `<date> — <id>` heading: `reshape: <id> 🟢, … (#<PR>)`. Commit
    `roadmap: <id> done (#<PR>)` and push.
-6. **CI once.** `gh pr view <n> --json mergeable` until it isn't `UNKNOWN`. A conflict starts no CI and nothing says
-   so, so bring `main` in (step 2) first. Then `gh pr ready`: CI runs once, on the finished branch. **Watch every run,
-   job by job** (maintainer, 2026-12-08, sprint 5.3 close): marking it ready starts every workflow the PR matches on
-   its head commit (CI, and Release's dry run when packaging changed). Watch them with a Monitor that polls `gh run
-   list --commit <sha>` and each run's jobs every ~45 s, prints each job the moment it ends, success or failure, and
-   stops once every run has completed. Report a failure at once, with its log (`gh api
-   repos/<owner>/<repo>/actions/jobs/<id>/logs`; `gh run view --log-failed` waits for the whole run). Green means
-   every job of every run on that commit. A job still queued after ~10 min is reported, not waited on in silence. A
-   failure → fix, push, `gh workflow run CI --ref <branch>`.
+6. **CI once.** `gh pr view <n> --json mergeable` until it isn't `UNKNOWN`; a conflict → bring `main` in (step 2)
+   first. Then **`pnpm ci:report`** on the pushed head, with a clean tree (maintainer, 2026-12-09, T4-8): it runs
+   `pnpm ci:local` on this Mac and `pnpm check` in a Linux container, and posts each exit code to the commit as the
+   `ci:local (macOS)` and `ci:local (Linux)` statuses, the PR's gate. Report each result with the end of its output; a
+   failure → fix, push, run it again. Once both pass, `gh pr ready`. A PR from a branch of this repo starts no GitHub
+   job (`CLAUDE.md` → *Toolchain*): `gh pr checks <n>` shows the two statuses, and green means both on the head commit.
+   If a run on demand was asked for (`gh workflow run CI`), watch it job by job: a Monitor that polls `gh run list
+   --commit <sha>` and each run's jobs every ~45 s, prints each job the moment it ends, and stops once every run has
+   completed; a failure is reported at once, with its log (`gh api repos/<owner>/<repo>/actions/jobs/<id>/logs`), and a
+   job still queued after ~10 min is reported, not waited on in silence.
 7. **After CI.** A push that is only Markdown (`*.md`), with `pnpm check` passing, needs no second run; anything
-   else needs `gh workflow run CI --ref <branch>` before the merge (`CLAUDE.md` → *Toolchain*). Merge only when
-   asked: `gh pr merge <n> --merge`, a merge commit. After it, offer to close any linked issue not already closed,
-   and `/worktree remove <id>` from the main folder; deleting the branch is asked, not assumed.
+   else needs `pnpm ci:report` again before the merge (`CLAUDE.md` → *Toolchain*). Merge only when asked:
+   `gh pr merge <n> --merge`, a merge commit. After it, offer to close any linked issue not already closed, and
+   `/worktree remove <id>` from the main folder; deleting the branch is asked, not assumed.
 
 ## list `[phase | issues]`
 

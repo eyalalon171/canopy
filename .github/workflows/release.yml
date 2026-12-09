@@ -4,22 +4,12 @@ name: Release
 # build with the end-to-end tests and the fake claude before anything is uploaded.
 # - A pushed v* tag (the maintainer's) makes a draft GitHub Release with the files; the maintainer publishes it.
 # - Otherwise it's a dry run: the files are kept as workflow artifacts and no release is made. It runs on demand
-#   (`gh workflow run Release --ref <branch>`), and on a PR that changes packaging, on CI's terms: opened ready or
-#   marked ready, never on a push (maintainer, 2026-12-06, sprint 4.1).
+#   (`gh workflow run Release --ref <branch>`), and on `main` before each release tag. A PR no longer starts it (T4-8,
+#   2026-12-09): a PR that changes packaging runs `pnpm dist` and `pnpm e2e:packaged` on the maintainer's Mac,
+#   which covers the Apple silicon build; the Intel build and the Linux AppImage wait for the dry run before the tag.
 on:
   push:
     tags: ['v*']
-  pull_request:
-    types: [opened, reopened, ready_for_review]
-    paths:
-      - .github/workflows/release.yml
-      - electron-builder.yml
-      - electron.vite.config.ts
-      - package.json
-      - pnpm-lock.yaml
-      - pnpm-workspace.yaml
-      - build/**
-      - scripts/**
   workflow_dispatch:
 
 permissions:
@@ -31,7 +21,6 @@ concurrency:
 
 jobs:
   build:
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     strategy:
       fail-fast: false
       matrix:
