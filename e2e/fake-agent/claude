@@ -66,6 +66,12 @@
 #             overwrite a file, with its diff (sprint 4.2 Log); its plan name and folder scrubbed, and the terminal
 #             queries and modes it set taken out, so xterm sends nothing back
 #   <text> ESC CR  Shift+Enter: prints "new line after: <text>" and runs nothing, as Claude Code starts a new line
+#   api <tool> [<arguments JSON>]  calls a tool of the MCP server `--mcp-config` names (Canopy's session API, sprint
+#             5.4) with mcp-call.mjs, and prints its answer as `api: …` lines
+#
+# The session API, as measured on 2.1.340 (sprint 5.4 Log, P1): `-n <name>` names the session, shown here at start as
+# "name: <name>"; `--mcp-config` is shown as "mcp: <servers>"; every hook's environment carries
+# CLAUDE_CODE_MESSAGING_SOCKET, `/tmp/cc-socks/<claude's pid>.sock`, which `SessionStart`'s own command reports.
 set -u
 
 session=""
@@ -73,11 +79,15 @@ resume=""
 settings=""
 extra=""
 plugins=""
+mcp=""
+name=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --session-id) session="$2"; shift 2 ;;
     --resume) session="$2"; resume=1; shift 2 ;;
     --settings) settings="$2"; shift 2 ;;
+    --mcp-config) mcp="$2"; shift 2 ;;
+    -n|--name) name="$2"; shift 2 ;;
     # A plugin loaded for this session (sprint 5.3): shown at start by its manifest's name, so a test can see that
     # Canopy passed its workflow plugin and that the folder is a plugin. Repeatable, as the real flag is (2.1.339).
     --plugin-dir) plugins="$plugins $(node -e 'try { process.stdout.write(JSON.parse(require("fs").readFileSync(process.argv[1] + "/.claude-plugin/plugin.json", "utf8")).name) } catch { process.stdout.write("(no manifest)") }' "$2")"; shift 2 ;;
@@ -92,12 +102,17 @@ done
 # `idle` just after the input box is drawn (after the folder-trust prompt, which this fake doesn't draw). Canopy
 # types a start prompt from the plan only once the entry is there.
 #
-# The hook command from the settings file (every event has the same one), or plain nc without one.
+# The hook commands from the settings file, or plain nc without one: `SessionStart` has its own since sprint 5.4,
+# every other event the same one.
 hook_command='nc -U "$CANOPY_HOOK_SOCKET"'
+start_command="$hook_command"
 if [ -n "$settings" ]; then
   hook_command=$(node -e 'const s = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
 process.stdout.write(s.hooks.Stop[0].hooks[0].command)' "$settings")
+  start_command=$(node -e 'const s = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+process.stdout.write(s.hooks.SessionStart[0].hooks[0].command)' "$settings")
 fi
+export CLAUDE_CODE_MESSAGING_SOCKET="/tmp/cc-socks/$$.sock"
 
 registry="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/sessions"
 conversations="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/fake-conversations"
@@ -108,7 +123,18 @@ last_json=""
 
 hook() {
   # $1: event name, $2: extra JSON fields (with a leading comma) or empty
-  printf '{"session_id":"%s","hook_event_name":"%s"%s}' "$session" "$1" "${2:-}" | sh -c "$hook_command"
+  command="$hook_command"
+  [ "$1" = SessionStart ] && command="$start_command"
+  printf '{"session_id":"%s","hook_event_name":"%s"%s}' "$session" "$1" "${2:-}" | sh -c "$command"
+}
+
+# What the session was launched with, shown at start (sprint 5.4).
+launched_with() {
+  [ -n "$extra" ] && echo "extra args:$extra"
+  [ -n "$plugins" ] && echo "plugins:$plugins"
+  [ -n "$name" ] && echo "name: $name"
+  [ -n "$mcp" ] && echo "mcp: $(node -e 'process.stdout.write(Object.keys(JSON.parse(process.argv[1]).mcpServers).join(" "))' "$mcp")"
+  return 0
 }
 
 status() {
@@ -175,15 +201,13 @@ if [ -n "$resume" ]; then
     exit 1
   fi
   echo "fake agent resumed (session $session)"
-  [ -n "$extra" ] && echo "extra args:$extra"
-  [ -n "$plugins" ] && echo "plugins:$plugins"
+  launched_with
   sed 's/^/earlier: /' "$conversations/$session"
   hook SessionStart ',"source":"resume"'
   statusline_start
 else
   echo "fake agent ready (session $session)"
-  [ -n "$extra" ] && echo "extra args:$extra"
-  [ -n "$plugins" ] && echo "plugins:$plugins"
+  launched_with
   hook SessionStart ',"source":"startup"'
   statusline_start
 fi
@@ -264,6 +288,13 @@ while IFS= read -r line; do
       hook SessionStart ',"source":"resume"'
       statusline_resumed ;;
     prompt\ *) prompted "${line#prompt }" ;;
+    api\ *)
+      set -- ${line#api }
+      args="${2:-}"
+      [ -n "$args" ] || args='{}'
+      if [ -z "$mcp" ]; then echo "api error: no --mcp-config"
+      else node "$(dirname "$0")/mcp-call.mjs" "$mcp" "$1" "$args"
+      fi ;;
     usage\ *) set -- ${line#usage }; statusline_usage "$1" "$2" ;;
     pr\ *)
       set -- ${line#pr }
