@@ -101,7 +101,7 @@ issues: []
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally, and `pnpm ci:local` (both 2026-12-09, after `main` came in: 846 unit tests, 33 e2e); `pnpm ci:report` on the PR's pushed head
+- [x] `pnpm check` passes locally, and `pnpm ci:local` (both 2026-12-09, after `main` came in: 846 unit tests, 33 e2e); `pnpm ci:report` on the PR's pushed head
 - [x] `label.test.ts`: name, else label, else *Session N*; a number from the window is a whole number from 1
 - [x] `center.test.ts`: an unnamed session named *Session N* in its entry and found by it; *Session 2* in two repos
   (the sender's wins) and twice in one (refused); a label with spaces and `…` found by `to`
@@ -191,7 +191,8 @@ steps are given at the close):
   amended. Branch `sprint-5.10-message-names`.
 - **Tests:** `pnpm check` and `pnpm ci:local` pass, before `main` came in (845 unit tests, 33 e2e) and after (846, 33); each
   fix taken out once failed its unit and e2e tests (Log); `pnpm e1 checks --only inbox-post` PASS on 2.1.341.
-  `pnpm ci:report` on the PR's head: pending.
+  `pnpm ci:report` on [#57](https://github.com/eyalalon171/canopy/pull/57)'s head `da5a1b6`: `ci:local (macOS)` pass
+  (3m03s), `ci:local (Linux)` pass (1m28s).
 - **Manual verification:** deferred to after the merge (maintainer): T5-14, run on `main`.
 - **ADRs written:** none new; ADR 0022 amended (dated).
 - **Retro:** the spike settled the layout in one question of four variants, as CLAUDE.md asks. Two surprises, kept in
