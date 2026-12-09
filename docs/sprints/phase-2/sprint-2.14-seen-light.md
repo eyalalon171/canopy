@@ -76,10 +76,11 @@ change, and *Usage* counts `turn_ended` and `idle` as one (ADR 0017), so this is
   effect itself is asserted)
 
 ### Manual verification
-- [ ] In the maintainer's own sidebar for a day: a session started and never prompted is grey; one that finished and
-  was looked at is a green ring; a new turn makes it bright again. Deferred to T2-31, after the merge (maintainer)
-- [ ] Quit and reopen Canopy: a reopened session with a conversation shows a green ring; after a turn in it, `/clear`
-  makes it grey. Deferred to T2-31, after the merge (maintainer)
+- [x] In the maintainer's own sidebar for a day: a session started and never prompted is grey; one that finished and
+  was looked at is a green ring; a new turn makes it bright again. Deferred to T2-31, after the merge (maintainer).
+  Passed on `main` (2026-12-09, maintainer, T2-31)
+- [x] Quit and reopen Canopy: a reopened session with a conversation shows a green ring; after a turn in it, `/clear`
+  makes it grey. Deferred to T2-31, after the merge (maintainer). Passed on `main` (2026-12-09, maintainer, T2-31)
 
 ## Parallel work
 

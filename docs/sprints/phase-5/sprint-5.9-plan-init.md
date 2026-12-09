@@ -93,9 +93,11 @@ issues: []
   sent; a roadmap written then shows the *Plan source* offer, and its click shows the plan
 
 ### Manual verification
-- [ ] In a throwaway repo: *Start a plan*, turn the plugin on, Enter, answer the questions: a `docs/roadmap.md` that
-  *Plans* offers to turn on and then reads with no "couldn't read" rows, and nothing committed
-- [ ] In a repo with a plan: `/canopy:plan-init` refuses and points at `/canopy:task`
+- [x] In a throwaway repo: *Start a plan*, turn the plugin on, Enter, answer the questions: a `docs/roadmap.md` that
+  *Plans* offers to turn on and then reads with no "couldn't read" rows, and nothing committed. Passed on `main`
+  (2026-12-09, maintainer, T5-12)
+- [x] In a repo with a plan: `/canopy:plan-init` refuses and points at `/canopy:task`. Passed on `main` (2026-12-09,
+  maintainer, T5-12)
 
 ## Parallel work
 

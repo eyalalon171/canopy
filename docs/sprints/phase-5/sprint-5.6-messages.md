@@ -168,16 +168,19 @@ A message to every session of a repo at once comes with 5.7's coordinator.
   naming the changed format
 
 ### Manual verification
-- [ ] Two sessions of this repo in worktrees: ask one to tell the other something through Canopy. The other wakes
+- [x] Two sessions of this repo in worktrees: ask one to tell the other something through Canopy. The other wakes
   with it, says it came from the first session (not from the maintainer), and the repo's log shows it delivered; the
-  receiver's card shows the mark until it's selected
-- [ ] A session in another repo messages one here: the window shows it held, with sender, receiver and text; *Deliver*
-  posts it and the receiver wakes; another one, *Decline*, posts nothing and the log says declined
-- [ ] A message to a session waiting on a permission prompt: the prompt stays until the maintainer answers it, then
-  the message arrives
-- [ ] Close a session, message it, quit and restart Canopy, reopen it: the window asks which waiting messages to
-  deliver, and only those arrive
-- [ ] In a Canopy session, Claude Code's own `SendMessage` and `ListAgents` aren't offered
+  receiver's card shows the mark until it's selected. Passed on `main` (2026-12-09, maintainer). Found T5-13: the reply
+  address of a sender with no name was refused, the log named an unnamed session `session-<hex>` where the sidebar
+  says *Session 2*, the log has no *From*/*To* labels, and a session's tab showed the whole repo's log
+- [x] A session in another repo messages one here: the window shows it held, with sender, receiver and text; *Deliver*
+  posts it and the receiver wakes; another one, *Decline*, posts nothing and the log says declined. Passed on `main` (2026-12-09, maintainer)
+- [x] A message to a session waiting on a permission prompt: the prompt stays until the maintainer answers it, then
+  the message arrives. Passed on `main` (2026-12-09, maintainer)
+- [x] Close a session, message it, quit and restart Canopy, reopen it: the window asks which waiting messages to
+  deliver, and only those arrive. Passed on `main` (2026-12-09, maintainer)
+- [x] In a Canopy session, Claude Code's own `SendMessage` and `ListAgents` aren't offered. Passed on `main` (2026-12-09,
+  maintainer)
 
 ## Parallel work
 
