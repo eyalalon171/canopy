@@ -13,7 +13,7 @@ a session).
 |---|---|---|---|---|
 | 0 | Foundation | Public-repo files, maintainer workflow, toolchain and CI; the status-detection spike (E1) | E1 has a verdict; a stranger can read the repo and contribute | 🟢 |
 | 1 | Radar | Electron shell; repos; start sessions in the repo folder or a new worktree; session list with status lights; per-session Claude terminal; notifications, Dock badge, mute; reopen with `--resume` after restart | The maintainer stops opening VS Code windows to run sessions | 🟡 |
-| 2 | Workspace | File tree, editor (Monaco), git panel (its read side; actions on hold), extra terminals, Open in VS Code, session and plan usage and usage over time, Settings | The maintainer stops opening them to look at the work | 🟢 |
+| 2 | Workspace | File tree, editor (Monaco), git panel (its read side; actions on hold), extra terminals, Open in VS Code, session and plan usage and usage over time, Settings | The maintainer stops opening them to look at the work | 🟡 |
 | 3 | Worktree lifecycle | Squash-aware merge detection, safe removal with carry-over (ADR 0005). On hold (maintainer, 2026-12-06; Deferred). The per-repo setup script moved to sprint 5.2 (maintainer, 2026-12-08) | Worktrees are created and removed without leaving Canopy | ⏸ |
 | 4 | Public release | Builds, docs, screenshots, name check | A stranger can install Canopy and start a session from the README | 🟢 |
 | 5 | Plans | A view of each repo's plan across its open branches, in a documented format; sessions started from plan items; the workflow as a per-repo plugin; a session API, each action confirmed in the window ([plans brief](research/briefs/plans-design-brief.md)) | The maintainer starts work from the plans view, and sessions keep the plan readable without per-repo setup | 🟡 |
@@ -54,7 +54,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 27 | [5.5 task-start](sprints/phase-5/sprint-5.5-task-start.md) | 🟢 | From T5-6: *Start* on a task types `/task start <id>`, a new workflow step that reads the whole row, marks it 🟡, checks the other open work and offers a sprint when it's bigger; *Start* names worktree folders as `/worktree` does. Runs beside T5-5, which merges first |
 | 28 | [5.8 issues](sprints/phase-5/sprint-5.8-issues.md) | 🟢 | From the issues brief: an *Issues* section in *Plans*, read through the user's `gh` or `glab` once the repo's *Issues* setting is on; links both ways with the plan's rows; *Add to plan*. Before 5.4, and can run beside it |
 | 29 | [5.4 session-api](sprints/phase-5/sprint-5.4-session-api.md) | 🟢 | From the sessions brief: an MCP server Canopy passes to every session it starts, read-only for now (sessions, repos, any repo's plan); sessions from the plan named after their item; each session's inbox learned for 5.6. Can run beside 5.8 |
-| 30 | [2.14 seen-light](sprints/phase-2/sprint-2.14-seen-light.md) | ⚪ | A finished turn stays green once seen: bright until looked at, dimmer after, grey only before any turn. After 2.12, which edits the same light and card files |
+| 30 | [2.14 seen-light](sprints/phase-2/sprint-2.14-seen-light.md) | 🟡 | A finished turn stays green once seen: bright until looked at, dimmer after, grey only before any turn. After 2.12, which edits the same light and card files |
 | 31 | [5.9 plan-init](sprints/phase-5/sprint-5.9-plan-init.md) | ⚪ | A `/canopy:plan-init` skill that drafts a roadmap in the plan format from a repo, and *Start a plan* in *Plans* for a repo with none. After 5.8, which edits the same view |
 
 ## Phases
@@ -118,7 +118,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | [2.11 session-cards](sprints/phase-2/sprint-2.11-session-cards.md) | 🟢 | Two-line session cards, titles that stand out, a gone worktree made plain, a PR badge and a compaction tick; from a spike |
 | [2.12 artifacts](sprints/phase-2/sprint-2.12-artifacts.md) | 🟢 | A published artifact's badge on the card, and a watch that isn't lit as *background*; from a trial |
 | [2.13 chrome-spike](sprints/phase-2/sprint-2.13-chrome-spike.md) | 🟢 | Spike: a browser per session for Claude in Chrome, apart from the maintainer's own |
-| [2.14 seen-light](sprints/phase-2/sprint-2.14-seen-light.md) | ⚪ | Three lights after a turn: *finished* (bright green, not seen), a dimmer green once seen, *idle* (grey) only before any turn; reopened sessions with turns dim, `/clear` grey |
+| [2.14 seen-light](sprints/phase-2/sprint-2.14-seen-light.md) | 🟡 | Three lights after a turn: *finished* (bright green, not seen), a dimmer green once seen, *idle* (grey) only before any turn; reopened sessions with turns dim, `/clear` grey |
 
 The git panel's actions (stage, commit, push, pull, switch branch) are on hold (maintainer, 2026-12-06; Deferred).
 
@@ -247,6 +247,9 @@ a sprint here.
 | A shell's paths read from its own folder after `cd` (OSC 7, when the shell sends it), not the session's (sprint 2.9) | The maintainer ⌘-clicks a path in a shell that missed after a `cd` |
 
 ## Changelog
+
+### 2026-12-09 — sprint 2.14 open
+- reshape: 2.14 seen-light 🟡, and Phase 2 🟡 while it runs; P3 decided in the window from main's existing state notices, with two gaps accepted: `/resume` inside a session goes grey until its next turn, and `/clear` in a reopened session before any prompt stays dim (maintainer)
 
 ### 2026-12-09 — manual checks
 - reshape: T2-28, T5-9, T5-10 🟢: 2.12's, 5.8's and 5.4's manual checks passed on `main` (maintainer); T5-9's not-logged-in step left to the e2e test
