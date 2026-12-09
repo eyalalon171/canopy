@@ -73,6 +73,12 @@ must be predictable, must never overwrite anything, and must not reach the netwo
     *Setup* tab that runs it there, whether the worktree came from *Plans*, the *New session* dialog or a repo set to
     *always*. A folder Canopy only found, or one the user added, never runs it. Canopy itself still links, copies and
     starts nothing in a worktree: `.env` files, dependencies and ports are the script's work, as the user wrote it.
+- *Amended 2026-12-08 (sprint [5.5](../sprints/phase-5/sprint-5.5-task-start.md), maintainer):* **a worktree
+  started from the plan is named from the item's id.** Its folder is `<repo>-<id in lower case>` beside the repo,
+  `<repo>-t1-11` for a task and `<repo>-5.5` for a sprint, as the workflow's `/worktree` names them, whether its
+  branch is new or checked out; the branch keeps the format's name. Main names the folder and sends its name with
+  the places, and the menu shows it. A name typed over the branch's in the menu names both, `<repo>-<name>`, as the
+  *New session* dialog does. Anything at the folder's path still refuses, with its name.
 
 ADR 0008's "nothing is written inside the user's repos" is about Canopy's own data and still holds: Canopy stores
 nothing in a repo. The worktree folder, the branch and `.git/worktrees/` are git's, made at the user's request.

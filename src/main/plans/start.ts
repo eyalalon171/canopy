@@ -50,9 +50,24 @@ export function plainText(cell: string): string {
 export const SLUG_WORDS = 5;
 export const SLUG_LENGTH = 40;
 
+/** Words a slug doesn't end on (sprint 5.5, P6): cut after them, a name reads as cut mid-phrase. */
+const FILLER: ReadonlySet<string> = new Set([
+  'a',
+  'an',
+  'the',
+  'of',
+  'to',
+  'and',
+  'for',
+  'in',
+  'on',
+  'with',
+]);
+
 /**
  * A branch-name slug from a title: lowercase ASCII words joined by `-`, accents dropped, at most five words and 40
- * characters. Empty when nothing usable is left (a title in another script).
+ * characters, without the filler words it would otherwise end on (unless it is nothing else). Empty when nothing
+ * usable is left (a title in another script).
  */
 export function slugFrom(title: string): string {
   const words = plainText(title)
@@ -64,13 +79,15 @@ export function slugFrom(title: string): string {
     .trim()
     .split(' ')
     .filter((w) => w !== '');
-  let slug = '';
+  const kept: string[] = [];
   for (const word of words.slice(0, SLUG_WORDS)) {
-    const next = slug === '' ? word : `${slug}-${word}`;
-    if (next.length > SLUG_LENGTH) break;
-    slug = next;
+    if ([...kept, word].join('-').length > SLUG_LENGTH) break;
+    kept.push(word);
   }
-  return slug === '' ? (words[0]?.slice(0, SLUG_LENGTH) ?? '') : slug;
+  if (kept.length === 0) return words[0]?.slice(0, SLUG_LENGTH) ?? '';
+  let end = kept.length;
+  while (end > 1 && FILLER.has(kept[end - 1] ?? '')) end--;
+  return kept.slice(0, end).join('-');
 }
 
 /** A task's branch by the format's name (`docs/plan-format.md`): `task-t<phase>-<n>-<slug>`. */
@@ -89,15 +106,20 @@ export function itemBranch(item: FoundItem, localBranches: readonly string[]): s
   return localBranches.find((b) => b.toLowerCase().startsWith(prefix)) ?? taskBranchName(item.task);
 }
 
+/**
+ * The name of the folder a new worktree for the item gets beside the repo, after `<repo>-` (sprint 5.5, P5): its id,
+ * lowercase, as `/worktree` names them (`t1-11`, `5.5`).
+ */
+export function itemFolderName(item: FoundItem): string {
+  return (item.kind === 'sprint' ? item.sprint.id : item.task.id).toLowerCase();
+}
+
 /** The item's id and title, for the menu. */
 export function itemLabel(item: FoundItem): string {
   return item.kind === 'sprint'
     ? `${item.sprint.id} ${item.sprint.slug}`
     : `${item.task.id}: ${plainText(item.task.text)}`;
 }
-
-/** How long a task's typed line may be; a longer task is cut with `…`. */
-export const TASK_PROMPT_LENGTH = 200;
 
 export interface PromptOptions {
   /**
@@ -106,22 +128,28 @@ export interface PromptOptions {
    * the repo's own command of that name when it has one (5.3's trial, 2026-12-08).
    */
   readonly commandPrefix?: string;
+  /**
+   * The session's folder has a `task` command or skill of its own (sprint 5.5, P4), so a bare `/task start <id>`
+   * reaches it. Whether it has a `start` step can't be seen; nothing runs until the user presses Enter.
+   */
+  readonly taskCommand?: boolean;
+  /** The plan's path inside the repo, which the prompt for a repo without the workflow names. */
+  readonly planFile?: string;
 }
 
 /**
- * The prompt typed into an item's session, never sent (brief decision 9): `/sprint-start <id>` for a sprint, and
- * `Work on T<phase>-<n>: <task>` for a task. One line with no control characters, so typing it can't submit it.
+ * The prompt typed into an item's session, never sent (brief decision 9, noted in sprint 5.5): `/sprint-start <id>`
+ * for a sprint; for a task `/task start <id>`, the workflow's step that reads its whole row, when the plugin or the
+ * repo's own command has it, else `Work on <id> (its row in <plan file>)`. Never cut. One line with no control
+ * characters, so typing it can't submit it.
  */
 export function startPrompt(item: FoundItem, options: PromptOptions = {}): string {
-  if (item.kind === 'sprint') {
-    const prefix = (options.commandPrefix ?? '').replace(/[^\w:-]/g, '');
-    return `/${prefix}sprint-start ${item.sprint.id}`;
-  }
-  const text = plainText(item.task.text);
-  const line = `Work on ${item.task.id}: ${text}`;
-  return line.length <= TASK_PROMPT_LENGTH
-    ? line
-    : `${line.slice(0, TASK_PROMPT_LENGTH - 1).trimEnd()}…`;
+  const prefix = (options.commandPrefix ?? '').replace(/[^\w:-]/g, '');
+  if (item.kind === 'sprint') return `/${prefix}sprint-start ${item.sprint.id}`;
+  const id = item.task.id;
+  if (prefix !== '' || options.taskCommand === true) return `/${prefix}task start ${id}`;
+  const file = (options.planFile ?? '').replace(/\p{Cc}+/gu, ' ').trim();
+  return file === '' ? `Work on ${id} (its row in the plan)` : `Work on ${id} (its row in ${file})`;
 }
 
 /**

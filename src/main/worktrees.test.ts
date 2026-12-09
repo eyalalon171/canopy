@@ -185,10 +185,62 @@ describe('checkoutWorktree (sprint 5.2, P2)', () => {
     });
   });
 
+  it('refuses a branch still held by a worktree whose folder was deleted, naming it and the prune (sprint 5.5)', async () => {
+    sh(repo, 'worktree', 'add', '-q', '-b', 'held', join(dir, 'app-held'));
+    rmSync(join(dir, 'app-held'), { recursive: true });
+    expect(await checkoutWorktree(repo, 'held')).toEqual({
+      kind: 'refused',
+      reason:
+        'held is still checked out in app-held, a folder that’s gone: git worktree prune clears it.',
+    });
+    sh(repo, 'worktree', 'prune');
+    expect(await checkoutWorktree(repo, 'held')).toMatchObject({ kind: 'created', branch: 'held' });
+  });
+
   it('cuts a new branch for an item whose branch does not exist yet, at the base', async () => {
     const base = await defaultBase(repo);
     const result = await createWorktree(repo, 'task-t1-10-permission-light', base?.commit ?? '');
     expect(result).toMatchObject({ kind: 'created', branch: 'task-t1-10-permission-light' });
+  });
+});
+
+describe('a folder named apart from the branch (sprint 5.5, P5)', () => {
+  it('cuts the branch into the folder given, as a plan item’s id names it', async () => {
+    const folder = worktreeFolder(repo, 't1-11');
+    const result = await createWorktree(repo, 'task-t1-11-make-pnpm-e1-watch', 'HEAD', folder);
+    expect(result).toEqual({
+      kind: 'created',
+      path: join(dir, 'app-t1-11'),
+      branch: 'task-t1-11-make-pnpm-e1-watch',
+    });
+    expect(await currentBranch(folder)).toBe('task-t1-11-make-pnpm-e1-watch');
+    expect(existsSync(join(dir, 'app-task-t1-11-make-pnpm-e1-watch'))).toBe(false);
+  });
+
+  it('checks an existing branch out into the folder given', async () => {
+    sh(repo, 'branch', 'sprint-5.5-task-start');
+    const folder = worktreeFolder(repo, '5.5');
+    expect(await checkoutWorktree(repo, 'sprint-5.5-task-start', folder)).toEqual({
+      kind: 'created',
+      path: join(dir, 'app-5.5'),
+      branch: 'sprint-5.5-task-start',
+    });
+  });
+
+  it('refuses an existing folder by its name, making no branch and touching nothing', async () => {
+    mkdirSync(join(dir, 'app-t1-12'));
+    writeFileSync(join(dir, 'app-t1-12', 'mine.txt'), 'keep');
+    const folder = worktreeFolder(repo, 't1-12');
+    expect(await createWorktree(repo, 'task-t1-12-x', 'HEAD', folder)).toEqual({
+      kind: 'refused',
+      reason: 'A folder named “app-t1-12” already exists beside the repo.',
+    });
+    expect(sh(repo, 'branch', '--list', 'task-t1-12-x')).toBe('');
+    sh(repo, 'branch', 'task-t1-12-y');
+    expect(await checkoutWorktree(repo, 'task-t1-12-y', folder)).toEqual({
+      kind: 'refused',
+      reason: 'A folder named “app-t1-12” already exists beside the repo.',
+    });
   });
 });
 

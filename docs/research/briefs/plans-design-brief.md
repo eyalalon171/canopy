@@ -88,6 +88,11 @@
      `/sprint-start <id>` typed.
    - A task gets a session with a short "Work on T<n>: …" typed.
    - Nothing runs until the user presses Enter.
+   *Note, 2026-12-08 (sprint 5.5):* a task's typed prompt is the workflow's `/task start <id>`
+   (`/canopy:task start <id>` with the plugin on), a step that reads the task's whole row, marks it 🟡, checks the
+   other open work and weighs whether it's a sprint; in a repo with neither the plugin nor a `task` command, it is
+   `Work on <id> (its row in <plan file>)`, never cut. A new worktree's folder is named from the item's id, as
+   `/worktree` names it.
 10. **The workflow ships as a plugin, opted into per repo.** A repo setting turns it on, and sessions in that repo
     start with `--plugin-dir` pointing at the plugin inside Canopy's own files. Nothing is written to the repo or to
     the user's Claude Code settings. A repo with its own commands (this one) keeps them until it moves over. This

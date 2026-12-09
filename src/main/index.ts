@@ -482,7 +482,12 @@ async function setupFor(repoPath: string, folder: string, sessionId: string): Pr
 /** A session started from an item: main finds the item again and types its prompt once the session is ready (P4). */
 async function typeStartPrompt(sessionId: string, request: StartSessionRequest): Promise<void> {
   if (request.item === undefined || planStart === undefined) return;
-  const prompt = await promptFor(planStart, request.repoPath, request.item).catch(() => undefined);
+  const prompt = await promptFor(
+    planStart,
+    request.repoPath,
+    request.item,
+    request.folder ?? request.repoPath,
+  ).catch(() => undefined);
   if (prompt !== undefined) sessions.typeWhenReady(sessionId, prompt);
 }
 

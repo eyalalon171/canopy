@@ -80,8 +80,18 @@ export function PlanStartMenu({
   };
 
   const checksOut = places.branchExists && name.trim() === places.branch;
+  // The item's own branch goes in the folder main named from its id (sprint 5.5); a typed name names both.
+  const folder =
+    name.trim() === places.branch
+      ? places.folder
+      : `${repoName}-${name.trim().replaceAll('/', '-')}`;
+  // A deleted worktree folder still holds the branch until it's pruned: said here, before a click (sprint 5.5).
+  const stale = checksOut && places.staleFolder !== undefined;
   const canMake =
-    places.existing === undefined && name.trim() !== '' && (checksOut || places.base !== undefined);
+    places.existing === undefined &&
+    !stale &&
+    name.trim() !== '' &&
+    (checksOut || places.base !== undefined);
   const left = Math.max(8, Math.min(at.x, window.innerWidth - WIDTH - 8));
   const top = Math.max(8, Math.min(at.y, window.innerHeight - 260));
 
@@ -139,11 +149,13 @@ export function PlanStartMenu({
         <span className="plans-dim">
           {places.existing !== undefined
             ? `${places.branch} is already checked out.`
-            : checksOut
-              ? `${repoName}-${name.trim().replaceAll('/', '-')}, checking out the existing ${places.branch}.`
-              : places.base === undefined
-                ? 'The repo has no commits to start a branch from.'
-                : `${repoName}-${name.trim().replaceAll('/', '-')}, a new branch from ${places.base.label} at ${places.base.short} (committed ${agoText(now - places.base.time * 1000)}).`}
+            : stale
+              ? `${places.branch} is still checked out in ${places.staleFolder}, a folder that’s gone: git worktree prune clears it.`
+              : checksOut
+                ? `${folder}, checking out the existing ${places.branch}.`
+                : places.base === undefined
+                  ? 'The repo has no commits to start a branch from.'
+                  : `${folder}, a new branch from ${places.base.label} at ${places.base.short} (committed ${agoText(now - places.base.time * 1000)}).`}
         </span>
         <button
           type="button"

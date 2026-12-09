@@ -1,6 +1,6 @@
 ---
-description: Add, update, finish or list one-off tasks in the roadmap — routes bigger work to a sprint and links GitHub issues. `close` finishes a task worked on its own branch, through its PR and one CI run.
-argument-hint: "add <what> | update <id> <change> | done <id> | close <id> | list [phase|issues]"
+description: Add, start, update, finish or list one-off tasks in the roadmap — routes bigger work to a sprint and links GitHub issues. `close` finishes a task worked on its own branch, through its PR and one CI run.
+argument-hint: "add <what> | start <id> | update <id> <change> | done <id> | close <id> | list [phase|issues]"
 ---
 
 Quick handling of one-off tasks in `docs/roadmap.md`. Read `CLAUDE.md` (*Where things go*, *Branches, worktrees and
@@ -41,6 +41,39 @@ Never stash or discard uncommitted work on your own.
 
 Edit the row: status, next step, due date, source. 🟡 needs a next step. If the task has grown (more steps, needs
 notes), offer promotion to a sprint (`/sprint-plan` seeded with the task). Show the changed row.
+
+## start `<id>`
+
+Begin work on a task, in the folder it will be worked in: typed by Canopy's *Start* on the task's row, or by hand
+after `/worktree <id>`. It reads, marks and checks, then proposes; **it commits nothing** (`/task close` does).
+
+1. **The whole row.** Read the task's row (task, status, source, next step, due) from `main`
+   (`git show main:docs/roadmap.md`), and from its own branch if one exists, local or remote (`task-<id>-*`, lowercase
+   id: `git show <branch>:docs/roadmap.md`); the branch's row wins. Stop if it's 🟢, ✖ or `→ sprint` (say where it
+   went). Show the row.
+2. **The branch.** `git branch --show-current`. On the task's branch → go on. Anywhere else → say so and stop: offer
+   `/worktree <id>` when another session is at work, or, with a clean tree, `git switch -c task-<id>-<slug> main` here.
+3. **Mark it 🟡** on the task's branch, that row only (`/worktree` → *Working a task in its worktree*), with a
+   concrete next step: the first thing to do, from the row's own next step. Show the changed row.
+4. **The other open work** (`/worktree` steps 3 and 7), read-only:
+   - every worktree (`git worktree list --porcelain`) and its uncommitted work (`git -C <wt> status --short`);
+   - every open sprint and task branch, local and remote (merged means its PR merged: `gh pr list --state merged
+     --head <branch>`), with a sprint's `touches` or `git diff --stat main...<branch>`;
+   - the Claude Code sessions running in the repo's folders: list the other Claude Code sessions on this machine with
+     `ListAgents` (load it first if it's deferred: `ToolSearch` with `select:ListAgents`), and match each to a
+     worktree by its name, which starts with the folder's; without the tool, say that sessions can't be seen and go
+     by the worktrees.
+
+   Run each git command on its own, with no loops or shell variables: Claude Code asks permission for a command it
+   can't check before it runs.
+
+   Then the boundary: the files the task is likely to touch (from its row and the code), each one an open branch or a
+   running session also touches, which side owns each shared file (`/worktree` → *What is shared*), and where the
+   task goes in the merge order. Keep it: `/task close` puts it in the PR's description.
+5. **Its size.** One or two steps → propose the work (what changes, how it's checked: `pnpm check`, and the built
+   app for a UI change) and **wait for a go-ahead** (`CLAUDE.md` → *Propose, then act*). More, or it needs a running
+   log → say so and offer `/sprint-start` seeded with the row (`/sprint-plan` to plan it for later); rename the branch
+   to `sprint-<phase>.<n>-<slug>` only after asking. The row becomes `→ sprint <id>` when that sprint opens.
 
 ## done `<id>`
 
