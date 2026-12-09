@@ -42,12 +42,13 @@ one you select.
   phases, sprints, open tasks, Deferred pile and latest changes, with each open branch's edits marked over the
   default branch's, as they're made. *Start* on a sprint or task opens a session for it in a new worktree on its
   branch, with its prompt typed for you to send, and a setup script of the repo's own can get the worktree ready.
+  A repo with no plan yet gets *Start a plan*: a session that drafts one from what the repo already has.
 - **Issues beside the plan.** Turn on *Issues* for a repo on GitHub or GitLab, and *Plans* lists its open issues,
   read with your own `gh` or `glab`: which ones the plan already names, and *Add to plan* for the rest. Nothing is
   read for a repo until you turn it on ([guide](docs/guide.md#issues)).
 - **The workflow that keeps a plan.** Turn on *Workflow plugin* for a repo, and its sessions get Canopy's skills for
-  keeping a plan in that format: `/canopy:task`, `/canopy:sprint-plan`, `/canopy:sprint-start`, `/canopy:sprint-close`
-  and more. They're loaded per session; nothing is written to the repo or your Claude Code settings.
+  keeping a plan in that format: `/canopy:plan-init` to start one, `/canopy:task`, `/canopy:sprint-plan`,
+  `/canopy:sprint-start`, `/canopy:sprint-close` and more. They're loaded per session; nothing is written to the repo or your Claude Code settings.
 - **Sessions can ask Canopy.** Every session Canopy starts can ask it which sessions are running, in any repo,
   on which branch and plan item, with which light and pull request; which repos it knows; and any of those repos'
   plans. Ask Claude *"which other sessions are running?"* and it answers from Canopy's own view. It's read-only for
