@@ -146,6 +146,7 @@ The git panel's actions (stage, commit, push, pull, switch branch) are on hold (
 | T2-24 | macOS showed "Canopy tried to access your data from other apps and was blocked" while `claude --chrome` ran under Canopy (sprint 2.13). `claude --chrome` looks into the browsers' folders when it starts, and macOS counts it as Canopy, so Canopy's users may see the same notice when a session starts with Chrome on | ⚪ | sprint 2.13 | With Canopy's access to other apps' data off, start a session with Chrome on and watch for the notice; `fs_usage` names the path read. Then decide: a README note, or nothing | |
 | T2-25 | Run 2.11's manual checks once it and the sprints beside it are on `main`: in your own sidebar, worktree titles stand out from the repo's tint and the cards under them, in a repo with several worktrees; a real session that opens a PR (`gh pr create` in a throwaway repo) shows the badge within one reply, its state in the tooltip, and a click opens it; a worktree removed with `git worktree remove` outside Canopy reads as missing at a glance | 🟢 | sprint 2.11 close | Done 2026-12-08 on `main`: every check passed (maintainer) | |
 | T2-26 | The compaction tick misses a lowered % set in the user's settings files (`CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` in their `env`): Canopy reads only its own launch environment, since ADR 0011 names only `statusLine` in those files. A window size set there still shows right, as it's derived from the reports | ⚪ | sprint 2.11 close | Amend ADR 0011 to read that one `env` key from the user's and the folder's settings, then pass it as the launch environment's is | |
+| T2-27 | A click on a session in the sidebar opens its *Claude* tab: today each session keeps the tab it was left on, so a session left on *Files* opens there, and its finished turn isn't marked seen (a turn is seen only with *Claude* shown) | ⚪ | maintainer | The `select` action sets the session's tab to *Claude*; a test in `model.test.ts`, and an e2e step: a session left on *Files*, another selected, then a click on the first shows *Claude* and its light leaves *finished* | |
 
 ### 3 — Worktree lifecycle
 
@@ -198,6 +199,7 @@ workflow as a per-repo plugin, 5.4 the session API, in that order.
 | T5-4 | `e2e/plans.spec.ts`'s start-from-plan test timed out once (2026-12-08, about one run in ten, locally) waiting for sprint 1.3's row as *Plans* first opened, with a prewritten repos file; every other run passed | ⚪ | sprint 5.2 Log (maintainer) | Find why the first open of *Plans* can miss a row: rerun the test in a loop with a trace, and read whether `plans()` answered before the repo's plan was read | |
 | T5-5 | *Start* in the *Plans* view shows nothing while it works: the few seconds it takes to make a worktree and start a session pass with no sign the click was taken (T5-3). The *New session* dialog's button already says *Creating…* | 🟢 | T5-3 (maintainer) | Done 2026-12-08, #33: a row's *Start* is a disabled *Starting…* with a spinner until the session shows or the start fails, every other *Start* and right-click waiting; the right-click menu says *Starting…*; a failure shows on the row, or in the menu when chosen there. e2e holds `git worktree add` in a `post-checkout` hook and asserts the busy state in the DOM | |
 | T5-6 | *Start* on a task types `Work on <id>: <its text>`, cut at 200 characters (`startPrompt`, `src/main/plans/start.ts`), so Claude gets part of the task and none of its *Next step*; nothing marks the row 🟡, which `/task close` requires; nobody weighs whether it's a sprint; nothing checks the other open work, as `/worktree` does; and its worktree is named apart from `/worktree`'s, with a slug cut mid-title (`../<repo>-task-t1-11-make-pnpm-e1-watch-the` where `/worktree` makes `../<repo>-t1-11`) (T5-3) | 🟢 sprint 5.5 | T5-3 (maintainer) | [5.5 task-start](sprints/phase-5/sprint-5.5-task-start.md) | |
+| T5-7 | The *Plans* view's tasks show the done and dropped ones too, folded under a toggle as done sprints are (today `openTasks` keeps only ⚪, 🟡 and ⏸) | ⚪ | maintainer | A *Show done* toggle for a phase's tasks, its state kept as the sprints' is; a test in `plans-view.test.ts` and an e2e step | |
 
 ### 6 — Phone
 
@@ -231,6 +233,11 @@ a sprint here.
 | A shell's paths read from its own folder after `cd` (OSC 7, when the shell sends it), not the session's (sprint 2.9) | The maintainer ⌘-clicks a path in a shell that missed after a `cd` |
 
 ## Changelog
+
+### 2026-12-09 — maintainer's comments
+- add: T2-27 a click on a session opens its *Claude* tab (maintainer)
+- add: T5-7 done tasks in the *Plans* view, under a toggle (maintainer)
+- add: brief, sessions working together (`docs/research/briefs/sessions-design-brief.md`): Canopy as the hub of messages between sessions; Phase 5 grows to 5.4 session-api, 5.6 messages, 5.7 batch-coordination (maintainer)
 
 ### 2026-12-09 — v0.3.0
 - add: T4-6 🟢, v0.3.0 published
