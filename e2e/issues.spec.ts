@@ -159,7 +159,13 @@ test('a repo’s open issues in Plans: offered, listed as text, filtered, opened
     data,
     pick: repo,
     claudeConfigDir: join(work, 'claude-config'),
-    env: { CANOPY_FAKE_GH: fakeGh },
+    env: {
+      CANOPY_FAKE_GH: fakeGh,
+      // Started as from a terminal, so main keeps this PATH with the fake `gh` first. Without TERM (CI's runners set
+      // none) main takes the login shell's PATH (sprint 4.1, P7), whose system folders come first, and a runner's
+      // own `gh` there answered instead (sprint 5.8 close, PR #40's first run).
+      TERM: 'xterm-256color',
+    },
   });
   try {
     await stubBrowser(app);
