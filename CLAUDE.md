@@ -38,8 +38,9 @@ hook payloads and status line JSON carry local folder and transcript paths.
 - **A change to a workflow command in `.claude/commands/`** is weighed for the plugin's skill of the same name in
   `plugin/skills/`, and the reverse (maintainer, 2026-12-08, sprint 5.3 retro): the plugin is the generic copy of the
   same steps, kept free of this repo's own rules.
-- **Claude Code auto-memory** holds only notes on how to work with the maintainer, never project facts — those
-  belong in the repo, where contributors can see them.
+- **No Claude Code auto-memory** (maintainer, 2026-12-09): never write memories, not even notes on how to work with
+  the maintainer. A rule worth keeping goes in this file or a workflow command, and a project fact in the repo, where
+  contributors can see them.
 
 ## Branches, worktrees and commits
 
