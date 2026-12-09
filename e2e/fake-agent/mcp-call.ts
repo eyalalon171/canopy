@@ -33,6 +33,8 @@ interface Session {
   readonly light: string;
   readonly name?: string;
   readonly item?: { readonly id: string };
+  /** Canopy's id for it, the receiver a message to a session with no name or label takes (sprint 5.6). */
+  readonly id?: string;
 }
 
 const [config = '{}', tool = '', args = '{}'] = process.argv.slice(2);
@@ -83,7 +85,7 @@ function show(message: Response): void {
     for (const s of value.sessions) {
       console.log(
         `api: ${s.you === true ? 'you' : 'other'} repo=${s.repo} branch=${s.branch ?? '-'} ` +
-          `light=${s.light} name=${s.name ?? '-'} item=${s.item?.id ?? '-'}`,
+          `light=${s.light} name=${s.name ?? '-'} item=${s.item?.id ?? '-'} id=${s.id ?? '-'}`,
       );
     }
   } else if (value.status !== undefined && value.to !== undefined) {

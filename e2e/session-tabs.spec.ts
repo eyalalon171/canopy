@@ -118,9 +118,9 @@ test('shells: in a panel under every tab, hidden and resized, closed with ⌘W, 
   const toggle = top.getByRole('button', { name: /^Shells/ });
   const panel = page.locator('.shell-panel');
 
-  // The top tabs are Claude, Changes and Files; with no shell yet, the Shells toggle opens one, in the session's
+  // The top tabs are Claude, Changes, Files and (sprint 5.6) Messages; with no shell yet, the Shells toggle opens one, in the session's
   // folder, in a panel under Claude's terminal, both in view (P1).
-  await expect(top.getByRole('tab')).toHaveText([/Claude/, 'Changes', 'Files']);
+  await expect(top.getByRole('tab')).toHaveText([/Claude/, 'Changes', 'Files', 'Messages']);
   await expect(panel).toHaveClass(/hidden/);
   await toggle.click();
   await expect(shellTab('Shell 1')).toHaveAttribute('aria-selected', 'true');

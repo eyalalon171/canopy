@@ -77,8 +77,8 @@ test('messages: one repo delivered, another held for Deliver, a closed session a
     join(data, 'repos.json'),
     JSON.stringify({
       version: 4,
-      // repo-a makes a worktree for a second session with no question; repo-b's one session starts in its folder.
-      repos: [repoEntry(repoA, 'repo-a', 'always'), repoEntry(repoB, 'repo-b', 'ask')],
+      // A repo's first session starts in its folder, and the next ones in new worktrees, with no question.
+      repos: [repoEntry(repoA, 'repo-a', 'always'), repoEntry(repoB, 'repo-b', 'always')],
     }),
   );
 
@@ -186,6 +186,28 @@ test('messages: one repo delivered, another held for Deliver, a closed session a
   await expect(page.locator('.messages-pane .message-row[data-status="declined"]')).toContainText(
     'queued-second',
   );
+
+  // A message never labels its receiver: a session with no prompt yet, sent to by its id, keeps its number.
+  await page.getByRole('button', { name: 'New session in repo-b' }).click();
+  const inRepoB = page.locator(`.repo[data-repo="${repoB}"] .session`);
+  await expect(inRepoB).toHaveCount(2);
+  const fresh = inRepoB.last();
+  const freshKey = (await fresh.getAttribute('data-session-key')) ?? '';
+  await expect(terminal(freshKey)).toContainText('fake agent ready');
+  await type(freshKey, 'api sessions');
+  await expect(terminal(freshKey)).toContainText(/api: you .*? id=[0-9a-f-]{36}/);
+  const own = /api: you [^\n]*? id=([0-9a-f-]{36})/.exec(
+    (await terminal(freshKey).textContent()) ?? '',
+  );
+  expect(own).not.toBeNull();
+  const freshLabel = (await fresh.locator('.session-label').textContent()) ?? '';
+  expect(freshLabel).toMatch(/^Session \d+$/);
+  await send('s3', own?.[1] ?? '', 'no-label-hello');
+  await expect(terminal('s3')).toContainText('status=delivered');
+  await fresh.click();
+  await expect(terminal(freshKey)).toContainText('› Message from @sender-b: no-label-hello');
+  await expect(fresh).toHaveAttribute('data-light', 'seen');
+  await expect(fresh.locator('.session-label')).toHaveText(freshLabel);
 
   const closed = app.waitForEvent('close');
   await app.evaluate(({ app: electronApp }) => {
