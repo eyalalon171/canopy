@@ -115,13 +115,13 @@ and tested), **Claude does the judging** in the session that opens, which is alr
   `pnpm e1 checks`)
 
 ### Manual verification
-- [ ] In this repo's *Plans* view, *Start* on a one-step task: a worktree at `../canopy-t<phase>-<n>`,
+- [x] In this repo's *Plans* view, *Start* on a one-step task: a worktree at `../canopy-t<phase>-<n>`,
   `/task start <id>` typed; Enter: Claude reads the whole row, marks it 🟡, lists the other open worktrees, branches
   and Claude Code sessions, and proposes the work
-- [ ] The same on a multi-step task: Claude offers `/sprint-start` seeded with the row, and asks before renaming the
+- [x] The same on a multi-step task: Claude offers `/sprint-start` seeded with the row, and asks before renaming the
   branch
-- [ ] In a throwaway repo with the plugin on: `/canopy:task start <id>` typed, and the same behaviour
-- [ ] *Start* on a planned sprint: a worktree at `../canopy-<phase>.<n>` with `/sprint-start <id>` typed
+- [x] In a throwaway repo with the plugin on: `/canopy:task start <id>` typed, and the same behaviour
+- [x] *Start* on a planned sprint: a worktree at `../canopy-<phase>.<n>` with `/sprint-start <id>` typed
 
 ## Parallel work
 
@@ -199,6 +199,18 @@ its own commented 5.5; P5's new field on `PlanPlacesResult` is this sprint's alo
 - 2026-12-08 — `pnpm e1 checks --only plugin-loads` (Haiku, Claude Code 2.1.339) with the changed skills: PASS, all
   eight `canopy:` skills listed, the user's own skills and MCP servers still loading, prefixed and bare names as
   before. `~/.claude.json`'s keys and project count unchanged.
+
+- 2026-12-09 — Manual checks (maintainer), in two throwaway repos with the branch's commands, since a worktree from
+  *Start* is cut from `main`, whose `/task` has no `start` yet: a one-step task, a multi-step task (`/sprint-start`
+  offered), the plugin's `/canopy:task start`, and a planned sprint (`/sprint-start 1.2` typed in `<repo>-1.2`). All
+  pass. They found two bugs from 5.2, fixed here:
+  - With the item's branch already there, main sent no base, so a name typed over it was refused as "no commits".
+    The places now always carry the base, as `PlanPlacesResult` says.
+  - A worktree whose folder was deleted but never pruned still holds its branch, and git refuses to check it out
+    again; the menu skipped it, so *Start* offered the checkout and failed after the click. The places now name that
+    folder (`staleFolder`): the menu says the branch is still checked out there and that `git worktree prune` clears
+    it, with *Create* disabled; a typed name still makes a new branch. Canopy never prunes. Unit tests and an e2e step
+    (T2-14) cover both. `pnpm check`: 622 tests.
 
 ## Close
 
