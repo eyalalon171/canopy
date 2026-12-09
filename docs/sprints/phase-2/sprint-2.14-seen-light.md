@@ -138,6 +138,12 @@ the plans race), **T2-22** (flaky Linux link test), **T2-26** (autocompact env),
 - 2026-12-09 — close. `pnpm ci:local` passed (760 unit, 30 e2e). Drift: `docs/guide.md`'s light table, comments in
   `src/shared/api.ts` and `src/main/api/tools.ts` (comment only, the maintainer's choice despite the boundary), and
   ADRs 0003 and 0017 amended for *seen*. The public-content scan found nothing; no third-party code.
+- 2026-12-09 — CI on PR #48: the macOS job was first dropped for want of a runner, then failed twice.
+  `session-api.spec.ts` was T5-11's flake, from `main`. The new seen-light test was flaky too: 3 of 10 local runs
+  failed. A MutationObserver showed `working` after `compact` lasting 45 ms: `later`'s `Stop` landed after it. The
+  fake's `work` leaves the registry idle (T5-11), so the held idle had already ended the turn at 1 s, and the light
+  read *finished* before the `Stop` was sent. The test now waits until that `Stop` is due before `compact`: 15 of 15
+  passed.
 
 ## Close
 
