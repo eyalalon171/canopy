@@ -311,6 +311,10 @@ anything has merged, and `pnpm ci:local` runs again.
     change: run 5.4's manual checks on main after its merge
     rationale: the maintainer's own Canopy runs main (maintainer)
   - action: add
+    target: T4-8
+    change: a shorter macOS CI job, on hold
+    rationale: the macOS runner's wait, measured at this close; the maintainer doubts the impact
+  - action: add
     target: T1-14
     change: the e1 harness README's checks table gains 5.2's and 5.3's checks
     rationale: found at this close; those rows are other sprints' (maintainer)
