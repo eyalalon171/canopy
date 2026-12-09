@@ -87,18 +87,18 @@ A message to every session of a repo at once comes with 5.7's coordinator.
 
   Recorded in the Log; the open questions below settled from it with the maintainer; the e2e fake replays what it
   measured, in the measured order.
-- [ ] **P2 ADR 0022, messages**, written once P1 is in: posting to Claude Code's inbox (an outside, partly
+- [x] **P2 ADR 0022, messages**, written once P1 is in: posting to Claude Code's inbox (an outside, partly
   undocumented interface: the format P1 found, posted without the token, and how a FAIL is caught); the trust rule;
   Claude Code's own hold during a prompt; the queue; the log and what it keeps in Canopy's data (ADR 0008). Amends ADR 0003 (the
   `SendMessage` and `ListAgents` deny rules and the `message` allow rule in `--settings`), ADR 0004 (the
   inbox's post and the deny rules in the Claude adapter), ADR 0008 (the new file) and ADR 0021 (the `message` tool, not a read
   tool, allowed with no prompt; the token stays unread)
-- [ ] **P3 The `message` tool** in the session API: `message` with a receiver (a session's name, or its id from
+- [x] **P3 The `message` tool** in the session API: `message` with a receiver (a session's name, or its id from
   `sessions`) and a text of at most 8 KB. It answers at once with what happened: *delivered*, *held for the user*,
   *waits for <receiver>'s prompt*, *queued until <receiver> reopens*, or refused (an unknown receiver, the caller
   itself, a text too long or empty). `sessions` lists the sessions saved but not running too, as the sidebar does,
   each marked so, so a session can address one. Not `readOnlyHint`; allowed in `--settings` (settled above)
-- [ ] **P4 Delivery to the inbox** by the Claude adapter (ADR 0004): main hands the adapter a message, with its
+- [x] **P4 Delivery to the inbox** by the Claude adapter (ADR 0004): main hands the adapter a message, with its
   sender's name, repo and branch, and the adapter posts it to the receiver's inbox in the format P1 found. The
   receiver can tell it came from another session through Canopy, and from which (its name and branch), and can answer
   with `message`. The post is the shape P1 measured, with no token. Its content is Claude Code's own wrapper:
@@ -128,10 +128,10 @@ A message to every session of a repo at once comes with 5.7's coordinator.
   line, beside the branch, when N messages were delivered to it since it was last selected, cleared on selecting it
   (spike, maintainer, 2026-12-09); a closed session's card shows *N waiting*.
   Built after 2.14 merges and `main` comes in (*Parallel work*)
-- [ ] **P9 `SendMessage` and `ListAgents` denied** in every session Canopy starts or reopens: deny rules in its own
+- [x] **P9 `SendMessage` and `ListAgents` denied** in every session Canopy starts or reopens: deny rules in its own
   `--settings` (ADR 0003). `sessions` replaces `ListAgents` (settled after P1). Posts to the session's inbox still
   arrive (P1). The user's other Claude Code sessions are untouched
-- [ ] **P10 `pnpm e1 checks` gains `inbox-post`** (brief criterion, `CLAUDE.md`: a sprint that depends on a trial adds
+- [x] **P10 `pnpm e1 checks` gains `inbox-post`** (brief criterion, `CLAUDE.md`: a sprint that depends on a trial adds
   its check): the adapter's post, as shipped, reaches an idle session and starts a turn within 5 s that shows it as
   from another session, with *Message from @<sender>* on screen. It also posts to a busy session and asserts the
   message was read before the turn ended. And it posts during a permission prompt: the prompt stays unanswered and
@@ -291,6 +291,11 @@ not this sprint's.
   the held message **in a sidebar bar and on its log row** (H1 and H3); the mark **on the card's second line** (M3).
   The reopen question as drawn: a dialog listing the waiting messages with a checkbox each, *Deliver N* and *Deliver
   none*.
+- 2026-12-09 — **P2, ADR 0022** written (*Proposed* until the close), with amendments to 0003 (the deny rules, a
+  message's prompt), 0004 (`deliver` on the adapter), 0008 (`messages.json`) and 0021 (`message` in the allow list,
+  `closed` in `sessions`). P3, P4, P9 and P10 checked: unit tests, and `inbox-post` against the real `claude`. The
+  window's parts are built as new files (`MessagesLog`, `HeldMessageBar`, `QueuedMessagesDialog`, `messages-view`);
+  wiring them into `App.tsx` waits for 2.14, which owns it.
 
 ## Close
 

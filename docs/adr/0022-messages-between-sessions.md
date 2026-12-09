@@ -1,0 +1,95 @@
+# 0022 — Messages between sessions, through Canopy
+
+- **Status:** Proposed (accepted at the sprint's close)
+- **Date:** 2026-12-09
+- **Sprint / PR:** [5.6](../sprints/phase-5/sprint-5.6-messages.md); the
+  [sessions brief](../research/briefs/sessions-design-brief.md)'s decisions 3, 6, 7 and 11
+- **Amends:** [0003](0003-per-session-hook-injection.md), [0004](0004-agent-adapter-boundary.md),
+  [0008](0008-app-data-on-disk.md), [0021](0021-session-api.md)
+
+## Context
+
+Sessions working in parallel need to tell each other things: a changed interface, a test that now fails, a question.
+Claude Code has its own way: `SendMessage`, which writes to another session's inbox, a socket named in each session's
+environment (`CLAUDE_CODE_MESSAGING_SOCKET`). A session it reaches starts a turn. Nothing about it is documented, and
+it lets any session wake any other, in any repo, with no record and nothing the user sees.
+
+The sessions brief settled that every message goes through Canopy instead (decision 3), under a trust rule
+(decision 6), in a log per repo (decision 7), and queued for a session that isn't running (decision 11). Sprint 5.4
+already gives each session Canopy's MCP server ([ADR 0021](0021-session-api.md)) and learns each session's inbox at
+`SessionStart`, posting nothing to it.
+
+The sprint's opening trial (P1, real `claude` 2.1.340) measured the inbox by relaying Claude Code's own
+`SendMessage` between two throwaway sessions:
+
+- A post is one line of JSON, written and the socket closed: `msgV` 1, a fresh `msg_id`, `type` `user`, a `message`
+  with the text as its content, `priority` `next`, and a `from` name. **No token is needed**, and nothing is replied.
+- The content reaches the receiver as written. Claude Code's own posts wrap it in
+  `<cross-session-message from=… from-name=…>`; a post without a wrapper gets Claude Code's own framing. The screen
+  shows *Message from @<from-name>:* and the start of the content.
+- An idle session starts a turn within about 0.1 s. A busy one reads it after its current tool call, as a mid-turn
+  `UserPromptSubmit`. **While a permission prompt or a question waits, Claude Code holds the message** and hands it
+  over after the answer.
+- The turn it starts fires `UserPromptSubmit` with the content as its prompt.
+
+## Decision
+
+- **The session API gains a `message` tool** (`to`, `text`). `to` names a session by its name or label, as `sessions`
+  lists it; `sessions` also lists the saved sessions that aren't running, as `closed`. The text is at most 8 KiB.
+  The answer says what became of the message: delivered, held for the user, queued, or refused and why (no such
+  session, more than one, itself).
+- **The tool runs with no prompt.** It is in each session's allow rules beside the read tools. The user's OK, where
+  the trust rule asks for it, is given in Canopy's window, not in Claude Code's prompt, which auto and bypass modes
+  never show ([ADR 0021](0021-session-api.md), amended below).
+- **The trust rule** (sessions brief, decision 6), applied in main (`src/main/messages/`):
+  - **One repo:** delivered at once.
+  - **Another repo:** **held**. The window shows its sender, receiver and full text in a bar at the top of the
+    sidebar and on its row in the log, with *Deliver* and *Decline*. Nothing is posted before *Deliver*.
+  - **A closed session:** **queued**. Reopening it asks which of the waiting messages to deliver, each with a
+    checkbox; the rest are declined. A closed card shows how many wait.
+  - **A prompt waiting:** Canopy keeps no hold of its own. Claude Code's measured hold delivers it after the answer,
+    and `pnpm e1 checks`' `inbox-post` re-measures that hold after every upgrade.
+  - A session whose inbox isn't known yet, or whose post fails, keeps its message **pending**, with the reason; it is
+    tried again when the session reports its inbox, and queued if the session ends first.
+- **The post.** The Claude adapter writes the measured line, `from` `canopy`, with the content in Claude Code's own
+  wrapper: `<cross-session-message from="canopy" from-name="<sender>" from-mode="prompting">`, the text, and a line
+  naming the sender's session, repo and branch and how to answer. Values in the wrapper are reduced to plain
+  characters, and a `<cross-session-message` or its closing tag inside the text is broken up, so a message can't
+  forge another sender. The adapter's `inbox.ts` uses Node's own modules only, so the e1 harness posts with the code
+  that ships.
+- **A message is not the user.** The wrapper tells the receiver a session sent it. A message's `UserPromptSubmit`
+  never labels the session, and the state rule is unchanged: a turn a message starts is a turn like any other.
+- **Claude Code's own `SendMessage` and `ListAgents` are denied** in every session that has the API, by
+  `permissions.deny` in its own `--settings`. The user's other Claude Code sessions are untouched.
+- **The log.** `messages.json` in the app data folder ([ADR 0008](0008-app-data-on-disk.md)), version 1: each
+  message's id, time, sender and receiver (session id, name, repo path, branch), text, status (`delivered`, `held`,
+  `pending`, `queued`, `declined`) and an optional note. Delivered and declined messages older than 30 days are
+  dropped when Canopy starts; held, pending and queued ones are kept until settled. The window gets the log once and
+  then each entry as it changes; it shows one log per repo, reached from a button on the repo's row and from each
+  session's *Messages* tab.
+- **Canopy posts to an inbox; it never reads from one**, and it never reads the messaging token beside it.
+
+## Alternatives considered
+
+- **Leave Claude Code's `SendMessage` on** — no work, but no trust rule, no log and no queue, and any session may
+  wake any other in any repo (sessions brief, decision 3).
+- **A confirm in the window for every message** — the plans brief's rule for actions. A message between sessions of
+  one repo is information, not an action (decision 6); confirming each would make the user the relay.
+- **Claude Code's prompt as the confirm** (leave `message` out of the allow rules) — auto and bypass modes never
+  show it, and it would ask the sender's side, not the user about the receiver.
+- **Canopy's own hold while a prompt waits** — measured as unneeded: Claude Code already holds. A second hold would
+  need Canopy to know of every prompt in time, which the light only learns ~6 s late for a permission prompt.
+- **A post with no wrapper** — Claude Code's framing then names no sender Canopy chose, and the preview shows only
+  its own text.
+
+## Consequences
+
+- **A new dependency on Claude Code's undocumented inbox**: the line's shape, no token, the wrapper reaching the
+  receiver, and the hold during prompts. `pnpm e1 checks --only inbox-post` re-measures all four after an upgrade;
+  a FAIL there means messages may not arrive, or arrive during a prompt.
+- **A process running as the user can post to an inbox directly**, as it can type into the user's terminals. The
+  boundary is the user's account, as in [ADR 0021](0021-session-api.md).
+- **`messages.json` grows with use**, and holds message text the sessions wrote. It is kept 30 days and never leaves
+  the machine.
+- **Revisit** if Claude Code documents its inbox or asks for its token, if its hold during prompts goes away (Canopy
+  then needs its own), or when 5.7's notices and merge order post through the same path.

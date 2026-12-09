@@ -32,3 +32,7 @@ detect a state (e.g. *needs you*) must say so rather than guess.
   Claude adapter turns them into `--mcp-config`, allow rules, environment variables and `-n`. An adapter reports a
   session's inbox with `SessionEvents.inbox`; one whose agent has no inbox never calls it. The API's socket and
   tools (`src/main/api/`) know nothing of Claude Code.
+- *Amended 2026-12-09 (sprint [5.6](../sprints/phase-5/sprint-5.6-messages.md), [ADR 0022](0022-messages-between-sessions.md)):* delivering a message is the
+  adapter's concern. An adapter whose agent has an inbox implements `deliver(inbox, message)`; the trust rule, the
+  queue and the log (`src/main/messages/`) know nothing of Claude Code. An adapter without `deliver` gets no messages:
+  they stay pending.
