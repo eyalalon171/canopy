@@ -55,7 +55,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 28 | [5.8 issues](sprints/phase-5/sprint-5.8-issues.md) | 🟢 | From the issues brief: an *Issues* section in *Plans*, read through the user's `gh` or `glab` once the repo's *Issues* setting is on; links both ways with the plan's rows; *Add to plan*. Before 5.4, and can run beside it |
 | 29 | [5.4 session-api](sprints/phase-5/sprint-5.4-session-api.md) | 🟢 | From the sessions brief: an MCP server Canopy passes to every session it starts, read-only for now (sessions, repos, any repo's plan); sessions from the plan named after their item; each session's inbox learned for 5.6. Can run beside 5.8 |
 | 30 | [2.14 seen-light](sprints/phase-2/sprint-2.14-seen-light.md) | ⚪ | A finished turn stays green once seen: bright until looked at, dimmer after, grey only before any turn. After 2.12, which edits the same light and card files |
-| 31 | [5.9 plan-init](sprints/phase-5/sprint-5.9-plan-init.md) | ⚪ | A `/canopy:plan-init` skill that drafts a roadmap in the plan format from a repo, and *Start a plan* in *Plans* for a repo with none. After 5.8, which edits the same view |
+| 31 | [5.9 plan-init](sprints/phase-5/sprint-5.9-plan-init.md) | 🟡 | A `/canopy:plan-init` skill that drafts a roadmap in the plan format from a repo, and *Start a plan* in *Plans* for a repo with none. After 5.8, which edits the same view |
 
 ## Phases
 
@@ -198,7 +198,7 @@ workflow as a per-repo plugin, 5.4 the session API, in that order.
 | [5.5 task-start](sprints/phase-5/sprint-5.5-task-start.md) | 🟢 | *Start* on a task types `/task start <id>` (or `/canopy:task start <id>`, or an uncut fallback in a repo without the workflow); the new step reads the row, marks it 🟡, runs `/worktree`'s overlap check and offers a sprint when the task is bigger; worktree folders named from the item's id; slugs without trailing filler words |
 | [5.4 session-api](sprints/phase-5/sprint-5.4-session-api.md) | 🟢 | The session API, read-only: an MCP server in every Canopy session (sessions, repos, plans across repos), sessions named `<repo>-<id>`, the inbox learned at `SessionStart`; an ADR ([sessions brief](research/briefs/sessions-design-brief.md)) |
 | [5.8 issues](sprints/phase-5/sprint-5.8-issues.md) | 🟢 | Open GitHub and GitLab issues in *Plans* through `gh` and `glab`, per repo and off by default; rows and issues linked both ways; *Add to plan*; `/task add #<n>` fills the row; an ADR ([issues brief](research/briefs/issues-design-brief.md)) |
-| [5.9 plan-init](sprints/phase-5/sprint-5.9-plan-init.md) | ⚪ | `/canopy:plan-init` drafts a first roadmap from what a repo has, asks before writing, commits nothing; *Start a plan* in *Plans* for a repo with none |
+| [5.9 plan-init](sprints/phase-5/sprint-5.9-plan-init.md) | 🟡 | `/canopy:plan-init` drafts a first roadmap from what a repo has, asks before writing, commits nothing; *Start a plan* in *Plans* for a repo with none |
 
 **Tasks**
 
@@ -247,6 +247,9 @@ a sprint here.
 | A shell's paths read from its own folder after `cd` (OSC 7, when the shell sends it), not the session's (sprint 2.9) | The maintainer ⌘-clicks a path in a shell that missed after a `cd` |
 
 ## Changelog
+
+### 2026-12-09 — sprint 5.9 open
+- reshape: 5.9 plan-init 🟡: every repo gets a tab in *Plans*, one with no plan showing *Start a plan* and its *Issues*; with the plugin off it offers to turn it on; the session runs in the repo's own folder (maintainer)
 
 ### 2026-12-09 — manual checks
 - reshape: T2-28, T5-9, T5-10 🟢: 2.12's, 5.8's and 5.4's manual checks passed on `main` (maintainer); T5-9's not-logged-in step left to the e2e test
