@@ -109,9 +109,9 @@ test('a finished turn stays green once seen: a green ring, until /clear makes it
   await session(page, 's1').locator('.session-select').click();
   await type(page, 's1', 'work');
   await type(page, 's1', 'later');
-  // `later` sends its `Stop` 1.5 s on. The light may be finished before then: the fake's `work` leaves the registry
-  // idle, so the held idle (T1-6) can end the turn at 1 s (T5-11). A `Stop` that lands after `compact` below would
-  // end the compaction at once, so `compact` waits until it's past.
+  // `later` sends its `Stop` 1.5 s on, and that `Stop` ends the turn, as `work` sets the registry busy (T5-11). A
+  // `Stop` that landed after `compact` below would end the compaction at once, so `compact` also waits until it's
+  // past: before T5-11 the held idle (T1-6) ended the turn at 1 s, ahead of it.
   const stopSent = Date.now() + 1_500;
   await session(page, 's2').locator('.session-select').click();
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'finished');
