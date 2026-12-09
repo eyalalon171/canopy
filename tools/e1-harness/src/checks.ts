@@ -43,8 +43,17 @@ export const SCENARIOS = [
   'plugin-survives',
   // Sprint 5.2: when typed text reaches the input, for a prompt started from the plan.
   'ready',
+  // Sprint 2.12: a published artifact, and the watch it arms. Live only when asked (`LIVE_ONLY`).
+  'artifact',
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
+
+/**
+ * Scenarios a plain `pnpm e1 checks` leaves out, run only with `--live-artifacts` or when `--only` names them; their
+ * checks replay a saved run's fixture always. `artifact` publishes a real private artifact on the user's account
+ * (maintainer, 2026-12-09, sprint 2.12).
+ */
+export const LIVE_ONLY: ReadonlySet<Scenario> = new Set<Scenario>(['artifact']);
 
 export type MarkValue = number | string;
 

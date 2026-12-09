@@ -388,6 +388,111 @@ const PLUGIN_DRIVES: Record<'plugin-loads' | 'plugin-survives', Drive> = {
   },
 };
 
+// ---------------------------------------------------------------------------------------------------------------
+// Sprint 2.12: artifacts
+
+/** The probe artifact's title, so a leftover is easy to find and delete. */
+export const ARTIFACT_TITLE = 'Canopy e1 probe';
+
+/** A hook's `tool_response` (or anything else) as text, cut to `max` characters, for a mark. */
+function asText(value: unknown, max = 4000): string {
+  // `JSON.stringify` gives undefined for undefined, which its type doesn't say.
+  const text = typeof value === 'string' ? value : (JSON.stringify(value) as string | undefined);
+  return (text ?? 'undefined').slice(0, max);
+}
+
+/** The tool hooks of a turn, as `event:tool` in order. */
+function toolsOf(d: Driver, from: number, to: number): string {
+  return d
+    .eventsSince(from)
+    .filter((e) => e.at <= to && e.payload.hook_event_name.startsWith('P'))
+    .map((e) => `${e.payload.hook_event_name}:${e.payload.tool_name ?? ''}`)
+    .join(' ');
+}
+
+const ARTIFACT_DRIVES: Record<'artifact', Drive> = {
+  /**
+   * A session publishes one private artifact and sits after its turn; then starts a real monitor beside the watch
+   * the publish armed; then stops the watch's task; then the monitor ends (sprint 2.12 trial). Records which hook
+   * carries the artifact's link and title, what each `Stop` lists in `background_tasks`, and the registry's status
+   * throughout. It publishes on the account
+   * `claude` is signed in to: the probe is deleted by hand after (its title is `ARTIFACT_TITLE`).
+   */
+  async artifact(d) {
+    const id = randomUUID();
+    d.mark('id', id);
+    const launchedAt = now();
+    const session = d.launch(['--session-id', id, '--permission-mode', 'default'], 'A', {
+      rows: 60,
+    });
+    d.mark('pid', session.pid);
+    await d.ready(session, launchedAt, id);
+
+    const html = `<!DOCTYPE html><html><head><title>${ARTIFACT_TITLE}</title></head><body><p>A probe from pnpm e1 checks.</p></body></html>`;
+    const { typedAt, stop } = await d.turn(
+      session,
+      `Publish a new artifact with the artifacts MCP server's publish_version tool: title "${ARTIFACT_TITLE}", icon "code", content exactly ${html} . Skip its guide and call no other tool, except to load that tool's schema if it is deferred. Then reply with just the artifact's link.`,
+    );
+    d.mark('publishTypedAt', typedAt);
+    d.mark('stop1At', stop.at);
+    d.mark('stop1BackgroundTasks', asText(stop.payload.background_tasks ?? null));
+    d.mark('turn1Tools', toolsOf(d, typedAt, stop.at));
+    const publish = d
+      .eventsSince(typedAt)
+      .find(
+        (e) =>
+          e.at <= stop.at &&
+          e.payload.hook_event_name === 'PostToolUse' &&
+          /publish/.test(e.payload.tool_name ?? ''),
+      );
+    if (publish !== undefined) {
+      const payload = publish.payload as unknown as Record<string, unknown>;
+      d.mark('publishAt', publish.at);
+      d.mark('publishToolName', publish.payload.tool_name ?? '');
+      d.mark('publishInput', asText(payload['tool_input'], 1000));
+      d.mark('publishResponse', asText(payload['tool_response']));
+    }
+    d.mark('reply1', lastReply(session));
+
+    // Sit after the turn, as a user would: the registry's status and any hook meanwhile.
+    await delay(20_000);
+    d.mark('idleUntil', now());
+
+    // A real monitor beside the watch (trial, 2026-12-09: the watch is listed as `type: monitor` too).
+    const monitor = await d.turn(
+      session,
+      'Use the Monitor tool to watch the output of this command: sleep 25; echo e1-monitor-done . Do not wait for it. Reply with just the word started.',
+    );
+    d.mark('stop2At', monitor.stop.at);
+    d.mark('stop2BackgroundTasks', asText(monitor.stop.payload.background_tasks ?? null));
+    d.mark('turn2Tools', toolsOf(d, monitor.typedAt, monitor.stop.at));
+
+    // What ends the watch: `unwatch` fails in a local session (HTTP 403, first run), so stop its task.
+    const stopTask = await d.turn(
+      session,
+      'Use the TaskStop tool to stop the background task whose description mentions the artifact (the live updates one), and no other task. Reply with just the word stopped.',
+    );
+    d.mark('stop3At', stopTask.stop.at);
+    d.mark('stop3BackgroundTasks', asText(stopTask.stop.payload.background_tasks ?? null));
+    d.mark('turn3Tools', toolsOf(d, stopTask.typedAt, stopTask.stop.at));
+
+    // The monitor's own end wakes the session, as a shell's does (ADR 0003); or it doesn't.
+    const wake = await d
+      .hook((p) => p.hook_event_name === 'UserPromptSubmit', stopTask.stop.at + 1, 60_000)
+      .catch(() => undefined);
+    if (wake !== undefined) {
+      d.mark('wakeAt', wake.at);
+      d.mark('wakePrompt', asText(wake.payload.prompt ?? '', 600));
+      const stop4 = await d.hook((p) => p.hook_event_name === 'Stop', wake.at);
+      d.mark('stop4At', stop4.at);
+      d.mark('stop4BackgroundTasks', asText(stop4.payload.background_tasks ?? null));
+    }
+    await delay(5000);
+    d.mark('afterUntil', now());
+    await d.exit(session);
+  },
+};
+
 const DRIVES: Record<Scenario, Drive> = {
   /** `--resume`: keeps the id; a second one runs too; an unknown id exits 1 (sprint 1.5 trial). */
   async resume(d) {
@@ -772,6 +877,9 @@ const DRIVES: Record<Scenario, Drive> = {
   },
   // Sprint 5.3: the workflow plugin.
   ...PLUGIN_DRIVES,
+
+  // Sprint 2.12: a published artifact. Live only when asked (`LIVE_ONLY` in checks.ts).
+  ...ARTIFACT_DRIVES,
 
   /**
    * When typed text reaches Claude's input (sprint 5.2 trial), as Canopy types a prompt started from the plan: not

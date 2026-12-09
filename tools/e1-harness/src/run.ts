@@ -32,6 +32,7 @@ import { fileURLToPath } from 'node:url';
 import { evaluate, exitHookCoverage, renderVerdict, type Truth } from './analyze.ts';
 import {
   CHECKS,
+  LIVE_ONLY,
   recordings,
   renderChecks,
   SCENARIOS,
@@ -269,8 +270,8 @@ function reportChecks(dir: string): boolean {
  * The scenarios `--only` names: each a scenario, or the scenario a check belongs to, separated by commas (sprint
  * 5.3: `--only plugin-loads,plugin-survives`).
  */
-function scenariosFor(only: string | undefined): Scenario[] | undefined {
-  if (only === undefined) return [...SCENARIOS];
+function scenariosFor(only: string | undefined, live = false): Scenario[] | undefined {
+  if (only === undefined) return SCENARIOS.filter((s) => live || !LIVE_ONLY.has(s));
   const found = only
     .split(',')
     .map(
@@ -280,8 +281,8 @@ function scenariosFor(only: string | undefined): Scenario[] | undefined {
   return [...new Set(found as Scenario[])];
 }
 
-async function checks(only: string | undefined): Promise<void> {
-  const scenarios = scenariosFor(only);
+async function checks(only: string | undefined, live: boolean): Promise<void> {
+  const scenarios = scenariosFor(only, live);
   if (scenarios === undefined) {
     console.error(
       `unknown --only ${String(only)}: a scenario (${SCENARIOS.join(', ')}) or a check (${CHECKS.map((c) => c.name).join(', ')})`,
@@ -405,6 +406,8 @@ const { positionals, values } = parseArgs({
     rounds: { type: 'string', default: '1' },
     sessions: { type: 'string', default: '1' },
     only: { type: 'string' },
+    // Sprint 2.12: also run the scenarios that publish (`LIVE_ONLY`).
+    'live-artifacts': { type: 'boolean', default: false },
   },
 });
 const command = positionals[0] ?? 'smoke';
@@ -425,7 +428,7 @@ if (command === 'smoke') {
 } else if (command === 'merge') {
   await merge();
 } else if (command === 'checks') {
-  await checks(values.only);
+  await checks(values.only, values['live-artifacts']);
 } else if (command === 'analyze' && positionals[1] !== undefined) {
   if (existsSync(join(positionals[1], 'marks.jsonl'))) {
     if (!reportChecks(positionals[1])) process.exitCode = 1;
@@ -434,7 +437,7 @@ if (command === 'smoke') {
   }
 } else {
   console.error(
-    'usage: pnpm e1 smoke | run [--rounds N] [--sessions M] | merge | checks [--only <name>] | analyze <run dir> | watch',
+    'usage: pnpm e1 smoke | run [--rounds N] [--sessions M] | merge | checks [--only <name>] [--live-artifacts] | analyze <run dir> | watch',
   );
   process.exitCode = 2;
 }
