@@ -19,6 +19,9 @@
  * older Canopy reads the file as before and drops the field on its next save, which turns the plugin off; no version
  * change, so a file isn't refused by a Canopy one sprint older.
  *
+ * Sprint 5.8 adds whether the repo's open issues are read (`issues`), the same way as `workflow`: written only when
+ * on, absent means off, no version change.
+ *
  * Sprint 5.2 adds two optional fields, with no new version, so a Canopy one sprint older still reads the file: where
  * the repo's sprints and tasks start from *Plans* (`startIn`), and its `setupScript`. A value that doesn't check out
  * is read as absent.
@@ -67,6 +70,8 @@ interface SavedRepo {
   readonly plan: PlanSource;
   /** Its sessions load Canopy's workflow plugin (sprint 5.3; absent means off). */
   readonly workflow: boolean;
+  /** Its open issues are read through `gh` or `glab` (sprint 5.8; absent means off). */
+  readonly issues: boolean;
   /** Sprint 5.2: where its sprints and tasks start, when not the app-wide choice; its setup script. */
   readonly startIn?: { readonly sprints?: StartIn; readonly tasks?: StartIn };
   readonly setupScript?: string;
@@ -109,7 +114,8 @@ function isSavedRepo(value: unknown, version: number): boolean {
         (r['collapsed'] === undefined || typeof r['collapsed'] === 'boolean') &&
         (r['collapsedGroups'] === undefined || isPathList(r['collapsedGroups'])))) &&
     (version < 4 || isPlanSource(r['plan'])) &&
-    (r['workflow'] === undefined || typeof r['workflow'] === 'boolean')
+    (r['workflow'] === undefined || typeof r['workflow'] === 'boolean') &&
+    (r['issues'] === undefined || typeof r['issues'] === 'boolean')
   );
 }
 
@@ -124,6 +130,7 @@ function shown(r: SavedRepo): Omit<Repo, 'missing'> {
     collapsedGroups: r.collapsedGroups,
     plan: r.plan,
     ...(r.workflow ? { workflow: true } : {}),
+    ...(r.issues ? { issues: true } : {}),
     ...(r.startIn === undefined ? {} : { startIn: r.startIn }),
     ...(r.setupScript === undefined ? {} : { setupScript: r.setupScript }),
   };
@@ -210,6 +217,7 @@ export class RepoStore {
       collapsedGroups: r.collapsedGroups ?? [],
       plan: r.plan ?? NO_PLAN,
       workflow: r.workflow ?? false,
+      issues: r.issues ?? false,
       ...optionalFields(r),
     }));
     const { repos, changed } = await this.fold(saved);
@@ -281,6 +289,7 @@ export class RepoStore {
       collapsedGroups: [],
       plan: NO_PLAN,
       workflow: false,
+      issues: false,
     });
     await this.save();
     return true;
@@ -326,6 +335,16 @@ export class RepoStore {
   /** Turns the repo's workflow plugin on or off (sprint 5.3). False when the repo isn't listed. */
   setWorkflow(path: string, workflow: boolean): Promise<boolean> {
     return this.change(path, (repo) => ({ ...repo, workflow }));
+  }
+
+  /** Turns reading the repo's open issues on or off (sprint 5.8). False when the repo isn't listed. */
+  setIssues(path: string, issues: boolean): Promise<boolean> {
+    return this.change(path, (repo) => ({ ...repo, issues }));
+  }
+
+  /** Whether the repo's open issues are read (sprint 5.8); false when it isn't listed. */
+  issues(path: string): boolean {
+    return this.#repos.find((r) => r.path === path)?.issues ?? false;
   }
 
   /** Whether the repo's sessions load the workflow plugin (sprint 5.3); false when it isn't listed. */
@@ -377,10 +396,14 @@ export class RepoStore {
   }
 
   private save(): Promise<void> {
-    // `workflow` is written only when on (sprint 5.3): absent means off.
+    // `workflow` (sprint 5.3) and `issues` (sprint 5.8) are written only when on: absent means off.
     const data: RepoFile = {
       version: VERSION,
-      repos: this.#repos.map(({ workflow, ...r }) => (workflow ? { ...r, workflow } : { ...r })),
+      repos: this.#repos.map(({ workflow, issues, ...r }) => ({
+        ...r,
+        ...(workflow ? { workflow } : {}),
+        ...(issues ? { issues } : {}),
+      })),
     };
     return this.#file.write(data);
   }

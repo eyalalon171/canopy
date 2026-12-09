@@ -99,6 +99,9 @@ import { shellEnv, Shells } from './shells';
 import { resolveRepo } from './worktrees';
 import { browserUrl, resolveTerminalPath } from './terminal-links';
 // Plans (sprint 5.1)
+import { runCli } from './issues/cli';
+import { registerIssues } from './issues/ipc';
+import type { IssuesService } from './issues/service';
 import { registerPlans, suggestsPlan } from './plans/ipc';
 import { promptFor, registerPlanStart, type PlanStartHost } from './plans/start-ipc';
 import { REPO_PATH_VARIABLE, setupFile } from './setup-script';
@@ -139,6 +142,8 @@ let repos: RepoStore | undefined;
 let loadedRepos: Promise<RepoList> | undefined;
 /** Every repo's plan, kept fresh for the window (sprint 5.1). */
 let plans: PlansService | undefined;
+/** Open issues of the repos with *Issues* on, read while *Plans* shows (sprint 5.8). */
+let issues: IssuesService | undefined;
 /** The sessions remembered across restarts (sprint 1.5). */
 let saved: SessionStore | undefined;
 /** Spend and session time over time (sprint 2.8, ADR 0017); loaded before the window opens. */
@@ -1214,6 +1219,21 @@ async function main(): Promise<void> {
     if (!fromOurWindow(event) || typeof path !== 'string' || typeof on !== 'boolean') return false;
     return repos?.setWorkflow(path, on) ?? false;
   });
+  // Issues (sprint 5.8): read through the user's own `gh` or `glab`, only for a repo with *Issues* on.
+  issues = registerIssues({
+    handle: (channel, listener) => {
+      ipcMain.handle(channel, listener);
+    },
+    on: (channel, listener) => {
+      ipcMain.on(channel, listener);
+    },
+    fromOurWindow,
+    repos: () => repos,
+    send,
+    named: () => Promise.resolve([]),
+    openExternal: (url) => shell.openExternal(url),
+    deps: { find: findExecutable, run: runCli, env: process.env, platform: process.platform },
+  });
   planStart = {
     handle: (channel, listener) => {
       ipcMain.handle(channel, listener);
@@ -1249,6 +1269,9 @@ async function main(): Promise<void> {
   // Plans on branches no folder has checked out are read on focus and every 10 s while focused (sprint 5.1, P5).
   window.on('focus', () => plans?.focus(true));
   window.on('blur', () => plans?.focus(false));
+  // Issues are read again on a regained focus while *Plans* shows (sprint 5.8, P4).
+  window.on('focus', () => issues?.focus(true));
+  window.on('blur', () => issues?.focus(false));
 }
 
 // Canopy owns its sessions' processes, and none may outlive it: with the window gone, quit.
@@ -1295,6 +1318,7 @@ function requestQuit(): void {
       await saved?.flush();
       await usageStore?.close().catch(() => undefined);
       plans?.stop();
+      issues?.stop();
       await hooks?.close();
       app.quit();
     })

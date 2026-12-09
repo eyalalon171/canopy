@@ -58,11 +58,11 @@ issues: []
   `GH_PROMPT_DISABLED`, `GLAB_CHECK_UPDATE=false`); `glab` paged 100 at a time; open issues as a list of number, title, labels, assignees, created time and URL, the rest of
   the JSON (`glab`'s includes the body) dropped; *missing*, *logged out* and *offline* as states, not errors; the
   last good list kept **in memory** with its time (maintainer, 2026-12-09), nothing written to disk
-- [ ] **P3 The *Issues* setting**, per repo, off by default, beside *Plan source* (ADR 0015 amended); *Plans* suggests
+- [x] **P3 The *Issues* setting**, per repo, off by default, beside *Plan source* (ADR 0015 amended); *Plans* suggests
   it for a repo whose `origin` is on GitHub or GitLab. Nothing runs for a repo with it off
-- [ ] **P4 Freshness:** read when *Plans* opens, when the window regains focus and every 5 minutes while *Plans*
+- [x] **P4 Freshness:** read when *Plans* opens, when the window regains focus and every 5 minutes while *Plans*
   shows; a refresh button
-- [ ] **P5 The section in *Plans*:** every open issue, one line each (number, title, labels, assignee, age), as plain
+- [x] **P5 The section in *Plans*:** every open issue, one line each (number, title, labels, assignee, age), as plain
   text; a filter box; a click opens the issue's URL through ADR 0019's rule; the state line (*missing*, *logged
   out* with the command that fixes it, *as of <time>* when offline)
 - [ ] **P6 Links both ways:** an issue the plan names shows "→ <id>"; a task row whose *Source* names `#<n>`, and a
@@ -187,6 +187,15 @@ artifacts, T2-27, T5-7, T1-13, T1-11. The four tasks merge first, then the sprin
 - 2026-12-09 — P2 built: `src/main/issues/` (`remote.ts` the repo from `origin`, `cli.ts` the runs and what they
   print, `service.ts` the in-memory list and its schedule), `src/shared/issues.ts`; 29 unit tests from the trials'
   output.
+- 2026-12-09 — P3–P5 built: *Issues* per repo in `repos.json` (written only when on, as `workflow`) and on the repo's
+  page under *Plan*; the window's calls in one 5.8 block (`issues`, `onIssues`, `refreshIssues`, `setIssuesShown`,
+  `setIssues`, `suggestIssues`, `openIssue`: the window names a repo and a number, main opens the page it read);
+  `IssuesSection.tsx` below the plan, with the offer to turn it on for a repo on github.com or gitlab.com, the filter,
+  the state line with its fixing command, and *Refresh*. The fake `gh` (`e2e/fake-agent/gh`) replays P1's list,
+  logged-out and offline output; `e2e/issues.spec.ts` is a test of its own, apart from `plans.spec.ts`'s live-edit
+  check (T5-8). Screenshots of the hidden built window checked: a title with HTML and Markdown shows as its text.
+- 2026-12-09 — maintainer: the section stays at the bottom of *Plans*, full width, below the columns; a repo with
+  *Issues* on but no plan source gets no section for now (5.9's *Start a plan* is its way in).
 - 2026-12-09 — coordinator: on Claude Code 2.1.340 `plugin-survives` fails on wording alone (`PLUGIN-PROBE: 3`),
   fixed in 5.4, so on `main` only once 5.4 merges: a full run before then records that FAIL as known and 5.8 leaves
   it alone; P10 runs `pnpm e1 checks --only issues-cli`, which starts no Claude session and doesn't use

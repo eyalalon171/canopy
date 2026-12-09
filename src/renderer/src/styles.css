@@ -2646,6 +2646,78 @@ div.plans-deleted {
   overflow-wrap: anywhere;
 }
 
+/* Issues in Plans (sprint 5.8): below the plan's columns, the list scrolls inside its card. */
+.issues-card {
+  margin-top: 14px;
+}
+
+.issues-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.issues-head h3 {
+  margin: 0;
+  flex: 1;
+}
+
+.issues-filter {
+  width: 200px;
+  font: inherit;
+}
+
+.issues-refresh {
+  margin-bottom: 0;
+}
+
+.issues-status {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.issues-list {
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.issues-title {
+  text-align: left;
+  color: inherit;
+}
+
+.issues-title:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.issues-label {
+  display: inline-block;
+  font-size: 11px;
+  color: var(--text-soft);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 0 6px;
+  margin-left: 6px;
+  white-space: nowrap;
+}
+
+.issues-assignee {
+  width: 16%;
+}
+
+.issues-age {
+  width: 44px;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.issues-offer {
+  margin: 0;
+}
+
 .plan-start-busy {
   display: flex;
   align-items: center;

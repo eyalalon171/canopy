@@ -171,6 +171,20 @@ const api: CanopyApi = {
     ipcRenderer.invoke(CHANNELS.setWorkflowPlugin, repoPath, on) as ReturnType<
       CanopyApi['setWorkflowPlugin']
     >,
+  // Issues (sprint 5.8)
+  issues: () => ipcRenderer.invoke(CHANNELS.issues) as ReturnType<CanopyApi['issues']>,
+  onIssues: (listener) => subscribe(CHANNELS.issuesChanged, listener),
+  refreshIssues: (repoPath) =>
+    ipcRenderer.invoke(CHANNELS.refreshIssues, repoPath) as ReturnType<CanopyApi['refreshIssues']>,
+  setIssuesShown: (shown) => {
+    ipcRenderer.send(CHANNELS.setIssuesShown, shown);
+  },
+  setIssues: (repoPath, on) =>
+    ipcRenderer.invoke(CHANNELS.setIssues, repoPath, on) as ReturnType<CanopyApi['setIssues']>,
+  suggestIssues: (repoPath) =>
+    ipcRenderer.invoke(CHANNELS.suggestIssues, repoPath) as ReturnType<CanopyApi['suggestIssues']>,
+  openIssue: (repoPath, number) =>
+    ipcRenderer.invoke(CHANNELS.openIssue, repoPath, number) as ReturnType<CanopyApi['openIssue']>,
   // Start from the plan (sprint 5.2)
   planPlaces: (repoPath, item) =>
     ipcRenderer.invoke(CHANNELS.planPlaces, repoPath, item) as ReturnType<CanopyApi['planPlaces']>,

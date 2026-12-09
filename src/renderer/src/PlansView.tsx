@@ -13,6 +13,8 @@
  * T5-5: while a *Start* works, its row says so (*Starting…*, with a spinner) and every *Start* and right-click waits,
  * until the session shows or the start fails. A failure shows on the row it came from, or in the menu when the place
  * was chosen there.
+ *
+ * Sprint 5.8: below the plan, the repo's open issues (`IssuesSection`), read by main while the view shows.
  */
 import {
   useCallback,
@@ -25,8 +27,10 @@ import {
 } from 'react';
 
 import type { PlanPlacesResult, PlanStartRequest, Repo } from '../../shared/api';
+import type { RepoIssues } from '../../shared/issues';
 import type { Overlaid, PlanSprint, PlanStatus, PlanTask, RepoPlan } from '../../shared/plan';
 import type { PlanItemRef } from '../../shared/start';
+import { IssuesSection } from './IssuesSection';
 import { Light, lightTitle } from './Light';
 import { PlanStartMenu } from './PlanStartMenu';
 import {
@@ -63,6 +67,8 @@ interface Props {
   readonly onStart: (repoPath: string, folder: string, item: PlanItemRef) => void;
   /** Selects a session running for an item, and closes the view. */
   readonly onShowSession: (key: string) => void;
+  /** Turns a repo's *Issues* on (sprint 5.8); resolves false when main refused it. */
+  readonly onRepoIssues: (repo: Repo, on: boolean) => Promise<boolean>;
   readonly now: number;
 }
 
@@ -96,6 +102,7 @@ export function PlansView({
   onSettings,
   onStart,
   onShowSession,
+  onRepoIssues,
   now,
 }: Props) {
   const [plans, setPlans] = useState<readonly RepoPlan[]>();
@@ -112,6 +119,24 @@ export function PlansView({
   }, []);
 
   useEffect(() => window.canopy.onPlans(setPlans), []);
+
+  // Issues (sprint 5.8): main reads them while the view shows, and sends each change.
+  const [issues, setIssues] = useState<readonly RepoIssues[]>();
+  /** `origin`'s host for each repo Canopy offers to turn *Issues* on for, once asked. */
+  const [offers, setOffers] = useState<Readonly<Record<string, string | undefined>>>({});
+  useEffect(() => window.canopy.onIssues(setIssues), []);
+  useEffect(() => {
+    if (hidden) return;
+    window.canopy.setIssuesShown(true);
+    let live = true;
+    void window.canopy.issues().then((next) => {
+      if (live) setIssues(next);
+    });
+    return () => {
+      live = false;
+      window.canopy.setIssuesShown(false);
+    };
+  }, [hidden]);
 
   useEffect(() => {
     if (hidden) return;
@@ -132,6 +157,19 @@ export function PlansView({
   const nameOf = (path: string) =>
     repos.find((r) => r.path === path)?.name ?? path.split('/').at(-1) ?? path;
   const shown = plans?.find((p) => p.repo === selected) ?? plans?.[0];
+  const shownRepo = repos.find((r) => r.path === shown?.repo);
+  const offerFor =
+    shownRepo !== undefined && shownRepo.issues !== true ? shownRepo.path : undefined;
+  useEffect(() => {
+    if (hidden || offerFor === undefined) return;
+    let live = true;
+    void window.canopy.suggestIssues(offerFor).then((host) => {
+      if (live) setOffers((before) => ({ ...before, [offerFor]: host }));
+    });
+    return () => {
+      live = false;
+    };
+  }, [hidden, offerFor]);
 
   /**
    * Makes the folder ready and starts the session there, the row busy until then. A refusal shows in the menu when the
@@ -267,6 +305,19 @@ export function PlansView({
             showDone={showDone}
             onShowDone={setShowDone}
             actions={actions(shown.repo)}
+          />
+        )}
+        {shownRepo !== undefined && (
+          <IssuesSection
+            key={shownRepo.path}
+            repo={shownRepo}
+            issues={issues?.find((i) => i.repo === shownRepo.path)}
+            loaded={issues !== undefined}
+            suggestion={offers[shownRepo.path]}
+            now={now}
+            onTurnOn={() => void onRepoIssues(shownRepo, true)}
+            onRefresh={() => void window.canopy.refreshIssues(shownRepo.path)}
+            onOpen={(number) => void window.canopy.openIssue(shownRepo.path, number)}
           />
         )}
       </div>

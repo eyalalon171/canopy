@@ -69,6 +69,15 @@ export class IssuesService {
     });
   }
 
+  /** The page main read for one of a repo's issues, open or named by the plan; undefined when it has none. */
+  issueUrl(path: string, number: number): string | undefined {
+    const state = this.#kept.get(path)?.state;
+    return (
+      state?.issues.find((i) => i.number === number)?.url ??
+      state?.named.find((i) => i.number === number)?.url
+    );
+  }
+
   /** Reads every repo with *Issues* on (or only `only`), sending the list as each read starts and ends. */
   refresh(only?: string): Promise<void> {
     const next = this.#reading.then(() => this.#readAll(only));
