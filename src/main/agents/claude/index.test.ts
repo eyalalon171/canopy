@@ -13,7 +13,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import type { PlanLimits, SessionUsage } from '../../../shared/api';
+import type { PlanLimits, SessionLink, SessionUsage } from '../../../shared/api';
 import type { AgentAdapter, AgentState, SessionWatcher } from '../adapter';
 import { createClaudeAdapter } from '.';
 
@@ -28,6 +28,7 @@ describe('Claude adapter', () => {
   let prompts: string[] = [];
   let usages: [SessionUsage, PlanLimits | undefined][] = [];
   let conversations: string[] = [];
+  let links: [SessionLink, string][] = [];
 
   beforeEach(async () => {
     dir = mkdtempSync(join(tmpdir(), 'canopy-adapter-'));
@@ -37,11 +38,13 @@ describe('Claude adapter', () => {
     prompts = [];
     usages = [];
     conversations = [];
+    links = [];
     watcher = adapter.watch(SESSION, PID, {
       state: (s) => states.push(s),
       prompt: (t) => prompts.push(t),
       usage: (u, l) => usages.push([u, l]),
       conversation: (c) => conversations.push(c),
+      link: (l, url) => links.push([l, url]),
     });
   });
 
@@ -69,6 +72,57 @@ describe('Claude adapter', () => {
   const statusReport = (conversation: string, body: Record<string, unknown>) => ({
     canopy_session: SESSION,
     canopy_status: { session_id: conversation, ...body },
+  });
+
+  // Sprint 2.12, P2 and P4: the trial's publish and the Stop after it (2.1.340, sprint Log), cut to what's read.
+  it('passes on a published artifact as a link, and ends the turn with only its watch left', () => {
+    const url = 'https://claude.ai/artifact/Aj9RfEWHkR1iJCUf67o9Wx';
+    hook('UserPromptSubmit', { prompt: 'Publish an artifact' });
+    hook('PreToolUse', { tool_name: 'mcp__claude-artifacts__publish_version' });
+    hook('PostToolUse', {
+      tool_name: 'mcp__claude-artifacts__publish_version',
+      mcp_server: { name: 'claude-artifacts', source: 'dynamic' },
+      tool_response: [
+        { type: 'text', text: JSON.stringify({ title: 'Canopy e1 probe', url }) },
+        { type: 'text', text: "Once this session's watch on this artifact connects, …" },
+      ],
+    });
+    hook('Stop', {
+      background_tasks: [
+        {
+          id: 'sb1yh32w1',
+          type: 'monitor',
+          status: 'running',
+          description: `live updates for artifact ${url} (auto-armed on publish)`,
+        },
+      ],
+    });
+    expect(links).toEqual([[{ kind: 'artifact', title: 'Canopy e1 probe' }, url]]);
+    expect(states).toEqual(['working', 'turn_ended']);
+  });
+
+  // Sprint 2.12, P4: why the ring stuck. The registry went `idle` 22 ms before the `Stop` in two of the trial's three
+  // turns; a read in that gap ends the turn, and the `Stop` listing the watch then set background, with polling's new
+  // baseline already `idle`, so nothing ended it.
+  it('stays a finished turn when the registry ends it just before a Stop that lists only the watch', async () => {
+    const watch = {
+      type: 'monitor',
+      status: 'running',
+      description: 'live updates for artifact https://claude.ai/artifact/x (auto-armed on publish)',
+    };
+    registry('busy');
+    hook('UserPromptSubmit', { prompt: 'Publish an artifact' });
+    await new Promise((r) => setTimeout(r, 30));
+    registry('idle');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(states).toEqual(['working', 'turn_ended']);
+    hook('Stop', { background_tasks: [watch] });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(states).toEqual(['working', 'turn_ended']);
+    // A shell listed beside it is still background work.
+    hook('UserPromptSubmit', { prompt: 'Start a shell' });
+    hook('Stop', { background_tasks: [watch, { type: 'shell', status: 'running' }] });
+    expect(states).toEqual(['working', 'turn_ended', 'working', 'background']);
   });
 
   it("writes each session's settings privately and launches claude with them and the session id", () => {
@@ -163,6 +217,7 @@ describe('Claude adapter', () => {
         urls.push(url);
       },
       conversation: () => undefined,
+      link: () => undefined,
     });
     const report = (body: Record<string, unknown>) => {
       own.hook({ canopy_session: id, canopy_status: { session_id: id, ...body } });

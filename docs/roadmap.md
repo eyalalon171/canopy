@@ -47,7 +47,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 20 | [2.9 terminal-links](sprints/phase-2/sprint-2.9-terminal-links.md) | 🟢 | ⌘-click a path in Claude's terminal or a shell: inside the session's folder it opens in *Files* (at its line), outside it in the *Open in…* editor; ⌘-click an `http`/`https` link to open the browser; drop a file from the Finder or *Files* onto a terminal to type its escaped absolute path; ADR 0019. T2-12, T2-14, T2-17 |
 | 21 | [2.10 session-tabs](sprints/phase-2/sprint-2.10-session-tabs.md) | 🟢 | Picked from a spike: the shells move into a panel under the session's tabs, as VS Code's terminal panel, shown under *Claude*, *Changes* and *Files* alike (⌘J, resizable); files open in *Files* as tabs above the editor, each keeping its unsaved edits and place, every file a tab; T2-13, T2-15. Merges after 1.6, 2.9 and 5.1 |
 | 22 | [2.11 session-cards](sprints/phase-2/sprint-2.11-session-cards.md) | 🟢 | From a spike: two-line session cards (label; branch, context bar, age), cost only in the header; worktree titles that stand out from the repo's tint; a gone worktree that can't be missed; an open PR's badge from the status line's `pr`; a tick on the context bar where the session auto-compacts; `pnpm e1 checks` gains `statusline-pr` and `autocompact-point` |
-| 23 | [2.12 artifacts](sprints/phase-2/sprint-2.12-artifacts.md) | ⚪ | A trial at its opening, then a badge on the card that opens the session's published artifact, and a watched artifact no longer lit as *background*; ADR 0003 amended. Depends on 2.11 |
+| 23 | [2.12 artifacts](sprints/phase-2/sprint-2.12-artifacts.md) | 🟢 | From its opening trial: a badge on the card (a small orange page) that opens the session's latest published artifact, its address kept in main; an artifact's watch no longer lit as *background*, which a registry read racing the turn's `Stop` had caused; ADR 0003 amended; `pnpm e1 checks` gains `artifact-watch`, live only with `--live-artifacts` |
 | 24 | [2.13 chrome-spike](sprints/phase-2/sprint-2.13-chrome-spike.md) | 🟢 | A spike, no code: can each session get its own browser that Claude in Chrome drives, apart from the maintainer's own Chrome (a second profile or browser, `/chrome` per session, an Electron view)? A verdict and a follow-up plan |
 | 25 | [5.2 start-from-plan](sprints/phase-5/sprint-5.2-start-from-plan.md) | 🟢 | A *Start* on each sprint and open task row in *Plans* (hover, or a right-click menu of places): a session in a new worktree on the format's branch name, the repo's folder or the worktree on that branch, its prompt typed and not sent, once the adapter says Claude is ready (after the trust prompt); *Sprints start in* and *Tasks start in* in Settings, a new worktree by default; a per-repo *Setup script* run in a *Setup* tab of each new worktree Canopy makes (off Phase 3's hold). Beside 2.11, 2.13, 5.3 |
 | 26 | [5.3 workflow-plugin](sprints/phase-5/sprint-5.3-workflow-plugin.md) | 🟢 | The eight workflow commands as a generic plugin shipped in Canopy, turned on per repo (*Workflow plugin*, off by default) with `--plugin-dir`; a trial at the opening; `pnpm e1 checks` gains `plugin-loads` and `plugin-survives`. This repo keeps its own commands. Beside 2.11, 2.13, 5.2 |
@@ -115,7 +115,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | [2.9 terminal-links](sprints/phase-2/sprint-2.9-terminal-links.md) | 🟢 | Paths and web links clickable in the terminals (⌘-click), files dropped onto a terminal typed as paths; ADR 0019; T2-12, T2-14, T2-17 |
 | [2.10 session-tabs](sprints/phase-2/sprint-2.10-session-tabs.md) | 🟢 | Shells in a panel under the tabs (⌘J); open files as tabs in *Files*, each keeping its edits and place; T2-13, T2-15 |
 | [2.11 session-cards](sprints/phase-2/sprint-2.11-session-cards.md) | 🟢 | Two-line session cards, titles that stand out, a gone worktree made plain, a PR badge and a compaction tick; from a spike |
-| [2.12 artifacts](sprints/phase-2/sprint-2.12-artifacts.md) | ⚪ | A published artifact's badge on the card, and a watch that isn't lit as *background*; trial first; depends on 2.11 |
+| [2.12 artifacts](sprints/phase-2/sprint-2.12-artifacts.md) | 🟢 | A published artifact's badge on the card, and a watch that isn't lit as *background*; from a trial |
 | [2.13 chrome-spike](sprints/phase-2/sprint-2.13-chrome-spike.md) | 🟢 | Spike: a browser per session for Claude in Chrome, apart from the maintainer's own |
 | [2.14 seen-light](sprints/phase-2/sprint-2.14-seen-light.md) | ⚪ | Three lights after a turn: *finished* (bright green, not seen), a dimmer green once seen, *idle* (grey) only before any turn; reopened sessions with turns dim, `/clear` grey |
 
@@ -152,6 +152,7 @@ The git panel's actions (stage, commit, push, pull, switch branch) are on hold (
 | T2-25 | Run 2.11's manual checks once it and the sprints beside it are on `main`: in your own sidebar, worktree titles stand out from the repo's tint and the cards under them, in a repo with several worktrees; a real session that opens a PR (`gh pr create` in a throwaway repo) shows the badge within one reply, its state in the tooltip, and a click opens it; a worktree removed with `git worktree remove` outside Canopy reads as missing at a glance | 🟢 | sprint 2.11 close | Done 2026-12-08 on `main`: every check passed (maintainer) | |
 | T2-26 | The compaction tick misses a lowered % set in the user's settings files (`CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` in their `env`): Canopy reads only its own launch environment, since ADR 0011 names only `statusLine` in those files. A window size set there still shows right, as it's derived from the reports | ⚪ | sprint 2.11 close | Amend ADR 0011 to read that one `env` key from the user's and the folder's settings, then pass it as the launch environment's is | |
 | T2-27 | A click on a session in the sidebar opens its *Claude* tab: today each session keeps the tab it was left on, so a session left on *Files* opens there, and its finished turn isn't marked seen (a turn is seen only with *Claude* shown) | 🟢 | maintainer | Done 2026-12-09, #36: the `select` action opens the session's *Claude* tab, keeping its shells, panel and open files, so a click on its row marks a finished turn seen; a test in `model.test.ts` and a step in `e2e/session-tabs.spec.ts` | |
+| T2-28 | Run 2.12's manual check once it's on `main`: a real session that publishes an artifact shows the badge within a second of the publish, its title in the tooltip, and a click opens it; the light settles on *finished* (or *idle* once seen), and a session with a background shell still shows *background* | ⚪ | sprint 2.12 close | Check it in daily use after the merge (maintainer) | |
 
 ### 3 — Worktree lifecycle
 
@@ -243,6 +244,11 @@ a sprint here.
 
 ## Changelog
 
+### 2026-12-09 — sprint 2.12 close
+- reshape: 2.12 artifacts 🟢: a badge on the card opens the session's latest published artifact (address kept in main, `https` only); an artifact's watch no longer lights *background*; ADR 0003 amended; `artifact-watch` in `pnpm e1 checks`, live only with `--live-artifacts`
+- add: T2-28 run 2.12's manual check on `main` after its merge (maintainer)
+- reshape: Phase 2 🟢 again now that 2.12 is closed
+
 ### 2026-12-09 — T5-7
 - reshape: T5-7 🟢, done and dropped tasks fold under a toggle in the *Plans* view; its e2e step found T5-8 (#38)
 
@@ -257,6 +263,10 @@ a sprint here.
 
 ### 2026-12-09 — T1-13
 - reshape: T1-13 🟢, a failed startup says why and quits (#35)
+
+### 2026-12-09 — sprint 2.12 open
+- reshape: 2.12 artifacts 🟡, opened beside 5.4, 5.8 and four tasks; the trial runs as an `artifact` scenario of `pnpm e1 checks`, live only with `--live-artifacts`; the card shows the latest artifact only (maintainer)
+- reshape: Phase 2 🟡 while 2.12 is open
 
 ### 2026-12-09 — maintainer's comments
 - add: T2-27 a click on a session opens its *Claude* tab (maintainer)

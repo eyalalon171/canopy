@@ -5,6 +5,7 @@ import type {
   MenuCommand,
   Repo,
   ReviewState,
+  SessionLink,
   SessionPullRequest,
   Settings,
   SettingsInfo,
@@ -139,6 +140,22 @@ function PullRequestBadge({ sessionId, pr }: { sessionId: string; pr: SessionPul
   );
 }
 
+/**
+ * The latest artifact a session published, on its card's first line beside the PR badge (sprint 2.12, P3): a page mark
+ * (styles.css), its title in the tooltip. A click asks main to open it: the window never holds its address.
+ */
+function ArtifactBadge({ sessionId, artifact }: { sessionId: string; artifact: SessionLink }) {
+  return (
+    <button
+      type="button"
+      className="artifact-badge"
+      aria-label={`Artifact ${artifact.title}: open in the browser`}
+      title={`Artifact: ${artifact.title}. Click to open it in the browser.`}
+      onClick={() => void window.canopy.openSessionLink(sessionId, artifact.kind)}
+    />
+  );
+}
+
 /** The ⚠ before a repo or worktree title whose folder is gone (sprint 2.11, P5). */
 function GoneMark() {
   return (
@@ -253,6 +270,10 @@ export function App() {
     const offUsage = window.canopy.onUsage(({ sessionId, usage }) => {
       dispatch({ type: 'usage', id: sessionId, usage });
     });
+    // Sprint 2.12, P3.
+    const offSessionLink = window.canopy.onSessionLink(({ sessionId, link }) => {
+      dispatch({ type: 'link', id: sessionId, link });
+    });
     const offLimits = window.canopy.onLimits((limits) => {
       dispatch({ type: 'limits', limits });
     });
@@ -291,6 +312,7 @@ export function App() {
       offShellExit();
       offShellProgram();
       offUsage();
+      offSessionLink();
       offLimits();
       offSettings();
       window.removeEventListener('focus', onFocus);
@@ -645,6 +667,7 @@ export function App() {
     const detail = cardDetail(entry, titleBranch, now);
     const parts = usageParts(entry.usage);
     const pr = isRunning(entry) ? entry.usage?.pullRequest : undefined;
+    const artifact = isRunning(entry) ? entry.artifact : undefined;
     return (
       <li
         key={entry.key}
@@ -671,6 +694,9 @@ export function App() {
             <span className="session-label">{label}</span>
             {pr !== undefined && entry.id !== undefined && (
               <PullRequestBadge sessionId={entry.id} pr={pr} />
+            )}
+            {artifact !== undefined && entry.id !== undefined && (
+              <ArtifactBadge sessionId={entry.id} artifact={artifact} />
             )}
             {isRunning(entry) ? (
               <button

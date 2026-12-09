@@ -13,6 +13,8 @@ export {
   heldIdleEndsTurn,
   hookState as nextState,
   INITIAL_RULE_STATE,
+  // Sprint 2.12: an artifact's watch isn't background work.
+  isArtifactWatch,
   nextState as signalState,
   registryState,
   toolCall,

@@ -166,6 +166,13 @@ const api: CanopyApi = {
       CanopyApi['openPullRequest']
     >,
 
+  // Session links (sprint 2.12).
+  onSessionLink: (listener) => subscribe(CHANNELS.sessionLink, listener),
+  openSessionLink: (sessionId, kind) =>
+    ipcRenderer.invoke(CHANNELS.openSessionLink, sessionId, kind) as ReturnType<
+      CanopyApi['openSessionLink']
+    >,
+
   // The workflow plugin (sprint 5.3).
   setWorkflowPlugin: (repoPath, on) =>
     ipcRenderer.invoke(CHANNELS.setWorkflowPlugin, repoPath, on) as ReturnType<

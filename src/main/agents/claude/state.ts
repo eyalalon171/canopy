@@ -29,7 +29,13 @@ export interface HookPayload {
   /** On `PreCompact`: `manual` (`/compact`) or `auto`. */
   readonly trigger?: string;
   /** On `Stop`: shells, monitors, background agents and the like still in flight when the turn ended. */
-  readonly background_tasks?: readonly { readonly type?: string; readonly status?: string }[];
+  readonly background_tasks?: readonly {
+    readonly type?: string;
+    readonly status?: string;
+    /** A monitor's command (sprint 2.12 trial); an artifact's watch has none. */
+    readonly command?: string;
+    readonly description?: string;
+  }[];
   /** On hooks fired inside a subagent (its tool calls, its permission prompts): the agent's id (sprint 1.6 trial). */
   readonly agent_id?: string;
 }
@@ -58,7 +64,8 @@ const FINISHED_TASK = new Set([
 /**
  * Whether a `Stop` leaves work running that will wake Claude again (a background shell, a monitor, a background
  * agent). Measured 2026-12-04 (sprint 1.2): `Stop` lists a running shell in `background_tasks`; when it ends, Claude
- * is woken by a `UserPromptSubmit` carrying a `<task-notification>`, and the next `Stop` lists nothing.
+ * is woken by a `UserPromptSubmit` carrying a `<task-notification>`, and the next `Stop` lists nothing. An artifact's
+ * watch doesn't count (sprint 2.12, `isArtifactWatch`).
  */
 export function hasBackgroundWork(event: HookPayload): boolean {
   // The payload is untrusted JSON: check each entry's shape.
@@ -66,9 +73,35 @@ export function hasBackgroundWork(event: HookPayload): boolean {
   if (!Array.isArray(tasks)) return false;
   return (tasks as unknown[]).some((task) => {
     if (typeof task !== 'object' || task === null) return false;
+    if (isArtifactWatch(task)) return false;
     const status = (task as { status?: unknown }).status;
     return typeof status !== 'string' || !FINISHED_TASK.has(status);
   });
+}
+
+/** How an artifact's watch describes itself (sprint 2.12 trial, 2.1.340). */
+const ARTIFACT_WATCH = 'live updates for artifact ';
+
+/**
+ * Whether a background task is the watch a published Claude artifact arms (sprint 2.12, P4; ADR 0003, amended).
+ * Measured on 2.1.340 (sprint 2.12 Log): every `Stop` after a publish lists it as `{type: "monitor", status:
+ * "running", description: "live updates for artifact <url> (auto-armed on publish)"}` until the session ends, with no
+ * `command`; a real `Monitor` has the same `type` but carries its `command`. The watch isn't work Claude will be woken
+ * by, so it isn't *background* (maintainer, 2026-12-09). Should Claude Code change the text, the watch counts as work
+ * again: the light falls back to *background*, never hides a running shell.
+ */
+export function isArtifactWatch(task: object): boolean {
+  const { type, command, description } = task as {
+    type?: unknown;
+    command?: unknown;
+    description?: unknown;
+  };
+  return (
+    type === 'monitor' &&
+    command === undefined &&
+    typeof description === 'string' &&
+    description.startsWith(ARTIFACT_WATCH)
+  );
 }
 
 /**
