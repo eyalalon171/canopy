@@ -10,6 +10,7 @@ import type {
   PlanTask,
   RepoPlan,
 } from '../../shared/plan';
+import type { NoPlanState, Repo } from '../../shared/api';
 import { taskBranchPrefix } from '../../shared/plan';
 import type { PlanItemRef } from '../../shared/start';
 import type { Light } from './model';
@@ -219,3 +220,46 @@ export async function refusedOnError<T>(
     return { kind: 'refused', reason: `Couldn’t start: ${message}` };
   }
 }
+
+// A tab per repo, and *Start a plan* (sprint 5.9).
+
+/** The repos *Plans* has a tab for (P3): every listed repo whose folder is there, in the sidebar's order. */
+export function planTabs(repos: readonly Repo[]): Repo[] {
+  return repos.filter((r) => r.missing !== true);
+}
+
+/** What a repo's tab shows (P3, P4, P5). */
+export type TabBody =
+  | { readonly kind: 'loading' }
+  | { readonly kind: 'plan'; readonly plan: Extract<RepoPlan, { kind: 'plan' }> }
+  /** The source is on and its file can't be read; *Start a plan* when nothing is at its path. */
+  | {
+      readonly kind: 'missing';
+      readonly plan: Extract<RepoPlan, { kind: 'missing' }>;
+      readonly start: boolean;
+    }
+  /** No source: what its default path holds, once main said. */
+  | { readonly kind: 'no-plan'; readonly state: NoPlanState | undefined };
+
+/**
+ * What `repo`'s tab shows, from its plan as main last sent it (undefined until it's read) and what main last said its
+ * plan path holds.
+ */
+export function tabBody(
+  repo: Repo,
+  plan: RepoPlan | undefined,
+  state: NoPlanState | undefined,
+): TabBody {
+  if (repo.plan.kind === 'none') return { kind: 'no-plan', state };
+  if (plan === undefined) return { kind: 'loading' };
+  if (plan.kind === 'plan') return { kind: 'plan', plan };
+  return { kind: 'missing', plan, start: state === 'none' };
+}
+
+/** Whether a tab asks main what its plan path holds, every second while it shows (P5): one with no plan to show. */
+export function watchesPlanPath(body: TabBody): boolean {
+  return body.kind === 'no-plan' || body.kind === 'missing';
+}
+
+/** How often a tab with no plan asks again (P5: a roadmap the skill wrote shows its offer within 2 s). */
+export const NO_PLAN_CHECK_MS = 1000;

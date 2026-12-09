@@ -15,6 +15,10 @@
  * was chosen there.
  *
  * Sprint 5.8: below the plan, the repo's open issues (`IssuesSection`), read by main while the view shows.
+ *
+ * Sprint 5.9: a tab for every repo, not only those with a plan source on. One with no plan shows "No plan yet" and
+ * *Start a plan*, a session in the repo's own folder with `/canopy:plan-init` typed (offering to turn the repo's
+ * *Workflow plugin* on first), or the offer to turn its *Plan source* on once a roadmap in the format is there.
  */
 import {
   useCallback,
@@ -26,9 +30,17 @@ import {
   type ReactNode,
 } from 'react';
 
-import type { PlanPlacesResult, PlanStartRequest, Repo } from '../../shared/api';
+import type { NoPlanState, PlanPlacesResult, PlanStartRequest, Repo } from '../../shared/api';
 import { namedIssues, type RepoIssues } from '../../shared/issues';
-import type { Overlaid, PlanSprint, PlanStatus, PlanTask, RepoPlan } from '../../shared/plan';
+import {
+  DEFAULT_PLAN_PATH,
+  type Overlaid,
+  type PlanSource,
+  type PlanSprint,
+  type PlanStatus,
+  type PlanTask,
+  type RepoPlan,
+} from '../../shared/plan';
 import type { PlanItemRef } from '../../shared/start';
 import { IssueRefs, IssuesSection } from './IssuesSection';
 import { Light, lightTitle } from './Light';
@@ -43,15 +55,20 @@ import {
   isRow,
   MARK_NAME,
   MARK_SYMBOL,
+  NO_PLAN_CHECK_MS,
   openSprints,
+  planTabs,
   refusedOnError,
   splitDone,
   splitTasks,
   sprintSessions,
   taskBranch,
+  tabBody,
   taskSessions,
+  watchesPlanPath,
   type PlanSession,
   type RowItem,
+  type TabBody,
 } from './plans-view';
 
 type Loaded = Extract<RepoPlan, { kind: 'plan' }>;
@@ -71,6 +88,12 @@ interface Props {
   readonly onRepoIssues: (repo: Repo, on: boolean) => Promise<boolean>;
   /** *Add to plan* on an issue (sprint 5.8, P7): a session in the repo's folder with the add step typed. */
   readonly onAddIssue: (repoPath: string, issue: number) => void;
+  /** *Start a plan* (sprint 5.9, P4): a session in the repo's own folder with `/canopy:plan-init` typed by main. */
+  readonly onStartPlan: (repoPath: string) => void;
+  /** Turns a repo's *Workflow plugin* on (sprint 5.9, P4); resolves false when main refused it. */
+  readonly onRepoWorkflow: (repo: Repo, on: boolean) => Promise<boolean>;
+  /** Sets a repo's *Plan source* (sprint 5.9, P5); resolves why main refused it, or undefined. */
+  readonly onPlanSource: (repo: Repo, source: PlanSource) => Promise<string | undefined>;
   readonly now: number;
 }
 
@@ -109,6 +132,9 @@ export function PlansView({
   onShowSession,
   onRepoIssues,
   onAddIssue,
+  onStartPlan,
+  onRepoWorkflow,
+  onPlanSource,
   now,
 }: Props) {
   const [plans, setPlans] = useState<readonly RepoPlan[]>();
@@ -164,8 +190,52 @@ export function PlansView({
 
   const nameOf = (path: string) =>
     repos.find((r) => r.path === path)?.name ?? path.split('/').at(-1) ?? path;
-  const shown = plans?.find((p) => p.repo === selected) ?? plans?.[0];
-  const shownRepo = repos.find((r) => r.path === shown?.repo);
+  // A tab per repo (sprint 5.9, P3), its plan when main sent one.
+  const tabs = planTabs(repos);
+  const shownRepo = tabs.find((r) => r.path === selected) ?? tabs[0];
+  const shown = plans?.find((p) => p.repo === shownRepo?.path);
+
+  // What a tab with no plan has at its plan path, asked every second while it shows (P5).
+  const [noPlan, setNoPlan] = useState<Readonly<Record<string, NoPlanState | undefined>>>({});
+  /** The repo whose *Start a plan* asks to turn its *Workflow plugin* on first (P4). */
+  const [askPlugin, setAskPlugin] = useState<string>();
+  const [planNote, setPlanNote] = useState<{ readonly repo: string; readonly reason: string }>();
+  const body =
+    shownRepo === undefined ? undefined : tabBody(shownRepo, shown, noPlan[shownRepo.path]);
+  const watched =
+    !hidden && body !== undefined && watchesPlanPath(body) ? shownRepo?.path : undefined;
+  useEffect(() => {
+    if (watched === undefined) return;
+    let live = true;
+    const ask = () =>
+      void window.canopy.noPlanState(watched).then((state) => {
+        if (live) setNoPlan((before) => ({ ...before, [watched]: state }));
+      });
+    ask();
+    const timer = setInterval(ask, NO_PLAN_CHECK_MS);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [watched]);
+
+  /** *Start a plan*: the session at once with the repo's plugin on, else the offer to turn it on first. */
+  const startPlan = (repo: Repo) => {
+    setPlanNote(undefined);
+    if (repo.workflow === true) onStartPlan(repo.path);
+    else setAskPlugin(repo.path);
+  };
+  const turnOnPluginAndStart = async (repo: Repo) => {
+    if (await onRepoWorkflow(repo, true)) {
+      setAskPlugin(undefined);
+      onStartPlan(repo.path);
+    } else setPlanNote({ repo: repo.path, reason: 'Canopy couldn’t turn the plugin on.' });
+  };
+  const turnOnSource = async (repo: Repo) => {
+    setPlanNote(undefined);
+    const reason = await onPlanSource(repo, { kind: 'canopy', path: DEFAULT_PLAN_PATH });
+    if (reason !== undefined) setPlanNote({ repo: repo.path, reason });
+  };
   const shownIssues = issues?.find((i) => i.repo === shownRepo?.path);
   const offerFor =
     shownRepo !== undefined && shownRepo.issues !== true ? shownRepo.path : undefined;
@@ -260,52 +330,43 @@ export function PlansView({
           Each repo&apos;s plan as its default branch has it, with each open branch&apos;s changes
           over it, tagged with the branch. Read-only.
         </p>
-        {plans !== undefined && plans.length === 0 && (
-          <div className="plans-empty">
-            <p>No repo has a plan source yet. Turn one on in a repo&apos;s page in Settings.</p>
-            {repos.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  onSettings();
-                }}
-              >
-                Open Settings
-              </button>
-            )}
-          </div>
-        )}
-        {plans !== undefined && plans.length > 0 && (
+        {tabs.length === 0 && <p className="plans-empty">Add a repo to see its plan here.</p>}
+        {tabs.length > 0 && (
           <div className="plans-repos" role="tablist" aria-label="Repos">
-            {plans.map((p) => (
+            {tabs.map((r) => (
               <button
-                key={p.repo}
+                key={r.path}
                 type="button"
                 role="tab"
-                aria-selected={p === shown}
-                className={p === shown ? 'plans-repo on' : 'plans-repo'}
+                aria-selected={r === shownRepo}
+                className={r === shownRepo ? 'plans-repo on' : 'plans-repo'}
                 onClick={() => {
-                  setSelected(p.repo);
+                  setSelected(r.path);
                 }}
               >
-                {nameOf(p.repo)}
+                {nameOf(r.path)}
               </button>
             ))}
           </div>
         )}
-        {shown?.kind === 'missing' && (
-          <p className="plans-missing" role="status">
-            {shown.reason}{' '}
-            <button
-              type="button"
-              className="plans-link"
-              onClick={() => {
-                onSettings(repos.find((r) => r.path === shown.repo));
-              }}
-            >
-              Plan source…
-            </button>
-          </p>
+        {shownRepo !== undefined && body !== undefined && (
+          <NoPlanBody
+            repo={shownRepo}
+            body={body}
+            asking={askPlugin === shownRepo.path}
+            note={planNote?.repo === shownRepo.path ? planNote.reason : undefined}
+            onStart={() => {
+              startPlan(shownRepo);
+            }}
+            onConfirm={() => void turnOnPluginAndStart(shownRepo)}
+            onCancel={() => {
+              setAskPlugin(undefined);
+            }}
+            onTurnOn={() => void turnOnSource(shownRepo)}
+            onSettings={() => {
+              onSettings(shownRepo);
+            }}
+          />
         )}
         {shown?.kind === 'plan' && (
           <PlanBody
@@ -325,7 +386,8 @@ export function PlansView({
             )}
           />
         )}
-        {shownRepo !== undefined && (
+        {/* No section for a repo with no plan source (issues brief, amended in 5.8; kept in 5.9). */}
+        {shownRepo !== undefined && shownRepo.plan.kind !== 'none' && (
           <IssuesSection
             key={shownRepo.path}
             repo={shownRepo}
@@ -842,5 +904,115 @@ function Inline({ text }: { readonly text: string }): ReactNode {
         }
       })}
     </>
+  );
+}
+
+// Sprint 5.9: a tab with no plan to show.
+
+interface NoPlanBodyProps {
+  readonly repo: Repo;
+  readonly body: TabBody;
+  /** *Start a plan* asked to turn the repo's *Workflow plugin* on first. */
+  readonly asking: boolean;
+  /** Why the last turn-on was refused. */
+  readonly note: string | undefined;
+  readonly onStart: () => void;
+  readonly onConfirm: () => void;
+  readonly onCancel: () => void;
+  readonly onTurnOn: () => void;
+  readonly onSettings: () => void;
+}
+
+/**
+ * A repo with no plan (P3–P5): "No plan yet" and *Start a plan* when its plan path holds nothing, the offer to turn
+ * its *Plan source* on once a roadmap in the format is there, or a source whose file is missing. Nothing for a tab
+ * that has its plan, or is still reading it.
+ */
+function NoPlanBody({
+  repo,
+  body,
+  asking,
+  note,
+  onStart,
+  onConfirm,
+  onCancel,
+  onTurnOn,
+  onSettings,
+}: NoPlanBodyProps) {
+  if (body.kind === 'plan' || body.kind === 'loading') return null;
+  const path = body.kind === 'missing' ? body.plan.path : DEFAULT_PLAN_PATH;
+  const sourceLink = (
+    <button type="button" className="plans-link" onClick={onSettings}>
+      Plan source…
+    </button>
+  );
+  const start = (
+    <div className="plans-init">
+      <p className="plans-dim">
+        <em>Start a plan</em> opens a session in {repo.name}&apos;s folder with{' '}
+        <code>/canopy:plan-init</code> typed, not sent. Claude reads the repo, asks a few questions
+        and drafts <code>{path}</code> in Canopy&apos;s plan format. It asks before writing and
+        commits nothing.
+      </p>
+      {asking ? (
+        <div className="plans-init-ask" role="group" aria-label="Turn on the workflow plugin">
+          <p>
+            <code>/canopy:plan-init</code> comes with Canopy&apos;s workflow plugin, which is off
+            for {repo.name}. Turn it on? Its sessions started from now on get the plugin&apos;s
+            skills; nothing is written to the repo.
+          </p>
+          <button type="button" className="primary" onClick={onConfirm}>
+            Turn on and start
+          </button>
+          <button type="button" onClick={onCancel}>
+            Cancel
+          </button>
+        </div>
+      ) : (
+        <button type="button" className="primary" onClick={onStart}>
+          Start a plan
+        </button>
+      )}
+    </div>
+  );
+  const failed =
+    note === undefined ? null : (
+      <p className="plans-start-failed" role="alert">
+        {note}
+      </p>
+    );
+
+  if (body.kind === 'missing')
+    return (
+      <div className="plans-no-plan">
+        <p className="plans-missing" role="status">
+          {body.plan.reason} {sourceLink}
+        </p>
+        {body.start && start}
+        {failed}
+      </div>
+    );
+  return (
+    <div className="plans-no-plan">
+      <h3>No plan yet</h3>
+      {body.state === 'none' && start}
+      {body.state === 'format' && (
+        <div className="plans-init">
+          <p className="plans-dim">
+            <code>{path}</code> has a plan in Canopy&apos;s format. Turn on the repo&apos;s{' '}
+            <em>Plan source</em> to show it here.
+          </p>
+          <button type="button" className="primary" onClick={onTurnOn}>
+            Turn on Plan source
+          </button>
+        </div>
+      )}
+      {body.state === 'other' && (
+        <p className="plans-dim">
+          <code>{path}</code> is there but isn&apos;t in Canopy&apos;s plan format. {sourceLink}
+        </p>
+      )}
+      {failed}
+    </div>
   );
 }

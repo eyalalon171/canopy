@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Overlaid, PlanSprint, PlanTask } from '../../shared/plan';
+import type { Repo } from '../../shared/api';
+import type { Overlaid, PlanSprint, PlanTask, RepoPlan } from '../../shared/plan';
 import {
+  planTabs,
+  tabBody,
+  watchesPlanPath,
   canStartSprint,
   canStartTask,
   inlinePieces,
@@ -184,5 +188,81 @@ describe('a busy Start (T5-5)', () => {
       kind: 'refused',
       reason: 'Couldn’t start: gone',
     });
+  });
+});
+
+// Sprint 5.9: a tab per repo, and *Start a plan*.
+describe('tabs and what each shows', () => {
+  const repo = (path: string, extra: Partial<Repo> = {}): Repo => ({
+    path,
+    name: path.slice(1),
+    worktrees: 'ask',
+    found: 'show',
+    collapsed: false,
+    collapsedGroups: [],
+    plan: { kind: 'none' },
+    ...extra,
+  });
+  const source = { kind: 'canopy', path: 'docs/roadmap.md' } as const;
+  const loaded: RepoPlan = {
+    kind: 'plan',
+    repo: '/a',
+    base: 'main',
+    branches: [],
+    phases: [],
+    sprints: [],
+    tasks: [],
+    deferred: [],
+    changelog: [],
+    problems: [],
+  };
+  const missing: RepoPlan = {
+    kind: 'missing',
+    repo: '/a',
+    path: 'docs/roadmap.md',
+    reason: 'docs/roadmap.md isn’t there on main.',
+  };
+
+  it('gives every repo whose folder is there a tab, with a plan source or not', () => {
+    const repos = [repo('/a'), repo('/b', { plan: source }), repo('/c', { missing: true })];
+    expect(planTabs(repos).map((r) => r.path)).toEqual(['/a', '/b']);
+  });
+
+  it('shows No plan yet for a repo with no source, by what its default path holds', () => {
+    expect(tabBody(repo('/a'), undefined, 'none')).toEqual({ kind: 'no-plan', state: 'none' });
+    expect(tabBody(repo('/a'), undefined, 'format')).toEqual({ kind: 'no-plan', state: 'format' });
+    expect(tabBody(repo('/a'), undefined, 'other')).toEqual({ kind: 'no-plan', state: 'other' });
+    expect(tabBody(repo('/a'), undefined, undefined)).toEqual({
+      kind: 'no-plan',
+      state: undefined,
+    });
+  });
+
+  it('shows the plan, or waits for it, once the source is on', () => {
+    expect(tabBody(repo('/a', { plan: source }), loaded, undefined)).toEqual({
+      kind: 'plan',
+      plan: loaded,
+    });
+    expect(tabBody(repo('/a', { plan: source }), undefined, undefined)).toEqual({
+      kind: 'loading',
+    });
+  });
+
+  it('offers Start a plan for a missing file only when nothing is at its path', () => {
+    const on = repo('/a', { plan: source });
+    expect(tabBody(on, missing, 'none')).toEqual({ kind: 'missing', plan: missing, start: true });
+    expect(tabBody(on, missing, 'other')).toEqual({ kind: 'missing', plan: missing, start: false });
+    expect(tabBody(on, missing, undefined)).toEqual({
+      kind: 'missing',
+      plan: missing,
+      start: false,
+    });
+  });
+
+  it('asks main what the plan path holds only for a tab with no plan to show', () => {
+    expect(watchesPlanPath({ kind: 'no-plan', state: 'none' })).toBe(true);
+    expect(watchesPlanPath({ kind: 'missing', plan: missing, start: true })).toBe(true);
+    expect(watchesPlanPath({ kind: 'plan', plan: loaded })).toBe(false);
+    expect(watchesPlanPath({ kind: 'loading' })).toBe(false);
   });
 });

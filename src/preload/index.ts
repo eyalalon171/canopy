@@ -207,6 +207,9 @@ const api: CanopyApi = {
     ipcRenderer.invoke(CHANNELS.setSetupScript, repoPath, path) as ReturnType<
       CanopyApi['setSetupScript']
     >,
+  // Start a plan (sprint 5.9)
+  noPlanState: (repoPath) =>
+    ipcRenderer.invoke(CHANNELS.noPlanState, repoPath) as ReturnType<CanopyApi['noPlanState']>,
 
   // sprint 5.6: messages between sessions.
   messageLog: () => ipcRenderer.invoke(MESSAGE_CHANNELS.log) as ReturnType<CanopyApi['messageLog']>,

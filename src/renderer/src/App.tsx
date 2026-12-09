@@ -460,6 +460,15 @@ export function App() {
     dispatch({ type: 'sessionRequested', repoPath, folder: repoPath, issue });
   };
 
+  /** *Start a plan* (sprint 5.9, P4): a session in the repo's own folder, `/canopy:plan-init` typed by main. */
+  const startPlanInit = (repoPath: string) => {
+    setMessage(undefined);
+    setNotice(undefined);
+    setPlansOpen(false);
+    expandFor(repoPath, repoPath);
+    dispatch({ type: 'sessionRequested', repoPath, folder: repoPath, planInit: true });
+  };
+
   /**
    * New session (sprint 1.4, P1, P4): straight into the repo's folder when nothing else is going on in the repo (or
    * the repo is set to *never*); straight into a new worktree when the repo's folder is taken and it's set to
@@ -1369,6 +1378,7 @@ export function App() {
                   resumeId={entry.resumeId}
                   item={entry.item}
                   issue={entry.issue}
+                  planInit={entry.planInit}
                   active={!covered && entry.key === model.selected && entry.tab === CLAUDE_TAB}
                   focused={!entry.panel.focus}
                   onStarted={(id, branch, setup) => {
@@ -1470,6 +1480,9 @@ export function App() {
             }}
             onRepoIssues={setIssues}
             onAddIssue={addIssueToPlan}
+            onStartPlan={startPlanInit}
+            onRepoWorkflow={setWorkflowPlugin}
+            onPlanSource={setPlanSource}
           />
         )}
         {messagesShown && (

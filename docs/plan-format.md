@@ -6,7 +6,8 @@ This page names everything Canopy relies on. Everything it doesn't name is house
 Canopy's own [`docs/roadmap.md`](roadmap.md) and [sprint files](sprints/) follow it, and are the example to copy.
 
 **Keeping a plan in the format:** Canopy's [workflow plugin](../plugin/README.md) gives a repo's sessions skills that
-write it (`/canopy:task`, `/canopy:sprint-plan`, `/canopy:sprint-start` and the rest). Turn it on per repo in
+write it (`/canopy:task`, `/canopy:sprint-plan`, `/canopy:sprint-start` and the rest), and `/canopy:plan-init` drafts
+a first roadmap for a repo that has none. Turn it on per repo in
 *Settings* → the repo's page → *Workflow plugin* ([guide](guide.md#the-workflow-plugin)).
 
 The format is version 1. [ADR 0018](adr/0018-plan-format.md) records why it looks this way.

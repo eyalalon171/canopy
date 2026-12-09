@@ -90,12 +90,20 @@ test('a repo’s plan across its open branches, live edits, and the source turne
     // Added: its roadmap has the format's headings, so Canopy offers the source, and reads nothing yet.
     await page.getByRole('button', { name: 'Add repository…' }).click();
     await expect(page.getByText("plan-repo keeps a plan in Canopy's format")).toBeVisible();
+    // Sprint 5.9: every repo has a tab; this one has no plan yet, and its roadmap is offered there too.
     await plansButton(page).click();
-    await expect(plans(page).getByText('No repo has a plan source yet.')).toBeVisible();
+    await expect(plans(page).getByRole('tab', { name: 'plan-repo' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(plans(page).getByRole('heading', { name: 'No plan yet' })).toBeVisible();
+    await expect(plans(page).getByRole('button', { name: 'Turn on Plan source' })).toBeVisible();
+    await expect(plans(page).getByRole('button', { name: 'Start a plan' })).toHaveCount(0);
 
     // Turned on from the repo's page in Settings.
-    await plans(page).getByRole('button', { name: 'Open Settings' }).click();
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
     const settings = page.getByRole('region', { name: 'Settings' });
+    await settings.getByRole('button', { name: 'plan-repo' }).click();
     await settings.getByRole('button', { name: 'Turn it on' }).click();
     await expect(settings.getByLabel('Plan source')).toHaveValue('canopy');
     await expect(settings.getByLabel('Roadmap')).toHaveValue('docs/roadmap.md');
@@ -143,7 +151,7 @@ test('a repo’s plan across its open branches, live edits, and the source turne
     await expect(task(page, 'T1-1')).toHaveCount(0);
     await expect(task(page, 'T2-9')).toBeVisible();
 
-    // Turned off: the repo isn't listed.
+    // Turned off: the repo's tab has no plan again, and offers its roadmap.
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await page
       .getByRole('region', { name: 'Settings' })
@@ -154,8 +162,9 @@ test('a repo’s plan across its open branches, live edits, and the source turne
       .getByLabel('Plan source')
       .selectOption('none');
     await plansButton(page).click();
-    await expect(plans(page).getByText('No repo has a plan source yet.')).toBeVisible();
-    await expect(plans(page).getByRole('tab')).toHaveCount(0);
+    await expect(plans(page).getByRole('heading', { name: 'No plan yet' })).toBeVisible();
+    await expect(plans(page).getByRole('region', { name: 'Phases' })).toHaveCount(0);
+    await expect(plans(page).getByRole('tab')).toHaveCount(1);
   } finally {
     await app.close();
   }
@@ -456,6 +465,87 @@ test('a busy Start: Starting… on the row until the session shows, and a failur
   } finally {
     // Never leave git held in the hook.
     if (existsSync(held)) release(1);
+    await app.close();
+  }
+});
+
+/**
+ * Start a plan (sprint 5.9): a repo with no plan has a tab with *Start a plan*. With its *Workflow plugin* off, the
+ * click offers to turn it on first; then a session starts in the repo's own folder with `/canopy:plan-init` typed and
+ * not sent. A roadmap written there (as the skill writes it, uncommitted) turns the tab into the offer to turn its
+ * *Plan source* on within 2 s, and one click shows the plan.
+ */
+test('start a plan: a repo with none gets Start a plan, the plugin offered, the skill typed, then its plan', async () => {
+  const initRepo = join(work, 'init-repo');
+  git(work, 'init', '-q', '-b', 'main', initRepo);
+  writeFileSync(join(initRepo, 'README.md'), '# init-repo\n');
+  git(initRepo, 'add', '-A');
+  git(initRepo, 'commit', '-q', '-m', 'first');
+  const data = join(workLink, 'init-data');
+  mkdirSync(data);
+  writeFileSync(
+    join(data, 'repos.json'),
+    JSON.stringify({
+      version: 4,
+      repos: [
+        {
+          path: initRepo,
+          name: 'init-repo',
+          worktrees: 'ask',
+          found: 'show',
+          added: [],
+          dismissed: [],
+          collapsed: false,
+          collapsedGroups: [],
+          plan: { kind: 'none' },
+        },
+      ],
+    }),
+  );
+  const { app, page } = await launchCanopy({
+    data,
+    pick: initRepo,
+    claudeConfigDir: join(work, 'init-claude-config'),
+  });
+  const terminal = page.locator('.session-terminal[data-session-key="s1"] .xterm-rows');
+  try {
+    await plansButton(page).click();
+    await expect(plans(page).getByRole('tab', { name: 'init-repo' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(plans(page).getByRole('heading', { name: 'No plan yet' })).toBeVisible();
+    // No *Issues* section without a plan source (the issues brief, amended in 5.8).
+    await expect(plans(page).getByRole('region', { name: 'Issues' })).toHaveCount(0);
+
+    // The plugin is off: the click offers to turn it on, and nothing starts until then.
+    await plans(page).getByRole('button', { name: 'Start a plan' }).click();
+    const ask = plans(page).getByRole('group', { name: 'Turn on the workflow plugin' });
+    await expect(ask).toContainText('which is off for init-repo');
+    await expect(page.locator('.session')).toHaveCount(0);
+    await ask.getByRole('button', { name: 'Turn on and start' }).click();
+
+    // A session in the repo's own folder, the skill typed with its prefix, never sent.
+    await expect(plans(page)).toBeHidden();
+    await expect(page.locator('.session[data-session-key="s1"]')).toHaveClass(/selected/);
+    await expect(terminal).toContainText('> /canopy:plan-init', { timeout: 10_000 });
+    await page.waitForTimeout(500);
+    await expect(terminal).not.toContainText(/plan-init\s*>/);
+    const saved = JSON.parse(readFileSync(join(data, 'repos.json'), 'utf8')) as {
+      repos: { workflow?: boolean }[];
+    };
+    expect(saved.repos[0]?.workflow).toBe(true);
+
+    // The skill's roadmap, uncommitted: the tab offers the source within 2 s, and one click shows the plan.
+    await plansButton(page).click();
+    await expect(plans(page).getByRole('button', { name: 'Start a plan' })).toBeVisible();
+    cpSync(join(ROOT, 'src/main/plans/fixture/docs'), join(initRepo, 'docs'), { recursive: true });
+    const turnOn = plans(page).getByRole('button', { name: 'Turn on Plan source' });
+    await expect(turnOn).toBeVisible({ timeout: 2000 });
+    await turnOn.click();
+    await expect(plans(page).getByRole('region', { name: 'Phases' })).toContainText('5 · Plans');
+    await expect(plans(page).getByRole('heading', { name: 'No plan yet' })).toHaveCount(0);
+  } finally {
     await app.close();
   }
 });

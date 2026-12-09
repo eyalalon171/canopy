@@ -12,6 +12,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -252,9 +253,9 @@ async function conversation(d: Driver, key: string): Promise<string> {
 /** Canopy's own workflow plugin, in this repo. */
 const CANOPY_PLUGIN = resolve(import.meta.dirname, '..', '..', '..', 'plugin');
 
-/** How many skills the probe plugin has, and Canopy's. */
+/** How many skills the probe plugin has, and Canopy's: one per folder in its `skills/` (sprint 5.9 added `plan-init`). */
 const PROBE_SKILLS = 2;
-const CANOPY_SKILLS = 8;
+const CANOPY_SKILLS = readdirSync(join(CANOPY_PLUGIN, 'skills')).length;
 
 /**
  * A plugin of the harness's own, `canopy-probe`, whose skills only echo a word and their arguments, so a check can
@@ -374,6 +375,7 @@ const PLUGIN_DRIVES: Record<'plugin-loads' | 'plugin-survives', Drive> = {
     );
     await d.ready(session, at, id);
     d.mark('pluginSkills', CANOPY_SKILLS + PROBE_SKILLS);
+    d.mark('canopyShipped', CANOPY_SKILLS); // sprint 5.9
     d.mark('skillsWith', await countIn(session, '/skills', /(\d+) skills/));
     d.mark('canopySkills', new Set(session.screen().match(/canopy:[a-z-]+/g) ?? []).size);
     await closeList(session);

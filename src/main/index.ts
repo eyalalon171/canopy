@@ -107,6 +107,7 @@ import { runCli } from './issues/cli';
 import { registerIssues } from './issues/ipc';
 import type { IssuesService } from './issues/service';
 import { registerPlans, suggestsPlan } from './plans/ipc';
+import { noPlanState, planInitPromptFor } from './plans/init'; // sprint 5.9
 import {
   hasTaskCommand,
   promptFor,
@@ -499,7 +500,8 @@ function isStartRequest(value: unknown): value is StartSessionRequest {
     typeof v['cols'] === 'number' &&
     typeof v['rows'] === 'number' &&
     (v['item'] === undefined || isPlanItemRef(v['item'])) &&
-    (v['issue'] === undefined || isIssueNumber(v['issue']))
+    (v['issue'] === undefined || isIssueNumber(v['issue'])) &&
+    (v['planInit'] === undefined || v['planInit'] === true) // sprint 5.9
   );
 }
 
@@ -532,6 +534,7 @@ async function setupFor(repoPath: string, folder: string, sessionId: string): Pr
 
 /** A session started from an item: main finds the item again and types its prompt once the session is ready (P4). */
 async function typeStartPrompt(sessionId: string, request: StartSessionRequest): Promise<void> {
+  if (request.planInit === true) return typePlanInit(sessionId, request); // sprint 5.9
   // *Add to plan* on an issue (sprint 5.8, P7): the add step, picked as *Start* picks its prompt.
   if (request.issue !== undefined) {
     const folder = request.folder ?? request.repoPath;
@@ -1354,6 +1357,7 @@ async function main(): Promise<void> {
       repos?.workflow(repoPath) === true ? { commandPrefix: 'canopy:' } : {},
   };
   registerPlanStart(planStart);
+  registerPlanInit(); // sprint 5.9
   Menu.setApplicationMenu(
     Menu.buildFromTemplate(
       menuTemplate(process.platform, (command) => {
@@ -1449,6 +1453,30 @@ main().catch(async (error: unknown) => {
   await sessionApi.close().catch(() => undefined); // 5.4
   app.exit(1);
 });
+
+// Sprint 5.9: start a plan for a repo with none.
+
+/** Types `/canopy:plan-init` into the session *Start a plan* opened, once it's ready, never sent (P4). */
+async function typePlanInit(sessionId: string, request: StartSessionRequest): Promise<void> {
+  const folder = request.folder ?? request.repoPath;
+  const prompt = await planInitPromptFor(repos, request.repoPath, folder).catch(() => undefined);
+  if (prompt !== undefined) sessions.typeWhenReady(sessionId, prompt);
+}
+
+/**
+ * What a repo with no plan has at its plan path (P4, P5): the window names a repo, never a path. A source that's on
+ * and has its file now is read again, so a roadmap the skill wrote shows without waiting for the next focused read.
+ */
+function registerPlanInit(): void {
+  ipcMain.handle(CHANNELS.noPlanState, async (event, repoPath: unknown) => {
+    if (!fromOurWindow(event) || typeof repoPath !== 'string') return undefined;
+    const state = await noPlanState(repos, repoPath);
+    const repo = await repos?.get(repoPath);
+    if (state !== undefined && state !== 'none' && repo?.plan.kind === 'canopy')
+      void plans?.refresh(repo.path);
+    return state;
+  });
+}
 
 // ---------------------------------------------------------------------------------------------------------------------
 // sprint 5.6: messages between sessions (ADR 0022). The session API's `message` tool hands each one to the rules in

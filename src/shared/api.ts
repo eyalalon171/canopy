@@ -72,6 +72,11 @@ export interface StartSessionRequest {
    * the session is ready, never sending it.
    */
   readonly issue?: number;
+  /**
+   * Started by *Start a plan* (sprint 5.9, P4), in the repo's own folder: main types the workflow plugin's
+   * `/canopy:plan-init` once the session is ready, never sending it, when the repo's *Workflow plugin* is on.
+   */
+  readonly planInit?: true;
 }
 
 /** Reopens a saved session with `--resume` in the folder it was saved with (sprint 1.5). */
@@ -816,7 +821,21 @@ export interface CanopyApi {
   setRepoStartIn(repoPath: string, kind: PlanItemRef['kind'], value?: StartIn): Promise<boolean>;
   /** Sets a repo's setup script, checked in main, or with undefined turns it off. Resolves why it was refused. */
   setSetupScript(repoPath: string, path?: string): Promise<string | undefined>;
+
+  // Start a plan (sprint 5.9): the window names a repo, never a path; main looks only at the default plan path.
+  /**
+   * What a repo's plan path holds in its own folder, for a repo *Plans* has no plan for: the source's path when it's
+   * on (its file missing), else `docs/roadmap.md`. Undefined when the repo isn't listed or its folder is gone. With
+   * the source on and a file there, main reads the plan again.
+   */
+  noPlanState(repoPath: string): Promise<NoPlanState | undefined>;
 }
+
+/**
+ * A repo with no plan, by what its plan path holds (sprint 5.9): a roadmap in Canopy's format (offer to turn the
+ * source on), another file (*Start a plan* would refuse to overwrite it), or nothing (*Start a plan*).
+ */
+export type NoPlanState = 'format' | 'other' | 'none';
 
 /** Where an item can start (sprint 5.2, P2). */
 export type PlanPlacesResult =
@@ -1045,6 +1064,8 @@ export const CHANNELS = {
   preparePlanStart: 'plans:prepare-start',
   setRepoStartIn: 'repo:set-start-in',
   setSetupScript: 'repo:set-setup-script',
+  // Start a plan (sprint 5.9)
+  noPlanState: 'plans:no-plan-state',
 } as const;
 
 // ---------------------------------------------------------------------------------------------------------------------

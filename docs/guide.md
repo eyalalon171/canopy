@@ -173,8 +173,16 @@ or dropped tasks, fold away under a toggle. It reads a roadmap kept in the repo 
 [Canopy's plan format](plan-format.md), the way this repo keeps `docs/roadmap.md`.
 
 Turn it on per repo in *Settings* → the repo's page → *Plan source*: *Canopy format*, with the roadmap's path
-(`docs/roadmap.md` by default). When a repo you add already has a roadmap in the format, Canopy offers to turn it on.
-Nothing is read while it's off.
+(`docs/roadmap.md` by default). When a repo you add already has a roadmap in the format, Canopy offers to turn it on,
+there and in the repo's tab in *Plans*. Nothing is read while it's off.
+
+Every repo has a tab. One with no plan says so; when nothing is at `docs/roadmap.md`, it offers *Start a plan*, which
+opens a session in the repo's folder with `/canopy:plan-init` typed, never sent. Press Enter and Claude reads what the
+repo has (its README, docs, package files, TODO notes, history and, when `gh` or `glab` is logged in, its open
+issues), proposes phases and a first set of tasks, asks a few questions, and writes the roadmap once you say yes. It
+commits nothing. The skill comes with the [workflow plugin](#the-workflow-plugin): with it off for the repo, *Start a
+plan* offers to turn it on first. Once the roadmap is written, the tab offers to turn its *Plan source* on, and then
+shows the plan.
 
 The view shows the plan as the repo's default branch has it, with each open branch's changes over it: a row a branch
 changed, added or deleted shows as that branch has it, with a purple edge and a tag naming the branch (`~` changed,
@@ -255,8 +263,8 @@ pnpm install
 
 ## The workflow plugin
 
-Canopy ships a Claude Code plugin with skills that keep a plan in [its format](plan-format.md): `/canopy:task`
-(add, update, finish or list tasks), `/canopy:sprint-plan`, `/canopy:sprint-start`, `/canopy:sprint-resume`,
+Canopy ships a Claude Code plugin with skills that keep a plan in [its format](plan-format.md): `/canopy:plan-init`
+(a first roadmap for a repo with none, from what the repo has), `/canopy:task` (add, update, finish or list tasks), `/canopy:sprint-plan`, `/canopy:sprint-start`, `/canopy:sprint-resume`,
 `/canopy:sprint-close`, `/canopy:interview` (a design interview before decision-dense work), `/canopy:commit-message`
 and `/canopy:worktree` (parallel sessions in worktrees). They edit the roadmap and sprint files so the *Plans* view
 keeps reading them.

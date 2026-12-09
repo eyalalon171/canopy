@@ -52,7 +52,9 @@ planned file isn't on the default branch yet, bring it onto the new branch with
    - The repo's decision records the sprint's scope touches, if it keeps them (their index first).
    - Any brief covering this work: if there is one, it is the main seed and settles most of step 6.
    - The previous closed sprint's Close → **Next hint**: a change against the roadmap. If it conflicts with the
-     roadmap and the request doesn't decide, surface the conflict.
+     roadmap and the request doesn't decide, surface the conflict. Read it against any brief's dated notes: a hint
+     is one line, a brief's note is the decision. When they seem to disagree, the brief wins, and the question goes
+     to the user before the Plan is written.
    - Linked issues (`gh issue view <n>`), and the code the sprint will change.
    - **Echo the list of what you read**, so the user can flag an omission.
 

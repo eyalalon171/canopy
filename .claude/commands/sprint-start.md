@@ -47,7 +47,10 @@ file isn't on `main` yet, bring it onto the new branch with `git checkout <branc
    - `docs/adr/README.md`, then every ADR the sprint's scope touches.
    - Any `/interview` brief covering this work — if present it is the main seed and pre-resolves most of step 5.
    - The previous closed sprint's Close → **Next hint**: a delta against the roadmap. If it conflicts with the
-     roadmap and `$ARGUMENTS` doesn't decide, surface the conflict.
+     roadmap and `$ARGUMENTS` doesn't decide, surface the conflict. **Read it against the briefs' dated notes**
+     (maintainer, 2026-12-09, sprint 5.9 retro): a hint is one line, a brief's note is the decision. When they seem
+     to disagree, the brief wins, and the question goes to the maintainer before the Plan is written. 5.9 read 5.8's
+     hint as putting *Issues* under a tab with no plan, against the issues brief's own note from 5.8.
    - Linked GitHub issues (`gh issue view <n>`), and the code the sprint will change.
    - **Echo the list of what you read**, so the maintainer can flag an omission.
 
