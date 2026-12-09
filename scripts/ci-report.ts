@@ -1,21 +1,27 @@
 /**
- * `pnpm ci:report` (T4-8): runs `pnpm ci:local` on the pushed head of this branch and posts the result to that commit
- * as a status check, `ci:local (macOS)`. It is the macOS gate for the maintainer's sprint and task PRs, in place of
- * GitHub's scarce macOS runner (`CLAUDE.md` → *Toolchain*).
+ * `pnpm ci:report` (T4-8): the gate for the maintainer's sprint and task PRs, in place of GitHub's runners. It runs the
+ * checks on the pushed head of this branch, on this Mac and in a Linux container, and posts each result to that commit
+ * as a status check (`CLAUDE.md` → *Toolchain*):
+ * - `ci:local (macOS)`: `pnpm ci:local` (`pnpm check && pnpm e2e`), as CI's macOS job runs it;
+ * - `ci:local (Linux)`: `pnpm check` in a new Ubuntu 24.04 container (`scripts/ci-linux/Dockerfile`, Docker), as CI's
+ *   Ubuntu job runs it; `--linux-e2e` adds `pnpm e2e` under xvfb, for a flake hunt.
  *
  * A run comes as close to a fresh CI machine as a Mac allows (a runner is a fresh VM; macOS has no containers):
  * - it refuses a tree with any change or untracked file, and a `HEAD` that `origin`'s copy of the branch isn't;
- * - it refuses a `node` whose major isn't the commit's `.nvmrc`;
+ * - it refuses a `node` whose major isn't the commit's `.nvmrc` (the container's Node is that major by construction);
  * - one run at a time on the machine: a second one refuses, naming the run that holds the lock;
- * - the run is in a throwaway worktree of the exact commit (`git worktree add --detach`), with its own
+ * - macOS runs in a throwaway worktree of the exact commit (`git worktree add --detach`), with its own
  *   `pnpm install --frozen-lockfile`, removed after (never with `--force`: if removal fails, it says so and leaves it);
- * - `pnpm install` and `pnpm ci:local` get a scrubbed environment: only what a shell on a fresh machine has. The
- *   sessions Claude runs in carry Canopy's and Claude Code's own variables (`CANOPY_HOOK_SOCKET`, `CLAUDE_PID`, …).
- * The result is the run's exit code, never its output. Nothing leaves the machine but the status, `git ls-remote`'s
- * read of `origin`, and whatever `pnpm install` must fetch that its store hasn't got.
+ *   Linux clones the commit inside the container, from this repo's own `.git` mounted read-only;
+ * - `pnpm install` and the checks get a scrubbed environment: only what a shell on a fresh machine has. The sessions
+ *   Claude runs in carry Canopy's and Claude Code's own variables (`CANOPY_HOOK_SOCKET`, `CLAUDE_PID`, …); the
+ *   container gets none of this environment at all.
+ * The result is each run's exit code, never its output. Nothing leaves the machine but the statuses, `git ls-remote`'s
+ * read of `origin`, and whatever the image's build and `pnpm install` must fetch that their caches haven't got.
  *
- * `--dry-run` checks the same things and prints what it would post, without a worktree, a run or a post.
- * `--no-post` does everything but the post: a fresh-checkout `pnpm ci:local`, reported only here.
+ * `--only macos|linux` runs one of the two. `--linux-platform amd64|arm64` picks the container's CPU (default amd64,
+ * GitHub's, emulated on Apple silicon). `--dry-run` checks the same things and prints what it would post, without a
+ * run or a post; `--no-post` does everything but the post.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -118,18 +124,74 @@ export function formatDuration(ms: number): string {
     : `${String(minutes)}m${String(seconds % 60).padStart(2, '0')}s`;
 }
 
-/** GitHub keeps 140 characters of a status's description. */
-export function describe(state: StatusState, detail: string): string {
+/** GitHub keeps 140 characters of a status's description. `what` is the command that ran, e.g. `pnpm ci:local`. */
+export function describe(state: StatusState, what: string, detail: string): string {
   const text =
     state === 'pending'
-      ? `pnpm ci:local running (${detail})`
+      ? `${what} running (${detail})`
       : state === 'success'
-        ? `pnpm ci:local passed (${detail})`
+        ? `${what} passed (${detail})`
         : state === 'failure'
-          ? `pnpm ci:local failed (${detail})`
+          ? `${what} failed (${detail})`
           : `not reported: ${detail}`;
   return text.length <= 140 ? text : `${text.slice(0, 139)}…`;
 }
+
+export interface Options {
+  readonly dryRun: boolean;
+  readonly noPost: boolean;
+  readonly macos: boolean;
+  readonly linux: boolean;
+  readonly linuxE2e: boolean;
+  readonly linuxPlatform: 'amd64' | 'arm64';
+}
+
+/** The command line, or why it won't do. macOS runs only on a Mac. */
+export function parseArgs(argv: readonly string[], platform: NodeJS.Platform): Options | string {
+  let only: string | undefined;
+  let linuxPlatform: string = 'amd64';
+  const flags = new Set<string>();
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i] ?? '';
+    if (arg === '--only' || arg === '--linux-platform') {
+      const value = argv[++i];
+      if (value === undefined) return `${arg} needs a value`;
+      if (arg === '--only') only = value;
+      else linuxPlatform = value;
+    } else if (['--dry-run', '--no-post', '--linux-e2e'].includes(arg)) {
+      flags.add(arg);
+    } else {
+      return `unknown argument ${arg}`;
+    }
+  }
+  if (only !== undefined && only !== 'macos' && only !== 'linux')
+    return '--only takes macos or linux';
+  if (linuxPlatform !== 'amd64' && linuxPlatform !== 'arm64') {
+    return '--linux-platform takes amd64 or arm64';
+  }
+  if (only === 'macos' && platform !== 'darwin') return 'macOS runs only on a Mac';
+  const linux = only !== 'macos';
+  if (flags.has('--linux-e2e') && !linux) return '--linux-e2e needs the Linux run';
+  return {
+    dryRun: flags.has('--dry-run'),
+    noPost: flags.has('--dry-run') || flags.has('--no-post'),
+    macos: only !== 'linux' && platform === 'darwin',
+    linux,
+    linuxE2e: flags.has('--linux-e2e'),
+    linuxPlatform,
+  };
+}
+
+/** What the container runs: a clone of the commit, a frozen install, the check, and the e2e tests when asked. */
+export const LINUX_SCRIPT = [
+  'set -e',
+  "git -c safe.directory='*' clone --quiet /repo.git work",
+  'cd work',
+  'git -c advice.detachedHead=false checkout --quiet --detach "$SHA"',
+  'pnpm install --frozen-lockfile --prefer-offline',
+  'pnpm check',
+  'if [ "$LINUX_E2E" = 1 ]; then CANOPY_E2E_SHOW=1 xvfb-run -a pnpm e2e; fi',
+].join('\n');
 
 /** `git ls-remote` prints `<sha>\t<ref>` for the branch, or nothing when origin hasn't got it. */
 export function parseLsRemote(output: string, branch: string): string | undefined {
@@ -209,11 +271,25 @@ function releaseLock(): void {
   if (readOwner()?.pid === process.pid) rmSync(LOCK, { recursive: true, force: true });
 }
 
-type Post = (state: StatusState, detail: string) => void;
+interface Outcome {
+  readonly state: StatusState;
+  readonly detail: string;
+}
+
+interface Target {
+  readonly context: string;
+  readonly what: string;
+  /** Where it runs, for the description; filled in once known. */
+  where: string;
+  readonly run: () => Outcome;
+}
 
 function main(): number {
-  const dryRun = process.argv.includes('--dry-run');
-  const noPost = dryRun || process.argv.includes('--no-post');
+  const options = parseArgs(process.argv.slice(2), process.platform);
+  if (typeof options === 'string') {
+    console.error(`ci:report: ${options}`);
+    return 1;
+  }
   const before = readTree();
   const why = refusal(before);
   if (why !== undefined) {
@@ -221,22 +297,46 @@ function main(): number {
     return 1;
   }
   const sha = before.head;
+  const nvmrc = git('show', `${sha}:.nvmrc`);
   const env = scrubbedEnv(process.env);
-  const nodeVersion = execFileSync('node', ['-v'], { encoding: 'utf8', env }).trim();
-  const wrongNode = nodeRefusal(git('show', `${sha}:.nvmrc`), nodeVersion);
-  if (wrongNode !== undefined) {
-    console.error(`ci:report: not running: ${wrongNode}`);
-    return 1;
+  const targets: Target[] = [];
+  if (options.macos) {
+    const nodeVersion = execFileSync('node', ['-v'], { encoding: 'utf8', env }).trim();
+    const wrongNode = nodeRefusal(nvmrc, nodeVersion);
+    if (wrongNode !== undefined) {
+      console.error(`ci:report: not running: ${wrongNode}`);
+      return 1;
+    }
+    const where = `macOS ${process.arch}, Node ${nodeVersion}`;
+    targets.push({
+      context: statusContext('darwin'),
+      what: 'pnpm ci:local',
+      where,
+      run: () => runOnMac(sha, env, where),
+    });
   }
-  const context = statusContext(process.platform);
-  const where = `${process.platform === 'darwin' ? 'macOS' : process.platform} ${process.arch}, Node ${nodeVersion}`;
+  if (options.linux) {
+    if (spawnSync('docker', ['info'], { stdio: 'ignore' }).status !== 0) {
+      console.error(
+        "ci:report: not running: Docker isn't running, and the Linux run needs it (or pass --only macos)",
+      );
+      return 1;
+    }
+    const target: Target = {
+      context: statusContext('linux'),
+      what: options.linuxE2e ? 'pnpm check and pnpm e2e' : 'pnpm check',
+      where: `Linux ${options.linuxPlatform} (Docker)`,
+      run: () => runInContainer(sha, nvmrc, options, target),
+    };
+    targets.push(target);
+  }
 
-  const post: Post = (state, detail) => {
-    const description = describe(state, detail);
+  const post = (target: Target, state: StatusState, detail: string): void => {
+    const description = describe(state, target.what, detail);
     console.log(
-      `ci:report: ${noPost ? 'would post' : 'posting'} ${state} to ${sha.slice(0, 7)}: ${description}`,
+      `ci:report: ${options.noPost ? 'would post' : 'posting'} ${target.context} ${state} to ${sha.slice(0, 7)}: ${description}`,
     );
-    if (noPost) return;
+    if (options.noPost) return;
     execFileSync(
       'gh',
       [
@@ -247,7 +347,7 @@ function main(): number {
         '-f',
         `state=${state}`,
         '-f',
-        `context=${context}`,
+        `context=${target.context}`,
         '-f',
         `description=${description}`,
       ],
@@ -255,14 +355,16 @@ function main(): number {
     );
   };
 
-  console.log(`ci:report: ${before.branch} at ${sha.slice(0, 7)}, reported as "${context}"`);
-  if (dryRun) {
+  console.log(
+    `ci:report: ${before.branch} at ${sha.slice(0, 7)}, reported as ${targets.map((t) => `"${t.context}"`).join(' and ')}`,
+  );
+  if (options.dryRun) {
     const held = lockHeld();
     if (held !== undefined) console.log(`ci:report: would not run now: ${held}`);
     console.log(
-      `ci:report: would run in a throwaway worktree, with only: ${Object.keys(env).join(' ')}`,
+      `ci:report: macOS would run in a throwaway worktree, with only: ${Object.keys(env).join(' ')}`,
     );
-    post('success', `<duration>, ${where}`);
+    for (const target of targets) post(target, 'success', `<duration>, ${target.where}`);
     return 0;
   }
 
@@ -280,27 +382,38 @@ function main(): number {
   const ignore = (): void => undefined;
   process.on('SIGINT', ignore).on('SIGTERM', ignore);
   try {
-    return runInWorktree(sha, env, where, post);
+    for (const target of targets) post(target, 'pending', target.where);
+    // One after the other: the e2e tests are timing-sensitive, and two runs at once would slow both.
+    let passed = true;
+    for (const target of targets) {
+      const outcome = target.run();
+      post(target, outcome.state, outcome.detail);
+      passed &&= outcome.state === 'success';
+    }
+    return passed ? 0 : 1;
   } finally {
     releaseLock();
   }
 }
 
-function runInWorktree(
-  sha: string,
-  env: Record<string, string>,
+function outcomeOf(
+  status: number | null,
+  signal: string | null,
+  took: string,
   where: string,
-  post: Post,
-): number {
-  post('pending', where);
+): Outcome {
+  if (status === null)
+    return { state: 'error', detail: `the run was stopped (${signal ?? 'no exit code'})` };
+  return { state: status === 0 ? 'success' : 'failure', detail: `${took}, ${where}` };
+}
+
+function runOnMac(sha: string, env: Record<string, string>, where: string): Outcome {
   const parent = mkdtempSync(join(tmpdir(), 'canopy-ci-'));
   const dir = join(parent, 'checkout');
   const added = spawnSync('git', ['worktree', 'add', '--detach', dir, sha], { stdio: 'inherit' });
-  if (added.status !== 0) {
-    post('error', "couldn't make a worktree of the commit");
-    return 1;
-  }
-  console.log(`ci:report: running in ${dir}`);
+  if (added.status !== 0)
+    return { state: 'error', detail: "couldn't make a worktree of the commit" };
+  console.log(`ci:report: macOS: running in ${dir}`);
   const started = Date.now();
   const step = (args: string[]): ReturnType<typeof spawnSync> =>
     spawnSync('pnpm', args, { cwd: dir, env, stdio: 'inherit' });
@@ -317,17 +430,72 @@ function runInWorktree(
       `ci:report: couldn't remove the worktree at ${dir}; it is left there (\`git worktree remove\` it once looked at)`,
     );
   }
+  if (install.status !== 0 && install.status !== null) {
+    return { state: 'failure', detail: `pnpm install failed, ${took}, ${where}` };
+  }
+  return outcomeOf(run.status, run.signal, took, where);
+}
 
-  if (run.status === null) {
-    post('error', `the run was stopped (${run.signal ?? run.error?.message ?? 'no exit code'})`);
-    return 1;
-  }
-  if (install.status !== 0) {
-    post('failure', `pnpm install failed, ${took}, ${where}`);
-    return 1;
-  }
-  post(run.status === 0 ? 'success' : 'failure', `${took}, ${where}`);
-  return run.status === 0 ? 0 : 1;
+function runInContainer(sha: string, nvmrc: string, options: Options, target: Target): Outcome {
+  const major = /^v?(\d+)/.exec(nvmrc.trim())?.[1];
+  if (major === undefined) return { state: 'error', detail: '.nvmrc names no major version' };
+  const platform = `linux/${options.linuxPlatform}`;
+  const image = `canopy-ci-linux:node${major}-${options.linuxPlatform}`;
+  const started = Date.now();
+  // The image is built from this checkout, which is clean and at the commit; Docker's cache makes a rebuild quick.
+  console.log(`ci:report: Linux: building ${image}`);
+  const built = spawnSync(
+    'docker',
+    [
+      'build',
+      '--quiet',
+      '--platform',
+      platform,
+      '--build-arg',
+      `NODE_MAJOR=${major}`,
+      '-t',
+      image,
+      'scripts/ci-linux',
+    ],
+    { stdio: ['ignore', 'ignore', 'inherit'] },
+  );
+  if (built.status !== 0) return { state: 'error', detail: "couldn't build the Linux image" };
+  const nodeVersion = execFileSync(
+    'docker',
+    ['run', '--rm', '--platform', platform, image, 'node', '-v'],
+    {
+      encoding: 'utf8',
+    },
+  ).trim();
+  target.where = `Linux ${options.linuxPlatform} (Docker), Node ${nodeVersion}`;
+  const gitDir = git('rev-parse', '--path-format=absolute', '--git-common-dir').trim();
+  console.log(`ci:report: Linux: running in a new container`);
+  const run = spawnSync(
+    'docker',
+    [
+      'run',
+      '--rm',
+      '--init',
+      '--platform',
+      platform,
+      // Chromium's default /dev/shm of 64 MB is too small for Electron.
+      '--shm-size=1g',
+      '-e',
+      `SHA=${sha}`,
+      '-e',
+      `LINUX_E2E=${options.linuxE2e ? '1' : ''}`,
+      '-v',
+      `${gitDir}:/repo.git:ro`,
+      '-v',
+      `canopy-ci-cache-${options.linuxPlatform}:/home/ci/.cache`,
+      image,
+      'bash',
+      '-c',
+      LINUX_SCRIPT,
+    ],
+    { stdio: 'inherit' },
+  );
+  return outcomeOf(run.status, run.signal, formatDuration(Date.now() - started), target.where);
 }
 
 if (import.meta.main) process.exit(main());

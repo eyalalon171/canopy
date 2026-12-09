@@ -2,8 +2,10 @@ import { describe as group, expect, it } from 'vitest';
 import {
   describe,
   formatDuration,
+  LINUX_SCRIPT,
   lockRefusal,
   nodeRefusal,
+  parseArgs,
   parseLsRemote,
   refusal,
   scrubbedEnv,
@@ -59,10 +61,13 @@ group('the status', () => {
   });
 
   it("keeps a description within GitHub's 140 characters", () => {
-    expect(describe('success', '4m12s, macOS arm64')).toBe(
+    expect(describe('success', 'pnpm ci:local', '4m12s, macOS arm64')).toBe(
       'pnpm ci:local passed (4m12s, macOS arm64)',
     );
-    expect(describe('error', 'x'.repeat(200))).toHaveLength(140);
+    expect(describe('failure', 'pnpm check', '1m02s, Linux amd64 (Docker)')).toBe(
+      'pnpm check failed (1m02s, Linux amd64 (Docker))',
+    );
+    expect(describe('error', 'pnpm check', 'x'.repeat(200))).toHaveLength(140);
   });
 });
 
@@ -117,5 +122,53 @@ group('lockRefusal', () => {
     expect(lockRefusal(owner, true)).toBe(
       'another ci:report is running: sprint-2.14-x at aaaaaaa, pid 4242, since 2026-12-09T18:00:00Z',
     );
+  });
+});
+
+group('parseArgs', () => {
+  it('runs macOS and Linux by default on a Mac, Linux only elsewhere', () => {
+    expect(parseArgs([], 'darwin')).toEqual({
+      dryRun: false,
+      noPost: false,
+      macos: true,
+      linux: true,
+      linuxE2e: false,
+      linuxPlatform: 'amd64',
+    });
+    expect(parseArgs([], 'linux')).toMatchObject({ macos: false, linux: true });
+  });
+
+  it('takes --only, --linux-platform, --linux-e2e and the no-post flags', () => {
+    expect(parseArgs(['--only', 'macos'], 'darwin')).toMatchObject({ macos: true, linux: false });
+    expect(parseArgs(['--only', 'linux', '--linux-e2e'], 'darwin')).toMatchObject({
+      macos: false,
+      linux: true,
+      linuxE2e: true,
+    });
+    expect(parseArgs(['--linux-platform', 'arm64'], 'darwin')).toMatchObject({
+      linuxPlatform: 'arm64',
+    });
+    expect(parseArgs(['--dry-run'], 'darwin')).toMatchObject({ dryRun: true, noPost: true });
+    expect(parseArgs(['--no-post'], 'darwin')).toMatchObject({ dryRun: false, noPost: true });
+  });
+
+  it('refuses what it would get wrong', () => {
+    expect(parseArgs(['--only', 'windows'], 'darwin')).toBe('--only takes macos or linux');
+    expect(parseArgs(['--only'], 'darwin')).toBe('--only needs a value');
+    expect(parseArgs(['--only', 'macos'], 'linux')).toBe('macOS runs only on a Mac');
+    expect(parseArgs(['--only', 'macos', '--linux-e2e'], 'darwin')).toBe(
+      '--linux-e2e needs the Linux run',
+    );
+    expect(parseArgs(['--linux-platform', 'riscv64'], 'darwin')).toMatch(/amd64 or arm64/);
+    expect(parseArgs(['--force'], 'darwin')).toBe('unknown argument --force');
+  });
+});
+
+group('LINUX_SCRIPT', () => {
+  it('stops at the first failing step, and installs from the lockfile only', () => {
+    const lines = LINUX_SCRIPT.split('\n');
+    expect(lines[0]).toBe('set -e');
+    expect(lines).toContain('pnpm install --frozen-lockfile --prefer-offline');
+    expect(lines.indexOf('pnpm check')).toBeGreaterThan(lines.indexOf('cd work'));
   });
 });
