@@ -1,18 +1,18 @@
 name: CI
 
-# Only when we mean it (maintainer, 2026-12-05), and macOS only where nothing local stands in for it (T4-8,
-# 2026-12-09). GitHub's free macOS runners are scarce: jobs waited up to 10 min, and some were dropped after 15 min
-# with no runner.
-# - `check` (Ubuntu, `pnpm check`) runs when a PR is opened ready or marked ready, on demand, and on a push to `main`.
-#   A draft PR runs nothing, and no push to a PR runs CI.
-# - `e2e` (`pnpm check && pnpm e2e`) runs on macOS:
+# Only when we mean it (maintainer, 2026-12-05), and only where nothing local stands in for it (T4-8, 2026-12-09).
+# GitHub's free macOS runners are scarce: jobs waited up to 10 min, and some were dropped after 15 min with no runner.
+# The maintainer's own sprint and task PRs (branches of this repo) are gated by `pnpm ci:report` instead:
+# `pnpm ci:local` on the Mac and `pnpm check` in an Ubuntu container, on the PR's pushed head, posted to that commit
+# as the `ci:local (macOS)` and `ci:local (Linux)` statuses. So this workflow runs:
+# - `check` (Ubuntu, `pnpm check`) on a contributor's PR (from a fork) when it is opened ready or marked ready, on
+#   demand, and on a push to `main`. A draft PR runs nothing, and no push to a PR runs CI.
+# - `e2e` (`pnpm check && pnpm e2e`) on macOS:
 #   - on a push to `main`, after a merge, to catch what a Mac with a warm cache doesn't (CI's scrollbars, a clean
 #     image). A job GitHub drops with no runner and no steps isn't a test failure: run it again on demand.
 #   - on a PR once it carries the `macos-e2e` label, for a contributor's PR: nobody ran `pnpm ci:local` for it.
 #   - on demand (`gh workflow run CI --ref <branch>`), before a release tag, say. The `e2e` input picks macOS, Linux
 #     (under xvfb, for a flake hunt such as T2-22's), both, or none.
-# The maintainer's own sprint and task PRs are gated on macOS by `pnpm ci:report`: `pnpm ci:local` on the PR's pushed
-# head, posted to that commit as the `ci:local (macOS)` status.
 on:
   pull_request:
     types: [opened, reopened, ready_for_review, labeled]
@@ -38,7 +38,8 @@ jobs:
   check:
     if: >-
       github.event_name != 'pull_request' ||
-      (!github.event.pull_request.draft && github.event.action != 'labeled')
+      (!github.event.pull_request.draft && github.event.action != 'labeled' &&
+       github.event.pull_request.head.repo.full_name != github.repository)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
