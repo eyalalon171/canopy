@@ -35,9 +35,10 @@ Each run writes `tools/e1-harness/runs/<timestamp>/` (gitignored).
 ## `checks`: what else Canopy depends on
 
 E1 measured the lights' original transitions. Canopy has since come to depend on more of Claude Code's behaviour,
-each measured once in a sprint's trial. `checks` (sprint 2.7) re-measures them all. Nine scenarios run at once, each
-with short sessions in its own folder (`canopy-e1/check-<scenario>`). Their hooks and status line are tagged with
-the scenario's name. Each check scores one scenario:
+each measured once in a sprint's trial. `checks` (sprint 2.7) re-measures them all. Seventeen scenarios run at once
+(eighteen with `--live-artifacts`), each with short sessions in its own folder (`canopy-e1/check-<scenario>`; the
+two of sprint 5.4 share `check-session-api`). Their hooks and status line are tagged with the scenario's name. Each
+check scores one scenario:
 
 | Check | Scenario | What it re-measures | From |
 |---|---|---|---|
@@ -62,6 +63,10 @@ the scenario's name. Each check scores one scenario:
 | `permission-order` | dialogs | each `PermissionRequest` names its `PreToolUse`'s tool call (`tool_name`, `tool_input`); a `PreToolUse` sometimes arrives after it (WARN when not); the light stays *needs you* until the prompt is answered | ADR 0003 |
 | `statusline-pr` | pr | in a checkout whose branch has an open PR (this one's by default, `E1_PR_DIR` to point elsewhere), the status line's `pr` carries the `number` and `url` `gh pr view` gives, before the first prompt, and keeps them; its `review_state` is gh's (WARN when not, or when gh finds no PR) | ADR 0011 |
 | `autocompact-point` | autocompact | with a 100k auto-compact window (`E1_AUTOCOMPACT_WINDOW` to change it; about 2¢), `total_input_tokens` × 100 / `used_percentage` is that window, and Claude Code compacts on its own in the turn that reaches 33k below it, then reports 0 | ADR 0011 |
+| `issues-cli` | issues | what `gh` and `glab` print, read by Canopy's own parser (`src/main/issues/cli.ts`): a public repo's open issues parse with every field; no login and a refused token read as logged out, an unreachable host as offline; `gh issue view` tells a closed issue, a pull request and a missing number apart; `glab` gives at most 100 a page; `GLAB_CHECK_UPDATE=false` keeps it from checking for a new version. No `claude` and no tokens; a CLI that isn't installed, or `gh` not logged in, is a WARN | ADR 0020 |
+| `plugin-loads` | plugin-loads | `--plugin-dir` with Canopy's `plugin/` and a probe plugin: the session starts with no prompt of the plugins' own, lists Canopy's eight skills as `canopy:<name>`, and keeps the user's own skills and MCP servers; a prefixed command with arguments runs the plugin's, a bare one the repo also has runs the repo's (a bare name only the plugin has: WARN when it doesn't reach the plugin's) | ADRs 0003 and 0015 |
+| `ready-after-trust` | ready | in a fresh folder the registry entry stays missing while the folder-trust prompt shows, and text typed into it is dropped; in a trusted one the entry appears once the input box is drawn, and text typed on its first status lands in it (typed, never submitted; WARN when no trust prompt shows) | ADR 0003 |
+| `plugin-survives` | plugin-survives | a plugin command still runs after `/clear`, `/compact`, `/resume <id>` and a relaunch with `--resume` and `--plugin-dir` | ADR 0003 |
 | `artifact-watch` | artifact | **only with `--live-artifacts`** (it publishes a private probe, *Canopy e1 probe*, on your account: delete it after). The publish's `PostToolUse` carries the `https` link and title the adapter reads; every later `Stop` lists the watch it arms as a `monitor` with no `command`, a real `Monitor` beside it still counts as work; the light is *finished* with only the watch; the registry's `idle` came just before such a `Stop` (WARN when not) | ADR 0003 |
 | `session-api` | session-api | the session API as the adapter passes it (sprint 5.4): `--mcp-config` with the bridge loads with no prompt, the bridge's first line names the session and its secret from the environment, and in default mode the allowed read runs as `mcp__canopy__sessions` with no permission prompt and its answer reaches Claude (one short turn; the harness answers for Canopy) | ADR 0021 |
 | `session-name` | session-name | `-n` names the session in `/status`; `SessionStart`'s own forwarder reports the inbox, the session's peer address, within 2 s (no tokens). Both 5.4 scenarios run in `check-session-api` | ADR 0021 |
@@ -108,3 +113,9 @@ Claude Code 2.1.336 and are the first thing to check when a run fails on a newer
   marker file, to show that Canopy's replaces it. It's a test folder, never one of yours.
 - Permission scenarios create empty files `e1-<round>.txt` in the test folders.
 - The paste scenario writes a 1-pixel `dot.png` and `notes dir/a file.md` in its test folder.
+- The ready scenario starts one session in a new temporary folder and stops it at the folder-trust prompt, so that
+  folder is never trusted, then deletes it.
+- The plugin scenarios write a probe plugin, `canopy-probe`, into the run's folder and pass it with `--plugin-dir`.
+- The issues scenario runs your own `gh` and `glab` with fixed arguments: it reads the public issues of `cli/cli` on
+  github.com with your `gh` login, and of `gitlab-org/cli` on gitlab.com with no login. Its logged-out runs use an
+  empty config folder of their own, and its offline runs an unreachable proxy.
