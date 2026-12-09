@@ -145,9 +145,21 @@ export function hasBranch(plan: Extract<RepoPlan, { kind: 'plan' }>, branch: str
 
 const OPEN_TASK: ReadonlySet<PlanMark> = new Set(['planned', 'in-progress', 'on-hold']);
 
-/** Tasks neither done nor dropped. A deleted row stays, struck through, so the deletion shows. */
-export function openTasks(tasks: readonly Overlaid<PlanTask>[]): Overlaid<PlanTask>[] {
-  return tasks.filter((t) => OPEN_TASK.has(t.row.status.mark));
+/**
+ * The tasks, done and dropped ones apart so they can fold away (T5-7), as `splitDone` does sprints. A row a branch
+ * changed stays out: a task closed on its branch, or a deleted row struck through, shows until the branch merges.
+ */
+export function splitTasks(tasks: readonly Overlaid<PlanTask>[]): {
+  closed: Overlaid<PlanTask>[];
+  open: Overlaid<PlanTask>[];
+} {
+  const closed: Overlaid<PlanTask>[] = [];
+  const open: Overlaid<PlanTask>[] = [];
+  for (const task of tasks) {
+    if (!OPEN_TASK.has(task.row.status.mark) && task.change === undefined) closed.push(task);
+    else open.push(task);
+  }
+  return { closed, open };
 }
 
 /** Sprints with progress to show: in progress, or planned with a file already. */
