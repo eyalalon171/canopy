@@ -19,7 +19,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 
 import { launchCanopy } from './app';
 
@@ -47,6 +47,21 @@ test.beforeAll(() => {
   chmodSync(editor, 0o755);
 });
 
+/** T2-22, temporary: the app whose trace is kept when the test fails. */
+let traced: ElectronApplication | undefined;
+
+test.afterEach(async () => {
+  const testInfo = test.info();
+  const app = traced;
+  traced = undefined;
+  if (app === undefined) return;
+  const failed = testInfo.status !== testInfo.expectedStatus;
+  await app
+    .context()
+    .tracing.stop(failed ? { path: testInfo.outputPath('trace.zip') } : {})
+    .catch(() => undefined);
+});
+
 test.afterAll(() => {
   rmSync(work, { recursive: true, force: true });
 });
@@ -70,6 +85,7 @@ async function clickRow(page: Page, target: Locator, withKey = false): Promise<v
 async function hoverRow(page: Page, target: Locator): Promise<void> {
   const box = await target.boundingBox();
   if (box === null) throw new Error('row not shown');
+  console.log('T222 hoverRow box', JSON.stringify(box), await target.textContent());
   await page.mouse.move(box.x + 1, box.y + box.height / 2);
   await page.mouse.move(box.x + 4, box.y + box.height / 2);
 }
@@ -86,6 +102,12 @@ test('links and drops: paths open in Files or the editor, URLs in the browser, o
     pick: repo,
     claudeConfigDir: join(work, 'claude-config'),
   });
+  // T2-22, temporary: the linker's log in the test's output, and a trace kept in test-results (Release uploads it).
+  page.on('console', (m) => {
+    if (m.text().startsWith('T222')) console.log(m.text());
+  });
+  traced = app;
+  await app.context().tracing.start({ screenshots: true, snapshots: true });
   // The browser, stubbed: what main would open is recorded instead.
   await app.evaluate(({ shell }) => {
     const opened: string[] = [];
