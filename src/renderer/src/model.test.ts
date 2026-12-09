@@ -748,7 +748,7 @@ describe('tabs and shells', () => {
     expect(entryOf(model).panel.shown).toBe(false);
   });
 
-  it("remembers each session's tab and panel across switches", () => {
+  it("remembers each session's panel across switches, and a click on a session opens its Claude tab (T2-27)", () => {
     let model = apply(
       oneSession(),
       { type: 'shellRequested', key: 's1' },
@@ -760,7 +760,7 @@ describe('tabs and shells', () => {
       { type: 'sessionRequested', repoPath: REPO.path },
       { type: 'select', key: 's1' },
     );
-    expect(entryOf(model).tab).toBe(FILES_TAB);
+    expect(entryOf(model).tab).toBe(CLAUDE_TAB);
     expect(entryOf(model).panel).toEqual(panel);
     expect(entryOf(model, 's2').tab).toBe(CLAUDE_TAB);
     expect(entryOf(model, 's2').panel).toEqual(NO_PANEL);
@@ -802,6 +802,31 @@ describe('tabs and shells', () => {
       { type: 'state', id: 'id1', state: 'working' },
       { type: 'state', id: 'id1', state: 'turn_ended' },
     );
+    expect(lightOfKey(model, 's1')).toBe('idle');
+  });
+
+  it('a turn finished on Files is seen once a click on the session opens Claude (T2-27)', () => {
+    let model = apply(
+      oneSession(),
+      { type: 'tab', key: 's1', tab: FILES_TAB },
+      { type: 'state', id: 'id1', state: 'working' },
+      { type: 'state', id: 'id1', state: 'turn_ended' },
+      { type: 'sessionRequested', repoPath: REPO.path },
+    );
+    expect(lightOfKey(model, 's1')).toBe('finished');
+    model = apply(model, { type: 'select', key: 's1' });
+    expect(entryOf(model).tab).toBe(CLAUDE_TAB);
+    expect(lightOfKey(model, 's1')).toBe('idle');
+    // A click on the selected session, left on Files, opens Claude too.
+    model = apply(
+      model,
+      { type: 'tab', key: 's1', tab: FILES_TAB },
+      { type: 'state', id: 'id1', state: 'working' },
+      { type: 'state', id: 'id1', state: 'turn_ended' },
+    );
+    expect(lightOfKey(model, 's1')).toBe('finished');
+    model = apply(model, { type: 'select', key: 's1' });
+    expect(entryOf(model).tab).toBe(CLAUDE_TAB);
     expect(lightOfKey(model, 's1')).toBe('idle');
   });
 
@@ -854,6 +879,25 @@ describe('tabs and shells', () => {
     const reopened = model.sessions[0];
     expect(reopened?.shells.map((sh) => sh.id)).toEqual(['sh1']);
     expect(reopened?.tab).toBe(CLAUDE_TAB);
+  });
+});
+
+describe('session links (sprint 2.12)', () => {
+  it("keeps a session's latest artifact until it exits", () => {
+    const first = { kind: 'artifact', title: 'First' } as const;
+    const latest = { kind: 'artifact', title: 'Latest' } as const;
+    let model = apply(
+      oneSession(),
+      { type: 'link', id: 'id1', link: first },
+      { type: 'link', id: 'id1', link: latest },
+      { type: 'link', id: 'nobody', link: first },
+    );
+    expect(model.sessions[0]?.artifact).toEqual(latest);
+    model = apply(model, {
+      type: 'exited',
+      exit: { sessionId: 'id1', exitCode: 0, signal: undefined },
+    });
+    expect(model.sessions[0]).not.toHaveProperty('artifact');
   });
 });
 

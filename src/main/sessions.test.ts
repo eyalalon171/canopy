@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { SessionExit, SessionState } from '../shared/api';
+import type { SessionExit, SessionLink, SessionState } from '../shared/api';
 import type { AgentAdapter, SessionEvents } from './agents';
 import { Sessions } from './sessions';
 
@@ -80,6 +80,7 @@ function recorder() {
     exits: [] as SessionExit[],
     conversations: [] as [string, string][],
     inboxes: [] as [string, string][],
+    links: [] as [string, SessionLink, string][],
   };
   return {
     log,
@@ -90,6 +91,7 @@ function recorder() {
       usage: () => undefined,
       conversation: (id: string, c: string) => log.conversations.push([id, c]),
       inbox: (id: string, path: string) => log.inboxes.push([id, path]),
+      link: (id: string, l: SessionLink, url: string) => log.links.push([id, l, url]),
       exit: (e: SessionExit) => log.exits.push(e),
     },
   };

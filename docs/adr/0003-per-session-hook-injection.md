@@ -146,6 +146,31 @@ Canopy derives each session's state from three signals:
   the launch asks for it (ADR 0004's `LaunchOptions.workflow`), and the folder is Canopy's to name
   (`AgentContext.workflowPlugin`), never the window's.
 
+- *Amended 2026-12-09 (sprint [2.12](../sprints/phase-2/sprint-2.12-artifacts.md), maintainer): a published
+  artifact, and the watch it arms.* Measured on 2.1.340 (sprint 2.12 Log, and `pnpm e1 checks`' `artifact-watch`):
+  - **The publish** is a tool call to Claude Code's own `claude-artifacts` server, whose hooks carry
+    `mcp_server: {name: "claude-artifacts"}`. Its `PostToolUse`'s `tool_response` is a list of text blocks, the first
+    JSON with the artifact's `url` (`https://claude.ai/artifact/<id>`) and `title`. **The adapter reads those two
+    from any `PostToolUse` of that server** and reports them as the session's link of kind `artifact` (ADR 0004's
+    `SessionEvents.link`). Main keeps the address, opens it only when the window names the session and the kind, and
+    only `https`; the window gets the title for the card's badge, never the address. Nothing else of the answer is
+    read.
+  - **The watch:** the publish arms a task that lasts until the session ends (`unwatch` fails locally, HTTP 403, and
+    the model doesn't see it). Every later `Stop` lists it in `background_tasks` as `{type: "monitor", status:
+    "running", description: "live updates for artifact <url> (auto-armed on publish)"}`, with no `command`; a real
+    `Monitor` has the same `type` and carries its `command`. The registry reads `idle` with only the watch left
+    (`shell` for a monitor or a shell, `busy` for an agent).
+  - **The light stuck on *background*:** the registry's `idle` came 22 ms before the `Stop` in two of the trial's
+    three turns. A read in that gap ended the turn; the `Stop` listing the watch then lit *background*, and polling's
+    new baseline was already `idle`, so no change came to end it.
+  - **So a task that is an artifact's watch isn't background work** (`isArtifactWatch` in the adapter's `state.ts`):
+    a `monitor` with no `command` whose description starts `live updates for artifact`. A `Stop` with only watches
+    left is *finished*, as one with nothing left. It's recognised from the payload, not from the registry
+    (maintainer): should Claude Code change the text, the light falls back to *background*, and never hides a running
+    shell. A comment sent to Claude on the artifact may wake a local session; it would arrive as a prompt, as any
+    wake does (not measured).
+  - Re-scoring the E1 runs with the changed rule gives the same verdict.
+
 The mapping from signals to states lives in the Claude Code adapter ([ADR 0004](0004-agent-adapter-boundary.md)).
 Its reference implementation and the measurements are in `tools/e1-harness/`; re-scoring the E1 run with this exact
 rule passes every criterion.

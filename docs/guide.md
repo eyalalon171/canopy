@@ -47,8 +47,8 @@ it with the × on its title once its sessions are removed.
 
 ### A session's card
 
-Each session's card has two lines. The first is its label (your first prompt), then its pull request, if it has one,
-and *Stop*, or *Reopen* and × once it has ended. The second is its branch, its context bar and how long since its light
+Each session's card has two lines. The first is its label (your first prompt), then its pull request and its
+artifact, if it has them, and *Stop*, or *Reopen* and × once it has ended. The second is its branch, its context bar and how long since its light
 last changed. The branch shows only when it isn't the branch of the title the card sits under, for example after
 Claude switched branches. Hover over the card for its branch and folder in full.
 
@@ -56,6 +56,10 @@ Claude switched branches. Hover over the card for its branch and folder in full.
 `#14` for a GitHub pull request, `!7` for a GitLab merge request. Its dot says where the review is: grey for a draft,
 yellow while a review is pending, green when approved, red when changes are requested. Click it to open the pull request
 in your browser. It goes once the pull request is merged or closed.
+
+**An artifact** shows as a badge with a small orange page once Claude publishes one in the session (a Claude artifact,
+private to you until you share it). Hover over it for its title; click it to open the artifact in your browser. It shows
+the latest one, and goes when the session ends.
 
 ## The lights
 
@@ -69,7 +73,7 @@ click the **?** beside *Canopy* for all of them.
 |---|---|
 | **Starting** | Claude is starting up. |
 | **Working** (blue, pulsing) | Claude is working on your prompt. |
-| **Running in the background** (blue ring, striped bar) | The turn ended, but something Claude started is still running: a background shell, a monitor or an agent. |
+| **Running in the background** (blue ring, striped bar) | The turn ended, but something Claude started is still running: a background shell, a monitor or an agent. The watch Claude keeps on an artifact it published doesn't count: with only that left, the turn is *finished*. |
 | **Needs you** (red, a wider bar with a glow) | Waiting for your answer: a permission or a question. |
 | **Finished** (green) | The turn ended and you haven't looked at it yet. |
 | **Idle** (grey ring, hollow bar) | You've seen the last turn, or nothing has started. |
@@ -160,8 +164,9 @@ or a shell) types the path there and opens the tab, which is how a file dragged 
 ## Plans
 
 **Plans**, above *Usage* in the sidebar, shows each repo's plan: its phases, its sprints in the order they're worked,
-its open tasks, each open sprint's progress, the Deferred pile and the last five Changelog entries. It reads a roadmap
-kept in the repo in [Canopy's plan format](plan-format.md), the way this repo keeps `docs/roadmap.md`.
+its tasks, each open sprint's progress, the Deferred pile and the last five Changelog entries. Done sprints, and done
+or dropped tasks, fold away under a toggle. It reads a roadmap kept in the repo in
+[Canopy's plan format](plan-format.md), the way this repo keeps `docs/roadmap.md`.
 
 Turn it on per repo in *Settings* → the repo's page → *Plan source*: *Canopy format*, with the roadmap's path
 (`docs/roadmap.md` by default). When a repo you add already has a roadmap in the format, Canopy offers to turn it on.

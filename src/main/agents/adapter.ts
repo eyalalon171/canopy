@@ -1,4 +1,4 @@
-import type { PlanLimits, SessionUsage } from '../../shared/api';
+import type { PlanLimits, SessionLink, SessionUsage } from '../../shared/api';
 
 /**
  * The boundary between Canopy and a coding agent (ADR 0004). Everything agent-specific — the command, its
@@ -79,6 +79,11 @@ export interface SessionEvents {
    * socket. Kept by main in memory for 5.6. An adapter that can't tell never calls it.
    */
   inbox(path: string): void;
+  /**
+   * The session made a link (sprint 2.12, P2), such as a Claude artifact it published, at `url`: main keeps the
+   * address and never sends it to the window. An adapter whose agent makes none never calls it.
+   */
+  link(link: SessionLink, url: string): void;
 }
 
 /** Follows one running session's signals. */

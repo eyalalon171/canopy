@@ -4,7 +4,13 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import type { PlanLimits, SessionExit, SessionState, SessionUsage } from '../shared/api';
+import type {
+  PlanLimits,
+  SessionExit,
+  SessionLink,
+  SessionState,
+  SessionUsage,
+} from '../shared/api';
 import type { AgentAdapter, SessionWatcher } from './agents';
 import { PtySession } from './pty-session';
 
@@ -24,6 +30,8 @@ export interface SessionSink {
   conversation(sessionId: string, conversationId: string): void;
   /** The session's inbox, for 5.6's messages (sprint 5.4, P6). */
   inbox(sessionId: string, path: string): void;
+  /** A link the session made (sprint 2.12, P2). `url` is kept in main, never sent to the window. */
+  link(sessionId: string, link: SessionLink, url: string): void;
   exit(exit: SessionExit): void;
 }
 
@@ -148,6 +156,9 @@ export class Sessions {
           },
           inbox: (path) => {
             this.sink.inbox(sessionId, path);
+          },
+          link: (link, url) => {
+            this.sink.link(sessionId, link, url);
           },
         },
         options.resumeId === undefined ? undefined : (options.conversationId ?? options.resumeId),

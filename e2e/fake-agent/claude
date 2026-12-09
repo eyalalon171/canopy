@@ -61,6 +61,13 @@
 #             every one after. Measured on 2.1.339 (sprint 2.11 Log): `pr` came 1.6 s after start, before any turn,
 #             as {"number":29,"url":"…/pull/29","review_state":"draft"}, and stayed in every report
 #   nopr      the PR merged or closed: a status line without `pr` (the docs: absent once it merges or closes)
+#   artifact  a turn that publishes a Claude artifact (sprint 2.12): registry busy, UserPromptSubmit, PreToolUse and
+#             PostToolUse for mcp__claude-artifacts__publish_version (its answer's first text block JSON with the
+#             title and url), registry idle, then Stop listing the artifact's watch (a monitor with no command).
+#             Measured on 2.1.340 (sprint 2.12 Log), less the permission prompt the trial approved. The registry's
+#             idle came 22 ms before Stop in two of the three turns, and 47 ms after it in the third. The gap here is
+#             0.4 s, so Canopy's registry read (every 250 ms) lands in it, as it sometimes did in real sessions: that
+#             read ends the turn, and the Stop listing the watch then lit background with nothing left to end it
 #   screen <name>  clears the terminal and replays screens/<name>.ans, bytes the real `claude` sent to Canopy's
 #             terminal, for the screenshots (tools/screenshots). edit-permission: Claude Code 2.1.337 asking to
 #             overwrite a file, with its diff (sprint 4.2 Log); its plan name and folder scrubbed, and the terminal
@@ -307,6 +314,14 @@ while IFS= read -r line; do
       fi
       statusline "$last_json" ;;
     nopr) pr_json=""; statusline "$last_json" ;;
+    artifact)
+      status busy
+      prompted 'publish an artifact'
+      hook PreToolUse ',"tool_name":"mcp__claude-artifacts__publish_version","mcp_server":{"name":"claude-artifacts","source":"dynamic"}'
+      hook PostToolUse ',"tool_name":"mcp__claude-artifacts__publish_version","mcp_server":{"name":"claude-artifacts","source":"dynamic"},"tool_response":[{"type":"text","text":"{\"title\":\"Fake probe\",\"url\":\"https://claude.ai/artifact/FakeProbe\"}"}]'
+      status idle
+      sleep 0.4
+      hook Stop ',"background_tasks":[{"id":"w1","type":"monitor","status":"running","description":"live updates for artifact https://claude.ai/artifact/FakeProbe (auto-armed on publish)"}]' ;;
     screen\ *)
       printf '\033[2J\033[3J\033[H'
       cat "$(dirname "$0")/screens/${line#screen }.ans"

@@ -249,6 +249,22 @@ export interface SessionUsageNotice {
   readonly usage: SessionUsage;
 }
 
+// Session links (sprint 2.12): what a session made that lives elsewhere, such as a published artifact.
+/**
+ * A link a session made, as the agent reports it (sprint 2.12, P2): today a Claude artifact it published, the latest
+ * only. Its address stays in main, which opens it when asked (`openSessionLink`); the window never sends one.
+ */
+export interface SessionLink {
+  readonly kind: 'artifact';
+  /** Shown in the badge's tooltip. */
+  readonly title: string;
+}
+
+export interface SessionLinkNotice {
+  readonly sessionId: string;
+  readonly link: SessionLink;
+}
+
 /** One of the plan's usage windows. */
 export interface PlanLimit {
   /** 0–100. */
@@ -742,6 +758,15 @@ export interface CanopyApi {
    */
   openPullRequest(sessionId: string): Promise<boolean>;
 
+  // Session links (sprint 2.12): the window names a session and a kind, never a URL.
+  /** A session made a link, such as a published artifact: the latest of its kind replaces the one before. */
+  onSessionLink(listener: (notice: SessionLinkNotice) => void): Unsubscribe;
+  /**
+   * Opens the session's latest link of `kind` in the default browser, at the address main holds from the agent's
+   * report. Resolves false when the session has none, or its address isn't `https`.
+   */
+  openSessionLink(sessionId: string, kind: SessionLink['kind']): Promise<boolean>;
+
   // The workflow plugin (sprint 5.3).
   /**
    * Turns a repo's *Workflow plugin* on or off, for its sessions started or reopened from then on. Resolves false when
@@ -973,6 +998,9 @@ export const CHANNELS = {
 
   // Session cards (sprint 2.11)
   openPullRequest: 'session:open-pull-request',
+  // Session links (sprint 2.12)
+  sessionLink: 'session:link',
+  openSessionLink: 'session:open-link',
   // The workflow plugin (sprint 5.3)
   setWorkflowPlugin: 'workflow:set',
   // Start from the plan (sprint 5.2)

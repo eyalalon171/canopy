@@ -7,9 +7,9 @@ import {
   inlinePieces,
   isRow,
   openSprints,
-  openTasks,
   refusedOnError,
   splitDone,
+  splitTasks,
   sprintSessions,
   taskSessions,
   type PlanSession,
@@ -123,14 +123,21 @@ describe('marks and lists', () => {
     expect(taskSessions('/r', task('T2-1', 'planned'), sessions)).toEqual([]);
   });
 
-  it('keeps open tasks, and open sprints with progress', () => {
-    const tasks = [
-      task('T2-1', 'done'),
-      task('T2-2', 'planned'),
-      task('T2-3', 'dropped'),
-      task('T2-4', 'on-hold'),
-    ];
-    expect(openTasks(tasks.map(base)).map((t) => t.row.id)).toEqual(['T2-2', 'T2-4']);
+  it('folds away done and dropped tasks, unless a branch changed them (T5-7)', () => {
+    const { closed, open } = splitTasks([
+      base(task('T2-1', 'done')),
+      base(task('T2-2', 'planned')),
+      base(task('T2-3', 'dropped')),
+      base(task('T2-4', 'on-hold')),
+      base(task('T2-5', 'in-progress')),
+      { row: task('T2-6', 'done'), change: 'changed' as const, branches: ['task-t2-6-x'] },
+      { row: task('T2-7', 'dropped'), change: 'deleted' as const, branches: ['x'] },
+    ]);
+    expect(closed.map((t) => t.row.id)).toEqual(['T2-1', 'T2-3']);
+    expect(open.map((t) => t.row.id)).toEqual(['T2-2', 'T2-4', 'T2-5', 'T2-6', 'T2-7']);
+  });
+
+  it('keeps open sprints with progress', () => {
     const progress = { done: 0, total: 2 };
     const sprints = [
       base(sprint('1.1', 'done', { progress, file: 'f' })),

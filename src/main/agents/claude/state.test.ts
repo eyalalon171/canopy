@@ -92,6 +92,35 @@ describe('hookState', () => {
     );
   });
 
+  it("ends the turn when only an artifact's watch is left (sprint 2.12 trial, 2.1.340)", () => {
+    // As every Stop after a publish lists it, cut from the trial's run.
+    const watch = {
+      id: 'sb1yh32w1',
+      type: 'monitor',
+      status: 'running',
+      description:
+        'live updates for artifact https://claude.ai/artifact/Aj9RfEWHkR1iJCUf67o9Wx (auto-armed on publish)',
+    };
+    const monitor = {
+      id: 'bklecmxbp',
+      type: 'monitor',
+      status: 'running',
+      description: 'e1 monitor completion marker',
+      command: 'sleep 25; echo e1-monitor-done',
+    };
+    const stop = (tasks: object[]) =>
+      hookState('working', event('Stop', { background_tasks: tasks }));
+    expect(stop([watch])).toBe('turn_ended');
+    // A real monitor, a shell or an agent beside it still runs in the background.
+    expect(stop([watch, monitor])).toBe('background');
+    expect(stop([watch, { type: 'shell', status: 'running' }])).toBe('background');
+    expect(stop([watch, { type: 'subagent', status: 'running' }])).toBe('background');
+    // A watch with a command, or another description, counts as work: the light falls back to background.
+    expect(stop([{ ...watch, command: 'x' }])).toBe('background');
+    expect(stop([{ ...watch, description: 'live comments on artifact x' }])).toBe('background');
+    expect(stop([{ ...watch, type: 'shell' }])).toBe('background');
+  });
+
   it('needs you when the turn fails (an API error or a limit)', () => {
     expect(hookState('working', event('StopFailure'))).toBe('needs_you');
   });

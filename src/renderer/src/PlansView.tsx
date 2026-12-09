@@ -4,8 +4,8 @@
  * with a tab per repo whose plan source is on. It reads nothing itself: main parses and sends the plans, and nothing
  * here writes.
  *
- * Once opened it stays mounted and is only hidden, so it keeps its place (repo, scroll, folded sprints) across
- * sessions, *Settings* and *Usage*.
+ * Once opened it stays mounted and is only hidden, so it keeps its place (repo, scroll, folded sprints and tasks)
+ * across sessions, *Settings* and *Usage*.
  *
  * Sprint 5.2: each sprint and open task row starts a session (*Start*, on hover, or a right-click for every place), or
  * shows the one already running for it. The view names the repo and the item; main finds the item and its branch.
@@ -40,9 +40,9 @@ import {
   MARK_NAME,
   MARK_SYMBOL,
   openSprints,
-  openTasks,
   refusedOnError,
   splitDone,
+  splitTasks,
   sprintSessions,
   taskBranch,
   taskSessions,
@@ -101,6 +101,8 @@ export function PlansView({
   const [plans, setPlans] = useState<readonly RepoPlan[]>();
   const [selected, setSelected] = useState<string>();
   const [showDone, setShowDone] = useState(false);
+  /** Whether a phase's done and dropped tasks show (T5-7), kept as the sprints' fold is. */
+  const [showDoneTasks, setShowDoneTasks] = useState(false);
   const [menu, setMenu] = useState<Menu>();
   /** The row whose *Start* is working, from the click until the session shows or the start fails (T5-5). */
   const [starting, setStarting] = useState<RowItem>();
@@ -266,6 +268,8 @@ export function PlansView({
             sessions={sessions}
             showDone={showDone}
             onShowDone={setShowDone}
+            showDoneTasks={showDoneTasks}
+            onShowDoneTasks={setShowDoneTasks}
             actions={actions(shown.repo)}
           />
         )}
@@ -294,16 +298,20 @@ function PlanBody({
   sessions,
   showDone,
   onShowDone,
+  showDoneTasks,
+  onShowDoneTasks,
   actions,
 }: {
   readonly plan: Loaded;
   readonly sessions: readonly PlanSession[];
   readonly showDone: boolean;
   readonly onShowDone: (show: boolean) => void;
+  readonly showDoneTasks: boolean;
+  readonly onShowDoneTasks: (show: boolean) => void;
   readonly actions: StartActions;
 }) {
   const { done, rest } = splitDone(plan.sprints);
-  const tasks = openTasks(plan.tasks);
+  const tasks = splitTasks(plan.tasks);
   const progress = openSprints(plan.sprints);
   return (
     <>
@@ -392,13 +400,30 @@ function PlanBody({
               </tbody>
             </table>
           </section>
-          <section className="plans-card" aria-label="Open tasks">
+          <section className="plans-card" aria-label="Tasks">
             <h3>
-              Open tasks <span className="plans-count">{tasks.length}</span>
+              Tasks <span className="plans-count">{tasks.open.length} open</span>
             </h3>
             <table className="plans-table">
               <tbody>
-                {tasks.map((t, i) => (
+                {tasks.closed.length > 0 && (
+                  <tr className="plans-folded">
+                    <td className="plans-mark">{MARK_SYMBOL.done}</td>
+                    <td colSpan={4}>
+                      <button
+                        type="button"
+                        className="plans-link"
+                        aria-expanded={showDoneTasks}
+                        onClick={() => {
+                          onShowDoneTasks(!showDoneTasks);
+                        }}
+                      >
+                        {tasks.closed.length} done or dropped {showDoneTasks ? '▾' : '▸'}
+                      </button>
+                    </td>
+                  </tr>
+                )}
+                {(showDoneTasks ? plan.tasks : tasks.open).map((t, i) => (
                   <TaskRow
                     key={`${t.row.id}-${String(i)}`}
                     plan={plan}
