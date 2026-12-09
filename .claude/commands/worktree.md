@@ -103,9 +103,10 @@ No sprint file and no ceremony: the task's row is its record.
 
 - The branch edits **only its own row**: 🟡 with a next step when work starts (`/task start <id>` marks it, after
   reading the row and the other open work), 🟢 with "Done <date>, #<PR>" in the commit that finishes it, and a
-  Changelog line. `/task close <id>` finishes it: `main` brought in, `pnpm ci:local`, a draft PR, the 🟢 row, then
-  ready for one CI run.
-- `pnpm check` before calling it done; `pnpm ci:local` before its PR runs CI. A UI change is looked at in the built
+  Changelog line. `/task close <id>` finishes it: `main` brought in, `pnpm ci:local`, a draft PR, the 🟢 row,
+  `pnpm ci:report` on the pushed head, then ready for one CI run.
+- `pnpm check` before calling it done; `pnpm ci:local` before its PR runs CI, and `pnpm ci:report` on the PR's head as
+  its macOS gate. A UI change is looked at in the built
   app first (`CLAUDE.md` → *Working together*).
 - It reaches `main` through a PR the maintainer merges, **with a merge commit**, as a sprint does (`CLAUDE.md` →
   *Branches, worktrees and commits*). The PR title follows the commit format in `CONTRIBUTING.md`, naming the task (e.g.

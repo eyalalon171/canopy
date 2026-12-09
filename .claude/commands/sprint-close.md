@@ -26,8 +26,10 @@ Close is already filled, ask whether to overwrite or stop.
    becomes a roadmap Task in its phase, a new sprint seed, or a GitHub issue — **nothing is silently dropped.**
 
 4. **Automated tests.** Run `pnpm ci:local` and anything specific the sprint's Testing section lists; report per
-   item. A sprint PR stays a draft until the close is committed, so CI hasn't run yet: it runs once, in step 14. If
-   the PR is already ready, check its CI (`gh pr checks <branch>`). Any failure → ask: fix now, defer (documented), or
+   item. A sprint that changed packaging (`electron-builder.yml`, `electron.vite.config.ts`, `build/`, `scripts/`,
+   or a dependency) also runs `pnpm dist` and `pnpm e2e:packaged` (`CLAUDE.md` → *Toolchain*). A sprint PR stays a
+   draft until the close is committed, so CI hasn't run yet: it runs once, in step 14. If the PR is already ready,
+   check its CI (`gh pr checks <branch>`). Any failure → ask: fix now, defer (documented), or
    known-broken.
 
 5. **Manual verification:** walk each item with the maintainer. Don't close on a "no" or "skipped" unless they
@@ -82,19 +84,23 @@ Close is already filled, ask whether to overwrite or stop.
 
 14. **CI once, then merge only when asked.** Offer to push and open (or update) the PR as a draft (`gh pr create
     --draft`; title in the commit format, body linking the sprint file and closing its `issues`). Once the close is
-    committed and pushed, mark it ready (`gh pr ready`): CI runs once, on the finished branch (maintainer, 2026-12-05,
+    committed and pushed, run **`pnpm ci:report`** on the pushed head, with a clean tree (maintainer, 2026-12-09,
+    T4-8): it runs `pnpm ci:local` and posts its exit code to the commit as the `ci:local (macOS)` status, the PR's
+    macOS gate. Report its result with the end of its output; a failure → fix, push, run it again. Once it passes,
+    mark the PR ready (`gh pr ready`): CI's Ubuntu job runs once, on the finished branch (maintainer, 2026-12-05,
     sprint 1.5 retro). **Watch every run, job by job** (maintainer, 2026-12-08, sprint 5.3 close): marking it ready
-    starts every workflow the PR matches on its head commit (CI, and Release's dry run when packaging changed). Watch
-    them with a Monitor that polls `gh run list --commit <sha>` and each run's jobs every ~45 s, prints each job the
-    moment it ends, success or failure, and stops once every run has completed. Report a failure at once, with its log
-    (`gh api repos/<owner>/<repo>/actions/jobs/<id>/logs`; `gh run view --log-failed` waits for the whole run). Green
-    means every job of every run on that commit. A job still queued after ~10 min is reported, not waited on in
-    silence. Once CI is green, tick the sprint file's CI box and record the run (PR and run links) in **Tests**,
-    commit (`sprint <id> close: CI passed on the PR`) and push, **before** the merge (maintainer, 2026-12-05, sprint
-    2.2 close). That push is only Markdown, so it needs no second run. No push runs CI (`CLAUDE.md` → *Toolchain*):
-    any other commit pushed after that needs `gh workflow run CI --ref <branch>` before the merge, unless it too is
-    only Markdown (`*.md`) and `pnpm check` passes. The maintainer merges it, or asks Claude to (`gh pr merge --merge`
-    once CI is green on the last commit) — always a **merge commit** for a sprint PR (`CLAUDE.md` → *Branches,
+    starts every workflow the PR matches on its head commit. Watch them with a Monitor that polls `gh run list
+    --commit <sha>` and each run's jobs every ~45 s, prints each job the moment it ends, success or failure, and stops
+    once every run has completed. Report a failure at once, with its log (`gh api
+    repos/<owner>/<repo>/actions/jobs/<id>/logs`; `gh run view --log-failed` waits for the whole run). Green means the
+    `ci:local (macOS)` status and every job of every run on that commit. A job still queued after ~10 min is reported,
+    not waited on in silence. Once CI is green, tick the sprint file's CI box and record the run (PR and run links, and
+    the `ci:local (macOS)` status) in **Tests**, commit (`sprint <id> close: CI passed on the PR`) and push, **before**
+    the merge (maintainer, 2026-12-05, sprint 2.2 close). That push is only Markdown, so it needs no second run. No
+    push runs CI (`CLAUDE.md` → *Toolchain*): any other commit pushed after that needs `pnpm ci:report` and `gh
+    workflow run CI --ref <branch> -f e2e=none` before the merge, unless it too is only Markdown (`*.md`) and `pnpm
+    check` passes. The maintainer merges it, or asks Claude to (`gh pr merge --merge` once CI is green on the last
+    commit) — always a **merge commit** for a sprint PR (`CLAUDE.md` → *Branches,
     worktrees and commits*). Name any open sprint stacked on this one: after the merge it should bring `main` in.
     After the merge, if the sprint has a worktree, `/worktree remove <id>`; deleting the branch is asked, not assumed.
 
