@@ -59,7 +59,7 @@ and on a pull request once a maintainer adds the `macos-e2e` label. Run `pnpm ci
 ready.
 
 The maintainer's own pull requests, from branches of this repo, are checked on the maintainer's machine instead:
-`pnpm ci:report` runs `pnpm ci:local` in a throwaway worktree with its own install and a scrubbed environment, and
+`pnpm ci:report` runs `pnpm ci:local` in a throwaway clone with its own install and a scrubbed environment, and
 `pnpm check` in a new Ubuntu container (Docker), on the pushed head, and posts each result to that commit as the
 `ci:local (macOS)` and `ci:local (Linux)` statuses. Posting needs write access to the repo; `pnpm ci:report --no-post`
 runs the same and posts nothing.

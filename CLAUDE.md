@@ -117,7 +117,7 @@ hook payloads and status line JSON carry local folder and transcript paths.
 - **`pnpm ci:local` before anything that runs CI** (maintainer, 2026-12-04, sprint 1.4): it runs CI's steps
   (`pnpm check && pnpm e2e`), and the end-to-end test uses CI's kind of scrollbars, so a local pass means CI should
   pass. **The gate for a sprint or task PR is `pnpm ci:report`** (maintainer, 2026-12-09, T4-8): on the PR's pushed
-  head, with a clean tree and one run at a time, it runs `pnpm ci:local` in a throwaway worktree (its own install, a
+  head, with a clean tree and one run at a time, it runs `pnpm ci:local` in a throwaway clone (its own install, a
   scrubbed environment, `.nvmrc`'s Node) and `pnpm check` in a new Ubuntu 24.04 container (Docker, x64 emulated), and
   posts each exit code to that commit as the `ci:local (macOS)` and `ci:local (Linux)` statuses. GitHub's runners don't
   run for a PR from a branch of this repo: its free macOS runners are scarce (jobs dropped after 15 min with no runner).

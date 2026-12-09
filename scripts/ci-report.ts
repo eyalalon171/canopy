@@ -10,8 +10,10 @@
  * - it refuses a tree with any change or untracked file, and a `HEAD` that `origin`'s copy of the branch isn't;
  * - it refuses a `node` whose major isn't the commit's `.nvmrc` (the container's Node is that major by construction);
  * - one run at a time on the machine: a second one refuses, naming the run that holds the lock;
- * - macOS runs in a throwaway worktree of the exact commit (`git worktree add --detach`), with its own
- *   `pnpm install --frozen-lockfile`, removed after (never with `--force`: if removal fails, it says so and leaves it);
+ * - macOS runs in a throwaway clone of the exact commit (`git clone --shared`, then a detached checkout), with its own
+ *   `pnpm install --frozen-lockfile`, deleted after with the temporary folder it was made in, and nothing outside it.
+ *   A clone, not a worktree (T4-9): git lists every worktree of the repo, and Canopy, set to add the worktrees it
+ *   finds, put each run in its sidebar. A shared clone borrows the repo's objects and is registered nowhere;
  *   Linux clones the commit inside the container, from this repo's own `.git` mounted read-only;
  * - `pnpm install` and the checks get a scrubbed environment: only what a shell on a fresh machine has. The sessions
  *   Claude runs in carry Canopy's and Claude Code's own variables (`CANOPY_HOOK_SOCKET`, `CLAUDE_PID`, …); the
@@ -24,7 +26,7 @@
  * run or a post; `--no-post` does everything but the post.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -362,7 +364,7 @@ function main(): number {
     const held = lockHeld();
     if (held !== undefined) console.log(`ci:report: would not run now: ${held}`);
     console.log(
-      `ci:report: macOS would run in a throwaway worktree, with only: ${Object.keys(env).join(' ')}`,
+      `ci:report: macOS would run in a throwaway clone, with only: ${Object.keys(env).join(' ')}`,
     );
     for (const target of targets) post(target, 'success', `<duration>, ${target.where}`);
     return 0;
@@ -410,9 +412,19 @@ function outcomeOf(
 function runOnMac(sha: string, env: Record<string, string>, where: string): Outcome {
   const parent = mkdtempSync(join(tmpdir(), 'canopy-ci-'));
   const dir = join(parent, 'checkout');
-  const added = spawnSync('git', ['worktree', 'add', '--detach', dir, sha], { stdio: 'inherit' });
-  if (added.status !== 0)
-    return { state: 'error', detail: "couldn't make a worktree of the commit" };
+  const gitDir = git('rev-parse', '--path-format=absolute', '--git-common-dir').trim();
+  const cloned =
+    spawnSync('git', ['clone', '--quiet', '--shared', '--no-checkout', gitDir, dir], {
+      stdio: 'inherit',
+    }).status === 0 &&
+    spawnSync('git', ['-c', 'advice.detachedHead=false', 'checkout', '--quiet', '--detach', sha], {
+      cwd: dir,
+      stdio: 'inherit',
+    }).status === 0;
+  if (!cloned) {
+    removeRunFolder(parent);
+    return { state: 'error', detail: "couldn't clone the commit" };
+  }
   console.log(`ci:report: macOS: running in ${dir}`);
   const started = Date.now();
   const step = (args: string[]): ReturnType<typeof spawnSync> =>
@@ -421,19 +433,20 @@ function runOnMac(sha: string, env: Record<string, string>, where: string): Outc
   const run = install.status === 0 ? step(['ci:local']) : install;
   const took = formatDuration(Date.now() - started);
 
-  // Never --force: a worktree git won't remove is left for a person to look at.
-  const removed = spawnSync('git', ['worktree', 'remove', dir], { stdio: 'inherit' });
-  if (removed.status === 0) {
-    rmdirSync(parent);
-  } else {
-    console.error(
-      `ci:report: couldn't remove the worktree at ${dir}; it is left there (\`git worktree remove\` it once looked at)`,
-    );
-  }
+  removeRunFolder(parent);
   if (install.status !== 0 && install.status !== null) {
     return { state: 'failure', detail: `pnpm install failed, ${took}, ${where}` };
   }
   return outcomeOf(run.status, run.signal, took, where);
+}
+
+/** Deletes the folder `runOnMac` made with `mkdtempSync`, and only that: it says so and leaves it if that fails. */
+function removeRunFolder(parent: string): void {
+  try {
+    rmSync(parent, { recursive: true });
+  } catch (error) {
+    console.error(`ci:report: couldn't delete ${parent}; it is left there (${String(error)})`);
+  }
 }
 
 function runInContainer(sha: string, nvmrc: string, options: Options, target: Target): Outcome {
