@@ -83,32 +83,32 @@ put the deny rule in 5.4).
   - **plan**: one known repo's plan across its open branches (ADR 0018), the same rows *Plans* shows, any repo not
     only the caller's.
   No tool reads a file a path names, or anything outside what *Plans* and the sidebar already show (ADR 0013)
-- [ ] **P4 Passed to every session Canopy starts** by the Claude adapter (ADR 0004), beside `--settings` and
+- [x] **P4 Passed to every session Canopy starts** by the Claude adapter (ADR 0004), beside `--settings` and
   `--plugin-dir`, with the read tools' allow rule in its `--settings` (ADR 0003 amended); `--mcp-config` and `-n`
   join the flags Settings refuses in *Extra arguments* (`args.ts`)
-- [ ] **P5 Names:** a session started from a plan item is named `<repo>-<id>` with `-n` (`canopy-5.4`); a reopened
+- [x] **P5 Names:** a session started from a plan item is named `<repo>-<id>` with `-n` (`canopy-5.4`); a reopened
   session keeps its name; a session the user starts otherwise keeps Claude Code's own name
-- [ ] **P6 The inbox:** the `SessionStart` hook reports `CLAUDE_CODE_MESSAGING_SOCKET`, and main keeps it per session,
+- [x] **P6 The inbox:** the `SessionStart` hook reports `CLAUDE_CODE_MESSAGING_SOCKET`, and main keeps it per session,
   in memory only, never on disk; nothing is posted to it until 5.6
-- [ ] **P7 A new ADR**, the session API: the socket and protocol, how a caller is identified, the read tools, what
+- [x] **P7 A new ADR**, the session API: the socket and protocol, how a caller is identified, the read tools, what
   they may return, and decision 12's confirm rule for the actions 5.6 and 5.7 add. The plans brief's decision 11 and
   the sessions brief get dated notes (every session; read-only first; typing replaced by messages). `CLAUDE.md`'s repo
   map and product rules name the API
-- [ ] **P8 `pnpm e1 checks`** (`CLAUDE.md`: a sprint that depends on a trial adds its check): `session-api` (the
+- [x] **P8 `pnpm e1 checks`** (`CLAUDE.md`: a sprint that depends on a trial adds its check): `session-api` (the
   server loads with no prompt; a read returns this session's own entry) and `session-name` (`-n` shown, and the
   inbox reported at `SessionStart`)
-- [ ] **P9 The README** says what sessions can ask Canopy, and that it's read-only for now
+- [x] **P9 The README** says what sessions can ask Canopy, and that it's read-only for now
 
 ## Testing
 
 ### Automated tests
 - [ ] `pnpm check` passes locally and in CI on the sprint PR
-- [ ] Unit tests in `src/main/api/`: each tool's answer from a model of sessions and plans; an unknown caller
+- [x] Unit tests in `src/main/api/`: each tool's answer from a model of sessions and plans; an unknown caller
   refused; a malformed request answered with an error, the socket left open for the next
-- [ ] `args.test.ts`: `--mcp-config` and `-n` refused in *Extra arguments*, with the reason
-- [ ] e2e (`session-api.spec.ts`, fake `claude`): the fake starts the MCP server from the config Canopy passed, calls
+- [x] `args.test.ts`: `--mcp-config` and `-n` refused in *Extra arguments*, with the reason
+- [x] e2e (`session-api.spec.ts`, fake `claude`): the fake starts the MCP server from the config Canopy passed, calls
   *sessions*, and gets its own entry with its repo, branch and light, and the other session's
-- [ ] **Brief criteria** (sessions brief, step 5.4):
+- [x] **Brief criteria** (sessions brief, step 5.4):
   - a name given with `-n`: shown in `ListAgents` and `/status`, and a message to it arrives (P1, then
     `session-name`);
   - `SendMessage` denied in one session's `--settings`: it can't send; another started without it can (P1);
@@ -228,6 +228,40 @@ anything has merged, and `pnpm ci:local` runs again.
     `--mcp-config`, `-n` and `--name`; `--strict-mcp-config` is allowed (it keeps Canopy's server).
   - Main: a session from a plan item is named `<repo>-<id>`; `sessions.json` keeps the name (optional, still
     version 1), and a reopen passes it again.
+- 2026-12-09 — **e2e**: `session-api.spec.ts` with the fake `claude`, which takes `--mcp-config` and `-n`, runs
+  `SessionStart`'s own forwarder with an inbox in its environment, and calls a tool through the bridge Canopy named
+  (`e2e/fake-agent/mcp-call.ts`; it starts the server per call, where the real one holds it from launch, which
+  Canopy's server answers the same way). A sprint from *Plans* is named `api-repo-1.3`, kept on a reopen; a session
+  by hand reads both sessions, the repos and a plan. `main` brought in after 2.12 (#39): `inbox` beside its `link` in
+  the adapter interface, `Sessions` and `index.ts`. `pnpm ci:local` green (703 unit, 28 e2e). The ADR is **0021**
+  (coordinator: 5.8 writes 0020; whichever merges first takes 0020 and the other renumbers).
+- 2026-12-09 — **P8, the e1 checks**, real `claude` 2.1.340 (Haiku), both in `check-session-api` (nothing newly
+  trusted): **`session-api` PASS, `session-name` PASS**. The adapter's shell commands moved to an import-free
+  `src/main/agents/claude/commands.ts` (re-exported by `hooks.ts`), so the harness runs the shipped config, bridge and
+  `SessionStart` forwarder; a stand-in in the harness answers for Canopy's socket.
+  - `session-api`, in default mode: no prompt at launch; the bridge's first line named the session and its secret;
+    Claude Code sent **`server/discover`** before `initialize` (new since P1; Canopy's server answers it *method not
+    found*, and Claude Code carries on), then `tools/list`; the read ran as `mcp__canopy__sessions` with
+    `mcp_server: {name: canopy, source: dynamic}`, with no `PermissionRequest`, and the reply named the branch only the
+    answer held. No `ToolSearch` this time.
+  - `session-name`: `/status` shows *Session name: canopy-e1-probe*; the forwarder's envelope was JSON with the
+    session's id and `canopy_inbox` = the *Peer address* (`/tmp/cc-socks/<pid>.sock`), 49 ms before the harness's own
+    `SessionStart` report. `SessionStart`'s payload now carries **`session_title`**, the `-n` name.
+  - Fixture cut from the run (only the fields the checks read), tests that each check fails on its own cause.
+  - `~/.claude.json`, hashed per key before and after: only counters, caches and the folder's `last*` stats.
+- 2026-12-09 — **the real `claude` in the hidden built app** (`CANOPY_USER_DATA_DIR` temporary,
+  `CANOPY_HIDE_WINDOW=1`, no `ELECTRON_RENDERER_URL`; the repo `check-session-api`, a git repo for the run only), two
+  sessions, one short Haiku turn in the second: *"Which sessions is Canopy running, and on which branches? Use
+  Canopy's sessions tool."* It called `canopy` and answered both sessions on `main`, the other *idle* and itself
+  *working (this session)*, as the sidebar showed. The maintainer's own default (auto mode) applied there, so the
+  no-prompt rule is `session-api`'s to check, in default mode. `~/.claude.json`: counters and caches only.
+- 2026-12-09 — **P7, P9:** [ADR 0021](../../adr/0021-session-api.md), the session API (*Proposed*, for the
+  maintainer to accept): the transport, the caller's secret, the read tools and what they may return, the allow
+  rule for reads only, decision 12's confirm for every action 5.6 and 5.7 add, names and the inbox. ADRs 0003 and 0004
+  amended; dated notes in the plans brief (decisions 11 and 12) and the sessions brief (decision 13); `CLAUDE.md`'s
+  repo map and a product rule; the README says what sessions can ask, read-only for now. ADR 0015 is unchanged: its
+  "its own flags" covers `--mcp-config` and `-n`. The harness README lacks 5.2's and 5.3's checks (`ready-*`,
+  `plugin-*`), not this sprint's to add.
 
 ## Close
 
