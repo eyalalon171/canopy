@@ -312,6 +312,7 @@ describe('Claude adapter', () => {
     const written = JSON.parse(readFileSync(settings, 'utf8')) as Record<string, unknown>;
     expect(written['permissions']).toEqual({
       allow: ['mcp__canopy__sessions', 'mcp__canopy__plan'],
+      deny: ['SendMessage', 'ListAgents'],
     });
     // No secret, no API: nothing to call it with.
     const bare = withApi.launch(SESSION, { PATH: '/bin' });

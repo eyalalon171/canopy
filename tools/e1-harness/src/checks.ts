@@ -64,6 +64,8 @@ export const SCENARIOS = [
   'session-name',
   // T2-26: which `env` a session runs with, from its settings files and its launch environment. No prompt.
   'settings-env',
+  // Sprint 5.6: messages posted to a session's inbox, as the adapter posts them.
+  'inbox-post',
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -1651,7 +1653,74 @@ export const CHECKS: readonly Check[] = [
       ];
     },
   },
+  // Sprint 5.6: messages posted to a session's inbox.
+  {
+    name: 'inbox-post',
+    scenario: 'inbox-post',
+    source: 'sprint 5.6 (P1, P4, P10), ADR 0022',
+    why: "Canopy delivers sessions' messages by posting to Claude Code's inbox, in a shape the docs don't give.",
+    score: (rec) => scoreInbox(rec),
+  },
 ];
+
+/** The probe's words (`inbox-post` in checks-run.ts), and how long an idle session may take (sessions brief). */
+const INBOX_IDLE_MS = 5000;
+
+/** The `UserPromptSubmit` a post's word arrived in, if any. */
+function promptWith(rec: ScenarioRecording, word: string, from = 0): ReceivedEvent | undefined {
+  return hooks(
+    rec,
+    from,
+    Number.POSITIVE_INFINITY,
+    named('UserPromptSubmit', (p) => (p.prompt ?? '').includes(word)),
+  )[0];
+}
+
+function scoreInbox(rec: ScenarioRecording): Assertion[] {
+  const idleAt = num(rec, 'idlePostAt');
+  const idle = promptWith(rec, 'INBOX-IDLE', idleAt);
+  const preview = str(rec, 'idlePreview');
+  const busyAt = num(rec, 'busyPostAt');
+  const busyStop = num(rec, 'busyStopAt');
+  const busy = promptWith(rec, 'INBOX-BUSY', busyAt);
+  const promptAt = num(rec, 'promptPostAt');
+  const answeredAt = num(rec, 'answeredAt');
+  const held = promptWith(rec, 'INBOX-PROMPT', promptAt);
+  const wrapper = '<cross-session-message from="canopy" from-name="canopy-e1-sender"';
+  return [
+    ok(
+      `posted to an idle session, it starts a turn within ${String(INBOX_IDLE_MS)} ms`,
+      idle !== undefined && idle.at - idleAt <= INBOX_IDLE_MS,
+      idle === undefined ? 'no UserPromptSubmit: the post was dropped' : ms(idle.at - idleAt),
+    ),
+    ok(
+      "the turn's prompt is the message in Canopy's wrapper, unchanged",
+      (idle?.payload.prompt ?? '').startsWith(wrapper),
+      idle === undefined ? 'no prompt' : (idle.payload.prompt ?? '').slice(0, 90),
+    ),
+    ok(
+      'the screen shows it as a message from the sender, not as typed',
+      preview.includes('Message from @canopy-e1-sender'),
+      preview,
+    ),
+    ok(
+      'posted to a busy session, it is read before the turn ends',
+      busy !== undefined && busy.at <= busyStop,
+      busy === undefined
+        ? 'no UserPromptSubmit'
+        : `${ms(busy.at - busyAt)} after the post, ${ms(busyStop - busy.at)} before Stop`,
+    ),
+    ok(
+      'posted while a permission prompt waits, it is held until the user answers',
+      held !== undefined && held.at >= answeredAt,
+      held === undefined
+        ? 'never handed over'
+        : held.at < answeredAt
+          ? `handed over ${ms(answeredAt - held.at)} before the answer`
+          : `${ms(held.at - answeredAt)} after the answer`,
+    ),
+  ];
+}
 
 /** Scores every check whose scenario was recorded. */
 export function scoreChecks(recs: readonly ScenarioRecording[]): CheckResult[] {

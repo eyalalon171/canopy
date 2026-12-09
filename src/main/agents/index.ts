@@ -8,6 +8,7 @@ import { createClaudeAdapter } from './claude';
 export type {
   AgentAdapter,
   AgentContext,
+  AgentMessage,
   AgentState,
   LaunchOptions,
   LaunchSpec,

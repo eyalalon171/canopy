@@ -5,7 +5,7 @@
       {
         "scenario": "background",
         "key": "startAt",
-        "value": 0.0
+        "value": 0
       },
       {
         "scenario": "background",
@@ -341,7 +341,7 @@
       {
         "scenario": "dialogs",
         "key": "startAt",
-        "value": 0.0
+        "value": 0
       },
       {
         "scenario": "dialogs",
@@ -381,7 +381,7 @@
     ],
     "events": [
       {
-        "at": 2172.0,
+        "at": 2172,
         "transport": "command",
         "payload": {
           "session_id": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6",
@@ -468,7 +468,7 @@
         "tag": "dialogs"
       },
       {
-        "at": 10845.0,
+        "at": 10845,
         "transport": "command",
         "payload": {
           "session_id": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6",
@@ -559,7 +559,7 @@
         "tag": "dialogs"
       },
       {
-        "at": 30152.0,
+        "at": 30152,
         "transport": "command",
         "payload": {
           "session_id": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6",
@@ -626,7 +626,7 @@
         "entrySessionId": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6"
       },
       {
-        "at": 11850.0,
+        "at": 11850,
         "label": "dialogs",
         "sessionId": "A",
         "pid": 75327,
@@ -688,7 +688,7 @@
         }
       },
       {
-        "at": 2480.0,
+        "at": 2480,
         "tag": "dialogs",
         "status": {
           "session_id": "c3a6ef67-ec3a-4222-b1e5-47584c56a3a6",
@@ -773,7 +773,7 @@
       {
         "scenario": "flags",
         "key": "startAt",
-        "value": 0.0
+        "value": 0
       },
       {
         "scenario": "flags",
@@ -788,7 +788,7 @@
       {
         "scenario": "flags",
         "key": "end:--bare",
-        "value": 7023.0
+        "value": 7023
       },
       {
         "scenario": "flags",
@@ -818,7 +818,7 @@
       {
         "scenario": "flags",
         "key": "end:--restricted",
-        "value": 18092.0
+        "value": 18092
       },
       {
         "scenario": "flags",
@@ -944,7 +944,7 @@
         "entrySessionId": "d1cf08e4-7438-4f68-bc22-982b0dd57a41"
       },
       {
-        "at": 18452.0,
+        "at": 18452,
         "label": "flags",
         "sessionId": "--restricted",
         "pid": 58630,
@@ -1070,7 +1070,7 @@
       {
         "scenario": "resume",
         "key": "startAt",
-        "value": 0.0
+        "value": 0
       },
       {
         "scenario": "resume",
@@ -1100,7 +1100,7 @@
       {
         "scenario": "resume",
         "key": "cReadyAt",
-        "value": 12719.0
+        "value": 12719
       },
       {
         "scenario": "resume",
@@ -1215,7 +1215,7 @@
         "tag": "resume"
       },
       {
-        "at": 14978.0,
+        "at": 14978,
         "transport": "command",
         "payload": {
           "hook_event_name": "SessionEnd",
@@ -1292,7 +1292,7 @@
         "status": "missing"
       },
       {
-        "at": 6731.0,
+        "at": 6731,
         "label": "resume",
         "sessionId": "B",
         "pid": 75031,
@@ -1308,7 +1308,7 @@
         "entrySessionId": "38230e44-60a7-41f5-afa9-b87b0effca23"
       },
       {
-        "at": 10076.0,
+        "at": 10076,
         "label": "resume",
         "sessionId": "C",
         "pid": 75064,
@@ -1353,7 +1353,7 @@
         "status": "missing"
       },
       {
-        "at": 16729.0,
+        "at": 16729,
         "label": "resume",
         "sessionId": "unknown",
         "pid": 75265,
@@ -1587,7 +1587,7 @@
       {
         "scenario": "statusline",
         "key": "startAt",
-        "value": 0.0
+        "value": 0
       },
       {
         "scenario": "statusline",
@@ -1735,7 +1735,7 @@
         }
       },
       {
-        "at": 5852.0,
+        "at": 5852,
         "tag": "statusline",
         "status": {
           "session_id": "92b00663-5426-4abe-8da2-e003c3920d79",
@@ -1781,7 +1781,7 @@
         }
       },
       {
-        "at": 11606.0,
+        "at": 11606,
         "tag": "statusline",
         "status": {
           "session_id": "92b00663-5426-4abe-8da2-e003c3920d79",
@@ -1880,7 +1880,7 @@
       {
         "scenario": "switch",
         "key": "startAt",
-        "value": 0.0
+        "value": 0
       },
       {
         "scenario": "switch",
@@ -1905,7 +1905,7 @@
       {
         "scenario": "switch",
         "key": "resumeAt",
-        "value": 19496.0
+        "value": 19496
       },
       {
         "scenario": "switch",
@@ -1960,7 +1960,7 @@
         "tag": "switch"
       },
       {
-        "at": 5282.0,
+        "at": 5282,
         "transport": "command",
         "payload": {
           "hook_event_name": "SessionEnd",
@@ -2050,7 +2050,7 @@
         "tag": "switch"
       },
       {
-        "at": 22320.0,
+        "at": 22320,
         "transport": "command",
         "payload": {
           "hook_event_name": "SessionStart",
@@ -2070,7 +2070,7 @@
         "tag": "switch"
       },
       {
-        "at": 25310.0,
+        "at": 25310,
         "transport": "command",
         "payload": {
           "hook_event_name": "Stop",
@@ -2099,7 +2099,7 @@
         "status": "missing"
       },
       {
-        "at": 1212.0,
+        "at": 1212,
         "label": "switch",
         "sessionId": "idX",
         "pid": 76958,
@@ -2306,7 +2306,7 @@
         }
       },
       {
-        "at": 6624.0,
+        "at": 6624,
         "tag": "switch",
         "status": {
           "session_id": "fe9d9c3a-f2bf-40f6-a3b7-00a329385ac9",
@@ -2447,7 +2447,7 @@
         }
       },
       {
-        "at": 25652.0,
+        "at": 25652,
         "tag": "switch",
         "status": {
           "session_id": "9f545b6f-6b31-4023-b9de-06339177bb87",
@@ -2872,7 +2872,7 @@
       {
         "scenario": "pr",
         "key": "startAt",
-        "value": 0.0
+        "value": 0
       },
       {
         "scenario": "pr",
@@ -2966,7 +2966,7 @@
         "entrySessionId": "bb4f37a6-5875-4330-9ad9-914ced6062ab"
       },
       {
-        "at": 19408.0,
+        "at": 19408,
         "label": "pr",
         "sessionId": "A",
         "pid": 6263,
@@ -3063,7 +3063,7 @@
         }
       },
       {
-        "at": 9636.0,
+        "at": 9636,
         "tag": "pr",
         "status": {
           "session_id": "bb4f37a6-5875-4330-9ad9-914ced6062ab",
@@ -3081,7 +3081,7 @@
         }
       },
       {
-        "at": 11631.0,
+        "at": 11631,
         "tag": "pr",
         "status": {
           "session_id": "bb4f37a6-5875-4330-9ad9-914ced6062ab",
@@ -3250,7 +3250,7 @@
       {
         "scenario": "autocompact",
         "key": "startAt",
-        "value": 0.0
+        "value": 0
       },
       {
         "scenario": "autocompact",
@@ -3295,7 +3295,7 @@
       {
         "scenario": "autocompact",
         "key": "turn4At",
-        "value": 8419.0
+        "value": 8419
       },
       {
         "scenario": "autocompact",
@@ -3340,7 +3340,7 @@
       {
         "scenario": "autocompact",
         "key": "afterStopAt",
-        "value": 32233.0
+        "value": 32233
       },
       {
         "scenario": "autocompact",
@@ -3563,7 +3563,7 @@
         "tag": "autocompact"
       },
       {
-        "at": 14007.0,
+        "at": 14007,
         "transport": "command",
         "payload": {
           "hook_event_name": "PostToolUse",
@@ -3609,7 +3609,7 @@
         "tag": "autocompact"
       },
       {
-        "at": 16147.0,
+        "at": 16147,
         "transport": "command",
         "payload": {
           "hook_event_name": "PreCompact",
@@ -3666,7 +3666,7 @@
         "tag": "autocompact"
       },
       {
-        "at": 32233.0,
+        "at": 32233,
         "transport": "command",
         "payload": {
           "hook_event_name": "Stop",
@@ -3815,7 +3815,7 @@
         "entrySessionId": "0c4e4408-93fc-436f-a549-8e0b2e931069"
       },
       {
-        "at": 31602.0,
+        "at": 31602,
         "label": "autocompact",
         "sessionId": "A",
         "pid": 39943,
@@ -4022,7 +4022,7 @@
         }
       },
       {
-        "at": 14897.0,
+        "at": 14897,
         "tag": "autocompact",
         "status": {
           "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
@@ -4113,7 +4113,7 @@
         }
       },
       {
-        "at": 35832.0,
+        "at": 35832,
         "tag": "autocompact",
         "status": {
           "session_id": "0c4e4408-93fc-436f-a549-8e0b2e931069",
@@ -4133,7 +4133,7 @@
       {
         "scenario": "plugin-loads",
         "key": "startAt",
-        "value": 0.0
+        "value": 0
       },
       {
         "scenario": "plugin-loads",
@@ -4206,7 +4206,7 @@
       {
         "scenario": "plugin-survives",
         "key": "startAt",
-        "value": 0.0
+        "value": 0
       },
       {
         "scenario": "plugin-survives",
@@ -4236,7 +4236,7 @@
       {
         "scenario": "plugin-survives",
         "key": "endAt",
-        "value": 23837.0
+        "value": 23837
       }
     ],
     "events": [],
@@ -4429,7 +4429,7 @@
       {
         "scenario": "artifact",
         "key": "startAt",
-        "value": 0.0
+        "value": 0
       },
       {
         "scenario": "artifact",
@@ -4449,7 +4449,7 @@
       {
         "scenario": "artifact",
         "key": "stop1At",
-        "value": 5811.0
+        "value": 5811
       },
       {
         "scenario": "artifact",
@@ -4464,7 +4464,7 @@
       {
         "scenario": "artifact",
         "key": "idleUntil",
-        "value": 25859.0
+        "value": 25859
       },
       {
         "scenario": "artifact",
@@ -4484,7 +4484,7 @@
       {
         "scenario": "artifact",
         "key": "stop4At",
-        "value": 54292.0
+        "value": 54292
       },
       {
         "scenario": "artifact",
@@ -4567,7 +4567,7 @@
         "tag": "artifact"
       },
       {
-        "at": 5811.0,
+        "at": 5811,
         "transport": "command",
         "payload": {
           "hook_event_name": "Stop",
@@ -4614,7 +4614,7 @@
         "tag": "artifact"
       },
       {
-        "at": 28070.0,
+        "at": 28070,
         "transport": "command",
         "payload": {
           "hook_event_name": "PreToolUse",
@@ -4722,7 +4722,7 @@
         "tag": "artifact"
       },
       {
-        "at": 54292.0,
+        "at": 54292,
         "transport": "command",
         "payload": {
           "hook_event_name": "Stop",
@@ -4782,7 +4782,7 @@
         "entrySessionId": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993"
       },
       {
-        "at": 4627.0,
+        "at": 4627,
         "label": "artifact",
         "sessionId": "A",
         "pid": 84484,
@@ -4798,7 +4798,7 @@
         "entrySessionId": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993"
       },
       {
-        "at": 26154.0,
+        "at": 26154,
         "label": "artifact",
         "sessionId": "A",
         "pid": 84484,
@@ -4838,7 +4838,7 @@
         "entrySessionId": "3c2c3107-a88a-4bc9-8103-1d7cef6ba993"
       },
       {
-        "at": 54270.0,
+        "at": 54270,
         "label": "artifact",
         "sessionId": "A",
         "pid": 84484,
@@ -4861,7 +4861,7 @@
       {
         "scenario": "session-api",
         "key": "startAt",
-        "value": 0.0
+        "value": 0
       },
       {
         "scenario": "session-api",
@@ -4901,7 +4901,7 @@
       {
         "scenario": "session-api",
         "key": "endAt",
-        "value": 6031.0
+        "value": 6031
       }
     ],
     "events": [
@@ -4922,7 +4922,7 @@
         "tag": "session-api"
       },
       {
-        "at": 3187.0,
+        "at": 3187,
         "transport": "command",
         "payload": {
           "hook_event_name": "PreToolUse",
@@ -4973,7 +4973,7 @@
       {
         "scenario": "session-name",
         "key": "startAt",
-        "value": 0.0
+        "value": 0
       },
       {
         "scenario": "session-name",
@@ -5082,6 +5082,147 @@
       }
     ],
     "events": [],
+    "registry": [],
+    "statuses": []
+  },
+  "inbox-post": {
+    "source": "2026-12-09T15-59-36.633Z-checks",
+    "marks": [
+      {
+        "scenario": "inbox-post",
+        "key": "startAt",
+        "value": 0
+      },
+      {
+        "scenario": "inbox-post",
+        "key": "inbox",
+        "value": "reported"
+      },
+      {
+        "scenario": "inbox-post",
+        "key": "idlePostAt",
+        "value": 2264.9
+      },
+      {
+        "scenario": "inbox-post",
+        "key": "idlePreview",
+        "value": "› Message from @canopy-e1-sender: A probe from pnpm e1 checks: reply with just the word INBOX-IDLE. (ctrl+o to expand)"
+      },
+      {
+        "scenario": "inbox-post",
+        "key": "busyPostAt",
+        "value": 8717.9
+      },
+      {
+        "scenario": "inbox-post",
+        "key": "busyStopAt",
+        "value": 15056.9
+      },
+      {
+        "scenario": "inbox-post",
+        "key": "promptPostAt",
+        "value": 17088.7
+      },
+      {
+        "scenario": "inbox-post",
+        "key": "answeredAt",
+        "value": 21090.6
+      },
+      {
+        "scenario": "inbox-post",
+        "key": "endAt",
+        "value": 23736.9
+      }
+    ],
+    "events": [
+      {
+        "at": 2346.8,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "f19e2489-93cc-43e7-850c-69e2d4b19e29",
+          "prompt": "<cross-session-message from=\"canopy\" from-name=\"canopy-e1-sender\" from-mode=\"prompting\">\nA probe from pnpm e1 checks: reply with just the word INBOX-IDLE.\n\n(Sent through Canopy by the session canopy-e1-sender, repo canopy-e1, branch main. To answer, use Canopy's message tool with to \"canopy-e1-sender\".)\n</cross-session-message>"
+        },
+        "tag": "inbox-post"
+      },
+      {
+        "at": 6270.3,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "f19e2489-93cc-43e7-850c-69e2d4b19e29"
+        },
+        "tag": "inbox-post"
+      },
+      {
+        "at": 6997.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "f19e2489-93cc-43e7-850c-69e2d4b19e29",
+          "prompt": "Run the Bash command `sleep 6`, then reply with just the word DONE."
+        },
+        "tag": "inbox-post"
+      },
+      {
+        "at": 13819.1,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "f19e2489-93cc-43e7-850c-69e2d4b19e29",
+          "prompt": "<cross-session-message from=\"canopy\" from-name=\"canopy-e1-sender\" from-mode=\"prompting\">\nA probe from pnpm e1 checks: reply with just the word INBOX-BUSY.\n\n(Sent through Canopy by the session canopy-e1-sender, repo canopy-e1, branch main. To answer, use Canopy's message tool with to \"canopy-e1-sender\".)\n</cross-session-message>"
+        },
+        "tag": "inbox-post"
+      },
+      {
+        "at": 15056.9,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "f19e2489-93cc-43e7-850c-69e2d4b19e29"
+        },
+        "tag": "inbox-post"
+      },
+      {
+        "at": 16295.5,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "f19e2489-93cc-43e7-850c-69e2d4b19e29",
+          "prompt": "Run the Bash command `touch inbox-probe.txt`, then reply with just OK."
+        },
+        "tag": "inbox-post"
+      },
+      {
+        "at": 17084.9,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PermissionRequest",
+          "session_id": "f19e2489-93cc-43e7-850c-69e2d4b19e29",
+          "tool_name": "Bash"
+        },
+        "tag": "inbox-post"
+      },
+      {
+        "at": 21181.1,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "f19e2489-93cc-43e7-850c-69e2d4b19e29",
+          "prompt": "<cross-session-message from=\"canopy\" from-name=\"canopy-e1-sender\" from-mode=\"prompting\">\nA probe from pnpm e1 checks: reply with just the word INBOX-PROMPT.\n\n(Sent through Canopy by the session canopy-e1-sender, repo canopy-e1, branch main. To answer, use Canopy's message tool with to \"canopy-e1-sender\".)\n</cross-session-message>"
+        },
+        "tag": "inbox-post"
+      },
+      {
+        "at": 21723,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "f19e2489-93cc-43e7-850c-69e2d4b19e29"
+        },
+        "tag": "inbox-post"
+      }
+    ],
     "registry": [],
     "statuses": []
   }

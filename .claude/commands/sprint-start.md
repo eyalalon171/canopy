@@ -100,7 +100,9 @@ file isn't on `main` yet, bring it onto the new branch with `git checkout <branc
 
 10. **Update `docs/roadmap.md` on the branch** — only this sprint's rows: its row 🟡 in the phase's Sprints table and
     in the Execution queue (or turn a planned sprint's ⚪ rows 🟡), the phase 🟡 if it wasn't, and a source task →
-    `→ sprint <id>`. A Changelog entry `### <today> — sprint <id> open`.
+    `→ sprint <id>`. A Changelog entry `### <today> — sprint <id> open`. **Re-read each row you touched in its table**
+    (maintainer, 2026-12-09, sprint 5.6 retro): the queue row numbered, the sprint's row in its phase's Sprints table.
+    5.6's Phase 5 row went into the Execution queue, unseen until a merge.
 
 11. **Echo:** file path, branch, what was read in step 3, anything still waiting on the maintainer. Say the changes
     are uncommitted unless the maintainer asks to commit; the first commit on the branch is the sprint file + roadmap

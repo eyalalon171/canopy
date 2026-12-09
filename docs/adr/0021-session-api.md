@@ -102,6 +102,12 @@ Measured on Claude Code 2.1.340 (sprint 5.4's P1 trial and its e1 checks, `sessi
   - Main keeps the inbox per session, in memory only. Canopy posts nothing to it until 5.6 and never reads from it.
     The messaging token beside it is never read.
 
+- *Amended 2026-12-09 (sprint [5.6](../sprints/phase-5/sprint-5.6-messages.md), [ADR 0022](0022-messages-between-sessions.md), maintainer):* **the `message`
+  tool is the first that isn't read-only, and it is in the allow list too**: Claude Code's prompt isn't the
+  confirm, and the trust rule decides which messages need the user's OK in the window (one from another repo).
+  `sessions` also lists saved sessions that aren't running, as `closed`, which the sidebar already shows. Canopy now
+  posts to a session's inbox, still never reads from it, and still never reads the token.
+
 ## Alternatives considered
 
 - **The server inside the workflow plugin** (plans brief, decision 11). Only sessions of repos with *Workflow

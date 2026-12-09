@@ -6,6 +6,7 @@
 import {
   API_SECRET_ENV,
   apiAllowRules,
+  DENIED_TOOLS,
   API_SOCKET_ENV,
   FORWARD_COMMAND,
   SESSION_ENV,
@@ -46,15 +47,20 @@ interface MatcherGroup {
 
 export interface HookSettings {
   hooks: Record<string, MatcherGroup[]>;
-  /** The session API's read tools, allowed (sprint 5.4, P4). */
-  permissions?: { allow: string[] };
+  /**
+   * The session API's tools, allowed (sprint 5.4, P4); Claude Code's own messaging, denied (sprint 5.6, ADR 0022).
+   */
+  permissions?: { allow: string[]; deny: string[] };
   /** Canopy's status line (sprint 2.1, ADR 0011). */
   statusLine?: { type: 'command'; command: string; padding?: number; refreshInterval?: number };
 }
 
 export function buildHookSettings(
   statusLine?: HookSettings['statusLine'],
-  /** The session API's tools to allow (sprint 5.4); none when the session has no API. */
+  /**
+   * The session API's tools to allow (sprint 5.4); none when the session has no API. With them, Claude Code's own
+   * `SendMessage` and `ListAgents` are denied (sprint 5.6).
+   */
   apiTools: readonly string[] = [],
 ): HookSettings {
   const handler: Handler = { type: 'command', command: FORWARD_COMMAND, async: true };
@@ -67,7 +73,9 @@ export function buildHookSettings(
   return {
     hooks,
     ...(statusLine === undefined ? {} : { statusLine }),
-    ...(apiTools.length === 0 ? {} : { permissions: { allow: apiAllowRules(apiTools) } }),
+    ...(apiTools.length === 0
+      ? {}
+      : { permissions: { allow: apiAllowRules(apiTools), deny: [...DENIED_TOOLS] } }),
   };
 }
 

@@ -50,6 +50,12 @@ export const CHANGES_TAB = 'changes';
 /** The *Files* tab's id (sprint 2.3): after *Changes*, the last of the top tabs. */
 export const FILES_TAB = 'files';
 
+/**
+ * The *Messages* tab's id (sprint 5.6, spike C): its repo's message log, after *Files*. Not one of `TOP_TABS`, so
+ * ⌘1…⌘3 and stepping through the tabs stay as they were.
+ */
+export const MESSAGES_TAB = 'messages';
+
 /** One of a session's shells (sprint 2.1, P3). */
 export interface ShellTab {
   /** The window's own key, known before the shell has an id. */
@@ -854,7 +860,7 @@ export function reduce(model: Model, action: Action): Model {
           ...entry,
           panel: { ...entry.panel, shown: true, shell: action.tab, focus: true },
         };
-      } else if (TOP_TABS.includes(action.tab)) {
+      } else if (TOP_TABS.includes(action.tab) || action.tab === MESSAGES_TAB) {
         if (entry.tab === action.tab && !entry.panel.focus) return model;
         changed = { ...entry, tab: action.tab, panel: { ...entry.panel, focus: false } };
       } else {

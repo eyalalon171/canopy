@@ -69,8 +69,34 @@ const PLAN: RepoPlan = {
   problems: [],
 };
 
+/** What `message` was asked (sprint 5.6): main's rules answer it, tested in `messages/`. */
+const sent: { caller: string; to: unknown; text: unknown }[] = [];
+
 const model: ApiModel = {
   sessions: () => SESSIONS,
+  closed: () => [
+    {
+      id: 'me',
+      label: 'running, so not listed as closed',
+      repoPath: '/w/canopy',
+      folder: '/w/canopy-5.4',
+    },
+    {
+      id: 'gone',
+      name: 'canopy-5.3',
+      label: 'Start sprint 5.3',
+      repoPath: '/w/canopy',
+      folder: '/w/canopy-5.3',
+      branch: 'sprint-5.3-workflow-plugin',
+    },
+  ],
+  message: (caller, to, text) => {
+    sent.push({ caller, to, text });
+    return Promise.resolve({
+      kind: 'ok',
+      value: { id: 'm1', to: String(to), status: 'delivered', detail: 'Delivered.' },
+    });
+  },
   repos: () => Promise.resolve(REPOS),
   plan: (path) =>
     Promise.resolve(
@@ -131,12 +157,15 @@ describe('answerLine: MCP', () => {
     });
   });
 
-  it('lists three read-only tools', async () => {
+  it('lists three read-only tools, then message (sprint 5.6), which is not', async () => {
     const response = await ask({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
     const tools = (response as { result: { tools: { name: string; annotations: unknown }[] } })
       .result.tools;
-    expect(tools.map((t) => t.name)).toEqual(['sessions', 'repos', 'plan']);
-    for (const tool of tools) expect(tool.annotations).toMatchObject({ readOnlyHint: true });
+    expect(tools.map((t) => t.name)).toEqual(['sessions', 'repos', 'plan', 'message']);
+    for (const tool of tools.slice(0, 3)) {
+      expect(tool.annotations).toMatchObject({ readOnlyHint: true });
+    }
+    expect(tools[3]?.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
   });
 
   it('answers a malformed line with an error, and the next request as usual', async () => {
@@ -161,7 +190,23 @@ describe('answerLine: MCP', () => {
 
 describe('the read tools', () => {
   it("sessions: every running session with its repo's name, folder, branch, item, light and PR; the caller marked", async () => {
-    const answer = JSON.parse((await call('sessions')).text) as { sessions: unknown[] };
+    const answer = JSON.parse((await call('sessions')).text) as {
+      sessions: unknown[];
+      closed?: unknown[];
+    };
+    // Sprint 5.6: the saved sessions not running, after the running ones, so a message can name one.
+    expect(answer.closed).toEqual([
+      {
+        id: 'gone',
+        closed: true,
+        name: 'canopy-5.3',
+        label: 'Start sprint 5.3',
+        repo: 'canopy',
+        repoFolder: '/w/canopy',
+        folder: '/w/canopy-5.3',
+        branch: 'sprint-5.3-workflow-plugin',
+      },
+    ]);
     expect(answer.sessions).toEqual([
       {
         id: 'me',
@@ -243,5 +288,15 @@ describe('the read tools', () => {
     expect(response).toMatchObject({
       result: { isError: true, content: [{ text: "Canopy couldn't answer: disk gone" }] },
     });
+  });
+});
+
+describe('message (sprint 5.6)', () => {
+  it("hands the caller, receiver and text to main's rules, and returns their answer", async () => {
+    sent.length = 0;
+    const answer = await call('message', { to: 'canopy-5.3', text: 'T5-5 merged' });
+    expect(sent).toEqual([{ caller: 'me', to: 'canopy-5.3', text: 'T5-5 merged' }]);
+    expect(answer.isError).toBeUndefined();
+    expect(JSON.parse(answer.text)).toMatchObject({ status: 'delivered', to: 'canopy-5.3' });
   });
 });

@@ -1118,7 +1118,7 @@ test('changes: the session’s uncommitted files, grouped, with a diff, whitespa
   // The tab comes right after Claude and counts the changed files.
   const tabs = page.getByRole('tablist', { name: 'Session tabs' }).getByRole('tab');
   await page.getByRole('tab', { name: /^Changes/ }).click();
-  await expect(tabs).toHaveText([/Claude/, 'Changes 4', 'Files']);
+  await expect(tabs).toHaveText([/Claude/, 'Changes 4', 'Files', 'Messages']);
   const list = page.getByLabel('Changed files');
   await expect(list.getByRole('region', { name: 'Staged' }).getByRole('button')).toHaveText([
     'notes.mdM',
@@ -1263,7 +1263,7 @@ test('files: a tree of the session’s folder, edits saved with ⌘S, and new, r
 
   // The tab comes after Changes; the tree lists folders first, the ignored one dimmed, and no .git.
   const tabs = page.getByRole('tablist', { name: 'Session tabs' }).getByRole('tab');
-  await expect(tabs).toHaveText([/Claude/, 'Changes', 'Files']);
+  await expect(tabs).toHaveText([/Claude/, 'Changes', 'Files', 'Messages']);
   await tabs.nth(2).click();
   const tree = page.getByRole('tree', { name: 'Files' });
   // A row's name is the file's, then its Changes letter when it has one.

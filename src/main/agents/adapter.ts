@@ -86,6 +86,15 @@ export interface SessionEvents {
   link(link: SessionLink, url: string): void;
 }
 
+/** A message from one session to another (sprint 5.6, ADR 0022), as Canopy hands it to the receiver's adapter. */
+export interface AgentMessage {
+  /** Canopy's id for the message. */
+  readonly id: string;
+  /** The sending session: its name as Canopy shows it, its repo's name and its branch. */
+  readonly from: { readonly name: string; readonly repo: string; readonly branch?: string };
+  readonly text: string;
+}
+
 /** Follows one running session's signals. */
 export interface SessionWatcher {
   /** A payload from the hook socket that `sessionOf` matched to this session. */
@@ -130,6 +139,12 @@ export interface AgentAdapter {
    * two processes on one conversation. Undefined when the adapter can't tell.
    */
   openElsewhere(conversationId: string): Promise<boolean | undefined>;
+  /**
+   * Delivers `message` to a session's inbox, the path its `inbox` event reported (sprint 5.6, ADR 0022): it reaches
+   * the session as another session's message, never as the user's, and wakes it when idle. Rejects when the inbox
+   * didn't take it. An adapter whose agent has no inbox leaves it out.
+   */
+  deliver?(inbox: string, message: AgentMessage): Promise<void>;
   /** Canopy's id for the session a payload from the socket belongs to, or undefined if it isn't this adapter's. */
   sessionOf(payload: Readonly<Record<string, unknown>>): string | undefined;
   /**

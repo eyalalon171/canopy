@@ -52,8 +52,10 @@ one you select.
   `/canopy:sprint-start`, `/canopy:sprint-close` and more. They're loaded per session; nothing is written to the repo or your Claude Code settings.
 - **Sessions can ask Canopy.** Every session Canopy starts can ask it which sessions are running, in any repo,
   on which branch and plan item, with which light and pull request; which repos it knows; and any of those repos'
-  plans. Ask Claude *"which other sessions are running?"* and it answers from Canopy's own view. It's read-only for
-  now: a session can't start, stop or message another yet.
+  plans. Ask Claude *"which other sessions are running?"* and it answers from Canopy's own view.
+- **Messages between sessions.** A session can tell another what it found, through Canopy: delivered at once within
+  a repo, held for your *Deliver* when it comes from another repo, and kept for a closed session until you reopen
+  it. Each repo has a log of them ([guide](docs/guide.md#messages-between-sessions)).
 - **Usage at a glance.** Each session shows how full its context is, with a tick where it compacts, and its estimated
   cost; the sidebar shows your plan's 5-hour and weekly limits. A *Usage* view shows spend and session time per day, per repo and per session,
   recorded on your machine only.
@@ -132,8 +134,8 @@ Follow [Development setup](CONTRIBUTING.md#development-setup). `pnpm dist` build
 
 - **Your Claude Code settings are never changed.** Canopy passes its hooks and status line to each session it starts,
   and still runs your own status line. Its workflow plugin, when you turn it on for a repo, is passed the same way,
-  and so is the MCP server through which a session asks Canopy what's running. That server only reads, and only a
-  session Canopy started can reach it.
+  and so is the MCP server through which a session asks Canopy what's running and messages another. Only a session
+  Canopy started can reach it, and a message from another repo waits for your *Deliver*.
 - **Nothing leaves your machine.** No telemetry, no network calls of its own. It never even fetches: whether a branch is
   pushed is measured against your last fetch.
 - **Your files are safe.** *Files* never saves over a file that changed on disk without asking, and deletes only to

@@ -995,3 +995,80 @@ describe('the settings-env check', () => {
     ]);
   });
 });
+
+// Sprint 5.6: messages posted to a session's inbox. The fixture is cut from the sprint's run on 2.1.340 (P10).
+describe('inbox-post', () => {
+  const setMark = (f: Fixture, key: string, value: number | string): Fixture => ({
+    ...f,
+    marks: f.marks.map((m) => (m.key === key ? { ...m, value } : m)),
+  });
+  /** The fixture without the `UserPromptSubmit` that carried `word`. */
+  const dropped = (f: Fixture, word: string): Fixture => ({
+    ...f,
+    events: f.events.filter((e) => !(e.payload.prompt ?? '').includes(word)),
+  });
+  /** The fixture with the `UserPromptSubmit` that carried `word` moved to `at`. */
+  const movedTo = (f: Fixture, word: string, at: number): Fixture => ({
+    ...f,
+    events: f.events.map((e) => ((e.payload.prompt ?? '').includes(word) ? { ...e, at } : e)),
+  });
+  const markOf = (name: string): number => {
+    const value = FIXTURE['inbox-post']?.marks.find((m) => m.key === name)?.value;
+    if (typeof value !== 'number') throw new Error(`no mark ${name}`);
+    return value;
+  };
+
+  it('passes on the real run', () => {
+    expect(resultOf('inbox-post', recordingOf('inbox-post')).verdict).toBe('PASS');
+  });
+
+  it('a dropped post, a changed wrapper, or no preview fails, naming what changed', () => {
+    expect(
+      failed(
+        'inbox-post',
+        recordingOf('inbox-post', (f) => dropped(f, 'INBOX-IDLE')),
+      ),
+    ).toEqual([
+      'posted to an idle session, it starts a turn within 5000 ms',
+      "the turn's prompt is the message in Canopy's wrapper, unchanged",
+    ]);
+    expect(
+      failed(
+        'inbox-post',
+        recordingOf('inbox-post', (f) => ({
+          ...f,
+          events: f.events.map((e) => ({
+            ...e,
+            payload:
+              e.payload.prompt === undefined
+                ? e.payload
+                : { ...e.payload, prompt: e.payload.prompt.replace('from="canopy"', 'from="x"') },
+          })),
+        })),
+      ),
+    ).toEqual(["the turn's prompt is the message in Canopy's wrapper, unchanged"]);
+    expect(
+      failed(
+        'inbox-post',
+        recordingOf('inbox-post', (f) =>
+          setMark(f, 'idlePreview', '❯ A probe from pnpm e1 checks'),
+        ),
+      ),
+    ).toEqual(['the screen shows it as a message from the sender, not as typed']);
+  });
+
+  it('a busy post read after the turn, or a post handed over during the prompt, fails', () => {
+    expect(
+      failed(
+        'inbox-post',
+        recordingOf('inbox-post', (f) => movedTo(f, 'INBOX-BUSY', markOf('busyStopAt') + 1)),
+      ),
+    ).toEqual(['posted to a busy session, it is read before the turn ends']);
+    expect(
+      failed(
+        'inbox-post',
+        recordingOf('inbox-post', (f) => movedTo(f, 'INBOX-PROMPT', markOf('answeredAt') - 1)),
+      ),
+    ).toEqual(['posted while a permission prompt waits, it is held until the user answers']);
+  });
+});

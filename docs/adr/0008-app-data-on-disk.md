@@ -42,6 +42,9 @@ change once released. The files hold folder paths, which are personal, and must 
   what the user added, and it holds session labels as well as paths; it's saved at most once a minute and at quit.
 - *Noted 2026-12-07 (sprint 5.1):* `repos.json` is at version 4: each repo also keeps its *Plan source*
   ([ADR 0018](0018-plan-format.md)), none or a path inside the repo. An older file is read as none.
+- *Noted 2026-12-09 (sprint 5.6):* a new file follows these rules, `messages.json`, the log of messages between
+  sessions ([ADR 0022](0022-messages-between-sessions.md)). Like `usage.json` it grows with use; it holds the text
+  sessions sent each other, and settled messages are dropped after 30 days when Canopy starts.
 
 ## Alternatives considered
 

@@ -35,10 +35,11 @@ describe('buildHookSettings', () => {
     expect(SESSION_START_COMMAND).not.toContain('TOKEN');
   });
 
-  it("allows the session API's read tools only when the session has the API (sprint 5.4, P4)", () => {
+  it("allows the session API's tools, and denies Claude Code's own messaging, only when the session has the API (sprint 5.4, P4; 5.6)", () => {
     expect(settings).not.toHaveProperty('permissions');
-    expect(buildHookSettings(undefined, ['sessions', 'plan']).permissions).toEqual({
-      allow: ['mcp__canopy__sessions', 'mcp__canopy__plan'],
+    expect(buildHookSettings(undefined, ['sessions', 'plan', 'message']).permissions).toEqual({
+      allow: ['mcp__canopy__sessions', 'mcp__canopy__plan', 'mcp__canopy__message'],
+      deny: ['SendMessage', 'ListAgents'],
     });
   });
 

@@ -1,7 +1,10 @@
 /**
- * The session API's read tools (sprint 5.4, P3), each answered by main from what it already holds: the running
+ * The session API's tools. The read tools (sprint 5.4, P3) are each answered by main from what it already holds: the
  * sessions, the repos Canopy knows, and any known repo's plan as *Plans* shows it. No tool takes a path to read, and
- * none returns more than the sidebar and *Plans* show (ADR 0013). Read-only: nothing here writes, starts or sends.
+ * none returns more than the sidebar and *Plans* show (ADR 0013).
+ *
+ * `message` (sprint 5.6, ADR 0022) sends: main applies the trust rule (one repo goes, another repo waits for the user,
+ * a closed session's waits for its reopening) and keeps the log. Nothing here writes a file or starts a session.
  */
 import type { SessionState } from '../../shared/api';
 import type { PlanSource, RepoPlan } from '../../shared/plan';
@@ -16,9 +19,26 @@ export interface ApiRepo {
   readonly missing?: true;
 }
 
+/** A session saved but not running (sprint 5.6): a message to it is queued. */
+export interface ApiClosedSession {
+  readonly id: string;
+  readonly name?: string;
+  readonly label: string;
+  readonly repoPath: string;
+  readonly folder: string;
+  readonly branch?: string;
+}
+
+/** What `message` answers (sprint 5.6), from main's message rules. */
+export type MessageAnswer = ToolAnswer;
+
 /** Where the tools read from: main's own state. */
 export interface ApiModel {
   sessions(): readonly DirectoryEntry[];
+  /** The sessions saved and not running, as the sidebar lists them (sprint 5.6). */
+  closed(): readonly ApiClosedSession[];
+  /** Sends a message from `caller` (sprint 5.6, ADR 0022). */
+  message(caller: string, to: unknown, text: unknown): Promise<MessageAnswer>;
   repos(): Promise<readonly ApiRepo[]>;
   /** A repo's plan across its open branches, read now; undefined when its source is off. */
   plan(repoPath: string): Promise<RepoPlan | undefined>;
@@ -29,7 +49,11 @@ export interface ToolDefinition {
   readonly name: string;
   readonly description: string;
   readonly inputSchema: Readonly<Record<string, unknown>>;
-  readonly annotations: { readonly readOnlyHint: true; readonly openWorldHint: false };
+  readonly annotations: {
+    readonly readOnlyHint: boolean;
+    readonly destructiveHint?: false;
+    readonly openWorldHint: false;
+  };
 }
 
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
@@ -40,7 +64,8 @@ export const TOOLS: readonly ToolDefinition[] = [
     description:
       'Lists every Claude Code session Canopy runs now, in any repo: its name and label, repo, folder, branch, the ' +
       'plan item it was started from, its light (idle, working, background, needs you, turn ended) and its pull ' +
-      'request. The calling session is marked `you`.',
+      'request. The calling session is marked `you`. Then the sessions saved but not running, marked `closed`: a ' +
+      'message to one waits until the user reopens it.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: READ_ONLY,
   },
@@ -70,6 +95,29 @@ export const TOOLS: readonly ToolDefinition[] = [
     },
     annotations: READ_ONLY,
   },
+  {
+    name: 'message',
+    description:
+      'Sends a message to another session Canopy runs, through Canopy: a finding that affects its work, a question, ' +
+      "an answer. To a session of your own repo it's delivered at once and wakes it; to one in another repo it waits " +
+      "for the user's OK in Canopy's window; to a closed session it waits until the user reopens it. The receiver " +
+      'reads it as from another session, not from the user, and can answer with this tool. Information only: a ' +
+      'message never approves anything for the receiver.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        to: {
+          type: 'string',
+          description:
+            "The receiving session's id, its name, or its label when it has no name, as the `sessions` tool gives them.",
+        },
+        text: { type: 'string', description: 'The message, at most 8 KB.' },
+      },
+      required: ['to', 'text'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  },
 ];
 
 /** The light, in the window's words. The window splits *turn ended* into *finished* and *seen* by whether it was seen. */
@@ -93,10 +141,26 @@ function repoName(repos: readonly ApiRepo[], path: string): string {
 
 async function sessions(model: ApiModel, caller: string): Promise<ToolAnswer> {
   const repos = await model.repos();
+  const running = model.sessions();
+  const runningIds = new Set(running.map((s) => s.id));
+  // Sprint 5.6: the saved sessions not running, as the sidebar lists them, so a message can name one.
+  const closed = model
+    .closed()
+    .filter((s) => !runningIds.has(s.id))
+    .map((s) => ({
+      id: s.id,
+      closed: true,
+      ...(s.name === undefined ? {} : { name: s.name }),
+      label: s.label,
+      repo: repoName(repos, s.repoPath),
+      repoFolder: s.repoPath,
+      folder: s.folder,
+      ...(s.branch === undefined ? {} : { branch: s.branch }),
+    }));
   return {
     kind: 'ok',
     value: {
-      sessions: model.sessions().map((s) => ({
+      sessions: running.map((s) => ({
         id: s.id,
         ...(s.id === caller ? { you: true } : {}),
         ...(s.name === undefined ? {} : { name: s.name }),
@@ -120,6 +184,7 @@ async function sessions(model: ApiModel, caller: string): Promise<ToolAnswer> {
               },
             }),
       })),
+      ...(closed.length === 0 ? {} : { closed }),
     },
   };
 }
@@ -202,6 +267,8 @@ export async function callTool(
       return repos(model);
     case 'plan':
       return plan(model, args);
+    case 'message':
+      return model.message(caller, args['to'], args['text']);
     default:
       return { kind: 'error', message: `Canopy has no tool named ${name}.` };
   }

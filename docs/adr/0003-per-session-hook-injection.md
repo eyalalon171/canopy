@@ -182,6 +182,12 @@ Canopy derives each session's state from three signals:
   `~/.claude.json`, and `SessionStart` carries the name as `session_title`. Nothing here changes a light. The
   `SendMessage` deny rule the sessions brief plans is 5.6's.
 
+- *Amended 2026-12-09 (sprint [5.6](../sprints/phase-5/sprint-5.6-messages.md), [ADR 0022](0022-messages-between-sessions.md)): messages.* A session with the
+  session API also gets `permissions.deny` for `SendMessage` and `ListAgents` in its own `--settings`, and the
+  `message` tool joins its allow rules. A message Canopy posts to its inbox starts a turn whose `UserPromptSubmit`
+  carries the message, wrapped in `<cross-session-message`; such a prompt never becomes the session's label. The
+  state rule is unchanged. Measured on 2.1.340 (`pnpm e1 checks`' `inbox-post`).
+
 The mapping from signals to states lives in the Claude Code adapter ([ADR 0004](0004-agent-adapter-boundary.md)).
 Its reference implementation and the measurements are in `tools/e1-harness/`; re-scoring the E1 run with this exact
 rule passes every criterion.

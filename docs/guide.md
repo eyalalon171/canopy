@@ -93,7 +93,7 @@ The lights come from hooks Canopy passes to each session, plus Claude Code's own
 ## A session's tabs
 
 The pane on the right shows the selected session, in tabs. The header above them shows its repo, branch, label and
-usage, and *Open in…*.
+usage, and *Open in…*. A *Messages* tab after *Files* shows its repo's [message log](#messages-between-sessions).
 
 ### Claude
 
@@ -354,12 +354,31 @@ repo's plan?"*, and it answers from Canopy's own view:
 - **sessions:** every session Canopy runs, in any repo: its name, repo, folder, branch, plan item, light and pull
   request, with the asking session marked;
 - **repos:** the repos Canopy knows, and whether each has a plan;
-- **plan:** any known repo's plan, the rows its *Plans* view shows.
+- **plan:** any known repo's plan, the rows its *Plans* view shows;
+- **message:** a message to another session, below.
 
-These only read, so Claude runs them without asking, in any permission mode. A session can't yet start, stop or
-message another. When it can, each such request will wait for you to confirm it in Canopy's window. Only sessions
-Canopy started can reach the server: each one proves who it is with a secret Canopy gives it at launch. Your own MCP
-servers and plugins load beside it, and nothing is written to your settings.
+Only sessions Canopy started can reach the server: each one proves who it is with a secret Canopy gives it at launch.
+Your own MCP servers and plugins load beside it, and nothing is written to your settings. A session can't start or
+stop another; when it can, each such request will wait for you to confirm it in Canopy's window.
+
+### Messages between sessions
+
+A session can tell another what it found: *"tell the session on the forecast branch that the API now returns
+`tempC`"*. Claude sends it with Canopy's `message` tool, to a session's name, or its label when it has none, and
+Canopy decides what happens to it:
+
+- **To a session of the same repo:** delivered at once. The receiver starts a turn with it, marked as from another
+  session, never from you, with the sender's name to answer to.
+- **From another repo:** held. A bar at the top of the sidebar shows who sent it, to whom, and the full text, with
+  *Deliver* and *Decline*; nothing reaches the receiver before *Deliver*.
+- **To a closed session:** it waits. Its card shows *N waiting*, and when you reopen it Canopy asks which to deliver.
+- **While the receiver waits on a permission prompt or a question,** Claude Code keeps the message until you answer:
+  a message never answers a prompt.
+
+A card shows *✉ N new* under its label until you look at the session. Each repo has a log of every message to or
+from its sessions, newest first, from the ✉ on its row or a session's *Messages* tab; it's kept for 30 days, on your
+machine only. Claude Code's own `SendMessage` is turned off in the sessions Canopy starts, so every message goes
+through Canopy.
 
 ## What Canopy never does
 

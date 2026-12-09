@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import type { AgentAdapter, AgentContext, SessionEvents, SessionWatcher } from '../adapter';
 import { checkClaudeArgs } from './args';
 import { publishedArtifact } from './artifacts';
+import { postToInbox } from './inbox';
 import {
   apiMcpConfig,
   buildHookSettings,
@@ -333,6 +334,11 @@ export function createClaudeAdapter(options: ClaudeAdapterOptions = {}): AgentAd
             : { socketPath: withApi.socketPath, secret },
         ),
       };
+    },
+
+    // Sprint 5.6, ADR 0022: the post Claude Code's own `SendMessage` makes (P1), with no token.
+    deliver(inbox, message) {
+      return postToInbox(inbox, message);
     },
 
     async openElsewhere(conversationId) {

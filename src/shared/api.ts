@@ -1067,3 +1067,78 @@ export const CHANNELS = {
   // Start a plan (sprint 5.9)
   noPlanState: 'plans:no-plan-state',
 } as const;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// sprint 5.6: messages between sessions (ADR 0022). Main keeps the log; the window reads it, follows it, and answers
+// the two questions only the user may: a message from another repo, and the ones waiting for a closed session.
+
+/** What became of a message (ADR 0022). */
+export type MessageStatus =
+  /** Posted to the receiver's inbox. */
+  | 'delivered'
+  /** From another repo: it waits for the user's *Deliver* or *Decline* in the window. */
+  | 'held'
+  /** Cleared to go: posted as soon as the receiver's inbox takes it. */
+  | 'pending'
+  /** For a session that isn't running: the user chooses on reopening it. */
+  | 'queued'
+  /** The user declined it, or didn't choose it on reopening the session. */
+  | 'declined';
+
+/** A session as a message names it. */
+export interface MessageParty {
+  /** Canopy's id for the session. */
+  readonly sessionId: string;
+  /** Its name as Canopy shows it: the name Canopy gave it, else its label. */
+  readonly name: string;
+  readonly repoPath: string;
+  readonly branch?: string;
+}
+
+/** One message in the log. */
+export interface MessageEntry {
+  readonly id: string;
+  /** When it was sent. */
+  readonly at: number;
+  readonly from: MessageParty;
+  readonly to: MessageParty;
+  readonly text: string;
+  readonly status: MessageStatus;
+  /** When it was delivered or declined. */
+  readonly settledAt?: number;
+  /** Why a cleared message hasn't gone yet, for the log. */
+  readonly note?: string;
+}
+
+/** The log: every message, newest first. */
+export interface MessageLog {
+  readonly entries: readonly MessageEntry[];
+  /** Why the log won't be kept on disk, for the user (a file set aside, or from a newer Canopy). */
+  readonly warning?: string;
+}
+
+export interface CanopyApi {
+  // sprint 5.6: messages between sessions. The window names a message by its id, never a session's inbox.
+  /** The whole log, newest first (entries settled more than 30 days ago are dropped at startup). */
+  messageLog(): Promise<MessageLog>;
+  /** Each entry added or changed. */
+  onMessage(listener: (entry: MessageEntry) => void): Unsubscribe;
+  /** Delivers a message held for the user (from another repo). Resolves false when it isn't held. */
+  deliverMessage(id: string): Promise<boolean>;
+  /** Declines a held message: nothing is posted. Resolves false when it isn't held. */
+  declineMessage(id: string): Promise<boolean>;
+  /**
+   * The user's choice among the messages queued for a session they reopened: those named are delivered, the others
+   * declined. Resolves false when the session has none queued.
+   */
+  answerQueued(sessionId: string, deliver: readonly string[]): Promise<boolean>;
+}
+
+/** sprint 5.6: the IPC channels of messages. */
+export const MESSAGE_CHANNELS = {
+  log: 'messages:log',
+  changed: 'messages:changed',
+  deliver: 'messages:deliver',
+  decline: 'messages:decline',
+  answerQueued: 'messages:answer-queued',
+} as const;

@@ -1,0 +1,79 @@
+/**
+ * The window's view of messages between sessions (sprint 5.6, ADR 0022): main keeps the log and sends each entry as
+ * it changes; this keeps the window's copy and answers what the sidebar, a repo's log and the cards show.
+ */
+import type { MessageEntry } from '../../shared/api';
+
+/** The log as the window holds it: by id, newest first when listed. */
+export type MessageMap = ReadonlyMap<string, MessageEntry>;
+
+/** The log with `entry` added or changed. */
+export function withEntry(log: MessageMap, entry: MessageEntry): MessageMap {
+  const next = new Map(log);
+  next.set(entry.id, entry);
+  return next;
+}
+
+/** Every entry, newest first. */
+export function newestFirst(log: MessageMap): MessageEntry[] {
+  return [...log.values()].sort((a, b) => b.at - a.at || b.id.localeCompare(a.id));
+}
+
+/** A repo's log: every message sent from or to one of its sessions, newest first. */
+export function repoLog(log: MessageMap, repoPath: string): MessageEntry[] {
+  return newestFirst(log).filter((e) => e.from.repoPath === repoPath || e.to.repoPath === repoPath);
+}
+
+/** The messages that wait for the user's OK (from another repo), oldest first: the order they're asked in. */
+export function heldMessages(log: MessageMap): MessageEntry[] {
+  return newestFirst(log)
+    .filter((e) => e.status === 'held')
+    .reverse();
+}
+
+/** How many of a repo's messages wait for the user: the count on its row's button. */
+export function heldCount(log: MessageMap, repoPath: string): number {
+  return repoLog(log, repoPath).filter((e) => e.status === 'held').length;
+}
+
+/** The messages queued for a closed session, oldest first: what its reopening asks about. */
+export function queuedFor(log: MessageMap, sessionId: string): MessageEntry[] {
+  return newestFirst(log)
+    .filter((e) => e.status === 'queued' && e.to.sessionId === sessionId)
+    .reverse();
+}
+
+/** What the log says of an entry. */
+export function statusText(entry: MessageEntry): string {
+  switch (entry.status) {
+    case 'delivered':
+      return 'delivered';
+    case 'held':
+      return 'waits for you';
+    case 'pending':
+      return 'waiting to deliver';
+    case 'queued':
+      return 'waits for a reopen';
+    case 'declined':
+      return 'declined';
+  }
+}
+
+/**
+ * The deliveries the user has seen (the card's *✉ N new*, P8), by message id: those already delivered when the
+ * window loaded the log, and those to a session while it was selected.
+ */
+export type Seen = ReadonlySet<string>;
+
+/** The messages delivered to a session that the user hasn't seen yet. */
+export function unseenIds(log: MessageMap, seen: Seen, sessionId: string): string[] {
+  return [...log.values()]
+    .filter((e) => e.status === 'delivered' && e.to.sessionId === sessionId && !seen.has(e.id))
+    .map((e) => e.id);
+}
+
+/** `seen` with `ids` added; the same set when there's nothing new. */
+export function withSeen(seen: Seen, ids: readonly string[]): Seen {
+  if (ids.every((id) => seen.has(id))) return seen;
+  return new Set([...seen, ...ids]);
+}
