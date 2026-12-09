@@ -118,11 +118,30 @@ test('a repo’s plan across its open branches, live edits, and the source turne
     editTask('T2-9', (row) => row.replace('Finding them is unit-tested only', 'Edited live'));
     await expect(task(page, 'T2-9')).toContainText('Edited live', { timeout: 2000 });
 
+    // Done and dropped tasks fold under a toggle (T5-7): hidden at first, shown in the roadmap's order once opened.
+    const tasks = plans(page).getByRole('region', { name: 'Tasks' });
+    const fold = tasks.getByRole('button', { name: '18 done or dropped ▸' });
+    await expect(task(page, 'T1-1')).toHaveCount(0);
+    await expect(fold).toHaveAttribute('aria-expanded', 'false');
+    await fold.click();
+    const unfold = tasks.getByRole('button', { name: '18 done or dropped ▾' });
+    await expect(unfold).toHaveAttribute('aria-expanded', 'true');
+    await expect(task(page, 'T1-1').locator('.plans-status')).toHaveText('🟢');
+    await expect(task(page, 'T1-1').locator('.plans-start-button')).toHaveCount(0);
+    await expect(tasks.locator('tr[data-task]').first()).toHaveAttribute('data-task', 'T1-1');
+
     // The view keeps its place across Usage and back.
     await page.getByRole('button', { name: 'Usage', exact: true }).click();
     await expect(plans(page)).toBeHidden();
     await plansButton(page).click();
     await expect(task(page, 'T2-9')).toContainText('Edited live');
+    await expect(task(page, 'T1-1')).toBeVisible();
+
+    // Folded again, the done ones go.
+    await unfold.click();
+    await expect(fold).toHaveAttribute('aria-expanded', 'false');
+    await expect(task(page, 'T1-1')).toHaveCount(0);
+    await expect(task(page, 'T2-9')).toBeVisible();
 
     // Turned off: the repo isn't listed.
     await page.getByRole('button', { name: 'Settings', exact: true }).click();

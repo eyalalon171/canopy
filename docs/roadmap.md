@@ -208,7 +208,7 @@ workflow as a per-repo plugin, 5.4 the session API, in that order.
 | T5-4 | `e2e/plans.spec.ts`'s start-from-plan test timed out once (2026-12-08, about one run in ten, locally) waiting for sprint 1.3's row as *Plans* first opened, with a prewritten repos file; every other run passed | ⚪ | sprint 5.2 Log (maintainer) | Find why the first open of *Plans* can miss a row: rerun the test in a loop with a trace, and read whether `plans()` answered before the repo's plan was read | |
 | T5-5 | *Start* in the *Plans* view shows nothing while it works: the few seconds it takes to make a worktree and start a session pass with no sign the click was taken (T5-3). The *New session* dialog's button already says *Creating…* | 🟢 | T5-3 (maintainer) | Done 2026-12-08, #33: a row's *Start* is a disabled *Starting…* with a spinner until the session shows or the start fails, every other *Start* and right-click waiting; the right-click menu says *Starting…*; a failure shows on the row, or in the menu when chosen there. e2e holds `git worktree add` in a `post-checkout` hook and asserts the busy state in the DOM | |
 | T5-6 | *Start* on a task types `Work on <id>: <its text>`, cut at 200 characters (`startPrompt`, `src/main/plans/start.ts`), so Claude gets part of the task and none of its *Next step*; nothing marks the row 🟡, which `/task close` requires; nobody weighs whether it's a sprint; nothing checks the other open work, as `/worktree` does; and its worktree is named apart from `/worktree`'s, with a slug cut mid-title (`../<repo>-task-t1-11-make-pnpm-e1-watch-the` where `/worktree` makes `../<repo>-t1-11`) (T5-3) | 🟢 sprint 5.5 | T5-3 (maintainer) | [5.5 task-start](sprints/phase-5/sprint-5.5-task-start.md) | |
-| T5-7 | The *Plans* view's tasks show the done and dropped ones too, folded under a toggle as done sprints are (today `openTasks` keeps only ⚪, 🟡 and ⏸) | ⚪ | maintainer | A *Show done* toggle for a phase's tasks, its state kept as the sprints' is; a test in `plans-view.test.ts` and an e2e step | |
+| T5-7 | The *Plans* view's tasks show the done and dropped ones too, folded under a toggle as done sprints are (today `openTasks` keeps only ⚪, 🟡 and ⏸) | 🟢 | maintainer | Done 2026-12-09, #38: a "N done or dropped" toggle folds them, as done sprints fold; a row a branch changed stays out of the fold. The race the e2e step met is T5-8 | |
 | T5-8 | *Plans* can miss an edit to the plan: in `src/main/plans/service.ts`, `#readAll` takes the files' signatures after reading the plan, so an edit landing in between is stored with its new signature over the old rows, and the 1 s live check never rereads it. Found by T5-7 (2026-12-09): `e2e/plans.spec.ts`'s "shows within 2 s" step failed 2 of ~10 runs when steps ran before the edit. May also explain T5-4 | ⚪ | T5-7 (maintainer) | Take each file's signature before reading it (or reread when it changed during the read); a unit test that edits the file between the read and the signature, and the e2e step run in a loop | |
 
 ### 6 — Phone
@@ -248,6 +248,9 @@ a sprint here.
 - reshape: 2.12 artifacts 🟢: a badge on the card opens the session's latest published artifact (address kept in main, `https` only); an artifact's watch no longer lights *background*; ADR 0003 amended; `artifact-watch` in `pnpm e1 checks`, live only with `--live-artifacts`
 - add: T2-28 run 2.12's manual check on `main` after its merge (maintainer)
 - reshape: Phase 2 🟢 again now that 2.12 is closed
+
+### 2026-12-09 — T5-7
+- reshape: T5-7 🟢, done and dropped tasks fold under a toggle in the *Plans* view; its e2e step found T5-8 (#38)
 
 ### 2026-12-09 — T1-11
 - reshape: T1-11 🟢, `pnpm e1 watch` runs the adapter's rule and polling (#37)
