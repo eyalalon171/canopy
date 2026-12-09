@@ -120,10 +120,13 @@ A message to every session of a repo at once comes with 5.7's coordinator.
 - [ ] **P7 The log** (brief, decision 7): every message in Canopy's data (`messages.json`, ADR 0008), with its sender,
   receiver, time, text, and whether it was delivered, held, waited on a prompt, queued or declined. Entries settled
   more than 30 days ago are dropped at startup. A per-repo view in the window lists them, newest first, and follows
-  new ones live. Where it sits and how it looks are settled by a static HTML spike with three or four variants
-  (`CLAUDE.md`), together with P8's mark and P5's held message
-- [ ] **P8 The card's mark** (brief, decision 7, and *Touchpoints*): a session's card shows a mark when a message was
-  delivered to it since it was last selected, cleared on selecting it; a closed session's card shows its queued count.
+  new ones live. From the spike (maintainer, 2026-12-09): **one per-repo log, reached two ways**, from a button on
+  the repo's row in the sidebar (showing how many wait for the user) and from a *Messages* tab in each session, beside
+  *Claude*, *Changes* and *Files*, showing its repo's log. A held message (P5) shows **both** as a bar at the top of
+  the sidebar, as the *Reopen all* bar does, and on its row in the log, each with *Deliver* and *Decline*
+- [ ] **P8 The card's mark** (brief, decision 7, and *Touchpoints*): a session's card shows *✉ N new* on its second
+  line, beside the branch, when N messages were delivered to it since it was last selected, cleared on selecting it
+  (spike, maintainer, 2026-12-09); a closed session's card shows *N waiting*.
   Built after 2.14 merges and `main` comes in (*Parallel work*)
 - [ ] **P9 `SendMessage` and `ListAgents` denied** in every session Canopy starts or reopens: deny rules in its own
   `--settings` (ADR 0003). `sessions` replaces `ListAgents` (settled after P1). Posts to the session's inbox still
@@ -202,6 +205,12 @@ not this sprint's.
   the same day): a finished turn's light is no longer `idle` once 2.14 merges. `session-api.spec.ts` waits for `idle`
   only before a turn and passes unchanged. Any new wait of this sprint's own for `idle` after a seen turn becomes
   `seen` when `main` comes in after 2.14.
+- **5.9's lines outside its block** (coordinator, 2026-12-09): `StartSessionRequest` gains `planInit?: true` beside
+  5.8's `issue` in `src/shared/api.ts`; `isStartRequest` and `typeStartPrompt` in `src/main/index.ts` gain a line
+  each; `model.ts` gains three lines beside `issue`; `App.tsx` changes PlansView's props and adds `startPlanInit`.
+  Where this sprint touches the same places, keep both sides.
+- **2.14's `SessionEntry.hasTurn`** (coordinator, 2026-12-09): a required `boolean`, so every `SessionEntry` literal of
+  this sprint's (test helpers, the mark's actions) needs `hasTurn: false` once `main` comes in after 2.14.
 - **T5-8, T2-22** touch `src/main/plans/` and the terminal link test, which this sprint doesn't change.
 
 ## Open questions
@@ -262,6 +271,26 @@ not this sprint's.
   prompt waits, since Claude Code holds the message and `inbox-post` checks that after every upgrade. A message
   carries Claude Code's own wrapper, `from="canopy"` and `from-name` the sender. `ListAgents` is denied with
   `SendMessage`. The coordinator corrected 2.14's note: `session-api.spec.ts` needs no change.
+
+- 2026-12-09 — **main side built** (P3, P4, P9 and the rules of P5–P7), not yet in the window: `src/main/messages/`
+  (`center.ts` the rules, `store.ts` `messages.json` with the 30-day keeping, `ipc.ts` the window's calls), the
+  Claude adapter's `inbox.ts` (the measured post, Node's own modules only, so the harness posts as shipped),
+  `deliver` on the adapter interface, `message` and closed sessions in the API's tools, `SendMessage` and
+  `ListAgents` denied beside the allow rules. `isUserPrompt` (in `state.ts`, outside the state rule) skips a message's
+  `UserPromptSubmit`, so a message never labels a session. Unit tests: the post's bytes against a real socket, every
+  rule, the store. The batch's other branches had not merged yet; the boundary is kept by merge order, not by waiting.
+- 2026-12-09 — **P10, `inbox-post`**, real `claude` 2.1.340 (Haiku), in `check-session-api`, with the adapter's post
+  and deny rules as shipped: **PASS**, all five assertions. Idle: a turn 81 ms after the post. Busy: read 1.1 s before
+  `Stop`. Permission prompt: handed over 124 ms after the answer. The run showed the screen's preview starting with
+  Canopy's routing line and cutting off the message, so **the text now comes first**, the routing line after it.
+  Rerun: PASS again, and the preview reads *Message from @canopy-e1-sender: A probe from pnpm e1 checks: …*. The
+  fixture is cut from the second run. `~/.claude.json`: counters and caches only, no new folder.
+- 2026-12-09 — **the spike** (P7, P8, P5): a static page with four places for the log, three ways to ask about a held
+  message, three card marks and the reopen question, rendered with Playwright's cached Chromium. Chosen
+  (maintainer): the log **reached from the repo row and from a *Messages* tab in each session** (B and C together);
+  the held message **in a sidebar bar and on its log row** (H1 and H3); the mark **on the card's second line** (M3).
+  The reopen question as drawn: a dialog listing the waiting messages with a checkbox each, *Deliver N* and *Deliver
+  none*.
 
 ## Close
 
