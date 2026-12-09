@@ -56,7 +56,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 29 | [5.4 session-api](sprints/phase-5/sprint-5.4-session-api.md) | 🟢 | From the sessions brief: an MCP server Canopy passes to every session it starts, read-only for now (sessions, repos, any repo's plan); sessions from the plan named after their item; each session's inbox learned for 5.6. Can run beside 5.8 |
 | 30 | [2.14 seen-light](sprints/phase-2/sprint-2.14-seen-light.md) | 🟢 | A finished turn stays green once seen: bright until looked at, a green ring (*Seen*) after, grey only before any turn. After 2.12, which edits the same light and card files |
 | 31 | [5.9 plan-init](sprints/phase-5/sprint-5.9-plan-init.md) | 🟢 | A `/canopy:plan-init` skill that drafts a roadmap in the plan format from a repo, and *Start a plan* in *Plans* for a repo with none. After 5.8, which edits the same view |
-| 32 | [5.6 messages](sprints/phase-5/sprint-5.6-messages.md) | 🟡 | From the sessions brief: a `message` tool in the session API, delivered to the receiver's inbox (it wakes) within one repo, held in the window from another repo or while the receiver waits on a prompt, queued for a closed session and asked on reopen; a per-repo log and a mark on the card; `SendMessage` off in Canopy's sessions; ADR 0022; `inbox-post` in `pnpm e1 checks`. Merges last of its batch, after 2.14 and T2-26 |
+| 32 | [5.6 messages](sprints/phase-5/sprint-5.6-messages.md) | 🟢 | From the sessions brief: a `message` tool in the session API, delivered to the receiver's inbox (it wakes) within one repo, held in the window from another repo or while the receiver waits on a prompt, queued for a closed session and asked on reopen; a per-repo log and a mark on the card; `SendMessage` off in Canopy's sessions; ADR 0022; `inbox-post` in `pnpm e1 checks`. Merges last of its batch, after 2.14 and T2-26 |
 
 ## Phases
 
@@ -204,7 +204,7 @@ workflow as a per-repo plugin, 5.4 the session API, in that order.
 | [5.4 session-api](sprints/phase-5/sprint-5.4-session-api.md) | 🟢 | The session API, read-only: an MCP server in every Canopy session (sessions, repos, plans across repos), sessions named `<repo>-<id>`, the inbox learned at `SessionStart`; an ADR ([sessions brief](research/briefs/sessions-design-brief.md)) |
 | [5.8 issues](sprints/phase-5/sprint-5.8-issues.md) | 🟢 | Open GitHub and GitLab issues in *Plans* through `gh` and `glab`, per repo and off by default; rows and issues linked both ways; *Add to plan*; `/task add #<n>` fills the row; an ADR ([issues brief](research/briefs/issues-design-brief.md)) |
 | [5.9 plan-init](sprints/phase-5/sprint-5.9-plan-init.md) | 🟢 | `/canopy:plan-init` drafts a first roadmap from what a repo has, asks before writing, commits nothing; *Start a plan* in *Plans* for a repo with none |
-| [5.6 messages](sprints/phase-5/sprint-5.6-messages.md) | 🟡 | Messages between sessions through Canopy: the `message` tool, delivery to the inbox, the same-repo / other-repo rule, the hold during a prompt, the queue and its question on reopen, a per-repo log, the card's mark; `SendMessage` denied per session; ADR 0022 ([sessions brief](research/briefs/sessions-design-brief.md)) |
+| [5.6 messages](sprints/phase-5/sprint-5.6-messages.md) | 🟢 | Messages between sessions through Canopy: the `message` tool, delivery to the inbox, the same-repo / other-repo rule, the hold during a prompt, the queue and its question on reopen, a per-repo log, the card's mark; `SendMessage` denied per session; ADR 0022 ([sessions brief](research/briefs/sessions-design-brief.md)) |
 
 **Tasks**
 
@@ -255,6 +255,9 @@ a sprint here.
 | A shell's paths read from its own folder after `cd` (OSC 7, when the shell sends it), not the session's (sprint 2.9) | The maintainer ⌘-clicks a path in a shell that missed after a `cd` |
 
 ## Changelog
+
+### 2026-12-09 — sprint 5.6 close
+- no downstream changes: 5.6 messages 🟢, sessions message each other through Canopy (the `message` tool, the trust rule, a log per repo, the inbox posted to with no token; ADR 0022); manual checks after the merge (maintainer)
 
 ### 2026-12-09 — sprint 5.9 close
 - reshape: 5.9 plan-init 🟢: `/canopy:plan-init` drafts a first roadmap from what a repo has; *Plans* has a tab per repo, one with no plan offering *Start a plan* (the plugin turned on first if off) and then *Turn on Plan source*; `plugin-loads` counts the plugin's skills

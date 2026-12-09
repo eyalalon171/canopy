@@ -195,7 +195,10 @@ hook payloads and status line JSON carry local folder and transcript paths.
   new sessions would have driven a throwaway Chrome. **A trial uses the exact form being shipped** (maintainer,
   2026-12-08, sprint 5.3 retro): a skill, not a command standing in for it; the same flag, not a config that does
   the same. 5.3's opening trial tested a plugin's old-style commands and wrongly concluded a bare name never reaches
-  a plugin's skill; its own e1 check caught it.
+  a plugin's skill; its own e1 check caught it. **A trial posts only to an inbox it started** (maintainer, 2026-12-09,
+  sprint 5.6 retro): a session's inbox is named by the path its own session reported, never picked by listing
+  `/tmp/cc-socks/`, where the maintainer's own sessions listen. 5.6 picked the newest socket there to check the fake's
+  inbox; it was the fake's, but a real session would have started a turn on the probe.
 - **Trial while planning when the plan's choices rest on an external tool's behaviour** (maintainer, 2026-12-05,
   sprint 1.5 retro): run it before asking the maintainer to choose. In 1.5 a choice was asked on the belief that
   `claude --resume` only works in the original folder; the trial at the sprint's start showed otherwise, and the

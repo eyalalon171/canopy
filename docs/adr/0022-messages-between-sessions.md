@@ -1,6 +1,6 @@
 # 0022 — Messages between sessions, through Canopy
 
-- **Status:** Proposed (accepted at the sprint's close)
+- **Status:** Accepted (2026-12-09, maintainer)
 - **Date:** 2026-12-09
 - **Sprint / PR:** [5.6](../sprints/phase-5/sprint-5.6-messages.md); the
   [sessions brief](../research/briefs/sessions-design-brief.md)'s decisions 3, 6, 7 and 11

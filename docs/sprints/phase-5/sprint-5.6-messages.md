@@ -2,10 +2,10 @@
 sprint: "5.6"
 phase: 5
 title: Messages between sessions
-status: in-progress
+status: closed
 planned:
 opened: 2026-12-09
-closed:
+closed: 2026-12-09
 branch: sprint-5.6-messages
 base: main
 depends_on: ["5.4"]
@@ -333,17 +333,39 @@ targeted tests are fine.
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+- **Outcome:** Sessions Canopy starts message each other through it (ADR 0022). The session API's `message` tool
+  (`src/main/api/tools.ts`) hands each message to the trust rule in `src/main/messages/`: delivered at once within a
+  repo, held for the user's *Deliver* from another repo, queued for a closed session and asked about on its reopening;
+  `messages.json` keeps settled messages 30 days. The Claude adapter posts to the receiver's inbox in Claude Code's
+  own shape, with no token (`src/main/agents/claude/inbox.ts`), and `SendMessage` and `ListAgents` are denied in the
+  sessions it starts. The window shows each repo's log from its row's ✉ and a session's *Messages* tab, a held
+  message in a bar at the top of the sidebar, *✉ N new* and *N waiting* on the cards, and the reopen question.
+  `pnpm e1 checks --only inbox-post` re-measures the inbox after an upgrade. Branch `sprint-5.6-messages`.
+- **Tests:** `pnpm check` passes (838 tests); `pnpm ci:local` passes (32 end-to-end, the new `messages.spec.ts`
+  among them, each of its guards run once taken out, each run failing); `inbox-post` PASS on Claude Code 2.1.340
+  (idle, busy, a permission prompt), twice. `pnpm ci:report` on the PR: to come (step 14).
+- **Manual verification:** deferred by the maintainer (2026-12-09) until everything is on `main`: the five checks
+  in *Testing*, walked after the merge.
+- **ADRs written:** 0022 (messages between sessions), accepted at this close; amended 0003, 0004, 0008 and 0021.
 - **Retro:**
-- **Deferred:**
+  - *Surprises:* P1's trial settled the inbox before any code: no token, and Claude Code itself holds a message while
+    a prompt waits, so the planned hold of Canopy's own went away. The e2e test found what the unit tests missed: a
+    session with no name signs with its label, and `message` couldn't be sent to a label, so a receiver couldn't
+    answer it. The opening put 5.6's Phase 5 row in the Execution queue, unseen until the merge with 5.9. Merging last
+    of a batch of seven cost only the Changelog, the shared tables and the blocks at the end of `index.ts` and the
+    preload, as *Parallel work* planned.
+  - *Differently:* nothing in particular (maintainer).
+  - *Durable (applied):* `CLAUDE.md` gains **a trial posts only to an inbox it started**: checking the fake's inbox,
+    this sprint picked the newest socket in `/tmp/cc-socks/` by listing it; it was the fake's, but a real session's
+    would have taken the probe. `/sprint-start` step 10, and the plugin's skill, re-read each roadmap row in its own
+    table.
+- **Deferred:** the manual checks, to after the merge (above). Nothing else.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: none
+    target: docs/roadmap.md
+    change: 5.6 messages 🟢 in the Execution queue and the Phase 5 table
+    rationale: built as planned; Phase 5 stays 🟡 for 5.7
   ```
-- **Next hint:**
+- **Next hint:** 5.7 (batch coordination, not yet a roadmap row) posts Canopy's notices and the merge order through
+  `MessageCenter` and the adapter's `deliver`; the repo's log view is where the user orders a batch (brief, decision 9).

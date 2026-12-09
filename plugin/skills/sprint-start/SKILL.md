@@ -101,8 +101,8 @@ planned file isn't on the default branch yet, bring it onto the new branch with
 
 11. **Update the roadmap on the branch** — only this sprint's rows: its row 🟡 in the phase's sprints table and in the
     Execution queue (or turn a planned sprint's ⚪ rows 🟡), the phase 🟡 if it wasn't, and a source task →
-    `→ sprint <id>`. A Changelog entry `### <today> — sprint <id> open`. Re-read the rows you touched: they must stay
-    readable in Canopy's format.
+    `→ sprint <id>`. A Changelog entry `### <today> — sprint <id> open`. Re-read the rows you touched: each in its own
+    table (the queue row numbered, the sprint's row in its phase's table), and readable in Canopy's format.
 
 12. **Echo:** file path, branch, what was read in step 4, anything still waiting on the user. Say the changes are
     uncommitted unless the user asks to commit; the first commit on the branch is the sprint file plus its roadmap

@@ -47,4 +47,4 @@ Not for: choices a later refactor can undo cheaply, style, or anything the code 
 | [0019](0019-links-and-drops-in-the-terminals.md) | Links and drops in the terminals | Accepted |
 | [0020](0020-reading-issues.md) | Reading a repo's issues through `gh` and `glab` | Accepted |
 | [0021](0021-session-api.md) | The session API: what sessions may ask Canopy | Accepted |
-| [0022](0022-messages-between-sessions.md) | Messages between sessions, through Canopy | Proposed |
+| [0022](0022-messages-between-sessions.md) | Messages between sessions, through Canopy | Accepted |
