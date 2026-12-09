@@ -82,7 +82,8 @@ hook payloads and status line JSON carry local folder and transcript paths.
   user clicks *Open in…* or ⌘-clicks a file outside the session's folder in a terminal (ADR 0019), `claude` with
   extra arguments its adapter checked, and a repo's setup script, which the user turned on for that repo, once in
   each worktree Canopy makes (sprint 5.2). Never through a shell; every value is checked in main before it's saved
-  or used.
+  or used. **Reading a repo's issues runs only what ADR 0020 names** (sprint 5.8): the user's own `gh` or `glab`,
+  with fixed arguments and the repo built from `origin`, once that repo's *Issues* is on; never a token read.
 - **Links from the terminals open only as ADR 0019 allows** (maintainer, 2026-12-07, sprint 2.9 close): the window
   sends the text it found, never a resolved path; main sends `http` and `https` URLs to the browser, paths inside the
   session's folder to *Files*' own calls, and an existing regular file outside it to the editor. A drop types paths
@@ -92,7 +93,11 @@ hook payloads and status line JSON carry local folder and transcript paths.
   already show, and only read tools are allowed in a session's `--settings`. **A session's request to Canopy acts
   only after the user confirms it in the window**, whatever Claude's permission mode (plans brief, decision 12). The
   inbox a session reports is kept in memory; nothing is posted to it before 5.6, and nothing is read from it.
-- **Nothing leaves the user's machine.** No telemetry, no network calls except those the user asks for (e.g. git push).
+- **Nothing leaves the user's machine.** No telemetry, no network calls except those the user asks for (e.g. git push),
+  and a repo's open issues, read through the user's own `gh` or `glab` while *Plans* shows, once its *Issues* setting
+  is on (ADR 0020). **A CLI Canopy runs makes no call of its own** (maintainer, 2026-12-09, sprint 5.8 retro): its
+  update checks and telemetry are turned off in its environment, and a trial checks it calls nothing else. `glab`
+  checked gitlab.com for a new version on every run until `GLAB_CHECK_UPDATE=false`.
 - **Never destroy user work.** No `git worktree remove --force`, `rm -rf`, `reset --hard` or branch deletion without
   the user's explicit yes in the UI; worktree removal follows ADR 0005.
 - **Claude first, behind an adapter** (ADR 0004). Agent-specific code lives in its adapter.

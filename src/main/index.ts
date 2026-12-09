@@ -94,6 +94,7 @@ import {
 import { SessionStore } from './session-store';
 import { Sessions, type AgentLaunchSettings } from './sessions';
 import { DEFAULT_SETTINGS, SettingsStore, type MachineCheck } from './settings-store';
+import { namedIssues, type Issue } from '../shared/issues';
 import { labelFromPrompt } from '../shared/label';
 import { quitQuestion, withUnsaved } from './quit';
 import { isUsageRange, UsageStore } from './usage-store';
@@ -101,8 +102,17 @@ import { shellEnv, Shells } from './shells';
 import { resolveRepo } from './worktrees';
 import { browserUrl, resolveTerminalPath } from './terminal-links';
 // Plans (sprint 5.1)
+import { addPrompt } from './issues/add';
+import { runCli } from './issues/cli';
+import { registerIssues } from './issues/ipc';
+import type { IssuesService } from './issues/service';
 import { registerPlans, suggestsPlan } from './plans/ipc';
-import { promptFor, registerPlanStart, type PlanStartHost } from './plans/start-ipc';
+import {
+  hasTaskCommand,
+  promptFor,
+  registerPlanStart,
+  type PlanStartHost,
+} from './plans/start-ipc';
 import { REPO_PATH_VARIABLE, setupFile } from './setup-script';
 import { isPlanItemRef } from '../shared/start';
 import type { PlansService } from './plans/service';
@@ -142,6 +152,8 @@ let repos: RepoStore | undefined;
 let loadedRepos: Promise<RepoList> | undefined;
 /** Every repo's plan, kept fresh for the window (sprint 5.1). */
 let plans: PlansService | undefined;
+/** Open issues of the repos with *Issues* on, read while *Plans* shows (sprint 5.8). */
+let issues: IssuesService | undefined;
 /** The sessions remembered across restarts (sprint 1.5). */
 let saved: SessionStore | undefined;
 /** Spend and session time over time (sprint 2.8, ADR 0017); loaded before the window opens. */
@@ -482,8 +494,19 @@ function isStartRequest(value: unknown): value is StartSessionRequest {
     (v['folder'] === undefined || typeof v['folder'] === 'string') &&
     typeof v['cols'] === 'number' &&
     typeof v['rows'] === 'number' &&
-    (v['item'] === undefined || isPlanItemRef(v['item']))
+    (v['item'] === undefined || isPlanItemRef(v['item'])) &&
+    (v['issue'] === undefined || isIssueNumber(v['issue']))
   );
+}
+
+/** An issue's number as the window may send it (sprint 5.8). */
+function isIssueNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 && value < 1e9;
+}
+
+/** The issue main read, as `addPrompt` takes it: absent when main has none. */
+function withIssue(issue: Issue | undefined): { issue?: Issue } {
+  return issue === undefined ? {} : { issue };
 }
 
 // Start from the plan (sprint 5.2).
@@ -505,6 +528,17 @@ async function setupFor(repoPath: string, folder: string, sessionId: string): Pr
 
 /** A session started from an item: main finds the item again and types its prompt once the session is ready (P4). */
 async function typeStartPrompt(sessionId: string, request: StartSessionRequest): Promise<void> {
+  // *Add to plan* on an issue (sprint 5.8, P7): the add step, picked as *Start* picks its prompt.
+  if (request.issue !== undefined) {
+    const folder = request.folder ?? request.repoPath;
+    const prompt = addPrompt(request.issue, {
+      plugin: repos?.workflow(request.repoPath) === true,
+      taskCommand: await hasTaskCommand(folder).catch(() => false),
+      ...withIssue(issues?.issue(request.repoPath, request.issue)),
+    });
+    sessions.typeWhenReady(sessionId, prompt);
+    return;
+  }
   if (request.item === undefined || planStart === undefined) return;
   const prompt = await promptFor(
     planStart,
@@ -1279,6 +1313,22 @@ async function main(): Promise<void> {
     if (!fromOurWindow(event) || typeof path !== 'string' || typeof on !== 'boolean') return false;
     return repos?.setWorkflow(path, on) ?? false;
   });
+  // Issues (sprint 5.8): read through the user's own `gh` or `glab`, only for a repo with *Issues* on.
+  issues = registerIssues({
+    handle: (channel, listener) => {
+      ipcMain.handle(channel, listener);
+    },
+    on: (channel, listener) => {
+      ipcMain.on(channel, listener);
+    },
+    fromOurWindow,
+    repos: () => repos,
+    send,
+    // The issues the repo's plan names (P6), from the plan read again now.
+    named: async (path) => [...namedIssues(await plans?.repoPlan(path)).keys()],
+    openExternal: (url) => shell.openExternal(url),
+    deps: { find: findExecutable, run: runCli, env: process.env, platform: process.platform },
+  });
   planStart = {
     handle: (channel, listener) => {
       ipcMain.handle(channel, listener);
@@ -1314,6 +1364,9 @@ async function main(): Promise<void> {
   // Plans on branches no folder has checked out are read on focus and every 10 s while focused (sprint 5.1, P5).
   window.on('focus', () => plans?.focus(true));
   window.on('blur', () => plans?.focus(false));
+  // Issues are read again on a regained focus while *Plans* shows (sprint 5.8, P4).
+  window.on('focus', () => issues?.focus(true));
+  window.on('blur', () => issues?.focus(false));
 }
 
 // Canopy owns its sessions' processes, and none may outlive it: with the window gone, quit.
@@ -1360,6 +1413,7 @@ function requestQuit(): void {
       await saved?.flush();
       await usageStore?.close().catch(() => undefined);
       plans?.stop();
+      issues?.stop();
       await hooks?.close();
       await sessionApi.close(); // 5.4
       app.quit();

@@ -342,12 +342,14 @@ export function parseRoadmap(text: string, file: string): Plan {
             }
             const read = status(row.get('status'), row.line);
             if (read === undefined) continue;
+            const issues = issueNumbers(row.get('source'));
             tasks.push({
               id,
               phase,
               text: row.get('task'),
               status: read,
               next: row.get('next step'),
+              ...(issues.length > 0 ? { issues } : {}),
               line: row.line,
             });
           }
@@ -423,28 +425,58 @@ export function parseRoadmap(text: string, file: string): Plan {
   return { phases, sprints, tasks: uniqueTasks, deferred, changelog, problems };
 }
 
-/** What a sprint file gives its sprint: its branch if it names one, and its progress. */
+/**
+ * The issues a task's *Source* cell names: each `#<n>` (sprint 5.8). Only that cell counts: others cite pull requests
+ * the same way (`Done in #11`), from the same numbers on GitHub.
+ */
+export function issueNumbers(cell: string): number[] {
+  const found = [...cell.matchAll(/(?<![\w&/#])#(\d{1,9})\b/g)].map((m) => Number(m[1]));
+  return [...new Set(found)].filter((n) => n > 0);
+}
+
+/** What a sprint file gives its sprint: its branch if it names one, its progress, and the issues it lists. */
 export interface SprintFileRead {
   readonly branch?: string;
   readonly progress: PlanProgress;
+  /** Front matter's `issues:` (sprint 5.8), as `[12, 15]` or a list below it; absent when none. */
+  readonly issues?: readonly number[];
+}
+
+/** A front matter value without its quotes and `# comment`. */
+function frontValue(raw: string): string {
+  return raw
+    .replace(/\s+#.*$/, '')
+    .trim()
+    .replace(/^["']|["']$/g, '');
 }
 
 /** Reads a sprint file: front matter's `branch:`, the *Plan*'s checkboxes and the *Log*'s last entry. */
 export function parseSprintFile(text: string): SprintFileRead {
   const all = lines(text);
   let branch: string | undefined;
+  const issues: number[] = [];
   let start = 0;
   if (all[0]?.trim() === '---') {
     const end = all.findIndex((line, i) => i > 0 && line.trim() === '---');
     if (end > 0) {
+      let inIssues = false;
       for (const line of all.slice(1, end)) {
+        const item = /^\s+-\s*(.*)$/.exec(line);
+        if (inIssues && item) {
+          issues.push(...numbersIn(frontValue(item[1] ?? '')));
+          continue;
+        }
+        inIssues = false;
         const match = /^branch:\s*(.*)$/.exec(line);
         if (match) {
-          const value = (match[1] ?? '')
-            .replace(/\s+#.*$/, '')
-            .trim()
-            .replace(/^["']|["']$/g, '');
+          const value = frontValue(match[1] ?? '');
           if (value !== '') branch = value;
+        }
+        const listed = /^issues:\s*(.*)$/.exec(line);
+        if (listed) {
+          const value = frontValue(listed[1] ?? '');
+          if (value === '') inIssues = true;
+          else issues.push(...numbersIn(value));
         }
       }
       start = end + 1;
@@ -491,8 +523,15 @@ export function parseSprintFile(text: string): SprintFileRead {
       }
     }
   }
+  const unique = [...new Set(issues)];
   return {
     ...(branch === undefined ? {} : { branch }),
     progress: { done, total, ...(lastLog === undefined ? {} : { lastLog }) },
+    ...(unique.length > 0 ? { issues: unique } : {}),
   };
+}
+
+/** The issue numbers in a front matter value: `[12, 15]`, `12, 15`, `#12` or `12`. */
+function numbersIn(value: string): number[] {
+  return [...value.matchAll(/\d{1,9}/g)].map((m) => Number(m[0])).filter((n) => n > 0);
 }

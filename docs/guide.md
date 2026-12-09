@@ -6,6 +6,7 @@ How to use Canopy once it's installed. The [README](../README.md) covers install
 - [The lights](#the-lights)
 - [A session's tabs](#a-sessions-tabs)
 - [Plans](#plans)
+  - [Issues](#issues)
 - [The workflow plugin](#the-workflow-plugin)
 - [Usage](#usage)
 - [Open in your editor](#open-in-your-editor)
@@ -182,6 +183,26 @@ Nothing is fetched. A session running on a sprint's or a task's branch is marked
 A row Canopy can't read is listed at the top with its file and line; the rest of the plan still shows. The view only
 reads: change the plan by editing the file, or ask a session to.
 
+### Issues
+
+For a repo on GitHub or GitLab, *Plans* can list its open issues below the plan: each with its number, title, labels,
+assignee and age, a filter above them, and a click to open one in your browser. Turn it on per repo in *Settings* →
+the repo's page → *Issues*, or from the offer *Plans* shows for a repo whose `origin` is on github.com or gitlab.com.
+It needs the repo's plan source on. Nothing is read for a repo while *Issues* is off.
+
+Canopy reads them with your own [`gh`](https://cli.github.com) (GitHub) or
+[`glab`](https://gitlab.com/gitlab-org/cli) (GitLab, including a self-hosted one you've logged in to), with their
+login: it never asks for or keeps a token. It reads when *Plans* opens, when you come back to the window, every 5
+minutes while *Plans* shows, and when you click *Refresh*. If the CLI isn't installed or isn't logged in to the
+repo's host, the section says so and shows the command that fixes it; offline, the last list stays, with the time it
+was read. Titles show as written, never as formatting: anyone can open an issue in a public repo.
+
+The plan and the issues point at each other. A task names an issue in its `Source` cell (`#12`) and a sprint in its
+file's `issues:` ([plan format](plan-format.md#issues)): their rows show the issue's state, open or closed, and an
+issue the plan names shows where (`→ T2-7`). On an issue it doesn't name yet, *Add to plan* (on hover) opens a
+session in the repo's folder with `/canopy:task add #<n>` typed (with the [workflow plugin](#the-workflow-plugin) on),
+`/task add #<n>` (a repo with its own `task` command), or the issue's title and link; it's typed, never sent.
+
 ### Starting from the plan
 
 A sprint or task that's planned, in progress or on hold shows *Start* when you hover its row. *Start* opens a
@@ -296,8 +317,8 @@ give, chosen in *Settings → General*.
   passes itself.
 - **A page per repo**: where its second session runs, whether worktrees made outside Canopy are shown greyed,
   added at once, or not shown, its [setup script](#the-setup-script), its [plan source](#plans), whether its
-  sessions load the [workflow plugin](#the-workflow-plugin), and where its sprints and tasks start, if not as in
-  *General*.
+  sessions load the [workflow plugin](#the-workflow-plugin), whether *Plans* shows its [issues](#issues), and where
+  its sprints and tasks start, if not as in *General*.
 
 Settings never change your Claude Code settings.
 

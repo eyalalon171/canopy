@@ -160,7 +160,7 @@ A failed criterion triggers diagnosis and a discussion with the maintainer, not 
 
 | Item | Trigger |
 |---|---|
-| GitHub Issues as a plan source | A user asks, or one of the maintainer's repos plans in Issues |
+| GitHub Issues as a plan source | A user asks, or one of the maintainer's repos plans in Issues. *Settled 2026-12-09 by the [issues brief](issues-design-brief.md) and sprint 5.8 as issues shown beside the plan; a plan source made of issues stays deferred there* |
 | A Markdown file as a plan source (shown, little understood) | A user asks |
 | Editing the plan from the window (status, new tasks, order) | The maintainer routes plan-only changes through sessions more than a few times a week |
 | Phase 3 worktree removal (already deferred) | Also fires if worktrees started from plan items pile up |

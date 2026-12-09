@@ -365,6 +365,13 @@ export function App() {
     return saved;
   };
 
+  /** Turns reading the repo's open issues on or off (sprint 5.8). */
+  const setIssues = async (repo: Repo, on: boolean): Promise<boolean> => {
+    const saved = await window.canopy.setIssues(repo.path, on);
+    if (saved) dispatch({ type: 'repoChanged', repo: { ...repo, issues: on } });
+    return saved;
+  };
+
   /** A repo's own *Sprints/Tasks start in* (sprint 5.2, P3); undefined follows *General*. */
   const setRepoStartIn = async (repo: Repo, kind: PlanItemRef['kind'], value?: StartIn) => {
     if (!(await window.canopy.setRepoStartIn(repo.path, kind, value))) return;
@@ -430,6 +437,15 @@ export function App() {
     expandFor(repoPath, folder);
     dispatch({ type: 'sessionRequested', repoPath, folder, item });
     if (folder !== repoPath) worktrees.refresh();
+  };
+
+  /** *Add to plan* on an issue (sprint 5.8, P7): a session in the repo's folder, the add step typed by main. */
+  const addIssueToPlan = (repoPath: string, issue: number) => {
+    setMessage(undefined);
+    setNotice(undefined);
+    setPlansOpen(false);
+    expandFor(repoPath, repoPath);
+    dispatch({ type: 'sessionRequested', repoPath, folder: repoPath, issue });
   };
 
   /**
@@ -1260,6 +1276,7 @@ export function App() {
                   folder={entry.folder}
                   resumeId={entry.resumeId}
                   item={entry.item}
+                  issue={entry.issue}
                   active={!covered && entry.key === model.selected && entry.tab === CLAUDE_TAB}
                   focused={!entry.panel.focus}
                   onStarted={(id, branch, setup) => {
@@ -1359,6 +1376,8 @@ export function App() {
               const first = repo ?? model.repos[0];
               openSettings(first === undefined ? undefined : `repo:${first.path}`);
             }}
+            onRepoIssues={setIssues}
+            onAddIssue={addIssueToPlan}
           />
         )}
         {usageOpen && (
@@ -1382,6 +1401,7 @@ export function App() {
             onAddWorktree={(repo, path) => void markWorktree(repo, path, 'added')}
             onRepoPlan={setPlanSource}
             onRepoWorkflow={setWorkflowPlugin}
+            onRepoIssues={setIssues}
             onRepoStartIn={(repo, kind, value) => void setRepoStartIn(repo, kind, value)}
             onRepoSetupScript={setSetupScript}
             onClose={() => {

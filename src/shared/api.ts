@@ -2,6 +2,7 @@
  * The only surface the window can reach (ADR 0007): the preload exposes exactly this as `window.canopy`, and every
  * call goes through a named IPC channel the main process validates.
  */
+import type { RepoIssues } from './issues';
 import type { PlanSource, RepoPlan } from './plan';
 import type { PlanItemRef, StartIn } from './start';
 
@@ -27,6 +28,8 @@ export interface Repo {
   readonly plan: PlanSource;
   /** Its sessions load Canopy's workflow plugin (sprint 5.3): set per repo; absent or false means off. */
   readonly workflow?: boolean;
+  /** Its open issues are read through `gh` or `glab` and shown in *Plans* (sprint 5.8): absent or false means off. */
+  readonly issues?: boolean;
   /** Where this repo's sprints and tasks start from *Plans*, when it differs from the app-wide choice (sprint 5.2). */
   readonly startIn?: { readonly sprints?: StartIn; readonly tasks?: StartIn };
   /**
@@ -64,6 +67,11 @@ export interface StartSessionRequest {
    * the session is ready for input, never sending it.
    */
   readonly item?: PlanItemRef;
+  /**
+   * Started by *Add to plan* on this issue of the repo (sprint 5.8, P7): main types the workflow's add step for it once
+   * the session is ready, never sending it.
+   */
+  readonly issue?: number;
 }
 
 /** Reopens a saved session with `--resume` in the folder it was saved with (sprint 1.5). */
@@ -774,6 +782,26 @@ export interface CanopyApi {
    */
   setWorkflowPlugin(repoPath: string, on: boolean): Promise<boolean>;
 
+  // Issues (sprint 5.8): the window names a repo and an issue's number, never a command, host or URL. Main reads
+  // them through the user's own `gh` or `glab`, only for a repo with *Issues* on.
+  /** Every repo with *Issues* on and an `origin` Canopy can name, its issues as last read. Reads nothing. */
+  issues(): Promise<readonly RepoIssues[]>;
+  /** Sent with every such repo's issues when a read starts or ends. */
+  onIssues(listener: (issues: readonly RepoIssues[]) => void): Unsubscribe;
+  /** Reads a repo's issues now (the refresh button), or every such repo's. */
+  refreshIssues(repoPath?: string): Promise<void>;
+  /** *Plans* opened or closed: issues are read as it opens, and every 5 minutes while it shows. */
+  setIssuesShown(shown: boolean): void;
+  /** Turns a repo's *Issues* on or off. Resolves false when the repo isn't listed. */
+  setIssues(repoPath: string, on: boolean): Promise<boolean>;
+  /**
+   * `origin`'s host when *Plans* should offer to turn *Issues* on: it's off and the host is GitHub's or gitlab.com.
+   * Undefined otherwise. Runs only git, which reads the remote locally.
+   */
+  suggestIssues(repoPath: string): Promise<string | undefined>;
+  /** Opens one of a repo's issues in the browser, at the page main read for it. Resolves false when it has none. */
+  openIssue(repoPath: string, number: number): Promise<boolean>;
+
   // Start from the plan (sprint 5.2): the window names a repo and an item's id; main finds the item in the repo's plan
   // and derives its branch name and prompt itself.
   /** Where an item of a repo's plan can start, and where it starts by default. */
@@ -1003,6 +1031,14 @@ export const CHANNELS = {
   openSessionLink: 'session:open-link',
   // The workflow plugin (sprint 5.3)
   setWorkflowPlugin: 'workflow:set',
+  // Issues (sprint 5.8)
+  issues: 'issues:list',
+  issuesChanged: 'issues:changed',
+  refreshIssues: 'issues:refresh',
+  setIssuesShown: 'issues:shown',
+  setIssues: 'issues:set',
+  suggestIssues: 'issues:suggest',
+  openIssue: 'issues:open',
   // Start from the plan (sprint 5.2)
   planPlaces: 'plans:places',
   preparePlanStart: 'plans:prepare-start',

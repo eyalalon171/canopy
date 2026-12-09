@@ -435,3 +435,65 @@ describe('RepoStore: the workflow plugin', () => {
     expect(bad.warning).toMatch(/set aside/);
   });
 });
+
+// Issues (sprint 5.8)
+describe('RepoStore: issues', () => {
+  let dir = '';
+  let file = '';
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'canopy-repos-issues-'));
+    file = join(dir, 'repos.json');
+    mkdirSync(join(dir, 'app'));
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('is off by default, kept per repo across a restart, and written only when on', async () => {
+    const store = new RepoStore(file);
+    await store.load();
+    const app = join(dir, 'app');
+    await store.add({ path: app, name: 'app' });
+    expect(store.issues(app)).toBe(false);
+    expect((await store.get(app))?.issues).toBeUndefined();
+    expect(await store.setIssues(app, true)).toBe(true);
+    expect(await store.setIssues(join(dir, 'other'), true)).toBe(false);
+
+    const again = new RepoStore(file);
+    await again.load();
+    expect(again.issues(app)).toBe(true);
+    expect((await again.get(app))?.issues).toBe(true);
+    expect(again.workflow(app)).toBe(false);
+
+    await again.setIssues(app, false);
+    const saved = JSON.parse(readFileSync(file, 'utf8')) as { repos: Record<string, unknown>[] };
+    expect(saved.repos[0]).not.toHaveProperty('issues');
+  });
+
+  it('treats a bad value as corrupt', async () => {
+    const app = join(dir, 'app');
+    writeFileSync(
+      file,
+      JSON.stringify({
+        version: 4,
+        repos: [
+          {
+            path: app,
+            name: 'app',
+            worktrees: 'ask',
+            found: 'show',
+            added: [],
+            dismissed: [],
+            plan: { kind: 'none' },
+            issues: 'yes',
+          },
+        ],
+      }),
+    );
+    const bad = await new RepoStore(file).load();
+    expect(bad.repos).toHaveLength(0);
+    expect(bad.warning).toMatch(/set aside/);
+  });
+});
