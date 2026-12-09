@@ -187,7 +187,8 @@ Decided with the maintainer: hooks + registry + process exit, which passes every
 - ~~Light states~~ — settled 2026-12-04 (sprint 0.2): *working*, *needs you*, *finished* (turn ended, not yet
   viewed), *idle* (viewed, or nothing started), *exited*; colours are Phase 1's. *Amended 2026-12-04 (sprint 1.2,
   maintainer):* plus *background* — the turn ended but a background shell, monitor or agent Claude started is still
-  running (ADR 0003). It isn't "needs you" and doesn't notify.
+  running (ADR 0003). It isn't "needs you" and doesn't notify. *Amended 2026-12-09 (sprint 2.12, maintainer):* the watch Claude
+  keeps on an artifact it published isn't such work: with only it left, the turn is *finished* (ADR 0003).
 - ~~Terminal scrollback size per session~~ — settled 2026-12-04 (sprint 1.2): 10,000 lines.
 - ~~Where repos are registered~~ — settled 2026-12-04 (sprint 1.2): `repos.json` in Canopy's app data (ADR 0008),
   added with the folder picker; drag-in can come later.

@@ -2,10 +2,10 @@
 sprint: "2.12"
 phase: 2
 title: Artifacts on the card
-status: in-progress
+status: closed
 planned: 2026-12-08
 opened: 2026-12-09
-closed:
+closed: 2026-12-09
 branch: sprint-2.12-artifacts
 base: main
 depends_on: ["2.11"]
@@ -71,10 +71,10 @@ issues: []
 
 ### Automated tests
 - [ ] `pnpm check` passes locally and in CI on the sprint PR (`pnpm ci:local` before marking it ready)
-- [ ] Unit: the artifact's link and title from the trial's hook payloads (and a payload without one); the state rule
+- [x] Unit: the artifact's link and title from the trial's hook payloads (and a payload without one); the state rule
   for a watch vs a shell, a monitor and an agent in `background_tasks`
-- [ ] `pnpm e1 analyze` on a saved E1 run keeps its verdict (`state.ts` changes)
-- [ ] e2e: the fake `claude` replays the trial's measured sequence (cited); the card shows the badge, a click reaches
+- [x] `pnpm e1 analyze` on a saved E1 run keeps its verdict (`state.ts` changes)
+- [x] e2e: the fake `claude` replays the trial's measured sequence (cited); the card shows the badge, a click reaches
   the stubbed opener, and the light is P4's
 
 ### Manual verification
@@ -161,17 +161,41 @@ before its PR is marked ready, and reruns `pnpm ci:local`.
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+- **Outcome:** a session that publishes a Claude artifact shows a badge on its card beside the PR badge: a small
+  orange page in an outline pill, the title in its tooltip, opening the artifact in the browser. The Claude adapter
+  reads the link and title from any publish of the `claude-artifacts` server (`artifacts.ts`) and reports a session
+  link of kind `artifact`. Main keeps the address (`session-links.ts`) and opens it on `openSessionLink`, `https`
+  only. An artifact's watch no longer lights *background* (`isArtifactWatch` in `state.ts`): the ring came from a
+  registry read landing between its `idle` and the `Stop`. `pnpm e1 checks` gains `artifact-watch`, live only with
+  `--live-artifacts`. PR #39.
+- **Tests:** `pnpm ci:local` passed on 2026-12-09 after bringing in `main` (T1-13, T2-27, T1-11): 663 unit, 27 e2e.
+  The adapter's race test and `e2e/artifacts.spec.ts` fail with the fix taken out. `artifact-watch` passes on the
+  trial's run (`pnpm e1 analyze`). Re-scoring the saved E1 runs keeps their verdicts. CI on the PR: after the close
+  is pushed and the PR marked ready.
+- **Manual verification:** deferred to `main` after the merge (maintainer): T2-28.
+- **ADRs written:** none new; ADR 0003 amended (a published artifact's link and title, where its address is kept, and
+  the watch, which isn't background work).
 - **Retro:**
-- **Deferred:**
+  - *Surprises:* the watch is a `monitor` task, the same `type` as a real `Monitor`; it lasts until the session ends,
+    `unwatch` fails locally (HTTP 403), and the model doesn't see it. The ring wasn't a steady state but a race with
+    the 250 ms registry read. The first e2e test passed without the fix, because the fake's order never met the
+    race; the fake now stretches the measured gap. A square badge mark read as a stop button, and the look took a
+    second round of four variants.
+  - *Durable:* three `CLAUDE.md` lines (maintainer): a test of a fix is run once with the fix taken out, and must
+    fail; after a Claude Code upgrade, `pnpm e1 checks --live-artifacts` re-measures the watch; a look question
+    offers three or four variants from the start. The design brief's *Light states* gets a dated note.
+- **Deferred:** the manual check with a real session → T2-28. Not measured, and no task: whether a comment sent to
+  Claude on the artifact wakes a local session (it would arrive as a prompt, as any wake does).
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: add
+    target: roadmap Phase 2 Tasks
+    change: T2-28 run 2.12's manual check on main after its merge
+    rationale: the maintainer checks it in daily use, as T2-25 did for 2.11
+  - action: reshape
+    target: roadmap Phase overview, Phase 2
+    change: back to 🟢 now that 2.12 is closed; 2.14 is planned, as it was before 2.12 opened
+    rationale: Phase 2 was 🟡 only while 2.12 was open
   ```
-- **Next hint:**
+- **Next hint:** 2.14 seen-light can start: it edits the same light and card files, and the brief's *Light states*
+  now carries 2.12's note beside the one it adds.
