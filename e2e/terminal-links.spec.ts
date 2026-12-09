@@ -74,10 +74,41 @@ async function hoverRow(page: Page, target: Locator): Promise<void> {
   await page.mouse.move(box.x + 4, box.y + box.height / 2);
 }
 
-/** Prints with `printf`, so the line typed (`src/%s:3`) isn't the line printed (`src/app.ts:3`). */
-async function print(page: Page, format: string, arg: string): Promise<void> {
-  await page.keyboard.type(`printf '${format}\\n' '${arg}'`);
+/** The rows of `terminal` that show anything, as text. */
+async function shownRows(terminal: Locator): Promise<string[]> {
+  return (await terminal.locator('.xterm-rows > div').allTextContents())
+    .map((text) => text.replaceAll('\u00a0', ' ').trimEnd())
+    .filter((text) => text !== '');
+}
+
+/** A shell's bare prompt, nothing typed after it: `$` on Linux's `sh`, `sh-3.2$` on macOS's. */
+const isPrompt = (text: string | undefined) => text?.endsWith('$') === true;
+
+/**
+ * Runs `command` in the shell and waits until it has printed `shows` on a row of its own, with a bare prompt after it.
+ * A line typed sooner echoes before the shell is ready for it: behind `clear`, its echo is wiped and its output lands
+ * after the next prompt, `$ src/app.ts:3`, where the pointer at the row's start isn't on the path (T2-22, Linux CI).
+ */
+async function run(page: Page, terminal: Locator, command: string, shows: string): Promise<void> {
+  await page.keyboard.type(command);
   await page.keyboard.press('Enter');
+  await expect
+    .poll(async () => {
+      const rows = await shownRows(terminal);
+      return rows.at(-2) === shows && isPrompt(rows.at(-1));
+    })
+    .toBe(true);
+}
+
+/** Prints with `printf`, so the line typed (`src/%s:3`) isn't the line printed (`src/app.ts:3`). */
+async function print(
+  page: Page,
+  terminal: Locator,
+  format: string,
+  arg: string,
+  shows: string,
+): Promise<void> {
+  await run(page, terminal, `printf '${format}\\n' '${arg}'`, shows);
 }
 
 test('links and drops: paths open in Files or the editor, URLs in the browser, only with the key, and drops type paths', async () => {
@@ -147,15 +178,28 @@ test('links and drops: paths open in Files or the editor, URLs in the browser, o
     .poll(() => shell.locator('.xterm-rows > div').count())
     .toBeGreaterThan(rowsBefore + 10);
   await shell.click();
-  await page.keyboard.type('clear');
-  await page.keyboard.press('Enter');
-  await print(page, 'src/%s:3', 'app.ts');
-  await print(page, '../%s', 'outside.md');
-  await print(page, 'https://%s/docs?q=1', 'example.com');
-  await print(page, 'src/%s', 'missing.ts');
+  // Cleared before anything is printed: only `cleared` and the prompt are left.
+  await run(page, shell, 'clear && echo cleared', 'cleared');
+  expect(await shownRows(shell)).toHaveLength(2);
+  await print(page, shell, 'src/%s:3', 'app.ts', 'src/app.ts:3');
+  await print(page, shell, '../%s', 'outside.md', '../outside.md');
+  await print(page, shell, 'https://%s/docs?q=1', 'example.com', 'https://example.com/docs?q=1');
+  await print(page, shell, 'src/%s', 'missing.ts', 'src/missing.ts');
   // OSC 8 links, as Claude prints its URLs (sprint 2.9 Log): one to a web page, one to a script.
-  await print(page, '\\033]8;;https://example.com/%s\\033\\\\web page\\033]8;;\\033\\\\', 'osc');
-  await print(page, '\\033]8;;javascript:alert(%s)\\033\\\\a script\\033]8;;\\033\\\\', '1');
+  await print(
+    page,
+    shell,
+    '\\033]8;;https://example.com/%s\\033\\\\web page\\033]8;;\\033\\\\',
+    'osc',
+    'web page',
+  );
+  await print(
+    page,
+    shell,
+    '\\033]8;;javascript:alert(%s)\\033\\\\a script\\033]8;;\\033\\\\',
+    '1',
+    'a script',
+  );
   await expect(row(shell, 'https://example.com/docs?q=1')).toBeVisible();
 
   // A path inside the folder: hovered, it says what a click does; a plain click opens nothing.
