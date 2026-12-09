@@ -11,6 +11,7 @@ import {
   compactOverride,
   compactPercent,
   pullRequestFrom,
+  sessionCompactOverride,
   settingsFiles,
   STATUSLINE_SCRIPT,
   statusLineSetting,
@@ -120,6 +121,59 @@ describe('userStatusLine', () => {
     expect(userStatusLine([a, b, c])).toEqual({ command: 'from-c' });
     write(b, { statusLine: { type: 'static', text: 'x' } });
     expect(userStatusLine([a, b, c])).toBeUndefined();
+  });
+});
+
+/** T2-26: the trial on 2.1.340 found a settings file's `env` beats the launch environment, merged key by key. */
+describe('sessionCompactOverride', () => {
+  let dir = '';
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'canopy-sl-override-'));
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const write = (path: string, value: unknown) => {
+    mkdirSync(join(path, '..'), { recursive: true });
+    writeFileSync(path, typeof value === 'string' ? value : JSON.stringify(value));
+  };
+  const env = (value: unknown, extra: Record<string, unknown> = {}) => ({
+    env: { ...extra, [AUTOCOMPACT_PCT_ENV]: value },
+  });
+
+  it("takes the folder's local, then project, then the user's settings over the launch environment", () => {
+    const folder = join(dir, 'repo');
+    const launch = { CLAUDE_CONFIG_DIR: join(dir, 'config'), [AUTOCOMPACT_PCT_ENV]: '90' };
+    const files = settingsFiles(folder, launch);
+    const [local, project, user] = files;
+    expect(sessionCompactOverride(files, launch)).toBe(90);
+    expect(sessionCompactOverride(files, {})).toBeUndefined();
+    write(user ?? '', env('80'));
+    expect(sessionCompactOverride(files, launch)).toBe(80);
+    write(project ?? '', env('70', { OTHER: 'x' }));
+    expect(sessionCompactOverride(files, launch)).toBe(70);
+    // The trial's own values: a number counts as its string, and wins over the project's "70".
+    write(local ?? '', env(55));
+    expect(sessionCompactOverride(files, launch)).toBe(55);
+  });
+
+  it('merges key by key: a file whose env lacks the key, or is not JSON, is passed over', () => {
+    const a = join(dir, 'a.json');
+    const b = join(dir, 'b.json');
+    const c = join(dir, 'c.json');
+    write(a, 'not json');
+    write(b, { env: { OTHER: '1' }, statusLine: { type: 'command', command: 'x' } });
+    write(c, env('60'));
+    expect(sessionCompactOverride([a, b, c], { [AUTOCOMPACT_PCT_ENV]: '90' })).toBe(60);
+    write(c, { env: { [AUTOCOMPACT_PCT_ENV]: true } });
+    expect(sessionCompactOverride([a, b, c], { [AUTOCOMPACT_PCT_ENV]: '90' })).toBe(90);
+  });
+
+  it("an out-of-range value still wins, as Claude Code's session runs with it: no override", () => {
+    const a = join(dir, 'a.json');
+    write(a, env('0'));
+    expect(sessionCompactOverride([a], { [AUTOCOMPACT_PCT_ENV]: '90' })).toBeUndefined();
   });
 });
 

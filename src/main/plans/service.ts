@@ -29,23 +29,33 @@ export interface PlansHost {
   send(plans: readonly RepoPlan[]): void;
 }
 
-/** What a live file looked like when read: size and time, or gone. */
-async function signature(folder: string, files: readonly string[]): Promise<string> {
-  const parts = await Promise.all(
-    files.map(async (file) => {
-      try {
-        const info = await stat(join(folder, file));
-        return `${String(info.size)}:${String(info.mtimeMs)}`;
-      } catch {
-        return '-';
-      }
-    }),
-  );
-  return parts.join('|');
+/**
+ * How far before a read's start a file's time can fall and it still have been written during the read: a file's time
+ * is coarser than the clock (a tick on Linux, 2 s on FAT).
+ */
+const COARSE_MTIME_MS = 2000;
+
+/** Kept for a file that may have changed during its read: matches no signature, so the next live check reads again. */
+const UNSETTLED = '?';
+
+/** What a live file looks like now: its size and time as its signature, or gone. */
+async function stamp(path: string): Promise<{ signature: string; mtimeMs?: number }> {
+  try {
+    const info = await stat(path);
+    return { signature: `${String(info.size)}:${String(info.mtimeMs)}`, mtimeMs: info.mtimeMs };
+  } catch {
+    return { signature: '-' };
+  }
+}
+
+/** Every live file of a read, by its path. */
+function livePaths(live: PlanReadResult['live']): string[] {
+  return live.flatMap((l) => l.files.map((file) => join(l.folder, file)));
 }
 
 interface Kept {
   readonly result: PlanReadResult;
+  /** Each live file's signature, in `livePaths` order, from before it was read (T5-8). */
   readonly signatures: readonly string[];
 }
 
@@ -106,14 +116,34 @@ export class PlansService {
     for (const repo of repos) {
       if (only !== undefined && repo.path !== only && this.#kept.has(repo.path)) continue;
       if (repo.plan.kind !== 'canopy') continue;
+      // Each file's signature is taken before it's read (T5-8), so an edit landing during the read differs from it and
+      // the next live check reads again. A file this read finds first has none from before: one written since the
+      // read began is kept unsettled instead.
+      const before = this.#kept.get(repo.path);
+      const earlier = new Map(
+        await Promise.all(
+          livePaths(before?.result.live ?? []).map(
+            async (path) => [path, (await stamp(path)).signature] as const,
+          ),
+        ),
+      );
+      const started = Date.now();
       const result = await this.#reader.read({
         repo: repo.path,
         source: new CanopyFormatSource(repo.plan.path),
         path: repo.plan.path,
         folders: repo.folders,
       });
-      const signatures = await Promise.all(result.live.map((l) => signature(l.folder, l.files)));
-      const before = this.#kept.get(repo.path);
+      const signatures = await Promise.all(
+        livePaths(result.live).map(async (path) => {
+          const was = earlier.get(path);
+          if (was !== undefined) return was;
+          const now = await stamp(path);
+          return now.mtimeMs !== undefined && now.mtimeMs >= started - COARSE_MTIME_MS
+            ? UNSETTLED
+            : now.signature;
+        }),
+      );
       this.#kept.set(repo.path, { result, signatures });
       if (
         before === undefined ||
@@ -130,7 +160,9 @@ export class PlansService {
     this.#checking = true;
     try {
       for (const [path, kept] of this.#kept) {
-        const now = await Promise.all(kept.result.live.map((l) => signature(l.folder, l.files)));
+        const now = await Promise.all(
+          livePaths(kept.result.live).map(async (file) => (await stamp(file)).signature),
+        );
         if (now.join('\0') !== kept.signatures.join('\0')) await this.refresh(path);
       }
     } finally {

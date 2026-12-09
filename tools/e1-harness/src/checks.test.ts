@@ -949,6 +949,34 @@ describe('the session API checks', () => {
   });
 });
 
+// T2-26: which `env` a session runs with (fixture: the task's run on Claude Code 2.1.340, 2026-12-09; no prompt).
+describe('the settings-env check', () => {
+  const seen = (key: string, value: string) =>
+    recordingOf('settings-env', (f) => ({
+      ...f,
+      marks: f.marks.map((m) => (m.key === key ? { ...m, value } : m)),
+    }));
+
+  it('passes on the real run', () => {
+    expect(resultOf('settings-env', recordingOf('settings-env')).verdict).toBe('PASS');
+  });
+
+  it('fails if the launch environment wins, the project file wins, or the files replace each other', () => {
+    expect(failed('settings-env', seen('env.E1_ENV_PROJECT_OVER_LAUNCH', 'launch'))).toEqual([
+      "a settings file's `env` beats the launch environment",
+    ]);
+    expect(failed('settings-env', seen('env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE', '70'))).toEqual([
+      "the folder's local settings beat its project settings, a number taken as its string",
+    ]);
+    expect(failed('settings-env', seen('env.E1_ENV_PROJECT_ONLY', 'unset'))).toEqual([
+      'the files merge key by key: a key only one of them sets is kept',
+    ]);
+    expect(failed('settings-env', seen('dumped', 'no'))).toEqual([
+      "the session's status line ran and wrote the environment it got",
+    ]);
+  });
+});
+
 // Sprint 5.6: messages posted to a session's inbox. The fixture is cut from the sprint's run on 2.1.340 (P10).
 describe('inbox-post', () => {
   const setMark = (f: Fixture, key: string, value: number | string): Fixture => ({

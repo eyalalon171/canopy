@@ -247,6 +247,44 @@ describe('Claude adapter', () => {
     expect(urls).toEqual([pr.url, pr.url, undefined]);
   });
 
+  // T2-26: an override in the folder's settings `env` beats the launch environment's, as it does in Claude Code.
+  it("takes the compaction override from the session's folder settings over Canopy's environment", () => {
+    const id = 'f6c1a9d2-0000-4000-8000-000000000003';
+    const folder = join(dir, 'repo-override');
+    mkdirSync(join(folder, '.claude'), { recursive: true });
+    writeFileSync(
+      join(folder, '.claude', 'settings.local.json'),
+      JSON.stringify({ env: { CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: '50' } }),
+    );
+    adapter.launch(
+      id,
+      {
+        PATH: '/bin',
+        CLAUDE_CONFIG_DIR: join(dir, 'no-config'),
+        CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: '60',
+      },
+      { cwd: folder },
+    );
+    const points: (number | undefined)[] = [];
+    const own = adapter.watch(id, PID + 2, {
+      state: () => undefined,
+      prompt: () => undefined,
+      inbox: () => undefined,
+      usage: (u) => points.push(u.compactPercent),
+      conversation: () => undefined,
+      link: () => undefined,
+    });
+    own.hook({
+      canopy_session: id,
+      canopy_status: {
+        session_id: id,
+        context_window: { used_percentage: 66, total_input_tokens: 66245 },
+      },
+    });
+    own.dispose();
+    expect(points).toEqual([50]);
+  });
+
   it('gives a session the API only with its secret: the MCP server, the read tools allowed, and its name (sprint 5.4)', async () => {
     const withApi = createClaudeAdapter({ registryDir: dir });
     await withApi.prepare({

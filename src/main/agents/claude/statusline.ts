@@ -156,8 +156,8 @@ export const AUTOCOMPACT_BUFFER_TOKENS = 33_000;
 export const AUTOCOMPACT_PCT_ENV = 'CLAUDE_AUTOCOMPACT_PCT_OVERRIDE';
 
 /**
- * The override of where sessions compact, from the environment Canopy starts them with, or undefined. Canopy can't see
- * one set in the user's settings files' `env` (ADR 0011 names only `statusLine`).
+ * The override of where sessions compact, from an environment, or undefined. `sessionCompactOverride` picks which
+ * environment counts.
  */
 export function compactOverride(
   env: Readonly<Record<string, string | undefined>>,
@@ -166,6 +166,41 @@ export function compactOverride(
   if (raw === undefined || raw.trim() === '') return undefined;
   const value = Number(raw);
   return Number.isFinite(value) && value >= 1 && value <= 100 ? value : undefined;
+}
+
+/**
+ * The value a settings file's `env` gives the override, read-only, or undefined if it gives none. Only that one key is
+ * read. Claude Code passes a number on as its string (T2-26 trial on 2.1.340: `55` won over another file's `"70"`).
+ */
+function settingsOverride(file: string): string | undefined {
+  let settings: unknown;
+  try {
+    settings = JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    return undefined;
+  }
+  if (typeof settings !== 'object' || settings === null) return undefined;
+  const env = (settings as Record<string, unknown>)['env'];
+  if (typeof env !== 'object' || env === null) return undefined;
+  const value = (env as Record<string, unknown>)[AUTOCOMPACT_PCT_ENV];
+  if (typeof value === 'string') return value;
+  return typeof value === 'number' ? String(value) : undefined;
+}
+
+/**
+ * The override a session runs with (ADR 0011, amended by T2-26): the first of `files` (strongest first, as
+ * `settingsFiles` lists them) whose `env` sets it, else the environment Canopy starts the session with. A settings
+ * file's `env` beats the launch environment, and the files merge key by key (T2-26 trial on 2.1.340).
+ */
+export function sessionCompactOverride(
+  files: readonly string[],
+  env: Readonly<Record<string, string | undefined>>,
+): number | undefined {
+  for (const file of files) {
+    const value = settingsOverride(file);
+    if (value !== undefined) return compactOverride({ [AUTOCOMPACT_PCT_ENV]: value });
+  }
+  return compactOverride(env);
 }
 
 /**
