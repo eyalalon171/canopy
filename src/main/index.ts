@@ -108,6 +108,7 @@ import type { PlansService } from './plans/service';
 import { PullRequestLinks } from './pull-requests';
 // The workflow plugin (sprint 5.3)
 import { findWorkflowPlugin } from './workflow-plugin';
+import { startupFailure } from './startup-failure';
 
 // Development runs keep their data in `canopy-dev`, and tests and checks in a folder of their own, packaged or not
 // (sprint 1.2, P10; sprint 4.1, ADR 0016).
@@ -1115,8 +1116,12 @@ function registerIpc(): void {
   });
 }
 
+/** What `main()` is doing, for the error box if it fails (T1-13). */
+let startupStep = 'starting Electron';
+
 async function main(): Promise<void> {
   await app.whenReady();
+  startupStep = "reading the login shell's PATH";
   const path = await loginPath;
   if (path !== undefined) process.env['PATH'] = path;
   // No web permissions (camera, notifications from the page, …): the window only shows Canopy's own UI.
@@ -1124,6 +1129,7 @@ async function main(): Promise<void> {
     callback(false);
   });
 
+  startupStep = 'opening the hook socket';
   const runDir = join(app.getPath('userData'), 'run');
   hooks = await listenForHooks(join(runDir, `hooks-${String(process.pid)}.sock`), (payload) => {
     sessions.hook(payload);
@@ -1134,11 +1140,13 @@ async function main(): Promise<void> {
     resourcesPath: process.resourcesPath,
     mainDir: fileURLToPath(new URL('.', import.meta.url)),
   });
+  startupStep = "preparing Claude Code's hooks";
   await adapter.prepare({
     runDir,
     socketPath: hooks.socketPath,
     ...(workflowPlugin === undefined ? {} : { workflowPlugin }),
   });
+  startupStep = 'loading saved data';
   repos = new RepoStore(join(app.getPath('userData'), 'repos.json'), async (path) => {
     const resolved = await resolveRepo(path);
     return resolved?.worktree === undefined ? undefined : resolved.repo;
@@ -1190,6 +1198,7 @@ async function main(): Promise<void> {
     usageStore?.ledger.resume(Date.now());
   });
 
+  startupStep = 'opening the window';
   registerIpc();
   plans = registerPlans({
     handle: (channel, listener) => {
@@ -1300,4 +1309,12 @@ app.on('before-quit', (event) => {
   requestQuit();
 });
 
-void main();
+// A failed startup says why and quits, rather than running on with no window (T1-13). A hidden run has no one to
+// answer a box, and a test's would open on the screen of whoever runs it: there stderr says it alone.
+main().catch(async (error: unknown) => {
+  const failure = startupFailure(startupStep, error);
+  console.error(`${failure.title}. ${failure.detail}`);
+  if (!hideWindow) dialog.showErrorBox(failure.title, failure.detail);
+  await hooks?.close().catch(() => undefined);
+  app.exit(1);
+});
