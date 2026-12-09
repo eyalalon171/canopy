@@ -1,0 +1,48 @@
+/**
+ * The session API (sprint 5.4), as main holds it: what it knows of the running sessions (`SessionDirectory`), who may
+ * call (`ApiCallers`), and the socket it answers on (`listenForApi`). Main tells it what happens to its sessions, and
+ * hands the adapter its socket and tools before any session starts.
+ */
+import type { PlanItemRef } from '../../shared/start';
+import { ApiCallers } from './callers';
+import { SessionDirectory } from './directory';
+import { listenForApi, type ApiServer } from './server';
+import { TOOLS, type ApiModel } from './tools';
+
+/** The name of a session started from a plan item (P5): `<repo>-<id>`, e.g. `canopy-5.4`, in plain characters. */
+export function sessionName(repoName: string, item: PlanItemRef): string {
+  return `${repoName}-${item.id}`.replace(/[^A-Za-z0-9._-]+/g, '-');
+}
+
+export class SessionApi {
+  readonly directory = new SessionDirectory();
+  readonly callers = new ApiCallers();
+  #server: ApiServer | undefined;
+
+  /** Opens the socket. `model` reads the repos and plans; the sessions come from the directory. */
+  async listen(socketPath: string, model: Omit<ApiModel, 'sessions'>): Promise<void> {
+    this.#server = await listenForApi(socketPath, {
+      model: { ...model, sessions: () => this.directory.list() },
+      verify: (sessionId, secret) =>
+        this.directory.has(sessionId) && this.callers.verify(sessionId, secret),
+    });
+  }
+
+  /** What the adapter needs to give a session the API: undefined until the socket is open. */
+  agentContext(): { readonly socketPath: string; readonly tools: readonly string[] } | undefined {
+    if (this.#server === undefined) return undefined;
+    return { socketPath: this.#server.socketPath, tools: TOOLS.map((tool) => tool.name) };
+  }
+
+  /** A session ended: it's dropped, and its bridge's connection closed. */
+  ended(sessionId: string): void {
+    this.directory.ended(sessionId);
+    this.callers.forget(sessionId);
+    this.#server?.ended(sessionId);
+  }
+
+  async close(): Promise<void> {
+    await this.#server?.close();
+    this.#server = undefined;
+  }
+}

@@ -1,0 +1,247 @@
+import { describe, expect, it } from 'vitest';
+
+import type { RepoPlan } from '../../shared/plan';
+import type { DirectoryEntry } from './directory';
+import {
+  answerLine,
+  INVALID_PARAMS,
+  INVALID_REQUEST,
+  METHOD_NOT_FOUND,
+  PARSE_ERROR,
+  type JsonRpcResponse,
+} from './protocol';
+import type { ApiModel, ApiRepo } from './tools';
+
+const SESSIONS: DirectoryEntry[] = [
+  {
+    id: 'me',
+    repoPath: '/w/canopy',
+    folder: '/w/canopy-5.4',
+    branch: 'sprint-5.4-session-api',
+    item: { kind: 'sprint', id: '5.4' },
+    name: 'canopy-5.4',
+    label: 'Start sprint 5.4',
+    state: 'working',
+    startedAt: 1,
+    pullRequest: { number: 40, kind: 'pr', url: 'https://example.test/pull/40' },
+  },
+  {
+    id: 'other',
+    repoPath: '/w/site',
+    folder: '/w/site',
+    branch: 'main',
+    state: 'turn_ended',
+    startedAt: 2,
+  },
+];
+
+const REPOS: ApiRepo[] = [
+  { name: 'canopy', path: '/w/canopy', plan: { kind: 'canopy', path: 'docs/roadmap.md' } },
+  { name: 'site', path: '/w/site', plan: { kind: 'none' } },
+  { name: 'twin', path: '/a/twin', plan: { kind: 'canopy', path: 'docs/roadmap.md' } },
+  { name: 'twin', path: '/b/twin', plan: { kind: 'canopy', path: 'docs/roadmap.md' } },
+];
+
+const PLAN: RepoPlan = {
+  kind: 'plan',
+  repo: '/w/canopy',
+  base: 'main',
+  branches: [{ name: 'sprint-5.4-session-api', folder: '/w/canopy-5.4' }],
+  phases: [],
+  sprints: [
+    {
+      row: {
+        id: '5.4',
+        slug: 'session-api',
+        phase: '5',
+        status: { mark: 'in-progress', note: '' },
+        notes: 'The session API',
+        branch: 'sprint-5.4-session-api',
+        line: 3,
+      },
+      change: 'changed',
+      branches: ['sprint-5.4-session-api'],
+    },
+  ],
+  tasks: [],
+  deferred: [],
+  changelog: [{ row: { date: '2026-12-09', title: 'x', items: [], line: 9 }, branches: [] }],
+  problems: [],
+};
+
+const model: ApiModel = {
+  sessions: () => SESSIONS,
+  repos: () => Promise.resolve(REPOS),
+  plan: (path) =>
+    Promise.resolve(
+      path === '/w/canopy'
+        ? PLAN
+        : path === '/a/twin'
+          ? { kind: 'missing', repo: path, path: 'docs/roadmap.md', reason: 'not there' }
+          : undefined,
+    ),
+};
+
+async function ask(message: unknown, caller = 'me'): Promise<JsonRpcResponse | undefined> {
+  return answerLine(JSON.stringify(message), caller, model);
+}
+
+async function call(
+  name: string,
+  args: unknown = {},
+  caller = 'me',
+): Promise<{ text: string; isError?: boolean }> {
+  const response = await ask(
+    { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } },
+    caller,
+  );
+  if (response === undefined || !('result' in response)) throw new Error('no result');
+  const result = response.result as { content: { text: string }[]; isError?: boolean };
+  return { text: result.content[0]?.text ?? '', ...(result.isError ? { isError: true } : {}) };
+}
+
+describe('answerLine: MCP', () => {
+  it('initializes with the revision the client asked for, and tools only', async () => {
+    const response = await ask({
+      jsonrpc: '2.0',
+      id: 0,
+      method: 'initialize',
+      params: {
+        protocolVersion: '2025-11-25',
+        capabilities: {},
+        clientInfo: { name: 'claude-code' },
+      },
+    });
+    expect(response).toMatchObject({
+      id: 0,
+      result: {
+        protocolVersion: '2025-11-25',
+        capabilities: { tools: {} },
+        serverInfo: { name: 'canopy' },
+      },
+    });
+  });
+
+  it('answers no notification, and pings', async () => {
+    expect(await ask({ jsonrpc: '2.0', method: 'notifications/initialized' })).toBeUndefined();
+    expect(await ask({ jsonrpc: '2.0', id: 'p', method: 'ping' })).toEqual({
+      jsonrpc: '2.0',
+      id: 'p',
+      result: {},
+    });
+  });
+
+  it('lists three read-only tools', async () => {
+    const response = await ask({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
+    const tools = (response as { result: { tools: { name: string; annotations: unknown }[] } })
+      .result.tools;
+    expect(tools.map((t) => t.name)).toEqual(['sessions', 'repos', 'plan']);
+    for (const tool of tools) expect(tool.annotations).toMatchObject({ readOnlyHint: true });
+  });
+
+  it('answers a malformed line with an error, and the next request as usual', async () => {
+    expect(await answerLine('{not json', 'me', model)).toMatchObject({
+      id: null,
+      error: { code: PARSE_ERROR },
+    });
+    expect(await ask({ id: 3, method: 'ping' })).toMatchObject({
+      id: 3,
+      error: { code: INVALID_REQUEST },
+    });
+    expect(await ask([1, 2])).toMatchObject({ error: { code: INVALID_REQUEST } });
+    expect(await ask({ jsonrpc: '2.0', id: 4, method: 'resources/list' })).toMatchObject({
+      error: { code: METHOD_NOT_FOUND },
+    });
+    expect(await ask({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: {} })).toMatchObject({
+      error: { code: INVALID_PARAMS },
+    });
+    expect(await ask({ jsonrpc: '2.0', id: 6, method: 'ping' })).toMatchObject({ result: {} });
+  });
+});
+
+describe('the read tools', () => {
+  it("sessions: every running session with its repo's name, folder, branch, item, light and PR; the caller marked", async () => {
+    const answer = JSON.parse((await call('sessions')).text) as { sessions: unknown[] };
+    expect(answer.sessions).toEqual([
+      {
+        id: 'me',
+        you: true,
+        name: 'canopy-5.4',
+        label: 'Start sprint 5.4',
+        repo: 'canopy',
+        repoFolder: '/w/canopy',
+        folder: '/w/canopy-5.4',
+        branch: 'sprint-5.4-session-api',
+        item: { kind: 'sprint', id: '5.4' },
+        light: 'working',
+        pullRequest: { number: 40, kind: 'pr', url: 'https://example.test/pull/40' },
+      },
+      {
+        id: 'other',
+        repo: 'site',
+        repoFolder: '/w/site',
+        folder: '/w/site',
+        branch: 'main',
+        light: 'turn ended',
+      },
+    ]);
+    const asOther = JSON.parse((await call('sessions', {}, 'other')).text) as {
+      sessions: { id: string; you?: true }[];
+    };
+    expect(asOther.sessions.filter((s) => s.you).map((s) => s.id)).toEqual(['other']);
+  });
+
+  it('repos: each known repo, and whether its plan is read', async () => {
+    const answer = JSON.parse((await call('repos')).text) as { repos: unknown[] };
+    expect(answer.repos[0]).toEqual({
+      name: 'canopy',
+      folder: '/w/canopy',
+      plan: { source: 'canopy', path: 'docs/roadmap.md' },
+    });
+    expect(answer.repos[1]).toEqual({ name: 'site', folder: '/w/site', plan: { source: 'none' } });
+  });
+
+  it("plan: any known repo's plan by name or folder, as Plans shows it, without the Changelog", async () => {
+    for (const repo of ['canopy', '/w/canopy']) {
+      const answer = JSON.parse((await call('plan', { repo })).text) as Record<string, unknown>;
+      expect(answer).toMatchObject({ kind: 'plan', repo: 'canopy', base: 'main' });
+      expect(answer['sprints']).toEqual(PLAN.sprints);
+      expect(answer).not.toHaveProperty('changelog');
+    }
+    expect(JSON.parse((await call('plan', { repo: '/a/twin' })).text)).toEqual({
+      repo: 'twin',
+      missing: 'docs/roadmap.md',
+      reason: 'not there',
+    });
+  });
+
+  it('plan: refuses a repo it can’t name, one named twice, or one with no plan, with the reason', async () => {
+    expect(await call('plan', { repo: 'nope' })).toEqual({
+      text: "Canopy doesn't know a repo named nope. The repos tool lists the ones it knows.",
+      isError: true,
+    });
+    expect((await call('plan', { repo: 'twin' })).text).toMatch(/More than one repo is named twin/);
+    expect((await call('plan', { repo: 'site' })).text).toMatch(/no plan source on/);
+    expect(await call('plan', {})).toMatchObject({ isError: true });
+    expect((await call('plan', { repo: '/b/twin' })).text).toMatch(/couldn't be read/);
+  });
+
+  it('refuses a tool it doesn’t have, and never one that reads a path it’s given', async () => {
+    expect(await call('read_file', { path: '/etc/hosts' })).toEqual({
+      text: 'Canopy has no tool named read_file.',
+      isError: true,
+    });
+  });
+
+  it('answers a tool that fails with the reason, not a broken connection', async () => {
+    const failing: ApiModel = { ...model, repos: () => Promise.reject(new Error('disk gone')) };
+    const response = await answerLine(
+      JSON.stringify({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'repos' } }),
+      'me',
+      failing,
+    );
+    expect(response).toMatchObject({
+      result: { isError: true, content: [{ text: "Canopy couldn't answer: disk gone" }] },
+    });
+  });
+});

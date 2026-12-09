@@ -25,6 +25,11 @@ export interface AgentContext {
    * `workflow`. Undefined when this run has none. An adapter whose agent can't load it ignores it.
    */
   readonly workflowPlugin?: string;
+  /**
+   * The session API (sprint 5.4): the socket its server answers on, and its read tools' names, which run with no
+   * prompt. Undefined when this run has none. An adapter whose agent can't take an MCP server ignores it.
+   */
+  readonly api?: { readonly socketPath: string; readonly tools: readonly string[] };
 }
 
 /** How to start one session. The executable is found by `command` on the user's PATH. */
@@ -46,6 +51,10 @@ export interface LaunchOptions {
   readonly extraArgs?: readonly string[];
   /** The session's repo has *Workflow plugin* on (sprint 5.3): load Canopy's workflow plugin, if there is one. */
   readonly workflow?: boolean;
+  /** The session's secret for the session API (sprint 5.4), made for this launch: the API knows its caller by it. */
+  readonly apiSecret?: string;
+  /** A name for the session (sprint 5.4, P5), when Canopy gives one: `<repo>-<item id>` for a session from the plan. */
+  readonly name?: string;
 }
 
 /** What a session's watcher reports. */
@@ -65,6 +74,11 @@ export interface SessionEvents {
    * switched with a command such as Claude Code's `/resume` or `/clear`. Canopy's id for the session doesn't change.
    */
   conversation(conversationId: string): void;
+  /**
+   * The session's inbox, where other sessions' messages reach it (sprint 5.4, P6): for Claude Code, its messaging
+   * socket. Kept by main in memory for 5.6. An adapter that can't tell never calls it.
+   */
+  inbox(path: string): void;
 }
 
 /** Follows one running session's signals. */

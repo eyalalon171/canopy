@@ -9,7 +9,9 @@
  * - when Canopy quits, its open sessions stay `open`: the ends that quitting causes don't count. A crash leaves them
  *   `open` too, as of their last turn's end;
  * - a session that switches conversation records the one to resume (sprint 2.1, P13). The field is optional, so the
- *   file stays version 1: an older Canopy reads it and resumes the first conversation, as before.
+ *   file stays version 1: an older Canopy reads it and resumes the first conversation, as before;
+ * - a session Canopy named (sprint 5.4, P5) keeps its name, so a reopen gives it the same one. Optional too, so the
+ *   file stays version 1.
  */
 import type { SavedSession, SavedSessionList } from '../shared/api';
 import { labelFromPrompt } from '../shared/label';
@@ -33,6 +35,7 @@ function isSavedSession(value: unknown): value is SavedSession {
     typeof s['label'] === 'string' &&
     (s['conversationId'] === undefined || typeof s['conversationId'] === 'string') &&
     (s['branch'] === undefined || typeof s['branch'] === 'string') &&
+    (s['name'] === undefined || typeof s['name'] === 'string') &&
     typeof s['startedAt'] === 'number' &&
     typeof s['since'] === 'number' &&
     typeof s['open'] === 'boolean'
@@ -61,6 +64,8 @@ export interface StartedSession {
   readonly startedAt: number;
   /** The conversation it switched to before its first prompt, if any (sprint 2.1, P13). */
   readonly conversationId?: string;
+  /** The name Canopy gave it (sprint 5.4, P5). */
+  readonly name?: string;
 }
 
 type Editable = { -readonly [K in keyof SavedSession]: SavedSession[K] };
@@ -171,6 +176,7 @@ export class SessionStore {
           repoPath: pending.repoPath,
           folder: pending.folder,
           label,
+          ...(pending.name === undefined ? {} : { name: pending.name }),
           startedAt: pending.startedAt,
           since: at,
           open: true,

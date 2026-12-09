@@ -203,6 +203,20 @@ describe('SessionStore', () => {
     expect(again.get(B)).not.toHaveProperty('conversationId');
   });
 
+  it('keeps the name Canopy gave a session, across a restart, and none when it gave none (sprint 5.4, P5)', async () => {
+    const store = new SessionStore(file);
+    await store.load();
+    await store.started(start(A, { name: 'app-5.4' }));
+    await store.prompted(A, 'start the sprint', 1500);
+    await store.started(start(B));
+    await store.prompted(B, 'by hand', 1500);
+    await store.flush();
+    const again = new SessionStore(file);
+    await again.load();
+    expect(again.get(A)).toMatchObject({ name: 'app-5.4', label: 'start the sprint' });
+    expect(again.get(B)).not.toHaveProperty('name');
+  });
+
   it('forgets a session, or every session of a repo', async () => {
     const store = new SessionStore(file);
     await store.load();

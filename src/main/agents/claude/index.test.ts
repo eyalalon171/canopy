@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { PlanLimits, SessionUsage } from '../../../shared/api';
 import type { AgentAdapter, AgentState, SessionWatcher } from '../adapter';
 import { createClaudeAdapter } from '.';
+import { apiMcpConfig } from './hooks';
 
 const SESSION = 'f6c1a9d2-0000-4000-8000-000000000001';
 const PID = 4242;
@@ -28,6 +29,7 @@ describe('Claude adapter', () => {
   let prompts: string[] = [];
   let usages: [SessionUsage, PlanLimits | undefined][] = [];
   let conversations: string[] = [];
+  let inboxes: string[] = [];
 
   beforeEach(async () => {
     dir = mkdtempSync(join(tmpdir(), 'canopy-adapter-'));
@@ -37,11 +39,13 @@ describe('Claude adapter', () => {
     prompts = [];
     usages = [];
     conversations = [];
+    inboxes = [];
     watcher = adapter.watch(SESSION, PID, {
       state: (s) => states.push(s),
       prompt: (t) => prompts.push(t),
       usage: (u, l) => usages.push([u, l]),
       conversation: (c) => conversations.push(c),
+      inbox: (path) => inboxes.push(path),
     });
   });
 
@@ -158,6 +162,7 @@ describe('Claude adapter', () => {
     const own = adapter.watch(id, PID + 1, {
       state: () => undefined,
       prompt: () => undefined,
+      inbox: () => undefined,
       usage: (u, _l, url) => {
         usages.push([u, undefined]);
         urls.push(url);
@@ -185,6 +190,64 @@ describe('Claude adapter', () => {
       { conversationId: id },
     ]);
     expect(urls).toEqual([pr.url, pr.url, undefined]);
+  });
+
+  it('gives a session the API only with its secret: the MCP server, the read tools allowed, and its name (sprint 5.4)', async () => {
+    const withApi = createClaudeAdapter({ registryDir: dir });
+    await withApi.prepare({
+      runDir: dir,
+      socketPath: join(dir, 'h.sock'),
+      api: { socketPath: join(dir, 'a.sock'), tools: ['sessions', 'plan'] },
+    });
+    const settings = join(dir, `claude-${SESSION}.json`);
+    const launch = withApi.launch(
+      SESSION,
+      { PATH: '/bin' },
+      { apiSecret: 'c'.repeat(64), name: 'app-5.4' },
+    );
+    expect(launch.args.slice(0, 4)).toEqual([
+      '--settings',
+      settings,
+      '--mcp-config',
+      apiMcpConfig(),
+    ]);
+    expect(launch.args.slice(4)).toEqual(['--session-id', SESSION, '-n', 'app-5.4']);
+    expect(launch.env).toMatchObject({
+      CANOPY_API_SOCKET: join(dir, 'a.sock'),
+      CANOPY_API_SECRET: 'c'.repeat(64),
+    });
+    const written = JSON.parse(readFileSync(settings, 'utf8')) as Record<string, unknown>;
+    expect(written['permissions']).toEqual({
+      allow: ['mcp__canopy__sessions', 'mcp__canopy__plan'],
+    });
+    // No secret, no API: nothing to call it with.
+    const bare = withApi.launch(SESSION, { PATH: '/bin' });
+    expect(bare.args).toEqual(['--settings', settings, '--session-id', SESSION]);
+    expect(bare.env).not.toHaveProperty('CANOPY_API_SOCKET');
+    expect(JSON.parse(readFileSync(settings, 'utf8'))).not.toHaveProperty('permissions');
+  });
+
+  it("reports the inbox SessionStart's forwarder adds, a plain absolute path only (sprint 5.4, P6)", () => {
+    const start = (inbox: unknown) => {
+      watcher?.hook({
+        canopy_session: SESSION,
+        canopy_inbox: inbox,
+        hook: { session_id: SESSION, hook_event_name: 'SessionStart', source: 'startup' },
+      });
+    };
+    start('');
+    start('relative.sock');
+    start(7);
+    expect(inboxes).toEqual([]);
+    start('/tmp/cc-socks/4242.sock');
+    expect(inboxes).toEqual(['/tmp/cc-socks/4242.sock']);
+    // Only SessionStart's report carries it.
+    watcher?.hook({
+      canopy_session: SESSION,
+      canopy_inbox: '/tmp/other.sock',
+      hook: { session_id: SESSION, hook_event_name: 'Stop' },
+    });
+    expect(inboxes).toEqual(['/tmp/cc-socks/4242.sock']);
   });
 
   it("matches payloads to sessions by Canopy's id, not Claude Code's (P13)", () => {

@@ -12,6 +12,8 @@ function fakeAdapter(): AgentAdapter & {
   exits: string[];
   launches: [string, string | undefined][];
   extraArgs: (readonly string[] | undefined)[];
+  /** Each launch's API secret and name (sprint 5.4). */
+  api: [string | undefined, string | undefined][];
   watched: [string, string | undefined][];
   events: Map<string, SessionEvents>;
   /** Says a session is ready for input, as the agent's signal would. */
@@ -20,6 +22,7 @@ function fakeAdapter(): AgentAdapter & {
   const exits: string[] = [];
   const launches: [string, string | undefined][] = [];
   const extraArgs: (readonly string[] | undefined)[] = [];
+  const api: [string | undefined, string | undefined][] = [];
   const watched: [string, string | undefined][] = [];
   const watchers = new Map<string, SessionEvents>();
   const waiting = new Map<string, () => void>();
@@ -28,6 +31,7 @@ function fakeAdapter(): AgentAdapter & {
     exits,
     launches,
     extraArgs,
+    api,
     watched,
     events: watchers,
     id: 'fake',
@@ -38,6 +42,7 @@ function fakeAdapter(): AgentAdapter & {
     launch: (sessionId, _env, options) => {
       launches.push([sessionId, options?.resume]);
       extraArgs.push(options?.extraArgs);
+      api.push([options?.apiSecret, options?.name]);
       return {
         args: ['-c', 'echo ready; read line; echo "got $line"; exit 3'],
         env: { PATH: '/bin:/usr/bin' },
@@ -74,6 +79,7 @@ function recorder() {
     prompts: [] as [string, string][],
     exits: [] as SessionExit[],
     conversations: [] as [string, string][],
+    inboxes: [] as [string, string][],
   };
   return {
     log,
@@ -83,12 +89,42 @@ function recorder() {
       prompt: (id: string, t: string) => log.prompts.push([id, t]),
       usage: () => undefined,
       conversation: (id: string, c: string) => log.conversations.push([id, c]),
+      inbox: (id: string, path: string) => log.inboxes.push([id, path]),
       exit: (e: SessionExit) => log.exits.push(e),
     },
   };
 }
 
 describe('Sessions', () => {
+  it('gives each launch an API secret and its name, reports its inbox, and forgets the secret at its exit (sprint 5.4)', async () => {
+    const adapter = fakeAdapter();
+    const { log, sink } = recorder();
+    const issued: string[] = [];
+    const forgotten: string[] = [];
+    const sessions = new Sessions(
+      adapter,
+      sink,
+      () => Promise.resolve('/bin/sh'),
+      {},
+      () => ({}),
+      {
+        issue: (id) => {
+          issued.push(id);
+          return `secret-${id}`;
+        },
+        forget: (id) => forgotten.push(id),
+      },
+    );
+    const a = await sessions.start({ cwd: '/', cols: 80, rows: 24, name: 'app-5.4' });
+    if (a.kind !== 'started') throw new Error('not started');
+    expect(issued).toEqual([a.sessionId]);
+    expect(adapter.api).toEqual([[`secret-${a.sessionId}`, 'app-5.4']]);
+    adapter.events.get(a.sessionId)?.inbox('/tmp/cc-socks/1.sock');
+    expect(log.inboxes).toEqual([[a.sessionId, '/tmp/cc-socks/1.sock']]);
+    await sessions.stop(a.sessionId);
+    await expect.poll(() => forgotten).toEqual([a.sessionId]);
+  });
+
   it('runs several sessions, each with its own output, states and exit', async () => {
     const adapter = fakeAdapter();
     const { log, sink } = recorder();

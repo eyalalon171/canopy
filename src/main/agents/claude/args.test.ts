@@ -18,6 +18,19 @@ describe('checkClaudeArgs', () => {
     expect(checkClaudeArgs(['--fork-session'])).toMatch(/lose track/);
   });
 
+  it("refuses the session API's flags, with the reason (sprint 5.4, P4)", () => {
+    expect(checkClaudeArgs(['--mcp-config', '{}'])).toBe(
+      "--mcp-config: Canopy sets it itself, to give the session Canopy's API.",
+    );
+    expect(checkClaudeArgs(['--mcp-config=servers.json'])).toMatch(/^--mcp-config: /);
+    expect(checkClaudeArgs(['-n', 'mine'])).toBe(
+      '-n: Canopy sets it itself, to name sessions started from the plan.',
+    );
+    expect(checkClaudeArgs(['--name=mine'])).toMatch(/^--name: Canopy sets it itself/);
+    // It keeps the servers --mcp-config names, so Canopy's stays.
+    expect(checkClaudeArgs(['--strict-mcp-config'])).toBeUndefined();
+  });
+
   it('refuses flags that skip the hooks (trial, sprint 2.4 Log)', () => {
     expect(checkClaudeArgs(['--model', 'sonnet', '--bare'])).toBe(
       "--bare: It skips Canopy's hooks, so the lights would stop working.",

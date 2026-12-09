@@ -7,7 +7,13 @@ import { promisify } from 'node:util';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { FORWARD_COMMAND, SESSION_ENV, SOCKET_ENV } from './agents/claude/hooks';
+import {
+  FORWARD_COMMAND,
+  INBOX_ENV,
+  SESSION_ENV,
+  SESSION_START_COMMAND,
+  SOCKET_ENV,
+} from './agents/claude/hooks';
 import { listenForHooks, parsePayload, type HookListener, type HookPayload } from './hook-listener';
 
 const run = promisify(execFile);
@@ -68,6 +74,39 @@ describe('listenForHooks', () => {
         { canopy_session: 'k1', hook: { session_id: 's1', hook_event_name: 'PreToolUse' } },
       ]);
   });
+
+  it.each([
+    ['a path of plain characters', '/tmp/cc-socks/4242.sock', '/tmp/cc-socks/4242.sock'],
+    ['a path with a quote, left out', '/tmp/a"b.sock', ''],
+    ['a relative path, left out', 'cc-socks/1.sock', ''],
+    ['no inbox', undefined, ''],
+  ])(
+    "delivers SessionStart through the real forwarder with the session's inbox: %s (sprint 5.4, P6)",
+    async (_name, inbox, reported) => {
+      const received: HookPayload[] = [];
+      const socketPath = await start(received);
+      const payload = JSON.stringify({ session_id: 's1', hook_event_name: 'SessionStart' });
+      // Claude Code gives the whole command the payload on stdin: `{ …; }` does the same here.
+      await run('/bin/sh', ['-c', `printf '%s\n' '${payload}' | { ${SESSION_START_COMMAND}; }`], {
+        env: {
+          // Not the inbox of the Claude Code session running the tests, if any.
+          ...Object.fromEntries(Object.entries(process.env).filter(([key]) => key !== INBOX_ENV)),
+          [SOCKET_ENV]: socketPath,
+          [SESSION_ENV]: 'k1',
+          ...(inbox === undefined ? {} : { [INBOX_ENV]: inbox }),
+        },
+      });
+      await expect
+        .poll(() => received)
+        .toEqual([
+          {
+            canopy_session: 'k1',
+            canopy_inbox: reported,
+            hook: { session_id: 's1', hook_event_name: 'SessionStart' },
+          },
+        ]);
+    },
+  );
 
   it('closes the connection itself once the JSON is complete, for an nc that waits (OpenBSD nc on Linux)', async () => {
     const received: HookPayload[] = [];
