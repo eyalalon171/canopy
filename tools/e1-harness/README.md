@@ -35,9 +35,9 @@ Each run writes `tools/e1-harness/runs/<timestamp>/` (gitignored).
 ## `checks`: what else Canopy depends on
 
 E1 measured the lights' original transitions. Canopy has since come to depend on more of Claude Code's behaviour,
-each measured once in a sprint's trial. `checks` (sprint 2.7) re-measures them all. Eighteen scenarios run at once
-(nineteen with `--live-artifacts`), each with short sessions in its own folder (`canopy-e1/check-<scenario>`; the
-two of sprint 5.4 share `check-session-api`). Their hooks and status line are tagged with the scenario's name. Each
+each measured once in a sprint's trial. `checks` (sprint 2.7) re-measures them all. Nineteen scenarios run at once
+(twenty with `--live-artifacts`), each with short sessions in its own folder (`canopy-e1/check-<scenario>`; the
+two of sprint 5.4 and 5.6's `inbox-post` share `check-session-api`). Their hooks and status line are tagged with the scenario's name. Each
 check scores one scenario:
 
 | Check | Scenario | What it re-measures | From |
@@ -71,6 +71,7 @@ check scores one scenario:
 | `session-api` | session-api | the session API as the adapter passes it (sprint 5.4): `--mcp-config` with the bridge loads with no prompt, the bridge's first line names the session and its secret from the environment, and in default mode the allowed read runs as `mcp__canopy__sessions` with no permission prompt and its answer reaches Claude (one short turn; the harness answers for Canopy) | ADR 0021 |
 | `session-name` | session-name | `-n` names the session in `/status`; `SessionStart`'s own forwarder reports the inbox, the session's peer address, within 2 s (no tokens). Both 5.4 scenarios run in `check-session-api` | ADR 0021 |
 | `settings-env` | settings-env | the `env` a session runs with (T2-26): a settings file's beats the launch environment, the folder's local file beats its project file (a number taken as its string), and the files merge key by key, read from what the status line got at start (no tokens) | ADR 0011 |
+| `inbox-post` | inbox-post | the adapter's post to a session's inbox (sprint 5.6), with its deny rules: an idle session starts a turn within 5 s, the prompt carries Canopy's `<cross-session-message from="canopy" …>` wrapper and the screen previews *Message from @<sender>*, a busy session reads it before its turn ends, and one posted while a permission prompt waits is held until the answer (three short Haiku turns) | ADR 0022 |
 
 **What a check runs as shipped comes from a module with no imports** (maintainer, 2026-12-09, sprint 5.4 retro).
 Node runs the harness without a bundler, so it can't load the app's extensionless imports. The adapter's code that a
@@ -116,6 +117,8 @@ Claude Code 2.1.336 and are the first thing to check when a run fails on a newer
 - The paste scenario writes a 1-pixel `dot.png` and `notes dir/a file.md` in its test folder.
 - The ready scenario starts one session in a new temporary folder and stops it at the folder-trust prompt, so that
   folder is never trusted, then deletes it.
+- The inbox scenario posts three probe messages, from `canopy-e1-sender`, to its own session's inbox, as Canopy
+  does; it reads nothing from the inbox and never its token.
 - The plugin scenarios write a probe plugin, `canopy-probe`, into the run's folder and pass it with `--plugin-dir`.
 - The issues scenario runs your own `gh` and `glab` with fixed arguments: it reads the public issues of `cli/cli` on
   github.com with your `gh` login, and of `gitlab-org/cli` on gitlab.com with no login. Its logged-out runs use an

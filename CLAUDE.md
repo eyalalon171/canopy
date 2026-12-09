@@ -73,6 +73,8 @@ hook payloads and status line JSON carry local folder and transcript paths.
 - **Read Claude Code's own files read-only, and only what an ADR names** — today the `status` and `sessionId` of
   `~/.claude/sessions/<pid>.json` (ADR 0003), and the `statusLine` key and `env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` of the
   user's and the folder's settings files (ADR 0011; the second since T2-26). Never the `.key` files beside them.
+  **A session's inbox is posted to, never read from** (ADR 0022, sprint 5.6): one line in the shape Claude Code's own
+  `SendMessage` writes, and never its messaging token.
 - **The window reads and writes the user's files only as ADRs 0013 and 0014 allow** (maintainer, 2026-12-05, sprint
   2.2 retro; writing, sprint 2.3): it names a session and a path inside its folder, never a folder or an absolute
   path, checked again in main; *Changes* reads only what main listed. Each new kind of read or write is a named
@@ -90,9 +92,12 @@ hook payloads and status line JSON carry local folder and transcript paths.
   and reads nothing.
 - **Sessions ask Canopy only through the session API** (ADR 0021, sprint 5.4): every session Canopy starts gets its
   MCP server, and a caller is the session its secret names. A read tool returns only what the sidebar and *Plans*
-  already show, and only read tools are allowed in a session's `--settings`. **A session's request to Canopy acts
-  only after the user confirms it in the window**, whatever Claude's permission mode (plans brief, decision 12). The
-  inbox a session reports is kept in memory; nothing is posted to it before 5.6, and nothing is read from it.
+  already show. A session's `--settings` allows the read tools and `message`, and denies Claude Code's own
+  `SendMessage` and `ListAgents`. **A session's request to Canopy acts only after the user confirms it in the
+  window**, whatever Claude's permission mode (plans brief, decision 12). **A message is information, not a request**
+  (ADR 0022, sprint 5.6; sessions brief, decision 6): one between sessions of one repo is delivered, one from another
+  repo reaches its receiver only after the user's *Deliver* in the window, and one for a closed session waits for the
+  user's choice on reopening it. The inbox a session reports is kept in memory.
 - **Nothing leaves the user's machine.** No telemetry, no network calls except those the user asks for (e.g. git push),
   and a repo's open issues, read through the user's own `gh` or `glab` while *Plans* shows, once its *Issues* setting
   is on (ADR 0020). **A CLI Canopy runs makes no call of its own** (maintainer, 2026-12-09, sprint 5.8 retro): its

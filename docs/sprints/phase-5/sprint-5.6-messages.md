@@ -303,6 +303,12 @@ targeted tests are fine.
   `closed` in `sessions`). P3, P4, P9 and P10 checked: unit tests, and `inbox-post` against the real `claude`. The
   window's parts are built as new files (`MessagesLog`, `HeldMessageBar`, `QueuedMessagesDialog`, `messages-view`);
   wiring them into `App.tsx` waits for 2.14, which owns it.
+- 2026-12-09 — **`main` in** after T2-26 (#47), with T1-14, T2-22, T4-8, T4-9, T5-8 and T5-11. Conflicts in the
+  e1 harness's `SCENARIOS`, `CHECKS`, tests and fixture, and the Changelog, each kept both: T2-26's `settings-env`
+  first, then `inbox-post`. P11 in part: `CLAUDE.md`'s rules on Claude Code's files (the inbox posted to, never read)
+  and on the session API (`message` allowed, the deny rules, a message from another repo only after *Deliver*), and
+  the harness README's `inbox-post` row, scenario count and side effects. Targeted tests only (harness, agents,
+  messages, API: 285 pass); the full suites wait for 5.6's turn.
 
 ## Close
 
