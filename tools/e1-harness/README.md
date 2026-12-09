@@ -66,6 +66,11 @@ the scenario's name. Each check scores one scenario:
 | `session-api` | session-api | the session API as the adapter passes it (sprint 5.4): `--mcp-config` with the bridge loads with no prompt, the bridge's first line names the session and its secret from the environment, and in default mode the allowed read runs as `mcp__canopy__sessions` with no permission prompt and its answer reaches Claude (one short turn; the harness answers for Canopy) | ADR 0021 |
 | `session-name` | session-name | `-n` names the session in `/status`; `SessionStart`'s own forwarder reports the inbox, the session's peer address, within 2 s (no tokens). Both 5.4 scenarios run in `check-session-api` | ADR 0021 |
 
+**What a check runs as shipped comes from a module with no imports** (maintainer, 2026-12-09, sprint 5.4 retro).
+Node runs the harness without a bundler, so it can't load the app's extensionless imports. The adapter's code that a
+check must run exactly as Canopy does lives in an import-free module under `src/main/agents/<agent>/`:
+`artifacts.ts` (2.12), and `commands.ts` (5.4: the hooks' forwarders, the session API's bridge and config).
+
 The checks about the light also replay their hooks and registry reads through Canopy's own rule
 (`src/main/agents/claude/state.ts`). They poll the registry as the adapter does, so a FAIL can mean Claude Code
 changed, or that the rule no longer handles what it does.

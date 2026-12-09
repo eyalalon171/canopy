@@ -111,7 +111,9 @@ hook payloads and status line JSON carry local folder and transcript paths.
 
 - Node (see `.nvmrc`) and pnpm (pinned in `package.json` → `packageManager`).
 - `pnpm check` = typecheck + lint + format check + tests; CI runs the same. Run it before saying work is done, and
-  report failures with their output.
+  report failures with their output. **Read a check's exit code, not only its trimmed output** (maintainer,
+  2026-12-09, sprint 5.4 retro): `pnpm lint | tail` exits with `tail`'s 0, and 5.4's first e2e commit carried a lint
+  error that way. End with `; echo $?`, or write the output to a file and read its end.
 - **`pnpm ci:local` before anything that runs CI** (maintainer, 2026-12-04, sprint 1.4): it runs CI's steps
   (`pnpm check && pnpm e2e`), and the end-to-end test uses CI's kind of scrollbars, so a local pass means CI should
   pass. **No push runs CI** (maintainer, 2026-12-05), not to `main` and not to a PR: it runs when a PR is opened

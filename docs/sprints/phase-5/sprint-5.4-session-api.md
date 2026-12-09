@@ -2,10 +2,10 @@
 sprint: "5.4"
 phase: 5
 title: The session API
-status: in-progress
+status: closed
 planned: 2026-12-09
 opened: 2026-12-09
-closed:
+closed: 2026-12-09
 branch: sprint-5.4-session-api
 base: main
 depends_on: []
@@ -268,17 +268,49 @@ anything has merged, and `pnpm ci:local` runs again.
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+- **Outcome:** every session Canopy starts or reopens gets Canopy's MCP server, `canopy`, with `--mcp-config`: a
+  `sh` and `nc` bridge to one API socket in main (`src/main/api/`), each caller named by its session and a secret
+  made per launch. Three read tools, `sessions`, `repos` and `plan`, run with no prompt through an allow rule in the
+  session's own `--settings`. A session from a plan item is named `<repo>-<id>` with `-n`, kept on a reopen.
+  `SessionStart` reports each session's inbox, kept in memory for 5.6. Settings refuse `--mcp-config`, `-n` and
+  `--name`. The adapter's shell commands live in an import-free `commands.ts`.
+  [ADR 0021](../../adr/0021-session-api.md); the README and the user guide say what sessions can ask. PR: to be
+  opened.
+- **Tests:** `pnpm ci:local` green on the branch with `main` (2.12, 5.8) merged in: 757 unit tests, 29 e2e tests,
+  `session-api.spec.ts` among them. Unit tests run the real `sh` and `nc` bridge against the socket. `pnpm e1
+  checks` on 2.1.340: `session-api` and `session-name` PASS; P0's full regression on 2.1.340 before the trial, with
+  `plugin-survives` fixed (`probeReplied`). The real `claude` in the hidden built app answered which sessions run
+  from the API. CI: once the PR is marked ready.
+- **Manual verification:** deferred to after the merge (maintainer), as T5-10: the maintainer's own Canopy runs
+  `main`.
+- **ADRs written:** 0021 (accepted); 0003 and 0004 amended.
 - **Retro:**
-- **Deferred:**
+  - *Surprises:* P0's `plugin-survives` FAIL was Haiku keeping a colon in its reply on 2.1.340, not the plugin;
+    Claude Code sends `server/discover` before `initialize` and puts the `-n` name in `SessionStart` as
+    `session_title`, both new since P1; `main` came in three times (T1-13, 2.12, 5.8), each with conflicts only in
+    shared lists, kept both sides; Claude Code skipped `ToolSearch` in the e1 run where P1 saw it first.
+  - *Do differently:* a commit went in with a lint error, `pnpm lint | tail` having hidden the exit code; caught and
+    fixed in the next commit.
+  - *Durable (applied):* `CLAUDE.md` → *Toolchain*: read a check's exit code, not only its trimmed output; the e1
+    harness README: code a check runs as shipped lives in an import-free module (`artifacts.ts`, `commands.ts`).
+    Recorded only: a look script's hand-written `repos.json` was refused as the format moved on; adding the repo
+    through the stubbed picker worked.
+- **Deferred:** the manual checks → T5-10; the harness README's missing 5.2 and 5.3 checks → T1-14; the
+  `SendMessage` deny rule, trialled in P1 → 5.6, as planned.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: reshape
+    target: 5.4 session-api
+    change: 🟢 in the Sprints table and the Execution queue
+    rationale: closed; the API read-only, names and the inbox as planned
+  - action: add
+    target: T5-10
+    change: run 5.4's manual checks on main after its merge
+    rationale: the maintainer's own Canopy runs main (maintainer)
+  - action: add
+    target: T1-14
+    change: the e1 harness README's checks table gains 5.2's and 5.3's checks
+    rationale: found at this close; those rows are other sprints' (maintainer)
   ```
-- **Next hint:**
+- **Next hint:** 5.6 messages next: the inbox is kept per session, the `SendMessage` deny rule was trialled in P1,
+  and ADR 0021 holds the confirm rule its actions need.
