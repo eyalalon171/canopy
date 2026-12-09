@@ -4,7 +4,13 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import type { PlanLimits, SessionExit, SessionState, SessionUsage } from '../shared/api';
+import type {
+  PlanLimits,
+  SessionExit,
+  SessionLink,
+  SessionState,
+  SessionUsage,
+} from '../shared/api';
 import type { AgentAdapter, SessionWatcher } from './agents';
 import { PtySession } from './pty-session';
 
@@ -22,6 +28,8 @@ export interface SessionSink {
   ): void;
   /** The session now holds another conversation: the one to resume (sprint 2.1, P13). */
   conversation(sessionId: string, conversationId: string): void;
+  /** A link the session made (sprint 2.12, P2). `url` is kept in main, never sent to the window. */
+  link(sessionId: string, link: SessionLink, url: string): void;
   exit(exit: SessionExit): void;
 }
 
@@ -129,6 +137,9 @@ export class Sessions {
           },
           conversation: (conversationId) => {
             this.sink.conversation(sessionId, conversationId);
+          },
+          link: (link, url) => {
+            this.sink.link(sessionId, link, url);
           },
         },
         options.resumeId === undefined ? undefined : (options.conversationId ?? options.resumeId),

@@ -8,6 +8,7 @@ import { join } from 'node:path';
 
 import type { AgentAdapter, AgentContext, SessionEvents, SessionWatcher } from '../adapter';
 import { checkClaudeArgs } from './args';
+import { publishedArtifact } from './artifacts';
 import { buildHookSettings, claudeArgs, claudeEnv, ENVELOPE_SESSION_KEY } from './hooks';
 import { findLiveSession, readRegistryStatus, registryDir } from './registry';
 import {
@@ -105,6 +106,11 @@ class ClaudeWatcher implements SessionWatcher {
         this.events.conversation(this.conversation);
       }
       this.events.prompt(hook.prompt);
+    }
+    // A published artifact (sprint 2.12, P2): a link on the card, whatever the state.
+    const artifact = publishedArtifact(hook as unknown as Readonly<Record<string, unknown>>);
+    if (artifact !== undefined) {
+      this.events.link({ kind: 'artifact', title: artifact.title }, artifact.url);
     }
     this.lastHookAt = Date.now();
     this.apply({ source: 'hook', payload: hook });
