@@ -29,6 +29,7 @@
     "screenshots": "electron-vite build && playwright test -c tools/screenshots",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
     "ci:local": "pnpm check && pnpm e2e",
+    "ci:report": "node scripts/ci-report.ts",
     "e1": "node tools/e1-harness/src/run.ts",
     "postinstall": "node scripts/fix-spawn-helper.ts && install-electron"
   },
