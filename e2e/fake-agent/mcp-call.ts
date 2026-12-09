@@ -5,7 +5,8 @@
  * Canopy's server answers the same way (`initialize`, `notifications/initialized`, then `tools/call`).
  *
  * Prints what a test reads, one line each: `api: you repo=… branch=… light=… name=… item=…` per session,
- * `api: plan repo=… sprints=…` for a plan, `api: repo …` per repo, or `api error: …`.
+ * `api: plan repo=… sprints=…` for a plan, `api: repo …` per repo, `api: message to=… status=…` for a message (sprint
+ * 5.6), or `api error: …`.
  *
  * Usage: node mcp-call.ts <config JSON> <tool> [arguments JSON]
  */
@@ -74,6 +75,9 @@ function show(message: Response): void {
     repo?: string;
     sprints?: unknown[];
     base?: string;
+    // Sprint 5.6: the `message` tool's answer.
+    to?: string;
+    status?: string;
   };
   if (value.sessions !== undefined) {
     for (const s of value.sessions) {
@@ -82,6 +86,8 @@ function show(message: Response): void {
           `light=${s.light} name=${s.name ?? '-'} item=${s.item?.id ?? '-'}`,
       );
     }
+  } else if (value.status !== undefined && value.to !== undefined) {
+    console.log(`api: message to=${value.to} status=${value.status}`);
   } else if (value.repos !== undefined) {
     for (const r of value.repos) console.log(`api: repo ${r.name} plan=${r.plan.source}`);
   } else if (value.kind === 'plan') {

@@ -204,6 +204,14 @@ statusline_resumed() {
 
 trap 'rm -f "$registry/$$.json"; exit 129' HUP
 
+# Sprint 5.6: the inbox, listening before `SessionStart` reports it, so a message Canopy posts at once is taken. A
+# message's turn is replayed by inbox.ts, in the order measured there.
+node "$(dirname "$0")/inbox.ts" "$CLAUDE_CODE_MESSAGING_SOCKET" "$session" "$$" "$registry" "$hook_command" &
+inbox_pid=$!
+trap 'kill "$inbox_pid" 2>/dev/null' EXIT
+i=0
+while [ ! -S "$CLAUDE_CODE_MESSAGING_SOCKET" ] && [ $i -lt 50 ]; do sleep 0.05; i=$((i + 1)); done
+
 if [ -n "$resume" ]; then
   if [ ! -f "$conversations/$session" ]; then
     echo "No conversation found with session ID: $session"
