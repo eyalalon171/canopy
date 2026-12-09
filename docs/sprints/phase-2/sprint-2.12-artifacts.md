@@ -46,26 +46,26 @@ issues: []
   its `tool_response`), how the tool is named when the MCP server's name differs between setups, what `Stop`'s
   `background_tasks` lists for a watch (its `type`), and what ends the watch. The artifact is deleted after. The
   findings go in the Log, and the maintainer chooses the display (P3, P4) from them.
-- [ ] **P2** The Claude adapter finds a published artifact (link and title) per session from any `PostToolUse` of the
+- [x] **P2** The Claude adapter finds a published artifact (link and title) per session from any `PostToolUse` of the
   `claude-artifacts` server (`mcp_server.name`, or the `mcp__claude-artifacts__` tool prefix) whose response's first
   text block is JSON with an `https` `url` and a `title`: `publish_version` as measured, and `publish_files` and
   `edit_version` without naming them (maintainer, 2026-12-09). It passes the link on as a session link of kind
   *artifact* beside 2.11's PR, so the window stays agent-agnostic (ADR 0004); main keeps the URL.
-- [ ] **P3** A session with an artifact shows a badge on its card (the latest artifact only, its title in the
+- [x] **P3** A session with an artifact shows a badge on its card (the latest artifact only, its title in the
   tooltip; maintainer, 2026-12-09).
   A click opens it in the browser through a `CanopyApi` call naming the session; main opens the link it holds, only
   `https`, never one the window sends (as 2.11, P7).
-- [ ] **P4** A `Stop` whose only running `background_tasks` are artifact watches (`type: "monitor"`, no `command`,
+- [x] **P4** A `Stop` whose only running `background_tasks` are artifact watches (`type: "monitor"`, no `command`,
   description starting `live updates for artifact`) is *finished*, as a turn with none (maintainer, 2026-12-09);
   a background shell, a real `Monitor` (it has a `command`) and a background agent still show *background*. If
   Claude Code changes the description, the light falls back to *background*. ADR 0003 is amended with the measured
   signal, and `pnpm e1 analyze` on a saved E1 run keeps its verdict.
-- [ ] **P5** `pnpm e1 checks` gains `artifact-watch` (sprint 2.7 retro): the publish's `PostToolUse` carries the link
+- [x] **P5** `pnpm e1 checks` gains `artifact-watch` (sprint 2.7 retro): the publish's `PostToolUse` carries the link
   and title P2 reads, every later `Stop` lists the watch in the shape P4 matches, a real `Monitor` beside it doesn't
   match, and the light replayed through the rule is *finished* with only the watch left; the replay of the trial's
   run (its fixture) always, and the live scenario only with `--live-artifacts` (it publishes a real private
   artifact; maintainer, 2026-12-09).
-- [ ] **P6** `docs/guide.md` and the lights legend say what the badge and the watch's light mean.
+- [x] **P6** `docs/guide.md` and the lights legend say what the badge and the watch's light mean.
 
 ## Testing
 
@@ -125,9 +125,9 @@ before its PR is marked ready, and reruns `pnpm ci:local`.
     status: "running", description: "live updates for artifact <url> (auto-armed on publish)"}`, with no `command`.
     A real `Monitor` is also `type: "monitor"`, but carries its `command` and its own description. So `type` alone
     can't tell them apart.
-  - **The registry:** with only the watch left, `busy` → `idle` 22–47 ms *before* the turn's `Stop` (3 of 3), so no
-    change comes after it and the light stays *background* (the maintainer's pulsing ring). With a real monitor
-    running it reads `shell`, as with a background shell; with a background agent `busy` (saved runs agree).
+  - **The registry:** with only the watch left it goes `busy` → `idle` within 50 ms of the turn's `Stop`: 22 ms
+    before it in two of the three turns, 47 ms after in the third. With a real monitor running it reads `shell`, as
+    with a background shell; with a background agent `busy` (saved runs agree).
   - **What ends it:** not `unwatch` (`PostToolUseFailure`, HTTP 403 "subscribing requires a session credential"), and
     not the model: asked to `TaskStop` it, Haiku said its only background task was the `Monitor`; the watch isn't
     shown to it. It was still listed at the session's last `Stop`, so it lasts until the session ends. A comment
@@ -140,6 +140,24 @@ before its PR is marked ready, and reruns `pnpm ci:local`.
   *finished*; the badge comes from any publish of the `claude-artifacts` server with an `https` `url` and a `title`.
   Artifacts stay in the Claude adapter: the window sees a session link of kind *artifact* and its title (the last
   open question).
+- 2026-12-09 — `main` brought in (T1-13, #35). **Why the ring stuck**, found while making the e2e test fail without
+  the fix: the adapter reads the registry every 250 ms. A read in the ~22 ms between its `idle` and the `Stop` ends
+  the turn on its own (the registry ends *working*); the `Stop` listing the watch then lit *background*, and polling
+  restarted with `idle` as its baseline, so no change ever came to end it. A read after the `Stop` ended
+  *background* as before. So the ring came on some turns and not others, and once on, stayed until the next turn. The
+  fake `claude`'s `artifact` stretches the gap to 0.4 s so the e2e test meets the race every time; an adapter unit
+  test does the same with a 10 ms poll. Both fail with the watch counted as work, and pass with the fix.
+- 2026-12-09 — P2–P6 built. The window gets a `SessionLink` (`kind: 'artifact'`, `title`) on `session:link`; main
+  keeps the address in `SessionLinks` and opens it on `openSessionLink(sessionId, kind)`, `https` only. The badge
+  goes when the session exits. `artifact-watch` passes on the trial's second run, which is its
+  fixture; it asserts the race (WARN when no `Stop` listing only the watch came just after the registry's `idle`).
+  Re-scoring the saved E1 runs keeps their verdicts (one, from 2026-12-06 08:03, differs from its saved file by
+  earlier sprints' changes, and `main`'s rule gives the same as this one).
+- 2026-12-09 — **the badge's look**, from the built app (fake `claude`, hidden window, two sessions, a switch and
+  back). A pill reading *Artifact* beside the PR badge and *Stop* cut the label to one letter in the default sidebar;
+  a mark-only pill with an orange square read as a stop button (maintainer). Of four marks rendered side by side
+  (a page, a diamond, ↗, the text *art*), the maintainer picked **a small page with a folded corner** in Claude's
+  orange, in an outline pill like the PR's, with no text; the title stays in the tooltip.
 
 ## Close
 
