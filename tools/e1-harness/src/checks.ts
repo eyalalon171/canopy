@@ -772,6 +772,39 @@ export const CHECKS: readonly Check[] = [
     },
   },
   {
+    name: 'statusline-windows',
+    scenario: 'statusline',
+    source: 'T2-32, #55',
+    why: 'A Usage credits bar waits for Claude Code to report credits; a window the reference doesn’t name may be them.',
+    score: (rec) => {
+      const what =
+        '`rate_limits` holds no window besides `five_hour`, `seven_day` and `spend_limit` (status line reference, read 2026-12-10)';
+      const windows = new Set<string>();
+      for (const s of rec.statuses) {
+        const limits = field(s.status, 'rate_limits');
+        if (typeof limits === 'object' && limits !== null) {
+          for (const key of Object.keys(limits)) windows.add(key);
+        }
+      }
+      if (windows.size === 0) {
+        return [{ what, verdict: 'WARN', measured: 'no `rate_limits`: sent only to subscribers' }];
+      }
+      const known = new Set(['five_hour', 'seven_day', 'spend_limit']);
+      const unknown = [...windows].filter((w) => !known.has(w));
+      // A new window is a WARN to read, not a failure: Canopy shows only the windows it knows, so nothing breaks.
+      return [
+        {
+          what,
+          verdict: unknown.length === 0 ? 'PASS' : 'WARN',
+          measured:
+            unknown.length === 0
+              ? [...windows].join(', ')
+              : `new: ${unknown.join(', ')}; read the run's statusline.jsonl, and #55 if it's usage credits`,
+        },
+      ];
+    },
+  },
+  {
     name: 'statusline-cost-switch',
     scenario: 'switch',
     source: 'ADR 0017, sprint 2.8',

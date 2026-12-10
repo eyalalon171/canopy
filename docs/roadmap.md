@@ -162,7 +162,7 @@ The git panel's actions (stage, commit, push, pull, switch branch) are on hold (
 | T2-29 | Tell `/resume` from `/clear` in the light: the adapter reports a `SessionStart`'s source to the window, so a session that `/resume`s a conversation with turns stays *seen*, and a `/clear` in a reopened session before any prompt goes *idle*. Today the window sees the same `idle` for both, and nothing for a `/clear` from `idle` (sprint 2.14, the gaps accepted at its opening) | 🟡 | sprint 2.14 close | A no-token trial with the real `claude`: `/clear` in a `--resume`d session before any prompt (the saved e1 runs already show `SessionStart`'s `source` for startup, `--resume`, `/resume` and `/clear`); then the adapter's new conversation notice, the window's rule, an e1 check | |
 | T2-30 | The session API's light in the window's words: `list_sessions` reports main's *turn ended*, not *finished* or *seen*, so a session reading the others can't tell a turn the user has looked at. Pass the window's light, if sessions reading each other need it | ⚪ | sprint 2.14 close | Wait for 5.6, which owns `src/main/api/` | |
 | T2-31 | Run 2.14's manual checks once it's on `main`: in your own sidebar for a day, a session started and never prompted is grey, one that finished and was looked at is a green ring, and a new turn makes it bright again; after a quit and reopen, a reopened session with a conversation is a green ring, and after a turn in it `/clear` makes it grey | 🟢 | sprint 2.14 close | Done 2026-12-09: checked on `main` by the maintainer, in a Canopy run beside their own: a session never prompted was grey; a finished turn not looked at was bright green and turned to a green ring once its *Claude* tab showed; a new turn made it bright again; after a restart, a reopened session with a conversation was a green ring, and after a turn in it `/clear` made it grey. The day of use is left to daily work | |
-| T2-32 | A *Usage credits* bar above the 5-hour and week bars when a plan has usage credits on ([#55](https://github.com/eyalalon171/canopy/issues/55)) | ⚪ | #55 (maintainer, 2026-12-10) | Read Claude Code's status line reference first: is there a field for usage credits? The maintainer's account may have them off, so the field may not show in a real status line. Documented → build from a fixture in the documented shape, and add it to `pnpm e1 checks` if it can be measured; neither documented nor seen → stop and record that on #55 | |
+| T2-32 | A *Usage credits* bar above the 5-hour and week bars when a plan has usage credits on ([#55](https://github.com/eyalalon171/canopy/issues/55)) | ⚪ | #55 (maintainer, 2026-12-10) | Parked 2026-12-10 (maintainer): Claude Code reports no usage credits. The status line reference (read 2026-12-10) names only `five_hour`, `seven_day` and a gateway's `spend_limit` under `rate_limits`, and the saved e1 runs (2.1.339–2.1.341, 472 status lines) carry only the first two. `pnpm e1 checks`' `statusline-windows` WARNs on a window the reference doesn't name; when one appears, read it and build from it ([#58](https://github.com/eyalalon171/canopy/pull/58)) | |
 
 ### 3 — Worktree lifecycle
 
@@ -266,6 +266,9 @@ a sprint here.
 | A shell's paths read from its own folder after `cd` (OSC 7, when the shell sends it), not the session's (sprint 2.9) | The maintainer ⌘-clicks a path in a shell that missed after a `cd` |
 
 ## Changelog
+
+### 2026-12-10 — T2-32
+- reshape: T2-32 parked ⚪ (maintainer): Claude Code reports no usage credits; `statusline-windows` in `pnpm e1 checks` watches for a new `rate_limits` window (#58)
 
 ### 2026-12-10 — batch rows
 - add: T1-15 (#43), T2-32 (#55), T5-15 plan-init offers the interview (maintainer)
