@@ -156,12 +156,16 @@ issues: []
   and *Release* lets it through
 
 ### Manual verification
-- [ ] In the dev Canopy with `CANOPY_USER_DATA_DIR` set to a temporary folder, beside the maintainer's own (the
+- [x] In the dev Canopy with `CANOPY_USER_DATA_DIR` set to a temporary folder, beside the maintainer's own (the
   steps are given at the close), on a throwaway repo with a bare `origin` on disk and two sessions in worktrees on
   `task-*` branches that carry this branch's workflow (`CLAUDE.md`, sprint 5.5 retro): each declares its place, gates,
   and is told *clear* in turn; after the first merges, the second is told to bring `main` in, re-gates and is cleared;
   the maintainer holds one and puts the other ahead, and the order follows. Nothing is relayed by hand.
   *Deferred to `main` after the merge (maintainer, 2026-12-10); the throwaway repo waits in `canopy-e1/batch-5.7`.*
+  Passed on `main` (2026-12-10, maintainer): T1-2 declared *merges after T1-1*; T1-1 was told *clear* and T1-2 waited, through a
+  hold, a release and a put-ahead on T1-2; after T1-1's merge and fetch, T1-2 was told to bring `main` in, re-gated and
+  was told *clear*, with nothing relayed by hand. Found T5-17 (the waiting mark squeezes the card's context bar) and
+  T5-18 (*clear* re-sent for an unchanged head)
 
 ## Parallel work
 
@@ -360,7 +364,7 @@ which now also holds Canopy's notices once a repo has a batch. A full `pnpm e2e`
   run's Linux timeout (Log). The `gate` tool wasn't called: this session runs in a Canopy built from `main`, which
   doesn't have it until this merges.
 - **Manual verification:** deferred to `main` after the merge (maintainer, 2026-12-10), in the throwaway repo
-  `canopy-e1/batch-5.7`, with the steps given at the close.
+  `canopy-e1/batch-5.7`, with the steps given at the close. Passed there on 2026-12-10 (maintainer); found T5-17 and T5-18.
 - **ADRs written:** [0023](../../adr/0023-merge-order.md); dated lines in 0008, 0018, 0021 and 0022.
 - **Retro:**
   - **Surprises:**
