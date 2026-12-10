@@ -36,6 +36,11 @@ describe('itemOf', () => {
     expect(itemOf('task-t2-30-api-light')).toBe('T2-30');
     expect(itemOf('feature-x')).toBeUndefined();
   });
+
+  it('names a keyed plan’s branch by its keyed item (sprint 5.13)', () => {
+    expect(itemOf('sprint-ops-1.2-two-plans')).toBe('ops-1.2');
+    expect(itemOf('task-ops-t1-3-fix')).toBe('ops-T1-3');
+  });
 });
 
 describe('workOut', () => {

@@ -67,7 +67,7 @@ issues: [53]
 
 ## Plan
 
-- [ ] **P1 The format** (`docs/plan-format.md`, ADR 0018 amended): a repo may keep several roadmaps; each beyond the
+- [x] **P1 The format** (`docs/plan-format.md`, ADR 0018 amended): a repo may keep several roadmaps; each beyond the
   first has a key (lowercase letters and digits, starting with a letter, at most 10, unique in the repo). Its items'
   ids are written bare in its own file and carry the key elsewhere, as `<key>-<id>`: `ops-1.2`, `ops-T1-3`. Its
   branches are `sprint-<key>-<id>-<slug>` and `task-<key>-t<id>-<slug>`. A branch ties to the plan its key names, and
@@ -145,6 +145,9 @@ issues: [53]
 - 2026-12-10 — planned; seed: #53; a key per extra plan and the plugin in the same sprint (maintainer)
 - 2026-12-10 — opened (planned 2026-12-10); `ops-1.2` from a `check-ref-format` trial; detection scope a per-repo
   choice, `depends_on` within its own plan, P3 from a spike (maintainer)
+- 2026-12-10 — P1: `docs/plan-format.md` gains *Several plans*, ADR 0018 noted; the key's rule, keyed ids and
+  branch names in `src/shared/plan.ts` (`planKeyProblem`, `keyedId`, `splitKeyedId`, `branchItem`), and the batch's
+  `itemOf` names a keyed branch by its keyed item, which 5.14's worktree session names go through. `pnpm check` passed
 
 ## Close
 

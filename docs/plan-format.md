@@ -111,7 +111,8 @@ Canopy reads these things from it:
   `- 12` per line below `issues:`.
 - **`depends_on:`** in the front matter (optional) lists the sprints that must merge first: `depends_on: [5.6, 2.14]`,
   or one `- 5.6` per line below it. A batch's merge order waits on each until it merges
-  ([ADR 0023](adr/0023-merge-order.md)).
+  ([ADR 0023](adr/0023-merge-order.md)). The ids are sprints of the same plan; in a repo with
+  [several plans](#several-plans), a keyed id (`ops-1.2`) here names nothing.
 
 ## Issues
 
@@ -133,11 +134,36 @@ row it changed. A branch for one item is named so Canopy can tie it to that item
 |---|---|---|
 | A sprint | `sprint-<id>-<slug>`, or the sprint file's `branch:` | `sprint-2.4-settings` |
 | A task | `task-<id in lower case>-<slug>` | `task-t2-16-wrap-files` |
+| A keyed plan's item | the same with `<key>-` before the id ([several plans](#several-plans)) | `sprint-ops-1.2-backups` |
 
 A sprint's slug in a branch name has its spaces as `-`: `2.5 git history` is `sprint-2.5-git-history`. A task's slug is
 the first words of its text, lower case, at most five words and 40 characters, without a filler word (`a`, `an`,
 `the`, `of`, `to`, `and`, `for`, `in`, `on`, `with`) at its end: T1-11 *Make `pnpm e1` watch the …* is
 `task-t1-11-make-pnpm-e1-watch`.
+
+## Several plans
+
+A repo may keep more than one roadmap, each in this format with its own sprint files: a product roadmap and an
+operations plan, say. The first plan is written as everything above says. **Each other plan has a key**: lowercase
+letters and digits, starting with a letter, at most 10, unique in the repo, and not a `t` followed only by digits
+(`t1` would make `task-t1-t1-3-…`). The key is set beside the plan's path in Canopy, not in the file, so a plan
+moved to a repo of its own reads there as a first plan, unchanged.
+
+A keyed plan's files are written exactly as a first plan's: its ids are bare inside them (`1.2`, `T1-3`), and its
+`depends_on:` names its own sprints. Ids from two plans may be the same; the key tells them apart wherever an id
+names an item outside its own plan's files: in branch names, session names, typed commands and Canopy's session API.
+There, the item is `<key>-<id>`:
+
+| Item | First plan | Plan keyed `ops` |
+|---|---|---|
+| A sprint | `1.2` | `ops-1.2` |
+| A task | `T1-3` | `ops-T1-3` |
+| A sprint's branch | `sprint-1.2-<slug>` | `sprint-ops-1.2-<slug>` |
+| A task's branch | `task-t1-3-<slug>` | `task-ops-t1-3-<slug>` |
+
+A branch named with a key is tied to the plan with that key, and a branch named without one to the first plan. The
+key comes before the id because a branch name can't hold `:`. A sprint file's `branch:` still names its branch,
+whatever the name.
 
 ## What's free
 
