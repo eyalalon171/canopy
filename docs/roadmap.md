@@ -250,6 +250,7 @@ workflow as a per-repo plugin, 5.4 the session API, in that order.
 | T5-16 | `/worktree` spends most of its machine time re-testing `main`: step 6 runs `pnpm check` in every new worktree, one after another. Measured from the coordinating session's run of 2026-12-10 (7 worktrees, 16 min from the ask to ready): `git worktree add`, the links and `pnpm install` for all 7 took 30 s, the seven `pnpm check` runs 4m09s, Claude's own turns about 1.5 min, and the rest was the maintainer's answers. A single worktree took 28–42 s, mostly the check | 🟢 | maintainer, 2026-12-10 | Done 2026-12-10, #66: step 6 of `/worktree` and of the plugin's worktree skill keeps only the clean-tree and branch checks | |
 | T5-17 | A waiting session's card squeezes its context bar: 5.7's waiting mark (*waits on T1-1 to merge*, *needs `main`*; `waitingMark()` in `src/renderer/src/batch-view.ts`, drawn in `App.tsx`) sits on the card's second line before the context bar, which shrinks and loses its percentage and age. Found in 5.7's manual check on `main` (2026-12-10, maintainer) | 🟢 | sprint 5.7 manual checks (maintainer) | Done 2026-12-10, #68: the waiting mark on a third line of the card, shown only while the branch waits (variant A of four, picked from a static mockup; maintainer), so the bar keeps its % and age; code spans as code in the *Messages* tab and the repo log. The batch e2e checks the % and age stay in the card, and fails without the fix | |
 | T5-18 | A *clear* notice is sent again when nothing about the branch changed: in 5.7's manual check on `main` (2026-12-10), T1-1 was told *Clear to merge* three times for the same head `9bda543`, the last right after the maintainer's *Put ahead* on T1-2, another branch, and one after a *Release* of its own hold. 5.7's plan sends each notice once per event | 🟢 | sprint 5.7 manual checks (maintainer) | Done 2026-12-10, #67: *clear* is told once per head, so a hold and its release, or another branch put ahead and back, send nothing again (maintainer: a release doesn't re-send; ADR 0023 amended). Unit tests and the batch e2e fail without the fix and pass with it | |
+| T5-19 | Two running sessions of a repo can share a name: in 5.14's manual check on `main` (2026-12-11), the session Canopy started in T1-3's worktree and one the maintainer started there by hand were both `app-T1-3`, so another session's `message` to that name reached both (its Claude sent one to each id). `rename_session` refuses a name another running session in the repo has (5.11), but a name given in a worktree (5.14's P2) doesn't check | ⚪ | sprint 5.14 manual check (maintainer) | Give a second running session in the same worktree a free name (`<repo>-<item>-2`, say), checked where 5.14's P2 names it and on a reopen; and have `message` to a name two running sessions share refuse with their ids, not pick one. A unit test of each, run once without the fix | |
 
 ### 6 — Phone
 
@@ -310,6 +311,10 @@ a sprint here.
 | A shell's paths read from its own folder after `cd` (OSC 7, when the shell sends it), not the session's (sprint 2.9) | The maintainer ⌘-clicks a path in a shell that missed after a `cd` |
 
 ## Changelog
+
+### 2026-12-11 — manual checks (5.11, 5.14, 5.13)
+- reshape: 5.11's, 5.14's and 5.13's deferred manual checks passed on `main`, in a dev Canopy beside the packaged one; T5-17's code spans seen in the *Messages* tab (maintainer)
+- add: T5-19 two running sessions can share a name (maintainer, 5.14's manual check)
 
 ### 2026-12-11 — sprint 5.13 close
 - no downstream changes: 5.13 plans-several 🟢, a repo's several roadmaps, a key per extra plan, a tab each in *Plans*, keyed *Start*, the session API and the plugin's skills (#53); its manual check runs in the maintainer's Canopy after the merge (maintainer)

@@ -117,10 +117,14 @@ issues: []
   not sent; with the setting off, none starts; a session whose first input is a message keeps *Session N*
 
 ### Manual verification
-- [ ] In the dev Canopy with `CANOPY_USER_DATA_DIR` set to a temporary folder, beside the maintainer's own (the steps
+- [x] In the dev Canopy with `CANOPY_USER_DATA_DIR` set to a temporary folder, beside the maintainer's own (the steps
   are given at the close), in a throwaway repo that carries this branch's workflow (`CLAUDE.md`, sprint 5.5 retro):
   `/worktree` in a session makes a task's worktree, and its session appears named after the task with `/task start`
   typed; a session messaged before its first prompt keeps its name, and takes the label of the prompt typed after.
+  Passed on `main` (2026-12-11, maintainer), in a dev Canopy from `main` with its own data folder, beside the packaged one, in `canopy-e1/batch-5.7`: after the
+  found row's *Add* (the repo shows found worktrees), a session started in T1-3's worktree as `app-T1-3` with
+  `/canopy:task start T1-3` typed; a messaged *Session N* kept its name until the maintainer's own prompt labelled it.
+  Found T5-19: a second session the maintainer started in that worktree was named `app-T1-3` too
 
 ## Parallel work
 
@@ -261,7 +265,7 @@ issues: []
 - **Manual verification:** deferred to after the merge to `main` (maintainer, 2026-12-10), in the maintainer's own
   Canopy, as 5.11's: `/worktree` in a session makes a task's worktree, and its session appears named after the task
   with `/task start` typed; a session messaged before its first prompt keeps its name, and takes the label of the
-  prompt typed after.
+  prompt typed after. Passed there on 2026-12-11 (maintainer), in a dev Canopy from `main` with its own data folder, beside the packaged one; found T5-19.
 - **ADRs written:** none new. ADR 0021 amended (names in worktrees, labels only from the user's prompt), ADR 0015
   amended (*Start a session in a new worktree*); a note on the sessions brief's decision 13.
 - **Retro:**

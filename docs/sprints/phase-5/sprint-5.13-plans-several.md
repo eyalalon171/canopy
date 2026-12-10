@@ -129,11 +129,15 @@ issues: [53]
   the `plan` tool answers with both
 
 ### Manual verification
-- [ ] *(Deferred to after the merge, maintainer, 2026-12-11)* In the dev Canopy with `CANOPY_USER_DATA_DIR` set to a temporary folder, beside the maintainer's own (the steps
+- [x] *(Deferred to after the merge, maintainer, 2026-12-11)* In the dev Canopy with `CANOPY_USER_DATA_DIR` set to a temporary folder, beside the maintainer's own (the steps
   are given at the close), in a throwaway repo with two roadmaps and the plugin on, carrying this branch's plugin
   (`CLAUDE.md`, sprint 5.5 retro): the repo's page offers both files; *Plans* shows both; `/canopy:task add` asks
   which plan, and the row shows in that plan within 2 s; *Start* on the second plan's sprint opens its session with
   the keyed command, and the sprint starts.
+  Passed on `main` (2026-12-11, maintainer), in a dev Canopy from `main` with its own data folder, beside the packaged one, in `canopy-e1/plans-several`: both
+  roadmaps offered and shown; `/canopy:task add` asked which plan and the row showed in the ops plan; *Start* on ops
+  sprint 1.2 gave `plans-several-ops-1.2` on `sprint-ops-1.2-restore-drill` with the keyed command, and the sprint
+  started from the ops plan's file
 
 ## Parallel work
 
@@ -241,7 +245,8 @@ issues: [53]
   item's key each fail without it. `pnpm ci:report` on PR #73's head `35916e0`: `ci:local (macOS)` passed (4m17s, arm64) and
   `ci:local (Linux)` passed (1m38s, amd64 in Docker).
 - **Manual verification:** deferred to after the merge (maintainer, 2026-12-11), in the maintainer's own Canopy, in a
-  throwaway repo with two roadmaps already made under the e1 harness's `canopy-e1/plans-several`.
+  throwaway repo with two roadmaps already made under the e1 harness's `canopy-e1/plans-several`. Passed there on
+  2026-12-11 (maintainer), in a dev Canopy from `main` with its own data folder, beside the packaged one.
 - **ADRs written:** none new. Dated notes on 0018 (several plans; what the sprint settled), 0013 (the plan-file
   search; *Start* names an id and key), 0008 (repos.json's two optional fields), 0015 (*Look for plans in*) and 0021
   (the session API's keys); a note on the plans brief's decision 2.

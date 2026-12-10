@@ -124,11 +124,16 @@ issues: []
   session's `--settings` allow list
 
 ### Manual verification
-- [ ] *(Deferred to after the merge, maintainer, 2026-12-10)* In the dev Canopy with `CANOPY_USER_DATA_DIR` set to a temporary folder, beside the maintainer's own (the steps
+- [x] *(Deferred to after the merge, maintainer, 2026-12-10)* In the dev Canopy with `CANOPY_USER_DATA_DIR` set to a temporary folder, beside the maintainer's own (the steps
   are given at the close), in a throwaway repo that carries this branch's workflow (`CLAUDE.md`, sprint 5.5 retro):
   a session asks to start another in a new worktree, and the maintainer confirms it in the top bar; after that
   worktree's branch merges, a session asks to remove it, and the maintainer confirms it; a session renames itself and
   shows a file.
+  Passed on `main` (2026-12-11, maintainer), in a dev Canopy from `main` with its own data folder, beside the packaged one, in `canopy-e1/batch-5.7`: a declined
+  `start_session` left no worktree, branch or session, a confirmed one started a session with its prompt typed;
+  `rename_session` and `show` needed no confirm, and the link opened *Files* at the line only when clicked;
+  `remove_worktree` on the merged branch asked, ended the session there and removed the worktree, keeping the branch;
+  `end_session` ended a session after *Confirm*
 
 ## Parallel work
 
@@ -216,7 +221,8 @@ section keeps the order.
   recorded here only.
 - **Manual verification:** deferred to after the merge to `main` (maintainer, 2026-12-10), in the maintainer's own
   Canopy: a session asks to start another in a new worktree, confirmed in the top bar; after that branch merges, a
-  session asks to remove its worktree, confirmed; a session renames itself and shows a file.
+  session asks to remove its worktree, confirmed; a session renames itself and shows a file. Passed there on 2026-12-11
+  (maintainer), in a dev Canopy from `main` with its own data folder, beside the packaged one.
 - **ADRs written:** none new. ADR 0021 amended (the action tools and asks), ADR 0020 amended (the merged-PR check), a
   note on ADR 0005.
 - **Retro:**
