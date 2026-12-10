@@ -9,7 +9,7 @@
  *   of its own is already "in" it.
  * - What lasts (gates, *merges after*, holds, put-aheads, notices sent) is in `batch.json`, so a restart keeps it.
  * - Its notices (P4) go to the branch's sessions as messages from Canopy, each once per event: *clear* once per head
- *   (again only after the branch stopped being clear), *merged* once per merged branch, and *ended* when a session
+ *   (a hold, a release or another branch's turn sends none again; T5-18), *merged* once per merged branch, and *ended* when a session
  *   others wait on ends with its branch unmerged.
  */
 import type { BatchBranch, BatchWait, RepoBatch } from '../../shared/batch';
@@ -378,17 +378,22 @@ export class BatchService {
     for (const v of verdicts) {
       const kept = this.keptFor(repoPath, v.branch);
       const fact = factOf.get(v.branch);
+      // *Clear* is told once per head (T5-18): a hold and its release, or another branch's turn, take it away and give
+      // it back with nothing new about the branch; only a new head is a new event. The kept one goes with its head.
       const told = fact?.head === undefined ? undefined : `clear:${fact.head}`;
-      if (v.state === 'clear' && told !== undefined && fact !== undefined) {
-        if (!kept.told.includes(told)) {
-          kept.told = [...kept.told.filter((t) => !t.startsWith('clear:')), told];
-          changed = true;
-          await this.#tell(members, sessions.get(v.branch) ?? [], clearText(fact, base.name));
-        }
-      } else if (kept.told.some((t) => t.startsWith('clear:'))) {
-        // No longer clear: becoming clear again is a new event.
-        kept.told = kept.told.filter((t) => !t.startsWith('clear:'));
+      if (kept.told.some((t) => t.startsWith('clear:') && t !== told)) {
+        kept.told = kept.told.filter((t) => !t.startsWith('clear:') || t === told);
         changed = true;
+      }
+      if (
+        v.state === 'clear' &&
+        told !== undefined &&
+        fact !== undefined &&
+        !kept.told.includes(told)
+      ) {
+        kept.told = [...kept.told, told];
+        changed = true;
+        await this.#tell(members, sessions.get(v.branch) ?? [], clearText(fact, base.name));
       }
       if (v.state === 'merged' && !kept.told.includes('merged')) {
         kept.told = [...kept.told, 'merged'];

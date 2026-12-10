@@ -322,7 +322,7 @@ describe('BatchService', GIT_TESTS, () => {
 });
 
 describe('BatchService notices (P4)', GIT_TESTS, () => {
-  it('tells a branch it is clear once per head, again only after it stopped being clear, and not after a restart', async () => {
+  it('tells a branch it is clear once per head, not again after a hold and its release, nor after a restart', async () => {
     const f = setUp();
     const wtA = join(paths.dir, 'wt-a');
     const head = commit(wtA, 'a1');
@@ -334,11 +334,20 @@ describe('BatchService notices (P4)', GIT_TESTS, () => {
     );
     expect(told(f, 's-b')).toEqual([]);
 
-    // A hold stops it; the release is a new event.
+    // A hold takes clear away and its release gives it back, with nothing new about the branch (T5-18).
     await f.service.mark(paths.repo, 'task-t1-1-a', 'hold', true);
-    expect(told(f, 's-a')).toHaveLength(1);
+    expect(branch(f, 'task-t1-1-a').state).toBe('held');
     await f.service.mark(paths.repo, 'task-t1-1-a', 'hold', false);
+    expect(branch(f, 'task-t1-1-a').state).toBe('clear');
+    expect(told(f, 's-a')).toHaveLength(1);
+
+    // A new head, gated, is a new event.
+    const next = commit(wtA, 'a2');
+    await f.service.check();
+    expect(branch(f, 'task-t1-1-a').state).toBe('working');
+    await f.service.report(paths.repo, 'task-t1-1-a', 'gate', 'passed', next);
     expect(told(f, 's-a')).toHaveLength(2);
+    expect(told(f, 's-a')[1]).toContain(`your gate passed on \`${next.slice(0, 7)}\``);
 
     // A restart with what was kept sends nothing again.
     const notices: string[] = [];
@@ -360,6 +369,34 @@ describe('BatchService notices (P4)', GIT_TESTS, () => {
     await again.check();
     expect(again.batchOf(paths.repo)?.branches[0]?.state).toBe('clear');
     expect(notices).toEqual([]);
+  });
+
+  it("sends a branch's clear once when another branch is put ahead of it and back (T5-18)", async () => {
+    const f = setUp();
+    const wtA = join(paths.dir, 'wt-a');
+    const wtB = join(paths.dir, 'wt-b');
+    const a = commit(wtA, 'a.ts');
+    const b = commit(wtB, 'b.ts');
+    await f.service.report(paths.repo, 'task-t1-1-a', 'gate', 'passed', a);
+    f.now = 2000;
+    await f.service.report(paths.repo, 'task-t1-2-b', 'gate', 'passed', b);
+    expect(branch(f, 'task-t1-1-a')).toMatchObject({ state: 'clear', place: 1 });
+    expect(branch(f, 'task-t1-2-b')).toMatchObject({ state: 'waiting', place: 2 });
+    expect(told(f, 's-a')).toHaveLength(1);
+
+    // B put ahead takes A's turn; taken back, A has it again on the same head: nothing new to tell A.
+    f.now = 3000;
+    await f.service.mark(paths.repo, 'task-t1-2-b', 'ahead', true);
+    expect(branch(f, 'task-t1-2-b')).toMatchObject({ state: 'clear', place: 1 });
+    expect(branch(f, 'task-t1-1-a')).toMatchObject({ state: 'waiting', place: 2 });
+    expect(told(f, 's-b')).toHaveLength(1);
+    await f.service.mark(paths.repo, 'task-t1-2-b', 'ahead', false);
+    expect(branch(f, 'task-t1-1-a')).toMatchObject({ state: 'clear', place: 1 });
+    expect(told(f, 's-a')).toHaveLength(1);
+    // B was told once too, and its put-ahead again sends it nothing more.
+    await f.service.mark(paths.repo, 'task-t1-2-b', 'ahead', true);
+    expect(branch(f, 'task-t1-2-b').state).toBe('clear');
+    expect(told(f, 's-b')).toHaveLength(1);
   });
 
   it('tells the other branches once when one merges, and whether their gate still counts', async () => {
