@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import type { AgentAdapter, AgentContext, SessionEvents, SessionWatcher } from '../adapter';
 import { checkClaudeArgs } from './args';
 import { publishedArtifact } from './artifacts';
+import { conversationStart } from './conversation';
 import { postToInbox } from './inbox';
 import {
   apiMcpConfig,
@@ -131,6 +132,12 @@ class ClaudeWatcher implements SessionWatcher {
     }
     this.lastHookAt = Date.now();
     this.apply({ source: 'hook', payload: hook });
+    // T2-29: the conversation it now holds, new or resumed, for the window's light; on every start but `/compact`'s,
+    // a `--resume` launch's too, whose id is the one the watcher began with.
+    if (hook.hook_event_name === 'SessionStart') {
+      const start = conversationStart(hook.source);
+      if (start !== undefined) this.events.conversationStart(start);
+    }
   }
 
   private report(status: NonNullable<ReturnType<typeof statusOf>>): void {

@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto';
 
 import type {
+  ConversationStart,
   PlanLimits,
   SessionExit,
   SessionLink,
@@ -32,6 +33,8 @@ export interface SessionSink {
   inbox(sessionId: string, path: string): void;
   /** A link the session made (sprint 2.12, P2). `url` is kept in main, never sent to the window. */
   link(sessionId: string, link: SessionLink, url: string): void;
+  /** The conversation the session holds from its start, new or resumed (T2-29). */
+  conversationStart(sessionId: string, start: ConversationStart): void;
   exit(exit: SessionExit): void;
 }
 
@@ -159,6 +162,9 @@ export class Sessions {
           },
           link: (link, url) => {
             this.sink.link(sessionId, link, url);
+          },
+          conversationStart: (start) => {
+            this.sink.conversationStart(sessionId, start);
           },
         },
         options.resumeId === undefined ? undefined : (options.conversationId ?? options.resumeId),
