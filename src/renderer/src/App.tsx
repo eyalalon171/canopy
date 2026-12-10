@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useMemo, useReducer, useState } from 'react'
 
 import type {
   FoundWorktrees,
+  MainStartRequest,
   MenuCommand,
   Repo,
   ReviewState,
@@ -35,6 +36,7 @@ import {
   cardDetail,
   sessionDetail,
   sessionLabel,
+  labelLine,
   shellName,
   stamp,
   usageParts,
@@ -69,6 +71,8 @@ import { useFolders } from './useFolders';
 import { useRepoWorktrees } from './useRepoWorktrees';
 // Sprint 5.6: messages between sessions.
 import { HeldMessageBar } from './HeldMessageBar';
+import { AskBar } from './AskBar'; // sprint 5.11
+import { useAsks } from './useAsks'; // sprint 5.11
 import { MessagesLog } from './MessagesLog';
 import { heldCount, heldMessages, queuedFor, repoLog, sessionLog } from './messages-view';
 import { QueuedMessagesDialog } from './QueuedMessagesDialog';
@@ -649,6 +653,21 @@ export function App() {
 
   useEffect(() => window.canopy.onMenu(onMenu), []);
 
+  // sprint 5.11, P2: a session main wants started (a confirmed ask), started as any other with main's ticket.
+  const onStartRequested = useEffectEvent((request: MainStartRequest) => {
+    setMessage(undefined);
+    setNotice(undefined);
+    expandFor(request.repoPath, request.folder);
+    dispatch({
+      type: 'sessionRequested',
+      repoPath: request.repoPath,
+      folder: request.folder,
+      ticket: request.ticket,
+    });
+    if (request.folder !== request.repoPath) worktrees.refresh();
+  });
+  useEffect(() => window.canopy.onStartRequested(onStartRequested), []);
+
   const openInEditor = async (entry: SessionEntry) => {
     if (entry.id === undefined) return;
     if (!(await window.canopy.openInEditor(entry.id))) {
@@ -658,6 +677,7 @@ export function App() {
 
   const selected = model.sessions.find((s) => s.key === model.selected);
   const messages = useMessages(selected?.id);
+  const asks = useAsks(); // sprint 5.11
   const batches = useBatches(); // sprint 5.7
   /** The held messages the selected session's *Messages* tab shows (sprint 5.10). */
   const selectedHeld =
@@ -758,7 +778,7 @@ export function App() {
           type="button"
           className="session-select"
           aria-label={label}
-          title={`${label} · ${lightTitle(light)}\n${sessionDetail(entry, now)}`}
+          title={`${label} · ${lightTitle(light)}${labelLine(entry)}\n${sessionDetail(entry, now)}`}
           onClick={() => {
             setSettingsOpen(false);
             setUsageOpen(false);
@@ -884,6 +904,11 @@ export function App() {
               </button>
             </div>
           )}
+          <AskBar
+            asks={asks}
+            onConfirm={(id, on) => void window.canopy.confirmAsk(id, on)}
+            onDecline={(id) => void window.canopy.declineAsk(id)}
+          />
           <HeldMessageBar
             held={heldMessages(messages.log)}
             onDeliver={(id) => void window.canopy.deliverMessage(id)}
@@ -1443,11 +1468,12 @@ export function App() {
                   item={entry.item}
                   issue={entry.issue}
                   planInit={entry.planInit}
+                  ticket={entry.ticket}
                   number={entry.number}
                   active={!covered && entry.key === model.selected && entry.tab === CLAUDE_TAB}
                   focused={!entry.panel.focus}
-                  onStarted={(id, branch, setup) => {
-                    dispatch({ type: 'sessionStarted', key: entry.key, id, branch, setup });
+                  onStarted={(id, branch, setup, name) => {
+                    dispatch({ type: 'sessionStarted', key: entry.key, id, branch, setup, name });
                     // Main adds a worktree a session starts in to the sidebar.
                     if (entry.folder !== entry.repoPath) worktrees.refresh();
                   }}

@@ -159,7 +159,7 @@ describe('answerLine: MCP', () => {
     });
   });
 
-  it('lists three read-only tools, then message (sprint 5.6), then the batch tools (sprint 5.7)', async () => {
+  it('lists three read-only tools, then message (sprint 5.6), the batch tools (sprint 5.7) and the action tools (sprint 5.11)', async () => {
     const response = await ask({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
     const tools = (response as { result: { tools: { name: string; annotations: unknown }[] } })
       .result.tools;
@@ -171,6 +171,7 @@ describe('answerLine: MCP', () => {
       'batch',
       'gate',
       'merge_after',
+      'start_session',
     ]);
     const readOnly = ['sessions', 'repos', 'plan', 'batch'];
     for (const tool of tools) {

@@ -16,6 +16,7 @@ import {
   goneAtClose,
   agoText,
   initialModel,
+  labelLine,
   freshestLimit,
   limitParts,
   labelFromPrompt,
@@ -1145,6 +1146,57 @@ describe('labelFromPrompt', () => {
 
   it('gives nothing for an empty prompt', () => {
     expect(labelFromPrompt(' \n ')).toBeUndefined();
+  });
+});
+
+describe('names (sprint 5.11)', () => {
+  it("shows a session by its name before its label, the label on the card's tooltip", () => {
+    let model = apply(
+      initialModel,
+      { type: 'repoAdded', repo: REPO },
+      { type: 'sessionRequested', repoPath: REPO.path },
+      { type: 'sessionStarted', key: 's1', id: 'id1', name: 'app-1.3' },
+    );
+    const named = model.sessions[0] ?? fail();
+    expect(sessionLabel(named)).toBe('app-1.3');
+    expect(labelLine(named)).toBe('');
+    model = apply(model, { type: 'prompt', id: 'id1', text: 'fix the login bug' });
+    const labelled = model.sessions[0] ?? fail();
+    expect(sessionLabel(labelled)).toBe('app-1.3');
+    expect(labelLine(labelled)).toBe('\nfix the login bug');
+  });
+
+  it('shows an unnamed session by its label, else Session N, as before', () => {
+    let model = oneSession();
+    expect(sessionLabel(model.sessions[0] ?? fail())).toBe('Session 1');
+    model = apply(model, { type: 'prompt', id: 'id1', text: 'fix the login bug' });
+    const labelled = model.sessions[0] ?? fail();
+    expect(sessionLabel(labelled)).toBe('fix the login bug');
+    expect(labelLine(labelled)).toBe('');
+  });
+
+  it("keeps a saved session's name", () => {
+    const model = apply(
+      initialModel,
+      { type: 'repoAdded', repo: REPO },
+      {
+        type: 'savedLoaded',
+        sessions: [
+          {
+            id: 'a',
+            agent: 'claude',
+            repoPath: REPO.path,
+            folder: REPO.path,
+            label: 'task a',
+            name: 'app-T1-1',
+            startedAt: 1000,
+            since: 5000,
+            open: true,
+          },
+        ],
+      },
+    );
+    expect(sessionLabel(model.sessions[0] ?? fail())).toBe('app-T1-1');
   });
 });
 

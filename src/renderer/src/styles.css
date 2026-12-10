@@ -128,6 +128,10 @@
   --message-waiting-line: #6b5a1e;
   --message-bubble-in: #2d2d30;
   --message-bubble-out: #1f3a5a;
+
+  /* A session's ask (sprint 5.11): an action waiting for the user's Confirm, in the accent's blue. */
+  --ask-bg: rgb(55 148 255 / 8%);
+  --ask-line: #2f5d8a;
   --message-code-bg: rgb(255 255 255 / 9%);
 
   /* The Plans view (sprint 5.1, P7): a branch's rows carry its colour, as the spike showed */
@@ -3273,4 +3277,46 @@ button.plan-start-place:hover:not(:disabled) {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 12px;
+}
+
+/* A session's ask (sprint 5.11, P1): a bar at the top of the sidebar, beside a held message's, built as it is. */
+.ask-bar {
+  margin: 8px 0;
+  padding: 8px;
+  border: 1px solid var(--ask-line);
+  border-radius: 4px;
+  background: var(--ask-bg);
+}
+
+.ask-bar p {
+  margin: 0 0 6px;
+}
+
+.ask-title {
+  font-weight: 600;
+  color: var(--text-bright);
+}
+
+.ask-more,
+.ask-who {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: normal;
+}
+
+.ask-detail {
+  color: var(--text);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ask-choice {
+  display: block;
+  margin: 0 0 6px;
+  font-size: 12px;
+}
+
+.ask-bar button + button {
+  margin-left: 6px;
 }

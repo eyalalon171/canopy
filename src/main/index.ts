@@ -24,6 +24,8 @@ import {
   CHANNELS,
   CONVERSATION_CHANNELS,
   LIGHT_CHANNELS,
+  MAIN_START_CHANNELS, // sprint 5.11
+  type MainStartRequest, // sprint 5.11
   type ChangeList,
   type CommitDiffRequest,
   type CommitFiles,
@@ -101,7 +103,14 @@ import { isSessionNumber, labelFromPrompt } from '../shared/label';
 import { quitQuestion, withUnsaved } from './quit';
 import { isUsageRange, UsageStore } from './usage-store';
 import { shellEnv, Shells } from './shells';
-import { resolveRepo } from './worktrees';
+import {
+  checkName,
+  createWorktree,
+  defaultBase,
+  listWorktrees,
+  resolveRepo,
+  worktreeFolder,
+} from './worktrees';
 import { browserUrl, resolveTerminalPath } from './terminal-links';
 // Plans (sprint 5.1)
 import { addPrompt } from './issues/add';
@@ -130,6 +139,10 @@ import type { ApiClosedSession, MessageAnswer } from './api/tools'; // sprint 5.
 import { registerBatch, type Batch } from './batch/ipc'; // sprint 5.7
 import type { BatchMember } from './batch/service'; // sprint 5.7
 import { gitMaybe } from './git'; // sprint 5.7
+import { registerAsks } from './asks/ipc'; // sprint 5.11
+import type { AskList } from './asks/list'; // sprint 5.11
+import { MainStarts, type MainStart } from './main-starts'; // sprint 5.11
+import type { StartWorld } from './asks/start-session'; // sprint 5.11
 
 // Development runs keep their data in `canopy-dev`, and tests and checks in a folder of their own, packaged or not
 // (sprint 1.2, P10; sprint 4.1, ADR 0016).
@@ -418,6 +431,7 @@ const sessions = new Sessions(
       sessionApi.ended(exit.sessionId); // 5.4
       messages?.center.ended(exit.sessionId); // 5.6
       void batch?.service.ended(exit.sessionId); // 5.7
+      asks?.ended(exit.sessionId); // 5.11
       sessionLinks.ended(exit.sessionId);
       usageStore?.ledger.ended(exit.sessionId, Date.now());
       send(CHANNELS.exit, exit);
@@ -517,6 +531,7 @@ function isStartRequest(value: unknown): value is StartSessionRequest {
     (v['item'] === undefined || isPlanItemRef(v['item'])) &&
     (v['issue'] === undefined || isIssueNumber(v['issue'])) &&
     (v['planInit'] === undefined || v['planInit'] === true) && // sprint 5.9
+    (v['fromMain'] === undefined || typeof v['fromMain'] === 'string') && // sprint 5.11
     isSessionNumber(v['number']) // sprint 5.10
   );
 }
@@ -584,6 +599,17 @@ async function endStartedLate(sessionId: string): Promise<StartSessionResult> {
 async function startSession(request: StartSessionRequest): Promise<StartSessionResult> {
   if (hooks === undefined) return { kind: 'failed', reason: 'The hook listener is not running.' };
   if (repos === undefined) return { kind: 'failed', reason: 'The repo list is not loaded.' };
+  // 5.11: a start main asked for, handed back by the window for the repo and folder main named.
+  const fromMain = request.fromMain === undefined ? undefined : mainStarts.take(request.fromMain);
+  if (request.fromMain !== undefined) {
+    if (fromMain === undefined)
+      return { kind: 'failed', reason: 'This start is no longer waiting.' };
+    if (
+      fromMain.repoPath !== request.repoPath ||
+      fromMain.folder !== (request.folder ?? request.repoPath)
+    )
+      return { kind: 'failed', reason: 'Bad request.' };
+  }
   const place = await sessionFolder(repos, request.repoPath, request.folder);
   if (place.kind === 'refused') return { kind: 'failed', reason: place.reason };
   // A session in a worktree gives it a row in the sidebar (sprint 2.4, P8).
@@ -592,9 +618,10 @@ async function startSession(request: StartSessionRequest): Promise<StartSessionR
   // 5.4: a session from a plan item is named after it (P5).
   const repoName = (await repos.get(request.repoPath))?.name;
   const name =
-    request.item === undefined || repoName === undefined
+    fromMain?.name ?? // 5.11
+    (request.item === undefined || repoName === undefined
       ? undefined
-      : sessionName(repoName, request.item);
+      : sessionName(repoName, request.item));
   const started = await sessions.start({
     cwd: place.folder,
     cols: request.cols,
@@ -632,12 +659,15 @@ async function startSession(request: StartSessionRequest): Promise<StartSessionR
     }),
   );
   const setup = await setupFor(request.repoPath, place.folder, started.sessionId);
-  void typeStartPrompt(started.sessionId, request);
+  // 5.11: main's own prompt for a start it asked for, typed and not sent.
+  if (fromMain?.prompt !== undefined) sessions.typeWhenReady(started.sessionId, fromMain.prompt);
+  else void typeStartPrompt(started.sessionId, request);
   return {
     ...started,
     folder: place.folder,
     branch: place.branch,
     ...(setup ? { setup: true as const } : {}),
+    ...(name === undefined ? {} : { name }), // 5.11: the window shows it
   };
 }
 
@@ -708,7 +738,12 @@ async function reopenSession(request: ReopenSessionRequest): Promise<StartSessio
       startedAt: Date.now(),
     }),
   );
-  return { ...started, folder: check.folder, branch: check.branch };
+  return {
+    ...started,
+    folder: check.folder,
+    branch: check.branch,
+    ...(check.session.name === undefined ? {} : { name: check.session.name }), // 5.11
+  };
 }
 
 function isOpenShellRequest(value: unknown): value is OpenShellRequest {
@@ -1259,6 +1294,7 @@ async function main(): Promise<void> {
     closed: closedSessions, // 5.6
     message: sendMessage, // 5.6
     batch: () => batch?.service, // 5.7
+    actions: () => (asks === undefined ? undefined : { asks, start: startWorld }), // 5.11
   });
   const api = sessionApi.agentContext();
   // Canopy's workflow plugin, for the sessions of repos that turn it on (sprint 5.3).
@@ -1367,6 +1403,17 @@ async function main(): Promise<void> {
     },
   });
   batch.service.start();
+  // 5.11: the asks sessions make, each waiting for the user's *Confirm*; the outcome goes as a notice from Canopy.
+  asks = registerAsks({
+    handle: (channel, listener) => {
+      ipcMain.handle(channel, listener);
+    },
+    fromOurWindow,
+    send,
+    notify: async (sessionId, text) => {
+      await messages?.center.notify(sessionId, text);
+    },
+  });
   // The workflow plugin (sprint 5.3): a repo's choice, for its sessions started or reopened from then on.
   ipcMain.handle(CHANNELS.setWorkflowPlugin, async (event, path: unknown, on: unknown) => {
     if (!fromOurWindow(event) || typeof path !== 'string' || typeof on !== 'boolean') return false;
@@ -1614,3 +1661,36 @@ function batchMembers(): BatchMember[] {
   }
   return [...members.values()];
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// sprint 5.11: what sessions ask Canopy to do, each confirmed in the window (P1; ADR 0021, amended).
+
+/** The asks waiting for the user's *Confirm*. */
+let asks: AskList | undefined;
+
+/** The starts main asked the window for, each under its ticket (P2). */
+const mainStarts = new MainStarts();
+
+/**
+ * Starts a session from main (P2): a confirmed `start_session`, and sprint 5.14's session in each added worktree. The
+ * window starts it as any other, since the terminal's size is its own, and hands the ticket back; `startSession` then
+ * checks the repo and folder against it, names the session and types the prompt, never sending it.
+ */
+function startFromMain(start: MainStart): void {
+  const ticket = mainStarts.add(start);
+  const request: MainStartRequest = { repoPath: start.repoPath, folder: start.folder, ticket };
+  send(MAIN_START_CHANNELS.requested, request);
+}
+
+/** What `start_session` starts with (P2): git and the sidebar's worktrees, and the window's start. */
+const startWorld: StartWorld = {
+  defaultBase,
+  checkName: (repoPath, name) => checkName(repoPath, name),
+  worktreeFolder,
+  listWorktrees,
+  createWorktree: (repoPath, name, baseCommit) => createWorktree(repoPath, name, baseCommit),
+  madeWorktree: (path) => {
+    madeWorktrees.add(path);
+  },
+  startFromMain,
+};

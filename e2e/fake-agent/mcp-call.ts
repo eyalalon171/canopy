@@ -6,8 +6,8 @@
  *
  * Prints what a test reads, one line each: `api: you repo=… branch=… light=… name=… item=… id=… label="…"` per session,
  * `api: plan repo=… sprints=…` for a plan, `api: repo …` per repo, `api: message to=… status=…` for a message (sprint
- * 5.6), `api: gate branch=… state=…` for a gate and `api: batch <branch>=<state> …` for a batch (sprint 5.7), or
- * `api error: …`.
+ * 5.6), `api: gate branch=… state=…` for a gate and `api: batch <branch>=<state> …` for a batch (sprint 5.7),
+ * `api: waiting for …` for an action tool's ask (sprint 5.11), or `api error: …`.
  *
  * Usage: node mcp-call.ts <config JSON> <tool> [arguments JSON]
  */
@@ -88,6 +88,8 @@ function show(message: Response): void {
     branch?: string;
     state?: string;
     branches?: { branch: string; state: string }[];
+    // Sprint 5.11: an action tool's answer, its ask waiting in the window.
+    waiting?: string;
   };
   if (value.sessions !== undefined) {
     for (const s of value.sessions) {
@@ -97,6 +99,8 @@ function show(message: Response): void {
           `label=${JSON.stringify(s.label ?? '-')}`,
       );
     }
+  } else if (value.waiting !== undefined) {
+    console.log(`api: waiting for ${value.waiting}`);
   } else if (value.kept !== undefined) {
     console.log(`api: gate branch=${value.branch ?? ''} state=${value.state ?? '-'}`);
   } else if (value.status !== undefined && value.to !== undefined) {

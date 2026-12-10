@@ -11,6 +11,7 @@ import { unlabelled } from '../../shared/label';
 import type { PlanSource, RepoPlan } from '../../shared/plan';
 import type { DirectoryEntry } from './directory';
 import { BATCH_TOOLS, callBatchTool, type BatchModel } from './batch-tools'; // sprint 5.7
+import { ACTION_TOOLS, callActionTool, type ActionModel } from './action-tools'; // sprint 5.11
 
 /** A repo Canopy knows, as the API needs it. */
 export interface ApiRepo {
@@ -46,6 +47,8 @@ export interface ApiModel {
   plan(repoPath: string): Promise<RepoPlan | undefined>;
   /** Each repo's merge order (sprint 5.7); undefined until it's loaded. */
   batch?(): BatchModel | undefined;
+  /** The asks and what the action tools act with (sprint 5.11); undefined until they're loaded. */
+  actions?(): ActionModel | undefined;
 }
 
 /** An MCP tool, as `tools/list` describes it. */
@@ -125,7 +128,24 @@ export const TOOLS: readonly ToolDefinition[] = [
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   },
   ...BATCH_TOOLS, // sprint 5.7
+  ...ACTION_TOOLS, // sprint 5.11
 ];
+
+/**
+ * The tools that act only once the user confirms them in Canopy's window (sprint 5.11, P1; ADR 0021, amended): each
+ * makes an ask and answers at once. They're left out of the session's allow list, so Claude Code may prompt for them
+ * too, but its prompt is never the confirm: auto and bypass modes never show it.
+ */
+export const CONFIRMED_TOOLS: ReadonlySet<string> = new Set([
+  'start_session',
+  'remove_worktree',
+  'end_session',
+]);
+
+/** The tools a session's `--settings` allows, which run with no prompt: every tool but those confirmed in the window. */
+export function allowedTools(): string[] {
+  return TOOLS.map((tool) => tool.name).filter((name) => !CONFIRMED_TOOLS.has(name));
+}
 
 /**
  * The light in the window's words (T2-30). The window splits *turn ended* into *finished* and *seen* by whether the
@@ -229,7 +249,7 @@ async function repos(model: ApiModel): Promise<ToolAnswer> {
 }
 
 /** The repo `wanted` names: its folder, else its name when only one repo has it. */
-function findRepo(all: readonly ApiRepo[], wanted: string): ApiRepo | string {
+export function findRepo(all: readonly ApiRepo[], wanted: string): ApiRepo | string {
   const byPath = all.find((r) => r.path === wanted);
   if (byPath !== undefined) return byPath;
   const byName = all.filter((r) => r.name === wanted);
@@ -300,7 +320,18 @@ export async function callTool(
           caller,
           name,
           args,
-        ) ?? { kind: 'error', message: `Canopy has no tool named ${name}.` }
-      ); // sprint 5.7
+        ) ?? // sprint 5.7
+        callActionTool(
+          {
+            actions: model.actions?.(),
+            sessions: () => model.sessions(),
+            repos: () => model.repos(),
+          },
+          caller,
+          name,
+          args,
+        ) ?? // sprint 5.11
+        Promise.resolve({ kind: 'error', message: `Canopy has no tool named ${name}.` } as const)
+      );
   }
 }
