@@ -2,12 +2,12 @@
 sprint: "5.14"
 phase: 5
 title: Sessions named after their work, and one in each added worktree
-status: planned
+status: in-progress
 planned: 2026-12-10
-opened:
+opened: 2026-12-10
 closed:
 branch: sprint-5.14-session-names
-base:
+base: main
 depends_on: []
 touches:
   - src/main/agents/claude/state.ts
@@ -15,7 +15,7 @@ touches:
   - src/main/session-store.ts
   - src/main/worktrees.ts
   - src/main/repos.ts
-  - src/main/settings-store.ts
+  - src/main/repo-store.ts
   - src/main/plans/start.ts
   - src/main/index.ts
   - src/shared/api.ts
@@ -57,6 +57,18 @@ issues: []
 - **Split from 5.11** (maintainer, 2026-12-10): run beside it, and merge after it (`merge_after` 5.11 at
   `/sprint-start`), as both edit `sessions.ts`, `index.ts` and the shared API.
 
+### Decisions at the start (maintainer, 2026-12-10)
+
+- **Main finds new worktrees itself, every 10 s:** today a repo's worktrees are read only while the window has focus
+  (`useRepoWorktrees.ts`), and found ones are added during that read (`repoWorktrees` in `repos.ts`). For P4's
+  "window focused or not", main also runs `git worktree list` every 10 s for each repo that adds found worktrees at
+  once, rather than watching `.git/worktrees/`.
+- **With the repo's *Plans* off, nothing is typed** (the open question at planning): a worktree on a `sprint-*` or
+  `task-*` branch still gets its session and its P2 name, but the item's command is typed only when the repo's plan
+  source is on.
+- **P4's setting is kept in `repos.json`** (`repo-store.ts`), as ADR 0015 keeps every per-repo choice, and shown on
+  the repo's page in `SettingsView`; `settings-store.ts` holds only *General*'s.
+
 ## Plan
 
 - [ ] **P1 Trial first** (`CLAUDE.md`, sprint 1.5 retro): find what gives a session a first prompt that starts
@@ -78,7 +90,8 @@ issues: []
   default (ADR 0015). When a worktree is added while Canopy runs (the found row's *Add*, or at once when the repo adds
   found worktrees), main starts a session there within 10 s, window focused or not, unless one runs there. Not for a
   dismissed worktree, nor for worktrees Canopy makes itself (they already get one), nor for every worktree on
-  launch. On a `sprint-*` or `task-*` branch with the repo's plan source on, the item's start command is typed and
+  launch. Main finds a worktree added while the window isn't focused by its own 10 s read. On a `sprint-*` or
+  `task-*` branch with the repo's plan source on (with it off, nothing is typed), the item's start command is typed and
   not sent (`/sprint-start <id>` or `/task start <id>`, with `canopy:` when *Workflow plugin* is on, as 5.2 and 5.5
   type). The setup script doesn't run: it runs only in worktrees Canopy makes (`CLAUDE.md`).
 - [ ] **P5 Docs:** ADR 0021 amended (the names in worktrees, superseding its naming bullet's "any other session keeps
@@ -109,17 +122,18 @@ issues: []
   5.11 adds the asks and the tools that act, this branch the names, labels and the start in added worktrees; each
   keeps the other's block. Both amend ADR 0021, `docs/guide.md` and `/worktree`: this branch adds its own dated
   amendment after 5.11's. `start_session` (5.11) names its session through this branch's P2 once both are in.
-- **Beside 5.13 plans-several,** which merges after this branch and adds its plan key to P2's names.
+- **Beside 5.13 plans-several,** which merges after this branch and adds its plan key to P2's names. Both edit
+  `src/main/repo-store.ts` (P4's setting here, its *Plan source* with several plans there) and `SettingsView`; 5.13
+  keeps this branch's block.
+- **The order is kept by hand** (5.11, then 5.14, then 5.13): the maintainer's Canopy 0.4.0 predates 5.7's
+  `merge_after`. Before asking for the merge, check with the coordinating session that 5.11 is on `main`.
 - **Beside T5-16** (`/worktree`'s per-worktree check), which merges first and edits step 6 of the same command.
-
-## Open questions
-
-- **A worktree added while its repo's *Plans* is off** (P4): a session starts with nothing typed, as for any other
-  branch, unless the start shows a reason to read the plan anyway.
 
 ## Log
 
 - 2026-12-10 — planned, split from 5.11 (maintainer): its P1, P7, P8 and P9
+- 2026-12-10 — opened (planned 2026-12-10), in its own worktree, on Claude Code 2.1.341. This session has no
+  `merge_after` tool, so *Parallel work* keeps the order (after 5.11)
 
 ## Close
 
