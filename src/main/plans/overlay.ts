@@ -125,7 +125,7 @@ export function overlay(
   baseName: string,
   base: Plan,
   branches: readonly BranchPlan[],
-): RepoPlan {
+): Omit<Extract<RepoPlan, { kind: 'plan' }>, 'path' | 'key'> {
   const problems: BranchProblem[] = [...base.problems];
   const known = new Set(base.problems.map(problemKey));
   for (const { branch, plan, ancestor } of branches) {

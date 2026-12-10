@@ -21,7 +21,7 @@ export interface BatchDeps {
   /** `batch.json`, in Canopy's data folder. */
   readonly file: string;
   readonly members: () => readonly BatchMember[];
-  readonly plan: (repoPath: string) => RepoPlan | undefined;
+  readonly plan: (repoPath: string, key?: string) => RepoPlan | undefined;
   readonly git: (folder: string, args: readonly string[]) => Promise<string | undefined>;
   /** Sends a notice from Canopy to a session (P4), through the message log. */
   readonly notify: (sessionId: string, text: string) => Promise<void>;

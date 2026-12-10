@@ -116,6 +116,45 @@ describe('PlansService keeps plans fresh (real git)', () => {
     expect(t1(sent)).toBe('in-progress');
   });
 
+  it('reads every plan of a repo, its first first, and an edit to a keyed one live (sprint 5.13)', async () => {
+    commitPlan(temp.repo, '⚪');
+    mkdirSync(join(temp.repo, 'ops'));
+    writeFileSync(join(temp.repo, 'ops/roadmap.md'), roadmap('🟢'));
+    sh(temp.repo, 'add', '-A');
+    sh(temp.repo, 'commit', '-q', '-m', 'ops plan');
+    const sent: (readonly RepoPlan[])[] = [];
+    const plans = new PlansService({
+      repos: () =>
+        Promise.resolve([
+          {
+            path: temp.repo,
+            plan: { kind: 'canopy', path: 'docs/roadmap.md' },
+            morePlans: [{ path: 'ops/roadmap.md', key: 'ops' }],
+            folders: [temp.repo],
+          },
+        ]),
+      send: (list) => sent.push(list),
+    });
+    const list = await plans.plans();
+    expect(list.map((p) => [p.path, p.key])).toEqual([
+      ['docs/roadmap.md', undefined],
+      ['ops/roadmap.md', 'ops'],
+    ]);
+    const mark = (plan: RepoPlan | undefined) =>
+      plan?.kind === 'plan' ? plan.tasks[0]?.row.status.mark : undefined;
+    expect(mark(await plans.repoPlan(temp.repo))).toBe('planned');
+    expect(mark(await plans.repoPlan(temp.repo, 'ops'))).toBe('done');
+    expect(mark(plans.keptPlan(temp.repo, 'ops'))).toBe('done');
+    expect(await plans.repoPlan(temp.repo, 'nope')).toBeUndefined();
+    expect((await plans.repoPlans(temp.repo)).length).toBe(2);
+
+    await plans.checkLive();
+    writeFileSync(join(temp.repo, 'ops/roadmap.md'), roadmap('🟡'));
+    await plans.checkLive();
+    expect(mark(sent.at(-1)?.[1])).toBe('in-progress');
+    expect(mark(sent.at(-1)?.[0])).toBe('planned');
+  });
+
   /** A reader that, once armed, runs `during` just after its next read: an edit landing before the read's result is kept. */
   class EditingReader extends PlanReader {
     during: (() => void) | undefined;

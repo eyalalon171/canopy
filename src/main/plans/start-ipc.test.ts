@@ -51,6 +51,7 @@ beforeEach(async () => {
   made = [];
   const plan: RepoPlan = {
     kind: 'plan',
+    path: 'docs/roadmap.md',
     repo: paths.repo,
     base: 'main',
     branches: [],

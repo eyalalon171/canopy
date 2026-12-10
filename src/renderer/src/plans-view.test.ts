@@ -206,6 +206,7 @@ describe('tabs and what each shows', () => {
   const source = { kind: 'canopy', path: 'docs/roadmap.md' } as const;
   const loaded: RepoPlan = {
     kind: 'plan',
+    path: 'docs/roadmap.md',
     repo: '/a',
     base: 'main',
     branches: [],

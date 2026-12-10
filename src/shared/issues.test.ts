@@ -32,6 +32,7 @@ describe('namedIssues', () => {
   it('maps each issue to the sprints and tasks that name it, not deleted rows', () => {
     const plan: RepoPlan = {
       kind: 'plan',
+      path: 'docs/roadmap.md',
       repo: '/r',
       base: 'main',
       branches: [],

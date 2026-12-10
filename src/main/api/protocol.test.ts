@@ -46,6 +46,7 @@ const REPOS: ApiRepo[] = [
 
 const PLAN: RepoPlan = {
   kind: 'plan',
+  path: 'docs/roadmap.md',
   repo: '/w/canopy',
   base: 'main',
   branches: [{ name: 'sprint-5.4-session-api', folder: '/w/canopy-5.4' }],

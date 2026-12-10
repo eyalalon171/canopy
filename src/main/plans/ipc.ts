@@ -30,6 +30,7 @@ async function planRepos(store: RepoStore | undefined): Promise<PlanRepo[]> {
     .map((repo) => ({
       path: repo.path,
       plan: repo.plan,
+      ...(repo.morePlans === undefined ? {} : { morePlans: repo.morePlans }), // sprint 5.13
       folders: [repo.path, ...(store.marks(repo.path)?.added ?? [])],
     }));
 }

@@ -85,6 +85,72 @@ describe('reading plans on every open branch (real git)', () => {
     expect(existsSync(join(repo, '.git/FETCH_HEAD'))).toBe(false);
   });
 
+  it('reads two plans with the same ids apart, each with the branches tied to it (sprint 5.13)', async () => {
+    const { repo, dir } = temp;
+    /** The ops plan: the same shape, in its own folder, with its own sprint file. */
+    const writeOps = (folder: string, tasks: string, boxes = '- [ ] one') => {
+      mkdirSync(join(folder, 'ops/sprints'), { recursive: true });
+      writeFileSync(join(folder, 'ops/roadmap.md'), roadmap(tasks));
+      writeFileSync(join(folder, 'ops/sprints/sprint-1.1-first.md'), sprintFile(boxes));
+    };
+    writePlan(repo, `${T1}\n${T2}`);
+    writeOps(repo, `${T1}\n${T2}`);
+    commitAll(repo, 'plans');
+    // The ops plan's T1-1, on its keyed branch.
+    sh(repo, 'switch', '-q', '-c', 'task-ops-t1-1-x');
+    writeOps(repo, `${T1.replace('⚪', '🟡')}\n${T2}`);
+    commitAll(repo, 'ops T1-1 started');
+    // The first plan's T1-2, on its bare branch.
+    sh(repo, 'switch', '-q', '-c', 'task-t1-2-y', 'main');
+    writePlan(repo, `${T1}\n${T2.replace('⚪', '🟡')}`);
+    commitAll(repo, 'T1-2 started');
+    // A branch named for no item edits both, and a keyed one in a worktree ticks the ops sprint's box.
+    sh(repo, 'switch', '-q', '-c', 'notes', 'main');
+    writePlan(repo, `${T1.replace('Start', 'Begin')}\n${T2}`);
+    writeOps(repo, `${T1.replace('Start', 'Begin')}\n${T2}`);
+    commitAll(repo, 'notes');
+    sh(repo, 'switch', '-q', 'main');
+    const tree = join(dir, 'app-ops');
+    sh(repo, 'worktree', 'add', '-q', '-b', 'sprint-ops-1.1-first', tree);
+    writeOps(tree, `${T1}\n${T2}`, '- [x] one');
+
+    const reader = new PlanReader();
+    const read = (path: string, key?: string) =>
+      reader.read({
+        repo,
+        source: new CanopyFormatSource(path, key),
+        path,
+        ...(key === undefined ? {} : { key }),
+        keys: ['ops'],
+        folders: [repo, tree],
+      });
+    const first = (await read('docs/roadmap.md')).plan;
+    const ops = (await read('ops/roadmap.md', 'ops')).plan;
+    expect(first).toMatchObject({ path: 'docs/roadmap.md' });
+    expect(first).not.toHaveProperty('key');
+    expect(ops).toMatchObject({ path: 'ops/roadmap.md', key: 'ops' });
+    expect(tasks(first)).toEqual([
+      'T1-1 planned changed notes',
+      'T1-2 in-progress changed task-t1-2-y',
+    ]);
+    expect(tasks(ops)).toEqual([
+      'T1-1 planned changed notes',
+      'T1-1 in-progress changed task-ops-t1-1-x',
+      'T1-2 planned',
+    ]);
+    if (first.kind !== 'plan' || ops.kind !== 'plan') return;
+    expect(first.branches.map((b) => b.name).sort()).toEqual(['notes', 'task-t1-2-y']);
+    expect(ops.branches.map((b) => b.name).sort()).toEqual([
+      'notes',
+      'sprint-ops-1.1-first',
+      'task-ops-t1-1-x',
+    ]);
+    expect(ops.sprints.find((r) => r.change === 'changed')?.row.progress?.done).toBe(1);
+    expect(ops.sprints.map((r) => r.row.branch)).toContain('sprint-ops-1.1-first');
+    expect(first.sprints.map((r) => r.row.branch)).toEqual(['sprint-1.1-first']);
+    expect(first.sprints.every((r) => r.change === undefined)).toBe(true);
+  });
+
   it('reads a worktree’s uncommitted edit live, and a sprint file’s ticked boxes', async () => {
     const { repo, dir } = temp;
     writePlan(repo, T1);

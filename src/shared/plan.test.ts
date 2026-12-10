@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   branchItem,
+  branchTiedTo,
   keyedId,
   planKeyProblem,
   splitKeyedId,
@@ -98,5 +99,22 @@ describe('suggestPlanKey (sprint 5.13, P2)', () => {
     expect(suggestPlanKey('roadmap.md', [])).toBe('plan2');
     expect(suggestPlanKey('ops/roadmap.md', ['ops'])).toBe('plan2');
     expect(suggestPlanKey('t1/roadmap.md', ['plan2'])).toBe('plan3');
+  });
+});
+
+describe('branchTiedTo (sprint 5.13, P3)', () => {
+  const keys = ['ops'];
+  it('ties a keyed item’s branch to its plan only, and a bare item’s to the first only', () => {
+    expect(branchTiedTo('sprint-ops-1.2-x', 'ops', keys)).toBe(true);
+    expect(branchTiedTo('sprint-ops-1.2-x', undefined, keys)).toBe(false);
+    expect(branchTiedTo('task-t1-3-x', undefined, keys)).toBe(true);
+    expect(branchTiedTo('task-t1-3-x', 'ops', keys)).toBe(false);
+  });
+
+  it('ties any other branch, or one with a key no plan has, to every plan', () => {
+    for (const branch of ['notes', 'plan-2026-12-10', 'sprint-infra-1.2-x']) {
+      expect(branchTiedTo(branch, undefined, keys)).toBe(true);
+      expect(branchTiedTo(branch, 'ops', keys)).toBe(true);
+    }
   });
 });

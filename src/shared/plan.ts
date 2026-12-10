@@ -235,6 +235,10 @@ export type RepoPlan =
   | {
       readonly kind: 'plan';
       readonly repo: string;
+      /** The roadmap's path inside the repo (sprint 5.13: a repo may have several). */
+      readonly path: string;
+      /** The plan's key; absent for the repo's first plan (sprint 5.13, P1). */
+      readonly key?: string;
       /** The default branch the base was read from (`main`). */
       readonly base: string;
       readonly branches: readonly PlanBranch[];
@@ -250,5 +254,23 @@ export type RepoPlan =
       readonly kind: 'missing';
       readonly repo: string;
       readonly path: string;
+      /** As a read plan's (sprint 5.13). */
+      readonly key?: string;
       readonly reason: string;
     };
+
+/**
+ * Whether an open branch's changes belong over a plan (sprint 5.13, P3): a branch named for an item of a keyed plan
+ * (`sprint-ops-1.2-…`) over that plan only, one named for a bare item (`sprint-1.2-…`) over the first plan only, and
+ * any other branch, or one whose key no plan of the repo has, over every plan it changed.
+ */
+export function branchTiedTo(
+  branch: string,
+  key: string | undefined,
+  keys: readonly string[],
+): boolean {
+  const item = branchItem(branch);
+  if (item === undefined) return true;
+  if (item.key !== undefined && !keys.includes(item.key)) return true;
+  return item.key === key;
+}

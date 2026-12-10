@@ -549,3 +549,104 @@ test('start a plan: a repo with none gets Start a plan, the plugin offered, the 
     await app.close();
   }
 });
+
+// Sprint 5.13: a repo with two roadmaps. The fixture's plan first, and an operations plan whose ids (1.2, T1-1)
+// repeat the first's, kept apart by its key.
+const OPS_ROADMAP = `# Operations plan
+
+## Phase overview
+
+| # | Phase | Status |
+|---|---|---|
+| 1 | Backups | 🟡 |
+
+## Execution queue
+
+| Sprint | Status | Notes |
+|---|---|---|
+| [1.2 restore-drill](sprints/sprint-1.2-restore-drill.md) | 🟡 | A monthly restore drill |
+
+## Phases
+
+### 1 — Backups
+
+| Id | Task | Status | Next step |
+|---|---|---|---|
+| T1-1 | Alert when a backup is late | ⚪ | Pick the threshold |
+`;
+
+test('two plans in a repo: both offered in Settings, a tab each in Plans, a keyed branch over its own', async () => {
+  const two = join(work, 'two-plans');
+  git(work, 'init', '-q', '-b', 'main', two);
+  cpSync(join(ROOT, 'src/main/plans/fixture/docs'), join(two, 'docs'), { recursive: true });
+  mkdirSync(join(two, 'ops/sprints'), { recursive: true });
+  writeFileSync(join(two, 'ops/roadmap.md'), OPS_ROADMAP);
+  writeFileSync(
+    join(two, 'ops/sprints/sprint-1.2-restore-drill.md'),
+    '---\nsprint: "1.2"\n---\n## Plan\n- [x] one\n- [ ] two\n## Log\n- 2026-12-10 — opened\n',
+  );
+  git(two, 'add', '-A');
+  git(two, 'commit', '-q', '-m', 'two plans');
+  // The ops plan's T1-1, started on its keyed branch.
+  git(two, 'switch', '-q', '-c', 'task-ops-t1-1-alert');
+  writeFileSync(join(two, 'ops/roadmap.md'), OPS_ROADMAP.replace('| ⚪ | Pick', '| 🟡 | Pick'));
+  git(two, 'commit', '-q', '-am', 'ops T1-1 started');
+  git(two, 'switch', '-q', 'main');
+
+  const { app, page } = await launchCanopy({
+    data: join(workLink, 'data-two'),
+    pick: two,
+    claudeConfigDir: join(work, 'claude-config'),
+  });
+  try {
+    await page.getByRole('button', { name: 'Add repository…' }).click();
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    const settings = page.getByRole('region', { name: 'Settings' });
+    await settings.getByRole('button', { name: 'two-plans' }).click();
+    // Both roadmaps are offered while the source is off; the first is turned on.
+    const offers = settings.getByRole('note');
+    await expect(offers).toHaveCount(2);
+    await offers
+      .filter({ hasText: 'docs/roadmap.md' })
+      .getByRole('button', { name: 'Turn it on' })
+      .click();
+    await expect(settings.getByLabel('Roadmap', { exact: true })).toHaveValue('docs/roadmap.md');
+    // The other is offered with a key from its folder's name, and added.
+    await expect(settings.getByLabel('Key for ops/roadmap.md')).toHaveValue('ops');
+    await offers
+      .filter({ hasText: 'ops/roadmap.md' })
+      .getByRole('button', { name: 'Add it' })
+      .click();
+    await expect(settings.getByText('key ops')).toBeVisible();
+    await expect(settings.getByRole('note')).toHaveCount(0);
+
+    await plansButton(page).click();
+    const tabs = plans(page).getByRole('tablist', { name: 'Plans of two-plans' });
+    await expect(tabs.getByRole('tab')).toHaveText(['docs/roadmap.md', 'ops/roadmap.md ops']);
+    await expect(tabs.getByRole('tab', { name: 'docs/roadmap.md' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(plans(page).locator('tr[data-sprint="5.1"]')).toContainText('plans-view');
+    // The keyed branch changed the ops plan's T1-1, not the first plan's.
+    await expect(plans(page).getByText('task-ops-t1-1-alert')).toHaveCount(0);
+
+    await tabs.getByRole('tab', { name: 'ops/roadmap.md ops' }).click();
+    await expect(plans(page).locator('tr[data-sprint="1.2"]')).toContainText('restore-drill');
+    await expect(plans(page).locator('tr[data-sprint="5.1"]')).toHaveCount(0);
+    await expect(plans(page).getByRole('region', { name: 'Phases' })).toContainText('1 · Backups');
+    await expect(task(page, 'T1-1')).toHaveClass(/plans-changed/);
+    await expect(task(page, 'T1-1')).toContainText('~ task-ops-t1-1-alert');
+    await expect(task(page, 'T1-1').locator('.plans-status')).toHaveText('🟡');
+
+    // The choice is kept across leaving the view and coming back.
+    await page.getByRole('button', { name: 'Close plans' }).click();
+    await plansButton(page).click();
+    await expect(tabs.getByRole('tab', { name: 'ops/roadmap.md ops' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  } finally {
+    await app.close();
+  }
+});

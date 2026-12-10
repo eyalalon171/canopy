@@ -2734,6 +2734,24 @@ div.plans-deleted {
   color: var(--text-soft);
 }
 
+/* Several plans (sprint 5.13, P3): a second row of tabs under the repo's, one per plan. */
+.plans-plans {
+  margin-top: -4px;
+}
+
+.plans-plans .plans-repo {
+  font-size: 12px;
+}
+
+.plans-plan-key {
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px solid currentcolor;
+  border-radius: 7px;
+  font-size: 10.5px;
+  opacity: 0.8;
+}
+
 /* Several plans (sprint 5.13, P2): the other roadmaps under *Plan source*, each with its key. */
 .more-plans {
   list-style: none;

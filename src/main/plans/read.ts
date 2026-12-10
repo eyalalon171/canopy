@@ -12,7 +12,7 @@ import { lstat, open, realpath } from 'node:fs/promises';
 import { basename, join, posix, sep } from 'node:path';
 
 import { DIFF_SIZE_CAP } from '../../shared/api';
-import type { Plan, PlanBranch, RepoPlan } from '../../shared/plan';
+import { branchTiedTo, type Plan, type PlanBranch, type RepoPlan } from '../../shared/plan';
 import { isBinary, isSafeRelativePath } from '../changes';
 import { currentBranch, git, gitBytes, gitMaybe } from '../git';
 import { defaultBase } from '../worktrees';
@@ -171,6 +171,9 @@ export interface PlanRequest {
   readonly source: PlanSource;
   /** The path the source reads, for "missing" messages. */
   readonly path: string;
+  /** The plan's key, absent for the repo's first (sprint 5.13), and every keyed plan's of the repo. */
+  readonly key?: string;
+  readonly keys?: readonly string[];
   /** The repo's own folder and its added worktrees. */
   readonly folders: readonly string[];
 }
@@ -204,7 +207,10 @@ export class PlanReader {
   }
 
   async read(request: PlanRequest): Promise<PlanReadResult> {
-    const { repo, source, path } = request;
+    const { repo, source, path, key } = request;
+    const keyed = key === undefined ? {} : { key };
+    // Sprint 5.13, P3: a branch named for another plan's item is read for that plan only.
+    const tied = (name: string) => branchTiedTo(name, key, request.keys ?? []);
     const base = await planBase(repo).catch(() => undefined);
     if (base === undefined) {
       return {
@@ -212,6 +218,7 @@ export class PlanReader {
           kind: 'missing',
           repo,
           path,
+          ...keyed,
           reason: 'The repo has no commits to read a plan from.',
         },
         live: [],
@@ -244,6 +251,7 @@ export class PlanReader {
           kind: 'missing',
           repo,
           path,
+          ...keyed,
           reason:
             baseRead.kind === 'missing'
               ? `${baseRead.reason} on ${base.name}.`
@@ -260,6 +268,7 @@ export class PlanReader {
       const name = f.branch ?? `${basename(f.folder)} (detached)`;
       if (f.branch !== undefined && seen.has(f.branch)) continue;
       seen.add(name);
+      if (!tied(name)) continue;
       const own = await source.read(folderReader(f.folder));
       if (own.kind !== 'plan') continue;
       live.push({ folder: f.folder, files: own.files });
@@ -272,6 +281,7 @@ export class PlanReader {
     for (const b of await openBranches(repo, base.ref).catch(() => [])) {
       if (seen.has(b.name)) continue;
       seen.add(b.name);
+      if (!tied(b.name)) continue;
       const own = plan(await this.#atCommit(repo, source, path, b.commit));
       if (own === undefined) continue;
       const at = await mergeBase(repo, base.commit, b.commit);
@@ -279,6 +289,6 @@ export class PlanReader {
         at === undefined ? undefined : plan(await this.#atCommit(repo, source, path, at));
       branches.push({ branch: { name: b.name }, plan: own, ancestor });
     }
-    return { plan: overlay(repo, base.name, basePlan, branches), live };
+    return { plan: { ...overlay(repo, base.name, basePlan, branches), path, ...keyed }, live };
   }
 }

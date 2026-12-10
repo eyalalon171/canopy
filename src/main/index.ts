@@ -1359,7 +1359,7 @@ async function main(): Promise<void> {
     send,
     file: join(app.getPath('userData'), 'batch.json'),
     members: batchMembers,
-    plan: (repoPath) => plans?.keptPlan(repoPath),
+    plan: (repoPath, key) => plans?.keptPlan(repoPath, key), // a key: sprint 5.13
     git: gitMaybe,
     // P4: a notice goes as a message from Canopy, through 5.6's log and delivery.
     notify: async (sessionId, text) => {

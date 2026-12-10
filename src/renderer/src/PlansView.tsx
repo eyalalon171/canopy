@@ -19,6 +19,9 @@
  * Sprint 5.9: a tab for every repo, not only those with a plan source on. One with no plan shows "No plan yet" and
  * *Start a plan*, a session in the repo's own folder with `/canopy:plan-init` typed (offering to turn the repo's
  * *Workflow plugin* on first), or the offer to turn its *Plan source* on once a roadmap in the format is there.
+ *
+ * Sprint 5.13 (P3): a repo with several plans gets a second row of tabs, one per plan, its file and key; one plan shows
+ * at a time, laid out as before (the spike's choice B), its ids bare as in its file.
  */
 import {
   useCallback,
@@ -48,6 +51,7 @@ import { PlanStartMenu } from './PlanStartMenu';
 import {
   canStartSprint,
   canStartTask,
+  chosenPlan,
   CHANGE_SIGN,
   CHANGE_WORD,
   hasBranch,
@@ -57,6 +61,7 @@ import {
   MARK_SYMBOL,
   NO_PLAN_CHECK_MS,
   openSprints,
+  plansOf,
   planTabs,
   refusedOnError,
   splitDone,
@@ -107,6 +112,8 @@ interface StartActions {
   readonly starting: (item: PlanItemRef) => boolean;
   /** Why this item's last *Start* failed, when it did. */
   readonly failure: (item: PlanItemRef) => string | undefined;
+  /** Whether the plan's rows start sessions: not a keyed plan's yet (sprint 5.13, P3; P4 starts them). */
+  readonly canStart: boolean;
 }
 
 interface Menu {
@@ -139,6 +146,8 @@ export function PlansView({
 }: Props) {
   const [plans, setPlans] = useState<readonly RepoPlan[]>();
   const [selected, setSelected] = useState<string>();
+  /** The plan each repo shows, by its path (sprint 5.13); its first until one is chosen. */
+  const [chosen, setChosen] = useState<Readonly<Record<string, string>>>({});
   const [showDone, setShowDone] = useState(false);
   /** Whether a phase's done and dropped tasks show (T5-7), kept as the sprints' fold is. */
   const [showDoneTasks, setShowDoneTasks] = useState(false);
@@ -193,7 +202,8 @@ export function PlansView({
   // A tab per repo (sprint 5.9, P3), its plan when main sent one.
   const tabs = planTabs(repos);
   const shownRepo = tabs.find((r) => r.path === selected) ?? tabs[0];
-  const shown = plans?.find((p) => p.repo === shownRepo?.path);
+  const repoPlans = shownRepo === undefined ? [] : plansOf(plans, shownRepo.path);
+  const shown = chosenPlan(repoPlans, shownRepo === undefined ? undefined : chosen[shownRepo.path]);
 
   // What a tab with no plan has at its plan path, asked every second while it shows (P5).
   const [noPlan, setNoPlan] = useState<Readonly<Record<string, NoPlanState | undefined>>>({});
@@ -303,12 +313,13 @@ export function PlansView({
     );
   };
 
-  const actions = (repoPath: string): StartActions => ({
+  const actions = (repoPath: string, canStart: boolean): StartActions => ({
     start: (item, at, ask) => void start(repoPath, item, at, ask),
     show: onShowSession,
     busy,
     starting: (item) => isRow(starting, repoPath, item),
     failure: (item) => (isRow(failed, repoPath, item) ? failed?.reason : undefined),
+    canStart,
   });
 
   return (
@@ -349,6 +360,35 @@ export function PlansView({
             ))}
           </div>
         )}
+        {/* Several plans (sprint 5.13): a tab per plan, only when the repo has more than one. */}
+        {shownRepo !== undefined && repoPlans.length > 1 && (
+          <div
+            className="plans-repos plans-plans"
+            role="tablist"
+            aria-label={`Plans of ${nameOf(shownRepo.path)}`}
+          >
+            {repoPlans.map((p) => (
+              <button
+                key={p.path}
+                type="button"
+                role="tab"
+                aria-selected={p === shown}
+                className={p === shown ? 'plans-repo on' : 'plans-repo'}
+                onClick={() => {
+                  setChosen((before) => ({ ...before, [shownRepo.path]: p.path }));
+                }}
+              >
+                {p.path}
+                {p.key !== undefined && (
+                  <>
+                    {' '}
+                    <span className="plans-plan-key">{p.key}</span>
+                  </>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
         {shownRepo !== undefined && body !== undefined && (
           <NoPlanBody
             repo={shownRepo}
@@ -376,7 +416,7 @@ export function PlansView({
             onShowDone={setShowDone}
             showDoneTasks={showDoneTasks}
             onShowDoneTasks={setShowDoneTasks}
-            actions={actions(shown.repo)}
+            actions={actions(shown.repo, shown.key === undefined)}
             issueRefs={(numbers) => (
               <IssueRefs
                 numbers={numbers}
@@ -661,10 +701,10 @@ function SprintRow({
   readonly issueRefs: IssueRefsOf;
 }) {
   const s = sprint.row;
-  const running = sprintSessions(plan.repo, s, sessions);
+  const running = sprintSessions(plan.repo, s, sessions, plan.key);
   const open = s.status.mark === 'in-progress' || hasBranch(plan, s.branch);
   const item: PlanItemRef = { kind: 'sprint', id: s.id };
-  const startable = canStartSprint(sprint);
+  const startable = canStartSprint(sprint) && actions.canStart;
   const starting = actions.starting(item);
   return (
     <tr
@@ -795,8 +835,8 @@ function TaskRow({
   const t = task.row;
   const branch = taskBranch(plan, t);
   const item: PlanItemRef = { kind: 'task', id: t.id };
-  const startable = canStartTask(task);
-  const running = taskSessions(plan.repo, t, sessions);
+  const startable = canStartTask(task) && actions.canStart;
+  const running = taskSessions(plan.repo, t, sessions, plan.key);
   const starting = actions.starting(item);
   return (
     <tr

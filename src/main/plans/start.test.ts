@@ -43,6 +43,7 @@ function plan(
 ): Extract<RepoPlan, { kind: 'plan' }> {
   return {
     kind: 'plan',
+    path: 'docs/roadmap.md',
     repo: '/r',
     base: 'main',
     branches: [],

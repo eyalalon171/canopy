@@ -14,6 +14,8 @@ touches:
   - src/main/plans/
   - src/main/repo-store.ts
   - src/main/batch/rule.ts
+  - src/main/batch/service.ts
+  - src/main/batch/ipc.ts
   - src/main/api/tools.ts
   - src/main/index.ts
   - src/shared/api.ts
@@ -67,6 +69,11 @@ issues: [53]
   dependency across plans is Deferred (the first plan has no key to be named by).
 - **P3's layout comes from a spike**: a static page with three or four variants, rendered to screenshots, picked by
   the maintainer before the view's code.
+- **P3's spike chose B, a tab per plan** (maintainer, 2026-12-10): a second row of tabs under the repo, one plan at a
+  time, each laid out as today, shown only when the repo has more than one plan. Inside a keyed plan's view its ids
+  are bare, as in its file; its tab names the key, and its branch names are keyed. Against A (stacked: a long first
+  plan buries the second), C (folds) and D (one merged view with keyed ids). The mockup was the real view's HTML,
+  captured from the hidden built app, in the scratchpad.
 
 ## Plan
 
@@ -84,7 +91,7 @@ issues: [53]
   path today. Where it looks is the repo's choice, beside *Plan source*: every tracked `*.md` (the default), `docs/`
   only, or a folder inside the repo the user names, checked in main as a plan path is. One `git grep` on the default
   branch, capped (ADR 0013 amended for that read; ADR 0015 noted for the setting).
-- [ ] **P3 *Plans*:** from a spike of three or four layouts, picked by the maintainer before the view's code: each plan under the repo, labelled by its file (and key), each with its own phases, queue, open
+- [x] **P3 *Plans*:** from a spike of three or four layouts, picked by the maintainer before the view's code: each plan under the repo, labelled by its file (and key), each with its own phases, queue, open
   tasks, Deferred and Changelog, and each open branch's changes over the plan its branch ties to. A problem row
   names its file and line, as now.
 - [ ] **P4 Start:** *Start* on a row of a keyed plan makes the branch and folder from the keyed id, names the session
@@ -158,6 +165,14 @@ issues: [53]
   roadmap offered beside a suggested key, *Add a plan*, *Look for plans in*. Looked at in the hidden built app with
   three roadmaps: the key box in an offer was unstyled, and a refusal's error outlived its offer; both fixed. ADRs
   0008, 0013 and 0015 noted. `pnpm check` and `e2e/plans.spec.ts` passed; P2's e2e steps join P3's spec
+- 2026-12-10 — P3, from a spike of four layouts on the real view's HTML (B, a tab per plan; ids bare in a plan's
+  view): `plans()` gives one `RepoPlan` per plan with its `path` and `key`, a repo's first first, so a caller taking
+  a repo's first match still gets its first plan. A branch named for a keyed item overlays that plan only, a bare
+  item's branch the first only, any other branch every plan it changed (`branchTiedTo`); a keyed plan's sprints get
+  keyed branches. The batch reads a keyed sprint's `depends_on` in its own plan and names what it waits on keyed
+  (`ops-1.1`); its test failed without that, as the reader's two-plan test did without the tie. *Start* is hidden on
+  a keyed plan's rows until P4. A second row of tabs under the repo; `e2e/plans.spec.ts` gains the two-plan test
+  (Settings' offers, the tabs, a keyed branch over its own plan only). Looked at in the hidden built app
 
 ## Close
 

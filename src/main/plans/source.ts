@@ -4,7 +4,7 @@
  * folder's working tree, or a commit. The source never touches the disk or git itself, so one source serves both.
  * Only Canopy's format is a source today; GitHub Issues and a plain Markdown file are deferred (plans brief).
  */
-import type { Plan, PlanProblem, PlanSprint } from '../../shared/plan';
+import { sprintBranch, type Plan, type PlanProblem, type PlanSprint } from '../../shared/plan';
 import { parseRoadmap, parseSprintFile } from './canopy-format';
 
 /** A file read from one place: its text, or why not. */
@@ -32,9 +32,12 @@ export const SPRINT_FILE_CAP = 500;
 /** Canopy's format (`docs/plan-format.md`): a roadmap at `path`, and the sprint files it links. */
 export class CanopyFormatSource implements PlanSource {
   readonly #path: string;
+  readonly #key: string | undefined;
 
-  constructor(path: string) {
+  /** `key`: a repo's plan beyond its first (sprint 5.13), whose sprints' branches carry it (`sprint-ops-1.2-…`). */
+  constructor(path: string, key?: string) {
     this.#path = path;
+    this.#key = key;
   }
 
   async read(read: FileReader): Promise<PlanRead> {
@@ -42,7 +45,15 @@ export class CanopyFormatSource implements PlanSource {
     if (roadmap.kind === 'missing') return { kind: 'missing', reason: `${this.#path} isn’t there` };
     if (roadmap.kind === 'refused')
       return { kind: 'missing', reason: `${this.#path}: ${roadmap.reason}` };
-    const plan = parseRoadmap(roadmap.text, this.#path);
+    const parsed = parseRoadmap(roadmap.text, this.#path);
+    const key = this.#key;
+    const plan =
+      key === undefined
+        ? parsed
+        : {
+            ...parsed,
+            sprints: parsed.sprints.map((s) => ({ ...s, branch: sprintBranch(s.id, s.slug, key) })),
+          };
     const problems: PlanProblem[] = [...plan.problems];
     const files = [this.#path];
     const linked = plan.sprints.filter((s) => s.file !== undefined).slice(0, SPRINT_FILE_CAP);

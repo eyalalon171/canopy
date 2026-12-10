@@ -13,7 +13,7 @@
  *   others wait on ends with its branch unmerged.
  */
 import type { BatchBranch, BatchWait, RepoBatch } from '../../shared/batch';
-import type { RepoPlan } from '../../shared/plan';
+import { branchItem, keyedId, splitKeyedId, type RepoPlan } from '../../shared/plan';
 import { itemOf, short, shownBranch, workOut, type BranchFacts, type BranchVerdict } from './rule';
 import type { KeptBranch } from './store';
 
@@ -32,8 +32,11 @@ export interface BatchMember {
 export interface BatchWorld {
   /** Every session Canopy runs or keeps saved. */
   members(): readonly BatchMember[];
-  /** A repo's plan as *Plans* last read it, for `depends_on`; undefined when its source is off. */
-  plan(repoPath: string): RepoPlan | undefined;
+  /**
+   * A repo's plan as *Plans* last read it, for `depends_on`; undefined when its source is off. Its first plan, or with
+   * `key` the plan with that key (sprint 5.13).
+   */
+  plan(repoPath: string, key?: string): RepoPlan | undefined;
   /** `git -C <folder> <args>`'s output, undefined when it fails. */
   git(folder: string, args: readonly string[]): Promise<string | undefined>;
   now(): number;
@@ -303,14 +306,15 @@ export class BatchService {
       hasMain.set(branch, await this.#isAncestor(repoPath, base.sha, head));
     }
 
-    const plan = this.world.plan(repoPath);
     const facts: BranchFacts[] = [];
     for (const branch of branches) {
       const kept = this.keptFor(repoPath, branch);
       const head = heads.get(branch);
+      // Sprint 5.13: a keyed sprint's `depends_on` names sprints of its own plan.
+      const own = this.world.plan(repoPath, branchItem(branch)?.key);
       const unmet = [
-        ...(await this.#unmetDependencies(repoPath, branch, plan, merged, base.sha)),
-        ...(await this.#unmetAfters(repoPath, kept, branches, merged, plan, base.sha)),
+        ...(await this.#unmetDependencies(repoPath, branch, own, merged, base.sha)),
+        ...(await this.#unmetAfters(repoPath, kept, branches, merged, base.sha)),
       ];
       const markdownSinceGate =
         head !== undefined &&
@@ -480,7 +484,7 @@ export class BatchService {
           : await this.#refMerged(repoPath, depBranch, baseSha);
         if (isMerged === true) continue;
       }
-      unmet.push({ on: id, why: 'depends_on' });
+      unmet.push({ on: keyedId(id, plan.key), why: 'depends_on' }); // keyed: sprint 5.13
     }
     return unmet;
   }
@@ -491,12 +495,11 @@ export class BatchService {
     kept: KeptBranch,
     branches: readonly string[],
     merged: ReadonlyMap<string, boolean>,
-    plan: RepoPlan | undefined,
     baseSha: string,
   ): Promise<BatchWait[]> {
     const unmet: BatchWait[] = [];
     for (const after of kept.after) {
-      const target = this.#resolve(after.on, branches, plan);
+      const target = this.#resolve(repoPath, after.on, branches);
       if (target !== undefined) {
         const isMerged = merged.has(target)
           ? merged.get(target) === true
@@ -508,17 +511,18 @@ export class BatchService {
     return unmet;
   }
 
-  /** The branch an item or branch name names: one in the batch, else a sprint's in the plan. */
-  #resolve(
-    on: string,
-    branches: readonly string[],
-    plan: RepoPlan | undefined,
-  ): string | undefined {
+  /**
+   * The branch an item or branch name names: one in the batch, else a sprint's in the plan, a keyed id's in the plan
+   * with its key (sprint 5.13).
+   */
+  #resolve(repoPath: string, on: string, branches: readonly string[]): string | undefined {
     if (branches.includes(on)) return on;
     const byItem = branches.find((b) => itemOf(b) === on);
     if (byItem !== undefined) return byItem;
-    if (plan?.kind === 'plan') {
-      const sprint = plan.sprints.find((r) => r.branches.length === 0 && r.row.id === on)?.row;
+    const item = splitKeyedId(on);
+    const plan = item === undefined ? undefined : this.world.plan(repoPath, item.key);
+    if (item !== undefined && plan?.kind === 'plan') {
+      const sprint = plan.sprints.find((r) => r.branches.length === 0 && r.row.id === item.id)?.row;
       if (sprint !== undefined) return sprint.branch;
     }
     return /^(sprint|task)-/.test(on) ? on : undefined;

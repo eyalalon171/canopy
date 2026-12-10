@@ -91,31 +91,40 @@ export interface PlanSession {
   readonly item?: PlanItemRef;
 }
 
-/** The sessions running on a sprint's branch, or started from it in this run (sprint 5.2, P1). */
+/**
+ * The sessions running on a sprint's branch, or started from it in this run (sprint 5.2, P1). A keyed plan's sprint
+ * (sprint 5.13) is matched by its branch alone, which carries the key, until its starts carry the key too (P4).
+ */
 export function sprintSessions(
   repo: string,
   sprint: PlanSprint,
   sessions: readonly PlanSession[],
+  key?: string,
 ): PlanSession[] {
   return sessions.filter(
     (s) =>
       s.repoPath === repo &&
-      (s.branch === sprint.branch || (s.item?.kind === 'sprint' && s.item.id === sprint.id)),
+      (s.branch === sprint.branch ||
+        (key === undefined && s.item?.kind === 'sprint' && s.item.id === sprint.id)),
   );
 }
 
-/** The sessions running on a task's branch (`task-t<phase>-<n>-…`), or started from it in this run. */
+/**
+ * The sessions running on a task's branch (`task-t<phase>-<n>-…`, a keyed plan's `task-<key>-t…`), or started from it
+ * in this run (for a keyed plan's task, from P4).
+ */
 export function taskSessions(
   repo: string,
   task: PlanTask,
   sessions: readonly PlanSession[],
+  key?: string,
 ): PlanSession[] {
-  const prefix = taskBranchPrefix(task.id);
+  const prefix = taskBranchPrefix(task.id, key);
   return sessions.filter(
     (s) =>
       s.repoPath === repo &&
       (s.branch?.toLowerCase().startsWith(prefix) === true ||
-        (s.item?.kind === 'task' && s.item.id === task.id)),
+        (key === undefined && s.item?.kind === 'task' && s.item.id === task.id)),
   );
 }
 
@@ -135,7 +144,7 @@ export function taskBranch(
   plan: Extract<RepoPlan, { kind: 'plan' }>,
   task: PlanTask,
 ): string | undefined {
-  const prefix = taskBranchPrefix(task.id);
+  const prefix = taskBranchPrefix(task.id, plan.key);
   return plan.branches.find((b) => b.name.toLowerCase().startsWith(prefix))?.name;
 }
 
@@ -253,12 +262,31 @@ export function tabBody(
   if (repo.plan.kind === 'none') return { kind: 'no-plan', state };
   if (plan === undefined) return { kind: 'loading' };
   if (plan.kind === 'plan') return { kind: 'plan', plan };
-  return { kind: 'missing', plan, start: state === 'none' };
+  // A keyed plan's file missing (sprint 5.13) offers no *Start a plan*: that drafts a repo's first plan.
+  return { kind: 'missing', plan, start: plan.key === undefined && state === 'none' };
 }
 
-/** Whether a tab asks main what its plan path holds, every second while it shows (P5): one with no plan to show. */
+/**
+ * Whether a tab asks main what its plan path holds, every second while it shows (P5): one with no plan to show. Not a
+ * keyed plan's (sprint 5.13): main's answer is about the first plan's path.
+ */
 export function watchesPlanPath(body: TabBody): boolean {
-  return body.kind === 'no-plan' || body.kind === 'missing';
+  return body.kind === 'no-plan' || (body.kind === 'missing' && body.plan.key === undefined);
+}
+
+// Several plans (sprint 5.13, P3): a second row of tabs under the repo, one plan at a time (the spike's choice B).
+
+/** A repo's plans as main sent them, its first first. */
+export function plansOf(plans: readonly RepoPlan[] | undefined, repo: string): RepoPlan[] {
+  return (plans ?? []).filter((p) => p.repo === repo);
+}
+
+/** The plan a repo shows: the one chosen by its path, else its first. */
+export function chosenPlan(
+  plans: readonly RepoPlan[],
+  chosen: string | undefined,
+): RepoPlan | undefined {
+  return plans.find((p) => p.path === chosen) ?? plans[0];
 }
 
 /** How often a tab with no plan asks again (P5: a roadmap the skill wrote shows its offer within 2 s). */
