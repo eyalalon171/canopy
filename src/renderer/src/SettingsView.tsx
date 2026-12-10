@@ -55,6 +55,8 @@ interface Props {
   readonly onRepoWorktrees: (repo: Repo, choice: WorktreeChoice) => void;
   /** What the repo does with worktrees found in its git (sprint 2.4, P8). */
   readonly onRepoFound: (repo: Repo, found: FoundWorktrees) => void;
+  /** Whether a worktree added to the repo's sidebar gets a session (sprint 5.14, P4). */
+  readonly onRepoNewWorktreeSession: (repo: Repo, on: boolean) => void;
   /** The repo's worktrees the sidebar doesn't show: dismissed, or new while it hides them. */
   readonly hidden: (repo: Repo) => readonly RepoWorktree[];
   readonly onAddWorktree: (repo: Repo, path: string) => void;
@@ -80,6 +82,7 @@ export function SettingsView({
   onPage,
   onRepoWorktrees,
   onRepoFound,
+  onRepoNewWorktreeSession,
   hidden,
   onAddWorktree,
   onRepoPlan,
@@ -304,7 +307,25 @@ export function SettingsView({
               </select>
               <span className="settings-help">
                 Found in the repo&apos;s git while Canopy has focus, and shown in the sidebar under
-                the repo.
+                the repo. Added at once, with a session in each new worktree, they&apos;re also
+                looked for every 10 s while it hasn&apos;t.
+              </span>
+            </div>
+            {/* 5.14 (P4) */}
+            <div className="settings-field">
+              <label htmlFor="repo-new-worktree-session">Start a session in a new worktree</label>
+              <input
+                id="repo-new-worktree-session"
+                type="checkbox"
+                checked={repo.newWorktreeSession !== false}
+                onChange={(event) => {
+                  onRepoNewWorktreeSession(repo, event.target.checked);
+                }}
+              />
+              <span className="settings-help">
+                When a worktree is added to the sidebar and no session runs in it, Canopy starts one
+                there. On a sprint&apos;s or task&apos;s branch, with a plan on, its start command
+                is typed but not sent.
               </span>
             </div>
             {hidden(repo).length > 0 && (

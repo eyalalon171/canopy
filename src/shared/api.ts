@@ -31,6 +31,11 @@ export interface Repo {
   readonly workflow?: boolean;
   /** Its open issues are read through `gh` or `glab` and shown in *Plans* (sprint 5.8): absent or false means off. */
   readonly issues?: boolean;
+  /**
+   * A worktree added to the sidebar, by hand or at once, gets a session when none runs in it (sprint 5.14, P4): on by
+   * default, so present only as `false`, when it's off.
+   */
+  readonly newWorktreeSession?: false;
   /** Where this repo's sprints and tasks start from *Plans*, when it differs from the app-wide choice (sprint 5.2). */
   readonly startIn?: { readonly sprints?: StartIn; readonly tasks?: StartIn };
   /**
@@ -654,6 +659,11 @@ export interface CanopyApi {
    * listed or its folder is gone. A repo set to add found worktrees at once has its new ones added first.
    */
   repoWorktrees(repoPath: string): Promise<readonly RepoWorktree[] | undefined>;
+  /**
+   * Turns a repo's *Start a session in a new worktree* on or off (sprint 5.14, P4). Resolves false when the repo isn't
+   * listed.
+   */
+  setNewWorktreeSession(repoPath: string, on: boolean): Promise<boolean>;
   /** Adds one of the repo's worktrees to the sidebar, or dismisses it. False when it isn't one of them. */
   markWorktree(repoPath: string, path: string, mark: 'added' | 'dismissed'): Promise<boolean>;
   /** Sets what Canopy does with worktrees it finds in the repo. */
@@ -997,6 +1007,7 @@ export const CHANNELS = {
   repoWorktrees: 'worktree:list',
   markWorktree: 'worktree:mark',
   setFoundWorktrees: 'repo:set-found-worktrees',
+  setNewWorktreeSession: 'repo:set-new-worktree-session',
   setCollapsed: 'repo:set-collapsed',
   startSession: 'session:start',
   reopenSession: 'session:reopen',

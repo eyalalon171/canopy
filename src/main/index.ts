@@ -130,6 +130,7 @@ import type { ApiClosedSession, MessageAnswer } from './api/tools'; // sprint 5.
 import { registerBatch, type Batch } from './batch/ipc'; // sprint 5.7
 import type { BatchMember } from './batch/service'; // sprint 5.7
 import { gitMaybe } from './git'; // sprint 5.7
+import { WorktreeSessions } from './worktree-sessions'; // sprint 5.14
 
 // Development runs keep their data in `canopy-dev`, and tests and checks in a folder of their own, packaged or not
 // (sprint 1.2, P10; sprint 4.1, ADR 0016).
@@ -539,6 +540,24 @@ const madeWorktrees = new Set<string>();
 const pendingSetup = new Map<string, { readonly repoPath: string; readonly script: string }>();
 let planStart: PlanStartHost | undefined;
 
+/**
+ * Sprint 5.14 (P4): a session in each worktree added to the sidebar. Its start goes through 5.11's `startFromMain`
+ * once that is on `main` (agreed with 5.11, 2026-12-10); until then nothing starts.
+ */
+const worktreeSessions = new WorktreeSessions({
+  repos: () => repos?.foundChoices() ?? [],
+  read: (repoPath, observe) =>
+    repos === undefined ? Promise.resolve(undefined) : repoWorktrees(repos, repoPath, observe),
+  runningIn: (folder) => [...running.values()].some((s) => s.folder === folder),
+  madeByCanopy: (folder) => madeWorktrees.has(folder),
+  branch: currentBranch,
+  prompt: (repoPath, item, folder) =>
+    planStart === undefined
+      ? Promise.resolve(undefined)
+      : promptFor(planStart, repoPath, item, folder),
+  start: () => undefined,
+});
+
 /** Whether a session starting in `folder` opens a *Setup* tab: the folder is a worktree Canopy just made. */
 async function setupFor(repoPath: string, folder: string, sessionId: string): Promise<boolean> {
   if (!madeWorktrees.delete(folder)) return false;
@@ -908,6 +927,7 @@ function registerIpc(): void {
       return false;
     }
     await repos.remove(path);
+    worktreeSessions.forget(path); // 5.14
     remember(saved?.forgetRepo(path));
     return true;
   });
@@ -948,7 +968,10 @@ function registerIpc(): void {
     async (event, path: unknown): Promise<readonly RepoWorktree[] | undefined> => {
       if (!fromOurWindow(event) || typeof path !== 'string' || repos === undefined)
         return undefined;
-      return repoWorktrees(repos, path).catch(() => undefined);
+      // 5.14 (P4): the window's reads tell the added worktrees' sessions as main's own do.
+      return repoWorktrees(repos, path, (listing) => {
+        void worktreeSessions.observe(path, listing);
+      }).catch(() => undefined);
     },
   );
   ipcMain.handle(
@@ -963,7 +986,10 @@ function registerIpc(): void {
       ) {
         return false;
       }
-      return markWorktree(repos, repoPath, path, mark);
+      const marked = await markWorktree(repos, repoPath, path, mark);
+      // 5.14 (P4): the found row's *Add* gives the worktree a session.
+      if (marked && mark === 'added') void worktreeSessions.addedByHand(repoPath, path);
+      return marked;
     },
   );
   ipcMain.handle(
@@ -984,6 +1010,11 @@ function registerIpc(): void {
   ipcMain.handle(CHANNELS.setFoundWorktrees, async (event, path: unknown, found: unknown) => {
     if (!fromOurWindow(event) || typeof path !== 'string' || !isFoundWorktrees(found)) return false;
     return repos?.setFound(path, found) ?? false;
+  });
+  // 5.14 (P4): whether a worktree added to the repo's sidebar gets a session.
+  ipcMain.handle(CHANNELS.setNewWorktreeSession, async (event, path: unknown, on: unknown) => {
+    if (!fromOurWindow(event) || typeof path !== 'string' || typeof on !== 'boolean') return false;
+    return repos?.setNewWorktreeSession(path, on) ?? false;
   });
   ipcMain.handle(CHANNELS.startSession, async (event, request: unknown) => {
     if (!fromOurWindow(event) || !isStartRequest(request)) {
@@ -1408,6 +1439,7 @@ async function main(): Promise<void> {
       repos?.workflow(repoPath) === true ? { commandPrefix: 'canopy:' } : {},
   };
   registerPlanStart(planStart);
+  worktreeSessions.start(); // 5.14 (P4)
   registerPlanInit(); // sprint 5.9
   Menu.setApplicationMenu(
     Menu.buildFromTemplate(
@@ -1478,6 +1510,7 @@ function requestQuit(): void {
       await usageStore?.close().catch(() => undefined);
       await messages?.flush().catch(() => undefined); // 5.6
       batch?.service.stop(); // 5.7
+      worktreeSessions.stop(); // 5.14
       await batch?.flush().catch(() => undefined);
       plans?.stop();
       issues?.stop();
