@@ -71,7 +71,7 @@ issues: []
 
 ## Plan
 
-- [ ] **P1 Trial first** (`CLAUDE.md`, sprint 1.5 retro): find what gives a session a first prompt that starts
+- [x] **P1 Trial first** (`CLAUDE.md`, sprint 1.5 retro): find what gives a session a first prompt that starts
   `<agent-message` (or `<\agent-message`). The saved `pnpm e1 checks` runs of 2026-12-06 to 2026-12-09 show only
   `<cross-session-message` and `<task-notification>` prompts, which `isUserPrompt` already skips. Try, in one pinned
   throwaway session (`CLAUDE.md`: a trial never writes what every session reads): a subagent's hand-back, and a
@@ -122,6 +122,9 @@ issues: []
   5.11 adds the asks and the tools that act, this branch the names, labels and the start in added worktrees; each
   keeps the other's block. Both amend ADR 0021, `docs/guide.md` and `/worktree`: this branch adds its own dated
   amendment after 5.11's. `start_session` (5.11) names its session through this branch's P2 once both are in.
+  5.11 also edits `src/main/agents/claude/commands.ts` and `hooks.ts` (the allow list as its own list) and
+  `src/main/api/protocol.ts`; this branch edits `commands.ts` only if P2 needs the `-n` it passes, keeping 5.11's
+  blocks when it brings `main` in.
 - **Beside 5.13 plans-several,** which merges after this branch and adds its plan key to P2's names. Both edit
   `src/main/repo-store.ts` (P4's setting here, its *Plan source* with several plans there) and `SettingsView`; 5.13
   keeps this branch's block.
@@ -134,6 +137,34 @@ issues: []
 - 2026-12-10 — planned, split from 5.11 (maintainer): its P1, P7, P8 and P9
 - 2026-12-10 — opened (planned 2026-12-10), in its own worktree, on Claude Code 2.1.341. This session has no
   `merge_after` tool, so *Parallel work* keeps the order (after 5.11)
+- 2026-12-10 — P1, from saved data before any trial: two sessions' transcripts from today (5.11's and T2-32's, both on
+  2.1.341, both started in Canopy on Opus) hold the prompt that labelled them. A subagent's report is queued as a
+  prompt starting `<agent-message from="<agent id>">` then a line `[Subagent hand-back] …`, and Canopy's label (cut to
+  40 characters) shows `UserPromptSubmit` carried it, past `isUserPrompt`. Both subagents (an Explore and a web-fetch
+  agent) ran in the session's first turn, after a Canopy message that was correctly skipped, so the hand-back was the
+  first prompt that wasn't.
+- 2026-12-10 — P1 trial, smallest first. `pnpm e1 checks --only background-agent` on 2.1.341 passes as before: its
+  Haiku session's background agent wakes it with `<task-notification>` only, no `<agent-message>`. One trivial
+  Explore subagent from this session (Canopy-started, Opus) reproduced it: the agent ended with its `SubagentHandback`
+  call, and two prompts were queued, `<agent-message from="…">` with the hand-back, then `<task-notification>`. So
+  the hand-back form depends on something besides the version (the model, or the account's rollout), and the e1
+  harness's Haiku sessions don't meet it. `~/.claude.json`'s keys and projects were the same before and after.
+- 2026-12-10 — P3: `isUserPrompt` skips `<agent-message` beside the other two machine-made starts, so the label,
+  the saved session and the API's directory, which all take the adapter's filtered prompt, skip a hand-back. Its unit
+  test fails with the start taken out. `pnpm e1 analyze` on a copy of the saved E1 run of 2026-12-09: the verdict is
+  unchanged (52 transitions, 4 sessions).
+- 2026-12-10 — P1, what turns the hand-back on: **auto mode**. Asked whether to check it on another model
+  (maintainer: try Sonnet, then Opus in every run), the e1 runs in default mode got only `<task-notification>` on
+  Sonnet and on Opus too, and on Haiku after a message posted to the inbox; the subagents' metadata matched this
+  session's but for the reminder its subagent got (*Your final report is delivered through SubagentHandback*).
+  Claude Code's own text says a hand-back report passes "auto mode's review", and this repo's sessions run in auto
+  mode, the e1 harness's in default: on Haiku in `--permission-mode auto` the report came as `<agent-message
+  from="…">` on `UserPromptSubmit`, and no notification after it. Of this repo's transcripts since 2.1.337, every
+  session that ran a subagent outside the harness had hand-backs (12 of 12), and none in it (0 of 12). So the check
+  stays on Haiku, not Opus: new e1 check `subagent-handback`, in auto mode, started by a message posted to its inbox
+  as a coordinated session is, in the trusted `check-background-agent` folder (a new folder would add a trust entry
+  to `~/.claude.json`, whose keys and projects were unchanged after each of the five runs). 20 s a run; its fixture
+  cut to the marks and hooks the check reads; its tests fail with `<agent-message` taken out of the filter.
 
 ## Close
 
