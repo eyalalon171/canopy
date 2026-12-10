@@ -561,8 +561,8 @@ const pendingSetup = new Map<string, { readonly repoPath: string; readonly scrip
 let planStart: PlanStartHost | undefined;
 
 /**
- * Sprint 5.14 (P4): a session in each worktree added to the sidebar. Its start goes through 5.11's `startFromMain`
- * once that is on `main` (agreed with 5.11, 2026-12-10); until then nothing starts.
+ * Sprint 5.14 (P4): a session in each worktree added to the sidebar, started through 5.11's `startFromMain`: the
+ * window makes its card, and one added at once doesn't take the selection.
  */
 const worktreeSessions = new WorktreeSessions({
   repos: () => repos?.foundChoices() ?? [],
@@ -575,7 +575,9 @@ const worktreeSessions = new WorktreeSessions({
     planStart === undefined
       ? Promise.resolve(undefined)
       : promptFor(planStart, repoPath, item, folder),
-  start: () => undefined,
+  start: (start) => {
+    startFromMain(start); // 5.11's
+  },
 });
 
 /** Whether a session starting in `folder` opens a *Setup* tab: the folder is a worktree Canopy just made. */
