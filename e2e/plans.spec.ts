@@ -575,7 +575,7 @@ const OPS_ROADMAP = `# Operations plan
 | T1-1 | Alert when a backup is late | ⚪ | Pick the threshold |
 `;
 
-test('two plans in a repo: both offered in Settings, a tab each in Plans, a keyed branch over its own', async () => {
+test('two plans in a repo: both offered in Settings, a tab each in Plans, a keyed branch over its own, Start on a keyed row', async () => {
   const two = join(work, 'two-plans');
   git(work, 'init', '-q', '-b', 'main', two);
   cpSync(join(ROOT, 'src/main/plans/fixture/docs'), join(two, 'docs'), { recursive: true });
@@ -646,6 +646,26 @@ test('two plans in a repo: both offered in Settings, a tab each in Plans, a keye
       'aria-selected',
       'true',
     );
+
+    // P4: Start on the ops plan's 1.2 makes its keyed branch, in a folder named from its keyed id, and types the keyed
+    // id; the first plan's own 1.2 gets no branch.
+    const opsSprint = plans(page).locator('tr[data-sprint="1.2"]');
+    await opsSprint.hover();
+    await opsSprint.getByRole('button', { name: 'Start 1.2' }).click();
+    await expect(plans(page)).toBeHidden();
+    const terminal = page.locator('.session-terminal[data-session-key="s1"] .xterm-rows');
+    await expect(terminal).toContainText('> /sprint-start ops-1.2', { timeout: 10_000 });
+    const folder = join(work, 'two-plans-ops-1.2');
+    expect(execFileSync('git', ['-C', folder, 'branch', '--show-current']).toString().trim()).toBe(
+      'sprint-ops-1.2-restore-drill',
+    );
+    expect(execFileSync('git', ['-C', two, 'branch', '--list', 'sprint-1.2*']).toString()).toBe('');
+    // Its row shows the session; the first plan's 1.2 shows none.
+    await plansButton(page).click();
+    await expect(opsSprint.getByRole('button', { name: 'Show session' })).toBeVisible();
+    await tabs.getByRole('tab', { name: 'docs/roadmap.md' }).click();
+    await expect(plans(page).locator('tr[data-sprint="1.2"]')).toHaveCount(0); // done, folded away
+    await expect(plans(page).getByRole('button', { name: 'Show session' })).toHaveCount(0);
   } finally {
     await app.close();
   }

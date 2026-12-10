@@ -17,6 +17,9 @@ touches:
   - src/main/batch/service.ts
   - src/main/batch/ipc.ts
   - src/main/api/tools.ts
+  - src/main/api/session-api.ts
+  - src/main/issues/add.ts
+  - src/shared/start.ts
   - src/main/index.ts
   - src/shared/api.ts
   - src/preload/index.ts
@@ -24,7 +27,6 @@ touches:
   - src/renderer/src/plans-view.ts
   - src/renderer/src/PlanSourceField.tsx
   - src/renderer/src/PlanStartMenu.tsx
-  - src/renderer/src/IssuesSection.tsx
   - src/renderer/src/SettingsView.tsx
   - src/renderer/src/MorePlansField.tsx
   - src/renderer/src/App.tsx
@@ -94,7 +96,7 @@ issues: [53]
 - [x] **P3 *Plans*:** from a spike of three or four layouts, picked by the maintainer before the view's code: each plan under the repo, labelled by its file (and key), each with its own phases, queue, open
   tasks, Deferred and Changelog, and each open branch's changes over the plan its branch ties to. A problem row
   names its file and line, as now.
-- [ ] **P4 Start:** *Start* on a row of a keyed plan makes the branch and folder from the keyed id, names the session
+- [x] **P4 Start:** *Start* on a row of a keyed plan makes the branch and folder from the keyed id, names the session
   `<repo>-<key>-<id>` (5.11's names), and types the start command with the keyed id (`/canopy:sprint-start ops-1.2`).
   *Issues*' *Add to plan* asks which plan when there are several.
 - [ ] **P5 The session API:** `repos` gives each repo's plan sources with their keys; `plan` gives every plan of the
@@ -173,6 +175,16 @@ issues: [53]
   (`ops-1.1`); its test failed without that, as the reader's two-plan test did without the tie. *Start* is hidden on
   a keyed plan's rows until P4. A second row of tabs under the repo; `e2e/plans.spec.ts` gains the two-plan test
   (Settings' offers, the tabs, a keyed branch over its own plan only). Looked at in the hidden built app
+- 2026-12-10 — `main` brought in (T5-16, T5-17, T5-18, the 7.1/7.2 plan): only the roadmap's Changelog conflicted,
+  both kept.
+- 2026-12-10 — P4: a plan item names its plan's key (`PlanItemRef.key`, checked in main as a key), and main looks for
+  it only in that plan; its branch, folder (`<repo>-ops-1.2`), menu label, typed id (`/canopy:sprint-start ops-1.2`,
+  `/canopy:task start ops-T1-3`) and session name (`canopy-ops-1.2`) are keyed, and a task's fallback prompt names its
+  own plan's file. A row's sessions and its busy *Start* match on the key too. *Add to plan* asks in the session: the
+  workflow's add step asks which plan (P6), and the fallback prompt names the plans and asks Claude to ask; the
+  *Issues* section needed no change, so it left `touches`. The key test fails with `findItem`'s plan check taken out.
+  `e2e/plans.spec.ts`' two-plan test starts the ops plan's 1.2 (`sprint-ops-1.2-restore-drill`, no `sprint-1.2-*`
+  made). 5.14's worktree names come through `itemOf`, keyed since P1; checked once 5.14 is on `main`
 
 ## Close
 

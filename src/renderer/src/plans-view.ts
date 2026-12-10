@@ -92,8 +92,8 @@ export interface PlanSession {
 }
 
 /**
- * The sessions running on a sprint's branch, or started from it in this run (sprint 5.2, P1). A keyed plan's sprint
- * (sprint 5.13) is matched by its branch alone, which carries the key, until its starts carry the key too (P4).
+ * The sessions running on a sprint's branch, or started from it in this run (sprint 5.2, P1); a keyed plan's sprint
+ * by its keyed branch, or a start that named its key (sprint 5.13).
  */
 export function sprintSessions(
   repo: string,
@@ -105,13 +105,13 @@ export function sprintSessions(
     (s) =>
       s.repoPath === repo &&
       (s.branch === sprint.branch ||
-        (key === undefined && s.item?.kind === 'sprint' && s.item.id === sprint.id)),
+        (s.item?.kind === 'sprint' && s.item.id === sprint.id && s.item.key === key)),
   );
 }
 
 /**
  * The sessions running on a task's branch (`task-t<phase>-<n>-…`, a keyed plan's `task-<key>-t…`), or started from it
- * in this run (for a keyed plan's task, from P4).
+ * in this run (an item of the same plan: sprint 5.13).
  */
 export function taskSessions(
   repo: string,
@@ -124,7 +124,7 @@ export function taskSessions(
     (s) =>
       s.repoPath === repo &&
       (s.branch?.toLowerCase().startsWith(prefix) === true ||
-        (key === undefined && s.item?.kind === 'task' && s.item.id === task.id)),
+        (s.item?.kind === 'task' && s.item.id === task.id && s.item.key === key)),
   );
 }
 
@@ -199,19 +199,29 @@ export function splitDone(sprints: readonly Overlaid<PlanSprint>[]): {
 
 // A busy *Start* (T5-5).
 
+/** A row's item as *Start* names it to main: its kind, its bare id and its plan's key (sprint 5.13). */
+export function itemRef(
+  kind: PlanItemRef['kind'],
+  id: string,
+  key: string | undefined,
+): PlanItemRef {
+  return key === undefined ? { kind, id } : { kind, id, key };
+}
+
 /** An item of one repo's plan: the row a *Start* is working on, or the row its failure shows on. */
 export interface RowItem {
   readonly repoPath: string;
   readonly item: PlanItemRef;
 }
 
-/** Whether `row` is the repo's item: the same kind and id, in the same repo. */
+/** Whether `row` is the repo's item: the same kind, id and plan (sprint 5.13), in the same repo. */
 export function isRow(row: RowItem | undefined, repoPath: string, item: PlanItemRef): boolean {
   return (
     row !== undefined &&
     row.repoPath === repoPath &&
     row.item.kind === item.kind &&
-    row.item.id === item.id
+    row.item.id === item.id &&
+    row.item.key === item.key
   );
 }
 

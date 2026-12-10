@@ -18,6 +18,7 @@ import {
   type Settings,
   type WorktreeInfo,
 } from '../../shared/api';
+import { keyedId } from '../../shared/plan';
 import { isPlanItemRef, isStartIn, type PlanItemRef } from '../../shared/start';
 import type { RepoStore } from '../repo-store';
 import { setupFile, setupPathProblem } from '../setup-script';
@@ -77,11 +78,11 @@ async function locate(host: PlanStartHost, repoPath: string, ref: PlanItemRef): 
   const repo = await host.repos()?.get(repoPath);
   if (repo === undefined || repo.missing === true)
     return { refused: 'That repo isn’t in the list, or its folder is gone.' };
-  const plan = await host.plans.repoPlan(repo.path);
+  const plan = await host.plans.repoPlan(repo.path, ref.key); // a keyed plan's: sprint 5.13
   if (plan?.kind !== 'plan') return { refused: `${repo.name}’s plan can’t be read.` };
   const item = findItem(plan, ref);
   if (item === undefined)
-    return { refused: `${ref.id} isn’t an open item of ${repo.name}’s plan.` };
+    return { refused: `${keyedId(ref.id, ref.key)} isn’t an open item of ${repo.name}’s plan.` };
   const [branches, worktrees] = await Promise.all([
     localBranches(repo.path),
     listWorktrees(repo.path).catch(() => []),
@@ -223,17 +224,17 @@ export async function promptFor(
   ref: PlanItemRef,
   folder: string = repoPath,
 ): Promise<string | undefined> {
-  const plan = await host.plans.repoPlan(repoPath);
+  const plan = await host.plans.repoPlan(repoPath, ref.key);
   if (plan?.kind !== 'plan') return undefined;
   const item = findItem(plan, ref);
   if (item === undefined) return undefined;
   const options = (await host.promptOptions?.(repoPath)) ?? {};
   if (item.kind === 'sprint') return startPrompt(item, options);
-  const source = (await host.repos()?.get(repoPath))?.plan;
+  // The plan's own file (sprint 5.13: a keyed plan's is not the first's).
   return startPrompt(item, {
     ...options,
     taskCommand: await hasTaskCommand(folder),
-    ...(source?.kind === 'canopy' ? { planFile: source.path } : {}),
+    planFile: plan.path,
   });
 }
 

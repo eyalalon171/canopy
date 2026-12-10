@@ -122,4 +122,9 @@ describe('sessionName', () => {
     expect(sessionName('canopy', { kind: 'task', id: 'T5-7' })).toBe('canopy-T5-7');
     expect(sessionName('my app', { kind: 'sprint', id: '1.2' })).toBe('my-app-1.2');
   });
+
+  it('names a keyed plan’s item by its keyed id (sprint 5.13)', () => {
+    expect(sessionName('canopy', { kind: 'sprint', id: '1.2', key: 'ops' })).toBe('canopy-ops-1.2');
+    expect(sessionName('canopy', { kind: 'task', id: 'T1-3', key: 'ops' })).toBe('canopy-ops-T1-3');
+  });
 });

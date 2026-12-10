@@ -554,10 +554,17 @@ async function typeStartPrompt(sessionId: string, request: StartSessionRequest):
   // *Add to plan* on an issue (sprint 5.8, P7): the add step, picked as *Start* picks its prompt.
   if (request.issue !== undefined) {
     const folder = request.folder ?? request.repoPath;
+    // Sprint 5.13: a repo with several plans names them, so the step asks which.
+    const repo = await repos?.get(request.repoPath);
+    const plans =
+      repo?.plan.kind === 'canopy'
+        ? [repo.plan.path, ...(repo.morePlans ?? []).map((p) => p.path)]
+        : [];
     const prompt = addPrompt(request.issue, {
       plugin: repos?.workflow(request.repoPath) === true,
       taskCommand: await hasTaskCommand(folder).catch(() => false),
       ...withIssue(issues?.issue(request.repoPath, request.issue)),
+      ...(plans.length > 1 ? { plans } : {}),
     });
     sessions.typeWhenReady(sessionId, prompt);
     return;

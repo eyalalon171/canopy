@@ -262,7 +262,7 @@ describe('requests and prompts', () => {
       '/sprint-start 5.2',
     );
     expect(await promptFor(host, paths.repo, { kind: 'task', id: 'T1-10' })).toBe(
-      'Work on T1-10 (its row in the plan)',
+      'Work on T1-10 (its row in docs/roadmap.md)',
     );
     await store.setPlan(paths.repo, { kind: 'canopy', path: 'docs/roadmap.md' });
     expect(await promptFor(host, paths.repo, { kind: 'task', id: 'T1-10' })).toBe(
@@ -286,7 +286,7 @@ describe('requests and prompts', () => {
     expect(await hasTaskCommand(paths.repo)).toBe(false); // a folder named task.md isn't a command
     mkdirSync(join(paths.repo, '.claude', 'commands'), { recursive: true });
     writeFileSync(join(paths.repo, '.claude', 'commands', 'other.md'), '');
-    expect(await promptFor(host, paths.repo, t)).toBe('Work on T1-10 (its row in the plan)');
+    expect(await promptFor(host, paths.repo, t)).toBe('Work on T1-10 (its row in docs/roadmap.md)');
     const plugin: PlanStartHost = {
       ...host,
       promptOptions: () => Promise.resolve({ commandPrefix: 'canopy:' }),

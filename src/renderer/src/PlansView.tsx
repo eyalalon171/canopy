@@ -57,6 +57,7 @@ import {
   hasBranch,
   inlinePieces,
   isRow,
+  itemRef,
   MARK_NAME,
   MARK_SYMBOL,
   NO_PLAN_CHECK_MS,
@@ -112,8 +113,6 @@ interface StartActions {
   readonly starting: (item: PlanItemRef) => boolean;
   /** Why this item's last *Start* failed, when it did. */
   readonly failure: (item: PlanItemRef) => string | undefined;
-  /** Whether the plan's rows start sessions: not a keyed plan's yet (sprint 5.13, P3; P4 starts them). */
-  readonly canStart: boolean;
 }
 
 interface Menu {
@@ -313,13 +312,12 @@ export function PlansView({
     );
   };
 
-  const actions = (repoPath: string, canStart: boolean): StartActions => ({
+  const actions = (repoPath: string): StartActions => ({
     start: (item, at, ask) => void start(repoPath, item, at, ask),
     show: onShowSession,
     busy,
     starting: (item) => isRow(starting, repoPath, item),
     failure: (item) => (isRow(failed, repoPath, item) ? failed?.reason : undefined),
-    canStart,
   });
 
   return (
@@ -416,7 +414,7 @@ export function PlansView({
             onShowDone={setShowDone}
             showDoneTasks={showDoneTasks}
             onShowDoneTasks={setShowDoneTasks}
-            actions={actions(shown.repo, shown.key === undefined)}
+            actions={actions(shown.repo)}
             issueRefs={(numbers) => (
               <IssueRefs
                 numbers={numbers}
@@ -703,8 +701,8 @@ function SprintRow({
   const s = sprint.row;
   const running = sprintSessions(plan.repo, s, sessions, plan.key);
   const open = s.status.mark === 'in-progress' || hasBranch(plan, s.branch);
-  const item: PlanItemRef = { kind: 'sprint', id: s.id };
-  const startable = canStartSprint(sprint) && actions.canStart;
+  const item = itemRef('sprint', s.id, plan.key);
+  const startable = canStartSprint(sprint);
   const starting = actions.starting(item);
   return (
     <tr
@@ -834,8 +832,8 @@ function TaskRow({
 }) {
   const t = task.row;
   const branch = taskBranch(plan, t);
-  const item: PlanItemRef = { kind: 'task', id: t.id };
-  const startable = canStartTask(task) && actions.canStart;
+  const item = itemRef('task', t.id, plan.key);
+  const startable = canStartTask(task);
   const running = taskSessions(plan.repo, t, sessions, plan.key);
   const starting = actions.starting(item);
   return (

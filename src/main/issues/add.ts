@@ -12,6 +12,11 @@ export interface AddPromptOptions {
   readonly taskCommand: boolean;
   /** The issue as main read it, for the fallback's title and link. */
   readonly issue?: Issue;
+  /**
+   * Sprint 5.13: the repo's roadmaps when it has more than one. The workflow's add step asks which itself (P6); the
+   * fallback names them and asks Claude to ask.
+   */
+  readonly plans?: readonly string[];
 }
 
 /** Text a stranger wrote, made safe to type: no control character (a newline would send it), one line, capped. */
@@ -27,6 +32,14 @@ export function addPrompt(number: number, options: AddPromptOptions): string {
   if (options.plugin) return `/canopy:task add #${String(number)}`;
   if (options.taskCommand) return `/task add #${String(number)}`;
   const issue = options.issue;
-  if (issue === undefined) return `Add issue #${String(number)} to the plan`;
-  return `Add issue #${String(number)} to the plan: ${oneLine(issue.title, 200)} (${oneLine(issue.url, 300)})`;
+  const plans = options.plans ?? [];
+  const which =
+    plans.length > 1
+      ? ` The repo has ${String(plans.length)} plans (${oneLine(plans.join(', '), 400)}): ask me which.`
+      : '';
+  if (issue === undefined)
+    return which === ''
+      ? `Add issue #${String(number)} to the plan`
+      : `Add issue #${String(number)} to the plan.${which}`;
+  return `Add issue #${String(number)} to the plan: ${oneLine(issue.title, 200)} (${oneLine(issue.url, 300)})${which}`;
 }

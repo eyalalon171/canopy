@@ -3,11 +3,16 @@
  * Shared by main, which finds the item and derives its branch and prompt, and the window, which only names it.
  */
 import { withOptional } from './optional';
+import { planKeyProblem } from './plan';
 
-/** A sprint (`5.2`) or a task (`T1-10`) of a repo's plan. */
+/**
+ * A sprint (`5.2`) or a task (`T1-10`) of a repo's plan, its id bare as its plan's file writes it; `key` names a plan
+ * beyond the repo's first (sprint 5.13), absent for the first.
+ */
 export interface PlanItemRef {
   readonly kind: 'sprint' | 'task';
   readonly id: string;
+  readonly key?: string;
 }
 
 /** Where *Start* puts an item's session: a new worktree on its branch, the repo's folder, or ask each time. */
@@ -23,8 +28,10 @@ export function isPlanItemRef(value: unknown): value is PlanItemRef {
   if (typeof value !== 'object' || value === null) return false;
   const v = value as Record<string, unknown>;
   return (
-    (v['kind'] === 'sprint' && typeof v['id'] === 'string' && /^\d+\.\d+$/.test(v['id'])) ||
-    (v['kind'] === 'task' && typeof v['id'] === 'string' && /^T\d+-\d+$/.test(v['id']))
+    ((v['kind'] === 'sprint' && typeof v['id'] === 'string' && /^\d+\.\d+$/.test(v['id'])) ||
+      (v['kind'] === 'task' && typeof v['id'] === 'string' && /^T\d+-\d+$/.test(v['id']))) &&
+    (v['key'] === undefined ||
+      (typeof v['key'] === 'string' && planKeyProblem(v['key']) === undefined))
   );
 }
 
