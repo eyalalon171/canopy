@@ -37,7 +37,7 @@ function git(cwd: string, ...args: string[]): void {
   });
 }
 
-function repoEntry(path: string, name: string, worktrees: 'ask' | 'always') {
+function repoEntry(path: string, name: string, worktrees: 'ask' | 'always' | 'never') {
   return {
     path,
     name,
@@ -77,8 +77,9 @@ test('messages: one repo delivered, another held for Deliver, a closed session a
     join(data, 'repos.json'),
     JSON.stringify({
       version: 4,
-      // A repo's first session starts in its folder, and the next ones in new worktrees, with no question.
-      repos: [repoEntry(repoA, 'repo-a', 'always'), repoEntry(repoB, 'repo-b', 'always')],
+      // Every session starts in its repo's folder, with no question: a session in a worktree is named after its
+      // branch (sprint 5.14, P2), and these sessions are sent to by their labels.
+      repos: [repoEntry(repoA, 'repo-a', 'never'), repoEntry(repoB, 'repo-b', 'never')],
     }),
   );
 
@@ -107,7 +108,7 @@ test('messages: one repo delivered, another held for Deliver, a closed session a
     type(key, `api message ${JSON.stringify({ to, text })}`);
   const held = page.getByRole('region', { name: 'A message waits for you' });
 
-  // Two sessions in repo-a (its folder, then a new worktree) and one in repo-b's folder, each labelled.
+  // Two sessions in repo-a's folder and one in repo-b's, each labelled.
   await page.getByRole('button', { name: 'New session in repo-a' }).click();
   await expect(terminal('s1')).toContainText('fake agent ready');
   await labelled('s1', 'sender-a');
@@ -237,7 +238,8 @@ test('message names: Session N everywhere, an answer by the reply line, a tab wi
   mkdirSync(data);
   writeFileSync(
     join(data, 'repos.json'),
-    JSON.stringify({ version: 4, repos: [repoEntry(repo, 'repo-names', 'always')] }),
+    // In the repo's folder, unnamed: a session in a worktree is named after its branch (sprint 5.14, P2).
+    JSON.stringify({ version: 4, repos: [repoEntry(repo, 'repo-names', 'never')] }),
   );
   const { app, page } = await launchCanopy({
     data,
