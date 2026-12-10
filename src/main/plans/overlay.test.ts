@@ -29,12 +29,10 @@ const branch = (name: string, own: Plan, ancestor: Plan | undefined): BranchPlan
 });
 
 const summary = (rows: ReturnType<typeof overlay>) =>
-  rows.kind === 'plan'
-    ? rows.tasks.map(
-        (t) =>
-          `${t.row.id} ${t.row.status.mark}${t.change ? ` ${t.change} ${t.branches.join('+')}` : ''}`,
-      )
-    : [];
+  rows.tasks.map(
+    (t) =>
+      `${t.row.id} ${t.row.status.mark}${t.change ? ` ${t.change} ${t.branches.join('+')}` : ''}`,
+  );
 
 describe('overlays', () => {
   const ancestor = plan([task('T1-1'), task('T1-2'), task('T1-3')]);
@@ -109,7 +107,7 @@ describe('overlays', () => {
     });
     const result = overlay('/r', 'main', ancestor, [branch('x', own, ancestor)]);
     expect(summary(result)).toEqual(['T1-1 planned', 'T1-2 planned', 'T1-3 planned']);
-    expect(result.kind === 'plan' && result.problems.map((p) => p.branch)).toEqual(['x']);
+    expect(result.problems.map((p) => p.branch)).toEqual(['x']);
   });
 
   it('tags a branch’s new problems and leaves out ones it inherited', () => {
@@ -119,7 +117,7 @@ describe('overlays', () => {
     const anc = plan([], { problems: [old] });
     const own = plan([], { problems: [{ ...old, line: 4 }, fresh] });
     const result = overlay('/r', 'main', base, [branch('x', own, anc)]);
-    expect(result.kind === 'plan' && result.problems).toEqual([{ ...fresh, branch: 'x' }]);
+    expect(result.problems).toEqual([{ ...fresh, branch: 'x' }]);
   });
 
   it('ignores a sprint’s place in the queue when comparing', () => {
@@ -136,9 +134,10 @@ describe('overlays', () => {
     const anc = plan([], { sprints: [sprint('1.1', 0), sprint('1.2', 1)] });
     const own = plan([], { sprints: [sprint('1.0', 0), sprint('1.1', 1), sprint('1.2', 2)] });
     const result = overlay('/r', 'main', anc, [branch('x', own, anc)]);
-    expect(
-      result.kind === 'plan' &&
-        result.sprints.map((s) => `${s.row.id}${s.change ? ` ${s.change}` : ''}`),
-    ).toEqual(['1.0 added', '1.1', '1.2']);
+    expect(result.sprints.map((s) => `${s.row.id}${s.change ? ` ${s.change}` : ''}`)).toEqual([
+      '1.0 added',
+      '1.1',
+      '1.2',
+    ]);
   });
 });

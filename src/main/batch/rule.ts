@@ -15,6 +15,7 @@
  */
 
 import type { BatchState, BatchWait } from '../../shared/batch';
+import { branchItem, keyedId } from '../../shared/plan';
 
 export type { BatchState } from '../../shared/batch';
 
@@ -83,13 +84,13 @@ export function short(sha: string): string {
   return sha.slice(0, 7);
 }
 
-/** The plan item a branch is for, by the format's names (`sprint-5.7-…` → `5.7`, `task-t2-30-…` → `T2-30`). */
+/**
+ * The plan item a branch is for, by the format's names (`sprint-5.7-…` → `5.7`, `task-t2-30-…` → `T2-30`), keyed when
+ * its plan is (`sprint-ops-1.2-…` → `ops-1.2`; sprint 5.13).
+ */
 export function itemOf(branch: string): string | undefined {
-  const sprint = /^sprint-(\d+\.\d+)-/.exec(branch);
-  if (sprint) return sprint[1];
-  const task = /^task-t(\d+)-(\d+)-/.exec(branch);
-  if (task) return `T${task[1] ?? ''}-${task[2] ?? ''}`;
-  return undefined;
+  const item = branchItem(branch);
+  return item === undefined ? undefined : keyedId(item.id, item.key);
 }
 
 /** How a branch is named to the user: its plan item, else the branch. */

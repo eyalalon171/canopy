@@ -209,6 +209,22 @@ Nothing is fetched. A session running on a sprint's or a task's branch is marked
 A row Canopy can't read is listed at the top with its file and line; the rest of the plan still shows. The view only
 reads: change the plan by editing the file, or ask a session to.
 
+### Several plans in a repo
+
+A repo can keep more than one roadmap, a product's and an operations one, say. With *Plan source* on, the repo's page
+lists *Other plans*: each with its file and a **key**, a short lowercase name such as `ops` (never `t` and digits).
+Canopy offers every roadmap in the format it finds, with a key from its folder's name that you can change before
+*Add it*; *Add a plan* takes a path and key by hand, up to 9 more. *Look for plans in* sets where Canopy looks for
+them: the whole repo, `docs/` only, or a folder you pick inside the repo.
+
+In *Plans*, a repo with several plans has a row of tabs under its own, one per plan, named by its file with the key
+beside it; the one you chose stays chosen. Each plan shows as a one-plan repo's does, its ids bare as its file writes
+them (`1.2`, `T1-3`). Elsewhere, an item of a keyed plan is named with its key: `ops-1.2`, `ops-T1-3`. Its branches
+carry the key too, `sprint-ops-1.2-<slug>` and `task-ops-t1-3-<slug>`, so the two plans' `1.2` never share a branch.
+A branch named for a keyed item shows over that plan only, one named for a bare id over the first plan only, and any
+other branch over every plan it changed. A sprint's `depends_on` names items of its own plan. The details are in the
+[plan format](plan-format.md#several-plans).
+
 ### Issues
 
 For a repo on GitHub or GitLab, *Plans* can list its open issues below the plan: each with its number, title, labels,
@@ -227,7 +243,8 @@ The plan and the issues point at each other. A task names an issue in its `Sourc
 file's `issues:` ([plan format](plan-format.md#issues)): their rows show the issue's state, open or closed, and an
 issue the plan names shows where (`→ T2-7`). On an issue it doesn't name yet, *Add to plan* (on hover) opens a
 session in the repo's folder with `/canopy:task add #<n>` typed (with the [workflow plugin](#the-workflow-plugin) on),
-`/task add #<n>` (a repo with its own `task` command), or the issue's title and link; it's typed, never sent.
+`/task add #<n>` (a repo with its own `task` command), or the issue's title and link; it's typed, never sent. In a
+repo with [several plans](#several-plans-in-a-repo), the step asks which plan it goes in.
 
 ### Starting from the plan
 
@@ -239,7 +256,9 @@ Once Claude is ready for input, Canopy types the item's prompt: `/sprint-start <
 text>` for a task. It types the prompt but never sends it: read it, change it if you like, and press Enter yourself.
 If Claude first asks whether you trust the folder, nothing is typed until you answer; answer *No, exit* and nothing
 is typed at all. The session is named after its repo and item, `<repo>-<id>` (for example `canopy-5.4`, shown in
-Claude's `/status`), and keeps that name when it's reopened.
+Claude's `/status`), and keeps that name when it's reopened. A keyed plan's item starts the same way with its keyed
+id: branch `sprint-ops-1.2-<slug>`, folder `<repo>-ops-1.2`, `/canopy:sprint-start ops-1.2` typed, session
+`<repo>-ops-1.2`.
 
 Right-click a row for every place it can start:
 
@@ -369,8 +388,9 @@ repo's plan?"*, and it answers from Canopy's own view:
 
 - **sessions:** every session Canopy runs, in any repo: its name, repo, folder, branch, plan item, light and pull
   request, with the asking session marked;
-- **repos:** the repos Canopy knows, and whether each has a plan;
-- **plan:** any known repo's plan, the rows its *Plans* view shows;
+- **repos:** the repos Canopy knows, and whether each has a plan (and its [other plans](#several-plans-in-a-repo),
+  with their keys);
+- **plan:** any known repo's plan, the rows its *Plans* view shows: its first, or another by its key;
 - **message:** a message to another session, below;
 - **batch**, **gate** and **merge_after:** a repo's merge order, below;
 - **start_session**, **remove_worktree** and **end_session:** requests you confirm, below;
@@ -401,7 +421,7 @@ Canopy, a decline too.
 ### Links and names
 
 A session can point you at something with `show`: a file at a line, a changed file's diff, or a sprint or task in
-the plan. It appears in the session's *Messages* tab with a note, as a message to you, and its card shows *✉ N new*;
+the plan (a keyed plan's by its keyed id, `ops-1.2`, which opens that plan's tab). It appears in the session's *Messages* tab with a note, as a message to you, and its card shows *✉ N new*;
 click the link to open it in the session's *Files* or *Changes*, or in *Plans*. Nothing opens until you click.
 
 A session can name itself with `rename_session`: up to 40 letters, digits, spaces and a few marks, and not a name

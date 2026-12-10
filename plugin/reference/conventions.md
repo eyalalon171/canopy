@@ -41,6 +41,28 @@ branch, the work itself uses the repo's own prefixes.
   `docs/sprints/phase-<phase>/sprint-<id>-<slug>.md`. A new one starts from the repo's own template if it has one
   (often `docs/sprints/_template.md`), otherwise from `${CLAUDE_PLUGIN_ROOT}/reference/sprint-template.md`.
 
+## A repo with several plans
+
+A repo may keep more than one roadmap: a product's and an operations one, say. The first is the repo's plan as above;
+each other one has a **key**, a short lowercase name (`ops`) that is never `t` followed by digits.
+
+- **Finding them.** Inside Canopy, its `repos` tool lists each repo's plan and, as `morePlans`, the others with their
+  files and keys; its `plan` tool reads one by `key`. Outside Canopy, the repo's own instructions name them (a list in
+  `CLAUDE.md`, say). When neither says, the repo has one plan: the first found as above. If that search finds several
+  roadmaps, ask which one this work belongs to, and offer to record the list in `CLAUDE.md` under *Workflow*.
+- **Ids inside a plan's own files are bare** (`1.2`, `T1-3`), as in a one-plan repo. **Outside them, an item of a
+  keyed plan is named with its key**: `ops-1.2`, `ops-T1-3`, in arguments, branch names, commit prefixes, messages
+  and Canopy. A bare id is always the first plan's.
+- **Numbering is per plan:** the next id is one more than the highest ever used in that plan, its sprint files and
+  its own branches. The first plan's `1.2` and the ops plan's `1.2` are two items.
+- **Branches carry the key:** `sprint-ops-1.2-<slug>`, `task-ops-t1-3-<slug>`; a worktree folder `<main>-ops-1.2`.
+  A branch named for a keyed item belongs to that plan only; a bare one to the first plan only.
+- **Sprint files** of a keyed plan are where its own links point, relative to its own roadmap's folder.
+- **`depends_on`** names items of the sprint's own plan, by their bare ids.
+- **Adding a new item** (a task, a planned sprint, an issue added to the plan) to a repo with several plans: ask
+  which plan, the first one recommended, unless the request or an argument's key already says.
+- **Commit prefixes** use the keyed id: `sprint ops-1.2 open:`.
+
 ## What the plan looks like (Canopy's plan format, version 1)
 
 Canopy shows the plan in its *Plans* view, so a skill keeps every row readable. What Canopy relies on:
@@ -70,7 +92,8 @@ Canopy shows the plan in its *Plans* view, so a skill keeps every row readable. 
 - **Changelog** entries are `### <YYYY-MM-DD> — <title>` with a list under each, newest first.
 - **A sprint file** has front matter with `branch:`, a `## Plan` whose checkboxes (`- [ ]`, `- [x]`) count as its
   progress, and a `## Log` whose last top-level item is its latest news.
-- **Branches:** a sprint's is `sprint-<id>-<slug>`, a task's `task-<id in lower case>-<slug>` (`task-t2-16-wrap-files`).
+- **Branches:** a sprint's is `sprint-<id>-<slug>`, a task's `task-<id in lower case>-<slug>` (`task-t2-16-wrap-files`);
+  a keyed plan's carry its key (above).
 
 The full description is [Canopy's plan format](https://github.com/eyalalon171/canopy/blob/main/docs/plan-format.md). A row Canopy can't read shows in its view as a
 problem, so after editing the roadmap, re-read the rows you touched: every cell present, a known status mark, a
@@ -79,9 +102,9 @@ valid id.
 ## Reading state means reading every open branch
 
 Several sprints and tasks may be open at once, each on its own branch. Reading the plan's state means the default
-branch plus every unmerged `sprint-*` and `task-*` branch, local and remote (`git show <branch>:<path>`). A branch
-is merged when its PR is (`gh pr list --state merged --head <branch>`); `git branch --merged` misses squash merges,
-so use it only when `gh` isn't available, and say so.
+branch plus every unmerged `sprint-*` and `task-*` branch, local and remote, a keyed plan's included
+(`git show <branch>:<path>`). A branch is merged when its PR is (`gh pr list --state merged --head <branch>`);
+`git branch --merged` misses squash merges, so use it only when `gh` isn't available, and say so.
 
 **Each sprint or task edits only its own roadmap rows**, so merges conflict only in the Changelog and shared tables,
 where both sides are kept.

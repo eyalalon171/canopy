@@ -8,13 +8,17 @@ Quick handling of one-off tasks in the repo's roadmap. First read `${CLAUDE_PLUG
 and follow it: the repo's own rules, where the roadmap is, and the format its rows keep. Then read the roadmap.
 Natural language is fine: `/canopy:task fix the typo in the README` is an `add`.
 
+**An `<id>` may be keyed** (`ops-T1-3`) in a repo with several plans: it names a task of that plan, whose roadmap every
+step below reads and edits, and its branch `task-<id in lower case>-*` carries the key (`task-ops-t1-3-*`). A bare id
+is the first plan's. *A repo with several plans* in the conventions has the rest.
+
 ## Which branch
 
 **Tasks live on the default branch.** Check the branch first (`git branch --show-current`):
 
 - On the default branch → write there.
 - On a sprint branch, and the task **belongs to that sprint** → write it on the branch.
-- On a task branch (`task-t<phase>-<n>-*`) → only that task's own row is updated there; see the `worktree` skill →
+- On a task branch (`task-t<phase>-<n>-*`, or a keyed plan's `task-<key>-t<phase>-<n>-*`) → only that task's own row is updated there; see the `worktree` skill →
   *Working a task in its worktree*.
 - On a sprint or task branch, and the task is unrelated:
   - **in a linked worktree** (`git rev-parse --git-dir` ≠ `git rev-parse --git-common-dir`) → never switch: the
@@ -49,8 +53,9 @@ Never stash or discard uncommitted work on your own.
    - Otherwise → a row in its phase's **tasks** table. Phase from the content; ask only if it's genuinely ambiguous.
      A phase with no tasks table gets one under its heading, with the header `| Id | Task | Status | Next step |`
      plus any columns the repo's other task tables have.
-3. **The row:** `Id` = `T<phase>-<n>`, `n` one more than the highest id ever used in that phase, on any branch
-   (never reuse); `Task` one line; `Status` ⚪ (or 🟡 if started); `Next step` concrete; the repo's other columns
+3. **The row:** in a repo with several plans, first ask which plan it goes in, unless the request or a keyed id says
+   (conventions, *A repo with several plans*). `Id` = `T<phase>-<n>`, `n` one more than the highest id ever used in
+   that phase of that plan, on any branch (never reuse); `Task` one line; `Status` ⚪ (or 🟡 if started); `Next step` concrete; the repo's other columns
    (a source, a due date) filled where it has them.
 4. Show the added row. Commit only if asked (the repo's prefix for plan changes; by default `task:` or `roadmap:`).
 

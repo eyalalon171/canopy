@@ -549,3 +549,160 @@ test('start a plan: a repo with none gets Start a plan, the plugin offered, the 
     await app.close();
   }
 });
+
+// Sprint 5.13: a repo with two roadmaps. The fixture's plan first, and an operations plan whose ids (1.2, T1-1)
+// repeat the first's, kept apart by its key.
+const OPS_ROADMAP = `# Operations plan
+
+## Phase overview
+
+| # | Phase | Status |
+|---|---|---|
+| 1 | Backups | 🟡 |
+
+## Execution queue
+
+| Sprint | Status | Notes |
+|---|---|---|
+| [1.2 restore-drill](sprints/sprint-1.2-restore-drill.md) | 🟡 | A monthly restore drill |
+
+## Phases
+
+### 1 — Backups
+
+| Id | Task | Status | Next step |
+|---|---|---|---|
+| T1-1 | Alert when a backup is late | ⚪ | Pick the threshold |
+`;
+
+test('two plans in a repo: both offered in Settings, a tab each in Plans, a keyed branch over its own, Start on a keyed row, the session API', async () => {
+  const two = join(work, 'two-plans');
+  git(work, 'init', '-q', '-b', 'main', two);
+  cpSync(join(ROOT, 'src/main/plans/fixture/docs'), join(two, 'docs'), { recursive: true });
+  mkdirSync(join(two, 'ops/sprints'), { recursive: true });
+  writeFileSync(join(two, 'ops/roadmap.md'), OPS_ROADMAP);
+  writeFileSync(
+    join(two, 'ops/sprints/sprint-1.2-restore-drill.md'),
+    '---\nsprint: "1.2"\n---\n## Plan\n- [x] one\n- [ ] two\n## Log\n- 2026-12-10 — opened\n',
+  );
+  git(two, 'add', '-A');
+  git(two, 'commit', '-q', '-m', 'two plans');
+  // The ops plan's T1-1, started on its keyed branch.
+  git(two, 'switch', '-q', '-c', 'task-ops-t1-1-alert');
+  writeFileSync(join(two, 'ops/roadmap.md'), OPS_ROADMAP.replace('| ⚪ | Pick', '| 🟡 | Pick'));
+  git(two, 'commit', '-q', '-am', 'ops T1-1 started');
+  git(two, 'switch', '-q', 'main');
+
+  const { app, page } = await launchCanopy({
+    data: join(workLink, 'data-two'),
+    pick: two,
+    claudeConfigDir: join(work, 'claude-config'),
+  });
+  try {
+    await page.getByRole('button', { name: 'Add repository…' }).click();
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    const settings = page.getByRole('region', { name: 'Settings' });
+    await settings.getByRole('button', { name: 'two-plans' }).click();
+    // Both roadmaps are offered while the source is off; the first is turned on.
+    const offers = settings.getByRole('note');
+    await expect(offers).toHaveCount(2);
+    await offers
+      .filter({ hasText: 'docs/roadmap.md' })
+      .getByRole('button', { name: 'Turn it on' })
+      .click();
+    await expect(settings.getByLabel('Roadmap', { exact: true })).toHaveValue('docs/roadmap.md');
+    // The other is offered with a key from its folder's name, and added.
+    await expect(settings.getByLabel('Key for ops/roadmap.md')).toHaveValue('ops');
+    await offers
+      .filter({ hasText: 'ops/roadmap.md' })
+      .getByRole('button', { name: 'Add it' })
+      .click();
+    await expect(settings.getByText('key ops')).toBeVisible();
+    await expect(settings.getByRole('note')).toHaveCount(0);
+
+    await plansButton(page).click();
+    const tabs = plans(page).getByRole('tablist', { name: 'Plans of two-plans' });
+    await expect(tabs.getByRole('tab')).toHaveText(['docs/roadmap.md', 'ops/roadmap.md ops']);
+    await expect(tabs.getByRole('tab', { name: 'docs/roadmap.md' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(plans(page).locator('tr[data-sprint="5.1"]')).toContainText('plans-view');
+    // The keyed branch changed the ops plan's T1-1, not the first plan's.
+    await expect(plans(page).getByText('task-ops-t1-1-alert')).toHaveCount(0);
+
+    await tabs.getByRole('tab', { name: 'ops/roadmap.md ops' }).click();
+    await expect(plans(page).locator('tr[data-sprint="1.2"]')).toContainText('restore-drill');
+    await expect(plans(page).locator('tr[data-sprint="5.1"]')).toHaveCount(0);
+    await expect(plans(page).getByRole('region', { name: 'Phases' })).toContainText('1 · Backups');
+    await expect(task(page, 'T1-1')).toHaveClass(/plans-changed/);
+    await expect(task(page, 'T1-1')).toContainText('~ task-ops-t1-1-alert');
+    await expect(task(page, 'T1-1').locator('.plans-status')).toHaveText('🟡');
+
+    // The choice is kept across leaving the view and coming back.
+    await page.getByRole('button', { name: 'Close plans' }).click();
+    await plansButton(page).click();
+    await expect(tabs.getByRole('tab', { name: 'ops/roadmap.md ops' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+
+    // P4: Start on the ops plan's 1.2 makes its keyed branch, in a folder named from its keyed id, and types the keyed
+    // id; the first plan's own 1.2 gets no branch.
+    const opsSprint = plans(page).locator('tr[data-sprint="1.2"]');
+    await opsSprint.hover();
+    await opsSprint.getByRole('button', { name: 'Start 1.2' }).click();
+    await expect(plans(page)).toBeHidden();
+    const terminal = page.locator('.session-terminal[data-session-key="s1"] .xterm-rows');
+    await expect(terminal).toContainText('> /sprint-start ops-1.2', { timeout: 10_000 });
+    const folder = join(work, 'two-plans-ops-1.2');
+    expect(execFileSync('git', ['-C', folder, 'branch', '--show-current']).toString().trim()).toBe(
+      'sprint-ops-1.2-restore-drill',
+    );
+    expect(execFileSync('git', ['-C', two, 'branch', '--list', 'sprint-1.2*']).toString()).toBe('');
+    // Its row shows the session; the first plan's 1.2 shows none.
+    await plansButton(page).click();
+    await expect(opsSprint.getByRole('button', { name: 'Show session' })).toBeVisible();
+    await tabs.getByRole('tab', { name: 'docs/roadmap.md' }).click();
+    await expect(plans(page).locator('tr[data-sprint="1.2"]')).toHaveCount(0); // done, folded away
+    await expect(plans(page).getByRole('button', { name: 'Show session' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Close plans' }).click();
+
+    // P5: the session API, from another session of the repo. The started one is named and its item keyed; repos lists
+    // the other plan; plan reads it by its key; show links its row, which opens on the ops tab.
+    await page.getByRole('button', { name: 'New session in two-plans' }).click();
+    // The repo has a worktree now, so the dialog asks where; its own folder is the default.
+    const where = page.getByRole('dialog', { name: 'New session in two-plans' });
+    await expect(where.getByRole('radio', { name: /repo's own folder/ })).toBeChecked();
+    await where.getByRole('button', { name: 'Start' }).click();
+    const other = page.locator('.session-terminal[data-session-key="s2"] .xterm-rows');
+    await expect(other).toContainText('fake agent ready');
+    const type = async (line: string) => {
+      await page.locator('.session-terminal[data-session-key="s2"]').click();
+      await page.keyboard.type(line);
+      await page.keyboard.press('Enter');
+    };
+    await type('api sessions');
+    await expect(other).toContainText('name=two-plans-ops-1.2 item=ops-1.2');
+    await type('api repos');
+    await expect(other).toContainText('api: repo two-plans plan=canopy more=ops');
+    await type('api plan {"repo":"two-plans","key":"ops"}');
+    await expect(other).toContainText(
+      'api: plan repo=two-plans sprints=1 base=main path=ops/roadmap.md key=ops',
+    );
+    await type('api show {"note":"The drill","plan":"ops-1.2"}');
+    await expect(other).toContainText('in your Messages tab in Canopy');
+    await page.getByRole('tab', { name: /Messages/ }).click();
+    await page
+      .getByRole('region', { name: /^Messages of / })
+      .getByRole('button', { name: 'Open ops-1.2 in Plans' })
+      .click();
+    await expect(tabs.getByRole('tab', { name: 'ops/roadmap.md ops' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(opsSprint).toHaveClass(/plans-focus/);
+  } finally {
+    await app.close();
+  }
+});

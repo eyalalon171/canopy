@@ -37,3 +37,17 @@ describe('addPrompt', () => {
     expect(long.length).toBeLessThan(300);
   });
 });
+
+describe('addPrompt with several plans (sprint 5.13, P4)', () => {
+  const plans = ['docs/roadmap.md', 'ops/roadmap.md'];
+  it('names them in the fallback and asks which, and leaves the workflow’s steps to ask', () => {
+    expect(addPrompt(12, { plugin: false, taskCommand: false, plans })).toBe(
+      'Add issue #12 to the plan. The repo has 2 plans (docs/roadmap.md, ops/roadmap.md): ask me which.',
+    );
+    expect(addPrompt(12, { plugin: true, taskCommand: false, plans })).toBe('/canopy:task add #12');
+    expect(addPrompt(12, { plugin: false, taskCommand: true, plans })).toBe('/task add #12');
+    expect(addPrompt(12, { plugin: false, taskCommand: false, plans: ['docs/roadmap.md'] })).toBe(
+      'Add issue #12 to the plan',
+    );
+  });
+});

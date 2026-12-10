@@ -6,7 +6,8 @@ disable-model-invocation: true
 ---
 
 Close a sprint. First read `${CLAUDE_PLUGIN_ROOT}/reference/conventions.md` and follow it. Resolve the sprint the way
-`/canopy:sprint-resume` does (id or name, across open branches; nothing given → list and ask) and get onto its branch
+`/canopy:sprint-resume` does (id or name, across open branches; nothing given → list and ask; a keyed id such as
+`ops-1.2` is a sprint of that plan, and every roadmap step below edits that plan's roadmap) and get onto its branch
 the same way (clean tree; if it's checked out in another worktree, close it there). If Close is already filled, ask
 whether to overwrite or stop.
 

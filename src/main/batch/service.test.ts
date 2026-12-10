@@ -19,6 +19,8 @@ interface Fixture {
   /** Canopy's notices, as sent (P4). */
   readonly notices: { to: string; text: string }[];
   plan: RepoPlan | undefined;
+  /** The repo's keyed plans, by key (sprint 5.13). */
+  keyed: Record<string, RepoPlan>;
   now: number;
 }
 
@@ -40,13 +42,14 @@ function setUp(kept: readonly KeptBranch[] = []): Fixture {
     saved: [],
     notices: [],
     plan: undefined,
+    keyed: {},
     now: 1000,
     service: undefined as unknown as BatchService,
   };
   (fixture as { service: BatchService }).service = new BatchService(
     {
       members: () => fixture.members,
-      plan: () => fixture.plan,
+      plan: (_repo, key) => (key === undefined ? fixture.plan : fixture.keyed[key]),
       git: gitMaybe,
       now: () => fixture.now,
       save: (k) => {
@@ -219,6 +222,57 @@ describe('BatchService', GIT_TESTS, () => {
     expect(branch(f, 'sprint-2.1-tabs')).toMatchObject({
       state: 'waiting',
       waitsOn: [{ on: '1.9', why: 'depends_on' }],
+    });
+  });
+
+  it("reads a keyed sprint's depends_on in its own plan, and names what it waits on by keyed id (sprint 5.13)", async () => {
+    const f = setUp();
+    const at = join(paths.dir, 'wt-ops');
+    sh(paths.repo, 'worktree', 'add', '-q', '-b', 'sprint-ops-1.2-drill', at, 'main');
+    f.members.push({ sessionId: 's-ops', repoPath: paths.repo, branch: 'sprint-ops-1.2-drill' });
+    const sprint = (id: string, branchName: string, mark: string, dependsOn?: string[]) => ({
+      row: {
+        id,
+        slug: 'x',
+        phase: '1',
+        status: { mark, note: '' },
+        notes: '',
+        branch: branchName,
+        line: 1,
+        ...(dependsOn === undefined ? {} : { dependsOn }),
+      },
+      branches: [],
+    });
+    const plan = (key: string | undefined, sprints: unknown[]) =>
+      ({
+        kind: 'plan',
+        repo: 'app',
+        path: key === undefined ? 'docs/roadmap.md' : 'ops/roadmap.md',
+        ...(key === undefined ? {} : { key }),
+        base: 'main',
+        branches: [],
+        phases: [],
+        sprints,
+        tasks: [],
+        deferred: [],
+        changelog: [],
+        problems: [],
+      }) as unknown as RepoPlan;
+    // The first plan has its own 1.1, done, and a 1.2 that depends on nothing.
+    f.plan = plan(undefined, [
+      sprint('1.1', 'sprint-1.1-x', 'done'),
+      sprint('1.2', 'sprint-1.2-x', 'planned'),
+    ]);
+    f.keyed['ops'] = plan('ops', [
+      sprint('1.1', 'sprint-ops-1.1-nightly', 'in-progress'),
+      sprint('1.2', 'sprint-ops-1.2-drill', 'in-progress', ['1.1']),
+    ]);
+    const head = commit(at, 'o1');
+    await f.service.report(paths.repo, 'sprint-ops-1.2-drill', 'gate', 'passed', head);
+    expect(branch(f, 'sprint-ops-1.2-drill')).toMatchObject({
+      item: 'ops-1.2',
+      state: 'waiting',
+      waitsOn: [{ on: 'ops-1.1', why: 'depends_on' }],
     });
   });
 

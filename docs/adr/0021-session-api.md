@@ -78,6 +78,12 @@ Measured on Claude Code 2.1.340 (sprint 5.4's P1 trial and its e1 checks, `sessi
   - **`plan`**: one known repo's plan, named by its name or folder, across its open branches. It holds the same rows
     *Plans* shows, without the Changelog, and any repo's plan can be asked for, not only the caller's.
 
+  *Noted 2026-12-11 (sprint [5.13](../sprints/phase-5/sprint-5.13-plans-several.md), #53):* a repo may keep several
+  plans ([ADR 0018](0018-plan-format.md)'s note). `repos` lists a repo's others as `morePlans`, each with its file and
+  key, while its source is on; `plan` gives the first, or the one its optional `key` names, with its `path` and, for a
+  repo with several, every plan's file and key; `sessions`' plan item carries its key; `show` takes a keyed id
+  (`ops-1.2`). Still only what *Plans* shows: one plan per answer, as the view shows one at a time.
+
   No tool reads a file a caller names, or anything beyond what the sidebar and *Plans* show
   ([ADR 0013](0013-what-the-window-may-read.md)). The one exception is a session's PR address, which the window
   never gets (sprint 2.11). A session can get the same address from `gh`, so the API gives it too.

@@ -3,7 +3,7 @@
  * call goes through a named IPC channel the main process validates.
  */
 import type { RepoIssues } from './issues';
-import type { PlanSource, RepoPlan } from './plan';
+import type { KeyedPlanPath, PlanSource, RepoPlan } from './plan';
 import type { PlanItemRef, StartIn } from './start';
 import type { RepoBatch } from './batch'; // sprint 5.7
 import type { Ask } from './asks'; // sprint 5.11
@@ -28,6 +28,11 @@ export interface Repo {
   readonly collapsedGroups: readonly string[];
   /** Where the repo's plan comes from (sprint 5.1, P4; ADR 0018). */
   readonly plan: PlanSource;
+  // Several plans (sprint 5.13, P2)
+  /** Its roadmaps beyond the first, each with its key; absent when none. Read only while `plan` is on. */
+  readonly morePlans?: readonly KeyedPlanPath[];
+  /** The folder inside the repo where Canopy looks for roadmaps to offer; absent: the whole repo. */
+  readonly planSearch?: string;
   /** Its sessions load Canopy's workflow plugin (sprint 5.3): set per repo; absent or false means off. */
   readonly workflow?: boolean;
   /** Its open issues are read through `gh` or `glab` and shown in *Plans* (sprint 5.8): absent or false means off. */
@@ -790,6 +795,16 @@ export interface CanopyApi {
   setPlanSource(repoPath: string, source: PlanSource): Promise<string | undefined>;
   /** True when the repo's source is off and its `docs/roadmap.md` has the format's headings: offer to turn it on. */
   suggestPlan(repoPath: string): Promise<boolean>;
+  // Several plans (sprint 5.13, P2; ADR 0013, amended): checked in main, as *Plan source* is.
+  /** Sets the repo's roadmaps beyond the first, each with its key. Resolves why it was refused, or undefined. */
+  setMorePlans(repoPath: string, plans: readonly KeyedPlanPath[]): Promise<string | undefined>;
+  /** Sets where Canopy looks for roadmaps to offer: a folder inside the repo, or undefined for the whole repo. */
+  setPlanSearch(repoPath: string, folder: string | undefined): Promise<string | undefined>;
+  /**
+   * The tracked Markdown files on the repo's default branch that have the format's *Phase overview* and *Execution
+   * queue* headings, under its `planSearch` folder (all of them when it has none): paths only, at most 20.
+   */
+  planFiles(repoPath: string): Promise<readonly string[]>;
 
   // Session cards (sprint 2.11, P7; ADR 0011, amended): the window names a session, never a URL.
   /**
@@ -1070,6 +1085,10 @@ export const CHANNELS = {
   plansChanged: 'plans:changed',
   setPlanSource: 'plans:set-source',
   suggestPlan: 'plans:suggest',
+  // Several plans (sprint 5.13)
+  setMorePlans: 'plans:set-more',
+  setPlanSearch: 'plans:set-search',
+  planFiles: 'plans:files',
 
   // Session cards (sprint 2.11)
   openPullRequest: 'session:open-pull-request',

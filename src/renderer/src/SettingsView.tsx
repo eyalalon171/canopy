@@ -16,7 +16,7 @@ import type {
   SettingValues,
   WorktreeChoice,
 } from '../../shared/api';
-import type { PlanSource } from '../../shared/plan';
+import type { KeyedPlanPath, PlanSource } from '../../shared/plan';
 import type { PlanItemRef, StartIn } from '../../shared/start';
 import { PlanSourceField } from './PlanSourceField';
 // The workflow plugin (sprint 5.3)
@@ -63,6 +63,15 @@ interface Props {
   readonly onAddWorktree: (repo: Repo, path: string) => void;
   /** Sets the repo's plan source (sprint 5.1, P4); resolves why main refused it. */
   readonly onRepoPlan: (repo: Repo, source: PlanSource) => Promise<string | undefined>;
+  // Several plans (sprint 5.13)
+  readonly onRepoMorePlans: (
+    repo: Repo,
+    plans: readonly KeyedPlanPath[],
+  ) => Promise<string | undefined>;
+  readonly onRepoPlanSearch: (
+    repo: Repo,
+    folder: string | undefined,
+  ) => Promise<string | undefined>;
   /** Turns the repo's workflow plugin on or off (sprint 5.3); resolves false when main refused it. */
   readonly onRepoWorkflow: (repo: Repo, on: boolean) => Promise<boolean>;
   /** Turns a repo's *Issues* on or off (sprint 5.8); resolves false when main refused it. */
@@ -87,6 +96,8 @@ export function SettingsView({
   hidden,
   onAddWorktree,
   onRepoPlan,
+  onRepoMorePlans,
+  onRepoPlanSearch,
   onRepoWorkflow,
   onRepoIssues,
   onRepoStartIn,
@@ -337,7 +348,12 @@ export function SettingsView({
             )}
             <SetupScriptField repo={repo} onChange={onRepoSetupScript} />
             <h4>Plan</h4>
-            <PlanSourceField repo={repo} onChange={onRepoPlan} />
+            <PlanSourceField
+              repo={repo}
+              onChange={onRepoPlan}
+              onMorePlans={onRepoMorePlans}
+              onPlanSearch={onRepoPlanSearch}
+            />
             {/* The workflow plugin (sprint 5.3) */}
             <WorkflowPluginField repo={repo} onChange={onRepoWorkflow} />
             <RepoStartInFields repo={repo} settings={settings} onChange={onRepoStartIn} />

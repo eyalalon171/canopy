@@ -14,7 +14,7 @@ import type {
   WorktreeChoice,
   WorktreeOptions,
 } from '../../shared/api';
-import type { PlanSource } from '../../shared/plan';
+import type { KeyedPlanPath, PlanSource } from '../../shared/plan';
 import type { BatchBranch } from '../../shared/batch'; // sprint 5.7
 import { setLook } from './appearance';
 import { Light, LightEdge, LightLegend, LightPill, lightTitle } from './Light';
@@ -393,6 +393,24 @@ export function App() {
   const setPlanSource = async (repo: Repo, source: PlanSource): Promise<string | undefined> => {
     const reason = await window.canopy.setPlanSource(repo.path, source);
     if (reason === undefined) dispatch({ type: 'repoChanged', repo: { ...repo, plan: source } });
+    return reason;
+  };
+
+  // Several plans (sprint 5.13, P2): main checks each; the repo follows what was saved.
+  const setMorePlans = async (repo: Repo, plans: readonly KeyedPlanPath[]) => {
+    const reason = await window.canopy.setMorePlans(repo.path, plans);
+    if (reason === undefined) {
+      const morePlans = plans.length === 0 ? undefined : plans;
+      dispatch({ type: 'repoChanged', repo: withOptional(repo, 'morePlans', morePlans) });
+    }
+    return reason;
+  };
+  const setPlanSearch = async (repo: Repo, folder: string | undefined) => {
+    const reason = await window.canopy.setPlanSearch(repo.path, folder);
+    if (reason === undefined) {
+      const saved = folder?.trim().replace(/\/+$/, '');
+      dispatch({ type: 'repoChanged', repo: withOptional(repo, 'planSearch', saved) });
+    }
     return reason;
   };
 
@@ -1706,6 +1724,8 @@ export function App() {
             hidden={(repo) => hiddenWorktrees(repo, worktrees.listed[repo.path], model.sessions)}
             onAddWorktree={(repo, path) => void markWorktree(repo, path, 'added')}
             onRepoPlan={setPlanSource}
+            onRepoMorePlans={setMorePlans}
+            onRepoPlanSearch={setPlanSearch}
             onRepoWorkflow={setWorkflowPlugin}
             onRepoIssues={setIssues}
             onRepoStartIn={(repo, kind, value) => void setRepoStartIn(repo, kind, value)}

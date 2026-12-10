@@ -20,9 +20,11 @@ First read `${CLAUDE_PLUGIN_ROOT}/reference/conventions.md` and follow it.
    linked issues, and every open or planned sprint on every branch (the sprint files on each unmerged `sprint-*`
    branch, plus the sprint folder on the current branch). Echo what you read.
 
-3. **Id, slug, phase.** Id = `<phase>.<n>`, `n` one more than the highest sprint number ever used in that phase:
-   count sprint files on the default branch, the phase's sprints table, **planned sprint files on every branch and
-   `sprint-<phase>.*` branches** (never reuse a number). Slug: short, lowercase, hyphenated. Phase from the content;
+3. **Which plan, id, slug, phase.** In a repo with several plans, ask which one the sprint belongs to unless a keyed
+   id (`ops-1.2`) or the request says (conventions, *A repo with several plans*); the steps below read and write that
+   plan's roadmap and sprint files. Id = `<phase>.<n>`, `n` one more than the highest sprint number ever used in that
+   phase of that plan: count sprint files on the default branch, the phase's sprints table, **planned sprint files on
+   every branch and `sprint-<phase>.*` branches** (a keyed plan's `sprint-<key>-<phase>.*`; never reuse a number). Slug: short, lowercase, hyphenated. Phase from the content;
    ask when it's ambiguous.
 
 4. **Dependencies and overlap.**

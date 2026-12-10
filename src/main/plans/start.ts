@@ -5,14 +5,21 @@
  */
 import type { PlanPlace } from '../../shared/api';
 import type { Overlaid, PlanMark, PlanSprint, PlanTask, RepoPlan } from '../../shared/plan';
-import { taskBranchPrefix } from '../../shared/plan';
+import { keyedId, taskBranchPrefix } from '../../shared/plan';
 import type { PlanItemRef, StartIn } from '../../shared/start';
 
 type Loaded = Extract<RepoPlan, { kind: 'plan' }>;
 
-export type FoundItem =
+/** An item found in a plan; `key` is its plan's, absent for the repo's first (sprint 5.13). */
+export type FoundItem = (
   | { readonly kind: 'sprint'; readonly sprint: PlanSprint }
-  | { readonly kind: 'task'; readonly task: PlanTask };
+  | { readonly kind: 'task'; readonly task: PlanTask }
+) & { readonly key?: string };
+
+/** The item's id as named outside its plan's files: keyed for a keyed plan (`ops-1.2`), else bare. */
+export function itemId(item: FoundItem): string {
+  return keyedId(item.kind === 'sprint' ? item.sprint.id : item.task.id, item.key);
+}
 
 /** The marks an item can start from: anything not done or dropped (P1). */
 const STARTABLE: ReadonlySet<PlanMark> = new Set(['planned', 'in-progress', 'on-hold']);
@@ -25,14 +32,19 @@ function pick<T>(rows: readonly Overlaid<T>[], matches: (row: T) => boolean): T 
 
 /** The item in the repo's plan, when it's there and can start (not done or dropped). */
 export function findItem(plan: Loaded, ref: PlanItemRef): FoundItem | undefined {
+  // Sprint 5.13: an item is looked for only in the plan its key names.
+  if (plan.key !== ref.key) return undefined;
+  const keyed = plan.key === undefined ? {} : { key: plan.key };
   if (ref.kind === 'sprint') {
     const sprint = pick(plan.sprints, (s) => s.id === ref.id);
     return sprint !== undefined && STARTABLE.has(sprint.status.mark)
-      ? { kind: 'sprint', sprint }
+      ? { kind: 'sprint', sprint, ...keyed }
       : undefined;
   }
   const task = pick(plan.tasks, (t) => t.id === ref.id);
-  return task !== undefined && STARTABLE.has(task.status.mark) ? { kind: 'task', task } : undefined;
+  return task !== undefined && STARTABLE.has(task.status.mark)
+    ? { kind: 'task', task, ...keyed }
+    : undefined;
 }
 
 /** A cell's inline Markdown as plain text: code, emphasis and links keep only their text. */
@@ -90,10 +102,13 @@ export function slugFrom(title: string): string {
   return kept.slice(0, end).join('-');
 }
 
-/** A task's branch by the format's name (`docs/plan-format.md`): `task-t<phase>-<n>-<slug>`. */
-export function taskBranchName(task: PlanTask): string {
+/**
+ * A task's branch by the format's name (`docs/plan-format.md`): `task-t<phase>-<n>-<slug>`, or a keyed plan's
+ * `task-<key>-t<phase>-<n>-<slug>` (sprint 5.13).
+ */
+export function taskBranchName(task: PlanTask, key?: string): string {
   const slug = slugFrom(task.text);
-  return `${taskBranchPrefix(task.id)}${slug === '' ? 'task' : slug}`;
+  return `${taskBranchPrefix(task.id, key)}${slug === '' ? 'task' : slug}`;
 }
 
 /**
@@ -102,8 +117,11 @@ export function taskBranchName(task: PlanTask): string {
  */
 export function itemBranch(item: FoundItem, localBranches: readonly string[]): string {
   if (item.kind === 'sprint') return item.sprint.branch;
-  const prefix = taskBranchPrefix(item.task.id);
-  return localBranches.find((b) => b.toLowerCase().startsWith(prefix)) ?? taskBranchName(item.task);
+  const prefix = taskBranchPrefix(item.task.id, item.key);
+  return (
+    localBranches.find((b) => b.toLowerCase().startsWith(prefix)) ??
+    taskBranchName(item.task, item.key)
+  );
 }
 
 /**
@@ -111,14 +129,14 @@ export function itemBranch(item: FoundItem, localBranches: readonly string[]): s
  * lowercase, as `/worktree` names them (`t1-11`, `5.5`).
  */
 export function itemFolderName(item: FoundItem): string {
-  return (item.kind === 'sprint' ? item.sprint.id : item.task.id).toLowerCase();
+  return itemId(item).toLowerCase(); // keyed: `ops-1.2` (sprint 5.13)
 }
 
 /** The item's id and title, for the menu. */
 export function itemLabel(item: FoundItem): string {
   return item.kind === 'sprint'
-    ? `${item.sprint.id} ${item.sprint.slug}`
-    : `${item.task.id}: ${plainText(item.task.text)}`;
+    ? `${itemId(item)} ${item.sprint.slug}`
+    : `${itemId(item)}: ${plainText(item.task.text)}`;
 }
 
 export interface PromptOptions {
@@ -145,8 +163,9 @@ export interface PromptOptions {
  */
 export function startPrompt(item: FoundItem, options: PromptOptions = {}): string {
   const prefix = (options.commandPrefix ?? '').replace(/[^\w:-]/g, '');
-  if (item.kind === 'sprint') return `/${prefix}sprint-start ${item.sprint.id}`;
-  const id = item.task.id;
+  // Sprint 5.13: a keyed plan's item is named by its keyed id, which the workflow's steps read.
+  if (item.kind === 'sprint') return `/${prefix}sprint-start ${itemId(item)}`;
+  const id = itemId(item);
   if (prefix !== '' || options.taskCommand === true) return `/${prefix}task start ${id}`;
   const file = (options.planFile ?? '').replace(/\p{Cc}+/gu, ' ').trim();
   return file === '' ? `Work on ${id} (its row in the plan)` : `Work on ${id} (its row in ${file})`;

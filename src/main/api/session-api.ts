@@ -3,6 +3,7 @@
  * call (`ApiCallers`), and the socket it answers on (`listenForApi`). Main tells it what happens to its sessions, and
  * hands the adapter its socket and tools before any session starts.
  */
+import { keyedId } from '../../shared/plan';
 import type { PlanItemRef } from '../../shared/start';
 import { itemOf } from '../batch/rule';
 import { ApiCallers } from './callers';
@@ -10,9 +11,12 @@ import { SessionDirectory } from './directory';
 import { listenForApi, type ApiServer } from './server';
 import { allowedTools, type ApiModel } from './tools';
 
-/** The name of a session started from a plan item (P5): `<repo>-<id>`, e.g. `canopy-5.4`, in plain characters. */
+/**
+ * The name of a session started from a plan item (P5): `<repo>-<id>`, e.g. `canopy-5.4`, in plain characters; a keyed
+ * plan's item by its keyed id, `canopy-ops-1.2` (sprint 5.13).
+ */
 export function sessionName(repoName: string, item: PlanItemRef): string {
-  return `${repoName}-${item.id}`.replace(/[^A-Za-z0-9._-]+/g, '-');
+  return `${repoName}-${keyedId(item.id, item.key)}`.replace(/[^A-Za-z0-9._-]+/g, '-');
 }
 
 /**

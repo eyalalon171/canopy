@@ -122,6 +122,11 @@ describe('sessionName', () => {
     expect(sessionName('canopy', { kind: 'task', id: 'T5-7' })).toBe('canopy-T5-7');
     expect(sessionName('my app', { kind: 'sprint', id: '1.2' })).toBe('my-app-1.2');
   });
+
+  it('names a keyed plan’s item by its keyed id (sprint 5.13)', () => {
+    expect(sessionName('canopy', { kind: 'sprint', id: '1.2', key: 'ops' })).toBe('canopy-ops-1.2');
+    expect(sessionName('canopy', { kind: 'task', id: 'T1-3', key: 'ops' })).toBe('canopy-ops-T1-3');
+  });
 });
 
 describe('worktreeSessionName', () => {
@@ -130,6 +135,13 @@ describe('worktreeSessionName', () => {
     expect(worktreeSessionName('canopy', 'task-t1-15-dismissed-worktree')).toBe('canopy-T1-15');
     expect(worktreeSessionName('canopy', 'task-t1-15-dismissed-worktree')).toBe(
       sessionName('canopy', { kind: 'task', id: 'T1-15' }),
+    );
+  });
+
+  it('names one on a keyed plan’s branch by its keyed id, as Start names it (sprint 5.13)', () => {
+    expect(worktreeSessionName('canopy', 'sprint-ops-1.2-restore-drill')).toBe('canopy-ops-1.2');
+    expect(worktreeSessionName('canopy', 'task-ops-t1-3-alert')).toBe(
+      sessionName('canopy', { kind: 'task', id: 'T1-3', key: 'ops' }),
     );
   });
 

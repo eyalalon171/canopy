@@ -44,6 +44,7 @@ one you select.
   default branch's, as they're made. *Start* on a sprint or task opens a session for it in a new worktree on its
   branch, with its prompt typed for you to send, and a setup script of the repo's own can get the worktree ready.
   A repo with no plan yet gets *Start a plan*: a session that drafts one from what the repo already has.
+  A repo can keep several plans, each in a tab of its own.
 - **Issues beside the plan.** Turn on *Issues* for a repo on GitHub or GitLab, and *Plans* lists its open issues,
   read with your own `gh` or `glab`: which ones the plan already names, and *Add to plan* for the rest. Nothing is
   read for a repo until you turn it on ([guide](docs/guide.md#issues)).

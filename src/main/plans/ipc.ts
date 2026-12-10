@@ -8,7 +8,8 @@ import { CHANNELS } from '../../shared/api';
 import type { PlanSource } from '../../shared/plan';
 import type { RepoStore } from '../repo-store';
 import { noPlanState } from './init';
-import { planPathProblem } from './plan-source';
+import { findPlanFiles } from './find';
+import { checkMorePlans, planFolderProblem, planPathProblem } from './plan-source';
 import { PlansService, type PlanRepo } from './service';
 
 export interface PlansIpcHost {
@@ -29,6 +30,7 @@ async function planRepos(store: RepoStore | undefined): Promise<PlanRepo[]> {
     .map((repo) => ({
       path: repo.path,
       plan: repo.plan,
+      ...(repo.morePlans === undefined ? {} : { morePlans: repo.morePlans }), // sprint 5.13
       folders: [repo.path, ...(store.marks(repo.path)?.added ?? [])],
     }));
 }
@@ -76,6 +78,10 @@ export function registerPlans(host: PlansIpcHost): PlansService {
       return 'Bad request.';
     const checked = checkPlanSource(value);
     if ('refused' in checked) return checked.refused;
+    // Sprint 5.13: the first plan's path can't be one of the others'.
+    const path = checked.source.kind === 'canopy' ? checked.source.path : undefined;
+    const others = (await store.get(repoPath))?.morePlans ?? [];
+    if (others.some((p) => p.path === path)) return `${path ?? ''} is already a plan of this repo.`;
     if (!(await store.setPlan(repoPath, checked.source))) return 'That repo isn’t in the list.';
     await service.refresh();
     return undefined;
@@ -83,6 +89,37 @@ export function registerPlans(host: PlansIpcHost): PlansService {
   host.handle(CHANNELS.suggestPlan, async (event, repoPath) => {
     if (!host.fromOurWindow(event) || typeof repoPath !== 'string') return false;
     return suggestsPlan(host.repos(), repoPath);
+  });
+  // Several plans (sprint 5.13, P2)
+  host.handle(CHANNELS.setMorePlans, async (event, repoPath, value) => {
+    const store = host.repos();
+    if (!host.fromOurWindow(event) || typeof repoPath !== 'string' || store === undefined)
+      return 'Bad request.';
+    const repo = await store.get(repoPath);
+    if (repo === undefined) return 'That repo isn’t in the list.';
+    if (repo.plan.kind !== 'canopy') return 'Turn the plan source on first.';
+    const checked = checkMorePlans(repo.plan.path, value);
+    if ('refused' in checked) return checked.refused;
+    if (!(await store.setMorePlans(repoPath, checked.plans))) return 'That repo isn’t in the list.';
+    await service.refresh();
+    return undefined;
+  });
+  host.handle(CHANNELS.setPlanSearch, async (event, repoPath, folder) => {
+    const store = host.repos();
+    if (!host.fromOurWindow(event) || typeof repoPath !== 'string' || store === undefined)
+      return 'Bad request.';
+    if (folder !== undefined && typeof folder !== 'string') return 'Bad request.';
+    const trimmed = folder?.trim().replace(/\/+$/, '');
+    const problem = trimmed === undefined ? undefined : planFolderProblem(trimmed);
+    if (problem !== undefined) return problem;
+    if (!(await store.setPlanSearch(repoPath, trimmed))) return 'That repo isn’t in the list.';
+    return undefined;
+  });
+  host.handle(CHANNELS.planFiles, async (event, repoPath) => {
+    if (!host.fromOurWindow(event) || typeof repoPath !== 'string') return [];
+    const repo = await host.repos()?.get(repoPath);
+    if (repo === undefined || repo.missing === true) return [];
+    return findPlanFiles(repo.path, repo.planSearch);
   });
   return service;
 }

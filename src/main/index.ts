@@ -127,6 +127,7 @@ import {
   type PlanStartHost,
 } from './plans/start-ipc';
 import { REPO_PATH_VARIABLE, setupFile } from './setup-script';
+import { keyedId } from '../shared/plan';
 import { isPlanItemRef } from '../shared/start';
 import type { PlansService } from './plans/service';
 // Session cards (sprint 2.11)
@@ -595,10 +596,17 @@ async function typeStartPrompt(sessionId: string, request: StartSessionRequest):
   // *Add to plan* on an issue (sprint 5.8, P7): the add step, picked as *Start* picks its prompt.
   if (request.issue !== undefined) {
     const folder = request.folder ?? request.repoPath;
+    // Sprint 5.13: a repo with several plans names them, so the step asks which.
+    const repo = await repos?.get(request.repoPath);
+    const plans =
+      repo?.plan.kind === 'canopy'
+        ? [repo.plan.path, ...(repo.morePlans ?? []).map((p) => p.path)]
+        : [];
     const prompt = addPrompt(request.issue, {
       plugin: repos?.workflow(request.repoPath) === true,
       taskCommand: await hasTaskCommand(folder).catch(() => false),
       ...withIssue(issues?.issue(request.repoPath, request.issue)),
+      ...(plans.length > 1 ? { plans } : {}),
     });
     sessions.typeWhenReady(sessionId, prompt);
     return;
@@ -1332,7 +1340,7 @@ async function main(): Promise<void> {
   startupStep = 'opening the session API socket';
   await sessionApi.listen(join(runDir, `api-${String(process.pid)}.sock`), {
     repos: async () => (await repos?.list()) ?? [],
-    plan: async (repoPath) => plans?.repoPlan(repoPath),
+    plan: async (repoPath, key) => plans?.repoPlan(repoPath, key), // a key: sprint 5.13
     closed: closedSessions, // 5.6
     message: sendMessage, // 5.6
     batch: () => batch?.service, // 5.7
@@ -1448,7 +1456,7 @@ async function main(): Promise<void> {
     send,
     file: join(app.getPath('userData'), 'batch.json'),
     members: batchMembers,
-    plan: (repoPath) => plans?.keptPlan(repoPath),
+    plan: (repoPath, key) => plans?.keptPlan(repoPath, key), // a key: sprint 5.13
     git: gitMaybe,
     // P4: a notice goes as a message from Canopy, through 5.6's log and delivery.
     notify: async (sessionId, text) => {
@@ -1791,10 +1799,13 @@ const removeWorld: RemoveWorld = {
 /** What `show` checks its links with (P5): git in the caller's folder, and its repo's plan. */
 const showWorld: ShowWorld = {
   git: gitRun,
+  // Every plan's items (sprint 5.13), a keyed plan's by their keyed ids.
   planItems: async (repoPath) => {
-    const read = await plans?.repoPlan(repoPath);
-    if (read?.kind !== 'plan') return undefined;
-    return [...read.sprints.map((s) => s.row.id), ...read.tasks.map((t) => t.row.id)];
+    const read = ((await plans?.repoPlans(repoPath)) ?? []).filter((p) => p.kind === 'plan');
+    if (read.length === 0) return undefined;
+    return read.flatMap((p) =>
+      [...p.sprints, ...p.tasks].map((item) => keyedId(item.row.id, p.key)),
+    );
   },
 };
 

@@ -43,6 +43,7 @@ function plan(
 ): Extract<RepoPlan, { kind: 'plan' }> {
   return {
     kind: 'plan',
+    path: 'docs/roadmap.md',
     repo: '/r',
     base: 'main',
     branches: [],
@@ -185,6 +186,48 @@ describe('findItem', () => {
     expect(findItem(p, { kind: 'sprint', id: '5.1' })).toBeUndefined();
     expect(findItem(p, { kind: 'task', id: 'T1-10' })).toBeUndefined();
     expect(findItem(p, { kind: 'task', id: 'T9-9' })).toBeUndefined();
+  });
+});
+
+describe('a keyed plan’s item (sprint 5.13, P4)', () => {
+  const keyedPlan = {
+    ...plan([{ row: sprint(), branches: [] }], [{ row: task(), branches: [] }]),
+    key: 'ops',
+  };
+  const first = plan([{ row: sprint(), branches: [] }], [{ row: task(), branches: [] }]);
+
+  it('is found only in the plan its key names', () => {
+    expect(findItem(keyedPlan, { kind: 'sprint', id: '5.2', key: 'ops' })).toEqual({
+      kind: 'sprint',
+      sprint: sprint(),
+      key: 'ops',
+    });
+    expect(findItem(keyedPlan, { kind: 'sprint', id: '5.2' })).toBeUndefined();
+    expect(findItem(first, { kind: 'task', id: 'T1-10', key: 'ops' })).toBeUndefined();
+    expect(findItem(first, { kind: 'task', id: 'T1-10' })).toEqual({ kind: 'task', task: task() });
+  });
+
+  it('gets a keyed branch, folder, label and typed id', () => {
+    const t: FoundItem = { kind: 'task', task: task(), key: 'ops' };
+    expect(itemBranch(t, ['task-t1-10-other'])).toBe('task-ops-t1-10-a-permission-prompt-can-show');
+    expect(itemBranch(t, ['task-t1-10-other', 'task-ops-t1-10-mine'])).toBe('task-ops-t1-10-mine');
+    expect(itemFolderName(t)).toBe('ops-t1-10');
+    expect(itemLabel(t)).toBe(
+      'ops-T1-10: A permission prompt can show working while its dialog is on screen',
+    );
+    expect(startPrompt(t, { commandPrefix: 'canopy:' })).toBe('/canopy:task start ops-T1-10');
+    expect(startPrompt(t, { planFile: 'ops/roadmap.md' })).toBe(
+      'Work on ops-T1-10 (its row in ops/roadmap.md)',
+    );
+    // A keyed plan's sprint already carries its keyed branch from the reader.
+    const s: FoundItem = {
+      kind: 'sprint',
+      sprint: sprint({ branch: 'sprint-ops-5.2-start-from-plan' }),
+      key: 'ops',
+    };
+    expect(itemBranch(s, [])).toBe('sprint-ops-5.2-start-from-plan');
+    expect(itemFolderName(s)).toBe('ops-5.2');
+    expect(startPrompt(s, { commandPrefix: 'canopy:' })).toBe('/canopy:sprint-start ops-5.2');
   });
 });
 

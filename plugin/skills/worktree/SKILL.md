@@ -21,7 +21,11 @@ First read `${CLAUDE_PLUGIN_ROOT}/reference/conventions.md` and follow it.
 | Sprint | `<phase>.<n>`, e.g. `2.9` | `sprint-<phase>.<n>-<slug>` | `<main>-<phase>.<n>`, e.g. `../app-2.9` |
 | Task | `T<phase>-<n>`, e.g. `T2-16` | `task-t<phase>-<n>-<slug>` | `<main>-t<phase>-<n>`, e.g. `../app-t2-16` |
 
-A task's id must be a ⚪ or 🟡 row in the default branch's roadmap, not already `→ sprint`. A sprint's id is a planned
+In a repo with several plans, an item of a keyed plan has a keyed id, and its branch and folder carry the key:
+`ops-1.2` → `sprint-ops-1.2-<slug>` in `<main>-ops-1.2`, `ops-T1-3` → `task-ops-t1-3-<slug>` in `<main>-ops-t1-3`
+(conventions, *A repo with several plans*). A bare id is the first plan's.
+
+A task's id must be a ⚪ or 🟡 row in the default branch's roadmap (its own plan's), not already `→ sprint`. A sprint's id is a planned
 sprint (a file with `status: planned` on any branch) or the next free number in its phase (never reused). The slug
 comes from `$ARGUMENTS`, else from the planned sprint's branch name or a few words of the task; confirm it.
 

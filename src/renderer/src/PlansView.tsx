@@ -19,6 +19,9 @@
  * Sprint 5.9: a tab for every repo, not only those with a plan source on. One with no plan shows "No plan yet" and
  * *Start a plan*, a session in the repo's own folder with `/canopy:plan-init` typed (offering to turn the repo's
  * *Workflow plugin* on first), or the offer to turn its *Plan source* on once a roadmap in the format is there.
+ *
+ * Sprint 5.13 (P3): a repo with several plans gets a second row of tabs, one per plan, its file and key; one plan shows
+ * at a time, laid out as before (the spike's choice B), its ids bare as in its file.
  */
 import {
   useCallback,
@@ -40,6 +43,7 @@ import {
   type PlanStatus,
   type PlanTask,
   type RepoPlan,
+  splitKeyedId,
 } from '../../shared/plan';
 import type { PlanItemRef } from '../../shared/start';
 import { IssueRefs, IssuesSection } from './IssuesSection';
@@ -48,15 +52,18 @@ import { PlanStartMenu } from './PlanStartMenu';
 import {
   canStartSprint,
   canStartTask,
+  chosenPlan,
   CHANGE_SIGN,
   CHANGE_WORD,
   hasBranch,
   inlinePieces,
   isRow,
+  itemRef,
   MARK_NAME,
   MARK_SYMBOL,
   NO_PLAN_CHECK_MS,
   openSprints,
+  plansOf,
   planTabs,
   refusedOnError,
   splitDone,
@@ -149,6 +156,8 @@ export function PlansView({
 }: Props) {
   const [plans, setPlans] = useState<readonly RepoPlan[]>();
   const [selected, setSelected] = useState<string>();
+  /** The plan each repo shows, by its path (sprint 5.13); its first until one is chosen. */
+  const [chosen, setChosen] = useState<Readonly<Record<string, string>>>({});
   const [showDone, setShowDone] = useState(false);
   /** Whether a phase's done and dropped tasks show (T5-7), kept as the sprints' fold is. */
   const [showDoneTasks, setShowDoneTasks] = useState(false);
@@ -162,14 +171,20 @@ export function PlansView({
   // P5: a focus shows its repo's tab, and opens the fold its row is in, once its plan is here (state adjusted while
   // rendering, as React's docs show); the effect below scrolls to the row.
   const [focusTaken, setFocusTaken] = useState<number>();
-  const focusPlan = plans?.find((p) => p.repo === focus?.repoPath);
+  // Sprint 5.13: a keyed id (`ops-1.2`) names its plan, whose tab shows; the row is its bare id.
+  const focusId = focus === undefined ? undefined : splitKeyedId(focus.item);
+  const focusPlan =
+    focus === undefined
+      ? undefined
+      : plansOf(plans, focus.repoPath).find((p) => p.key === focusId?.key);
   if (focus !== undefined && focus.at !== focusTaken && focusPlan !== undefined) {
     setFocusTaken(focus.at);
     setSelected(focus.repoPath);
+    setChosen((before) => ({ ...before, [focus.repoPath]: focusPlan.path }));
+    const id = focusId?.id;
     if (focusPlan.kind === 'plan') {
-      if (splitDone(focusPlan.sprints).done.some((s) => s.row.id === focus.item)) setShowDone(true);
-      if (splitTasks(focusPlan.tasks).closed.some((t) => t.row.id === focus.item))
-        setShowDoneTasks(true);
+      if (splitDone(focusPlan.sprints).done.some((s) => s.row.id === id)) setShowDone(true);
+      if (splitTasks(focusPlan.tasks).closed.some((t) => t.row.id === id)) setShowDoneTasks(true);
     }
   }
   const focusScrolled = useRef<number>(undefined);
@@ -181,7 +196,7 @@ export function PlansView({
       focusScrolled.current === focus.at
     )
       return;
-    const item = CSS.escape(focus.item);
+    const item = CSS.escape(splitKeyedId(focus.item)?.id ?? focus.item);
     const row = root.current?.querySelector(`[data-sprint="${item}"], [data-task="${item}"]`);
     if (row === null || row === undefined) return;
     focusScrolled.current = focus.at;
@@ -237,7 +252,8 @@ export function PlansView({
   // A tab per repo (sprint 5.9, P3), its plan when main sent one.
   const tabs = planTabs(repos);
   const shownRepo = tabs.find((r) => r.path === selected) ?? tabs[0];
-  const shown = plans?.find((p) => p.repo === shownRepo?.path);
+  const repoPlans = shownRepo === undefined ? [] : plansOf(plans, shownRepo.path);
+  const shown = chosenPlan(repoPlans, shownRepo === undefined ? undefined : chosen[shownRepo.path]);
 
   // What a tab with no plan has at its plan path, asked every second while it shows (P5).
   const [noPlan, setNoPlan] = useState<Readonly<Record<string, NoPlanState | undefined>>>({});
@@ -389,6 +405,35 @@ export function PlansView({
                 }}
               >
                 {nameOf(r.path)}
+              </button>
+            ))}
+          </div>
+        )}
+        {/* Several plans (sprint 5.13): a tab per plan, only when the repo has more than one. */}
+        {shownRepo !== undefined && repoPlans.length > 1 && (
+          <div
+            className="plans-repos plans-plans"
+            role="tablist"
+            aria-label={`Plans of ${nameOf(shownRepo.path)}`}
+          >
+            {repoPlans.map((p) => (
+              <button
+                key={p.path}
+                type="button"
+                role="tab"
+                aria-selected={p === shown}
+                className={p === shown ? 'plans-repo on' : 'plans-repo'}
+                onClick={() => {
+                  setChosen((before) => ({ ...before, [shownRepo.path]: p.path }));
+                }}
+              >
+                {p.path}
+                {p.key !== undefined && (
+                  <>
+                    {' '}
+                    <span className="plans-plan-key">{p.key}</span>
+                  </>
+                )}
               </button>
             ))}
           </div>
@@ -705,9 +750,9 @@ function SprintRow({
   readonly issueRefs: IssueRefsOf;
 }) {
   const s = sprint.row;
-  const running = sprintSessions(plan.repo, s, sessions);
+  const running = sprintSessions(plan.repo, s, sessions, plan.key);
   const open = s.status.mark === 'in-progress' || hasBranch(plan, s.branch);
-  const item: PlanItemRef = { kind: 'sprint', id: s.id };
+  const item = itemRef('sprint', s.id, plan.key);
   const startable = canStartSprint(sprint);
   const starting = actions.starting(item);
   return (
@@ -838,9 +883,9 @@ function TaskRow({
 }) {
   const t = task.row;
   const branch = taskBranch(plan, t);
-  const item: PlanItemRef = { kind: 'task', id: t.id };
+  const item = itemRef('task', t.id, plan.key);
   const startable = canStartTask(task);
-  const running = taskSessions(plan.repo, t, sessions);
+  const running = taskSessions(plan.repo, t, sessions, plan.key);
   const starting = actions.starting(item);
   return (
     <tr

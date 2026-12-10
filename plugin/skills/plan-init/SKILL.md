@@ -20,7 +20,8 @@ First read `${CLAUDE_PLUGIN_ROOT}/reference/conventions.md` and follow it: the r
 2. **Refuse when a plan is already there.** If a file exists at that path, or the repo has another Markdown file with
    both `## Phase overview` and `## Execution queue` (`git grep -l -i '^## execution queue'`), say which file, and
    stop: a plan that exists grows with `/canopy:task` (one-off tasks) and `/canopy:sprint-plan` (bigger work). Never
-   overwrite or merge into it.
+   overwrite or merge into it. This drafts a repo's first plan only: a second roadmap is written by hand in the same
+   format and added in Canopy's Settings with a key (conventions, *A repo with several plans*).
 
 3. **Read what the repo has**, quickly and read-only. Skim; don't read every file.
    - The repo's own instructions (`CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`) and the README.

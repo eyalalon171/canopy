@@ -42,10 +42,24 @@ const REPOS: ApiRepo[] = [
   { name: 'site', path: '/w/site', plan: { kind: 'none' } },
   { name: 'twin', path: '/a/twin', plan: { kind: 'canopy', path: 'docs/roadmap.md' } },
   { name: 'twin', path: '/b/twin', plan: { kind: 'canopy', path: 'docs/roadmap.md' } },
+  // Sprint 5.13: a repo with two plans, and one whose other plan is kept while its source is off.
+  {
+    name: 'two',
+    path: '/w/two',
+    plan: { kind: 'canopy', path: 'docs/roadmap.md' },
+    morePlans: [{ path: 'ops/roadmap.md', key: 'ops' }],
+  },
+  {
+    name: 'off',
+    path: '/w/off',
+    plan: { kind: 'none' },
+    morePlans: [{ path: 'ops/roadmap.md', key: 'ops' }],
+  },
 ];
 
 const PLAN: RepoPlan = {
   kind: 'plan',
+  path: 'docs/roadmap.md',
   repo: '/w/canopy',
   base: 'main',
   branches: [{ name: 'sprint-5.4-session-api', folder: '/w/canopy-5.4' }],
@@ -100,13 +114,15 @@ const model: ApiModel = {
     });
   },
   repos: () => Promise.resolve(REPOS),
-  plan: (path) =>
+  plan: (path, key) =>
     Promise.resolve(
-      path === '/w/canopy'
-        ? PLAN
-        : path === '/a/twin'
-          ? { kind: 'missing', repo: path, path: 'docs/roadmap.md', reason: 'not there' }
-          : undefined,
+      path === '/w/two'
+        ? { ...PLAN, repo: path, ...(key === undefined ? {} : { path: 'ops/roadmap.md', key }) }
+        : path === '/w/canopy'
+          ? PLAN
+          : path === '/a/twin'
+            ? { kind: 'missing', repo: path, path: 'docs/roadmap.md', reason: 'not there' }
+            : undefined,
     ),
 };
 
@@ -258,6 +274,25 @@ describe('the read tools', () => {
     expect(asOther.sessions.filter((s) => s.you).map((s) => s.id)).toEqual(['other']);
   });
 
+  it("sessions: an item of a repo's other plan carries its key (sprint 5.13)", async () => {
+    const keyed: DirectoryEntry = {
+      id: 'ops',
+      repoPath: '/w/two',
+      folder: '/w/two-ops-1.2',
+      branch: 'sprint-ops-1.2-restore-drill',
+      item: { kind: 'sprint', id: '1.2', key: 'ops' },
+      name: 'two-ops-1.2',
+      state: 'working',
+      startedAt: 3,
+    };
+    const answer = await callTool({ ...model, sessions: () => [keyed] }, 'ops', 'sessions', {});
+    if (answer.kind !== 'ok') throw new Error('refused');
+    expect((answer.value as { sessions: unknown[] }).sessions[0]).toMatchObject({
+      name: 'two-ops-1.2',
+      item: { kind: 'sprint', id: '1.2', key: 'ops' },
+    });
+  });
+
   it("sessions: the light in the window's words, idle, finished or seen, from what the window reported (T2-30)", async () => {
     const at = (
       id: string,
@@ -299,6 +334,39 @@ describe('the read tools', () => {
       plan: { source: 'canopy', path: 'docs/roadmap.md' },
     });
     expect(answer.repos[1]).toEqual({ name: 'site', folder: '/w/site', plan: { source: 'none' } });
+    // Sprint 5.13: a repo's other plans with their keys, while its source is on.
+    expect(answer.repos[4]).toEqual({
+      name: 'two',
+      folder: '/w/two',
+      plan: { source: 'canopy', path: 'docs/roadmap.md' },
+      morePlans: [{ path: 'ops/roadmap.md', key: 'ops' }],
+    });
+    expect(answer.repos[5]).toEqual({ name: 'off', folder: '/w/off', plan: { source: 'none' } });
+  });
+
+  it('plan: a repo with several plans gives its first, or the one a key names, and lists them all (sprint 5.13)', async () => {
+    const plans = [{ path: 'docs/roadmap.md' }, { path: 'ops/roadmap.md', key: 'ops' }];
+    const first = JSON.parse((await call('plan', { repo: 'two' })).text) as Record<string, unknown>;
+    expect(first).toMatchObject({ kind: 'plan', repo: 'two', path: 'docs/roadmap.md', plans });
+    expect(first).not.toHaveProperty('key');
+    const ops = JSON.parse((await call('plan', { repo: 'two', key: 'ops' })).text) as Record<
+      string,
+      unknown
+    >;
+    expect(ops).toMatchObject({
+      kind: 'plan',
+      repo: 'two',
+      path: 'ops/roadmap.md',
+      key: 'ops',
+      plans,
+    });
+    expect((await call('plan', { repo: 'two', key: 'web' })).text).toBe(
+      'two has no plan with key web: its keys are ops.',
+    );
+    expect((await call('plan', { repo: 'canopy', key: 'ops' })).text).toMatch(/has one plan/);
+    expect(await call('plan', { repo: 'two', key: 3 })).toMatchObject({ isError: true });
+    // A repo with one plan answers as before, with no list.
+    expect(JSON.parse((await call('plan', { repo: 'canopy' })).text)).not.toHaveProperty('plans');
   });
 
   it("plan: any known repo's plan by name or folder, as Plans shows it, without the Changelog", async () => {

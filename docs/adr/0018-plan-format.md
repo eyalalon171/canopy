@@ -65,6 +65,27 @@ now (*Deferred*), but the code that reads a plan shouldn't assume there's only o
   that must merge before it, `depends_on:` (`[5.4, 5.6]`, or a list below it); only whole sprint ids are kept. A file
   without it reads as before, and the format stays version 1. The batch's merge order reads it
   ([ADR 0023](0023-merge-order.md)).
+- *Noted 2026-12-10 (sprint [5.13](../sprints/phase-5/sprint-5.13-plans-several.md), #53): several plans in a
+  repo.* A repo may keep several roadmaps in the format. The first is read as before; each other has a **key**
+  (lowercase letters and digits, starting with a letter, at most 10, unique in the repo, never `t<digits>`), set beside
+  its path in *Plan source* and not written in its files, so a plan that moves to a repo of its own reads there
+  unchanged as a first plan. A keyed plan's files keep bare ids, and its `depends_on:` names its own sprints only.
+  Outside its files an item carries its key, `<key>-<id>` (`ops-1.2`, `ops-T1-3`): branch names
+  (`sprint-ops-1.2-<slug>`, `task-ops-t1-3-<slug>`), session names, typed commands and the session API. A branch with
+  a key ties to that key's plan, one without to the first. A file with one plan reads as before, and no bare branch
+  name changes meaning, so the format stays version 1.
+
+  *Considered:* `ops:1.2`, refused by git in a branch name (`git check-ref-format`); a key or a plan prefix written
+  inside each file, which would rewrite every id in a plan that moves to its own repo; ids unique across a repo's
+  plans, which two plans kept by different people can't promise; `depends_on` across plans, Deferred, since the
+  first plan has no key to be named by.
+
+  *Settled in the sprint:* a branch named for an item ties to its plan only, a bare item's to the first plan only, and
+  a branch named for no item (`docs-fix`) shows over every plan it changes. *Plans* shows one plan at a time, a tab
+  each, ids bare (a spike of four layouts). The batch reads a sprint's `depends_on` in the plan its branch ties to,
+  and names what it waits on keyed. The session API's `plan` answers with one plan, the first or the one its `key`
+  names, and lists every plan's file and key: one answer per plan, as one plan alone is already long. The workflow
+  plugin's skills ask which plan when adding an item to a repo with several.
 
 ## Alternatives considered
 
