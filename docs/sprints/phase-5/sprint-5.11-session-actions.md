@@ -91,7 +91,7 @@ issues: []
   `git branch -d`, never `-D`.
 - [x] **P4 `end_session`:** its own session or another running in its repo, ended as the sidebar's stop ends it; the
   confirm names the session and its branch.
-- [ ] **P5 No confirm:** `show` offers the maintainer a link (a file at a line in *Files*, a file's diff in *Changes*,
+- [x] **P5 No confirm:** `show` offers the maintainer a link (a file at a line in *Files*, a file's diff in *Changes*,
   a row in *Plans*) as an entry in the caller's *Messages* tab, with the card's *✉ N new* mark (spike variant C,
   maintainer, 2026-12-10); it opens only when clicked, in that session's *Files* or *Changes*, or in *Plans*. A path
   is the caller's folder's own, checked in main (ADR 0013). `rename_session` sets the caller's own name: plain
@@ -189,6 +189,11 @@ section keeps the order.
   fields (`sha`, `target_branch`) are from GitLab's API reference, not a live run: no GitLab repo was at hand. The
   ask's text is plain: a line with backticks showed them raw, found in the screenshot. `git branch -d` refuses a
   branch merged into `origin/main` but not into the folder's own `main`; the notice says so and keeps it
+- 2026-12-10 — P5 built: `show` (`src/main/asks/show.ts`) logs a link from the session to the user, settled and
+  posted nowhere, in its *Messages* tab and its card's mark; `diff`'s path is checked with `--literal-pathspecs`
+  (the test with `*` failed without it). `rename_session` refuses *Session N*, `you` and `Canopy` besides the rule.
+  The e2e test was run once with the diff's selection taken out, and failed there. A link to *Plans* mounts it if it
+  was never opened: the first run found the view missing
 
 ## Close
 
