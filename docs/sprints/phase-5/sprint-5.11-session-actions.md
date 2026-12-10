@@ -64,18 +64,21 @@ issues: []
 
 ## Plan
 
-- [ ] **P1 The asks, in main** (`src/main/asks/`): each ask has an id, the caller's session, its kind, the words of
+- [x] **P1 The asks, in main** (`src/main/asks/`): each ask has an id, the caller's session, its kind, the words of
   what will happen, its choices and its time. It is kept in memory and dropped when its caller ends. The window shows
   waiting asks in the sidebar's top bar beside held messages, each with *Confirm* and *Decline*. Nothing acts before
   *Confirm*. The tool answers at once ("waiting for the user's OK in Canopy"), and the outcome reaches the caller as
   a notice from Canopy through 5.6's delivery and log. The tools that act stay out of the session's allow list (ADR
   0021): Claude Code may prompt as well, but only the window's *Confirm* acts. Today every tool in `TOOLS` is allowed
   (`apiAllowRules` in `src/main/agents/claude/commands.ts`), so the allow list gets its own list of tools.
-- [ ] **P2 `start_session`:** a known repo (the caller's by default) and a place: its folder, a new worktree on a
+- [x] **P2 `start_session`:** a known repo (the caller's by default) and a place: its folder, a new worktree on a
   named branch from the default branch, or an existing worktree by its branch; an optional prompt of at most 8 KiB,
   typed and not sent once the adapter says Claude is ready, as *Start* from *Plans* does (5.2). After *Confirm* the
-  window starts it through the same path as *Start*, since the terminal's size comes from the window. The confirm
-  shows the repo, the place, the branch and the prompt's full text. A declined ask leaves no worktree, branch or
+  window starts it through the same path as *Start*, since the terminal's size comes from the window: one entry point
+  in main, `startFromMain`, asks the window to start a session in a folder with an optional name and typed prompt,
+  which main keeps under a ticket the window's request carries back. 5.14's P4 starts its sessions through it too
+  (coordinating session and 5.14, 2026-12-10). The confirm shows the repo, the place, the branch and the prompt's
+  full text. A declined ask leaves no worktree, branch or
   session behind (the plans brief's criterion).
 - [ ] **P3 `remove_worktree`:** one of the caller's repo's linked worktrees, by its branch. In main, in order, stopping
   at the first that fails with its reason: nothing uncommitted or untracked (outside ignored files); the branch is
@@ -92,8 +95,11 @@ issues: []
   a row in *Plans*) as an entry in the caller's *Messages* tab, with the card's *✉ N new* mark (spike variant C,
   maintainer, 2026-12-10); it opens only when clicked, in that session's *Files* or *Changes*, or in *Plans*. A path
   is the caller's folder's own, checked in main (ADR 0013). `rename_session` sets the caller's own name: plain
-  characters, at most 40, not another running session's name in its repo. The sidebar, the `sessions` tool and messages show it at once; kept in `sessions.json` and passed with
-  `-n` on a reopen, which is when Claude Code's own name changes (`-n` is read only at launch).
+  characters, at most 40, not another running session's name in its repo. The window gets each session's name (on
+  the start and reopen results and the saved list, and a rename pushed to it), and a card shows its name, else its
+  label, else *Session N*, with the label in its tooltip (maintainer, 2026-12-10): as messages and the `sessions` tool
+  already name it (`shownName`). The sidebar, the `sessions` tool and messages show it at once; kept in
+  `sessions.json` and passed with `-n` on a reopen, which is when Claude Code's own name changes (`-n` is read only at launch).
 - [ ] **P6 Docs:** ADR 0021 amended (the action tools, their own allow list, and the asks), and its `initialize`
   instructions in `src/main/api/protocol.ts` brought up to date (they name only the read tools and `message`); ADR
   0020 amended (the merged-PR check, *Issues*-on repos only); a dated note on ADR 0005 (a session's removal,
@@ -168,6 +174,12 @@ section keeps the order.
 - 2026-12-10 — split (maintainer): P1, P7, P8 and P9 went to sprint 5.14 session-names; P2–P6 and P10 renumbered P1–P6
 - 2026-12-10 — opened (planned 2026-12-10); `show`'s place, the ADR and the merged check settled (*Decisions at
   start*)
+- 2026-12-10 — 5.14 asked for the window's side of names and a start from main (coordinating session); both taken
+  into P2 and P5, and the card's name first settled (maintainer)
+- 2026-12-10 — P1 and P2 built: the asks (`src/main/asks/`), the ask bar, `CONFIRMED_TOOLS` out of the allow list,
+  `startFromMain` with a ticket the window hands back, names in the window, and `start_session`
+  (`src/main/api/action-tools.ts`). A prompt is one line: typed as keys, a newline would send it. Looked at in the
+  hidden built app (two asks, a long branch, a switch away and back); `pnpm check` and the full `pnpm e2e` pass
 
 ## Close
 
