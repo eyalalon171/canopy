@@ -337,6 +337,10 @@ which now also holds Canopy's notices once a repo has a batch. A full `pnpm e2e`
     messages.
 - 2026-12-10 — The manual check runs on `main` after the merge (maintainer): its throwaway repo, with a bare `origin`
   and two `task-*` worktrees carrying this branch's commands, waits in the e1 harness's `canopy-e1/batch-5.7`.
+- 2026-12-10 — The first `pnpm ci:report` on `bdd2faa`: macOS passed; Linux failed one test, the batch service's
+  "needs main", over Vitest's 5 s default in the x64-emulated container (each test runs real git dozens of times;
+  about 1 s on macOS). Both of the service's `describe` blocks now allow 30 s (`9313a9c`). A timeout can't be shown
+  failing here by taking the fix out: macOS runs it well inside 5 s.
 
 ## Close
 
