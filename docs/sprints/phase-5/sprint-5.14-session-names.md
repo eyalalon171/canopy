@@ -108,7 +108,7 @@ issues: []
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally, and `pnpm ci:report` on the sprint PR
+- [x] `pnpm check` passes locally, and `pnpm ci:report` on the sprint PR
 - [x] Unit: P2's names (sprint, task, other branch, a `/` in it, the repo's folder, a name already given)
 - [x] Unit: P3 with the prompt P1 recorded, its fixture cut to the fields the code reads (`CLAUDE.md`); run once with
   the fix taken out, and it must fail (sprint 2.12 retro)
@@ -255,6 +255,9 @@ issues: []
   test failed: the filter's unit test, the e1 check's tests, and `e2e/session-names.spec.ts` (the hand-back labelled
   the card; without P2's name no card was named). The e1 check `subagent-handback` passed on 2.1.341 in auto mode
   on Haiku. `pnpm e1 analyze` on a copy of the saved E1 run of 2026-12-09: verdict unchanged.
+  `pnpm ci:report` on [#72](https://github.com/eyalalon171/canopy/pull/72)'s head 86d608a: `ci:local (macOS)` passed
+  (4m14s) and `ci:local (Linux)` passed (1m35s). This session's Canopy predates 5.7's `gate` tool, so the result is
+  recorded here only.
 - **Manual verification:** deferred to after the merge to `main` (maintainer, 2026-12-10), in the maintainer's own
   Canopy, as 5.11's: `/worktree` in a session makes a task's worktree, and its session appears named after the task
   with `/task start` typed; a session messaged before its first prompt keeps its name, and takes the label of the
