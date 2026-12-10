@@ -289,6 +289,10 @@ export function App() {
     const offLimits = window.canopy.onLimits((limits) => {
       dispatch({ type: 'limits', limits });
     });
+    // T2-29: the conversation a session holds from its start, for the light.
+    const offConversationStart = window.canopy.onConversationStart(({ sessionId, start }) => {
+      dispatch({ type: 'conversationStart', id: sessionId, start });
+    });
     const applySettings = (next: Settings) => {
       setSettings(next);
       setLook(next.terminal);
@@ -326,6 +330,7 @@ export function App() {
       offUsage();
       offSessionLink();
       offLimits();
+      offConversationStart();
       offSettings();
       window.removeEventListener('focus', onFocus);
       window.removeEventListener('blur', onBlur);

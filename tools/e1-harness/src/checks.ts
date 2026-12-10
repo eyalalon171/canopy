@@ -9,6 +9,8 @@
  */
 // Sprint 2.12: the adapter's own reading of a publish, as `state.ts` is its own rule. It has no imports either.
 import { publishedArtifact } from '../../../src/main/agents/claude/artifacts.ts';
+// T2-29: what a `SessionStart` says of the conversation, as the adapter reads it. No imports either.
+import { conversationStart } from '../../../src/main/agents/claude/conversation.ts';
 import type { ReceivedEvent, ReceivedStatus } from './listener.ts';
 import type { RegistryRecord } from './registry.ts';
 import {
@@ -471,6 +473,39 @@ export const CHECKS: readonly Check[] = [
           mine.some((e) => e.payload.hook_event_name === 'SessionEnd') &&
             !mine.some((e) => e.payload.hook_event_name === 'SessionStart'),
           describeHooks(mine),
+        ),
+      ];
+    },
+  },
+  {
+    name: 'resume-clear-before-prompt',
+    scenario: 'resume',
+    source: 'T2-29',
+    why: 'A reopened session that `/clear`s before any prompt holds a conversation with no turn: its light goes from *seen* to *idle* on the start the adapter reports.',
+    score: (rec) => {
+      const id = str(rec, 'idA');
+      const resumes = hooks(
+        rec,
+        num(rec, 'resumeAt'),
+        num(rec, 'clearAt'),
+        named('SessionStart', (p) => p.source === 'resume'),
+      );
+      const inWindow = hooks(rec, num(rec, 'clearAt'), num(rec, 'clearedAt'));
+      const start = inWindow.find((e) =>
+        named('SessionStart', (p) => p.source === 'clear')(e.payload),
+      );
+      return [
+        ok(
+          '`/clear` in a `--resume`d session before any prompt sends `SessionStart` with `source: clear` and a new id',
+          start !== undefined && start.payload.session_id !== id,
+          `${describeHooks(inWindow)}; resumed ${short(id)}`,
+        ),
+        ok(
+          "the adapter's `conversationStart` reads both `--resume`s' `SessionStart` as `resumed` and the `/clear`'s as `new`",
+          resumes.length === 2 &&
+            resumes.every((e) => conversationStart(e.payload.source) === 'resumed') &&
+            conversationStart(start?.payload.source) === 'new',
+          `${describeHooks(resumes)}; /clear: ${conversationStart(start?.payload.source) ?? 'nothing'}`,
         ),
       ];
     },

@@ -82,9 +82,9 @@ click the **?** beside *Canopy* for all of them.
 | **Exited** | Claude has exited. |
 | **Closed** | From an earlier run. Reopen it to go on. |
 
-A *finished* session turns *seen* once you select it, and stays green until its conversation starts again: `/clear`
-makes it *idle*, and so does `/resume`, until the resumed conversation's next turn. A reopened session with a
-conversation starts *seen*. A compacting session (`/compact`) shows *working* until it's done, then *seen* again.
+A *finished* session turns *seen* once you select it, and stays green until it starts a new conversation: `/clear`
+makes it *idle*, in a reopened session before its first prompt too. `/resume` keeps it *seen*, as the resumed
+conversation has turns. A reopened session with a conversation starts *seen*. A compacting session (`/compact`) shows *working* until it's done, then *seen* again.
 `/resume` and `/clear` inside a session keep its card; it follows the conversation it switched to.
 
 The lights come from hooks Canopy passes to each session, plus Claude Code's own record of each session's state
