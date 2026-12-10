@@ -50,7 +50,7 @@ issues: [53]
 - **The workflow plugin learns several plans in this sprint,** so Canopy never shows a plan its skills can't edit.
   This repo's own `.claude/commands/` keep one roadmap and don't change (`CLAUDE.md` → *Where things go*: weighed,
   and this repo has one plan).
-- **Order:** after 5.12, before Phase 7 (Control).
+- **Order:** after 5.12, before Phase 7 (Fly).
 
 ## Plan
 

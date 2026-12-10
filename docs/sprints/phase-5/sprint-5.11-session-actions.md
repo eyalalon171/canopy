@@ -48,7 +48,7 @@ issues: []
 - **Seed:** sprint [5.7](sprint-5.7-merge-order.md)'s *Decisions at planning* (the sessions brief's step 5.7 split in
   three); the [plans brief](../../research/briefs/plans-design-brief.md)'s decision 12; the
   [sessions brief](../../research/briefs/sessions-design-brief.md)'s decision 13; the
-  [Control brief](../../research/briefs/control-design-brief.md)'s decision 9; the maintainer's points of 2026-12-10
+  [Fly brief](../../research/briefs/fly-design-brief.md)'s decision 9; the maintainer's points of 2026-12-10
   (below).
 
 ### Decisions at planning (maintainer, 2026-12-10)
@@ -65,8 +65,8 @@ issues: []
 - **`remove_worktree` covers the safe case only:** nothing uncommitted, the branch merged, no files only that
   worktree has beyond rebuildable ones. Anything else is refused with the reason; ADR 0005's carry-over stays Phase
   3's.
-- **The confirms are a list main keeps** (Control brief, decision 9), shown in the sidebar's top bar as held messages
-  are, so 7.1's Control page can list the same items.
+- **The confirms are a list main keeps** (Fly brief, decision 9), shown in the sidebar's top bar as held messages
+  are, so 7.1's Fly page can list the same items.
 - **Order:** right after 5.7 in the Execution queue, run beside it; 5.7 merges first.
 
 ## Plan
@@ -157,8 +157,8 @@ issues: []
   and the cards' waiting line; this branch owns `src/main/asks/` and the sidebar's top bar. Both amend ADR 0021 and
   `docs/guide.md`: this branch adds its own dated amendment after 5.7's. Both touch `/worktree`: 5.7 its order steps
   3 and 7, this branch its session start.
-- **T2-30 api-light** (its branch changes `src/main/api/tools.ts`, `src/shared/api.ts`, `index.ts` and the preload):
-  whichever merges second keeps the other's change.
+- **T2-30 api-light** merged on 2026-12-10: the `sessions` tool reports the window's light (*finished* or *seen*);
+  the action tools leave it as it is.
 - **T1-15 dismissed-worktree** merged on 2026-12-10 (#43): a dismissed mark is dropped once git no longer lists the
   worktree, so a worktree made again at that path is new, and P9 starts a session there.
 - **5.12 batch-coordination** depends on 5.7 and comes after this sprint.
@@ -173,7 +173,7 @@ issues: []
 
 ## Log
 
-- 2026-12-10 — planned; seed: 5.7's *Decisions at planning*, the Control brief (decision 9), and the maintainer's
+- 2026-12-10 — planned; seed: 5.7's *Decisions at planning*, the Fly brief (decision 9), and the maintainer's
   points of 2026-12-10 on sessions in added worktrees, names after the branch, and labels from Canopy's messages
 
 ## Close

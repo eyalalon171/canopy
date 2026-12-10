@@ -1,6 +1,6 @@
-# Control — design brief
+# Fly — design brief
 
-- **Produced by:** `/interview`, 2026-12-10, 3 rounds.
+- **Produced by:** `/interview`, 2026-12-10, 3 rounds; decisions 10 and 11 added the same day after review.
 - **Subject:** one place in Canopy's window where the user drives every session: everything that needs them, from
   any session in any repo, lands there and is answered there, beside each session's progress.
 - **Seed:** the maintainer's note: "a single window where i 'drive' canopy. i get all the questions/options that need
@@ -9,7 +9,7 @@
   ...or maybe a dedicated page like 'Control'."
 - **Amends:** the [phone brief](phone-design-brief.md): its decision 8, its accepted default on answering with typed
   keys, and its order (see *Touchpoints*).
-- **Next step:** `/sprint-plan 7.1 control-watch` with this brief as seed, after 5.7 and 5.11 (see *Roadmap
+- **Next step:** `/sprint-plan 7.1 fly-watch` with this brief as seed, after 5.7 and 5.11 (see *Roadmap
   implications*).
 
 ## Terrain (what is physically here)
@@ -47,11 +47,11 @@
 
 ## Decisions
 
-1. **Control is a page in the window** (maintainer), beside *Plans* and *Usage*. **No master Claude session** answers
+1. **Fly is a page in the window** (maintainer), beside *Plans* and *Usage*. **No master Claude session** answers
    for the user: a session that approves another's prompt breaks ADR 0022's "a message never answers a prompt" and
    the plans brief's decision 12, text one session read could steer it, and Canopy can't tell the user's answer
    relayed by a session from the session's own.
-2. **Control's queue holds everything that needs the user** (maintainer), across every repo:
+2. **Fly's queue holds everything that needs the user** (maintainer), across every repo:
    - permission prompts, questions with their options and plan approvals (*needs you*);
    - turns that ended and wait for the next prompt, each with Claude's last reply;
    - Canopy's own asks: 5.11's confirms, a held message from another repo, queued messages on a session's reopen;
@@ -59,7 +59,7 @@
 3. **Progress beside the queue** (maintainer):
    - each session's last reply, from `Stop`'s `last_assistant_message`;
    - one event feed across sessions: turns ended, tasks created and completed, messages, merges, gates passed, and
-     every answer given from Control;
+     every answer given from Fly;
    - each session's plan item and its progress, as *Plans* reads them.
 
    A summary written by a model is deferred.
@@ -70,16 +70,21 @@
    there (maintainer). It is the user's own action in the window, so it needs no confirm.
 6. **A permission card offers every choice the terminal offers,** "don't ask again" included, **and *Open*** to go
    to the session's terminal (maintainer).
-7. **Control comes before the phone** (maintainer). Phase 6 then carries Control's queue, cards and answers over the
-   network; its own cards and typed keys are replaced by Control's.
-8. **Two sprints, watch then answer** (maintainer), in **a new Phase 7 — Control**, run ahead of Phase 6, with no
+7. **Fly comes before the phone** (maintainer). Phase 6 then carries Fly's queue, cards and answers over the
+   network; its own cards and typed keys are replaced by Fly's.
+8. **Two sprints, watch then answer** (maintainer), in **a new Phase 7 — Fly**, run ahead of Phase 6, with no
    renumbering (maintainer).
 9. **5.11 session-actions comes first** (maintainer). It keeps its confirms as a list main holds, shown in the
-   sidebar's top bar as held messages are; Control lists the same items later, and the bar stays.
+   sidebar's top bar as held messages are; Fly lists the same items later, and the bar stays.
+10. **The page is called *Fly*** (maintainer, 2026-12-10, after review; the working name was *Control*).
+11. **A card can wait: *Not yet*** (maintainer, 2026-12-10, after review). It moves the card to a *Later* fold
+    without answering it, and the session's light stays as it is. The card comes back to the queue on its own when its
+    session does anything new (a new question, a turn ends, a message arrives), or when the user opens the fold and
+    picks it. The count on Fly's button leaves out what's in *Later*.
 
 ## Accepted defaults (stated with veto; not vetoed)
 
-- Control never takes focus. Its button carries a count of what waits.
+- Fly never takes focus. Its button carries a count of what waits.
 - A card shows the full request before any choice: the tool and its whole input (the command, the file), every
   question and option.
 - The page's layout is picked at 7.1's opening from a static HTML spike with three or four variants (`CLAUDE.md`).
@@ -97,7 +102,7 @@
 **The rule for decision 4, per dialog kind** (a permission prompt, a question, a plan approval): **a hook answers**
 only if (a) the hook's answer applies the chosen option, and (b) while the hook waits, the terminal still shows the
 dialog and an answer typed there closes it, with the hook's later reply ignored. If (b) fails, Canopy's hook returns
-at once and Control types the measured keys. If neither works, that kind gets *Open* only.
+at once and Fly types the measured keys. If neither works, that kind gets *Open* only.
 
 | Step | Criterion | Pass |
 |---|---|---|
@@ -105,11 +110,12 @@ at once and Control types the measured keys. If neither works, that kind gets *O
 | 7.1 trial | The same hook replying `allow`, `deny`, and `allow` with a "don't ask again" rule | Each applies, and the rule lands only in the session's scope |
 | 7.1 trial | An `AskUserQuestion` answered by `updatedInput.answers` (through `PermissionRequest`, else `PreToolUse`) | Claude gets the chosen label; whether the terminal showed the question while the hook waited, written down |
 | 7.1 trial | A plan approval (`ExitPlanMode`) | Its hook payload and whether a hook can answer it, written down |
-| 7.1 | A session turns *needs you* (the fake `claude`, then a real session) | Its card is in Control within 2 s, with the request's text and options, or *Open* only for an unknown kind |
+| 7.1 | A session turns *needs you* (the fake `claude`, then a real session) | Its card is in Fly within 2 s, with the request's text and options, or *Open* only for an unknown kind |
 | 7.1 | A turn ends | Its card shows the last reply within 2 s |
-| 7.1 | The count on Control's button | Equals the cards in the queue, after every change |
-| 7.2 | An answer from Control, for each kind the trial passed | The dialog closes with that choice, and the light leaves *needs you* within 3 s |
-| 7.2 | An answer in the terminal while Control's card shows | The card leaves within 2 s; a click on it after that is refused, and nothing is typed |
+| 7.1 | The count on Fly's button | Equals the cards in the queue, after every change |
+| 7.1 | *Not yet* on a card, then its session ends a turn | The card is in *Later* and out of the count; it's back in the queue within 2 s of the turn's end |
+| 7.2 | An answer from Fly, for each kind the trial passed | The dialog closes with that choice, and the light leaves *needs you* within 3 s |
+| 7.2 | An answer in the terminal while Fly's card shows | The card leaves within 2 s; a click on it after that is refused, and nothing is typed |
 | 7.2 | A prompt sent from a card | Reaches the session once, and the light is *working* within 2 s |
 | 7.2 | `pnpm e1 checks` for each answered kind, after a Claude Code upgrade | PASS, or a FAIL that names the change before a user answers wrongly |
 
@@ -120,17 +126,17 @@ A failed criterion triggers diagnosis and a discussion with the maintainer, not 
 | Item | Trigger |
 |---|---|
 | A summary of each session's work written by a model | The maintainer reads several last replies to piece together what a session did, most days |
-| A master Claude session as a narrator or coordinator over Control (never answering prompts) | The maintainer still keeps a coordinating session by hand once 5.12 and Control are in use |
+| A master Claude session as a narrator or coordinator over Fly (never answering prompts) | The maintainer still keeps a coordinating session by hand once 5.12 and Fly are in use |
 | The feed kept across a restart | Sessions survive a Canopy restart (already deferred) |
-| Control taking focus, or a sound, when something new waits | The maintainer misses a card while working in another app; revives sprint 1.3's notifications |
+| Fly taking focus, or a sound, when something new waits | The maintainer misses a card while working in another app; revives sprint 1.3's notifications |
 | Answering an unrecognised dialog kind in place | One kind shows *Open* only, more than weekly |
 
 ## Touchpoints (what the build must change on purpose, not drift from)
 
-- **The phone brief:** a note that decision 8's cards and the default "answers are typed as keys" become Control's
+- **The phone brief:** a note that decision 8's cards and the default "answers are typed as keys" become Fly's
   cards and answers (decision 4 here); 6.3 phone-act carries them over the network; its Deferred row "the phone
-  confirming a session's request" falls out, since Control's queue holds 5.11's confirms.
-- **The design brief:** an amendment that Control exists, a page that drives every session.
+  confirming a session's request" falls out, since Fly's queue holds 5.11's confirms.
+- **The design brief:** an amendment that Fly exists, a page that drives every session.
 - **ADR 0003 (7.1):** the hooks Canopy passes gain `Stop`'s last reply as read data, and `TaskCreated` and
   `TaskCompleted`.
 - **ADR 0006 (7.2, if a hook answers):** the hook transport becomes two-way for the answering hook: it waits for
@@ -138,28 +144,28 @@ A failed criterion triggers diagnosis and a discussion with the maintainer, not 
 - **A new ADR (7.2): answering sessions from the window.** Which kinds are answered how, the measured keys or the
   hook's reply, the race rule, and what's refused.
 - **ADR 0004:** dialog kinds, their answers and their keys live in the Claude adapter.
-- **ADR 0007 and 0013:** new `CanopyApi` calls (Control's queue and feed; answer; send a prompt), each checked in
+- **ADR 0007 and 0013:** new `CanopyApi` calls (Fly's queue and feed; answer; send a prompt), each checked in
   main. The window gets the request's text and the last reply from main, never a path.
 - **`pnpm e1 checks` (7.2):** a scenario for each answered kind, as the phone brief planned for 6.3.
 - **Sprint 5.11:** its confirms are a list main keeps with a stable shape (the session, what will happen, the
-  choices), not a one-off dialog, so Control can show them.
-- **`CLAUDE.md`'s product rules** hold unchanged: Control answers as the user, in the window.
+  choices), not a one-off dialog, so Fly can show them.
+- **`CLAUDE.md`'s product rules** hold unchanged: Fly answers as the user, in the window.
 
 ## Roadmap implications
 
-A new **Phase 7 — Control**, ahead of Phase 6 in the Execution queue, after 5.7 and 5.11 (maintainer).
+A new **Phase 7 — Fly**, ahead of Phase 6 in the Execution queue, after 5.7 and 5.11 (maintainer).
 
 | Sprint | Ships |
 |---|---|
-| 7.1 control-watch | The layout spike; the hook trial; the Control page: the queue (prompts, questions and plan approvals with their options; turns ended with the last reply; Canopy's asks; *clear* branches), the feed, plan progress, *Open* on each card; the count on its button; ADR 0003 amended |
-| 7.2 control-answer | Answers in place, each kind as the trial decided; all of a permission prompt's choices; prompts sent from a card; the race rule; the answering ADR, ADR 0006 amended if a hook answers; a `pnpm e1 checks` scenario per kind |
+| 7.1 fly-watch | The layout spike; the hook trial; the Fly page: the queue, with *Not yet* and its *Later* fold (prompts, questions and plan approvals with their options; turns ended with the last reply; Canopy's asks; *clear* branches), the feed, plan progress, *Open* on each card; the count on its button; ADR 0003 amended |
+| 7.2 fly-answer | Answers in place, each kind as the trial decided; all of a permission prompt's choices; prompts sent from a card; the race rule; the answering ADR, ADR 0006 amended if a hook answers; a `pnpm e1 checks` scenario per kind |
 
 Phase 6's 6.3 phone-act shrinks to carrying 7.2's answers to the phone.
 
-**Done when:** the maintainer answers every session from Control without looking for the session that waits.
+**Done when:** the maintainer answers every session from Fly without looking for the session that waits.
 
 ## Success measures (after two weeks of use, pre-registered)
 
-- Most things that needed the maintainer were answered from Control, not from the session's own terminal.
-- No answer from Control picks a choice other than the one clicked (the feed against the session).
+- Most things that needed the maintainer were answered from Fly, not from the session's own terminal.
+- No answer from Fly picks a choice other than the one clicked (the feed against the session).
 - The maintainer doesn't click through sessions to find which one waits.

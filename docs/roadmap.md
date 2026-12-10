@@ -17,8 +17,9 @@ a session).
 | 3 | Worktree lifecycle | Squash-aware merge detection, safe removal with carry-over (ADR 0005). On hold (maintainer, 2026-12-06; Deferred). The per-repo setup script moved to sprint 5.2 (maintainer, 2026-12-08) | Worktrees are created and removed without leaving Canopy | ⏸ |
 | 4 | Public release | Builds, docs, screenshots, name check | A stranger can install Canopy and start a session from the README | 🟢 |
 | 5 | Plans | A view of each repo's plan across its open branches, in a documented format; sessions started from plan items; the workflow as a per-repo plugin; a session API, each action confirmed in the window ([plans brief](research/briefs/plans-design-brief.md)) | The maintainer starts work from the plans view, and sessions keep the plan readable without per-repo setup | 🟡 |
-| 6 | Phone | Canopy controlled from a phone over the user's own VPN (Tailscale Serve): a web app each Canopy serves, paired by QR code per Mac, showing every session's light, answering prompts, sending prompts, starting and stopping sessions; opt-in push; several Macs in one list ([phone brief](research/briefs/phone-design-brief.md)). After Phase 7 (Control), whose queue and answers it carries ([Control brief](research/briefs/control-design-brief.md), decision 7) | The maintainer, away from the desk, learns from the phone that a session needs them and unblocks it from the phone, on any of their Macs | ⚪ |
-| 7 | Control | A *Control* page in the window that drives every session: one queue of what needs the user (prompts, questions and plan approvals with their options; turns ended with the last reply; Canopy's own asks; branches clear to merge), answered in place, beside each session's progress ([Control brief](research/briefs/control-design-brief.md)). Before Phase 6 | The maintainer answers every session from Control without looking for the session that waits | ⚪ |
+| 6 | Phone | Canopy controlled from a phone over the user's own VPN (Tailscale Serve): a web app each Canopy serves, paired by QR code per Mac, showing every session's light, answering prompts, sending prompts, starting and stopping sessions; opt-in push; several Macs in one list ([phone brief](research/briefs/phone-design-brief.md)). After Phases 7 (Fly) and 8 (Projects); it carries Fly's queue and answers ([Fly brief](research/briefs/fly-design-brief.md), decision 7) | The maintainer, away from the desk, learns from the phone that a session needs them and unblocks it from the phone, on any of their Macs | ⚪ |
+| 7 | Fly | A *Fly* page in the window that drives every session: one queue of what needs the user (prompts, questions and plan approvals with their options; turns ended with the last reply; Canopy's own asks; branches clear to merge), answered in place, beside each session's progress ([Fly brief](research/briefs/fly-design-brief.md)). Before Phase 6 | The maintainer answers every session from Fly without looking for the session that waits | ⚪ |
+| 8 | Projects | One plain vocabulary for developers and non-programmers alike (*Project*, *Branch*, *Snapshot*, *Back up*, *Review request*, *Merge into main*), in the window and, per project, in what Claude says; *Create a project* under `~/Canopy/`, with an optional GitHub or GitLab copy; first-run help ([projects brief](research/briefs/projects-design-brief.md)). After Phase 7, before Phase 6 | The newcomer walk passes: from the README alone, on a fresh macOS account, a project is created, Claude builds a page, and it's snapshotted and backed up | ⚪ |
 
 ## Execution queue
 
@@ -64,8 +65,10 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 35 | [5.11 session-actions](sprints/phase-5/sprint-5.11-session-actions.md) | ⚪ | From 5.7's split: a session asks Canopy to start a session, remove a merged worktree (the safe case only, never forced) or end a session, each waiting in the sidebar's top bar for the user's *Confirm*; `show` and `rename_session` with no confirm; sessions in worktrees named after their item or `<repo>-<branch>`; a label only from the user's own prompt; a session started in each added worktree (per repo, on by default), its item's command typed. Beside 5.7, which merges first |
 | 36 | [5.12 batch-coordination](sprints/phase-5/sprint-5.12-batch-coordination.md) | ⚪ | From 5.7's split: a session editing a file in another open sprint branch's `touches` is told which branch has it; a repo's notices go to a coordinator session picked from its card. After 5.7 and 5.11 |
 | 37 | [5.13 plans-several](sprints/phase-5/sprint-5.13-plans-several.md) | ⚪ | From #53: several roadmaps per repo in *Plan source*, each shown in *Plans* with its own branches' changes; a key per extra plan in its ids, branches and session names (ADR 0018 amended); *Start*, the session API and the workflow plugin across plans. After 5.7, which changes the plan format |
-| 38 | 7.1 control-watch | ⚪ | From the [Control brief](research/briefs/control-design-brief.md): the layout spike and the hook trial; the *Control* page with its queue, cards, last replies, feed and plan progress; *Open* on each card. Not yet planned. Before Phase 6 |
-| 39 | 7.2 control-answer | ⚪ | From the Control brief: answers in place, each dialog kind as 7.1's trial decided (a hook's answer or measured keys); every choice of a permission prompt; prompts sent from a card; the answering ADR; `pnpm e1 checks` per kind. Not yet planned |
+| 38 | 7.1 fly-watch | ⚪ | From the [Fly brief](research/briefs/fly-design-brief.md): the layout spike and the hook trial; the *Fly* page with its queue (and *Not yet*), cards, last replies, feed and plan progress; *Open* on each card. Not yet planned. Before Phase 6 |
+| 39 | 7.2 fly-answer | ⚪ | From the Fly brief: answers in place, each dialog kind as 7.1's trial decided (a hook's answer or measured keys); every choice of a permission prompt; prompts sent from a card; the answering ADR; `pnpm e1 checks` per kind. Not yet planned |
+| 40 | 8.1 words | ⚪ | From the [projects brief](research/briefs/projects-design-brief.md): a mockup of four sets of words at the opening; set C across the window, README, guide and screenshots; *Claude's words* per project through the adapter, after a trial, with an e1 check. Not yet planned |
+| 41 | 8.2 create | ⚪ | From the projects brief: *Create a project* (`~/Canopy/<name>/main/`, branches beside it, a README, `.gitignore` and first snapshot, an optional private GitHub or GitLab copy); first-run help that checks and guides. Not yet planned. Then Phase 6 |
 
 ## Phases
 
@@ -242,12 +245,13 @@ workflow as a per-repo plugin, 5.4 the session API, in that order.
 | T5-13 | An unnamed session has no name that main, the window and the message tool agree on (5.6's manual checks, 2026-12-09). (a) A message's reply address fails: the line *To answer, use Canopy's message tool with to "…"* gives the sender's name cleaned for the `from-name` attribute (`attribute()` in `src/main/agents/claude/inbox.ts`: anything but letters, digits, `.`, `_` and `-` becomes `-`), while the message tool (`find()` in `src/main/messages/center.ts`) accepts only a session's id or its exact name or label; a reply to `Tell-the-other-canopy-session-through-` was refused and went through only by id. (b) The *Messages* log, the sessions tool and the `from-name` call a session with no name or label `session-<8 hex>` (`displayName()` in `center.ts`), while the sidebar calls it *Session 2* (`sessionLabel()` in `model.ts`, numbered by the window). (c) The log has no headers or *From*/*To* labels, so which side sent is unclear. (d) A session's *Messages* tab shows its whole repo's log, as 5.6's spike chose; in use, a tab in a session reads as that session's own | 🟢 sprint 5.10 | sprint 5.6 manual checks (maintainer) | [5.10 message-names](sprints/phase-5/sprint-5.10-message-names.md) | |
 | T5-14 | Run 5.10's manual checks once it's on `main`: in one repo, a session whose first prompt's label ends in `…` tells *Session 2* (no prompt yet) something and asks for an answer; *Session 2* answers by the reply line's `to` and it arrives, shown as *Message from @Session-2*; the sidebar, the log and the sessions tool all call it *Session 2*; each session's *Messages* tab shows only its own messages, as a chat, and the repo row's ✉ all of them | 🟢 | sprint 5.10 close (maintainer) | Done 2026-12-10: checked on `main` by the maintainer, in a dev Canopy beside their own with a fresh data folder: *Session 2*, never prompted, answered *Session 1* (a label ending in `…`) by the reply line's id with no refusal, shown as *Message from @Session-2*; the sidebar, the repo log and the sessions tool all called it *Session 2*; each session's *Messages* tab showed only its own messages as a chat, and the repo row's ✉ all of them | |
 | T5-15 | `/canopy:plan-init` offers `/canopy:interview` first, before drafting a plan: recommended when the repo has little to plan from (the weather repo of 5.9's checks had a README and nothing else), offered every time (maintainer, 2026-12-10) | ⚪ | maintainer, after T5-12 | Change `plugin/skills/plan-init/SKILL.md` to offer the interview, and how its brief then seeds the plan; check it in a throwaway repo that carries the branch's plugin (`CLAUDE.md`, sprint 5.5 retro) | |
+| T5-16 | `/worktree` spends most of its machine time re-testing `main`: step 6 runs `pnpm check` in every new worktree, one after another. Measured from the coordinating session's run of 2026-12-10 (7 worktrees, 16 min from the ask to ready): `git worktree add`, the links and `pnpm install` for all 7 took 30 s, the seven `pnpm check` runs 4m09s, Claude's own turns about 1.5 min, and the rest was the maintainer's answers. A single worktree took 28–42 s, mostly the check | ⚪ | maintainer, 2026-12-10 | Drop step 6's `pnpm check` from `.claude/commands/worktree.md`, keeping its clean-tree and branch checks (`main` is gated, and each worktree's session runs `pnpm check` before its work is done); weigh the plugin's `plugin/skills/worktree/` the same way (`CLAUDE.md` → *Where things go*) | |
 
 ### 6 — Phone
 
 From the [phone brief](research/briefs/phone-design-brief.md): 6.1 phone-watch, 6.2 phone-push, 6.3 phone-act, 6.4
-phone-macs, in that order, after Phase 5 (maintainer) and after Phase 7, Control (maintainer, 2026-12-10): 6.3 then
-carries Control's answers to the phone ([Control brief](research/briefs/control-design-brief.md), decision 7). Its
+phone-macs, in that order, after Phase 5 (maintainer) and after Phases 7, Fly, and 8, Projects (maintainer, 2026-12-10): 6.3 then
+carries Fly's answers to the phone ([Fly brief](research/briefs/fly-design-brief.md), decision 7). Its
 deferred items are in the brief's Deferred pile.
 
 **Tasks**
@@ -255,10 +259,20 @@ deferred items are in the brief's Deferred pile.
 | Id | Task | Status | Source | Next step | Due |
 |---|---|---|---|---|---|
 
-### 7 — Control
+### 7 — Fly
 
-From the [Control brief](research/briefs/control-design-brief.md): 7.1 control-watch, then 7.2 control-answer, after
+From the [Fly brief](research/briefs/fly-design-brief.md): 7.1 fly-watch, then 7.2 fly-answer, after
 5.7 and 5.11 and before Phase 6 (maintainer). Its deferred items are in the brief's Deferred pile.
+
+**Tasks**
+
+| Id | Task | Status | Source | Next step | Due |
+|---|---|---|---|---|---|
+
+### 8 — Projects
+
+From the [projects brief](research/briefs/projects-design-brief.md): 8.1 words, then 8.2 create, after Phase 7 and
+before Phase 6 (maintainer). Its deferred items are in the brief's Deferred pile.
 
 **Tasks**
 
@@ -288,12 +302,15 @@ a sprint here.
 
 ## Changelog
 
-### 2026-12-10 — Control brief; sprints 5.11, 5.12, 5.13 planned
-- add: Phase 7 Control, from the Control brief (`/interview`): a page that drives every session, before Phase 6, in two sprints, 7.1 control-watch and 7.2 control-answer (maintainer)
-- reshape: Phase 6 runs after Phase 7; 6.3 carries Control's answers instead of its own typed keys (maintainer)
+### 2026-12-10 — Fly and projects briefs; sprints 5.11, 5.12, 5.13 planned; T5-16
+- add: Phase 7 Fly, from the Fly brief (`/interview`): a page that drives every session, before Phase 6, in two sprints, 7.1 fly-watch and 7.2 fly-answer (maintainer)
+- reshape: Phase 6 runs after Phase 7; 6.3 carries Fly's answers instead of its own typed keys (maintainer)
 - add: 5.11 session-actions planned, after 5.7: the session's requests confirmed in the window, names in worktrees, labels from the user's prompt, a session in each added worktree (maintainer)
 - add: 5.12 batch-coordination planned, after 5.11: ownership warnings from `touches`, a coordinator picked from its card (maintainer)
 - add: 5.13 plans-several planned (#53), after 5.12 and before Phase 7: a key per extra plan (maintainer)
+- reshape: Phase 7 is *Fly*, not *Control*; a card can wait under *Not yet* (maintainer, after review)
+- add: Phase 8 Projects, from the projects brief (`/interview`): one plain vocabulary (set C), Claude's words matched per project, *Create a project* and first-run help, in 8.1 words and 8.2 create, after Phase 7 and before Phase 6 (maintainer)
+- add: T5-16 drop `/worktree`'s `pnpm check` in each new worktree, 80% of a batch's machine time (maintainer)
 
 ### 2026-12-10 — batch rows
 - add: T1-15 (#43), T2-32 (#55), T5-15 plan-init offers the interview (maintainer)
