@@ -108,6 +108,8 @@ export interface AgentMessage {
     readonly branch?: string;
   };
   readonly text: string;
+  /** A notice from Canopy itself (sprint 5.7, P4): `from` names Canopy, and there's no session to answer. */
+  readonly canopy?: boolean;
 }
 
 /** Follows one running session's signals. */

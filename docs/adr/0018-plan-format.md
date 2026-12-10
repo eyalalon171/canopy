@@ -61,6 +61,10 @@ now (*Deferred*), but the code that reads a plan shouldn't assume there's only o
 
   A `#<n>` in any other cell names nothing, since cells cite pull requests the same way and GitHub numbers both from
   one sequence. Reading the issues themselves is [ADR 0020](0020-reading-issues.md).
+- *Noted 2026-12-10 (sprint [5.7](../sprints/phase-5/sprint-5.7-merge-order.md)): a sprint's dependencies.* A sprint file's front matter may name the sprints
+  that must merge before it, `depends_on:` (`[5.4, 5.6]`, or a list below it); only whole sprint ids are kept. A file
+  without it reads as before, and the format stays version 1. The batch's merge order reads it
+  ([ADR 0023](0023-merge-order.md)).
 
 ## Alternatives considered
 

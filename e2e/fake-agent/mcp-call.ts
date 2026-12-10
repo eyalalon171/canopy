@@ -6,7 +6,8 @@
  *
  * Prints what a test reads, one line each: `api: you repo=… branch=… light=… name=… item=… id=… label="…"` per session,
  * `api: plan repo=… sprints=…` for a plan, `api: repo …` per repo, `api: message to=… status=…` for a message (sprint
- * 5.6), or `api error: …`.
+ * 5.6), `api: gate branch=… state=…` for a gate and `api: batch <branch>=<state> …` for a batch (sprint 5.7), or
+ * `api error: …`.
  *
  * Usage: node mcp-call.ts <config JSON> <tool> [arguments JSON]
  */
@@ -82,6 +83,11 @@ function show(message: Response): void {
     // Sprint 5.6: the `message` tool's answer.
     to?: string;
     status?: string;
+    // Sprint 5.7: the `gate` and `batch` tools' answers.
+    kept?: unknown;
+    branch?: string;
+    state?: string;
+    branches?: { branch: string; state: string }[];
   };
   if (value.sessions !== undefined) {
     for (const s of value.sessions) {
@@ -91,6 +97,8 @@ function show(message: Response): void {
           `label=${JSON.stringify(s.label ?? '-')}`,
       );
     }
+  } else if (value.kept !== undefined) {
+    console.log(`api: gate branch=${value.branch ?? ''} state=${value.state ?? '-'}`);
   } else if (value.status !== undefined && value.to !== undefined) {
     console.log(`api: message to=${value.to} status=${value.status}`);
   } else if (value.repos !== undefined) {
@@ -99,6 +107,9 @@ function show(message: Response): void {
     console.log(
       `api: plan repo=${value.repo ?? ''} sprints=${String(value.sprints?.length ?? 0)} base=${value.base ?? ''}`,
     );
+  } else if (value.branches !== undefined) {
+    // After the plan's check: a plan has branches too.
+    console.log(`api: batch ${value.branches.map((b) => `${b.branch}=${b.state}`).join(' ')}`);
   } else {
     console.log(`api: ${text}`);
   }

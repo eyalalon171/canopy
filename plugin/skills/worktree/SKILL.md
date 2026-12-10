@@ -62,7 +62,11 @@ or its task row (`git show <branch>:<roadmap>`), PR state, and whether it has a 
    uncommitted work in its worktree. Where two plainly need the same module, recommend an order (one waits, or one
    merges first) instead of running them at once; separate roadmap rows are not an overlap. **Tests count as an
    overlap too:** when one reshapes something another's test drives, the one that merges second rewrites that test,
-   and its sprint file says so.
+   and its sprint file says so. **In Canopy the merge order is Canopy's**, when its `batch` tool answers
+   (`mcp__canopy__batch`; load it with `ToolSearch` if it's deferred): it works the order out as the branches go,
+   within each branch's constraints. An order recommended here is such a constraint, and the later branch's own
+   session declares it with `merge_after` at `/canopy:sprint-start` or `/canopy:task start` (a session declares only
+   for its own branch), so step 8 names it. Outside Canopy it stays a recommendation.
 
 4. **For each id, create the worktree and branch** (reserves the id):
    ```bash
@@ -87,8 +91,9 @@ or its task row (`git show <branch>:<roadmap>`), PR state, and whether it has a 
    owner, or an order. A sprint's boundary goes into its file's *Parallel work* section at `/canopy:sprint-start`; a
    task's goes into its PR description.
 
-8. **Echo**, one block per worktree: the path and branch; the launch line; the boundary draft. Then a reminder that
-   the branches are local until pushed. Launch lines:
+8. **Echo**, one block per worktree: the path and branch; the launch line; the boundary draft, with each branch it
+   merges after (step 3) for its session to declare. Then a reminder that the branches are local until pushed. Launch
+   lines:
    - a sprint: `cd <wt> && claude`, then `/canopy:sprint-start <id> <slug>`;
    - a task: `cd <wt> && claude`, then `/canopy:task start <id>`, the task itself, and `/canopy:task close <id>`.
 

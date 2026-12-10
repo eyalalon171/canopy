@@ -87,6 +87,11 @@ export class PlansService {
     return this.#kept.get(path)?.result.plan;
   }
 
+  /** One repo's plan as last read, without reading it again (sprint 5.7: the batch's 10 s check reads `depends_on`). */
+  keptPlan(path: string): RepoPlan | undefined {
+    return this.#kept.get(path)?.result.plan;
+  }
+
   #list(): RepoPlan[] {
     return this.#order.flatMap((path) => {
       const kept = this.#kept.get(path);

@@ -45,6 +45,9 @@ change once released. The files hold folder paths, which are personal, and must 
 - *Noted 2026-12-09 (sprint 5.6):* a new file follows these rules, `messages.json`, the log of messages between
   sessions ([ADR 0022](0022-messages-between-sessions.md)). Like `usage.json` it grows with use; it holds the text
   sessions sent each other, and settled messages are dropped after 30 days when Canopy starts.
+- *Noted 2026-12-10 (sprint [5.7](../sprints/phase-5/sprint-5.7-merge-order.md)):* a new file follows these rules, `batch.json`, what Canopy keeps of each
+  batch's branches ([ADR 0023](0023-merge-order.md)): gates, constraints, the user's holds and put-aheads, and the
+  notices sent. A branch's entry goes when no session is on it any more.
 
 ## Alternatives considered
 

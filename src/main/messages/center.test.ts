@@ -326,3 +326,44 @@ describe('MessageCenter: the log', () => {
     expect(f.changes.map((e) => e.status)).toEqual(['pending', 'delivered']);
   });
 });
+
+describe('MessageCenter.notify: a notice from Canopy (sprint 5.7, P4)', () => {
+  it('delivers to a running session as from Canopy, in its repo, and logs it', async () => {
+    const f = fake();
+    const center = new MessageCenter(f.world);
+    expect(await center.notify('peer', 'Clear to merge.')).toBe(true);
+    expect(f.posted).toEqual([
+      {
+        sessionId: 'peer',
+        inbox: '/tmp/cc-socks/2.sock',
+        message: {
+          id: 'm1',
+          from: { id: 'canopy', name: 'Canopy', repo: 'canopy' },
+          text: 'Clear to merge.',
+          canopy: true,
+        },
+      },
+    ]);
+    expect(center.log()[0]).toMatchObject({
+      from: { sessionId: 'canopy', name: 'Canopy', repoPath: '/w/canopy' },
+      to: { sessionId: 'peer' },
+      status: 'delivered',
+    });
+  });
+
+  it('queues one for a closed session, and refuses a session Canopy has none of', async () => {
+    const f = fake();
+    const center = new MessageCenter(f.world);
+    expect(await center.notify('closed', 'T1-1 merged.')).toBe(true);
+    expect(center.log()[0]).toMatchObject({ to: { sessionId: 'closed' }, status: 'queued' });
+    expect(f.posted).toEqual([]);
+    expect(await center.notify('nobody', 'x')).toBe(false);
+    expect(center.log()).toHaveLength(1);
+  });
+
+  it('is not an address a session can send to', async () => {
+    const f = fake();
+    const center = new MessageCenter(f.world);
+    expect(await center.send('me', 'canopy', 'hi')).toMatchObject({ kind: 'error' });
+  });
+});

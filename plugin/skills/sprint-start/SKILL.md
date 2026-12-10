@@ -90,7 +90,11 @@ planned file isn't on the default branch yet, bring it onto the new branch with
      X, sees Y"). Delete it for a doc-only sprint.
    - **Parallel work:** fill it when other work is open at the same time (always in worktree mode); otherwise delete
      it. Name what it runs beside, what it stays out of, which shared files it owns, the merge order, and **the other
-     work's tests that drive what this one reshapes**: whoever merges second rewrites them.
+     work's tests that drive what this one reshapes**: whoever merges second rewrites them. **In Canopy, each branch
+     the merge order puts first is declared** with Canopy's `merge_after` tool (`mcp__canopy__merge_after`: `after`
+     the item or branch, `reason` the shared file or overlap), once this session is on the sprint's branch, so Canopy
+     keeps the order. A `depends_on` needs none: Canopy reads it from the file. Without the tool, the section says the
+     order.
    - Log: one line, `<today> — opened; seed: <pointer>`. Leave Close as scaffolding.
 
 9. **Ask the user to review the file on disk. Do not paste it.** List what to sanity-check (guesses, judgment

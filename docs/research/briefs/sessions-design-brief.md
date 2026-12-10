@@ -86,6 +86,17 @@
 9. **The merge order of a batch is set by the user in the window** (ordering the batch's sessions in the repo's log
    view). Canopy tells each session its place, tells the next one when a branch merges, and sessions check it before
    marking a PR ready.
+   *Note, 2026-12-10 (maintainer, at 5.7's planning; built in sprint
+   [5.7](../../sprints/phase-5/sprint-5.7-merge-order.md), [ADR 0023](../../adr/0023-merge-order.md)):* amended:
+   **the order is dynamic, not set by the user.** Canopy works it out as the work goes, within each branch's
+   constraints: its gate passed on its head (reported with the `gate` tool), its `depends_on` sprints and the branches
+   it declared it merges after (`merge_after`) merged, and `origin/<default>` in it. One branch is clear at a time.
+   The user holds a branch or puts one ahead from its worktree's title row, which shows a chip with its place and
+   state. Canopy tells the clear branch, and tells the others when one merges (seen after the close step's fetch); a
+   session ending unmerged is told to those waiting on it. The notices go through decision 3's log, from Canopy.
+   Decision 12's marks are built the same way. The step was split in three: 5.7 (this), 5.11 session-actions
+   (starting and ending sessions from a session, confirmed in the window) and 5.12 batch-coordination (decision 10's
+   ownership warnings and the coordinator setting).
 10. **Ownership is warned, not blocked:** when a session edits a file another open branch's *Parallel work* owns,
     Canopy's hook tells it at once which branch owns it, so it can message the owner.
 11. **A message for a session that isn't running is queued.** When the user reopens that session, Canopy shows what

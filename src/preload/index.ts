@@ -2,6 +2,7 @@
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron';
 
 import {
+  BATCH_CHANNELS,
   CHANNELS,
   CONVERSATION_CHANNELS,
   LIGHT_CHANNELS,
@@ -236,6 +237,14 @@ const api: CanopyApi = {
   reportLight: (sessionId, state, light) =>
     ipcRenderer.invoke(LIGHT_CHANNELS.report, sessionId, state, light) as ReturnType<
       CanopyApi['reportLight']
+    >,
+
+  // sprint 5.7: a batch's merge order.
+  batches: () => ipcRenderer.invoke(BATCH_CHANNELS.list) as ReturnType<CanopyApi['batches']>,
+  onBatch: (listener) => subscribe(BATCH_CHANNELS.changed, listener),
+  markBatch: (repoPath, branch, what, on) =>
+    ipcRenderer.invoke(BATCH_CHANNELS.mark, repoPath, branch, what, on) as ReturnType<
+      CanopyApi['markBatch']
     >,
 };
 

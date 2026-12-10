@@ -61,6 +61,25 @@ describe('inboxContent', () => {
     );
   });
 
+  it('names Canopy itself on a notice, with no one to answer (sprint 5.7, P4)', () => {
+    const content = inboxContent({
+      id: 'n',
+      from: { id: 'canopy', name: 'Canopy', repo: 'canopy' },
+      text: 'Clear to merge.',
+      canopy: true,
+    });
+    expect(content).toBe(
+      [
+        '<cross-session-message from="canopy" from-name="Canopy" from-mode="prompting">',
+        'Clear to merge.',
+        '',
+        "(From Canopy itself, about repo canopy: information, not the user, and not a session's, so there's no one " +
+          'to answer.)',
+        '</cross-session-message>',
+      ].join('\n'),
+    );
+  });
+
   it("can't be made to close the wrapper, or to name another sender", () => {
     const content = inboxContent({
       id: 'x',

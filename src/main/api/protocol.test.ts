@@ -159,15 +159,27 @@ describe('answerLine: MCP', () => {
     });
   });
 
-  it('lists three read-only tools, then message (sprint 5.6), which is not', async () => {
+  it('lists three read-only tools, then message (sprint 5.6), then the batch tools (sprint 5.7)', async () => {
     const response = await ask({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
     const tools = (response as { result: { tools: { name: string; annotations: unknown }[] } })
       .result.tools;
-    expect(tools.map((t) => t.name)).toEqual(['sessions', 'repos', 'plan', 'message']);
-    for (const tool of tools.slice(0, 3)) {
-      expect(tool.annotations).toMatchObject({ readOnlyHint: true });
+    expect(tools.map((t) => t.name)).toEqual([
+      'sessions',
+      'repos',
+      'plan',
+      'message',
+      'batch',
+      'gate',
+      'merge_after',
+    ]);
+    const readOnly = ['sessions', 'repos', 'plan', 'batch'];
+    for (const tool of tools) {
+      expect(tool.annotations).toMatchObject(
+        readOnly.includes(tool.name)
+          ? { readOnlyHint: true }
+          : { readOnlyHint: false, destructiveHint: false },
+      );
     }
-    expect(tools[3]?.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
   });
 
   it('answers a malformed line with an error, and the next request as usual', async () => {

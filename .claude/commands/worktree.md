@@ -64,6 +64,11 @@ and whether it has a worktree.
    instead of running them at once; separate roadmap rows are not an overlap. **Tests count as an overlap too**
    (maintainer, 2026-12-07, sprint 2.10 retro): when one reshapes a part of the window that another's e2e test
    drives, the one that merges second rewrites that test, and its file says so.
+   **In Canopy the merge order is Canopy's** (ADR 0023, sprint 5.7), when its `batch` tool answers
+   (`mcp__canopy__batch`; load it with `ToolSearch` if it's deferred): it works the order out as the branches go,
+   within each branch's constraints. An order recommended here is such a constraint, and the later branch's own session
+   declares it with `merge_after` at `/sprint-start` or `/task start` (a session declares only for its own branch), so
+   step 8 names it. Outside Canopy it stays a recommendation, as before.
 
 4. **For each id, create the worktree and branch** (reserves the id):
    ```bash
@@ -88,8 +93,9 @@ and whether it has a worktree.
    `e2e/canopy.spec.ts`'s launch code, which neither split named, and the merge had a code conflict). A sprint's
    boundary goes into its file's *Parallel work* section at `/sprint-start`; a task's goes into its PR description.
 
-8. **Echo**, one block per worktree: the path and branch; the launch line; the boundary draft. Then a reminder that
-   the branches are local until pushed. Launch lines:
+8. **Echo**, one block per worktree: the path and branch; the launch line; the boundary draft, with each branch it
+   merges after (step 3) for its session to declare. Then a reminder that the branches are local until pushed. Launch
+   lines:
    - a sprint: `cd <wt> && claude`, then `/sprint-start <id> <slug>`;
    - a task: `cd <wt> && claude`, then `/task start <id>`, the task itself, and `/task close <id>`.
 

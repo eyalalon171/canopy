@@ -88,7 +88,9 @@ Close is already filled, ask whether to overwrite or stop.
     2026-12-09, T4-8): it runs `pnpm ci:local` on this Mac and `pnpm check` in a Linux container, and posts each exit
     code to the commit as the `ci:local (macOS)` and `ci:local (Linux)` statuses, the PR's gate. Report each result with
     the end of its output; a failure → fix, push, run it again. Once both pass, mark the PR ready (`gh pr ready`; sprint
-    1.5 retro). A PR from a branch of this repo starts no GitHub job (`CLAUDE.md` → *Toolchain*): `gh pr checks <n>`
+    1.5 retro). **In Canopy, report the result with its `gate` tool** (`mcp__canopy__gate`, loaded with `ToolSearch`
+    if it's deferred: `result` passed or failed, `commit` the head it ran on); nothing else reports it (ADR 0023,
+    sprint 5.7). A PR from a branch of this repo starts no GitHub job (`CLAUDE.md` → *Toolchain*): `gh pr checks <n>`
     shows the two statuses, and green means both on the head commit. If a run on demand was asked for
     (`gh workflow run CI`), watch it job by job (maintainer, 2026-12-08, sprint 5.3 close): a Monitor that polls
     `gh run list --commit <sha>` and each run's jobs every ~45 s, prints each job the moment it ends, and stops once
@@ -97,10 +99,14 @@ Close is already filled, ask whether to overwrite or stop.
     on in silence. Once green, tick the sprint file's CI box and record the two statuses in **Tests**, commit
     (`sprint <id> close: CI passed on the PR`) and push, **before** the merge (maintainer, 2026-12-05, sprint 2.2
     close). That push is only Markdown, so it needs no second run. Any other commit pushed after that needs
-    `pnpm ci:report` again before the merge, unless it too is only Markdown (`*.md`) and `pnpm check` passes. The
+    `pnpm ci:report` again before the merge, unless it too is only Markdown (`*.md`) and `pnpm check` passes; in
+    Canopy, report that `pnpm check` with `gate` and `kind: check` on the new head. **Before asking for the merge, read
+    Canopy's `batch`** (in Canopy): say the branch is clear, or what it waits on. The
     maintainer merges it, or asks Claude to (`gh pr merge --merge` once both statuses are green on the last commit) —
     always a **merge commit** for a sprint PR (`CLAUDE.md` → *Branches, worktrees and commits*). Name any open sprint
-    stacked on this one: after the merge it should bring `main` in. After the merge, if the sprint has a worktree,
+    stacked on this one: after the merge it should bring `main` in. **Straight after the merge** (or once the
+    maintainer says they merged), `git fetch origin`: Canopy sees the merge from the fetched `origin` and tells the
+    other branches. After the merge, if the sprint has a worktree,
     `/worktree remove <id>`; deleting the branch is asked, not assumed.
 
 Never merge without the maintainer asking.

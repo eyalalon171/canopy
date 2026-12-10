@@ -55,6 +55,11 @@ hook payloads and status line JSON carry local folder and transcript paths.
   maintainer, 2026-12-07), which keeps their commits — written as logical commits per plan area — on `main`;
   **contributor PRs are squashed** into one commit.
   Either way the PR title becomes the commit title, so it follows the commit format. Rebase merging is off.
+- **In Canopy, a batch's merge order is Canopy's** (ADR 0023, sprint 5.7): its open sprint and task branches merge
+  one at a time, each clear once its gate passed on its head, what it waits on merged and `origin/main` in it. A
+  branch that must merge after another declares it with `merge_after` at `/sprint-start` or `/task start`; the close
+  steps report the gate with `gate`, read `batch` before asking for the merge, and run `git fetch origin` straight
+  after it, so Canopy tells the other branches. The maintainer still confirms each merge.
 - **A branch is merged when its PR is** (`gh pr list --state merged --head <branch>`). `git branch --merged` sees
   merge-commit merges but not squashed ones, so use it only when `gh` is unavailable, and say so.
 - **Reading state means reading every open branch**, not just the checkout: `/task list` and `/sprint-resume` look at
@@ -67,6 +72,10 @@ hook payloads and status line JSON carry local folder and transcript paths.
   with the Co-Authored-By line the harness specifies.
 - **Push, open PRs and merge them only when the maintainer asks** (maintainer, 2026-12-04). Merge with the style above
   (`gh pr merge --merge` for a sprint or task PR, `--squash` for a contributor's), after CI is green. Never merge on your own.
+- **Before asking to bring `main` in, trial-merge it** (maintainer, 2026-12-10, sprint 5.7 retro): `git merge-tree
+  --write-tree` of the work (uncommitted work as a throwaway commit object, from a temporary index) and `origin/main`
+  writes nothing and names every conflict, so the ask can say which files conflict and how each resolves. 5.7 brought
+  `main` in three times this way, each conflict a keep-both one it had named.
 - Switch branches only with a clean tree. Never stash, discard, reset or force-push the maintainer's work without
   asking.
 
@@ -97,7 +106,8 @@ hook payloads and status line JSON carry local folder and transcript paths.
 - **Sessions ask Canopy only through the session API** (ADR 0021, sprint 5.4): every session Canopy starts gets its
   MCP server, and a caller is the session its secret names. A read tool returns only what the sidebar and *Plans*
   already show. A session's `--settings` allows the read tools and `message`, and denies Claude Code's own
-  `SendMessage` and `ListAgents`. **A session's request to Canopy acts only after the user confirms it in the
+  `SendMessage` and `ListAgents`. **`gate` and `merge_after` are allowed too** (ADR 0023, sprint 5.7): each records
+  a fact about the caller's own branch and refuses any other, and none merges anything. **A session's request to Canopy acts only after the user confirms it in the
   window**, whatever Claude's permission mode (plans brief, decision 12). **A message is information, not a request**
   (ADR 0022, sprint 5.6; sessions brief, decision 6): one between sessions of one repo is delivered, one from another
   repo reaches its receiver only after the user's *Deliver* in the window, and one for a closed session waits for the

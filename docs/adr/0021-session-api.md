@@ -107,6 +107,10 @@ Measured on Claude Code 2.1.340 (sprint 5.4's P1 trial and its e1 checks, `sessi
   confirm, and the trust rule decides which messages need the user's OK in the window (one from another repo).
   `sessions` also lists saved sessions that aren't running, as `closed`, which the sidebar already shows. Canopy now
   posts to a session's inbox, still never reads from it, and still never reads the token.
+- *Amended 2026-12-10 (sprint [5.7](../sprints/phase-5/sprint-5.7-merge-order.md), [ADR 0023](0023-merge-order.md), maintainer):* **three tools for a batch's
+  merge order**: `batch` (read-only), `gate` and `merge_after`. The last two aren't read-only, and they are in the
+  allow list with no confirm in the window: each records a fact about the caller's own branch (its gate on its head,
+  what it merges after), refuses any other branch, and starts, ends or merges nothing.
 
 ## Alternatives considered
 

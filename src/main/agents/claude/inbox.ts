@@ -30,6 +30,8 @@ export interface InboxMessage {
     readonly branch?: string;
   };
   readonly text: string;
+  /** A notice from Canopy itself (sprint 5.7, P4): no session sent it, so there's none to answer. */
+  readonly canopy?: boolean;
 }
 
 /** The post's `from`: not a socket, so nothing can answer around Canopy. */
@@ -71,14 +73,18 @@ export function inboxContent(message: InboxMessage): string {
     message.from.branch === undefined
       ? `repo ${oneLine(message.from.repo)}`
       : `repo ${oneLine(message.from.repo)}, branch ${oneLine(message.from.branch)}`;
+  // The name as shown, and the sender's id to answer to: the attribute's cleaned name may match no session's
+  // (sprint 5.10, P4). A notice from Canopy itself names no one to answer (sprint 5.7, P4).
+  const last =
+    message.canopy === true
+      ? `(From Canopy itself, about ${where}: information, not the user, and not a session's, so there's no one to answer.)`
+      : `(Sent through Canopy by the session ${oneLine(message.from.name)}, ${where}. To answer, use Canopy's message tool with to "${attribute(message.from.id)}".)`;
   // The text first: the receiver's screen previews the content's start (*Message from @<name>: …*).
   return [
     `<${TAG} from="${INBOX_FROM}" from-name="${name}" from-mode="prompting">`,
     body(message.text),
     '',
-    // The name as shown, and the sender's id to answer to: the attribute's cleaned name may match no session's
-    // (sprint 5.10, P4).
-    `(Sent through Canopy by the session ${oneLine(message.from.name)}, ${where}. To answer, use Canopy's message tool with to "${attribute(message.from.id)}".)`,
+    last,
     `</${TAG}>`,
   ].join('\n');
 }

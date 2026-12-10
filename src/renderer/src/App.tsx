@@ -13,6 +13,7 @@ import type {
   WorktreeOptions,
 } from '../../shared/api';
 import type { PlanSource } from '../../shared/plan';
+import type { BatchBranch } from '../../shared/batch'; // sprint 5.7
 import { setLook } from './appearance';
 import { Light, LightEdge, LightLegend, LightPill, lightTitle } from './Light';
 import {
@@ -72,6 +73,8 @@ import { MessagesLog } from './MessagesLog';
 import { heldCount, heldMessages, queuedFor, repoLog, sessionLog } from './messages-view';
 import { QueuedMessagesDialog } from './QueuedMessagesDialog';
 import { useMessages } from './useMessages';
+import { batchBranch, batchMenu, chipText, waitingMark } from './batch-view'; // sprint 5.7
+import { useBatches } from './useBatches'; // sprint 5.7
 import { folderLabel, groupLight, hiddenWorktrees, rowLabel, worktreeRows } from './worktree-rows';
 
 /** The reducer, with each light change stamped with the time (for the row's age). */
@@ -655,6 +658,7 @@ export function App() {
 
   const selected = model.sessions.find((s) => s.key === model.selected);
   const messages = useMessages(selected?.id);
+  const batches = useBatches(); // sprint 5.7
   /** The held messages the selected session's *Messages* tab shows (sprint 5.10). */
   const selectedHeld =
     selected?.id === undefined
@@ -716,6 +720,16 @@ export function App() {
    * it isn't the title's, `titleBranch`), the context bar and the age. The select button covers the card, so the PR
    * badge and the actions sit above it as buttons of their own, never inside it.
    */
+  // Sprint 5.7 (P5): a worktree title row's menu in the merge order; main checks the branch is in the repo's batch.
+  const batchRowMenu = async (repoPath: string, b: BatchBranch): Promise<void> => {
+    const chosen = await window.canopy.popupMenu(batchMenu(b));
+    if (chosen === 'hold' || chosen === 'release') {
+      await window.canopy.markBatch(repoPath, b.branch, 'hold', chosen === 'hold');
+    } else if (chosen === 'ahead' || chosen === 'not-ahead') {
+      await window.canopy.markBatch(repoPath, b.branch, 'ahead', chosen === 'ahead');
+    }
+  };
+
   const sessionRow = (entry: SessionEntry, titleBranch: string | undefined) => {
     const light = lightOf(entry);
     const label = sessionLabel(entry);
@@ -727,6 +741,10 @@ export function App() {
     const waiting =
       entry.id !== undefined && !isRunning(entry) ? queuedFor(messages.log, entry.id).length : 0;
     const fresh = entry.id === undefined ? 0 : messages.unseen(entry.id);
+    // Sprint 5.7 (P6): what its branch waits on in the merge order; the light is unchanged.
+    const inBatch = batchBranch(batches, entry.repoPath, entry.branch);
+    const mark =
+      inBatch === undefined ? undefined : waitingMark(inBatch.branch, inBatch.batch.base);
     return (
       <li
         key={entry.key}
@@ -807,6 +825,11 @@ export function App() {
           <span className="session-detail">
             {detail.gone && <span className="session-gone">folder gone</span>}
             {detail.branch !== undefined && <span className="session-branch">{detail.branch}</span>}
+            {mark !== undefined && inBatch !== undefined && (
+              <span className={`batch-mark ${inBatch.branch.state}`} title={inBatch.branch.reason}>
+                {mark}
+              </span>
+            )}
             {fresh > 0 && (
               <span className="messages-new" title="Messages delivered since you last looked at it">
                 ✉ {fresh} new
@@ -1012,10 +1035,24 @@ export function App() {
                             </li>
                           );
                         }
+                        // Sprint 5.7 (P5): its place and state in the merge order, and its menu.
+                        const inBatch = batchBranch(batches, repo.path, row.branch);
+                        const chip =
+                          inBatch === undefined
+                            ? undefined
+                            : chipText(inBatch.branch, inBatch.batch.base);
                         return (
                           <li key={row.path} className="worktree" data-worktree={row.path}>
                             <div
                               className="worktree-row"
+                              onContextMenu={
+                                inBatch === undefined
+                                  ? undefined
+                                  : (event) => {
+                                      event.preventDefault();
+                                      void batchRowMenu(repo.path, inBatch.branch);
+                                    }
+                              }
                               title={
                                 row.gone
                                   ? `${row.path} — the folder is gone. ${inRow.length > 0 ? 'Remove its sessions, then hide it (×)' : 'Hide it (×)'} to clear it from the sidebar.`
@@ -1038,6 +1075,15 @@ export function App() {
                                 {label}
                               </span>
                               {row.gone && <span className="gone-chip">folder gone</span>}
+                              {chip !== undefined && inBatch !== undefined && (
+                                <span
+                                  className={`batch-chip ${inBatch.branch.state}`}
+                                  data-batch-state={inBatch.branch.state}
+                                  title={`${inBatch.branch.reason}\nRight-click for Hold and Put ahead`}
+                                >
+                                  {chip}
+                                </span>
+                              )}
                               {rowCollapsed && <GroupLight sessions={inRow} />}
                               <button
                                 type="button"

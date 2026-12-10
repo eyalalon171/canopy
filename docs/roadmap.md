@@ -60,10 +60,9 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 31 | [5.9 plan-init](sprints/phase-5/sprint-5.9-plan-init.md) | 🟢 | A `/canopy:plan-init` skill that drafts a roadmap in the plan format from a repo, and *Start a plan* in *Plans* for a repo with none. After 5.8, which edits the same view |
 | 32 | [5.6 messages](sprints/phase-5/sprint-5.6-messages.md) | 🟢 | From the sessions brief: a `message` tool in the session API, delivered to the receiver's inbox (it wakes) within one repo, held in the window from another repo or while the receiver waits on a prompt, queued for a closed session and asked on reopen; a per-repo log and a mark on the card; `SendMessage` off in Canopy's sessions; ADR 0022; `inbox-post` in `pnpm e1 checks`. Merges last of its batch, after 2.14 and T2-26 |
 | 33 | [5.10 message-names](sprints/phase-5/sprint-5.10-message-names.md) | 🟢 | From T5-13: one name for a session with none (*Session N*, numbered by the window and kept in main) in the sidebar, the log, the sessions tool and the `from-name`; the reply line gives the sender's id; a session's *Messages* tab shows only its messages, as a chat (spike D); ADR 0022 amended. Beside T4-10 |
-| [5.7 merge-order](sprints/phase-5/sprint-5.7-merge-order.md) | ⚪ | A batch's merge order kept by Canopy, worked out as the branches go; *clear* and *merged* notices; waiting marks; a hold and a put-ahead; the close steps fetch after a merge ([sessions brief](research/briefs/sessions-design-brief.md), decision 9 amended) |
-| 34 | [5.7 merge-order](sprints/phase-5/sprint-5.7-merge-order.md) | ⚪ | From the sessions brief, split in three (5.7, then 5.11 session-actions, 5.12 batch-coordination): a batch's merge order kept by Canopy, dynamic within each branch's constraints (`depends_on`, a declared *merges after*, its gate on its head, `main` unchanged since), with a hold and a put-ahead in the window; merges seen when `origin/<default>` moves after the close step's fetch; *clear*, *merged* and *ended* notices; waiting marks on the cards; tools `batch`, `gate`, `merge_after` |
+| 34 | [5.7 merge-order](sprints/phase-5/sprint-5.7-merge-order.md) | 🟢 | From the sessions brief, split in three (5.7, then 5.11 session-actions, 5.12 batch-coordination): a batch's merge order kept by Canopy, dynamic within each branch's constraints (`depends_on`, a declared *merges after*, its gate on its head, `main` unchanged since), with a hold and a put-ahead in the window; merges seen when `origin/<default>` moves after the close step's fetch; *clear*, *merged* and *ended* notices; waiting marks on the cards; tools `batch`, `gate`, `merge_after` |
 | 35 | [5.11 session-actions](sprints/phase-5/sprint-5.11-session-actions.md) | ⚪ | From 5.7's split: a session asks Canopy to start a session, remove a merged worktree (the safe case only, never forced) or end a session, each waiting in the sidebar's top bar for the user's *Confirm*; `show` and `rename_session` with no confirm; sessions in worktrees named after their item or `<repo>-<branch>`; a label only from the user's own prompt; a session started in each added worktree (per repo, on by default), its item's command typed. Beside 5.7, which merges first |
-| 36 | [5.12 batch-coordination](sprints/phase-5/sprint-5.12-batch-coordination.md) | ⚪ | From 5.7's split: a session editing a file in another open sprint branch's `touches` is told which branch has it; a repo's notices go to a coordinator session picked from its card. After 5.7 and 5.11 |
+| 36 | [5.12 batch-coordination](sprints/phase-5/sprint-5.12-batch-coordination.md) | ⚪ | From 5.7's split: a session editing a file in another open sprint branch's `touches` is told which branch has it; a repo's notices go to a coordinator session picked from its card; a *`main` moved* notice for a direct commit to `main` (from 5.7's close). After 5.7 and 5.11 |
 | 37 | [5.13 plans-several](sprints/phase-5/sprint-5.13-plans-several.md) | ⚪ | From #53: several roadmaps per repo in *Plan source*, each shown in *Plans* with its own branches' changes; a key per extra plan in its ids, branches and session names (ADR 0018 amended); *Start*, the session API and the workflow plugin across plans. After 5.7, which changes the plan format |
 | 38 | 7.1 fly-watch | ⚪ | From the [Fly brief](research/briefs/fly-design-brief.md): the layout spike and the hook trial; the *Fly* page with its queue (and *Not yet*), cards, last replies, feed and plan progress; *Open* on each card. Not yet planned. Before Phase 6 |
 | 39 | 7.2 fly-answer | ⚪ | From the Fly brief: answers in place, each dialog kind as 7.1's trial decided (a hook's answer or measured keys); every choice of a permission prompt; prompts sent from a card; the answering ADR; `pnpm e1 checks` per kind. Not yet planned |
@@ -222,8 +221,9 @@ workflow as a per-repo plugin, 5.4 the session API, in that order.
 | [5.9 plan-init](sprints/phase-5/sprint-5.9-plan-init.md) | 🟢 | `/canopy:plan-init` drafts a first roadmap from what a repo has, asks before writing, commits nothing; *Start a plan* in *Plans* for a repo with none |
 | [5.6 messages](sprints/phase-5/sprint-5.6-messages.md) | 🟢 | Messages between sessions through Canopy: the `message` tool, delivery to the inbox, the same-repo / other-repo rule, the hold during a prompt, the queue and its question on reopen, a per-repo log, the card's mark; `SendMessage` denied per session; ADR 0022 ([sessions brief](research/briefs/sessions-design-brief.md)) |
 | [5.10 message-names](sprints/phase-5/sprint-5.10-message-names.md) | 🟢 | One name for a session with none, shared by main and the window; a reply line that gives the sender's id; a session's *Messages* tab with only its messages, as a chat; the repo row's ✉ keeps the repo's log (T5-13) |
+| [5.7 merge-order](sprints/phase-5/sprint-5.7-merge-order.md) | 🟢 | A batch's merge order kept by Canopy, worked out as the branches go; *clear* and *merged* notices; waiting marks; a hold and a put-ahead; the close steps fetch after a merge ([sessions brief](research/briefs/sessions-design-brief.md), decision 9 amended) |
 | [5.11 session-actions](sprints/phase-5/sprint-5.11-session-actions.md) | ⚪ | Session requests confirmed in the window: `start_session`, `remove_worktree` (safe case only), `end_session`; `show` and `rename_session`; sessions in worktrees named after their work; labels only from the user's prompt; a session in each added worktree |
-| [5.12 batch-coordination](sprints/phase-5/sprint-5.12-batch-coordination.md) | ⚪ | Ownership warnings from each sprint's `touches`; a coordinator session for a repo's notices, picked from its card |
+| [5.12 batch-coordination](sprints/phase-5/sprint-5.12-batch-coordination.md) | ⚪ | Ownership warnings from each sprint's `touches`; a coordinator session for a repo's notices, picked from its card; a *`main` moved* notice |
 | [5.13 plans-several](sprints/phase-5/sprint-5.13-plans-several.md) | ⚪ | Several roadmaps per repo, a key per extra plan; *Plans*, *Start*, the session API and the workflow plugin across them (#53) |
 
 **Tasks**
@@ -302,6 +302,10 @@ a sprint here.
 
 ## Changelog
 
+### 2026-12-10 — sprint 5.7 close
+- reshape: 5.7 merge-order 🟢: Canopy keeps a batch's merge order (ADR 0023): `batch`, `gate` and `merge_after` in the session API, *clear*, *merged* and *ended* notices from Canopy, chips and a menu on each worktree's title row, waiting marks on the cards, and the workflow's steps; `depends_on:` in a sprint file
+- reshape: 5.12 batch-coordination gains a *`main` moved* notice for a direct commit to `main`, which 5.7's notices don't cover (maintainer)
+
 ### 2026-12-10 — Fly and projects briefs; sprints 5.11, 5.12, 5.13 planned; T5-16
 - add: Phase 7 Fly, from the Fly brief (`/interview`): a page that drives every session, before Phase 6, in two sprints, 7.1 fly-watch and 7.2 fly-answer (maintainer)
 - reshape: Phase 6 runs after Phase 7; 6.3 carries Fly's answers instead of its own typed keys (maintainer)
@@ -326,6 +330,9 @@ a sprint here.
 
 ### 2026-12-10 — T2-32
 - reshape: T2-32 parked ⚪ (maintainer): Claude Code reports no usage credits; `statusline-windows` in `pnpm e1 checks` watches for a new `rate_limits` window (#58)
+
+### 2026-12-10 — sprint 5.7 open
+- reshape: 5.7 merge-order 🟡, in its own worktree; at its opening the window's batch view was picked (a chip on each worktree's title row), a new ADR 0023 for the batch, the close steps report the gate, and a branch whose session is closed stays in the batch (maintainer). Its Phase 5 row moved from the Execution queue to Phase 5's Sprints table
 
 ### 2026-12-10 — batch rows
 - add: T1-15 (#43), T2-32 (#55), T5-15 plan-init offers the interview (maintainer)
