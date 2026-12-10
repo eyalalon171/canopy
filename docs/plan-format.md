@@ -165,9 +165,11 @@ There, the item is `<key>-<id>`:
 | A sprint's branch | `sprint-1.2-<slug>` | `sprint-ops-1.2-<slug>` |
 | A task's branch | `task-t1-3-<slug>` | `task-ops-t1-3-<slug>` |
 
-A branch named with a key is tied to the plan with that key, and a branch named without one to the first plan. The
-key comes before the id because a branch name can't hold `:`. A sprint file's `branch:` still names its branch,
-whatever the name.
+A branch named for an item with a key is tied to the plan with that key, and one named for an item without a key to
+the first plan: its changes show over that plan only. Any other branch shows over every plan it changes. The key
+comes before the id because a branch name can't hold `:`. A sprint file's `branch:` still names its branch, whatever
+the name; in a keyed plan's file it is written keyed (`sprint-ops-1.2-<slug>`), or the branch is taken for the first
+plan's.
 
 ## What's free
 

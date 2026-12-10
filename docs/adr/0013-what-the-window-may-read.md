@@ -65,7 +65,8 @@ The window names **a session, never a folder or an absolute path**, and main dec
     (`--all-match`, `-I`), under the repo's *Look for plans in* folder or anywhere: the folder reaches git only inside
     a `:(glob)` pathspec, checked first to be a path inside the repo with no glob character. The working tree isn't
     read, the window gets at most 20 paths and never a line of text, and it asks only while a repo's page shows
-    (`planFiles`).
+    (`planFiles`). *Start* still names an item, now by its id and its plan's key, checked in main as a key and looked
+    up only in that plan; never a plan's path.
   - **The folders are the ones Canopy knows:** the repo's own and the worktrees the user added, not only a session's.
     A plan file there is read live (Claude's uncommitted edits show), under this ADR's rules: a path checked as above
     and not under `.git`, a link never read, the file resolving inside the folder and opened with `O_NOFOLLOW`, at most

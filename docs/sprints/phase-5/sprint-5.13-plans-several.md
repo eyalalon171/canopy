@@ -39,6 +39,7 @@ touches:
   - docs/plan-format.md
   - docs/adr/
   - docs/guide.md
+  - README.md
 issues: [53]
 ---
 
@@ -107,7 +108,7 @@ issues: [53]
   the repo's plans (Canopy's `repos` tool inside Canopy, else the repo's own conventions), act on the plan an item's
   key names, and ask which plan when adding a new item to a repo with several. `/canopy:plan-init` still drafts the
   first plan only (T5-15, now on `main`).
-- [ ] **P7 Docs:** `docs/guide.md`'s *Plans* section; ADR 0018 and ADR 0013 amended; a note on #53 when it closes.
+- [x] **P7 Docs:** `docs/guide.md`'s *Plans* section; ADR 0018 and ADR 0013 amended; a note on #53 when it closes.
 
 ## Testing
 
@@ -205,6 +206,13 @@ issues: [53]
   stay as they are. The skills' behaviour is checked at the close, in the manual check's two-plan repo. One run of
   `pnpm check` timed out in `src/main/shells.test.ts` (a busy shell's poll, untouched here); it passed alone and on
   the rerun
+- 2026-12-10 — P7: `docs/guide.md` gains *Several plans in a repo* (Settings' *Other plans* and *Look for plans in*,
+  the tabs, keyed ids and branches, which branch shows where), and its *Issues*, *Starting from the plan* and session
+  API sections say what a keyed plan changes. The plan format says which plan a branch named for no item shows over,
+  and that a keyed plan's sprint file writes its `branch:` keyed. ADR 0018's note gains what the sprint settled (the
+  tie rule, a tab per plan, the batch's `depends_on`, one plan per `plan` answer, the skills asking); ADR 0013's, that
+  *Start* names an item by id and key, never a path. A line in the README. The note on #53 is left for the close, when
+  the PR closes it
 
 ## Close
 

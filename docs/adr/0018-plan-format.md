@@ -80,6 +80,13 @@ now (*Deferred*), but the code that reads a plan shouldn't assume there's only o
   plans, which two plans kept by different people can't promise; `depends_on` across plans, Deferred, since the
   first plan has no key to be named by.
 
+  *Settled in the sprint:* a branch named for an item ties to its plan only, a bare item's to the first plan only, and
+  a branch named for no item (`docs-fix`) shows over every plan it changes. *Plans* shows one plan at a time, a tab
+  each, ids bare (a spike of four layouts). The batch reads a sprint's `depends_on` in the plan its branch ties to,
+  and names what it waits on keyed. The session API's `plan` answers with one plan, the first or the one its `key`
+  names, and lists every plan's file and key: one answer per plan, as one plan alone is already long. The workflow
+  plugin's skills ask which plan when adding an item to a repo with several.
+
 ## Alternatives considered
 
 - **A format of Canopy's own, such as YAML or JSON** — easy to parse, but people and Claude would keep two plans, or
