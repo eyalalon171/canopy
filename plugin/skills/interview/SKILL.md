@@ -1,13 +1,13 @@
 ---
 name: interview
-description: Structured design interview before decision-dense work — recon, unknown-unknowns first, rounds of at most 4 questions, then a written brief that seeds /canopy:sprint-plan or /canopy:sprint-start.
+description: Structured design interview before decision-dense work — recon, unknown-unknowns first, rounds of at most 4 questions, then a written brief that seeds /canopy:sprint-plan, /canopy:sprint-start or, in a repo with no plan yet, /canopy:plan-init.
 argument-hint: "[topic or sprint id]"
 disable-model-invocation: true
 ---
 
 Interview the user to shape a decision-dense piece of work *before* planning or building it. The output is a written
 brief in the repo's briefs folder (by default `docs/research/briefs/`) that seeds `/canopy:sprint-plan` or
-`/canopy:sprint-start` (or a task directly).
+`/canopy:sprint-start` (or a task directly), or `/canopy:plan-init` in a repo with no plan yet.
 
 First read `${CLAUDE_PLUGIN_ROOT}/reference/conventions.md` and follow it.
 
@@ -59,6 +59,8 @@ an obvious one-off. An interview that asks what the files already answer is cere
    implications, success measures. No personal data in it when the repo is public. Don't commit unless the user asks.
 
 8. **Hand off.** Point at the next step (`/canopy:sprint-plan` or `/canopy:sprint-start` with the brief as seed, or
-   `/canopy:task`) and say whether the brief is committed.
+   `/canopy:task`; in a repo with no plan yet (*Where the plan is* in `conventions.md`), `/canopy:plan-init`, which
+   drafts one from the brief) and say whether the brief is committed. When `/canopy:plan-init` is running this
+   interview, skip the hand-off and go back to its steps.
 
 Arguments: $ARGUMENTS

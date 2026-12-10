@@ -179,9 +179,12 @@ there and in the repo's tab in *Plans*. Nothing is read while it's off.
 Every repo has a tab. One with no plan says so; when nothing is at `docs/roadmap.md`, it offers *Start a plan*, which
 opens a session in the repo's folder with `/canopy:plan-init` typed, never sent. Press Enter and Claude reads what the
 repo has (its README, docs, package files, TODO notes, history and, when `gh` or `glab` is logged in, its open
-issues), proposes phases and a first set of tasks, asks a few questions, and writes the roadmap once you say yes. It
-commits nothing. The skill comes with the [workflow plugin](#the-workflow-plugin): with it off for the repo, *Start a
-plan* offers to turn it on first. Once the roadmap is written, the tab offers to turn its *Plan source* on, and then
+issues), then offers a design interview first: a few rounds of questions on where the project is going, written up as
+a brief (in `docs/research/briefs/` unless the repo keeps its briefs elsewhere) that the plan is drafted from. It
+recommends the interview when the repo has little to plan from, such as a README and nothing else. Either way it
+proposes phases and a first set of tasks, asks a few questions, and writes the roadmap once you say yes. It commits
+nothing. The skill comes with the [workflow plugin](#the-workflow-plugin): with it off for the repo, *Start a plan*
+offers to turn it on first. Once the roadmap is written, the tab offers to turn its *Plan source* on, and then
 shows the plan.
 
 The view shows the plan as the repo's default branch has it, with each open branch's changes over it: a row a branch
