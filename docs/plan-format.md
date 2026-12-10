@@ -100,7 +100,7 @@ the first five.
 ## Sprint files
 
 A sprint's file is the one its cell links to. By convention it's `docs/sprints/phase-<phase>/sprint-<id>-<slug>.md`.
-Canopy reads three things from it:
+Canopy reads these things from it:
 
 - **Front matter** (optional), between `---` lines at the top: `branch:` names the sprint's branch. Other keys are
   free, and a `#` after a value starts a comment.
@@ -109,6 +109,9 @@ Canopy reads three things from it:
 - **`## Log`:** its last top-level list item is shown as the sprint's latest news.
 - **`issues:`** in the front matter (optional) lists the issues the sprint works on: `issues: [12, 15]`, or one
   `- 12` per line below `issues:`.
+- **`depends_on:`** in the front matter (optional) lists the sprints that must merge first: `depends_on: [5.6, 2.14]`,
+  or one `- 5.6` per line below it. A batch's merge order waits on each until it merges
+  ([ADR 0023](adr/0023-merge-order.md)).
 
 ## Issues
 

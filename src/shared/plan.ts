@@ -51,6 +51,8 @@ export interface PlanSprint {
   readonly progress?: PlanProgress;
   /** The issues its file's front matter lists (`issues: [12, 15]`, sprint 5.8); absent when none. */
   readonly issues?: readonly number[];
+  /** The sprints its file's front matter says it depends on (`depends_on: [5.6]`, sprint 5.7); absent when none. */
+  readonly dependsOn?: readonly string[];
   readonly line: number;
 }
 

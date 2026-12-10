@@ -317,4 +317,15 @@ describe('the issues a plan names', () => {
     expect(sprints.find((s) => s.id === '2.4')?.issues).toEqual([12]);
     expect(sprints.filter((s) => s.issues !== undefined).map((s) => s.id)).toEqual(['2.4']);
   });
+
+  it('reads a sprint file’s depends_on: in each form (sprint 5.7)', () => {
+    const front = (lines: string[]) =>
+      parseSprintFile(['---', ...lines, '---', '## Plan'].join('\n'));
+    expect(front(['depends_on: [5.6, "2.14"]']).dependsOn).toEqual(['5.6', '2.14']);
+    expect(front(['depends_on: 1.2 # the lights']).dependsOn).toEqual(['1.2']);
+    expect(front(['depends_on:', '  - 5.6', '  - 5.6', 'issues: [3]']).dependsOn).toEqual(['5.6']);
+    expect(front(['depends_on:', '  - 5.6', 'issues: [3]']).issues).toEqual([3]);
+    expect(front(['depends_on: []']).dependsOn).toBeUndefined();
+    expect(front(['depends_on: [1.2.3, v5.6]']).dependsOn).toBeUndefined();
+  });
 });

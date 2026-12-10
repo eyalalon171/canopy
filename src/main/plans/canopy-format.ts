@@ -440,6 +440,8 @@ export interface SprintFileRead {
   readonly progress: PlanProgress;
   /** Front matter's `issues:` (sprint 5.8), as `[12, 15]` or a list below it; absent when none. */
   readonly issues?: readonly number[];
+  /** Front matter's `depends_on:` (sprint 5.7), the sprint ids it names; absent when none. */
+  readonly dependsOn?: readonly string[];
 }
 
 /** A front matter value without its quotes and `# comment`. */
@@ -455,18 +457,31 @@ export function parseSprintFile(text: string): SprintFileRead {
   const all = lines(text);
   let branch: string | undefined;
   const issues: number[] = [];
+  const dependsOn: string[] = [];
   let start = 0;
   if (all[0]?.trim() === '---') {
     const end = all.findIndex((line, i) => i > 0 && line.trim() === '---');
     if (end > 0) {
       let inIssues = false;
+      let inDepends = false;
       for (const line of all.slice(1, end)) {
         const item = /^\s+-\s*(.*)$/.exec(line);
         if (inIssues && item) {
           issues.push(...numbersIn(frontValue(item[1] ?? '')));
           continue;
         }
+        if (inDepends && item) {
+          dependsOn.push(...sprintIdsIn(frontValue(item[1] ?? '')));
+          continue;
+        }
         inIssues = false;
+        inDepends = false;
+        const depends = /^depends_on:\s*(.*)$/.exec(line);
+        if (depends) {
+          const value = frontValue(depends[1] ?? '');
+          if (value === '') inDepends = true;
+          else dependsOn.push(...sprintIdsIn(value));
+        }
         const match = /^branch:\s*(.*)$/.exec(line);
         if (match) {
           const value = frontValue(match[1] ?? '');
@@ -524,11 +539,21 @@ export function parseSprintFile(text: string): SprintFileRead {
     }
   }
   const unique = [...new Set(issues)];
+  const depends = [...new Set(dependsOn)];
   return {
     ...(branch === undefined ? {} : { branch }),
     progress: { done, total, ...(lastLog === undefined ? {} : { lastLog }) },
     ...(unique.length > 0 ? { issues: unique } : {}),
+    ...(depends.length > 0 ? { dependsOn: depends } : {}),
   };
+}
+
+/** The sprint ids in a front matter value: `[5.6, "2.14"]`, `5.6, 2.14` or `5.6` (sprint 5.7). */
+function sprintIdsIn(value: string): string[] {
+  return value
+    .replace(/[[\]"']/g, ' ')
+    .split(/[\s,]+/)
+    .filter((token) => /^\d+\.\d+$/.test(token));
 }
 
 /** The issue numbers in a front matter value: `[12, 15]`, `12, 15`, `#12` or `12`. */
