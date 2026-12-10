@@ -80,7 +80,7 @@ issues: []
   (coordinating session and 5.14, 2026-12-10). The confirm shows the repo, the place, the branch and the prompt's
   full text. A declined ask leaves no worktree, branch or
   session behind (the plans brief's criterion).
-- [ ] **P3 `remove_worktree`:** one of the caller's repo's linked worktrees, by its branch. In main, in order, stopping
+- [x] **P3 `remove_worktree`:** one of the caller's repo's linked worktrees, by its branch. In main, in order, stopping
   at the first that fails with its reason: nothing uncommitted or untracked (outside ignored files); the branch is
   merged: its head is in `origin/<default>`, or, when that fails and only in a repo whose *Issues* setting is on, its
   pull request is merged as the user's own `gh` or `glab` reports it, with ADR 0020's fixed arguments and the update
@@ -89,7 +89,7 @@ issues: []
   Claude Code history stays under `~/.claude/projects/` (ADR 0005, step 4), and that a session running there ends
   first. `git worktree remove` without `--force`. Deleting the branch is a separate checkbox, off by default, run as
   `git branch -d`, never `-D`.
-- [ ] **P4 `end_session`:** its own session or another running in its repo, ended as the sidebar's stop ends it; the
+- [x] **P4 `end_session`:** its own session or another running in its repo, ended as the sidebar's stop ends it; the
   confirm names the session and its branch.
 - [ ] **P5 No confirm:** `show` offers the maintainer a link (a file at a line in *Files*, a file's diff in *Changes*,
   a row in *Plans*) as an entry in the caller's *Messages* tab, with the card's *✉ N new* mark (spike variant C,
@@ -180,6 +180,15 @@ section keeps the order.
   `startFromMain` with a ticket the window hands back, names in the window, and `start_session`
   (`src/main/api/action-tools.ts`). A prompt is one line: typed as keys, a newline would send it. Looked at in the
   hidden built app (two asks, a long branch, a switch away and back); `pnpm check` and the full `pnpm e2e` pass
+- 2026-12-10 — `select: false` on a start from main, for 5.14's start in an added worktree (5.14; maintainer
+  confirmed through 5.14)
+- 2026-12-10 — P3 and P4 built: `remove_worktree` (`src/main/asks/remove-worktree.ts`; its three checks on real git,
+  each run once with the check taken out, and they failed) and `end_session`. The merged-PR check
+  (`src/main/issues/merged.ts`) trialled with `gh` 2.106.1 on this repo's merged 5.7 branch: `pr list -R <https url>
+  --head <branch> --state merged --json number,headRefOid,baseRefName` gave #64 at its head and `main`. `glab`'s
+  fields (`sha`, `target_branch`) are from GitLab's API reference, not a live run: no GitLab repo was at hand. The
+  ask's text is plain: a line with backticks showed them raw, found in the screenshot. `git branch -d` refuses a
+  branch merged into `origin/main` but not into the folder's own `main`; the notice says so and keeps it
 
 ## Close
 
