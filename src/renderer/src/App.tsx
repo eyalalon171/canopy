@@ -717,7 +717,8 @@ export function App() {
 
   /**
    * A session's card in the sidebar, under its repo or its worktree (sprint 2.11, P2): its label, then its branch (when
-   * it isn't the title's, `titleBranch`), the context bar and the age. The select button covers the card, so the PR
+   * it isn't the title's, `titleBranch`), the context bar and the age, and a third line while its branch waits in the
+   * merge order (T5-17). The select button covers the card, so the PR
    * badge and the actions sit above it as buttons of their own, never inside it.
    */
   // Sprint 5.7 (P5): a worktree title row's menu in the merge order; main checks the branch is in the repo's batch.
@@ -825,11 +826,6 @@ export function App() {
           <span className="session-detail">
             {detail.gone && <span className="session-gone">folder gone</span>}
             {detail.branch !== undefined && <span className="session-branch">{detail.branch}</span>}
-            {mark !== undefined && inBatch !== undefined && (
-              <span className={`batch-mark ${inBatch.branch.state}`} title={inBatch.branch.reason}>
-                {mark}
-              </span>
-            )}
             {fresh > 0 && (
               <span className="messages-new" title="Messages delivered since you last looked at it">
                 ✉ {fresh} new
@@ -843,6 +839,12 @@ export function App() {
               {detail.age !== undefined && <span className="session-age">{detail.age}</span>}
             </span>
           </span>
+          {/* T5-17: on a line of its own, so the context bar keeps its % and age (picked from four). */}
+          {mark !== undefined && inBatch !== undefined && (
+            <span className={`batch-mark ${inBatch.branch.state}`} title={inBatch.branch.reason}>
+              {mark}
+            </span>
+          )}
         </span>
       </li>
     );

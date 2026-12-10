@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { MessageEntry, MessageStatus } from '../../shared/api';
 import {
+  codeSpans,
   heldCount,
   heldMessages,
   newestFirst,
@@ -86,5 +87,30 @@ describe('unseen deliveries (the card mark)', () => {
     const seen = withSeen(new Set(), ['a']);
     expect([...seen]).toEqual(['a']);
     expect(withSeen(seen, ['a'])).toBe(seen);
+  });
+});
+
+describe('codeSpans', () => {
+  it("cuts Canopy's notices into plain runs and code spans", () => {
+    expect(codeSpans('T1-1 (`task-t1-1-a`) merged; bring `main` in')).toEqual([
+      { text: 'T1-1 (', code: false },
+      { text: 'task-t1-1-a', code: true },
+      { text: ') merged; bring ', code: false },
+      { text: 'main', code: true },
+      { text: ' in', code: false },
+    ]);
+  });
+
+  it('keeps text with no pair of backticks as typed', () => {
+    expect(codeSpans('plain')).toEqual([{ text: 'plain', code: false }]);
+    expect(codeSpans('one ` alone')).toEqual([{ text: 'one ` alone', code: false }]);
+    expect(codeSpans('')).toEqual([]);
+    // A span never runs across lines, nor is it empty.
+    expect(codeSpans('a `b\nc d')).toEqual([{ text: 'a `b\nc d', code: false }]);
+    expect(codeSpans('empty `` pair')).toEqual([{ text: 'empty `` pair', code: false }]);
+  });
+
+  it('starts and ends with a span', () => {
+    expect(codeSpans('`dfb779b`')).toEqual([{ text: 'dfb779b', code: true }]);
   });
 });
