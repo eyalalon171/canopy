@@ -104,7 +104,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | T1-12 | Re-measure Claude Code's signals after the upgrade from 2.1.337 to 2.1.339 (the last `pnpm e1 checks` run was 2026-12-07), before the parallel worktrees for 2.11, 2.13, 5.2, 5.3, T1-10 and T2-18 start on them | 🟢 | maintainer | Done 2026-12-08: 2.1.339 draws the `AskUserQuestion` dialog with its hints swapped (`↑/↓ to navigate · Enter to select · Esc to cancel`), which stalled every `pnpm e1 run` round; the harness's pattern takes both orders. Then E1 passed for `command+registry` (hooks alone miss Esc, as before), `merge` passed, and all 18 checks passed, `esc-early` a WARN (the race didn't happen). `statusline-cost-switch` passed (T2-18) and `esc-on-dialog` passed (T1-10) | |
 | T1-13 | When Canopy's startup fails, say why and quit, instead of hanging with no window: `main()` runs as `void main()`, so a rejection (sprint 5.2's was the hook socket's path past 103 bytes, from an app data folder with a long path) leaves the app running with nothing on screen and nothing logged | 🟢 | sprint 5.2 Log | Done 2026-12-09, #35: `main()`'s rejection names the step and the error on stderr and in an error box (not in a hidden run), then exits with 1; `e2e/startup.spec.ts` starts the built app with a too-long `CANOPY_USER_DATA_DIR` and sees it quit | |
 | T1-14 | The e1 harness README's checks table lacks 5.2's and 5.3's checks (`ready-*`, `plugin-*`), and still says nine scenarios run at once | 🟢 | sprint 5.4 close (maintainer) | Done 2026-12-09, #44: rows for `ready-after-trust`, `plugin-loads`, `plugin-survives` and 5.8's `issues-cli`; seventeen scenarios at once (eighteen with `--live-artifacts`); what the new scenarios touch. *Running it*'s "~15 short turns" for `checks` left as is | |
-| T1-15 | A worktree dismissed from the sidebar stays hidden after it's removed, and so does a new worktree later made at the same path ([#43](https://github.com/eyalalon171/canopy/issues/43)): the dismissed mark is kept by path in `repos.json` (`repoWorktrees` in `src/main/repos.ts`) and never dropped | 🟡 | #43 (maintainer, 2026-12-10) | In `repoWorktrees`, drop a dismissed mark once git no longer lists that worktree, so a worktree made again at the path shows as found; a test that removes and remakes one, run once without the fix | |
+| T1-15 | A worktree dismissed from the sidebar stays hidden after it's removed, and so does a new worktree later made at the same path ([#43](https://github.com/eyalalon171/canopy/issues/43)): the dismissed mark is kept by path in `repos.json` (`repoWorktrees` in `src/main/repos.ts`) and never dropped | 🟢 | #43 (maintainer, 2026-12-10) | Done 2026-12-10, #60: `repoWorktrees` drops a dismissed mark once git no longer lists its worktree, so one made again at the path shows as new (or is added at once); added marks stay, a gone one shown until hidden (maintainer). The mark is dropped only if Canopy reads the list while the worktree is gone | |
 
 ### 2 — Workspace
 
@@ -266,6 +266,9 @@ a sprint here.
 | A shell's paths read from its own folder after `cd` (OSC 7, when the shell sends it), not the session's (sprint 2.9) | The maintainer ⌘-clicks a path in a shell that missed after a `cd` |
 
 ## Changelog
+
+### 2026-12-10 — T1-15
+- reshape: T1-15 🟢, a dismissed worktree's mark is dropped once git no longer lists it, so one made again at its path shows (#60)
 
 ### 2026-12-10 — T5-15
 - reshape: T5-15 🟢, `/canopy:plan-init` offers `/canopy:interview` first and drafts from its brief; its manual check after the merge (#59)
