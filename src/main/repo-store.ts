@@ -25,15 +25,20 @@
  * Sprint 5.2 adds two optional fields, with no new version, so a Canopy one sprint older still reads the file: where
  * the repo's sprints and tasks start from *Plans* (`startIn`), and its `setupScript`. A value that doesn't check out
  * is read as absent.
+ *
+ * Sprint 5.13 adds two optional fields the same way, with no new version: the repo's roadmaps beyond the first, each
+ * with its key (`morePlans`), and the folder Canopy looks for roadmaps in (`planSearch`, absent for the whole repo).
+ * An older Canopy reads the first plan alone and drops both on its next save. An entry that doesn't check out is
+ * dropped as the file is read.
  */
 import { stat } from 'node:fs/promises';
 
 import type { FoundWorktrees, Repo, RepoList, WorktreeChoice } from '../shared/api';
-import type { PlanSource } from '../shared/plan';
+import type { KeyedPlanPath, PlanSource } from '../shared/plan';
 import { withOptional } from '../shared/optional';
 import { isStartIn, withStartIn, type PlanItemRef, type StartIn } from '../shared/start';
 import { VersionedFile } from './json-file';
-import { isPlanSource } from './plans/plan-source';
+import { isPlanSource, planFolderProblem, readMorePlans } from './plans/plan-source';
 import { isSetupPath } from './setup-script';
 
 const VERSION = 4;
@@ -75,6 +80,9 @@ interface SavedRepo {
   /** Sprint 5.2: where its sprints and tasks start, when not the app-wide choice; its setup script. */
   readonly startIn?: { readonly sprints?: StartIn; readonly tasks?: StartIn };
   readonly setupScript?: string;
+  /** Sprint 5.13: its roadmaps beyond the first, and where Canopy looks for roadmaps. */
+  readonly morePlans?: readonly KeyedPlanPath[];
+  readonly planSearch?: string;
 }
 
 /** A saved `startIn`, with each value that doesn't check out dropped; undefined when none is left. */
@@ -133,15 +141,26 @@ function shown(r: SavedRepo): Omit<Repo, 'missing'> {
     ...(r.issues ? { issues: true } : {}),
     ...(r.startIn === undefined ? {} : { startIn: r.startIn }),
     ...(r.setupScript === undefined ? {} : { setupScript: r.setupScript }),
+    ...(r.morePlans === undefined ? {} : { morePlans: r.morePlans }),
+    ...(r.planSearch === undefined ? {} : { planSearch: r.planSearch }),
   };
 }
 
 /** Sprint 5.2's optional fields of a saved repo, each kept only when it checks out. */
-function optionalFields(r: Partial<SavedRepo>): Pick<SavedRepo, 'startIn' | 'setupScript'> {
+function optionalFields(
+  r: Partial<SavedRepo>,
+): Pick<SavedRepo, 'startIn' | 'setupScript' | 'morePlans' | 'planSearch'> {
   const startIn = readStartIn(r.startIn);
+  // Sprint 5.13
+  const morePlans = readMorePlans(r.plan?.kind === 'canopy' ? r.plan.path : undefined, r.morePlans);
+  const search = r.planSearch;
   return {
     ...(startIn === undefined ? {} : { startIn }),
     ...(isSetupPath(r.setupScript) ? { setupScript: r.setupScript } : {}),
+    ...(morePlans.length === 0 ? {} : { morePlans }),
+    ...(typeof search === 'string' && planFolderProblem(search) === undefined
+      ? { planSearch: search }
+      : {}),
   };
 }
 
@@ -330,6 +349,19 @@ export class RepoStore {
   /** Sets where a repo's plan comes from (sprint 5.1, P4); the source is checked by the caller. */
   setPlan(path: string, plan: PlanSource): Promise<boolean> {
     return this.change(path, (repo) => ({ ...repo, plan }));
+  }
+
+  // Several plans (sprint 5.13, P2)
+  /** Sets a repo's roadmaps beyond the first; checked by the caller. An empty list removes the field. */
+  setMorePlans(path: string, plans: readonly KeyedPlanPath[]): Promise<boolean> {
+    return this.change(path, (repo) =>
+      withOptional(repo, 'morePlans', plans.length === 0 ? undefined : plans),
+    );
+  }
+
+  /** Sets where Canopy looks for a repo's roadmaps; checked by the caller. Undefined: the whole repo. */
+  setPlanSearch(path: string, folder: string | undefined): Promise<boolean> {
+    return this.change(path, (repo) => withOptional(repo, 'planSearch', folder));
   }
 
   /** Turns the repo's workflow plugin on or off (sprint 5.3). False when the repo isn't listed. */

@@ -70,6 +70,11 @@ Claude Code's own settings.
   ([ADR 0018](0018-plan-format.md)): *None* or *Canopy format* with a path inside the repo. Like the worktree choices
   it's per repo, so it's kept in `repos.json`, not here. It runs nothing; main checks the path as ADR 0013 checks one
   (relative, no `..`, not under `.git`, no control characters) before saving it, and again before each read.
+  *Noted 2026-12-10 (sprint [5.13](../sprints/phase-5/sprint-5.13-plans-several.md)):* *Plan source* also takes the
+  repo's other roadmaps, each with its key, and *Look for plans in* (the whole repo, `docs/` only, or a folder inside
+  it) says where Canopy looks for roadmaps to offer. Both are kept in `repos.json` as optional fields (`morePlans`,
+  `planSearch`; no version change), run nothing, and are checked in main before they're saved: each path as the first
+  plan's, each key by the format's rule and unique, the folder as a path inside the repo with no glob character.
 - *Amended 2026-12-07 (sprint [2.9](../sprints/phase-2/sprint-2.9-terminal-links.md)): the editor opens a file from
   a terminal link.* Accepted 2026-12-07 (maintainer).
   - **Editor:** besides a session's folder on *Open in…*, the editor opens one file when the user ⌘-clicks its path in

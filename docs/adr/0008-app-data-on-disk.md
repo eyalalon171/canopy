@@ -48,6 +48,10 @@ change once released. The files hold folder paths, which are personal, and must 
 - *Noted 2026-12-10 (sprint [5.7](../sprints/phase-5/sprint-5.7-merge-order.md)):* a new file follows these rules, `batch.json`, what Canopy keeps of each
   batch's branches ([ADR 0023](0023-merge-order.md)): gates, constraints, the user's holds and put-aheads, and the
   notices sent. A branch's entry goes when no session is on it any more.
+- *Noted 2026-12-10 (sprint [5.13](../sprints/phase-5/sprint-5.13-plans-several.md)):* `repos.json` stays at version
+  4 with two optional fields per repo: its roadmaps beyond the first, each with its key (`morePlans`), and the folder
+  Canopy looks for roadmaps in (`planSearch`). The first plan stays in `plan` with its two keys, so a Canopy one sprint
+  older reads it and drops the others on its next save. An entry that doesn't check out is dropped as the file is read.
 
 ## Alternatives considered
 

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (2026-12-05, maintainer)
 - **Date:** 2026-12-05
-- **Sprint / PR:** [2.2](../sprints/phase-2/sprint-2.2-changes.md); amended in [2.5](../sprints/phase-2/sprint-2.5-git-history.md) and [5.1](../sprints/phase-5/sprint-5.1-plans-view.md); noted in [5.9](../sprints/phase-5/sprint-5.9-plan-init.md)
+- **Sprint / PR:** [2.2](../sprints/phase-2/sprint-2.2-changes.md); amended in [2.5](../sprints/phase-2/sprint-2.5-git-history.md) and [5.1](../sprints/phase-5/sprint-5.1-plans-view.md); noted in [5.9](../sprints/phase-5/sprint-5.9-plan-init.md) and [5.13](../sprints/phase-5/sprint-5.13-plans-several.md)
 
 ## Context
 
@@ -59,6 +59,13 @@ The window names **a session, never a folder or an absolute path**, and main dec
     source's path when it's on and its file is missing, else the default) tells the window one of three answers: a
     roadmap in the format, another file, or nothing, where *Plans* offers *Start a plan* (`noPlanState`). Still the
     headings only, under the rules below, and never the text. A tab with no plan asks every second while it shows.
+    *Noted 2026-12-10 (sprint [5.13](../sprints/phase-5/sprint-5.13-plans-several.md), #53):* main also reads every
+    roadmap in a repo's *Plan source*, the first and each keyed one, under the same rules. To offer more, it finds the
+    tracked Markdown files on the default branch's commit with both needed headings, in one `git grep` on that commit
+    (`--all-match`, `-I`), under the repo's *Look for plans in* folder or anywhere: the folder reaches git only inside
+    a `:(glob)` pathspec, checked first to be a path inside the repo with no glob character. The working tree isn't
+    read, the window gets at most 20 paths and never a line of text, and it asks only while a repo's page shows
+    (`planFiles`).
   - **The folders are the ones Canopy knows:** the repo's own and the worktrees the user added, not only a session's.
     A plan file there is read live (Claude's uncommitted edits show), under this ADR's rules: a path checked as above
     and not under `.git`, a link never read, the file resolving inside the folder and opened with `O_NOFOLLOW`, at most

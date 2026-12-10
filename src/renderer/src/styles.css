@@ -2734,6 +2734,49 @@ div.plans-deleted {
   color: var(--text-soft);
 }
 
+/* Several plans (sprint 5.13, P2): the other roadmaps under *Plan source*, each with its key. */
+.more-plans {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.more-plans li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0;
+}
+
+.more-plans-key {
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.more-plans-row {
+  display: flex;
+  gap: 6px;
+}
+
+.settings-field .more-plans-row input.more-plans-key-input,
+.settings-offer input.more-plans-key-input {
+  width: 90px;
+  flex: none;
+}
+
+.settings-offer input.more-plans-key-input {
+  background: var(--bg-input);
+  color: var(--text-bright);
+  border: 1px solid var(--line-input);
+  border-radius: 3px;
+  padding: 2px 6px;
+  font: inherit;
+}
+
+.settings-field input.more-plans-folder {
+  grid-column: 2;
+}
+
 /* Start from the plan (sprint 5.2): *Start* on a row's hover, *Show session* always, and the menu of places. */
 .plans-start {
   width: 1%;

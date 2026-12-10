@@ -193,6 +193,36 @@ export function branchItem(
 /** The default path of a Canopy-format roadmap. */
 export const DEFAULT_PLAN_PATH = 'docs/roadmap.md';
 
+/** A roadmap of a repo beyond its first, and its key (sprint 5.13, P2). */
+export interface KeyedPlanPath {
+  readonly path: string;
+  readonly key: string;
+}
+
+/** At most this many roadmaps beyond the first, so a hand-edited `repos.json` can't make Canopy read dozens. */
+export const MORE_PLANS_CAP = 9;
+
+/**
+ * A key to offer for a roadmap found at `path` (P2): its file's name without `.md` and the word *roadmap*, else its
+ * folder's name, cut to a key's shape; `plan2`, `plan3`… when that's empty, refused or taken. The user may change it.
+ */
+export function suggestPlanKey(path: string, taken: readonly string[]): string {
+  const parts = path.split('/');
+  const shaped = (name: string) =>
+    name
+      .toLowerCase()
+      .replace(/\.md$/, '')
+      .replace(/roadmap/g, '')
+      .replace(/[^a-z0-9]/g, '')
+      .replace(/^[0-9]+/, '')
+      .slice(0, 10);
+  for (const name of [parts.at(-1) ?? '', parts.at(-2) ?? '']) {
+    const key = shaped(name);
+    if (planKeyProblem(key) === undefined && !taken.includes(key)) return key;
+  }
+  for (let n = 2; ; n++) if (!taken.includes(`plan${String(n)}`)) return `plan${String(n)}`;
+}
+
 /** An open branch whose plan was read, and where from. */
 export interface PlanBranch {
   readonly name: string;

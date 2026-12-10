@@ -5,6 +5,7 @@ import {
   planKeyProblem,
   splitKeyedId,
   sprintBranch,
+  suggestPlanKey,
   taskBranchPrefix,
 } from './plan';
 
@@ -82,5 +83,20 @@ describe('branch names', () => {
       'plan-2026-12-10',
     ])
       expect(branchItem(branch)).toBeUndefined();
+  });
+});
+
+describe('suggestPlanKey (sprint 5.13, P2)', () => {
+  it('offers the file’s name without .md and *roadmap*, else its folder’s', () => {
+    expect(suggestPlanKey('docs/ops-roadmap.md', [])).toBe('ops');
+    expect(suggestPlanKey('ops/roadmap.md', [])).toBe('ops');
+    expect(suggestPlanKey('docs/Infra_Plan.md', [])).toBe('infraplan');
+    expect(suggestPlanKey('2026-plan.md', [])).toBe('plan');
+  });
+
+  it('offers plan2, plan3… when the name gives no key or a taken one', () => {
+    expect(suggestPlanKey('roadmap.md', [])).toBe('plan2');
+    expect(suggestPlanKey('ops/roadmap.md', ['ops'])).toBe('plan2');
+    expect(suggestPlanKey('t1/roadmap.md', ['plan2'])).toBe('plan3');
   });
 });

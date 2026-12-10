@@ -360,6 +360,64 @@ describe('RepoStore', () => {
     expect(repo).not.toHaveProperty('setupScript');
   });
 
+  it("keeps a repo's other plans and where it looks for them, optional, with no new version (sprint 5.13)", async () => {
+    const store = new RepoStore(file);
+    await store.load();
+    await store.add({ path: app, name: 'app' });
+    await store.setPlan(app, { kind: 'canopy', path: 'docs/roadmap.md' });
+    await store.setMorePlans(app, [{ path: 'ops/roadmap.md', key: 'ops' }]);
+    await store.setPlanSearch(app, 'docs');
+    const saved = JSON.parse(readFileSync(file, 'utf8')) as { version: number; repos: unknown[] };
+    expect(saved.version).toBe(4);
+    // The first plan stays as a Canopy one sprint older reads it: `plan` alone, with its two keys.
+    expect(saved.repos[0]).toMatchObject({
+      plan: { kind: 'canopy', path: 'docs/roadmap.md' },
+      morePlans: [{ path: 'ops/roadmap.md', key: 'ops' }],
+      planSearch: 'docs',
+    });
+    expect((await new RepoStore(file).load()).repos[0]).toMatchObject({
+      morePlans: [{ path: 'ops/roadmap.md', key: 'ops' }],
+      planSearch: 'docs',
+    });
+
+    await store.setMorePlans(app, []);
+    await store.setPlanSearch(app, undefined);
+    const repo = (await store.list())[0];
+    expect(repo).not.toHaveProperty('morePlans');
+    expect(repo).not.toHaveProperty('planSearch');
+  });
+
+  it('reads other plans or a search folder that don’t check out as absent, keeping the repo', async () => {
+    mkdirSync(join(dir, 'data'));
+    writeFileSync(
+      file,
+      JSON.stringify({
+        version: 4,
+        repos: [
+          {
+            path: app,
+            name: 'app',
+            worktrees: 'ask',
+            ...FRESH,
+            plan: { kind: 'canopy', path: 'docs/roadmap.md' },
+            morePlans: [
+              { path: 'ops/roadmap.md', key: 'ops' },
+              { path: '../outside.md', key: 'out' },
+              { path: 'docs/roadmap.md', key: 'first' },
+              { path: 'infra.md', key: 'ops' },
+            ],
+            planSearch: '../outside',
+          },
+          { path: lib, name: 'lib', worktrees: 'ask', ...FRESH, morePlans: 'junk' },
+        ],
+      }),
+    );
+    const repos = (await new RepoStore(file).load()).repos;
+    expect(repos[0]?.morePlans).toEqual([{ path: 'ops/roadmap.md', key: 'ops' }]);
+    expect(repos[0]).not.toHaveProperty('planSearch');
+    expect(repos[1]).not.toHaveProperty('morePlans');
+  });
+
   it('never overwrites a file from a newer Canopy', async () => {
     mkdirSync(join(dir, 'data'));
     // A newer shape that this version can't read must still be left alone, not set aside.

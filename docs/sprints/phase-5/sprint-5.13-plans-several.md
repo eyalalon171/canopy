@@ -24,6 +24,9 @@ touches:
   - src/renderer/src/PlanStartMenu.tsx
   - src/renderer/src/IssuesSection.tsx
   - src/renderer/src/SettingsView.tsx
+  - src/renderer/src/MorePlansField.tsx
+  - src/renderer/src/App.tsx
+  - src/renderer/src/styles.css
   - e2e/plans.spec.ts
   - plugin/reference/conventions.md
   - plugin/skills/
@@ -74,7 +77,7 @@ issues: [53]
   a branch with no key to the first plan. A key of the form `t<digits>` is refused, so a keyed task branch never reads
   like a bare one (`task-t1-t1-3-…`). A sprint file's `depends_on:` names sprints of its own plan, and Canopy's batch
   (5.7, `src/main/batch/rule.ts`) ties a keyed branch to its keyed item.
-- [ ] **P2 *Plan source*:** a list of paths, each a roadmap in the format, the first with no key and each other with
+- [x] **P2 *Plan source*:** a list of paths, each a roadmap in the format, the first with no key and each other with
   its key, all checked in main (inside the repo, keys valid and unique). A repo saved with one path reads as before,
   and the data file's version follows ADR 0008. When more than one tracked file on the default branch has the
   format's *Phase overview* and *Execution queue* headings, the repo's page offers each, as it offers the default
@@ -148,6 +151,13 @@ issues: [53]
 - 2026-12-10 — P1: `docs/plan-format.md` gains *Several plans*, ADR 0018 noted; the key's rule, keyed ids and
   branch names in `src/shared/plan.ts` (`planKeyProblem`, `keyedId`, `splitKeyedId`, `branchItem`), and the batch's
   `itemOf` names a keyed branch by its keyed item, which 5.14's worktree session names go through. `pnpm check` passed
+- 2026-12-10 — P2: `repos.json` keeps the other plans (`morePlans`) and *Look for plans in* (`planSearch`) as
+  optional fields at version 4, as 5.2, 5.3 and 5.8 added theirs, so a Canopy one sprint older still reads the file;
+  each is checked in main and dropped on read when it doesn't check out. `findPlanFiles` is one `git grep
+  --all-match` on the default branch's commit under a `:(glob)` pathspec. *Settings*: *Other plans* with each found
+  roadmap offered beside a suggested key, *Add a plan*, *Look for plans in*. Looked at in the hidden built app with
+  three roadmaps: the key box in an offer was unstyled, and a refusal's error outlived its offer; both fixed. ADRs
+  0008, 0013 and 0015 noted. `pnpm check` and `e2e/plans.spec.ts` passed; P2's e2e steps join P3's spec
 
 ## Close
 

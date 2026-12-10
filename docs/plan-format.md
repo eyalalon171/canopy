@@ -18,6 +18,10 @@ Canopy reads nothing until a repo's *Plan source* is set to *Canopy format* in *
 path is relative to the repo's folder, `docs/roadmap.md` by default. When the default file has the
 [headings](#the-roadmap) *Phase overview* and *Execution queue*, the repo's page offers to turn the source on.
 
+A repo with [several plans](#several-plans) lists the others under *Other plans* on the same page, each with its
+key. The page also offers each committed Markdown file on the default branch that has both headings, looked for in
+the whole repo, in `docs/` only or in a folder you name (*Look for plans in*).
+
 ## The roadmap
 
 One Markdown file. Canopy reads these second-level headings, in any order. Any other heading and any text between
