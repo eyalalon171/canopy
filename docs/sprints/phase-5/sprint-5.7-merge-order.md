@@ -12,12 +12,16 @@ depends_on: []
 touches:
   - src/main/batch/
   - src/main/api/tools.ts
+  - src/main/api/batch-tools.ts
+  - src/main/api/protocol.test.ts
   - src/main/api/session-api.ts
   - src/main/messages/
   - src/main/agents/claude/inbox.ts
-  - src/main/plans/read.ts
+  - src/main/plans/
   - src/main/index.ts
   - src/shared/api.ts
+  - src/shared/batch.ts
+  - src/shared/plan.ts
   - src/preload/index.ts
   - src/renderer/src/
   - e2e/fake-agent/claude
@@ -31,6 +35,7 @@ touches:
   - plugin/skills/sprint-start/
   - plugin/skills/sprint-close/
   - docs/adr/
+  - docs/plan-format.md
   - docs/research/briefs/sessions-design-brief.md
   - docs/guide.md
   - CLAUDE.md
@@ -89,7 +94,7 @@ issues: []
   branch with a merge commit and `git fetch origin` from one worktree; `refs/remotes/origin/main` changes for every
   worktree of the repo (packed or loose ref), and a branch whose head is in it reads as merged with
   `git merge-base --is-ancestor`. Its result goes in the Log before P2 is built.
-- [ ] **P2 The batch, in main:** for each repo, the open sprint and task branches (`sprint-*`, `task-*`) that have a
+- [x] **P2 The batch, in main:** for each repo, the open sprint and task branches (`sprint-*`, `task-*`) that have a
   running or saved session, each with its state: *working*, *gating*, *waiting on* (named constraints), *needs `main`*,
   *clear*, *held*, *merged*. It's worked out from the sessions' reports, the sprint files' `depends_on` (read as
   *Plans* reads them) and `origin/<default>`, checked at least every 10 s whether the window has focus or not.
@@ -103,7 +108,7 @@ issues: []
   - **A branch whose session is closed stays in the batch** while its session is saved and its branch unmerged
     (maintainer, 2026-12-10): its gate, constraints and hold are kept, and a notice for it is queued as a message
     is (ADR 0022). It leaves when it merges or its saved session is removed.
-- [ ] **P3 Session API tools** (ADR 0021): `batch` (read: the repo's branches, their states, constraints and gates, as
+- [x] **P3 Session API tools** (ADR 0021): `batch` (read: the repo's branches, their states, constraints and gates, as
   the window shows them); `gate` (the caller's branch passed or failed its gate on a commit; Canopy keeps it only if
   that commit is the branch's head, and records `origin/<default>` as it stood); `merge_after` (declare or drop "my branch merges after X", with a reason). Each
   acts on the caller's own branch only, which the caller's secret names; another branch is refused.
@@ -214,6 +219,54 @@ which now also holds Canopy's notices once a repo has a batch. A full `pnpm e2e`
   - `git symbolic-ref refs/remotes/origin/HEAD` names the default branch;
   - a branch with no commits of its own is already "in" `origin/main`, so it counts as merged only once Canopy has
     seen it ahead (P2).
+- 2026-12-10 — **P2 built** (`src/main/batch/`: `rule.ts`, `store.ts`, `service.ts`, `ipc.ts`; `src/shared/batch.ts`).
+  Choices made while building, for the maintainer to check:
+  - **A branch's own state comes first, in this order:** *merged*, *held*, *gating* (a gate reported running on its
+    head), *working* (no gate that holds), *waiting* (a `depends_on` or *merges after* not merged), *needs `main`*,
+    then ready. Waiting comes before *needs `main`* because bringing `main` in before the branch it waits on merges
+    would have to be done again.
+  - **Of the ready branches, one is *clear*:** the first in the order. The others are *waiting* on it ("clear to
+    merge first"). The order puts branches put ahead first (the latest first), then those ready longest, then by when
+    they gated, and never a branch before one it waits on. Only branches with a gate that holds get a place.
+  - **A gate holds** on the commit it ran on; or on an older commit when only Markdown came after and a check
+    passed on the head. So the report has two kinds, *gate* (running, passed or failed) and *check* (`pnpm check`).
+    Bringing `main` in moves the head, so the branch is *working* until it gates again, or checks if only Markdown
+    came in.
+  - **`depends_on` is read from the sprint file** (the plan format gains it: `docs/plan-format.md`, the reader, the
+    sprint's row). It's met when the sprint is 🟢 or ✖ on the default branch, or its branch is in
+    `origin/<default>`. The 10 s check reads the plan *Plans* last read (`keptPlan`), so it adds no plan reads.
+  - A branch named in a *merges after* that's outside the batch counts as merged when its local branch, else
+    `origin`'s, is in `origin/<default>`.
+  - The window's calls (`batches`, `onBatch`, `markBatch`) are in a 5.7 block of `src/shared/api.ts`, ready for P5.
+  - Tests: 7 for the service, against real git with a bare `origin` and two worktrees; 13 for the rule; 4 for the
+    store; 1 for `depends_on`. The "seen ahead" rule was taken out once and its test failed (a fresh branch read as
+    merged). `pnpm check` passes (871 tests).
+- 2026-12-10 — T2-32 merged into `main` (97cf83d, the coordinating session): `tools/e1-harness` only, no overlap.
+  `main` comes in before the close and the gate.
+- 2026-12-10 — **P3 built** (`src/main/api/batch-tools.ts`, hooked into `tools.ts` by three lines, apart from T2-30's
+  edits there):
+  - `batch` reads the caller's repo, or a named one, after a fresh check, with each branch's sessions (the caller marked
+    `you`);
+  - `gate` takes `result` (`running`, `passed`, `failed`), `commit` and `kind` (`gate`, or `check` for P2's Markdown
+    rule);
+  - `merge_after` takes `after` (an item or branch), `reason`, and `drop`.
+  - Both take an optional `branch` that must be the caller's own, else they're refused, as is a caller whose branch
+    isn't a sprint or task branch.
+  - **All three are in the allow list, with no prompt,** as every tool in `TOOLS` is: `gate` and `merge_after` report
+    facts about the caller's own branch into Canopy's data and act on nothing, as `message` is information (ADR
+    0022). ADR 0023 says so.
+  - Tests: 5, and the tool list's test updated; taking out the own-branch check failed two of them. `pnpm check`
+    passes (876 tests).
+- 2026-12-10 — T5-15 merged into `main` (28c897a, the coordinating session): Markdown only, in the plugin's
+  `plan-init` and `interview` skills, `plugin/README.md`, `docs/guide.md` and the roadmap. This sprint's P8 edits
+  `docs/guide.md` too, so bring `main` in before writing there.
+- 2026-12-10 — T1-15 merged into `main` (f17ea13, the coordinating session): `src/main/repos.ts`, `repo-store.ts` and
+  their test, and the roadmap. No overlap. T2-29 gates next, then T2-30.
+- 2026-12-10 — T2-29 merged into `main` (499f108): the light rule in `src/renderer/src/model.ts`,
+  `SessionEvents.conversationStart`, a T2-29 block in `src/shared/api.ts` and the preload, ADR 0003 amended, an e1
+  check. A trial merge of this branch's work with `origin/main` (`git merge-tree`, nothing written) conflicts only where
+  both add a block at the end: `src/shared/api.ts`, `src/preload/index.ts` and the roadmap. P6's waiting marks sit on
+  the card's second line and don't read the light, but `main` comes in before P6 is built.
 
 ## Close
 
