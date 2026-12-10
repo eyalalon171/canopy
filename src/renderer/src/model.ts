@@ -28,7 +28,7 @@ import type {
   SessionState,
   SessionUsage,
 } from '../../shared/api';
-import { labelFromPrompt, unlabelled } from '../../shared/label';
+import { labelFromPrompt, shownName } from '../../shared/label';
 import { withOptional } from '../../shared/optional';
 import type { PlanItemRef } from '../../shared/start';
 
@@ -148,6 +148,10 @@ export interface SessionEntry {
   readonly issue?: number;
   /** Started by *Start a plan* (sprint 5.9, P4): main types `/canopy:plan-init` into it. */
   readonly planInit?: true;
+  /** Started by main (sprint 5.11, P2): the ticket its start hands back, for main's name and typed prompt. */
+  readonly ticket?: string;
+  /** The name Canopy gave it with the agent (`-n`; sprint 5.11): shown before its label. */
+  readonly name?: string;
 }
 
 export interface Model {
@@ -185,6 +189,16 @@ export type Action =
       readonly item?: PlanItemRef;
       readonly issue?: number;
       readonly planInit?: true;
+      /** sprint 5.11: a start main asked for. */
+      readonly ticket?: string;
+      /** sprint 5.11: `false` leaves the selection where it is (a start the user didn't just ask for). */
+      readonly select?: false;
+    }
+  | {
+      /** sprint 5.11, P5: a session renamed itself. */
+      readonly type: 'sessionRenamed';
+      readonly id: string;
+      readonly name: string;
     }
   | {
       readonly type: 'sessionStarted';
@@ -193,6 +207,8 @@ export type Action =
       readonly branch?: string | undefined;
       /** Main has a setup script for it to run: a *Setup* tab opens (sprint 5.2, P9). */
       readonly setup?: boolean;
+      /** The name main gave it (sprint 5.11). */
+      readonly name?: string | undefined;
     }
   | { readonly type: 'branch'; readonly id: string; readonly branch: string | undefined }
   | { readonly type: 'sessionFailed'; readonly key: string }
@@ -245,8 +261,17 @@ export function lightOf(entry: SessionEntry): Light {
   }
 }
 
+/**
+ * What a card and the window call a session: its name, else its label, else *Session N* (maintainer, 2026-12-10, sprint
+ * 5.11), as messages and the session API name it (`shownName`).
+ */
 export function sessionLabel(entry: SessionEntry): string {
-  return entry.label ?? unlabelled(entry.number);
+  return shownName(entry);
+}
+
+/** A named session's label from the user's prompt, on its own line of the card's tooltip (sprint 5.11). */
+export function labelLine(entry: SessionEntry): string {
+  return entry.name !== undefined && entry.label !== undefined ? `\n${entry.label}` : '';
 }
 
 /** The last part of a path: a folder's name. */
@@ -650,15 +675,21 @@ export function reduce(model: Model, action: Action): Model {
         ...(action.item === undefined ? {} : { item: action.item }),
         ...(action.issue === undefined ? {} : { issue: action.issue }),
         ...(action.planInit === true ? { planInit: true as const } : {}),
+        ...(action.ticket === undefined ? {} : { ticket: action.ticket }),
       };
       return {
         ...model,
         sessions: [...model.sessions, entry],
-        selected: key,
+        selected: action.select === false ? model.selected : key,
         nextKey: model.nextKey + 1,
       };
     }
 
+    case 'sessionRenamed':
+      return {
+        ...model,
+        sessions: model.sessions.map((s) => (s.id === action.id ? { ...s, name: action.name } : s)),
+      };
     case 'sessionStarted': {
       const { [action.id]: early, ...rest } = model.early;
       // `branch: undefined` given means detached; no `branch` at all means not known.
@@ -671,7 +702,12 @@ export function reduce(model: Model, action: Action): Model {
         early: rest,
         sessions: model.sessions.map((s) =>
           s.key === action.key
-            ? withSetupTab(action.setup === true, { ...s, id: action.id, ...branch })
+            ? withSetupTab(action.setup === true, {
+                ...s,
+                id: action.id,
+                ...branch,
+                ...(action.name === undefined ? {} : { name: action.name }), // 5.11
+              })
             : s,
         ),
       };
@@ -808,6 +844,7 @@ export function reduce(model: Model, action: Action): Model {
           since: saved.since,
           id: saved.id,
           label: saved.label,
+          ...(saved.name === undefined ? {} : { name: saved.name }), // 5.11
           unseen: false,
           hasTurn: true,
           closed: true,

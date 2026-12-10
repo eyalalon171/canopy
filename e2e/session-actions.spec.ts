@@ -1,0 +1,353 @@
+/**
+ * What sessions ask Canopy to do (sprint 5.11; ADR 0021, amended): a tool that acts makes an ask, which waits in the
+ * sidebar's top bar for the user's *Confirm*, and answers at once. Nothing happens before *Confirm*: a declined
+ * `start_session` leaves no worktree, branch or session behind (the plans brief's criterion), and a confirmed one makes
+ * the worktree and starts a session there with its prompt typed and not sent. The outcome reaches the asking session as
+ * a notice from Canopy. The action tools are left out of the session's allow list. The built app, its own app data and
+ * the fake `claude`.
+ */
+import { execFileSync } from 'node:child_process';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { expect, test } from '@playwright/test';
+
+import { launchCanopy, ROOT } from './app';
+
+let workLink = '';
+let work = '';
+
+/** git with no user or system config, so the user's hooks or settings can't change a run. */
+function git(cwd: string, ...args: string[]): string {
+  const config = join(work, 'gitconfig');
+  writeFileSync(config, '');
+  return execFileSync('git', args, {
+    cwd,
+    stdio: 'pipe',
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      GIT_CONFIG_GLOBAL: config,
+      GIT_CONFIG_NOSYSTEM: '1',
+      GIT_AUTHOR_NAME: 'Test',
+      GIT_AUTHOR_EMAIL: 'test@example.com',
+      GIT_COMMITTER_NAME: 'Test',
+      GIT_COMMITTER_EMAIL: 'test@example.com',
+    },
+  });
+}
+
+test.beforeAll(() => {
+  // The real path: macOS's temporary folder is reached through a link, and git reports real paths. App data goes
+  // under the link, so the sockets' paths stay short.
+  workLink = mkdtempSync(join(tmpdir(), 'cnp-act-'));
+  work = realpathSync(workLink);
+});
+
+test.afterAll(() => {
+  rmSync(work, { recursive: true, force: true });
+});
+
+/**
+ * A repo `name` with one commit, the only one Canopy knows, and Canopy launched on it with helpers. `plan`: with the
+ * plan parser's fixture roadmap, read as its plan.
+ */
+async function launchOn(name: string, plan = false) {
+  const repo = join(work, name);
+  git(work, 'init', '-q', '-b', 'main', repo);
+  if (plan)
+    cpSync(join(ROOT, 'src/main/plans/fixture/docs'), join(repo, 'docs'), { recursive: true });
+  writeFileSync(join(repo, 'README.md'), 'test\n');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'first');
+  const data = join(workLink, `data-${name}`);
+  mkdirSync(data);
+  writeFileSync(
+    join(data, 'repos.json'),
+    JSON.stringify({
+      version: 4,
+      repos: [
+        {
+          path: repo,
+          name,
+          worktrees: 'ask',
+          found: 'show',
+          added: [],
+          dismissed: [],
+          collapsed: false,
+          collapsedGroups: [],
+          plan: plan ? { kind: 'canopy', path: 'docs/roadmap.md' } : { kind: 'none' },
+        },
+      ],
+    }),
+  );
+  const { app, page } = await launchCanopy({
+    data,
+    pick: repo,
+    claudeConfigDir: join(work, 'claude-config'),
+  });
+  const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
+  const terminal = (key: string) =>
+    page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
+  const type = async (key: string, line: string) => {
+    // Its row first: only the selected session's terminal shows.
+    await session(key).click();
+    await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
+    await page.keyboard.type(line);
+    await page.keyboard.press('Enter');
+  };
+  const asks = page.getByRole('region', { name: 'A session asks you' });
+  return { repo, data, app, page, session, terminal, type, asks };
+}
+
+test('start_session: nothing until Confirm, nothing left by Decline, a session with its prompt typed on Confirm', async () => {
+  const { repo, app, page, session, terminal, type, asks } = await launchOn('act-repo');
+  const branch = 'task-t9-asked';
+  const folder = join(work, `act-repo-${branch}`);
+  const nothingMade = () => {
+    expect(git(repo, 'branch', '--list', branch)).toBe('');
+    expect(existsSync(folder)).toBe(false);
+  };
+
+  // A session in the repo's folder, which asks.
+  await page.getByRole('button', { name: 'New session in act-repo' }).click();
+  await expect(terminal('s1')).toContainText('fake agent ready');
+
+  // Its --settings allows the read tools and leaves the tools that act to the window's Confirm.
+  await type('s1', 'allowed');
+  await expect(terminal('s1')).toContainText('mcp__canopy__sessions');
+  await expect(terminal('s1')).toContainText('allowed:');
+  // show and rename_session need no confirm (P5): allowed, so they run with no prompt.
+  await expect(terminal('s1')).toContainText('mcp__canopy__show');
+  await expect(terminal('s1')).toContainText('mcp__canopy__rename_session');
+  for (const tool of ['start_session', 'remove_worktree', 'end_session'])
+    await expect(terminal('s1')).not.toContainText(`mcp__canopy__${tool}`);
+
+  // A refused ask makes nothing to confirm.
+  await type('s1', 'api start_session {"where":"worktree","branch":"nope"}');
+  await expect(terminal('s1')).toContainText(
+    'api error: No worktree of this repo has nope checked out.',
+  );
+  await expect(asks).toHaveCount(0);
+
+  // An ask waits in the top bar, saying exactly what will happen; the tool has answered, and nothing exists yet.
+  const ask = JSON.stringify({ where: 'new_worktree', branch, prompt: '/task start T9' });
+  await type('s1', `api start_session ${ask}`);
+  await expect(terminal('s1')).toContainText(
+    "api: waiting for the user's OK in Canopy: Start a session in a new worktree of act-repo",
+  );
+  await expect(asks).toContainText('Start a session in a new worktree of act-repo');
+  await expect(asks).toContainText(`New branch ${branch}, from main`);
+  await expect(asks).toContainText(`Folder: ${folder}`);
+  await expect(asks).toContainText('Its prompt, typed and not sent: /task start T9');
+  nothingMade();
+  await expect(session('s2')).toHaveCount(0);
+
+  // Decline: the ask goes, nothing is made, and the asking session is told.
+  await asks.getByRole('button', { name: 'Decline' }).click();
+  await expect(asks).toHaveCount(0);
+  await expect(terminal('s1')).toContainText('Message from @Canopy: The user declined');
+  nothingMade();
+  await expect(session('s2')).toHaveCount(0);
+
+  // Asked again and confirmed: the worktree on its new branch, a session there with its prompt typed and not sent.
+  await type('s1', `api start_session ${ask}`);
+  await expect(asks).toContainText('Start a session in a new worktree of act-repo');
+  await asks.getByRole('button', { name: 'Confirm' }).click();
+  await expect(asks).toHaveCount(0);
+  await expect(session('s2')).toBeVisible();
+  await expect(terminal('s2')).toContainText('> /task start T9', { timeout: 10_000 });
+  expect(git(repo, 'branch', '--list', '--format=%(refname:short)', branch).trim()).toBe(branch);
+  expect(git(folder, 'rev-parse', '--abbrev-ref', 'HEAD').trim()).toBe(branch);
+  // Not sent: no turn started from it, so it labels nothing.
+  await expect(session('s2').locator('.session-label')).toHaveText('Session 2');
+  await expect(session('s2')).toHaveAttribute('data-light', 'idle');
+  // The other session runs on the new branch.
+  await type('s1', 'api sessions');
+  await expect(terminal('s1')).toContainText(`api: other repo=act-repo branch=${branch}`);
+  await expect(terminal('s1')).toContainText(
+    'Message from @Canopy: The user confirmed a session in a new worktree',
+  );
+
+  await app.close();
+});
+
+test('remove_worktree refuses a dirty worktree and removes a merged one, keeping its branch; end_session ends another', async () => {
+  const { repo, app, page, session, terminal, type, asks } = await launchOn('rm-repo');
+  const branch = 'task-t8-done';
+  const folder = join(work, `rm-repo-${branch}`);
+  const confirmed = async (line: string, title: string) => {
+    await type('s1', line);
+    await expect(asks).toContainText(title);
+    await asks.getByRole('button', { name: 'Confirm' }).click();
+    await expect(asks).toHaveCount(0);
+  };
+
+  await page.getByRole('button', { name: 'New session in rm-repo' }).click();
+  await expect(terminal('s1')).toContainText('fake agent ready');
+  // A second session, in the repo's folder; then a third, in a new worktree whose work gets merged.
+  await confirmed('api start_session {}', 'Start a session in rm-repo’s own folder');
+  await expect(terminal('s2')).toContainText('fake agent ready');
+  await confirmed(
+    `api start_session ${JSON.stringify({ where: 'new_worktree', branch })}`,
+    'Start a session in a new worktree of rm-repo',
+  );
+  await expect(terminal('s3')).toContainText('fake agent ready');
+  await expect(page.getByRole('region', { name: 'A session asks you' })).toHaveCount(0);
+
+  // end_session: the other session in its repo ends after Confirm, as the sidebar's Stop ends it.
+  await type('s1', 'api end_session {"session":"Session 2"}');
+  await expect(terminal('s1')).toContainText(
+    "api: waiting for the user's OK in Canopy: End Session 2",
+  );
+  await expect(asks).toContainText('Its shells end with it.');
+  await expect(session('s2')).not.toHaveAttribute('data-light', 'exited');
+  await asks.getByRole('button', { name: 'Confirm' }).click();
+  await expect(session('s2')).toHaveAttribute('data-light', 'exited');
+  await expect(terminal('s1')).toContainText(
+    'Message from @Canopy: The user confirmed: Session 2 is ended.',
+  );
+
+  // remove_worktree: work committed there, and a file left untracked: refused, with the reason, before any ask.
+  writeFileSync(join(folder, 'work.txt'), 'work\n');
+  git(folder, 'add', 'work.txt');
+  git(folder, 'commit', '-q', '-m', 'work');
+  writeFileSync(join(folder, 'notes.txt'), 'mine\n');
+  await type('s1', `api remove_worktree {"branch":"${branch}"}`);
+  await expect(terminal('s1')).toContainText(
+    'api error: The worktree on task-t8-done has uncommitted or untracked',
+  );
+  await expect(asks).toHaveCount(0);
+
+  // Clean, but not merged: refused too.
+  rmSync(join(folder, 'notes.txt'));
+  git(repo, 'update-ref', 'refs/remotes/origin/main', git(repo, 'rev-parse', 'main').trim());
+  await type('s1', `api remove_worktree {"branch":"${branch}"}`);
+  await expect(terminal('s1')).toContainText('api error: task-t8-done isn’t merged');
+
+  // Merged (origin/main moved onto it) and clean: the ask names the session that ends first, and nothing goes before
+  // Confirm. Then the folder goes, the branch stays, and the session that ran there has ended.
+  git(repo, 'update-ref', 'refs/remotes/origin/main', git(folder, 'rev-parse', 'HEAD').trim());
+  await type('s1', `api remove_worktree {"branch":"${branch}"}`);
+  await expect(asks).toContainText(`Remove rm-repo’s worktree on ${branch}`);
+  await expect(asks).toContainText('Ends first: Session 3, running there.');
+  await expect(
+    asks.getByRole('checkbox', { name: `Also delete the branch ${branch} (git branch -d)` }),
+  ).not.toBeChecked();
+  expect(existsSync(folder)).toBe(true);
+  await asks.getByRole('button', { name: 'Confirm' }).click();
+  await expect(asks).toHaveCount(0);
+  await expect(session('s3')).toHaveAttribute('data-light', 'exited');
+  await expect(terminal('s1')).toContainText(
+    'Message from @Canopy: The user confirmed: the worktree',
+  );
+  await expect.poll(() => existsSync(folder)).toBe(false);
+  expect(git(repo, 'branch', '--list', '--format=%(refname:short)', branch).trim()).toBe(branch);
+
+  await app.close();
+});
+
+test('show offers a file, a diff and a plan row, each opened only on a click; rename_session names the session', async () => {
+  const { repo, app, page, session, terminal, type } = await launchOn('show-repo', true);
+  mkdirSync(join(repo, 'src'));
+  writeFileSync(
+    join(repo, 'src', 'app.ts'),
+    Array.from({ length: 30 }, (_, i) => `const v${String(i + 1)} = ${String(i + 1)};`).join('\n') +
+      '\n',
+  );
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'app');
+  writeFileSync(join(repo, 'README.md'), 'test, changed\n');
+  writeFileSync(join(work, 'outside.ts'), 'x\n');
+
+  await page.getByRole('button', { name: 'New session in show-repo' }).click();
+  await expect(terminal('s1')).toContainText('fake agent ready');
+  // A prompt labels it, and saves it, so it can be reopened.
+  await type('s1', 'prompt review the docs');
+  await expect(session('s1').locator('.session-label')).toHaveText('review the docs');
+  const messagesTab = page.getByRole('tab', { name: /Messages/ });
+  const log = page.getByRole('region', { name: /^Messages of / });
+
+  // Refused, with the reason: a path out of the folder, a file with no changes, an item the plan hasn't.
+  await type('s1', 'api show {"note":"x","file":"../outside.ts"}');
+  await expect(terminal('s1')).toContainText(
+    "api error: ../outside.ts isn't a path inside your folder",
+  );
+  await type('s1', 'api show {"note":"x","diff":"src/app.ts"}');
+  await expect(terminal('s1')).toContainText('api error: src/app.ts has no uncommitted changes');
+  await type('s1', 'api show {"note":"x","plan":"9.9"}');
+  await expect(terminal('s1')).toContainText(
+    "api error: Your repo's plan has no sprint or task 9.9",
+  );
+
+  // Three links, in the session's Messages tab; nothing opens until a click.
+  await type('s1', 'api show {"note":"The value to change","file":"src/app.ts","line":20}');
+  await type('s1', 'api show {"note":"The README edit","diff":"README.md"}');
+  await type('s1', 'api show {"note":"Next up","plan":"1.3"}');
+  await expect(terminal('s1')).toContainText('in your Messages tab in Canopy');
+  await expect(page.getByRole('tab', { name: /Claude/ })).toHaveAttribute('aria-selected', 'true');
+  await messagesTab.click();
+  const row = (text: string) => log.locator('.message-row', { hasText: text });
+  await expect(row('The value to change')).toContainText('to You');
+
+  await row('The value to change')
+    .getByRole('button', { name: 'Open src/app.ts:20 in Files' })
+    .click();
+  await expect(page.getByRole('tab', { name: /Files/ })).toHaveAttribute('aria-selected', 'true');
+  const editor = page.locator('.code-view[data-loaded="true"]');
+  await expect(editor.locator('.view-lines')).toContainText(/const\s+v20\s+=\s+20;/);
+  await expect(editor.locator('.active-line-number')).toHaveText('20');
+
+  await messagesTab.click();
+  await row('The README edit')
+    .getByRole('button', { name: 'Open the diff of README.md in Changes' })
+    .click();
+  await expect(page.getByRole('tab', { name: /Changes/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.diff-path')).toContainText('README.md');
+
+  await messagesTab.click();
+  await row('Next up').getByRole('button', { name: 'Open 1.3 in Plans' }).click();
+  const plans = page.getByRole('region', { name: 'Plans' });
+  await expect(plans).toBeVisible();
+  await expect(plans.locator('tr[data-sprint="1.3"]')).toHaveClass(/plans-focus/);
+  await plans.getByRole('button', { name: 'Close plans' }).click();
+
+  // rename_session: refused for a name Canopy uses, then taken: the card, the sessions tool and the tooltip's label.
+  await type('s1', 'api rename_session {"name":"Session 4"}');
+  await expect(terminal('s1')).toContainText('api error: Session 4 is a name Canopy uses itself.');
+  await type('s1', 'api rename_session {"name":"docs review"}');
+  await expect(session('s1').locator('.session-label')).toHaveText('docs review');
+  await expect(session('s1').locator('.session-select')).toHaveAttribute(
+    'title',
+    /\nreview the docs\n/,
+  );
+  await type('s1', 'api sessions');
+  await expect(terminal('s1')).toContainText(
+    /api: you repo=show-repo branch=main light=\w+ name=docs review/,
+  );
+  await messagesTab.click();
+  await expect(page.getByRole('region', { name: 'Messages of docs review' })).toBeVisible();
+
+  // Stopped and reopened: Claude Code is given the name with -n.
+  await app.evaluate(() => {
+    (globalThis as unknown as { __answers: number[] }).__answers.push(0);
+  });
+  await session('s1').getByRole('button', { name: 'Stop' }).click();
+  await expect(session('s1')).toHaveAttribute('data-light', 'exited');
+  await session('s1').getByRole('button', { name: 'Reopen' }).click();
+  const again = page.locator('.session', { hasText: 'docs review' });
+  await expect(again).not.toHaveAttribute('data-light', 'exited');
+  const key = (await again.getAttribute('data-session-key')) ?? '';
+  await expect(terminal(key)).toContainText('name: docs review');
+
+  await app.close();
+});

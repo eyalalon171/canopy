@@ -27,8 +27,8 @@ export interface AgentContext {
    */
   readonly workflowPlugin?: string;
   /**
-   * The session API (sprint 5.4): the socket its server answers on, and its read tools' names, which run with no
-   * prompt. Undefined when this run has none. An adapter whose agent can't take an MCP server ignores it.
+   * The session API (sprint 5.4): the socket its server answers on, and the names of the tools that run with no prompt
+   * (the read tools, `message`, `gate`, `merge_after`; never one confirmed in the window, sprint 5.11). Undefined when this run has none. An adapter whose agent can't take an MCP server ignores it.
    */
   readonly api?: { readonly socketPath: string; readonly tools: readonly string[] };
 }

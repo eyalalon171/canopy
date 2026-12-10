@@ -48,6 +48,7 @@
 #             UserPromptSubmit; no Stop (measured on 2.1.337, sprint 1.6 Log)
 #   scroll    prints 300 numbered lines
 #   where     prints the folder it runs in (sprint 1.4)
+#   allowed   prints the tools its --settings allows with no prompt, `permissions.allow` (sprint 5.11)
 #   newbranch a turn that switches its folder to a new branch `from-claude` with real git, then ends (Stop)
 #   compact   /compact: registry busy, PreCompact (manual), then 1.5 s later registry idle and SessionStart with
 #             source "compact" under the same id; no prompt and no Stop (measured on 2.1.337, sprint 2.7 Log, where
@@ -283,6 +284,11 @@ while IFS= read -r line; do
       prompted 'stopped at once' ;;
     scroll) i=1; while [ $i -le 300 ]; do printf 'line %03d\n' $i; i=$((i + 1)); done ;;
     where) echo "cwd: $(pwd -P)" ;;
+    allowed)
+      if [ -n "$settings" ]; then
+        node -e 'const s=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));
+process.stdout.write("allowed: "+((s.permissions&&s.permissions.allow)||[]).join(" ")+"\n")' "$settings"
+      else echo "allowed: (no settings)"; fi ;;
     newbranch)
       prompted 'make a branch'
       git switch -q -c from-claude

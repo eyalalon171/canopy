@@ -6,6 +6,7 @@ import type { RepoIssues } from './issues';
 import type { PlanSource, RepoPlan } from './plan';
 import type { PlanItemRef, StartIn } from './start';
 import type { RepoBatch } from './batch'; // sprint 5.7
+import type { Ask } from './asks'; // sprint 5.11
 
 /** Whether a second session on a repo gets a worktree: ask each time, always, or never (brief decision 4). */
 export type WorktreeChoice = 'ask' | 'always' | 'never';
@@ -78,6 +79,11 @@ export interface StartSessionRequest {
    * `/canopy:plan-init` once the session is ready, never sending it, when the repo's *Workflow plugin* is on.
    */
   readonly planInit?: true;
+  /**
+   * A start main asked the window for (sprint 5.11, P2): the ticket it sent, which names the start main keeps. Main
+   * checks the repo and folder against it, names the session and types its prompt, never sending it.
+   */
+  readonly fromMain?: string;
   /** Its *Session N* in the sidebar (sprint 5.10, P1): main names it so until it has a label. */
   readonly number: number;
 }
@@ -100,6 +106,8 @@ export type StartSessionResult =
       readonly branch: string | undefined;
       /** A new worktree Canopy made, whose repo has a setup script: open its *Setup* tab (sprint 5.2, P9). */
       readonly setup?: true;
+      /** The name Canopy gave it with the agent (`-n`), which its card shows before its label (sprint 5.11). */
+      readonly name?: string;
     }
   | { readonly kind: 'failed'; readonly reason: string };
 
@@ -1116,7 +1124,19 @@ export interface MessageEntry {
   readonly settledAt?: number;
   /** Why a cleared message hasn't gone yet, for the log. */
   readonly note?: string;
+  /** A link the sender offers the user with `show` (sprint 5.11, P5): the entry goes to the user, not a session. */
+  readonly link?: MessageLink;
 }
+
+/**
+ * What `show` links to (sprint 5.11, P5), opened only when the user clicks it: a file in the sender's *Files*, at a
+ * line; a changed file's diff in its *Changes*; a sprint or task in *Plans*. Paths are relative to its folder, checked
+ * in main (ADR 0013).
+ */
+export type MessageLink =
+  | { readonly kind: 'file'; readonly path: string; readonly line?: number }
+  | { readonly kind: 'diff'; readonly path: string }
+  | { readonly kind: 'plan'; readonly item: string };
 
 /** The log: every message, newest first. */
 export interface MessageLog {
@@ -1220,9 +1240,67 @@ export interface CanopyApi {
 /** sprint 5.7: the sender's id on a notice from Canopy itself (P4); no session has it, so none can be answered. */
 export const CANOPY_SENDER = 'canopy';
 
+/** sprint 5.11, P5: the receiver's id on a link a session shows the user; no session has it. */
+export const USER_RECEIVER = 'user';
+
 /** sprint 5.7: the IPC channels of the batch. */
 export const BATCH_CHANNELS = {
   list: 'batch:list',
   changed: 'batch:changed',
   mark: 'batch:mark',
+} as const;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// sprint 5.11: a session's asks, each waiting for the user's *Confirm* in the window (P1; plans brief, decision 12).
+
+export interface CanopyApi {
+  /** The asks waiting for the user, oldest first. */
+  asks(): Promise<readonly Ask[]>;
+  /** The list changed: an ask added, answered, or dropped when its caller ended. */
+  onAsks(listener: (asks: readonly Ask[]) => void): Unsubscribe;
+  /**
+   * The user's *Confirm* of an ask, with the ids of its choices they left on: main runs it and tells the caller.
+   * Resolves false when no such ask waits.
+   */
+  confirmAsk(id: string, on: readonly string[]): Promise<boolean>;
+  /** The user's *Decline*: nothing runs, and the caller is told. Resolves false when no such ask waits. */
+  declineAsk(id: string): Promise<boolean>;
+}
+
+/** sprint 5.11: the IPC channels of the asks. */
+export const ASK_CHANNELS = {
+  list: 'asks:list',
+  changed: 'asks:changed',
+  confirm: 'asks:confirm',
+  decline: 'asks:decline',
+} as const;
+
+// sprint 5.11, P2: a session main wants started (a confirmed `start_session`; sprint 5.14's added worktrees).
+
+/** What main asks the window to start: the window starts it as any other, handing `ticket` back as `fromMain`. */
+export interface MainStartRequest {
+  readonly repoPath: string;
+  readonly folder: string;
+  readonly ticket: string;
+  /** `false`: the new card leaves the selection where it is. */
+  readonly select?: false;
+}
+
+/** sprint 5.11, P5: a session renamed itself with `rename_session`. */
+export interface SessionRenamed {
+  readonly sessionId: string;
+  readonly name: string;
+}
+
+export interface CanopyApi {
+  /** Main wants a session started: the window adds its card and starts it. */
+  onStartRequested(listener: (request: MainStartRequest) => void): Unsubscribe;
+  /** A session's new name (P5). */
+  onSessionRenamed(listener: (renamed: SessionRenamed) => void): Unsubscribe;
+}
+
+/** sprint 5.11: the IPC channel of a start main asks for, and of a rename. */
+export const MAIN_START_CHANNELS = {
+  requested: 'sessions:start-requested',
+  renamed: 'sessions:renamed',
 } as const;

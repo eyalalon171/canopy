@@ -7,7 +7,7 @@ import type { PlanItemRef } from '../../shared/start';
 import { ApiCallers } from './callers';
 import { SessionDirectory } from './directory';
 import { listenForApi, type ApiServer } from './server';
-import { TOOLS, type ApiModel } from './tools';
+import { allowedTools, type ApiModel } from './tools';
 
 /** The name of a session started from a plan item (P5): `<repo>-<id>`, e.g. `canopy-5.4`, in plain characters. */
 export function sessionName(repoName: string, item: PlanItemRef): string {
@@ -28,10 +28,13 @@ export class SessionApi {
     });
   }
 
-  /** What the adapter needs to give a session the API: undefined until the socket is open. */
+  /**
+   * What the adapter needs to give a session the API: undefined until the socket is open. `tools` are those its
+   * `--settings` allows: never one confirmed in the window (sprint 5.11).
+   */
   agentContext(): { readonly socketPath: string; readonly tools: readonly string[] } | undefined {
     if (this.#server === undefined) return undefined;
-    return { socketPath: this.#server.socketPath, tools: TOOLS.map((tool) => tool.name) };
+    return { socketPath: this.#server.socketPath, tools: allowedTools() };
   }
 
   /** A session ended: it's dropped, and its bridge's connection closed. */

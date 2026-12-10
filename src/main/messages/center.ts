@@ -12,7 +12,13 @@
  * and hands it over after the user answers (P1); `inbox-post` checks that after every upgrade. Canopy keeps no hold
  * of its own (maintainer, 2026-12-09).
  */
-import { CANOPY_SENDER, type MessageEntry, type MessageParty } from '../../shared/api';
+import {
+  CANOPY_SENDER,
+  USER_RECEIVER,
+  type MessageEntry,
+  type MessageLink,
+  type MessageParty,
+} from '../../shared/api';
 import { shownName } from '../../shared/label';
 import type { AgentMessage } from '../agents';
 
@@ -164,6 +170,29 @@ export class MessageCenter {
     this.#entries.push(entry);
     this.changed(entry);
     if (entry.status === 'pending') await this.attempt(entry);
+    return true;
+  }
+
+  /**
+   * `show` (sprint 5.11, P5): a link a running session offers the user, as an entry from it to the user in its
+   * *Messages* tab. Nothing is posted to any session. False when the session isn't running.
+   */
+  show(sessionId: string, text: string, link: MessageLink): boolean {
+    const session = this.world.running().find((s) => s.id === sessionId);
+    if (session === undefined) return false;
+    const at = this.world.now();
+    const entry: Mutable<MessageEntry> = {
+      id: this.world.newId(),
+      at,
+      from: party(session),
+      to: { sessionId: USER_RECEIVER, name: 'You', repoPath: session.repoPath },
+      text,
+      status: 'delivered',
+      settledAt: at,
+      link,
+    };
+    this.#entries.push(entry);
+    this.changed(entry);
     return true;
   }
 

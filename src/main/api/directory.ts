@@ -72,6 +72,12 @@ export class SessionDirectory {
     if (entry !== undefined) entry.branch = branch;
   }
 
+  /** The session renamed itself (sprint 5.11, P5). */
+  renamed(id: string, name: string): void {
+    const entry = this.#entries.get(id);
+    if (entry !== undefined) entry.name = name;
+  }
+
   /** A prompt the user sent: the first labels the session, as the sidebar does. */
   prompt(id: string, text: string): void {
     const entry = this.#entries.get(id);
