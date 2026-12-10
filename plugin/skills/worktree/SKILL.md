@@ -98,7 +98,11 @@ or its task row (`git show <branch>:<roadmap>`), PR state, and whether it has a 
    - a sprint: `cd <wt> && claude`, then `/canopy:sprint-start <id> <slug>`;
    - a task: `cd <wt> && claude`, then `/canopy:task start <id>`, the task itself, and `/canopy:task close <id>`.
 
-   In Canopy, a new worktree shows under its repo in the sidebar: add it there, then start its session in it.
+   In Canopy, a new worktree shows under its repo in the sidebar, or is added at once when the repo is set to. Once
+   it's added, with the repo's *Start a session in a new worktree* on (the default), Canopy starts its session within
+   10 s, named after the item, with the launch line's command typed and not sent when the repo's plan is on: the echo
+   says to look for it in the sidebar and press Enter there, not to launch another. With the setting off, add the
+   worktree, then start its session in it.
 
 Don't open a sprint, write a sprint file, edit the roadmap or commit: the session in each worktree does that.
 

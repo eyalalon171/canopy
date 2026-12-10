@@ -62,7 +62,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 33 | [5.10 message-names](sprints/phase-5/sprint-5.10-message-names.md) | 🟢 | From T5-13: one name for a session with none (*Session N*, numbered by the window and kept in main) in the sidebar, the log, the sessions tool and the `from-name`; the reply line gives the sender's id; a session's *Messages* tab shows only its messages, as a chat (spike D); ADR 0022 amended. Beside T4-10 |
 | 34 | [5.7 merge-order](sprints/phase-5/sprint-5.7-merge-order.md) | 🟢 | From the sessions brief, split in three (5.7, then 5.11 session-actions, 5.12 batch-coordination): a batch's merge order kept by Canopy, dynamic within each branch's constraints (`depends_on`, a declared *merges after*, its gate on its head, `main` unchanged since), with a hold and a put-ahead in the window; merges seen when `origin/<default>` moves after the close step's fetch; *clear*, *merged* and *ended* notices; waiting marks on the cards; tools `batch`, `gate`, `merge_after` |
 | 35 | [5.11 session-actions](sprints/phase-5/sprint-5.11-session-actions.md) | 🟢 | From 5.7's split: a session asks Canopy to start a session, remove a merged worktree (the safe case only, never forced) or end a session, each waiting in the sidebar's top bar for the user's *Confirm*; `show` and `rename_session` with no confirm. Its names, labels and the session in each added worktree went to 5.14 (maintainer, 2026-12-10). 5.7 merged first |
-| 36 | [5.14 session-names](sprints/phase-5/sprint-5.14-session-names.md) | ⚪ | Split from 5.11 (maintainer, 2026-12-10): sessions in worktrees named after their item or `<repo>-<branch>`; a label only from the user's own prompt (a trial first, for machine-made prompts); a session started in each added worktree (per repo, on by default), its item's command typed. Beside 5.11, merged after it |
+| 36 | [5.14 session-names](sprints/phase-5/sprint-5.14-session-names.md) | 🟢 | Split from 5.11 (maintainer, 2026-12-10): sessions in worktrees named after their item or `<repo>-<branch>`; a label only from the user's own prompt (a trial first, for machine-made prompts); a session started in each added worktree (per repo, on by default), its item's command typed. Beside 5.11, merged after it |
 | 37 | [5.13 plans-several](sprints/phase-5/sprint-5.13-plans-several.md) | ⚪ | From #53: several roadmaps per repo in *Plan source*, each shown in *Plans* with its own branches' changes; a key per extra plan in its ids, branches and session names (ADR 0018 amended); *Start*, the session API and the workflow plugin across plans. After 5.7, which changed the plan format. Moved ahead of 5.12 (maintainer, 2026-12-10): beside 5.11 and 5.14, merged after both |
 | 38 | [5.12 batch-coordination](sprints/phase-5/sprint-5.12-batch-coordination.md) | ⚪ | From 5.7's split: a session editing a file in another open sprint branch's `touches` is told which branch has it; a repo's notices go to a coordinator session picked from its card; a *`main` moved* notice for a direct commit to `main` (from 5.7's close). After 5.11 (its card menu), 5.14 and 5.13 |
 | 39 | [7.1 fly-watch](sprints/phase-7/sprint-7.1-fly-watch.md) | ⚪ | From the [Fly brief](research/briefs/fly-design-brief.md): the layout spike and the hook trial; the *Fly* page with its queue (and *Not yet*), cards, last replies, feed and plan progress; *Open* on each card, and Canopy's own asks answered from theirs. After 5.11. Before Phase 6 |
@@ -224,7 +224,7 @@ workflow as a per-repo plugin, 5.4 the session API, in that order.
 | [5.10 message-names](sprints/phase-5/sprint-5.10-message-names.md) | 🟢 | One name for a session with none, shared by main and the window; a reply line that gives the sender's id; a session's *Messages* tab with only its messages, as a chat; the repo row's ✉ keeps the repo's log (T5-13) |
 | [5.7 merge-order](sprints/phase-5/sprint-5.7-merge-order.md) | 🟢 | A batch's merge order kept by Canopy, worked out as the branches go; *clear* and *merged* notices; waiting marks; a hold and a put-ahead; the close steps fetch after a merge ([sessions brief](research/briefs/sessions-design-brief.md), decision 9 amended) |
 | [5.11 session-actions](sprints/phase-5/sprint-5.11-session-actions.md) | 🟢 | Session requests confirmed in the window: `start_session`, `remove_worktree` (safe case only), `end_session`; `show` and `rename_session` |
-| [5.14 session-names](sprints/phase-5/sprint-5.14-session-names.md) | ⚪ | Split from 5.11: sessions in worktrees named after their work; labels only from the user's prompt; a session in each added worktree |
+| [5.14 session-names](sprints/phase-5/sprint-5.14-session-names.md) | 🟢 | Split from 5.11: sessions in worktrees named after their work; labels only from the user's prompt; a session in each added worktree |
 | [5.12 batch-coordination](sprints/phase-5/sprint-5.12-batch-coordination.md) | ⚪ | Ownership warnings from each sprint's `touches`; a coordinator session for a repo's notices, picked from its card; a *`main` moved* notice |
 | [5.13 plans-several](sprints/phase-5/sprint-5.13-plans-several.md) | ⚪ | Several roadmaps per repo, a key per extra plan; *Plans*, *Start*, the session API and the workflow plugin across them (#53) |
 
@@ -311,6 +311,9 @@ a sprint here.
 
 ## Changelog
 
+### 2026-12-10 — sprint 5.14 close
+- no downstream changes (the manual check runs after the merge, maintainer)
+
 ### 2026-12-10 — sprint 5.11 close
 - no downstream changes (the live `glab` check of `remove_worktree`'s merged-MR check is #70; the manual checks run after the merge, maintainer)
 
@@ -329,6 +332,9 @@ a sprint here.
 
 ### 2026-12-10 — T5-16
 - reshape: T5-16 🟢, `/worktree` and the plugin's worktree skill run no check in each new worktree, only the clean-tree and branch checks (#66)
+
+### 2026-12-10 — sprint 5.14 open
+- reshape: 5.14 session-names opened in its own worktree, beside 5.11 and merged after it; main finds an added worktree every 10 s itself, focused or not, and types an item's command only with the repo's *Plans* on (maintainer)
 
 ### 2026-12-10 — 5.11 split; 5.13 before 5.12
 - add: 5.14 session-names, split from 5.11: names in worktrees, labels from the user's own prompt, a session in each added worktree (maintainer)

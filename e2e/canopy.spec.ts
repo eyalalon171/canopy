@@ -106,7 +106,8 @@ async function type(page: Page, key: string, line: string): Promise<void> {
  */
 async function turn(page: Page, key: string): Promise<void> {
   await type(page, key, 'work');
-  await expect(session(page, key).locator('.session-label')).toHaveText('work on the fake task');
+  // In the card's title: a session in a worktree shows its name, its label below it (sprints 5.11, 5.14).
+  await expect(where(session(page, key))).toHaveAttribute('title', /work on the fake task/);
   await type(page, key, 'done');
   await expect(session(page, key)).not.toHaveAttribute('data-light', 'working');
 }
@@ -567,6 +568,23 @@ test('worktrees: a second session gets its own folder and branch, and nothing is
 });
 
 /** What the window does when it gains focus: it reads each repo's worktrees again (sprint 2.4, P8). */
+/**
+ * Turns off the repo's *Start a session in a new worktree* (sprint 5.14, P4), for a test that starts its own sessions
+ * in the worktrees it adds.
+ */
+async function noSessionInNewWorktree(page: Page, repo: string): Promise<void> {
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const settings = page.getByRole('region', { name: 'Settings' });
+  await settings
+    .getByRole('navigation', { name: 'Settings pages' })
+    .getByRole('button', { name: repo, exact: true })
+    .click();
+  const box = settings.getByRole('checkbox', { name: 'Start a session in a new worktree' });
+  await box.uncheck();
+  await expect(box).not.toBeChecked();
+  await page.getByRole('button', { name: 'Close Settings' }).click();
+}
+
 async function refocus(page: Page): Promise<void> {
   // Two tasks: in one, React would batch the two changes into none.
   // The e2e project has no DOM types: the page's window is reached as a global.
@@ -589,6 +607,7 @@ test('found worktrees: made outside Canopy, shown greyed, added or dismissed, an
   await page.getByRole('button', { name: 'Add repository…' }).click();
   await expect(page.locator('.repo-name')).toHaveText(['found']);
   await expect(page.locator('.worktree')).toHaveCount(0);
+  await noSessionInNewWorktree(page, 'found');
 
   // Two worktrees made in a terminal show greyed under the repo once the window has focus again.
   git(found, 'worktree', 'add', '-q', '-b', 'fix', sibling('found-fix'));
@@ -670,6 +689,7 @@ test('collapsing: a repo and its groups fold away, show their most urgent light,
   const run = await launch(data, fold);
   const { page } = run;
   await page.getByRole('button', { name: 'Add repository…' }).click();
+  await noSessionInNewWorktree(page, 'fold');
   await page.getByRole('button', { name: 'New session' }).click();
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
   await turn(page, 's1');

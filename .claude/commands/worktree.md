@@ -100,7 +100,11 @@ and whether it has a worktree.
    - a sprint: `cd <wt> && claude`, then `/sprint-start <id> <slug>`;
    - a task: `cd <wt> && claude`, then `/task start <id>`, the task itself, and `/task close <id>`.
 
-   In Canopy, a new worktree shows greyed under its repo (ADR 0009, amended): *Add* it, then start its session there.
+   In Canopy, a new worktree shows greyed under its repo (ADR 0009, amended), or is added at once when the repo is
+   set to. Once it's added, with the repo's *Start a session in a new worktree* on (the default; sprint 5.14), Canopy
+   starts its session within 10 s, named after the item (`canopy-<id>`), with the launch line's command typed and not
+   sent when the repo's plan is on: the echo says to look for it in the sidebar and press Enter there, not to launch
+   another. With the setting off, *Add* it, then start its session there.
 
 Don't open a sprint, write a sprint file, edit the roadmap or commit: the session in each worktree does that.
 

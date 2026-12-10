@@ -80,7 +80,7 @@ import { FileWorkspace } from './files';
 import { findExecutable, loginShellPath, needsLoginShellPath } from './find-executable';
 import { listenForHooks, type HookListener } from './hook-listener';
 // 5.4: the session API.
-import { SessionApi, sessionName } from './api/session-api';
+import { SessionApi, sessionName, worktreeSessionName } from './api/session-api';
 import { menuTemplate } from './menu';
 import { currentBranch } from './git';
 import { checkReopen, savedForWindow } from './reopen';
@@ -140,6 +140,7 @@ import type { ApiClosedSession, MessageAnswer } from './api/tools'; // sprint 5.
 import { registerBatch, type Batch } from './batch/ipc'; // sprint 5.7
 import type { BatchMember } from './batch/service'; // sprint 5.7
 import { gitMaybe } from './git'; // sprint 5.7
+import { WorktreeSessions } from './worktree-sessions'; // sprint 5.14
 import { registerAsks } from './asks/ipc'; // sprint 5.11
 import type { AskList } from './asks/list'; // sprint 5.11
 import { MainStarts, type MainStart } from './main-starts'; // sprint 5.11
@@ -559,6 +560,26 @@ const madeWorktrees = new Set<string>();
 const pendingSetup = new Map<string, { readonly repoPath: string; readonly script: string }>();
 let planStart: PlanStartHost | undefined;
 
+/**
+ * Sprint 5.14 (P4): a session in each worktree added to the sidebar, started through 5.11's `startFromMain`: the
+ * window makes its card, and one added at once doesn't take the selection.
+ */
+const worktreeSessions = new WorktreeSessions({
+  repos: () => repos?.foundChoices() ?? [],
+  read: (repoPath, observe) =>
+    repos === undefined ? Promise.resolve(undefined) : repoWorktrees(repos, repoPath, observe),
+  runningIn: (folder) => [...running.values()].some((s) => s.folder === folder),
+  madeByCanopy: (folder) => madeWorktrees.has(folder),
+  branch: currentBranch,
+  prompt: (repoPath, item, folder) =>
+    planStart === undefined
+      ? Promise.resolve(undefined)
+      : promptFor(planStart, repoPath, item, folder),
+  start: (start) => {
+    startFromMain(start); // 5.11's
+  },
+});
+
 /** Whether a session starting in `folder` opens a *Setup* tab: the folder is a worktree Canopy just made. */
 async function setupFor(repoPath: string, folder: string, sessionId: string): Promise<boolean> {
   if (!madeWorktrees.delete(folder)) return false;
@@ -620,13 +641,17 @@ async function startSession(request: StartSessionRequest): Promise<StartSessionR
   // A session in a worktree gives it a row in the sidebar (sprint 2.4, P8).
   if (place.folder !== request.repoPath)
     await repos.mark(request.repoPath, [place.folder], 'added');
-  // 5.4: a session from a plan item is named after it (P5).
+  // 5.4: a session from a plan item is named after it (P5); 5.14: any other in a linked worktree after its branch (P2).
   const repoName = (await repos.get(request.repoPath))?.name;
   const name =
     fromMain?.name ?? // 5.11
-    (request.item === undefined || repoName === undefined
+    (repoName === undefined
       ? undefined
-      : sessionName(repoName, request.item));
+      : request.item !== undefined
+        ? sessionName(repoName, request.item)
+        : place.folder !== request.repoPath
+          ? worktreeSessionName(repoName, place.branch) // 5.14
+          : undefined);
   const started = await sessions.start({
     cwd: place.folder,
     cols: request.cols,
@@ -944,6 +969,7 @@ function registerIpc(): void {
       return false;
     }
     await repos.remove(path);
+    worktreeSessions.forget(path); // 5.14
     remember(saved?.forgetRepo(path));
     return true;
   });
@@ -984,7 +1010,10 @@ function registerIpc(): void {
     async (event, path: unknown): Promise<readonly RepoWorktree[] | undefined> => {
       if (!fromOurWindow(event) || typeof path !== 'string' || repos === undefined)
         return undefined;
-      return repoWorktrees(repos, path).catch(() => undefined);
+      // 5.14 (P4): the window's reads tell the added worktrees' sessions as main's own do.
+      return repoWorktrees(repos, path, (listing) => {
+        void worktreeSessions.observe(path, listing);
+      }).catch(() => undefined);
     },
   );
   ipcMain.handle(
@@ -999,7 +1028,10 @@ function registerIpc(): void {
       ) {
         return false;
       }
-      return markWorktree(repos, repoPath, path, mark);
+      const marked = await markWorktree(repos, repoPath, path, mark);
+      // 5.14 (P4): the found row's *Add* gives the worktree a session.
+      if (marked && mark === 'added') void worktreeSessions.addedByHand(repoPath, path);
+      return marked;
     },
   );
   ipcMain.handle(
@@ -1020,6 +1052,11 @@ function registerIpc(): void {
   ipcMain.handle(CHANNELS.setFoundWorktrees, async (event, path: unknown, found: unknown) => {
     if (!fromOurWindow(event) || typeof path !== 'string' || !isFoundWorktrees(found)) return false;
     return repos?.setFound(path, found) ?? false;
+  });
+  // 5.14 (P4): whether a worktree added to the repo's sidebar gets a session.
+  ipcMain.handle(CHANNELS.setNewWorktreeSession, async (event, path: unknown, on: unknown) => {
+    if (!fromOurWindow(event) || typeof path !== 'string' || typeof on !== 'boolean') return false;
+    return repos?.setNewWorktreeSession(path, on) ?? false;
   });
   ipcMain.handle(CHANNELS.startSession, async (event, request: unknown) => {
     if (!fromOurWindow(event) || !isStartRequest(request)) {
@@ -1467,6 +1504,7 @@ async function main(): Promise<void> {
       repos?.workflow(repoPath) === true ? { commandPrefix: 'canopy:' } : {},
   };
   registerPlanStart(planStart);
+  worktreeSessions.start(); // 5.14 (P4)
   registerPlanInit(); // sprint 5.9
   Menu.setApplicationMenu(
     Menu.buildFromTemplate(
@@ -1537,6 +1575,7 @@ function requestQuit(): void {
       await usageStore?.close().catch(() => undefined);
       await messages?.flush().catch(() => undefined); // 5.6
       batch?.service.stop(); // 5.7
+      worktreeSessions.stop(); // 5.14
       await batch?.flush().catch(() => undefined);
       plans?.stop();
       issues?.stop();

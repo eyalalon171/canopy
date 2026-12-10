@@ -111,6 +111,22 @@ Claude Code's own settings.
     on or off (`setIssues`): the remote, the host and the command are found by main. Nothing runs for a repo with it
     off.
 
+- *Amended 2026-12-10 (sprint [5.14](../sprints/phase-5/sprint-5.14-session-names.md)): *Start a session in a new
+  worktree*, per repo.* A repo's page gains it under *Worktrees*, **on by default**. It's per repo, so it's kept in
+  `repos.json` (a `newWorktreeSession` field written only when off, read as on when absent; no version change, and
+  an older Canopy that drops the field on its save turns it back on).
+  - **What it may do:** when one of the repo's worktrees is added to the sidebar while Canopy runs (a found row's
+    *Add*, or at once for a repo set to add found worktrees), start a session there, unless one runs there already:
+    the same `claude` launch as any session, with its checked extra arguments, in a folder git lists as the repo's
+    worktree. Not on launch for the worktrees already there, not in one Canopy made (its session comes from *Start*
+    or the new session's choice), and not twice within 30 s. On a sprint's or task's branch, with the repo's plan on
+    and the item in it, the command *Start* would type is typed, never sent. The setup script doesn't run: it runs
+    only in worktrees Canopy makes.
+  - **What it reads:** each repo set to add found worktrees, with this on, has `git worktree list` read every 10 s by
+    main, focused or not, as the window reads it while focused. Nothing is fetched or written in the repo.
+  - The window passes only a repo and on or off (`setNewWorktreeSession`). A session started this way doesn't take
+    the selection, so keys typed in another session stay there; one from the user's *Add* does.
+
 ## Alternatives considered
 
 - **Settings in `repos.json`, or one file for everything** — one loader, but a corrupt or newer file would then lose

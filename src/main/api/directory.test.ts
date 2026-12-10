@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ApiCallers } from './callers';
 import { SessionDirectory } from './directory';
-import { sessionName } from './session-api';
+import { sessionName, worktreeSessionName } from './session-api';
 
 describe('SessionDirectory', () => {
   it('keeps what main reports of each running session, oldest first, and drops one that ended', () => {
@@ -121,5 +121,29 @@ describe('sessionName', () => {
     expect(sessionName('canopy', { kind: 'sprint', id: '5.4' })).toBe('canopy-5.4');
     expect(sessionName('canopy', { kind: 'task', id: 'T5-7' })).toBe('canopy-T5-7');
     expect(sessionName('my app', { kind: 'sprint', id: '1.2' })).toBe('my-app-1.2');
+  });
+});
+
+describe('worktreeSessionName', () => {
+  it("names a session in a worktree after its item on a sprint's or task's branch, as the plan's are (5.14, P2)", () => {
+    expect(worktreeSessionName('canopy', 'sprint-5.14-session-names')).toBe('canopy-5.14');
+    expect(worktreeSessionName('canopy', 'task-t1-15-dismissed-worktree')).toBe('canopy-T1-15');
+    expect(worktreeSessionName('canopy', 'task-t1-15-dismissed-worktree')).toBe(
+      sessionName('canopy', { kind: 'task', id: 'T1-15' }),
+    );
+  });
+
+  it('names one on any other branch `<repo>-<branch>`, `/` made `-`', () => {
+    expect(worktreeSessionName('canopy', 'fix-scroll')).toBe('canopy-fix-scroll');
+    expect(worktreeSessionName('canopy', 'feature/new-pane')).toBe('canopy-feature-new-pane');
+    expect(worktreeSessionName('my app', 'plan-2026-12-10')).toBe('my-app-plan-2026-12-10');
+    // Not quite a sprint's or a task's branch: named after the branch.
+    expect(worktreeSessionName('canopy', 'sprint-notes')).toBe('canopy-sprint-notes');
+    expect(worktreeSessionName('canopy', 'task-t1-x')).toBe('canopy-task-t1-x');
+  });
+
+  it("leaves a detached HEAD's session to Claude Code's own name", () => {
+    expect(worktreeSessionName('canopy', undefined)).toBeUndefined();
+    expect(worktreeSessionName('canopy', '')).toBeUndefined();
   });
 });

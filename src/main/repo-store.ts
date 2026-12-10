@@ -25,6 +25,10 @@
  * Sprint 5.2 adds two optional fields, with no new version, so a Canopy one sprint older still reads the file: where
  * the repo's sprints and tasks start from *Plans* (`startIn`), and its `setupScript`. A value that doesn't check out
  * is read as absent.
+ *
+ * Sprint 5.14 (P4) adds whether a worktree added to the sidebar gets a session (`newWorktreeSession`): on by default,
+ * so written only when off, and absent means on. No version change; an older Canopy drops it on its next save, which
+ * turns it back on.
  */
 import { stat } from 'node:fs/promises';
 
@@ -72,6 +76,8 @@ interface SavedRepo {
   readonly workflow: boolean;
   /** Its open issues are read through `gh` or `glab` (sprint 5.8; absent means off). */
   readonly issues: boolean;
+  /** A worktree added to the sidebar gets a session (sprint 5.14, P4; absent means on). */
+  readonly newWorktreeSession: boolean;
   /** Sprint 5.2: where its sprints and tasks start, when not the app-wide choice; its setup script. */
   readonly startIn?: { readonly sprints?: StartIn; readonly tasks?: StartIn };
   readonly setupScript?: string;
@@ -115,7 +121,8 @@ function isSavedRepo(value: unknown, version: number): boolean {
         (r['collapsedGroups'] === undefined || isPathList(r['collapsedGroups'])))) &&
     (version < 4 || isPlanSource(r['plan'])) &&
     (r['workflow'] === undefined || typeof r['workflow'] === 'boolean') &&
-    (r['issues'] === undefined || typeof r['issues'] === 'boolean')
+    (r['issues'] === undefined || typeof r['issues'] === 'boolean') &&
+    (r['newWorktreeSession'] === undefined || typeof r['newWorktreeSession'] === 'boolean')
   );
 }
 
@@ -131,6 +138,7 @@ function shown(r: SavedRepo): Omit<Repo, 'missing'> {
     plan: r.plan,
     ...(r.workflow ? { workflow: true } : {}),
     ...(r.issues ? { issues: true } : {}),
+    ...(r.newWorktreeSession ? {} : { newWorktreeSession: false as const }),
     ...(r.startIn === undefined ? {} : { startIn: r.startIn }),
     ...(r.setupScript === undefined ? {} : { setupScript: r.setupScript }),
   };
@@ -218,6 +226,7 @@ export class RepoStore {
       plan: r.plan ?? NO_PLAN,
       workflow: r.workflow ?? false,
       issues: r.issues ?? false,
+      newWorktreeSession: r.newWorktreeSession ?? true,
       ...optionalFields(r),
     }));
     const { repos, changed } = await this.fold(saved);
@@ -290,6 +299,7 @@ export class RepoStore {
       plan: NO_PLAN,
       workflow: false,
       issues: false,
+      newWorktreeSession: true,
     });
     await this.save();
     return true;
@@ -345,6 +355,29 @@ export class RepoStore {
   /** Whether the repo's open issues are read (sprint 5.8); false when it isn't listed. */
   issues(path: string): boolean {
     return this.#repos.find((r) => r.path === path)?.issues ?? false;
+  }
+
+  /** Turns a session in each worktree added to the sidebar on or off (sprint 5.14, P4). False when it isn't listed. */
+  setNewWorktreeSession(path: string, on: boolean): Promise<boolean> {
+    return this.change(path, (repo) => ({ ...repo, newWorktreeSession: on }));
+  }
+
+  /** Whether a worktree added to the repo's sidebar gets a session (sprint 5.14, P4); false when it isn't listed. */
+  newWorktreeSession(path: string): boolean {
+    return this.#repos.find((r) => r.path === path)?.newWorktreeSession ?? false;
+  }
+
+  /** Each repo's choices for worktrees found in its git (sprint 5.14, P4), read without touching its folder. */
+  foundChoices(): readonly {
+    readonly path: string;
+    readonly found: FoundWorktrees;
+    readonly newWorktreeSession: boolean;
+  }[] {
+    return this.#repos.map(({ path, found, newWorktreeSession }) => ({
+      path,
+      found,
+      newWorktreeSession,
+    }));
   }
 
   /** Whether the repo's sessions load the workflow plugin (sprint 5.3); false when it isn't listed. */
@@ -405,13 +438,15 @@ export class RepoStore {
   }
 
   private save(): Promise<void> {
-    // `workflow` (sprint 5.3) and `issues` (sprint 5.8) are written only when on: absent means off.
+    // `workflow` (sprint 5.3) and `issues` (sprint 5.8) are written only when on: absent means off;
+    // `newWorktreeSession` (sprint 5.14) only when off: absent means on.
     const data: RepoFile = {
       version: VERSION,
-      repos: this.#repos.map(({ workflow, issues, ...r }) => ({
+      repos: this.#repos.map(({ workflow, issues, newWorktreeSession, ...r }) => ({
         ...r,
         ...(workflow ? { workflow } : {}),
         ...(issues ? { issues } : {}),
+        ...(newWorktreeSession ? {} : { newWorktreeSession }),
       })),
     };
     return this.#file.write(data);
