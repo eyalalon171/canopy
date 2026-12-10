@@ -168,8 +168,9 @@ test('start_session: nothing until Confirm, nothing left by Decline, a session w
   await expect(terminal('s2')).toContainText('> /task start T9', { timeout: 10_000 });
   expect(git(repo, 'branch', '--list', '--format=%(refname:short)', branch).trim()).toBe(branch);
   expect(git(folder, 'rev-parse', '--abbrev-ref', 'HEAD').trim()).toBe(branch);
-  // Not sent: no turn started from it, so it labels nothing.
-  await expect(session('s2').locator('.session-label')).toHaveText('Session 2');
+  // Not sent: no turn started from it, so it labels nothing; it's named after its branch (sprint 5.14, P2).
+  await expect(session('s2').locator('.session-label')).toHaveText(`act-repo-${branch}`);
+  await expect(session('s2').locator('.session-select')).not.toHaveAttribute('title', /\/task/);
   await expect(session('s2')).toHaveAttribute('data-light', 'idle');
   // The other session runs on the new branch.
   await type('s1', 'api sessions');
@@ -239,7 +240,8 @@ test('remove_worktree refuses a dirty worktree and removes a merged one, keeping
   git(repo, 'update-ref', 'refs/remotes/origin/main', git(folder, 'rev-parse', 'HEAD').trim());
   await type('s1', `api remove_worktree {"branch":"${branch}"}`);
   await expect(asks).toContainText(`Remove rm-repo’s worktree on ${branch}`);
-  await expect(asks).toContainText('Ends first: Session 3, running there.');
+  // Named after its branch, as a session in a worktree is (sprint 5.14, P2).
+  await expect(asks).toContainText(`Ends first: rm-repo-${branch}, running there.`);
   await expect(
     asks.getByRole('checkbox', { name: `Also delete the branch ${branch} (git branch -d)` }),
   ).not.toBeChecked();
