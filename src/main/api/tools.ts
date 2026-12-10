@@ -10,6 +10,7 @@ import type { SessionState } from '../../shared/api';
 import { unlabelled } from '../../shared/label';
 import type { PlanSource, RepoPlan } from '../../shared/plan';
 import type { DirectoryEntry } from './directory';
+import { BATCH_TOOLS, callBatchTool, type BatchModel } from './batch-tools'; // sprint 5.7
 
 /** A repo Canopy knows, as the API needs it. */
 export interface ApiRepo {
@@ -43,6 +44,8 @@ export interface ApiModel {
   repos(): Promise<readonly ApiRepo[]>;
   /** A repo's plan across its open branches, read now; undefined when its source is off. */
   plan(repoPath: string): Promise<RepoPlan | undefined>;
+  /** Each repo's merge order (sprint 5.7); undefined until it's loaded. */
+  batch?(): BatchModel | undefined;
 }
 
 /** An MCP tool, as `tools/list` describes it. */
@@ -120,6 +123,7 @@ export const TOOLS: readonly ToolDefinition[] = [
     },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   },
+  ...BATCH_TOOLS, // sprint 5.7
 ];
 
 /** The light, in the window's words. The window splits *turn ended* into *finished* and *seen* by whether it was seen. */
@@ -281,6 +285,13 @@ export async function callTool(
     case 'message':
       return model.message(caller, args['to'], args['text']);
     default:
-      return { kind: 'error', message: `Canopy has no tool named ${name}.` };
+      return (
+        callBatchTool(
+          { batch: model.batch?.(), sessions: () => model.sessions(), repos: () => model.repos() },
+          caller,
+          name,
+          args,
+        ) ?? { kind: 'error', message: `Canopy has no tool named ${name}.` }
+      ); // sprint 5.7
   }
 }

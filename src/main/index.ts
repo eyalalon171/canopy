@@ -1246,6 +1246,7 @@ async function main(): Promise<void> {
     plan: async (repoPath) => plans?.repoPlan(repoPath),
     closed: closedSessions, // 5.6
     message: sendMessage, // 5.6
+    batch: () => batch?.service, // 5.7
   });
   const api = sessionApi.agentContext();
   // Canopy's workflow plugin, for the sessions of repos that turn it on (sprint 5.3).
