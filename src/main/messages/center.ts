@@ -12,7 +12,7 @@
  * and hands it over after the user answers (P1); `inbox-post` checks that after every upgrade. Canopy keeps no hold
  * of its own (maintainer, 2026-12-09).
  */
-import type { MessageEntry, MessageParty } from '../../shared/api';
+import { CANOPY_SENDER, type MessageEntry, type MessageParty } from '../../shared/api';
 import { shownName } from '../../shared/label';
 import type { AgentMessage } from '../agents';
 
@@ -78,6 +78,11 @@ function party(session: MessageSession): MessageParty {
   };
 }
 
+/** Canopy itself, as a notice's sender (sprint 5.7, P4): in the receiver's repo, with no session to answer. */
+function canopy(repoPath: string): MessageParty {
+  return { sessionId: CANOPY_SENDER, name: 'Canopy', repoPath };
+}
+
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
 export class MessageCenter {
@@ -137,6 +142,29 @@ export class MessageCenter {
     this.changed(entry);
     if (entry.status === 'pending') await this.attempt(entry);
     return { kind: 'ok', value: this.answer(entry) };
+  }
+
+  /**
+   * A notice from Canopy itself (sprint 5.7, P4: the batch's *clear*, *merged* and *ended*) to a session, running or
+   * saved. It goes as a message from the same repo does: at once to a running session, queued for a closed one. Answers
+   * false when Canopy has no such session.
+   */
+  async notify(sessionId: string, text: string): Promise<boolean> {
+    const running = this.world.running().find((s) => s.id === sessionId);
+    const session = running ?? this.world.saved().find((s) => s.id === sessionId);
+    if (session === undefined) return false;
+    const entry: Mutable<MessageEntry> = {
+      id: this.world.newId(),
+      at: this.world.now(),
+      from: canopy(session.repoPath),
+      to: party(session),
+      text,
+      status: running === undefined ? 'queued' : 'pending',
+    };
+    this.#entries.push(entry);
+    this.changed(entry);
+    if (entry.status === 'pending') await this.attempt(entry);
+    return true;
   }
 
   /**
@@ -203,6 +231,7 @@ export class MessageCenter {
           ...(entry.from.branch === undefined ? {} : { branch: entry.from.branch }),
         },
         text: entry.text,
+        ...(entry.from.sessionId === CANOPY_SENDER ? { canopy: true } : {}),
       });
       // Nothing else moves an entry while it's being handed over (`#posting`).
       entry.status = 'delivered';

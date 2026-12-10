@@ -1192,6 +1192,9 @@ export interface CanopyApi {
   ): Promise<boolean>;
 }
 
+/** sprint 5.7: the sender's id on a notice from Canopy itself (P4); no session has it, so none can be answered. */
+export const CANOPY_SENDER = 'canopy';
+
 /** sprint 5.7: the IPC channels of the batch. */
 export const BATCH_CHANNELS = {
   list: 'batch:list',

@@ -16,6 +16,8 @@ interface Fixture {
   readonly members: BatchMember[];
   readonly sent: RepoBatch[];
   readonly saved: (readonly KeptBranch[])[];
+  /** Canopy's notices, as sent (P4). */
+  readonly notices: { to: string; text: string }[];
   plan: RepoPlan | undefined;
   now: number;
 }
@@ -36,6 +38,7 @@ function setUp(kept: readonly KeptBranch[] = []): Fixture {
     ],
     sent: [],
     saved: [],
+    notices: [],
     plan: undefined,
     now: 1000,
     service: undefined as unknown as BatchService,
@@ -51,10 +54,19 @@ function setUp(kept: readonly KeptBranch[] = []): Fixture {
         return Promise.resolve();
       },
       changed: (batch) => fixture.sent.push(batch),
+      notify: (to, text) => {
+        fixture.notices.push({ to, text });
+        return Promise.resolve();
+      },
     },
     kept,
   );
   return fixture;
+}
+
+/** The notices sent to one session. */
+function told(f: Fixture, to: string): string[] {
+  return f.notices.filter((n) => n.to === to).map((n) => n.text);
 }
 
 function branch(f: Fixture, name: string) {
@@ -220,6 +232,7 @@ describe('BatchService', () => {
         now: () => 2000,
         save: () => Promise.resolve(),
         changed: () => undefined,
+        notify: () => Promise.resolve(),
       },
       kept,
     );
@@ -245,5 +258,116 @@ describe('BatchService', () => {
     sh(paths.repo, 'remote', 'remove', 'origin');
     await f.service.check();
     expect(f.service.batchOf(paths.repo)).toBeUndefined();
+  });
+});
+
+describe('BatchService notices (P4)', () => {
+  it('tells a branch it is clear once per head, again only after it stopped being clear, and not after a restart', async () => {
+    const f = setUp();
+    const wtA = join(paths.dir, 'wt-a');
+    const head = commit(wtA, 'a1');
+    await f.service.report(paths.repo, 'task-t1-1-a', 'gate', 'passed', head);
+    await f.service.check();
+    expect(told(f, 's-a')).toHaveLength(1);
+    expect(told(f, 's-a')[0]).toContain(
+      `Clear to merge: your gate passed on \`${head.slice(0, 7)}\``,
+    );
+    expect(told(f, 's-b')).toEqual([]);
+
+    // A hold stops it; the release is a new event.
+    await f.service.mark(paths.repo, 'task-t1-1-a', 'hold', true);
+    expect(told(f, 's-a')).toHaveLength(1);
+    await f.service.mark(paths.repo, 'task-t1-1-a', 'hold', false);
+    expect(told(f, 's-a')).toHaveLength(2);
+
+    // A restart with what was kept sends nothing again.
+    const notices: string[] = [];
+    const again = new BatchService(
+      {
+        members: () => f.members,
+        plan: () => undefined,
+        git: gitMaybe,
+        now: () => 2000,
+        save: () => Promise.resolve(),
+        changed: () => undefined,
+        notify: (_to, text) => {
+          notices.push(text);
+          return Promise.resolve();
+        },
+      },
+      f.saved.at(-1) ?? [],
+    );
+    await again.check();
+    expect(again.batchOf(paths.repo)?.branches[0]?.state).toBe('clear');
+    expect(notices).toEqual([]);
+  });
+
+  it('tells the other branches once when one merges, and whether their gate still counts', async () => {
+    const f = setUp();
+    const wtA = join(paths.dir, 'wt-a');
+    const wtB = join(paths.dir, 'wt-b');
+    commit(wtA, 'a.ts');
+    sh(wtA, 'push', '-q', '-u', 'origin', 'task-t1-1-a');
+    const b = commit(wtB, 'b.ts');
+    await f.service.report(paths.repo, 'task-t1-2-b', 'gate', 'passed', b);
+    await f.service.check();
+    f.notices.length = 0;
+
+    mergeOnOrigin('task-t1-1-a');
+    await f.service.check();
+    await f.service.check();
+    expect(told(f, 's-a')).toEqual([]);
+    expect(told(f, 's-b')).toEqual([
+      `T1-1 (\`task-t1-1-a\`) merged into \`main\`: bring \`main\` in; your gate on \`${b.slice(0, 7)}\` no longer counts.`,
+    ]);
+  });
+
+  it('says a gate still counts after a check when only Markdown merged', async () => {
+    const f = setUp();
+    const wtA = join(paths.dir, 'wt-a');
+    const wtB = join(paths.dir, 'wt-b');
+    commit(wtA, 'notes.md');
+    sh(wtA, 'push', '-q', '-u', 'origin', 'task-t1-1-a');
+    const b = commit(wtB, 'b.ts');
+    await f.service.report(paths.repo, 'task-t1-2-b', 'gate', 'passed', b);
+    await f.service.check();
+    mergeOnOrigin('task-t1-1-a');
+    await f.service.check();
+    expect(told(f, 's-b').at(-1)).toContain('Only Markdown came in');
+  });
+
+  it('tells the sessions waiting on a branch when its session ends unmerged, and no one once it merged', async () => {
+    const f = setUp();
+    const wtA = join(paths.dir, 'wt-a');
+    const wtB = join(paths.dir, 'wt-b');
+    commit(wtA, 'a.ts');
+    sh(wtA, 'push', '-q', '-u', 'origin', 'task-t1-1-a');
+    commit(wtB, 'b.ts');
+    await f.service.mergeAfter(paths.repo, 'task-t1-2-b', 'T1-1', 'both edit one file');
+    f.notices.length = 0;
+
+    await f.service.ended('s-a');
+    expect(told(f, 's-b')).toEqual([
+      'The session on T1-1 (`task-t1-1-a`) ended with its branch unmerged, and your branch waits on it ' +
+        '(both edit one file). Canopy keeps its place while its session is saved: tell the maintainer, who may ' +
+        'reopen it or change the order.',
+    ]);
+    // Another running session on the branch: nothing to tell.
+    f.notices.length = 0;
+    f.members.push({
+      sessionId: 's-a2',
+      repoPath: paths.repo,
+      branch: 'task-t1-1-a',
+      running: true,
+    });
+    await f.service.ended('s-a');
+    expect(f.notices).toEqual([]);
+    f.members.pop();
+
+    mergeOnOrigin('task-t1-1-a');
+    await f.service.check();
+    f.notices.length = 0;
+    await f.service.ended('s-a');
+    expect(f.notices).toEqual([]);
   });
 });

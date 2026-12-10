@@ -411,6 +411,7 @@ const sessions = new Sessions(
       pullRequests.ended(exit.sessionId);
       sessionApi.ended(exit.sessionId); // 5.4
       messages?.center.ended(exit.sessionId); // 5.6
+      void batch?.service.ended(exit.sessionId); // 5.7
       sessionLinks.ended(exit.sessionId);
       usageStore?.ledger.ended(exit.sessionId, Date.now());
       send(CHANNELS.exit, exit);
@@ -1344,6 +1345,10 @@ async function main(): Promise<void> {
     members: batchMembers,
     plan: (repoPath) => plans?.keptPlan(repoPath),
     git: gitMaybe,
+    // P4: a notice goes as a message from Canopy, through 5.6's log and delivery.
+    notify: async (sessionId, text) => {
+      await messages?.center.notify(sessionId, text);
+    },
   });
   batch.service.start();
   // The workflow plugin (sprint 5.3): a repo's choice, for its sessions started or reopened from then on.
@@ -1588,6 +1593,7 @@ function batchMembers(): BatchMember[] {
       sessionId: s.id,
       repoPath: s.repoPath,
       ...(s.branch === undefined ? {} : { branch: s.branch }),
+      running: true,
     });
   }
   return [...members.values()];

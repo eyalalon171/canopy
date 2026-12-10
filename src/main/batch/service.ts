@@ -8,10 +8,13 @@
  * - A branch is merged when its head is in `origin/<default>`, once it was seen ahead of it: a branch with no commits
  *   of its own is already "in" it.
  * - What lasts (gates, *merges after*, holds, put-aheads, notices sent) is in `batch.json`, so a restart keeps it.
+ * - Its notices (P4) go to the branch's sessions as messages from Canopy, each once per event: *clear* once per head
+ *   (again only after the branch stopped being clear), *merged* once per merged branch, and *ended* when a session
+ *   others wait on ends with its branch unmerged.
  */
 import type { BatchBranch, BatchWait, RepoBatch } from '../../shared/batch';
 import type { RepoPlan } from '../../shared/plan';
-import { itemOf, shownBranch, workOut, type BranchFacts, type BranchVerdict } from './rule';
+import { itemOf, short, shownBranch, workOut, type BranchFacts, type BranchVerdict } from './rule';
 import type { KeptBranch } from './store';
 
 /** How often every repo's batch is checked. */
@@ -22,6 +25,8 @@ export interface BatchMember {
   readonly sessionId: string;
   readonly repoPath: string;
   readonly branch?: string;
+  /** Whether it's running now; a saved session that isn't is closed. */
+  readonly running?: boolean;
 }
 
 export interface BatchWorld {
@@ -36,6 +41,8 @@ export interface BatchWorld {
   save(kept: readonly KeptBranch[]): Promise<void>;
   /** A repo's batch changed (or emptied): the window follows it. */
   changed(batch: RepoBatch): void;
+  /** Sends a notice from Canopy to a session (P4): through the message log, queued for a closed one. */
+  notify(sessionId: string, text: string): Promise<void>;
 }
 
 /** A branch name as the batch takes it: the format's sprint and task branches. */
@@ -45,6 +52,28 @@ export function inBatch(branch: string | undefined): branch is string {
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
+/** A branch as a notice names it: its item and its name, or its name alone. */
+function named(branch: string): string {
+  const item = itemOf(branch);
+  return item === undefined ? `\`${branch}\`` : `${item} (\`${branch}\`)`;
+}
+
+/** The *clear* notice: why it's this branch's turn. */
+function clearText(fact: BranchFacts, base: string): string {
+  const gate = fact.gate;
+  const head = fact.head ?? '';
+  const gated =
+    gate === undefined
+      ? 'your gate passed'
+      : gate.sha === head
+        ? `your gate passed on \`${short(head)}\``
+        : `your gate passed on \`${short(gate.sha)}\`, with only Markdown since and a check on \`${short(head)}\``;
+  return (
+    `Clear to merge: ${gated}, \`origin/${base}\` is in your branch, and nothing is left to wait for. ` +
+    `Ask the maintainer to confirm the merge, and run \`git fetch origin\` straight after it.`
+  );
+}
+
 function key(repoPath: string, branch: string): string {
   return `${repoPath}\u0000${branch}`;
 }
@@ -52,6 +81,8 @@ function key(repoPath: string, branch: string): string {
 export class BatchService {
   readonly #kept = new Map<string, Mutable<KeptBranch>>();
   readonly #batches = new Map<string, RepoBatch>();
+  /** Each repo's branches' unmet constraints at its last check, whatever their state (P4's *ended*). */
+  readonly #unmet = new Map<string, ReadonlyMap<string, readonly BatchWait[]>>();
   /** What was last sent for each repo, to send only changes. */
   readonly #sent = new Map<string, string>();
   #checking: Promise<void> = Promise.resolve();
@@ -142,6 +173,44 @@ export class BatchService {
     else kept.aheadAt = at;
     this.#save();
     await this.check(repoPath);
+  }
+
+  /**
+   * A session ended (P4): when its branch is in a batch, unmerged, and no other running session is on it, the sessions
+   * whose branches wait on it are told.
+   */
+  async ended(sessionId: string): Promise<void> {
+    const members = this.world.members();
+    const member = members.find((m) => m.sessionId === sessionId);
+    const branch = member?.branch;
+    if (member === undefined || !inBatch(branch)) return;
+    const { repoPath } = member;
+    const stillOn = members.some(
+      (m) =>
+        m.sessionId !== sessionId &&
+        m.running === true &&
+        m.repoPath === repoPath &&
+        m.branch === branch,
+    );
+    if (stillOn) return;
+    await this.check(repoPath);
+    const batch = this.#batches.get(repoPath);
+    const own = batch?.branches.find((b) => b.branch === branch);
+    if (batch === undefined || own === undefined || own.state === 'merged') return;
+    const names = new Set([branch, shownBranch(branch)]);
+    const unmet = this.#unmet.get(repoPath);
+    for (const b of batch.branches) {
+      if (b.branch === branch || b.state === 'merged') continue;
+      const waits = (unmet?.get(b.branch) ?? []).filter((w) => names.has(w.on));
+      if (waits.length === 0) continue;
+      const why = waits.map((w) => w.why).join('; ');
+      await this.#tell(
+        members,
+        b.sessionIds,
+        `The session on ${named(branch)} ended with its branch unmerged, and your branch waits on it (${why}). ` +
+          `Canopy keeps its place while its session is saved: tell the maintainer, who may reopen it or change the order.`,
+      );
+    }
   }
 
   start(): void {
@@ -265,6 +334,7 @@ export class BatchService {
       });
     }
 
+    this.#unmet.set(repoPath, new Map(facts.map((f) => [f.branch, f.unmet])));
     const verdicts = workOut({ base: base.name, branches: facts, now: this.world.now() });
     for (const v of verdicts) {
       const kept = this.keptFor(repoPath, v.branch);
@@ -274,6 +344,7 @@ export class BatchService {
         changedKept = true;
       }
     }
+    if (await this.#notices(repoPath, base, verdicts, facts, sessions)) changedKept = true;
     if (changedKept) this.#save();
 
     const batch: RepoBatch = {
@@ -284,6 +355,88 @@ export class BatchService {
     };
     this.#batches.set(repoPath, batch);
     this.#send(batch);
+  }
+
+  /**
+   * The *clear* and *merged* notices this check calls for (P4), each once: kept in `told`, so a restart sends none
+   * again. Answers whether `told` changed.
+   */
+  async #notices(
+    repoPath: string,
+    base: { name: string; sha: string },
+    verdicts: readonly BranchVerdict[],
+    facts: readonly BranchFacts[],
+    sessions: ReadonlyMap<string, readonly string[]>,
+  ): Promise<boolean> {
+    const members = this.world.members();
+    const factOf = new Map(facts.map((f) => [f.branch, f]));
+    let changed = false;
+    for (const v of verdicts) {
+      const kept = this.keptFor(repoPath, v.branch);
+      const fact = factOf.get(v.branch);
+      const told = fact?.head === undefined ? undefined : `clear:${fact.head}`;
+      if (v.state === 'clear' && told !== undefined && fact !== undefined) {
+        if (!kept.told.includes(told)) {
+          kept.told = [...kept.told.filter((t) => !t.startsWith('clear:')), told];
+          changed = true;
+          await this.#tell(members, sessions.get(v.branch) ?? [], clearText(fact, base.name));
+        }
+      } else if (kept.told.some((t) => t.startsWith('clear:'))) {
+        // No longer clear: becoming clear again is a new event.
+        kept.told = kept.told.filter((t) => !t.startsWith('clear:'));
+        changed = true;
+      }
+      if (v.state === 'merged' && !kept.told.includes('merged')) {
+        kept.told = [...kept.told, 'merged'];
+        changed = true;
+        for (const other of verdicts) {
+          if (other.branch === v.branch || other.state === 'merged') continue;
+          const text = await this.#mergedText(repoPath, v.branch, base, factOf.get(other.branch));
+          await this.#tell(members, sessions.get(other.branch) ?? [], text);
+        }
+      }
+    }
+    return changed;
+  }
+
+  /** What a branch's sessions are told when another merged: bring the default branch in, and what it does to a gate. */
+  async #mergedText(
+    repoPath: string,
+    merged: string,
+    base: { name: string; sha: string },
+    fact: BranchFacts | undefined,
+  ): Promise<string> {
+    const head = fact?.head;
+    const first = `${named(merged)} merged into \`${base.name}\``;
+    if (head === undefined) return `${first}.`;
+    if (fact?.hasMain === true) return `${first}; it's already in your branch.`;
+    const gate = fact?.gate;
+    const gated =
+      gate?.result === 'passed' &&
+      (gate.sha === head || (fact?.markdownSinceGate === true && fact.check?.sha === head));
+    if (!gated) return `${first}: bring \`${base.name}\` in before your gate.`;
+    const from = (await this.world.git(repoPath, ['merge-base', head, base.sha]))?.trim();
+    const markdown =
+      from !== undefined && from !== '' && (await this.#markdownOnly(repoPath, from, base.sha));
+    return markdown
+      ? `${first}: bring \`${base.name}\` in. Only Markdown came in, so your gate on \`${short(gate.sha)}\` still counts once a check passes on your new head (the \`gate\` tool, kind \`check\`).`
+      : `${first}: bring \`${base.name}\` in; your gate on \`${short(gate.sha)}\` no longer counts.`;
+  }
+
+  /** Sends a notice to a branch's running sessions, else to its saved ones (queued). */
+  async #tell(
+    members: readonly BatchMember[],
+    sessionIds: readonly string[],
+    text: string,
+  ): Promise<void> {
+    const running = sessionIds.filter((id) =>
+      members.some((m) => m.sessionId === id && m.running === true),
+    );
+    for (const id of running.length > 0 ? running : sessionIds) {
+      await this.world.notify(id, text).catch((error: unknown) => {
+        console.error('Canopy: a batch notice failed:', error);
+      });
+    }
   }
 
   #view(repoPath: string, v: BranchVerdict, sessionIds: readonly string[]): BatchBranch {

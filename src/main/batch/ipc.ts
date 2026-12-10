@@ -23,6 +23,8 @@ export interface BatchDeps {
   readonly members: () => readonly BatchMember[];
   readonly plan: (repoPath: string) => RepoPlan | undefined;
   readonly git: (folder: string, args: readonly string[]) => Promise<string | undefined>;
+  /** Sends a notice from Canopy to a session (P4), through the message log. */
+  readonly notify: (sessionId: string, text: string) => Promise<void>;
 }
 
 export interface Batch {
@@ -52,6 +54,7 @@ export async function registerBatch(deps: BatchDeps): Promise<Batch> {
       changed: (batch: RepoBatch) => {
         deps.send(BATCH_CHANNELS.changed, batch);
       },
+      notify: deps.notify,
     },
     kept,
   );
