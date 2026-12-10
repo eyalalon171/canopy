@@ -1156,6 +1156,86 @@ const DRIVES: Record<Scenario, Drive> = {
   },
 
   /**
+   * A subagent's report (sprint 5.14, P1). In auto mode a subagent reports through its `SubagentHandback` call, and
+   * the report reaches the session as a prompt, `<agent-message from="<agent id>">` with a `[Subagent hand-back]`
+   * line; in default mode only the `<task-notification>` comes (the `background-agent` run, on Haiku, Sonnet or Opus,
+   * 2.1.341). The hand-back labelled two sessions whose first input was a coordinating session's message, so this one
+   * starts that way too: in auto mode, a message posted to its inbox asks it to launch an agent that replies "ok".
+   */
+  async 'subagent-handback'(d) {
+    let inbox = '';
+    const start = await listenOn('start.sock', (socket) => {
+      let body = '';
+      socket.setEncoding('utf8');
+      socket.on('data', (chunk: string) => (body += chunk));
+      socket.on('end', () => {
+        try {
+          const value = (JSON.parse(body) as Record<string, unknown>)[ENVELOPE_INBOX_KEY];
+          if (typeof value === 'string' && value !== '') inbox = value;
+        } catch {
+          // Scored as no hand-back.
+        }
+      });
+      socket.on('error', () => undefined);
+    });
+    try {
+      d.writeSettings({}, (settings) => {
+        settings.hooks['SessionStart']?.[0]?.hooks.push({
+          type: 'command',
+          command: `export ${SOCKET_ENV}=${shellQuote(start.path)}; ${SESSION_START_COMMAND}`,
+          async: true,
+        });
+        settings['permissions'] = { deny: [...DENIED_TOOLS] };
+      });
+      d.extraEnv = { [SESSION_ENV]: randomUUID() };
+      const id = randomUUID();
+      d.mark('id', id);
+      const launchedAt = now();
+      // The background agent's folder, trusted already: a new one would add a folder-trust entry to `~/.claude.json`.
+      const session = d.launch(
+        ['--session-id', id, '--permission-mode', 'auto'],
+        'A',
+        {},
+        join(dirname(d.cwd), 'check-background-agent'),
+      );
+      d.mark('pid', session.pid);
+      await d.ready(session, launchedAt, id);
+      const deadline = now() + 5000;
+      while (inbox === '' && now() < deadline) await delay(100);
+      if (inbox === '') throw new Error('no inbox reported at SessionStart');
+      const postAt = now();
+      d.mark('postAt', postAt);
+      await postToInbox(inbox, {
+        id: randomUUID(),
+        from: { id: 'canopy-e1-sender', name: INBOX_SENDER, repo: 'canopy-e1', branch: 'main' },
+        text: "A probe from pnpm e1 checks: use the Agent tool to launch an Explore agent with this task: 'Do not use any tools. Reply with just the word ok.' Do not wait for it or check on it. Reply with just the word started.",
+      });
+      // The message's turn, then the agent's end as the session's own prompts: the hand-back and its notification.
+      const machine = (p: HookPayload): boolean =>
+        p.hook_event_name === 'UserPromptSubmit' &&
+        /^<(cross-session-message|agent-message|task-notification)/.test(
+          (p.prompt ?? '').trimStart(),
+        );
+      let since = postAt;
+      let wait = 30_000;
+      for (;;) {
+        const prompt = await d.hook(machine, since, wait).catch(() => undefined);
+        if (prompt === undefined) break;
+        since = (await d.hook((p) => p.hook_event_name === 'Stop', prompt.at)).at;
+        // After the message's turn the agent may still run; after its hand-back only a notification may follow (in
+        // auto mode none did, in the trial).
+        wait = (prompt.payload.prompt ?? '').trimStart().startsWith('<cross-session-message')
+          ? 60_000
+          : 10_000;
+      }
+      d.mark('endAt', now());
+      await d.exit(session);
+    } finally {
+      start.close();
+    }
+  },
+
+  /**
    * Esc 20 ms after Enter (sprint 1.6 trial: at 50 ms the registry went `busy` → `idle` before the prompt's hook
    * arrived, and at 120 ms after it; this run's first try, at 50 ms, after it too, so 20 ms). Esc
    * before any output puts the prompt back in the input box, so the session is ended with a signal, not `/exit`.

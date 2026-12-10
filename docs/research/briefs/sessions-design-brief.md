@@ -113,6 +113,12 @@
     *Note, 2026-12-10 (sprint [5.11](../../sprints/phase-5/sprint-5.11-session-actions.md), ADR 0021 amended,
     maintainer):* a session names itself with `rename_session`, kept in `sessions.json` and passed with `-n` on its
     next reopen. A card shows a session's name first, its label in the tooltip, as messages already did.
+    *Note, 2026-12-10 (sprint [5.14](../../sprints/phase-5/sprint-5.14-session-names.md), ADR 0021 amended,
+    maintainer):* a session in a linked worktree is named after its work too: `<repo>-<id>` on a sprint's or task's
+    branch, else `<repo>-<branch>`; only a session in the repo's own folder keeps Claude Code's own name. Its label
+    comes only from the user's own prompt, never from a subagent's report (`<agent-message>`, in auto mode). A
+    worktree added to the sidebar gets a session of its own, with its item's command typed, a per-repo setting on by
+    default ([ADR 0015](../../adr/0015-settings.md), amended).
 
 *Note, 2026-12-09 (sprint [5.6](../../sprints/phase-5/sprint-5.6-messages.md),
 [ADR 0022](../../adr/0022-messages-between-sessions.md)):* decisions 3, 6, 7 and 11 are built. The inbox takes one

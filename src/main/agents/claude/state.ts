@@ -105,13 +105,21 @@ export function isArtifactWatch(task: object): boolean {
 }
 
 /**
- * Whether a submitted prompt was typed by the user. Claude Code also submits prompts itself, e.g. to wake the
- * session when a background task ends, or to hand it another session's message (sprint 5.6, P1: a message starts or
- * joins a turn with a `UserPromptSubmit` whose prompt is the message, in its `<cross-session-message>` wrapper).
+ * The starts of the prompts Claude Code submits itself: a background task's end wakes the session; another
+ * session's message starts or joins a turn in its `<cross-session-message>` wrapper (sprint 5.6, P1); and a
+ * subagent's report comes back as `<agent-message from="<agent id>">` (sprint 5.14, P1: in auto mode, where a
+ * subagent ends with its `SubagentHandback` call; seen from 2.1.337, measured on 2.1.341).
  */
+const MACHINE_PROMPTS = [
+  '<task-notification>',
+  '<cross-session-message',
+  '<agent-message',
+] as const;
+
+/** Whether a submitted prompt was typed by the user, not one of `MACHINE_PROMPTS`. */
 export function isUserPrompt(prompt: string): boolean {
   const start = prompt.trimStart();
-  return !start.startsWith('<task-notification>') && !start.startsWith('<cross-session-message');
+  return !MACHINE_PROMPTS.some((machine) => start.startsWith(machine));
 }
 
 /** Tools that put a question to the user and wait for the answer. */

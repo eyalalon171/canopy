@@ -379,6 +379,16 @@ export function App() {
     }
   };
 
+  /** Whether a worktree added to the repo's sidebar gets a session (sprint 5.14, P4). */
+  const setNewWorktreeSession = async (repo: Repo, on: boolean): Promise<boolean> => {
+    const saved = await window.canopy.setNewWorktreeSession(repo.path, on);
+    if (saved) {
+      const next = withOptional(repo, 'newWorktreeSession', on ? undefined : false);
+      dispatch({ type: 'repoChanged', repo: next });
+    }
+    return saved;
+  };
+
   /** Sets the repo's plan source (sprint 5.1, P4); main checks it. Resolves why it was refused. */
   const setPlanSource = async (repo: Repo, source: PlanSource): Promise<string | undefined> => {
     const reason = await window.canopy.setPlanSource(repo.path, source);
@@ -1710,6 +1720,7 @@ export function App() {
             onPage={setSettingsPage}
             onRepoWorktrees={(repo, choice) => void setWorktrees(repo, choice)}
             onRepoFound={(repo, found) => void setFoundWorktrees(repo, found)}
+            onRepoNewWorktreeSession={setNewWorktreeSession}
             hidden={(repo) => hiddenWorktrees(repo, worktrees.listed[repo.path], model.sessions)}
             onAddWorktree={(repo, path) => void markWorktree(repo, path, 'added')}
             onRepoPlan={setPlanSource}

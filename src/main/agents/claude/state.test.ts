@@ -159,6 +159,15 @@ describe('isUserPrompt', () => {
       ),
     ).toBe(false);
   });
+
+  it("isn't a subagent's hand-back, which labelled two sessions on 2.1.341 (sprint 5.14, P1)", () => {
+    // The prompt's start as queued in a session's transcript, its report and agent id made up.
+    expect(
+      isUserPrompt(
+        '<agent-message from="a0123456789abcdef">\n[Subagent hand-back] The text below is the final report of a subagent this session delegated to.\n  ok\n</agent-message>',
+      ),
+    ).toBe(false);
+  });
 });
 
 describe('registryState', () => {

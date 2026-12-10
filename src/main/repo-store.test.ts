@@ -555,3 +555,69 @@ describe('RepoStore: issues', () => {
     expect(bad.warning).toMatch(/set aside/);
   });
 });
+
+// A session in each added worktree (sprint 5.14, P4)
+describe('RepoStore: a session in a new worktree', () => {
+  let dir = '';
+  let file = '';
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'canopy-repos-new-worktree-'));
+    file = join(dir, 'repos.json');
+    mkdirSync(join(dir, 'app'));
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('is on by default, kept per repo across a restart, and written only when off', async () => {
+    const store = new RepoStore(file);
+    await store.load();
+    const app = join(dir, 'app');
+    await store.add({ path: app, name: 'app' });
+    expect(store.newWorktreeSession(app)).toBe(true);
+    expect((await store.get(app))?.newWorktreeSession).toBeUndefined();
+    let saved = JSON.parse(readFileSync(file, 'utf8')) as { repos: Record<string, unknown>[] };
+    expect(saved.repos[0]).not.toHaveProperty('newWorktreeSession');
+    expect(await store.setNewWorktreeSession(app, false)).toBe(true);
+    expect(await store.setNewWorktreeSession(join(dir, 'other'), false)).toBe(false);
+    expect(store.newWorktreeSession(join(dir, 'other'))).toBe(false);
+
+    const again = new RepoStore(file);
+    await again.load();
+    expect(again.newWorktreeSession(app)).toBe(false);
+    expect((await again.get(app))?.newWorktreeSession).toBe(false);
+    saved = JSON.parse(readFileSync(file, 'utf8')) as { repos: Record<string, unknown>[] };
+    expect(saved.repos[0]?.['newWorktreeSession']).toBe(false);
+
+    await again.setNewWorktreeSession(app, true);
+    saved = JSON.parse(readFileSync(file, 'utf8')) as { repos: Record<string, unknown>[] };
+    expect(saved.repos[0]).not.toHaveProperty('newWorktreeSession');
+  });
+
+  it('reads a file saved before it as on, and treats a bad value as corrupt', async () => {
+    const app = join(dir, 'app');
+    const repo = {
+      path: app,
+      name: 'app',
+      worktrees: 'ask',
+      found: 'add',
+      added: [],
+      dismissed: [],
+      plan: { kind: 'none' },
+    };
+    writeFileSync(file, JSON.stringify({ version: 4, repos: [repo] }));
+    const old = new RepoStore(file);
+    await old.load();
+    expect(old.newWorktreeSession(app)).toBe(true);
+
+    writeFileSync(
+      file,
+      JSON.stringify({ version: 4, repos: [{ ...repo, newWorktreeSession: 'no' }] }),
+    );
+    const bad = await new RepoStore(file).load();
+    expect(bad.repos).toHaveLength(0);
+    expect(bad.warning).toMatch(/set aside/);
+  });
+});

@@ -38,6 +38,15 @@ or *The repo's own folder*.
 **Worktrees you make yourself** (with `git worktree add`, or another tool) show up greyed under their repo, to add or
 dismiss. A repo's page in Settings can add them at once instead, or hide them.
 
+**A worktree you add gets a session.** When a worktree made outside Canopy is added to the sidebar while Canopy runs,
+by its *Add* or at once, Canopy starts a session in it within 10 s, unless one runs there already. On a sprint's or
+a task's branch, with the repo's [plan](#plans) on, the command [*Start*](#starting-from-the-plan) would type is
+typed and not sent: press Enter in that session to begin. A session started for a worktree added at once doesn't
+take the selection, so what you're typing elsewhere stays there. Worktrees already there when Canopy starts aren't
+given one by being added at once, and the ones Canopy makes itself already get theirs. A repo set to add found
+worktrees at once is looked at every 10 s, even while Canopy isn't the window in front. Turn it off on the repo's
+page in Settings: *Start a session in a new worktree*.
+
 **Repos and worktrees fold** with the arrow beside their name; Canopy remembers which are folded.
 
 **Stop** on a running session's card ends it, after asking. **Remove** on a repo's row (on hover) takes it out of the
@@ -49,7 +58,8 @@ it with the × on its title once its sessions are removed.
 ### A session's card
 
 Each session's card has two lines. The first is its name, if Canopy or the session gave it one (`canopy-5.4` from the
-plan, or one the session chose), else its label (your first prompt), then its pull request and its
+plan, `canopy-T1-15` or `canopy-fix-scroll` in a worktree on that branch, or one the session chose), else its label
+(your first prompt; Claude's own, such as a subagent's report, never labels it), then its pull request and its
 artifact, if it has them, and *Stop*, or *Reopen* and × once it has ended. The second is its branch, its context bar and how long since its light
 last changed. The branch shows only when it isn't the branch of the title the card sits under, for example after
 Claude switched branches. Hover over the card for its branch and folder in full, and for its label when its name
@@ -352,9 +362,10 @@ give, chosen in *Settings → General*.
   session are refused with the reason: for example `--bare`, which skips Canopy's hooks, or `--resume`, which Canopy
   passes itself.
 - **A page per repo**: where its second session runs, whether worktrees made outside Canopy are shown greyed,
-  added at once, or not shown, its [setup script](#the-setup-script), its [plan source](#plans), whether its
-  sessions load the [workflow plugin](#the-workflow-plugin), whether *Plans* shows its [issues](#issues), and where
-  its sprints and tasks start, if not as in *General*.
+  added at once, or not shown, whether a worktree added to the sidebar gets a session, its
+  [setup script](#the-setup-script), its [plan source](#plans), whether its sessions load the
+  [workflow plugin](#the-workflow-plugin), whether *Plans* shows its [issues](#issues), and where its sprints and
+  tasks start, if not as in *General*.
 
 Settings never change your Claude Code settings.
 

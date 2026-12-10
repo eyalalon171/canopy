@@ -21,6 +21,7 @@ import {
   heldIdleEndsTurn,
   INITIAL_RULE_STATE,
   isArtifactWatch,
+  isUserPrompt,
   toolCall,
   type HookPayload,
   type RuleState,
@@ -68,6 +69,8 @@ export const SCENARIOS = [
   'settings-env',
   // Sprint 5.6: messages posted to a session's inbox, as the adapter posts them.
   'inbox-post',
+  // Sprint 5.14: a subagent's report in a session a message started, submitted as a prompt the user didn't type.
+  'subagent-handback',
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -1728,6 +1731,40 @@ export const CHECKS: readonly Check[] = [
     source: 'sprint 5.6 (P1, P4, P10), ADR 0022',
     why: "Canopy delivers sessions' messages by posting to Claude Code's inbox, in a shape the docs don't give.",
     score: (rec) => scoreInbox(rec),
+  },
+  // Sprint 5.14: a subagent's report, as a prompt Claude Code submits itself.
+  {
+    name: 'subagent-handback',
+    scenario: 'subagent-handback',
+    source: 'sprint 5.14 (P1, P3)',
+    why: "A session's label comes only from the user's own prompt; a subagent's hand-back labelled two sessions.",
+    score: (rec) => {
+      // Every prompt from the post on is one the session submitted itself: the message, then the agent's.
+      const prompts = hooks(
+        rec,
+        num(rec, 'postAt'),
+        num(rec, 'endAt'),
+        named('UserPromptSubmit'),
+      ).map((e) => e.payload.prompt ?? '');
+      const handback = prompts.find((p) => p.trimStart().startsWith('<agent-message from="'));
+      const typed = prompts.filter((p) => isUserPrompt(p));
+      const starts = JSON.stringify(prompts.map((p) => p.trimStart().slice(0, 32)));
+      return [
+        {
+          what: 'the subagent\'s report reaches the session as a `UserPromptSubmit` starting `<agent-message from="…">`',
+          // WARN, not FAIL: the run didn't meet the form (a model or rollout that sends the notification only).
+          verdict: handback === undefined ? 'WARN' : 'PASS',
+          measured: starts,
+        },
+        ok(
+          'every prompt the session submitted itself is one `isUserPrompt` skips, so none labels it',
+          prompts.length > 0 && typed.length === 0,
+          typed.length === 0
+            ? `${String(prompts.length)} skipped`
+            : JSON.stringify(typed.map((p) => p.slice(0, 40))),
+        ),
+      ];
+    },
   },
 ];
 
