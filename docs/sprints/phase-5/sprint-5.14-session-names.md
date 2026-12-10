@@ -2,10 +2,10 @@
 sprint: "5.14"
 phase: 5
 title: Sessions named after their work, and one in each added worktree
-status: in-progress
+status: closed
 planned: 2026-12-10
 opened: 2026-12-10
-closed:
+closed: 2026-12-10
 branch: sprint-5.14-session-names
 base: main
 depends_on: []
@@ -243,17 +243,36 @@ issues: []
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+- **Outcome:** every session in a linked worktree is named after its work (`<repo>-<id>` on a sprint's or task's
+  branch, `canopy-T1-15` as from the plan; else `<repo>-<branch>`), and the card shows it; a label comes only from
+  the user's own prompt, never from a subagent's hand-back (`<agent-message from="…">`, in auto mode); and a worktree
+  added to the sidebar while Canopy runs gets a session of its own, its item's command typed and not sent, behind a
+  per-repo setting on by default, *Start a session in a new worktree*. Code in `src/main/agents/claude/state.ts`,
+  `src/main/api/session-api.ts` (`worktreeSessionName`), `src/main/worktree-sessions.ts`, `src/main/repos.ts`,
+  `src/main/repo-store.ts` and the window's `NewWorktreeSessionField.tsx`; the e1 check `subagent-handback`; docs in
+  ADRs 0021 and 0015, the sessions brief, `docs/guide.md`, `/worktree` and the plugin's copy.
+- **Tests:** `pnpm ci:local` passed at the close (986 unit tests, 41 e2e). Each fix was run once taken out and its
+  test failed: the filter's unit test, the e1 check's tests, and `e2e/session-names.spec.ts` (the hand-back labelled
+  the card; without P2's name no card was named). The e1 check `subagent-handback` passed on 2.1.341 in auto mode
+  on Haiku. `pnpm e1 analyze` on a copy of the saved E1 run of 2026-12-09: verdict unchanged.
+- **Manual verification:** deferred to after the merge to `main` (maintainer, 2026-12-10), in the maintainer's own
+  Canopy, as 5.11's: `/worktree` in a session makes a task's worktree, and its session appears named after the task
+  with `/task start` typed; a session messaged before its first prompt keeps its name, and takes the label of the
+  prompt typed after.
+- **ADRs written:** none new. ADR 0021 amended (names in worktrees, labels only from the user's prompt), ADR 0015
+  amended (*Start a session in a new worktree*); a note on the sessions brief's decision 13.
 - **Retro:**
-- **Deferred:**
+  - *Surprises:* the hand-back form comes with auto mode, not with a model: every session outside the harness runs
+    in auto mode and the harness's in default. The first trials varied the model, and the check's model was chosen on
+    that wrong reading before the cause showed (the check stays on Haiku, in auto mode).
+  - *Durable:* none (maintainer).
+- **Deferred:** the manual verification → after the merge (above). Nothing else.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: none
+    target: roadmap
+    change: no downstream changes; the manual check runs after the merge
+    rationale: every Plan item was built as planned; the e2e used the fixture plan's open T1-6 for the plan's T9-9
   ```
-- **Next hint:**
+- **Next hint:** 5.13 brings `main` in: its tests that expect *Session N* or a label on the card of a session in a
+  worktree need that session's name.
