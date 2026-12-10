@@ -136,7 +136,7 @@ issues: []
     after whatever the repo's gate is), and nothing else reports it (maintainer, 2026-12-10). They read `batch` before asking the maintainer to
     merge (clear, or say what it waits on), and run `git fetch origin` straight after the merge;
   - outside Canopy (no session API), every step works as today.
-- [ ] **P8 Docs:** **ADR 0023** (maintainer, 2026-12-10) for the batch: what Canopy keeps (`batch.json`), how a merge
+- [x] **P8 Docs:** **ADR 0023** (maintainer, 2026-12-10) for the batch: what Canopy keeps (`batch.json`), how a merge
   is seen (P1), the state rule, the three tools and Canopy's notices; ADRs 0021 and 0022 each get a dated line
   pointing to it; the sessions brief's dated note (decision 9 amended; 5.7 split); `docs/guide.md`; `CLAUDE.md`'s
   *Branches, worktrees and commits* and the coordinating-session wording that moves to Canopy.
@@ -320,6 +320,22 @@ which now also holds Canopy's notices once a repo has a batch. A full `pnpm e2e`
   - `/sprint-close` and `/task close` report the gate with `gate` once it ran (this repo: `pnpm ci:report`; the
     plugin's: the repo's gate), a Markdown-only push after it with `kind: check`, read `batch` before asking for the
     merge, and `git fetch origin` straight after it. The plugin's copies name no ADR and no `pnpm` script.
+- 2026-12-10 — P7 committed and `main` brought in (#63): the roadmap kept this branch's 🟡 rows and the move of the
+  stray 5.7 row, with #63's queue rows 35–41 and 5.11 to 5.13 after 5.7 in Phase 5's table; `pnpm check` passed (907).
+- 2026-12-10 — P8 written:
+  - **ADR 0023**, the merge order: the batch, how a merge is seen, the state rule, `batch.json`, `depends_on:`, the
+    three tools and the notices. It records that `gate` and `merge_after` are allowed with no confirm in the window,
+    amending ADR 0021's rule for actions: they record facts about the caller's own branch and merge nothing. It also
+    records that a squash or rebase merge isn't seen, to revisit when a repo using the batch squashes.
+  - **Dated lines** in ADRs 0008 (`batch.json`), 0018 (`depends_on:`), 0021 (the tools) and 0022 (Canopy's notices),
+    and the index row.
+  - **The sessions brief:** a dated note on decision 9 (amended; built; the split into 5.7, 5.11 and 5.12).
+  - **`docs/guide.md`:** *The merge order*, under *Sessions can ask Canopy*.
+  - **`CLAUDE.md`:** the two tools in the session API's rule, and the merge order under *Branches, worktrees and
+    commits*. It had no coordinating-session wording to move: that lived only in the coordinating session's own
+    messages.
+- 2026-12-10 — The manual check runs on `main` after the merge (maintainer): its throwaway repo, with a bare `origin`
+  and two `task-*` worktrees carrying this branch's commands, waits in the e1 harness's `canopy-e1/batch-5.7`.
 
 ## Close
 
