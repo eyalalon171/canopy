@@ -112,7 +112,7 @@ issues: []
   the window shows them); `gate` (the caller's branch passed or failed its gate on a commit; Canopy keeps it only if
   that commit is the branch's head, and records `origin/<default>` as it stood); `merge_after` (declare or drop "my branch merges after X", with a reason). Each
   acts on the caller's own branch only, which the caller's secret names; another branch is refused.
-- [ ] **P4 Notices** (decisions 2 and 5), sent through 5.6's delivery and log, from Canopy, waking the session:
+- [x] **P4 Notices** (decisions 2 and 5), sent through 5.6's delivery and log, from Canopy, waking the session:
   - **clear:** to the branch whose turn it is, once, naming why ("gate green on `<sha>`, `main` unchanged, nothing to
     wait for: ask the maintainer to confirm the merge");
   - **merged:** within 60 s of the fetch that shows it, to every other open branch in the repo ("`<branch>` merged
@@ -267,6 +267,24 @@ which now also holds Canopy's notices once a repo has a batch. A full `pnpm e2e`
   check. A trial merge of this branch's work with `origin/main` (`git merge-tree`, nothing written) conflicts only where
   both add a block at the end: `src/shared/api.ts`, `src/preload/index.ts` and the roadmap. P6's waiting marks sit on
   the card's second line and don't read the light, but `main` comes in before P6 is built.
+- 2026-12-10 — P2 and P3 committed, and `main` brought in (T2-29, T1-15, T5-15, T2-32): both blocks kept in
+  `src/shared/api.ts` and the preload, T2-29's first; `pnpm check` passed (888 tests).
+- 2026-12-10 — P4 built (maintainer's go, 2026-12-10). A notice is a message in 5.6's log from Canopy itself
+  (`MessageCenter.notify`): its sender's id is `canopy`, which no session has, so `message` can't address it, and the
+  inbox's last line says it's from Canopy with no one to answer. It goes as a message from the same repo does: at
+  once to a running session, queued for a closed one. The batch sends each once, kept in `batch.json`'s `told`:
+  - *clear* once per head, and again only after the branch stopped being clear (a hold and its release are two
+    events, as the e2e test plans);
+  - *merged* once per merged branch, to every other unmerged branch's sessions, saying whether their gate still
+    counts (only Markdown came in: after a check on the new head);
+  - *ended* when a session's branch is unmerged and no other running session is on it, to the branches with an unmet
+    constraint on it (its unmet constraints at the last check, whatever its state: a branch still working waits too).
+  - A notice goes to the branch's running sessions, else to its saved ones.
+  - Tests: 4 in the batch service against real git, 3 in the message center, 1 for the inbox's last line. Taking out
+    the *clear* once-check failed the restart test; taking out the *merged* one failed two. `pnpm check` passes (896).
+- 2026-12-10 — T2-30 merged into `main` (bcb4e0c): the sessions tool reports the window's light, and a
+  `LIGHT_CHANNELS` block after T2-29's in `src/shared/api.ts`. This sprint's tools go after the sessions tool, and its
+  `CanopyApi` block after T2-30's. A trial merge with P4 in conflicts only in `src/shared/api.ts` and the preload.
 
 ## Close
 
