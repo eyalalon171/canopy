@@ -1,4 +1,4 @@
-import type { PlanLimits, SessionLink, SessionUsage } from '../../shared/api';
+import type { ConversationStart, PlanLimits, SessionLink, SessionUsage } from '../../shared/api';
 
 /**
  * The boundary between Canopy and a coding agent (ADR 0004). Everything agent-specific — the command, its
@@ -9,8 +9,9 @@ import type { PlanLimits, SessionLink, SessionUsage } from '../../shared/api';
 /**
  * A session's state, in Canopy's terms. An adapter that can't detect a state must never report it rather than guess
  * (ADR 0004). `background`: the turn ended, but work the agent started (a background shell, a monitor, a background
- * agent) is still running and will wake it. The *finished* and *idle* lights both come from `turn_ended` and `idle`, split by whether the user has
- * looked at the session — Canopy's flag, not the agent's.
+ * agent) is still running and will wake it. The *finished*, *seen* and *idle* lights come from `turn_ended` and
+ * `idle`, split by whether the user has looked at the session and whether its conversation has had a turn (sprint
+ * 2.14, T2-29): Canopy's flags, from the states and the conversation's start (`conversationStart`).
  */
 export type AgentState = 'idle' | 'working' | 'background' | 'needs_you' | 'turn_ended' | 'exited';
 
@@ -84,6 +85,12 @@ export interface SessionEvents {
    * address and never sends it to the window. An adapter whose agent makes none never calls it.
    */
   link(link: SessionLink, url: string): void;
+  /**
+   * The session holds a conversation from its start (T2-29): `new`, with no turn yet, or `resumed`, one with turns.
+   * Called at the launch and at each switch, such as Claude Code's `/clear` or `/resume`, even when the conversation's
+   * id stays the same; not when it goes on as it was (`/compact`). An adapter that can't tell never calls it.
+   */
+  conversationStart(start: ConversationStart): void;
 }
 
 /** A message from one session to another (sprint 5.6, ADR 0022), as Canopy hands it to the receiver's adapter. */

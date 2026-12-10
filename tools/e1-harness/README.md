@@ -45,12 +45,14 @@ check scores one scenario:
 | `resume-keeps-id` | resume | `--resume <id>` keeps the id in hooks and the registry | ADR 0010 |
 | `resume-twice` | resume | a second `--resume` runs too; both registry entries carry the id | ADR 0010 |
 | `resume-unknown-id` | resume | an id with no conversation exits 1, with `SessionEnd` only | ADR 0010 |
+| `resume-clear-before-prompt` | resume | `/clear` in a `--resume`d session before any prompt sends `SessionStart` with `source: clear` and a new id; the adapter's `conversationStart` reads it as `new`, and `--resume`'s as `resumed` (no tokens) | T2-29 |
 | `compact-keeps-id` | switch | `/compact` keeps the id, sends no `SessionEnd`; the light shows *working* | ADR 0003 |
 | `resume-in-session` | switch | `/resume <id>` switches the hooks' and the registry's id | ADR 0003 |
 | `clear-switches` | switch | `/clear` switches to a new id; a later `/exit` still ends it | ADR 0003 |
 | `statusline-shape` | statusline | the status line JSON's context, cost and `rate_limits` | ADR 0011 |
 | `statusline-replaces` | statusline | a `statusLine` in `--settings` replaces the folder's own | ADR 0011 |
 | `statusline-refresh` | statusline | an idle session re-sends its last numbers unchanged | ADR 0011 |
+| `statusline-windows` | statusline | `rate_limits` holds no window the status line reference doesn't name (`five_hour`, `seven_day`, `spend_limit`); a new one is a WARN to read, as it may be the usage credits #55 waits for | T2-32 |
 | `statusline-cost-switch` | switch | the cost: `/compact` keeps counting, `/resume <id>` takes that conversation's total, `/clear` starts at 0 | ADR 0017 |
 | `statusline-cost-resume` | resume | the cost: `--resume <id>` starts from the conversation's total, not 0 | ADR 0017 |
 | `background` | background | a background shell: `Stop` lists it, registry `shell`, a `<task-notification>` wakes Claude | ADR 0003 |
