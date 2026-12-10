@@ -81,7 +81,7 @@ issues: []
   `start_session` or P4) gets `<repo>-<id>` on a `sprint-<id>-…` or `task-t<id>-…` branch, else `<repo>-<branch>`.
   The repo's own folder is unchanged. A name already given is never replaced. Checkable: a session started by hand in
   the worktree on `task-t1-15-dismissed-worktree` is listed by the `sessions` tool, the sidebar and the log as
-  `canopy-t1-15`.
+  `canopy-T1-15`, as one started from the plan item T1-15 is.
 - [ ] **P3 Labels from the user's prompt:** a session's label (`labelFromPrompt`) comes only from the first prompt the
   user typed. Every machine-made prompt P1 found is skipped as `<cross-session-message` already is, so until the user
   prompts, a session is its P2 name or *Session N*. Checkable: a session whose first input is a Canopy message keeps
@@ -125,6 +125,12 @@ issues: []
   5.11 also edits `src/main/agents/claude/commands.ts` and `hooks.ts` (the allow list as its own list) and
   `src/main/api/protocol.ts`; this branch edits `commands.ts` only if P2 needs the `-n` it passes, keeping 5.11's
   blocks when it brings `main` in.
+  **What 5.11 builds for this branch** (agreed with 5.11's session, 2026-12-10): a session's name in the window
+  (`SessionEntry.name`, the start and reopen results carrying it, a rename pushed from main, and the card showing
+  name, else label, else *Session N*, as `shownName` does), so P2 sets names in main only and its sidebar check waits
+  for 5.11's merge; and one way for main to start a session the window shows, `startFromMain({repoPath, folder,
+  name?, prompt?})` in `index.ts`, which P4 calls with no ask (its name wins over a plan item's; its prompt is typed,
+  never sent). P4 builds the setting, the 10 s read and the choice to start, and calls it once 5.11 is on `main`.
 - **Beside 5.13 plans-several,** which merges after this branch and adds its plan key to P2's names. Both edit
   `src/main/repo-store.ts` (P4's setting here, its *Plan source* with several plans there) and `SettingsView`; 5.13
   keeps this branch's block.
@@ -165,6 +171,12 @@ issues: []
   as a coordinated session is, in the trusted `check-background-agent` folder (a new folder would add a trust entry
   to `~/.claude.json`, whose keys and projects were unchanged after each of the five runs). 20 s a run; its fixture
   cut to the marks and hooks the check reads; its tests fail with `<agent-message` taken out of the filter.
+- 2026-12-10 — P2 in main: a session started in a linked worktree with no plan item gets `-n` after its branch
+  (`worktreeSessionName`): the item on a `sprint-*` or `task-t*` branch by the batch's own `itemOf`, so a task's
+  session is `canopy-T1-15` whichever way it starts (the checkable said `t1-15`, against the decision's "as a session
+  from the plan already is"), else `<repo>-<branch>`; none for a detached HEAD. A reopen keeps the saved name, and
+  sessions saved before keep none. The sidebar shows no session's name today (only its label or *Session N*), and
+  5.11's `rename_session` needs it there too: asked the coordinator which branch brings `name` into the window.
 
 ## Close
 
