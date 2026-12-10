@@ -43,6 +43,7 @@ import {
   type PlanStatus,
   type PlanTask,
   type RepoPlan,
+  splitKeyedId,
 } from '../../shared/plan';
 import type { PlanItemRef } from '../../shared/start';
 import { IssueRefs, IssuesSection } from './IssuesSection';
@@ -170,14 +171,20 @@ export function PlansView({
   // P5: a focus shows its repo's tab, and opens the fold its row is in, once its plan is here (state adjusted while
   // rendering, as React's docs show); the effect below scrolls to the row.
   const [focusTaken, setFocusTaken] = useState<number>();
-  const focusPlan = plans?.find((p) => p.repo === focus?.repoPath);
+  // Sprint 5.13: a keyed id (`ops-1.2`) names its plan, whose tab shows; the row is its bare id.
+  const focusId = focus === undefined ? undefined : splitKeyedId(focus.item);
+  const focusPlan =
+    focus === undefined
+      ? undefined
+      : plansOf(plans, focus.repoPath).find((p) => p.key === focusId?.key);
   if (focus !== undefined && focus.at !== focusTaken && focusPlan !== undefined) {
     setFocusTaken(focus.at);
     setSelected(focus.repoPath);
+    setChosen((before) => ({ ...before, [focus.repoPath]: focusPlan.path }));
+    const id = focusId?.id;
     if (focusPlan.kind === 'plan') {
-      if (splitDone(focusPlan.sprints).done.some((s) => s.row.id === focus.item)) setShowDone(true);
-      if (splitTasks(focusPlan.tasks).closed.some((t) => t.row.id === focus.item))
-        setShowDoneTasks(true);
+      if (splitDone(focusPlan.sprints).done.some((s) => s.row.id === id)) setShowDone(true);
+      if (splitTasks(focusPlan.tasks).closed.some((t) => t.row.id === id)) setShowDoneTasks(true);
     }
   }
   const focusScrolled = useRef<number>(undefined);
@@ -189,7 +196,7 @@ export function PlansView({
       focusScrolled.current === focus.at
     )
       return;
-    const item = CSS.escape(focus.item);
+    const item = CSS.escape(splitKeyedId(focus.item)?.id ?? focus.item);
     const row = root.current?.querySelector(`[data-sprint="${item}"], [data-task="${item}"]`);
     if (row === null || row === undefined) return;
     focusScrolled.current = focus.at;

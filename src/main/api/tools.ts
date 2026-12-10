@@ -8,7 +8,7 @@
  */
 import type { SessionState } from '../../shared/api';
 import { unlabelled } from '../../shared/label';
-import type { PlanSource, RepoPlan } from '../../shared/plan';
+import type { KeyedPlanPath, PlanSource, RepoPlan } from '../../shared/plan';
 import type { DirectoryEntry } from './directory';
 import { BATCH_TOOLS, callBatchTool, type BatchModel } from './batch-tools'; // sprint 5.7
 import { ACTION_TOOLS, callActionTool, type ActionModel } from './action-tools'; // sprint 5.11
@@ -18,6 +18,8 @@ export interface ApiRepo {
   readonly name: string;
   readonly path: string;
   readonly plan: PlanSource;
+  /** Its plans beyond the first, each with its key (sprint 5.13). */
+  readonly morePlans?: readonly KeyedPlanPath[];
   /** Its folder is gone. */
   readonly missing?: true;
 }
@@ -43,8 +45,11 @@ export interface ApiModel {
   /** Sends a message from `caller` (sprint 5.6, ADR 0022). */
   message(caller: string, to: unknown, text: unknown): Promise<MessageAnswer>;
   repos(): Promise<readonly ApiRepo[]>;
-  /** A repo's plan across its open branches, read now; undefined when its source is off. */
-  plan(repoPath: string): Promise<RepoPlan | undefined>;
+  /**
+   * A repo's plan across its open branches, read now: its first, or the one `key` names (sprint 5.13); undefined
+   * when its source is off or no plan has that key.
+   */
+  plan(repoPath: string, key?: string): Promise<RepoPlan | undefined>;
   /** Each repo's merge order (sprint 5.7); undefined until it's loaded. */
   batch?(): BatchModel | undefined;
   /** The asks and what the action tools act with (sprint 5.11); undefined until they're loaded. */
@@ -70,7 +75,7 @@ export const TOOLS: readonly ToolDefinition[] = [
     name: 'sessions',
     description:
       'Lists every Claude Code session Canopy runs now, in any repo: its name and label, repo, folder, branch, the ' +
-      "plan item it was started from, its light as Canopy's window shows it (idle: no turn yet; working; " +
+      "plan item it was started from (with its plan's key, for a plan other than its repo's first), its light as Canopy's window shows it (idle: no turn yet; working; " +
       "background; needs you; finished: a turn ended the user hasn't looked at; seen: one they have) and its pull " +
       'request. The calling session is marked `you`. Then the sessions saved but not running, marked `closed`: a ' +
       'message to one waits until the user reopens it.',
@@ -80,7 +85,10 @@ export const TOOLS: readonly ToolDefinition[] = [
   {
     name: 'repos',
     description:
-      'Lists the repos Canopy knows: name, folder, and whether each has a plan Canopy reads (its plan source).',
+      'Lists the repos Canopy knows: name, folder, and whether each has a plan Canopy reads (its plan source). A ' +
+      "repo may keep more than one plan: `morePlans` lists the others, each with its file and key. A keyed plan's " +
+      'items are named with the key outside its files (`ops-1.2`, `ops-T1-3`), and its branches carry it ' +
+      '(`sprint-ops-1.2-<slug>`, `task-ops-t1-3-<slug>`).',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: READ_ONLY,
   },
@@ -89,13 +97,18 @@ export const TOOLS: readonly ToolDefinition[] = [
     description:
       "Reads one known repo's plan as Canopy's Plans view shows it: phases, sprints, tasks and the Deferred pile, " +
       "each open branch's changes over the default branch's, and rows that couldn't be read. Any known repo, not " +
-      'only your own.',
+      "only your own. A repo with several plans gives its first, or the one `key` names; `plans` lists every plan's " +
+      'file and key. Ids in a plan are bare, as its file writes them.',
     inputSchema: {
       type: 'object',
       properties: {
         repo: {
           type: 'string',
           description: "The repo's name or folder, as the `repos` tool gives it.",
+        },
+        key: {
+          type: 'string',
+          description: "A plan's key, as `repos` gives it, for a plan other than the repo's first.",
         },
       },
       required: ['repo'],
@@ -242,6 +255,10 @@ async function repos(model: ApiModel): Promise<ToolAnswer> {
         folder: r.path,
         plan:
           r.plan.kind === 'canopy' ? { source: 'canopy', path: r.plan.path } : { source: 'none' },
+        // Sprint 5.13: listed only while the source is on, as Canopy reads them only then.
+        ...(r.plan.kind === 'canopy' && (r.morePlans?.length ?? 0) > 0
+          ? { morePlans: r.morePlans?.map((p) => ({ path: p.path, key: p.key })) }
+          : {}),
         ...(r.missing === true ? { missing: true } : {}),
       })),
     },
@@ -273,19 +290,46 @@ async function plan(model: ApiModel, args: Readonly<Record<string, unknown>>): P
       message: `${repo.name} has no plan source on: the user turns it on in Canopy's Settings.`,
     };
   }
-  const read = await model.plan(repo.path);
+  // Sprint 5.13: a plan other than the first, by its key.
+  const key = args['key'];
+  if (key !== undefined && typeof key !== 'string')
+    return { kind: 'error', message: '`key` is a plan’s key, as the repos tool gives it.' };
+  const more = repo.morePlans ?? [];
+  if (key !== undefined && !more.some((p) => p.key === key)) {
+    return {
+      kind: 'error',
+      message:
+        more.length === 0
+          ? `${repo.name} has one plan, with no key: leave \`key\` out.`
+          : `${repo.name} has no plan with key ${key}: its keys are ${more.map((p) => p.key).join(', ')}.`,
+    };
+  }
+  const plans =
+    more.length === 0
+      ? {}
+      : {
+          plans: [{ path: repo.plan.path }, ...more.map((p) => ({ path: p.path, key: p.key }))],
+        };
+  const read = await model.plan(repo.path, key);
   if (read === undefined)
     return { kind: 'error', message: `${repo.name}'s plan couldn't be read.` };
+  const keyed = key === undefined ? {} : { key };
   if (read.kind === 'missing') {
-    return { kind: 'ok', value: { repo: repo.name, missing: read.path, reason: read.reason } };
+    return {
+      kind: 'ok',
+      value: { repo: repo.name, ...keyed, missing: read.path, reason: read.reason, ...plans },
+    };
   }
   // The Changelog is history, not state: left out, as *Plans* folds it away.
-  const { base, branches, phases, sprints, tasks, deferred, problems } = read;
+  const { path, base, branches, phases, sprints, tasks, deferred, problems } = read;
   return {
     kind: 'ok',
     value: {
       kind: 'plan',
       repo: repo.name,
+      path,
+      ...keyed,
+      ...plans,
       base,
       branches,
       phases,

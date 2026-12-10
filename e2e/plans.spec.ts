@@ -575,7 +575,7 @@ const OPS_ROADMAP = `# Operations plan
 | T1-1 | Alert when a backup is late | ⚪ | Pick the threshold |
 `;
 
-test('two plans in a repo: both offered in Settings, a tab each in Plans, a keyed branch over its own, Start on a keyed row', async () => {
+test('two plans in a repo: both offered in Settings, a tab each in Plans, a keyed branch over its own, Start on a keyed row, the session API', async () => {
   const two = join(work, 'two-plans');
   git(work, 'init', '-q', '-b', 'main', two);
   cpSync(join(ROOT, 'src/main/plans/fixture/docs'), join(two, 'docs'), { recursive: true });
@@ -666,6 +666,42 @@ test('two plans in a repo: both offered in Settings, a tab each in Plans, a keye
     await tabs.getByRole('tab', { name: 'docs/roadmap.md' }).click();
     await expect(plans(page).locator('tr[data-sprint="1.2"]')).toHaveCount(0); // done, folded away
     await expect(plans(page).getByRole('button', { name: 'Show session' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Close plans' }).click();
+
+    // P5: the session API, from another session of the repo. The started one is named and its item keyed; repos lists
+    // the other plan; plan reads it by its key; show links its row, which opens on the ops tab.
+    await page.getByRole('button', { name: 'New session in two-plans' }).click();
+    // The repo has a worktree now, so the dialog asks where; its own folder is the default.
+    const where = page.getByRole('dialog', { name: 'New session in two-plans' });
+    await expect(where.getByRole('radio', { name: /repo's own folder/ })).toBeChecked();
+    await where.getByRole('button', { name: 'Start' }).click();
+    const other = page.locator('.session-terminal[data-session-key="s2"] .xterm-rows');
+    await expect(other).toContainText('fake agent ready');
+    const type = async (line: string) => {
+      await page.locator('.session-terminal[data-session-key="s2"]').click();
+      await page.keyboard.type(line);
+      await page.keyboard.press('Enter');
+    };
+    await type('api sessions');
+    await expect(other).toContainText('name=two-plans-ops-1.2 item=ops-1.2');
+    await type('api repos');
+    await expect(other).toContainText('api: repo two-plans plan=canopy more=ops');
+    await type('api plan {"repo":"two-plans","key":"ops"}');
+    await expect(other).toContainText(
+      'api: plan repo=two-plans sprints=1 base=main path=ops/roadmap.md key=ops',
+    );
+    await type('api show {"note":"The drill","plan":"ops-1.2"}');
+    await expect(other).toContainText('in your Messages tab in Canopy');
+    await page.getByRole('tab', { name: /Messages/ }).click();
+    await page
+      .getByRole('region', { name: /^Messages of / })
+      .getByRole('button', { name: 'Open ops-1.2 in Plans' })
+      .click();
+    await expect(tabs.getByRole('tab', { name: 'ops/roadmap.md ops' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(opsSprint).toHaveClass(/plans-focus/);
   } finally {
     await app.close();
   }

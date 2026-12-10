@@ -33,7 +33,7 @@ interface Session {
   readonly branch?: string;
   readonly light: string;
   readonly name?: string;
-  readonly item?: { readonly id: string };
+  readonly item?: { readonly id: string; readonly key?: string };
   /** Canopy's id for it, the receiver a message to a session with no name or label takes (sprint 5.6). */
   readonly id?: string;
   /** Its label as the sidebar shows it, *Session N* before its first prompt (sprint 5.10). */
@@ -63,6 +63,12 @@ setTimeout(() => {
   finish(1);
 }, 5000);
 
+/** An item as the sessions tool gives it: a keyed plan's by its keyed id (sprint 5.13). */
+function itemOf(item: Session['item']): string {
+  if (item === undefined) return '-';
+  return item.key === undefined ? item.id : `${item.key}-${item.id}`;
+}
+
 function show(message: Response): void {
   if (message.error !== undefined) {
     console.log(`api error: ${message.error.message}`);
@@ -75,9 +81,12 @@ function show(message: Response): void {
   }
   const value = JSON.parse(text) as {
     sessions?: Session[];
-    repos?: { name: string; plan: { source: string } }[];
+    repos?: { name: string; plan: { source: string }; morePlans?: { key: string }[] }[];
     kind?: string;
     repo?: string;
+    // Sprint 5.13: a plan's file and key.
+    path?: string;
+    key?: string;
     sprints?: unknown[];
     base?: string;
     // Sprint 5.6: the `message` tool's answer.
@@ -95,7 +104,7 @@ function show(message: Response): void {
     for (const s of value.sessions) {
       console.log(
         `api: ${s.you === true ? 'you' : 'other'} repo=${s.repo} branch=${s.branch ?? '-'} ` +
-          `light=${s.light} name=${s.name ?? '-'} item=${s.item?.id ?? '-'} id=${s.id ?? '-'} ` +
+          `light=${s.light} name=${s.name ?? '-'} item=${itemOf(s.item)} id=${s.id ?? '-'} ` +
           `label=${JSON.stringify(s.label ?? '-')}`,
       );
     }
@@ -106,10 +115,15 @@ function show(message: Response): void {
   } else if (value.status !== undefined && value.to !== undefined) {
     console.log(`api: message to=${value.to} status=${value.status}`);
   } else if (value.repos !== undefined) {
-    for (const r of value.repos) console.log(`api: repo ${r.name} plan=${r.plan.source}`);
+    for (const r of value.repos) {
+      const more =
+        r.morePlans === undefined ? '' : ` more=${r.morePlans.map((p) => p.key).join(',')}`;
+      console.log(`api: repo ${r.name} plan=${r.plan.source}${more}`);
+    }
   } else if (value.kind === 'plan') {
     console.log(
-      `api: plan repo=${value.repo ?? ''} sprints=${String(value.sprints?.length ?? 0)} base=${value.base ?? ''}`,
+      `api: plan repo=${value.repo ?? ''} sprints=${String(value.sprints?.length ?? 0)} base=${value.base ?? ''}` +
+        (value.key === undefined ? '' : ` path=${value.path ?? ''} key=${value.key}`),
     );
   } else if (value.branches !== undefined) {
     // After the plan's check: a plan has branches too.

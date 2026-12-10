@@ -18,6 +18,8 @@ touches:
   - src/main/batch/ipc.ts
   - src/main/api/tools.ts
   - src/main/api/session-api.ts
+  - src/main/api/action-tools.ts
+  - e2e/fake-agent/mcp-call.ts
   - src/main/issues/add.ts
   - src/shared/start.ts
   - src/main/index.ts
@@ -99,7 +101,7 @@ issues: [53]
 - [x] **P4 Start:** *Start* on a row of a keyed plan makes the branch and folder from the keyed id, names the session
   `<repo>-<key>-<id>` (5.11's names), and types the start command with the keyed id (`/canopy:sprint-start ops-1.2`).
   *Issues*' *Add to plan* asks which plan when there are several.
-- [ ] **P5 The session API:** `repos` gives each repo's plan sources with their keys; `plan` gives every plan of the
+- [x] **P5 The session API:** `repos` gives each repo's plan sources with their keys; `plan` gives every plan of the
   repo, each with its file and key; `sessions`' plan item carries the key.
 - [ ] **P6 The workflow plugin** (`plugin/reference/conventions.md` and the skills that read the roadmap): they find
   the repo's plans (Canopy's `repos` tool inside Canopy, else the repo's own conventions), act on the plan an item's
@@ -185,6 +187,14 @@ issues: [53]
   *Issues* section needed no change, so it left `touches`. The key test fails with `findItem`'s plan check taken out.
   `e2e/plans.spec.ts`' two-plan test starts the ops plan's 1.2 (`sprint-ops-1.2-restore-drill`, no `sprint-1.2-*`
   made). 5.14's worktree names come through `itemOf`, keyed since P1; checked once 5.14 is on `main`
+- 2026-12-10 — `main` brought in again (5.11), no conflicts.
+- 2026-12-10 — P5: `repos` lists a repo's other plans as `morePlans` (path and key), while its source is on. `plan`
+  gives the repo's first plan, or the one its new `key` argument names, with its `path` and, for a repo with several,
+  `plans`, every plan's file and key: one plan per answer rather than all at once, as this repo's own plan is already a
+  long answer. A key the repo hasn't is refused with the keys it has. `sessions`' item carries its key. 5.11's `show`
+  takes a keyed id (`ops-1.2`), checked against every plan's items, and *Plans* opens that plan's tab at the row; the
+  e2e fails without the tab switch. `e2e/plans.spec.ts`' two-plan test calls all four from a second session, and the
+  fake's `api` lines print keyed items, a plan's key and a repo's other plans
 
 ## Close
 

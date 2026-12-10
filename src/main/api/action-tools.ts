@@ -134,7 +134,9 @@ export const ACTION_TOOLS: readonly ToolDefinition[] = [
         },
         plan: {
           type: 'string',
-          description: "A sprint's or task's id in your repo's plan, e.g. 5.11 or T5-3.",
+          description:
+            "A sprint's or task's id in your repo's plan, e.g. 5.11 or T5-3; in a plan other than its first, keyed " +
+            'with that plan’s key, e.g. ops-1.2.',
         },
       },
       required: ['note'],

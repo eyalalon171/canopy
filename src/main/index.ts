@@ -127,6 +127,7 @@ import {
   type PlanStartHost,
 } from './plans/start-ipc';
 import { REPO_PATH_VARIABLE, setupFile } from './setup-script';
+import { keyedId } from '../shared/plan';
 import { isPlanItemRef } from '../shared/start';
 import type { PlansService } from './plans/service';
 // Session cards (sprint 2.11)
@@ -1302,7 +1303,7 @@ async function main(): Promise<void> {
   startupStep = 'opening the session API socket';
   await sessionApi.listen(join(runDir, `api-${String(process.pid)}.sock`), {
     repos: async () => (await repos?.list()) ?? [],
-    plan: async (repoPath) => plans?.repoPlan(repoPath),
+    plan: async (repoPath, key) => plans?.repoPlan(repoPath, key), // a key: sprint 5.13
     closed: closedSessions, // 5.6
     message: sendMessage, // 5.6
     batch: () => batch?.service, // 5.7
@@ -1759,10 +1760,13 @@ const removeWorld: RemoveWorld = {
 /** What `show` checks its links with (P5): git in the caller's folder, and its repo's plan. */
 const showWorld: ShowWorld = {
   git: gitRun,
+  // Every plan's items (sprint 5.13), a keyed plan's by their keyed ids.
   planItems: async (repoPath) => {
-    const read = await plans?.repoPlan(repoPath);
-    if (read?.kind !== 'plan') return undefined;
-    return [...read.sprints.map((s) => s.row.id), ...read.tasks.map((t) => t.row.id)];
+    const read = ((await plans?.repoPlans(repoPath)) ?? []).filter((p) => p.kind === 'plan');
+    if (read.length === 0) return undefined;
+    return read.flatMap((p) =>
+      [...p.sprints, ...p.tasks].map((item) => keyedId(item.row.id, p.key)),
+    );
   },
 };
 
