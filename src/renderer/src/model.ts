@@ -191,6 +191,8 @@ export type Action =
       readonly planInit?: true;
       /** sprint 5.11: a start main asked for. */
       readonly ticket?: string;
+      /** sprint 5.11: `false` leaves the selection where it is (a start the user didn't just ask for). */
+      readonly select?: false;
     }
   | {
       readonly type: 'sessionStarted';
@@ -672,7 +674,7 @@ export function reduce(model: Model, action: Action): Model {
       return {
         ...model,
         sessions: [...model.sessions, entry],
-        selected: key,
+        selected: action.select === false ? model.selected : key,
         nextKey: model.nextKey + 1,
       };
     }

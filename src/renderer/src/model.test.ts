@@ -1175,6 +1175,25 @@ describe('names (sprint 5.11)', () => {
     expect(labelLine(labelled)).toBe('');
   });
 
+  it('selects a session main starts, unless it asks not to', () => {
+    const model = apply(
+      initialModel,
+      { type: 'repoAdded', repo: REPO },
+      { type: 'sessionRequested', repoPath: REPO.path },
+      {
+        type: 'sessionRequested',
+        repoPath: REPO.path,
+        folder: '/r/app-t1',
+        ticket: 't1',
+        select: false,
+      },
+    );
+    expect(model.selected).toBe('s1');
+    expect(model.sessions[1]?.ticket).toBe('t1');
+    const selected = apply(model, { type: 'sessionRequested', repoPath: REPO.path, ticket: 't2' });
+    expect(selected.selected).toBe('s3');
+  });
+
   it("keeps a saved session's name", () => {
     const model = apply(
       initialModel,

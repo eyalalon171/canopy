@@ -1678,7 +1678,12 @@ const mainStarts = new MainStarts();
  */
 function startFromMain(start: MainStart): void {
   const ticket = mainStarts.add(start);
-  const request: MainStartRequest = { repoPath: start.repoPath, folder: start.folder, ticket };
+  const request: MainStartRequest = {
+    repoPath: start.repoPath,
+    folder: start.folder,
+    ticket,
+    ...(start.select === false ? { select: false as const } : {}),
+  };
   send(MAIN_START_CHANNELS.requested, request);
 }
 

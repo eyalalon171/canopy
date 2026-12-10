@@ -663,6 +663,7 @@ export function App() {
       repoPath: request.repoPath,
       folder: request.folder,
       ticket: request.ticket,
+      ...(request.select === false ? { select: false as const } : {}),
     });
     if (request.folder !== request.repoPath) worktrees.refresh();
   });

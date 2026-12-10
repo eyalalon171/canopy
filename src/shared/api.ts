@@ -1267,6 +1267,8 @@ export interface MainStartRequest {
   readonly repoPath: string;
   readonly folder: string;
   readonly ticket: string;
+  /** `false`: the new card leaves the selection where it is. */
+  readonly select?: false;
 }
 
 export interface CanopyApi {

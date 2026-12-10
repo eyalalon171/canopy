@@ -15,6 +15,11 @@ export interface MainStart {
   readonly name?: string;
   /** Typed once the agent is ready for input, never sent. */
   readonly prompt?: string;
+  /**
+   * `false`: its card doesn't take the selection (sprint 5.14's start in an added worktree), so keys the user is typing
+   * in another session stay there. Selected by default, as a confirmed ask's session is.
+   */
+  readonly select?: false;
 }
 
 /** How long a ticket waits for the window: a start it never made is forgotten. */
