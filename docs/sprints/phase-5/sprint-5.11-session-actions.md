@@ -109,7 +109,7 @@ issues: []
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally, and `pnpm ci:report` on the sprint PR
+- [x] `pnpm check` passes locally, and `pnpm ci:report` on the sprint PR
 - [x] Unit: the asks list (confirm, decline, caller ended); `remove_worktree`'s checks on fixtures (dirty, untracked,
   unmerged, an ignored file outside the rebuildable list, rebuildable only, merged and clean); its merged-PR check
   (run only after the local check fails and only with *Issues* on, its fixed arguments and environment, a PR not
@@ -211,7 +211,9 @@ section keeps the order.
 - **Tests:** `pnpm ci:local` passed at the close (967 unit tests, 38 e2e). Each new check was run once with its fix
   taken out and failed (the removal's checks, the literal pathspec, the diff's selection). The card's *✉ N new* for a
   `show` link is unit-tested only: the fake `claude` can't call a tool while another session is selected.
-  `pnpm ci:report` on the PR: pending.
+  `pnpm ci:report` on [#71](https://github.com/eyalalon171/canopy/pull/71)'s head c4d8175: `ci:local (macOS)` passed
+  (3m35s) and `ci:local (Linux)` passed (1m53s). This session's Canopy predates 5.7's `gate` tool, so the result is
+  recorded here only.
 - **Manual verification:** deferred to after the merge to `main` (maintainer, 2026-12-10), in the maintainer's own
   Canopy: a session asks to start another in a new worktree, confirmed in the top bar; after that branch merges, a
   session asks to remove its worktree, confirmed; a session renames itself and shows a file.
