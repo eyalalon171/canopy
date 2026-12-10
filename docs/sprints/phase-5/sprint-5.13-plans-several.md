@@ -116,7 +116,7 @@ issues: [53]
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally, and `pnpm ci:report` on the sprint PR
+- [x] `pnpm check` passes locally, and `pnpm ci:report` on the sprint PR
 - [x] Unit: the parser and overlay with two plans that both have a sprint `1.2` and a task `T1-3`: each read in its
   own plan; a keyed branch's rows over the keyed plan only; a problem row naming its file; a repo saved with one path
   read unchanged; *Plan source*'s refusals (a path outside the repo, a bad, repeated or `t<digits>` key); detection
@@ -234,11 +234,12 @@ issues: [53]
   `sprint-ops-1.2-…` and `task-ops-t1-3-…`, each overlaying its own plan. *Start* on a keyed row makes the keyed
   branch, folder, typed command and session name; the batch reads `depends_on` in its own plan; the session API's
   `repos`, `plan`, `sessions` and `show` know the keys; the workflow plugin's skills find the plans and ask which one
-  for a new item. PR on `sprint-5.13-plans-several`; `src/shared/plan.ts`, `src/main/plans/`,
+  for a new item. PR #73; `src/shared/plan.ts`, `src/main/plans/`,
   `src/renderer/src/PlansView.tsx`, `MorePlansField.tsx`, `plugin/reference/conventions.md`, `docs/plan-format.md`.
 - **Tests:** `pnpm ci:local` passed (1025 unit, 42 e2e). Each fix was tested by taking it out: the batch's keyed
   `depends_on`, the reader's branch tie, `findItem`'s plan check, the *Plans* focus's tab switch and the worktree
-  item's key each fail without it. `pnpm ci:report` on the PR: pending.
+  item's key each fail without it. `pnpm ci:report` on PR #73's head `35916e0`: `ci:local (macOS)` passed (4m17s, arm64) and
+  `ci:local (Linux)` passed (1m38s, amd64 in Docker).
 - **Manual verification:** deferred to after the merge (maintainer, 2026-12-11), in the maintainer's own Canopy, in a
   throwaway repo with two roadmaps already made under the e1 harness's `canopy-e1/plans-several`.
 - **ADRs written:** none new. Dated notes on 0018 (several plans; what the sprint settled), 0013 (the plan-file
