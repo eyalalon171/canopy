@@ -72,6 +72,10 @@ hook payloads and status line JSON carry local folder and transcript paths.
   with the Co-Authored-By line the harness specifies.
 - **Push, open PRs and merge them only when the maintainer asks** (maintainer, 2026-12-04). Merge with the style above
   (`gh pr merge --merge` for a sprint or task PR, `--squash` for a contributor's), after CI is green. Never merge on your own.
+- **Before asking to bring `main` in, trial-merge it** (maintainer, 2026-12-10, sprint 5.7 retro): `git merge-tree
+  --write-tree` of the work (uncommitted work as a throwaway commit object, from a temporary index) and `origin/main`
+  writes nothing and names every conflict, so the ask can say which files conflict and how each resolves. 5.7 brought
+  `main` in three times this way, each conflict a keep-both one it had named.
 - Switch branches only with a clean tree. Never stash, discard, reset or force-push the maintainer's work without
   asking.
 

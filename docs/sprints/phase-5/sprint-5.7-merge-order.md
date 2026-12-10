@@ -2,10 +2,10 @@
 sprint: "5.7"
 phase: 5
 title: A batch's merge order, kept by Canopy
-status: in-progress
+status: closed
 planned: 2026-12-10
 opened: 2026-12-10
-closed:
+closed: 2026-12-10
 branch: sprint-5.7-merge-order
 base: main
 depends_on: []
@@ -161,6 +161,7 @@ issues: []
   `task-*` branches that carry this branch's workflow (`CLAUDE.md`, sprint 5.5 retro): each declares its place, gates,
   and is told *clear* in turn; after the first merges, the second is told to bring `main` in, re-gates and is cleared;
   the maintainer holds one and puts the other ahead, and the order follows. Nothing is relayed by hand.
+  *Deferred to `main` after the merge (maintainer, 2026-12-10); the throwaway repo waits in `canopy-e1/batch-5.7`.*
 
 ## Parallel work
 
@@ -339,8 +340,48 @@ which now also holds Canopy's notices once a repo has a batch. A full `pnpm e2e`
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+- **Outcome:** Canopy keeps each repo's merge order for its open sprint and task branches
+  ([ADR 0023](../../adr/0023-merge-order.md)). It reads `origin/<default>` and each head with `git rev-parse` every
+  10 s (`src/main/batch/`), works out each branch's state and place (`rule.ts`), and keeps gates, constraints, holds,
+  put-aheads and the notices sent in `batch.json`. The session API gains `batch`, `gate` and `merge_after`
+  (`src/main/api/batch-tools.ts`). Canopy sends *clear*, *merged* and *ended* notices as messages from Canopy through
+  5.6's log (`MessageCenter.notify`). The window shows a chip and a menu on each worktree's title row and a waiting
+  mark on the cards. The workflow commands and the plugin's skills declare, report and fetch. A sprint file may name
+  `depends_on:`. The guide, README, `CLAUDE.md`, the sessions brief and ADRs 0008, 0018, 0021 and 0022 say so.
+- **Tests:** `pnpm ci:local` passes on the close's head: 907 unit tests in 81 files, and 35 e2e specs, the new
+  `e2e/batch.spec.ts` among them (*merged* arrives within one 10 s check of the fetch, well inside the brief's 60 s).
+  Each once-only check and the seen-ahead and own-branch rules were run with the fix taken out, and their tests
+  failed. `pnpm ci:report` on the PR: pending.
+- **Manual verification:** deferred to `main` after the merge (maintainer, 2026-12-10), in the throwaway repo
+  `canopy-e1/batch-5.7`, with the steps given at the close.
+- **ADRs written:** [0023](../../adr/0023-merge-order.md); dated lines in 0008, 0018, 0021 and 0022.
 - **Retro:**
+  - **Surprises:**
+    - *Release reorders:* a branch released after a hold comes back behind one told *clear* meanwhile, which keeps
+      its turn. The e2e test first expected it first again; the rule was right, and *Put ahead* is the way back.
+    - *The chip hid the name:* a long chip squeezed the branch's name to one letter, because the invisible × kept its
+      room. The e2e test passed; only the screenshots caught it.
+    - *The fake's printer:* `e2e/fake-agent/mcp-call.ts` took the plan's answer for a batch's (both carry
+      `branches`). Only the full `pnpm e2e` run found it, in the session API's spec.
+  - **Durable:** *trial-merge before asking to bring `main` in* (`git merge-tree`, nothing written), added to
+    `CLAUDE.md` → *Branches, worktrees and commits*. Six merges moved `main` during the sprint; it came in three times,
+    and each ask named its conflicts in advance.
+- **Deferred:**
+  - A *`main` moved* notice for a direct commit to `main` (no branch merged) → 5.12 batch-coordination, P3a
+    (maintainer).
+  - Squash and rebase merges aren't seen as merges → ADR 0023's *Revisit* only (maintainer): this repo merges sprint
+    and task PRs with a merge commit.
+  - The manual check → on `main` after the merge (above).
+- **Deviations:**
+  ```yaml
+  - action: reshape
+    target: 5.7 merge-order
+    change: 🟢
+    rationale: closed; every Plan item built, the manual check deferred to main after the merge
+  - action: reshape
+    target: 5.12 batch-coordination
+    change: adds P3a, a `main` moved notice for a direct commit to main
+    rationale: 5.7 tells only of merges; a branch otherwise learns main moved from its chip and card alone
+  ```
+- **Next hint:** 5.11 session-actions; 5.12 builds on `src/main/batch/` and the notices, and 5.13 on `depends_on:`'s
+  reading in `canopy-format.ts`.

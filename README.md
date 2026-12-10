@@ -56,6 +56,10 @@ one you select.
 - **Messages between sessions.** A session can tell another what it found, through Canopy: delivered at once within
   a repo, held for your *Deliver* when it comes from another repo, and kept for a closed session until you reopen
   it. Each repo has a log of them ([guide](docs/guide.md#messages-between-sessions)).
+- **The merge order.** When several sprint and task branches run at once, Canopy keeps the order they merge in: one
+  is clear at a time, once its gate passed, what it waits on merged and `main` in it. Each worktree's row shows its
+  place, you can hold one or put one ahead, and Canopy tells the sessions when it's their turn or another merged
+  ([guide](docs/guide.md#the-merge-order)).
 - **Usage at a glance.** Each session shows how full its context is, with a tick where it compacts, and its estimated
   cost; the sidebar shows your plan's 5-hour and weekly limits. A *Usage* view shows spend and session time per day, per repo and per session,
   recorded on your machine only.

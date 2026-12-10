@@ -67,6 +67,11 @@ issues: []
   sessions it concerns and their ids. P2's warnings still go to the editing session, with a copy to the coordinator.
   When the coordinator ends, or the mark is cleared, notices go to each session concerned again, and the window says
   so on the repo's log. The mark is kept in memory only.
+- [ ] **P3a `main` moved** (added at 5.7's close, maintainer, 2026-12-10): when `origin/<default>` moves with no
+  batch branch merged (a direct commit, such as a roadmap edit), Canopy tells each open branch whose gate it moves
+  under, once per new commit, through the same notices: "`main` moved to `<sha>`: bring it in" (or, when only
+  Markdown came in, that its gate still counts once a check passes). 5.7 tells only of merges; a branch otherwise
+  learns it needs `main` from its chip and card alone.
 - [ ] **P4 The workflow:** `/worktree` step 7 (and the plugin's copy) says the split of shared files is what each
   sprint's `touches` and *Parallel work* say, and that Canopy warns on an edit inside another's `touches`.
 - [ ] **P5 Docs:** ADR 0022 amended (notices to a coordinator; the ownership notice); `docs/plan-format.md` and ADR
@@ -106,6 +111,8 @@ issues: []
 
 - 2026-12-10 — planned; seed: the sessions brief's decisions 2 and 10, after 5.7's split; ownership from `touches`
   and a coordinator picked from its card (maintainer)
+- 2026-12-10 — P3a added at 5.7's close (maintainer): a *`main` moved* notice for a direct commit to `main`, which
+  5.7's notices don't cover
 
 ## Close
 
