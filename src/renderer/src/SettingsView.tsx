@@ -22,6 +22,7 @@ import { PlanSourceField } from './PlanSourceField';
 // The workflow plugin (sprint 5.3)
 import { IssuesField } from './IssuesField';
 import { WorkflowPluginField } from './WorkflowPluginField';
+import { NewWorktreeSessionField } from './NewWorktreeSessionField'; // sprint 5.14
 import { RepoStartInFields, SetupScriptField, START_IN_CHOICES } from './RepoStartFields';
 
 export type SettingsPage = 'general' | 'terminal' | 'claude' | `repo:${string}`;
@@ -56,7 +57,7 @@ interface Props {
   /** What the repo does with worktrees found in its git (sprint 2.4, P8). */
   readonly onRepoFound: (repo: Repo, found: FoundWorktrees) => void;
   /** Whether a worktree added to the repo's sidebar gets a session (sprint 5.14, P4). */
-  readonly onRepoNewWorktreeSession: (repo: Repo, on: boolean) => void;
+  readonly onRepoNewWorktreeSession: (repo: Repo, on: boolean) => Promise<boolean>;
   /** The repo's worktrees the sidebar doesn't show: dismissed, or new while it hides them. */
   readonly hidden: (repo: Repo) => readonly RepoWorktree[];
   readonly onAddWorktree: (repo: Repo, path: string) => void;
@@ -312,22 +313,7 @@ export function SettingsView({
               </span>
             </div>
             {/* 5.14 (P4) */}
-            <div className="settings-field">
-              <label htmlFor="repo-new-worktree-session">Start a session in a new worktree</label>
-              <input
-                id="repo-new-worktree-session"
-                type="checkbox"
-                checked={repo.newWorktreeSession !== false}
-                onChange={(event) => {
-                  onRepoNewWorktreeSession(repo, event.target.checked);
-                }}
-              />
-              <span className="settings-help">
-                When a worktree is added to the sidebar and no session runs in it, Canopy starts one
-                there. On a sprint&apos;s or task&apos;s branch, with a plan on, its start command
-                is typed but not sent.
-              </span>
-            </div>
+            <NewWorktreeSessionField repo={repo} onChange={onRepoNewWorktreeSession} />
             {hidden(repo).length > 0 && (
               <div className="settings-field">
                 <span className="settings-label">Not in the sidebar</span>
