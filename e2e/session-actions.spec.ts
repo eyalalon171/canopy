@@ -126,7 +126,11 @@ test('start_session: nothing until Confirm, nothing left by Decline, a session w
   await type('s1', 'allowed');
   await expect(terminal('s1')).toContainText('mcp__canopy__sessions');
   await expect(terminal('s1')).toContainText('allowed:');
-  await expect(terminal('s1')).not.toContainText('mcp__canopy__start_session');
+  // show and rename_session need no confirm (P5): allowed, so they run with no prompt.
+  await expect(terminal('s1')).toContainText('mcp__canopy__show');
+  await expect(terminal('s1')).toContainText('mcp__canopy__rename_session');
+  for (const tool of ['start_session', 'remove_worktree', 'end_session'])
+    await expect(terminal('s1')).not.toContainText(`mcp__canopy__${tool}`);
 
   // A refused ask makes nothing to confirm.
   await type('s1', 'api start_session {"where":"worktree","branch":"nope"}');
