@@ -144,7 +144,7 @@ issues: []
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally, and `pnpm ci:report` on the sprint PR
+- [x] `pnpm check` passes locally, and `pnpm ci:report` on the sprint PR
 - [x] Unit: the state rule on fixtures: two branches with a `merges after`, `depends_on`, a gate on an old head, `main`
   moved by Markdown only and by code, a hold, a put-ahead, a branch merged, a branch with no commits of its own
   (not merged); each fix's test run once with the fix
@@ -355,7 +355,10 @@ which now also holds Canopy's notices once a repo has a batch. A full `pnpm e2e`
 - **Tests:** `pnpm ci:local` passes on the close's head: 907 unit tests in 81 files, and 35 e2e specs, the new
   `e2e/batch.spec.ts` among them (*merged* arrives within one 10 s check of the fetch, well inside the brief's 60 s).
   Each once-only check and the seen-ahead and own-branch rules were run with the fix taken out, and their tests
-  failed. `pnpm ci:report` on the PR: pending.
+  failed. `pnpm ci:report` on [#64](https://github.com/eyalalon171/canopy/pull/64)'s head `821f988`: `ci:local
+  (macOS)` passed (3m19s, macOS arm64) and `ci:local (Linux)` passed (1m28s, Linux amd64 in Docker), after the first
+  run's Linux timeout (Log). The `gate` tool wasn't called: this session runs in a Canopy built from `main`, which
+  doesn't have it until this merges.
 - **Manual verification:** deferred to `main` after the merge (maintainer, 2026-12-10), in the throwaway repo
   `canopy-e1/batch-5.7`, with the steps given at the close.
 - **ADRs written:** [0023](../../adr/0023-merge-order.md); dated lines in 0008, 0018, 0021 and 0022.
