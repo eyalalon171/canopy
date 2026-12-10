@@ -121,13 +121,13 @@ issues: []
     exited with its branch unmerged: to those sessions, naming it.
   - Each notice is sent once per event, so no state loops; a notice is a message *from Canopy* in the log, and its
     last line says it came from Canopy, with no reply address (`src/main/agents/claude/inbox.ts`).
-- [ ] **P5 The window** (variant D of the opening's mockup, maintainer, 2026-12-10): each sprint or task worktree's
+- [x] **P5 The window** (variant D of the opening's mockup, maintainer, 2026-12-10): each sprint or task worktree's
   title row in the sidebar carries a chip with its place and state (`1 · clear`, `2 · needs main`, `3 · waits`,
   `gating`, `held`), within 1 s of the state changing. Right-clicking the title row opens a menu that gives the reason
   ("needs `main`: 3.1 merged after its gate on `4e1a9c0`"), **Hold** / **Release** (no *clear* until released) and
   **Put ahead** (clear before the others once its own conditions are met). The chip and the session's card are on
   screen together, and so is the menu.
-- [ ] **P6 Waiting marks** (decision 12): a session whose branch is *waiting on* or *needs `main`* shows it on its
+- [x] **P6 Waiting marks** (decision 12): a session whose branch is *waiting on* or *needs `main`* shows it on its
   card's second line ("waits on 2.14 to merge", "needs `main`"), its light unchanged, cleared when the state changes.
 - [ ] **P7 The workflow** (`.claude/commands/` and `plugin/skills/`, `CLAUDE.md` → *Where things go*):
   - `/worktree` steps 3 and 7 and `/task start` call `merge_after` where they recommend an order, and say the order
@@ -145,12 +145,12 @@ issues: []
 
 ### Automated tests
 - [ ] `pnpm check` passes locally, and `pnpm ci:report` on the sprint PR
-- [ ] Unit: the state rule on fixtures: two branches with a `merges after`, `depends_on`, a gate on an old head, `main`
+- [x] Unit: the state rule on fixtures: two branches with a `merges after`, `depends_on`, a gate on an old head, `main`
   moved by Markdown only and by code, a hold, a put-ahead, a branch merged, a branch with no commits of its own
   (not merged); each fix's test run once with the fix
   taken out (`CLAUDE.md`, sprint 2.12 retro)
-- [ ] Unit: `gate` and `merge_after` refuse another session's branch
-- [ ] e2e (`e2e/batch.spec.ts`, the fake `claude` with a bare `origin` on disk): two worktree sessions; one reports its
+- [x] Unit: `gate` and `merge_after` refuse another session's branch
+- [x] e2e (`e2e/batch.spec.ts`, the fake `claude` with a bare `origin` on disk): two worktree sessions; one reports its
   gate and gets *clear*; it merges and fetches; the other gets *merged* within 60 s (the brief's criterion, timed) and
   its card shows *needs `main`*; both title rows show their chips; a hold from the title row's menu stops a *clear*,
   and *Release* lets it through
@@ -285,6 +285,29 @@ which now also holds Canopy's notices once a repo has a batch. A full `pnpm e2e`
 - 2026-12-10 — T2-30 merged into `main` (bcb4e0c): the sessions tool reports the window's light, and a
   `LIGHT_CHANNELS` block after T2-29's in `src/shared/api.ts`. This sprint's tools go after the sessions tool, and its
   `CanopyApi` block after T2-30's. A trial merge with P4 in conflicts only in `src/shared/api.ts` and the preload.
+- 2026-12-10 — P4 committed and `main` brought in again (T2-30): both blocks kept in `src/shared/api.ts` and the
+  preload, T2-30's first; `pnpm check` passed (903 tests).
+- 2026-12-10 — P5 and P6 built (variant D):
+  - **Chip:** each sprint or task worktree's title row carries a chip with its place and state (`1 · clear`,
+    `2 · needs main`, `3 · waits`, `gating`, `held`, `merged`), its reason in the tooltip. A branch still being worked
+    on gets none.
+  - **Menu:** right-clicking the title row opens a menu: the reason, greyed (`popupMenu`'s items take an optional
+    `enabled`), then *Hold* or *Release*, and *Put ahead* or its undo.
+  - **Mark:** a session's card shows *waits on X to merge* or *needs main* on its second line, its light unchanged.
+  - **Look:** in the hidden built app, a long chip squeezed the branch's name to one letter: the invisible × kept its
+    room. It's disabled on a row with sessions, so it's hidden on a row with a chip, and the chip keeps its full width.
+  - **The order after a release:** a branch released after a hold comes back behind one that was told *clear*
+    meanwhile, which keeps its turn; *Put ahead* puts it first again. The e2e test checks both.
+  - **Tests:** `src/renderer/src/batch-view.test.ts` (4). `e2e/batch.spec.ts` passes (11 s), *merged* arriving well
+    inside the brief's 60 s. The fake's MCP printer shows `gate` and `batch` answers. A full `pnpm e2e` run found one
+    of its own: the printer took the plan's answer (which has `branches`) for a batch's; fixed, and the session API's
+    spec passes. `pnpm check` passes (907 tests).
+- 2026-12-10 — **The plan-format change, for 5.13** (it names `docs/plan-format.md`, `canopy-format.ts`, `source.ts`
+  and `src/shared/plan.ts` as an overlap; the coordinating session): one optional frontmatter key in a sprint file,
+  `depends_on:`, inline (`[5.4, 5.6]`) or as a list, keeping whole sprint ids (`^\d+\.\d+$`) only.
+  `parseSprintFile` reads it into `SprintFileRead.dependsOn`, `source.ts` passes it to `PlanSprint.dependsOn?`, and
+  `docs/plan-format.md` documents it. Nothing else in the format changed. PR #63 (the planning branch) adds 5.11 to
+  5.13 and queue rows 35–41: in the next bring-in, keep this branch's move of the stray 5.7 row and its rows.
 
 ## Close
 
