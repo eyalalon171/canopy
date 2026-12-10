@@ -87,7 +87,9 @@ after `/canopy:worktree <id>`. It reads, marks and checks, then proposes; **it c
 
    Then the boundary: the files the task is likely to touch (from its row and the code), each one an open branch or a
    running session also touches, which side owns each shared file, and where the task goes in the merge order. Keep
-   it: `close` puts it in the PR's description.
+   it: `close` puts it in the PR's description. **In Canopy** (its `merge_after` tool answers:
+   `mcp__canopy__merge_after`, loaded with `ToolSearch` if it's deferred), declare each branch the task merges after,
+   with `after` the item or branch and `reason` the shared file or overlap: Canopy keeps the order from there.
 5. **Its size.** One or two steps → propose the work (what changes, and the repo's check) and **wait for a
    go-ahead**. More, or it needs a running log → say so and offer `/canopy:sprint-start` seeded with the row
    (`/canopy:sprint-plan` to plan it for later); rename the branch to `sprint-<phase>.<n>-<slug>` only after asking.
@@ -130,10 +132,14 @@ retro. Asking for `close` is the user's ask to commit, push and open the PR; **n
    success or failure, and stop once every run has completed. Report a failure at once, with its log
    (`gh api repos/<owner>/<repo>/actions/jobs/<id>/logs`; `gh run view --log-failed` waits for the whole run). Green
    means every job of every run on that commit. A job still queued after ~10 min is reported, not waited on in silence.
-   A failure → fix and push.
-7. **Merge only when asked**, in the repo's merge style. After it, offer to close any linked issue not already
-   closed, and to remove the worktree (`/canopy:worktree remove <id>`) from the main folder; deleting the branch is
-   asked, not assumed.
+   A failure → fix and push. **In Canopy, report the gate's result with its `gate` tool** (`mcp__canopy__gate`:
+   `result` passed or failed, `commit` the head the repo's gate ran on); nothing else reports it. A later push that
+   the repo lets through on its check alone (Markdown only, say) is reported with `kind: check` on the new head.
+7. **Merge only when asked**, in the repo's merge style. **Before asking for it, read Canopy's `batch`** (in Canopy):
+   say the branch is clear, or what it waits on. **Straight after the merge** (or once the user says they merged),
+   `git fetch origin`: Canopy sees the merge from the fetched `origin` and tells the other branches. After it, offer
+   to close any linked issue not already closed, and to remove the worktree (`/canopy:worktree remove <id>`) from the
+   main folder; deleting the branch is asked, not assumed.
 
 ## list `[phase | issues]`
 

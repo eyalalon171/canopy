@@ -76,7 +76,10 @@ after `/worktree <id>`. It reads, marks and checks, then proposes; **it commits 
 
    Then the boundary: the files the task is likely to touch (from its row and the code), each one an open branch or a
    running session also touches, which side owns each shared file (`/worktree` → *What is shared*), and where the
-   task goes in the merge order. Keep it: `/task close` puts it in the PR's description.
+   task goes in the merge order. Keep it: `/task close` puts it in the PR's description. **In Canopy** (its
+   `merge_after` tool answers: `mcp__canopy__merge_after`, loaded with `ToolSearch` if it's deferred), declare each
+   branch the task merges after, with `after` the item or branch and `reason` the shared file or overlap: Canopy keeps
+   the order from there (ADR 0023, sprint 5.7).
 5. **Its size.** One or two steps → propose the work (what changes, how it's checked: `pnpm check`, and the built
    app for a UI change) and **wait for a go-ahead** (`CLAUDE.md` → *Propose, then act*). More, or it needs a running
    log → say so and offer `/sprint-start` seeded with the row (`/sprint-plan` to plan it for later); rename the branch
@@ -118,16 +121,21 @@ Asking for `close` is the maintainer's ask to commit, push and open the PR; **ne
    first. Then **`pnpm ci:report`** on the pushed head, with a clean tree (maintainer, 2026-12-09, T4-8): it runs
    `pnpm ci:local` on this Mac and `pnpm check` in a Linux container, and posts each exit code to the commit as the
    `ci:local (macOS)` and `ci:local (Linux)` statuses, the PR's gate. Report each result with the end of its output; a
-   failure → fix, push, run it again. Once both pass, `gh pr ready`. A PR from a branch of this repo starts no GitHub
+   failure → fix, push, run it again. Once both pass, `gh pr ready`. **In Canopy, report the result with its `gate`
+   tool** (`mcp__canopy__gate`: `result` passed or failed, `commit` the head it ran on); nothing else reports it
+   (ADR 0023, sprint 5.7). A PR from a branch of this repo starts no GitHub
    job (`CLAUDE.md` → *Toolchain*): `gh pr checks <n>` shows the two statuses, and green means both on the head commit.
    If a run on demand was asked for (`gh workflow run CI`), watch it job by job: a Monitor that polls `gh run list
    --commit <sha>` and each run's jobs every ~45 s, prints each job the moment it ends, and stops once every run has
    completed; a failure is reported at once, with its log (`gh api repos/<owner>/<repo>/actions/jobs/<id>/logs`), and a
    job still queued after ~10 min is reported, not waited on in silence.
 7. **After CI.** A push that is only Markdown (`*.md`), with `pnpm check` passing, needs no second run; anything
-   else needs `pnpm ci:report` again before the merge (`CLAUDE.md` → *Toolchain*). Merge only when asked:
-   `gh pr merge <n> --merge`, a merge commit. After it, offer to close any linked issue not already closed, and
-   `/worktree remove <id>` from the main folder; deleting the branch is asked, not assumed.
+   else needs `pnpm ci:report` again before the merge (`CLAUDE.md` → *Toolchain*); in Canopy, report that `pnpm check`
+   with `gate` and `kind: check` on the new head. **Before asking for the merge, read Canopy's `batch`** (in Canopy):
+   say the branch is clear, or what it waits on. Merge only when asked: `gh pr merge <n> --merge`, a merge commit.
+   **Straight after the merge** (or once the maintainer says they merged), `git fetch origin`: Canopy sees the merge
+   from the fetched `origin` and tells the other branches. After it, offer to close any linked issue not already
+   closed, and `/worktree remove <id>` from the main folder; deleting the branch is asked, not assumed.
 
 ## list `[phase | issues]`
 

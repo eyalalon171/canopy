@@ -90,6 +90,10 @@ file isn't on `main` yet, bring it onto the new branch with `git checkout <branc
      2.10 retro): an e2e test of theirs that clicks a tab, a button or a row this sprint moves is rewritten in the
      merge, so say which sprint rewrites it. 2.10 moved the shells into a panel and found 2.9's link test driving the
      old shell tabs only when it brought 2.9 in.
+     **In Canopy, each branch the merge order puts first is declared** with Canopy's `merge_after` tool
+     (`mcp__canopy__merge_after`: `after` the item or branch, `reason` the shared file or overlap), once this session
+     is on the sprint's branch (worktree mode, or after step 9), so Canopy keeps the order (ADR 0023, sprint 5.7). A
+     `depends_on` needs none: Canopy reads it from the file. Without the tool, the section says the order, as before.
    - Log: one line, `<today> — opened; seed: <pointer>`. Leave Close as scaffolding.
 
 8. **Ask the maintainer to review the file on disk. Do not paste it.** List what to sanity-check (guesses, judgment
