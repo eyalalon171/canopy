@@ -57,10 +57,12 @@ it with the × on its title once its sessions are removed.
 
 ### A session's card
 
-Each session's card has two lines. The first is its label (your first prompt), then its pull request and its
+Each session's card has two lines. The first is its name, if Canopy or the session gave it one (`canopy-5.4` from the
+plan, or one the session chose), else its label (your first prompt), then its pull request and its
 artifact, if it has them, and *Stop*, or *Reopen* and × once it has ended. The second is its branch, its context bar and how long since its light
 last changed. The branch shows only when it isn't the branch of the title the card sits under, for example after
-Claude switched branches. Hover over the card for its branch and folder in full.
+Claude switched branches. Hover over the card for its branch and folder in full, and for its label when its name
+shows.
 
 **A pull request** shows as a badge once Claude Code finds one open for the session's branch, as its own footer does:
 `#14` for a GitHub pull request, `!7` for a GitLab merge request. Its dot says where the review is: grey for a draft,
@@ -369,11 +371,41 @@ repo's plan?"*, and it answers from Canopy's own view:
 - **repos:** the repos Canopy knows, and whether each has a plan;
 - **plan:** any known repo's plan, the rows its *Plans* view shows;
 - **message:** a message to another session, below;
-- **batch**, **gate** and **merge_after:** a repo's merge order, below.
+- **batch**, **gate** and **merge_after:** a repo's merge order, below;
+- **start_session**, **remove_worktree** and **end_session:** requests you confirm, below;
+- **show** and **rename_session:** a link for you to look at, and the session's own name, below.
 
 Only sessions Canopy started can reach the server: each one proves who it is with a secret Canopy gives it at launch.
-Your own MCP servers and plugins load beside it, and nothing is written to your settings. A session can't start or
-stop another; when it can, each such request will wait for you to confirm it in Canopy's window.
+Your own MCP servers and plugins load beside it, and nothing is written to your settings.
+
+### Requests you confirm
+
+A session can ask Canopy to start a session, remove a worktree or end a session: *"start a session on a new branch
+for the docs fix"*, *"T5-3 merged: remove its worktree"*. Nothing happens until you say so, whatever Claude's
+permission mode. The request shows in a bar at the top of the sidebar, saying which session asks, in which repo, and
+exactly what would happen, with *Confirm* and *Decline*. The asking session hears the outcome as a message from
+Canopy, a decline too.
+
+- **start_session:** in a repo's own folder, in a new worktree on a new branch from `origin/main` (or the repo's
+  default branch) as your last `git fetch` left it, or in an existing worktree. A prompt it gives is typed into the new session and not sent.
+- **remove_worktree:** only a worktree that's safe to remove: nothing uncommitted or untracked, its branch merged
+  (its last commit in `origin/main`, or, with the repo's [*Issues*](#issues) on, a merged pull request at that commit,
+  found with your `gh` or `glab`), and no ignored files beyond rebuildable ones such as `node_modules` or build output.
+  Anything else is refused with the reason, for you to deal with. On *Confirm*, Canopy checks again, ends the sessions
+  running there, and removes the worktree with `git worktree remove`, never forced. The branch is kept unless you tick
+  *Also delete the branch*, which runs `git branch -d` and keeps it if git says it isn't merged.
+- **end_session:** the asking session or another in its repo, ended as *Stop* ends it. Its conversation can be
+  reopened.
+
+### Links and names
+
+A session can point you at something with `show`: a file at a line, a changed file's diff, or a sprint or task in
+the plan. It appears in the session's *Messages* tab with a note, as a message to you, and its card shows *✉ N new*;
+click the link to open it in the session's *Files* or *Changes*, or in *Plans*. Nothing opens until you click.
+
+A session can name itself with `rename_session`: up to 40 letters, digits, spaces and a few marks, and not a name
+another running session in its repo has. Its card, messages and other sessions use the name at once; Claude Code's
+own name for it changes when you next reopen it.
 
 ### Messages between sessions
 
@@ -426,12 +458,14 @@ Canopy tells the sessions concerned with a message from Canopy in the repo's log
   and its workflow plugin, when a repo turns it on, with `--plugin-dir`; sessions you start elsewhere are untouched.
 - **Send anything anywhere.** No telemetry, no network calls of its own, not even a `git fetch`.
 - **Change your repo behind your back.** *Changes* only reads. The git that Canopy runs itself only reads, apart
-  from creating a worktree and its branch, or checking out an existing branch in one, when you ask. A
+  from creating a worktree and its branch, or checking out an existing branch in one, and removing a merged, clean
+  worktree (and its branch, if you tick it), each when you ask or confirm a session's request. A
   [setup script](#the-setup-script) runs only if you turn it on for that repo.
 - **Destroy files.** *Files* asks before saving over a file that changed on disk, and deletes only to the Trash,
   after asking.
-- **Answer Claude for you.** The folder-trust prompt, permissions and questions are yours to answer. The only thing
-  Canopy types into a session is the prompt of a sprint or task you started from *Plans*, and it never presses Enter.
+- **Answer Claude for you.** The folder-trust prompt, permissions and questions are yours to answer. The only things
+  Canopy types into a session are the prompt of a sprint or task you started from *Plans* and the prompt of a session
+  you confirmed a request for, and it never presses Enter.
 
 ## Troubleshooting
 

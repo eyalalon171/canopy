@@ -27,6 +27,12 @@ Removal runs these checks in order and stops at the first one that needs the use
 5. `git worktree remove`. **Never `--force`** without the user's explicit yes; **never `rm -rf`**. The branch is kept
    unless the user asks to delete it.
 
+*Note, 2026-12-10 (sprint [5.11](../sprints/phase-5/sprint-5.11-session-actions.md), [ADR
+0021](0021-session-api.md), amended):* a session's `remove_worktree` runs only the safe case: steps 1 and 2 with no
+file to carry over (merged meaning the head is in `origin/<default>`, or, for a repo with *Issues* on, a pull request
+merged at its head, [ADR 0020](0020-reading-issues.md), amended), step 4 shown in the ask, and step 5 on the user's
+*Confirm* in the window. Anything else is refused with its reason, for the user to handle; carry-over isn't offered.
+
 ## Alternatives considered
 
 - **`git worktree remove --force` after a merge check** — loses ignored and untracked files.

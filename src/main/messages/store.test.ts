@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { MessageEntry, MessageStatus } from '../../shared/api';
-import { KEEP_MS, kept, MessageStore } from './store';
+import { isMessageEntry, KEEP_MS, kept, MessageStore } from './store';
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = 100 * DAY;
@@ -73,5 +73,31 @@ describe('MessageStore', () => {
     await store.save([entry('x', 'queued')]);
     expect(readFileSync(file, 'utf8')).toBe('{"version":2,"messages":"other"}');
     expect(store.warning).toMatch(/newer version/);
+  });
+});
+
+describe('isMessageEntry: a show link (sprint 5.11, P5)', () => {
+  it('takes the three kinds of link, and an entry with none', () => {
+    const base = entry('m1', 'delivered', 5);
+    expect(isMessageEntry(base)).toBe(true);
+    for (const link of [
+      { kind: 'file', path: 'a.ts' },
+      { kind: 'file', path: 'a.ts', line: 3 },
+      { kind: 'diff', path: 'a.ts' },
+      { kind: 'plan', item: 'T5-3' },
+    ])
+      expect(isMessageEntry({ ...base, link })).toBe(true);
+  });
+
+  it('refuses a link of another shape', () => {
+    const base = entry('m1', 'delivered', 5);
+    for (const link of [
+      { kind: 'url', path: 'https://example.com' },
+      { kind: 'file' },
+      { kind: 'file', path: 'a.ts', line: '3' },
+      { kind: 'plan', item: 5 },
+      'a.ts',
+    ])
+      expect(isMessageEntry({ ...base, link })).toBe(false);
   });
 });

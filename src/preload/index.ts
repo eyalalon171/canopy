@@ -2,7 +2,9 @@
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron';
 
 import {
+  ASK_CHANNELS,
   BATCH_CHANNELS,
+  MAIN_START_CHANNELS,
   CHANNELS,
   CONVERSATION_CHANNELS,
   LIGHT_CHANNELS,
@@ -250,6 +252,16 @@ const api: CanopyApi = {
     ipcRenderer.invoke(BATCH_CHANNELS.mark, repoPath, branch, what, on) as ReturnType<
       CanopyApi['markBatch']
     >,
+
+  // sprint 5.11: a session's asks, confirmed in the window.
+  asks: () => ipcRenderer.invoke(ASK_CHANNELS.list) as ReturnType<CanopyApi['asks']>,
+  onAsks: (listener) => subscribe(ASK_CHANNELS.changed, listener),
+  confirmAsk: (id, on) =>
+    ipcRenderer.invoke(ASK_CHANNELS.confirm, id, on) as ReturnType<CanopyApi['confirmAsk']>,
+  declineAsk: (id) =>
+    ipcRenderer.invoke(ASK_CHANNELS.decline, id) as ReturnType<CanopyApi['declineAsk']>,
+  onStartRequested: (listener) => subscribe(MAIN_START_CHANNELS.requested, listener),
+  onSessionRenamed: (listener) => subscribe(MAIN_START_CHANNELS.renamed, listener),
 };
 
 contextBridge.exposeInMainWorld('canopy', api);

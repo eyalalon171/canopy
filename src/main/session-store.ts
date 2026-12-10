@@ -202,6 +202,16 @@ export class SessionStore {
     await this.change(id, (s) => withConversation(s, conversationId));
   }
 
+  /** The session renamed itself (sprint 5.11, P5): a reopen passes the new name with `-n`. */
+  async renamed(id: string, name: string): Promise<void> {
+    const pending = this.#unsaved.get(id);
+    if (pending !== undefined) {
+      this.#unsaved.set(id, { ...pending, name });
+      return;
+    }
+    await this.change(id, (s) => ({ ...s, name }));
+  }
+
   /** A turn ended: its age, and its branch as just read. */
   async turnEnded(id: string, branch: string | undefined, at: number): Promise<void> {
     if (this.#unsaved.has(id)) {

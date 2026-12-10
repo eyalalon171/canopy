@@ -1,0 +1,330 @@
+/**
+ * The session API's tools that act (sprint 5.11; ADR 0021, amended). Each one checks what it can, then makes an ask
+ * that waits in Canopy's window, and answers at once: nothing acts before the user's *Confirm*, whatever Claude's
+ * permission mode said (plans brief, decision 12). None is in the session's allow list (`CONFIRMED_TOOLS`), and the
+ * outcome reaches the caller as a notice from Canopy.
+ */
+import { shownName } from '../../shared/label';
+import type { AskList, AskSpec } from '../asks/list';
+import type { MessageLink } from '../../shared/api';
+import { removeAsk, type RemoveWorld } from '../asks/remove-worktree';
+import { nameProblem, showLink, type ShowWorld } from '../asks/show';
+import { startAsk, type StartWorld } from '../asks/start-session';
+import type { DirectoryEntry } from './directory';
+import { findRepo, type ApiRepo, type ToolAnswer, type ToolDefinition } from './tools';
+
+/** What the action tools need from main. */
+export interface ActionModel {
+  readonly asks: AskList;
+  readonly start: StartWorld;
+  readonly remove: RemoveWorld;
+  /** Ends a running session as the sidebar's *Stop* does, its shells with it (P4). */
+  endSession(sessionId: string): Promise<void>;
+  /** What `show` checks its link with (P5). */
+  readonly show: ShowWorld;
+  /** Adds the link to the caller's *Messages* tab; false when it isn't running. */
+  offer(sessionId: string, text: string, link: MessageLink): boolean;
+  /** Names a running session: the sidebar, the `sessions` tool, messages and `sessions.json`. */
+  rename(sessionId: string, name: string): Promise<void>;
+}
+
+export interface ActionToolsWorld {
+  /** Undefined until the asks are loaded. */
+  readonly actions: ActionModel | undefined;
+  sessions(): readonly DirectoryEntry[];
+  repos(): Promise<readonly ApiRepo[]>;
+}
+
+const ACTS = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
+
+export const ACTION_TOOLS: readonly ToolDefinition[] = [
+  {
+    name: 'start_session',
+    description:
+      "Asks the user to start a Claude Code session in Canopy: in a known repo's own folder, in a new worktree on a " +
+      'new branch from the default branch, or in an existing worktree by its branch, with an optional prompt typed ' +
+      "and not sent. It waits for the user's Confirm in Canopy's window; this answers at once, and the outcome comes " +
+      'later as a notice from Canopy. Nothing is made unless the user confirms.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        repo: {
+          type: 'string',
+          description:
+            "The repo's name or folder, as the `repos` tool gives it. Your own repo when left out.",
+        },
+        where: {
+          type: 'string',
+          enum: ['folder', 'new_worktree', 'worktree'],
+          description:
+            "`folder`: the repo's own folder (the default). `new_worktree`: a new worktree on a new branch, `branch`, " +
+            'from the default branch. `worktree`: the existing worktree with `branch` checked out.',
+        },
+        branch: {
+          type: 'string',
+          description:
+            'For `new_worktree`, the new branch; for `worktree`, the branch the worktree has checked out.',
+        },
+        prompt: {
+          type: 'string',
+          description:
+            "Typed into the new session once it's ready, and not sent: the user reads it and sends it. One line, at " +
+            'most 8 KiB.',
+        },
+      },
+      additionalProperties: false,
+    },
+    annotations: ACTS,
+  },
+  {
+    name: 'remove_worktree',
+    description:
+      "Asks the user to remove one of your repo's linked worktrees, by its branch, once its work is merged. Canopy " +
+      'checks first and refuses, with the reason, a worktree with anything uncommitted or untracked, a branch not ' +
+      'merged into the default branch (its head in origin/<default>, or a merged pull request in a repo with Issues ' +
+      "on), or ignored files beyond rebuildable ones. Then it waits for the user's Confirm in Canopy's window: " +
+      'sessions running there end, the worktree is removed without force, and the branch is kept unless the user ' +
+      'ticks its deletion. This answers at once; the outcome comes later as a notice from Canopy.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        branch: { type: 'string', description: 'The branch the worktree has checked out.' },
+      },
+      required: ['branch'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+  },
+  {
+    name: 'end_session',
+    description:
+      "Asks the user to end a Claude Code session running in your repo, or your own, as the sidebar's Stop ends " +
+      "it (its conversation can be resumed later). It waits for the user's Confirm in Canopy's window; this answers " +
+      'at once, and the outcome comes later as a notice from Canopy (none when it ends you).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        session: {
+          type: 'string',
+          description:
+            "The session's id or the name it's shown by, as the `sessions` tool gives them; `you` for your own.",
+        },
+      },
+      required: ['session'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+  },
+  {
+    name: 'show',
+    description:
+      "Offers the user a link to something you want them to look at: a file in your folder, at a line, in Canopy's " +
+      "Files; a changed file's diff in Changes; or a sprint or task of your repo's plan in Plans. It appears in your " +
+      'Messages tab in Canopy with your note, and opens only when the user clicks it. Give one of `file`, `diff` and ' +
+      '`plan`.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        note: { type: 'string', description: 'One line for the user: what it is and why to look.' },
+        file: { type: 'string', description: 'A file, relative to your folder.' },
+        line: { type: 'integer', minimum: 1, description: 'With `file`: the line to open it at.' },
+        diff: {
+          type: 'string',
+          description: 'A file with uncommitted changes, relative to your folder: its diff opens.',
+        },
+        plan: {
+          type: 'string',
+          description: "A sprint's or task's id in your repo's plan, e.g. 5.11 or T5-3.",
+        },
+      },
+      required: ['note'],
+      additionalProperties: false,
+    },
+    annotations: ACTS,
+  },
+  {
+    name: 'rename_session',
+    description:
+      "Sets your own name, as Canopy's sidebar, the sessions tool and messages show it: at most 40 letters, digits, " +
+      "spaces and . _ - # ( ) + : /, and not another running session's name in your repo. Claude Code's own name for " +
+      'the session changes when it is next reopened.',
+    inputSchema: {
+      type: 'object',
+      properties: { name: { type: 'string', description: 'The new name.' } },
+      required: ['name'],
+      additionalProperties: false,
+    },
+    annotations: ACTS,
+  },
+];
+
+const NO_ASKS = "Canopy's asks aren't loaded.";
+
+/** The answer a tool gives once its ask waits: nothing has happened yet. */
+function asked(spec: AskSpec): { readonly waiting: string; readonly next: string } {
+  return {
+    waiting: `the user's OK in Canopy: ${spec.title}`,
+    next: 'Nothing happens unless the user confirms. The outcome comes later as a notice from Canopy.',
+  };
+}
+
+async function startSession(
+  world: ActionToolsWorld,
+  caller: string,
+  args: Readonly<Record<string, unknown>>,
+): Promise<ToolAnswer> {
+  const actions = world.actions;
+  if (actions === undefined) return { kind: 'error', message: NO_ASKS };
+  const me = world.sessions().find((s) => s.id === caller);
+  if (me === undefined) return { kind: 'error', message: "Canopy doesn't know this session." };
+  const all = await world.repos();
+  const wanted = args['repo'];
+  if (wanted !== undefined && typeof wanted !== 'string')
+    return { kind: 'error', message: '`repo` is a name or folder.' };
+  const repo = findRepo(all, wanted ?? me.repoPath);
+  if (typeof repo === 'string') return { kind: 'error', message: repo };
+  if (repo.missing === true) return { kind: 'error', message: `${repo.name}'s folder is gone.` };
+  const spec = await startAsk(actions.start, repo, {
+    where: args['where'],
+    branch: args['branch'],
+    prompt: args['prompt'],
+  });
+  if (typeof spec === 'string') return { kind: 'error', message: spec };
+  return ask(actions, me, spec);
+}
+
+/** The caller's entry and repo, or why there's none. */
+async function callerAndRepo(
+  world: ActionToolsWorld,
+  caller: string,
+): Promise<{ me: DirectoryEntry; repo: ApiRepo; actions: ActionModel } | string> {
+  const actions = world.actions;
+  if (actions === undefined) return NO_ASKS;
+  const me = world.sessions().find((s) => s.id === caller);
+  if (me === undefined) return "Canopy doesn't know this session.";
+  const repo = (await world.repos()).find((r) => r.path === me.repoPath);
+  if (repo === undefined) return "Canopy doesn't know your repo.";
+  return { me, repo, actions };
+}
+
+function ask(actions: ActionModel, me: DirectoryEntry, spec: AskSpec): ToolAnswer {
+  const added = actions.asks.add(
+    { sessionId: me.id, name: shownName(me), repoPath: me.repoPath },
+    spec,
+  );
+  if (added.kind === 'refused') return { kind: 'error', message: added.reason };
+  return { kind: 'ok', value: asked(spec) };
+}
+
+async function removeWorktree(
+  world: ActionToolsWorld,
+  caller: string,
+  args: Readonly<Record<string, unknown>>,
+): Promise<ToolAnswer> {
+  const found = await callerAndRepo(world, caller);
+  if (typeof found === 'string') return { kind: 'error', message: found };
+  const spec = await removeAsk(found.actions.remove, found.repo, args['branch']);
+  if (typeof spec === 'string') return { kind: 'error', message: spec };
+  return ask(found.actions, found.me, spec);
+}
+
+async function endSession(
+  world: ActionToolsWorld,
+  caller: string,
+  args: Readonly<Record<string, unknown>>,
+): Promise<ToolAnswer> {
+  const found = await callerAndRepo(world, caller);
+  if (typeof found === 'string') return { kind: 'error', message: found };
+  const { me, actions } = found;
+  const wanted = typeof args['session'] === 'string' ? args['session'].trim() : '';
+  if (wanted === '')
+    return { kind: 'error', message: 'Name the session: `session`, its id or name, or `you`.' };
+  const mine = world.sessions().filter((s) => s.repoPath === me.repoPath);
+  const byId = mine.find((s) => s.id === wanted);
+  const byName = mine.filter((s) => shownName(s) === wanted);
+  const target = wanted === 'you' ? me : (byId ?? (byName.length === 1 ? byName[0] : undefined));
+  if (target === undefined) {
+    return {
+      kind: 'error',
+      message:
+        byName.length > 1
+          ? `More than one session in your repo is named ${wanted}: give its id.`
+          : `No session running in your repo is ${wanted}. The sessions tool lists them.`,
+    };
+  }
+  const name = shownName(target);
+  const self = target.id === me.id;
+  return ask(actions, me, {
+    kind: 'end_session',
+    title: self ? `End ${name}, the session asking` : `End ${name}`,
+    details: [
+      `On ${target.branch ?? 'no branch'}, in ${target.folder}`,
+      'Its shells end with it. Its conversation can be resumed later.',
+    ],
+    act: async () => {
+      if (!world.sessions().some((s) => s.id === target.id))
+        throw new Error(`${name} isn't running any more`);
+      await actions.endSession(target.id);
+      // A session that ended itself gets no notice: it would wait for its reopening.
+      return self ? undefined : `The user confirmed: ${name} is ended.`;
+    },
+  });
+}
+
+async function show(
+  world: ActionToolsWorld,
+  caller: string,
+  args: Readonly<Record<string, unknown>>,
+): Promise<ToolAnswer> {
+  const found = await callerAndRepo(world, caller);
+  if (typeof found === 'string') return { kind: 'error', message: found };
+  const checked = await showLink(found.actions.show, found.me, args);
+  if (typeof checked === 'string') return { kind: 'error', message: checked };
+  if (!found.actions.offer(caller, checked.text, checked.target))
+    return { kind: 'error', message: "Canopy doesn't know this session." };
+  return {
+    kind: 'ok',
+    value: { shown: 'in your Messages tab in Canopy: it opens when the user clicks it' },
+  };
+}
+
+async function rename(
+  world: ActionToolsWorld,
+  caller: string,
+  args: Readonly<Record<string, unknown>>,
+): Promise<ToolAnswer> {
+  const found = await callerAndRepo(world, caller);
+  if (typeof found === 'string') return { kind: 'error', message: found };
+  const others = world
+    .sessions()
+    .filter((s) => s.repoPath === found.me.repoPath && s.id !== caller)
+    .map(shownName);
+  const problem = nameProblem(args['name'], others);
+  if (problem !== undefined) return { kind: 'error', message: problem };
+  const name = (args['name'] as string).trim();
+  await found.actions.rename(caller, name);
+  return { kind: 'ok', value: { name } };
+}
+
+/** Runs an action tool; undefined when `name` isn't one. */
+export function callActionTool(
+  world: ActionToolsWorld,
+  caller: string,
+  name: string,
+  args: Readonly<Record<string, unknown>>,
+): Promise<ToolAnswer> | undefined {
+  switch (name) {
+    case 'start_session':
+      return startSession(world, caller, args);
+    case 'remove_worktree':
+      return removeWorktree(world, caller, args);
+    case 'end_session':
+      return endSession(world, caller, args);
+    case 'show':
+      return show(world, caller, args);
+    case 'rename_session':
+      return rename(world, caller, args);
+    default:
+      return undefined;
+  }
+}
