@@ -48,6 +48,9 @@ hook payloads and status line JSON carry local folder and transcript paths.
   `main` through a pull request the maintainer merges.
 - **A task worked in its own worktree runs on a branch** `task-t<phase>-<n>-<slug>`, cut by `/worktree`, and reaches
   `main` through a PR the same way (maintainer, 2026-12-07). It edits only its own roadmap row.
+- **Planning in its own worktree runs on a branch** `plan-<date>` (maintainer, 2026-12-10): briefs (`/interview`),
+  sprint files (`/sprint-plan`) and their roadmap rows, no code. It reaches `main` through a PR with a merge commit; all
+  Markdown, so `pnpm check` is its gate and `pnpm ci:report` isn't needed.
 - **Merge style** (maintainer, 2026-12-04, sprint 0.1 close): **sprint and task PRs get a merge commit** (tasks:
   maintainer, 2026-12-07), which keeps their commits — written as logical commits per plan area — on `main`;
   **contributor PRs are squashed** into one commit.
@@ -55,7 +58,7 @@ hook payloads and status line JSON carry local folder and transcript paths.
 - **A branch is merged when its PR is** (`gh pr list --state merged --head <branch>`). `git branch --merged` sees
   merge-commit merges but not squashed ones, so use it only when `gh` is unavailable, and say so.
 - **Reading state means reading every open branch**, not just the checkout: `/task list` and `/sprint-resume` look at
-  `main` plus each unmerged `sprint-*` and `task-*` branch (`git show <branch>:<path>`).
+  `main` plus each unmerged `sprint-*`, `task-*` and `plan-*` branch (`git show <branch>:<path>`).
 - **Each sprint or task edits only its own roadmap rows**, so merge conflicts stay in the Changelog and shared tables.
 - **Worktrees only when two Claude sessions work at the same time** (`/worktree`, for sprints and tasks, several at
   once). One session switches branches instead.
