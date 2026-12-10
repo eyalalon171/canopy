@@ -151,6 +151,31 @@ describe('reading plans on every open branch (real git)', () => {
     expect(first.sprints.every((r) => r.change === undefined)).toBe(true);
   });
 
+  it('names a keyed plan’s own file in a row it can’t read (sprint 5.13)', async () => {
+    const { repo } = temp;
+    writePlan(repo, T1);
+    mkdirSync(join(repo, 'ops'), { recursive: true });
+    writeFileSync(
+      join(repo, 'ops/roadmap.md'),
+      roadmap(`${T1}\n| T1-2 | No mark | soon | Later |`),
+    );
+    commitAll(repo, 'plans');
+    const { plan } = await new PlanReader().read({
+      repo,
+      source: new CanopyFormatSource('ops/roadmap.md', 'ops'),
+      path: 'ops/roadmap.md',
+      key: 'ops',
+      keys: ['ops'],
+      folders: [repo],
+    });
+    if (plan.kind !== 'plan') throw new Error(plan.reason);
+    // The bad row, and the sprint link whose file this test doesn't write: both in the ops plan's own file.
+    expect(new Set(plan.problems.map((p) => p.file))).toEqual(new Set(['ops/roadmap.md']));
+    expect(plan.problems.map((p) => p.message)).toEqual(
+      expect.arrayContaining([expect.stringMatching(/status/i), expect.stringMatching(/1\.1/)]),
+    );
+  });
+
   it('reads a worktree’s uncommitted edit live, and a sprint file’s ticked boxes', async () => {
     const { repo, dir } = temp;
     writePlan(repo, T1);

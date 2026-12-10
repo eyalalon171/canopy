@@ -49,6 +49,10 @@
 2. **Plans come in through a plan source**, chosen per repo. Only one ships for now: **Canopy's plan format**, which
    is this repo's format written down as a public spec. GitHub Issues and a plain Markdown file are later sources
    (*Deferred*). The source is an interface of its own, apart from the agent adapter (ADR 0004).
+   *Note, 2026-12-11 (sprint [5.13](../../sprints/phase-5/sprint-5.13-plans-several.md), #53, maintainer):* a repo's
+   source may hold several roadmaps in the format: the first as before, each other with a key (`ops`) that names its
+   items outside its files (`ops-1.2`) and its branches (`sprint-ops-1.2-…`). *Plans* shows a tab per plan under the
+   repo's, from a spike of four layouts.
 3. **The format is published:** `docs/plan-format.md` names what Canopy relies on and leaves house style free. It
    names:
    - section headings;

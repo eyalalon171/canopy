@@ -2,10 +2,10 @@
 sprint: "5.13"
 phase: 5
 title: More than one plan in a repo
-status: in-progress
+status: closed
 planned: 2026-12-10
 opened: 2026-12-10
-closed:
+closed: 2026-12-11
 branch: sprint-5.13-plans-several
 base: main
 depends_on: ["5.7"]
@@ -40,6 +40,8 @@ touches:
   - docs/plan-format.md
   - docs/adr/
   - docs/guide.md
+  - docs/research/briefs/plans-design-brief.md
+  - CLAUDE.md
   - README.md
 issues: [53]
 ---
@@ -115,19 +117,19 @@ issues: [53]
 
 ### Automated tests
 - [ ] `pnpm check` passes locally, and `pnpm ci:report` on the sprint PR
-- [ ] Unit: the parser and overlay with two plans that both have a sprint `1.2` and a task `T1-3`: each read in its
+- [x] Unit: the parser and overlay with two plans that both have a sprint `1.2` and a task `T1-3`: each read in its
   own plan; a keyed branch's rows over the keyed plan only; a problem row naming its file; a repo saved with one path
   read unchanged; *Plan source*'s refusals (a path outside the repo, a bad, repeated or `t<digits>` key); detection
   in each of the three scopes, and a folder outside the repo refused
-- [ ] Unit: the batch's `itemOf` ties `sprint-ops-1.2-…` and `task-ops-t1-3-…` to `ops-1.2` and `ops-T1-3`, and a
+- [x] Unit: the batch's `itemOf` ties `sprint-ops-1.2-…` and `task-ops-t1-3-…` to `ops-1.2` and `ops-T1-3`, and a
   bare branch to the first plan as before
-- [ ] Unit: P4's names, branches and typed commands for a keyed item and a bare one
-- [ ] e2e (`e2e/plans.spec.ts`): a repo with two roadmaps shows both under the repo, each with its sprints; *Start*
+- [x] Unit: P4's names, branches and typed commands for a keyed item and a bare one
+- [x] e2e (`e2e/plans.spec.ts`): a repo with two roadmaps shows both under the repo, each with its sprints; *Start*
   on the second plan's `1.2` makes `sprint-ops-1.2-…` with its command typed; the first plan's `1.2` is untouched;
   the `plan` tool answers with both
 
 ### Manual verification
-- [ ] In the dev Canopy with `CANOPY_USER_DATA_DIR` set to a temporary folder, beside the maintainer's own (the steps
+- [ ] *(Deferred to after the merge, maintainer, 2026-12-11)* In the dev Canopy with `CANOPY_USER_DATA_DIR` set to a temporary folder, beside the maintainer's own (the steps
   are given at the close), in a throwaway repo with two roadmaps and the plugin on, carrying this branch's plugin
   (`CLAUDE.md`, sprint 5.5 retro): the repo's page offers both files; *Plans* shows both; `/canopy:task add` asks
   which plan, and the row shows in that plan within 2 s; *Start* on the second plan's sprint opens its session with
@@ -220,20 +222,42 @@ issues: [53]
   typed nothing: it now takes the bare id and key from `branchItem`, as *Start* names them; its new test fails on
   5.14's version. The full `pnpm e2e` passed (42), `e2e/plans.spec.ts` unchanged: a worktree *Start* makes already
   has its session, and those were named already
+- 2026-12-11 — close: a reader test that a keyed plan's unreadable row names its own file, the one Testing item
+  without one; `pnpm ci:local` passed; manual check deferred to after the merge; ADR 0021 and the plans brief noted;
+  a `CLAUDE.md` line from the retro
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+- **Outcome:** a repo can keep several roadmaps in Canopy's format: the first as before, each other with a key
+  (`ops`) set in *Plan source*, offered from a `git grep` of the default branch under the repo's *Look for plans in*.
+  *Plans* shows a tab per plan; a keyed plan's items are `ops-1.2` outside its files, its branches
+  `sprint-ops-1.2-…` and `task-ops-t1-3-…`, each overlaying its own plan. *Start* on a keyed row makes the keyed
+  branch, folder, typed command and session name; the batch reads `depends_on` in its own plan; the session API's
+  `repos`, `plan`, `sessions` and `show` know the keys; the workflow plugin's skills find the plans and ask which one
+  for a new item. PR on `sprint-5.13-plans-several`; `src/shared/plan.ts`, `src/main/plans/`,
+  `src/renderer/src/PlansView.tsx`, `MorePlansField.tsx`, `plugin/reference/conventions.md`, `docs/plan-format.md`.
+- **Tests:** `pnpm ci:local` passed (1025 unit, 42 e2e). Each fix was tested by taking it out: the batch's keyed
+  `depends_on`, the reader's branch tie, `findItem`'s plan check, the *Plans* focus's tab switch and the worktree
+  item's key each fail without it. `pnpm ci:report` on the PR: pending.
+- **Manual verification:** deferred to after the merge (maintainer, 2026-12-11), in the maintainer's own Canopy, in a
+  throwaway repo with two roadmaps already made under the e1 harness's `canopy-e1/plans-several`.
+- **ADRs written:** none new. Dated notes on 0018 (several plans; what the sprint settled), 0013 (the plan-file
+  search; *Start* names an id and key), 0008 (repos.json's two optional fields), 0015 (*Look for plans in*) and 0021
+  (the session API's keys); a note on the plans brief's decision 2.
 - **Retro:**
-- **Deferred:**
+  - *Surprised us:* 5.13 changed what a plan item's `id` means (bare, with a separate `key`) without changing its
+    type, and 5.14, merged first, built items from a keyed id: no merge conflict, and only reading 5.14's code at the
+    merge found a keyed worktree typing nothing (`edd1913`). The P3 spike settled the layout in one question again.
+    `plan` answers one plan at a time rather than all, as one plan is already long.
+  - *Durable:* a `CLAUDE.md` line under *Branches, worktrees and commits*: a change to what a shared type's fields
+    mean greps every open branch for code that builds one, and names it in *Parallel work* (maintainer, applied).
+- **Deferred:** the manual check, to after the merge (above). `src/main/shells.test.ts`' busy-shell poll timed out
+  once under a full `pnpm check` and passed alone and on the rerun; not this sprint's, and not filed (maintainer).
 - **Deviations:**
   ```yaml
-  - action:
+  - action: none
     target:
     change:
-    rationale:
+    rationale: every Plan item shipped; the manual check runs after the merge
   ```
-- **Next hint:**
+- **Next hint:** after the merge, run 5.13's manual check in `canopy-e1/plans-several`; next in the queue is 5.12.
