@@ -1,0 +1,165 @@
+# Control — design brief
+
+- **Produced by:** `/interview`, 2026-12-10, 3 rounds.
+- **Subject:** one place in Canopy's window where the user drives every session: everything that needs them, from
+  any session in any repo, lands there and is answered there, beside each session's progress.
+- **Seed:** the maintainer's note: "a single window where i 'drive' canopy. i get all the questions/options that need
+  me from any session, updates on the progress of each, and i respond there. i can think of multiple ways to do this
+  including a dedicated master claude code session that interfaces with all of canopy repos and sessions and program
+  ...or maybe a dedicated page like 'Control'."
+- **Amends:** the [phone brief](phone-design-brief.md): its decision 8, its accepted default on answering with typed
+  keys, and its order (see *Touchpoints*).
+- **Next step:** `/sprint-plan 7.1 control-watch` with this brief as seed, after 5.7 and 5.11 (see *Roadmap
+  implications*).
+
+## Terrain (what is physically here)
+
+- **Load-bearing, shipped:**
+  - The lights come from per-session hooks (ADR 0003) sent one way to a Unix socket (ADR 0006); Canopy never replies
+    on it. *Needs you* is a permission prompt or a question (`AskUserQuestion`), held through a late `PreToolUse`
+    (T1-10). The Claude adapter owns all of it (ADR 0004).
+  - Canopy owns every session's PTY, so it can type into any of them, as *Start* from *Plans* already does (5.2).
+  - The session API (ADR 0021) and messages between sessions (ADR 0022): a per-repo log, held messages from another
+    repo shown in a bar at the top of the sidebar with *Deliver* and *Decline*, queued messages asked on reopen.
+  - Sprint 5.7 (planned) adds the merge order, its *clear* and *merged* notices and waiting marks; 5.11 (planned)
+    adds a session's requests to Canopy, each confirmed in the window (plans brief, decision 12).
+  - The phone brief (Phase 6, after Phase 5) plans the same reading and answering from a phone: cards built from
+    hooks, answers typed as keys measured from the real `claude`, a terminal fallback.
+- **What the hooks carry** (the hooks reference, read 2026-12-10; the first two points measured in the saved
+  `pnpm e1 checks` runs of 2026-12-06 to 2026-12-09):
+  - `Stop` carries `last_assistant_message`, Claude's final reply. The reference says to use it rather than read the
+    transcript. `SubagentStop` carries the same for a subagent.
+  - `AskUserQuestion`'s `PreToolUse` carries each question, its header, its options' labels and descriptions, and
+    `multiSelect`. `PermissionRequest` carries the tool, its input and `permission_suggestions` (the terminal's
+    "don't ask again" choices).
+  - **A hook can answer.** A `PermissionRequest` hook may return `decision.behavior` `allow` or `deny` (with
+    `updatedPermissions` for a lasting rule). For `AskUserQuestion`, a hook returns `allow` with
+    `updatedInput.answers`, a map from each question to the chosen label. `ExitPlanMode` also needs `updatedInput`;
+    its answer's shape isn't documented.
+  - **The catch:** a hook that answers must wait for the user. `PreToolUse` runs before the terminal shows a dialog,
+    so while it waits the terminal can't show the question. Whether the terminal shows a `PermissionRequest`'s dialog
+    while its hook runs isn't documented. A command hook times out after 600 s by default, and its output is then
+    discarded.
+  - `TaskCreated` and `TaskCompleted` fire as Claude's task list changes, with the task's subject. `Notification`
+    carries a message and its type.
+- **The coordinating session** of each parallel batch is today's hand-made master session: it reads every session
+  through the API and messages them. It never answers another session's prompt, and couldn't.
+
+## Decisions
+
+1. **Control is a page in the window** (maintainer), beside *Plans* and *Usage*. **No master Claude session** answers
+   for the user: a session that approves another's prompt breaks ADR 0022's "a message never answers a prompt" and
+   the plans brief's decision 12, text one session read could steer it, and Canopy can't tell the user's answer
+   relayed by a session from the session's own.
+2. **Control's queue holds everything that needs the user** (maintainer), across every repo:
+   - permission prompts, questions with their options and plan approvals (*needs you*);
+   - turns that ended and wait for the next prompt, each with Claude's last reply;
+   - Canopy's own asks: 5.11's confirms, a held message from another repo, queued messages on a session's reopen;
+   - the merge order: a branch 5.7 says is *clear* to merge.
+3. **Progress beside the queue** (maintainer):
+   - each session's last reply, from `Stop`'s `last_assistant_message`;
+   - one event feed across sessions: turns ended, tasks created and completed, messages, merges, gates passed, and
+     every answer given from Control;
+   - each session's plan item and its progress, as *Plans* reads them.
+
+   A summary written by a model is deferred.
+4. **Answers are given in place.** How each kind of dialog is answered is decided by the 7.1 trial against the
+   pre-registered rule below (maintainer): a hook's answer where it leaves the terminal usable, keys measured from the
+   real `claude` where it doesn't, and no buttons, only *Open*, for a dialog Canopy doesn't recognise.
+5. **A turn that ended takes the next prompt from its card,** sent on Enter into the session's terminal, as if typed
+   there (maintainer). It is the user's own action in the window, so it needs no confirm.
+6. **A permission card offers every choice the terminal offers,** "don't ask again" included, **and *Open*** to go
+   to the session's terminal (maintainer).
+7. **Control comes before the phone** (maintainer). Phase 6 then carries Control's queue, cards and answers over the
+   network; its own cards and typed keys are replaced by Control's.
+8. **Two sprints, watch then answer** (maintainer), in **a new Phase 7 — Control**, run ahead of Phase 6, with no
+   renumbering (maintainer).
+9. **5.11 session-actions comes first** (maintainer). It keeps its confirms as a list main holds, shown in the
+   sidebar's top bar as held messages are; Control lists the same items later, and the bar stays.
+
+## Accepted defaults (stated with veto; not vetoed)
+
+- Control never takes focus. Its button carries a count of what waits.
+- A card shows the full request before any choice: the tool and its whole input (the command, the file), every
+  question and option.
+- The page's layout is picked at 7.1's opening from a static HTML spike with three or four variants (`CLAUDE.md`).
+- The feed spans every repo, with a filter by repo. The feed and last replies are kept in memory only, since sessions
+  don't outlive Canopy.
+- A card leaves when its session's light leaves *needs you*, whoever answered. An answer given after that is refused,
+  never typed, and the card says why.
+- Each answer is matched to the exact request it was given for, as T1-10 matches a `PermissionRequest` to its
+  `PreToolUse` by tool and input, and is refused if a different request is now waiting.
+- The window gets a card's text from main, as it already gets the light. It never gets a path to read or a command
+  to run. Every answer is a named `CanopyApi` call, checked in main (ADR 0007).
+
+## Pre-registered criteria
+
+**The rule for decision 4, per dialog kind** (a permission prompt, a question, a plan approval): **a hook answers**
+only if (a) the hook's answer applies the chosen option, and (b) while the hook waits, the terminal still shows the
+dialog and an answer typed there closes it, with the hook's later reply ignored. If (b) fails, Canopy's hook returns
+at once and Control types the measured keys. If neither works, that kind gets *Open* only.
+
+| Step | Criterion | Pass |
+|---|---|---|
+| 7.1 trial | A `PermissionRequest` hook that waits 20 s before replying, real `claude`, in a session pinned by flags (`CLAUDE.md`: a trial never writes what every session reads) | (b) above holds or fails, written down; `~/.claude.json`'s keys unchanged |
+| 7.1 trial | The same hook replying `allow`, `deny`, and `allow` with a "don't ask again" rule | Each applies, and the rule lands only in the session's scope |
+| 7.1 trial | An `AskUserQuestion` answered by `updatedInput.answers` (through `PermissionRequest`, else `PreToolUse`) | Claude gets the chosen label; whether the terminal showed the question while the hook waited, written down |
+| 7.1 trial | A plan approval (`ExitPlanMode`) | Its hook payload and whether a hook can answer it, written down |
+| 7.1 | A session turns *needs you* (the fake `claude`, then a real session) | Its card is in Control within 2 s, with the request's text and options, or *Open* only for an unknown kind |
+| 7.1 | A turn ends | Its card shows the last reply within 2 s |
+| 7.1 | The count on Control's button | Equals the cards in the queue, after every change |
+| 7.2 | An answer from Control, for each kind the trial passed | The dialog closes with that choice, and the light leaves *needs you* within 3 s |
+| 7.2 | An answer in the terminal while Control's card shows | The card leaves within 2 s; a click on it after that is refused, and nothing is typed |
+| 7.2 | A prompt sent from a card | Reaches the session once, and the light is *working* within 2 s |
+| 7.2 | `pnpm e1 checks` for each answered kind, after a Claude Code upgrade | PASS, or a FAIL that names the change before a user answers wrongly |
+
+A failed criterion triggers diagnosis and a discussion with the maintainer, not automatic abandonment.
+
+## Deferred pile (each with a named trigger)
+
+| Item | Trigger |
+|---|---|
+| A summary of each session's work written by a model | The maintainer reads several last replies to piece together what a session did, most days |
+| A master Claude session as a narrator or coordinator over Control (never answering prompts) | The maintainer still keeps a coordinating session by hand once 5.12 and Control are in use |
+| The feed kept across a restart | Sessions survive a Canopy restart (already deferred) |
+| Control taking focus, or a sound, when something new waits | The maintainer misses a card while working in another app; revives sprint 1.3's notifications |
+| Answering an unrecognised dialog kind in place | One kind shows *Open* only, more than weekly |
+
+## Touchpoints (what the build must change on purpose, not drift from)
+
+- **The phone brief:** a note that decision 8's cards and the default "answers are typed as keys" become Control's
+  cards and answers (decision 4 here); 6.3 phone-act carries them over the network; its Deferred row "the phone
+  confirming a session's request" falls out, since Control's queue holds 5.11's confirms.
+- **The design brief:** an amendment that Control exists, a page that drives every session.
+- **ADR 0003 (7.1):** the hooks Canopy passes gain `Stop`'s last reply as read data, and `TaskCreated` and
+  `TaskCompleted`.
+- **ADR 0006 (7.2, if a hook answers):** the hook transport becomes two-way for the answering hook: it waits for
+  main's reply, which no other hook does.
+- **A new ADR (7.2): answering sessions from the window.** Which kinds are answered how, the measured keys or the
+  hook's reply, the race rule, and what's refused.
+- **ADR 0004:** dialog kinds, their answers and their keys live in the Claude adapter.
+- **ADR 0007 and 0013:** new `CanopyApi` calls (Control's queue and feed; answer; send a prompt), each checked in
+  main. The window gets the request's text and the last reply from main, never a path.
+- **`pnpm e1 checks` (7.2):** a scenario for each answered kind, as the phone brief planned for 6.3.
+- **Sprint 5.11:** its confirms are a list main keeps with a stable shape (the session, what will happen, the
+  choices), not a one-off dialog, so Control can show them.
+- **`CLAUDE.md`'s product rules** hold unchanged: Control answers as the user, in the window.
+
+## Roadmap implications
+
+A new **Phase 7 — Control**, ahead of Phase 6 in the Execution queue, after 5.7 and 5.11 (maintainer).
+
+| Sprint | Ships |
+|---|---|
+| 7.1 control-watch | The layout spike; the hook trial; the Control page: the queue (prompts, questions and plan approvals with their options; turns ended with the last reply; Canopy's asks; *clear* branches), the feed, plan progress, *Open* on each card; the count on its button; ADR 0003 amended |
+| 7.2 control-answer | Answers in place, each kind as the trial decided; all of a permission prompt's choices; prompts sent from a card; the race rule; the answering ADR, ADR 0006 amended if a hook answers; a `pnpm e1 checks` scenario per kind |
+
+Phase 6's 6.3 phone-act shrinks to carrying 7.2's answers to the phone.
+
+**Done when:** the maintainer answers every session from Control without looking for the session that waits.
+
+## Success measures (after two weeks of use, pre-registered)
+
+- Most things that needed the maintainer were answered from Control, not from the session's own terminal.
+- No answer from Control picks a choice other than the one clicked (the feed against the session).
+- The maintainer doesn't click through sessions to find which one waits.
