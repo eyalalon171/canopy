@@ -58,7 +58,7 @@ export interface ToolDefinition {
   readonly inputSchema: Readonly<Record<string, unknown>>;
   readonly annotations: {
     readonly readOnlyHint: boolean;
-    readonly destructiveHint?: false;
+    readonly destructiveHint?: boolean;
     readonly openWorldHint: false;
   };
 }

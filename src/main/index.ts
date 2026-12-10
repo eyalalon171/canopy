@@ -99,7 +99,7 @@ import { SessionStore } from './session-store';
 import { Sessions, type AgentLaunchSettings } from './sessions';
 import { DEFAULT_SETTINGS, SettingsStore, type MachineCheck } from './settings-store';
 import { namedIssues, type Issue } from '../shared/issues';
-import { isSessionNumber, labelFromPrompt } from '../shared/label';
+import { isSessionNumber, labelFromPrompt, shownName } from '../shared/label';
 import { quitQuestion, withUnsaved } from './quit';
 import { isUsageRange, UsageStore } from './usage-store';
 import { shellEnv, Shells } from './shells';
@@ -143,6 +143,9 @@ import { registerAsks } from './asks/ipc'; // sprint 5.11
 import type { AskList } from './asks/list'; // sprint 5.11
 import { MainStarts, type MainStart } from './main-starts'; // sprint 5.11
 import type { StartWorld } from './asks/start-session'; // sprint 5.11
+import { gitRun, linksInto, type RemoveWorld } from './asks/remove-worktree'; // sprint 5.11
+import { readPrMerged } from './issues/merged'; // sprint 5.11
+import { originRemote } from './issues/remote'; // sprint 5.11
 
 // Development runs keep their data in `canopy-dev`, and tests and checks in a folder of their own, packaged or not
 // (sprint 1.2, P10; sprint 4.1, ADR 0016).
@@ -1294,7 +1297,8 @@ async function main(): Promise<void> {
     closed: closedSessions, // 5.6
     message: sendMessage, // 5.6
     batch: () => batch?.service, // 5.7
-    actions: () => (asks === undefined ? undefined : { asks, start: startWorld }), // 5.11
+    actions: () =>
+      asks === undefined ? undefined : { asks, start: startWorld, remove: removeWorld, endSession }, // 5.11
   });
   const api = sessionApi.agentContext();
   // Canopy's workflow plugin, for the sessions of repos that turn it on (sprint 5.3).
@@ -1698,4 +1702,37 @@ const startWorld: StartWorld = {
     madeWorktrees.add(path);
   },
   startFromMain,
+};
+
+/** Ends a session as the sidebar's *Stop* does, with no dialog: the user confirmed the ask (P4, P3). */
+async function endSession(sessionId: string): Promise<void> {
+  await Promise.all([sessions.stop(sessionId), shells.endSession(sessionId)]);
+}
+
+/** What `remove_worktree` checks and removes with (P3). */
+const removeWorld: RemoveWorld = {
+  listWorktrees,
+  git: gitRun,
+  linksInto,
+  // Only for a repo whose *Issues* is on (ADR 0020, amended), through the user's own CLI.
+  prMerged: async (repoPath, branch, head, base) => {
+    if ((await repos?.get(repoPath))?.issues !== true) return 'off';
+    const remote = await originRemote(repoPath);
+    if (remote === undefined) return 'unknown';
+    return readPrMerged(remote, branch, head, base, {
+      find: findExecutable,
+      run: runCli,
+      env: process.env,
+      platform: process.platform,
+    });
+  },
+  running: (folder) =>
+    sessionApi.directory
+      .list()
+      .filter((s) => s.folder === folder)
+      .map((s) => ({ id: s.id, name: shownName(s) })),
+  endSession,
+  forget: async (repoPath, folder) => {
+    await repos?.unmark(repoPath, [folder]);
+  },
 };

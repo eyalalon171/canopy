@@ -49,13 +49,14 @@ test.afterAll(() => {
   rmSync(work, { recursive: true, force: true });
 });
 
-test('start_session: nothing until Confirm, nothing left by Decline, a session with its prompt typed on Confirm', async () => {
-  const repo = join(work, 'act-repo');
+/** A repo `name` with one commit, the only one Canopy knows, and Canopy launched on it with helpers. */
+async function launchOn(name: string) {
+  const repo = join(work, name);
   git(work, 'init', '-q', '-b', 'main', repo);
   writeFileSync(join(repo, 'README.md'), 'test\n');
   git(repo, 'add', '-A');
   git(repo, 'commit', '-q', '-m', 'first');
-  const data = join(workLink, 'data');
+  const data = join(workLink, `data-${name}`);
   mkdirSync(data);
   writeFileSync(
     join(data, 'repos.json'),
@@ -64,7 +65,7 @@ test('start_session: nothing until Confirm, nothing left by Decline, a session w
       repos: [
         {
           path: repo,
-          name: 'act-repo',
+          name,
           worktrees: 'ask',
           found: 'show',
           added: [],
@@ -76,7 +77,6 @@ test('start_session: nothing until Confirm, nothing left by Decline, a session w
       ],
     }),
   );
-
   const { app, page } = await launchCanopy({
     data,
     pick: repo,
@@ -93,6 +93,11 @@ test('start_session: nothing until Confirm, nothing left by Decline, a session w
     await page.keyboard.press('Enter');
   };
   const asks = page.getByRole('region', { name: 'A session asks you' });
+  return { repo, app, page, session, terminal, type, asks };
+}
+
+test('start_session: nothing until Confirm, nothing left by Decline, a session with its prompt typed on Confirm', async () => {
+  const { repo, app, page, session, terminal, type, asks } = await launchOn('act-repo');
   const branch = 'task-t9-asked';
   const folder = join(work, `act-repo-${branch}`);
   const nothingMade = () => {
@@ -155,6 +160,81 @@ test('start_session: nothing until Confirm, nothing left by Decline, a session w
   await expect(terminal('s1')).toContainText(
     'Message from @Canopy: The user confirmed a session in a new worktree',
   );
+
+  await app.close();
+});
+
+test('remove_worktree refuses a dirty worktree and removes a merged one, keeping its branch; end_session ends another', async () => {
+  const { repo, app, page, session, terminal, type, asks } = await launchOn('rm-repo');
+  const branch = 'task-t8-done';
+  const folder = join(work, `rm-repo-${branch}`);
+  const confirmed = async (line: string, title: string) => {
+    await type('s1', line);
+    await expect(asks).toContainText(title);
+    await asks.getByRole('button', { name: 'Confirm' }).click();
+    await expect(asks).toHaveCount(0);
+  };
+
+  await page.getByRole('button', { name: 'New session in rm-repo' }).click();
+  await expect(terminal('s1')).toContainText('fake agent ready');
+  // A second session, in the repo's folder; then a third, in a new worktree whose work gets merged.
+  await confirmed('api start_session {}', 'Start a session in rm-repo’s own folder');
+  await expect(terminal('s2')).toContainText('fake agent ready');
+  await confirmed(
+    `api start_session ${JSON.stringify({ where: 'new_worktree', branch })}`,
+    'Start a session in a new worktree of rm-repo',
+  );
+  await expect(terminal('s3')).toContainText('fake agent ready');
+  await expect(page.getByRole('region', { name: 'A session asks you' })).toHaveCount(0);
+
+  // end_session: the other session in its repo ends after Confirm, as the sidebar's Stop ends it.
+  await type('s1', 'api end_session {"session":"Session 2"}');
+  await expect(terminal('s1')).toContainText(
+    "api: waiting for the user's OK in Canopy: End Session 2",
+  );
+  await expect(asks).toContainText('Its shells end with it.');
+  await expect(session('s2')).not.toHaveAttribute('data-light', 'exited');
+  await asks.getByRole('button', { name: 'Confirm' }).click();
+  await expect(session('s2')).toHaveAttribute('data-light', 'exited');
+  await expect(terminal('s1')).toContainText(
+    'Message from @Canopy: The user confirmed: Session 2 is ended.',
+  );
+
+  // remove_worktree: work committed there, and a file left untracked: refused, with the reason, before any ask.
+  writeFileSync(join(folder, 'work.txt'), 'work\n');
+  git(folder, 'add', 'work.txt');
+  git(folder, 'commit', '-q', '-m', 'work');
+  writeFileSync(join(folder, 'notes.txt'), 'mine\n');
+  await type('s1', `api remove_worktree {"branch":"${branch}"}`);
+  await expect(terminal('s1')).toContainText(
+    'api error: The worktree on task-t8-done has uncommitted or untracked',
+  );
+  await expect(asks).toHaveCount(0);
+
+  // Clean, but not merged: refused too.
+  rmSync(join(folder, 'notes.txt'));
+  git(repo, 'update-ref', 'refs/remotes/origin/main', git(repo, 'rev-parse', 'main').trim());
+  await type('s1', `api remove_worktree {"branch":"${branch}"}`);
+  await expect(terminal('s1')).toContainText('api error: task-t8-done isn’t merged');
+
+  // Merged (origin/main moved onto it) and clean: the ask names the session that ends first, and nothing goes before
+  // Confirm. Then the folder goes, the branch stays, and the session that ran there has ended.
+  git(repo, 'update-ref', 'refs/remotes/origin/main', git(folder, 'rev-parse', 'HEAD').trim());
+  await type('s1', `api remove_worktree {"branch":"${branch}"}`);
+  await expect(asks).toContainText(`Remove rm-repo’s worktree on ${branch}`);
+  await expect(asks).toContainText('Ends first: Session 3, running there.');
+  await expect(
+    asks.getByRole('checkbox', { name: `Also delete the branch ${branch} (git branch -d)` }),
+  ).not.toBeChecked();
+  expect(existsSync(folder)).toBe(true);
+  await asks.getByRole('button', { name: 'Confirm' }).click();
+  await expect(asks).toHaveCount(0);
+  await expect(session('s3')).toHaveAttribute('data-light', 'exited');
+  await expect(terminal('s1')).toContainText(
+    'Message from @Canopy: The user confirmed: the worktree',
+  );
+  await expect.poll(() => existsSync(folder)).toBe(false);
+  expect(git(repo, 'branch', '--list', '--format=%(refname:short)', branch).trim()).toBe(branch);
 
   await app.close();
 });

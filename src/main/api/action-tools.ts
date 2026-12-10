@@ -6,6 +6,7 @@
  */
 import { shownName } from '../../shared/label';
 import type { AskList, AskSpec } from '../asks/list';
+import { removeAsk, type RemoveWorld } from '../asks/remove-worktree';
 import { startAsk, type StartWorld } from '../asks/start-session';
 import type { DirectoryEntry } from './directory';
 import { findRepo, type ApiRepo, type ToolAnswer, type ToolDefinition } from './tools';
@@ -14,6 +15,9 @@ import { findRepo, type ApiRepo, type ToolAnswer, type ToolDefinition } from './
 export interface ActionModel {
   readonly asks: AskList;
   readonly start: StartWorld;
+  readonly remove: RemoveWorld;
+  /** Ends a running session as the sidebar's *Stop* does, its shells with it (P4). */
+  endSession(sessionId: string): Promise<void>;
 }
 
 export interface ActionToolsWorld {
@@ -64,6 +68,45 @@ export const ACTION_TOOLS: readonly ToolDefinition[] = [
     },
     annotations: ACTS,
   },
+  {
+    name: 'remove_worktree',
+    description:
+      "Asks the user to remove one of your repo's linked worktrees, by its branch, once its work is merged. Canopy " +
+      'checks first and refuses, with the reason, a worktree with anything uncommitted or untracked, a branch not ' +
+      'merged into the default branch (its head in origin/<default>, or a merged pull request in a repo with Issues ' +
+      "on), or ignored files beyond rebuildable ones. Then it waits for the user's Confirm in Canopy's window: " +
+      'sessions running there end, the worktree is removed without force, and the branch is kept unless the user ' +
+      'ticks its deletion. This answers at once; the outcome comes later as a notice from Canopy.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        branch: { type: 'string', description: 'The branch the worktree has checked out.' },
+      },
+      required: ['branch'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+  },
+  {
+    name: 'end_session',
+    description:
+      "Asks the user to end a Claude Code session running in your repo, or your own, as the sidebar's Stop ends " +
+      "it (its conversation can be resumed later). It waits for the user's Confirm in Canopy's window; this answers " +
+      'at once, and the outcome comes later as a notice from Canopy (none when it ends you).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        session: {
+          type: 'string',
+          description:
+            "The session's id or the name it's shown by, as the `sessions` tool gives them; `you` for your own.",
+        },
+      },
+      required: ['session'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+  },
 ];
 
 const NO_ASKS = "Canopy's asks aren't loaded.";
@@ -98,12 +141,85 @@ async function startSession(
     prompt: args['prompt'],
   });
   if (typeof spec === 'string') return { kind: 'error', message: spec };
+  return ask(actions, me, spec);
+}
+
+/** The caller's entry and repo, or why there's none. */
+async function callerAndRepo(
+  world: ActionToolsWorld,
+  caller: string,
+): Promise<{ me: DirectoryEntry; repo: ApiRepo; actions: ActionModel } | string> {
+  const actions = world.actions;
+  if (actions === undefined) return NO_ASKS;
+  const me = world.sessions().find((s) => s.id === caller);
+  if (me === undefined) return "Canopy doesn't know this session.";
+  const repo = (await world.repos()).find((r) => r.path === me.repoPath);
+  if (repo === undefined) return "Canopy doesn't know your repo.";
+  return { me, repo, actions };
+}
+
+function ask(actions: ActionModel, me: DirectoryEntry, spec: AskSpec): ToolAnswer {
   const added = actions.asks.add(
-    { sessionId: caller, name: shownName(me), repoPath: me.repoPath },
+    { sessionId: me.id, name: shownName(me), repoPath: me.repoPath },
     spec,
   );
   if (added.kind === 'refused') return { kind: 'error', message: added.reason };
   return { kind: 'ok', value: asked(spec) };
+}
+
+async function removeWorktree(
+  world: ActionToolsWorld,
+  caller: string,
+  args: Readonly<Record<string, unknown>>,
+): Promise<ToolAnswer> {
+  const found = await callerAndRepo(world, caller);
+  if (typeof found === 'string') return { kind: 'error', message: found };
+  const spec = await removeAsk(found.actions.remove, found.repo, args['branch']);
+  if (typeof spec === 'string') return { kind: 'error', message: spec };
+  return ask(found.actions, found.me, spec);
+}
+
+async function endSession(
+  world: ActionToolsWorld,
+  caller: string,
+  args: Readonly<Record<string, unknown>>,
+): Promise<ToolAnswer> {
+  const found = await callerAndRepo(world, caller);
+  if (typeof found === 'string') return { kind: 'error', message: found };
+  const { me, actions } = found;
+  const wanted = typeof args['session'] === 'string' ? args['session'].trim() : '';
+  if (wanted === '')
+    return { kind: 'error', message: 'Name the session: `session`, its id or name, or `you`.' };
+  const mine = world.sessions().filter((s) => s.repoPath === me.repoPath);
+  const byId = mine.find((s) => s.id === wanted);
+  const byName = mine.filter((s) => shownName(s) === wanted);
+  const target = wanted === 'you' ? me : (byId ?? (byName.length === 1 ? byName[0] : undefined));
+  if (target === undefined) {
+    return {
+      kind: 'error',
+      message:
+        byName.length > 1
+          ? `More than one session in your repo is named ${wanted}: give its id.`
+          : `No session running in your repo is ${wanted}. The sessions tool lists them.`,
+    };
+  }
+  const name = shownName(target);
+  const self = target.id === me.id;
+  return ask(actions, me, {
+    kind: 'end_session',
+    title: self ? `End ${name}, the session asking` : `End ${name}`,
+    details: [
+      `On ${target.branch ?? 'no branch'}, in ${target.folder}`,
+      'Its shells end with it. Its conversation can be resumed later.',
+    ],
+    act: async () => {
+      if (!world.sessions().some((s) => s.id === target.id))
+        throw new Error(`${name} isn't running any more`);
+      await actions.endSession(target.id);
+      // A session that ended itself gets no notice: it would wait for its reopening.
+      return self ? undefined : `The user confirmed: ${name} is ended.`;
+    },
+  });
 }
 
 /** Runs an action tool; undefined when `name` isn't one. */
@@ -116,6 +232,10 @@ export function callActionTool(
   switch (name) {
     case 'start_session':
       return startSession(world, caller, args);
+    case 'remove_worktree':
+      return removeWorktree(world, caller, args);
+    case 'end_session':
+      return endSession(world, caller, args);
     default:
       return undefined;
   }

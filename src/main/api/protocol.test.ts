@@ -172,13 +172,16 @@ describe('answerLine: MCP', () => {
       'gate',
       'merge_after',
       'start_session',
+      'remove_worktree',
+      'end_session',
     ]);
     const readOnly = ['sessions', 'repos', 'plan', 'batch'];
+    const destructive = ['remove_worktree', 'end_session'];
     for (const tool of tools) {
       expect(tool.annotations).toMatchObject(
         readOnly.includes(tool.name)
           ? { readOnlyHint: true }
-          : { readOnlyHint: false, destructiveHint: false },
+          : { readOnlyHint: false, destructiveHint: destructive.includes(tool.name) },
       );
     }
   });

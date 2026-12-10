@@ -1,0 +1,220 @@
+import { existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+
+import { commit, sh, useTempRepo } from '../test-git';
+import { listWorktrees } from '../worktrees';
+import {
+  checkRemovable,
+  DELETE_BRANCH,
+  gitRun,
+  linksInto,
+  rebuildable,
+  removeAsk,
+  type PrMerged,
+  type RemoveWorld,
+} from './remove-worktree';
+
+const paths = useTempRepo();
+const BRANCH = 'task-t1-thing';
+
+/** A linked worktree on BRANCH with one commit of its own; `merged` moves origin/main onto it. */
+function worktree(merged: boolean): string {
+  const folder = join(paths.dir, `app-${BRANCH}`);
+  sh(paths.repo, 'worktree', 'add', '-q', '-b', BRANCH, folder);
+  commit(folder, 'work');
+  const base = sh(paths.repo, 'rev-parse', 'main');
+  sh(
+    paths.repo,
+    'update-ref',
+    'refs/remotes/origin/main',
+    merged ? sh(folder, 'rev-parse', 'HEAD') : base,
+  );
+  writeFileSync(join(paths.repo, '.gitignore'), '');
+  return folder;
+}
+
+function world(overrides: Partial<RemoveWorld> = {}) {
+  const ended: string[] = [];
+  const forgotten: string[] = [];
+  const asked: string[] = [];
+  const w: RemoveWorld = {
+    listWorktrees,
+    git: gitRun,
+    linksInto,
+    prMerged: (_repo, branch): Promise<PrMerged> => {
+      asked.push(branch);
+      return Promise.resolve('off');
+    },
+    running: () => [],
+    endSession: (id) => {
+      ended.push(id);
+      return Promise.resolve();
+    },
+    forget: (_repo, folder) => {
+      forgotten.push(folder);
+      return Promise.resolve();
+    },
+    ...overrides,
+  };
+  return { w, ended, forgotten, asked };
+}
+
+describe('remove_worktree: its checks, in order', () => {
+  it('refuses a worktree with uncommitted changes', async () => {
+    const folder = worktree(true);
+    writeFileSync(join(folder, 'work'), 'changed');
+    expect(await checkRemovable(world().w, paths.repo, BRANCH)).toContain(
+      'uncommitted or untracked changes (work)',
+    );
+  });
+
+  it('refuses a worktree with an untracked file', async () => {
+    const folder = worktree(true);
+    writeFileSync(join(folder, 'notes.txt'), 'mine');
+    expect(await checkRemovable(world().w, paths.repo, BRANCH)).toContain('(notes.txt)');
+  });
+
+  it('refuses a branch not merged, saying the PR is not asked when Issues is off', async () => {
+    worktree(false);
+    const { w, asked } = world();
+    const reason = await checkRemovable(w, paths.repo, BRANCH);
+    expect(reason).toContain(`${BRANCH} isn’t merged: its head isn’t in origin/main`);
+    expect(reason).toContain('Issues setting is off');
+    expect(asked).toEqual([BRANCH]);
+  });
+
+  it('takes a merged pull request when its head is not in origin/main (a squash merge)', async () => {
+    worktree(false);
+    const { w } = world({ prMerged: () => Promise.resolve('merged') });
+    const checked = await checkRemovable(w, paths.repo, BRANCH);
+    expect(checked).toMatchObject({
+      merged: 'a pull request from it merged into main at its head',
+    });
+  });
+
+  it('refuses when the pull request is not merged, or can’t be read', async () => {
+    worktree(false);
+    expect(
+      await checkRemovable(
+        world({ prMerged: () => Promise.resolve('not-merged') }).w,
+        paths.repo,
+        BRANCH,
+      ),
+    ).toContain('No pull request from it merged at its head');
+    expect(
+      await checkRemovable(
+        world({ prMerged: () => Promise.resolve('unknown') }).w,
+        paths.repo,
+        BRANCH,
+      ),
+    ).toContain('couldn’t be read');
+  });
+
+  it('asks no pull request when git already says merged', async () => {
+    worktree(true);
+    const { w, asked } = world();
+    expect(await checkRemovable(w, paths.repo, BRANCH)).toMatchObject({
+      merged: 'its head is in origin/main',
+    });
+    expect(asked).toEqual([]);
+  });
+
+  it('refuses an ignored file outside the rebuildable list', async () => {
+    const folder = worktree(true);
+    writeFileSync(join(folder, '.gitignore'), '.env\nnode_modules/\n');
+    sh(folder, 'add', '.gitignore');
+    sh(folder, 'commit', '-q', '-m', 'ignore');
+    sh(paths.repo, 'update-ref', 'refs/remotes/origin/main', sh(folder, 'rev-parse', 'HEAD'));
+    writeFileSync(join(folder, '.env'), 'SECRET=1');
+    mkdirSync(join(folder, 'node_modules'));
+    writeFileSync(join(folder, 'node_modules', 'x.js'), '');
+    expect(await checkRemovable(world().w, paths.repo, BRANCH)).toContain(
+      'ignored files only it may have (.env)',
+    );
+  });
+
+  it('takes rebuildable ignored files and links back to the repo’s own folder', async () => {
+    const folder = worktree(true);
+    writeFileSync(join(folder, '.gitignore'), 'node_modules/\nout/\n.env\n');
+    sh(folder, 'add', '.gitignore');
+    sh(folder, 'commit', '-q', '-m', 'ignore');
+    sh(paths.repo, 'update-ref', 'refs/remotes/origin/main', sh(folder, 'rev-parse', 'HEAD'));
+    mkdirSync(join(folder, 'node_modules'));
+    writeFileSync(join(folder, 'node_modules', 'x.js'), '');
+    mkdirSync(join(folder, 'out'));
+    writeFileSync(join(paths.repo, '.env'), 'SECRET=1');
+    symlinkSync(join(paths.repo, '.env'), join(folder, '.env'));
+    expect(await checkRemovable(world().w, paths.repo, BRANCH)).toMatchObject({ folder });
+  });
+
+  it('refuses the repo’s own folder and a branch no worktree has', async () => {
+    worktree(true);
+    expect(await checkRemovable(world().w, paths.repo, 'main')).toContain('never removed');
+    expect(await checkRemovable(world().w, paths.repo, 'nope')).toContain(
+      'No worktree of this repo has nope',
+    );
+  });
+});
+
+describe('remove_worktree: the ask', () => {
+  it('removes nothing until Confirm, then ends sessions there, removes it unforced and keeps the branch', async () => {
+    const folder = worktree(true);
+    const { w, ended, forgotten } = world({ running: () => [{ id: 's9', name: 'app-t1' }] });
+    const spec = await removeAsk(w, { name: 'app', path: paths.repo }, BRANCH);
+    if (typeof spec === 'string') throw new Error(spec);
+    expect(spec.details.join('\n')).toContain('Ends first: app-t1, running there.');
+    expect(spec.details.join('\n')).toContain('~/.claude/projects/');
+    expect(spec.choices).toEqual([
+      { id: DELETE_BRANCH, label: `Also delete the branch ${BRANCH} (git branch -d)`, on: false },
+    ]);
+    expect(existsSync(folder)).toBe(true);
+    const outcome = await spec.act(new Set());
+    expect(existsSync(folder)).toBe(false);
+    expect(ended).toEqual(['s9']);
+    expect(forgotten).toEqual([folder]);
+    expect(sh(paths.repo, 'branch', '--list', '--format=%(refname:short)', BRANCH)).toBe(BRANCH);
+    expect(outcome).toContain(`Its branch ${BRANCH} is kept.`);
+  });
+
+  it('deletes the branch with -d when ticked, and keeps it, saying why, when git refuses', async () => {
+    worktree(true);
+    const spec = await removeAsk(world().w, { name: 'app', path: paths.repo }, BRANCH);
+    if (typeof spec === 'string') throw new Error(spec);
+    // Merged into origin/main but not into the folder's own main: `-d` refuses, and nothing forces it.
+    const outcome = await spec.act(new Set([DELETE_BRANCH]));
+    expect(outcome).toContain(`Its branch ${BRANCH} is kept: git branch -d said`);
+    expect(sh(paths.repo, 'branch', '--list', '--format=%(refname:short)', BRANCH)).toBe(BRANCH);
+    sh(paths.repo, 'merge', '-q', '--ff-only', BRANCH);
+    sh(paths.repo, 'worktree', 'add', '-q', join(paths.dir, 'again'), BRANCH);
+    const again = await removeAsk(world().w, { name: 'app', path: paths.repo }, BRANCH);
+    if (typeof again === 'string') throw new Error(again);
+    expect(await again.act(new Set([DELETE_BRANCH]))).toContain(`Its branch ${BRANCH} is deleted.`);
+    expect(sh(paths.repo, 'branch', '--list', BRANCH)).toBe('');
+  });
+
+  it('checks again on Confirm, and removes nothing when the worktree changed meanwhile', async () => {
+    const folder = worktree(true);
+    const spec = await removeAsk(world().w, { name: 'app', path: paths.repo }, BRANCH);
+    if (typeof spec === 'string') throw new Error(spec);
+    writeFileSync(join(folder, 'late.txt'), 'written while the ask waited');
+    await expect(spec.act(new Set())).rejects.toThrow('(late.txt)');
+    expect(existsSync(folder)).toBe(true);
+  });
+});
+
+describe('rebuildable', () => {
+  it('takes what a build or install makes, nested too, and nothing else', () => {
+    for (const entry of [
+      'node_modules/',
+      'packages/x/node_modules/',
+      'out/',
+      '.DS_Store',
+      'tsconfig.tsbuildinfo',
+    ])
+      expect(rebuildable(entry)).toBe(true);
+    for (const entry of ['.env', 'notes/', '.claude/settings.local.json'])
+      expect(rebuildable(entry)).toBe(false);
+  });
+});
