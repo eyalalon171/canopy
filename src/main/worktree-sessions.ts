@@ -10,8 +10,8 @@
  * *found* choice changes start one. Worktrees Canopy makes itself get theirs from the window, so they're skipped.
  */
 import type { FoundWorktrees } from '../shared/api';
+import { branchItem } from '../shared/plan';
 import type { PlanItemRef } from '../shared/start';
-import { itemOf } from './batch/rule';
 
 /** How often main reads the repos' worktrees (the decision at the start: every 10 s). */
 export const READ_EVERY_MS = 10_000;
@@ -60,11 +60,14 @@ export interface WorktreeSessionsWorld {
   now?(): number;
 }
 
-/** The plan item a worktree's branch is for, by the format's names; undefined on any other branch. */
+/**
+ * The plan item a worktree's branch is for, by the format's names; undefined on any other branch. A keyed plan's
+ * branch (`sprint-ops-1.2-…`) gives its bare id and the key, as *Start* names it (sprint 5.13).
+ */
 export function itemRefOf(branch: string): PlanItemRef | undefined {
-  const id = itemOf(branch);
-  if (id === undefined) return undefined;
-  return { kind: branch.startsWith('sprint-') ? 'sprint' : 'task', id };
+  const item = branchItem(branch);
+  if (item === undefined) return undefined;
+  return { kind: branch.startsWith('sprint-') ? 'sprint' : 'task', ...item };
 }
 
 export class WorktreeSessions {

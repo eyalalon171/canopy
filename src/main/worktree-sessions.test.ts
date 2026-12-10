@@ -71,6 +71,15 @@ describe('itemRefOf', () => {
     expect(itemRefOf('task-t9-9-a-fix')).toEqual({ kind: 'task', id: 'T9-9' });
     expect(itemRefOf('feature/x')).toBeUndefined();
   });
+
+  it('names a keyed plan’s item by its bare id and key, as Start names it (sprint 5.13)', () => {
+    expect(itemRefOf('sprint-ops-1.2-restore-drill')).toEqual({
+      kind: 'sprint',
+      id: '1.2',
+      key: 'ops',
+    });
+    expect(itemRefOf('task-ops-t1-3-alert')).toEqual({ kind: 'task', id: 'T1-3', key: 'ops' });
+  });
 });
 
 describe('WorktreeSessions (sprint 5.14, P4)', () => {

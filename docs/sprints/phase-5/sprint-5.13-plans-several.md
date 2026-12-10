@@ -18,6 +18,7 @@ touches:
   - src/main/batch/ipc.ts
   - src/main/api/tools.ts
   - src/main/api/session-api.ts
+  - src/main/worktree-sessions.ts
   - src/main/api/action-tools.ts
   - e2e/fake-agent/mcp-call.ts
   - src/main/issues/add.ts
@@ -213,6 +214,12 @@ issues: [53]
   tie rule, a tab per plan, the batch's `depends_on`, one plan per `plan` answer, the skills asking); ADR 0013's, that
   *Start* names an item by id and key, never a path. A line in the README. The note on #53 is left for the close, when
   the PR closes it
+- 2026-12-11 — `main` brought in with 5.14 (#72): `src/main/repo-store.ts`' header and the roadmap's queue and
+  Changelog conflicted, both sides kept. 5.14's worktree sessions come out keyed through `itemOf`
+  (`canopy-ops-1.2`, now tested), but its `itemRefOf` put the keyed id in `id`, so a keyed worktree found no item and
+  typed nothing: it now takes the bare id and key from `branchItem`, as *Start* names them; its new test fails on
+  5.14's version. The full `pnpm e2e` passed (42), `e2e/plans.spec.ts` unchanged: a worktree *Start* makes already
+  has its session, and those were named already
 
 ## Close
 

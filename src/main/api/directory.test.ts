@@ -138,6 +138,13 @@ describe('worktreeSessionName', () => {
     );
   });
 
+  it('names one on a keyed plan’s branch by its keyed id, as Start names it (sprint 5.13)', () => {
+    expect(worktreeSessionName('canopy', 'sprint-ops-1.2-restore-drill')).toBe('canopy-ops-1.2');
+    expect(worktreeSessionName('canopy', 'task-ops-t1-3-alert')).toBe(
+      sessionName('canopy', { kind: 'task', id: 'T1-3', key: 'ops' }),
+    );
+  });
+
   it('names one on any other branch `<repo>-<branch>`, `/` made `-`', () => {
     expect(worktreeSessionName('canopy', 'fix-scroll')).toBe('canopy-fix-scroll');
     expect(worktreeSessionName('canopy', 'feature/new-pane')).toBe('canopy-feature-new-pane');
