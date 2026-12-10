@@ -610,11 +610,24 @@ body,
   display: none;
 }
 
-/* Sprint 5.7 (P6): what a session's branch waits on, on its card's second line. */
+/*
+ * Sprint 5.7 (P6): what a session's branch waits on. A third line of its card (T5-17, picked from four in a mockup): on
+ * the second it pushed the context bar's % and age out. Cut with … when narrow; the whole reason is in its tooltip.
+ */
 .batch-mark {
-  flex: none;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 11px;
   white-space: nowrap;
+}
+
+.batch-mark.waiting::before {
+  content: '⏳ ';
+}
+
+.batch-mark.needs-main::before {
+  content: '⤓ ';
 }
 
 .worktree .sessions {

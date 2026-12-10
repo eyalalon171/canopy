@@ -142,6 +142,11 @@ test('batch: a gate makes a branch clear, a hold stops it, and a merge tells the
   await expect(terminal('s1')).toContainText('fake agent ready');
   await page.getByRole('button', { name: 'Start a session in task-t1-2-b' }).click();
   await expect(terminal('s2')).toContainText('fake agent ready');
+  // A reply gives B's card its context bar, its % and its age.
+  await type('s2', 'work');
+  await type('s2', 'done');
+  await expect(session('s2').locator('.usage-percent')).toHaveText('10%');
+  await expect(session('s2').locator('.session-age')).toBeVisible();
 
   // Work on both branches; neither has a chip while it's being worked on.
   const a = commit(wtA, 'a.ts');
@@ -158,6 +163,14 @@ test('batch: a gate makes a branch clear, a hold stops it, and a merge tells the
   await gate('s2', b);
   await expect(chip(wtB)).toHaveText('2 · waits');
   await expect(session('s2').locator('.batch-mark')).toHaveText('waits on T1-1 to merge');
+  // T5-17: the mark has a line of its own, so the context bar's % and age stay inside the card.
+  const inCard = async (key: string, part: string) => {
+    const card = await session(key).boundingBox();
+    const box = await session(key).locator(part).boundingBox();
+    return card !== null && box !== null && box.x + box.width <= card.x + card.width;
+  };
+  expect(await inCard('s2', '.usage-percent')).toBe(true);
+  expect(await inCard('s2', '.session-age')).toBe(true);
   await expect(chip(wtB)).toBeVisible();
   await expect(session('s2')).toBeVisible();
   expect(await clears('s2')).toBe(0);
