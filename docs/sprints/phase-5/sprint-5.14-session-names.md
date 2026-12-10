@@ -206,6 +206,12 @@ issues: []
   session by its label only when it has no name: the `sessions` tool listed `name=repo-names-session-2`, and
   `to="Session 2"` was refused. The spec's repos now start every session in their own folder; both pass.
 
+- 2026-12-10 — `main` brought in (maintainer), 18 commits: T5-16, T5-17, T5-18 and the 7.1 and 7.2 plan; the
+  roadmap's Changelog kept both sides, as the trial merge named. P5's parts that don't wait on 5.11: `/worktree`'s
+  echo and the plugin's copy say a worktree added in Canopy gets its session with the command typed; ADR 0015
+  amended for *Start a session in a new worktree*; the guide's *Repos, sessions and worktrees* and Settings. ADR
+  0021's amendment and the guide's names wait for 5.11's merge.
+
 ## Close
 
 - **Outcome:**
