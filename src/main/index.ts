@@ -22,6 +22,7 @@ import {
 
 import {
   CHANNELS,
+  LIGHT_CHANNELS,
   type ChangeList,
   type CommitDiffRequest,
   type CommitFiles,
@@ -1293,6 +1294,16 @@ async function main(): Promise<void> {
 
   // 5.6: the message log, loaded before any session starts, and the window's calls on it.
   messages = await registerMessages(messageDeps());
+
+  // T2-30: the light the window shows for a session at rest, for the session API; the directory checks it fits.
+  ipcMain.handle(
+    LIGHT_CHANNELS.report,
+    (event, sessionId: unknown, state: unknown, light: unknown): boolean => {
+      if (!fromOurWindow(event) || typeof sessionId !== 'string') return false;
+      if (typeof state !== 'string' || typeof light !== 'string') return false;
+      return sessionApi.directory.windowLight(sessionId, state, light);
+    },
+  );
 
   // Loaded before any session starts, for the same reason (ADR 0017).
   const usageFile = new UsageStore(join(app.getPath('userData'), 'usage.json'));
