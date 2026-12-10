@@ -138,8 +138,9 @@ Follow [Development setup](CONTRIBUTING.md#development-setup). `pnpm dist` build
 
 - **Your Claude Code settings are never changed.** Canopy passes its hooks and status line to each session it starts,
   and still runs your own status line. Its workflow plugin, when you turn it on for a repo, is passed the same way,
-  and so is the MCP server through which a session asks Canopy what's running and messages another. Only a session
-  Canopy started can reach it, and a message from another repo waits for your *Deliver*.
+  and so is the MCP server through which a session asks Canopy what's running, messages another, or asks to start a
+  session, end one or remove a merged worktree. Only a session Canopy started can reach it; a message from another
+  repo waits for your *Deliver*, and nothing a session asks for happens before your *Confirm*.
 - **Nothing leaves your machine.** No telemetry, no network calls of its own. It never even fetches: whether a branch is
   pushed is measured against your last fetch.
 - **Your files are safe.** *Files* never saves over a file that changed on disk without asking, and deletes only to

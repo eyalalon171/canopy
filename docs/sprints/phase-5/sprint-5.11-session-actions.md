@@ -2,10 +2,10 @@
 sprint: "5.11"
 phase: 5
 title: Sessions ask Canopy to act, confirmed in the window
-status: in-progress
+status: closed
 planned: 2026-12-10
 opened: 2026-12-10
-closed:
+closed: 2026-12-10
 branch: sprint-5.11-session-actions
 base: main
 depends_on: []
@@ -110,11 +110,11 @@ issues: []
 
 ### Automated tests
 - [ ] `pnpm check` passes locally, and `pnpm ci:report` on the sprint PR
-- [ ] Unit: the asks list (confirm, decline, caller ended); `remove_worktree`'s checks on fixtures (dirty, untracked,
+- [x] Unit: the asks list (confirm, decline, caller ended); `remove_worktree`'s checks on fixtures (dirty, untracked,
   unmerged, an ignored file outside the rebuildable list, rebuildable only, merged and clean); its merged-PR check
   (run only after the local check fails and only with *Issues* on, its fixed arguments and environment, a PR not
   merged); `rename_session`'s refusals; the allow list leaves out the action tools
-- [ ] e2e (`e2e/session-actions.spec.ts`, the fake `claude`): a session calls `start_session` for a new worktree and
+- [x] e2e (`e2e/session-actions.spec.ts`, the fake `claude`): a session calls `start_session` for a new worktree and
   nothing exists until *Confirm*; *Decline* leaves no worktree, branch or session; *Confirm* gives a session there
   with its prompt typed and not sent; `remove_worktree` on a dirty worktree is refused with
   the reason and on a merged, clean one removes it, keeping the branch; `end_session` ends the other session after
@@ -124,7 +124,7 @@ issues: []
   session's `--settings` allow list
 
 ### Manual verification
-- [ ] In the dev Canopy with `CANOPY_USER_DATA_DIR` set to a temporary folder, beside the maintainer's own (the steps
+- [ ] *(Deferred to after the merge, maintainer, 2026-12-10)* In the dev Canopy with `CANOPY_USER_DATA_DIR` set to a temporary folder, beside the maintainer's own (the steps
   are given at the close), in a throwaway repo that carries this branch's workflow (`CLAUDE.md`, sprint 5.5 retro):
   a session asks to start another in a new worktree, and the maintainer confirms it in the top bar; after that
   worktree's branch merges, a session asks to remove it, and the maintainer confirms it; a session renames itself and
@@ -201,17 +201,38 @@ section keeps the order.
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+- **Outcome:** sessions ask Canopy to act, each ask waiting in a bar at the top of the sidebar for the user's
+  *Confirm*: `start_session` (a repo's folder, a new worktree from `origin/<default>`, or an existing one, its prompt
+  typed and not sent), `remove_worktree` (the safe case only, never forced, the branch kept unless ticked) and
+  `end_session`. `show` (a link to a file at a line, a diff or a plan row, in the caller's *Messages* tab) and
+  `rename_session` need none. A card shows a session's name first. Code in `src/main/asks/`,
+  `src/main/api/action-tools.ts`, `src/main/issues/merged.ts`, `src/main/main-starts.ts`, the window's `AskBar.tsx`;
+  docs in ADRs 0021, 0020 and 0005, the sessions and plans briefs, `docs/guide.md`, `CLAUDE.md` and the README.
+- **Tests:** `pnpm ci:local` passed at the close (967 unit tests, 38 e2e). Each new check was run once with its fix
+  taken out and failed (the removal's checks, the literal pathspec, the diff's selection). The card's *✉ N new* for a
+  `show` link is unit-tested only: the fake `claude` can't call a tool while another session is selected.
+  `pnpm ci:report` on the PR: pending.
+- **Manual verification:** deferred to after the merge to `main` (maintainer, 2026-12-10), in the maintainer's own
+  Canopy: a session asks to start another in a new worktree, confirmed in the top bar; after that branch merges, a
+  session asks to remove its worktree, confirmed; a session renames itself and shows a file.
+- **ADRs written:** none new. ADR 0021 amended (the action tools and asks), ADR 0020 amended (the merged-PR check), a
+  note on ADR 0005.
 - **Retro:**
-- **Deferred:**
+  - *Surprises:* a `show` link to *Plans* did nothing when *Plans* had never been opened, since its button also mounts
+    it (caught by the e2e run); raw backticks showed in the ask bar (caught by the screenshot); `git branch -d`
+    refuses a branch merged into `origin/main` but not into the folder's own `main`, so a ticked deletion is kept,
+    with the reason (left so: never forced, maintainer); the fake `claude` counts no `api` line as a prompt, so a
+    session the e2e test reopens is sent a `prompt` first.
+  - *Durable:* `CLAUDE.md` → *Working together*: a new way into an existing view opens it as the view's own button
+    does (applied).
+- **Deferred:** `remove_worktree`'s merged-MR check tried live with `glab` on a GitLab repo →
+  [#70](https://github.com/eyalalon171/canopy/issues/70). The manual verification → after the merge (above).
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: none
+    target: roadmap
+    change: no downstream changes; the live glab check is issue #70
+    rationale: every Plan item was built as planned
   ```
-- **Next hint:**
+- **Next hint:** 5.14 brings `main` in and gives `start_session`'s session its name (`fromMain.name ?? sessionName(item)
+  ?? worktreeSessionName`, agreed with 5.14); 7.1 can answer Canopy's asks from Fly.
