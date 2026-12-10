@@ -85,7 +85,13 @@ function mergeOnOrigin(name: string): void {
   sh(repo, 'fetch', '-q', 'origin');
 }
 
-describe('BatchService', () => {
+/**
+ * Each test runs real git dozens of times; in `pnpm ci:report`'s x64-emulated Linux container one took over Vitest's
+ * default 5 s (sprint 5.7 close).
+ */
+const GIT_TESTS = { timeout: 30_000 };
+
+describe('BatchService', GIT_TESTS, () => {
   it("takes the repo's sprint and task branches, not main, and keeps a fresh branch working, not merged", async () => {
     const f = setUp();
     await f.service.check();
@@ -261,7 +267,7 @@ describe('BatchService', () => {
   });
 });
 
-describe('BatchService notices (P4)', () => {
+describe('BatchService notices (P4)', GIT_TESTS, () => {
   it('tells a branch it is clear once per head, again only after it stopped being clear, and not after a restart', async () => {
     const f = setUp();
     const wtA = join(paths.dir, 'wt-a');
