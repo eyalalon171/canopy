@@ -6,7 +6,9 @@
  */
 import { shownName } from '../../shared/label';
 import type { AskList, AskSpec } from '../asks/list';
+import type { MessageLink } from '../../shared/api';
 import { removeAsk, type RemoveWorld } from '../asks/remove-worktree';
+import { nameProblem, showLink, type ShowWorld } from '../asks/show';
 import { startAsk, type StartWorld } from '../asks/start-session';
 import type { DirectoryEntry } from './directory';
 import { findRepo, type ApiRepo, type ToolAnswer, type ToolDefinition } from './tools';
@@ -18,6 +20,12 @@ export interface ActionModel {
   readonly remove: RemoveWorld;
   /** Ends a running session as the sidebar's *Stop* does, its shells with it (P4). */
   endSession(sessionId: string): Promise<void>;
+  /** What `show` checks its link with (P5). */
+  readonly show: ShowWorld;
+  /** Adds the link to the caller's *Messages* tab; false when it isn't running. */
+  offer(sessionId: string, text: string, link: MessageLink): boolean;
+  /** Names a running session: the sidebar, the `sessions` tool, messages and `sessions.json`. */
+  rename(sessionId: string, name: string): Promise<void>;
 }
 
 export interface ActionToolsWorld {
@@ -106,6 +114,47 @@ export const ACTION_TOOLS: readonly ToolDefinition[] = [
       additionalProperties: false,
     },
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+  },
+  {
+    name: 'show',
+    description:
+      "Offers the user a link to something you want them to look at: a file in your folder, at a line, in Canopy's " +
+      "Files; a changed file's diff in Changes; or a sprint or task of your repo's plan in Plans. It appears in your " +
+      'Messages tab in Canopy with your note, and opens only when the user clicks it. Give one of `file`, `diff` and ' +
+      '`plan`.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        note: { type: 'string', description: 'One line for the user: what it is and why to look.' },
+        file: { type: 'string', description: 'A file, relative to your folder.' },
+        line: { type: 'integer', minimum: 1, description: 'With `file`: the line to open it at.' },
+        diff: {
+          type: 'string',
+          description: 'A file with uncommitted changes, relative to your folder: its diff opens.',
+        },
+        plan: {
+          type: 'string',
+          description: "A sprint's or task's id in your repo's plan, e.g. 5.11 or T5-3.",
+        },
+      },
+      required: ['note'],
+      additionalProperties: false,
+    },
+    annotations: ACTS,
+  },
+  {
+    name: 'rename_session',
+    description:
+      "Sets your own name, as Canopy's sidebar, the sessions tool and messages show it: at most 40 letters, digits, " +
+      "spaces and . _ - # ( ) + : /, and not another running session's name in your repo. Claude Code's own name for " +
+      'the session changes when it is next reopened.',
+    inputSchema: {
+      type: 'object',
+      properties: { name: { type: 'string', description: 'The new name.' } },
+      required: ['name'],
+      additionalProperties: false,
+    },
+    annotations: ACTS,
   },
 ];
 
@@ -222,6 +271,41 @@ async function endSession(
   });
 }
 
+async function show(
+  world: ActionToolsWorld,
+  caller: string,
+  args: Readonly<Record<string, unknown>>,
+): Promise<ToolAnswer> {
+  const found = await callerAndRepo(world, caller);
+  if (typeof found === 'string') return { kind: 'error', message: found };
+  const checked = await showLink(found.actions.show, found.me, args);
+  if (typeof checked === 'string') return { kind: 'error', message: checked };
+  if (!found.actions.offer(caller, checked.text, checked.target))
+    return { kind: 'error', message: "Canopy doesn't know this session." };
+  return {
+    kind: 'ok',
+    value: { shown: 'in your Messages tab in Canopy: it opens when the user clicks it' },
+  };
+}
+
+async function rename(
+  world: ActionToolsWorld,
+  caller: string,
+  args: Readonly<Record<string, unknown>>,
+): Promise<ToolAnswer> {
+  const found = await callerAndRepo(world, caller);
+  if (typeof found === 'string') return { kind: 'error', message: found };
+  const others = world
+    .sessions()
+    .filter((s) => s.repoPath === found.me.repoPath && s.id !== caller)
+    .map(shownName);
+  const problem = nameProblem(args['name'], others);
+  if (problem !== undefined) return { kind: 'error', message: problem };
+  const name = (args['name'] as string).trim();
+  await found.actions.rename(caller, name);
+  return { kind: 'ok', value: { name } };
+}
+
 /** Runs an action tool; undefined when `name` isn't one. */
 export function callActionTool(
   world: ActionToolsWorld,
@@ -236,6 +320,10 @@ export function callActionTool(
       return removeWorktree(world, caller, args);
     case 'end_session':
       return endSession(world, caller, args);
+    case 'show':
+      return show(world, caller, args);
+    case 'rename_session':
+      return rename(world, caller, args);
     default:
       return undefined;
   }

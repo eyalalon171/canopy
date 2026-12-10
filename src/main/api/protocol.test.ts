@@ -174,6 +174,8 @@ describe('answerLine: MCP', () => {
       'start_session',
       'remove_worktree',
       'end_session',
+      'show',
+      'rename_session',
     ]);
     const readOnly = ['sessions', 'repos', 'plan', 'batch'];
     const destructive = ['remove_worktree', 'end_session'];

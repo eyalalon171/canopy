@@ -257,6 +257,7 @@ const api: CanopyApi = {
   declineAsk: (id) =>
     ipcRenderer.invoke(ASK_CHANNELS.decline, id) as ReturnType<CanopyApi['declineAsk']>,
   onStartRequested: (listener) => subscribe(MAIN_START_CHANNELS.requested, listener),
+  onSessionRenamed: (listener) => subscribe(MAIN_START_CHANNELS.renamed, listener),
 };
 
 contextBridge.exposeInMainWorld('canopy', api);

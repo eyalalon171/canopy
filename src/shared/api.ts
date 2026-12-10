@@ -1124,7 +1124,19 @@ export interface MessageEntry {
   readonly settledAt?: number;
   /** Why a cleared message hasn't gone yet, for the log. */
   readonly note?: string;
+  /** A link the sender offers the user with `show` (sprint 5.11, P5): the entry goes to the user, not a session. */
+  readonly link?: MessageLink;
 }
+
+/**
+ * What `show` links to (sprint 5.11, P5), opened only when the user clicks it: a file in the sender's *Files*, at a
+ * line; a changed file's diff in its *Changes*; a sprint or task in *Plans*. Paths are relative to its folder, checked
+ * in main (ADR 0013).
+ */
+export type MessageLink =
+  | { readonly kind: 'file'; readonly path: string; readonly line?: number }
+  | { readonly kind: 'diff'; readonly path: string }
+  | { readonly kind: 'plan'; readonly item: string };
 
 /** The log: every message, newest first. */
 export interface MessageLog {
@@ -1228,6 +1240,9 @@ export interface CanopyApi {
 /** sprint 5.7: the sender's id on a notice from Canopy itself (P4); no session has it, so none can be answered. */
 export const CANOPY_SENDER = 'canopy';
 
+/** sprint 5.11, P5: the receiver's id on a link a session shows the user; no session has it. */
+export const USER_RECEIVER = 'user';
+
 /** sprint 5.7: the IPC channels of the batch. */
 export const BATCH_CHANNELS = {
   list: 'batch:list',
@@ -1271,12 +1286,21 @@ export interface MainStartRequest {
   readonly select?: false;
 }
 
+/** sprint 5.11, P5: a session renamed itself with `rename_session`. */
+export interface SessionRenamed {
+  readonly sessionId: string;
+  readonly name: string;
+}
+
 export interface CanopyApi {
   /** Main wants a session started: the window adds its card and starts it. */
   onStartRequested(listener: (request: MainStartRequest) => void): Unsubscribe;
+  /** A session's new name (P5). */
+  onSessionRenamed(listener: (renamed: SessionRenamed) => void): Unsubscribe;
 }
 
-/** sprint 5.11: the IPC channel of a start main asks for. */
+/** sprint 5.11: the IPC channel of a start main asks for, and of a rename. */
 export const MAIN_START_CHANNELS = {
   requested: 'sessions:start-requested',
+  renamed: 'sessions:renamed',
 } as const;

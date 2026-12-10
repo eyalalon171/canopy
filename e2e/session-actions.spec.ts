@@ -7,13 +7,21 @@
  * the fake `claude`.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
-import { launchCanopy } from './app';
+import { launchCanopy, ROOT } from './app';
 
 let workLink = '';
 let work = '';
@@ -49,10 +57,15 @@ test.afterAll(() => {
   rmSync(work, { recursive: true, force: true });
 });
 
-/** A repo `name` with one commit, the only one Canopy knows, and Canopy launched on it with helpers. */
-async function launchOn(name: string) {
+/**
+ * A repo `name` with one commit, the only one Canopy knows, and Canopy launched on it with helpers. `plan`: with the
+ * plan parser's fixture roadmap, read as its plan.
+ */
+async function launchOn(name: string, plan = false) {
   const repo = join(work, name);
   git(work, 'init', '-q', '-b', 'main', repo);
+  if (plan)
+    cpSync(join(ROOT, 'src/main/plans/fixture/docs'), join(repo, 'docs'), { recursive: true });
   writeFileSync(join(repo, 'README.md'), 'test\n');
   git(repo, 'add', '-A');
   git(repo, 'commit', '-q', '-m', 'first');
@@ -72,7 +85,7 @@ async function launchOn(name: string) {
           dismissed: [],
           collapsed: false,
           collapsedGroups: [],
-          plan: { kind: 'none' },
+          plan: plan ? { kind: 'canopy', path: 'docs/roadmap.md' } : { kind: 'none' },
         },
       ],
     }),
@@ -93,7 +106,7 @@ async function launchOn(name: string) {
     await page.keyboard.press('Enter');
   };
   const asks = page.getByRole('region', { name: 'A session asks you' });
-  return { repo, app, page, session, terminal, type, asks };
+  return { repo, data, app, page, session, terminal, type, asks };
 }
 
 test('start_session: nothing until Confirm, nothing left by Decline, a session with its prompt typed on Confirm', async () => {
@@ -235,6 +248,102 @@ test('remove_worktree refuses a dirty worktree and removes a merged one, keeping
   );
   await expect.poll(() => existsSync(folder)).toBe(false);
   expect(git(repo, 'branch', '--list', '--format=%(refname:short)', branch).trim()).toBe(branch);
+
+  await app.close();
+});
+
+test('show offers a file, a diff and a plan row, each opened only on a click; rename_session names the session', async () => {
+  const { repo, app, page, session, terminal, type } = await launchOn('show-repo', true);
+  mkdirSync(join(repo, 'src'));
+  writeFileSync(
+    join(repo, 'src', 'app.ts'),
+    Array.from({ length: 30 }, (_, i) => `const v${String(i + 1)} = ${String(i + 1)};`).join('\n') +
+      '\n',
+  );
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'app');
+  writeFileSync(join(repo, 'README.md'), 'test, changed\n');
+  writeFileSync(join(work, 'outside.ts'), 'x\n');
+
+  await page.getByRole('button', { name: 'New session in show-repo' }).click();
+  await expect(terminal('s1')).toContainText('fake agent ready');
+  // A prompt labels it, and saves it, so it can be reopened.
+  await type('s1', 'prompt review the docs');
+  await expect(session('s1').locator('.session-label')).toHaveText('review the docs');
+  const messagesTab = page.getByRole('tab', { name: /Messages/ });
+  const log = page.getByRole('region', { name: /^Messages of / });
+
+  // Refused, with the reason: a path out of the folder, a file with no changes, an item the plan hasn't.
+  await type('s1', 'api show {"note":"x","file":"../outside.ts"}');
+  await expect(terminal('s1')).toContainText(
+    "api error: ../outside.ts isn't a path inside your folder",
+  );
+  await type('s1', 'api show {"note":"x","diff":"src/app.ts"}');
+  await expect(terminal('s1')).toContainText('api error: src/app.ts has no uncommitted changes');
+  await type('s1', 'api show {"note":"x","plan":"9.9"}');
+  await expect(terminal('s1')).toContainText(
+    "api error: Your repo's plan has no sprint or task 9.9",
+  );
+
+  // Three links, in the session's Messages tab; nothing opens until a click.
+  await type('s1', 'api show {"note":"The value to change","file":"src/app.ts","line":20}');
+  await type('s1', 'api show {"note":"The README edit","diff":"README.md"}');
+  await type('s1', 'api show {"note":"Next up","plan":"1.3"}');
+  await expect(terminal('s1')).toContainText('in your Messages tab in Canopy');
+  await expect(page.getByRole('tab', { name: /Claude/ })).toHaveAttribute('aria-selected', 'true');
+  await messagesTab.click();
+  const row = (text: string) => log.locator('.message-row', { hasText: text });
+  await expect(row('The value to change')).toContainText('to You');
+
+  await row('The value to change')
+    .getByRole('button', { name: 'Open src/app.ts:20 in Files' })
+    .click();
+  await expect(page.getByRole('tab', { name: /Files/ })).toHaveAttribute('aria-selected', 'true');
+  const editor = page.locator('.code-view[data-loaded="true"]');
+  await expect(editor.locator('.view-lines')).toContainText(/const\s+v20\s+=\s+20;/);
+  await expect(editor.locator('.active-line-number')).toHaveText('20');
+
+  await messagesTab.click();
+  await row('The README edit')
+    .getByRole('button', { name: 'Open the diff of README.md in Changes' })
+    .click();
+  await expect(page.getByRole('tab', { name: /Changes/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.diff-path')).toContainText('README.md');
+
+  await messagesTab.click();
+  await row('Next up').getByRole('button', { name: 'Open 1.3 in Plans' }).click();
+  const plans = page.getByRole('region', { name: 'Plans' });
+  await expect(plans).toBeVisible();
+  await expect(plans.locator('tr[data-sprint="1.3"]')).toHaveClass(/plans-focus/);
+  await plans.getByRole('button', { name: 'Close plans' }).click();
+
+  // rename_session: refused for a name Canopy uses, then taken: the card, the sessions tool and the tooltip's label.
+  await type('s1', 'api rename_session {"name":"Session 4"}');
+  await expect(terminal('s1')).toContainText('api error: Session 4 is a name Canopy uses itself.');
+  await type('s1', 'api rename_session {"name":"docs review"}');
+  await expect(session('s1').locator('.session-label')).toHaveText('docs review');
+  await expect(session('s1').locator('.session-select')).toHaveAttribute(
+    'title',
+    /\nreview the docs\n/,
+  );
+  await type('s1', 'api sessions');
+  await expect(terminal('s1')).toContainText(
+    /api: you repo=show-repo branch=main light=\w+ name=docs review/,
+  );
+  await messagesTab.click();
+  await expect(page.getByRole('region', { name: 'Messages of docs review' })).toBeVisible();
+
+  // Stopped and reopened: Claude Code is given the name with -n.
+  await app.evaluate(() => {
+    (globalThis as unknown as { __answers: number[] }).__answers.push(0);
+  });
+  await session('s1').getByRole('button', { name: 'Stop' }).click();
+  await expect(session('s1')).toHaveAttribute('data-light', 'exited');
+  await session('s1').getByRole('button', { name: 'Reopen' }).click();
+  const again = page.locator('.session', { hasText: 'docs review' });
+  await expect(again).not.toHaveAttribute('data-light', 'exited');
+  const key = (await again.getAttribute('data-session-key')) ?? '';
+  await expect(terminal(key)).toContainText('name: docs review');
 
   await app.close();
 });

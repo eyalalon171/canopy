@@ -3,7 +3,7 @@
  * aren't running, under ADR 0008's rules through `VersionedFile`. Entries delivered or declined more than 30 days ago
  * are dropped when it's read (maintainer, 2026-12-09); held, pending and queued ones stay until the user settles them.
  */
-import type { MessageEntry, MessageParty, MessageStatus } from '../../shared/api';
+import type { MessageEntry, MessageLink, MessageParty, MessageStatus } from '../../shared/api';
 import { VersionedFile } from '../json-file';
 
 export const MESSAGES_VERSION = 1;
@@ -29,6 +29,24 @@ function isParty(value: unknown): value is MessageParty {
   );
 }
 
+/** A `show` link (sprint 5.11, P5). An older Canopy reads an entry with one as a plain message. */
+function isLink(value: unknown): value is MessageLink {
+  if (typeof value !== 'object' || value === null) return false;
+  const l = value as Record<string, unknown>;
+  switch (l['kind']) {
+    case 'file':
+      return (
+        typeof l['path'] === 'string' && (l['line'] === undefined || typeof l['line'] === 'number')
+      );
+    case 'diff':
+      return typeof l['path'] === 'string';
+    case 'plan':
+      return typeof l['item'] === 'string';
+    default:
+      return false;
+  }
+}
+
 export function isMessageEntry(value: unknown): value is MessageEntry {
   if (typeof value !== 'object' || value === null) return false;
   const m = value as Record<string, unknown>;
@@ -40,7 +58,8 @@ export function isMessageEntry(value: unknown): value is MessageEntry {
     typeof m['text'] === 'string' &&
     STATUSES.includes(m['status'] as MessageStatus) &&
     (m['settledAt'] === undefined || typeof m['settledAt'] === 'number') &&
-    (m['note'] === undefined || typeof m['note'] === 'string')
+    (m['note'] === undefined || typeof m['note'] === 'string') &&
+    (m['link'] === undefined || isLink(m['link']))
   );
 }
 

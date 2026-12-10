@@ -1166,6 +1166,17 @@ describe('names (sprint 5.11)', () => {
     expect(labelLine(labelled)).toBe('\nfix the login bug');
   });
 
+  it('takes a rename (P5): the card shows the new name, its label in the tooltip', () => {
+    let model = apply(oneSession(), { type: 'prompt', id: 'id1', text: 'fix the login bug' });
+    model = apply(model, { type: 'sessionRenamed', id: 'id1', name: 'login fix' });
+    const renamed = model.sessions[0] ?? fail();
+    expect(sessionLabel(renamed)).toBe('login fix');
+    expect(labelLine(renamed)).toBe('\nfix the login bug');
+    expect(apply(model, { type: 'sessionRenamed', id: 'other', name: 'x' }).sessions).toEqual(
+      model.sessions,
+    );
+  });
+
   it('shows an unnamed session by its label, else Session N, as before', () => {
     let model = oneSession();
     expect(sessionLabel(model.sessions[0] ?? fail())).toBe('Session 1');

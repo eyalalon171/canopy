@@ -195,6 +195,12 @@ export type Action =
       readonly select?: false;
     }
   | {
+      /** sprint 5.11, P5: a session renamed itself. */
+      readonly type: 'sessionRenamed';
+      readonly id: string;
+      readonly name: string;
+    }
+  | {
       readonly type: 'sessionStarted';
       readonly key: string;
       readonly id: string;
@@ -679,6 +685,11 @@ export function reduce(model: Model, action: Action): Model {
       };
     }
 
+    case 'sessionRenamed':
+      return {
+        ...model,
+        sessions: model.sessions.map((s) => (s.id === action.id ? { ...s, name: action.name } : s)),
+      };
     case 'sessionStarted': {
       const { [action.id]: early, ...rest } = model.early;
       // `branch: undefined` given means detached; no `branch` at all means not known.

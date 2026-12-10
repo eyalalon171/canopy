@@ -26,6 +26,7 @@ import {
   LIGHT_CHANNELS,
   MAIN_START_CHANNELS, // sprint 5.11
   type MainStartRequest, // sprint 5.11
+  type SessionRenamed, // sprint 5.11
   type ChangeList,
   type CommitDiffRequest,
   type CommitFiles,
@@ -144,6 +145,7 @@ import type { AskList } from './asks/list'; // sprint 5.11
 import { MainStarts, type MainStart } from './main-starts'; // sprint 5.11
 import type { StartWorld } from './asks/start-session'; // sprint 5.11
 import { gitRun, linksInto, type RemoveWorld } from './asks/remove-worktree'; // sprint 5.11
+import type { ShowWorld } from './asks/show'; // sprint 5.11
 import { readPrMerged } from './issues/merged'; // sprint 5.11
 import { originRemote } from './issues/remote'; // sprint 5.11
 
@@ -1298,7 +1300,17 @@ async function main(): Promise<void> {
     message: sendMessage, // 5.6
     batch: () => batch?.service, // 5.7
     actions: () =>
-      asks === undefined ? undefined : { asks, start: startWorld, remove: removeWorld, endSession }, // 5.11
+      asks === undefined
+        ? undefined
+        : {
+            asks,
+            start: startWorld,
+            remove: removeWorld,
+            endSession,
+            show: showWorld,
+            offer: (sessionId, text, link) => messages?.center.show(sessionId, text, link) ?? false,
+            rename: renameSession,
+          }, // 5.11
   });
   const api = sessionApi.agentContext();
   // Canopy's workflow plugin, for the sessions of repos that turn it on (sprint 5.3).
@@ -1736,3 +1748,20 @@ const removeWorld: RemoveWorld = {
     await repos?.unmark(repoPath, [folder]);
   },
 };
+
+/** What `show` checks its links with (P5): git in the caller's folder, and its repo's plan. */
+const showWorld: ShowWorld = {
+  git: gitRun,
+  planItems: async (repoPath) => {
+    const read = await plans?.repoPlan(repoPath);
+    if (read?.kind !== 'plan') return undefined;
+    return [...read.sprints.map((s) => s.row.id), ...read.tasks.map((t) => t.row.id)];
+  },
+};
+
+/** `rename_session` (P5): the session's name everywhere at once, and with `-n` on its next reopen. */
+async function renameSession(sessionId: string, name: string): Promise<void> {
+  sessionApi.directory.renamed(sessionId, name);
+  send(MAIN_START_CHANNELS.renamed, { sessionId, name } satisfies SessionRenamed);
+  await saved?.renamed(sessionId, name);
+}

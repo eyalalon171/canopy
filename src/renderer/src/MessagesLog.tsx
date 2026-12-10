@@ -9,7 +9,7 @@
 import { Fragment, useEffect, useRef } from 'react';
 
 import type { MessageEntry, MessageParty } from '../../shared/api';
-import { codeSpans, statusText } from './messages-view';
+import { codeSpans, linkLabel, statusText } from './messages-view';
 
 interface Props {
   /** The log's title, and its region's name: *Messages in <repo>*, or *Messages of <session>*. */
@@ -28,6 +28,23 @@ interface Props {
   readonly warning?: string;
   readonly onDeliver: (id: string) => void;
   readonly onDecline: (id: string) => void;
+  /** Opens a `show` link (sprint 5.11, P5); undefined for a link that can't open now (its session isn't running). */
+  readonly onOpenLink: (entry: MessageEntry) => (() => void) | undefined;
+}
+
+/** A `show` link: opens only on a click, and only while its session runs. */
+function LinkButton({ label, open }: { label: string; open: (() => void) | undefined }) {
+  return (
+    <button
+      type="button"
+      className="message-link"
+      disabled={open === undefined}
+      title={open === undefined ? 'Opens while the session that showed it runs.' : undefined}
+      onClick={open}
+    >
+      {label}
+    </button>
+  );
 }
 
 function time(at: number): string {
@@ -44,6 +61,7 @@ export function MessagesLog({
   warning,
   onDeliver,
   onDecline,
+  onOpenLink,
 }: Props) {
   const end = useRef<HTMLDivElement>(null);
   const newest = entries[0]?.id;
@@ -122,9 +140,13 @@ export function MessagesLog({
                   ))}
                 </span>
                 <span className="message-foot">
-                  <span className="message-status" data-status={e.status} title={e.note}>
-                    {statusText(e)}
-                  </span>
+                  {e.link === undefined ? (
+                    <span className="message-status" data-status={e.status} title={e.note}>
+                      {statusText(e)}
+                    </span>
+                  ) : (
+                    <LinkButton label={linkLabel(e.link)} open={onOpenLink(e)} />
+                  )}
                   {e.status === 'held' && (
                     <>
                       <button

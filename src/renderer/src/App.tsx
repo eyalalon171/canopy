@@ -6,6 +6,7 @@ import type {
   MenuCommand,
   Repo,
   ReviewState,
+  MessageEntry,
   SessionLink,
   SessionPullRequest,
   Settings,
@@ -60,7 +61,7 @@ import { ShellPane } from './ShellPane';
 import { ShellPanel } from './ShellPanel';
 import { UsageBar } from './UsageBar';
 import { UsageView } from './UsageView';
-import { PlansView } from './PlansView';
+import { PlansView, type PlansFocus } from './PlansView';
 import { withOptional } from '../../shared/optional';
 import { withStartIn, type PlanItemRef, type StartIn } from '../../shared/start';
 import { TerminalPane } from './TerminalPane';
@@ -668,6 +669,14 @@ export function App() {
     if (request.folder !== request.repoPath) worktrees.refresh();
   });
   useEffect(() => window.canopy.onStartRequested(onStartRequested), []);
+  // P5: a session renamed itself.
+  useEffect(
+    () =>
+      window.canopy.onSessionRenamed((renamed) => {
+        dispatch({ type: 'sessionRenamed', id: renamed.sessionId, name: renamed.name });
+      }),
+    [],
+  );
 
   const openInEditor = async (entry: SessionEntry) => {
     if (entry.id === undefined) return;
@@ -712,6 +721,59 @@ export function App() {
     setFilesStates((all) => ({ ...all, [key]: withGoTo(all[key] ?? EMPTY_FILES, target) }));
     dispatch({ type: 'tab', key, tab: FILES_TAB });
   };
+
+  // sprint 5.11, P5: a link a session showed, opened on the user's click. A diff waits for the session's change list.
+  const [plansFocus, setPlansFocus] = useState<PlansFocus>();
+  const [diffTo, setDiffTo] = useState<{ readonly key: string; readonly path: string }>();
+  const openLink = (entry: MessageEntry): (() => void) | undefined => {
+    const link = entry.link;
+    if (link === undefined) return undefined;
+    if (link.kind === 'plan') {
+      return () => {
+        setSettingsOpen(false);
+        setUsageOpen(false);
+        setMessagesRepo(undefined);
+        setPlansFocus({ repoPath: entry.from.repoPath, item: link.item, at: Date.now() });
+        setPlansMounted(true);
+        setPlansOpen(true);
+      };
+    }
+    const target = model.sessions.find((s) => s.id === entry.from.sessionId && isRunning(s));
+    if (target === undefined) return undefined;
+    return () => {
+      setSettingsOpen(false);
+      setUsageOpen(false);
+      setPlansOpen(false);
+      setMessagesRepo(undefined);
+      dispatch({ type: 'select', key: target.key });
+      if (link.kind === 'file') {
+        openInFiles(target.key, {
+          path: link.path,
+          folder: false,
+          ...(link.line === undefined ? {} : { line: link.line }),
+        });
+      } else {
+        setDiffTo({ key: target.key, path: link.path });
+        dispatch({ type: 'tab', key: target.key, tab: CHANGES_TAB });
+      }
+    };
+  };
+  // The diff's file selected once the session's list is read (state adjusted while rendering); a file no longer
+  // changed leaves *Changes* on its list.
+  if (diffTo !== undefined && selected?.key === diffTo.key && changes.list !== undefined) {
+    setDiffTo(undefined);
+    const files = changes.list.kind === 'listed' ? changes.list.files : [];
+    const row = files.find((f) => f.path === diffTo.path);
+    if (row !== undefined) {
+      setChangeViews((views) => ({
+        ...views,
+        [diffTo.key]: {
+          ...(views[diffTo.key] ?? NEW_CHANGES_VIEW),
+          selection: { kind: 'change', row },
+        },
+      }));
+    }
+  }
   const folders = useFolders(
     selected?.id,
     selectedFiles.open,
@@ -1454,6 +1516,7 @@ export function App() {
                   {...(messages.warning === undefined ? {} : { warning: messages.warning })}
                   onDeliver={(id) => void window.canopy.deliverMessage(id)}
                   onDecline={(id) => void window.canopy.declineMessage(id)}
+                  onOpenLink={openLink}
                 />
               </div>
             )}
@@ -1557,6 +1620,7 @@ export function App() {
               ...(entry.item === undefined ? {} : { item: entry.item }),
             }))}
             hidden={!plansOpen}
+            focus={plansFocus}
             now={now}
             onStart={startFromPlan}
             onShowSession={(key) => {
@@ -1606,6 +1670,7 @@ export function App() {
                 {...(messages.warning === undefined ? {} : { warning: messages.warning })}
                 onDeliver={(id) => void window.canopy.deliverMessage(id)}
                 onDecline={(id) => void window.canopy.declineMessage(id)}
+                onOpenLink={openLink}
               />
             </div>
           </div>

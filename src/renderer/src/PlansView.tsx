@@ -95,6 +95,15 @@ interface Props {
   /** Sets a repo's *Plan source* (sprint 5.9, P5); resolves why main refused it, or undefined. */
   readonly onPlanSource: (repo: Repo, source: PlanSource) => Promise<string | undefined>;
   readonly now: number;
+  /** A row to open on (sprint 5.11, P5: a `show` link): its repo's tab, the row scrolled to and marked a moment. */
+  readonly focus?: PlansFocus | undefined;
+}
+
+/** A sprint or task *Plans* opens on; `at` tells one click from the next on the same row. */
+export interface PlansFocus {
+  readonly repoPath: string;
+  readonly item: string;
+  readonly at: number;
 }
 
 /** What a row's *Start* or right-click does: start, with a menu when asked or when the repo is set to *ask*. */
@@ -136,6 +145,7 @@ export function PlansView({
   onRepoWorkflow,
   onPlanSource,
   now,
+  focus,
 }: Props) {
   const [plans, setPlans] = useState<readonly RepoPlan[]>();
   const [selected, setSelected] = useState<string>();
@@ -148,6 +158,40 @@ export function PlansView({
   const [failed, setFailed] = useState<RowItem & { readonly reason: string }>();
   const busy = starting !== undefined;
   const root = useRef<HTMLDivElement>(null);
+
+  // P5: a focus shows its repo's tab, and opens the fold its row is in, once its plan is here (state adjusted while
+  // rendering, as React's docs show); the effect below scrolls to the row.
+  const [focusTaken, setFocusTaken] = useState<number>();
+  const focusPlan = plans?.find((p) => p.repo === focus?.repoPath);
+  if (focus !== undefined && focus.at !== focusTaken && focusPlan !== undefined) {
+    setFocusTaken(focus.at);
+    setSelected(focus.repoPath);
+    if (focusPlan.kind === 'plan') {
+      if (splitDone(focusPlan.sprints).done.some((s) => s.row.id === focus.item)) setShowDone(true);
+      if (splitTasks(focusPlan.tasks).closed.some((t) => t.row.id === focus.item))
+        setShowDoneTasks(true);
+    }
+  }
+  const focusScrolled = useRef<number>(undefined);
+  useEffect(() => {
+    if (
+      hidden ||
+      focus === undefined ||
+      focusTaken !== focus.at ||
+      focusScrolled.current === focus.at
+    )
+      return;
+    const item = CSS.escape(focus.item);
+    const row = root.current?.querySelector(`[data-sprint="${item}"], [data-task="${item}"]`);
+    if (row === null || row === undefined) return;
+    focusScrolled.current = focus.at;
+    row.scrollIntoView({ block: 'center' });
+    row.classList.add('plans-focus');
+    // Not cleared on a render: the mark stays its moment, and a row gone meanwhile just isn't shown.
+    setTimeout(() => {
+      row.classList.remove('plans-focus');
+    }, 2_000);
+  });
   const closeMenu = useCallback(() => {
     setMenu(undefined);
   }, []);
