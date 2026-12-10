@@ -6,10 +6,10 @@
  * session's *Messages* tab (only that session's messages, sprint 5.10, P5: what it sent on the right, what it got on
  * the left, under the other side's name).
  */
-import { useEffect, useRef } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
 
 import type { MessageEntry, MessageParty } from '../../shared/api';
-import { statusText } from './messages-view';
+import { codeSpans, statusText } from './messages-view';
 
 interface Props {
   /** The log's title, and its region's name: *Messages in <repo>*, or *Messages of <session>*. */
@@ -115,7 +115,12 @@ export function MessagesLog({
                     {time(e.at)}
                   </span>
                 </span>
-                <span className="message-text">{e.text}</span>
+                <span className="message-text">
+                  {/* Code spans as code (T5-17): Canopy's notices name a branch or a commit in backticks. */}
+                  {codeSpans(e.text).map((run, i) => (
+                    <Fragment key={i}>{run.code ? <code>{run.text}</code> : run.text}</Fragment>
+                  ))}
+                </span>
                 <span className="message-foot">
                   <span className="message-status" data-status={e.status} title={e.note}>
                     {statusText(e)}

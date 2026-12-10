@@ -87,3 +87,25 @@ export function withSeen(seen: Seen, ids: readonly string[]): Seen {
   if (ids.every((id) => seen.has(id))) return seen;
   return new Set([...seen, ...ids]);
 }
+
+/** A run of a message's text: plain, or a code span. */
+export interface TextRun {
+  readonly text: string;
+  readonly code: boolean;
+}
+
+/**
+ * A message's text cut into runs (T5-17): text between a pair of backticks on one line is a code span, as Markdown
+ * writes it (Canopy's own notices name a branch or a commit that way); a backtick with no pair stays as typed.
+ */
+export function codeSpans(text: string): TextRun[] {
+  const runs: TextRun[] = [];
+  let last = 0;
+  for (const m of text.matchAll(/`([^`\n]+)`/g)) {
+    if (m.index > last) runs.push({ text: text.slice(last, m.index), code: false });
+    runs.push({ text: m[1] ?? '', code: true });
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) runs.push({ text: text.slice(last), code: false });
+  return runs;
+}
