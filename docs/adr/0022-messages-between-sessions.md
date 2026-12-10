@@ -77,6 +77,10 @@ The sprint's opening trial (P1, real `claude` 2.1.340) measured the inbox by rel
   is the only one there. **The reply line gives the sender's session id**, not its name: the `from-name` is reduced
   to plain characters, and a label so reduced matched no session. **A session's *Messages* tab shows only its own
   messages**, sent and received, as a chat; the repo row's button keeps the repo's whole log.
+- *Amended 2026-12-10 (sprint [5.7](../sprints/phase-5/sprint-5.7-merge-order.md), [ADR 0023](0023-merge-order.md)):* **Canopy itself sends notices through
+  the same log and delivery**: *clear*, *merged* and *ended*, for a batch's merge order. Their sender's id is `canopy`,
+  which no session has, so `to` can't name it; their last line says they come from Canopy, with no one to answer. One
+  goes at once to a running session and is queued for a closed one, as a message from the same repo is.
 
 ## Alternatives considered
 

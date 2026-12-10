@@ -48,3 +48,4 @@ Not for: choices a later refactor can undo cheaply, style, or anything the code 
 | [0020](0020-reading-issues.md) | Reading a repo's issues through `gh` and `glab` | Accepted |
 | [0021](0021-session-api.md) | The session API: what sessions may ask Canopy | Accepted |
 | [0022](0022-messages-between-sessions.md) | Messages between sessions, through Canopy | Accepted |
+| [0023](0023-merge-order.md) | A batch's merge order, kept by Canopy | Accepted |

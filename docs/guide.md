@@ -358,7 +358,8 @@ repo's plan?"*, and it answers from Canopy's own view:
   request, with the asking session marked;
 - **repos:** the repos Canopy knows, and whether each has a plan;
 - **plan:** any known repo's plan, the rows its *Plans* view shows;
-- **message:** a message to another session, below.
+- **message:** a message to another session, below;
+- **batch**, **gate** and **merge_after:** a repo's merge order, below.
 
 Only sessions Canopy started can reach the server: each one proves who it is with a secret Canopy gives it at launch.
 Your own MCP servers and plugins load beside it, and nothing is written to your settings. A session can't start or
@@ -382,6 +383,31 @@ A card shows *✉ N new* under its label until you look at the session. Each rep
 from its sessions, from the ✉ on its row, and a session's *Messages* tab shows its own, what it sent on the right;
 both read as a chat, newest at the bottom, kept for 30 days on your machine only. Claude Code's own `SendMessage` is turned off in the sessions Canopy starts, so every message goes
 through Canopy.
+
+### The merge order
+
+When several sprints or tasks run at once, each on its own `sprint-…` or `task-…` branch in a worktree, Canopy keeps
+the order they merge in. A repo needs an `origin` for it. It works the order out as the work goes:
+
+- **A branch is clear to merge** when its gate passed on its latest commit, the branches it waits on have merged,
+  and the latest `origin/main` is in it. One branch is clear at a time.
+- **What a branch waits on:** the sprints its sprint file names in `depends_on:`, and any branch its session said it
+  merges after (a shared file, an overlap). Its session tells Canopy with the `merge_after` tool, and reports its gate
+  with `gate`; the workflow's start and close steps do both.
+- **How a merge is seen:** Canopy reads `origin` as your last `git fetch` left it, and fetches nothing itself. The
+  close steps fetch straight after the merge, and Canopy sees it within 10 s. A branch merged with *Squash* or
+  *Rebase* isn't seen as merged.
+
+Each worktree's title row in the sidebar shows a chip with the branch's place and state: `1 · clear`,
+`2 · needs main`, `3 · waits`, `gating`, `held` or `merged`; its tooltip says why. Right-click the title row to
+**Hold** a branch (it won't be clear until you release it) or **Put ahead** one (it's clear first once it's ready). A
+session whose branch waits shows it on its card's second line: *waits on 5.6 to merge*, or *needs main*.
+
+Canopy tells the sessions concerned with a message from Canopy in the repo's log:
+
+- **clear:** the branch whose turn it is, once, with why. It still asks you to confirm the merge: Canopy never merges.
+- **merged:** every other open branch, when one merges, saying whether its gate still counts.
+- **ended:** the branches waiting on one whose session ended before it merged.
 
 ## What Canopy never does
 
