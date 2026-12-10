@@ -10,7 +10,7 @@ import {
   PARSE_ERROR,
   type JsonRpcResponse,
 } from './protocol';
-import type { ApiModel, ApiRepo } from './tools';
+import { callTool, type ApiModel, type ApiRepo } from './tools';
 
 const SESSIONS: DirectoryEntry[] = [
   {
@@ -230,13 +230,47 @@ describe('the read tools', () => {
         repoFolder: '/w/site',
         folder: '/w/site',
         branch: 'main',
-        light: 'turn ended',
+        // T2-30: a turn that ended is *finished* until the window says the user looked.
+        light: 'finished',
       },
     ]);
     const asOther = JSON.parse((await call('sessions', {}, 'other')).text) as {
       sessions: { id: string; you?: true }[];
     };
     expect(asOther.sessions.filter((s) => s.you).map((s) => s.id)).toEqual(['other']);
+  });
+
+  it("sessions: the light in the window's words, idle, finished or seen, from what the window reported (T2-30)", async () => {
+    const at = (
+      id: string,
+      state: DirectoryEntry['state'],
+      windowLight?: 'idle' | 'finished' | 'seen',
+    ) => ({
+      id,
+      repoPath: '/w/site',
+      folder: '/w/site',
+      branch: 'main',
+      state,
+      startedAt: 1,
+      ...(windowLight === undefined ? {} : { windowLight }),
+    });
+    const sessions: DirectoryEntry[] = [
+      at('new', 'idle'),
+      at('reopened', 'idle', 'seen'),
+      at('unlooked', 'turn_ended'),
+      at('looked', 'turn_ended', 'seen'),
+      at('asking', 'needs_you'),
+    ];
+    const answer = await callTool({ ...model, sessions: () => sessions }, 'new', 'sessions', {});
+    if (answer.kind !== 'ok') throw new Error('refused');
+    const lights = (answer.value as { sessions: { id: string; light: string }[] }).sessions;
+    expect(lights.map((s) => [s.id, s.light])).toEqual([
+      ['new', 'idle'],
+      ['reopened', 'seen'],
+      ['unlooked', 'finished'],
+      ['looked', 'seen'],
+      ['asking', 'needs you'],
+    ]);
   });
 
   it('repos: each known repo, and whether its plan is read', async () => {

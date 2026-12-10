@@ -187,6 +187,13 @@ Canopy derives each session's state from three signals:
   `message` tool joins its allow rules. A message Canopy posts to its inbox starts a turn whose `UserPromptSubmit`
   carries the message, wrapped in `<cross-session-message`; such a prompt never becomes the session's label. The
   state rule is unchanged. Measured on 2.1.340 (`pnpm e1 checks`' `inbox-post`).
+- *Amended 2026-12-10 (T2-29): a conversation's start.* Beside the state, the adapter reports what each
+  `SessionStart` says of the conversation the session now holds: `source` `startup` or `clear` a new one, with no
+  turn yet; `resume` a resumed one, with turns; `compact` nothing, as the conversation goes on. It reports a
+  `--resume` launch's too, whose id is the one it began with. The window's light reads it (*idle* or *seen*), so
+  `/resume` no longer looks like `/clear`, and a `/clear` that changes no state (a reopened session before any
+  prompt) still reaches the light. The state rule is unchanged. Measured in the saved e1 runs and on 2.1.341
+  (`pnpm e1 checks`' `resume-clear-before-prompt`).
 
 The mapping from signals to states lives in the Claude Code adapter ([ADR 0004](0004-agent-adapter-boundary.md)).
 Its reference implementation and the measurements are in `tools/e1-harness/`; re-scoring the E1 run with this exact

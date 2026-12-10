@@ -5,8 +5,11 @@
  *
  * Each session's inbox (P6) is kept here too, for 5.6's messages: Claude Code's messaging socket, which the session's
  * `SessionStart` hook reports. No tool returns it.
+ *
+ * T2-30: the light the window shows for a session at rest (*idle*, *finished*, *seen*), which only the window can tell,
+ * kept with main's state it was worked out from and used only while that state holds.
  */
-import type { SessionPullRequest, SessionState } from '../../shared/api';
+import type { RestingLight, SessionPullRequest, SessionState } from '../../shared/api';
 import { labelFromPrompt } from '../../shared/label';
 import type { PlanItemRef } from '../../shared/start';
 
@@ -30,6 +33,19 @@ export interface DirectoryEntry extends DirectoryStart {
   readonly state: SessionState;
   readonly startedAt: number;
   readonly pullRequest?: SessionPullRequest & { readonly url?: string };
+  /** The light the window shows for it at rest (T2-30), when the window reported one for main's state now. */
+  readonly windowLight?: RestingLight;
+}
+
+/** The window's resting lights that fit each of main's states (T2-30): the window splits these two, never the others. */
+const RESTING: Partial<Readonly<Record<SessionState, readonly RestingLight[]>>> = {
+  idle: ['idle', 'seen'],
+  turn_ended: ['finished', 'seen'],
+};
+
+interface WindowLight {
+  readonly state: SessionState;
+  readonly light: RestingLight;
 }
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
@@ -37,11 +53,13 @@ type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 export class SessionDirectory {
   readonly #entries = new Map<string, Mutable<DirectoryEntry>>();
   readonly #inboxes = new Map<string, string>();
+  readonly #windowLights = new Map<string, WindowLight>();
 
   constructor(private readonly now: () => number = Date.now) {}
 
   started(id: string, start: DirectoryStart): void {
     this.#entries.set(id, { ...start, id, state: 'idle', startedAt: this.now() });
+    this.#windowLights.delete(id);
   }
 
   state(id: string, state: SessionState): void {
@@ -74,6 +92,20 @@ export class SessionDirectory {
     else entry.pullRequest = url === undefined ? pullRequest : { ...pullRequest, url };
   }
 
+  /**
+   * The light the window shows for a session at rest (T2-30), from `state`, main's state as the window last heard it.
+   * Kept only when the session runs, `state` is its state now, and the light is one the window gives that state; false
+   * otherwise, so a report racing a newer state is dropped.
+   */
+  windowLight(id: string, state: string, light: string): boolean {
+    const entry = this.#entries.get(id);
+    if (entry === undefined || entry.state !== state) return false;
+    const fits = RESTING[entry.state]?.find((l) => l === light);
+    if (fits === undefined) return false;
+    this.#windowLights.set(id, { state: entry.state, light: fits });
+    return true;
+  }
+
   /** The session's inbox, as its `SessionStart` reported it (P6). */
   inbox(id: string, path: string): void {
     if (this.#entries.has(id)) this.#inboxes.set(id, path);
@@ -86,6 +118,7 @@ export class SessionDirectory {
   ended(id: string): void {
     this.#entries.delete(id);
     this.#inboxes.delete(id);
+    this.#windowLights.delete(id);
   }
 
   has(id: string): boolean {
@@ -94,6 +127,12 @@ export class SessionDirectory {
 
   /** Every running session, oldest first. */
   list(): readonly DirectoryEntry[] {
-    return [...this.#entries.values()].sort((a, b) => a.startedAt - b.startedAt);
+    return [...this.#entries.values()]
+      .sort((a, b) => a.startedAt - b.startedAt)
+      .map((entry) => {
+        // T2-30: a light the window reported for an earlier state says nothing now.
+        const reported = this.#windowLights.get(entry.id);
+        return reported?.state === entry.state ? { ...entry, windowLight: reported.light } : entry;
+      });
   }
 }

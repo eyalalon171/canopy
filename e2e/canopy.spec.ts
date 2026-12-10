@@ -1034,9 +1034,8 @@ test('switching conversation: /clear and /resume inside a session follow its lig
   // /resume: the resumed conversation's usage at once, and the light follows it.
   await type(first.page, 's1', `resume ${older}`);
   await expect(row.locator('.usage-percent')).toHaveText('4%');
-  // The accepted gap (sprint 2.14): main's `SessionStart` after /resume is the same `idle` as after /clear, so the
-  // light is grey until the resumed conversation's next turn.
-  await expect(row).toHaveAttribute('data-light', 'idle');
+  // A resumed conversation has turns: seen, not grey as after /clear (T2-29; 2.14 accepted grey here).
+  await expect(row).toHaveAttribute('data-light', 'seen');
   await expect(first.page.locator('.pane-usage')).toHaveText('ctx4%·$0.34');
   await type(first.page, 's1', 'work');
   await expect(row).toHaveAttribute('data-light', 'working');

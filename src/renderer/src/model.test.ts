@@ -148,8 +148,12 @@ describe('lights', () => {
       { type: 'state', id: 'id1', state: 'turn_ended' },
     );
     expect(lightOfKey(model, 's1')).toBe('seen');
-    // `/clear` (and `/resume`): main's `SessionStart` turns the state `idle`, a new conversation with no turn yet.
-    model = apply(model, { type: 'state', id: 'id1', state: 'idle' });
+    // `/clear`: main's `SessionStart` turns the state `idle`, and reports a new conversation, with no turn yet (T2-29).
+    model = apply(
+      model,
+      { type: 'state', id: 'id1', state: 'idle' },
+      { type: 'conversationStart', id: 'id1', start: 'new' },
+    );
     expect(lightOfKey(model, 's1')).toBe('idle');
     model = apply(
       model,
@@ -169,8 +173,40 @@ describe('lights', () => {
       { type: 'state', id: 'id1', state: 'turn_ended' },
     );
     expect(lightOfKey(model, 's1')).toBe('seen');
+    // Main's `idle` alone says nothing of the conversation (T2-29); its start does.
     model = apply(model, { type: 'state', id: 'id1', state: 'idle' });
+    expect(model.sessions[0]?.hasTurn).toBe(true);
+    model = apply(model, { type: 'conversationStart', id: 'id1', start: 'new' });
     expect(model.sessions[0]?.hasTurn).toBe(false);
+  });
+
+  // T2-29: the gaps 2.14 accepted, closed by the conversation start main reports.
+  it('/resume of a conversation with turns stays seen, from a session with turns or one without (T2-29)', () => {
+    let model = apply(
+      oneSession(),
+      { type: 'state', id: 'id1', state: 'working' },
+      { type: 'state', id: 'id1', state: 'turn_ended' },
+    );
+    expect(lightOfKey(model, 's1')).toBe('seen');
+    model = apply(
+      model,
+      { type: 'state', id: 'id1', state: 'idle' },
+      { type: 'conversationStart', id: 'id1', start: 'resumed' },
+    );
+    expect(lightOfKey(model, 's1')).toBe('seen');
+    // A `/clear`, then a `/resume` before any prompt: main's state stays `idle`, so only the starts come.
+    model = apply(model, { type: 'conversationStart', id: 'id1', start: 'new' });
+    expect(lightOfKey(model, 's1')).toBe('idle');
+    model = apply(model, { type: 'conversationStart', id: 'id1', start: 'resumed' });
+    expect(lightOfKey(model, 's1')).toBe('seen');
+    // Its next turn is finished, then seen, as any other.
+    model = apply(
+      model,
+      { type: 'focus', focused: false },
+      { type: 'state', id: 'id1', state: 'working' },
+      { type: 'state', id: 'id1', state: 'turn_ended' },
+    );
+    expect(lightOfKey(model, 's1')).toBe('finished');
   });
 
   it('a turn that ends while the window is in the background is finished', () => {
@@ -537,15 +573,41 @@ describe('saved sessions', () => {
   it('a reopened row starts at seen, its conversation having had a turn; /clear in it makes it idle (P3)', () => {
     let model = apply(loaded(saved('a')), { type: 'reopenRequested', key: 's1' });
     expect(lightOfKey(model, 's2')).toBe('starting');
-    // Main starts it at `idle` and its `SessionStart` (`source: resume`) changes nothing, so no state comes.
-    model = apply(model, { type: 'sessionStarted', key: 's2', id: 'a', branch: 'main' });
+    // Main starts it at `idle` and its `SessionStart` (`source: resume`) changes no state; it reports a resumed start.
+    model = apply(
+      model,
+      { type: 'sessionStarted', key: 's2', id: 'a', branch: 'main' },
+      { type: 'conversationStart', id: 'a', start: 'resumed' },
+    );
     expect(lightOfKey(model, 's2')).toBe('seen');
     model = apply(
       model,
       { type: 'state', id: 'a', state: 'working' },
       { type: 'state', id: 'a', state: 'turn_ended' },
       { type: 'state', id: 'a', state: 'idle' },
+      { type: 'conversationStart', id: 'a', start: 'new' },
     );
+    expect(lightOfKey(model, 's2')).toBe('idle');
+  });
+
+  it('a reopened row that /clears before any prompt goes idle, with no state from main (T2-29)', () => {
+    let model = apply(
+      loaded(saved('a')),
+      { type: 'reopenRequested', key: 's1' },
+      { type: 'sessionStarted', key: 's2', id: 'a', branch: 'main' },
+      { type: 'conversationStart', id: 'a', start: 'resumed' },
+    );
+    expect(lightOfKey(model, 's2')).toBe('seen');
+    model = apply(model, { type: 'conversationStart', id: 'a', start: 'new' });
+    expect(lightOfKey(model, 's2')).toBe('idle');
+  });
+
+  it("a conversation start that comes before the session's id is kept until it starts (T2-29)", () => {
+    let model = apply(loaded(saved('a')), { type: 'reopenRequested', key: 's1' });
+    model = apply(model, { type: 'conversationStart', id: 'a', start: 'new' });
+    expect(model.early['a']).toEqual({ start: 'new' });
+    model = apply(model, { type: 'sessionStarted', key: 's2', id: 'a', branch: 'main' });
+    expect(model.early).toEqual({});
     expect(lightOfKey(model, 's2')).toBe('idle');
   });
 

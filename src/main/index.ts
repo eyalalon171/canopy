@@ -22,6 +22,8 @@ import {
 
 import {
   CHANNELS,
+  CONVERSATION_CHANNELS,
+  LIGHT_CHANNELS,
   type ChangeList,
   type CommitDiffRequest,
   type CommitFiles,
@@ -390,6 +392,10 @@ const sessions = new Sessions(
     link: (sessionId, link, url) => {
       if (sessionLinks.record(sessionId, link, url))
         send(CHANNELS.sessionLink, { sessionId, link });
+    },
+    // T2-29: the conversation a session holds from its start, for the window's light.
+    conversationStart: (sessionId, start) => {
+      send(CONVERSATION_CHANNELS.started, { sessionId, start });
     },
     prompt: (sessionId, text) => {
       send(CHANNELS.prompt, { sessionId, text });
@@ -1293,6 +1299,16 @@ async function main(): Promise<void> {
 
   // 5.6: the message log, loaded before any session starts, and the window's calls on it.
   messages = await registerMessages(messageDeps());
+
+  // T2-30: the light the window shows for a session at rest, for the session API; the directory checks it fits.
+  ipcMain.handle(
+    LIGHT_CHANNELS.report,
+    (event, sessionId: unknown, state: unknown, light: unknown): boolean => {
+      if (!fromOurWindow(event) || typeof sessionId !== 'string') return false;
+      if (typeof state !== 'string' || typeof light !== 'string') return false;
+      return sessionApi.directory.windowLight(sessionId, state, light);
+    },
+  );
 
   // Loaded before any session starts, for the same reason (ADR 0017).
   const usageFile = new UsageStore(join(app.getPath('userData'), 'usage.json'));

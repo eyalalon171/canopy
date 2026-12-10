@@ -82,9 +82,9 @@ click the **?** beside *Canopy* for all of them.
 | **Exited** | Claude has exited. |
 | **Closed** | From an earlier run. Reopen it to go on. |
 
-A *finished* session turns *seen* once you select it, and stays green until its conversation starts again: `/clear`
-makes it *idle*, and so does `/resume`, until the resumed conversation's next turn. A reopened session with a
-conversation starts *seen*. A compacting session (`/compact`) shows *working* until it's done, then *seen* again.
+A *finished* session turns *seen* once you select it, and stays green until it starts a new conversation: `/clear`
+makes it *idle*, in a reopened session before its first prompt too. `/resume` keeps it *seen*, as the resumed
+conversation has turns. A reopened session with a conversation starts *seen*. A compacting session (`/compact`) shows *working* until it's done, then *seen* again.
 `/resume` and `/clear` inside a session keep its card; it follows the conversation it switched to.
 
 The lights come from hooks Canopy passes to each session, plus Claude Code's own record of each session's state
@@ -179,9 +179,12 @@ there and in the repo's tab in *Plans*. Nothing is read while it's off.
 Every repo has a tab. One with no plan says so; when nothing is at `docs/roadmap.md`, it offers *Start a plan*, which
 opens a session in the repo's folder with `/canopy:plan-init` typed, never sent. Press Enter and Claude reads what the
 repo has (its README, docs, package files, TODO notes, history and, when `gh` or `glab` is logged in, its open
-issues), proposes phases and a first set of tasks, asks a few questions, and writes the roadmap once you say yes. It
-commits nothing. The skill comes with the [workflow plugin](#the-workflow-plugin): with it off for the repo, *Start a
-plan* offers to turn it on first. Once the roadmap is written, the tab offers to turn its *Plan source* on, and then
+issues), then offers a design interview first: a few rounds of questions on where the project is going, written up as
+a brief (in `docs/research/briefs/` unless the repo keeps its briefs elsewhere) that the plan is drafted from. It
+recommends the interview when the repo has little to plan from, such as a README and nothing else. Either way it
+proposes phases and a first set of tasks, asks a few questions, and writes the roadmap once you say yes. It commits
+nothing. The skill comes with the [workflow plugin](#the-workflow-plugin): with it off for the repo, *Start a plan*
+offers to turn it on first. Once the roadmap is written, the tab offers to turn its *Plan source* on, and then
 shows the plan.
 
 The view shows the plan as the repo's default branch has it, with each open branch's changes over it: a row a branch

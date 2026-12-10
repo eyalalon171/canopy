@@ -203,8 +203,8 @@ export interface SessionExit {
 
 /**
  * A session's state as its agent adapter reports it (ADR 0003, ADR 0004). The window splits `turn_ended` into the
- * *finished* and *seen* lights by whether the user has looked at the session since (sprint 2.14); `idle` is a
- * conversation with no turn yet.
+ * *finished* and *seen* lights by whether the user has looked at the session since (sprint 2.14); `idle` is *idle*
+ * or *seen* by whether its conversation has had a turn, which the conversation's start says (T2-29).
  */
 export type SessionState =
   'idle' | 'working' | 'background' | 'needs_you' | 'turn_ended' | 'exited';
@@ -1145,4 +1145,50 @@ export const MESSAGE_CHANNELS = {
   deliver: 'messages:deliver',
   decline: 'messages:decline',
   answerQueued: 'messages:answer-queued',
+} as const;
+
+// T2-29: the conversation a session holds from its start, for the light.
+
+/**
+ * The conversation a session holds from its start, as its agent adapter reports it: `new`, with no turn yet (a new
+ * session, Claude Code's `/clear`), or `resumed`, one with turns (a reopen, Claude Code's `/resume`). The window's
+ * light reads it: *idle* for a new one, *seen* for a resumed one until its next turn.
+ */
+export type ConversationStart = 'new' | 'resumed';
+
+export interface SessionConversationNotice {
+  readonly sessionId: string;
+  readonly start: ConversationStart;
+}
+
+export interface CanopyApi {
+  // T2-29: each conversation a session starts holding (the launch, `/resume`, `/clear`); not `/compact`.
+  onConversationStart(listener: (notice: SessionConversationNotice) => void): Unsubscribe;
+}
+
+/** T2-29: the IPC channel of a session's conversation start. */
+export const CONVERSATION_CHANNELS = {
+  started: 'session:conversation-started',
+} as const;
+
+// T2-30: the session API's light in the window's words.
+
+/**
+ * A running session's light at rest, as the window shows it (sprint 2.14): *idle* before any turn, *finished* until the
+ * user looks at a turn that ended, *seen* after. Only the window knows which, as only it knows what the user looked at.
+ */
+export type RestingLight = 'idle' | 'finished' | 'seen';
+
+export interface CanopyApi {
+  // T2-30: the window tells main what it shows, so the sessions tool answers in the window's words.
+  /**
+   * The light the window shows for a running session at rest, with main's state it worked it out from. Main keeps it
+   * only while its own state is that one, and resolves false when it isn't (a newer state is on its way).
+   */
+  reportLight(sessionId: string, state: SessionState, light: RestingLight): Promise<boolean>;
+}
+
+/** T2-30: the IPC channel of the window's light. */
+export const LIGHT_CHANNELS = {
+  report: 'sessions:report-light',
 } as const;

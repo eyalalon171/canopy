@@ -184,6 +184,38 @@ describe('repoWorktrees and markWorktree (sprint 2.4, P8)', () => {
     expect(await markWorktree(store, repo, fix, 'added')).toBe(false);
     expect(await markWorktree(store, repo, fix, 'dismissed')).toBe(true);
     expect(await repoWorktrees(store, repo)).toEqual([]);
+    // Hidden, it leaves no mark behind for a worktree later made at its path (T1-15).
+    expect(store.marks(repo)).toEqual({ added: [], dismissed: [] });
+  });
+
+  it('forgets a dismissed worktree once git does, so one made again at its path is new (T1-15, #43)', async () => {
+    await store.add({ path: repo, name: 'app' });
+    const fix = join(dir, 'app-fix');
+    sh(repo, 'worktree', 'add', '-q', '-b', 'fix', fix);
+    expect(await markWorktree(store, repo, fix, 'dismissed')).toBe(true);
+    // Its folder deleted by hand, git still lists it: it stays dismissed.
+    rmSync(fix, { recursive: true });
+    expect((await repoWorktrees(store, repo))?.map((w) => w.mark)).toEqual(['dismissed']);
+    sh(repo, 'worktree', 'prune');
+    expect(await repoWorktrees(store, repo)).toEqual([]);
+    expect(store.marks(repo)).toEqual({ added: [], dismissed: [] });
+    sh(repo, 'worktree', 'add', '-q', '-b', 'fix-2', fix);
+    expect(await repoWorktrees(store, repo)).toEqual([
+      { path: fix, name: 'app-fix', branch: 'fix-2', mark: 'new' },
+    ]);
+  });
+
+  it('adds a worktree made again at a dismissed one’s path at once, for a repo set to (T1-15, #43)', async () => {
+    await store.add({ path: repo, name: 'app' });
+    await store.setFound(repo, 'add');
+    const fix = join(dir, 'app-fix');
+    sh(repo, 'worktree', 'add', '-q', '-b', 'fix', fix);
+    expect(await markWorktree(store, repo, fix, 'dismissed')).toBe(true);
+    sh(repo, 'worktree', 'remove', fix);
+    expect(await repoWorktrees(store, repo)).toEqual([]);
+    sh(repo, 'worktree', 'add', '-q', '-b', 'fix-2', fix);
+    expect((await repoWorktrees(store, repo))?.map((w) => w.mark)).toEqual(['added']);
+    expect(store.marks(repo)).toEqual({ added: [fix], dismissed: [] });
   });
 
   it('adds new ones at once for a repo set to, but not dismissed or gone ones', async () => {

@@ -1065,7 +1065,7 @@
     "statuses": []
   },
   "resume": {
-    "source": "2026-12-06T10-30-20.826Z-checks",
+    "source": "2026-12-10T06-32-23.822Z-checks",
     "marks": [
       {
         "scenario": "resume",
@@ -1075,37 +1075,37 @@
       {
         "scenario": "resume",
         "key": "idA",
-        "value": "38230e44-60a7-41f5-afa9-b87b0effca23"
+        "value": "8fc99d42-8055-4d3b-b0b9-5d36889e01f4"
       },
       {
         "scenario": "resume",
         "key": "resumeAt",
-        "value": 5923.7
+        "value": 5168.6
       },
       {
         "scenario": "resume",
         "key": "pidB",
-        "value": 75031
+        "value": 72101
       },
       {
         "scenario": "resume",
         "key": "secondAt",
-        "value": 10073.7
+        "value": 8274.6
       },
       {
         "scenario": "resume",
         "key": "pidC",
-        "value": 75064
+        "value": 72161
       },
       {
         "scenario": "resume",
         "key": "cReadyAt",
-        "value": 12719
+        "value": 10563.3
       },
       {
         "scenario": "resume",
         "key": "bothAt",
-        "value": 14219.8
+        "value": 12063.9
       },
       {
         "scenario": "resume",
@@ -1114,13 +1114,23 @@
       },
       {
         "scenario": "resume",
+        "key": "clearAt",
+        "value": 12065.3
+      },
+      {
+        "scenario": "resume",
+        "key": "clearedAt",
+        "value": 13496.7
+      },
+      {
+        "scenario": "resume",
         "key": "unknownId",
-        "value": "5b7e015b-2583-415c-a46e-21a491e186e5"
+        "value": "6d26cb73-8cfc-4b27-8eb8-54cd06a5ed2d"
       },
       {
         "scenario": "resume",
         "key": "unknownAt",
-        "value": 16727.2
+        "value": 15548.8
       },
       {
         "scenario": "resume",
@@ -1130,116 +1140,136 @@
       {
         "scenario": "resume",
         "key": "endAt",
-        "value": 20372.3
+        "value": 18665.8
       }
     ],
     "events": [
       {
-        "at": 1418.9,
+        "at": 633.7,
         "transport": "command",
         "payload": {
           "hook_event_name": "SessionStart",
-          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "session_id": "8fc99d42-8055-4d3b-b0b9-5d36889e01f4",
           "source": "startup"
         },
         "tag": "resume"
       },
       {
-        "at": 3548.4,
+        "at": 2777,
         "transport": "command",
         "payload": {
           "hook_event_name": "UserPromptSubmit",
-          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "session_id": "8fc99d42-8055-4d3b-b0b9-5d36889e01f4",
           "prompt": "Reply with just the word ok."
         },
         "tag": "resume"
       },
       {
-        "at": 4499.8,
+        "at": 3521,
         "transport": "command",
         "payload": {
           "hook_event_name": "Stop",
-          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "session_id": "8fc99d42-8055-4d3b-b0b9-5d36889e01f4",
           "background_tasks": []
         },
         "tag": "resume"
       },
       {
-        "at": 5368.2,
+        "at": 4511.3,
         "transport": "command",
         "payload": {
           "hook_event_name": "SessionEnd",
-          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "session_id": "8fc99d42-8055-4d3b-b0b9-5d36889e01f4",
           "reason": "prompt_input_exit"
         },
         "tag": "resume"
       },
       {
-        "at": 6895.4,
+        "at": 5549.6,
         "transport": "command",
         "payload": {
           "hook_event_name": "SessionStart",
-          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "session_id": "8fc99d42-8055-4d3b-b0b9-5d36889e01f4",
           "source": "resume"
         },
         "tag": "resume"
       },
       {
-        "at": 9022.9,
+        "at": 7695.1,
         "transport": "command",
         "payload": {
           "hook_event_name": "UserPromptSubmit",
-          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "session_id": "8fc99d42-8055-4d3b-b0b9-5d36889e01f4",
           "prompt": "Reply with just the word again."
         },
         "tag": "resume"
       },
       {
-        "at": 10072.8,
+        "at": 8273.2,
         "transport": "command",
         "payload": {
           "hook_event_name": "Stop",
-          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "session_id": "8fc99d42-8055-4d3b-b0b9-5d36889e01f4",
           "background_tasks": []
         },
         "tag": "resume"
       },
       {
-        "at": 10942.9,
+        "at": 8653.1,
         "transport": "command",
         "payload": {
           "hook_event_name": "SessionStart",
-          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "session_id": "8fc99d42-8055-4d3b-b0b9-5d36889e01f4",
           "source": "resume"
         },
         "tag": "resume"
       },
       {
-        "at": 14978,
+        "at": 12278.8,
         "transport": "command",
         "payload": {
           "hook_event_name": "SessionEnd",
-          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "session_id": "8fc99d42-8055-4d3b-b0b9-5d36889e01f4",
+          "reason": "clear"
+        },
+        "tag": "resume"
+      },
+      {
+        "at": 12494.5,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "8ca454e6-2e91-4d3f-b7d9-539f6a258d18",
+          "source": "clear"
+        },
+        "tag": "resume"
+      },
+      {
+        "at": 14201.8,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd",
+          "session_id": "8ca454e6-2e91-4d3f-b7d9-539f6a258d18",
           "reason": "prompt_input_exit"
         },
         "tag": "resume"
       },
       {
-        "at": 16336.7,
+        "at": 15378.3,
         "transport": "command",
         "payload": {
           "hook_event_name": "SessionEnd",
-          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "session_id": "8fc99d42-8055-4d3b-b0b9-5d36889e01f4",
           "reason": "prompt_input_exit"
         },
         "tag": "resume"
       },
       {
-        "at": 17975.4,
+        "at": 16224.6,
         "transport": "command",
         "payload": {
           "hook_event_name": "SessionEnd",
-          "session_id": "5b7e015b-2583-415c-a46e-21a491e186e5",
+          "session_id": "6d26cb73-8cfc-4b27-8eb8-54cd06a5ed2d",
           "reason": "other"
         },
         "tag": "resume"
@@ -1247,140 +1277,148 @@
     ],
     "registry": [
       {
-        "at": 5.2,
+        "at": 10.4,
         "label": "resume",
         "sessionId": "idA",
-        "pid": 74996,
+        "pid": 71643,
         "status": "missing"
       },
       {
-        "at": 1412.2,
+        "at": 613.4,
         "label": "resume",
         "sessionId": "idA",
-        "pid": 74996,
+        "pid": 71643,
         "status": "idle",
-        "entrySessionId": "38230e44-60a7-41f5-afa9-b87b0effca23"
+        "entrySessionId": "8fc99d42-8055-4d3b-b0b9-5d36889e01f4"
       },
       {
-        "at": 3623.2,
+        "at": 2825.2,
         "label": "resume",
         "sessionId": "idA",
-        "pid": 74996,
+        "pid": 71643,
         "status": "busy",
-        "entrySessionId": "38230e44-60a7-41f5-afa9-b87b0effca23"
+        "entrySessionId": "8fc99d42-8055-4d3b-b0b9-5d36889e01f4"
       },
       {
-        "at": 4426.9,
+        "at": 3627.6,
         "label": "resume",
         "sessionId": "idA",
-        "pid": 74996,
+        "pid": 71643,
         "status": "idle",
-        "entrySessionId": "38230e44-60a7-41f5-afa9-b87b0effca23"
+        "entrySessionId": "8fc99d42-8055-4d3b-b0b9-5d36889e01f4"
       },
       {
-        "at": 5030.3,
+        "at": 4430.5,
         "label": "resume",
         "sessionId": "idA",
-        "pid": 74996,
+        "pid": 71643,
         "status": "missing"
       },
       {
-        "at": 5927.2,
+        "at": 5179,
         "label": "resume",
         "sessionId": "B",
-        "pid": 75031,
+        "pid": 72101,
         "status": "missing"
       },
       {
-        "at": 6731,
+        "at": 5590.6,
         "label": "resume",
         "sessionId": "B",
-        "pid": 75031,
+        "pid": 72101,
         "status": "idle",
-        "entrySessionId": "38230e44-60a7-41f5-afa9-b87b0effca23"
+        "entrySessionId": "8fc99d42-8055-4d3b-b0b9-5d36889e01f4"
       },
       {
-        "at": 8943.5,
+        "at": 7795.2,
         "label": "resume",
         "sessionId": "B",
-        "pid": 75031,
+        "pid": 72101,
         "status": "busy",
-        "entrySessionId": "38230e44-60a7-41f5-afa9-b87b0effca23"
+        "entrySessionId": "8fc99d42-8055-4d3b-b0b9-5d36889e01f4"
       },
       {
-        "at": 10076,
+        "at": 8276.9,
         "label": "resume",
         "sessionId": "C",
-        "pid": 75064,
+        "pid": 72161,
         "status": "missing"
       },
       {
-        "at": 10149.4,
+        "at": 8398.3,
         "label": "resume",
         "sessionId": "B",
-        "pid": 75031,
+        "pid": 72101,
         "status": "idle",
-        "entrySessionId": "38230e44-60a7-41f5-afa9-b87b0effca23"
+        "entrySessionId": "8fc99d42-8055-4d3b-b0b9-5d36889e01f4"
       },
       {
-        "at": 10677.6,
+        "at": 8686.5,
         "label": "resume",
         "sessionId": "C",
-        "pid": 75064,
-        "status": "unknown",
-        "entrySessionId": "38230e44-60a7-41f5-afa9-b87b0effca23"
-      },
-      {
-        "at": 10879.3,
-        "label": "resume",
-        "sessionId": "C",
-        "pid": 75064,
+        "pid": 72161,
         "status": "idle",
-        "entrySessionId": "38230e44-60a7-41f5-afa9-b87b0effca23"
+        "entrySessionId": "8fc99d42-8055-4d3b-b0b9-5d36889e01f4"
       },
       {
-        "at": 14697.6,
+        "at": 12295.6,
         "label": "resume",
         "sessionId": "C",
-        "pid": 75064,
+        "pid": 72161,
+        "status": "busy",
+        "entrySessionId": "8fc99d42-8055-4d3b-b0b9-5d36889e01f4"
+      },
+      {
+        "at": 12496,
+        "label": "resume",
+        "sessionId": "C",
+        "pid": 72161,
+        "status": "idle",
+        "entrySessionId": "8ca454e6-2e91-4d3f-b7d9-539f6a258d18"
+      },
+      {
+        "at": 14103.5,
+        "label": "resume",
+        "sessionId": "C",
+        "pid": 72161,
         "status": "missing"
       },
       {
-        "at": 16177.9,
+        "at": 15228.8,
         "label": "resume",
         "sessionId": "B",
-        "pid": 75031,
+        "pid": 72101,
         "status": "missing"
       },
       {
-        "at": 16729,
+        "at": 15558.3,
         "label": "resume",
         "sessionId": "unknown",
-        "pid": 75265,
+        "pid": 84005,
         "status": "missing"
       },
       {
-        "at": 17331.8,
+        "at": 15995.8,
         "label": "resume",
         "sessionId": "unknown",
-        "pid": 75265,
+        "pid": 84005,
         "status": "unknown",
-        "entrySessionId": "5b7e015b-2583-415c-a46e-21a491e186e5"
+        "entrySessionId": "6d26cb73-8cfc-4b27-8eb8-54cd06a5ed2d"
       },
       {
-        "at": 17934.7,
+        "at": 16164.6,
         "label": "resume",
         "sessionId": "unknown",
-        "pid": 75265,
+        "pid": 84005,
         "status": "missing"
       }
     ],
     "statuses": [
       {
-        "at": 1374.9,
+        "at": 631.8,
         "tag": "resume",
         "status": {
-          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "session_id": "8fc99d42-8055-4d3b-b0b9-5d36889e01f4",
           "cost": {
             "total_cost_usd": 0
           },
@@ -1390,10 +1428,10 @@
         }
       },
       {
-        "at": 1816.5,
+        "at": 1150.3,
         "tag": "resume",
         "status": {
-          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "session_id": "8fc99d42-8055-4d3b-b0b9-5d36889e01f4",
           "cost": {
             "total_cost_usd": 0
           },
@@ -1403,179 +1441,145 @@
         }
       },
       {
-        "at": 4457.1,
+        "at": 3801.9,
         "tag": "resume",
         "status": {
-          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "session_id": "8fc99d42-8055-4d3b-b0b9-5d36889e01f4",
           "cost": {
-            "total_cost_usd": 0.000123
+            "total_cost_usd": 0.00443748
+          },
+          "context_window": {
+            "used_percentage": 10
+          }
+        }
+      },
+      {
+        "at": 4307.2,
+        "tag": "resume",
+        "status": {
+          "session_id": "8fc99d42-8055-4d3b-b0b9-5d36889e01f4",
+          "cost": {
+            "total_cost_usd": 0.00443748
+          },
+          "context_window": {
+            "used_percentage": 10
+          }
+        }
+      },
+      {
+        "at": 5549.5,
+        "tag": "resume",
+        "status": {
+          "session_id": "8fc99d42-8055-4d3b-b0b9-5d36889e01f4",
+          "cost": {
+            "total_cost_usd": 0.00443748
+          },
+          "context_window": {
+            "used_percentage": 4
+          }
+        }
+      },
+      {
+        "at": 5976.1,
+        "tag": "resume",
+        "status": {
+          "session_id": "8fc99d42-8055-4d3b-b0b9-5d36889e01f4",
+          "cost": {
+            "total_cost_usd": 0.00443748
+          },
+          "context_window": {
+            "used_percentage": 4
+          }
+        }
+      },
+      {
+        "at": 8573.4,
+        "tag": "resume",
+        "status": {
+          "session_id": "8fc99d42-8055-4d3b-b0b9-5d36889e01f4",
+          "cost": {
+            "total_cost_usd": 0.00771987
+          },
+          "context_window": {
+            "used_percentage": 10
+          }
+        }
+      },
+      {
+        "at": 8653,
+        "tag": "resume",
+        "status": {
+          "session_id": "8fc99d42-8055-4d3b-b0b9-5d36889e01f4",
+          "cost": {
+            "total_cost_usd": 0.00443748
+          },
+          "context_window": {
+            "used_percentage": 4
+          }
+        }
+      },
+      {
+        "at": 9158,
+        "tag": "resume",
+        "status": {
+          "session_id": "8fc99d42-8055-4d3b-b0b9-5d36889e01f4",
+          "cost": {
+            "total_cost_usd": 0.00443748
+          },
+          "context_window": {
+            "used_percentage": 4
+          }
+        }
+      },
+      {
+        "at": 12286,
+        "tag": "resume",
+        "status": {
+          "session_id": "8fc99d42-8055-4d3b-b0b9-5d36889e01f4",
+          "cost": {
+            "total_cost_usd": 0.00443748
+          },
+          "context_window": {
+            "used_percentage": 4
+          }
+        }
+      },
+      {
+        "at": 12792.3,
+        "tag": "resume",
+        "status": {
+          "session_id": "8ca454e6-2e91-4d3f-b7d9-539f6a258d18",
+          "cost": {
+            "total_cost_usd": 0
           },
           "context_window": {
             "used_percentage": null
-          },
-          "rate_limits": {
-            "five_hour": {
-              "used_percentage": 11,
-              "resets_at": 1796569200
-            },
-            "seven_day": {
-              "used_percentage": 48,
-              "resets_at": 1796673600
-            }
           }
         }
       },
       {
-        "at": 5134.1,
+        "at": 13992,
         "tag": "resume",
         "status": {
-          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
+          "session_id": "8ca454e6-2e91-4d3f-b7d9-539f6a258d18",
           "cost": {
-            "total_cost_usd": 0.0039602199999999995
+            "total_cost_usd": 0
+          },
+          "context_window": {
+            "used_percentage": null
+          }
+        }
+      },
+      {
+        "at": 15159.3,
+        "tag": "resume",
+        "status": {
+          "session_id": "8fc99d42-8055-4d3b-b0b9-5d36889e01f4",
+          "cost": {
+            "total_cost_usd": 0.00771987
           },
           "context_window": {
             "used_percentage": 10
-          },
-          "rate_limits": {
-            "five_hour": {
-              "used_percentage": 11,
-              "resets_at": 1796569200
-            },
-            "seven_day": {
-              "used_percentage": 48,
-              "resets_at": 1796673600
-            }
-          }
-        }
-      },
-      {
-        "at": 6846.8,
-        "tag": "resume",
-        "status": {
-          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
-          "cost": {
-            "total_cost_usd": 0.0039602199999999995
-          },
-          "context_window": {
-            "used_percentage": 4
-          }
-        }
-      },
-      {
-        "at": 7235.1,
-        "tag": "resume",
-        "status": {
-          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
-          "cost": {
-            "total_cost_usd": 0.0039602199999999995
-          },
-          "context_window": {
-            "used_percentage": 4
-          },
-          "rate_limits": {
-            "five_hour": {
-              "used_percentage": 11,
-              "resets_at": 1796569200
-            },
-            "seven_day": {
-              "used_percentage": 48,
-              "resets_at": 1796673600
-            }
-          }
-        }
-      },
-      {
-        "at": 10372.8,
-        "tag": "resume",
-        "status": {
-          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
-          "cost": {
-            "total_cost_usd": 0.00715779
-          },
-          "context_window": {
-            "used_percentage": 10
-          },
-          "rate_limits": {
-            "five_hour": {
-              "used_percentage": 11,
-              "resets_at": 1796569200
-            },
-            "seven_day": {
-              "used_percentage": 48,
-              "resets_at": 1796673600
-            }
-          }
-        }
-      },
-      {
-        "at": 10898.2,
-        "tag": "resume",
-        "status": {
-          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
-          "cost": {
-            "total_cost_usd": 0.0039602199999999995
-          },
-          "context_window": {
-            "used_percentage": 4
-          }
-        }
-      },
-      {
-        "at": 11313.1,
-        "tag": "resume",
-        "status": {
-          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
-          "cost": {
-            "total_cost_usd": 0.0039602199999999995
-          },
-          "context_window": {
-            "used_percentage": 4
-          }
-        }
-      },
-      {
-        "at": 14849.2,
-        "tag": "resume",
-        "status": {
-          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
-          "cost": {
-            "total_cost_usd": 0.0039602199999999995
-          },
-          "context_window": {
-            "used_percentage": 4
-          },
-          "rate_limits": {
-            "five_hour": {
-              "used_percentage": 11,
-              "resets_at": 1796569200
-            },
-            "seven_day": {
-              "used_percentage": 48,
-              "resets_at": 1796673600
-            }
-          }
-        }
-      },
-      {
-        "at": 16139.7,
-        "tag": "resume",
-        "status": {
-          "session_id": "38230e44-60a7-41f5-afa9-b87b0effca23",
-          "cost": {
-            "total_cost_usd": 0.00715779
-          },
-          "context_window": {
-            "used_percentage": 10
-          },
-          "rate_limits": {
-            "five_hour": {
-              "used_percentage": 11,
-              "resets_at": 1796569200
-            },
-            "seven_day": {
-              "used_percentage": 48,
-              "resets_at": 1796673600
-            }
           }
         }
       }
@@ -5048,7 +5052,7 @@
       {
         "scenario": "settings-env",
         "key": "startAt",
-        "value": 0.0
+        "value": 0
       },
       {
         "scenario": "settings-env",

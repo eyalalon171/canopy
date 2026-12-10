@@ -13,7 +13,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import type { PlanLimits, SessionLink, SessionUsage } from '../../../shared/api';
+import type { ConversationStart, PlanLimits, SessionLink, SessionUsage } from '../../../shared/api';
 import type { AgentAdapter, AgentState, SessionWatcher } from '../adapter';
 import { createClaudeAdapter } from '.';
 import { apiMcpConfig } from './hooks';
@@ -31,6 +31,7 @@ describe('Claude adapter', () => {
   let conversations: string[] = [];
   let inboxes: string[] = [];
   let links: [SessionLink, string][] = [];
+  let starts: ConversationStart[] = [];
 
   beforeEach(async () => {
     dir = mkdtempSync(join(tmpdir(), 'canopy-adapter-'));
@@ -42,6 +43,7 @@ describe('Claude adapter', () => {
     conversations = [];
     inboxes = [];
     links = [];
+    starts = [];
     watcher = adapter.watch(SESSION, PID, {
       state: (s) => states.push(s),
       prompt: (t) => prompts.push(t),
@@ -49,6 +51,7 @@ describe('Claude adapter', () => {
       conversation: (c) => conversations.push(c),
       inbox: (path) => inboxes.push(path),
       link: (l, url) => links.push([l, url]),
+      conversationStart: (s) => starts.push(s),
     });
   });
 
@@ -223,6 +226,7 @@ describe('Claude adapter', () => {
       },
       conversation: () => undefined,
       link: () => undefined,
+      conversationStart: () => undefined,
     });
     const report = (body: Record<string, unknown>) => {
       own.hook({ canopy_session: id, canopy_status: { session_id: id, ...body } });
@@ -273,6 +277,7 @@ describe('Claude adapter', () => {
       usage: (u) => points.push(u.compactPercent),
       conversation: () => undefined,
       link: () => undefined,
+      conversationStart: () => undefined,
     });
     own.hook({
       canopy_session: id,
@@ -402,6 +407,32 @@ describe('Claude adapter', () => {
     hook('UserPromptSubmit', { prompt: 'fresh start' }, CLEARED);
     expect(conversations).toEqual([CLEARED]);
     expect(states).toEqual(['working', 'turn_ended', 'idle', 'working']);
+  });
+
+  // T2-29: the saved e1 runs of 2026-12-09 and the task's trial on 2.1.341 (`resume-clear-before-prompt`).
+  it('reports each conversation it starts holding, new or resumed, for the light; not /compact', () => {
+    hook('SessionStart', { source: 'startup' });
+    hook('UserPromptSubmit', { prompt: 'first' });
+    hook('Stop');
+    hook('PreCompact', { trigger: 'manual' });
+    hook('SessionStart', { source: 'compact' });
+    hook('SessionEnd', { reason: 'resume' });
+    hook('SessionStart', { source: 'resume' }, RESUMED);
+    hook('SessionEnd', { reason: 'clear' }, RESUMED);
+    hook('SessionStart', { source: 'clear' }, CLEARED);
+    // A source it doesn't know says nothing.
+    hook('SessionStart', { source: 'something-new' }, CLEARED);
+    expect(starts).toEqual(['new', 'resumed', 'new']);
+  });
+
+  it('reports a --resume launch as resumed, whose id is the one it began with, and its /clear before a prompt as new', () => {
+    // The watcher of a reopened session begins with the saved id, so its SessionStart switches nothing.
+    hook('SessionStart', { source: 'resume' });
+    hook('SessionEnd', { reason: 'clear' });
+    hook('SessionStart', { source: 'clear' }, CLEARED);
+    expect(starts).toEqual(['resumed', 'new']);
+    // Main's state doesn't change: it reports only changes, and both leave it idle.
+    expect(states).toEqual([]);
   });
 
   it('still ends on a real exit after a switch', () => {

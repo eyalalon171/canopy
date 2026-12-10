@@ -103,6 +103,32 @@ describe('the checks fail, naming what differed', () => {
     expect(failed('resume-unknown-id', rec)).toEqual(['it exits with code 1']);
   });
 
+  it('resume-clear-before-prompt: a /clear that kept the resumed id', () => {
+    const rec = recordingOf('resume', (f) => {
+      const id = f.marks.find((m) => m.key === 'idA')?.value as string;
+      for (const e of f.events)
+        if (e.payload.hook_event_name === 'SessionStart' && e.payload.source === 'clear')
+          (e.payload as { session_id: string }).session_id = id;
+      return f;
+    });
+    expect(failed('resume-clear-before-prompt', rec)).toEqual([
+      '`/clear` in a `--resume`d session before any prompt sends `SessionStart` with `source: clear` and a new id',
+    ]);
+  });
+
+  it('resume-clear-before-prompt: a /clear that said it resumed', () => {
+    const rec = recordingOf('resume', (f) => {
+      for (const e of f.events)
+        if (e.payload.hook_event_name === 'SessionStart' && e.payload.source === 'clear')
+          (e.payload as { source: string }).source = 'resume';
+      return f;
+    });
+    expect(failed('resume-clear-before-prompt', rec)).toEqual([
+      '`/clear` in a `--resume`d session before any prompt sends `SessionStart` with `source: clear` and a new id',
+      "the adapter's `conversationStart` reads both `--resume`s' `SessionStart` as `resumed` and the `/clear`'s as `new`",
+    ]);
+  });
+
   it('compact-keeps-id: a /compact that ended the session', () => {
     const rec = recordingOf('switch', (f) => {
       const compactAt = mark(f, 'compactAt');
@@ -156,6 +182,27 @@ describe('the checks fail, naming what differed', () => {
     });
     expect(resultOf('statusline-shape', rec).verdict).toBe('WARN');
     expect(resultOf('statusline-refresh', rec).verdict).toBe('WARN');
+  });
+
+  it('statusline-windows: a window the reference doesn’t name is a WARN (T2-32)', () => {
+    const rec = recordingOf('statusline', (f) => {
+      for (const s of f.statuses) {
+        const limits = (s.status as { rate_limits?: Record<string, unknown> }).rate_limits;
+        if (limits !== undefined) limits['extra_usage'] = { used_percentage: 12 };
+      }
+      return f;
+    });
+    const result = resultOf('statusline-windows', rec);
+    expect(result.verdict).toBe('WARN');
+    expect(result.assertions[0]?.measured).toContain('new: extra_usage');
+  });
+
+  it('statusline-windows: no rate limits is a WARN, not a FAIL', () => {
+    const rec = recordingOf('statusline', (f) => {
+      for (const s of f.statuses) delete (s.status as { rate_limits?: unknown }).rate_limits;
+      return f;
+    });
+    expect(resultOf('statusline-windows', rec).verdict).toBe('WARN');
   });
 
   it("statusline-replaces: the folder's own status line ran", () => {

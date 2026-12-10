@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { SessionExit, SessionLink, SessionState } from '../shared/api';
+import type { ConversationStart, SessionExit, SessionLink, SessionState } from '../shared/api';
 import type { AgentAdapter, SessionEvents } from './agents';
 import { Sessions } from './sessions';
 
@@ -81,6 +81,7 @@ function recorder() {
     conversations: [] as [string, string][],
     inboxes: [] as [string, string][],
     links: [] as [string, SessionLink, string][],
+    starts: [] as [string, ConversationStart][],
   };
   return {
     log,
@@ -92,13 +93,14 @@ function recorder() {
       conversation: (id: string, c: string) => log.conversations.push([id, c]),
       inbox: (id: string, path: string) => log.inboxes.push([id, path]),
       link: (id: string, l: SessionLink, url: string) => log.links.push([id, l, url]),
+      conversationStart: (id: string, s: ConversationStart) => log.starts.push([id, s]),
       exit: (e: SessionExit) => log.exits.push(e),
     },
   };
 }
 
 describe('Sessions', () => {
-  it('gives each launch an API secret and its name, reports its inbox, and forgets the secret at its exit (sprint 5.4)', async () => {
+  it('gives each launch an API secret and its name, reports its inbox and conversation start, and forgets the secret at its exit (sprint 5.4, T2-29)', async () => {
     const adapter = fakeAdapter();
     const { log, sink } = recorder();
     const issued: string[] = [];
@@ -123,6 +125,9 @@ describe('Sessions', () => {
     expect(adapter.api).toEqual([[`secret-${a.sessionId}`, 'app-5.4']]);
     adapter.events.get(a.sessionId)?.inbox('/tmp/cc-socks/1.sock');
     expect(log.inboxes).toEqual([[a.sessionId, '/tmp/cc-socks/1.sock']]);
+    // T2-29: the conversation it holds from its start, passed on with the session's id.
+    adapter.events.get(a.sessionId)?.conversationStart('resumed');
+    expect(log.starts).toEqual([[a.sessionId, 'resumed']]);
     await sessions.stop(a.sessionId);
     await expect.poll(() => forgotten).toEqual([a.sessionId]);
   });
