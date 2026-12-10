@@ -22,6 +22,7 @@ import {
 
 import {
   CHANNELS,
+  CONVERSATION_CHANNELS,
   LIGHT_CHANNELS,
   type ChangeList,
   type CommitDiffRequest,
@@ -391,6 +392,10 @@ const sessions = new Sessions(
     link: (sessionId, link, url) => {
       if (sessionLinks.record(sessionId, link, url))
         send(CHANNELS.sessionLink, { sessionId, link });
+    },
+    // T2-29: the conversation a session holds from its start, for the window's light.
+    conversationStart: (sessionId, start) => {
+      send(CONVERSATION_CHANNELS.started, { sessionId, start });
     },
     prompt: (sessionId, text) => {
       send(CHANNELS.prompt, { sessionId, text });

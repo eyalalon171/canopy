@@ -1,11 +1,11 @@
 /**
- * Lights for a background agent (T1-9) and an Esc before the first registry read (T1-6), sprint 1.6: the built app,
- * its own temporary app data, and the fake `claude` (`e2e/fake-agent/claude`) replaying the sequences measured in the
- * sprint's trials. Its own file, beside `canopy.spec.ts`, as other sprints ran at the same time (sprint 1.6, Parallel
- * work).
+ * Lights for a background agent (T1-9) and an Esc before the first registry read (T1-6), sprint 1.6; the seen light
+ * (sprint 2.14); and a conversation's start, new or resumed (T2-29): the built app, its own temporary app data, and the
+ * fake `claude` (`e2e/fake-agent/claude`) replaying the sequences measured in the sprints' trials. Its own file, beside
+ * `canopy.spec.ts`, as other sprints ran at the same time (sprint 1.6, Parallel work).
  */
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -141,4 +141,39 @@ test('a finished turn stays green once seen: a green ring, until /clear makes it
   await type(page, 's1', 'clear');
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
   await expect(session(page, 's1').locator('.light')).toHaveClass(/\blight-idle\b/);
+});
+
+test('a reopened session that /clears before any prompt goes grey, and a /resume stays seen (T2-29)', async () => {
+  const page = await oneSession('restart');
+  // A conversation from before, with a turn, for /resume to switch to.
+  const older = '99999999-9999-4999-8999-999999999999';
+  const conversations = join(work, 'claude-config-restart', 'fake-conversations');
+  mkdirSync(conversations, { recursive: true });
+  writeFileSync(join(conversations, older), 'an older task\n');
+
+  await type(page, 's1', 'work');
+  await type(page, 's1', 'done');
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'seen');
+
+  // Reopened: `--resume`, whose `SessionStart` (`source: resume`) changes no state in main. Seen, as it has a turn.
+  await session(page, 's1').getByRole('button', { name: 'Stop' }).click();
+  await expect(session(page, 's1')).toHaveAttribute('data-light', 'exited');
+  await session(page, 's1').getByRole('button', { name: 'Reopen' }).click();
+  const key = (await page.locator('.session').getAttribute('data-session-key')) ?? '';
+  await expect(terminal(page, key).locator('.xterm-rows')).toContainText('fake agent resumed');
+  await expect(session(page, key)).toHaveAttribute('data-light', 'seen');
+
+  // `/clear` before any prompt: main's state stays `idle`, so no state comes; the new conversation it reports is
+  // grey (2.14's accepted gap: it stayed seen).
+  await type(page, key, 'clear');
+  await expect(session(page, key)).toHaveAttribute('data-light', 'idle');
+  await expect(session(page, key).locator('.light')).toHaveClass(/\blight-idle\b/);
+  await expect(page.locator('.pane-header .light-pill')).toHaveText('Idle');
+
+  // `/resume` of a conversation with turns, before any prompt: seen, the green ring (2.14's other gap: grey).
+  await type(page, key, `resume ${older}`);
+  await expect(terminal(page, key).locator('.xterm-rows')).toContainText('earlier: an older task');
+  await expect(session(page, key)).toHaveAttribute('data-light', 'seen');
+  await expect(session(page, key).locator('.light')).toHaveClass(/\blight-seen\b/);
+  await expect(page.locator('.pane-header .light-pill')).toHaveText('Seen');
 });

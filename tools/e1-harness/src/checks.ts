@@ -9,6 +9,8 @@
  */
 // Sprint 2.12: the adapter's own reading of a publish, as `state.ts` is its own rule. It has no imports either.
 import { publishedArtifact } from '../../../src/main/agents/claude/artifacts.ts';
+// T2-29: what a `SessionStart` says of the conversation, as the adapter reads it. No imports either.
+import { conversationStart } from '../../../src/main/agents/claude/conversation.ts';
 import type { ReceivedEvent, ReceivedStatus } from './listener.ts';
 import type { RegistryRecord } from './registry.ts';
 import {
@@ -476,6 +478,39 @@ export const CHECKS: readonly Check[] = [
     },
   },
   {
+    name: 'resume-clear-before-prompt',
+    scenario: 'resume',
+    source: 'T2-29',
+    why: 'A reopened session that `/clear`s before any prompt holds a conversation with no turn: its light goes from *seen* to *idle* on the start the adapter reports.',
+    score: (rec) => {
+      const id = str(rec, 'idA');
+      const resumes = hooks(
+        rec,
+        num(rec, 'resumeAt'),
+        num(rec, 'clearAt'),
+        named('SessionStart', (p) => p.source === 'resume'),
+      );
+      const inWindow = hooks(rec, num(rec, 'clearAt'), num(rec, 'clearedAt'));
+      const start = inWindow.find((e) =>
+        named('SessionStart', (p) => p.source === 'clear')(e.payload),
+      );
+      return [
+        ok(
+          '`/clear` in a `--resume`d session before any prompt sends `SessionStart` with `source: clear` and a new id',
+          start !== undefined && start.payload.session_id !== id,
+          `${describeHooks(inWindow)}; resumed ${short(id)}`,
+        ),
+        ok(
+          "the adapter's `conversationStart` reads both `--resume`s' `SessionStart` as `resumed` and the `/clear`'s as `new`",
+          resumes.length === 2 &&
+            resumes.every((e) => conversationStart(e.payload.source) === 'resumed') &&
+            conversationStart(start?.payload.source) === 'new',
+          `${describeHooks(resumes)}; /clear: ${conversationStart(start?.payload.source) ?? 'nothing'}`,
+        ),
+      ];
+    },
+  },
+  {
     name: 'compact-keeps-id',
     scenario: 'switch',
     source: 'ADR 0003 (2.1 amendment), sprint 2.7',
@@ -734,6 +769,39 @@ export const CHECKS: readonly Check[] = [
         );
       }
       return assertions;
+    },
+  },
+  {
+    name: 'statusline-windows',
+    scenario: 'statusline',
+    source: 'T2-32, #55',
+    why: 'A Usage credits bar waits for Claude Code to report credits; a window the reference doesn’t name may be them.',
+    score: (rec) => {
+      const what =
+        '`rate_limits` holds no window besides `five_hour`, `seven_day` and `spend_limit` (status line reference, read 2026-12-10)';
+      const windows = new Set<string>();
+      for (const s of rec.statuses) {
+        const limits = field(s.status, 'rate_limits');
+        if (typeof limits === 'object' && limits !== null) {
+          for (const key of Object.keys(limits)) windows.add(key);
+        }
+      }
+      if (windows.size === 0) {
+        return [{ what, verdict: 'WARN', measured: 'no `rate_limits`: sent only to subscribers' }];
+      }
+      const known = new Set(['five_hour', 'seven_day', 'spend_limit']);
+      const unknown = [...windows].filter((w) => !known.has(w));
+      // A new window is a WARN to read, not a failure: Canopy shows only the windows it knows, so nothing breaks.
+      return [
+        {
+          what,
+          verdict: unknown.length === 0 ? 'PASS' : 'WARN',
+          measured:
+            unknown.length === 0
+              ? [...windows].join(', ')
+              : `new: ${unknown.join(', ')}; read the run's statusline.jsonl, and #55 if it's usage credits`,
+        },
+      ];
     },
   },
   {

@@ -3,7 +3,8 @@
  *
  * Lights (sprint 1.2): *working*, *background*, *needs you* and *exited* come straight from the adapter; a turn that
  * ended is *finished* until the user looks at the session (selected while the window has focus), then *seen* (sprint
- * 2.14). *Idle* is left for a conversation with no turn yet: a new session, or one after `/clear` or `/resume`.
+ * 2.14). *Idle* is left for a conversation with no turn yet: a new session, or one after `/clear`; a `/resume`d
+ * conversation, which has turns, is *seen* until its next turn (T2-29).
  *
  * Folders (sprint 1.4): a session runs in its repo's own folder or in one of the repo's worktrees; its row shows the
  * branch, the worktree and how long since its light last changed (`stamp`).
@@ -17,6 +18,7 @@
  * agent's status line last reported them.
  */
 import type {
+  ConversationStart,
   ListedSession,
   PlanLimit,
   PlanLimits,
@@ -107,11 +109,11 @@ export interface SessionEntry {
   /** The last turn ended and the user hasn't looked since. */
   readonly unseen: boolean;
   /**
-   * Its conversation has had a turn (sprint 2.14, P3): set by a turn's end, cleared by an `idle` notice, which main
-   * sends on a `SessionStart` other than `/compact`'s (`/clear`, `/resume`). A reopened row starts with it: it was
-   * saved only once it had a prompt (ADR 0010). Main starts every session at `idle` and reports only changes, so a
-   * `/clear` before any turn sends nothing, and a `/resume` reaches the window as a `/clear` does (both accepted at
-   * the opening, maintainer).
+   * Its conversation has had a turn (sprint 2.14, P3): set by a turn's end. A reopened row starts with it: it was
+   * saved only once it had a prompt (ADR 0010). Since T2-29 the conversation start main reports sets it too, or clears
+   * it: a resumed one (`/resume`, a reopen) has turns, a new one (`/clear`, a new session) has none. Main's `idle`
+   * notice no longer clears it: main starts every session at `idle` and reports only changes, so a `/clear` before any
+   * turn sends no notice, and `/resume` and `/clear` send the same one.
    */
   readonly hasTurn: boolean;
   readonly exit?: SessionExit;
@@ -154,7 +156,9 @@ export interface Model {
   readonly selected: string | undefined;
   readonly focused: boolean;
   /** States and prompts that arrived before their session's id was known. */
-  readonly early: Readonly<Record<string, { state?: SessionState; label?: string }>>;
+  readonly early: Readonly<
+    Record<string, { state?: SessionState; label?: string; start?: ConversationStart }>
+  >;
   readonly nextKey: number;
   /** The plan's limits: each window the freshest any session reported (sprint 2.1, P11). */
   readonly limits?: PlanLimits;
@@ -193,6 +197,8 @@ export type Action =
   | { readonly type: 'branch'; readonly id: string; readonly branch: string | undefined }
   | { readonly type: 'sessionFailed'; readonly key: string }
   | { readonly type: 'state'; readonly id: string; readonly state: SessionState }
+  /** T2-29: the conversation a session holds from its start, new or resumed. */
+  | { readonly type: 'conversationStart'; readonly id: string; readonly start: ConversationStart }
   | { readonly type: 'prompt'; readonly id: string; readonly text: string }
   | { readonly type: 'exited'; readonly exit: SessionExit }
   | { readonly type: 'stopping'; readonly key: string; readonly stopping: boolean }
@@ -229,6 +235,8 @@ export function lightOf(entry: SessionEntry): Light {
   switch (entry.state) {
     case undefined:
       if (entry.id === undefined) return 'starting';
+      return entry.hasTurn ? 'seen' : 'idle';
+    case 'idle':
       return entry.hasTurn ? 'seen' : 'idle';
     case 'turn_ended':
       return entry.unseen ? 'finished' : 'seen';
@@ -576,7 +584,7 @@ function withState(model: Model, entry: SessionEntry, state: SessionState): Sess
     ...entry,
     state,
     unseen: state === 'turn_ended' ? !looking(model, entry.key) : false,
-    hasTurn: state === 'turn_ended' || (state !== 'idle' && entry.hasTurn),
+    hasTurn: state === 'turn_ended' || entry.hasTurn,
   };
 }
 
@@ -668,9 +676,12 @@ export function reduce(model: Model, action: Action): Model {
         ),
       };
       if (early === undefined) return next;
-      const { label, state } = early;
-      const labelled =
-        label === undefined ? next : update(next, action.id, (s) => ({ ...s, label }));
+      const { label, state, start } = early;
+      const labelled = update(next, action.id, (s) => ({
+        ...s,
+        ...(label === undefined ? {} : { label }),
+        ...(start === undefined ? {} : { hasTurn: start === 'resumed' }),
+      }));
       return state === undefined
         ? labelled
         : update(labelled, action.id, (s) => withState(labelled, s, state));
@@ -696,6 +707,19 @@ export function reduce(model: Model, action: Action): Model {
         };
       }
       return update(model, action.id, (s) => withState(model, s, action.state));
+    }
+
+    case 'conversationStart': {
+      if (!model.sessions.some((s) => s.id === action.id)) {
+        return {
+          ...model,
+          early: {
+            ...model.early,
+            [action.id]: { ...model.early[action.id], start: action.start },
+          },
+        };
+      }
+      return update(model, action.id, (s) => ({ ...s, hasTurn: action.start === 'resumed' }));
     }
 
     case 'prompt': {
