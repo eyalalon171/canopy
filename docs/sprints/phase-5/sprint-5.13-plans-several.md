@@ -2,17 +2,18 @@
 sprint: "5.13"
 phase: 5
 title: More than one plan in a repo
-status: planned
+status: in-progress
 planned: 2026-12-10
-opened:
+opened: 2026-12-10
 closed:
 branch: sprint-5.13-plans-several
-base:
+base: main
 depends_on: ["5.7"]
 touches:
   - src/shared/plan.ts
   - src/main/plans/
   - src/main/repo-store.ts
+  - src/main/batch/rule.ts
   - src/main/api/tools.ts
   - src/main/index.ts
   - src/shared/api.ts
@@ -53,20 +54,34 @@ issues: [53]
 - **Order:** after 5.12, before Phase 7 (Fly). Moved ahead of 5.12 (maintainer, 2026-12-10): run beside 5.11 and
   5.14, and merged after both (`merge_after` at `/sprint-start`); 5.12 waits for 5.11's card menu.
 
+### Decisions at the opening (maintainer, 2026-12-10)
+
+- **A keyed id is `<key>-<id>`** (`ops-1.2`, `ops-T1-3`): `git check-ref-format --branch` refuses `sprint-ops:1.2-x`
+  and takes `sprint-ops-1.2-x` and `task-ops-t1-3-x`, so `:` can't reach a branch name.
+- **Where detection looks is the repo's choice:** the whole repo's tracked Markdown (the default), `docs/` only, or a
+  folder the user names, set on the repo's page beside *Plan source*.
+- **`depends_on:` names sprints of its own plan only.** A bare id in a plan's sprint file is that plan's; a
+  dependency across plans is Deferred (the first plan has no key to be named by).
+- **P3's layout comes from a spike**: a static page with three or four variants, rendered to screenshots, picked by
+  the maintainer before the view's code.
+
 ## Plan
 
 - [ ] **P1 The format** (`docs/plan-format.md`, ADR 0018 amended): a repo may keep several roadmaps; each beyond the
   first has a key (lowercase letters and digits, starting with a letter, at most 10, unique in the repo). Its items'
   ids are written bare in its own file and carry the key elsewhere, as `<key>-<id>`: `ops-1.2`, `ops-T1-3`. Its
   branches are `sprint-<key>-<id>-<slug>` and `task-<key>-t<id>-<slug>`. A branch ties to the plan its key names, and
-  a branch with no key to the first plan. The exact spelling is confirmed at `/sprint-start` against the branches and
-  names in use.
+  a branch with no key to the first plan. A key of the form `t<digits>` is refused, so a keyed task branch never reads
+  like a bare one (`task-t1-t1-3-…`). A sprint file's `depends_on:` names sprints of its own plan, and Canopy's batch
+  (5.7, `src/main/batch/rule.ts`) ties a keyed branch to its keyed item.
 - [ ] **P2 *Plan source*:** a list of paths, each a roadmap in the format, the first with no key and each other with
   its key, all checked in main (inside the repo, keys valid and unique). A repo saved with one path reads as before,
   and the data file's version follows ADR 0008. When more than one tracked file on the default branch has the
   format's *Phase overview* and *Execution queue* headings, the repo's page offers each, as it offers the default
-  path today (ADR 0013 amended for that read).
-- [ ] **P3 *Plans*:** each plan under the repo, labelled by its file (and key), each with its own phases, queue, open
+  path today. Where it looks is the repo's choice, beside *Plan source*: every tracked `*.md` (the default), `docs/`
+  only, or a folder inside the repo the user names, checked in main as a plan path is. One `git grep` on the default
+  branch, capped (ADR 0013 amended for that read; ADR 0015 noted for the setting).
+- [ ] **P3 *Plans*:** from a spike of three or four layouts, picked by the maintainer before the view's code: each plan under the repo, labelled by its file (and key), each with its own phases, queue, open
   tasks, Deferred and Changelog, and each open branch's changes over the plan its branch ties to. A problem row
   names its file and line, as now.
 - [ ] **P4 Start:** *Start* on a row of a keyed plan makes the branch and folder from the keyed id, names the session
@@ -86,7 +101,10 @@ issues: [53]
 - [ ] `pnpm check` passes locally, and `pnpm ci:report` on the sprint PR
 - [ ] Unit: the parser and overlay with two plans that both have a sprint `1.2` and a task `T1-3`: each read in its
   own plan; a keyed branch's rows over the keyed plan only; a problem row naming its file; a repo saved with one path
-  read unchanged; *Plan source*'s refusals (a path outside the repo, a bad or repeated key)
+  read unchanged; *Plan source*'s refusals (a path outside the repo, a bad, repeated or `t<digits>` key); detection
+  in each of the three scopes, and a folder outside the repo refused
+- [ ] Unit: the batch's `itemOf` ties `sprint-ops-1.2-…` and `task-ops-t1-3-…` to `ops-1.2` and `ops-T1-3`, and a
+  bare branch to the first plan as before
 - [ ] Unit: P4's names, branches and typed commands for a keyed item and a bare one
 - [ ] e2e (`e2e/plans.spec.ts`): a repo with two roadmaps shows both under the repo, each with its sprints; *Start*
   on the second plan's `1.2` makes `sprint-ops-1.2-…` with its command typed; the first plan's `1.2` is untouched;
@@ -104,21 +122,29 @@ issues: [53]
 - **Beside 5.11 and 5.14, merged after both** (maintainer, 2026-12-10; first planned after 5.12): all three edit
   `src/main/api/tools.ts`, `index.ts`, `src/shared/api.ts` and `src/preload/index.ts`, each its own block. 5.14 names
   sessions in worktrees (`<repo>-<id>`), and P4 adds the key to those names once 5.14 is on `main`. 5.12 comes after
-  this sprint and reads each sprint file's `touches` through the format this one amends.
+  this sprint and reads each sprint file's `touches` through the format this one amends. **This session's Canopy
+  offers no `merge_after` tool** (only `message`, `plan`, `repos`, `sessions`), so the order is declared here: this
+  branch merges after `sprint-5.11-session-actions` and `sprint-5.14-session-names` (shared: `tools.ts`, `index.ts`,
+  `src/shared/api.ts`, `src/preload/index.ts`; with 5.14, `src/main/plans/start.ts`, `SettingsView.tsx` and
+  `src/main/repo-store.ts`, where 5.14 keeps a new per-repo setting in `repos.json`; each keeps its own block, and
+  this branch keeps theirs when it brings `main` in). The maintainer's Canopy (0.4.0) predates 5.7, so no session has
+  `merge_after`: **this branch merges after 5.11 and 5.14**, and before asking the maintainer for the merge, the
+  close checks with the coordinating session that both are on `main`. 5.14 also reads each repo's worktrees every
+  10 s in `src/main/repos.ts`, which this sprint doesn't edit.
+- **Beside T5-16** (`/worktree`'s per-worktree check), which merges first: P6 edits `plugin/skills/worktree/`, which
+  reads the roadmap, as T5-16 and 5.14 do.
+- **Tests:** 5.11's and 5.14's specs aren't written yet; P4 changes `start.ts`'s names only for a keyed item, so a
+  bare id's names, which theirs would drive, stay as they are. Checked again when each merges.
 - **It depends on 5.7**, merged on 2026-12-10, which changed the plan format itself (`docs/plan-format.md`,
   `src/main/plans/canopy-format.ts`, `src/main/plans/source.ts`, `src/shared/plan.ts`; its *merges after* and
   `depends_on`): P1 amends the format as 5.7 left it, and 5.7's batch, which reads `depends_on` from sprint files,
   learns keyed ids here.
 
-## Open questions
-
-- **The spelling of a keyed id** (P1): `ops-1.2` or `ops:1.2`, checked at the start against branch-name rules and
-  the skills' arguments.
-- **Where detection looks** (P2): every tracked Markdown file (`git grep` on the default branch), or `docs/` only.
-
 ## Log
 
 - 2026-12-10 — planned; seed: #53; a key per extra plan and the plugin in the same sprint (maintainer)
+- 2026-12-10 — opened (planned 2026-12-10); `ops-1.2` from a `check-ref-format` trial; detection scope a per-repo
+  choice, `depends_on` within its own plan, P3 from a spike (maintainer)
 
 ## Close
 

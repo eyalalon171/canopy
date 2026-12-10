@@ -63,7 +63,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 34 | [5.7 merge-order](sprints/phase-5/sprint-5.7-merge-order.md) | 🟢 | From the sessions brief, split in three (5.7, then 5.11 session-actions, 5.12 batch-coordination): a batch's merge order kept by Canopy, dynamic within each branch's constraints (`depends_on`, a declared *merges after*, its gate on its head, `main` unchanged since), with a hold and a put-ahead in the window; merges seen when `origin/<default>` moves after the close step's fetch; *clear*, *merged* and *ended* notices; waiting marks on the cards; tools `batch`, `gate`, `merge_after` |
 | 35 | [5.11 session-actions](sprints/phase-5/sprint-5.11-session-actions.md) | ⚪ | From 5.7's split: a session asks Canopy to start a session, remove a merged worktree (the safe case only, never forced) or end a session, each waiting in the sidebar's top bar for the user's *Confirm*; `show` and `rename_session` with no confirm. Its names, labels and the session in each added worktree went to 5.14 (maintainer, 2026-12-10). 5.7 merged first |
 | 36 | [5.14 session-names](sprints/phase-5/sprint-5.14-session-names.md) | ⚪ | Split from 5.11 (maintainer, 2026-12-10): sessions in worktrees named after their item or `<repo>-<branch>`; a label only from the user's own prompt (a trial first, for machine-made prompts); a session started in each added worktree (per repo, on by default), its item's command typed. Beside 5.11, merged after it |
-| 37 | [5.13 plans-several](sprints/phase-5/sprint-5.13-plans-several.md) | ⚪ | From #53: several roadmaps per repo in *Plan source*, each shown in *Plans* with its own branches' changes; a key per extra plan in its ids, branches and session names (ADR 0018 amended); *Start*, the session API and the workflow plugin across plans. After 5.7, which changed the plan format. Moved ahead of 5.12 (maintainer, 2026-12-10): beside 5.11 and 5.14, merged after both |
+| 37 | [5.13 plans-several](sprints/phase-5/sprint-5.13-plans-several.md) | 🟡 | From #53: several roadmaps per repo in *Plan source*, each shown in *Plans* with its own branches' changes; a key per extra plan in its ids, branches and session names (ADR 0018 amended); *Start*, the session API and the workflow plugin across plans. After 5.7, which changed the plan format. Moved ahead of 5.12 (maintainer, 2026-12-10): beside 5.11 and 5.14, merged after both |
 | 38 | [5.12 batch-coordination](sprints/phase-5/sprint-5.12-batch-coordination.md) | ⚪ | From 5.7's split: a session editing a file in another open sprint branch's `touches` is told which branch has it; a repo's notices go to a coordinator session picked from its card; a *`main` moved* notice for a direct commit to `main` (from 5.7's close). After 5.11 (its card menu), 5.14 and 5.13 |
 | 39 | 7.1 fly-watch | ⚪ | From the [Fly brief](research/briefs/fly-design-brief.md): the layout spike and the hook trial; the *Fly* page with its queue (and *Not yet*), cards, last replies, feed and plan progress; *Open* on each card. Not yet planned. Before Phase 6 |
 | 40 | 7.2 fly-answer | ⚪ | From the Fly brief: answers in place, each dialog kind as 7.1's trial decided (a hook's answer or measured keys); every choice of a permission prompt; prompts sent from a card; the answering ADR; `pnpm e1 checks` per kind. Not yet planned |
@@ -226,7 +226,7 @@ workflow as a per-repo plugin, 5.4 the session API, in that order.
 | [5.11 session-actions](sprints/phase-5/sprint-5.11-session-actions.md) | ⚪ | Session requests confirmed in the window: `start_session`, `remove_worktree` (safe case only), `end_session`; `show` and `rename_session` |
 | [5.14 session-names](sprints/phase-5/sprint-5.14-session-names.md) | ⚪ | Split from 5.11: sessions in worktrees named after their work; labels only from the user's prompt; a session in each added worktree |
 | [5.12 batch-coordination](sprints/phase-5/sprint-5.12-batch-coordination.md) | ⚪ | Ownership warnings from each sprint's `touches`; a coordinator session for a repo's notices, picked from its card; a *`main` moved* notice |
-| [5.13 plans-several](sprints/phase-5/sprint-5.13-plans-several.md) | ⚪ | Several roadmaps per repo, a key per extra plan; *Plans*, *Start*, the session API and the workflow plugin across them (#53) |
+| [5.13 plans-several](sprints/phase-5/sprint-5.13-plans-several.md) | 🟡 | Several roadmaps per repo, a key per extra plan; *Plans*, *Start*, the session API and the workflow plugin across them (#53) |
 
 **Tasks**
 
@@ -305,6 +305,9 @@ a sprint here.
 | A shell's paths read from its own folder after `cd` (OSC 7, when the shell sends it), not the session's (sprint 2.9) | The maintainer ⌘-clicks a path in a shell that missed after a `cd` |
 
 ## Changelog
+
+### 2026-12-10 — sprint 5.13 open
+- open: 5.13 plans-several 🟡, from #53, in a worktree beside 5.11 and 5.14 and merged after both; keyed ids as `ops-1.2`; where detection looks is the repo's choice; `depends_on` within its own plan; P3's layout from a spike (maintainer)
 
 ### 2026-12-10 — 5.11 split; 5.13 before 5.12
 - add: 5.14 session-names, split from 5.11: names in worktrees, labels from the user's own prompt, a session in each added worktree (maintainer)
