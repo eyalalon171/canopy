@@ -139,6 +139,18 @@ Measured on Claude Code 2.1.340 (sprint 5.4's P1 trial and its e1 checks, `sessi
     It's kept in `sessions.json` and passed with `-n` on a reopen, which is when Claude Code's own name changes. A
     card shows a session's name, else its label, else *Session N*, as messages and the `sessions` tool name it.
   - The `initialize` instructions name the action tools and say that they wait for the user.
+- *Amended 2026-12-10 (sprint [5.14](../sprints/phase-5/sprint-5.14-session-names.md), maintainer):* **a session in a
+  linked worktree is named after its work**, superseding *Names*' "any other session keeps Claude Code's own name".
+  Started there by hand, from *Start*, by `start_session` or for an added worktree, with no name given and no plan
+  item, it gets `-n` from its branch: `<repo>-<id>` on a `sprint-<id>-…` or `task-t<id>-…` branch (a task's id as the
+  plan writes it, `canopy-T1-15`, so it's named the same whichever way it starts), else `<repo>-<branch>` with `/`
+  and other characters that aren't plain made `-`; none for a detached HEAD. The order is a name given to
+  `startFromMain` (no caller gives one today), then the plan item's, then the branch's. A session in the repo's own
+  folder keeps Claude Code's own name, a saved one keeps its saved name on a reopen, and `rename_session` still sets
+  one.
+  **A label comes only from the user's own prompt**: a prompt Claude Code submits itself is skipped as
+  `<task-notification>` and `<cross-session-message` already were, now with a subagent's report in auto mode,
+  `<agent-message from="…">` (measured on 2.1.341, re-checked by `pnpm e1 checks` as `subagent-handback`).
 
 ## Alternatives considered
 
