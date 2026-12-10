@@ -16,14 +16,18 @@ touches:
   - src/main/worktrees.ts
   - src/main/repos.ts
   - src/main/repo-store.ts
+  - src/main/worktree-sessions.ts
+  - src/main/api/session-api.ts
   - src/main/plans/start.ts
   - src/main/index.ts
   - src/shared/api.ts
   - src/shared/label.ts
   - src/preload/index.ts
   - src/renderer/src/SettingsView.tsx
+  - src/renderer/src/App.tsx
   - e2e/fake-agent/claude
   - e2e/session-names.spec.ts
+  - e2e/messages.spec.ts
   - tools/e1-harness/
   - .claude/commands/worktree.md
   - plugin/skills/worktree/
@@ -106,7 +110,7 @@ issues: []
 - [ ] Unit: P3 with the prompt P1 recorded, its fixture cut to the fields the code reads (`CLAUDE.md`); run once with
   the fix taken out, and it must fail (sprint 2.12 retro)
 - [ ] e2e (`e2e/session-names.spec.ts`, the fake `claude`): `git worktree add` on a `task-t9-9-…` branch in a repo set
-  to add found worktrees: within 10 s a session runs there, named `<repo>-t9-9`, with `/task start T9-9` typed and
+  to add found worktrees: within 10 s a session runs there, named `<repo>-T9-9`, with `/task start T9-9` typed and
   not sent; with the setting off, none starts; a session whose first input is a message keeps *Session N*
 
 ### Manual verification
@@ -131,6 +135,15 @@ issues: []
   for 5.11's merge; and one way for main to start a session the window shows, `startFromMain({repoPath, folder,
   name?, prompt?})` in `index.ts`, which P4 calls with no ask (its name wins over a plan item's; its prompt is typed,
   never sent). P4 builds the setting, the 10 s read and the choice to start, and calls it once 5.11 is on `main`.
+  Its shape as committed on 5.11's branch: a start under a ticket the window brings back as `fromMain`, whose name
+  comes first in `startSession` (then the plan item's, then P2's), and which selects its card unless told not to:
+  5.11 builds `select: false`, which adds the card without moving the selection; P4 passes it for a worktree added
+  at once, so keys the user is typing elsewhere don't land in it; a found row's *Add* selects its session.
+- **Other sprints' tests this one reshapes:** `e2e/messages.spec.ts` (5.6's and 5.10's): its sessions were sent to
+  by their labels and *Session N*, but its repos started each session after the first in a new worktree, which P2
+  names after its branch (`repo-a-session-2`). Its two repos now start every session in their own folder
+  (`'never'`), so the tests stay about labels; P2's names get `e2e/session-names.spec.ts`. 5.11 also edits that spec
+  (an entry kind, a second bar); this branch keeps its waits when it brings `main` in.
 - **Beside 5.13 plans-several,** which merges after this branch and adds its plan key to P2's names. Both edit
   `src/main/repo-store.ts` (P4's setting here, its *Plan source* with several plans there) and `SettingsView`; 5.13
   keeps this branch's block.
@@ -177,6 +190,21 @@ issues: []
   from the plan already is"), else `<repo>-<branch>`; none for a detached HEAD. A reopen keeps the saved name, and
   sessions saved before keep none. The sidebar shows no session's name today (only its label or *Session N*), and
   5.11's `rename_session` needs it there too: asked the coordinator which branch brings `name` into the window.
+
+- 2026-12-10 — P4 in main, behind its own seam: *Start a session in a new worktree* in `repos.json`
+  (`newWorktreeSession`, written only when off), its checkbox under the repo's *Worktrees* in Settings, and
+  `WorktreeSessions` (`src/main/worktree-sessions.ts`). Main reads every repo that adds found worktrees at once and has
+  the setting on every 10 s through `repoWorktrees`, which now tells what git listed and what it added; the window's
+  own reads tell it the same. A worktree added at once gets a session only when the read before didn't list it, so
+  a repo's first read after launch, and one switched to adding found worktrees, start none; the found row's *Add*
+  (or Settings') starts one. None where a session runs, in a worktree Canopy made (`madeWorktrees`), or twice within
+  30 s. The typed prompt is *Start*'s own (`promptFor`), so nothing is typed with the plan off or without the item.
+  The start itself is a no-op until 5.11's `startFromMain` is on `main`.
+
+- 2026-12-10 — full `pnpm e2e`: 33 passed, 2 failed, both in `e2e/messages.spec.ts` and both P2's doing. A second
+  session in a repo set to start one in a new worktree is now named after its branch, and the `message` tool finds a
+  session by its label only when it has no name: the `sessions` tool listed `name=repo-names-session-2`, and
+  `to="Session 2"` was refused. The spec's repos now start every session in their own folder; both pass.
 
 ## Close
 
