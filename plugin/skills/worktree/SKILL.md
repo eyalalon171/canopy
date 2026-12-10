@@ -83,8 +83,9 @@ or its task row (`git show <branch>:<roadmap>`), PR state, and whether it has a 
    example `pnpm install --frozen-lockfile`, `npm ci`, `uv sync --frozen`). Ask when the repo doesn't say.
 
 6. **Verify** each (show the output): `git -C <wt> status --porcelain` is empty (the links must be ignored by git:
-   if they show, say so); `git -C <wt> branch --show-current` is the new branch; the repo's check passes in `<wt>`.
-   With several worktrees, run the checks one after another, not at once.
+   if they show, say so); `git -C <wt> branch --show-current` is the new branch. The repo's check isn't run here:
+   each worktree's session runs it before its work is done, and running it in every new worktree costs most of the
+   setup's time.
 
 7. **Draft each one's boundary**: which open work it runs beside, what it stays out of (step 3), and **which shared
    files it owns** — tests and their helpers, shared config, files every branch adds to — giving each shared file one
