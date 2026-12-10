@@ -124,6 +124,10 @@
     work; the cost is a second click when Claude also asked.
     *Note, 2026-12-09 (sprint 5.4):* ADR 0021 records the rule: an action is never in the session's allow list, and
     Claude Code's own prompt doesn't count, since auto and bypass modes never show it.
+    *Note, 2026-12-10 (sprint [5.11](../../sprints/phase-5/sprint-5.11-session-actions.md), ADR 0021 amended):*
+    built as asks in a bar at the top of the sidebar, for `start_session`, `remove_worktree` (the safe case only) and
+    `end_session`: each names its branch, folder, prompt or sessions, and nothing acts before *Confirm*. `show` and
+    `rename_session` need none: neither writes, starts or types.
 
 ## Accepted defaults (stated with veto; not vetoed)
 

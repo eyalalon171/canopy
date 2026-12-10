@@ -9,6 +9,7 @@ import {
   queuedFor,
   repoLog,
   sessionLog,
+  linkLabel,
   unseenIds,
   withEntry,
   withSeen,
@@ -83,10 +84,34 @@ describe('unseen deliveries (the card mark)', () => {
     expect(unseenIds(LOG, new Set(), 'old')).toEqual([]);
   });
 
+  it('counts a link the session showed the user too (sprint 5.11, P5)', () => {
+    const shown: MessageEntry = {
+      ...entry('z', 9, 'delivered', ['s2', '/canopy'], ['user', '/canopy']),
+      link: { kind: 'file', path: 'a.ts', line: 3 },
+    };
+    const log = withEntry(LOG, shown);
+    expect(unseenIds(log, new Set(), 's2')).toEqual(['a', 'z']);
+    // A message it sent with no link is not new to it.
+    expect(unseenIds(log, new Set(), 's1')).toEqual([]);
+  });
+
   it('adds what was seen, and keeps the same set when nothing is new', () => {
     const seen = withSeen(new Set(), ['a']);
     expect([...seen]).toEqual(['a']);
     expect(withSeen(seen, ['a'])).toBe(seen);
+  });
+});
+
+describe('linkLabel (sprint 5.11, P5)', () => {
+  it('says what a click opens, and where', () => {
+    expect(linkLabel({ kind: 'file', path: 'src/a.ts', line: 12 })).toBe(
+      'Open src/a.ts:12 in Files',
+    );
+    expect(linkLabel({ kind: 'file', path: 'src/a.ts' })).toBe('Open src/a.ts in Files');
+    expect(linkLabel({ kind: 'diff', path: 'src/a.ts' })).toBe(
+      'Open the diff of src/a.ts in Changes',
+    );
+    expect(linkLabel({ kind: 'plan', item: 'T5-3' })).toBe('Open T5-3 in Plans');
   });
 });
 

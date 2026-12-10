@@ -1,0 +1,266 @@
+/**
+ * `remove_worktree`'s ask (sprint 5.11, P3; ADR 0005, the safe case only): one of the caller's repo's linked
+ * worktrees, by its branch. Main checks, in order, and stops at the first that fails, with its reason:
+ *
+ * 1. nothing uncommitted or untracked (ignored files aside);
+ * 2. the branch is merged: its head is in `origin/<default>` as the last fetch left it, or, only in a repo whose
+ *    *Issues* is on, a pull request from it merged into the default branch at that head, as the user's own `gh` or
+ *    `glab` says (squash-aware, as ADR 0005 asks; ADR 0020, amended);
+ * 3. no ignored files beyond the rebuildable ones and links back to the repo's own folder.
+ *
+ * Anything else is refused: ADR 0005's file-by-file carry-over stays Phase 3's. On *Confirm* the checks run again, the
+ * sessions running there end, and `git worktree remove` runs without `--force`. The branch is deleted only when the
+ * user ticks it, with `git branch -d`, never `-D`.
+ */
+import { lstat, realpath } from 'node:fs/promises';
+import { basename } from 'node:path';
+
+import { git, GitError } from '../git';
+import type { AskSpec } from './list';
+import type { Worktree } from '../worktrees';
+
+/**
+ * What a worktree may hold, ignored, and still be removed: what a build or an install makes again. Matched against
+ * each ignored entry's last part, so a nested `packages/x/node_modules/` counts too.
+ */
+export const REBUILDABLE: readonly string[] = [
+  'node_modules',
+  'out',
+  'dist',
+  'build',
+  'coverage',
+  '.cache',
+  '.turbo',
+  '.next',
+  'target',
+  '__pycache__',
+  '.pytest_cache',
+  'test-results',
+  'playwright-report',
+  '.DS_Store',
+];
+
+/** A rebuildable file by its name's end. */
+const REBUILDABLE_FILE = /\.(tsbuildinfo|pyc)$/;
+
+/** What `git` answered: its output, or its message when it failed. */
+export type GitRun =
+  { readonly ok: true; readonly out: string } | { readonly ok: false; readonly error: string };
+
+/**
+ * Whether a pull request from `branch` merged into `base` at `head`: `unknown` when the CLI couldn't say, `off` when
+ * the repo's *Issues* is off, and so nothing may be asked.
+ */
+export type PrMerged = 'merged' | 'not-merged' | 'unknown' | 'off';
+
+export interface RemoveWorld {
+  listWorktrees(repoPath: string): Promise<readonly Worktree[]>;
+  git(folder: string, args: readonly string[]): Promise<GitRun>;
+  /** Whether `path` is a link whose target resolves inside `folder` (the repo's own, `/worktree`'s links). */
+  linksInto(path: string, folder: string): Promise<boolean>;
+  /** Asks the user's `gh` or `glab`, only when the repo's *Issues* is on. */
+  prMerged(repoPath: string, branch: string, head: string, base: string): Promise<PrMerged>;
+  /** The sessions running in `folder`, by the names they're shown by. */
+  running(folder: string): readonly { readonly id: string; readonly name: string }[];
+  /** Ends a session as the sidebar's *Stop* does, its shells with it. */
+  endSession(sessionId: string): Promise<void>;
+  /** The removed worktree's marks are forgotten, so the sidebar lists it no more. */
+  forget(repoPath: string, folder: string): Promise<void>;
+}
+
+export const DELETE_BRANCH = 'delete-branch';
+
+interface Removable {
+  readonly folder: string;
+  readonly head: string;
+  /** How it's merged, as the user reads it. */
+  readonly merged: string;
+}
+
+/** The ask for `remove_worktree`, or why the worktree can't be removed. */
+export async function removeAsk(
+  world: RemoveWorld,
+  repo: { readonly name: string; readonly path: string },
+  branchArg: unknown,
+): Promise<AskSpec | string> {
+  const branch = typeof branchArg === 'string' ? branchArg.trim() : '';
+  if (branch === '') return 'Name the worktree by its branch: `branch`.';
+  const checked = await checkRemovable(world, repo.path, branch);
+  if (typeof checked === 'string') return checked;
+  const { folder } = checked;
+  const running = world.running(folder);
+  return {
+    kind: 'remove_worktree',
+    title: `Remove ${repo.name}’s worktree on ${branch}`,
+    details: [
+      `Folder: ${folder}`,
+      `Its branch is merged: ${checked.merged}. Nothing uncommitted, and no files only it has beyond rebuildable ones.`,
+      ...(running.length === 0
+        ? []
+        : [`Ends first: ${running.map((s) => s.name).join(', ')}, running there.`]),
+      'Its Claude Code history stays under ~/.claude/projects/, and resuming from the repo’s own folder won’t list it.',
+      'Removed with git worktree remove, never forced.',
+    ],
+    choices: [
+      { id: DELETE_BRANCH, label: `Also delete the branch ${branch} (git branch -d)`, on: false },
+    ],
+    act: async (choices) => {
+      // Checked again: the folder may have changed while the ask waited.
+      const again = await checkRemovable(world, repo.path, branch);
+      if (typeof again === 'string') throw new Error(again);
+      if (again.folder !== folder || again.head !== checked.head)
+        throw new Error(`the worktree on ${branch} changed while the ask waited`);
+      for (const s of world.running(folder)) await world.endSession(s.id);
+      const removed = await world.git(repo.path, [
+        'worktree',
+        'remove',
+        '--end-of-options',
+        folder,
+      ]);
+      if (!removed.ok) throw new Error(`git worktree remove: ${removed.error}`);
+      await world.forget(repo.path, folder);
+      let outcome = `The user confirmed: the worktree ${folder} is removed.`;
+      if (choices.has(DELETE_BRANCH)) {
+        const deleted = await world.git(repo.path, ['branch', '-d', '--end-of-options', branch]);
+        outcome += deleted.ok
+          ? ` Its branch ${branch} is deleted.`
+          : ` Its branch ${branch} is kept: git branch -d said ${deleted.error}`;
+      } else {
+        outcome += ` Its branch ${branch} is kept.`;
+      }
+      return outcome;
+    },
+  };
+}
+
+/** The worktree on `branch`, once it passes the three checks; else why not. */
+export async function checkRemovable(
+  world: RemoveWorld,
+  repoPath: string,
+  branch: string,
+): Promise<Removable | string> {
+  const all = await world.listWorktrees(repoPath);
+  const tree = all.find((w) => w.branch === branch);
+  if (tree === undefined) return `No worktree of this repo has ${branch} checked out.`;
+  if (tree.main)
+    return `${branch} is checked out in the repo’s own folder, which is never removed.`;
+  if (tree.missing) return `The worktree on ${branch} is gone from disk already.`;
+  if (tree.head === undefined) return `${branch} has no commits.`;
+  const folder = tree.path;
+
+  // 1. Nothing uncommitted or untracked.
+  const status = await world.git(folder, ['status', '--porcelain', '--untracked-files=all']);
+  if (!status.ok) return `git status failed in ${folder}: ${status.error}`;
+  const dirty = status.out.split('\n').filter((l) => l.trim() !== '');
+  if (dirty.length > 0)
+    return `The worktree on ${branch} has uncommitted or untracked changes (${listed(dirty.map((l) => l.slice(3)))}): commit or remove them first.`;
+
+  // 2. Merged into the default branch.
+  const base = await defaultBranch(world, repoPath);
+  if (base === undefined)
+    return `Canopy can't tell whether ${branch} is merged: the repo has no origin/main, origin/master or origin/HEAD.`;
+  let merged: string | undefined;
+  if (await isAncestor(world, repoPath, tree.head, base.sha)) {
+    merged = `its head is in origin/${base.name}`;
+  } else {
+    const pr = await world.prMerged(repoPath, branch, tree.head, base.name);
+    if (pr === 'merged') merged = `a pull request from it merged into ${base.name} at its head`;
+    else {
+      const why =
+        pr === 'off'
+          ? ' Its pull request isn’t asked about: the repo’s Issues setting is off.'
+          : pr === 'unknown'
+            ? ' Its pull request couldn’t be read.'
+            : ' No pull request from it merged at its head.';
+      return `${branch} isn’t merged: its head isn’t in origin/${base.name} as the last fetch left it.${why}`;
+    }
+  }
+
+  // 3. No ignored files beyond the rebuildable ones and links back to the repo's own folder.
+  const ignored = await world.git(folder, [
+    'ls-files',
+    '--others',
+    '--ignored',
+    '--exclude-standard',
+    '--directory',
+    '-z',
+  ]);
+  if (!ignored.ok) return `git ls-files failed in ${folder}: ${ignored.error}`;
+  const kept: string[] = [];
+  for (const entry of ignored.out.split('\0').filter((e) => e !== '')) {
+    if (rebuildable(entry)) continue;
+    if (await world.linksInto(`${folder}/${entry.replace(/\/$/, '')}`, repoPath)) continue;
+    kept.push(entry);
+  }
+  if (kept.length > 0)
+    return `The worktree on ${branch} has ignored files only it may have (${listed(kept)}): move or remove them first.`;
+
+  return { folder, head: tree.head, merged };
+}
+
+/** Whether an ignored entry is one a build or install makes again. */
+export function rebuildable(entry: string): boolean {
+  const name = basename(entry.replace(/\/$/, ''));
+  return REBUILDABLE.includes(name) || REBUILDABLE_FILE.test(name);
+}
+
+/** `git -C <folder> <args>`, its output or its message. */
+export async function gitRun(folder: string, args: readonly string[]): Promise<GitRun> {
+  try {
+    return { ok: true, out: await git(folder, args, 120_000) };
+  } catch (error) {
+    const stderr = error instanceof GitError ? error.stderr.trim() : '';
+    return { ok: false, error: stderr || String(error) };
+  }
+}
+
+/** Whether `path` is a link whose target resolves inside `folder`, or is it. */
+export async function linksInto(path: string, folder: string): Promise<boolean> {
+  try {
+    if (!(await lstat(path)).isSymbolicLink()) return false;
+    const target = await realpath(path);
+    const root = await realpath(folder);
+    return target === root || target.startsWith(`${root}/`);
+  } catch {
+    return false;
+  }
+}
+
+/** A few paths, for a reason. */
+function listed(paths: readonly string[]): string {
+  const shown = paths.slice(0, 3).join(', ');
+  return paths.length > 3 ? `${shown} and ${String(paths.length - 3)} more` : shown;
+}
+
+/** `origin`'s default branch, as the last fetch left it. */
+async function defaultBranch(
+  world: RemoveWorld,
+  repoPath: string,
+): Promise<{ name: string; sha: string } | undefined> {
+  const head = await world.git(repoPath, ['symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD']);
+  const ref = head.ok ? head.out.trim() : '';
+  const names = ref.startsWith('refs/remotes/origin/')
+    ? [ref.slice('refs/remotes/origin/'.length)]
+    : ['main', 'master'];
+  for (const name of names) {
+    const sha = await world.git(repoPath, [
+      'rev-parse',
+      '--verify',
+      '--quiet',
+      '--end-of-options',
+      `refs/remotes/origin/${name}^{commit}`,
+    ]);
+    if (sha.ok && sha.out.trim() !== '') return { name, sha: sha.out.trim() };
+  }
+  return undefined;
+}
+
+async function isAncestor(
+  world: RemoveWorld,
+  repoPath: string,
+  ancestor: string,
+  of: string,
+): Promise<boolean> {
+  if (ancestor === of) return true;
+  return (await world.git(repoPath, ['merge-base', '--is-ancestor', ancestor, of])).ok;
+}

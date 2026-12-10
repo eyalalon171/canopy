@@ -111,6 +111,34 @@ Measured on Claude Code 2.1.340 (sprint 5.4's P1 trial and its e1 checks, `sessi
   merge order**: `batch` (read-only), `gate` and `merge_after`. The last two aren't read-only, and they are in the
   allow list with no confirm in the window: each records a fact about the caller's own branch (its gate on its head,
   what it merges after), refuses any other branch, and starts, ends or merges nothing.
+- *Amended 2026-12-10 (sprint [5.11](../sprints/phase-5/sprint-5.11-session-actions.md), maintainer):* **the first
+  action tools, and the asks that confirm them.**
+  - **`start_session`, `remove_worktree` and `end_session` are never in the allow list** (`CONFIRMED_TOOLS`): a
+    session's `--settings` allows every other tool by name, so a new tool is allowed only when it's added and isn't
+    one of these. Each checks what it can, then adds an **ask** and answers at once with what it waits for. An ask is
+    kept in main's memory, at most 5 per session, and shows in a bar at the top of the sidebar: who asks, in which
+    repo, the exact branch, base, folder and prompt (or worktree and sessions to end), with *Confirm* and *Decline*.
+    Nothing acts before *Confirm*; the outcome, a decline included, reaches the caller as a notice from Canopy
+    ([ADR 0022](0022-messages-between-sessions.md)'s log). A caller's asks go when it ends.
+  - **`start_session`:** in a known repo's own folder, a new worktree on a new branch from `origin/<default>`, or an
+    existing worktree by its branch, with an optional prompt (8 KiB, one line) typed and never sent. The window starts
+    it as any other session, with a ticket main made, which `startSession` takes once and checks against the repo and
+    folder.
+  - **`remove_worktree`:** the caller's repo's linked worktree, only in the safe case
+    ([ADR 0005](0005-worktree-removal-safety.md)): refused with the reason unless nothing is uncommitted or untracked,
+    the branch is merged, and no ignored file is beyond the rebuildable list. *Confirm* checks again, ends the sessions
+    running there, and runs `git worktree remove` without `--force`; the branch goes only when its box is ticked, with
+    `git branch -d`.
+  - **`end_session`:** the caller or another running session in its repo, ended as the sidebar's *Stop* ends it,
+    without that dialog: the ask was the confirm.
+  - **`show` and `rename_session` are in the allow list, with no confirm**: neither touches the user's files or
+    another session. `show` puts a link in the caller's *Messages* tab, opened only by the user's click: a file in its
+    folder at a line, a changed file's diff, or a row of its repo's plan, the path checked in main
+    ([ADR 0013](0013-what-the-window-may-read.md)) and the row against the plan. `rename_session` sets the caller's own
+    name: at most 40 plain characters, not *Session N*, `you`, `Canopy` or another running session's name in its repo.
+    It's kept in `sessions.json` and passed with `-n` on a reopen, which is when Claude Code's own name changes. A
+    card shows a session's name, else its label, else *Session N*, as messages and the `sessions` tool name it.
+  - The `initialize` instructions name the action tools and say that they wait for the user.
 
 ## Alternatives considered
 

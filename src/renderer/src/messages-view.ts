@@ -2,7 +2,7 @@
  * The window's view of messages between sessions (sprint 5.6, ADR 0022): main keeps the log and sends each entry as
  * it changes; this keeps the window's copy and answers what the sidebar, a repo's log and the cards show.
  */
-import type { MessageEntry } from '../../shared/api';
+import type { MessageEntry, MessageLink } from '../../shared/api';
 
 /** The log as the window holds it: by id, newest first when listed. */
 export type MessageMap = ReadonlyMap<string, MessageEntry>;
@@ -75,10 +75,19 @@ export function statusText(entry: MessageEntry): string {
  */
 export type Seen = ReadonlySet<string>;
 
-/** The messages delivered to a session that the user hasn't seen yet. */
+/**
+ * The messages delivered to a session that the user hasn't seen yet, and the links it showed them (sprint 5.11, P5):
+ * the card's *✉ N new* counts both.
+ */
 export function unseenIds(log: MessageMap, seen: Seen, sessionId: string): string[] {
   return [...log.values()]
-    .filter((e) => e.status === 'delivered' && e.to.sessionId === sessionId && !seen.has(e.id))
+    .filter(
+      (e) =>
+        e.status === 'delivered' &&
+        (e.to.sessionId === sessionId ||
+          (e.link !== undefined && e.from.sessionId === sessionId)) &&
+        !seen.has(e.id),
+    )
     .map((e) => e.id);
 }
 
@@ -86,6 +95,18 @@ export function unseenIds(log: MessageMap, seen: Seen, sessionId: string): strin
 export function withSeen(seen: Seen, ids: readonly string[]): Seen {
   if (ids.every((id) => seen.has(id))) return seen;
   return new Set([...seen, ...ids]);
+}
+
+/** What a `show` link's button says (sprint 5.11, P5). */
+export function linkLabel(link: MessageLink): string {
+  switch (link.kind) {
+    case 'file':
+      return `Open ${link.path}${link.line === undefined ? '' : `:${String(link.line)}`} in Files`;
+    case 'diff':
+      return `Open the diff of ${link.path} in Changes`;
+    case 'plan':
+      return `Open ${link.item} in Plans`;
+  }
 }
 
 /** A run of a message's text: plain, or a code span. */

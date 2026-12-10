@@ -367,3 +367,40 @@ describe('MessageCenter.notify: a notice from Canopy (sprint 5.7, P4)', () => {
     expect(await center.send('me', 'canopy', 'hi')).toMatchObject({ kind: 'error' });
   });
 });
+
+describe('MessageCenter.show (sprint 5.11, P5)', () => {
+  it('logs a link from the session to the user, settled, and posts nothing to any session', () => {
+    const f = fake();
+    const center = new MessageCenter(f.world);
+    expect(center.show('me', 'The new rule', { kind: 'file', path: 'src/a.ts', line: 12 })).toBe(
+      true,
+    );
+    expect(center.log()).toEqual([
+      {
+        id: 'm1',
+        at: 1001,
+        from: {
+          sessionId: 'me',
+          name: 'canopy-5.6',
+          repoPath: '/w/canopy',
+          branch: 'sprint-5.6-messages',
+        },
+        to: { sessionId: 'user', name: 'You', repoPath: '/w/canopy' },
+        text: 'The new rule',
+        status: 'delivered',
+        settledAt: 1001,
+        link: { kind: 'file', path: 'src/a.ts', line: 12 },
+      },
+    ]);
+    expect(f.posted).toEqual([]);
+    expect(f.saves).toHaveLength(1);
+  });
+
+  it('refuses a session that is not running', () => {
+    const f = fake();
+    expect(new MessageCenter(f.world).show('closed', 'x', { kind: 'plan', item: '5.3' })).toBe(
+      false,
+    );
+    expect(f.changes).toEqual([]);
+  });
+});

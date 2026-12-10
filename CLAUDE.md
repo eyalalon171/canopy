@@ -98,7 +98,9 @@ hook payloads and status line JSON carry local folder and transcript paths.
   extra arguments its adapter checked, and a repo's setup script, which the user turned on for that repo, once in
   each worktree Canopy makes (sprint 5.2). Never through a shell; every value is checked in main before it's saved
   or used. **Reading a repo's issues runs only what ADR 0020 names** (sprint 5.8): the user's own `gh` or `glab`,
-  with fixed arguments and the repo built from `origin`, once that repo's *Issues* is on; never a token read.
+  with fixed arguments and the repo built from `origin`, once that repo's *Issues* is on; never a token read. The
+  same CLI, the same way, checks whether a branch's pull request merged, for a session's `remove_worktree` (ADR 0020
+  amended, sprint 5.11).
 - **Links from the terminals open only as ADR 0019 allows** (maintainer, 2026-12-07, sprint 2.9 close): the window
   sends the text it found, never a resolved path; main sends `http` and `https` URLs to the browser, paths inside the
   session's folder to *Files*' own calls, and an existing regular file outside it to the editor. A drop types paths
@@ -107,14 +109,17 @@ hook payloads and status line JSON carry local folder and transcript paths.
   MCP server, and a caller is the session its secret names. A read tool returns only what the sidebar and *Plans*
   already show. A session's `--settings` allows the read tools and `message`, and denies Claude Code's own
   `SendMessage` and `ListAgents`. **`gate` and `merge_after` are allowed too** (ADR 0023, sprint 5.7): each records
-  a fact about the caller's own branch and refuses any other, and none merges anything. **A session's request to Canopy acts only after the user confirms it in the
-  window**, whatever Claude's permission mode (plans brief, decision 12). **A message is information, not a request**
+  a fact about the caller's own branch and refuses any other, and none merges anything. **So are `show` and
+  `rename_session`** (ADR 0021 amended, sprint 5.11): a link the user opens only by a click, checked in main, and the
+  caller's own name. **A session's request to Canopy acts only after the user confirms it in the window**, whatever
+  Claude's permission mode (plans brief, decision 12): `start_session`, `remove_worktree` (the safe case only, ADR
+  0005) and `end_session` are never in the allow list, and each waits as an ask for the user's *Confirm*. **A message is information, not a request**
   (ADR 0022, sprint 5.6; sessions brief, decision 6): one between sessions of one repo is delivered, one from another
   repo reaches its receiver only after the user's *Deliver* in the window, and one for a closed session waits for the
   user's choice on reopening it. The inbox a session reports is kept in memory.
 - **Nothing leaves the user's machine.** No telemetry, no network calls except those the user asks for (e.g. git push),
   and a repo's open issues, read through the user's own `gh` or `glab` while *Plans* shows, once its *Issues* setting
-  is on (ADR 0020). **A CLI Canopy runs makes no call of its own** (maintainer, 2026-12-09, sprint 5.8 retro): its
+  is on (ADR 0020), as is a branch's merged pull request when a session asks to remove its worktree. **A CLI Canopy runs makes no call of its own** (maintainer, 2026-12-09, sprint 5.8 retro): its
   update checks and telemetry are turned off in its environment, and a trial checks it calls nothing else. `glab`
   checked gitlab.com for a new version on every run until `GLAB_CHECK_UPDATE=false`.
 - **Never destroy user work.** No `git worktree remove --force`, `rm -rf`, `reset --hard` or branch deletion without
@@ -220,6 +225,10 @@ hook payloads and status line JSON carry local folder and transcript paths.
 - **Driving the app, stub native dialogs first** (maintainer, 2026-12-04, sprint 1.1 retro): when Claude clicks
   through Canopy's window, it checks that each native dialog (folder picker, message boxes) is stubbed before the
   click — an unstubbed one opens on the maintainer's screen.
+- **A new way into an existing view opens it the way the view's own button does** (maintainer, 2026-12-10, sprint
+  5.11 retro): a link or a menu calls the same steps, mount included, not only the flag that shows it. 5.11's `show`
+  link to *Plans* set `plansOpen` and did nothing until *Plans* had been opened once by its button; the e2e run
+  caught it.
 - **Look at a UI change in the built app before handing it over** (maintainer, 2026-12-04, sprint 1.4 retro): drive
   it with the e2e fake `claude` and stubbed dialogs, take screenshots and check them, then ask the maintainer to test.
   **Switch to another session and back while looking** (maintainer, 2026-12-05, sprint 2.2 retro): that is how 2.2's
