@@ -64,6 +64,15 @@ The P1 and P2 trials (sprint 5.8 Log, `gh` 2.106.1 and `glab` 1.131.0) measured 
   title can't send itself.
 - `pnpm e1 checks` re-measures the CLIs' output after an upgrade (`issues-cli`).
 
+- *Amended 2026-12-10 (sprint [5.11](../sprints/phase-5/sprint-5.11-session-actions.md), maintainer):* **a merged
+  pull request, for `remove_worktree`.** When a branch's head isn't in `origin/<default>` (a squash or rebase merge),
+  Canopy asks the same CLI, for a repo with *Issues* on only, with the same environment and `-R` URL:
+  `gh pr list -R <url> --head <branch> --state merged --json number,headRefOid,baseRefName -L 20`, or
+  `glab mr list -R <url> --source-branch <branch> --merged -F json -P 20`. The branch counts as merged only when one
+  merged into the default branch at the branch's head (`headRefOid`, or `glab`'s `sha`, with `target_branch`). A
+  failed or unreadable answer counts as not merged, and the refusal says why. Nothing of it is kept. `glab`'s fields
+  are from GitLab's API reference; only `gh` was tried live.
+
 ## Alternatives considered
 
 - **Canopy's own HTTP client for the GitHub and GitLab APIs** — no CLI to install, but Canopy would have to get, keep

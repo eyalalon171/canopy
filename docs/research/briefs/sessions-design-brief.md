@@ -110,6 +110,9 @@
     own name. The session API is in every session Canopy starts, read-only for now (sessions, repos, plans). The
     inbox is learned at `SessionStart` and kept in memory, with nothing posted to it until 5.6. The P1 trial confirmed
     the step's criteria on 2.1.340, and `pnpm e1 checks` (`session-api`, `session-name`) re-checks them.
+    *Note, 2026-12-10 (sprint [5.11](../../sprints/phase-5/sprint-5.11-session-actions.md), ADR 0021 amended,
+    maintainer):* a session names itself with `rename_session`, kept in `sessions.json` and passed with `-n` on its
+    next reopen. A card shows a session's name first, its label in the tooltip, as messages already did.
 
 *Note, 2026-12-09 (sprint [5.6](../../sprints/phase-5/sprint-5.6-messages.md),
 [ADR 0022](../../adr/0022-messages-between-sessions.md)):* decisions 3, 6, 7 and 11 are built. The inbox takes one
