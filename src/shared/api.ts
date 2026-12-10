@@ -1172,6 +1172,28 @@ export const CONVERSATION_CHANNELS = {
   started: 'session:conversation-started',
 } as const;
 
+// T2-30: the session API's light in the window's words.
+
+/**
+ * A running session's light at rest, as the window shows it (sprint 2.14): *idle* before any turn, *finished* until the
+ * user looks at a turn that ended, *seen* after. Only the window knows which, as only it knows what the user looked at.
+ */
+export type RestingLight = 'idle' | 'finished' | 'seen';
+
+export interface CanopyApi {
+  // T2-30: the window tells main what it shows, so the sessions tool answers in the window's words.
+  /**
+   * The light the window shows for a running session at rest, with main's state it worked it out from. Main keeps it
+   * only while its own state is that one, and resolves false when it isn't (a newer state is on its way).
+   */
+  reportLight(sessionId: string, state: SessionState, light: RestingLight): Promise<boolean>;
+}
+
+/** T2-30: the IPC channel of the window's light. */
+export const LIGHT_CHANNELS = {
+  report: 'sessions:report-light',
+} as const;
+
 // ---------------------------------------------------------------------------------------------------------------------
 // sprint 5.7: a batch's merge order (ADR 0023). The window names a repo and a branch its batch listed; main checks both.
 

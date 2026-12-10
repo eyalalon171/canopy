@@ -3,7 +3,8 @@
  * started from a plan item is named `<repo>-<id>` with `-n`, a name kept when it reopens. The fake `claude` starts the
  * server from the config Canopy passed, through the bridge it names, and calls its tools (`mcp-call.ts`): *sessions*
  * gives its own entry, marked, and the other session's with its repo, branch, name and light; *plan* gives the repo's
- * plan; *repos* the repos Canopy knows. The built app, its own app data and the fake `claude`.
+ * plan; *repos* the repos Canopy knows. The light is the window's: *finished* until the user looks, then *seen* (T2-30).
+ * The built app, its own app data and the fake `claude`.
  */
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -150,9 +151,46 @@ test('the session API: each session reads the others through the server Canopy p
     "api error: Canopy doesn't know a repo named nowhere",
   );
 
-  // The sprint's turn ends; after a restart it reopens with its name.
-  await type(page, 's1', 'done');
-  await expect(session('s1')).not.toHaveAttribute('data-light', 'working');
+  // T2-30: the sprint's turn ends while the user looks at the other session. The API says *finished*, as the window
+  // does, and *seen* once the user looks at it.
+  await type(page, 's1', 'later');
+  await session('s2').locator('.session-select').click();
+  await expect(session('s1')).toHaveAttribute('data-light', 'finished');
+  await type(page, 's2', 'api sessions');
+  await expect(terminal(page, 's2')).toContainText(
+    'api: other repo=api-repo branch=sprint-1.3-notify light=finished',
+  );
+  await session('s1').locator('.session-select').click();
+  await expect(session('s1')).toHaveAttribute('data-light', 'seen');
+  await type(page, 's2', 'api sessions');
+  await expect(terminal(page, 's2')).toContainText(
+    'api: other repo=api-repo branch=sprint-1.3-notify light=seen',
+  );
+
+  // A /clear and a /resume leave main's state `idle` alike; the API tells them apart as the window does (T2-29): a new
+  // conversation is *idle*, a resumed one with turns *seen*. A conversation from before, for /resume to switch to.
+  const older = '99999999-9999-4999-8999-999999999999';
+  const conversations = join(work, 'claude-config', 'fake-conversations');
+  mkdirSync(conversations, { recursive: true });
+  writeFileSync(join(conversations, older), 'an older task\n');
+  await type(page, 's1', 'clear');
+  await expect(session('s1')).toHaveAttribute('data-light', 'idle');
+  await type(page, 's2', 'api sessions');
+  await expect(terminal(page, 's2')).toContainText(
+    'api: other repo=api-repo branch=sprint-1.3-notify light=idle',
+  );
+  await type(page, 's1', `resume ${older}`);
+  await expect(terminal(page, 's1')).toContainText('earlier: an older task');
+  await expect(session('s1')).toHaveAttribute('data-light', 'seen');
+  // The terminal keeps the earlier answers: the newest `api: other` line is the one to read.
+  const lastLight = async () =>
+    ((await terminal(page, 's2').textContent()) ?? '')
+      .match(/api: other [^\n]*?light=(\S+)/g)
+      ?.at(-1);
+  await type(page, 's2', 'api sessions');
+  await expect.poll(lastLight).toMatch(/light=seen$/);
+
+  // After a restart the sprint's session reopens with its name.
   await quit(first.app);
   const second = await launch();
   await second.page.getByRole('button', { name: 'Reopen all' }).click();

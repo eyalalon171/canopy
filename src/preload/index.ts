@@ -5,6 +5,7 @@ import {
   BATCH_CHANNELS,
   CHANNELS,
   CONVERSATION_CHANNELS,
+  LIGHT_CHANNELS,
   MESSAGE_CHANNELS,
   type CanopyApi,
 } from '../shared/api';
@@ -231,6 +232,13 @@ const api: CanopyApi = {
 
   // T2-29: the conversation a session holds from its start, for the light.
   onConversationStart: (listener) => subscribe(CONVERSATION_CHANNELS.started, listener),
+
+  // T2-30: the session API's light in the window's words.
+  reportLight: (sessionId, state, light) =>
+    ipcRenderer.invoke(LIGHT_CHANNELS.report, sessionId, state, light) as ReturnType<
+      CanopyApi['reportLight']
+    >,
+
   // sprint 5.7: a batch's merge order.
   batches: () => ipcRenderer.invoke(BATCH_CHANNELS.list) as ReturnType<CanopyApi['batches']>,
   onBatch: (listener) => subscribe(BATCH_CHANNELS.changed, listener),

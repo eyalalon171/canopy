@@ -44,6 +44,7 @@ import {
   type SessionEntry,
   type ShellTab,
 } from './model';
+import { useLightReports } from './light-reports';
 import { changeCount } from './changes-view';
 import { ChangesPane } from './ChangesPane';
 import { NEW_CHANGES_VIEW, pushMark, pushTitle, type ChangesViewState } from './history-view';
@@ -215,6 +216,8 @@ function GroupLight({ sessions }: { readonly sessions: readonly SessionEntry[] }
 
 export function App() {
   const [model, dispatch] = useReducer(reduceNow, initialModel);
+  // T2-30: main learns the light each session shows at rest, for the session API.
+  useLightReports(model.sessions);
   const [message, setMessage] = useState<string>();
   /** Information rather than a problem, e.g. that a picked folder was a worktree. */
   const [notice, setNotice] = useState<string>();

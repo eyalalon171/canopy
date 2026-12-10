@@ -67,7 +67,8 @@ export const TOOLS: readonly ToolDefinition[] = [
     name: 'sessions',
     description:
       'Lists every Claude Code session Canopy runs now, in any repo: its name and label, repo, folder, branch, the ' +
-      'plan item it was started from, its light (idle, working, background, needs you, turn ended) and its pull ' +
+      "plan item it was started from, its light as Canopy's window shows it (idle: no turn yet; working; " +
+      "background; needs you; finished: a turn ended the user hasn't looked at; seen: one they have) and its pull " +
       'request. The calling session is marked `you`. Then the sessions saved but not running, marked `closed`: a ' +
       'message to one waits until the user reopens it.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
@@ -126,15 +127,23 @@ export const TOOLS: readonly ToolDefinition[] = [
   ...BATCH_TOOLS, // sprint 5.7
 ];
 
-/** The light, in the window's words. The window splits *turn ended* into *finished* and *seen* by whether it was seen. */
+/**
+ * The light in the window's words (T2-30). The window splits *turn ended* into *finished* and *seen* by whether the
+ * user looked, and *idle* into *idle* and *seen* by whether the conversation had a turn; until it has said which,
+ * a turn that ended is *finished*.
+ */
 const LIGHT: Readonly<Record<SessionState, string>> = {
   idle: 'idle',
   working: 'working',
   background: 'background',
   needs_you: 'needs you',
-  turn_ended: 'turn ended',
+  turn_ended: 'finished',
   exited: 'exited',
 };
+
+function lightOf(s: DirectoryEntry): string {
+  return s.windowLight ?? LIGHT[s.state];
+}
 
 /** What a tool returns: a JSON answer, or a refusal Claude is shown. */
 export type ToolAnswer =
@@ -185,7 +194,7 @@ async function sessions(model: ApiModel, caller: string): Promise<ToolAnswer> {
         folder: s.folder,
         ...(s.branch === undefined ? {} : { branch: s.branch }),
         ...(s.item === undefined ? {} : { item: s.item }),
-        light: LIGHT[s.state],
+        light: lightOf(s),
         ...(s.pullRequest === undefined
           ? {}
           : {

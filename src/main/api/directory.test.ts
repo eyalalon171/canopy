@@ -35,6 +35,46 @@ describe('SessionDirectory', () => {
     expect(directory.list().map((s) => s.id)).toEqual(['b']);
   });
 
+  it("keeps the window's light at rest only while main's state is the one it was worked out from (T2-30)", () => {
+    const directory = new SessionDirectory();
+    directory.started('a', { repoPath: '/r', folder: '/r', branch: 'main' });
+    const light = () => directory.list()[0]?.windowLight;
+    // A reopened session that had a turn: main says idle, the window *seen*.
+    expect(directory.windowLight('a', 'idle', 'seen')).toBe(true);
+    expect(light()).toBe('seen');
+    // A new state: the light reported for the old one says nothing now, and a late report of it is refused.
+    directory.state('a', 'working');
+    expect(light()).toBeUndefined();
+    expect(directory.windowLight('a', 'idle', 'seen')).toBe(false);
+    directory.state('a', 'turn_ended');
+    expect(light()).toBeUndefined();
+    expect(directory.windowLight('a', 'turn_ended', 'finished')).toBe(true);
+    expect(light()).toBe('finished');
+    expect(directory.windowLight('a', 'turn_ended', 'seen')).toBe(true);
+    expect(light()).toBe('seen');
+  });
+
+  it('refuses a light that doesn’t fit the state, a state at work, and a session that isn’t running (T2-30)', () => {
+    const directory = new SessionDirectory();
+    directory.started('a', { repoPath: '/r', folder: '/r', branch: 'main' });
+    expect(directory.windowLight('a', 'idle', 'finished')).toBe(false);
+    expect(directory.windowLight('a', 'idle', 'working')).toBe(false);
+    expect(directory.windowLight('a', 'idle', 'toString')).toBe(false);
+    directory.state('a', 'turn_ended');
+    expect(directory.windowLight('a', 'turn_ended', 'idle')).toBe(false);
+    directory.state('a', 'needs_you');
+    expect(directory.windowLight('a', 'needs_you', 'seen')).toBe(false);
+    expect(directory.windowLight('a', 'constructor', 'seen')).toBe(false);
+    expect(directory.windowLight('b', 'idle', 'idle')).toBe(false);
+    expect(directory.list()[0]?.windowLight).toBeUndefined();
+    // Dropped with the session: a reopening under the same id starts without it.
+    directory.state('a', 'idle');
+    expect(directory.windowLight('a', 'idle', 'seen')).toBe(true);
+    directory.ended('a');
+    directory.started('a', { repoPath: '/r', folder: '/r', branch: 'main' });
+    expect(directory.list()[0]?.windowLight).toBeUndefined();
+  });
+
   it("labels a session by its first prompt, and keeps a reopened session's saved label", () => {
     const directory = new SessionDirectory();
     directory.started('a', { repoPath: '/r', folder: '/r', branch: undefined });
