@@ -389,6 +389,15 @@ export class RepoStore {
     });
   }
 
+  /** Forgets any mark on worktree folders of a repo (T1-15). */
+  unmark(path: string, folders: readonly string[]): Promise<boolean> {
+    return this.change(path, (repo) => ({
+      ...repo,
+      added: repo.added.filter((f) => !folders.includes(f)),
+      dismissed: repo.dismissed.filter((f) => !folders.includes(f)),
+    }));
+  }
+
   async remove(path: string): Promise<void> {
     const before = this.#repos.length;
     this.#repos = this.#repos.filter((r) => r.path !== path);
