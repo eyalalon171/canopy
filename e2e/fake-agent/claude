@@ -44,6 +44,10 @@
 #   agentdone the agent ends and wakes the session: a <task-notification> prompt, then registry idle and Stop with
 #             nothing left
 #             (agent… measured on Claude Code 2.1.337, sprint 1.6 Log)
+#   handback  a subagent's report in auto mode, waking the session: registry busy, UserPromptSubmit with an
+#             `<agent-message from="…">` prompt and its `[Subagent hand-back]` line, Stop 1.2 s later, then registry
+#             idle; no notification after (measured on 2.1.341, sprint 5.14 Log, P1: the e1 check `subagent-handback`,
+#             whose registry stayed busy from the turn before)
 #   escearly  a prompt with Esc 20 ms after Enter: registry busy, then idle, and only then the prompt's
 #             UserPromptSubmit; no Stop (measured on 2.1.337, sprint 1.6 Log)
 #   scroll    prints 300 numbered lines
@@ -278,6 +282,12 @@ while IFS= read -r line; do
       sleep 0.3
       status idle
       hook Stop ',"background_tasks":[]' ;;
+    handback)
+      status busy
+      hook UserPromptSubmit ',"prompt":"<agent-message from=\"a0123456789abcdef\">\n[Subagent hand-back] ok\n</agent-message>"'
+      sleep 1.2
+      hook Stop
+      status idle ;;
     escearly)
       status busy
       status idle
