@@ -58,7 +58,8 @@ it with the × on its title once its sessions are removed.
 ### A session's card
 
 Each session's card has two lines. The first is its name, if Canopy or the session gave it one (`canopy-5.4` from the
-plan, or one the session chose), else its label (your first prompt), then its pull request and its
+plan, `canopy-T1-15` or `canopy-fix-scroll` in a worktree on that branch, or one the session chose), else its label
+(your first prompt; Claude's own, such as a subagent's report, never labels it), then its pull request and its
 artifact, if it has them, and *Stop*, or *Reopen* and × once it has ended. The second is its branch, its context bar and how long since its light
 last changed. The branch shows only when it isn't the branch of the title the card sits under, for example after
 Claude switched branches. Hover over the card for its branch and folder in full, and for its label when its name
