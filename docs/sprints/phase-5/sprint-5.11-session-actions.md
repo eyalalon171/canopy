@@ -100,7 +100,7 @@ issues: []
   label, else *Session N*, with the label in its tooltip (maintainer, 2026-12-10): as messages and the `sessions` tool
   already name it (`shownName`). The sidebar, the `sessions` tool and messages show it at once; kept in
   `sessions.json` and passed with `-n` on a reopen, which is when Claude Code's own name changes (`-n` is read only at launch).
-- [ ] **P6 Docs:** ADR 0021 amended (the action tools, their own allow list, and the asks), and its `initialize`
+- [x] **P6 Docs:** ADR 0021 amended (the action tools, their own allow list, and the asks), and its `initialize`
   instructions in `src/main/api/protocol.ts` brought up to date (they name only the read tools and `message`); ADR
   0020 amended (the merged-PR check, *Issues*-on repos only); a dated note on ADR 0005 (a session's removal,
   the safe case only); dated notes on the sessions brief's decision 13 and the plans brief's decision 12;
@@ -194,6 +194,10 @@ section keeps the order.
   (the test with `*` failed without it). `rename_session` refuses *Session N*, `you` and `Canopy` besides the rule.
   The e2e test was run once with the diff's selection taken out, and failed there. A link to *Plans* mounts it if it
   was never opened: the first run found the view missing
+- 2026-12-10 — P6 written: ADR 0021 amended (the action tools, `CONFIRMED_TOOLS`, the asks, `show` and
+  `rename_session`), ADR 0020 amended (the merged-PR check), a note on ADR 0005, notes on the sessions brief's
+  decision 13 and the plans brief's decision 12, `docs/guide.md` (*Requests you confirm*, *Links and names*, the
+  card's name), and the API's `initialize` instructions
 
 ## Close
 
