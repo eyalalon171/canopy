@@ -95,6 +95,10 @@ repo with an `origin`. A branch whose session is closed stays in the batch while
   - It goes to the branch's running sessions, else to its saved ones.
   - Each is sent once per event, recorded in `batch.json`:
     - ***clear***: to a branch, once per head. It's sent again only after the branch stopped being clear.
+      *Amended 2026-12-10 (T5-18, maintainer):* only once per head. A hold and its release, or another branch put
+      ahead and back, take *clear* away and give it back with nothing new about the branch; 5.7's manual check saw
+      one head told three times that way. A new head (new work, or the default branch brought in) is the new event,
+      and the close steps read `batch` before asking for the merge.
     - ***merged***: to every other unmerged branch, once per merged branch. It says whether that branch's gate still
       counts: it does when only Markdown came in, once a check passes on the new head.
     - ***ended***: when a session ends with its branch unmerged and no other running session on it, to the
