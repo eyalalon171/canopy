@@ -84,8 +84,9 @@ and whether it has a worktree.
    ```
 
 6. **Verify** each (show the output): `git -C <wt> status --porcelain` is empty (the links are ignored);
-   `git -C <wt> branch --show-current` is the new branch; `(cd <wt> && pnpm check)` passes. With several worktrees,
-   run the checks one after another, not at once.
+   `git -C <wt> branch --show-current` is the new branch. No `pnpm check` here (maintainer, 2026-12-10, T5-16): `main`
+   is gated, and each worktree's session runs it before its work is done. Seven worktrees' checks took 4m09s of a
+   batch whose `git worktree add`, links and installs took 30 s.
 
 7. **Draft each one's boundary**: which open work it runs beside, what it stays out of (step 3), and **which shared
    files it owns** — tests and their helpers (`e2e/`), shared config, `src/shared/api.ts` — giving each shared file
