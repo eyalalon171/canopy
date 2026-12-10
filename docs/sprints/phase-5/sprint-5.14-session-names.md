@@ -25,6 +25,9 @@ touches:
   - src/preload/index.ts
   - src/renderer/src/SettingsView.tsx
   - src/renderer/src/App.tsx
+  - src/renderer/src/NewWorktreeSessionField.tsx
+  - e2e/canopy.spec.ts
+  - e2e/session-actions.spec.ts
   - e2e/fake-agent/claude
   - e2e/session-names.spec.ts
   - e2e/messages.spec.ts
@@ -81,16 +84,16 @@ issues: []
   throwaway session (`CLAUDE.md`: a trial never writes what every session reads): a subagent's hand-back, and a
   message from a session with a subagent running. Record the prompt's start and which hook carries it in the Log
   before P3 is built; add the form to `pnpm e1 checks` if a check can provoke it.
-- [ ] **P2 Names in worktrees:** a session Canopy starts in a linked worktree (by hand, from *Start*, from 5.11's
+- [x] **P2 Names in worktrees:** a session Canopy starts in a linked worktree (by hand, from *Start*, from 5.11's
   `start_session` or P4) gets `<repo>-<id>` on a `sprint-<id>-…` or `task-t<id>-…` branch, else `<repo>-<branch>`.
   The repo's own folder is unchanged. A name already given is never replaced. Checkable: a session started by hand in
   the worktree on `task-t1-15-dismissed-worktree` is listed by the `sessions` tool, the sidebar and the log as
   `canopy-T1-15`, as one started from the plan item T1-15 is.
-- [ ] **P3 Labels from the user's prompt:** a session's label (`labelFromPrompt`) comes only from the first prompt the
+- [x] **P3 Labels from the user's prompt:** a session's label (`labelFromPrompt`) comes only from the first prompt the
   user typed. Every machine-made prompt P1 found is skipped as `<cross-session-message` already is, so until the user
   prompts, a session is its P2 name or *Session N*. Checkable: a session whose first input is a Canopy message keeps
   *Session N*; after the user's first prompt, its label is that prompt.
-- [ ] **P4 A session in each added worktree:** a per-repo setting, *Start a session in a new worktree*, on by
+- [x] **P4 A session in each added worktree:** a per-repo setting, *Start a session in a new worktree*, on by
   default (ADR 0015). When a worktree is added while Canopy runs (the found row's *Add*, or at once when the repo adds
   found worktrees), main starts a session there within 10 s, window focused or not, unless one runs there. Not for a
   dismissed worktree, nor for worktrees Canopy makes itself (they already get one), nor for every worktree on
@@ -98,7 +101,7 @@ issues: []
   `task-*` branch with the repo's plan source on (with it off, nothing is typed), the item's start command is typed and
   not sent (`/sprint-start <id>` or `/task start <id>`, with `canopy:` when *Workflow plugin* is on, as 5.2 and 5.5
   type). The setup script doesn't run: it runs only in worktrees Canopy makes (`CLAUDE.md`).
-- [ ] **P5 Docs:** ADR 0021 amended (the names in worktrees, superseding its naming bullet's "any other session keeps
+- [x] **P5 Docs:** ADR 0021 amended (the names in worktrees, superseding its naming bullet's "any other session keeps
   Claude Code's own name"), after 5.11's amendment; ADR 0015 (P4's setting); `/worktree` (and the plugin's copy) says
   the new worktree's session starts in Canopy with its command typed, when it runs inside Canopy; `docs/guide.md`.
 
@@ -106,10 +109,10 @@ issues: []
 
 ### Automated tests
 - [ ] `pnpm check` passes locally, and `pnpm ci:report` on the sprint PR
-- [ ] Unit: P2's names (sprint, task, other branch, a `/` in it, the repo's folder, a name already given)
-- [ ] Unit: P3 with the prompt P1 recorded, its fixture cut to the fields the code reads (`CLAUDE.md`); run once with
+- [x] Unit: P2's names (sprint, task, other branch, a `/` in it, the repo's folder, a name already given)
+- [x] Unit: P3 with the prompt P1 recorded, its fixture cut to the fields the code reads (`CLAUDE.md`); run once with
   the fix taken out, and it must fail (sprint 2.12 retro)
-- [ ] e2e (`e2e/session-names.spec.ts`, the fake `claude`): `git worktree add` on a `task-t9-9-…` branch in a repo set
+- [x] e2e (`e2e/session-names.spec.ts`, the fake `claude`): `git worktree add` on a `task-t9-9-…` branch in a repo set
   to add found worktrees: within 10 s a session runs there, named `<repo>-T9-9`, with `/task start T9-9` typed and
   not sent; with the setting off, none starts; a session whose first input is a message keeps *Session N*
 
@@ -211,6 +214,32 @@ issues: []
   echo and the plugin's copy say a worktree added in Canopy gets its session with the command typed; ADR 0015
   amended for *Start a session in a new worktree*; the guide's *Repos, sessions and worktrees* and Settings. ADR
   0021's amendment and the guide's names wait for 5.11's merge.
+
+- 2026-12-10 — `main` brought in again (maintainer) with 5.11 (#71): `index.ts` kept both imports, and the name's
+  order is the agreed one, `fromMain?.name ?? sessionName(item) ?? worktreeSessionName` (P2); the roadmap took 5.11's
+  rows from `main` and this branch's own. P4's seam now calls `startFromMain`, with `select: false` for a worktree
+  added at once.
+- 2026-12-10 — P2–P4 checked end to end: `e2e/session-names.spec.ts`, three tests on the fake `claude`, whose new
+  `handback` replays the hand-back as the e1 run measured it (registry busy throughout, Stop 1.2 s after the prompt,
+  then idle). A worktree made with `git worktree add` on `task-t1-6-…` (the fixture roadmap's open T1-6, not the
+  plan's T9-9) in a repo that adds found worktrees gets a session within 15 s while the hidden window has no focus,
+  named `names-T1-6` on its card and with `-n`, `/task start T1-6` typed and the light idle, the user's session still
+  selected; the worktree there at launch gets none; with the Settings checkbox off, a new one gets none in 12 s. A
+  found row's *Add* starts one, selected, `found-fix-scroll` for `fix/scroll`. A hand-back as the first input keeps
+  *Session 1*, and the prompt after labels it. Run with each fix taken out: without `<agent-message` in the filter
+  the card read `<agent-message from="a0123456789abcdef">…`; without P2's name no card named `names-T1-6` came.
+  The checkbox first didn't change on a click (it waited for main's answer), so it is its own field now, holding the
+  choice as *Workflow plugin*'s does. Unit tests cover the branch names; the repo's own folder keeping no name is
+  covered by `messages.spec`'s sessions there, and a reopen keeping its saved name by the existing reopen path,
+  unchanged.
+- 2026-12-10 — other sprints' tests P2 and P4 reshape, found by a full `pnpm e2e` (5 failed): 5.11's `start_session`
+  and `remove_worktree` tests expected *Session 2* and *Session 3* for sessions in worktrees, now
+  `act-repo-task-t9-asked` and `rm-repo-task-t8-done`; `canopy.spec`'s restart test waited for a worktree session's
+  label on its card, now in the card's title under its name (the `turn` helper reads the title); its found-worktrees
+  and collapsing tests click a found row's *Add* and then its **+**, which now made two sessions, so both turn the
+  new setting off first, keeping what they test.
+- 2026-12-10 — P5: ADR 0021 amended after 5.11's (names in worktrees superseding "any other session keeps Claude
+  Code's own name"; labels only from the user's prompt), and the guide's card text.
 
 ## Close
 
