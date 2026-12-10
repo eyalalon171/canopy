@@ -2,18 +2,19 @@
 sprint: "5.7"
 phase: 5
 title: A batch's merge order, kept by Canopy
-status: planned
+status: in-progress
 planned: 2026-12-10
-opened:
+opened: 2026-12-10
 closed:
 branch: sprint-5.7-merge-order
-base:
+base: main
 depends_on: []
 touches:
   - src/main/batch/
   - src/main/api/tools.ts
   - src/main/api/session-api.ts
   - src/main/messages/
+  - src/main/agents/claude/inbox.ts
   - src/main/plans/read.ts
   - src/main/index.ts
   - src/shared/api.ts
@@ -84,7 +85,7 @@ issues: []
 
 ## Plan
 
-- [ ] **P1 Trial first** (`CLAUDE.md`, sprint 1.5 retro): in a throwaway repo with a bare `origin` on disk, merge a
+- [x] **P1 Trial first** (`CLAUDE.md`, sprint 1.5 retro): in a throwaway repo with a bare `origin` on disk, merge a
   branch with a merge commit and `git fetch origin` from one worktree; `refs/remotes/origin/main` changes for every
   worktree of the repo (packed or loose ref), and a branch whose head is in it reads as merged with
   `git merge-base --is-ancestor`. Its result goes in the Log before P2 is built.
@@ -93,9 +94,18 @@ issues: []
   *clear*, *held*, *merged*. It's worked out from the sessions' reports, the sprint files' `depends_on` (read as
   *Plans* reads them) and `origin/<default>`, checked at least every 10 s whether the window has focus or not.
   Kept in Canopy's data (ADR 0008), so a restart keeps the constraints and the maintainer's holds.
+  - `origin/<default>` is read with `git rev-parse` and a merge with `git merge-base --is-ancestor`, on that poll,
+    never by reading ref files (P1: a fetch after `git pack-refs` writes a loose ref over the packed one, and a
+    reftable repo has no ref files). The default branch is `origin/HEAD`'s, as a new worktree's start is
+    (`src/main/worktrees.ts`).
+  - A branch is *merged* only once Canopy saw it ahead of `origin/<default>`: a branch with no commits of its own
+    yet is *working*, not *merged*.
+  - **A branch whose session is closed stays in the batch** while its session is saved and its branch unmerged
+    (maintainer, 2026-12-10): its gate, constraints and hold are kept, and a notice for it is queued as a message
+    is (ADR 0022). It leaves when it merges or its saved session is removed.
 - [ ] **P3 Session API tools** (ADR 0021): `batch` (read: the repo's branches, their states, constraints and gates, as
   the window shows them); `gate` (the caller's branch passed or failed its gate on a commit; Canopy keeps it only if
-  that commit is the branch's head); `merge_after` (declare or drop "my branch merges after X", with a reason). Each
+  that commit is the branch's head, and records `origin/<default>` as it stood); `merge_after` (declare or drop "my branch merges after X", with a reason). Each
   acts on the caller's own branch only, which the caller's secret names; another branch is refused.
 - [ ] **P4 Notices** (decisions 2 and 5), sent through 5.6's delivery and log, from Canopy, waking the session:
   - **clear:** to the branch whose turn it is, once, naming why ("gate green on `<sha>`, `main` unchanged, nothing to
@@ -104,21 +114,26 @@ issues: []
     into `main`: bring `main` in; your gate on `<sha>` no longer counts" unless what came in is Markdown only);
   - **ended:** a session whose branch another declared a constraint on, or that a constraint waits on, ended or
     exited with its branch unmerged: to those sessions, naming it.
-  - Each notice is sent once per event, so no state loops; a notice is a message *from Canopy* in the log.
-- [ ] **P5 The window:** each branch's state where the maintainer sees the batch; the place is picked from a static
-  mockup of three or four variants at `/sprint-start` (the repo's ✉ log, *Plans*' rows, a strip under the repo's row,
-  the cards' second line). From there the maintainer **holds** a branch (no *clear* until released) or **puts one
-  ahead** (clear before the others once its own conditions are met).
+  - Each notice is sent once per event, so no state loops; a notice is a message *from Canopy* in the log, and its
+    last line says it came from Canopy, with no reply address (`src/main/agents/claude/inbox.ts`).
+- [ ] **P5 The window** (variant D of the opening's mockup, maintainer, 2026-12-10): each sprint or task worktree's
+  title row in the sidebar carries a chip with its place and state (`1 · clear`, `2 · needs main`, `3 · waits`,
+  `gating`, `held`), within 1 s of the state changing. Right-clicking the title row opens a menu that gives the reason
+  ("needs `main`: 3.1 merged after its gate on `4e1a9c0`"), **Hold** / **Release** (no *clear* until released) and
+  **Put ahead** (clear before the others once its own conditions are met). The chip and the session's card are on
+  screen together, and so is the menu.
 - [ ] **P6 Waiting marks** (decision 12): a session whose branch is *waiting on* or *needs `main`* shows it on its
   card's second line ("waits on 2.14 to merge", "needs `main`"), its light unchanged, cleared when the state changes.
 - [ ] **P7 The workflow** (`.claude/commands/` and `plugin/skills/`, `CLAUDE.md` → *Where things go*):
   - `/worktree` steps 3 and 7 and `/task start` call `merge_after` where they recommend an order, and say the order
     is Canopy's when it's available (`batch` answers);
-  - `/sprint-close` and `/task close` call `gate` after `pnpm ci:report`, read `batch` before asking the maintainer to
+  - `/sprint-close` and `/task close` call `gate` after the gate passes (`pnpm ci:report` here; the plugin's copies
+    after whatever the repo's gate is), and nothing else reports it (maintainer, 2026-12-10). They read `batch` before asking the maintainer to
     merge (clear, or say what it waits on), and run `git fetch origin` straight after the merge;
   - outside Canopy (no session API), every step works as today.
-- [ ] **P8 Docs:** an ADR (or ADR 0021/0022 amended, decided at the start) for what Canopy keeps about a batch and the
-  three tools; the sessions brief's dated note (decision 9 amended; 5.7 split); `docs/guide.md`; `CLAUDE.md`'s
+- [ ] **P8 Docs:** **ADR 0023** (maintainer, 2026-12-10) for the batch: what Canopy keeps (`batch.json`), how a merge
+  is seen (P1), the state rule, the three tools and Canopy's notices; ADRs 0021 and 0022 each get a dated line
+  pointing to it; the sessions brief's dated note (decision 9 amended; 5.7 split); `docs/guide.md`; `CLAUDE.md`'s
   *Branches, worktrees and commits* and the coordinating-session wording that moves to Canopy.
 
 ## Testing
@@ -126,12 +141,14 @@ issues: []
 ### Automated tests
 - [ ] `pnpm check` passes locally, and `pnpm ci:report` on the sprint PR
 - [ ] Unit: the state rule on fixtures: two branches with a `merges after`, `depends_on`, a gate on an old head, `main`
-  moved by Markdown only and by code, a hold, a put-ahead, a branch merged; each fix's test run once with the fix
+  moved by Markdown only and by code, a hold, a put-ahead, a branch merged, a branch with no commits of its own
+  (not merged); each fix's test run once with the fix
   taken out (`CLAUDE.md`, sprint 2.12 retro)
 - [ ] Unit: `gate` and `merge_after` refuse another session's branch
 - [ ] e2e (`e2e/batch.spec.ts`, the fake `claude` with a bare `origin` on disk): two worktree sessions; one reports its
   gate and gets *clear*; it merges and fetches; the other gets *merged* within 60 s (the brief's criterion, timed) and
-  its card shows *needs `main`*; the window shows both states; a hold stops a *clear*
+  its card shows *needs `main`*; both title rows show their chips; a hold from the title row's menu stops a *clear*,
+  and *Release* lets it through
 
 ### Manual verification
 - [ ] In the dev Canopy with `CANOPY_USER_DATA_DIR` set to a temporary folder, beside the maintainer's own (the
@@ -140,21 +157,63 @@ issues: []
   and is told *clear* in turn; after the first merges, the second is told to bring `main` in, re-gates and is cleared;
   the maintainer holds one and puts the other ahead, and the order follows. Nothing is relayed by hand.
 
-## Open questions
+## Parallel work
 
-- **Where the window shows the batch** (P5): a mockup of three or four variants at `/sprint-start`.
-- **One ADR or amendments** (P8): a new ADR for the batch, or ADR 0021 (tools) and 0022 (notices) amended.
-- **The gate as reported:** `pnpm ci:report` could call `gate` itself when it runs inside a Canopy session, so a
-  session can't forget; or the close steps call it. Decide at the start; either way Canopy checks the commit is the
-  branch's head.
-- **A branch with no session** (closed, never reopened): still in the batch from its saved session, or only while a
-  session runs.
+Started beside, each in its own worktree (the coordinating session's start message, 2026-12-10):
+
+- **plan-2026-12-10** (docs only: a Control brief, plans for 5.11, 5.12 and #53). It adds its own roadmap rows. No
+  code is shared.
+- **T1-15** (`src/main/repos.ts`, a dismissed worktree). This sprint doesn't touch `repos.ts`. If T1-15 changes the
+  worktree title row in `App.tsx`, the chip and menu of P5 go beside its change, and whichever merges second keeps
+  both.
+- **T2-32** (the usage bars and `statusline.ts`). `App.tsx` is shared: whichever merges second keeps both.
+- **T2-29** (`/resume` vs `/clear` in the light). The light rule in `src/renderer/src/model.ts` is T2-29's; the
+  waiting marks (P6) go in this sprint's own code and leave the light alone. If T2-29 adds `SessionStart` source lines
+  to `e2e/fake-agent/claude`, they're its own, and this sprint brings them in.
+- **T2-30** (the sessions tool reports the window's light). It adds to `src/main/api/tools.ts` before this sprint
+  does: the three tools go in a 5.7 block, and this sprint brings `main` in after T2-30 merges.
+- **T5-15** (`plugin/skills/plan-init` only). No overlap with this sprint's workflow edits
+  (`worktree`, `task`, `sprint-start`, `sprint-close` and their plugin copies).
+
+**Merge order:** T2-29, then T2-30, then 5.7.
+
+**Owned here:** `e2e/fake-agent/claude`. New `CanopyApi` calls go in a 5.7 block at the end of `src/shared/api.ts`,
+`CHANNELS`, the preload and `main/index.ts`' imports.
+
+**Other sprints' tests that drive what this reshapes:** `e2e/canopy.spec.ts` hovers `.worktree-row` on *found*
+worktrees, which get no chip. No test right-clicks a title row today. `e2e/messages.spec.ts` reads the repo's log,
+which now also holds Canopy's notices once a repo has a batch. A full `pnpm e2e` run at the close checks all of them.
+
+## Settled at the opening (maintainer, 2026-12-10)
+
+- **Where the window shows the batch** (P5): variant D of a static mockup of four (A: a table in the repo's ✉ log;
+  B: *Plans*' rows; C: a strip under the repo's row; D: a chip on each worktree's title row, with the menu).
+- **One ADR:** a new ADR 0023, with dated pointers in 0021 and 0022 (P8).
+- **The gate as reported:** the close steps call `gate`, and `pnpm ci:report` doesn't (P7). Canopy checks that the
+  commit is the branch's head.
+- **A branch with no session:** it stays in the batch while its session is saved (P2).
 
 ## Log
 
 - 2026-12-10 — planned; seed: the sessions brief's step 5.7, split in three (5.7, 5.11 session-actions, 5.12
   batch-coordination), and its decision 9 amended by the maintainer (dynamic order, with a hold and a put-ahead);
   the workflow's existing order steps (`/worktree` 3 and 7, `/task start`, `/sprint-close` and `/task close` step 2)
+- 2026-12-10 — opened (planned 2026-12-10), in its own worktree, beside plan-2026-12-10, T1-15, T2-32, T2-29, T2-30
+  and T5-15. The open questions were settled (above); P5's mockup was a static page with four variants, rendered
+  with Playwright's cached Chromium.
+- 2026-12-10 — **P1 trial** (git 2.54.0, a bare `origin` on disk, a clone with two worktrees on `task-*` branches, a
+  merge commit pushed from another clone as GitHub's button makes one):
+  - a `git fetch origin` in one worktree moved `refs/remotes/origin/main` for the repo's folder and both
+    worktrees: the ref lives in the shared git dir;
+  - `git merge-base --is-ancestor <head> origin/main` read the merged branch as merged and the other as not, before
+    and after the fetch, as expected;
+  - after `git pack-refs --all`, the next fetch wrote a loose `refs/remotes/origin/main` over the stale packed line,
+    so reading the files would need git's own precedence rules, and a `--ref-format=reftable` repo keeps no ref
+    files at all. **So Canopy reads through `git rev-parse` on its poll, not by watching or reading ref files**
+    (P2);
+  - `git symbolic-ref refs/remotes/origin/HEAD` names the default branch;
+  - a branch with no commits of its own is already "in" `origin/main`, so it counts as merged only once Canopy has
+    seen it ahead (P2).
 
 ## Close
 
