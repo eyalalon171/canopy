@@ -94,7 +94,8 @@ export async function worktreeOptions(
 
 /**
  * The repo's linked worktrees with their marks (sprint 2.4, P8), in git's order, then added ones git no longer lists
- * (shown as gone). New ones are added first when the repo is set to add found worktrees at once. Reads git only:
+ * (shown as gone). A dismissed mark lasts only while git lists its worktree, so one made later at the same path is
+ * new again (T1-15). New ones are added first when the repo is set to add found worktrees at once. Reads git only:
  * nothing is fetched or changed in the repo.
  */
 export async function repoWorktrees(
@@ -106,6 +107,12 @@ export async function repoWorktrees(
   const listed = (await listWorktrees(repo.path)).filter((w) => !w.main && !w.bare);
   let marks = store.marks(repo.path);
   if (marks === undefined) return undefined;
+  // A failed listing throws above, so an empty one really is git's: nothing is forgotten on a git error.
+  const forgotten = marks.dismissed.filter((path) => !listed.some((w) => w.path === path));
+  if (forgotten.length > 0) {
+    await store.unmark(repo.path, forgotten);
+    marks = store.marks(repo.path) ?? marks;
+  }
   if (repo.found === 'add') {
     const known = new Set([...marks.added, ...marks.dismissed]);
     const found = listed.filter((w) => !w.missing && !known.has(w.path)).map((w) => w.path);
@@ -138,7 +145,8 @@ export async function repoWorktrees(
 
 /**
  * Adds one of the repo's worktrees to the sidebar, or dismisses it. Only a folder git lists as one of the repo's
- * linked worktrees can be marked, or an added one that's gone, so the window can't plant other paths.
+ * linked worktrees can be marked, or an added one that's gone, so the window can't plant other paths. Dismissing an
+ * added one git no longer lists forgets it, as `repoWorktrees` would (T1-15).
  */
 export async function markWorktree(
   store: RepoStore,
@@ -152,6 +160,7 @@ export async function markWorktree(
   const isWorktree = listed.some((w) => w.path === path && !w.main && !w.bare);
   const wasAdded = store.marks(repo.path)?.added.includes(path) === true;
   if (!isWorktree && !(wasAdded && mark === 'dismissed')) return false;
+  if (!isWorktree) return store.unmark(repo.path, [path]);
   return store.mark(repo.path, [path], mark);
 }
 
