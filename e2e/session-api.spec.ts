@@ -167,6 +167,29 @@ test('the session API: each session reads the others through the server Canopy p
     'api: other repo=api-repo branch=sprint-1.3-notify light=seen',
   );
 
+  // A /clear and a /resume leave main's state `idle` alike; the API tells them apart as the window does (T2-29): a new
+  // conversation is *idle*, a resumed one with turns *seen*. A conversation from before, for /resume to switch to.
+  const older = '99999999-9999-4999-8999-999999999999';
+  const conversations = join(work, 'claude-config', 'fake-conversations');
+  mkdirSync(conversations, { recursive: true });
+  writeFileSync(join(conversations, older), 'an older task\n');
+  await type(page, 's1', 'clear');
+  await expect(session('s1')).toHaveAttribute('data-light', 'idle');
+  await type(page, 's2', 'api sessions');
+  await expect(terminal(page, 's2')).toContainText(
+    'api: other repo=api-repo branch=sprint-1.3-notify light=idle',
+  );
+  await type(page, 's1', `resume ${older}`);
+  await expect(terminal(page, 's1')).toContainText('earlier: an older task');
+  await expect(session('s1')).toHaveAttribute('data-light', 'seen');
+  // The terminal keeps the earlier answers: the newest `api: other` line is the one to read.
+  const lastLight = async () =>
+    ((await terminal(page, 's2').textContent()) ?? '')
+      .match(/api: other [^\n]*?light=(\S+)/g)
+      ?.at(-1);
+  await type(page, 's2', 'api sessions');
+  await expect.poll(lastLight).toMatch(/light=seen$/);
+
   // After a restart the sprint's session reopens with its name.
   await quit(first.app);
   const second = await launch();

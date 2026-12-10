@@ -71,6 +71,20 @@ describe('the light reports (T2-30)', () => {
     ]);
   });
 
+  it('reports a /resume as seen and a /clear as idle, though main stays idle for both (T2-29)', () => {
+    const sent = new Map<string, string>();
+    let model = apply(twoSessions(), { type: 'state', id: 'id1', state: 'idle' });
+    reportsToSend(model.sessions, sent);
+    model = apply(model, { type: 'conversationStart', id: 'id1', start: 'resumed' });
+    expect(reportsToSend(model.sessions, sent)).toEqual([
+      { sessionId: 'id1', state: 'idle', light: 'seen' },
+    ]);
+    model = apply(model, { type: 'conversationStart', id: 'id1', start: 'new' });
+    expect(reportsToSend(model.sessions, sent)).toEqual([
+      { sessionId: 'id1', state: 'idle', light: 'idle' },
+    ]);
+  });
+
   it('reports nothing for a session that ended, and forgets it', () => {
     const sent = new Map<string, string>();
     let model = twoSessions();
