@@ -15,6 +15,8 @@ export {
   INITIAL_RULE_STATE,
   // Sprint 2.12: an artifact's watch isn't background work.
   isArtifactWatch,
+  // Sprint 5.14: the prompts Claude Code submits itself, which never label a session.
+  isUserPrompt,
   nextState as signalState,
   registryState,
   toolCall,

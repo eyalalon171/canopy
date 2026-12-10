@@ -1119,3 +1119,46 @@ describe('inbox-post', () => {
     ).toEqual(['posted while a permission prompt waits, it is held until the user answers']);
   });
 });
+
+// Sprint 5.14: a subagent's hand-back in auto mode, in a session a message started. The fixture is cut from the
+// sprint's run on 2.1.341, Haiku (P1).
+describe('subagent-handback', () => {
+  const HANDBACK = '<agent-message from="';
+  const verdicts = (f: (fx: Fixture) => Fixture) =>
+    resultOf('subagent-handback', recordingOf('subagent-handback', f)).assertions.map(
+      (a) => a.verdict,
+    );
+
+  it('passes on the real run', () => {
+    expect(resultOf('subagent-handback', recordingOf('subagent-handback')).verdict).toBe('PASS');
+  });
+
+  it('warns, not fails, when the run met no hand-back', () => {
+    expect(
+      verdicts((f) => ({
+        ...f,
+        events: f.events.filter((e) => !(e.payload.prompt ?? '').startsWith(HANDBACK)),
+      })),
+    ).toEqual(['WARN', 'PASS']);
+  });
+
+  it('fails when a prompt the session submitted itself would label it', () => {
+    // A form `isUserPrompt` doesn't know, as `<agent-message` was before this sprint.
+    expect(
+      failed(
+        'subagent-handback',
+        recordingOf('subagent-handback', (f) => ({
+          ...f,
+          events: f.events.map((e) => {
+            const prompt = e.payload.prompt ?? '';
+            return prompt.startsWith(HANDBACK)
+              ? { ...e, payload: { ...e.payload, prompt: `<agent-report${prompt.slice(14)}` } }
+              : e;
+          }),
+        })),
+      ),
+    ).toEqual([
+      'every prompt the session submitted itself is one `isUserPrompt` skips, so none labels it',
+    ]);
+  });
+});
