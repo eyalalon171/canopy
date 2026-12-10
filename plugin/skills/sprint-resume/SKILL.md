@@ -5,7 +5,8 @@ argument-hint: "[<phase>.<n> | name]"
 ---
 
 Pick up an open sprint after a break or in a new session. Several sprints can be open at once, each on its own
-branch, so it takes an id or a name.
+branch, so it takes an id or a name. In a repo with several plans an id may be keyed (`ops-1.2`, branch
+`sprint-ops-1.2-*`), and the sprint's roadmap is that plan's; a bare id is the first plan's.
 
 First read `${CLAUDE_PLUGIN_ROOT}/reference/conventions.md` and follow it.
 

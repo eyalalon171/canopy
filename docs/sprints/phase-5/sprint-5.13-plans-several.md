@@ -103,7 +103,7 @@ issues: [53]
   *Issues*' *Add to plan* asks which plan when there are several.
 - [x] **P5 The session API:** `repos` gives each repo's plan sources with their keys; `plan` gives every plan of the
   repo, each with its file and key; `sessions`' plan item carries the key.
-- [ ] **P6 The workflow plugin** (`plugin/reference/conventions.md` and the skills that read the roadmap): they find
+- [x] **P6 The workflow plugin** (`plugin/reference/conventions.md` and the skills that read the roadmap): they find
   the repo's plans (Canopy's `repos` tool inside Canopy, else the repo's own conventions), act on the plan an item's
   key names, and ask which plan when adding a new item to a repo with several. `/canopy:plan-init` still drafts the
   first plan only (T5-15, now on `main`).
@@ -195,6 +195,16 @@ issues: [53]
   takes a keyed id (`ops-1.2`), checked against every plan's items, and *Plans* opens that plan's tab at the row; the
   e2e fails without the tab switch. `e2e/plans.spec.ts`' two-plan test calls all four from a second session, and the
   fake's `api` lines print keyed items, a plan's key and a repo's other plans
+- 2026-12-10 — P6: `plugin/reference/conventions.md` gains *A repo with several plans*: finding them (Canopy's `repos`
+  and `plan` tools, else the repo's own instructions, else one plan, asking when a search finds several), bare ids
+  inside a plan's files and keyed ones outside, numbering per plan, keyed branches and folders, `depends_on` within
+  its own plan, asking which plan for a new item, keyed commit prefixes. `sprint-start` and `sprint-plan` ask which
+  plan and number within it; `task add` asks which plan; `task`, `sprint-resume`, `sprint-close` and `worktree` take a
+  keyed id (a task's `task-<id in lower case>-*` is keyed as it stands); `plan-init` drafts the first plan only and
+  says how a second is added. This repo's own `.claude/commands/` weighed (`CLAUDE.md`): it keeps one plan, so they
+  stay as they are. The skills' behaviour is checked at the close, in the manual check's two-plan repo. One run of
+  `pnpm check` timed out in `src/main/shells.test.ts` (a busy shell's poll, untouched here); it passed alone and on
+  the rerun
 
 ## Close
 

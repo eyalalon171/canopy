@@ -29,7 +29,8 @@ planned file isn't on the default branch yet, bring it onto the new branch with
 2. **Pre-flight.**
    - **Worktree mode** when this folder is a linked worktree (`git rev-parse --git-dir` ≠
      `git rev-parse --git-common-dir`), set up by `/canopy:worktree`: the branch already exists and is checked out.
-     Require that it matches `sprint-<phase>.<n>-<slug>`; take id and slug from the branch name; skip the branch
+     Require that it matches `sprint-<phase>.<n>-<slug>`, or a keyed plan's `sprint-<key>-<phase>.<n>-<slug>`; take
+     the id (keyed, `ops-1.2`, for a keyed plan), its plan and the slug from the branch name; skip the branch
      checks below and step 10's branch creation.
    - The default branch has at least one commit. `git fetch` if a remote exists; if the default branch is behind its
      remote, say so and ask before updating it.
@@ -37,7 +38,11 @@ planned file isn't on the default branch yet, bring it onto the new branch with
      tell me what to do with them." Never stash or discard on your own.
    - **Any branch is fine:** the new branch is cut from the default branch (or its stacking base) in step 9. Say
      which branch you're on, and read the roadmap as the default branch has it when you're not on it.
-   - The id isn't taken: no local or remote branch matches `sprint-<phase>.<n>-*`.
+   - The id isn't taken: no local or remote branch matches `sprint-<phase>.<n>-*` (a keyed plan's
+     `sprint-<key>-<phase>.<n>-*`).
+   - **Which plan:** a keyed id (`ops-1.2`) names its plan; a bare one the first. In a repo with several plans, a new
+     sprint with no id asks which plan (conventions, *A repo with several plans*); everything below reads and edits
+     that plan's roadmap and sprint files.
 
 3. **Dependencies and overlap** (`depends_on`, `touches` — ask for them if the file has none).
    - **Each dependency:** merged into the default branch → fine. Still open on its branch → ask: **wait** until it
@@ -59,8 +64,9 @@ planned file isn't on the default branch yet, bring it onto the new branch with
    - **Echo the list of what you read**, so the user can flag an omission.
 
 5. **Pick id, slug and phase.** Id = `<phase>.<n>`, `n` one more than the highest sprint number ever used in that
-   phase — count sprint files on the default branch, the phase's sprints table **and `sprint-<phase>.*` branches**
-   (never reuse a number). Slug: short, lowercase, hyphenated.
+   phase of its plan — count sprint files on the default branch, the phase's sprints table **and `sprint-<phase>.*`
+   branches** (a keyed plan's `sprint-<key>-<phase>.*`), never reusing a number. Slug: short, lowercase,
+   hyphenated.
 
 6. **Design questions.** If the work is decision-dense (several real forks, hard to undo) and no brief covers it,
    recommend `/canopy:interview` first. Otherwise, for each non-obvious choice that shapes the Plan, give 2–3 options
@@ -100,7 +106,8 @@ planned file isn't on the default branch yet, bring it onto the new branch with
 9. **Ask the user to review the file on disk. Do not paste it.** List what to sanity-check (guesses, judgment
    calls). On amendments, edit the file and say briefly what changed. Iterate until approved.
 
-10. **Cut the branch from its base:** `git switch -c sprint-<phase>.<n>-<slug> <base>`. The untracked sprint file
+10. **Cut the branch from its base:** `git switch -c sprint-<phase>.<n>-<slug> <base>` (a keyed plan's
+    `sprint-<key>-<phase>.<n>-<slug>`). The untracked sprint file
     comes along (stop if the base already has a different file at that path). Worktree mode: already on it — skip.
 
 11. **Update the roadmap on the branch** — only this sprint's rows: its row 🟡 in the phase's sprints table and in the
