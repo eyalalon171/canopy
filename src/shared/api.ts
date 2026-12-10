@@ -742,9 +742,12 @@ export interface CanopyApi {
   askUnsaved(name: string): Promise<UnsavedChoice>;
   /** Tells main which sessions have unsaved edits, so quitting can ask (sprint 2.3, P6). */
   setUnsaved(names: readonly string[]): void;
-  /** A right-click menu of `items` at the pointer; resolves the chosen item's id, or undefined. */
+  /**
+   * A right-click menu of `items` at the pointer; resolves the chosen item's id, or undefined. An item with `enabled`
+   * false is shown greyed, and can't be chosen (sprint 5.7: a branch's reason).
+   */
   popupMenu(
-    items: readonly { readonly id: string; readonly label: string }[],
+    items: readonly { readonly id: string; readonly label: string; readonly enabled?: boolean }[],
   ): Promise<string | undefined>;
 
   // Links and drops in the terminals (sprint 2.9, ADR 0019).

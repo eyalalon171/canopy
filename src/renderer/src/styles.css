@@ -108,6 +108,14 @@
   --banner-bg: #4b3d13;
   --banner-text: #e8d7a4;
 
+  /* The merge order (sprint 5.7): a branch's state in the batch, on its title row's chip and its card's mark. */
+  --batch-clear: #89d185;
+  --batch-gating: #3794ff;
+  --batch-waits: #d7ba4a;
+  --batch-needs-main: #e2955d;
+  --batch-held: #9a9a9a;
+  --batch-merged: #6b6b6b;
+
   /* Messages between sessions (sprint 5.6): held for the user in red, delivered green, waiting yellow. */
   --message-held-bg: rgb(241 76 76 / 8%);
   --message-held-line: #7a3a3a;
@@ -557,6 +565,56 @@ body,
   color: var(--gone-chip-text);
   font-size: 10px;
   line-height: 15px;
+}
+
+/* Sprint 5.7 (P5): a branch's place and state in the merge order, on its worktree's title row. */
+.batch-chip {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 14px;
+  white-space: nowrap;
+}
+
+.batch-chip.clear {
+  color: var(--batch-clear);
+}
+
+.batch-chip.gating {
+  color: var(--batch-gating);
+}
+
+.batch-chip.waiting,
+.batch-mark.waiting {
+  color: var(--batch-waits);
+}
+
+.batch-chip.needs-main,
+.batch-mark.needs-main {
+  color: var(--batch-needs-main);
+}
+
+.batch-chip.held {
+  color: var(--batch-held);
+}
+
+.batch-chip.merged {
+  color: var(--batch-merged);
+}
+
+/* A row with a chip has sessions, so its × is disabled: it gives its room to the name. */
+.worktree-row:has(.batch-chip) .worktree-hide:disabled {
+  display: none;
+}
+
+/* Sprint 5.7 (P6): what a session's branch waits on, on its card's second line. */
+.batch-mark {
+  flex: none;
+  font-size: 11px;
+  white-space: nowrap;
 }
 
 .worktree .sessions {

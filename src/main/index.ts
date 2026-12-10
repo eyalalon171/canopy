@@ -269,7 +269,7 @@ function isFileChange(value: unknown): value is FileChange {
   }
 }
 
-function isMenuItems(value: unknown): value is { id: string; label: string }[] {
+function isMenuItems(value: unknown): value is { id: string; label: string; enabled?: boolean }[] {
   return (
     Array.isArray(value) &&
     value.length <= 20 &&
@@ -278,18 +278,23 @@ function isMenuItems(value: unknown): value is { id: string; label: string }[] {
         typeof item === 'object' &&
         item !== null &&
         typeof (item as Record<string, unknown>)['id'] === 'string' &&
-        typeof (item as Record<string, unknown>)['label'] === 'string',
+        typeof (item as Record<string, unknown>)['label'] === 'string' &&
+        ['undefined', 'boolean'].includes(typeof (item as Record<string, unknown>)['enabled']),
     )
   );
 }
 
 /** A right-click menu at the pointer; resolves the clicked item's id, or undefined when it closes without one. */
-function popupMenu(items: readonly { id: string; label: string }[]): Promise<string | undefined> {
+function popupMenu(
+  items: readonly { id: string; label: string; enabled?: boolean }[],
+): Promise<string | undefined> {
   return new Promise((resolve) => {
     let chosen: string | undefined;
     const menu = Menu.buildFromTemplate(
       items.map((item) => ({
-        label: item.label.slice(0, 60),
+        // A disabled item says something (sprint 5.7: why a branch is in its state), so it may run longer.
+        label: item.label.slice(0, item.enabled === false ? 120 : 60),
+        enabled: item.enabled !== false,
         click: () => {
           chosen = item.id;
         },

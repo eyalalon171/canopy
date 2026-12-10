@@ -1,0 +1,202 @@
+/**
+ * A batch's merge order (sprint 5.7, ADR 0023): two sessions in worktrees on task branches, in a repo with a bare
+ * `origin` on disk. A session reports its gate with the session API's `gate` tool; Canopy puts its branch first and
+ * tells it *clear*; the other waits its turn. The title row's chip shows each branch's place and state, and its menu
+ * holds and releases one. When the first merges on `origin` and the repo fetches, the other is told *merged* within
+ * 60 s, and its card shows that it needs `main`. The built app, its own app data and the fake `claude`.
+ */
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { expect, test, type ElectronApplication } from '@playwright/test';
+
+import { launchCanopy } from './app';
+
+let workLink = '';
+let work = '';
+
+/** git with no user or system config, so the user's hooks or settings can't change a run. */
+function git(cwd: string, ...args: string[]): string {
+  const config = join(work, 'gitconfig');
+  writeFileSync(config, '');
+  return execFileSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    stdio: 'pipe',
+    env: {
+      ...process.env,
+      GIT_CONFIG_GLOBAL: config,
+      GIT_CONFIG_NOSYSTEM: '1',
+      GIT_AUTHOR_NAME: 'Test',
+      GIT_AUTHOR_EMAIL: 'test@example.com',
+      GIT_COMMITTER_NAME: 'Test',
+      GIT_COMMITTER_EMAIL: 'test@example.com',
+    },
+  }).trim();
+}
+
+/** A commit of one new file in `cwd`; answers its sha. */
+function commit(cwd: string, file: string): string {
+  writeFileSync(join(cwd, file), `${file}\n`);
+  git(cwd, 'add', file);
+  git(cwd, 'commit', '-q', '-m', file);
+  return git(cwd, 'rev-parse', 'HEAD');
+}
+
+/**
+ * A right-click menu's item, picked as the user would: native menus can't be clicked from Playwright, so the next menu
+ * that opens clicks `label` itself (as `e2e/canopy.spec.ts` does).
+ */
+async function pickFromNextMenu(app: ElectronApplication, label: string): Promise<void> {
+  await app.evaluate(({ Menu }, wanted) => {
+    const proto = Menu.prototype;
+    const own = Object.getOwnPropertyDescriptor(proto, 'popup');
+    proto.popup = function (this: Electron.Menu, options?: Electron.PopupOptions) {
+      if (own === undefined) Reflect.deleteProperty(proto, 'popup');
+      else Object.defineProperty(proto, 'popup', own);
+      const item = this.items.find((i) => i.label === wanted);
+      if (item === undefined) throw new Error(`no menu item ${wanted}`);
+      (item.click as () => void)();
+      options?.callback?.();
+    };
+  }, label);
+}
+
+test.beforeAll(() => {
+  // The real path: macOS's temporary folder is reached through a link, and git reports real paths. App data goes
+  // under the link, so the sockets' paths stay short.
+  workLink = mkdtempSync(join(tmpdir(), 'cnp-batch-'));
+  work = realpathSync(workLink);
+});
+
+test.afterAll(() => {
+  rmSync(work, { recursive: true, force: true });
+});
+
+test('batch: a gate makes a branch clear, a hold stops it, and a merge tells the other within 60 s', async () => {
+  test.setTimeout(120_000);
+  const repo = join(work, 'app');
+  const origin = join(work, 'origin.git');
+  git(work, 'init', '-q', '-b', 'main', repo);
+  commit(repo, 'README.md');
+  git(work, 'init', '-q', '--bare', '-b', 'main', origin);
+  git(repo, 'remote', 'add', 'origin', origin);
+  git(repo, 'push', '-q', '-u', 'origin', 'main');
+  // `origin/HEAD`, as a clone sets it: the default branch Canopy reads.
+  git(repo, 'remote', 'set-head', 'origin', 'main');
+  const wtA = join(work, 'app-a');
+  const wtB = join(work, 'app-b');
+  git(repo, 'worktree', 'add', '-q', '-b', 'task-t1-1-a', wtA, 'main');
+  git(repo, 'worktree', 'add', '-q', '-b', 'task-t1-2-b', wtB, 'main');
+
+  const data = join(workLink, 'data');
+  mkdirSync(data);
+  writeFileSync(
+    join(data, 'repos.json'),
+    JSON.stringify({
+      version: 4,
+      repos: [
+        {
+          path: repo,
+          name: 'app',
+          worktrees: 'ask',
+          found: 'show',
+          added: [wtA, wtB],
+          dismissed: [],
+          collapsed: false,
+          collapsedGroups: [],
+          plan: { kind: 'none' },
+        },
+      ],
+    }),
+  );
+  const { app, page } = await launchCanopy({
+    data,
+    pick: repo,
+    claudeConfigDir: join(work, 'claude-config'),
+  });
+  const problems: string[] = [];
+  page.on('pageerror', (error) => problems.push(error.message));
+  const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
+  const terminal = (key: string) =>
+    page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
+  const type = async (key: string, line: string) => {
+    // Its row first: only the selected session's terminal shows.
+    await session(key).click();
+    await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
+    await page.keyboard.type(line);
+    await page.keyboard.press('Enter');
+  };
+  const row = (folder: string) => page.locator(`.worktree[data-worktree="${folder}"]`);
+  const chip = (folder: string) => row(folder).locator('.worktree-row .batch-chip');
+  const gate = (key: string, sha: string) =>
+    type(key, `api gate ${JSON.stringify({ result: 'passed', commit: sha })}`);
+  /** How many of Canopy's *clear* notices a session's terminal shows. */
+  const clears = async (key: string) =>
+    ((await terminal(key).innerText()).match(/Message from @Canopy: Clear to merge/g) ?? []).length;
+
+  // A session in each worktree.
+  await page.getByRole('button', { name: 'Start a session in task-t1-1-a' }).click();
+  await expect(terminal('s1')).toContainText('fake agent ready');
+  await page.getByRole('button', { name: 'Start a session in task-t1-2-b' }).click();
+  await expect(terminal('s2')).toContainText('fake agent ready');
+
+  // Work on both branches; neither has a chip while it's being worked on.
+  const a = commit(wtA, 'a.ts');
+  git(wtA, 'push', '-q', 'origin', 'task-t1-1-a');
+  const b = commit(wtB, 'b.ts');
+  await expect(chip(wtA)).toHaveCount(0);
+
+  // A's gate: clear, first in the order, and told so once, as a message from Canopy.
+  await gate('s1', a);
+  await expect(terminal('s1')).toContainText('api: gate branch=task-t1-1-a state=clear');
+  await expect(chip(wtA)).toHaveText('1 · clear');
+  await expect(terminal('s1')).toContainText('Message from @Canopy: Clear to merge');
+  // B's gate: ready too, but it waits its turn behind A's; its card says so, its chip beside it.
+  await gate('s2', b);
+  await expect(chip(wtB)).toHaveText('2 · waits');
+  await expect(session('s2').locator('.batch-mark')).toHaveText('waits on T1-1 to merge');
+  await expect(chip(wtB)).toBeVisible();
+  await expect(session('s2')).toBeVisible();
+  expect(await clears('s2')).toBe(0);
+
+  // Hold A from its title row's menu: no clear; B is clear now and told.
+  await pickFromNextMenu(app, 'Hold — no clear until released');
+  await row(wtA).locator('.worktree-row').click({ button: 'right' });
+  await expect(chip(wtA)).toHaveText('held');
+  await expect(chip(wtB)).toHaveText('1 · clear');
+  await expect(terminal('s2')).toContainText('Message from @Canopy: Clear to merge');
+  // Release lets A through, behind B, which keeps the turn it was told it has; Put ahead makes A first again, and
+  // A is told clear a second time: a new event.
+  await pickFromNextMenu(app, 'Release');
+  await row(wtA).locator('.worktree-row').click({ button: 'right' });
+  await expect(chip(wtA)).toHaveText('2 · waits');
+  await pickFromNextMenu(app, 'Put ahead — clear first once ready');
+  await row(wtA).locator('.worktree-row').click({ button: 'right' });
+  await expect(chip(wtA)).toHaveText('1 · clear');
+  await expect(chip(wtB)).toHaveText('2 · waits');
+  await session('s1').click();
+  await expect.poll(() => clears('s1')).toBe(2);
+
+  // A merges on origin, as GitHub's button does, and the repo fetches, as the close steps do after the merge.
+  const gh = join(work, 'gh');
+  git(work, 'clone', '-q', origin, gh);
+  git(gh, 'merge', '-q', '--no-ff', 'origin/task-t1-1-a', '-m', 'Merge T1-1');
+  git(gh, 'push', '-q', 'origin', 'main');
+  git(repo, 'fetch', '-q', 'origin');
+  const fetched = Date.now();
+  // The brief's criterion: B is told within 60 s of the fetch, and its card shows it needs main.
+  await session('s2').click();
+  await expect(terminal('s2')).toContainText('Message from @Canopy: T1-1 (`task-t1-1-a`) merged', {
+    timeout: 60_000,
+  });
+  expect(Date.now() - fetched).toBeLessThan(60_000);
+  await expect(chip(wtA)).toHaveText('merged');
+  await expect(chip(wtB)).toHaveText('1 · needs main');
+  await expect(session('s2').locator('.batch-mark')).toHaveText('needs main');
+
+  expect(problems).toEqual([]);
+  await app.close();
+});
