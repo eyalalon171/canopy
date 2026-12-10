@@ -129,7 +129,7 @@ issues: []
   screen together, and so is the menu.
 - [x] **P6 Waiting marks** (decision 12): a session whose branch is *waiting on* or *needs `main`* shows it on its
   card's second line ("waits on 2.14 to merge", "needs `main`"), its light unchanged, cleared when the state changes.
-- [ ] **P7 The workflow** (`.claude/commands/` and `plugin/skills/`, `CLAUDE.md` → *Where things go*):
+- [x] **P7 The workflow** (`.claude/commands/` and `plugin/skills/`, `CLAUDE.md` → *Where things go*):
   - `/worktree` steps 3 and 7 and `/task start` call `merge_after` where they recommend an order, and say the order
     is Canopy's when it's available (`batch` answers);
   - `/sprint-close` and `/task close` call `gate` after the gate passes (`pnpm ci:report` here; the plugin's copies
@@ -308,6 +308,18 @@ which now also holds Canopy's notices once a repo has a batch. A full `pnpm e2e`
   `parseSprintFile` reads it into `SprintFileRead.dependsOn`, `source.ts` passes it to `PlanSprint.dependsOn?`, and
   `docs/plan-format.md` documents it. Nothing else in the format changed. PR #63 (the planning branch) adds 5.11 to
   5.13 and queue rows 35–41: in the next bring-in, keep this branch's move of the stray 5.7 row and its rows.
+- 2026-12-10 — PR #63 merged into `main` (c839e8c, the coordinating session): sprints 5.11 to 5.13, queue rows 35–41
+  and two briefs. Nothing else merges before this sprint.
+- 2026-12-10 — P7 built, in `.claude/commands/` and the plugin's skills alike, each step only when Canopy's tool
+  answers (outside Canopy, as before):
+  - `/worktree` step 3 says the order is Canopy's, and an order it recommends is a constraint the later branch's own
+    session declares (`merge_after` acts on the caller's branch only, and `/worktree` runs before those sessions), so
+    step 8's boundary names it;
+  - `/sprint-start` (its *Parallel work*) and `/task start` (its boundary) declare each branch they merge after with
+    `merge_after`; a `depends_on` needs none;
+  - `/sprint-close` and `/task close` report the gate with `gate` once it ran (this repo: `pnpm ci:report`; the
+    plugin's: the repo's gate), a Markdown-only push after it with `kind: check`, read `batch` before asking for the
+    merge, and `git fetch origin` straight after it. The plugin's copies name no ADR and no `pnpm` script.
 
 ## Close
 
