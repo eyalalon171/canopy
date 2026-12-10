@@ -4,6 +4,7 @@
  * hands the adapter its socket and tools before any session starts.
  */
 import type { PlanItemRef } from '../../shared/start';
+import { itemOf } from '../batch/rule';
 import { ApiCallers } from './callers';
 import { SessionDirectory } from './directory';
 import { listenForApi, type ApiServer } from './server';
@@ -12,6 +13,20 @@ import { TOOLS, type ApiModel } from './tools';
 /** The name of a session started from a plan item (P5): `<repo>-<id>`, e.g. `canopy-5.4`, in plain characters. */
 export function sessionName(repoName: string, item: PlanItemRef): string {
   return `${repoName}-${item.id}`.replace(/[^A-Za-z0-9._-]+/g, '-');
+}
+
+/**
+ * The name of a session started in a linked worktree with no plan item (sprint 5.14, P2): after its item on a
+ * `sprint-<id>-…` or `task-t<id>-…` branch, as `sessionName` names one from the plan, else `<repo>-<branch>`, `/` and
+ * anything else not plain made `-`. Undefined for a detached HEAD: the session keeps Claude Code's own name.
+ */
+export function worktreeSessionName(
+  repoName: string,
+  branch: string | undefined,
+): string | undefined {
+  if (branch === undefined || branch === '') return undefined;
+  const id = itemOf(branch);
+  return `${repoName}-${id ?? branch}`.replace(/[^A-Za-z0-9._-]+/g, '-');
 }
 
 export class SessionApi {

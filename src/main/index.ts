@@ -77,7 +77,7 @@ import { FileWorkspace } from './files';
 import { findExecutable, loginShellPath, needsLoginShellPath } from './find-executable';
 import { listenForHooks, type HookListener } from './hook-listener';
 // 5.4: the session API.
-import { SessionApi, sessionName } from './api/session-api';
+import { SessionApi, sessionName, worktreeSessionName } from './api/session-api';
 import { menuTemplate } from './menu';
 import { currentBranch } from './git';
 import { checkReopen, savedForWindow } from './reopen';
@@ -589,12 +589,16 @@ async function startSession(request: StartSessionRequest): Promise<StartSessionR
   // A session in a worktree gives it a row in the sidebar (sprint 2.4, P8).
   if (place.folder !== request.repoPath)
     await repos.mark(request.repoPath, [place.folder], 'added');
-  // 5.4: a session from a plan item is named after it (P5).
+  // 5.4: a session from a plan item is named after it (P5); 5.14: any other in a linked worktree after its branch (P2).
   const repoName = (await repos.get(request.repoPath))?.name;
   const name =
-    request.item === undefined || repoName === undefined
+    repoName === undefined
       ? undefined
-      : sessionName(repoName, request.item);
+      : request.item !== undefined
+        ? sessionName(repoName, request.item)
+        : place.folder !== request.repoPath
+          ? worktreeSessionName(repoName, place.branch)
+          : undefined;
   const started = await sessions.start({
     cwd: place.folder,
     cols: request.cols,
