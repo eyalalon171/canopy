@@ -887,7 +887,10 @@ const INBOX_DRIVES: Record<'inbox-post', Drive> = {
 };
 
 const DRIVES: Record<Scenario, Drive> = {
-  /** `--resume`: keeps the id; a second one runs too; an unknown id exits 1 (sprint 1.5 trial). */
+  /**
+   * `--resume`: keeps the id; a second one runs too; an unknown id exits 1 (sprint 1.5 trial); the second one's
+   * `/clear` before any prompt starts a new conversation (T2-29).
+   */
   async resume(d) {
     const id = await conversation(d, 'idA');
 
@@ -907,6 +910,16 @@ const DRIVES: Record<Scenario, Drive> = {
     await delay(1500);
     d.mark('bothAt', now());
     d.mark('cRunning', c.exitedAt === undefined ? 'yes' : 'no');
+
+    // T2-29: `/clear` in a reopened session before any prompt; C was never prompted. No tokens.
+    const clearAt = now();
+    d.mark('clearAt', clearAt);
+    await c.type('/clear');
+    await d
+      .hook((p) => p.hook_event_name === 'SessionStart' && p.source === 'clear', clearAt, 30_000)
+      .catch(() => undefined);
+    await delay(1000);
+    d.mark('clearedAt', now());
     await d.exit(c);
     await d.exit(b);
 

@@ -45,6 +45,7 @@ check scores one scenario:
 | `resume-keeps-id` | resume | `--resume <id>` keeps the id in hooks and the registry | ADR 0010 |
 | `resume-twice` | resume | a second `--resume` runs too; both registry entries carry the id | ADR 0010 |
 | `resume-unknown-id` | resume | an id with no conversation exits 1, with `SessionEnd` only | ADR 0010 |
+| `resume-clear-before-prompt` | resume | `/clear` in a `--resume`d session before any prompt sends `SessionStart` with `source: clear` and a new id; the adapter's `conversationStart` reads it as `new`, and `--resume`'s as `resumed` (no tokens) | T2-29 |
 | `compact-keeps-id` | switch | `/compact` keeps the id, sends no `SessionEnd`; the light shows *working* | ADR 0003 |
 | `resume-in-session` | switch | `/resume <id>` switches the hooks' and the registry's id | ADR 0003 |
 | `clear-switches` | switch | `/clear` switches to a new id; a later `/exit` still ends it | ADR 0003 |
