@@ -50,7 +50,8 @@ issues: [53]
 - **The workflow plugin learns several plans in this sprint,** so Canopy never shows a plan its skills can't edit.
   This repo's own `.claude/commands/` keep one roadmap and don't change (`CLAUDE.md` → *Where things go*: weighed,
   and this repo has one plan).
-- **Order:** after 5.12, before Phase 7 (Fly).
+- **Order:** after 5.12, before Phase 7 (Fly). Moved ahead of 5.12 (maintainer, 2026-12-10): run beside 5.11 and
+  5.14, and merged after both (`merge_after` at `/sprint-start`); 5.12 waits for 5.11's card menu.
 
 ## Plan
 
@@ -100,11 +101,14 @@ issues: [53]
 
 ## Parallel work
 
-- **After 5.7, 5.11 and 5.12,** all on `main` before this starts. **It depends on 5.7**, which is changing the plan
-  format itself (`docs/plan-format.md`, `src/main/plans/canopy-format.ts`, `src/main/plans/source.ts`,
-  `src/shared/plan.ts`; seen uncommitted in its worktree on 2026-12-10, likely its *merges after*): P1 amends the
-  format as 5.7 leaves it, and 5.7's batch, which reads `depends_on` from sprint files, learns keyed ids here. It also
-  meets 5.11's session names (P4 adds the key).
+- **Beside 5.11 and 5.14, merged after both** (maintainer, 2026-12-10; first planned after 5.12): all three edit
+  `src/main/api/tools.ts`, `index.ts`, `src/shared/api.ts` and `src/preload/index.ts`, each its own block. 5.14 names
+  sessions in worktrees (`<repo>-<id>`), and P4 adds the key to those names once 5.14 is on `main`. 5.12 comes after
+  this sprint and reads each sprint file's `touches` through the format this one amends.
+- **It depends on 5.7**, merged on 2026-12-10, which changed the plan format itself (`docs/plan-format.md`,
+  `src/main/plans/canopy-format.ts`, `src/main/plans/source.ts`, `src/shared/plan.ts`; its *merges after* and
+  `depends_on`): P1 amends the format as 5.7 left it, and 5.7's batch, which reads `depends_on` from sprint files,
+  learns keyed ids here.
 
 ## Open questions
 

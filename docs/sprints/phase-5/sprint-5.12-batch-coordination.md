@@ -48,7 +48,8 @@ issues: []
   the plan format only names a key it already allows. Tasks have no file, so only sprint branches warn.
 - **The coordinator is picked in the window:** a session card's right-click, *Canopy's notices go here*, one per repo,
   marked on its card. Its notices then go to it alone, and when it ends they go to each session concerned again.
-- **Order:** after 5.7 (which it builds on) and 5.11, then 5.13.
+- **Order:** after 5.7 (which it builds on) and 5.11, then 5.13. Moved after 5.13 and 5.14 (maintainer,
+  2026-12-10): they run beside 5.11, and this sprint needs 5.11's card menu.
 
 ## Plan
 
@@ -97,7 +98,7 @@ issues: []
 
 ## Parallel work
 
-- **After 5.7 and 5.11:** both are on `main` before this sprint starts, so it brings nothing in by hand. It builds on
+- **After 5.7, 5.11, 5.14 and 5.13:** all on `main` before this sprint starts, so it brings nothing in by hand. It builds on
   5.7's `src/main/batch/` (notices and their routing) and its card line, and on 5.11's card right-click menu.
 
 ## Open questions
