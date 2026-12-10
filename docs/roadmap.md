@@ -17,7 +17,8 @@ a session).
 | 3 | Worktree lifecycle | Squash-aware merge detection, safe removal with carry-over (ADR 0005). On hold (maintainer, 2026-12-06; Deferred). The per-repo setup script moved to sprint 5.2 (maintainer, 2026-12-08) | Worktrees are created and removed without leaving Canopy | ⏸ |
 | 4 | Public release | Builds, docs, screenshots, name check | A stranger can install Canopy and start a session from the README | 🟢 |
 | 5 | Plans | A view of each repo's plan across its open branches, in a documented format; sessions started from plan items; the workflow as a per-repo plugin; a session API, each action confirmed in the window ([plans brief](research/briefs/plans-design-brief.md)) | The maintainer starts work from the plans view, and sessions keep the plan readable without per-repo setup | 🟡 |
-| 6 | Phone | Canopy controlled from a phone over the user's own VPN (Tailscale Serve): a web app each Canopy serves, paired by QR code per Mac, showing every session's light, answering prompts, sending prompts, starting and stopping sessions; opt-in push; several Macs in one list ([phone brief](research/briefs/phone-design-brief.md)). After Phase 5 | The maintainer, away from the desk, learns from the phone that a session needs them and unblocks it from the phone, on any of their Macs | ⚪ |
+| 6 | Phone | Canopy controlled from a phone over the user's own VPN (Tailscale Serve): a web app each Canopy serves, paired by QR code per Mac, showing every session's light, answering prompts, sending prompts, starting and stopping sessions; opt-in push; several Macs in one list ([phone brief](research/briefs/phone-design-brief.md)). After Phase 7 (Control), whose queue and answers it carries ([Control brief](research/briefs/control-design-brief.md), decision 7) | The maintainer, away from the desk, learns from the phone that a session needs them and unblocks it from the phone, on any of their Macs | ⚪ |
+| 7 | Control | A *Control* page in the window that drives every session: one queue of what needs the user (prompts, questions and plan approvals with their options; turns ended with the last reply; Canopy's own asks; branches clear to merge), answered in place, beside each session's progress ([Control brief](research/briefs/control-design-brief.md)). Before Phase 6 | The maintainer answers every session from Control without looking for the session that waits | ⚪ |
 
 ## Execution queue
 
@@ -60,6 +61,11 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 33 | [5.10 message-names](sprints/phase-5/sprint-5.10-message-names.md) | 🟢 | From T5-13: one name for a session with none (*Session N*, numbered by the window and kept in main) in the sidebar, the log, the sessions tool and the `from-name`; the reply line gives the sender's id; a session's *Messages* tab shows only its messages, as a chat (spike D); ADR 0022 amended. Beside T4-10 |
 | [5.7 merge-order](sprints/phase-5/sprint-5.7-merge-order.md) | ⚪ | A batch's merge order kept by Canopy, worked out as the branches go; *clear* and *merged* notices; waiting marks; a hold and a put-ahead; the close steps fetch after a merge ([sessions brief](research/briefs/sessions-design-brief.md), decision 9 amended) |
 | 34 | [5.7 merge-order](sprints/phase-5/sprint-5.7-merge-order.md) | ⚪ | From the sessions brief, split in three (5.7, then 5.11 session-actions, 5.12 batch-coordination): a batch's merge order kept by Canopy, dynamic within each branch's constraints (`depends_on`, a declared *merges after*, its gate on its head, `main` unchanged since), with a hold and a put-ahead in the window; merges seen when `origin/<default>` moves after the close step's fetch; *clear*, *merged* and *ended* notices; waiting marks on the cards; tools `batch`, `gate`, `merge_after` |
+| 35 | [5.11 session-actions](sprints/phase-5/sprint-5.11-session-actions.md) | ⚪ | From 5.7's split: a session asks Canopy to start a session, remove a merged worktree (the safe case only, never forced) or end a session, each waiting in the sidebar's top bar for the user's *Confirm*; `show` and `rename_session` with no confirm; sessions in worktrees named after their item or `<repo>-<branch>`; a label only from the user's own prompt; a session started in each added worktree (per repo, on by default), its item's command typed. Beside 5.7, which merges first |
+| 36 | [5.12 batch-coordination](sprints/phase-5/sprint-5.12-batch-coordination.md) | ⚪ | From 5.7's split: a session editing a file in another open sprint branch's `touches` is told which branch has it; a repo's notices go to a coordinator session picked from its card. After 5.7 and 5.11 |
+| 37 | [5.13 plans-several](sprints/phase-5/sprint-5.13-plans-several.md) | ⚪ | From #53: several roadmaps per repo in *Plan source*, each shown in *Plans* with its own branches' changes; a key per extra plan in its ids, branches and session names (ADR 0018 amended); *Start*, the session API and the workflow plugin across plans. After 5.7, which changes the plan format |
+| 38 | 7.1 control-watch | ⚪ | From the [Control brief](research/briefs/control-design-brief.md): the layout spike and the hook trial; the *Control* page with its queue, cards, last replies, feed and plan progress; *Open* on each card. Not yet planned. Before Phase 6 |
+| 39 | 7.2 control-answer | ⚪ | From the Control brief: answers in place, each dialog kind as 7.1's trial decided (a hook's answer or measured keys); every choice of a permission prompt; prompts sent from a card; the answering ADR; `pnpm e1 checks` per kind. Not yet planned |
 
 ## Phases
 
@@ -213,6 +219,9 @@ workflow as a per-repo plugin, 5.4 the session API, in that order.
 | [5.9 plan-init](sprints/phase-5/sprint-5.9-plan-init.md) | 🟢 | `/canopy:plan-init` drafts a first roadmap from what a repo has, asks before writing, commits nothing; *Start a plan* in *Plans* for a repo with none |
 | [5.6 messages](sprints/phase-5/sprint-5.6-messages.md) | 🟢 | Messages between sessions through Canopy: the `message` tool, delivery to the inbox, the same-repo / other-repo rule, the hold during a prompt, the queue and its question on reopen, a per-repo log, the card's mark; `SendMessage` denied per session; ADR 0022 ([sessions brief](research/briefs/sessions-design-brief.md)) |
 | [5.10 message-names](sprints/phase-5/sprint-5.10-message-names.md) | 🟢 | One name for a session with none, shared by main and the window; a reply line that gives the sender's id; a session's *Messages* tab with only its messages, as a chat; the repo row's ✉ keeps the repo's log (T5-13) |
+| [5.11 session-actions](sprints/phase-5/sprint-5.11-session-actions.md) | ⚪ | Session requests confirmed in the window: `start_session`, `remove_worktree` (safe case only), `end_session`; `show` and `rename_session`; sessions in worktrees named after their work; labels only from the user's prompt; a session in each added worktree |
+| [5.12 batch-coordination](sprints/phase-5/sprint-5.12-batch-coordination.md) | ⚪ | Ownership warnings from each sprint's `touches`; a coordinator session for a repo's notices, picked from its card |
+| [5.13 plans-several](sprints/phase-5/sprint-5.13-plans-several.md) | ⚪ | Several roadmaps per repo, a key per extra plan; *Plans*, *Start*, the session API and the workflow plugin across them (#53) |
 
 **Tasks**
 
@@ -237,7 +246,19 @@ workflow as a per-repo plugin, 5.4 the session API, in that order.
 ### 6 — Phone
 
 From the [phone brief](research/briefs/phone-design-brief.md): 6.1 phone-watch, 6.2 phone-push, 6.3 phone-act, 6.4
-phone-macs, in that order, after Phase 5 (maintainer). Its deferred items are in the brief's Deferred pile.
+phone-macs, in that order, after Phase 5 (maintainer) and after Phase 7, Control (maintainer, 2026-12-10): 6.3 then
+carries Control's answers to the phone ([Control brief](research/briefs/control-design-brief.md), decision 7). Its
+deferred items are in the brief's Deferred pile.
+
+**Tasks**
+
+| Id | Task | Status | Source | Next step | Due |
+|---|---|---|---|---|---|
+
+### 7 — Control
+
+From the [Control brief](research/briefs/control-design-brief.md): 7.1 control-watch, then 7.2 control-answer, after
+5.7 and 5.11 and before Phase 6 (maintainer). Its deferred items are in the brief's Deferred pile.
 
 **Tasks**
 
@@ -266,6 +287,13 @@ a sprint here.
 | A shell's paths read from its own folder after `cd` (OSC 7, when the shell sends it), not the session's (sprint 2.9) | The maintainer ⌘-clicks a path in a shell that missed after a `cd` |
 
 ## Changelog
+
+### 2026-12-10 — Control brief; sprints 5.11, 5.12, 5.13 planned
+- add: Phase 7 Control, from the Control brief (`/interview`): a page that drives every session, before Phase 6, in two sprints, 7.1 control-watch and 7.2 control-answer (maintainer)
+- reshape: Phase 6 runs after Phase 7; 6.3 carries Control's answers instead of its own typed keys (maintainer)
+- add: 5.11 session-actions planned, after 5.7: the session's requests confirmed in the window, names in worktrees, labels from the user's prompt, a session in each added worktree (maintainer)
+- add: 5.12 batch-coordination planned, after 5.11: ownership warnings from `touches`, a coordinator picked from its card (maintainer)
+- add: 5.13 plans-several planned (#53), after 5.12 and before Phase 7: a key per extra plan (maintainer)
 
 ### 2026-12-10 — batch rows
 - add: T1-15 (#43), T2-32 (#55), T5-15 plan-init offers the interview (maintainer)
