@@ -5,6 +5,7 @@
 import type { RepoIssues } from './issues';
 import type { PlanSource, RepoPlan } from './plan';
 import type { PlanItemRef, StartIn } from './start';
+import type { RepoBatch } from './batch'; // sprint 5.7
 
 /** Whether a second session on a repo gets a worktree: ask each time, always, or never (brief decision 4). */
 export type WorktreeChoice = 'ask' | 'always' | 'never';
@@ -1145,4 +1146,31 @@ export const MESSAGE_CHANNELS = {
   deliver: 'messages:deliver',
   decline: 'messages:decline',
   answerQueued: 'messages:answer-queued',
+} as const;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// sprint 5.7: a batch's merge order (ADR 0023). The window names a repo and a branch its batch listed; main checks both.
+
+export interface CanopyApi {
+  /** Every repo's batch, as of its last check. */
+  batches(): Promise<readonly RepoBatch[]>;
+  /** A repo's batch changed, or emptied (no branches). */
+  onBatch(listener: (batch: RepoBatch) => void): Unsubscribe;
+  /**
+   * The user's hold (no *clear* until released) or put-ahead (clear first once its own conditions are met) on a branch
+   * in a repo's batch. Resolves false when the branch isn't in it.
+   */
+  markBatch(
+    repoPath: string,
+    branch: string,
+    what: 'hold' | 'ahead',
+    on: boolean,
+  ): Promise<boolean>;
+}
+
+/** sprint 5.7: the IPC channels of the batch. */
+export const BATCH_CHANNELS = {
+  list: 'batch:list',
+  changed: 'batch:changed',
+  mark: 'batch:mark',
 } as const;

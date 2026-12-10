@@ -125,6 +125,9 @@ import { findWorkflowPlugin } from './workflow-plugin';
 import { startupFailure } from './startup-failure';
 import { registerMessages, type MessageDeps, type Messages } from './messages/ipc'; // sprint 5.6
 import type { ApiClosedSession, MessageAnswer } from './api/tools'; // sprint 5.6
+import { registerBatch, type Batch } from './batch/ipc'; // sprint 5.7
+import type { BatchMember } from './batch/service'; // sprint 5.7
+import { gitMaybe } from './git'; // sprint 5.7
 
 // Development runs keep their data in `canopy-dev`, and tests and checks in a folder of their own, packaged or not
 // (sprint 1.2, P10; sprint 4.1, ADR 0016).
@@ -1324,6 +1327,19 @@ async function main(): Promise<void> {
     send,
   });
   plans.start();
+  // 5.7: each repo's batch, checked every 10 s.
+  batch = await registerBatch({
+    handle: (channel, listener) => {
+      ipcMain.handle(channel, listener);
+    },
+    fromOurWindow,
+    send,
+    file: join(app.getPath('userData'), 'batch.json'),
+    members: batchMembers,
+    plan: (repoPath) => plans?.keptPlan(repoPath),
+    git: gitMaybe,
+  });
+  batch.service.start();
   // The workflow plugin (sprint 5.3): a repo's choice, for its sessions started or reopened from then on.
   ipcMain.handle(CHANNELS.setWorkflowPlugin, async (event, path: unknown, on: unknown) => {
     if (!fromOurWindow(event) || typeof path !== 'string' || typeof on !== 'boolean') return false;
@@ -1430,6 +1446,8 @@ function requestQuit(): void {
       await saved?.flush();
       await usageStore?.close().catch(() => undefined);
       await messages?.flush().catch(() => undefined); // 5.6
+      batch?.service.stop(); // 5.7
+      await batch?.flush().catch(() => undefined);
       plans?.stop();
       issues?.stop();
       await hooks?.close();
@@ -1540,4 +1558,31 @@ function messageDeps(): MessageDeps {
         ? Promise.reject(new Error(`${adapter.name} takes no messages`))
         : adapter.deliver(inbox, message),
   };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// sprint 5.7: a batch's merge order (ADR 0023). Each repo's open sprint and task branches with a running or saved
+// session, checked every 10 s against `origin/<default>` as the last fetch left it.
+
+/** The batch, loaded with the saved data. */
+let batch: Batch | undefined;
+
+/** Every session on a branch, running or saved: a branch whose session is closed stays in the batch. */
+function batchMembers(): BatchMember[] {
+  const members = new Map<string, BatchMember>();
+  for (const s of saved?.list() ?? []) {
+    members.set(s.id, {
+      sessionId: s.id,
+      repoPath: s.repoPath,
+      ...(s.branch === undefined ? {} : { branch: s.branch }),
+    });
+  }
+  for (const s of sessionApi.directory.list()) {
+    members.set(s.id, {
+      sessionId: s.id,
+      repoPath: s.repoPath,
+      ...(s.branch === undefined ? {} : { branch: s.branch }),
+    });
+  }
+  return [...members.values()];
 }

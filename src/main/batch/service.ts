@@ -1,0 +1,442 @@
+/**
+ * The batch in main (sprint 5.7, P2; ADR 0023): for each repo, the open sprint and task branches with a running or
+ * saved session, each with its state from `rule.ts`. It's checked at least every 10 s, focused or not, and on demand.
+ *
+ * - The default branch is `origin/HEAD`'s (else `origin/main`, `origin/master`), read with `git rev-parse` as the last
+ *   fetch left it, never from ref files (P1: a fetch after `git pack-refs` writes a loose ref over the packed one, and
+ *   a reftable repo has none). Canopy fetches nothing: the close steps fetch after their merge.
+ * - A branch is merged when its head is in `origin/<default>`, once it was seen ahead of it: a branch with no commits
+ *   of its own is already "in" it.
+ * - What lasts (gates, *merges after*, holds, put-aheads, notices sent) is in `batch.json`, so a restart keeps it.
+ */
+import type { BatchBranch, BatchWait, RepoBatch } from '../../shared/batch';
+import type { RepoPlan } from '../../shared/plan';
+import { itemOf, shownBranch, workOut, type BranchFacts, type BranchVerdict } from './rule';
+import type { KeptBranch } from './store';
+
+/** How often every repo's batch is checked. */
+export const CHECK_MS = 10_000;
+
+/** A session on a branch, running or saved. */
+export interface BatchMember {
+  readonly sessionId: string;
+  readonly repoPath: string;
+  readonly branch?: string;
+}
+
+export interface BatchWorld {
+  /** Every session Canopy runs or keeps saved. */
+  members(): readonly BatchMember[];
+  /** A repo's plan as *Plans* last read it, for `depends_on`; undefined when its source is off. */
+  plan(repoPath: string): RepoPlan | undefined;
+  /** `git -C <folder> <args>`'s output, undefined when it fails. */
+  git(folder: string, args: readonly string[]): Promise<string | undefined>;
+  now(): number;
+  /** Saves what's kept. */
+  save(kept: readonly KeptBranch[]): Promise<void>;
+  /** A repo's batch changed (or emptied): the window follows it. */
+  changed(batch: RepoBatch): void;
+}
+
+/** A branch name as the batch takes it: the format's sprint and task branches. */
+export function inBatch(branch: string | undefined): branch is string {
+  return branch !== undefined && /^(sprint|task)-/.test(branch);
+}
+
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+
+function key(repoPath: string, branch: string): string {
+  return `${repoPath}\u0000${branch}`;
+}
+
+export class BatchService {
+  readonly #kept = new Map<string, Mutable<KeptBranch>>();
+  readonly #batches = new Map<string, RepoBatch>();
+  /** What was last sent for each repo, to send only changes. */
+  readonly #sent = new Map<string, string>();
+  #checking: Promise<void> = Promise.resolve();
+  #timer: NodeJS.Timeout | undefined;
+
+  constructor(
+    private readonly world: BatchWorld,
+    kept: readonly KeptBranch[] = [],
+  ) {
+    for (const k of kept) this.#kept.set(key(k.repoPath, k.branch), { ...k });
+  }
+
+  /** A repo's batch as of its last check; undefined when it has none. */
+  batchOf(repoPath: string): RepoBatch | undefined {
+    return this.#batches.get(repoPath);
+  }
+
+  /** Every repo's batch, as of the last check. */
+  all(): RepoBatch[] {
+    return [...this.#batches.values()];
+  }
+
+  /** What's kept for a branch, made when it's first needed. */
+  protected keptFor(repoPath: string, branch: string): Mutable<KeptBranch> {
+    const k = key(repoPath, branch);
+    let kept = this.#kept.get(k);
+    if (kept === undefined) {
+      kept = { repoPath, branch, after: [], seenAhead: false, told: [] };
+      this.#kept.set(k, kept);
+    }
+    return kept;
+  }
+
+  /**
+   * A gate, or a check, its session reported for a branch (P3): kept only when `sha` is the branch's head, so a report
+   * on an older commit can't clear a newer one. Answers the commit kept, or why it wasn't.
+   */
+  async report(
+    repoPath: string,
+    branch: string,
+    kind: 'gate' | 'check',
+    result: 'running' | 'passed' | 'failed',
+    sha: string,
+  ): Promise<{ kind: 'ok'; sha: string } | { kind: 'error'; message: string }> {
+    const head = await this.#commit(repoPath, `refs/heads/${branch}`);
+    if (head === undefined) return { kind: 'error', message: `${branch} isn't a branch here.` };
+    const named = /^[0-9a-f]{4,64}$/i.test(sha)
+      ? await this.#commit(repoPath, sha.toLowerCase())
+      : undefined;
+    if (named !== head) {
+      return {
+        kind: 'error',
+        message: `${sha} isn't ${branch}'s head (${head.slice(0, 7)}): report the gate on the commit it ran on, once it's the head.`,
+      };
+    }
+    const kept = this.keptFor(repoPath, branch);
+    const at = this.world.now();
+    if (kind === 'gate') kept.gate = { sha: head, result, at };
+    else if (result === 'passed') kept.check = { sha: head, at };
+    else delete kept.check;
+    this.#save();
+    await this.check(repoPath);
+    return { kind: 'ok', sha: head };
+  }
+
+  /** Declares (or, with `why` undefined, drops) that a branch merges after `on`, an item or branch (P3). */
+  async mergeAfter(
+    repoPath: string,
+    branch: string,
+    on: string,
+    why: string | undefined,
+  ): Promise<void> {
+    const kept = this.keptFor(repoPath, branch);
+    const others = kept.after.filter((a) => a.on !== on);
+    kept.after = why === undefined ? others : [...others, { on, why, at: this.world.now() }];
+    this.#save();
+    await this.check(repoPath);
+  }
+
+  /** The user's hold (no *clear* until released) or put-ahead on a branch (P5). */
+  async mark(repoPath: string, branch: string, what: 'hold' | 'ahead', on: boolean): Promise<void> {
+    const kept = this.keptFor(repoPath, branch);
+    const at = on ? this.world.now() : undefined;
+    if (what === 'hold') {
+      if (at === undefined) delete kept.heldAt;
+      else kept.heldAt = at;
+    } else if (at === undefined) delete kept.aheadAt;
+    else kept.aheadAt = at;
+    this.#save();
+    await this.check(repoPath);
+  }
+
+  start(): void {
+    if (this.#timer !== undefined) return;
+    void this.check();
+    this.#timer = setInterval(() => void this.check(), CHECK_MS);
+    this.#timer.unref();
+  }
+
+  stop(): void {
+    if (this.#timer !== undefined) clearInterval(this.#timer);
+    this.#timer = undefined;
+  }
+
+  /** Checks every repo's batch (or only `only`'s), one check at a time. */
+  check(only?: string): Promise<void> {
+    const next = this.#checking.then(() => this.#checkAll(only));
+    this.#checking = next.catch((error: unknown) => {
+      console.error('Canopy: the batch check failed:', error);
+    });
+    return next;
+  }
+
+  async #checkAll(only: string | undefined): Promise<void> {
+    const members = this.world.members().filter((m) => inBatch(m.branch));
+    const repos = new Set(members.map((m) => m.repoPath));
+    if (only === undefined) {
+      // Branches no session is on any more leave the batch, with what was kept for them.
+      const live = new Set(members.map((m) => key(m.repoPath, m.branch ?? '')));
+      let dropped = false;
+      for (const k of [...this.#kept.keys()]) {
+        if (!live.has(k)) {
+          this.#kept.delete(k);
+          dropped = true;
+        }
+      }
+      if (dropped) this.#save();
+      for (const repoPath of [...this.#batches.keys()]) {
+        if (!repos.has(repoPath)) {
+          this.#batches.delete(repoPath);
+          this.#send({ repoPath, base: '', baseSha: '', branches: [] });
+        }
+      }
+    }
+    for (const repoPath of repos) {
+      if (only !== undefined && only !== repoPath) continue;
+      await this.#checkRepo(
+        repoPath,
+        members.filter((m) => m.repoPath === repoPath),
+      );
+    }
+  }
+
+  async #checkRepo(repoPath: string, members: readonly BatchMember[]): Promise<void> {
+    const base = await this.#base(repoPath);
+    if (base === undefined) {
+      // No `origin` to merge into: no batch.
+      if (this.#batches.delete(repoPath))
+        this.#send({ repoPath, base: '', baseSha: '', branches: [] });
+      return;
+    }
+    const sessions = new Map<string, string[]>();
+    for (const m of members) {
+      const branch = m.branch ?? '';
+      sessions.set(branch, [...(sessions.get(branch) ?? []), m.sessionId]);
+    }
+    const branches = [...sessions.keys()].sort();
+    const heads = new Map<string, string | undefined>();
+    for (const branch of branches)
+      heads.set(branch, await this.#commit(repoPath, `refs/heads/${branch}`));
+
+    // First what git says of each branch, so a constraint can read another's merge.
+    const merged = new Map<string, boolean>();
+    const hasMain = new Map<string, boolean>();
+    let changedKept = false;
+    for (const branch of branches) {
+      const head = heads.get(branch);
+      const kept = this.keptFor(repoPath, branch);
+      if (head === undefined) {
+        merged.set(branch, false);
+        hasMain.set(branch, false);
+        continue;
+      }
+      const inBase = await this.#isAncestor(repoPath, head, base.sha);
+      if (!inBase && !kept.seenAhead) {
+        kept.seenAhead = true;
+        changedKept = true;
+      }
+      merged.set(branch, kept.seenAhead && inBase);
+      hasMain.set(branch, await this.#isAncestor(repoPath, base.sha, head));
+    }
+
+    const plan = this.world.plan(repoPath);
+    const facts: BranchFacts[] = [];
+    for (const branch of branches) {
+      const kept = this.keptFor(repoPath, branch);
+      const head = heads.get(branch);
+      const unmet = [
+        ...(await this.#unmetDependencies(repoPath, branch, plan, merged, base.sha)),
+        ...(await this.#unmetAfters(repoPath, kept, branches, merged, plan, base.sha)),
+      ];
+      const markdownSinceGate =
+        head !== undefined &&
+        kept.gate?.result === 'passed' &&
+        kept.gate.sha !== head &&
+        kept.check?.sha === head
+          ? await this.#markdownOnly(repoPath, kept.gate.sha, head)
+          : false;
+      facts.push({
+        branch,
+        ...(head === undefined ? {} : { head }),
+        hasMain: hasMain.get(branch) ?? false,
+        merged: merged.get(branch) ?? false,
+        ...(kept.gate === undefined ? {} : { gate: kept.gate }),
+        ...(kept.check === undefined ? {} : { check: kept.check }),
+        markdownSinceGate,
+        unmet,
+        held: kept.heldAt !== undefined,
+        ...(kept.aheadAt === undefined ? {} : { aheadAt: kept.aheadAt }),
+        ...(kept.readySince === undefined ? {} : { readySince: kept.readySince }),
+      });
+    }
+
+    const verdicts = workOut({ base: base.name, branches: facts, now: this.world.now() });
+    for (const v of verdicts) {
+      const kept = this.keptFor(repoPath, v.branch);
+      if (kept.readySince !== v.readySince) {
+        if (v.readySince === undefined) delete kept.readySince;
+        else kept.readySince = v.readySince;
+        changedKept = true;
+      }
+    }
+    if (changedKept) this.#save();
+
+    const batch: RepoBatch = {
+      repoPath,
+      base: base.name,
+      baseSha: base.sha,
+      branches: verdicts.map((v) => this.#view(repoPath, v, sessions.get(v.branch) ?? [])),
+    };
+    this.#batches.set(repoPath, batch);
+    this.#send(batch);
+  }
+
+  #view(repoPath: string, v: BranchVerdict, sessionIds: readonly string[]): BatchBranch {
+    const kept = this.keptFor(repoPath, v.branch);
+    const item = itemOf(v.branch);
+    return {
+      branch: v.branch,
+      ...(item === undefined ? {} : { item }),
+      state: v.state,
+      ...(v.place === undefined ? {} : { place: v.place }),
+      waitsOn: v.waitsOn,
+      reason: v.reason,
+      sessionIds,
+      ...(kept.gate === undefined ? {} : { gate: kept.gate }),
+      after: kept.after.map((a) => ({ on: a.on, why: a.why })),
+      held: kept.heldAt !== undefined,
+      ahead: kept.aheadAt !== undefined,
+    };
+  }
+
+  /** The sprints this branch's sprint file says it depends on, that haven't merged. */
+  async #unmetDependencies(
+    repoPath: string,
+    branch: string,
+    plan: RepoPlan | undefined,
+    merged: ReadonlyMap<string, boolean>,
+    baseSha: string,
+  ): Promise<BatchWait[]> {
+    if (plan?.kind !== 'plan' || !branch.startsWith('sprint-')) return [];
+    const rows = plan.sprints.filter((r) => r.row.branch === branch && r.change !== 'deleted');
+    const row =
+      rows.find((r) => r.branches.includes(branch)) ?? rows.find((r) => r.branches.length === 0);
+    const unmet: BatchWait[] = [];
+    for (const id of row?.row.dependsOn ?? []) {
+      const dependency = plan.sprints.find((r) => r.branches.length === 0 && r.row.id === id)?.row;
+      if (dependency?.status.mark === 'done' || dependency?.status.mark === 'dropped') continue;
+      const depBranch = dependency?.branch;
+      if (depBranch !== undefined) {
+        const isMerged = merged.has(depBranch)
+          ? merged.get(depBranch) === true
+          : await this.#refMerged(repoPath, depBranch, baseSha);
+        if (isMerged === true) continue;
+      }
+      unmet.push({ on: id, why: 'depends_on' });
+    }
+    return unmet;
+  }
+
+  /** The *merges after* its session declared, that haven't merged. */
+  async #unmetAfters(
+    repoPath: string,
+    kept: KeptBranch,
+    branches: readonly string[],
+    merged: ReadonlyMap<string, boolean>,
+    plan: RepoPlan | undefined,
+    baseSha: string,
+  ): Promise<BatchWait[]> {
+    const unmet: BatchWait[] = [];
+    for (const after of kept.after) {
+      const target = this.#resolve(after.on, branches, plan);
+      if (target !== undefined) {
+        const isMerged = merged.has(target)
+          ? merged.get(target) === true
+          : await this.#refMerged(repoPath, target, baseSha);
+        if (isMerged === true) continue;
+      }
+      unmet.push({ on: target === undefined ? after.on : shownBranch(target), why: after.why });
+    }
+    return unmet;
+  }
+
+  /** The branch an item or branch name names: one in the batch, else a sprint's in the plan. */
+  #resolve(
+    on: string,
+    branches: readonly string[],
+    plan: RepoPlan | undefined,
+  ): string | undefined {
+    if (branches.includes(on)) return on;
+    const byItem = branches.find((b) => itemOf(b) === on);
+    if (byItem !== undefined) return byItem;
+    if (plan?.kind === 'plan') {
+      const sprint = plan.sprints.find((r) => r.branches.length === 0 && r.row.id === on)?.row;
+      if (sprint !== undefined) return sprint.branch;
+    }
+    return /^(sprint|task)-/.test(on) ? on : undefined;
+  }
+
+  /** Whether a branch outside the batch is in the default branch: its local ref, else `origin`'s; undefined if neither. */
+  async #refMerged(
+    repoPath: string,
+    branch: string,
+    baseSha: string,
+  ): Promise<boolean | undefined> {
+    const head =
+      (await this.#commit(repoPath, `refs/heads/${branch}`)) ??
+      (await this.#commit(repoPath, `refs/remotes/origin/${branch}`));
+    if (head === undefined) return undefined;
+    return this.#isAncestor(repoPath, head, baseSha);
+  }
+
+  /** `origin`'s default branch: its name and commit, as the last fetch left it. */
+  async #base(repoPath: string): Promise<{ name: string; sha: string } | undefined> {
+    const head = (
+      await this.world.git(repoPath, ['symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD'])
+    )?.trim();
+    const names = head?.startsWith('refs/remotes/origin/')
+      ? [head.slice('refs/remotes/origin/'.length)]
+      : ['main', 'master'];
+    for (const name of names) {
+      const sha = await this.#commit(repoPath, `refs/remotes/origin/${name}`);
+      if (sha !== undefined) return { name, sha };
+    }
+    return undefined;
+  }
+
+  async #commit(repoPath: string, ref: string): Promise<string | undefined> {
+    const out = await this.world.git(repoPath, [
+      'rev-parse',
+      '--verify',
+      '--quiet',
+      '--end-of-options',
+      `${ref}^{commit}`,
+    ]);
+    const sha = out?.trim();
+    return sha === undefined || sha === '' ? undefined : sha;
+  }
+
+  async #isAncestor(repoPath: string, ancestor: string, of: string): Promise<boolean> {
+    if (ancestor === of) return true;
+    return (
+      (await this.world.git(repoPath, ['merge-base', '--is-ancestor', ancestor, of])) !== undefined
+    );
+  }
+
+  /** Whether every file changed between two commits is Markdown (`*.md`). */
+  async #markdownOnly(repoPath: string, from: string, to: string): Promise<boolean> {
+    const out = await this.world.git(repoPath, ['diff', '--name-only', '-z', from, to, '--']);
+    if (out === undefined) return false;
+    return out
+      .split('\u0000')
+      .filter((name) => name !== '')
+      .every((name) => name.toLowerCase().endsWith('.md'));
+  }
+
+  #save(): void {
+    void this.world.save([...this.#kept.values()].map((k) => ({ ...k }))).catch(() => undefined);
+  }
+
+  /** Sends a repo's batch to the window when it changed. */
+  #send(batch: RepoBatch): void {
+    const text = JSON.stringify(batch);
+    if (this.#sent.get(batch.repoPath) === text) return;
+    this.#sent.set(batch.repoPath, text);
+    this.world.changed(batch);
+  }
+}

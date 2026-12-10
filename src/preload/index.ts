@@ -1,7 +1,7 @@
 /** Exposes `window.canopy` (shared/api.ts) and nothing else. Runs sandboxed (ADR 0007). */
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron';
 
-import { CHANNELS, MESSAGE_CHANNELS, type CanopyApi } from '../shared/api';
+import { BATCH_CHANNELS, CHANNELS, MESSAGE_CHANNELS, type CanopyApi } from '../shared/api';
 
 /** Main sends exactly the arguments each listener type declares (main/index.ts). */
 function subscribe(channel: string, listener: (...args: never[]) => void) {
@@ -221,6 +221,14 @@ const api: CanopyApi = {
   answerQueued: (sessionId, deliver) =>
     ipcRenderer.invoke(MESSAGE_CHANNELS.answerQueued, sessionId, deliver) as ReturnType<
       CanopyApi['answerQueued']
+    >,
+
+  // sprint 5.7: a batch's merge order.
+  batches: () => ipcRenderer.invoke(BATCH_CHANNELS.list) as ReturnType<CanopyApi['batches']>,
+  onBatch: (listener) => subscribe(BATCH_CHANNELS.changed, listener),
+  markBatch: (repoPath, branch, what, on) =>
+    ipcRenderer.invoke(BATCH_CHANNELS.mark, repoPath, branch, what, on) as ReturnType<
+      CanopyApi['markBatch']
     >,
 };
 
