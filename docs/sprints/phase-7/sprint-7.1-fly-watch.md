@@ -8,7 +8,7 @@ opened:
 closed:
 branch: sprint-7.1-fly-watch
 base:
-depends_on: ["5.11"]
+depends_on: ["7.3"]
 touches:
   - src/main/fly/
   - src/main/agents/claude/hooks.ts
@@ -58,6 +58,15 @@ issues: []
   a new turn starts or the session ends.
 - **Depends on 5.11 only** (5.7 has merged). Fly lists 5.11's asks (brief, decision 9). 7.1 may run beside 5.14,
   5.13 and 5.12.
+- *Amended 2026-12-11 ([leads brief](../../research/briefs/leads-design-brief.md), decisions 12 and 13, maintainer):*
+  7.1 was opened and paused for the leads interview, and its paused work removed. It restarts after 7.3 leads
+  (`depends_on`), from the Fly brief's dated note on that work:
+  - **P1** starts from the layout the maintainer picked (B, three columns: queue | sessions | feed) and adds the pane
+    of Canopy's session and a mode switch per project to its variants.
+  - **P2**'s verdicts on Claude Code 2.1.345 are in the Fly brief; at the restart it re-runs them on the Claude Code
+    then current and records what changed.
+  - Every answer a lead or Canopy's session makes goes in the feed, marked with who made it (leads brief,
+    *Accepted defaults*).
 
 ## Plan
 

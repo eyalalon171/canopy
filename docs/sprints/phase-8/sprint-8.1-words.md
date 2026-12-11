@@ -8,7 +8,7 @@ opened:
 closed:
 branch: sprint-8.1-words
 base:
-depends_on: ["7.2"]
+depends_on: ["7.4"]
 touches:
   - src/renderer/src/
   - src/main/index.ts
@@ -46,11 +46,14 @@ issues: []
 ### Decisions at planning (maintainer, 2026-12-11)
 
 - **After 7.2** (`depends_on`). 5.12, 7.1 and 7.2 add strings to the same views. Waiting for them means one sweep
-  covers every string, and no sprint after it brings a git word back.
+  covers every string, and no sprint after it brings a git word back. *Amended 2026-12-11:* after 7.4, since 7.3
+  and 7.4 add strings to the same views too (Canopy's session, the modes, a lead's answers in the feed).
 - ***Fly* and *Lead* are Canopy's words** (maintainer, 2026-12-11). *Fly* is the page (Phase 7), and *Lead* is
   each project's lead session, `<project>-lead` ([leads brief](../../research/briefs/leads-design-brief.md), on PR
-  #77). The mockup shows both with their tooltips beside the set's words, and P3's table carries them. Neither one
-  is an open choice in the mockup.
+  #77). The mockup shows both with their tooltips beside the set's words, and P3's table carries them. *Lead* is
+  fixed. *Amended 2026-12-11 (maintainer):* *Fly*'s name is open in the mockup, as the leads brief's decision 13
+  and its Deferred pile leave it: it shows *Fly* beside one or two other names (*Highway* among them), and the pick
+  goes in the leads brief as a dated note.
 
 ## Plan
 
@@ -59,7 +62,8 @@ issues: []
   button; the *New session* dialog; and *Changes* with its history and unpushed commits. A switcher moves between the interview's four sets: C, A
   *Documents*, B *Drafts* and D *git, explained*. The page shows each word's tooltip, then is rendered to screenshots
   with Playwright's Chromium (`CLAUDE.md`, *Spike before deciding*). The maintainer confirms C or picks another
-  set, and the pick is written into the brief as a dated note. The page is never merged.
+  set, and the pick is written into the brief as a dated note. It also offers *Fly*'s name among two or three, and
+  that pick goes in the leads brief. The page is never merged.
 - [ ] **P2 The trial for Claude's words, at the opening, before P6** (brief, *8.1 trial*). It uses one session in a
   stable folder under the e1 harness's `canopy-e1/`, with the real `claude` on Haiku. The session gets the exact
   instruction text P6 will ship, through `--append-system-prompt`, and its own `--settings`. `~/.claude.json`'s keys

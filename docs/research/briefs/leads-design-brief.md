@@ -180,7 +180,8 @@ A failed criterion triggers diagnosis and a discussion with the maintainer, not 
 - **ADR 0021, the session API:** the roles and their tools; the reach of Canopy's session across projects; actions
   without a confirm, by mode; a lead's plan push.
 - **ADR 0022, messages:** in semi-auto and full-auto, messages between projects' leads are delivered without
-  *Deliver*. Canopy's notices and Canopy's session are told apart (*Open questions*).
+  *Deliver*. Canopy's notices and Canopy's session are told apart (*Open questions*). *Noted 2026-12-11:* 5.12 keeps
+  a repo's lead in memory only, so a restart drops it; decision 5's lead is kept, so 7.3 changes that.
 - **ADR 0023, the merge order:** a lead merges a clear branch in full-auto.
 - **ADR 0008 and ADR 0014:** the folder of Canopy's session in Canopy's data, and what Canopy writes there.
 - **ADR 0015:** the per-project mode, the global default, a batch's own mode, the Claude Code permission mode
