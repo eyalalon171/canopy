@@ -328,4 +328,33 @@ describe('the issues a plan names', () => {
     expect(front(['depends_on: []']).dependsOn).toBeUndefined();
     expect(front(['depends_on: [1.2.3, v5.6]']).dependsOn).toBeUndefined();
   });
+
+  it('reads a sprint file’s touches: as a list or inline, leaving out what isn’t a relative path (sprint 5.12)', () => {
+    const front = (lines: string[]) =>
+      parseSprintFile(['---', ...lines, '---', '## Plan'].join('\n'));
+    expect(
+      front([
+        'touches:',
+        '  - src/main/batch/',
+        '  - "docs/guide.md" # the guide',
+        '  - src/main/batch/',
+        'issues: [3]',
+      ]).touches,
+    ).toEqual(['src/main/batch/', 'docs/guide.md']);
+    expect(front(['touches:', '  - a.ts', 'issues: [3]']).issues).toEqual([3]);
+    expect(front(['touches: [src/a.ts, "./src/b/"]']).touches).toEqual(['src/a.ts', 'src/b/']);
+    expect(front(['touches: src/a.ts']).touches).toEqual(['src/a.ts']);
+    expect(
+      front([
+        'touches:',
+        '  - /etc/hosts',
+        '  - ../out.ts',
+        '  - src/*.ts',
+        '  - a\\b',
+        '  - src/./a.ts',
+      ]).touches,
+    ).toBeUndefined();
+    expect(front(['touches: []']).touches).toBeUndefined();
+    expect(front(['branch: b']).touches).toBeUndefined();
+  });
 });

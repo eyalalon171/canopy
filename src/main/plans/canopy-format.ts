@@ -442,6 +442,8 @@ export interface SprintFileRead {
   readonly issues?: readonly number[];
   /** Front matter's `depends_on:` (sprint 5.7), the sprint ids it names; absent when none. */
   readonly dependsOn?: readonly string[];
+  /** Front matter's `touches:` (sprint 5.12), the files and folders (ending in `/`) it lists; absent when none. */
+  readonly touches?: readonly string[];
 }
 
 /** A front matter value without its quotes and `# comment`. */
@@ -458,12 +460,14 @@ export function parseSprintFile(text: string): SprintFileRead {
   let branch: string | undefined;
   const issues: number[] = [];
   const dependsOn: string[] = [];
+  const touches: string[] = [];
   let start = 0;
   if (all[0]?.trim() === '---') {
     const end = all.findIndex((line, i) => i > 0 && line.trim() === '---');
     if (end > 0) {
       let inIssues = false;
       let inDepends = false;
+      let inTouches = false;
       for (const line of all.slice(1, end)) {
         const item = /^\s+-\s*(.*)$/.exec(line);
         if (inIssues && item) {
@@ -474,8 +478,19 @@ export function parseSprintFile(text: string): SprintFileRead {
           dependsOn.push(...sprintIdsIn(frontValue(item[1] ?? '')));
           continue;
         }
+        if (inTouches && item) {
+          touches.push(...pathsIn(item[1] ?? ''));
+          continue;
+        }
         inIssues = false;
         inDepends = false;
+        inTouches = false;
+        const touched = /^touches:\s*(.*)$/.exec(line);
+        if (touched) {
+          const value = touched[1]?.replace(/\s+#.*$/, '').trim() ?? '';
+          if (value === '') inTouches = true;
+          else touches.push(...pathsIn(value));
+        }
         const depends = /^depends_on:\s*(.*)$/.exec(line);
         if (depends) {
           const value = frontValue(depends[1] ?? '');
@@ -540,12 +555,40 @@ export function parseSprintFile(text: string): SprintFileRead {
   }
   const unique = [...new Set(issues)];
   const depends = [...new Set(dependsOn)];
+  const touched = [...new Set(touches)];
   return {
     ...(branch === undefined ? {} : { branch }),
     progress: { done, total, ...(lastLog === undefined ? {} : { lastLog }) },
     ...(unique.length > 0 ? { issues: unique } : {}),
     ...(depends.length > 0 ? { dependsOn: depends } : {}),
+    ...(touched.length > 0 ? { touches: touched } : {}),
   };
+}
+
+/**
+ * The paths in a `touches:` value or list item (sprint 5.12): `[a, "b/"]`, `a, b` or `a`, each relative to the repo's
+ * folder, as the plan format writes them (`src/main/batch/`, `docs/guide.md`). A leading `./` is dropped; an absolute
+ * path, one with `..` or a `\`, and a glob are not paths Canopy matches, and are left out.
+ */
+function pathsIn(raw: string): string[] {
+  const value = raw.replace(/\s+#.*$/, '').trim();
+  const inner = value.startsWith('[') && value.endsWith(']') ? value.slice(1, -1) : value;
+  return inner
+    .split(',')
+    .map((token) =>
+      token
+        .trim()
+        .replace(/^["'`]|["'`]$/g, '')
+        .replace(/^(\.\/)+/, ''),
+    )
+    .filter(
+      (path) =>
+        path !== '' &&
+        !path.startsWith('/') &&
+        !path.includes('\\') &&
+        !/[*?[\]{}]/.test(path) &&
+        !path.split('/').some((part) => part === '..' || part === '.'),
+    );
 }
 
 /** The sprint ids in a front matter value: `[5.6, "2.14"]`, `5.6, 2.14` or `5.6` (sprint 5.7). */

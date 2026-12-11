@@ -87,6 +87,7 @@ export class CanopyFormatSource implements PlanSource {
         progress: parsed.progress,
         ...(parsed.issues === undefined ? {} : { issues: parsed.issues }),
         ...(parsed.dependsOn === undefined ? {} : { dependsOn: parsed.dependsOn }), // 5.7
+        ...(parsed.touches === undefined ? {} : { touches: parsed.touches }), // 5.12
       });
     }
     return { kind: 'plan', plan: { ...plan, sprints, problems }, files };

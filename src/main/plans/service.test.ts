@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RepoPlan } from '../../shared/plan';
 import { sh, useTempRepo } from '../test-git';
 import { PlanReader, type PlanRequest } from './read';
-import { FOCUSED_READ_MS, PlansService, type PlanRepo } from './service';
+import { FOCUSED_READ_MS, LIVE_CHECK_MS, PlansService, type PlanRepo } from './service';
 
 // The plans brief's step-1 criterion: a commit on a branch not checked out anywhere shows within 10 s while the
 // window has focus. Only the service's timers are faked; git runs for real.
@@ -100,6 +100,20 @@ describe('PlansService keeps plans fresh (real git)', () => {
     onFeat('🟢');
     await vi.advanceTimersByTimeAsync(FOCUSED_READ_MS * 3);
     expect(sent.length).toBe(blurred);
+    plans.stop();
+  });
+
+  it('reads a repo not read yet at the next live check, focused or not, so the batch has its plan (sprint 5.12)', async () => {
+    commitPlan(temp.repo, '⚪');
+    const { plans } = service();
+    plans.start();
+    // No refresh of the test's own, and no focus: only the live check can read it.
+    await vi.waitFor(
+      () => {
+        expect(plans.keptPlan(temp.repo)?.kind).toBe('plan');
+      },
+      { timeout: LIVE_CHECK_MS * 3 },
+    );
     plans.stop();
   });
 
