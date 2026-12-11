@@ -81,7 +81,7 @@ file that reads today reads the same, and only rows that were problems now read,
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally, and `pnpm ci:report` on the PR's pushed head
+- [x] `pnpm check` passes locally, and `pnpm ci:report` on the PR's pushed head
 - [x] `canopy-format.test.ts`: P2's cells at two and three levels, in the queue and in a phase's table; the bad
   shapes stay problems; `2.4` and `2.4.1` stay apart; `depends_on` with a deeper id
 - [x] `plan.test.ts`: `sprintBranch`, `branchItem` and `splitKeyedId` with deeper ids, keyed and bare, and
@@ -196,7 +196,8 @@ This sprint owns the plan reader for the batch: `canopy-format.ts`, `src/shared/
   format stays version 1. Closes #65.
 - **Tests:** `pnpm ci:local` passed on the merged branch: `pnpm check` (1068 unit tests) and `pnpm e2e` (46). The new
   tests fail with the change taken out: the reader's, the id helpers', `isPlanItemRef`'s, a worktree session's name
-  and the e2e test's. `pnpm ci:report` runs on the PR's pushed head.
+  and the e2e test's. `pnpm ci:report` passed on [#80](https://github.com/eyalalon171/canopy/pull/80)'s head
+  `b8e7311`: `ci:local (macOS)` (`pnpm ci:local`, 4m40s) and `ci:local (Linux)` (`pnpm check` in Docker, 1m42s).
 - **Manual verification:** deferred by the maintainer until after the merge, as T5-21.
 - **ADRs written:** none new; ADR 0018 noted (2026-12-11).
 - **Retro:**
