@@ -87,6 +87,12 @@ Canopy shows the plan in its *Plans* view, so a skill keeps every row readable. 
 - **Sprint ids** are `<phase>.<n>`, **task ids** `T<phase>-<n>`; `<n>` counts from 1 within the phase and is **never
   reused**, so the next one is one more than the highest ever used: in the roadmap, in sprint files, and in branch
   names on every branch.
+- **A deeper sprint id** (`2.4.1`, `2.4.1.2`) numbers a sprint under the one it extends. It is a sprint of its own,
+  with its own row, status, file (`sprint-2.4.1-<slug>.md`) and branch (`sprint-2.4.1-<slug>`), and Canopy shows it
+  under that sprint. **Use one only when the user gives it**, as an argument or in the request; a new sprint
+  otherwise gets the next `<phase>.<n>`. Counting that next `<n>` reads only an id's second number: `2.4.1` marks `4`
+  as used and is never a higher `<n>`. A given deeper id must be free like any other: no row, sprint file or
+  `sprint-<id>-*` branch has it. In these skills `<id>` is a sprint's id at any depth.
 - **A sprint cell** is the id and a slug, linked to its file when it has one: `[2.4 settings](sprints/phase-2/sprint-2.4-settings.md)`.
   The link is relative to the roadmap's folder.
 - **Changelog** entries are `### <YYYY-MM-DD> — <title>` with a list under each, newest first.

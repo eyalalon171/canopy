@@ -18,7 +18,7 @@ First read `${CLAUDE_PLUGIN_ROOT}/reference/conventions.md` and follow it.
 
 | Kind | Id | Branch | Folder (a sibling of the main folder) |
 |---|---|---|---|
-| Sprint | `<phase>.<n>`, e.g. `2.9` | `sprint-<phase>.<n>-<slug>` | `<main>-<phase>.<n>`, e.g. `../app-2.9` |
+| Sprint | `<phase>.<n>`, e.g. `2.9`, or deeper, `2.9.1` | `sprint-<id>-<slug>` | `<main>-<id>`, e.g. `../app-2.9`, `../app-2.9.1` |
 | Task | `T<phase>-<n>`, e.g. `T2-16` | `task-t<phase>-<n>-<slug>` | `<main>-t<phase>-<n>`, e.g. `../app-t2-16` |
 
 In a repo with several plans, an item of a keyed plan has a keyed id, and its branch and folder carry the key:

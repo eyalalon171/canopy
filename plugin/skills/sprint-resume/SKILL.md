@@ -1,7 +1,7 @@
 ---
 name: sprint-resume
 description: Resume an open sprint — find it across branches, get onto its branch, check progress against commits and CI, summarize where it was left, propose the next step. Use when the user wants to pick up a sprint after a break or in a new session.
-argument-hint: "[<phase>.<n> | name]"
+argument-hint: "[<id> | name]"
 ---
 
 Pick up an open sprint after a break or in a new session. Several sprints can be open at once, each on its own

@@ -69,13 +69,13 @@ file that reads today reads the same, and only rows that were problems now read,
   `<repo>-2.4.1`. A `show` link to `2.4.1` scrolls to its row, and the session API's `plan` lists it.
 - [x] **P5 The view:** the *Sprints* card lays sprints out as P1 picked, for all four of P1's cases. The *Open
   sprints' progress* card lists a deeper sprint as its own.
-- [ ] **P6 The workflow plugin:** `sprint-plan`, `sprint-start`, `sprint-resume`, `sprint-close`, `worktree` and `task`,
+- [x] **P6 The workflow plugin:** `sprint-plan`, `sprint-start`, `sprint-resume`, `sprint-close`, `worktree` and `task`,
   with `reference/conventions.md` and the sprint template, take a deeper id they're given. They name its branch and
   file from it, and their worktree-mode check accepts `sprint-2.4.1-<slug>`. A new sprint still gets the next
   `<phase>.<n>`: deeper levels never count as a higher `<n>`, and `2.4.1` marks `4` as used. This repo's
   `.claude/commands/` keep `<phase>.<n>`, since this repo doesn't number follow-ups (weighed per `CLAUDE.md`; noted
   in the Log).
-- [ ] **P7 Docs:** `docs/plan-format.md` gives the id's shape in *Sprints* and a deeper id's branch in *Branches*;
+- [x] **P7 Docs:** `docs/plan-format.md` gives the id's shape in *Sprints* and a deeper id's branch in *Branches*;
   ADR 0018 gets a dated note (the format stays version 1, and why); `docs/guide.md` follows if it names the id's shape.
 
 ## Testing
@@ -167,6 +167,18 @@ This sprint owns the plan reader for the batch: `canopy-format.ts`, `src/shared/
   the check now waits for a row first. Looked at in the built app (hidden window, the fake `claude`), folded and
   unfolded: the fixture's own `2.7` became `2.7.1`'s parent, dimmed. Full `pnpm e2e` passed (44), and `pnpm check`
   passes.
+- 2026-12-11 — P6: `plugin/reference/conventions.md` states the rule once, under *A deeper sprint id*. Use a
+  deeper id only when the user gives it, check that it's free like any other, and count the next `<n>` from an id's
+  second number only. The skills write `sprint-<id>-<slug>` where they spelled out `sprint-<phase>.<n>-<slug>`.
+  `sprint-start`'s worktree mode accepts an id at any depth, the two *Pick id* steps take a given one, and the
+  template and `worktree`'s table show a deeper example. This repo's `.claude/commands/` keep `<phase>.<n>`, weighed
+  per `CLAUDE.md`: this repo numbers no follow-ups (maintainer, at the opening). The real check of the skills is the
+  manual one, with the real `claude`.
+- 2026-12-11 — P7: `docs/plan-format.md` gives the deeper id's shape in *Sprints*, an example in *Branches* and in
+  `depends_on`; ADR 0018 has a dated note (the format stays version 1, with what was considered); `docs/guide.md`
+  says how *Plans* orders sprints, deeper ones included.
+- 2026-12-11 — the manual check waits until after the merge (maintainer), as earlier sprints' did; the close turns it
+  into a task row.
 
 ## Close
 
