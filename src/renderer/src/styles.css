@@ -3517,3 +3517,30 @@ button.plan-start-place:hover:not(:disabled) {
   display: none;
 }
 
+/* A session's setup script out of sight (sprint 5.17, P6): a line of its own, as the marks above; a click shows it. */
+.setup-mark {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.setup-mark.running::before {
+  content: '⚙ ';
+}
+
+.setup-mark.failed {
+  color: var(--error);
+}
+
+.setup-mark.failed::before {
+  content: '⚠ ';
+}

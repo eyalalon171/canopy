@@ -13,6 +13,8 @@ import {
   panelShell,
   shellLabel,
   shellName,
+  setupMark,
+  setupMarkTitle,
   goneAtClose,
   agoText,
   initialModel,
@@ -714,7 +716,7 @@ describe('tabs and shells', () => {
     expect(entry.shells.map(shellLabel)).toEqual(['Shell 1', 'Shell 2']);
   });
 
-  it('opens a Setup tab for a session that starts in a new worktree with a setup script, Claude keeping the keys (sprint 5.2)', () => {
+  it('adds a Setup tab for a session in a new worktree with a setup script, out of the way (sprint 5.2; 5.17, P5)', () => {
     const model = apply(
       initialModel,
       { type: 'repoAdded', repo: REPO },
@@ -724,39 +726,64 @@ describe('tabs and shells', () => {
     const entry = entryOf(model);
     expect(entry.item).toEqual({ kind: 'sprint', id: '5.2' });
     expect(entry.shells).toEqual([{ key: 's1-shell1', number: 1, setup: true }]);
-    expect(entry.panel).toMatchObject({ shown: true, shell: 's1-shell1', focus: false });
+    // Sprint 5.17, P5: the panel isn't opened for it, and its tab isn't selected.
+    expect(entry.panel.shown).toBe(false);
+    expect(entry.panel.shell).toBeUndefined();
     expect(entry.shells.map(shellLabel)).toEqual(['Setup']);
     expect(entry.shells.map(shellName)).toEqual(['Setup']);
+    expect(setupMark(entry)).toMatchObject({ kind: 'running' });
     expect(entryOf(oneSession()).shells).toEqual([]);
   });
 
-  it('keeps a Setup tab once its script ends, with how it ended, until it is closed', () => {
+  it('closes a Setup tab whose script passed, and opens the panel on one that failed (sprint 5.17, P5, P6)', () => {
     let model = apply(
       initialModel,
       { type: 'repoAdded', repo: REPO },
       { type: 'sessionRequested', repoPath: REPO.path },
-      { type: 'sessionStarted', key: 's1', id: 'id1', setup: true },
+      { type: 'sessionStarted', key: 's1', id: 'id1', setup: true, sendsAfterSetup: true },
       { type: 'shellOpened', shellKey: 's1-shell1', id: 'sh1' },
       { type: 'shellProgram', id: 'sh1', program: 'setup.sh' },
     );
     expect(entryOf(model).shells.map(shellLabel)).toEqual(['Setup · setup.sh']);
+    const running = setupMark(entryOf(model));
+    if (running === undefined) throw new Error('no mark');
+    expect(setupMarkTitle(running, 'scripts/setup.sh')).toBe(
+      'The setup script, setup.sh, is running. Its first command is sent when setup finishes. Click to watch it.',
+    );
     model = apply(model, { type: 'shellExited', id: 'sh1', exitCode: 0 });
-    expect(entryOf(model).shells.map(shellLabel)).toEqual(['Setup · done']);
-    expect(entryOf(model).shells[0]?.ended).toBe(0);
-    model = apply(model, { type: 'shellRequested', key: 's1' });
-    expect(entryOf(model).shells.map(shellLabel)).toEqual(['Setup · done', 'Shell 2']);
-    model = apply(model, { type: 'shellDismissed', shellKey: 's1-shell1' });
-    expect(entryOf(model).shells.map(shellLabel)).toEqual(['Shell 2']);
+    expect(entryOf(model).shells).toEqual([]);
+    expect(entryOf(model).panel.shown).toBe(false);
+    expect(setupMark(entryOf(model))).toBeUndefined();
 
     const failed = apply(
       initialModel,
       { type: 'repoAdded', repo: REPO },
       { type: 'sessionRequested', repoPath: REPO.path },
-      { type: 'sessionStarted', key: 's1', id: 'id1', setup: true },
+      { type: 'sessionStarted', key: 's1', id: 'id1', setup: true, sendsAfterSetup: true },
       { type: 'shellOpened', shellKey: 's1-shell1', id: 'sh1' },
       { type: 'shellExited', id: 'sh1', exitCode: 2 },
     );
     expect(entryOf(failed).shells.map(shellLabel)).toEqual(['Setup · exit 2']);
+    expect(entryOf(failed).panel).toMatchObject({ shown: true, shell: 's1-shell1', focus: false });
+    const mark = setupMark(entryOf(failed));
+    expect(mark?.kind).toBe('failed');
+    if (mark === undefined) throw new Error('no mark');
+    expect(setupMarkTitle(mark, undefined)).toBe(
+      'The setup script ended with exit code 2: its first command was typed, not sent. Click to see it.',
+    );
+  });
+
+  it('keeps a Setup tab whose script could not start, shown, as a failed setup (sprint 5.17, P5)', () => {
+    const model = apply(
+      initialModel,
+      { type: 'repoAdded', repo: REPO },
+      { type: 'sessionRequested', repoPath: REPO.path },
+      { type: 'sessionStarted', key: 's1', id: 'id1', setup: true },
+      { type: 'shellFailed', shellKey: 's1-shell1' },
+    );
+    expect(entryOf(model).shells.map(shellLabel)).toEqual(['Setup · didn’t start']);
+    expect(entryOf(model).panel).toMatchObject({ shown: true, shell: 's1-shell1' });
+    expect(setupMark(entryOf(model))?.kind).toBe('failed');
   });
 
   it('moves a dragged shell tab beside another of its session’s, the shown one kept (T2-21)', () => {
