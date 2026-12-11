@@ -3,7 +3,7 @@
  * Shared by main, which finds the item and derives its branch and prompt, and the window, which only names it.
  */
 import { withOptional } from './optional';
-import { planKeyProblem } from './plan';
+import { isSprintId, planKeyProblem } from './plan';
 
 /**
  * A sprint (`5.2`) or a task (`T1-10`) of a repo's plan, its id bare as its plan's file writes it; `key` names a plan
@@ -28,7 +28,7 @@ export function isPlanItemRef(value: unknown): value is PlanItemRef {
   if (typeof value !== 'object' || value === null) return false;
   const v = value as Record<string, unknown>;
   return (
-    ((v['kind'] === 'sprint' && typeof v['id'] === 'string' && /^\d+\.\d+$/.test(v['id'])) ||
+    ((v['kind'] === 'sprint' && typeof v['id'] === 'string' && isSprintId(v['id'])) ||
       (v['kind'] === 'task' && typeof v['id'] === 'string' && /^T\d+-\d+$/.test(v['id']))) &&
     (v['key'] === undefined ||
       (typeof v['key'] === 'string' && planKeyProblem(v['key']) === undefined))

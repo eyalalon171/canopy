@@ -87,6 +87,19 @@ now (*Deferred*), but the code that reads a plan shouldn't assume there's only o
   names, and lists every plan's file and key: one answer per plan, as one plan alone is already long. The workflow
   plugin's skills ask which plan when adding an item to a repo with several.
 
+- *Noted 2026-12-11 (sprint [5.15](../sprints/phase-5/sprint-5.15-deep-ids.md), #65): sprint ids with further
+  levels.* A sprint id is `<phase>.<n>` and any number of further `.<n>` levels (`2.4.1`, `2.4.1.2`), for a sprint
+  numbered under another. Each is a sprint of its own: its own row, status, file, branch (`sprint-2.4.1-<slug>`) and
+  `depends_on`. Its phase is the first number. One pattern in `src/shared/plan.ts` reads the id everywhere: sprint
+  cells, `depends_on`, branch names, keyed ids and the window's calls. Every file that read before reads the same,
+  and only rows that were problems (`2.4.1 …`) now read, so the format stays version 1. *Plans* shows a deeper sprint
+  under its nearest listed ancestor, the queue's order kept among top-level rows (a spike of four layouts). The
+  workflow plugin's skills take a deeper id when the user gives one, and never pick one themselves.
+
+  *Considered:* renumbering follow-ups to the next free `<phase>.<n>`, which breaks the link between a repo's
+  history (branches, files, Changelog) and its plan; a separate `parent:` key in the sprint file, a second way to say
+  what the id already says; a cap on depth, which would make a fourth level a problem for no reason.
+
 ## Alternatives considered
 
 - **A format of Canopy's own, such as YAML or JSON** — easy to parse, but people and Claude would keep two plans, or

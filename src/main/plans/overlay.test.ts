@@ -140,4 +140,36 @@ describe('overlays', () => {
       '1.2',
     ]);
   });
+
+  it('a branch on a deeper sprint changes that row only, never the one it extends (sprint 5.15)', () => {
+    const sprint = (id: string, mark: 'planned' | 'in-progress', queue: number) => ({
+      id,
+      slug: 's',
+      phase: '2',
+      status: { mark, note: '' },
+      notes: '',
+      queue,
+      branch: `sprint-${id}-s`,
+      line: queue + 10,
+    });
+    const anc = plan([], { sprints: [sprint('2.4', 'planned', 0), sprint('2.4.1', 'planned', 1)] });
+    const own = plan([], {
+      sprints: [
+        sprint('2.4', 'planned', 0),
+        sprint('2.4.1', 'in-progress', 1),
+        sprint('2.4.1.1', 'planned', 2),
+      ],
+    });
+    const result = overlay('/r', 'main', anc, [branch('sprint-2.4.1-s', own, anc)]);
+    expect(
+      result.sprints.map(
+        (s) =>
+          `${s.row.id} ${s.row.status.mark}${s.change ? ` ${s.change} ${s.branches.join('+')}` : ''}`,
+      ),
+    ).toEqual([
+      '2.4 planned',
+      '2.4.1 in-progress changed sprint-2.4.1-s',
+      '2.4.1.1 planned added sprint-2.4.1-s',
+    ]);
+  });
 });

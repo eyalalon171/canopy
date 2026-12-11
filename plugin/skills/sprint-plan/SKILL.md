@@ -1,7 +1,7 @@
 ---
 name: sprint-plan
 description: Plan a sprint without starting it — the sprint file (goal, checkable plan, dependencies, files it touches) and a ⚪ roadmap row in Canopy's plan format, no branch. `/canopy:sprint-start <id>` picks it up later. Use when the user asks to plan a sprint or a piece of work bigger than a task.
-argument-hint: "[<phase>.<n>] [slug] | [free-text description]"
+argument-hint: "[<id>] [slug] | [free-text description]"
 ---
 
 Write a sprint's plan now and start it later, or never. Same file as `/canopy:sprint-start` writes, with
@@ -22,10 +22,11 @@ First read `${CLAUDE_PLUGIN_ROOT}/reference/conventions.md` and follow it.
 
 3. **Which plan, id, slug, phase.** In a repo with several plans, ask which one the sprint belongs to unless a keyed
    id (`ops-1.2`) or the request says (conventions, *A repo with several plans*); the steps below read and write that
-   plan's roadmap and sprint files. Id = `<phase>.<n>`, `n` one more than the highest sprint number ever used in that
-   phase of that plan: count sprint files on the default branch, the phase's sprints table, **planned sprint files on
-   every branch and `sprint-<phase>.*` branches** (a keyed plan's `sprint-<key>-<phase>.*`; never reuse a number). Slug: short, lowercase, hyphenated. Phase from the content;
-   ask when it's ambiguous.
+   plan's roadmap and sprint files. Id = the one the user gave, a deeper one (`2.4.1`) included, once it's checked free
+   (conventions, *A deeper sprint id*); otherwise `<phase>.<n>`, `n` one more than the highest sprint number ever used
+   in that phase of that plan: count sprint files on the default branch, the phase's sprints table, **planned sprint
+   files on every branch and `sprint-<phase>.*` branches** (a keyed plan's `sprint-<key>-<phase>.*`; never reuse a
+   number). Slug: short, lowercase, hyphenated. Phase from the content; ask when it's ambiguous.
 
 4. **Dependencies and overlap.**
    - `depends_on`: sprints whose work this one needs (code, a decision, a spike's verdict). Ask when it isn't
@@ -39,7 +40,7 @@ First read `${CLAUDE_PLUGIN_ROOT}/reference/conventions.md` and follow it.
    under `## Open questions`. **A choice that rests on how an external tool behaves** (a CLI flag, a file it writes)
    gets a small trial first, before the user is asked.
 
-6. **Write the sprint file** at `docs/sprints/phase-<phase>/sprint-<phase>.<n>-<slug>.md` (or where the repo keeps
+6. **Write the sprint file** at `docs/sprints/phase-<phase>/sprint-<id>-<slug>.md` (or where the repo keeps
    them), from the repo's template or `${CLAUDE_PLUGIN_ROOT}/reference/sprint-template.md`, on the **current branch**:
    - Front matter: `status: planned`, `planned: <today>`, `opened:` and `closed:` blank, `branch:` the name it will
      get, `base:` blank, `depends_on`, `touches`, `issues`.

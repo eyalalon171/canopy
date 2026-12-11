@@ -14,6 +14,7 @@ import {
   refusedOnError,
   splitDone,
   splitTasks,
+  sprintTree,
   sprintSessions,
   taskSessions,
   type PlanSession,
@@ -166,6 +167,98 @@ describe('marks and lists', () => {
     ]);
     expect(done.map((s) => s.row.id)).toEqual(['1.1']);
     expect(rest.map((s) => s.row.id)).toEqual(['1.2', '1.3']);
+  });
+});
+
+describe('sprints under the sprint they extend (sprint 5.15, P5)', () => {
+  // The spike's plan, in queue order: 2.4 is done with open sprints under it, 2.7.1 has no 2.7 listed, 2.5.1 a branch
+  // added, 2.4.3 is a done sprint under 2.4.
+  const plan = [
+    base(sprint('2.3', 'done')),
+    base(sprint('2.4', 'done')),
+    base(sprint('2.5', 'in-progress')),
+    base(sprint('2.4.1', 'in-progress')),
+    base(sprint('2.6', 'planned')),
+    base(sprint('2.4.2', 'planned')),
+    base(sprint('2.4.1.1', 'planned')),
+    base(sprint('2.7.1', 'planned')),
+    { row: sprint('2.5.1', 'planned'), change: 'added' as const, branches: ['sprint-2.5.1-x'] },
+    base(sprint('2.4.3', 'done')),
+  ];
+  const shown = (tree: ReturnType<typeof sprintTree>) =>
+    tree.rows.map((r) => `${'  '.repeat(r.depth)}${r.sprint.row.id}${r.dim ? ' dim' : ''}`);
+
+  it('groups each sprint under its parent, which keeps its queue place; done ones fold', () => {
+    const tree = sprintTree(plan, false);
+    expect(shown(tree)).toEqual([
+      '2.4 dim',
+      '  2.4.1',
+      '    2.4.1.1',
+      '  2.4.2',
+      '2.5',
+      '  2.5.1',
+      '2.6',
+      '2.7.1',
+    ]);
+    expect(tree.folded.map((s) => s.row.id)).toEqual(['2.3', '2.4.3']);
+  });
+
+  it('unfolded, puts done top-level rows first, and a done sprint under its parent', () => {
+    expect(shown(sprintTree(plan, true))).toEqual([
+      '2.3',
+      '2.4 dim',
+      '  2.4.1',
+      '    2.4.1.1',
+      '  2.4.2',
+      '  2.4.3',
+      '2.5',
+      '  2.5.1',
+      '2.6',
+      '2.7.1',
+    ]);
+  });
+
+  it('takes the nearest listed ancestor as the parent', () => {
+    const tree = sprintTree(
+      [base(sprint('3.1', 'planned')), base(sprint('3.1.2.1', 'planned'))],
+      false,
+    );
+    expect(shown(tree)).toEqual(['3.1', '  3.1.2.1']);
+  });
+
+  it('folds a done sprint with every sprint under it done, children and all', () => {
+    const tree = sprintTree(
+      [base(sprint('2.4', 'done')), base(sprint('2.4.1', 'done')), base(sprint('2.5', 'planned'))],
+      false,
+    );
+    expect(shown(tree)).toEqual(['2.5']);
+    expect(tree.folded.map((s) => s.row.id)).toEqual(['2.4', '2.4.1']);
+    const done = [base(sprint('2.4', 'done')), base(sprint('2.4.1', 'done'))];
+    expect(shown(sprintTree(done, true))).toEqual(['2.4', '  2.4.1']);
+  });
+
+  it('keeps a row two branches changed differently twice, its children after both', () => {
+    const tree = sprintTree(
+      [
+        { row: sprint('2.4', 'in-progress'), change: 'changed' as const, branches: ['a'] },
+        { row: sprint('2.4', 'dropped'), change: 'changed' as const, branches: ['b'] },
+        base(sprint('2.4.1', 'planned')),
+      ],
+      false,
+    );
+    expect(shown(tree)).toEqual(['2.4', '2.4', '  2.4.1']);
+  });
+
+  it('leaves a plan with no deeper ids as before', () => {
+    const flat = [
+      base(sprint('1.1', 'done')),
+      base(sprint('1.2', 'planned')),
+      base(sprint('1.3', 'done')),
+    ];
+    const { done, rest } = splitDone(flat);
+    expect(sprintTree(flat, false).rows.map((r) => r.sprint)).toEqual(rest);
+    expect(sprintTree(flat, false).folded).toEqual(done);
+    expect(sprintTree(flat, true).rows.map((r) => r.sprint)).toEqual([...done, ...rest]);
   });
 });
 

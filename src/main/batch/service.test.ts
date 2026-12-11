@@ -225,6 +225,56 @@ describe('BatchService', GIT_TESTS, () => {
     });
   });
 
+  it("reads a deeper sprint's depends_on from its branch, and waits on a deeper id (sprint 5.15)", async () => {
+    const f = setUp();
+    sh(
+      paths.repo,
+      'worktree',
+      'add',
+      '-q',
+      '-b',
+      'sprint-2.4.1-follow-up',
+      join(paths.dir, 'wt-d'),
+      'main',
+    );
+    f.members.push({ sessionId: 's-d', repoPath: paths.repo, branch: 'sprint-2.4.1-follow-up' });
+    const sprint = (id: string, slug: string, dependsOn?: string[]) => ({
+      row: {
+        id,
+        slug,
+        phase: id.split('.')[0] ?? '',
+        status: { mark: 'in-progress' as const, raw: '🟡' },
+        notes: '',
+        branch: `sprint-${id}-${slug}`,
+        line: 1,
+        ...(dependsOn === undefined ? {} : { dependsOn }),
+      },
+      branches: [],
+    });
+    f.plan = {
+      kind: 'plan',
+      repo: 'app',
+      base: 'main',
+      branches: [],
+      phases: [],
+      sprints: [
+        sprint('2.4', 'settings'),
+        sprint('2.4.1', 'follow-up', ['1.9.2']),
+        sprint('1.9.2', 'other'),
+      ],
+      tasks: [],
+      deferred: [],
+      changelog: [],
+      problems: [],
+    } as unknown as RepoPlan;
+    const head = commit(join(paths.dir, 'wt-d'), 'd1');
+    await f.service.report(paths.repo, 'sprint-2.4.1-follow-up', 'gate', 'passed', head);
+    expect(branch(f, 'sprint-2.4.1-follow-up')).toMatchObject({
+      state: 'waiting',
+      waitsOn: [{ on: '1.9.2', why: 'depends_on' }],
+    });
+  });
+
   it("reads a keyed sprint's depends_on in its own plan, and names what it waits on by keyed id (sprint 5.13)", async () => {
     const f = setUp();
     const at = join(paths.dir, 'wt-ops');

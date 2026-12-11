@@ -78,8 +78,13 @@ An **open task** is one neither done nor dropped. A done sprint is folded away i
 
 ### Sprints
 
-A sprint's id is `<phase>.<n>`, with `<n>` counting from 1 within the phase and never reused. A sprint cell is the
-id and a short slug, `2.4 settings`, and links to the sprint's file when it has one:
+A sprint's id is `<phase>.<n>`, with `<n>` counting from 1 within the phase and never reused. A sprint numbered under
+another adds further levels, as many as it needs: `2.4.1` and `2.4.2` under `2.4`, `2.4.1.1` under `2.4.1`. Each
+such id is a sprint of its own, with its own row, status, file and branch (`sprint-2.4.1-<slug>`); it belongs to the
+phase its first number names. *Plans* shows it under the nearest sprint its id extends that the plan lists, or on its
+own when there's none. A level is digits only: `2.4.` and `2.4.x` aren't sprints.
+
+A sprint cell is the id and a short slug, `2.4 settings`, and links to the sprint's file when it has one:
 `[2.4 settings](sprints/phase-2/sprint-2.4-settings.md)`. The link is relative to the roadmap's folder and must stay
 inside the repo. A sprint without a link has no file yet. The same sprint may appear in the queue and in its phase's
 table; the queue gives the order, and either may give the status (the queue's wins when they differ).
@@ -114,8 +119,8 @@ Canopy reads these things from it:
 - **`issues:`** in the front matter (optional) lists the issues the sprint works on: `issues: [12, 15]`, or one
   `- 12` per line below `issues:`.
 - **`depends_on:`** in the front matter (optional) lists the sprints that must merge first: `depends_on: [5.6, 2.14]`,
-  or one `- 5.6` per line below it. A batch's merge order waits on each until it merges
-  ([ADR 0023](adr/0023-merge-order.md)). The ids are sprints of the same plan; in a repo with
+  or one `- 5.6` per line below it; a deeper id counts too (`2.4.1`). A batch's merge order waits on each until it
+  merges ([ADR 0023](adr/0023-merge-order.md)). The ids are sprints of the same plan; in a repo with
   [several plans](#several-plans), a keyed id (`ops-1.2`) here names nothing.
 
 ## Issues
@@ -136,7 +141,7 @@ row it changed. A branch for one item is named so Canopy can tie it to that item
 
 | Work | Branch | Example |
 |---|---|---|
-| A sprint | `sprint-<id>-<slug>`, or the sprint file's `branch:` | `sprint-2.4-settings` |
+| A sprint | `sprint-<id>-<slug>`, or the sprint file's `branch:` | `sprint-2.4-settings`, `sprint-2.4.1-import` |
 | A task | `task-<id in lower case>-<slug>` | `task-t2-16-wrap-files` |
 | A keyed plan's item | the same with `<key>-` before the id ([several plans](#several-plans)) | `sprint-ops-1.2-backups` |
 

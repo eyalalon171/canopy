@@ -206,6 +206,11 @@ you added), read as they are on disk, and the local branches not yet merged into
 An edit in a known folder shows within a couple of seconds; a commit elsewhere, within 10 s while Canopy has focus.
 Nothing is fetched. A session running on a sprint's or a task's branch is marked on its row.
 
+Sprints are listed in the Execution queue's order, the done ones folded under a toggle. A sprint numbered under
+another, such as `2.4.1` under `2.4`, sits right under it, indented a step per level
+([plan format](plan-format.md#sprints)). A done sprint with an open one under it stays in place, dimmed, so the open
+one still shows beside its parent.
+
 A row Canopy can't read is listed at the top with its file and line; the rest of the plan still shows. The view only
 reads: change the plan by editing the file, or ask a session to.
 
