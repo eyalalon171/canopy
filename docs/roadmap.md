@@ -69,6 +69,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 40 | [7.2 fly-answer](sprints/phase-7/sprint-7.2-fly-answer.md) | ⚪ | From the Fly brief: answers in place, each dialog kind as 7.1's trial decided (a hook's answer or measured keys); every choice of a permission prompt; a question's options and a typed answer; prompts sent from a card (multi-line, at most 8 KiB); the race rule; the answering ADR; `pnpm e1 checks` per kind. After 7.1 |
 | 41 | 8.1 words | ⚪ | From the [projects brief](research/briefs/projects-design-brief.md): a mockup of four sets of words at the opening; set C across the window, README, guide and screenshots; *Claude's words* per project through the adapter, after a trial, with an e1 check. Not yet planned |
 | 42 | 8.2 create | ⚪ | From the projects brief: *Create a project* (`~/Canopy/<name>/main/`, branches beside it, a README, `.gitignore` and first snapshot, an optional private GitHub or GitLab copy); first-run help that checks and guides. Not yet planned. Then Phase 6 |
+| 43 | [5.15 deep-ids](sprints/phase-5/sprint-5.15-deep-ids.md) | 🟡 | From #65: sprint ids with further levels (`2.4.1`, `2.4.1.2`), each its own sprint with its own branch; shown under the sprint it extends in *Plans* (layout from a spike); *Start*, `depends_on` and the session API take them; the workflow plugin takes a given deeper id; the plan format and ADR 0018 noted |
 
 ## Phases
 
@@ -228,6 +229,7 @@ workflow as a per-repo plugin, 5.4 the session API, in that order.
 | [5.14 session-names](sprints/phase-5/sprint-5.14-session-names.md) | 🟢 | Split from 5.11: sessions in worktrees named after their work; labels only from the user's prompt; a session in each added worktree |
 | [5.12 batch-coordination](sprints/phase-5/sprint-5.12-batch-coordination.md) | ⚪ | Ownership warnings from each sprint's `touches`; a coordinator session for a repo's notices, picked from its card; a *`main` moved* notice |
 | [5.13 plans-several](sprints/phase-5/sprint-5.13-plans-several.md) | 🟢 | Several roadmaps per repo, a key per extra plan; *Plans*, *Start*, the session API and the workflow plugin across them (#53) |
+| [5.15 deep-ids](sprints/phase-5/sprint-5.15-deep-ids.md) | 🟡 | Sprint ids with further levels (`2.4.1`): read, nested under their parent in *Plans*, started and tracked like any sprint (#65) |
 
 **Tasks**
 
@@ -312,6 +314,9 @@ a sprint here.
 | A shell's paths read from its own folder after `cd` (OSC 7, when the shell sends it), not the session's (sprint 2.9) | The maintainer ⌘-clicks a path in a shell that missed after a `cd` |
 
 ## Changelog
+
+### 2026-12-11 — sprint 5.15 open
+- add: 5.15 deep-ids 🟡, from #65: sprint ids with further levels, nested in *Plans* after a spike, and taken by the workflow plugin's skills
 
 ### 2026-12-11 — manual checks (5.11, 5.14, 5.13)
 - reshape: 5.11's, 5.14's and 5.13's deferred manual checks passed on `main`, in a dev Canopy beside the packaged one; T5-17's code spans seen in the *Messages* tab (maintainer)
