@@ -63,11 +63,11 @@ file that reads today reads the same, and only rows that were problems now read,
 - [x] **P3 Branches:** `sprintBranch('2.4.1', 'follow up')` is `sprint-2.4.1-follow-up`. `branchItem` reads
   `sprint-2.4.1-follow-up` as `2.4.1`, `sprint-ops-2.4.1-x` as `2.4.1` of the plan keyed `ops`, and
   `sprint-2.4-1-x` still as `2.4`. In the overlay, a branch on `2.4.1` ties to that row only, never to `2.4`.
-- [ ] **P4 Everywhere an id is taken:** `depends_on: [2.4.1]` is kept, and the batch waits on it by that id.
+- [x] **P4 Everywhere an id is taken:** `depends_on: [2.4.1]` is kept, and the batch waits on it by that id.
   `isPlanItemRef` and `splitKeyedId` accept `2.4.1` and `ops-2.4.1`. *Start* on a `2.4.1` row makes a worktree on
   `sprint-2.4.1-<slug>`, types `/canopy:sprint-start 2.4.1` (or `/sprint-start 2.4.1`), and names the session
   `<repo>-2.4.1`. A `show` link to `2.4.1` scrolls to its row, and the session API's `plan` lists it.
-- [ ] **P5 The view:** the *Sprints* card lays sprints out as P1 picked, for all four of P1's cases. The *Open
+- [x] **P5 The view:** the *Sprints* card lays sprints out as P1 picked, for all four of P1's cases. The *Open
   sprints' progress* card lists a deeper sprint as its own.
 - [ ] **P6 The workflow plugin:** `sprint-plan`, `sprint-start`, `sprint-resume`, `sprint-close`, `worktree` and `task`,
   with `reference/conventions.md` and the sprint template, take a deeper id they're given. They name its branch and
@@ -82,13 +82,13 @@ file that reads today reads the same, and only rows that were problems now read,
 
 ### Automated tests
 - [ ] `pnpm check` passes locally, and `pnpm ci:report` on the PR's pushed head
-- [ ] `canopy-format.test.ts`: P2's cells at two and three levels, in the queue and in a phase's table; the bad
+- [x] `canopy-format.test.ts`: P2's cells at two and three levels, in the queue and in a phase's table; the bad
   shapes stay problems; `2.4` and `2.4.1` stay apart; `depends_on` with a deeper id
-- [ ] `plan.test.ts`: `sprintBranch`, `branchItem` and `splitKeyedId` with deeper ids, keyed and bare, and
+- [x] `plan.test.ts`: `sprintBranch`, `branchItem` and `splitKeyedId` with deeper ids, keyed and bare, and
   `sprint-2.4-1-x`
-- [ ] `overlay.test.ts`: a branch on `2.4.1` changes only that row
-- [ ] `plans-view.test.ts`: P1's layout for each of its four cases
-- [ ] `e2e/plans.spec.ts`: a deeper row in the test repo's plan shows under its parent as P1 picked, and *Start* on
+- [x] `overlay.test.ts`: a branch on `2.4.1` changes only that row
+- [x] `plans-view.test.ts`: P1's layout for each of its four cases
+- [x] `e2e/plans.spec.ts`: a deeper row in the test repo's plan shows under its parent as P1 picked, and *Start* on
   it makes `sprint-<id>-<slug>` and types the start command. Run once with P2's reader change taken out: the test
   must fail, because the row is then a problem.
 
@@ -155,6 +155,18 @@ This sprint owns the plan reader for the batch: `canopy-format.ts`, `src/shared/
   `depends_on` needed no change: they match a row by its id or its branch name, so their new tests pass either way
   and guard the deeper ids. The `show` tool checks an item against the ids the plan lists, so it needs none either.
   P4 waits on P5's e2e test for a `show` link scrolling to a deeper row. `pnpm check` passes.
+- 2026-12-11 — P4, P5: `sprintTree` in `plans-view.ts` lays out the *Sprints* card by P1's rules: each row's depth and
+  whether it's dimmed, and the done sprints the fold hides. A row two branches changed differently stays twice, its
+  children after both. A plan with no deeper ids gets `splitDone`'s rows, which a test checks. Rows carry
+  `data-depth` and a `└` before the id, and a done parent kept in place for its children has `plans-context`. A `show`
+  link to a hidden done sprint unfolds the fold as before, now from `sprintTree`'s folded list. The e2e test
+  (`e2e/plans.spec.ts`, *sprints with further levels*) queues `2.4.1` and `2.4.1.1` before `2.4`, has a branch add
+  `2.4.2`, and checks the order, the depths, the dim parent and the branch's tag. It also opens a `show` link to
+  `2.4.1.1`, and runs *Start* on `2.4.1` (branch `sprint-2.4.1-follow-up`, `/sprint-start 2.4.1` typed). It failed
+  with the reader's change taken out. That run also showed its "no problems" check passing before the plan loaded, so
+  the check now waits for a row first. Looked at in the built app (hidden window, the fake `claude`), folded and
+  unfolded: the fixture's own `2.7` became `2.7.1`'s parent, dimmed. Full `pnpm e2e` passed (44), and `pnpm check`
+  passes.
 
 ## Close
 

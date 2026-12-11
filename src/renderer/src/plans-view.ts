@@ -197,6 +197,76 @@ export function splitDone(sprints: readonly Overlaid<PlanSprint>[]): {
   return { done, rest };
 }
 
+/** A row of the *Sprints* card: a sprint, how deep it sits under the sprints it extends, and whether it's dimmed. */
+export interface SprintTreeRow {
+  readonly sprint: Overlaid<PlanSprint>;
+  /** 0 for a sprint with no parent listed; one more per level under one. */
+  readonly depth: number;
+  /** A done sprint shown only because an open sprint sits under it. */
+  readonly dim: boolean;
+}
+
+/**
+ * The *Sprints* card's rows (sprint 5.15, P5, as P1's spike settled it): each sprint right after the sprint it
+ * extends, its **nearest listed ancestor** (`2.4.1.1` under `2.4.1`, or under `2.4` when `2.4.1` isn't listed), and a
+ * sprint with none listed at the top. Top-level sprints keep the queue's order, and each parent's children follow in
+ * theirs. `folded` is every done sprint with no open sprint under it, which the done fold hides. A done sprint with an
+ * open one under it stays in place, dimmed, so its children sit under it. With `showDone`, the done top-level sprints
+ * come first, as `splitDone` puts them, and a done child shows under its parent. A plan with no deeper ids gives
+ * `splitDone`'s rows.
+ */
+export function sprintTree(
+  sprints: readonly Overlaid<PlanSprint>[],
+  showDone: boolean,
+): { readonly rows: SprintTreeRow[]; readonly folded: Overlaid<PlanSprint>[] } {
+  // Rows by id, in first-seen order: a row two branches changed differently is listed twice.
+  const byId = new Map<string, Overlaid<PlanSprint>[]>();
+  for (const sprint of sprints)
+    byId.set(sprint.row.id, [...(byId.get(sprint.row.id) ?? []), sprint]);
+  const parentOf = (id: string): string | undefined => {
+    const levels = id.split('.');
+    for (let n = levels.length - 1; n >= 2; n--) {
+      const up = levels.slice(0, n).join('.');
+      if (byId.has(up)) return up;
+    }
+    return undefined;
+  };
+  const tops: string[] = [];
+  const children = new Map<string, string[]>();
+  for (const id of byId.keys()) {
+    const parent = parentOf(id);
+    if (parent === undefined) tops.push(id);
+    else children.set(parent, [...(children.get(parent) ?? []), id]);
+  }
+  const doneAlone = (s: Overlaid<PlanSprint>) =>
+    s.row.status.mark === 'done' && s.change === undefined;
+  // Whether every row of `id` and of each sprint under it would fold.
+  const folds = new Map<string, boolean>();
+  const allFold = (id: string): boolean => {
+    const known = folds.get(id);
+    if (known !== undefined) return known;
+    const result = (byId.get(id) ?? []).every(doneAlone) && (children.get(id) ?? []).every(allFold);
+    folds.set(id, result);
+    return result;
+  };
+  const underFolds = (id: string) => (children.get(id) ?? []).every(allFold);
+
+  const rows: SprintTreeRow[] = [];
+  const walk = (id: string, depth: number) => {
+    if (!showDone && allFold(id)) return;
+    for (const sprint of byId.get(id) ?? [])
+      if (showDone || !doneAlone(sprint) || !underFolds(id))
+        rows.push({ sprint, depth, dim: doneAlone(sprint) && !underFolds(id) });
+    for (const child of children.get(id) ?? []) walk(child, depth + 1);
+  };
+  const order = showDone
+    ? [...tops.filter((id) => allFold(id)), ...tops.filter((id) => !allFold(id))]
+    : tops;
+  for (const id of order) walk(id, 0);
+  const folded = sprints.filter((s) => doneAlone(s) && underFolds(s.row.id));
+  return { rows, folded };
+}
+
 // A busy *Start* (T5-5).
 
 /** A row's item as *Start* names it to main: its kind, its bare id and its plan's key (sprint 5.13). */
