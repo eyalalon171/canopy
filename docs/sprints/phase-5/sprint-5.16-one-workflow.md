@@ -2,12 +2,12 @@
 sprint: "5.16"
 phase: 5
 title: One workflow — this repo runs on the plugin's skills
-status: planned
+status: in-progress
 planned: 2026-12-11
-opened:
+opened: 2026-12-11
 closed:
 branch: sprint-5.16-one-workflow
-base:
+base: main
 depends_on: ["5.12", "5.15"]
 touches:
   - .claude/commands/
@@ -100,7 +100,9 @@ issues: []
 - [ ] `pnpm e1 checks` passes `plugin-loads` and `plugin-survives` with the reconciled skills (`pnpm e1 checks --only
   plugin-loads,plugin-survives`, as sprint 5.3 ran them)
 - [ ] `git grep -n '\.claude/commands'` finds it only in closed sprint files, ADRs, briefs, the Changelog and
-  `src/main/plans/start-ipc.ts`. That file looks for any repo's own `task` command, and the lookup stays
+  `src/main/plans/start-ipc.ts`, `e2e/plans.spec.ts` and `src/main/plans/fixture/`. The first looks for any repo's
+  own `task` command, and the lookup stays; the second builds a throwaway repo with a `/task` of its own, to test
+  that lookup; the third is a closed sprint file in a fixture
 
 ### Manual verification
 - [ ] In the sprint's worktree, a session started with `claude --plugin-dir <worktree>/plugin` (the branch's copy,
@@ -121,17 +123,20 @@ issues: []
 - **8.2 create** edits `plugin/skills/worktree/` after this sprint (its P9), on the single copy.
 - **Any branch open at this sprint's merge** that edits `.claude/commands/` gets a conflict on a deleted file. The
   close names each such branch, and its edit moves to the skill or `docs/workflow.md` by P1's rule.
-
-## Open questions
-
-- **A skill's frontmatter `description`** is what the Skill tool lists. Should the skills' descriptions take the
-  commands' shorter ones? Settle it in P1.
+- **5.16 merges after 5.17, T5-20 and T5-23** (maintainer, 2026-12-11, at the opening), each declared with
+  `merge_after`. A branch that brings `main` in after this merge loses `.claude/commands/`, and its session gets the
+  skills only once *Workflow plugin* is on and the session is reopened. Merging last, 5.16 cuts no open branch's
+  commands mid-flight. A branch opened after the merge runs the skills from the start.
 
 ## Log
 
 - 2026-12-11 — planned; seed: the Deferred row on moving `.claude/commands/` onto the plugin (sprint 5.3, P5), taken
   up by the maintainer. Loading, the home of this repo's rules and the order decided (maintainer). The commands
   carried about 270 sentences their skills don't (a rough count of sentences across the eight files, at planning).
+- 2026-12-11 — opened (planned 2026-12-11), on `main` at c2869b2 with 5.12 (#81) and 5.15 (#80) merged. The Plan
+  stands. The Testing grep also allows `e2e/plans.spec.ts` and `src/main/plans/fixture/`. 5.16 merges after 5.17,
+  T5-20 and T5-23. The skills keep their own frontmatter `description`s: they're generic and say when to use the
+  skill, while the commands' are in this repo's words (maintainer; the open question settled).
 
 ## Close
 
