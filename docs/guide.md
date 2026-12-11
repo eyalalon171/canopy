@@ -58,12 +58,13 @@ it with the × on its title once its sessions are removed.
 ### A session's card
 
 Each session's card has two lines. The first is its name, if Canopy or the session gave it one (`canopy-5.4` from the
-plan, `canopy-T1-15` or `canopy-fix-scroll` in a worktree on that branch, or one the session chose), else its label
-(your first prompt; Claude's own, such as a subagent's report, never labels it), then its pull request and its
+plan, `canopy-T1-15` or `canopy-fix-scroll` in a worktree on that branch, or one the session chose), else *Session N*,
+numbered per repo and kept across restarts, then its pull request and its
 artifact, if it has them, and *Stop*, or *Reopen* and × once it has ended. The second is its branch, its context bar and how long since its light
 last changed. The branch shows only when it isn't the branch of the title the card sits under, for example after
-Claude switched branches. Hover over the card for its branch and folder in full, and for its label when its name
-shows.
+Claude switched branches. Hover over the card for its branch and folder in full, and for its label: your first
+prompt (Claude's own, such as a subagent's report, never labels it). Sessions and Canopy's notices call a session by
+the name on its card; a message may also name it by its label.
 
 **A pull request** shows as a badge once Claude Code finds one open for the session's branch, as its own footer does:
 `#14` for a GitHub pull request, `!7` for a GitLab merge request. Its dot says where the review is: grey for a draft,
@@ -104,7 +105,7 @@ The lights come from hooks Canopy passes to each session, plus Claude Code's own
 
 ## A session's tabs
 
-The pane on the right shows the selected session, in tabs. The header above them shows its repo, branch, label and
+The pane on the right shows the selected session, in tabs. The header above them shows its repo, branch, name and
 usage, and *Open in…*. A *Messages* tab after *Files* shows the session's own [messages](#messages-between-sessions), sent and received.
 
 ### Claude
@@ -436,8 +437,8 @@ own name for it changes when you next reopen it.
 ### Messages between sessions
 
 A session can tell another what it found: *"tell the session on the forecast branch that the API now returns
-`tempC`"*. Claude sends it with Canopy's `message` tool, to a session by its name, or its label when it has
-none (*Session 2*, as the sidebar says, before its first prompt), and Canopy decides what happens to it:
+`tempC`"*. Claude sends it with Canopy's `message` tool, to a session by the name on its card (*Session 2*
+for one with no name of its own) or by its label, and Canopy decides what happens to it:
 
 - **To a session of the same repo:** delivered at once. The receiver starts a turn with it, marked as from another
   session, never from you, with the sender's name and the address to answer to.
@@ -447,7 +448,7 @@ none (*Session 2*, as the sidebar says, before its first prompt), and Canopy dec
 - **While the receiver waits on a permission prompt or a question,** Claude Code keeps the message until you answer:
   a message never answers a prompt.
 
-A card shows *✉ N new* under its label until you look at the session. Each repo has a log of every message to or
+A card shows *✉ N new* under its name until you look at the session. Each repo has a log of every message to or
 from its sessions, from the ✉ on its row, and a session's *Messages* tab shows its own, what it sent on the right;
 both read as a chat, newest at the bottom, kept for 30 days on your machine only. Claude Code's own `SendMessage` is turned off in the sessions Canopy starts, so every message goes
 through Canopy.

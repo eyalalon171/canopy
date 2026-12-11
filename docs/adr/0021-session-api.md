@@ -143,7 +143,8 @@ Measured on Claude Code 2.1.340 (sprint 5.4's P1 trial and its e1 checks, `sessi
     ([ADR 0013](0013-what-the-window-may-read.md)) and the row against the plan. `rename_session` sets the caller's own
     name: at most 40 plain characters, not *Session N*, `you`, `Canopy` or another running session's name in its repo.
     It's kept in `sessions.json` and passed with `-n` on a reopen, which is when Claude Code's own name changes. A
-    card shows a session's name, else its label, else *Session N*, as messages and the `sessions` tool name it.
+    card shows a session's name, else *Session N* (T5-23, [ADR 0022](0022-messages-between-sessions.md) amended;
+    before, its label came second), as messages and the `sessions` tool name it.
   - The `initialize` instructions name the action tools and say that they wait for the user.
 - *Amended 2026-12-10 (sprint [5.14](../sprints/phase-5/sprint-5.14-session-names.md), maintainer):* **a session in a
   linked worktree is named after its work**, superseding *Names*' "any other session keeps Claude Code's own name".
