@@ -140,6 +140,12 @@ const api: CanopyApi = {
   setUnsaved: (names) => {
     ipcRenderer.send(CHANNELS.setUnsaved, names);
   },
+  loadUntitled: () =>
+    ipcRenderer.invoke(CHANNELS.loadUntitled) as ReturnType<CanopyApi['loadUntitled']>,
+  keepUntitled: (sessionId, tabs) =>
+    ipcRenderer.invoke(CHANNELS.keepUntitled, sessionId, tabs) as ReturnType<
+      CanopyApi['keepUntitled']
+    >,
   popupMenu: (items) =>
     ipcRenderer.invoke(CHANNELS.popupMenu, items) as ReturnType<CanopyApi['popupMenu']>,
 

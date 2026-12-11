@@ -616,6 +616,8 @@ export interface SaveFileRequest {
   readonly text: string;
   /** The hash of the bytes the editor opened; null for a file that was gone when opened. */
   readonly baseHash: string | null;
+  /** An untitled tab saved under a name (T2-33): a file already there is asked about as one that exists. */
+  readonly asNew?: true;
 }
 
 /**
@@ -626,6 +628,21 @@ export type SaveFileResult =
   | { readonly kind: 'saved'; readonly hash: string }
   | { readonly kind: 'cancelled' }
   | { readonly kind: 'refused'; readonly reason: string };
+
+/** An untitled tab's text, kept across a restart (T2-33, ADR 0008 amended): *Untitled-<number>*. */
+export interface UntitledText {
+  readonly number: number;
+  readonly text: string;
+}
+
+/** A session's kept untitled tabs, by its id. */
+export interface KeptUntitled {
+  readonly sessionId: string;
+  readonly tabs: readonly UntitledText[];
+}
+
+export type KeepUntitledResult =
+  { readonly kind: 'kept' } | { readonly kind: 'refused'; readonly reason: string };
 
 /** Changes to a session's folder from the *Files* tab (sprint 2.3, P5). Paths are relative to the folder. */
 export type FileChange =
@@ -765,6 +782,13 @@ export interface CanopyApi {
   askUnsaved(name: string): Promise<UnsavedChoice>;
   /** Tells main which sessions have unsaved edits, so quitting can ask (sprint 2.3, P6). */
   setUnsaved(names: readonly string[]): void;
+  /** The untitled tabs kept from the last run, by session (T2-33, ADR 0008 amended). */
+  loadUntitled(): Promise<readonly KeptUntitled[]>;
+  /**
+   * A session's untitled tabs that have text, each time they change (T2-33): main keeps them across a restart. `[]`
+   * drops them. Refused when the session isn't one main knows, or the text is too large to keep.
+   */
+  keepUntitled(sessionId: string, tabs: readonly UntitledText[]): Promise<KeepUntitledResult>;
   /**
    * A right-click menu of `items` at the pointer; resolves the chosen item's id, or undefined. An item with `enabled`
    * false is shown greyed, and can't be chosen (sprint 5.7: a branch's reason).
@@ -1074,6 +1098,8 @@ export const CHANNELS = {
   changeFile: 'files:change',
   askUnsaved: 'files:ask-unsaved',
   setUnsaved: 'files:set-unsaved',
+  loadUntitled: 'files:load-untitled',
+  keepUntitled: 'files:keep-untitled',
   popupMenu: 'app:popup-menu',
   // Links and drops in the terminals (sprint 2.9).
   resolveTerminalPath: 'links:resolve-path',
