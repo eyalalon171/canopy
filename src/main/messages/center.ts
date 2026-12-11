@@ -75,6 +75,17 @@ export function displayName(session: MessageSession): string {
   return shownName(session);
 }
 
+/**
+ * The sessions a shared name could mean, by id and branch, for the sender to pick one (T5-19): those in its own repo
+ * when several there share it, else all.
+ */
+function ids(sessions: readonly MessageSession[], callerRepo: string): string {
+  const own = sessions.filter((s) => s.repoPath === callerRepo);
+  return (own.length > 1 ? own : sessions)
+    .map((s) => (s.branch === undefined ? s.id : `${s.id} (on ${s.branch})`))
+    .join(', ');
+}
+
 function party(session: MessageSession): MessageParty {
   return {
     sessionId: session.id,
@@ -212,14 +223,14 @@ export class MessageCenter {
     const live = one(running);
     if (live !== undefined) return live;
     if (running.length > 1) {
-      return `More than one session is named ${to}: give its id from the sessions tool.`;
+      return `More than one session is named ${to}: give one of their ids, ${ids(running, callerRepo)}.`; // T5-19
     }
     const runningIds = new Set(this.world.running().map((s) => s.id));
     const saved = this.world.saved().filter((s) => !runningIds.has(s.id) && matches(s));
     const closed = one(saved);
     if (closed !== undefined) return closed;
     if (saved.length > 1) {
-      return `More than one closed session is named ${to}: give its id from the sessions tool.`;
+      return `More than one closed session is named ${to}: give one of their ids, ${ids(saved, callerRepo)}.`; // T5-19
     }
     return `Canopy has no session named ${to}. The sessions tool lists them, with their names and ids.`;
   }
