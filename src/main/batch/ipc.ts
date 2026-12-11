@@ -25,6 +25,10 @@ export interface BatchDeps {
   readonly git: (folder: string, args: readonly string[]) => Promise<string | undefined>;
   /** Sends a notice from Canopy to a session (P4), through the message log. */
   readonly notify: (sessionId: string, text: string) => Promise<void>;
+  /** A folder as the disk resolves it (sprint 5.12, P2). */
+  readonly realpath: (path: string) => Promise<string | undefined>;
+  /** A line from Canopy to the user on a repo's log (sprint 5.12, P3). */
+  readonly note: (repoPath: string, text: string) => void;
 }
 
 export interface Batch {
@@ -55,6 +59,8 @@ export async function registerBatch(deps: BatchDeps): Promise<Batch> {
         deps.send(BATCH_CHANNELS.changed, batch);
       },
       notify: deps.notify,
+      realpath: deps.realpath,
+      note: deps.note,
     },
     kept,
   );
@@ -80,6 +86,19 @@ export async function registerBatch(deps: BatchDeps): Promise<Batch> {
       return true;
     },
   );
+
+  // Sprint 5.12, P3: a session card's *Canopy's notices go here*, or the repo's *Clear* (`null`). Main acts only on a
+  // running session of that repo, in a repo with a batch.
+  deps.handle(BATCH_CHANNELS.coordinator, async (event, repoPath: unknown, sessionId: unknown) => {
+    if (
+      !deps.fromOurWindow(event) ||
+      typeof repoPath !== 'string' ||
+      (sessionId !== null && typeof sessionId !== 'string')
+    ) {
+      return false;
+    }
+    return service.setCoordinator(repoPath, sessionId ?? undefined);
+  });
 
   return { service, warning: store.warning, flush: () => store.flush() };
 }

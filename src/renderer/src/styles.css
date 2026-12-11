@@ -2210,6 +2210,13 @@ button.graph-row:hover {
   padding: 2px 0;
 }
 
+/* Sprint 5.12 (P3): a repo's coordinator, and its *Clear*. */
+.settings-coordinator {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 /* The Usage view (sprint 2.8, P7): over the session pane, as Settings is. */
 .usage-body {
   max-width: 1100px;
@@ -3152,6 +3159,23 @@ button.plan-start-place:hover:not(:disabled) {
   font-size: 11px;
   white-space: nowrap;
   position: relative;
+}
+
+/*
+ * Sprint 5.12 (P3): the repo's coordinator, which gets Canopy's notices for it. A line of its own on the card, as the
+ * waiting mark's (picked from four in the built app; maintainer): beside the label it squeezed the name.
+ */
+.coordinator-mark {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--accent);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.coordinator-mark::before {
+  content: '📣 ';
 }
 
 .messages-new {

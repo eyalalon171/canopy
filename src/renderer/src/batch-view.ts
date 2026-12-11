@@ -1,6 +1,7 @@
 /**
  * How the window shows a batch (sprint 5.7, P5 and P6; ADR 0023): a chip on each sprint or task worktree's title row
- * with its place and state, the title row's right-click menu, and the waiting mark on a session's card.
+ * with its place and state, the title row's right-click menu, and the waiting mark on a session's card. Sprint 5.12
+ * (P3): a session card's right-click menu, which makes it its repo's coordinator, and the mark on the coordinator's card.
  */
 import type { BatchBranch, RepoBatch } from '../../shared/batch';
 
@@ -74,4 +75,35 @@ export function waitingMark(b: BatchBranch, base: string): string | undefined {
   if (b.state !== 'waiting' || b.waitsOn.length === 0) return undefined;
   const on = [...new Set(b.waitsOn.map((w) => w.on))];
   return `waits on ${on.join(', ')} to merge`;
+}
+
+/** Sprint 5.12 (P3): what a session card's menu does. */
+export type CardMenuChoice = 'coordinator' | 'not-coordinator';
+
+/**
+ * A running session's card menu (P3), in a repo with a batch: *Canopy's notices go here*, or its undo on the
+ * coordinator's own card. Undefined when it has nothing to offer.
+ */
+export function cardMenu(
+  batches: BatchMap,
+  repoPath: string,
+  sessionId: string | undefined,
+  running: boolean,
+):
+  | readonly { readonly id: CardMenuChoice; readonly label: string; readonly enabled?: boolean }[]
+  | undefined {
+  const batch = batches.get(repoPath);
+  if (sessionId === undefined || !running || batch === undefined) return undefined;
+  return batch.coordinator === sessionId
+    ? [{ id: 'not-coordinator', label: "Canopy's notices go to each session concerned" }]
+    : [{ id: 'coordinator', label: "Canopy's notices go here" }];
+}
+
+/** P3: whether a session is its repo's coordinator. */
+export function isCoordinator(
+  batches: BatchMap,
+  repoPath: string,
+  sessionId: string | undefined,
+): boolean {
+  return sessionId !== undefined && batches.get(repoPath)?.coordinator === sessionId;
 }

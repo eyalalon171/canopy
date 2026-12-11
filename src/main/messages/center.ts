@@ -174,6 +174,25 @@ export class MessageCenter {
   }
 
   /**
+   * A line from Canopy to the user on a repo's log (sprint 5.12, P3), such as where its notices go now. Posted to no
+   * session.
+   */
+  tellUser(repoPath: string, text: string): void {
+    const at = this.world.now();
+    const entry: Mutable<MessageEntry> = {
+      id: this.world.newId(),
+      at,
+      from: canopy(repoPath),
+      to: { sessionId: USER_RECEIVER, name: 'You', repoPath },
+      text,
+      status: 'delivered',
+      settledAt: at,
+    };
+    this.#entries.push(entry);
+    this.changed(entry);
+  }
+
+  /**
    * `show` (sprint 5.11, P5): a link a running session offers the user, as an entry from it to the user in its
    * *Messages* tab. Nothing is posted to any session. False when the session isn't running.
    */

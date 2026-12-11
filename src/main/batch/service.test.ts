@@ -1,3 +1,4 @@
+import { realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -18,6 +19,8 @@ interface Fixture {
   readonly saved: (readonly KeptBranch[])[];
   /** Canopy's notices, as sent (P4). */
   readonly notices: { to: string; text: string }[];
+  /** Lines to the user on the repo's log (sprint 5.12, P3). */
+  readonly notes: string[];
   plan: RepoPlan | undefined;
   /** The repo's keyed plans, by key (sprint 5.13). */
   keyed: Record<string, RepoPlan>;
@@ -41,6 +44,7 @@ function setUp(kept: readonly KeptBranch[] = []): Fixture {
     sent: [],
     saved: [],
     notices: [],
+    notes: [],
     plan: undefined,
     keyed: {},
     now: 1000,
@@ -61,6 +65,8 @@ function setUp(kept: readonly KeptBranch[] = []): Fixture {
         fixture.notices.push({ to, text });
         return Promise.resolve();
       },
+      realpath: (path) => realpath(path).catch(() => undefined),
+      note: (_repo, text) => fixture.notes.push(text),
     },
     kept,
   );
@@ -466,5 +472,237 @@ describe('BatchService notices (P4)', GIT_TESTS, () => {
     f.notices.length = 0;
     await f.service.ended('s-a');
     expect(f.notices).toEqual([]);
+  });
+});
+
+/** Two sprint worktrees whose files list `touches` (sprint 5.12), with running sessions named as Canopy shows them. */
+function setUpSprints(): Fixture {
+  const f = setUp();
+  const { dir, repo } = paths;
+  sh(repo, 'worktree', 'add', '-q', '-b', 'sprint-1.1-a', join(dir, 'wt-1'), 'main');
+  sh(repo, 'worktree', 'add', '-q', '-b', 'sprint-1.2-b', join(dir, 'wt-2'), 'main');
+  f.members.length = 0;
+  f.members.push(
+    {
+      sessionId: 's-1',
+      repoPath: repo,
+      branch: 'sprint-1.1-a',
+      folder: join(dir, 'wt-1'),
+      name: 'app-1.1',
+      running: true,
+    },
+    {
+      sessionId: 's-2',
+      repoPath: repo,
+      branch: 'sprint-1.2-b',
+      folder: join(dir, 'wt-2'),
+      name: 'app-1.2',
+      running: true,
+    },
+    {
+      sessionId: 's-main',
+      repoPath: repo,
+      branch: 'main',
+      folder: repo,
+      name: 'app',
+      running: true,
+    },
+  );
+  const sprint = (id: string, slug: string, touches: string[]) => ({
+    row: {
+      id,
+      slug,
+      phase: id.split('.')[0] ?? '',
+      status: { mark: 'in-progress' as const, note: '' },
+      notes: '',
+      branch: `sprint-${id}-${slug}`,
+      line: 1,
+      touches,
+    },
+    branches: [],
+  });
+  f.plan = {
+    kind: 'plan',
+    repo: 'app',
+    base: 'main',
+    branches: [],
+    phases: [],
+    sprints: [
+      sprint('1.1', 'a', ['src/a.ts', 'src/shared/x.ts']),
+      sprint('1.2', 'b', ['src/b.ts', 'src/shared/']),
+    ],
+    tasks: [],
+    deferred: [],
+    changelog: [],
+    problems: [],
+  } as unknown as RepoPlan;
+  return f;
+}
+
+/** Commits a file straight to `origin`'s main from another clone, as a roadmap edit on `main` is; then fetches. */
+function commitOnOrigin(file: string): string {
+  const { dir, repo } = paths;
+  const gh = join(dir, 'direct');
+  sh(dir, 'clone', '-q', join(dir, 'origin.git'), 'direct');
+  const sha = commit(gh, file);
+  sh(gh, 'push', '-q', 'origin', 'main');
+  sh(repo, 'fetch', '-q', 'origin');
+  return sha;
+}
+
+describe('BatchService ownership warnings (sprint 5.12, P2)', GIT_TESTS, () => {
+  it('tells a session once that a file it edits is in another branch’s touches, and not when its own lists it', async () => {
+    const f = setUpSprints();
+    await f.service.check();
+    const wt1 = join(paths.dir, 'wt-1');
+    await f.service.edited('s-1', join(wt1, 'src/b.ts'));
+    expect(told(f, 's-1')).toEqual([
+      "`src/b.ts` is in 1.2's `touches` (branch `sprint-1.2-b`, session `app-1.2`): message it if your change " +
+        "affects its work. Your own sprint's `touches` doesn't list it, so no one planned this overlap.",
+    ]);
+    expect(told(f, 's-2')).toEqual([]);
+    // Once per session, file and branch.
+    await f.service.edited('s-1', join(wt1, 'src/b.ts'));
+    expect(told(f, 's-1')).toHaveLength(1);
+    // A planned overlap: 1.1 lists src/shared/x.ts, inside 1.2's src/shared/. Its own file, and one nobody lists.
+    await f.service.edited('s-1', join(wt1, 'src/shared/x.ts'));
+    await f.service.edited('s-1', join(wt1, 'src/a.ts'));
+    await f.service.edited('s-1', join(wt1, 'src/c.ts'));
+    // Outside its folder: another worktree's copy of the file.
+    await f.service.edited('s-1', join(paths.dir, 'wt-2', 'src/b.ts'));
+    expect(told(f, 's-1')).toHaveLength(1);
+    // The other way round, through the folder as the disk resolves it; and a session on main.
+    await f.service.edited('s-2', join(await realpath(join(paths.dir, 'wt-2')), 'src/shared/y.ts'));
+    expect(told(f, 's-2')).toEqual([]);
+    await f.service.edited('s-2', join(paths.dir, 'wt-2', 'src/a.ts'));
+    expect(told(f, 's-2')).toEqual([expect.stringContaining("`src/a.ts` is in 1.1's `touches`")]);
+    await f.service.edited('s-main', join(paths.repo, 'src/shared/z.ts'));
+    expect(told(f, 's-main')).toEqual([expect.stringContaining("`src/shared/z.ts` is in 1.2's")]);
+  });
+
+  it('copies a warning to the coordinator, and warns nothing in a repo whose plan isn’t read', async () => {
+    const f = setUpSprints();
+    await f.service.check();
+    expect(await f.service.setCoordinator(paths.repo, 's-main')).toBe(true);
+    await f.service.edited('s-1', join(paths.dir, 'wt-1', 'src/b.ts'));
+    expect(told(f, 's-1')).toHaveLength(1);
+    expect(told(f, 's-main')).toEqual([
+      expect.stringMatching(
+        /^A copy of what `app-1.1`, id `s-1` on `sprint-1.1-a` was told: `src\/b.ts` is in 1.2/,
+      ),
+    ]);
+    f.plan = undefined;
+    await f.service.edited('s-2', join(paths.dir, 'wt-2', 'src/a.ts'));
+    expect(told(f, 's-2')).toEqual([]);
+  });
+});
+
+describe('BatchService coordinator (sprint 5.12, P3)', GIT_TESTS, () => {
+  it('sends the notices to the coordinator alone, naming whom they concern, and to each session again after it ends', async () => {
+    const f = setUp();
+    f.members.splice(
+      0,
+      f.members.length,
+      {
+        sessionId: 's-a',
+        repoPath: paths.repo,
+        branch: 'task-t1-1-a',
+        name: 'app-T1-1',
+        running: true,
+      },
+      {
+        sessionId: 's-b',
+        repoPath: paths.repo,
+        branch: 'task-t1-2-b',
+        name: 'app-T1-2',
+        running: true,
+      },
+      { sessionId: 's-main', repoPath: paths.repo, branch: 'main', name: 'app', running: true },
+    );
+    const wtA = join(paths.dir, 'wt-a');
+    const wtB = join(paths.dir, 'wt-b');
+    commit(wtA, 'a.ts');
+    sh(wtA, 'push', '-q', '-u', 'origin', 'task-t1-1-a');
+    commit(wtB, 'b.ts');
+    await f.service.check();
+    // Only a running session of the repo, and only in a repo with a batch.
+    expect(await f.service.setCoordinator(paths.repo, 's-gone')).toBe(false);
+    expect(await f.service.setCoordinator('/elsewhere', 's-main')).toBe(false);
+    expect(await f.service.setCoordinator(paths.repo, 's-main')).toBe(true);
+    expect(f.service.batchOf(paths.repo)?.coordinator).toBe('s-main');
+    expect(f.notes).toEqual(["Canopy's notices for this repo now go to app alone."]);
+    f.notices.length = 0;
+
+    mergeOnOrigin('task-t1-1-a');
+    await f.service.check();
+    expect(told(f, 's-b')).toEqual([]);
+    expect(told(f, 's-main')).toEqual([
+      'For T1-2 (`task-t1-2-b`) (session `app-T1-2`, id `s-b`): T1-1 (`task-t1-1-a`) merged into `main`: bring `main` in before your gate.',
+    ]);
+
+    // The coordinator ends: the log says so, and the next notice goes to the session concerned.
+    f.members.splice(2, 1, {
+      sessionId: 's-main',
+      repoPath: paths.repo,
+      branch: 'main',
+      name: 'app',
+    });
+    await f.service.ended('s-main');
+    expect(f.service.coordinatorOf(paths.repo)).toBeUndefined();
+    expect(f.service.batchOf(paths.repo)?.coordinator).toBeUndefined();
+    expect(f.notes.at(-1)).toBe(
+      "app ended: Canopy's notices for this repo go to each session concerned again.",
+    );
+    f.notices.length = 0;
+    commitOnOrigin('direct.md');
+    await f.service.check();
+    expect(told(f, 's-main')).toEqual([]);
+    expect(told(f, 's-b')).toEqual([expect.stringContaining('`main` moved to')]);
+  });
+
+  it('moves the mark to another session, and a cleared one sends to each session again', async () => {
+    const f = setUp();
+    f.members.forEach((m, i) => (f.members[i] = { ...m, running: true }));
+    await f.service.check();
+    expect(await f.service.setCoordinator(paths.repo, 's-a')).toBe(true);
+    expect(await f.service.setCoordinator(paths.repo, 's-main')).toBe(true);
+    expect(f.service.coordinatorOf(paths.repo)).toBe('s-main');
+    expect(await f.service.setCoordinator(paths.repo, undefined)).toBe(true);
+    expect(f.service.coordinatorOf(paths.repo)).toBeUndefined();
+    expect(f.notes.at(-1)).toBe(
+      "s-main is no longer the lead: Canopy's notices for this repo go to each session concerned again.",
+    );
+  });
+});
+
+describe('BatchService main moved (sprint 5.12, P3a)', GIT_TESTS, () => {
+  it('tells each branch once when main moves with no branch merged, and only merged when one did', async () => {
+    const f = setUp();
+    const wtA = join(paths.dir, 'wt-a');
+    const wtB = join(paths.dir, 'wt-b');
+    commit(wtA, 'a.ts');
+    sh(wtA, 'push', '-q', '-u', 'origin', 'task-t1-1-a');
+    const b = commit(wtB, 'b.ts');
+    await f.service.report(paths.repo, 'task-t1-2-b', 'gate', 'passed', b);
+    await f.service.check();
+    f.notices.length = 0;
+
+    const moved = commitOnOrigin('roadmap.md');
+    await f.service.check();
+    await f.service.check();
+    expect(told(f, 's-a')).toEqual([
+      `\`main\` moved to \`${moved.slice(0, 7)}\` with no branch of the batch merged: bring \`main\` in before your gate.`,
+    ]);
+    expect(told(f, 's-b')).toEqual([
+      `\`main\` moved to \`${moved.slice(0, 7)}\` with no branch of the batch merged: bring \`main\` in. Only Markdown came in, so your gate on \`${b.slice(0, 7)}\` still counts once a check passes on your new head (the \`gate\` tool, kind \`check\`).`,
+    ]);
+    expect(told(f, 's-main')).toEqual([]);
+
+    f.notices.length = 0;
+    mergeOnOrigin('task-t1-1-a');
+    await f.service.check();
+    expect(told(f, 's-b')).toEqual([
+      expect.stringMatching(/^T1-1 \(`task-t1-1-a`\) merged into `main`/),
+    ]);
   });
 });
