@@ -7,7 +7,15 @@
  * built app, its own app data and the fake `claude`.
  */
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -215,6 +223,79 @@ test("a found worktree's Add starts a session there, selected and named after it
     await expect(terminal).toContainText('name: found-fix-scroll');
     await expect(terminal).toContainText('fake agent ready');
     await expect(page.locator('.session')).toHaveCount(1);
+    // T5-19: a second session in the same worktree gets a name no running session in the repo has.
+    await page.getByRole('button', { name: 'Start a session in fix/scroll' }).click();
+    const second = page.locator('.session', { hasText: 'found-fix-scroll-2' });
+    await expect(second).toHaveCount(1, { timeout: 10_000 });
+    const secondKey = (await second.getAttribute('data-session-key')) ?? '';
+    await expect(
+      page.locator(`.session-terminal[data-session-key="${secondKey}"] .xterm-rows`),
+    ).toContainText('name: found-fix-scroll-2');
+    await expect(page.locator('.session')).toHaveCount(2);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a reopened session whose name a running one took meanwhile is given a free one, saved for its next reopen (T5-19)', async () => {
+  const repo = join(work, 'again');
+  git(work, 'init', '-q', '-b', 'main', repo);
+  writeFileSync(join(repo, 'README.md'), 'test\n');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'first');
+  git(repo, 'worktree', 'add', '-q', '-b', 'fix/scroll', join(work, 'again-fix'));
+  const data = join(workLink, 'data-again');
+  mkdirSync(data);
+  const claudeConfigDir = join(work, 'claude-config-again');
+  const first = await launchCanopy({ data, pick: repo, claudeConfigDir });
+  try {
+    await first.page.getByRole('button', { name: 'Add repository…' }).click();
+    await first.page.getByRole('button', { name: 'Add fix/scroll' }).click();
+    const card = first.page.locator('.session', { hasText: 'again-fix-scroll' });
+    await expect(card).toHaveCount(1, { timeout: 10_000 });
+    const savedId = (await card.getAttribute('data-session-key')) ?? '';
+    // A conversation to reopen: it's saved once it has had a prompt.
+    const terminal = first.page.locator(`.session-terminal[data-session-key="${savedId}"]`);
+    await expect(terminal.locator('.xterm-rows')).toContainText('fake agent ready');
+    for (const line of ['work', 'done']) {
+      await terminal.click();
+      await first.page.keyboard.type(line);
+      await first.page.keyboard.press('Enter');
+    }
+    await expect(card).toHaveAttribute('data-light', 'seen');
+  } finally {
+    await first.app.close();
+  }
+
+  const { app, page } = await launchCanopy({ data, pick: repo, claudeConfigDir });
+  try {
+    const closed = page.locator('.session[data-light="closed"]');
+    await expect(closed).toHaveCount(1);
+    // Meanwhile another session in the worktree takes the name, free while the first is closed.
+    await page.getByRole('button', { name: 'Start a session in fix/scroll' }).click();
+    const other = page.locator('.session:not([data-light="closed"])');
+    await expect(other).toHaveCount(1, { timeout: 10_000 });
+    const otherKey = (await other.getAttribute('data-session-key')) ?? '';
+    await expect(
+      page.locator(`.session-terminal[data-session-key="${otherKey}"] .xterm-rows`),
+    ).toContainText('name: again-fix-scroll');
+    // The first reopens under its own id with the next free name, `-n`, the sidebar and sessions.json alike.
+    await closed.locator('.session-select').click();
+    await page.locator('.closed-note').getByRole('button', { name: 'Reopen' }).click();
+    const reopened = page.locator('.session', { hasText: 'again-fix-scroll-2' });
+    await expect(reopened).toHaveCount(1, { timeout: 10_000 });
+    const key = (await reopened.getAttribute('data-session-key')) ?? '';
+    const rows = page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
+    await expect(rows).toContainText('fake agent resumed');
+    await expect(rows).toContainText('name: again-fix-scroll-2');
+    await expect
+      .poll(() => {
+        const file = JSON.parse(readFileSync(join(data, 'sessions.json'), 'utf8')) as {
+          sessions: { id: string; name?: string }[];
+        };
+        return file.sessions.find((s) => s.name?.startsWith('again-fix-scroll') === true)?.name;
+      })
+      .toBe('again-fix-scroll-2');
   } finally {
     await app.close();
   }
