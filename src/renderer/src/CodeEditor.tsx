@@ -47,9 +47,20 @@ export interface CodeEditorProps {
   readonly onSave: (text: string) => void;
   /** Puts the cursor on this line and column, centred, once per `seq`: a terminal link's (sprint 2.9, P3). */
   readonly reveal?: { readonly line: number; readonly column: number; readonly seq: number };
+  /** The language to colour it as, when its path doesn't say: an untitled tab's Markdown (T2-33). */
+  readonly language?: string;
 }
 
-export function CodeEditor({ scope, path, text, load, onChange, onSave, reveal }: CodeEditorProps) {
+export function CodeEditor({
+  scope,
+  path,
+  text,
+  load,
+  onChange,
+  onSave,
+  reveal,
+  language,
+}: CodeEditorProps) {
   const container = useRef<HTMLDivElement>(null);
   const [monaco, setMonaco] = useState<MonacoApi>();
   const [editor, setEditor] = useState<Monaco.editor.IStandaloneCodeEditor>();
@@ -133,7 +144,7 @@ export function CodeEditor({ scope, path, text, load, onChange, onSave, reveal }
     const entry = kept.get(key);
     if (model === null || entry === undefined) {
       model?.dispose();
-      model = monaco.editor.createModel(body, undefined, uri);
+      model = monaco.editor.createModel(body, language, uri);
       kept.set(key, { load, bom: hasBom });
     } else if (entry.load !== load) {
       // From disk: replaced in place, keeping the view.
@@ -156,7 +167,7 @@ export function CodeEditor({ scope, path, text, load, onChange, onSave, reveal }
       if (view !== undefined && view !== null) editor.restoreViewState(view);
       editor.focus();
     }
-  }, [monaco, editor, scope, path, load]);
+  }, [monaco, editor, scope, path, load, language]);
 
   // After the text is in (the effect above), a terminal link's line, once.
   const revealed = useRef<number>(undefined);

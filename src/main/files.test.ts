@@ -173,6 +173,19 @@ describe('FileWorkspace', () => {
     expect(readFileSync(file, 'utf8')).toBe('back\n');
   });
 
+  it('saves an untitled tab under a new name, asking first when the name is taken (T2-33)', async () => {
+    const { files, asked } = workspace(false);
+    const fresh = { sessionId: 's1', text: 'note\n', baseHash: null, asNew: true } as const;
+    expect((await files.save({ ...fresh, path: 'note.md' })).kind).toBe('saved');
+    expect(readFileSync(join(temp.repo, 'note.md'), 'utf8')).toBe('note\n');
+    expect(asked).toEqual([]);
+
+    writeFileSync(join(temp.repo, 'taken.md'), 'theirs\n');
+    expect(await files.save({ ...fresh, path: 'taken.md' })).toEqual({ kind: 'cancelled' });
+    expect(asked).toEqual(['“taken.md” already exists. Replace it?']);
+    expect(readFileSync(join(temp.repo, 'taken.md'), 'utf8')).toBe('theirs\n');
+  });
+
   it('never saves outside the folder or into .git', async () => {
     writeFileSync(join(temp.dir, 'secret'), 'no\n');
     symlinkSync(join(temp.dir, 'secret'), join(temp.repo, 'leak'));

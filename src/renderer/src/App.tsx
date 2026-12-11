@@ -52,8 +52,9 @@ import { useLightReports } from './light-reports';
 import { changeCount } from './changes-view';
 import { ChangesPane } from './ChangesPane';
 import { NEW_CHANGES_VIEW, pushMark, pushTitle, type ChangesViewState } from './history-view';
-import { anyDirty, changeTints, isDirty, nameOf } from './files-view';
-import { EMPTY_FILES, FilesPane, withGoTo, type FilesState } from './FilesPane';
+import { anyDirty, changeTints, isDirty, nameOf, tabName } from './files-view';
+import { EMPTY_FILES, FilesPane, withGoTo, withNaming, type FilesState } from './FilesPane';
+import { useKeptUntitled } from './useKeptUntitled'; // T2-33
 import { NewSessionDialog } from './NewSessionDialog';
 import { repoTintStyle } from './repo-tint';
 import { SettingsView, type SettingsPage } from './SettingsView';
@@ -257,6 +258,8 @@ export function App() {
   const [changeSections, setChangeSections] = useState({ changes: true, graph: true });
   /** Each session's *Files* tab: open folders and the open file with its unsaved text (sprint 2.3). */
   const [filesStates, setFilesStates] = useState<Readonly<Record<string, FilesState>>>({});
+  // T2-33: untitled tabs come back after a restart, and main keeps their text as it changes.
+  useKeptUntitled(model.sessions, filesStates, setFilesStates);
   /** Bumped by ⌘W in *Files*: it closes the shown file's tab (sprint 2.10, P8). */
   const [closeFileTab, setCloseFileTab] = useState(0);
   /** Each repo's worktrees as main last listed them, with their marks (sprint 2.4, P8). */
@@ -578,9 +581,19 @@ export function App() {
     if (sessionId === undefined) return true;
     for (const file of filesStates[entry.key]?.tabs ?? []) {
       if (!isDirty(file)) continue;
-      const choice = await window.canopy.askUnsaved(nameOf(file.path));
+      const choice = await window.canopy.askUnsaved(tabName(file));
       if (choice === 'cancel') return false;
       if (choice === 'discard') continue;
+      if (file.untitled !== undefined) {
+        // An untitled tab needs a name first (T2-33): its session's *Files* shows its name box, and nothing is removed.
+        setFilesStates((all) => ({
+          ...all,
+          [entry.key]: withNaming(all[entry.key] ?? EMPTY_FILES, file.path),
+        }));
+        dispatch({ type: 'select', key: entry.key });
+        dispatch({ type: 'tab', key: entry.key, tab: FILES_TAB });
+        return false;
+      }
       const saved = await window.canopy.saveFile({
         sessionId,
         path: file.path,
@@ -809,8 +822,11 @@ export function App() {
     selected?.tab === FILES_TAB,
   );
   // Main asks before a quit loses unsaved edits (sprint 2.3, P6).
+  // Untitled tabs aren't among them: main keeps their text, and names the ones a quit loses (T2-33).
   const unsavedNames = model.sessions.flatMap((entry) =>
-    (filesStates[entry.key]?.tabs ?? []).filter(isDirty).map((file) => nameOf(file.path)),
+    (filesStates[entry.key]?.tabs ?? [])
+      .filter((file) => isDirty(file) && file.untitled === undefined)
+      .map((file) => nameOf(file.path)),
   );
   const unsavedKey = unsavedNames.join('\0');
   useEffect(() => {
