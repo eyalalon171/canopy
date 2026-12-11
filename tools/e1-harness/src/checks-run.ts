@@ -37,8 +37,11 @@ import {
 // Sprint 5.6: the adapter's inbox post and its deny rules, run as shipped. Node's own modules only.
 import { DENIED_TOOLS } from '../../../src/main/agents/claude/commands.ts';
 import { postToInbox } from '../../../src/main/agents/claude/inbox.ts';
+// Sprint 5.17: how main types a prompt, in pieces so it isn't taken as a paste. No imports.
+import { typePrompt } from '../../../src/main/agents/claude/typing.ts';
 import {
   ARTIFACT_TITLE,
+  PROMPT_SENT_FORMS,
   SETTINGS_ENV,
   SETTINGS_ENV_NAMES,
   type MarkRecord,
@@ -1555,7 +1558,115 @@ const DRIVES: Record<Scenario, Drive> = {
     await delay(800);
     await d.exit(session);
   },
+
+  /**
+   * An ask's first command (sprint 5.17, P1, P8): typed and sent the moment the registry entry first shows a status,
+   * as the adapter's `whenReady` fires, through the adapter's own `typePrompt`. One short turn per prompt.
+   */
+  async 'prompt-sent'(d) {
+    const short = 'Reply with only the word OK.';
+    for (const form of PROMPT_SENT_FORMS) {
+      await sendOnReady(
+        d,
+        form,
+        form === 'short' ? short : eightKib(`${short} Ignore the filler that follows:`),
+      );
+    }
+  },
 };
+
+/** A one-line prompt of exactly 8 KiB: `head`, then plain words. */
+function eightKib(head: string): string {
+  const words = ' alpha beta gamma delta epsilon zeta eta theta';
+  let text = head;
+  while (text.length < 8192) text += words;
+  return text.slice(0, 8192).trimEnd().padEnd(8192, 'x');
+}
+
+/**
+ * Starts a session and types and sends `text` on its registry entry's first status, with the adapter's `typePrompt`.
+ * Marks whether it was submitted, how many turns started and whether the prompt arrived whole, not pasted.
+ */
+async function sendOnReady(d: Driver, form: string, text: string): Promise<void> {
+  const id = randomUUID();
+  const session = d.launch(['--session-id', id], form);
+  let stop: (() => void) | undefined;
+  const written = new Promise<number>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      stop?.();
+      reject(new Error(`${form}: the registry entry never appeared`));
+    }, 60_000);
+    stop = watchRegistry(
+      session.pid,
+      `${form}-ready`,
+      d.scenario,
+      (record) => {
+        if (record.status === 'missing') return;
+        clearTimeout(timer);
+        stop?.();
+        const at = now();
+        void typePrompt(
+          (data) => {
+            session.press(data);
+            return session.exitedAt === undefined;
+          },
+          text,
+          true,
+        );
+        resolve(at);
+      },
+      20,
+    );
+  });
+  // waitReady accepts the folder-trust prompt on the scenario folder's first run; the write waits for the entry.
+  const [writtenAt] = await Promise.all([
+    written,
+    waitReady(session, (m) => {
+      d.log(m);
+    }),
+  ]);
+  const submit = await d
+    .hook((p) => p.hook_event_name === 'UserPromptSubmit' && p.session_id === id, writtenAt, 15_000)
+    .catch(() => undefined);
+  if (submit === undefined) {
+    d.mark(`${form}.submitted`, 'no');
+    d.mark(
+      `${form}.line`,
+      session
+        .screen()
+        .split('\n')
+        .filter((l) => l.trim() !== '')
+        .slice(-6)
+        .join(' | ')
+        .slice(0, 400),
+    );
+    session.kill('SIGTERM');
+    await session.waitForExit(10_000).catch(() => {
+      session.kill('SIGKILL');
+    });
+    return;
+  }
+  d.mark(`${form}.submitted`, 'yes');
+  d.mark(`${form}.submitMs`, submit.at - writtenAt);
+  const prompt = submit.payload.prompt ?? '';
+  d.mark(
+    `${form}.whole`,
+    prompt === text
+      ? 'whole'
+      : `differs: ${String(prompt.length)} of ${String(text.length)} chars, starting ${JSON.stringify(prompt.slice(0, 60))}`,
+  );
+  await d.hook((p) => p.hook_event_name === 'Stop' && p.session_id === id, submit.at);
+  await delay(2000);
+  d.mark(
+    `${form}.prompts`,
+    d
+      .eventsSince(writtenAt)
+      .filter(
+        (e) => e.payload.hook_event_name === 'UserPromptSubmit' && e.payload.session_id === id,
+      ).length,
+  );
+  await d.exit(session);
+}
 
 /** The top of the git checkout the harness runs from. */
 function repoTop(): string {

@@ -1190,3 +1190,37 @@ describe('edit-paths', () => {
     ]);
   });
 });
+
+// Sprint 5.17: an ask's first command, typed in pieces and sent (fixture: P1's run on Claude Code 2.1.345, Haiku,
+// 2026-12-11).
+describe('prompt-sent', () => {
+  const set = (key: string, value: string | number) => (f: Fixture) => ({
+    ...f,
+    marks: f.marks.map((m) => (m.key === key ? { ...m, value } : m)),
+  });
+
+  it('passes on the run: the short prompt and the 8 KiB one each start one turn, whole', () => {
+    expect(resultOf('prompt-sent', recordingOf('prompt-sent')).verdict).toBe('PASS');
+  });
+
+  it('fails when the long prompt arrives as pasted blocks, as one write made it in the trial', () => {
+    const pasted = 'differs: 8599 of 8192 chars, starting "\\n\\n<pasted_content id=\\"9b67\\">"';
+    expect(failed('prompt-sent', recordingOf('prompt-sent', set('long.whole', pasted)))).toEqual([
+      'long: the prompt arrives whole',
+    ]);
+  });
+
+  it('fails when a prompt starts two turns, or none', () => {
+    expect(failed('prompt-sent', recordingOf('prompt-sent', set('short.prompts', 2)))).toEqual([
+      'short: exactly one turn starts',
+    ]);
+    const unsent = (f: Fixture) =>
+      set(
+        'long.submitted',
+        'no',
+      )({ ...f, marks: [...f.marks, { scenario: 'prompt-sent', key: 'long.line', value: '❯ x' }] });
+    expect(failed('prompt-sent', recordingOf('prompt-sent', unsent))).toEqual([
+      'long: the prompt is submitted',
+    ]);
+  });
+});

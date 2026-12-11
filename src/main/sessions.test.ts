@@ -49,6 +49,7 @@ function fakeAdapter(): AgentAdapter & {
       };
     },
     openElsewhere: () => Promise.resolve(false),
+    typeInput: (write, text, send) => Promise.resolve(write(text) && (!send || write('\r'))),
     sessionOf: (payload) =>
       typeof payload['session_id'] === 'string' ? payload['session_id'] : undefined,
     watch: (sessionId, _pid, events, conversationId) => {
@@ -182,6 +183,28 @@ describe('Sessions', () => {
     expect(log.data.get(a.sessionId)).not.toContain('got ');
     sessions.write(a.sessionId, '\r');
     await expect.poll(() => log.data.get(a.sessionId)).toContain('got /sprint-start 5.2');
+  });
+
+  it("sends an ask's prompt through the adapter once ready, and gives up when the session ends first (5.17, P4)", async () => {
+    const adapter = fakeAdapter();
+    const { log, sink } = recorder();
+    const sessions = new Sessions(adapter, sink, () => Promise.resolve('/bin/sh'));
+    const a = await sessions.start({ cwd: '/', cols: 80, rows: 24 });
+    const b = await sessions.start({ cwd: '/', cols: 80, rows: 24 });
+    if (a.kind !== 'started' || b.kind !== 'started') throw new Error('not started');
+    await expect.poll(() => log.data.get(a.sessionId)).toContain('ready');
+    expect(await sessions.whenReady('unknown')).toBe(false);
+
+    const ready = sessions.whenReady(a.sessionId);
+    adapter.ready(a.sessionId);
+    expect(await ready).toBe(true);
+    expect(await sessions.typeInto(a.sessionId, 'go', true)).toBe(true);
+    await expect.poll(() => log.data.get(a.sessionId)).toContain('got go');
+
+    const never = sessions.whenReady(b.sessionId);
+    await sessions.stop(b.sessionId);
+    expect(await never).toBe(false);
+    expect(await sessions.typeInto(b.sessionId, 'late', true)).toBe(false);
   });
 
   it("says so when the agent's command isn't found", async () => {
