@@ -23,6 +23,7 @@ import {
   untitledFile,
   untitledKey,
   untitledTexts,
+  withMovedTab,
   withNewUntitled,
   withOpened,
   withoutTab,
@@ -173,6 +174,16 @@ describe('the Files tab’s open files (sprint 2.10)', () => {
     expect(anyDirty(three)).toBe(false);
     expect(anyDirty(changed)).toBe(true);
     expect(anyDirty(undefined)).toBe(false);
+  });
+
+  it('moves a dragged tab beside another, its edits and the shown tab kept (T2-21)', () => {
+    const state: FileTabs = { ...three, tabs: [edited('a.ts'), file('b.ts'), file('c.ts')] };
+    const moved = withMovedTab(state, 'a.ts', 'c.ts', true);
+    expect(paths(moved)).toEqual(['b.ts', 'c.ts', 'a.ts']);
+    expect(moved.shown).toBe('b.ts');
+    expect(moved.tabs[2]).toBe(state.tabs[0]);
+    expect(paths(withMovedTab(state, 'c.ts', 'a.ts', false))).toEqual(['c.ts', 'a.ts', 'b.ts']);
+    expect(withMovedTab(state, 'a.ts', 'b.ts', false)).toBe(state);
   });
 
   it('follows a rename or a move of a file or a folder, and closes what went to the Trash', () => {

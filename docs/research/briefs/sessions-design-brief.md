@@ -58,6 +58,9 @@
    exited), and sessions message each other through it. **A coordinator session is an option, not a need:** a
    per-repo setting, *Canopy's notices go to*, is *each session concerned* (default) or *a coordinator session*,
    which then gets every notice for its repo and can message every session in it.
+   *Note, 2026-12-11 ([leads brief](leads-design-brief.md), maintainer):* the coordinator becomes each project's
+   **lead**, a dedicated session in its main folder started when first needed, and the default receiver of the
+   project's notices once sprint 7.3 ships. *Canopy*, a session of Canopy's own, always on, sits above the leads.
    *Note, 2026-12-11 (built in sprint [5.12](../../sprints/phase-5/sprint-5.12-batch-coordination.md),
    [ADR 0022](../../adr/0022-messages-between-sessions.md) amended):* not a setting in *Settings* (ADR 0015): the
    coordinator is picked from a running session's card, *Canopy's notices go here*, one per repo, and kept in memory

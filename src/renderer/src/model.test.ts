@@ -759,6 +759,28 @@ describe('tabs and shells', () => {
     expect(entryOf(failed).shells.map(shellLabel)).toEqual(['Setup · exit 2']);
   });
 
+  it('moves a dragged shell tab beside another of its session’s, the shown one kept (T2-21)', () => {
+    let model = apply(
+      oneSession(),
+      { type: 'shellRequested', key: 's1' },
+      { type: 'shellRequested', key: 's1' },
+      { type: 'shellRequested', key: 's1' },
+    );
+    const [a, b, c] = shellKeys(model);
+    const shown = entryOf(model).panel.shell;
+    model = apply(model, { type: 'shellMoved', from: c ?? '', to: a ?? '', after: false });
+    expect(shellKeys(model)).toEqual([c, a, b]);
+    expect(entryOf(model).panel.shell).toBe(shown);
+    model = apply(model, { type: 'shellMoved', from: c ?? '', to: b ?? '', after: true });
+    expect(shellKeys(model)).toEqual([a, b, c]);
+    expect(apply(model, { type: 'shellMoved', from: a ?? '', to: 'other', after: true })).toBe(
+      model,
+    );
+    expect(apply(model, { type: 'shellMoved', from: a ?? '', to: b ?? '', after: false })).toBe(
+      model,
+    );
+  });
+
   it('never reuses a shell number within a session', () => {
     let model = apply(oneSession(), { type: 'shellRequested', key: 's1' });
     const first = entryOf(model).shells[0]?.key ?? '';

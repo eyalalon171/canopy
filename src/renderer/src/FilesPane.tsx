@@ -39,6 +39,7 @@ import {
   shownFile,
   tabLabels,
   tabName,
+  withMovedTab,
   withNewUntitled,
   withOpened,
   withoutTab,
@@ -48,6 +49,7 @@ import {
   type OpenFile,
 } from './files-view';
 import { CHANGES_POLL_MS } from './useChangeList';
+import { stripDropHandlers, tabDragHandlers } from './tab-drag';
 import { FILE_PATH_DRAG_TYPE, type FilesTarget } from './terminal-linker';
 
 /** A session's *Files* tab, as App keeps it: open folders, and open files as tabs (sprint 2.10). */
@@ -605,6 +607,9 @@ export function FilesPane({
             setMessage(undefined);
             onFiles(withoutNaming);
           }}
+          onMove={(from, to, after) => {
+            onFiles((state) => withMovedTab(state, from, to, after));
+          }}
         />
         {file === undefined ? (
           <p className="changes-message">Select a file to open it</p>
@@ -669,7 +674,8 @@ export function FilesPane({
 
 /**
  * The open files' tabs above the editor (sprint 2.10, P6–P10). A double-click on the row's blank part opens a new
- * untitled tab (T2-33), and an untitled tab being saved shows its name box in place of its name.
+ * untitled tab (T2-33), and an untitled tab being saved shows its name box in place of its name. A tab drags to
+ * another place in the row (T2-21).
  */
 function FileTabRow({
   tabs,
@@ -680,6 +686,7 @@ function FileTabRow({
   onNew,
   onName,
   onStopNaming,
+  onMove,
 }: {
   readonly tabs: readonly OpenFile[];
   readonly shown: string | undefined;
@@ -690,6 +697,7 @@ function FileTabRow({
   readonly onNew: () => void;
   readonly onName: (path: string, name: string) => void;
   readonly onStopNaming: () => void;
+  readonly onMove: (from: string, to: string, after: boolean) => void;
 }) {
   const row = useRef<HTMLDivElement>(null);
   const labels = tabLabels(tabs.map((tab) => tab.path));
@@ -712,6 +720,8 @@ function FileTabRow({
       onDoubleClick={(event) => {
         if (event.target === event.currentTarget) onNew();
       }}
+      // A tab dropped on the blank part goes to the end (T2-21).
+      {...stripDropHandlers('file', onMove)}
       onWheel={(event) => {
         // A mouse's wheel scrolls the row sideways, as VS Code's tabs do; a trackpad's sideways swipe already does.
         if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
@@ -746,6 +756,7 @@ function FileTabRow({
               // A middle click closes, as in VS Code.
               if (event.button === 1) onClose(tab.path);
             }}
+            {...tabDragHandlers('file', tab.path, onMove)}
           >
             <button
               type="button"

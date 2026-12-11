@@ -1,6 +1,8 @@
 /** What the *Files* tab shows (sprint 2.3), apart from React: paths, tints, messages and the open file's state. */
 import type { ChangeLetter, ChangeList, FileText, UntitledText } from '../../shared/api';
 
+import { reordered } from './tab-drag';
+
 /** A path in the session's folder: `''` is its top. */
 export function childPath(dir: string, name: string): string {
   return dir === '' ? name : `${dir}/${name}`;
@@ -240,6 +242,17 @@ export function withoutTab<T extends FileTabs>(state: T, path: string): T {
   if (next !== undefined) return { ...left, shown: next.path };
   delete (left as { shown?: string }).shown;
   return left;
+}
+
+/** `state` with `from`'s tab dragged beside `to`'s, before it or after it (T2-21); the shown tab stays shown. */
+export function withMovedTab<T extends FileTabs>(
+  state: T,
+  from: string,
+  to: string,
+  after: boolean,
+): T {
+  const tabs = reordered(state.tabs, (tab) => tab.path, from, to, after);
+  return tabs === state.tabs ? state : { ...state, tabs };
 }
 
 /** `state` with `path`'s tab changed by `update`. */

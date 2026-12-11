@@ -1,6 +1,23 @@
-import { describe, expect, it } from 'vitest';
+import type { EventEmitter } from 'node:events';
+
+import type { IPty } from 'node-pty';
+import { describe, expect, it, vi } from 'vitest';
 
 import { PtySession } from './pty-session';
+
+// The terminals spawned, so a test can wait for node-pty's own `close` (T1-16). Everything else passes through.
+const spawned: IPty[] = [];
+vi.mock('node-pty', async (importOriginal) => {
+  const pty = await importOriginal<typeof import('node-pty')>();
+  return {
+    ...pty,
+    spawn: (...args: Parameters<typeof pty.spawn>) => {
+      const terminal = pty.spawn(...args);
+      spawned.push(terminal);
+      return terminal;
+    },
+  };
+});
 
 function shell(script: string, onData: (data: string) => void, cols = 80, rows = 24): PtySession {
   return new PtySession(
@@ -59,5 +76,21 @@ describe('PtySession', () => {
       pty.write('x');
       pty.resize(10, 10);
     }).not.toThrow();
+  });
+
+  // T1-16: node-pty closes the terminal's descriptor when its read side ends, which can come before its own exit
+  // callback; `onExit` waits for that. A resize in between threw `ioctl(2) failed, EBADF`, uncaught in main. A child
+  // that ends after a short sleep lands there 40 times in 40 (trial, 2026-12-11).
+  it('ignores writes and resizes once the terminal has closed, before the exit', async () => {
+    const pty = shell('sleep 0.2', () => undefined);
+    const terminal = spawned.at(-1) as IPty & EventEmitter;
+    await new Promise((resolve) => terminal.once('close', resolve));
+    expect(pty.isRunning).toBe(true); // the race happened: closed, not yet exited
+    expect(() => {
+      pty.resize(100, 30);
+      pty.write('x');
+    }).not.toThrow();
+    expect(pty.foreground).toBe('');
+    await pty.exited;
   });
 });

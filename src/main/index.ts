@@ -1667,6 +1667,15 @@ main().catch(async (error: unknown) => {
   app.exit(1);
 });
 
+// An uncaught error in a hidden run goes to stderr, as a failed startup's does (T1-16). Electron shows its own
+// *JavaScript error in the main process* box only when nothing else listens for one, and that box opened on the
+// screen of whoever ran a look script. A run with its window shown keeps Electron's box; both carry on running.
+if (hideWindow) {
+  process.on('uncaughtException', (error) => {
+    console.error('Uncaught error in the main process:', error);
+  });
+}
+
 // Sprint 5.9: start a plan for a repo with none.
 
 /** Types `/canopy:plan-init` into the session *Start a plan* opened, once it's ready, never sent (P4). */
