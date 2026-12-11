@@ -372,7 +372,7 @@ test('files: open files as tabs, each keeping its edits, place and undo, closed 
   await secondSessionsInFolder(page, 'files-tabs-repo');
   await startSession(page, 's2');
   await filesTab.click();
-  await expect(open).toHaveCount(0);
+  await expect(open.getByRole('tab')).toHaveCount(0);
   // A click on a session left on Files opens its Claude tab, so its finished turn is seen (T2-27); its open files
   // are still there under Files.
   await session(page, 's1').locator('.session-select').click();
@@ -383,4 +383,132 @@ test('files: open files as tabs, each keeping its edits, place and undo, closed 
 
   expect(problems).toEqual([]);
   await app.close();
+});
+
+/** Quits through Canopy's own path, as `canopy.spec.ts` does, and waits until it's gone. */
+async function quit(app: ElectronApplication): Promise<void> {
+  const closed = app.waitForEvent('close');
+  await app.evaluate(({ app: electronApp }) => {
+    electronApp.quit();
+  });
+  await closed;
+}
+
+test('files: a double-click on the tab row opens an untitled note, kept across a switch and a restart, then saved under a name (T2-33)', async () => {
+  const repo = newRepo('untitled-repo');
+  writeFileSync(join(repo, 'taken.md'), 'theirs\n');
+  const data = join(work, 'data-untitled');
+  const first = await launch('data-untitled', repo);
+  const problems: string[] = [];
+  first.page.on('pageerror', (error) => problems.push(error.message));
+  await first.page.getByRole('button', { name: 'Add repository…' }).click();
+  await startSession(first.page, 's1');
+  // A prompt, so the session is saved and comes back after the restart (ADR 0010).
+  await terminal(first.page, 's1').click();
+  await first.page.keyboard.type('work');
+  await first.page.keyboard.press('Enter');
+  await expect(session(first.page, 's1').locator('.session-select')).toHaveAttribute(
+    'title',
+    /work on the fake task/,
+  );
+
+  const parts = (page: Page) => {
+    const top = page.getByRole('tablist', { name: 'Session tabs' });
+    const open = page.getByRole('tablist', { name: 'Open files' });
+    return {
+      filesTab: top.getByRole('tab').nth(2),
+      open,
+      fileTab: (name: string) => open.getByRole('tab', { name, exact: true }),
+      editor: page.locator('.code-view[data-loaded="true"] .view-lines'),
+    };
+  };
+  const one = parts(first.page);
+  await one.filesTab.click();
+
+  // With no file open, the row is there, and a double-click on it opens Untitled-1, shown and empty.
+  await expect(one.open.getByRole('tab')).toHaveCount(0);
+  await one.open.dblclick({ position: { x: 120, y: 10 } });
+  await expect(one.fileTab('Untitled-1')).toHaveAttribute('aria-selected', 'true');
+  await expect(first.page.locator('.diff-path')).toHaveText('Untitled-1');
+  await one.editor.click();
+  await first.page.keyboard.type('# Plan');
+  await expect(one.editor).toContainText('# Plan');
+  await expect(one.open.locator('.file-tab.dirty')).toHaveCount(1);
+  await expect(one.filesTab.getByLabel('unsaved')).toBeVisible();
+  // Edited as Markdown: the heading is coloured, where plain text has only the default colour (`mtk1`).
+  await expect(one.editor.locator('.view-line span span:not(.mtk1)').first()).toBeVisible();
+
+  // A second, beside it, numbered 2; empty, it closes with no question.
+  const box = await one.open.boundingBox();
+  const tabsEnd = await one.open.locator('.file-tab').last().boundingBox();
+  if (box === null || tabsEnd === null) throw new Error('no tab row');
+  await one.open.dblclick({
+    position: { x: tabsEnd.x - box.x + tabsEnd.width + 40, y: box.height / 2 },
+  });
+  await expect(one.open.getByRole('tab')).toHaveText(['Untitled-1', 'Untitled-2']);
+  await one.open.getByRole('button', { name: 'Close Untitled-2' }).click();
+  await expect(one.open.getByRole('tab')).toHaveText(['Untitled-1']);
+  expect(await asked(first.app)).toEqual([]);
+
+  // Kept across a switch to another session and back.
+  await secondSessionsInFolder(first.page, 'untitled-repo');
+  await startSession(first.page, 's2');
+  await one.filesTab.click();
+  await expect(one.open.getByRole('tab')).toHaveCount(0);
+  await session(first.page, 's1').locator('.session-select').click();
+  await one.filesTab.click();
+  await expect(one.fileTab('Untitled-1')).toHaveAttribute('aria-selected', 'true');
+  await expect(one.editor).toContainText('# Plan');
+
+  // Kept across a restart, with no question at quit: main keeps the text (ADR 0008 amended).
+  await expect
+    .poll(() => {
+      try {
+        return readFileSync(join(data, 'untitled.json'), 'utf8');
+      } catch {
+        return '';
+      }
+    })
+    .toContain('# Plan');
+  await quit(first.app);
+  expect(problems).toEqual([]);
+  const second = await launch('data-untitled', repo);
+  second.page.on('pageerror', (error) => problems.push(error.message));
+  const two = parts(second.page);
+  await expect(second.page.locator('.session')).toHaveCount(1);
+  await second.page.locator('.session .session-select').click();
+  await two.filesTab.click();
+  await expect(two.fileTab('Untitled-1')).toHaveAttribute('aria-selected', 'true');
+  await expect(two.editor).toContainText('# Plan');
+
+  // ⌘S asks for a name in the tab: a taken one is asked about, and No keeps the box for another name.
+  await two.editor.click();
+  await second.page.keyboard.press(KEYS.save);
+  const name = second.page.getByLabel('Save as');
+  await expect(name).toHaveValue('Untitled-1.md');
+  await answerNext(second.app, 1);
+  await name.fill('taken.md');
+  await name.press('Enter');
+  await expect.poll(() => asked(second.app)).toEqual(['“taken.md” already exists. Replace it?']);
+  expect(readFileSync(join(repo, 'taken.md'), 'utf8')).toBe('theirs\n');
+  await expect(name).toBeVisible();
+  // Escape goes back to the tab, still untitled.
+  await name.press('Escape');
+  await expect(two.fileTab('Untitled-1')).toBeVisible();
+
+  // A new name saves it: the tab becomes the file's, and main keeps no untitled text for it any more.
+  await two.editor.click();
+  await second.page.keyboard.press(KEYS.save);
+  await name.fill('plan.md');
+  await name.press('Enter');
+  await expect(two.open.getByRole('tab')).toHaveText(['plan.md']);
+  await expect(second.page.locator('.diff-path')).toHaveText('plan.md');
+  await expect(two.open.locator('.file-tab.dirty')).toHaveCount(0);
+  expect(readFileSync(join(repo, 'plan.md'), 'utf8')).toBe('# Plan');
+  await expect
+    .poll(() => readFileSync(join(data, 'untitled.json'), 'utf8'))
+    .not.toContain('# Plan');
+
+  expect(problems).toEqual([]);
+  await second.app.close();
 });
