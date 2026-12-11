@@ -173,7 +173,9 @@ close deferred them as T5-25, run with T5-24 in one build of `main` before the n
 - **Tests:** `pnpm check` passed after `main` (T5-23) came in: 1,134 tests. `pnpm e1 checks --only
   plugin-loads,plugin-survives` PASS on Claude Code 2.1.345, 9 of 9 skills listed as `canopy:`. The grep finds
   `.claude/commands` only where Testing allows. One run of `pnpm check` failed T1-16's race test, which isn't 5.16's
-  (T1-17); the reruns passed. CI: `pnpm ci:report` on the PR's head, recorded below once it passes.
+  (T1-17); the reruns passed. `pnpm ci:report` on the PR's head `2248628`
+  ([#85](https://github.com/eyalalon171/canopy/pull/85)): `ci:local (macOS)` passed (`pnpm ci:local`, 5m09s, 100
+  files and 1,134 tests, 48 e2e specs), `ci:local (Linux)` passed (`pnpm check`, 2m01s, Docker amd64).
 - **Manual verification:** deferred until 5.17, T5-20, T5-23 and 5.16 are all on `main` (maintainer, 2026-12-11), as
   T5-25, run with T5-24.
 - **ADRs written:** none. The plans brief's decision 10 has a dated note: this repo moved over.
