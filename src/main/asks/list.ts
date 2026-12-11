@@ -5,7 +5,7 @@
  *
  * Kept in memory only: an ask is dropped when its caller ends, and when Canopy quits.
  */
-import type { Ask, AskChoice, AskKind } from '../../shared/asks';
+import type { Ask, AskChoice, AskKind, AskRow } from '../../shared/asks';
 
 /** At most this many asks wait from one session: a session can't bury the bar. */
 export const MAX_ASKS_PER_SESSION = 5;
@@ -21,6 +21,8 @@ export interface AskSpec {
   readonly title: string;
   readonly details: readonly string[];
   readonly choices?: readonly AskChoice[];
+  /** A batch's rows (sprint 5.17, P3): each ticked unless the user unticks it, and its id among the choices then. */
+  readonly rows?: readonly AskRow[];
   readonly act: AskAction;
 }
 
@@ -64,6 +66,7 @@ export class AskList {
       title: spec.title,
       details: spec.details,
       choices: spec.choices ?? [],
+      rows: spec.rows ?? [],
       at: this.world.now(),
     };
     this.#asks.set(ask.id, { ask, act: spec.act });
@@ -81,7 +84,10 @@ export class AskList {
     this.#asks.delete(id);
     this.#changed();
     const { ask } = waiting;
-    const known = new Set(ask.choices.map((c) => c.id));
+    const known = new Set([
+      ...ask.choices.map((c) => c.id),
+      ...ask.rows.flatMap((r) => [r.id, ...r.choices.map((c) => c.id)]),
+    ]);
     const choices = new Set(on.filter((c) => known.has(c)));
     let outcome: string | undefined;
     try {
@@ -123,4 +129,36 @@ export class AskList {
       console.error('Canopy: could not tell a session about its ask:', error);
     });
   }
+}
+
+/** A row of a batch's ask with what it does on *Confirm* (sprint 5.17, P3). */
+export interface RowAction {
+  readonly row: AskRow;
+  /** Runs the row, given the choices left on: its outcome, or a throw with why it failed. */
+  readonly act: (choices: ReadonlySet<string>) => Promise<string>;
+}
+
+/**
+ * Runs the ticked rows of a batch in order, each on its own: one that fails doesn't stop the others. Answers the
+ * caller's notice, one line per row: its outcome, *unticked by the user*, or *failed* with why.
+ */
+export async function actOnRows(
+  title: string,
+  rows: readonly RowAction[],
+  choices: ReadonlySet<string>,
+): Promise<string> {
+  const lines: string[] = [];
+  for (const [n, { row, act }] of rows.entries()) {
+    const head = `${String(n + 1)}. ${row.title}`;
+    if (!choices.has(row.id)) {
+      lines.push(`${head}: unticked by the user, nothing done.`);
+      continue;
+    }
+    try {
+      lines.push(`${head}: ${await act(choices)}`);
+    } catch (error: unknown) {
+      lines.push(`${head}: failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  return `The user confirmed "${title}":\n${lines.join('\n')}`;
 }

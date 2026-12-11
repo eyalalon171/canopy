@@ -44,12 +44,16 @@ interface Props {
    * user last worked in takes it.
    */
   readonly focused: boolean;
-  /** `name`: the one Canopy gave it with the agent, if any (sprint 5.11). */
+  /**
+   * `name`: the one Canopy gave it with the agent, if any (sprint 5.11). `sendsAfterSetup`: an ask's first command
+   * waits on its setup script (sprint 5.17, P6).
+   */
   readonly onStarted: (
     sessionId: string,
     branch: string | undefined,
     setup: boolean,
     name: string | undefined,
+    sendsAfterSetup: boolean,
   ) => void;
   readonly onFailed: (reason: string) => void;
   /** A ⌘-clicked path inside the session's folder, to open in *Files* (sprint 2.9). */
@@ -207,7 +211,13 @@ export function TerminalPane({
       else fallback = setTimeout(sendTyped, TYPED_EARLY_FALLBACK_MS);
       // The pane may have been resized between measuring and the start.
       window.canopy.resize(sessionId, term.cols, term.rows);
-      started(sessionId, result.branch, result.setup === true, result.name);
+      started(
+        sessionId,
+        result.branch,
+        result.setup === true,
+        result.name,
+        result.sendsAfterSetup === true,
+      );
     });
 
     return () => {

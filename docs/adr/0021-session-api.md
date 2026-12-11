@@ -158,6 +158,27 @@ Measured on Claude Code 2.1.340 (sprint 5.4's P1 trial and its e1 checks, `sessi
   **A label comes only from the user's own prompt**: a prompt Claude Code submits itself is skipped as
   `<task-notification>` and `<cross-session-message` already were, now with a subagent's report in auto mode,
   `<agent-message from="…">` (measured on 2.1.341, re-checked by `pnpm e1 checks` as `subagent-handback`).
+- *Amended 2026-12-11 (sprint [5.17](../sprints/phase-5/sprint-5.17-coordinated-start.md), maintainer):* **batches in
+  one ask, and the first command sent.**
+  - **`start_sessions`, `remove_worktrees` and `end_sessions` are never in the allow list** either
+    (`CONFIRMED_TOOLS`). Each takes 1 to 12 entries, each checked when the ask is made exactly as the single tool
+    checks one; a batch with any entry that fails is refused whole, each problem named, and nothing is asked. Two
+    entries that would make the same branch or folder, remove the same worktree or end the same session are refused
+    the same way. The single tools stay, as batches of one.
+  - **One ask, a row per entry**, counted as one of the caller's five. Each row has a tick, on by default, and a
+    removal row its own *delete the branch* tick, off. *Confirm* acts on the ticked rows in order, each checked again
+    and each on its own, so a row that fails no longer stops the others; *Decline* acts on none. The notice lists
+    every row: its outcome, *unticked by the user, nothing done* or *failed: <why>*. `end_sessions` ends the caller
+    last, when it's in the batch.
+  - **An ask's first command is sent**, superseding 5.11's "typed and never sent" (plans brief, decision 9, noted
+    for asks only). Main types it once the adapter's `whenReady` fired and the worktree's setup script, if one runs,
+    exited 0, then sends it. A setup that fails, or can't start, leaves it typed and not sent; a session that ends
+    first gets nothing. Either way a notice signed *Canopy* names the session and its folder, to the repo's lead when
+    one is set ([ADR 0023](0023-merge-order.md), amended by 5.12), naming the asker, and otherwise to the asker.
+  - **Every prompt main types goes in pieces**, 128 characters 10 ms apart and the Enter 10 ms after (the adapter's
+    `typeInput`). Measured on 2.1.345: one write over about 800 characters reaches Claude Code as a paste, and an
+    8 KiB prompt typed at once became eight `<pasted_content>` blocks; in pieces it arrives whole, as typed text, in
+    one turn. `pnpm e1 checks` re-checks it as `prompt-sent`.
 
 ## Alternatives considered
 

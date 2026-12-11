@@ -188,13 +188,16 @@ describe('answerLine: MCP', () => {
       'gate',
       'merge_after',
       'start_session',
+      'start_sessions',
       'remove_worktree',
+      'remove_worktrees',
       'end_session',
+      'end_sessions',
       'show',
       'rename_session',
     ]);
     const readOnly = ['sessions', 'repos', 'plan', 'batch'];
-    const destructive = ['remove_worktree', 'end_session'];
+    const destructive = ['remove_worktree', 'remove_worktrees', 'end_session', 'end_sessions'];
     for (const tool of tools) {
       expect(tool.annotations).toMatchObject(
         readOnly.includes(tool.name)

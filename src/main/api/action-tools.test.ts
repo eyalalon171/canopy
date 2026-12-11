@@ -1,0 +1,311 @@
+import { existsSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+
+import type { Ask } from '../../shared/asks';
+import { AskList, MAX_ASKS_PER_SESSION } from '../asks/list';
+import { gitRun, linksInto, type RemoveWorld } from '../asks/remove-worktree';
+import type { StartWorld } from '../asks/start-session';
+import type { MainStart } from '../main-starts';
+import { commit, sh, useTempRepo } from '../test-git';
+import { listWorktrees } from '../worktrees';
+// `tools` first, as main loads them: it spreads `ACTION_TOOLS`, and `action-tools` imports from it.
+import './tools';
+import { callActionTool, MAX_BATCH, type ActionToolsWorld } from './action-tools';
+import type { DirectoryEntry } from './directory';
+
+const paths = useTempRepo();
+
+const entry = (id: string, name: string, extra: Partial<DirectoryEntry> = {}): DirectoryEntry => ({
+  id,
+  repoPath: paths.repo,
+  folder: `${paths.repo}-${name}`,
+  branch: `task-${name}`,
+  name,
+  state: 'idle',
+  startedAt: 1,
+  ...extra,
+});
+
+/** The repo, its sessions, and main as the batch tools see it: git is real for removals; the rest is logged. */
+function setup() {
+  const done: string[] = [];
+  const notices: [string, string][] = [];
+  const sessions: DirectoryEntry[] = [
+    entry('lead', 'lead', { folder: paths.repo, branch: 'main' }),
+    entry('s1', 'one'),
+    entry('s2', 'two'),
+  ];
+  const taken = new Set(['task-taken']);
+  const start: StartWorld = {
+    defaultBase: () =>
+      Promise.resolve({
+        label: 'origin/main',
+        ref: 'r',
+        commit: 'c0ffee',
+        short: 'c0ffee',
+        time: 0,
+      }),
+    checkName: (_repo, name) =>
+      Promise.resolve(taken.has(name) ? `A branch named “${name}” already exists.` : undefined),
+    worktreeFolder: (repoPath, name) => `${repoPath}-${name}`,
+    listWorktrees: () => Promise.resolve([]),
+    createWorktree: (_repo, name, _base, folder) => {
+      if (taken.has(name)) return Promise.resolve({ kind: 'refused', reason: `${name} is taken` });
+      done.push(`create ${name} at ${folder}`);
+      return Promise.resolve({ kind: 'created', path: folder, branch: name });
+    },
+    madeWorktree: () => undefined,
+    startFromMain: (s: MainStart) => {
+      done.push(`start in ${s.folder}${s.send === true ? `, sending "${s.prompt ?? ''}"` : ''}`);
+      return Promise.resolve({ kind: 'started', sessionId: `id-${s.folder}`, name: 'new' });
+    },
+  };
+  const remove: RemoveWorld = {
+    listWorktrees,
+    git: gitRun,
+    linksInto,
+    prMerged: () => Promise.resolve('off'),
+    running: () => [],
+    endSession: () => Promise.resolve(),
+    forget: () => Promise.resolve(),
+  };
+  let asked = 0;
+  const asks = new AskList({
+    now: () => 0,
+    newId: () => `ask-${String(++asked)}`,
+    changed: () => undefined,
+    notify: (id, text) => {
+      notices.push([id, text]);
+      return Promise.resolve();
+    },
+  });
+  const world: ActionToolsWorld = {
+    actions: {
+      asks,
+      start,
+      remove,
+      endSession: (id) => {
+        done.push(`end ${id}`);
+        sessions.splice(
+          sessions.findIndex((s) => s.id === id),
+          1,
+        );
+        return Promise.resolve();
+      },
+      show: {} as never,
+      offer: () => true,
+      rename: () => Promise.resolve(),
+    },
+    sessions: () => sessions,
+    repos: () => Promise.resolve([{ name: 'app', path: paths.repo, plan: { kind: 'none' } }]),
+  };
+  const call = (name: string, args: Record<string, unknown>) =>
+    callActionTool(world, 'lead', name, args) ?? Promise.reject(new Error('no tool'));
+  return { call, asks, done, notices, taken };
+}
+
+const only = (asks: AskList): Ask => {
+  const [ask] = asks.list();
+  if (ask === undefined) throw new Error('no ask');
+  return ask;
+};
+
+describe('start_sessions (sprint 5.17, P2, P3)', () => {
+  it(`refuses an empty batch and one of more than ${String(MAX_BATCH)}`, async () => {
+    const { call, asks } = setup();
+    expect(await call('start_sessions', { sessions: [] })).toMatchObject({ kind: 'error' });
+    const thirteen = Array.from({ length: 13 }, (_, n) => ({
+      where: 'new_worktree',
+      branch: `task-t1-${String(n)}-x`,
+    }));
+    expect(await call('start_sessions', { sessions: thirteen })).toMatchObject({
+      kind: 'error',
+      message: expect.stringContaining('at most 12') as unknown,
+    });
+    expect(asks.list()).toEqual([]);
+  });
+
+  it('counts a batch as one of the caller’s five waiting asks', async () => {
+    const { call, asks } = setup();
+    const batch = (n: number) => ({
+      sessions: [1, 2, 3].map((m) => ({
+        where: 'new_worktree',
+        branch: `task-t${String(n)}-${String(m)}-x`,
+      })),
+    });
+    for (const n of [1, 2, 3, 4, 5])
+      expect(await call('start_sessions', batch(n))).toMatchObject({ kind: 'ok' });
+    expect(asks.list()).toHaveLength(MAX_ASKS_PER_SESSION);
+    expect(await call('start_sessions', batch(6))).toMatchObject({
+      kind: 'error',
+      message: expect.stringContaining('5 of your asks already wait') as unknown,
+    });
+  });
+
+  it('refuses a batch whole when any entry fails, naming each problem, with nothing made', async () => {
+    const { call, asks, done } = setup();
+    const answer = await call('start_sessions', {
+      sessions: [
+        { where: 'new_worktree', branch: 'task-t1-1-a' },
+        { where: 'new_worktree', branch: 'task-taken' },
+        { where: 'somewhere' },
+        { where: 'new_worktree', branch: 'task-t1-1-a' },
+      ],
+    });
+    expect(answer).toEqual({
+      kind: 'error',
+      message: [
+        'Nothing was asked; fix these and ask again:',
+        'Entry 2: A branch named “task-taken” already exists.',
+        'Entry 3: `where` is `folder`, `new_worktree` or `worktree`.',
+        'Entries 1 and 4 both make the branch task-t1-1-a.',
+        `Entries 1 and 4 both make the folder ${paths.repo}-t1-1.`,
+      ].join('\n'),
+    });
+    expect(asks.list()).toEqual([]);
+    expect(done).toEqual([]);
+  });
+
+  it('asks once, a row per entry with its first command, and starts only the ticked rows', async () => {
+    const { call, asks, done, notices } = setup();
+    expect(
+      await call('start_sessions', {
+        sessions: [
+          { where: 'new_worktree', branch: 'task-t1-1-a', prompt: '/task start T1-1' },
+          { where: 'new_worktree', branch: 'sprint-1.2-b', prompt: '/sprint-start 1.2' },
+          { where: 'new_worktree', branch: 'feat-c' },
+        ],
+      }),
+    ).toMatchObject({ kind: 'ok' });
+    const ask = only(asks);
+    expect(ask.kind).toBe('start_sessions');
+    expect(ask.title).toBe('Start 3 sessions');
+    expect(ask.rows.map((r) => [r.id, r.title, r.prompt])).toEqual([
+      ['row-1', 'A new worktree of app on task-t1-1-a', '/task start T1-1'],
+      ['row-2', 'A new worktree of app on sprint-1.2-b', '/sprint-start 1.2'],
+      ['row-3', 'A new worktree of app on feat-c', undefined],
+    ]);
+    expect(done).toEqual([]);
+
+    await asks.confirm(ask.id, ['row-1', 'row-3']);
+    expect(done).toEqual([
+      `create task-t1-1-a at ${paths.repo}-t1-1`,
+      `start in ${paths.repo}-t1-1, sending "/task start T1-1"`,
+      `create feat-c at ${paths.repo}-feat-c`,
+      `start in ${paths.repo}-feat-c`,
+    ]);
+    expect(notices).toHaveLength(1);
+    const [to, text] = notices[0] ?? [];
+    expect(to).toBe('lead');
+    expect(text).toContain(
+      `1. A new worktree of app on task-t1-1-a: a session in a new worktree, ${paths.repo}-t1-1,`,
+    );
+    expect(text).toContain(`started as new (id \`id-${paths.repo}-t1-1\`)`);
+    expect(text).toContain('2. A new worktree of app on sprint-1.2-b: unticked by the user');
+    expect(text).toContain(`3. A new worktree of app on feat-c: a session in a new worktree`);
+  });
+
+  it('fails a row alone when its branch was taken between the ask and Confirm', async () => {
+    const { call, asks, done, notices, taken } = setup();
+    await call('start_sessions', {
+      sessions: [
+        { where: 'new_worktree', branch: 'task-t1-1-a' },
+        { where: 'new_worktree', branch: 'task-t1-2-b' },
+      ],
+    });
+    taken.add('task-t1-1-a');
+    await asks.confirm(only(asks).id, ['row-1', 'row-2']);
+    expect(done).toEqual([
+      `create task-t1-2-b at ${paths.repo}-t1-2`,
+      `start in ${paths.repo}-t1-2`,
+    ]);
+    expect(notices[0]?.[1]).toContain(
+      '1. A new worktree of app on task-t1-1-a: failed: task-t1-1-a is taken',
+    );
+  });
+
+  it('declined, makes nothing', async () => {
+    const { call, asks, done } = setup();
+    await call('start_sessions', { sessions: [{ where: 'new_worktree', branch: 'task-t1-1-a' }] });
+    await asks.decline(only(asks).id);
+    expect(done).toEqual([]);
+  });
+});
+
+/** A linked worktree on `branch` with a commit of its own, beside the repo. */
+function worktree(branch: string): string {
+  const folder = join(paths.dir, `app-${branch}`);
+  sh(paths.repo, 'worktree', 'add', '-q', '-b', branch, folder);
+  commit(folder, `work-${branch}`);
+  return folder;
+}
+
+describe('remove_worktrees (sprint 5.17, P7a)', () => {
+  /** Three merged worktrees: origin/main holds each one's commit. */
+  function merged(...branches: string[]): string[] {
+    const folders = branches.map(worktree);
+    for (const folder of folders)
+      sh(paths.repo, 'merge', '-q', '--no-edit', sh(folder, 'rev-parse', 'HEAD'));
+    sh(paths.repo, 'update-ref', 'refs/remotes/origin/main', sh(paths.repo, 'rev-parse', 'main'));
+    writeFileSync(join(paths.repo, '.gitignore'), '');
+    return folders;
+  }
+
+  it('refuses a batch with a dirty or unmerged worktree, naming it, with nothing removed', async () => {
+    const [a, b] = merged('task-t1-1-a', 'task-t1-2-b');
+    writeFileSync(join(b ?? '', `work-task-t1-2-b`), 'changed');
+    worktree('task-t1-3-c'); // not merged
+    const { call, asks } = setup();
+    const answer = await call('remove_worktrees', {
+      branches: ['task-t1-1-a', 'task-t1-2-b', 'task-t1-3-c'],
+    });
+    expect(answer).toMatchObject({ kind: 'error' });
+    const message = (answer as { message: string }).message;
+    expect(message).toContain('2 (task-t1-2-b): ');
+    expect(message).toContain('uncommitted');
+    expect(message).toContain('3 (task-t1-3-c): ');
+    expect(message).not.toContain('1 (task-t1-1-a)');
+    expect(asks.list()).toEqual([]);
+    expect(existsSync(a ?? '')).toBe(true);
+  });
+
+  it('removes the ticked ones without force, deleting a branch only where its own tick is on', async () => {
+    const [a, b, c] = merged('task-t1-1-a', 'task-t1-2-b', 'task-t1-3-c');
+    const { call, asks, notices } = setup();
+    await call('remove_worktrees', { branches: ['task-t1-1-a', 'task-t1-2-b', 'task-t1-3-c'] });
+    const ask = only(asks);
+    expect(ask.rows.map((r) => r.choices.map((ch) => [ch.id, ch.on]))).toEqual([
+      [['row-1:delete-branch', false]],
+      [['row-2:delete-branch', false]],
+      [['row-3:delete-branch', false]],
+    ]);
+    await asks.confirm(ask.id, ['row-1', 'row-1:delete-branch', 'row-3']);
+    expect([existsSync(a ?? ''), existsSync(b ?? ''), existsSync(c ?? '')]).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    const branches = sh(paths.repo, 'branch', '--format=%(refname:short)').split('\n');
+    expect(branches).not.toContain('task-t1-1-a');
+    expect(branches).toEqual(expect.arrayContaining(['task-t1-2-b', 'task-t1-3-c']));
+    expect(notices[0]?.[1]).toContain('2. app’s worktree on task-t1-2-b: unticked by the user');
+  });
+});
+
+describe('end_sessions (sprint 5.17, P7a)', () => {
+  it('refuses a batch naming a session that isn’t running, and ends the ticked ones, the asker last', async () => {
+    const { call, asks, done } = setup();
+    expect(await call('end_sessions', { sessions: ['one', 'nobody'] })).toMatchObject({
+      kind: 'error',
+      message: expect.stringContaining('2: No session running in your repo is nobody') as unknown,
+    });
+    expect(asks.list()).toEqual([]);
+    await call('end_sessions', { sessions: ['you', 'one', 'two'] });
+    const ask = only(asks);
+    expect(ask.rows.map((r) => r.title)).toEqual(['one', 'two', 'lead, the session asking']);
+    await asks.confirm(ask.id, ['row-1', 'row-3']);
+    expect(done).toEqual(['end s1', 'end lead']);
+  });
+});

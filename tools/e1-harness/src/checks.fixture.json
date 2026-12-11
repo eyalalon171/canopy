@@ -5423,5 +5423,63 @@
     ],
     "registry": [],
     "statuses": []
+  },
+  "prompt-sent": {
+    "source": "2026-12-11T17-03-23.018Z-checks",
+    "marks": [
+      {
+        "scenario": "prompt-sent",
+        "key": "startAt",
+        "value": 0
+      },
+      {
+        "scenario": "prompt-sent",
+        "key": "short.submitted",
+        "value": "yes"
+      },
+      {
+        "scenario": "prompt-sent",
+        "key": "short.submitMs",
+        "value": 92.2
+      },
+      {
+        "scenario": "prompt-sent",
+        "key": "short.whole",
+        "value": "whole"
+      },
+      {
+        "scenario": "prompt-sent",
+        "key": "short.prompts",
+        "value": 1
+      },
+      {
+        "scenario": "prompt-sent",
+        "key": "long.submitted",
+        "value": "yes"
+      },
+      {
+        "scenario": "prompt-sent",
+        "key": "long.submitMs",
+        "value": 828.6
+      },
+      {
+        "scenario": "prompt-sent",
+        "key": "long.whole",
+        "value": "whole"
+      },
+      {
+        "scenario": "prompt-sent",
+        "key": "long.prompts",
+        "value": 1
+      },
+      {
+        "scenario": "prompt-sent",
+        "key": "endAt",
+        "value": 10393.6
+      }
+    ],
+    "events": [],
+    "registry": [],
+    "statuses": []
   }
 }

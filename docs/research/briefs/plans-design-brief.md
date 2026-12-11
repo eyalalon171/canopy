@@ -101,6 +101,11 @@
    other open work and weighs whether it's a sprint; in a repo with neither the plugin nor a `task` command, it is
    `Work on <id> (its row in <plan file>)`, never cut. A new worktree's folder is named from the item's id, as
    `/worktree` names it.
+   *Note, 2026-12-11 (sprint [5.17](../../sprints/phase-5/sprint-5.17-coordinated-start.md), ADR 0021 amended):*
+   amended for a session's asks only. A session started by `start_session` or `start_sessions` has its first
+   command **sent**, once Claude is ready and the worktree's setup script has passed, since the user confirmed it
+   in the window; if the script fails it's typed and not sent. *Start* in *Plans* still types its command and
+   doesn't send it: the user is at the window and may edit it.
 10. **The workflow ships as a plugin, opted into per repo.** A repo setting turns it on, and sessions in that repo
     start with `--plugin-dir` pointing at the plugin inside Canopy's own files. Nothing is written to the repo or to
     the user's Claude Code settings. A repo with its own commands (this one) keeps them until it moves over. This

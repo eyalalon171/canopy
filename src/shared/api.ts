@@ -118,6 +118,8 @@ export type StartSessionResult =
       readonly setup?: true;
       /** The name Canopy gave it with the agent (`-n`), which its card shows before its label (sprint 5.11). */
       readonly name?: string;
+      /** An ask's first command, sent once its setup script passes: the card's setup mark says so (sprint 5.17, P6). */
+      readonly sendsAfterSetup?: true;
     }
   | { readonly kind: 'failed'; readonly reason: string };
 

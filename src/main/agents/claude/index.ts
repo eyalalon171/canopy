@@ -12,6 +12,7 @@ import { publishedArtifact } from './artifacts';
 import { conversationStart } from './conversation';
 import { editedPath } from './edits';
 import { postToInbox } from './inbox';
+import { typePrompt } from './typing';
 import {
   apiMcpConfig,
   buildHookSettings,
@@ -350,6 +351,11 @@ export function createClaudeAdapter(options: ClaudeAdapterOptions = {}): AgentAd
     // Sprint 5.6, ADR 0022: the post Claude Code's own `SendMessage` makes (P1), with no token.
     deliver(inbox, message) {
       return postToInbox(inbox, message);
+    },
+
+    // Sprint 5.17, P1: in 128-character pieces, so Claude Code takes it as typed and not as a paste.
+    typeInput(write, text, send) {
+      return typePrompt(write, text, send);
     },
 
     async openElsewhere(conversationId) {

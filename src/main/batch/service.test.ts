@@ -1,3 +1,4 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -167,6 +168,101 @@ describe('BatchService', GIT_TESTS, () => {
       sh(wtB, 'rev-parse', 'HEAD'),
     );
     expect(branch(f, 'task-t1-2-b').state).toBe('clear');
+  });
+
+  it("clears a merges after on a task's id once its branch left the batch and merged (T5-20)", async () => {
+    const f = setUp();
+    const wtA = join(paths.dir, 'wt-a');
+    const wtB = join(paths.dir, 'wt-b');
+    commit(wtA, 'a1');
+    sh(wtA, 'push', '-q', '-u', 'origin', 'task-t1-1-a');
+    const b = commit(wtB, 'b1');
+    await f.service.mergeAfter(paths.repo, 'task-t1-2-b', 'T1-1', 'both edit one file');
+    await f.service.report(paths.repo, 'task-t1-2-b', 'gate', 'passed', b);
+
+    // T1-1's session ends before its merge: no branch in the batch names it, and it still waits.
+    f.members.splice(0, 1);
+    sh(paths.repo, 'worktree', 'remove', wtA);
+    await f.service.check();
+    expect(branch(f, 'task-t1-2-b')).toMatchObject({
+      state: 'waiting',
+      waitsOn: [{ on: 'T1-1', why: 'both edit one file' }],
+    });
+
+    // Merged, and its local branch deleted: `origin`'s ref still says it.
+    mergeOnOrigin('task-t1-1-a');
+    sh(paths.repo, 'branch', '-q', '-D', 'task-t1-1-a');
+    await f.service.check();
+    expect(branch(f, 'task-t1-2-b')).toMatchObject({ state: 'needs-main', waitsOn: [] });
+  });
+
+  it("clears a merges after on a sprint's id once its branch merged and was deleted, though the main folder's plan lags (T5-20)", async () => {
+    const f = setUp();
+    const wtS = join(paths.dir, 'wt-s');
+    const wtM = join(paths.dir, 'wt-m');
+    sh(paths.repo, 'worktree', 'add', '-q', '-b', 'sprint-2.1-tabs', wtS, 'main');
+    sh(paths.repo, 'worktree', 'add', '-q', '-b', 'sprint-2.2-menus', wtM, 'main');
+    f.members.push({ sessionId: 's-s', repoPath: paths.repo, branch: 'sprint-2.1-tabs' });
+    const roadmap = (menus: string) =>
+      [
+        '## Execution queue',
+        '| # | Sprint | Status | Notes |',
+        '|---|---|---|---|',
+        '| 1 | 2.1 tabs | 🟡 | |',
+        `| 2 | 2.2 menus | ${menus} | |`,
+        '',
+      ].join('\n');
+    const sprint = (id: string, slug: string) => ({
+      row: {
+        id,
+        slug,
+        phase: '2',
+        status: { mark: 'in-progress' as const, raw: '🟡' },
+        notes: '',
+        branch: `sprint-${id}-${slug}`,
+        line: 1,
+      },
+      branches: [],
+    });
+    // The main folder's plan, as a main checkout that lags `origin` keeps it: 2.2 still open.
+    f.plan = {
+      kind: 'plan',
+      repo: 'app',
+      path: 'docs/roadmap.md',
+      base: 'main',
+      branches: [],
+      phases: [],
+      sprints: [sprint('2.1', 'tabs'), sprint('2.2', 'menus')],
+      tasks: [],
+      deferred: [],
+      changelog: [],
+      problems: [],
+    } as unknown as RepoPlan;
+
+    mkdirSync(join(wtM, 'docs'));
+    writeFileSync(join(wtM, 'docs/roadmap.md'), roadmap('🟡'));
+    sh(wtM, 'add', 'docs/roadmap.md');
+    sh(wtM, 'commit', '-q', '-m', 'menus');
+    sh(wtM, 'push', '-q', '-u', 'origin', 'sprint-2.2-menus');
+    const s = commit(wtS, 's1');
+    await f.service.mergeAfter(paths.repo, 'sprint-2.1-tabs', '2.2', 'both edit the menu');
+    await f.service.report(paths.repo, 'sprint-2.1-tabs', 'gate', 'passed', s);
+    expect(branch(f, 'sprint-2.1-tabs')).toMatchObject({
+      state: 'waiting',
+      waitsOn: [{ on: '2.2', why: 'both edit the menu' }],
+    });
+
+    // 2.2 closes (its row 🟢), merges, and its branch goes, here and on `origin`.
+    writeFileSync(join(wtM, 'docs/roadmap.md'), roadmap('🟢'));
+    sh(wtM, 'commit', '-q', '-am', 'menus close');
+    sh(wtM, 'push', '-q', 'origin', 'sprint-2.2-menus');
+    mergeOnOrigin('sprint-2.2-menus');
+    sh(paths.repo, 'worktree', 'remove', wtM);
+    sh(paths.repo, 'branch', '-q', '-D', 'sprint-2.2-menus');
+    sh(paths.repo, 'push', '-q', 'origin', '--delete', 'sprint-2.2-menus');
+    sh(paths.repo, 'fetch', '-q', '--prune', 'origin');
+    await f.service.check();
+    expect(branch(f, 'sprint-2.1-tabs')).toMatchObject({ state: 'needs-main', waitsOn: [] });
   });
 
   it('keeps a gate when only Markdown came after it and a check passed on the head', async () => {

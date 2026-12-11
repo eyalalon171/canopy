@@ -4,13 +4,35 @@
  * brief, decision 9), so its shape is the session, what will happen and the choices, not a one-off dialog.
  */
 
-export type AskKind = 'start_session' | 'remove_worktree' | 'end_session';
+export type AskKind =
+  | 'start_session'
+  | 'remove_worktree'
+  | 'end_session'
+  // Sprint 5.17, P2 and P7a: a batch in one ask, one row each.
+  | 'start_sessions'
+  | 'remove_worktrees'
+  | 'end_sessions';
 
 /** A choice the user sets before confirming, e.g. *Also delete the branch*: off unless `on`. */
 export interface AskChoice {
   readonly id: string;
   readonly label: string;
   readonly on: boolean;
+}
+
+/**
+ * One entry of a batch's ask (sprint 5.17, P3): what it does, ticked unless the user unticks it. Its tick is its `id`
+ * among the ids *Confirm* sends; its own choices' ids are the row's too.
+ */
+export interface AskRow {
+  readonly id: string;
+  /** What this row does, in one line: "A new worktree of app on sprint-5.2-x". */
+  readonly title: string;
+  readonly details: readonly string[];
+  /** A start's first command, shown in full (folded when long). */
+  readonly prompt?: string;
+  /** This row's own choices, e.g. *Delete the branch*: off unless `on`. */
+  readonly choices: readonly AskChoice[];
 }
 
 export interface Ask {
@@ -27,6 +49,8 @@ export interface Ask {
   /** The rest of what will happen, each line as the user reads it: the repo, the place, the prompt's full text. */
   readonly details: readonly string[];
   readonly choices: readonly AskChoice[];
+  /** A batch's entries, each with its tick (sprint 5.17, P3); none for an ask of one. */
+  readonly rows: readonly AskRow[];
   /** When it was asked, in ms since the epoch. */
   readonly at: number;
 }

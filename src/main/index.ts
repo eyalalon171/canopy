@@ -147,8 +147,9 @@ import type { BatchMember } from './batch/service'; // sprint 5.7
 import { gitMaybe } from './git'; // sprint 5.7
 import { WorktreeSessions } from './worktree-sessions'; // sprint 5.14
 import { registerAsks } from './asks/ipc'; // sprint 5.11
+import { firstCommandMessage, FirstCommands } from './asks/first-command'; // sprint 5.17
 import type { AskList } from './asks/list'; // sprint 5.11
-import { MainStarts, type MainStart } from './main-starts'; // sprint 5.11
+import { MainStarts, type MainStart, type MainStartOutcome } from './main-starts'; // sprint 5.11
 import type { StartWorld } from './asks/start-session'; // sprint 5.11
 import { gitRun, linksInto, type RemoveWorld } from './asks/remove-worktree'; // sprint 5.11
 import type { ShowWorld } from './asks/show'; // sprint 5.11
@@ -383,6 +384,16 @@ const shells = new Shells({
   },
   exit: (exit) => {
     send(CHANNELS.shellExit, exit);
+    // Sprint 5.17, P4: a *Setup* tab's end lets its session's first command go, or keeps it typed.
+    const setupOf = setupShells.get(exit.shellId);
+    if (setupOf !== undefined) {
+      setupShells.delete(exit.shellId);
+      const { signal } = exit;
+      firstCommands.setupEnded(
+        setupOf,
+        signal !== undefined && signal !== 0 ? 128 + signal : exit.exitCode,
+      );
+    }
   },
   program: (shellId, program) => {
     send(CHANNELS.shellProgram, { shellId, program });
@@ -452,6 +463,7 @@ const sessions = new Sessions(
       messages?.center.ended(exit.sessionId); // 5.6
       void batch?.service.ended(exit.sessionId); // 5.7
       asks?.ended(exit.sessionId); // 5.11
+      firstCommands.sessionEnded(exit.sessionId); // 5.17
       sessionLinks.ended(exit.sessionId);
       usageStore?.ledger.ended(exit.sessionId, Date.now());
       send(CHANNELS.exit, exit);
@@ -463,6 +475,38 @@ const sessions = new Sessions(
   () => agentLaunchSettings(),
   sessionApi.callers, // 5.4
 );
+
+/** Each running *Setup* tab's shell, by its session (sprint 5.17, P4). */
+const setupShells = new Map<string, string>();
+/** An ask's first command, sent once its session is ready and its setup passed (sprint 5.17, P4). */
+const firstCommands = new FirstCommands({
+  whenReady: (sessionId) => sessions.whenReady(sessionId),
+  typeInto: (sessionId, text, send) => sessions.typeInto(sessionId, text, send),
+});
+
+/**
+ * Sends an ask's first command (P4) and, when it wasn't sent, tells the repo's lead if it has one, or else the session
+ * that asked (P4a).
+ */
+async function sendFirstCommand(
+  sessionId: string,
+  start: { readonly repoPath: string; readonly folder: string; readonly askedBy?: string },
+  prompt: string,
+): Promise<void> {
+  const outcome = await firstCommands.send(sessionId, prompt);
+  if (start.askedBy === undefined) return;
+  const members = batchMembers();
+  const nameOf = (id: string) => members.find((m) => m.sessionId === id)?.name ?? id;
+  const message = firstCommandMessage(
+    outcome,
+    { name: nameOf(sessionId), folder: start.folder },
+    { askedBy: start.askedBy, lead: batch?.service.coordinatorOf(start.repoPath), nameOf },
+  );
+  if (message === undefined) return;
+  await messages?.center.notify(message.to, message.text).catch((error: unknown) => {
+    console.error('Canopy: could not tell a session its first command wasn’t sent:', error);
+  });
+}
 
 /** The `claude` and extra arguments Settings name (sprint 2.4, P7), checked when they were saved or loaded. */
 function agentLaunchSettings(): AgentLaunchSettings {
@@ -590,7 +634,7 @@ const worktreeSessions = new WorktreeSessions({
       ? Promise.resolve(undefined)
       : promptFor(planStart, repoPath, item, folder),
   start: (start) => {
-    startFromMain(start); // 5.11's
+    void startFromMain(start); // 5.11's
   },
 });
 
@@ -644,6 +688,24 @@ async function endStartedLate(sessionId: string): Promise<StartSessionResult> {
 }
 
 async function startSession(request: StartSessionRequest): Promise<StartSessionResult> {
+  const result = await startSessionAt(request);
+  // 5.17, P3: whoever waits on a start main asked for hears how it went.
+  if (request.fromMain !== undefined) {
+    mainStarts.settle(
+      request.fromMain,
+      result.kind === 'started'
+        ? {
+            kind: 'started',
+            sessionId: result.sessionId,
+            ...(result.name === undefined ? {} : { name: result.name }),
+          }
+        : { kind: 'failed', reason: result.reason },
+    );
+  }
+  return result;
+}
+
+async function startSessionAt(request: StartSessionRequest): Promise<StartSessionResult> {
   if (hooks === undefined) return { kind: 'failed', reason: 'The hook listener is not running.' };
   if (repos === undefined) return { kind: 'failed', reason: 'The repo list is not loaded.' };
   // 5.11: a start main asked for, handed back by the window for the repo and folder main named.
@@ -716,15 +778,29 @@ async function startSession(request: StartSessionRequest): Promise<StartSessionR
     }),
   );
   const setup = await setupFor(request.repoPath, place.folder, started.sessionId);
-  // 5.11: main's own prompt for a start it asked for, typed and not sent.
-  if (fromMain?.prompt !== undefined) sessions.typeWhenReady(started.sessionId, fromMain.prompt);
-  else void typeStartPrompt(started.sessionId, request);
+  if (setup) firstCommands.setupRuns(started.sessionId); // 5.17, P4
+  // 5.11: main's own prompt for a start it asked for: an ask's is sent once ready and set up (5.17, P4).
+  if (fromMain?.prompt !== undefined) {
+    if (fromMain.send === true) {
+      void sendFirstCommand(
+        started.sessionId,
+        {
+          repoPath: request.repoPath,
+          folder: place.folder,
+          ...(fromMain.askedBy === undefined ? {} : { askedBy: fromMain.askedBy }),
+        },
+        fromMain.prompt,
+      );
+    } else sessions.typeWhenReady(started.sessionId, fromMain.prompt);
+  } else void typeStartPrompt(started.sessionId, request);
   return {
     ...started,
     folder: place.folder,
     branch: place.branch,
     ...(setup ? { setup: true as const } : {}),
     ...(name === undefined ? {} : { name }), // 5.11: the window shows it
+    // 5.17, P6: the card's setup mark says the first command waits on it.
+    ...(setup && fromMain?.send === true ? { sendsAfterSetup: true as const } : {}),
   };
 }
 
@@ -833,8 +909,11 @@ async function openShell(request: OpenShellRequest): Promise<OpenShellResult> {
     if (pending === undefined) return { kind: 'failed', reason: 'There’s no setup to run.' };
     pendingSetup.delete(request.sessionId);
     const file = await setupFile(pending.repoPath, pending.script);
-    if (file.kind === 'refused') return { kind: 'failed', reason: `Setup script: ${file.reason}` };
-    return shells.open({
+    if (file.kind === 'refused') {
+      firstCommands.setupEnded(request.sessionId, undefined); // 5.17, P4: typed, not sent
+      return { kind: 'failed', reason: `Setup script: ${file.reason}` };
+    }
+    const opened = shells.open({
       sessionId: request.sessionId,
       cwd: folder,
       cols: request.cols,
@@ -845,6 +924,10 @@ async function openShell(request: OpenShellRequest): Promise<OpenShellResult> {
         env: { [REPO_PATH_VARIABLE]: pending.repoPath },
       },
     });
+    // 5.17, P4: its end decides the first command; one that didn't start keeps it typed.
+    if (opened.kind === 'opened') setupShells.set(opened.shellId, request.sessionId);
+    else firstCommands.setupEnded(request.sessionId, undefined);
+    return opened;
   }
   return shells.open({
     sessionId: request.sessionId,
@@ -1808,10 +1891,12 @@ const mainStarts = new MainStarts();
 /**
  * Starts a session from main (P2): a confirmed `start_session`, and sprint 5.14's session in each added worktree. The
  * window starts it as any other, since the terminal's size is its own, and hands the ticket back; `startSession` then
- * checks the repo and folder against it, names the session and types the prompt, never sending it.
+ * checks the repo and folder against it, names the session and types the prompt, which an ask's sends (5.17, P4).
+ * Answers how the start went, for an ask's notice (5.17, P3).
  */
-function startFromMain(start: MainStart): void {
+function startFromMain(start: MainStart): Promise<MainStartOutcome> {
   const ticket = mainStarts.add(start);
+  const outcome = mainStarts.outcome(ticket);
   const request: MainStartRequest = {
     repoPath: start.repoPath,
     folder: start.folder,
@@ -1819,15 +1904,17 @@ function startFromMain(start: MainStart): void {
     ...(start.select === false ? { select: false as const } : {}),
   };
   send(MAIN_START_CHANNELS.requested, request);
+  return outcome;
 }
 
 /** What `start_session` starts with (P2): git and the sidebar's worktrees, and the window's start. */
 const startWorld: StartWorld = {
   defaultBase,
-  checkName: (repoPath, name) => checkName(repoPath, name),
+  checkName: (repoPath, name, folder) => checkName(repoPath, name, folder),
   worktreeFolder,
   listWorktrees,
-  createWorktree: (repoPath, name, baseCommit) => createWorktree(repoPath, name, baseCommit),
+  createWorktree: (repoPath, name, baseCommit, folder) =>
+    createWorktree(repoPath, name, baseCommit, folder),
   madeWorktree: (path) => {
     madeWorktrees.add(path);
   },

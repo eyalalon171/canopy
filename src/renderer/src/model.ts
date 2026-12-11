@@ -70,10 +70,15 @@ export interface ShellTab {
   readonly id?: string;
   /** The program running in it, or undefined at its prompt. */
   readonly program?: string;
-  /** The session's *Setup* tab (sprint 5.2, P9): it runs the repo's setup script, and stays once it ends. */
+  /**
+   * The session's *Setup* tab (sprint 5.2, P9): it runs the repo's setup script, out of the way while it runs; it closes
+   * itself on success, and stays, shown, on a failure (sprint 5.17, P5).
+   */
   readonly setup?: true;
-  /** A *Setup* tab whose script ended: its exit code. */
+  /** A *Setup* tab whose script ended: its exit code; -1 when it couldn't start. */
   readonly ended?: number;
+  /** A *Setup* tab: an ask's first command is sent once it passes (sprint 5.17, P6). */
+  readonly sendsAfter?: true;
 }
 
 /** A session's shells' panel (sprint 2.10, T2-15). */
@@ -207,10 +212,12 @@ export type Action =
       readonly key: string;
       readonly id: string;
       readonly branch?: string | undefined;
-      /** Main has a setup script for it to run: a *Setup* tab opens (sprint 5.2, P9). */
+      /** Main has a setup script for it to run: a *Setup* tab is added (sprint 5.2, P9). */
       readonly setup?: boolean;
       /** The name main gave it (sprint 5.11). */
       readonly name?: string | undefined;
+      /** An ask's first command waits on the setup script (sprint 5.17, P6). */
+      readonly sendsAfterSetup?: boolean;
     }
   | { readonly type: 'branch'; readonly id: string; readonly branch: string | undefined }
   | { readonly type: 'sessionFailed'; readonly key: string }
@@ -525,7 +532,11 @@ export function limitParts(
 export function shellLabel(shell: ShellTab): string {
   if (shell.setup === true) {
     if (shell.ended !== undefined)
-      return shell.ended === 0 ? 'Setup · done' : `Setup · exit ${String(shell.ended)}`;
+      return shell.ended === 0
+        ? 'Setup · done'
+        : shell.ended === -1
+          ? 'Setup · didn’t start' // sprint 5.17, P5
+          : `Setup · exit ${String(shell.ended)}`;
     return shell.program === undefined ? 'Setup' : `Setup · ${shell.program}`;
   }
   const name = `Shell ${String(shell.number)}`;
@@ -551,18 +562,66 @@ function withProgram(shell: ShellTab, program: string | undefined): ShellTab {
 }
 
 /**
- * A session that starts in a worktree Canopy just made, whose repo has a setup script, opens a *Setup* tab in its
- * panel (sprint 5.2, P9). The panel shows it, but the keyboard stays with Claude, whose prompt is typed meanwhile.
+ * A session that starts in a worktree Canopy just made, whose repo has a setup script, gets a *Setup* tab in its panel
+ * (sprint 5.2, P9). It stays out of the way while the script runs (sprint 5.17, P5): the panel isn't opened for it,
+ * and its tab isn't selected; the card's mark says it runs (P6).
  */
-function withSetupTab(setup: boolean, entry: SessionEntry): SessionEntry {
+function withSetupTab(setup: boolean, sendsAfter: boolean, entry: SessionEntry): SessionEntry {
   if (!setup) return entry;
   const key = `${entry.key}-shell${String(entry.nextShell)}`;
   return {
     ...entry,
-    shells: [...entry.shells, { key, number: entry.nextShell, setup: true }],
-    panel: { ...entry.panel, shown: true, shell: key, focus: false },
+    shells: [
+      ...entry.shells,
+      { key, number: entry.nextShell, setup: true, ...(sendsAfter ? { sendsAfter: true } : {}) },
+    ],
     nextShell: entry.nextShell + 1,
   };
+}
+
+/**
+ * A *Setup* tab's script ended (sprint 5.17, P5): on 0 its tab closes, and the panel stays as the user left it; on a
+ * failure, or a script that couldn't start (-1), the tab stays with how it ended, and the panel opens on it.
+ */
+function setupEnded(entry: SessionEntry, shell: ShellTab, exitCode: number): SessionEntry {
+  if (exitCode === 0) return withoutShell(entry, shell.key);
+  return {
+    ...entry,
+    shells: entry.shells.map((sh) =>
+      sh === shell ? { ...withProgram(sh, undefined), ended: exitCode } : sh,
+    ),
+    panel: { ...entry.panel, shown: true, shell: shell.key, focus: false },
+  };
+}
+
+/** The card's setup mark's tooltip (sprint 5.17, P6): the script, and what waits on it. */
+export function setupMarkTitle(
+  mark: { readonly kind: 'running' | 'failed'; readonly shell: ShellTab },
+  script: string | undefined,
+): string {
+  const name =
+    script === undefined
+      ? 'The setup script'
+      : `The setup script, ${script.split('/').pop() ?? script},`;
+  if (mark.kind === 'running')
+    return mark.shell.sendsAfter === true
+      ? `${name} is running. Its first command is sent when setup finishes. Click to watch it.`
+      : `${name} is running. Click to watch it.`;
+  const how =
+    mark.shell.ended === -1 ? 'couldn’t start' : `ended with exit code ${String(mark.shell.ended)}`;
+  return mark.shell.sendsAfter === true
+    ? `${name} ${how}: its first command was typed, not sent. Click to see it.`
+    : `${name} ${how}. Click to see it.`;
+}
+
+/** A session's *Setup* tab, while it runs or once it failed: what the card's mark shows (sprint 5.17, P6). */
+export function setupMark(
+  entry: SessionEntry,
+): { readonly kind: 'running' | 'failed'; readonly shell: ShellTab } | undefined {
+  const shell = entry.shells.find((sh) => sh.setup === true);
+  if (shell === undefined) return undefined;
+  if (shell.ended === undefined) return { kind: 'running', shell };
+  return shell.ended === 0 ? undefined : { kind: 'failed', shell };
 }
 
 /** The session whose shell has this key. */
@@ -714,7 +773,7 @@ export function reduce(model: Model, action: Action): Model {
         early: rest,
         sessions: model.sessions.map((s) =>
           s.key === action.key
-            ? withSetupTab(action.setup === true, {
+            ? withSetupTab(action.setup === true, action.sendsAfterSetup === true, {
                 ...s,
                 id: action.id,
                 ...branch,
@@ -1031,9 +1090,13 @@ export function reduce(model: Model, action: Action): Model {
     case 'shellFailed': {
       const owner = ownerOfShell(model, action.shellKey);
       if (owner === undefined) return model;
+      const failed = owner.shells.find((sh) => sh.key === action.shellKey);
       const changed =
         action.type === 'shellFailed'
-          ? withoutShell(owner, action.shellKey)
+          ? // A setup script that couldn't start is a failed setup (sprint 5.17, P5): its tab stays, shown.
+            failed?.setup === true
+            ? setupEnded(owner, failed, -1)
+            : withoutShell(owner, action.shellKey)
           : {
               ...owner,
               shells: owner.shells.map((sh) =>
@@ -1050,15 +1113,10 @@ export function reduce(model: Model, action: Action): Model {
       const owner = model.sessions.find((s) => s.shells.some((sh) => sh.id === action.id));
       const shell = owner?.shells.find((sh) => sh.id === action.id);
       if (owner === undefined || shell === undefined) return model;
-      // A *Setup* tab stays, with its output and exit code, until the user closes it (sprint 5.2, P9).
+      // A *Setup* tab closes on success, and stays, shown, on a failure (sprint 5.17, P5; 5.2, P9).
       const changed =
         shell.setup === true
-          ? {
-              ...owner,
-              shells: owner.shells.map((sh) =>
-                sh === shell ? { ...withProgram(sh, undefined), ended: action.exitCode ?? -1 } : sh,
-              ),
-            }
+          ? setupEnded(owner, shell, action.exitCode ?? -1)
           : withoutShell(owner, shell.key);
       return see({
         ...model,

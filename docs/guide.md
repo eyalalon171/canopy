@@ -283,11 +283,15 @@ A new worktree has none of the repo's untracked files: no `.env`, no `node_modul
 gets a new worktree ready: *Settings* → the repo's page → *Setup script*, with its path in the repo
 (`.canopy/setup.sh` by default). It must be an executable file with a `#!` line (`chmod +x`).
 
-Once it's on, every worktree Canopy makes, whether from *Plans*, the *New session* dialog or a repo set to
-*always*, gets a *Setup* tab in its shell panel that runs the script while Claude starts beside it. The script runs
-directly, not through a shell, in the new worktree, and `CANOPY_REPO_PATH` holds the repo's own folder. The copy that
-runs is the one in the repo's own folder. The tab shows the script's output, then *Setup · done* or its exit code.
-Worktrees Canopy only found, or that you added, never run it.
+Once it's on, every worktree Canopy makes, whether from *Plans*, the *New session* dialog, a session's request or a
+repo set to *always*, gets a *Setup* tab in its shell panel that runs the script while Claude starts beside it. The
+script runs directly, not through a shell, in the new worktree, and `CANOPY_REPO_PATH` holds the repo's own folder.
+The copy that runs is the one in the repo's own folder. Worktrees Canopy only found, or that you added, never run it.
+
+The tab stays out of the way: the panel doesn't open for it, and the session's card shows *⚙ setting up* while it
+runs (hover for the script; click to watch it). When the script passes, the tab and the mark go. When it fails, or
+can't start, the panel opens on the *Setup* tab, which shows its output and exit code, and the card shows *⚠ setup
+failed* until you close the tab.
 
 Canopy itself links and copies nothing; the script does what you write in it. For example:
 
@@ -414,7 +418,11 @@ exactly what would happen, with *Confirm* and *Decline*. The asking session hear
 Canopy, a decline too.
 
 - **start_session:** in a repo's own folder, in a new worktree on a new branch from `origin/main` (or the repo's
-  default branch) as your last `git fetch` left it, or in an existing worktree. A prompt it gives is typed into the new session and not sent.
+  default branch) as your last `git fetch` left it, or in an existing worktree. A new worktree on a plan item's branch
+  is named as *Start* names it (`<repo>-t5-19`, `<repo>-5.12`); any other is `<repo>-<branch>`. Its first command is
+  sent once Claude is ready and the worktree's [setup script](#the-setup-script) has passed, so the session gets to
+  work with no Enter from you. If the script fails, the command is typed and not sent, and the asking session (or the
+  repo's lead) hears so from Canopy.
 - **remove_worktree:** only a worktree that's safe to remove: nothing uncommitted or untracked, its branch merged
   (its last commit in `origin/main`, or, with the repo's [*Issues*](#issues) on, a merged pull request at that commit,
   found with your `gh` or `glab`), and no ignored files beyond rebuildable ones such as `node_modules` or build output.
@@ -423,6 +431,11 @@ Canopy, a decline too.
   *Also delete the branch*, which runs `git branch -d` and keeps it if git says it isn't merged.
 - **end_session:** the asking session or another in its repo, ended as *Stop* ends it. Its conversation can be
   reopened.
+- **start_sessions, remove_worktrees, end_sessions:** up to 12 of the above in one request. It shows as one request
+  with a row per session or worktree, each ticked; untick the ones you don't want, and *Confirm N of M* acts on the
+  rest, each on its own, so one that fails doesn't stop the others. A long first command folds; click it to read it
+  whole. A worktree's row has its own *Also delete the branch* box. The asking session hears what happened to each
+  row.
 
 ### Links and names
 
@@ -506,8 +519,9 @@ it's warned like any other. The repo's plan must be on (*Settings → Plan*).
 - **Destroy files.** *Files* asks before saving over a file that changed on disk, and deletes only to the Trash,
   after asking.
 - **Answer Claude for you.** The folder-trust prompt, permissions and questions are yours to answer. The only things
-  Canopy types into a session are the prompt of a sprint or task you started from *Plans* and the prompt of a session
-  you confirmed a request for, and it never presses Enter.
+  Canopy types into a session are the prompt of a sprint or task you started from *Plans*, which it never sends, and
+  the first command of a session you confirmed a request for, which it sends only once the session's setup script
+  has passed.
 
 ## Troubleshooting
 

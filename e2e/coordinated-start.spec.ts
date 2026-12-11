@@ -1,0 +1,202 @@
+/**
+ * A coordinated start (sprint 5.17): a session asks for a batch of sessions in one `start_sessions` ask, which waits in
+ * the sidebar's top bar with a row per entry, each ticked unless the user unticks it. One *Confirm* starts the ticked
+ * rows in new worktrees named by their items' ids (P7). Each first command is sent once Claude is ready and the
+ * worktree's setup script passed (P4), so each session starts its turn with no key pressed; the *Setup* tab stays out
+ * of the way, a mark on the card while it runs (P5, P6). A setup that fails opens its tab, keeps the command typed
+ * and not sent, and tells the asking session (P4a). The built app, its own app data and the fake `claude`.
+ */
+import { execFileSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { expect, test } from '@playwright/test';
+
+import { launchCanopy } from './app';
+
+let workLink = '';
+let work = '';
+
+/** git with no user or system config, so the user's hooks or settings can't change a run. */
+function git(cwd: string, ...args: string[]): string {
+  const config = join(work, 'gitconfig');
+  writeFileSync(config, '');
+  return execFileSync('git', args, {
+    cwd,
+    stdio: 'pipe',
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      GIT_CONFIG_GLOBAL: config,
+      GIT_CONFIG_NOSYSTEM: '1',
+      GIT_AUTHOR_NAME: 'Test',
+      GIT_AUTHOR_EMAIL: 'test@example.com',
+      GIT_COMMITTER_NAME: 'Test',
+      GIT_COMMITTER_EMAIL: 'test@example.com',
+    },
+  });
+}
+
+test.beforeAll(() => {
+  // The real path: macOS's temporary folder is reached through a link, and git reports real paths. App data goes
+  // under the link, so the sockets' paths stay short.
+  workLink = mkdtempSync(join(tmpdir(), 'cnp-batch-'));
+  work = realpathSync(workLink);
+});
+
+test.afterAll(() => {
+  rmSync(work, { recursive: true, force: true });
+});
+
+test('start_sessions: one ask, ticked rows started, each first command sent once its setup passed', async () => {
+  const repo = join(work, 'batch-repo');
+  git(work, 'init', '-q', '-b', 'main', repo);
+  mkdirSync(join(repo, '.canopy'));
+  // A second of setup, long enough to see its mark; it fails on a branch named for it.
+  writeFileSync(
+    join(repo, '.canopy/setup.sh'),
+    [
+      '#!/bin/sh',
+      'sleep 1',
+      'case "$(git branch --show-current)" in *fail*) echo "setup broke"; exit 1 ;; esac',
+      'echo "setup done in $(basename "$PWD")"',
+      '',
+    ].join('\n'),
+    { mode: 0o755 },
+  );
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'first');
+  const data = join(workLink, 'data');
+  mkdirSync(data);
+  writeFileSync(
+    join(data, 'repos.json'),
+    JSON.stringify({
+      version: 4,
+      repos: [
+        {
+          path: repo,
+          name: 'batch-repo',
+          worktrees: 'ask',
+          found: 'show',
+          added: [],
+          dismissed: [],
+          collapsed: false,
+          collapsedGroups: [],
+          plan: { kind: 'none' },
+          setupScript: '.canopy/setup.sh',
+        },
+      ],
+    }),
+  );
+  const { app, page } = await launchCanopy({
+    data,
+    pick: repo,
+    claudeConfigDir: join(work, 'claude-config'),
+  });
+  const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
+  const terminal = (key: string) =>
+    page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
+  const type = async (key: string, line: string) => {
+    await session(key).click();
+    await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
+    await page.keyboard.type(line);
+    await page.keyboard.press('Enter');
+  };
+  const asks = page.getByRole('region', { name: 'A session asks you' });
+  const panel = page.locator('.shell-panel');
+
+  try {
+    // The asking session, in the repo's own folder.
+    await page.getByRole('button', { name: 'New session in batch-repo' }).click();
+    await expect(terminal('s1')).toContainText('fake agent ready');
+
+    // One ask for three sessions, a row each, with its first command; nothing exists yet.
+    const entries = ['task-t1-1-a', 'task-t1-2-b', 'task-t1-3-c'].map((branch) => ({
+      where: 'new_worktree',
+      branch,
+      prompt: `prompt build ${branch}`,
+    }));
+    await type('s1', `api start_sessions ${JSON.stringify({ sessions: entries })}`);
+    await expect(terminal('s1')).toContainText(
+      "api: waiting for the user's OK in Canopy: Start 3 sessions",
+    );
+    await expect(asks).toHaveCount(1);
+    const row = (branch: string) =>
+      asks.getByRole('checkbox', { name: `A new worktree of batch-repo on ${branch}` });
+    for (const e of entries) {
+      await expect(row(e.branch)).toBeChecked();
+      await expect(asks).toContainText(`First command: prompt build ${e.branch}`);
+    }
+    // P7: the folders are named by the items' ids, as Start names them.
+    await expect(asks).toContainText(`Folder: ${repo}-t1-1`);
+    expect(existsSync(`${repo}-t1-1`)).toBe(false);
+
+    // One unticked; one Confirm starts the other two.
+    await row('task-t1-2-b').uncheck();
+    await asks.getByRole('button', { name: 'Confirm 2 of 3' }).click();
+    await expect(asks).toHaveCount(0);
+    await expect(session('s2')).toBeVisible();
+    await expect(session('s3')).toBeVisible();
+
+    // While setup runs, the card says so, the Setup tab isn't shown, and the first command waits (P4, P5, P6).
+    for (const key of ['s2', 's3'])
+      await expect(session(key).locator('.setup-mark.running')).toHaveText('setting up');
+    await expect(panel).toHaveClass(/hidden/);
+    await expect(session('s2')).not.toHaveAttribute('data-light', 'working');
+
+    // Once it passed: each session's turn started by itself, the mark and the tab gone, the panel never opened.
+    for (const [key, branch] of [
+      ['s2', 'task-t1-1-a'],
+      ['s3', 'task-t1-3-c'],
+    ] as const) {
+      await expect(session(key)).toHaveAttribute('data-light', 'working', { timeout: 15_000 });
+      await expect(terminal(key)).toContainText(`> prompt build ${branch}`);
+      await expect(session(key).locator('.setup-mark')).toHaveCount(0);
+    }
+    await expect(panel).toHaveClass(/hidden/);
+    await expect(panel.getByRole('tab', { name: /^Setup/ })).toHaveCount(0);
+    expect(git(`${repo}-t1-1`, 'branch', '--show-current').trim()).toBe('task-t1-1-a');
+    expect(git(`${repo}-t1-3`, 'branch', '--show-current').trim()).toBe('task-t1-3-c');
+    // The unticked row left nothing behind.
+    expect(existsSync(`${repo}-t1-2`)).toBe(false);
+    expect(git(repo, 'branch', '--list', 'task-t1-2-b').trim()).toBe('');
+    // The asker heard each row's outcome.
+    await expect(terminal('s1')).toContainText('Message from @Canopy: The user confirmed "Start 3');
+    // The fake shows a message's first line, as Claude Code does; the log keeps it whole.
+    const log = join(data, 'messages.json');
+    await expect
+      .poll(() => (existsSync(log) ? readFileSync(log, 'utf8') : ''))
+      .toContain(
+        '2. A new worktree of batch-repo on task-t1-2-b: unticked by the user, nothing done.',
+      );
+
+    // A setup that fails: its tab opens with how it ended, the card says so, and the command is typed, not sent.
+    await type(
+      's1',
+      `api start_session ${JSON.stringify({ where: 'new_worktree', branch: 'task-t1-4-fail', prompt: 'prompt never sent' })}`,
+    );
+    await asks.getByRole('button', { name: 'Confirm' }).click();
+    await expect(session('s4')).toBeVisible();
+    await expect(session('s4').locator('.setup-mark.failed')).toHaveText('setup failed', {
+      timeout: 15_000,
+    });
+    await expect(panel).not.toHaveClass(/hidden/);
+    await expect(panel.getByRole('tab', { name: 'Setup · exit 1' })).toBeVisible();
+    await expect(terminal('s4')).toContainText('> prompt never sent');
+    await page.waitForTimeout(500);
+    await expect(session('s4')).not.toHaveAttribute('data-light', 'working');
+    // P4a: the asker is told, naming the session and its folder.
+    await expect(terminal('s1')).toContainText('had its setup script fail with exit code 1');
+  } finally {
+    await app.close();
+  }
+});
