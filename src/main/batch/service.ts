@@ -16,7 +16,8 @@
  *   kept in memory, that gets the repo's notices in place of each session concerned (P3).
  */
 import type { BatchBranch, BatchWait, RepoBatch } from '../../shared/batch';
-import { branchItem, keyedId, splitKeyedId, type RepoPlan } from '../../shared/plan';
+import { branchItem, keyedId, splitKeyedId, type Plan, type RepoPlan } from '../../shared/plan';
+import { parseRoadmap } from '../plans/canopy-format';
 import { covers, ownershipText, relativeIn, sprintRowOf, type FileOwner } from './ownership';
 import { itemOf, short, shownBranch, workOut, type BranchFacts, type BranchVerdict } from './rule';
 import type { KeptBranch } from './store';
@@ -108,6 +109,8 @@ export class BatchService {
   /** `origin/<default>` at each repo's last check (P3a), in memory: a move between two checks is the event. */
   readonly #lastBase = new Map<string, string>();
   readonly #batches = new Map<string, RepoBatch>();
+  /** Each plan's roadmap as `origin/<default>` has it, by repo and key, with the commit it was read at (T5-20). */
+  readonly #basePlans = new Map<string, { sha: string; plan: Plan | undefined }>();
   /** Each repo's branches' unmet constraints at its last check, whatever their state (P4's *ended*). */
   readonly #unmet = new Map<string, ReadonlyMap<string, readonly BatchWait[]>>();
   /** What was last sent for each repo, to send only changes. */
@@ -681,7 +684,11 @@ export class BatchService {
     return unmet;
   }
 
-  /** The *merges after* its session declared, that haven't merged. */
+  /**
+   * The *merges after* its session declared, that haven't merged. One outside the batch is met when its branch, local
+   * or `origin`'s, is in the default branch, or when the plan as `origin/<default>` has it marks its item done or
+   * dropped (T5-20): its branch may be gone, and the main folder's plan may lag `origin`.
+   */
   async #unmetAfters(
     repoPath: string,
     kept: KeptBranch,
@@ -691,33 +698,83 @@ export class BatchService {
   ): Promise<BatchWait[]> {
     const unmet: BatchWait[] = [];
     for (const after of kept.after) {
-      const target = this.#resolve(repoPath, after.on, branches);
-      if (target !== undefined) {
+      const targets = await this.#resolve(repoPath, after.on, branches);
+      let met = false;
+      for (const target of targets) {
         const isMerged = merged.has(target)
           ? merged.get(target) === true
           : await this.#refMerged(repoPath, target, baseSha);
-        if (isMerged === true) continue;
+        if (isMerged === true) met = true;
       }
+      const inBatch = targets.some((t) => merged.has(t));
+      if (!met && !inBatch)
+        met = await this.#closedAtBase(repoPath, itemOf(after.on) ?? after.on, baseSha);
+      if (met) continue;
+      const target = targets[0];
       unmet.push({ on: target === undefined ? after.on : shownBranch(target), why: after.why });
     }
     return unmet;
   }
 
   /**
-   * The branch an item or branch name names: one in the batch, else a sprint's in the plan, a keyed id's in the plan
-   * with its key (sprint 5.13).
+   * The branches an item or branch name names: one in the batch; else, for an item, its branches in this clone, local
+   * or `origin`'s (T5-20), and a sprint's branch in the plan (sprint 5.13: a keyed id's in the plan with its key).
    */
-  #resolve(repoPath: string, on: string, branches: readonly string[]): string | undefined {
-    if (branches.includes(on)) return on;
+  async #resolve(repoPath: string, on: string, branches: readonly string[]): Promise<string[]> {
+    if (branches.includes(on)) return [on];
     const byItem = branches.find((b) => itemOf(b) === on);
-    if (byItem !== undefined) return byItem;
+    if (byItem !== undefined) return [byItem];
+    if (/^(sprint|task)-/.test(on)) return [on];
     const item = splitKeyedId(on);
-    const plan = item === undefined ? undefined : this.world.plan(repoPath, item.key);
-    if (item !== undefined && plan?.kind === 'plan') {
-      const sprint = plan.sprints.find((r) => r.branches.length === 0 && r.row.id === item.id)?.row;
-      if (sprint !== undefined) return sprint.branch;
+    if (item === undefined) return [];
+    const found = new Set<string>();
+    const refs = await this.world.git(repoPath, [
+      'for-each-ref',
+      '--format=%(refname)',
+      'refs/heads/sprint-*',
+      'refs/heads/task-*',
+      'refs/remotes/origin/sprint-*',
+      'refs/remotes/origin/task-*',
+    ]);
+    for (const ref of (refs ?? '').split('\n')) {
+      const name = ref.startsWith('refs/heads/')
+        ? ref.slice('refs/heads/'.length)
+        : ref.startsWith('refs/remotes/origin/')
+          ? ref.slice('refs/remotes/origin/'.length)
+          : undefined;
+      if (name !== undefined && itemOf(name) === on) found.add(name);
     }
-    return /^(sprint|task)-/.test(on) ? on : undefined;
+    const plan = this.world.plan(repoPath, item.key);
+    if (plan?.kind === 'plan') {
+      const sprint = plan.sprints.find((r) => r.branches.length === 0 && r.row.id === item.id)?.row;
+      if (sprint !== undefined) found.add(sprint.branch);
+    }
+    return [...found];
+  }
+
+  /**
+   * Whether the plan an item belongs to, as `origin/<default>` has it, marks the item done or dropped (T5-20): read
+   * from git, not the main folder's files, which lag until its checkout pulls. Read once per commit.
+   */
+  async #closedAtBase(repoPath: string, on: string, baseSha: string): Promise<boolean> {
+    const item = splitKeyedId(on);
+    if (item === undefined) return false;
+    const repoPlan = this.world.plan(repoPath, item.key);
+    if (repoPlan === undefined || repoPlan.path === '') return false;
+    const cacheKey = `${repoPath}\u0000${item.key ?? ''}`;
+    let cached = this.#basePlans.get(cacheKey);
+    if (cached?.sha !== baseSha) {
+      const text = await this.world.git(repoPath, ['show', `${baseSha}:${repoPlan.path}`]);
+      cached = {
+        sha: baseSha,
+        plan: text === undefined ? undefined : parseRoadmap(text, repoPlan.path),
+      };
+      this.#basePlans.set(cacheKey, cached);
+    }
+    const row =
+      cached.plan?.sprints.find((r) => r.id === item.id) ??
+      cached.plan?.tasks.find((r) => r.id === item.id);
+    return row?.status.mark === 'done' || row?.status.mark === 'dropped';
   }
 
   /** Whether a branch outside the batch is in the default branch: its local ref, else `origin`'s; undefined if neither. */
