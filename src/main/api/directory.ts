@@ -10,7 +10,7 @@
  * kept with main's state it was worked out from and used only while that state holds.
  */
 import type { RestingLight, SessionPullRequest, SessionState } from '../../shared/api';
-import { labelFromPrompt } from '../../shared/label';
+import { labelFromPrompt, shownName } from '../../shared/label';
 import type { PlanItemRef } from '../../shared/start';
 
 /** What main knows about a session when it starts or reopens. */
@@ -140,5 +140,30 @@ export class SessionDirectory {
         const reported = this.#windowLights.get(entry.id);
         return reported?.state === entry.state ? { ...entry, windowLight: reported.light } : entry;
       });
+  }
+}
+
+/**
+ * The names the running sessions in `repoPath` are shown by, `except` the one asking: the names `rename_session`
+ * refuses (sprint 5.11), and those a new or reopened session's name steps past (T5-19).
+ */
+export function takenNames(
+  sessions: readonly DirectoryEntry[],
+  repoPath: string,
+  except?: string,
+): string[] {
+  return sessions.filter((s) => s.repoPath === repoPath && s.id !== except).map(shownName);
+}
+
+/**
+ * `name`, or when a running session in the repo is shown by it already, the first of `<name>-2`, `<name>-3`… none is
+ * (T5-19): two sessions in one worktree, one from a plan item's *Start* and one by hand, were both `<repo>-<item>`, and
+ * a message to that name could reach neither alone.
+ */
+export function freeName(name: string, taken: readonly string[]): string {
+  if (!taken.includes(name)) return name;
+  for (let n = 2; ; n++) {
+    const next = `${name}-${String(n)}`;
+    if (!taken.includes(next)) return next;
   }
 }

@@ -51,6 +51,10 @@
    for the user: a session that approves another's prompt breaks ADR 0022's "a message never answers a prompt" and
    the plans brief's decision 12, text one session read could steer it, and Canopy can't tell the user's answer
    relayed by a session from the session's own.
+   *Note, 2026-12-11 ([leads brief](leads-design-brief.md), maintainer):* amended. *Canopy*, a session of Canopy's
+   own, always on, and a *lead* per project exist. In full-auto, a lead answers its own sessions' questions and the
+   permission prompts whose effect stays in their worktree, after a shadow trial, escalating what it isn't sure of.
+   Everything else still comes to the user, and the page holds the pane of Canopy's session.
 2. **Fly's queue holds everything that needs the user** (maintainer), across every repo:
    - permission prompts, questions with their options and plan approvals (*needs you*);
    - turns that ended and wait for the next prompt, each with Claude's last reply;
@@ -121,12 +125,42 @@ at once and Fly types the measured keys. If neither works, that kind gets *Open*
 
 A failed criterion triggers diagnosis and a discussion with the maintainer, not automatic abandonment.
 
+*Note, 2026-12-11 (sprint 7.1, opened and paused for the [leads brief](leads-design-brief.md); its worktree removed,
+its results kept here for 7.1's restart and for 7.2):*
+
+- **P1, the layout:** of four layouts in a static spike, the maintainer picked **three columns: queue | sessions
+  (plan progress and last reply) | feed**, each scrolling on its own, with the *Later* fold under the queue and the
+  repo filter over the feed. A last reply shows as Markdown built as elements, never as HTML: any HTML in it shows as
+  text. The restart's spike adds the pane of Canopy's session and a mode switch.
+- **P2, the hook trial** (Claude Code 2.1.345 on Haiku, one session pinned by its own `--settings` in a stable folder
+  under `canopy-e1/`). Rule (b) holds for every kind tried:
+  - **A permission prompt:** a `PermissionRequest` hook waited 20 s while the terminal showed the dialog; Enter
+    there at 6.5 s ran the command, and the hook's later *deny* was ignored. Replying at once, *allow* and *deny*
+    each applied. *allow* with the request's own `permission_suggestions` applied them in the session's scope only
+    (no settings file changed). **The suggestions are not the terminal's choices:** the terminal offered *Yes*, *Yes,
+    and always allow access to the folder from this project*, *Yes, and switch to auto mode* and *No*. A hook that
+    replies at once still lets the dialog draw for an instant.
+  - **A question:** `PermissionRequest` fires for `AskUserQuestion`, and the terminal shows the question while the
+    hook waits. *allow* with `updatedInput` (the questions plus `answers`, question to label) gave Claude the chosen
+    label. An answer typed first won, and the hook's later one was ignored. Through `PreToolUse` the answer works
+    too, but no question shows while it waits.
+  - **A plan approval:** `ExitPlanMode`'s `PreToolUse` and `PermissionRequest` carry `plan` (Markdown) and
+    `planFilePath` (under `~/.claude/plans/`). The terminal showed its three choices while the hook waited. *allow*
+    with the input as given approved it, and the mode went from `plan` to `default`. A choice typed first won. The
+    other two choices weren't tried from a hook.
+  - **The task hooks:** `Stop` carries `last_assistant_message` (and `prompt_id`, `permission_mode`, `model`,
+    `background_tasks`). With 2.1.345's defaults a session has no task tools, so `TaskCreated` and `TaskCompleted`
+    never fire. With `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` set for the one session they do, each with `task_id`,
+    `task_subject` and `task_description`. A `SubagentStop` sometimes follows a turn's `Stop`.
+  - **What every session reads:** `~/.claude.json`'s top-level keys unchanged; its `projects` gained the trial
+    folder once. The user's settings files untouched. Plan mode left three plan files in `~/.claude/plans/`.
+
 ## Deferred pile (each with a named trigger)
 
 | Item | Trigger |
 |---|---|
 | A summary of each session's work written by a model | The maintainer reads several last replies to piece together what a session did, most days |
-| A master Claude session as a narrator or coordinator over Fly (never answering prompts) | The maintainer still keeps a coordinating session by hand once 5.12 and Fly are in use |
+| ~~A master Claude session as a narrator or coordinator over Fly (never answering prompts)~~ | Revived 2026-12-11 in the [leads brief](leads-design-brief.md): the maintainer kept a coordinating session by hand before 5.12 and Fly shipped |
 | The feed kept across a restart | Sessions survive a Canopy restart (already deferred) |
 | Fly taking focus, or a sound, when something new waits | The maintainer misses a card while working in another app; revives sprint 1.3's notifications |
 | Answering an unrecognised dialog kind in place | One kind shows *Open* only, more than weekly |

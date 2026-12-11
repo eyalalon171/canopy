@@ -10,7 +10,7 @@ import type { MessageLink } from '../../shared/api';
 import { removeAsk, type RemoveWorld } from '../asks/remove-worktree';
 import { nameProblem, showLink, type ShowWorld } from '../asks/show';
 import { startAsk, type StartWorld } from '../asks/start-session';
-import type { DirectoryEntry } from './directory';
+import { takenNames, type DirectoryEntry } from './directory';
 import { findRepo, type ApiRepo, type ToolAnswer, type ToolDefinition } from './tools';
 
 /** What the action tools need from main. */
@@ -297,11 +297,10 @@ async function rename(
 ): Promise<ToolAnswer> {
   const found = await callerAndRepo(world, caller);
   if (typeof found === 'string') return { kind: 'error', message: found };
-  const others = world
-    .sessions()
-    .filter((s) => s.repoPath === found.me.repoPath && s.id !== caller)
-    .map(shownName);
-  const problem = nameProblem(args['name'], others);
+  const problem = nameProblem(
+    args['name'],
+    takenNames(world.sessions(), found.me.repoPath, caller),
+  );
   if (problem !== undefined) return { kind: 'error', message: problem };
   const name = (args['name'] as string).trim();
   await found.actions.rename(caller, name);
