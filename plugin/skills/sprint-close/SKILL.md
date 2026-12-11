@@ -95,7 +95,8 @@ whether to overwrite or stop.
     report each job the moment it ends, success or failure, and stop once every run has completed. Report a failure at
     once, with its log (`gh api repos/<owner>/<repo>/actions/jobs/<id>/logs`; `gh run view --log-failed` waits for the
     whole run). Green means every job of every run on that commit. A job still queued after ~10 min is reported, not
-    waited on in silence. Once CI is green, record the run in **Tests**. **In Canopy, report the gate's result with its
+    waited on in silence. Once CI is green, record the run in **Tests**, then commit and push that record **before**
+    the merge, so it reaches the default branch with the sprint. **In Canopy, report the gate's result with its
     `gate` tool** (`mcp__canopy__gate`, loaded with `ToolSearch` if it's deferred: `result` passed or failed, `commit`
     the head the repo's gate ran on); nothing else reports it. A later push that the repo lets through on its check
     alone (Markdown only, say) is reported with `kind: check` on the new head. **Before asking for the merge, read

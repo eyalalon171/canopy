@@ -124,14 +124,16 @@ retro. Asking for `close` is the user's ask to commit, push and open the PR; **n
    `commit-message` skill → *Rules*).
 4. **Commit the work and open a draft PR.** Logical commits (`/canopy:commit-message`), push with `-u`, then
    `gh pr create --draft`: the title in the repo's commit format naming the task (`fix: … (T2-11)`), and a body with
-   what changed, what was checked, and what it runs beside. `Closes #<n>` if the row links an issue.
+   what changed, what was checked, and the boundary `start` drafted (what it runs beside, which shared files it owns,
+   its place in the merge order). `Closes #<n>` if the row links an issue.
 5. **Mark the row done in its own commit** (now that the PR's number is known): 🟢, next step "Done <date>, #<PR>:
    …", and any follow-up kept in the row's next step or offered as a new row on the default branch (this branch
    edits only its own row). A Changelog line under a `<date> — <id>` heading: `reshape: <id> 🟢, … (#<PR>)`. Commit
-   and push.
+   (by default `roadmap: <id> done (#<PR>)`) and push.
 6. **CI.** `gh pr view <n> --json mergeable` until it isn't `UNKNOWN`: a PR with a conflict may start no CI, and nothing
-   says so. If the repo gates part of CI on a local run that posts a status to the pushed head (its instructions name
-   the script), run it first. Then mark it ready (`gh pr ready`) if the repo's CI runs on ready PRs, then watch. **Watch
+   says so. A conflict → bring the default branch in (step 2) first. If the repo gates part of CI on a local run that
+   posts a status to the pushed head (its instructions name the script), run it first. Then mark it ready
+   (`gh pr ready`) if the repo's CI runs on ready PRs, then watch. **Watch
    every run, job by job:** marking it ready may start several workflows on its head commit (tests, a build, a release
    dry run). Poll `gh run list --commit <sha>` and each run's jobs every ~45 s, report each job the moment it ends,
    success or failure, and stop once every run has completed. Report a failure at once, with its log

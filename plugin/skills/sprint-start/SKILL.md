@@ -93,7 +93,9 @@ planned file isn't on the default branch yet, bring it onto the new branch with
      `base` (step 3), `depends_on`, `touches`, `issues`.
    - Header: Phase, Artifact (what concretely exists when done), Goal (one sentence), Seed.
    - **Plan:** each item independently checkable — "the export finishes within 2 s for 10,000 rows", not "make export
-     fast". If an item can't be made checkable, the scope is unclear: ask.
+     fast". If an item can't be made checkable, the scope is unclear: ask. **An item that moves something between
+     two parts of a screen** (a drag, a click that opens another view) **checks that both show together**: a drag
+     planned while only one of them could be on screen at a time can't be done.
    - **Testing:** the automated tests that prove the Plan (the repo's check always), and manual checks ("the user does
      X, sees Y"). Delete it for a doc-only sprint.
    - **Parallel work:** fill it when other work is open at the same time (always in worktree mode); otherwise delete

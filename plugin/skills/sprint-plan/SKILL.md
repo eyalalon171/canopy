@@ -46,7 +46,8 @@ First read `${CLAUDE_PLUGIN_ROOT}/reference/conventions.md` and follow it.
      get, `base:` blank, `depends_on`, `touches`, `issues`.
    - Header: Phase, Artifact (what concretely exists when done), Goal (one sentence), Seed.
    - **Plan:** each item independently checkable — "the export finishes within 2 s for 10,000 rows", not "make export
-     fast". If an item can't be made checkable, the scope is unclear: ask.
+     fast". If an item can't be made checkable, the scope is unclear: ask. **An item that moves something between
+     two parts of a screen** (a drag, a click that opens another view) **checks that both show together.**
    - **Testing:** the automated tests that prove the Plan (the repo's check always), and manual checks ("the user
      does X, sees Y"). **Carry each criterion a brief set for this work** into it, as a test or a manual check.
      Delete it for a doc-only sprint.

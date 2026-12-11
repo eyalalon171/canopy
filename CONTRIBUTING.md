@@ -110,16 +110,18 @@ Claude Code upgrade (`pnpm e1 run`, `merge` and `checks`: its README says how).
 | `roadmap:` | `docs/roadmap.md` |
 | `sprint <id> open\|plan\|close\|amend:` | A sprint file itself |
 | `brief:` | A design brief |
-| `meta:` | How the project is run: `CLAUDE.md`, `.claude/commands/`, templates, CI, tooling config |
+| `meta:` | How the project is run: `CLAUDE.md`, `docs/workflow.md`, `plugin/`, templates, CI, tooling config |
 | `chore:` | Dependencies, lockfile, formatting-only |
 
 The PR title becomes the commit title on `main`, so it follows the same format.
 
 ## How the maintainer works (you don't have to)
 
-The maintainer plans work in [sprints](docs/sprints/) tracked in the roadmap, using Claude Code commands in
-[`.claude/commands/`](.claude/commands/) (`/interview`, `/sprint-start`, `/sprint-close`, …). It's all in the repo
-for transparency. Contributors don't need to follow it: an issue and a pull request are enough.
+The maintainer plans work in [sprints](docs/sprints/) tracked in the roadmap, using the skills of Canopy's own
+workflow plugin in [`plugin/`](plugin/) (`/canopy:interview`, `/canopy:sprint-start`, `/canopy:sprint-close`, …),
+with this repo's own rules for them in [`docs/workflow.md`](docs/workflow.md). Inside Canopy, turn on the repo's
+*Workflow plugin*; outside it, start Claude Code with `claude --plugin-dir plugin`. It's all in the repo for
+transparency. Contributors don't need to follow it: an issue and a pull request are enough.
 
 ## License
 
