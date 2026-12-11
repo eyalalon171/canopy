@@ -1163,6 +1163,34 @@ body,
   outline-offset: -4px;
 }
 
+/* A tab dragged along its row (T2-21): a line on the side of the tab under the pointer where it would drop, inside
+   the tab, as the row's scrolling clips anything outside it. */
+.file-tab,
+.tab-shell {
+  position: relative;
+}
+
+.tab-drop-before::before,
+.tab-drop-after::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--accent);
+  pointer-events: none;
+  /* Over the tab's own button, which ::before would otherwise sit under. */
+  z-index: 1;
+}
+
+.tab-drop-before::before {
+  left: 0;
+}
+
+.tab-drop-after::after {
+  right: 0;
+}
+
 .empty {
   margin: auto;
   color: var(--text-muted);
@@ -1935,6 +1963,26 @@ button.graph-row:hover {
 .file-tab.open {
   background: var(--bg);
   box-shadow: inset 0 1px var(--accent);
+}
+
+/* With no tab open, the row stays a tab's height: a double-click on it opens an untitled tab (T2-33). */
+.file-tabs:empty {
+  min-height: 28px;
+}
+
+/* An untitled tab's name box, in place of its name (T2-33). */
+.file-tab.naming {
+  padding: 3px 6px;
+}
+
+.file-tab-name {
+  padding: 2px 6px;
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  background: var(--bg);
+  color: var(--text-strong);
+  font: inherit;
+  outline: none;
 }
 
 .file-tab-button,
