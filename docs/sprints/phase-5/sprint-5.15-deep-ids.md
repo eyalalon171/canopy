@@ -2,10 +2,10 @@
 sprint: "5.15"
 phase: 5
 title: Sprint ids with further levels
-status: in-progress
+status: closed
 planned:
 opened: 2026-12-11
-closed:
+closed: 2026-12-11
 branch: sprint-5.15-deep-ids
 base: main
 depends_on: []
@@ -93,7 +93,7 @@ file that reads today reads the same, and only rows that were problems now read,
   must fail, because the row is then a problem.
 
 ### Manual verification
-- [ ] In a throwaway repo under `canopy-e1/` with a plan that has `2.1`, `2.1.1` and `2.1.1.1` and *Workflow plugin*
+- [ ] *(deferred to T5-21, after the merge; maintainer)* In a throwaway repo under `canopy-e1/` with a plan that has `2.1`, `2.1.1` and `2.1.1.1` and *Workflow plugin*
   on, in the built app from this branch: *Plans* shows them nested as P1 picked, with no problem rows. *Start* on
   `2.1.1` makes `sprint-2.1.1-<slug>`, and `/canopy:sprint-start 2.1.1` there passes its worktree-mode check and
   writes `sprint-2.1.1-<slug>.md`.
@@ -128,7 +128,12 @@ This sprint owns the plan reader for the batch: `canopy-format.ts`, `src/shared/
 - **T5-19 unique names** merged on 2026-12-11 (#74). When a running session in the repo already has a name, a new
   session gets `<name>-2`, `-3` and so on, so a second session on `2.4.1` is `<repo>-2.4.1-2`. Nothing parses that
   back into an id, so P4 needs no change.
-- **T2-33, T2-21** stay in *Files*; no shared file.
+- **T2-33, T2-21** stay in *Files*; no shared file. T2-21 also edited `src/renderer/src/styles.css`, which merged on
+  its own at the close.
+- **At the close (2026-12-11)**, a trial merge of this branch into 5.12's named one conflict, keep-both, in
+  `src/main/plans/canopy-format.ts`: 5.12's new `pathsIn()` sits just above `sprintIdsIn`, whose comment 5.15
+  rewords. Keep `pathsIn()` and 5.15's comment line. 5.12's `sprintRowOf` matches a sprint row by its branch name, so
+  it takes deeper ids unchanged.
 - No other sprint's e2e test drives the *Sprints* card's rows; `e2e/plans.spec.ts` is this sprint's alone in the batch.
 
 ## Log
@@ -182,17 +187,33 @@ This sprint owns the plan reader for the batch: `canopy-format.ts`, `src/shared/
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+- **Outcome:** a sprint id is `<phase>.<n>` with any number of further levels (`2.4.1`, `2.4.1.2`), each a sprint
+  of its own. One pattern, `SPRINT_ID` in `src/shared/plan.ts`, reads it in the plan's cells, `depends_on`, branch
+  names, keyed ids and the window's calls, so *Start*, the batch and the session API take deeper sprints. *Plans*
+  groups each under its nearest listed ancestor, as the spike settled (`sprintTree` in
+  `src/renderer/src/plans-view.ts`). The workflow plugin's skills take a deeper id when given one
+  (`plugin/reference/conventions.md`). `docs/plan-format.md`, ADR 0018's dated note and `docs/guide.md` say so. The
+  format stays version 1. Closes #65.
+- **Tests:** `pnpm ci:local` passed on the merged branch: `pnpm check` (1068 unit tests) and `pnpm e2e` (46). The new
+  tests fail with the change taken out: the reader's, the id helpers', `isPlanItemRef`'s, a worktree session's name
+  and the e2e test's. `pnpm ci:report` runs on the PR's pushed head.
+- **Manual verification:** deferred by the maintainer until after the merge, as T5-21.
+- **ADRs written:** none new; ADR 0018 noted (2026-12-11).
 - **Retro:**
-- **Deferred:**
+  - *Surprised:* the Phase 5 row first landed in the Execution queue, since the queue's 5.13 row contains the
+    phase table's row text. This repeated 5.6's mistake, and the re-read 5.6's retro asked for caught it. The e2e
+    test's "no problems" check passed before the plan had loaded; only the run with the fix taken out showed it. The
+    overlay, *Start*, the batch and `show` needed no change, since they match a row by its id or branch name.
+  - *Worked:* the spike linked the app's own `styles.css`, so its four layouts looked like the card and were settled
+    in one question. Merging `main` early (T5-19) and trialling each later merge kept every conflict to the roadmap.
+  - *Durable:* none applied (maintainer).
+- **Deferred:** the manual check → T5-21 (Phase 5 Tasks).
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: add
+    target: Phase 5 Tasks
+    change: T5-21, run 5.15's manual check on main with the real claude
+    rationale: deferred by the maintainer until after the merge
   ```
-- **Next hint:**
+- **Next hint:** after the merge, 5.12 brings `main` in (keep-both in `canopy-format.ts`), and T5-21 runs in
+  `canopy-e1/`.

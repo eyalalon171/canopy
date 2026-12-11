@@ -71,7 +71,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 42 | 7.4 full-auto | ⚪ | From the leads brief: a lead answers its sessions within the worktree limit, escalating to Canopy's session and then the user, in shadow until the brief's criteria pass; it merges a clear branch; the answering-for-the-user ADR. After 7.2. Not yet planned |
 | 43 | 8.1 words | ⚪ | From the [projects brief](research/briefs/projects-design-brief.md): a mockup of four sets of words at the opening; set C across the window, README, guide and screenshots; *Claude's words* per project through the adapter, after a trial, with an e1 check. Not yet planned |
 | 44 | 8.2 create | ⚪ | From the projects brief: *Create a project* (`~/Canopy/<name>/main/`, branches beside it, a README, `.gitignore` and first snapshot, an optional private GitHub or GitLab copy); first-run help that checks and guides. Not yet planned. Then Phase 6 |
-| 45 | [5.15 deep-ids](sprints/phase-5/sprint-5.15-deep-ids.md) | 🟡 | From #65: sprint ids with further levels (`2.4.1`, `2.4.1.2`), each its own sprint with its own branch; shown under the sprint it extends in *Plans* (layout from a spike); *Start*, `depends_on` and the session API take them; the workflow plugin takes a given deeper id; the plan format and ADR 0018 noted |
+| 45 | [5.15 deep-ids](sprints/phase-5/sprint-5.15-deep-ids.md) | 🟢 | From #65: sprint ids with further levels (`2.4.1`, `2.4.1.2`), each its own sprint with its own branch; shown under the sprint it extends in *Plans* (layout from a spike); *Start*, `depends_on` and the session API take them; the workflow plugin takes a given deeper id; the plan format and ADR 0018 noted |
 
 ## Phases
 
@@ -233,7 +233,7 @@ workflow as a per-repo plugin, 5.4 the session API, in that order.
 | [5.14 session-names](sprints/phase-5/sprint-5.14-session-names.md) | 🟢 | Split from 5.11: sessions in worktrees named after their work; labels only from the user's prompt; a session in each added worktree |
 | [5.12 batch-coordination](sprints/phase-5/sprint-5.12-batch-coordination.md) | ⚪ | Ownership warnings from each sprint's `touches`; a coordinator session for a repo's notices, picked from its card; a *`main` moved* notice |
 | [5.13 plans-several](sprints/phase-5/sprint-5.13-plans-several.md) | 🟢 | Several roadmaps per repo, a key per extra plan; *Plans*, *Start*, the session API and the workflow plugin across them (#53) |
-| [5.15 deep-ids](sprints/phase-5/sprint-5.15-deep-ids.md) | 🟡 | Sprint ids with further levels (`2.4.1`): read, nested under their parent in *Plans*, started and tracked like any sprint (#65) |
+| [5.15 deep-ids](sprints/phase-5/sprint-5.15-deep-ids.md) | 🟢 | Sprint ids with further levels (`2.4.1`): read, nested under their parent in *Plans*, started and tracked like any sprint (#65) |
 
 **Tasks**
 
@@ -259,6 +259,7 @@ workflow as a per-repo plugin, 5.4 the session API, in that order.
 | T5-18 | A *clear* notice is sent again when nothing about the branch changed: in 5.7's manual check on `main` (2026-12-10), T1-1 was told *Clear to merge* three times for the same head `9bda543`, the last right after the maintainer's *Put ahead* on T1-2, another branch, and one after a *Release* of its own hold. 5.7's plan sends each notice once per event | 🟢 | sprint 5.7 manual checks (maintainer) | Done 2026-12-10, #67: *clear* is told once per head, so a hold and its release, or another branch put ahead and back, send nothing again (maintainer: a release doesn't re-send; ADR 0023 amended). Unit tests and the batch e2e fail without the fix and pass with it | |
 | T5-19 | Two running sessions of a repo can share a name: in 5.14's manual check on `main` (2026-12-11), the session Canopy started in T1-3's worktree and one the maintainer started there by hand were both `app-T1-3`, so another session's `message` to that name reached both (its Claude sent one to each id). `rename_session` refuses a name another running session in the repo has (5.11), but a name given in a worktree (5.14's P2) doesn't check | 🟢 | sprint 5.14 manual check (maintainer) | Done 2026-12-11, #74: a running session's name, on a start or a reopen, takes `-2`, `-3`… when another running session in the repo has it (`freeName`, from `rename_session`'s list); `message`'s refusal for a shared name lists the ids and branches. Not covered: two starts in one repo at the same instant | |
 | T5-20 | A *merges after* on a task's id never clears once that task's session ends: on 2026-12-11 T2-21 declared it merges after `T2-33`, and after T2-33 merged (#75) and its worktree was removed, `batch` kept T2-21 *waiting on T2-33*, though its gate had passed with `main` in. `#resolve` in `src/main/batch/service.ts` finds a branch for an item only among the batch's branches, or for a sprint id through the plan's sprint rows; a task id such as `T2-33` resolves to nothing, so it stays unmet. A declaration that names the branch (`task-t5-19-unique-names`) clears through `#refMerged`. 5.12's own `T5-19` declaration meets the same once it gates | ⚪ | coordinating session, 2026-12-11 (T2-21's merge) | Resolve a task id as a sprint's is: its row in the plan (🟢 is met), else a local or `origin` branch `task-<id in lower case>-*` checked with `#refMerged`. A unit test in `service.test.ts` that fails without the fix: a branch declared after a task whose branch left the batch and merged | |
+| T5-21 | Run 5.15's manual check once it's on `main`: in a throwaway repo under `canopy-e1/` with a plan that has `2.1`, `2.1.1` and `2.1.1.1` and *Workflow plugin* on, *Plans* shows them nested, with no problem rows; *Start* on `2.1.1` makes `sprint-2.1.1-<slug>`, and `/canopy:sprint-start 2.1.1` there passes its worktree-mode check and writes `sprint-2.1.1-<slug>.md` | ⚪ | sprint 5.15 close (maintainer) | Run it with the real `claude` after the merge (deferred by the maintainer at the close) | |
 
 ### 6 — Phone
 
@@ -322,6 +323,9 @@ a sprint here.
 | A shell's paths read from its own folder after `cd` (OSC 7, when the shell sends it), not the session's (sprint 2.9) | The maintainer ⌘-clicks a path in a shell that missed after a `cd` |
 
 ## Changelog
+
+### 2026-12-11 — sprint 5.15 close
+- add: T5-21 run 5.15's manual check on `main` (deferred by the maintainer); 5.15 deep-ids 🟢, sprint ids with further levels read, nested in *Plans*, started and taken by the plugin's skills (#65)
 
 ### 2026-12-11 — sprint 5.15 open
 - add: 5.15 deep-ids 🟡, from #65: sprint ids with further levels, nested in *Plans* after a spike, and taken by the workflow plugin's skills
