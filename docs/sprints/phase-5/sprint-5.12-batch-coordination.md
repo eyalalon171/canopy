@@ -2,10 +2,10 @@
 sprint: "5.12"
 phase: 5
 title: Ownership warnings and a coordinator for Canopy's notices
-status: in-progress
+status: closed
 planned: 2026-12-10
 opened: 2026-12-11
-closed:
+closed: 2026-12-11
 branch: sprint-5.12-batch-coordination
 base: main
 depends_on: ["5.7"]
@@ -130,7 +130,7 @@ issues: []
 - [ ] In the dev Canopy with `CANOPY_USER_DATA_DIR` set to a temporary folder, beside the maintainer's own (the steps
   are given at the close), in a throwaway repo that carries this branch's workflow (`CLAUDE.md`, sprint 5.5 retro):
   two sprint sessions; one edits a file in the other's `touches` and messages it; a third session is made the
-  coordinator and relays the next merge.
+  coordinator and relays the next merge. **Deferred** until 5.12 is on `main` (maintainer, 2026-12-11): T5-21.
 
 ## Parallel work
 
@@ -206,17 +206,49 @@ issues: []
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+- **Outcome:** a session about to edit (`Edit`, `Write`, `NotebookEdit`) a file another open sprint branch lists in
+  its `touches`, when its own sprint's doesn't, is told at once which branch has it and that branch's sessions, once
+  per session, file and branch (`src/main/batch/ownership.ts`, `src/main/agents/claude/edits.ts`). A running session
+  picked from its card's right-click menu, *Canopy's notices go here*, becomes the repo's lead: its card shows
+  *📣 Canopy's notices come here*, *Settings* shows it with *Clear*, and Canopy's notices go to it alone, naming the
+  sessions they concern, with a copy of each ownership warning; when it ends or is cleared, the repo's log says so.
+  A *`main` moved* notice tells each open branch of a direct commit to `main`. `pnpm e1 checks`' new `edit-paths`
+  re-measures the edit tools' paths. The plans are now read at the live check when a repo hasn't been read yet.
+  Workflow: `/worktree` step 7 and its plugin copy. PR: TBD.
+- **Tests:** `pnpm ci:local` passed on `94828fe` (`main` with #79 in): 97 unit files, 1065 tests; 46 e2e specs,
+  the new `e2e/batch-coordination.spec.ts` among them. `pnpm e1 checks --only edit-paths` PASS on Claude Code 2.1.345.
+  `pnpm ci:report` on the PR: pending.
+- **Manual verification:** deferred until 5.12 is on `main` (maintainer, 2026-12-11), as T5-21, the coordinating
+  session's choice: 7.3 starts from a check that passed rather than running it.
+- **ADRs written:** none new. Amended: [0004](../../adr/0004-agent-adapter-boundary.md) (`SessionEvents.edit`),
+  [0022](../../adr/0022-messages-between-sessions.md) (the ownership notice, the lead, *`main` moved*),
+  [0023](../../adr/0023-merge-order.md) (*`main` moved*, routing to the lead); noted in
+  [0018](../../adr/0018-plan-format.md) (`touches:`). The sessions brief's decisions 2 and 10 have dated notes.
 - **Retro:**
+  - *Surprised us:* the session card had no right-click menu, so 5.12 added the first; the plans were never read in
+    a window that hadn't gained focus, found by the e2e's first run; Claude Code names an edit's path with its folder
+    resolved (`/private/var/…`); `NotebookEdit` is refused before its `PreToolUse` until the notebook is read; the
+    full e2e run's load put the batch ahead of the plan's first read; `main` moved six times during the sprint
+    (T5-19, T2-33, T1-16, T2-21, #77, #79), every conflict a keep-both one in the roadmap or the sessions brief; a
+    `merge_after` on a task's id stopped resolving once its session ended (T5-20).
+  - *Do differently, made durable:* **fetch again right before the merge itself** (`CLAUDE.md`, the trial-merge
+    rule): #77 landed between the trial and the approved merge, with two conflicts no one had named.
+  - The mark's look was settled from four variants in the built app (a line of its own); the role's user-facing name
+    became *lead* mid-sprint, from the leads brief, so 7.3 renames only code.
 - **Deferred:**
+  - Manual verification → T5-21 (Phase 5 Tasks).
+  - A task branch has no `touches`, so it owns nothing and warns nobody (the open question) → for 7.3, which
+    reshapes who is told; the guide says so.
+  - An edit in the first second after Canopy starts, before its first read of the plan, isn't warned → for 7.3.
+  - The code's `coordinator` names (`setCoordinator`, `.coordinator-mark`, `RepoBatch.coordinator`) → 7.3 renames
+    them with the rest of the lead.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: add
+    target: Phase 5 Tasks
+    change: T5-21 run 5.12's manual checks once it's on main
+    rationale: the maintainer deferred them until the merge; the coordinating session placed them in a task
   ```
-- **Next hint:**
+- **Next hint:** 5.15 merges first; when it does, bring `main` in and re-read `pathsIn`, `sprintRowOf` and the
+  owner lookup against deep ids (`2.4.1`) before the merge. 7.3 builds the lead on `setCoordinator` and the routing in
+  `src/main/batch/service.ts`.

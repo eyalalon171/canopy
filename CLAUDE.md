@@ -75,7 +75,10 @@ hook payloads and status line JSON carry local folder and transcript paths.
 - **Before asking to bring `main` in, trial-merge it** (maintainer, 2026-12-10, sprint 5.7 retro): `git merge-tree
   --write-tree` of the work (uncommitted work as a throwaway commit object, from a temporary index) and `origin/main`
   writes nothing and names every conflict, so the ask can say which files conflict and how each resolves. 5.7 brought
-  `main` in three times this way, each conflict a keep-both one it had named.
+  `main` in three times this way, each conflict a keep-both one it had named. **Fetch again right before the merge
+  itself** (maintainer, 2026-12-11, sprint 5.12 retro): when `origin/main` moved since the trial, trial it again;
+  the merge goes ahead only with the conflicts that were named, or keep-both ones reported straight after. 5.12's
+  approved merge took in #77 too, which landed between the trial and the merge, with two conflicts no one had named.
 - **A change to what a shared type's fields mean greps every open branch for code that builds one** (maintainer,
   2026-12-11, sprint 5.13 retro), and names what it finds in *Parallel work*: a merge-tree trial sees no conflict when
   the type itself is unchanged. 5.13 made a plan item's `id` bare with a separate `key`; 5.14 built items from a keyed
