@@ -153,6 +153,10 @@ export const CONFIRMED_TOOLS: ReadonlySet<string> = new Set([
   'start_session',
   'remove_worktree',
   'end_session',
+  // Sprint 5.17, P2 and P7a: a batch in one ask.
+  'start_sessions',
+  'remove_worktrees',
+  'end_sessions',
 ]);
 
 /** The tools a session's `--settings` allows, which run with no prompt: every tool but those confirmed in the window. */

@@ -168,6 +168,12 @@ export interface AgentAdapter {
    * didn't take it. An adapter whose agent has no inbox leaves it out.
    */
   deliver?(inbox: string, message: AgentMessage): Promise<void>;
+  /**
+   * Types `text` into a session's input through `write` and, with `send`, submits it (sprint 5.17, P1): in the way the
+   * agent takes it as typed, never as a paste. `write` answers false once the session is gone, which stops it; the
+   * promise answers whether everything was written.
+   */
+  typeInput(write: (data: string) => boolean, text: string, send: boolean): Promise<boolean>;
   /** Canopy's id for the session a payload from the socket belongs to, or undefined if it isn't this adapter's. */
   sessionOf(payload: Readonly<Record<string, unknown>>): string | undefined;
   /**

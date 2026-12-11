@@ -75,6 +75,8 @@ export const SCENARIOS = [
   'subagent-handback',
   // Sprint 5.12: the file each edit tool names at its `PreToolUse`, for the ownership warning.
   'edit-paths',
+  // Sprint 5.17: an ask's first command, typed and sent once the registry entry first appears.
+  'prompt-sent',
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -1814,7 +1816,44 @@ export const CHECKS: readonly Check[] = [
       ];
     },
   },
+  // Sprint 5.17 (P1, P8): a first command sent on the registry entry's first status, as main sends an ask's.
+  {
+    name: 'prompt-sent',
+    scenario: 'prompt-sent',
+    source: 'sprint 5.17 (P1, P4)',
+    why: "An ask's first command is sent, not only typed: it must start exactly one turn, with the whole prompt.",
+    score: (rec) =>
+      PROMPT_SENT_FORMS.flatMap((form) => {
+        const submitted = str(rec, `${form}.submitted`);
+        if (submitted !== 'yes')
+          return [ok(`${form}: the prompt is submitted`, false, str(rec, `${form}.line`))];
+        const prompts = num(rec, `${form}.prompts`);
+        return [
+          ok(
+            `${form}: the prompt is submitted`,
+            true,
+            `${ms(num(rec, `${form}.submitMs`))} after the write`,
+          ),
+          ok(
+            `${form}: exactly one turn starts`,
+            prompts === 1,
+            `${String(prompts)} UserPromptSubmit`,
+          ),
+          ok(
+            `${form}: the prompt arrives whole`,
+            str(rec, `${form}.whole`) === 'whole',
+            str(rec, `${form}.whole`),
+          ),
+        ];
+      }),
+  },
 ];
+
+/**
+ * The prompts `prompt-sent` types and sends as main does (sprint 5.17, P1): a short one, and one of 8 KiB, the ask's
+ * limit, which written at once would reach Claude as pasted blocks.
+ */
+export const PROMPT_SENT_FORMS = ['short', 'long'] as const;
 
 /** The probe's words (`inbox-post` in checks-run.ts), and how long an idle session may take (sessions brief). */
 const INBOX_IDLE_MS = 5000;

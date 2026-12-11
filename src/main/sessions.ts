@@ -48,6 +48,8 @@ export interface SessionSecrets {
 
 interface Running {
   readonly cwd: string;
+  /** Called once when the session ends: what waits for it to be ready gives up (sprint 5.17, P4). */
+  readonly ended: (() => void)[];
   readonly pty: PtySession;
   readonly watcher: SessionWatcher;
   state: SessionState;
@@ -140,6 +142,7 @@ export class Sessions {
     }
     const session: Running = {
       cwd: options.cwd,
+      ended: [],
       pty,
       state: 'idle',
       watcher: this.adapter.watch(
@@ -181,6 +184,7 @@ export class Sessions {
       session.watcher.exit();
       session.watcher.dispose();
       this.#running.delete(sessionId);
+      for (const ended of session.ended.splice(0)) ended();
       this.secrets?.forget(sessionId);
       this.sink.exit({ sessionId, exitCode, signal });
     });
@@ -202,12 +206,41 @@ export class Sessions {
    * until the user presses Enter. Dropped when the session ends first. False when it isn't running.
    */
   typeWhenReady(sessionId: string, text: string): boolean {
-    const session = this.#running.get(sessionId);
-    if (session === undefined) return false;
-    session.watcher.whenReady(() => {
-      if (this.#running.get(sessionId) === session) session.pty.write(text);
-    });
+    if (!this.#running.has(sessionId)) return false;
+    void this.whenReady(sessionId).then((ready) => ready && this.typeInto(sessionId, text, false));
     return true;
+  }
+
+  /**
+   * True once the session's agent says it takes input (sprint 5.2, P5), or false when it ends first or isn't running
+   * (sprint 5.17, P4).
+   */
+  whenReady(sessionId: string): Promise<boolean> {
+    const session = this.#running.get(sessionId);
+    if (session === undefined) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      session.ended.push(() => {
+        resolve(false);
+      });
+      session.watcher.whenReady(() => {
+        resolve(this.#running.get(sessionId) === session);
+      });
+    });
+  }
+
+  /**
+   * Types `text` into a running session now, as its agent takes typed input, and with `send` submits it (sprint 5.17,
+   * P1, P4). False when the session isn't running, or ended before it was all written.
+   */
+  typeInto(sessionId: string, text: string, send: boolean): Promise<boolean> {
+    const session = this.#running.get(sessionId);
+    if (session === undefined) return Promise.resolve(false);
+    const write = (data: string): boolean => {
+      if (this.#running.get(sessionId) !== session) return false;
+      session.pty.write(data);
+      return true;
+    };
+    return this.adapter.typeInput(write, text, send);
   }
 
   resize(sessionId: string, cols: number, rows: number): void {

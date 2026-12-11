@@ -32,6 +32,8 @@ import {
   openAtClose,
   panelShell,
   reduce,
+  setupMark,
+  setupMarkTitle,
   runningIn,
   limitParts,
   cardDetail,
@@ -892,6 +894,9 @@ export function App() {
       inBatch === undefined ? undefined : waitingMark(inBatch.branch, inBatch.batch.base);
     // Sprint 5.12 (P3): the repo's notices go to this session.
     const coordinating = isCoordinator(batches, entry.repoPath, entry.id);
+    // Sprint 5.17 (P6): the setup script running out of sight, or failed.
+    const setup = setupMark(entry);
+    const setupScript = model.repos.find((r) => r.path === entry.repoPath)?.setupScript;
     const hasMenu = cardMenu(batches, entry.repoPath, entry.id, isRunning(entry)) !== undefined;
     return (
       <li
@@ -1008,6 +1013,21 @@ export function App() {
             >
               Canopy&apos;s notices come here
             </span>
+          )}
+          {/* Sprint 5.17 (P6): a line of its own, as the marks above; a click opens the *Setup* tab. */}
+          {setup !== undefined && (
+            <button
+              type="button"
+              className={`setup-mark ${setup.kind}`}
+              title={setupMarkTitle(setup, setupScript)}
+              onClick={(event) => {
+                event.stopPropagation();
+                dispatch({ type: 'select', key: entry.key });
+                dispatch({ type: 'tab', key: entry.key, tab: setup.shell.key });
+              }}
+            >
+              {setup.kind === 'running' ? 'setting up' : 'setup failed'}
+            </button>
           )}
         </span>
       </li>
@@ -1617,8 +1637,16 @@ export function App() {
                   number={entry.number}
                   active={!covered && entry.key === model.selected && entry.tab === CLAUDE_TAB}
                   focused={!entry.panel.focus}
-                  onStarted={(id, branch, setup, name) => {
-                    dispatch({ type: 'sessionStarted', key: entry.key, id, branch, setup, name });
+                  onStarted={(id, branch, setup, name, sendsAfterSetup) => {
+                    dispatch({
+                      type: 'sessionStarted',
+                      key: entry.key,
+                      id,
+                      branch,
+                      setup,
+                      name,
+                      sendsAfterSetup,
+                    });
                     // Main adds a worktree a session starts in to the sidebar.
                     if (entry.folder !== entry.repoPath) worktrees.refresh();
                   }}

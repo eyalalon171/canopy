@@ -79,6 +79,13 @@ must be predictable, must never overwrite anything, and must not reach the netwo
   branch is new or checked out; the branch keeps the format's name. Main names the folder and sends its name with
   the places, and the menu shows it. A name typed over the branch's in the menu names both, `<repo>-<name>`, as the
   *New session* dialog does. Anything at the folder's path still refuses, with its name.
+- *Amended 2026-12-11 (sprint [5.17](../sprints/phase-5/sprint-5.17-coordinated-start.md), maintainer):* **one
+  folder rule for a new worktree.** A session's `start_session` or `start_sessions` on a plan item's branch
+  (`sprint-<id>-…`, `task-t<id>-…`, with a keyed plan's key) names the folder `<repo>-<id in lower case>`, as
+  *Start* does, from the same function; any other branch keeps `<repo>-<branch>`. **A setup script runs out of the
+  way:** its tab is added without opening the panel or selecting it, closes itself on exit 0, and opens the panel on
+  itself when the script fails or can't start; the session's card shows *setting up*, then *setup failed* until the
+  tab is closed.
 
 ADR 0008's "nothing is written inside the user's repos" is about Canopy's own data and still holds: Canopy stores
 nothing in a repo. The worktree folder, the branch and `.git/worktrees/` are git's, made at the user's request.

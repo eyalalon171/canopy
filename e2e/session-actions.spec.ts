@@ -2,7 +2,8 @@
  * What sessions ask Canopy to do (sprint 5.11; ADR 0021, amended): a tool that acts makes an ask, which waits in the
  * sidebar's top bar for the user's *Confirm*, and answers at once. Nothing happens before *Confirm*: a declined
  * `start_session` leaves no worktree, branch or session behind (the plans brief's criterion), and a confirmed one makes
- * the worktree and starts a session there with its prompt typed and not sent. The outcome reaches the asking session as
+ * the worktree and starts a session there, its first command sent once it's ready (sprint 5.17, P4). Batches of starts
+ * are in `coordinated-start.spec.ts`. The outcome reaches the asking session as
  * a notice from Canopy. The action tools are left out of the session's allow list. The built app, its own app data and
  * the fake `claude`.
  */
@@ -109,7 +110,7 @@ async function launchOn(name: string, plan = false) {
   return { repo, data, app, page, session, terminal, type, asks };
 }
 
-test('start_session: nothing until Confirm, nothing left by Decline, a session with its prompt typed on Confirm', async () => {
+test('start_session: nothing until Confirm, nothing left by Decline, a session that sends its first command on Confirm', async () => {
   const { repo, app, page, session, terminal, type, asks } = await launchOn('act-repo');
   const branch = 'task-t9-asked';
   const folder = join(work, `act-repo-${branch}`);
@@ -129,7 +130,15 @@ test('start_session: nothing until Confirm, nothing left by Decline, a session w
   // show and rename_session need no confirm (P5): allowed, so they run with no prompt.
   await expect(terminal('s1')).toContainText('mcp__canopy__show');
   await expect(terminal('s1')).toContainText('mcp__canopy__rename_session');
-  for (const tool of ['start_session', 'remove_worktree', 'end_session'])
+  // Sprint 5.17: a batch waits for the Confirm too.
+  for (const tool of [
+    'start_session',
+    'remove_worktree',
+    'end_session',
+    'start_sessions',
+    'remove_worktrees',
+    'end_sessions',
+  ])
     await expect(terminal('s1')).not.toContainText(`mcp__canopy__${tool}`);
 
   // A refused ask makes nothing to confirm.
@@ -140,7 +149,12 @@ test('start_session: nothing until Confirm, nothing left by Decline, a session w
   await expect(asks).toHaveCount(0);
 
   // An ask waits in the top bar, saying exactly what will happen; the tool has answered, and nothing exists yet.
-  const ask = JSON.stringify({ where: 'new_worktree', branch, prompt: '/task start T9' });
+  // The fake takes `prompt <text>` as a turn, labelled with the text.
+  const ask = JSON.stringify({
+    where: 'new_worktree',
+    branch,
+    prompt: 'prompt fix the asked thing',
+  });
   await type('s1', `api start_session ${ask}`);
   await expect(terminal('s1')).toContainText(
     "api: waiting for the user's OK in Canopy: Start a session in a new worktree of act-repo",
@@ -148,7 +162,9 @@ test('start_session: nothing until Confirm, nothing left by Decline, a session w
   await expect(asks).toContainText('Start a session in a new worktree of act-repo');
   await expect(asks).toContainText(`New branch ${branch}, from main`);
   await expect(asks).toContainText(`Folder: ${folder}`);
-  await expect(asks).toContainText('Its prompt, typed and not sent: /task start T9');
+  await expect(asks).toContainText(
+    'Its first command, sent once Claude is ready and any setup script has passed: prompt fix the asked thing',
+  );
   nothingMade();
   await expect(session('s2')).toHaveCount(0);
 
@@ -159,19 +175,22 @@ test('start_session: nothing until Confirm, nothing left by Decline, a session w
   nothingMade();
   await expect(session('s2')).toHaveCount(0);
 
-  // Asked again and confirmed: the worktree on its new branch, a session there with its prompt typed and not sent.
+  // Asked again and confirmed: the worktree on its new branch, a session there whose first command is sent: its turn
+  // starts with no key pressed (sprint 5.17, P4).
   await type('s1', `api start_session ${ask}`);
   await expect(asks).toContainText('Start a session in a new worktree of act-repo');
   await asks.getByRole('button', { name: 'Confirm' }).click();
   await expect(asks).toHaveCount(0);
   await expect(session('s2')).toBeVisible();
-  await expect(terminal('s2')).toContainText('> /task start T9', { timeout: 10_000 });
+  await expect(terminal('s2')).toContainText('> prompt fix the asked thing', { timeout: 10_000 });
   expect(git(repo, 'branch', '--list', '--format=%(refname:short)', branch).trim()).toBe(branch);
   expect(git(folder, 'rev-parse', '--abbrev-ref', 'HEAD').trim()).toBe(branch);
-  // Not sent: no turn started from it, so it labels nothing; it's named after its branch (sprint 5.14, P2).
-  await expect(session('s2').locator('.session-label')).toHaveText(`act-repo-${branch}`);
-  await expect(session('s2').locator('.session-select')).not.toHaveAttribute('title', /\/task/);
-  await expect(session('s2')).toHaveAttribute('data-light', 'idle');
+  await expect(session('s2')).toHaveAttribute('data-light', 'working');
+  // Sent, so the user's prompt labels it; it's named after its branch (sprint 5.14, P2).
+  await expect(session('s2').locator('.session-select')).toHaveAttribute(
+    'title',
+    /fix the asked thing/,
+  );
   // The other session runs on the new branch.
   await type('s1', 'api sessions');
   await expect(terminal('s1')).toContainText(`api: other repo=act-repo branch=${branch}`);

@@ -5,7 +5,7 @@
  */
 import type { PlanPlace } from '../../shared/api';
 import type { Overlaid, PlanMark, PlanSprint, PlanTask, RepoPlan } from '../../shared/plan';
-import { keyedId, taskBranchPrefix } from '../../shared/plan';
+import { branchItem, keyedId, taskBranchPrefix } from '../../shared/plan';
 import type { PlanItemRef, StartIn } from '../../shared/start';
 
 type Loaded = Extract<RepoPlan, { kind: 'plan' }>;
@@ -130,6 +130,16 @@ export function itemBranch(item: FoundItem, localBranches: readonly string[]): s
  */
 export function itemFolderName(item: FoundItem): string {
   return itemId(item).toLowerCase(); // keyed: `ops-1.2` (sprint 5.13)
+}
+
+/**
+ * The name of the folder a new worktree on `branch` gets after `<repo>-` (sprint 5.17, P7; ADR 0009): for a plan
+ * item's branch by the format's names, its id as *Start* names it (`sprint-5.12-x` → `5.12`, `task-t5-19-x` →
+ * `t5-19`, `sprint-2.4.1-x` → `2.4.1`, keyed `sprint-ops-1.2-x` → `ops-1.2`); any other branch keeps its own name.
+ */
+export function branchFolderName(branch: string): string {
+  const item = branchItem(branch);
+  return item === undefined ? branch : keyedId(item.id, item.key).toLowerCase();
 }
 
 /** The item's id and title, for the menu. */

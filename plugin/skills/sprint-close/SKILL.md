@@ -29,6 +29,8 @@ whether to overwrite or stop.
 3. **Plan vs commits.** `git log <default>..HEAD --oneline`. Checked items with no commit; commits that map to no
    item (propose adding them). For each unchecked item ask: done but not ticked, deferred, or dropped? A deferred
    item becomes a roadmap task in its phase, a new sprint seed, or an issue — **nothing is silently dropped.**
+   **A ticked Testing item names a test for each of its clauses:** read it clause by clause and find each one's
+   test; a clause with none gets one now, or is asked about.
 
 4. **Automated tests.** Run the repo's check and anything specific the sprint's Testing section lists; report per
    item. If the PR exists and CI has run, check it (`gh pr checks <branch>`). Any failure → ask: fix now, defer
