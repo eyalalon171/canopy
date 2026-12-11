@@ -138,6 +138,14 @@ describe('worktreeSessionName', () => {
     );
   });
 
+  it('names one on a deeper sprint’s branch by its id, as Start names it (sprint 5.15, #65)', () => {
+    expect(worktreeSessionName('canopy', 'sprint-2.4.1-follow-up')).toBe('canopy-2.4.1');
+    expect(worktreeSessionName('canopy', 'sprint-2.4.1-follow-up')).toBe(
+      sessionName('canopy', { kind: 'sprint', id: '2.4.1' }),
+    );
+    expect(worktreeSessionName('canopy', 'sprint-ops-2.4.1.2-x')).toBe('canopy-ops-2.4.1.2');
+  });
+
   it('names one on a keyed plan’s branch by its keyed id, as Start names it (sprint 5.13)', () => {
     expect(worktreeSessionName('canopy', 'sprint-ops-1.2-restore-drill')).toBe('canopy-ops-1.2');
     expect(worktreeSessionName('canopy', 'task-ops-t1-3-alert')).toBe(

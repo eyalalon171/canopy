@@ -33,7 +33,7 @@ export interface PlanProgress {
 }
 
 export interface PlanSprint {
-  /** `<phase>.<n>`. */
+  /** `<phase>.<n>`, with any further `.<n>` levels (`2.4.1`). */
   readonly id: string;
   readonly slug: string;
   /** The phase the id names. */
@@ -133,8 +133,18 @@ export type PlanSource =
  * starting with a letter, at most 10.
  */
 const KEY = '[a-z][a-z0-9]{0,9}';
-const SPRINT_ID = '\\d+\\.\\d+';
+/**
+ * A sprint's id (ADR 0018; further levels since sprint 5.15, #65): `<phase>.<n>`, and any number of further `.<n>`
+ * levels for a sprint numbered under another (`2.4.1`, `2.4.1.2`). The phase is the first number. Every place that
+ * reads a sprint id takes this one pattern.
+ */
+export const SPRINT_ID = '\\d+(?:\\.\\d+)+';
 const TASK_ID = 'T\\d+-\\d+';
+
+/** Whether `text` is a whole sprint id, at any depth. */
+export function isSprintId(text: string): boolean {
+  return new RegExp(`^${SPRINT_ID}$`).test(text);
+}
 
 /** Why `key` can't be a plan's key, or undefined when it can. Uniqueness within a repo is checked by the caller. */
 export function planKeyProblem(key: string): string | undefined {

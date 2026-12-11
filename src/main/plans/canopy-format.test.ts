@@ -146,6 +146,77 @@ describe('a broken row', () => {
   });
 });
 
+describe('sprint ids with further levels (sprint 5.15, #65)', () => {
+  const text = [
+    '## Execution queue',
+    '| # | Sprint | Status | Notes |',
+    '|---|---|---|---|',
+    '| 1 | [2.4 settings](sprints/phase-2/sprint-2.4-settings.md) | 🟢 | |',
+    '| 2 | [2.4.1 follow up](sprints/phase-2/sprint-2.4.1-follow-up.md) | 🟡 | Import |',
+    '| 3 | 2.4.1.2 deeper | ⚪ | |',
+    '## Phases',
+    '### 2 — Workspace',
+    '| Sprint | Status | Focus |',
+    '|---|---|---|',
+    '| [2.4 settings](sprints/phase-2/sprint-2.4-settings.md) | 🟢 | The settings page |',
+    '| [2.4.1 follow up](sprints/phase-2/sprint-2.4.1-follow-up.md) | 🟡 | Import a file |',
+    '| 2.4.2 only here | ⚪ | Sync |',
+  ].join('\n');
+
+  it('reads each as its own sprint, in the queue and in its phase’s table', () => {
+    const plan = parseRoadmap(text, 'docs/roadmap.md');
+    expect(plan.problems).toEqual([]);
+    expect(
+      plan.sprints.map((s) => [s.id, s.slug, s.phase, s.status.mark, s.queue, s.branch, s.file]),
+    ).toEqual([
+      [
+        '2.4',
+        'settings',
+        '2',
+        'done',
+        0,
+        'sprint-2.4-settings',
+        'docs/sprints/phase-2/sprint-2.4-settings.md',
+      ],
+      [
+        '2.4.1',
+        'follow up',
+        '2',
+        'in-progress',
+        1,
+        'sprint-2.4.1-follow-up',
+        'docs/sprints/phase-2/sprint-2.4.1-follow-up.md',
+      ],
+      ['2.4.1.2', 'deeper', '2', 'planned', 2, 'sprint-2.4.1.2-deeper', undefined],
+      ['2.4.2', 'only here', '2', 'planned', undefined, 'sprint-2.4.2-only-here', undefined],
+    ]);
+  });
+
+  it('keeps a sprint and the one under it apart: neither fills in the other', () => {
+    const plan = parseRoadmap(text, 'docs/roadmap.md');
+    const byId = new Map(plan.sprints.map((s) => [s.id, s]));
+    expect(byId.get('2.4')?.notes).toBe('The settings page');
+    expect(byId.get('2.4.1')?.notes).toBe('Import');
+    expect(byId.get('2.4.1.2')?.notes).toBe('');
+  });
+
+  it('a level without a number is still a problem, named with the new shape', () => {
+    const bad = [
+      '## Execution queue',
+      '| # | Sprint | Status | Notes |',
+      '|---|---|---|---|',
+      '| 1 | 2.4. trailing | ⚪ | |',
+      '| 2 | 2..4 empty | ⚪ | |',
+      '| 3 | 2.4.x letter | ⚪ | |',
+      '| 4 | [2.4.1. x](sprints/x.md) | ⚪ | |',
+    ].join('\n');
+    const plan = parseRoadmap(bad, 'docs/roadmap.md');
+    expect(plan.sprints).toEqual([]);
+    expect(plan.problems.map((p) => p.line)).toEqual([4, 5, 6, 7]);
+    expect(plan.problems[0]?.message).toContain('“<phase>.<n>[.<n>…] <slug>”');
+  });
+});
+
 describe('tables by header name', () => {
   it('ignores unknown columns and takes columns in any order', () => {
     const text = [
@@ -326,6 +397,17 @@ describe('the issues a plan names', () => {
     expect(front(['depends_on:', '  - 5.6', '  - 5.6', 'issues: [3]']).dependsOn).toEqual(['5.6']);
     expect(front(['depends_on:', '  - 5.6', 'issues: [3]']).issues).toEqual([3]);
     expect(front(['depends_on: []']).dependsOn).toBeUndefined();
-    expect(front(['depends_on: [1.2.3, v5.6]']).dependsOn).toBeUndefined();
+    expect(front(['depends_on: [v5.6, 1.2., 1..2]']).dependsOn).toBeUndefined();
+  });
+
+  it('reads a depends_on with deeper ids (sprint 5.15, #65)', () => {
+    const front = (lines: string[]) =>
+      parseSprintFile(['---', ...lines, '---', '## Plan'].join('\n'));
+    expect(front(['depends_on: [2.4.1, "2.4.1.2", 5.6]']).dependsOn).toEqual([
+      '2.4.1',
+      '2.4.1.2',
+      '5.6',
+    ]);
+    expect(front(['depends_on:', '  - 2.4.1']).dependsOn).toEqual(['2.4.1']);
   });
 });

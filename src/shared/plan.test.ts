@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   branchItem,
   branchTiedTo,
+  isSprintId,
   keyedId,
   planKeyProblem,
   splitKeyedId,
@@ -25,6 +26,36 @@ describe('planKeyProblem', () => {
     for (const key of ['t1', 't12']) expect(planKeyProblem(key)).toContain('task');
     expect(planKeyProblem('t')).toBeUndefined();
     expect(planKeyProblem('t1x')).toBeUndefined();
+  });
+});
+
+describe('sprint ids with further levels (sprint 5.15, #65)', () => {
+  it('takes <phase>.<n> with any number of further levels', () => {
+    for (const id of ['2.4', '2.4.1', '2.4.1.2', '10.12.3']) expect(isSprintId(id)).toBe(true);
+  });
+
+  it('refuses a level without a number, a phase alone or anything else', () => {
+    for (const id of ['2', '2.', '2.4.', '2..4', '.2.4', '2.4.x', '2.4-1', 'v2.4', 'T2-4', ''])
+      expect(isSprintId(id)).toBe(false);
+  });
+
+  it('splits a deeper id, keyed or bare', () => {
+    expect(splitKeyedId('2.4.1')).toEqual({ id: '2.4.1' });
+    expect(splitKeyedId('ops-2.4.1.2')).toEqual({ key: 'ops', id: '2.4.1.2' });
+    for (const text of ['2.4.', 'ops-2..4', 'ops-2.4.x'])
+      expect(splitKeyedId(text)).toBeUndefined();
+  });
+
+  it('names a deeper sprint’s branch, and reads it back', () => {
+    expect(sprintBranch('2.4.1', 'follow up')).toBe('sprint-2.4.1-follow-up');
+    expect(sprintBranch('2.4.1.2', 'x', 'ops')).toBe('sprint-ops-2.4.1.2-x');
+    expect(branchItem('sprint-2.4.1-follow-up')).toEqual({ id: '2.4.1' });
+    expect(branchItem('sprint-2.4.1.2-x')).toEqual({ id: '2.4.1.2' });
+    expect(branchItem('sprint-ops-2.4.1-x')).toEqual({ key: 'ops', id: '2.4.1' });
+    // A slug that starts with a number stays the slug: `-` ends the id.
+    expect(branchItem('sprint-2.4-1-x')).toEqual({ id: '2.4' });
+    expect(branchItem('sprint-2.4-1.5x')).toEqual({ id: '2.4' });
+    expect(branchItem('sprint-2.4.-x')).toBeUndefined();
   });
 });
 

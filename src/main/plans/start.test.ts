@@ -144,6 +144,23 @@ describe('startPrompt', () => {
     expect(itemFolderName({ kind: 'task', task: task() })).toBe('t1-10');
   });
 
+  it('starts a sprint with further levels as any other (sprint 5.15, #65)', () => {
+    const deep = sprint({ id: '2.4.1', slug: 'follow up', branch: 'sprint-2.4.1-follow-up' });
+    expect(startPrompt({ kind: 'sprint', sprint: deep }, { commandPrefix: 'canopy:' })).toBe(
+      '/canopy:sprint-start 2.4.1',
+    );
+    expect(itemFolderName({ kind: 'sprint', sprint: deep })).toBe('2.4.1');
+    expect(itemLabel({ kind: 'sprint', sprint: deep })).toBe('2.4.1 follow up');
+    const p = plan(
+      [
+        { row: sprint({ id: '2.4' }), branches: [] },
+        { row: deep, branches: [] },
+      ],
+      [],
+    );
+    expect(findItem(p, { kind: 'sprint', id: '2.4.1' })).toEqual({ kind: 'sprint', sprint: deep });
+  });
+
   it('labels items for the menu', () => {
     expect(itemLabel({ kind: 'sprint', sprint: sprint() })).toBe('5.2 start-from-plan');
     expect(itemLabel({ kind: 'task', task: task({ text: '`a` b' }) })).toBe('T1-10: a b');

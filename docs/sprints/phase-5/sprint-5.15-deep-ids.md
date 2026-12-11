@@ -17,6 +17,9 @@ touches:
   - src/shared/plan.ts
   - src/shared/plan.test.ts
   - src/shared/start.ts
+  - src/shared/start.test.ts
+  - src/main/api/directory.test.ts
+  - src/main/batch/service.test.ts
   - src/renderer/src/PlansView.tsx
   - src/renderer/src/plans-view.ts
   - src/renderer/src/plans-view.test.ts
@@ -52,12 +55,12 @@ file that reads today reads the same, and only rows that were problems now read,
   rendered to screenshots with Playwright's Chromium and settled in one question. The page covers four cases: a child
   whose parent is listed; a child whose parent isn't listed, which stays a top-level row; an open child under a done,
   folded parent; and a child a branch added. The answer and the rule for queue order go in the Log before P5.
-- [ ] **P2 Reading:** a sprint cell `2.4.1 follow-up`, or `[2.4.1 follow-up](sprints/phase-2/sprint-2.4.1-follow-up.md)`,
+- [x] **P2 Reading:** a sprint cell `2.4.1 follow-up`, or `[2.4.1 follow-up](sprints/phase-2/sprint-2.4.1-follow-up.md)`,
   reads as sprint `2.4.1` of phase 2, in the queue and in a phase's table, at any depth (`2.4.1.2`). `2.4.`, `2..4` and
   `2.4.x` stay problems, whose message names the new shape (`<phase>.<n>[.<n>…] <slug>`). `2.4` and `2.4.1` are two
   sprints: each has its own row, status, file and progress, and neither fills in the other. The fixture copy of this
   repo's roadmap reads with no problems, and as before.
-- [ ] **P3 Branches:** `sprintBranch('2.4.1', 'follow up')` is `sprint-2.4.1-follow-up`. `branchItem` reads
+- [x] **P3 Branches:** `sprintBranch('2.4.1', 'follow up')` is `sprint-2.4.1-follow-up`. `branchItem` reads
   `sprint-2.4.1-follow-up` as `2.4.1`, `sprint-ops-2.4.1-x` as `2.4.1` of the plan keyed `ops`, and
   `sprint-2.4-1-x` still as `2.4`. In the overlay, a branch on `2.4.1` ties to that row only, never to `2.4`.
 - [ ] **P4 Everywhere an id is taken:** `depends_on: [2.4.1]` is kept, and the batch waits on it by that id.
@@ -117,8 +120,9 @@ This sprint owns the plan reader for the batch: `canopy-format.ts`, `src/shared/
   - `service.ts`'s `checkLive` also reads a repo that has a source but no kept plan.
   - A branch's own sprint row is found by a new `sprintRowOf()` in `src/main/batch/ownership.ts`.
 
-  These sit beside this sprint's edits in `canopy-format.ts` and `plan.ts`, so a merge-tree trial will name any
-  conflict. 5.12 re-reads them against deeper ids when it brings `main` in.
+  These sit beside this sprint's edits in `canopy-format.ts` and `plan.ts`. One test this sprint adds, a deeper
+  sprint's `depends_on` in `src/main/batch/service.test.ts`, sits inside 5.12's `src/main/batch/`. A merge-tree trial
+  will name any conflict, and 5.12 re-reads these against deeper ids when it brings `main` in.
 - **7.1 fly-watch** shows each session's plan item and progress (its P7). It finds the item through `branchItem` and
   the plan's rows, so a deeper sprint shows there with no change of its own. Its branch has no commits yet.
 - **T5-19 unique names** merged on 2026-12-11 (#74). When a running session in the repo already has a name, a new
@@ -144,6 +148,13 @@ This sprint owns the plan reader for the batch: `canopy-format.ts`, `src/shared/
     sprint with an open one under it stays in place as a dim row (its mark, id and text dimmed, never its
     children's), so its open children sit under it. Unfolded, the done top-level rows come first, as today, each
     with its children, and a done child of an open parent shows under that parent.
+- 2026-12-11 — P2–P4: one sprint-id pattern, `SPRINT_ID` in `src/shared/plan.ts` (`\d+(?:\.\d+)+`), with
+  `isSprintId`, used by the reader's sprint cells, `depends_on`, `branchItem`, `splitKeyedId` and `isPlanItemRef`.
+  Nine tests failed with the change taken out, as did the test of a worktree session's name on a `sprint-2.4.1-…`
+  branch (it was `<repo>-sprint-2.4.1-…`, and is now `<repo>-2.4.1`). The overlay, *Start* and the batch's
+  `depends_on` needed no change: they match a row by its id or its branch name, so their new tests pass either way
+  and guard the deeper ids. The `show` tool checks an item against the ids the plan lists, so it needs none either.
+  P4 waits on P5's e2e test for a `show` link scrolling to a deeper row. `pnpm check` passes.
 
 ## Close
 
