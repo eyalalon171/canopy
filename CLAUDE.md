@@ -236,6 +236,15 @@ hook payloads and status line JSON carry local folder and transcript paths.
   5.11 retro): a link or a menu calls the same steps, mount included, not only the flag that shows it. 5.11's `show`
   link to *Plans* set `plansOpen` and did nothing until *Plans* had been opened once by its button; the e2e run
   caught it.
+- **A manual check is prepared, walked, then verified** (maintainer, 2026-12-11, T5-21 and T5-22). Claude first sets
+  up everything it needs: a throwaway repo under `canopy-e1/` with its plan and files, and the build or the `pnpm dev`
+  command to run it in. It gives numbered steps, each saying what to type or click and what should happen. The
+  maintainer runs them and says when they're done. Claude then checks each step against what it left behind (the
+  repos' git state, Canopy's session API, its `messages.json` log, a session's transcript) and reports pass or fail
+  per step, with what it read. The maintainer's own notes come last. T5-22's merge step first never ran, because its
+  steps left out a commit, and only the log showed it. **In a batch, the manual checks wait until the whole batch is on
+  `main`** (maintainer, 2026-12-11): each close defers its check as a task row, and they run together in one build of
+  `main`, before the next batch starts if that batch builds on what they check. A failure becomes a task.
 - **Look at a UI change in the built app before handing it over** (maintainer, 2026-12-04, sprint 1.4 retro): drive
   it with the e2e fake `claude` and stubbed dialogs, take screenshots and check them, then ask the maintainer to test.
   **Switch to another session and back while looking** (maintainer, 2026-12-05, sprint 2.2 retro): that is how 2.2's

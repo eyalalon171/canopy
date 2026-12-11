@@ -32,8 +32,10 @@ Close is already filled, ask whether to overwrite or stop.
    check its CI (`gh pr checks <branch>`). Any failure → ask: fix now, defer (documented), or
    known-broken.
 
-5. **Manual verification:** walk each item with the maintainer. Don't close on a "no" or "skipped" unless they
-   explicitly defer it.
+5. **Manual verification:** prepare, walk, then verify each item, as `CLAUDE.md` says (*A manual check is prepared,
+   walked, then verified*): set up what it needs first, give numbered steps with what each should show, then check
+   each step against what it left behind and report pass or fail per step before asking for the maintainer's notes.
+   Don't close on a "no" or "skipped" unless they explicitly defer it.
 
 6. **Log check.** Every problem raised in the Log is resolved or explicitly deferred. Flag silent drops.
 

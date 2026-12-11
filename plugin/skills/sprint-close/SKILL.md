@@ -34,7 +34,10 @@ whether to overwrite or stop.
    item. If the PR exists and CI has run, check it (`gh pr checks <branch>`). Any failure → ask: fix now, defer
    (documented), or known-broken.
 
-5. **Manual verification:** walk each item with the user. Don't close on a "no" or "skipped" unless they explicitly
+5. **Manual verification:** prepare, walk, then verify each item. First set up what it needs (a throwaway folder or
+   repo, its data, the build to run). Then give the user numbered steps, each saying what to do and what should
+   happen. Once they've run them, check each step against what it left behind (files, git state, logs) and report
+   pass or fail per step, before asking for their notes. Don't close on a "no" or "skipped" unless they explicitly
    defer it.
 
 6. **Log check.** Every problem raised in the Log is resolved or explicitly deferred. Flag silent drops.
