@@ -117,6 +117,11 @@ Canopy reads these things from it:
   or one `- 5.6` per line below it. A batch's merge order waits on each until it merges
   ([ADR 0023](adr/0023-merge-order.md)). The ids are sprints of the same plan; in a repo with
   [several plans](#several-plans), a keyed id (`ops-1.2`) here names nothing.
+- **`touches:`** in the front matter (optional) lists the files and folders the sprint changes, relative to the repo's
+  folder, one `- src/main/batch/` per line below it (or `[a, b]`). A folder ends in `/` and covers everything in it.
+  Canopy reads it from the sprint file on the sprint's own branch, and warns a session that edits a file another open
+  sprint branch lists, when the session's own sprint doesn't list it too ([ADR 0022](adr/0022-messages-between-sessions.md),
+  amended 2026-12-11). An absolute path, one with `..`, and a glob are left out.
 
 ## Issues
 

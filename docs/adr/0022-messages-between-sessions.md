@@ -4,7 +4,8 @@
 - **Date:** 2026-12-09
 - **Sprint / PR:** [5.6](../sprints/phase-5/sprint-5.6-messages.md); the
   [sessions brief](../research/briefs/sessions-design-brief.md)'s decisions 3, 6, 7 and 11; amended in
-  [5.10](../sprints/phase-5/sprint-5.10-message-names.md)
+  [5.10](../sprints/phase-5/sprint-5.10-message-names.md) and
+  [5.12](../sprints/phase-5/sprint-5.12-batch-coordination.md)
 - **Amends:** [0003](0003-per-session-hook-injection.md), [0004](0004-agent-adapter-boundary.md),
   [0008](0008-app-data-on-disk.md), [0021](0021-session-api.md)
 
@@ -81,6 +82,23 @@ The sprint's opening trial (P1, real `claude` 2.1.340) measured the inbox by rel
   the same log and delivery**: *clear*, *merged* and *ended*, for a batch's merge order. Their sender's id is `canopy`,
   which no session has, so `to` can't name it; their last line says they come from Canopy, with no one to answer. One
   goes at once to a running session and is queued for a closed one, as a message from the same repo is.
+- *Amended 2026-12-11 (sprint [5.12](../sprints/phase-5/sprint-5.12-batch-coordination.md); the sessions brief's
+  decisions 2 and 10, maintainer):*
+  - **An ownership notice.** When a running session is about to edit a file, Canopy checks it against each other open
+    sprint branch's `touches:` in its sprint file ([ADR 0018](0018-plan-format.md), noted 2026-12-11). When one covers
+    it and the session's own sprint's doesn't (an overlap nobody planned), Canopy sends the session a notice naming the
+    file, the branch and its sessions, once per session, file and branch, kept in memory. The edit is never held: the
+    Claude adapter reads the path from the `PreToolUse` hook of `Edit`, `Write` and `NotebookEdit`, which stays
+    async ([ADR 0006](0006-hook-transport.md)), so the notice reaches a busy session after that tool call, as a
+    message does. `pnpm e1 checks`' `edit-paths` re-measures the three tools' paths after an upgrade. An edit through
+    `Bash` names no file and isn't seen.
+  - **A coordinator.** The user may make one running session a repo's coordinator, from its card's right-click menu.
+    While it runs, the repo's notices from Canopy (5.7's and *`main` moved*) go to it alone, each naming the
+    sessions it concerns and their ids, and it gets a copy of each ownership notice. When it ends or the user clears
+    it, they go to each session concerned again, and a line from Canopy to the user on the repo's log says so. The
+    choice is kept in memory only: a coordinator is a session, and a restart ends every session.
+  - **`main` moved.** When `origin/<default>` moves between two checks with no branch of the batch merged, each open
+    branch it moved under is told once, as *merged* tells it ([ADR 0023](0023-merge-order.md)).
 
 ## Alternatives considered
 

@@ -471,6 +471,21 @@ Canopy tells the sessions concerned with a message from Canopy in the repo's log
 - **clear:** the branch whose turn it is, once, with why. It still asks you to confirm the merge: Canopy never merges.
 - **merged:** every other open branch, when one merges, saying whether its gate still counts.
 - **ended:** the branches waiting on one whose session ended before it merged.
+- **main moved:** every open branch `origin/main` moved under when it moved with no branch of the batch merged (a
+  commit straight to `main`, such as a roadmap edit), once per commit, saying whether its gate still counts.
+
+**A lead.** To have one session relay instead, the repo's lead, right-click its card and choose *Canopy's notices go
+here*. The repo's notices then go to it alone, each naming the sessions it concerns and their ids, and its card shows
+*📣 Canopy's notices come here*. Right-click it again, or *Clear* it under the repo in *Settings*, to send them to
+each session concerned again; they do once it ends, too, and the repo's log says so. Canopy doesn't keep the choice after it quits.
+
+**Who owns a file.** A sprint file's `touches:` lists the files and folders the sprint changes. When a session is
+about to edit a file that another open sprint branch's `touches` lists, and its own sprint's doesn't, Canopy tells it
+at once which branch has it and that branch's session, so it can send that session a message if its change matters
+there. It's told once per file and branch, and the edit goes ahead: Canopy warns, it never blocks. The lead, if
+there is one, gets a copy. Canopy sees edits made with Claude's own *Edit*, *Write* and *NotebookEdit* tools; a
+file changed by a command (`sed`, a script) isn't seen. A task's branch has no `touches`, so it owns nothing, though
+it's warned like any other. The repo's plan must be on (*Settings → Plan*).
 
 ## What Canopy never does
 
