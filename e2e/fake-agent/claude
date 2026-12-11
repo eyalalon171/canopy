@@ -61,6 +61,11 @@
 #   resume <id>  /resume <id>: switches to that conversation (one with earlier prompts)
 #   /exit     SessionEnd, then exits 0
 #   prompt <text>  UserPromptSubmit with that prompt, the row's label (no quotes or backslashes) → working
+#   edit <file>  an Edit of <file>, relative to its folder (no quotes or backslashes): PreToolUse naming its absolute
+#             path, with the folder resolved as the disk has it (`/private/var/…` for a session started in
+#             `/var/…`), then PostToolUse 10 ms later. Measured on 2.1.345 (sprint 5.12 Log: `pnpm e1 checks`'
+#             `edit-paths`, PostToolUse 9 to 17 ms after; `Write` and `NotebookEdit` the same way, the latter with
+#             `notebook_path`). The file isn't written
 #   usage <percent> <dollars>  the status line after a reply, with that context use and cost (the shape of `done`'s).
 #             Its tokens are the % of a 1M model's default auto-compact window, about 392k: 39247 tokens at 10% in
 #             T1-12's run on 2.1.339, so the compaction tick sits where a real session's would (sprint 2.11)
@@ -322,6 +327,11 @@ process.stdout.write("allowed: "+((s.permissions&&s.permissions.allow)||[]).join
       hook SessionStart ',"source":"resume"'
       statusline_resumed ;;
     prompt\ *) prompted "${line#prompt }" ;;
+    edit\ *)
+      file="$(pwd -P)/${line#edit }"
+      hook PreToolUse ",\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"$file\",\"old_string\":\"a\",\"new_string\":\"b\"}"
+      sleep 0.01
+      hook PostToolUse ",\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"$file\"}" ;;
     api\ *)
       # The tool, then the rest of the line as its arguments, spaces kept (sprint 5.10: "Session 2").
       rest="${line#api }"
