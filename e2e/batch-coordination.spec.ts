@@ -248,7 +248,7 @@ test('batch coordination: an edit in another branch’s touches is warned once, 
   await expect(terminal('s1')).toContainText('api: gate branch=sprint-1.1-a state=clear');
   await session('s3').click();
   await expect(terminal('s3')).toContainText(
-    'Message from @Canopy: For 1.1 (`sprint-1.1-a`) (session',
+    'Message from @Canopy: For 1.1 (`sprint-1.1-a`, session',
   );
   await session('s1').click();
   expect(await notices('s1', 'Clear to merge')).toBe(0);
@@ -261,7 +261,7 @@ test('batch coordination: an edit in another branch’s touches is warned once, 
   git(repo, 'fetch', '-q', 'origin');
   await session('s3').click();
   await expect(terminal('s3')).toContainText(
-    'Message from @Canopy: For 1.2 (`sprint-1.2-b`) (session',
+    'Message from @Canopy: For 1.2 (`sprint-1.2-b`, session',
     { timeout: 30_000 },
   );
   await session('s2').click();

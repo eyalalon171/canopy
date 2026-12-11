@@ -7,7 +7,7 @@
  * a closed session's waits for its reopening) and keeps the log. Nothing here writes a file or starts a session.
  */
 import type { SessionState } from '../../shared/api';
-import { unlabelled } from '../../shared/label';
+import { type SessionNaming, shownName } from '../../shared/label';
 import type { KeyedPlanPath, PlanSource, RepoPlan } from '../../shared/plan';
 import type { DirectoryEntry } from './directory';
 import { BATCH_TOOLS, callBatchTool, type BatchModel } from './batch-tools'; // sprint 5.7
@@ -29,6 +29,8 @@ export interface ApiClosedSession {
   readonly id: string;
   readonly name?: string;
   readonly label: string;
+  /** Its *Session N* (T5-23). */
+  readonly number?: number;
   readonly repoPath: string;
   readonly folder: string;
   readonly branch?: string;
@@ -130,7 +132,7 @@ export const TOOLS: readonly ToolDefinition[] = [
         to: {
           type: 'string',
           description:
-            "The receiving session's id, its name, or its label when it has no name, as the `sessions` tool gives them. " +
+            "The receiving session's id, its name or its label, as the `sessions` tool gives them. " +
             'A name sessions in several repos share reaches the one in your own repo.',
         },
         text: { type: 'string', description: 'The message, at most 8 KB.' },
@@ -188,12 +190,11 @@ function repoName(repos: readonly ApiRepo[], path: string): string {
 }
 
 /**
- * A running session's label as the sidebar shows it (sprint 5.10, P2): from its first prompt, else *Session N*, so a
- * session can name it as the user sees it.
+ * A session's name and label as the sidebar shows them (T5-23): the name Canopy gave it, else *Session N*, with its
+ * first prompt's label beside it once it has one, so a session can name it as the user sees it.
  */
-function labelOf(s: DirectoryEntry): { label?: string } {
-  if (s.label !== undefined) return { label: s.label };
-  return s.number === undefined ? {} : { label: unlabelled(s.number) };
+function naming(s: SessionNaming): { name: string; label?: string } {
+  return { name: shownName(s), ...(s.label === undefined ? {} : { label: s.label }) };
 }
 
 async function sessions(model: ApiModel, caller: string): Promise<ToolAnswer> {
@@ -207,8 +208,7 @@ async function sessions(model: ApiModel, caller: string): Promise<ToolAnswer> {
     .map((s) => ({
       id: s.id,
       closed: true,
-      ...(s.name === undefined ? {} : { name: s.name }),
-      label: s.label,
+      ...naming(s),
       repo: repoName(repos, s.repoPath),
       repoFolder: s.repoPath,
       folder: s.folder,
@@ -220,8 +220,7 @@ async function sessions(model: ApiModel, caller: string): Promise<ToolAnswer> {
       sessions: running.map((s) => ({
         id: s.id,
         ...(s.id === caller ? { you: true } : {}),
-        ...(s.name === undefined ? {} : { name: s.name }),
-        ...labelOf(s),
+        ...naming(s),
         repo: repoName(repos, s.repoPath),
         repoFolder: s.repoPath,
         folder: s.folder,

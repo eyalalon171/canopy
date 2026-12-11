@@ -737,7 +737,7 @@ describe('BatchService coordinator (sprint 5.12, P3)', GIT_TESTS, () => {
     await f.service.check();
     expect(told(f, 's-b')).toEqual([]);
     expect(told(f, 's-main')).toEqual([
-      'For T1-2 (`task-t1-2-b`) (session `app-T1-2`, id `s-b`): T1-1 (`task-t1-1-a`) merged into `main`: bring `main` in before your gate.',
+      'For T1-2 (`task-t1-2-b`, session `app-T1-2`, id `s-b`): T1-1 (`task-t1-1-a`) merged into `main`: bring `main` in before your gate.',
     ]);
 
     // The coordinator ends: the log says so, and the next notice goes to the session concerned.

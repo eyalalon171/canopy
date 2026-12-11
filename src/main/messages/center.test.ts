@@ -116,15 +116,31 @@ describe('MessageCenter.send: the trust rule', () => {
     expect(f.posted[0]?.sessionId).toBe('named');
   });
 
-  it('names a session with no name by its label, the name its messages are signed with', async () => {
+  it('finds a session by its label too (T5-23), a named one as well as one with none', async () => {
     const f = fake();
     const answer = await new MessageCenter(f.world).send('me', 'Fix the flaky link test', 'hello');
     expect(answer).toMatchObject({ kind: 'ok', value: { status: 'delivered' } });
     expect(f.posted[0]?.sessionId).toBe('peer');
-    // A named session is found by its name, not its label.
     expect(await new MessageCenter(fake().world).send('me', 'x', 'hello')).toMatchObject({
-      kind: 'error',
+      kind: 'ok',
+      value: { to: 'canopy-5.3', status: 'queued' },
     });
+  });
+
+  it('signs a labelled session with no name Session N, the name it was found by before its label (T5-23)', async () => {
+    const f = fake();
+    f.running.push({ id: 'lead', number: 4, label: 'Merge 1.1 into main', repoPath: '/w/canopy' });
+    f.inboxes.set('lead', '/tmp/cc-socks/4.sock');
+    f.inboxes.set('me', '/tmp/cc-socks/1.sock');
+    const center = new MessageCenter(f.world);
+    expect(await center.send('me', 'Merge 1.1 into main', 'hello')).toMatchObject({
+      kind: 'ok',
+      value: { to: 'Session 4', status: 'delivered' },
+    });
+    expect(center.log()[0]?.to.name).toBe('Session 4');
+    await center.send('lead', 'canopy-5.6', 'thanks');
+    expect(center.log()[0]?.from.name).toBe('Session 4');
+    expect(f.posted[1]?.message.from.name).toBe('Session 4');
   });
 
   it('names a session with no name or label Session N, as the sidebar does, and finds it so (sprint 5.10)', async () => {

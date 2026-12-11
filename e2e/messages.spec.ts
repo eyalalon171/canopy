@@ -13,7 +13,7 @@ import { join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
-import { launchCanopy } from './app';
+import { expectCardLabel, launchCanopy } from './app';
 
 let workLink = '';
 let work = '';
@@ -98,10 +98,10 @@ test('messages: one repo delivered, another held for Deliver, a closed session a
     await page.keyboard.type(line);
     await page.keyboard.press('Enter');
   };
-  /** A session labelled by its first prompt, then idle again: the name a message is sent to. */
+  /** A session labelled by its first prompt, then idle again: a message may name it so (T5-23). */
   const labelled = async (key: string, label: string) => {
     await type(key, `prompt ${label}`);
-    await expect(session(key)).toContainText(label);
+    await expectCardLabel(session(key), label);
     await type(key, 'done');
   };
   const send = (key: string, to: string, text: string) =>
@@ -120,20 +120,22 @@ test('messages: one repo delivered, another held for Deliver, a closed session a
   await labelled('s3', 'sender-b');
 
   // One repo: delivered at once, a turn in the receiver that doesn't relabel it, and a mark on its card until seen.
+  // Sent to its label, it answers with the name each session goes by: Session N (T5-23).
   await send('s1', 'receiver-a', 'same-repo-hello');
-  await expect(terminal('s1')).toContainText('api: message to=receiver-a status=delivered');
+  await expect(terminal('s1')).toContainText('api: message to=Session 2 status=delivered');
   await expect(session('s2').locator('.messages-new')).toHaveText('✉ 1 new');
-  await expect(session('s2').locator('.session-label')).toHaveText('receiver-a');
+  await expect(session('s2').locator('.session-label')).toHaveText('Session 2');
+  await expectCardLabel(session('s2'), 'receiver-a');
   await session('s2').click();
-  await expect(terminal('s2')).toContainText('› Message from @sender-a: same-repo-hello');
+  await expect(terminal('s2')).toContainText('› Message from @Session-1: same-repo-hello');
   // The message's turn ends as a typed one does.
   await expect(session('s2')).toHaveAttribute('data-light', 'seen');
   await expect(session('s2').locator('.messages-new')).toHaveCount(0);
 
   // Another repo: held, shown in the sidebar's bar and counted on both repos' rows; nothing reaches the receiver.
   await send('s3', 'receiver-a', 'cross-repo-hello');
-  await expect(terminal('s3')).toContainText('api: message to=receiver-a status=held');
-  await expect(held).toContainText('sender-b (repo-b) → receiver-a (repo-a)');
+  await expect(terminal('s3')).toContainText('api: message to=Session 2 status=held');
+  await expect(held).toContainText('Session 1 (repo-b) → Session 2 (repo-a)');
   await expect(held).toContainText('cross-repo-hello');
   await expect(page.locator(`.repo[data-repo="${repoA}"] .repo-messages-held`)).toHaveText('1');
   await expect(page.locator(`.repo[data-repo="${repoB}"] .repo-messages-held`)).toHaveText('1');
@@ -147,7 +149,7 @@ test('messages: one repo delivered, another held for Deliver, a closed session a
   await page.waitForTimeout(1000);
   await expect(terminal('s2')).not.toContainText('cross-repo-hello');
   await held.getByRole('button', { name: 'Deliver' }).click();
-  await expect(terminal('s2')).toContainText('› Message from @sender-b: cross-repo-hello');
+  await expect(terminal('s2')).toContainText('› Message from @Session-1: cross-repo-hello');
   await expect(held).toHaveCount(0);
   await expect(page.locator('.repo-messages-held')).toHaveCount(0);
 
@@ -172,12 +174,12 @@ test('messages: one repo delivered, another held for Deliver, a closed session a
   await session('s2').getByRole('button', { name: 'Stop' }).click();
   await expect(session('s2').getByRole('button', { name: 'Reopen' })).toBeVisible();
   await send('s1', 'receiver-a', 'queued-first');
-  await expect(terminal('s1')).toContainText('api: message to=receiver-a status=queued');
+  await expect(terminal('s1')).toContainText('api: message to=Session 2 status=queued');
   await send('s1', 'receiver-a', 'queued-second');
   await expect(session('s2').locator('.messages-waiting')).toHaveText('2 waiting');
   await session('s2').click();
   await session('s2').getByRole('button', { name: 'Reopen' }).click();
-  const ask = page.getByRole('dialog', { name: '2 messages wait for receiver-a' });
+  const ask = page.getByRole('dialog', { name: '2 messages wait for Session 2' });
   await expect(ask).toBeVisible();
   await ask.getByRole('checkbox', { name: /queued-second/ }).uncheck();
   await ask.getByRole('button', { name: 'Deliver 1' }).click();
@@ -186,7 +188,7 @@ test('messages: one repo delivered, another held for Deliver, a closed session a
   const reopened = page.locator('.session.selected');
   const reopenedKey = (await reopened.getAttribute('data-session-key')) ?? '';
   await expect(terminal(reopenedKey)).toContainText('fake agent resumed');
-  await expect(terminal(reopenedKey)).toContainText('› Message from @sender-a: queued-first');
+  await expect(terminal(reopenedKey)).toContainText('› Message from @Session-1: queued-first');
   await page.waitForTimeout(1000);
   await expect(terminal(reopenedKey)).not.toContainText('queued-second');
   await page.getByRole('tab', { name: /Messages/ }).click();
@@ -212,9 +214,10 @@ test('messages: one repo delivered, another held for Deliver, a closed session a
   await send('s3', own?.[1] ?? '', 'no-label-hello');
   await expect(terminal('s3')).toContainText('status=delivered');
   await fresh.click();
-  await expect(terminal(freshKey)).toContainText('› Message from @sender-b: no-label-hello');
+  await expect(terminal(freshKey)).toContainText('› Message from @Session-1: no-label-hello');
   await expect(fresh).toHaveAttribute('data-light', 'seen');
   await expect(fresh.locator('.session-label')).toHaveText(freshLabel);
+  await expect(fresh.locator('.session-select')).not.toHaveAttribute('title', /no-label-hello/);
 
   const closed = app.waitForEvent('close');
   await app.evaluate(({ app: electronApp }) => {
@@ -262,10 +265,12 @@ test('message names: Session N everywhere, an answer by the reply line, a tab wi
     await expect(terminal(key)).toContainText('fake agent ready');
   };
 
-  // s1 labelled by a long first prompt, cut with `…`; s2 with no prompt; s3 a bystander.
-  const sender = 'Tell the other canopy session through…';
+  // s1 labelled by a long first prompt, cut with `…`, and still Session 1 (T5-23); s2 with no prompt; s3 a bystander.
+  const label = 'Tell the other canopy session through…';
+  const sender = 'Session 1';
   await newSession('s1');
   await type('s1', 'prompt Tell the other canopy session through the message tool now');
+  await expectCardLabel(session('s1'), label);
   await expect(session('s1').locator('.session-label')).toHaveText(sender);
   await type('s1', 'done');
   await newSession('s2');
@@ -276,7 +281,7 @@ test('message names: Session N everywhere, an answer by the reply line, a tab wi
 
   // The sessions tool calls s2 what the sidebar does, and a message finds it so.
   await type('s1', 'api sessions');
-  await expect(terminal('s1')).toContainText('label="Session 2"');
+  await expect(terminal('s1')).toContainText('name=Session 2 ');
   const ownId = /api: you [^\n]*? id=([0-9a-f-]{36})/.exec(
     (await terminal('s1').textContent()) ?? '',
   )?.[1];
@@ -286,9 +291,7 @@ test('message names: Session N everywhere, an answer by the reply line, a tab wi
 
   // s2 reads the sender's name and the id to answer to; the answer by it arrives, signed Session 2.
   await session('s2').click();
-  await expect(terminal('s2')).toContainText(
-    '› Message from @Tell-the-other-canopy-session-through-: hello-session-2',
-  );
+  await expect(terminal('s2')).toContainText('› Message from @Session-1: hello-session-2');
   await expect(terminal('s2')).toContainText(`reply-to: ${ownId ?? ''}`);
   await send('s2', ownId ?? '', 'answer-from-2');
   await expect(terminal('s2')).toContainText(`api: message to=${sender} status=delivered`);
@@ -305,7 +308,7 @@ test('message names: Session N everywhere, an answer by the reply line, a tab wi
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(0).locator('.message-meta')).toContainText(`${sender} → Session 2`);
   await expect(rows.nth(1).locator('.message-meta')).toContainText(`Session 2 → ${sender}`);
-  await expect(rows.nth(2).locator('.message-meta')).toContainText('bystander → Session 2');
+  await expect(rows.nth(2).locator('.message-meta')).toContainText('Session 3 → Session 2');
   await log.getByRole('button', { name: 'Close messages' }).click();
 
   // s1's tab: only its two, sent on the right, received on the left, the newest in view.

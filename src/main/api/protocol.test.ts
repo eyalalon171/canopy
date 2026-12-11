@@ -259,7 +259,7 @@ describe('the read tools', () => {
       },
       {
         id: 'other',
-        label: 'Session 2',
+        name: 'Session 2',
         repo: 'site',
         repoFolder: '/w/site',
         folder: '/w/site',

@@ -271,16 +271,19 @@ export function lightOf(entry: SessionEntry): Light {
 }
 
 /**
- * What a card and the window call a session: its name, else its label, else *Session N* (maintainer, 2026-12-10, sprint
- * 5.11), as messages and the session API name it (`shownName`).
+ * What a card and the window call a session: its name, else *Session N* (T5-23), as messages, the session API and
+ * Canopy's notices name it (`shownName`).
  */
 export function sessionLabel(entry: SessionEntry): string {
   return shownName(entry);
 }
 
-/** A named session's label from the user's prompt, on its own line of the card's tooltip (sprint 5.11). */
+/**
+ * A session's label from the user's prompt, on its own line of the card's tooltip (sprint 5.11): every labelled
+ * session's since T5-23, as the card shows only its name or *Session N*.
+ */
 export function labelLine(entry: SessionEntry): string {
-  return entry.name !== undefined && entry.label !== undefined ? `\n${entry.label}` : '';
+  return entry.label === undefined || entry.label === sessionLabel(entry) ? '' : `\n${entry.label}`;
 }
 
 /** The last part of a path: a folder's name. */
@@ -831,17 +834,30 @@ export function reduce(model: Model, action: Action): Model {
       return see({ ...model, focused: action.focused });
 
     case 'savedLoaded': {
-      // Numbered after the repo's rows already there; a session already listed (a second load) is skipped.
-      const numbers = new Map<string, number>();
-      for (const s of model.sessions) {
-        numbers.set(s.repoPath, Math.max(numbers.get(s.repoPath) ?? 0, s.number));
+      // Each keeps the number it was saved with (T5-23), unless a row of its repo already has it; one without, or
+      // with a taken one, is numbered after the repo's rows. A session already listed (a second load) is skipped.
+      const highest = new Map<string, number>();
+      for (const s of [...model.sessions, ...action.sessions]) {
+        if (s.number !== undefined)
+          highest.set(s.repoPath, Math.max(highest.get(s.repoPath) ?? 0, s.number));
       }
+      const own = new Set<string>();
       let nextKey = model.nextKey;
       const added: SessionEntry[] = [];
       for (const saved of action.sessions) {
         if (model.sessions.some((s) => s.id === saved.id)) continue;
-        const number = (numbers.get(saved.repoPath) ?? 0) + 1;
-        numbers.set(saved.repoPath, number);
+        const wanted = saved.number;
+        const free =
+          wanted !== undefined &&
+          !own.has(`${saved.repoPath}\u0000${String(wanted)}`) &&
+          !model.sessions.some((s) => s.repoPath === saved.repoPath && s.number === wanted);
+        let number: number;
+        if (free) number = wanted;
+        else {
+          number = (highest.get(saved.repoPath) ?? 0) + 1;
+          highest.set(saved.repoPath, number);
+        }
+        own.add(`${saved.repoPath}\u0000${String(number)}`);
         added.push({
           key: `s${String(nextKey)}`,
           repoPath: saved.repoPath,

@@ -31,7 +31,7 @@ export interface MessageSession {
   /** The name Canopy gave it, if any. */
   readonly name?: string;
   readonly label?: string;
-  /** Its *Session N* in the sidebar (sprint 5.10), while it's running. */
+  /** Its *Session N* in the sidebar (sprint 5.10; saved too since T5-23). */
   readonly number?: number;
   readonly repoPath: string;
   readonly branch?: string;
@@ -227,12 +227,12 @@ export class MessageCenter {
   }
 
   /**
-   * The session `to` names: a running one first, then a saved one. By id, or by the name it's shown by: its name, else
-   * its label, else *Session N*, the name a message from it is signed with. A name that sessions of several repos share
-   * goes to the sender's repo when exactly one of its sessions has it (sprint 5.10, P3).
+   * The session `to` names: a running one first, then a saved one. By id, by the name it's shown by (its name, else
+   * *Session N*, the name a message from it is signed with) or by its label (T5-23). A name that sessions of several
+   * repos share goes to the sender's repo when exactly one of its sessions has it (sprint 5.10, P3).
    */
   private find(to: string, callerRepo: string): MessageSession | string {
-    const matches = (s: MessageSession) => s.id === to || displayName(s) === to;
+    const matches = (s: MessageSession) => s.id === to || displayName(s) === to || s.label === to;
     const one = (found: readonly MessageSession[]): MessageSession | undefined => {
       if (found.length === 1) return found[0];
       const own = found.filter((s) => s.repoPath === callerRepo);
