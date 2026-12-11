@@ -116,7 +116,7 @@ issues: []
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally, and `pnpm ci:report` on the sprint PR
+- [x] `pnpm check` passes locally, and `pnpm ci:report` on the sprint PR
 - [x] Unit: the match of a file against `touches` (a file, a folder, outside both, the editor's own sprint also
   covering it: no notice); the path read from `Edit`, `Write` and `NotebookEdit` inputs, and one outside
   the session's folder; once per session, file and branch; P3a's notice once per new commit, none for a merge; the routing with and without a coordinator, and after it ends
@@ -207,6 +207,10 @@ issues: []
   (keep-both), the Changelog both closes; 5.15's close had taken T5-21 too, so 5.12's manual check is T5-22. 5.12's
   owner lookup goes through `branchItem` and matches rows by branch, so deeper ids need no change; a unit test of a
   `sprint-1.2.1-c` owner fails with `branchItem`'s two-level pattern back
+- 2026-12-11 — gate passed on `7cb296b`, yet `batch` kept 5.12 *waiting on 5.15*, merged as #80: Canopy read the
+  plan from the repo's local `main`, still at `7d5d045` with no 5.15 row, and 5.15's branch was deleted, so the id
+  resolved to nothing (T5-20's case, for a sprint). The declaration on 5.15 dropped, as it merged; 5.12 then clear.
+  Told the coordinating session, for T5-20
 
 ## Close
 
@@ -218,10 +222,12 @@ issues: []
   sessions they concern, with a copy of each ownership warning; when it ends or is cleared, the repo's log says so.
   A *`main` moved* notice tells each open branch of a direct commit to `main`. `pnpm e1 checks`' new `edit-paths`
   re-measures the edit tools' paths. The plans are now read at the live check when a repo hasn't been read yet.
-  Workflow: `/worktree` step 7 and its plugin copy. PR: TBD.
+  Workflow: `/worktree` step 7 and its plugin copy. PR: [#81](https://github.com/eyalalon171/canopy/pull/81).
 - **Tests:** `pnpm ci:local` passed on `94828fe` (`main` with #79 in): 97 unit files, 1065 tests; 46 e2e specs,
   the new `e2e/batch-coordination.spec.ts` among them. `pnpm e1 checks --only edit-paths` PASS on Claude Code 2.1.345.
-  `pnpm ci:report` on the PR: pending.
+  `pnpm ci:report` on the PR's head `7cb296b` (5.15 in, and a unit test of a deeper id's owner): `ci:local (macOS)`
+  passed (`pnpm ci:local`, 4m54s, 97 files and 1085 tests, the e2e specs), `ci:local (Linux)` passed (`pnpm check`,
+  1m50s, Docker).
 - **Manual verification:** deferred until 5.12 is on `main` (maintainer, 2026-12-11), as T5-22, the coordinating
   session's choice: 7.3 starts from a check that passed rather than running it.
 - **ADRs written:** none new. Amended: [0004](../../adr/0004-agent-adapter-boundary.md) (`SessionEvents.edit`),
