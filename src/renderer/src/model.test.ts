@@ -241,7 +241,7 @@ describe('lights', () => {
       { type: 'sessionStarted', key: 's1', id: 'id1' },
     );
     expect(lightOfKey(model, 's1')).toBe('working');
-    expect(sessionLabel(model.sessions[0] ?? fail())).toBe('early prompt');
+    expect(model.sessions[0]?.label).toBe('early prompt');
     expect(model.early).toEqual({});
   });
 });
@@ -276,7 +276,7 @@ describe('sessions', () => {
       { type: 'prompt', id: 'id1', text: 'fix the login bug' },
       { type: 'prompt', id: 'id1', text: 'and now the tests' },
     );
-    expect(sessionLabel(model.sessions[0] ?? fail())).toBe('fix the login bug');
+    expect(model.sessions[0]?.label).toBe('fix the login bug');
   });
 
   it('removes only exited sessions, and selects a neighbour', () => {
@@ -516,13 +516,37 @@ describe('saved sessions', () => {
     ]);
     const b = model.sessions[1];
     if (b === undefined) throw new Error('no row');
-    expect(sessionLabel(b)).toBe('task b');
+    expect(sessionLabel(b)).toBe('Session 2');
+    expect(labelLine(b)).toBe('\ntask b');
     expect(sessionDetail(b, 5000 + 3 * 60_000)).toBe('session-2 · app-session-2 · 3 min');
     expect(model.selected).toBeUndefined();
     // Not running: they don't take their folder, and a new session is numbered after them.
     expect(runningIn(model, REPO.path)).toEqual([]);
     const next = apply(model, { type: 'sessionRequested', repoPath: REPO.path });
     expect(next.sessions.at(-1)).toMatchObject({ key: 's4', number: 3, sharesFolder: false });
+  });
+
+  it('keep the number they were saved with, unless their repo already has it (T5-23)', () => {
+    const model = loaded(
+      saved('a', { number: 4 }),
+      saved('b'),
+      saved('c', { number: 4 }),
+      saved('d', { repoPath: OTHER.path, folder: OTHER.path, number: 4 }),
+    );
+    expect(model.sessions.map((s) => [s.id, s.number])).toEqual([
+      ['a', 4],
+      ['b', 5],
+      ['c', 6],
+      ['d', 4],
+    ]);
+    expect(sessionLabel(model.sessions[0] ?? fail())).toBe('Session 4');
+    const running = apply(
+      initialModel,
+      { type: 'repoAdded', repo: REPO },
+      { type: 'sessionRequested', repoPath: REPO.path },
+      { type: 'savedLoaded', sessions: [saved('a', { number: 1 })] },
+    );
+    expect(running.sessions.map((s) => s.number)).toEqual([1, 2]);
   });
 
   it('keep the age they were saved with', () => {
@@ -1226,13 +1250,14 @@ describe('names (sprint 5.11)', () => {
     );
   });
 
-  it('shows an unnamed session by its label, else Session N, as before', () => {
+  it('shows an unnamed session as Session N for good, its label on the tooltip (T5-23)', () => {
     let model = oneSession();
     expect(sessionLabel(model.sessions[0] ?? fail())).toBe('Session 1');
+    expect(labelLine(model.sessions[0] ?? fail())).toBe('');
     model = apply(model, { type: 'prompt', id: 'id1', text: 'fix the login bug' });
     const labelled = model.sessions[0] ?? fail();
-    expect(sessionLabel(labelled)).toBe('fix the login bug');
-    expect(labelLine(labelled)).toBe('');
+    expect(sessionLabel(labelled)).toBe('Session 1');
+    expect(labelLine(labelled)).toBe('\nfix the login bug');
   });
 
   it('selects a session main starts, unless it asks not to', () => {

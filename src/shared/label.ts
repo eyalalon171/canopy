@@ -35,11 +35,15 @@ export interface SessionNaming {
 }
 
 /**
- * The name a session is shown by to other sessions and in the message log (sprint 5.10, P1): the name Canopy gave it,
- * else its label, else *Session N*, as the sidebar calls it. Main and the window both name sessions by this.
+ * The name a session is shown by in the sidebar, to other sessions, in the message log and in Canopy's notices
+ * (sprint 5.10, P1): the name Canopy gave it, else *Session N*. Main and the window both name sessions by this.
+ *
+ * *Session N* stays once the first prompt gives the session a label (maintainer, 2026-12-11, T5-23): a lead named
+ * *Session 4* when it took the repo's notices was its label in the notices after, so one session went by two names.
+ * The label is the fallback only for a session with no number, which nothing Canopy saves now lacks.
  */
 export function shownName(session: SessionNaming): string {
   if (session.name !== undefined) return session.name;
-  if (session.label !== undefined) return session.label;
-  return session.number === undefined ? 'Session' : unlabelled(session.number);
+  if (session.number !== undefined) return unlabelled(session.number);
+  return session.label ?? 'Session';
 }

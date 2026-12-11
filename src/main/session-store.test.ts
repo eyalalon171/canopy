@@ -217,6 +217,41 @@ describe('SessionStore', () => {
     expect(again.get(B)).not.toHaveProperty('name');
   });
 
+  it("keeps a session's Session N across a restart, and numbers one an older Canopy saved (T5-23)", async () => {
+    const store = new SessionStore(file);
+    await store.load();
+    await store.started(start(A, { number: 3 }));
+    await store.prompted(A, 'first', 1500);
+    await store.flush();
+    const again = new SessionStore(file);
+    await again.load();
+    expect(again.get(A)).toMatchObject({ number: 3, label: 'first' });
+    // A reopen takes the number the window gives it.
+    await again.started(start(A, { number: 5, startedAt: 3000 }));
+    expect(again.get(A)).toMatchObject({ number: 5, open: true });
+
+    const old = { agent: 'claude', folder: '/work/app', label: 'old', since: 1, open: false };
+    mkdirSync(join(dir, 'data'), { recursive: true });
+    writeFileSync(
+      file,
+      JSON.stringify({
+        version: 1,
+        sessions: [
+          { ...old, id: 'x', repoPath: '/work/app', startedAt: 1 },
+          { ...old, id: 'y', repoPath: '/work/app', startedAt: 2, number: 4 },
+          { ...old, id: 'z', repoPath: '/work/site', startedAt: 3 },
+        ],
+      }),
+    );
+    const older = new SessionStore(file);
+    await older.load();
+    expect(older.list().map((s) => [s.id, s.number])).toEqual([
+      ['x', 5],
+      ['y', 4],
+      ['z', 1],
+    ]);
+  });
+
   it('forgets a session, or every session of a repo', async () => {
     const store = new SessionStore(file);
     await store.load();

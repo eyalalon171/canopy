@@ -68,10 +68,16 @@ export function inBatch(branch: string | undefined): branch is string {
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
-/** A branch as a notice names it: its item and its name, or its name alone. */
-function named(branch: string): string {
+/**
+ * A branch as a notice names it: its item and its name, or its name alone; `more` goes inside the item's parentheses,
+ * so a notice never puts two in a row (T5-23).
+ */
+function named(branch: string, more = ''): string {
   const item = itemOf(branch);
-  return item === undefined ? `\`${branch}\`` : `${item} (\`${branch}\`)`;
+  const tail = more === '' ? '' : `, ${more}`;
+  return item === undefined
+    ? `\`${branch}\`${more === '' ? '' : ` (${more})`}`
+    : `${item} (\`${branch}\`${tail})`;
 }
 
 /** The *clear* notice: why it's this branch's turn. */
@@ -624,7 +630,7 @@ export class BatchService {
       const who = sessionIds.map((id) => sessionRef(members, id)).join('; ');
       const about = mine
         ? text
-        : `For ${named(branch)}${who === '' ? '' : ` (session ${who})`}: ${text}`;
+        : `For ${named(branch, who === '' ? '' : `session ${who}`)}: ${text}`;
       await this.world.notify(coordinator, about).catch((error: unknown) => {
         console.error('Canopy: a batch notice failed:', error);
       });

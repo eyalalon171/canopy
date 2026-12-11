@@ -25,7 +25,7 @@ import { join } from 'node:path';
 
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 
-import { FAKE_AGENT, launchCanopy, PACKAGED, type Run } from './app';
+import { expectCardLabel, FAKE_AGENT, launchCanopy, PACKAGED, type Run } from './app';
 
 /**
  * Keys as each platform's users press them (sprint 4.1, where the tests first ran on Linux): ⌘ on macOS; Ctrl, or the
@@ -155,7 +155,7 @@ test('sessions, lights, switching, stop and quit, and repos and sessions kept ac
   await session(page, 's1').locator('.session-select').click();
   await type(page, 's1', 'work');
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'working');
-  await expect(session(page, 's1').locator('.session-label')).toHaveText('work on the fake task');
+  await expectCardLabel(session(page, 's1'), 'work on the fake task');
   await type(page, 's1', 'ask');
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'needs_you');
   // The light down the row's edge and on a pill in the header follow it (sprint 2.8, P2, P3).
@@ -214,7 +214,7 @@ test('sessions, lights, switching, stop and quit, and repos and sessions kept ac
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'background');
   await type(page, 's1', 'bgdone');
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'seen');
-  await expect(session(page, 's1').locator('.session-label')).toHaveText('work on the fake task');
+  await expectCardLabel(session(page, 's1'), 'work on the fake task');
 
   // Scrollback survives a switch: 300 lines, switch away and back, scroll to the top.
   await type(page, 's1', 'scroll');
@@ -268,6 +268,7 @@ test('sessions, lights, switching, stop and quit, and repos and sessions kept ac
     repoPath: realpathSync(repo),
     folder: realpathSync(repo),
     label: 'work on the fake task',
+    number: 2, // T5-23: s2, the second session
     branch: expect.any(String) as unknown,
     startedAt: expect.any(Number) as unknown,
     since: expect.any(Number) as unknown,
@@ -300,7 +301,9 @@ test('sessions, lights, switching, stop and quit, and repos and sessions kept ac
   const back = second.page.locator('.session');
   await expect(back).toHaveCount(1);
   await expect(back).toHaveAttribute('data-light', 'closed');
-  await expect(back.locator('.session-label')).toHaveText('work on the fake task');
+  // It keeps its number across the restart (T5-23).
+  await expect(back.locator('.session-label')).toHaveText('Session 2');
+  await expectCardLabel(back, 'work on the fake task');
   const bar = second.page.getByRole('region', { name: 'Sessions to reopen' });
   await expect(bar).toContainText('1 session was open when Canopy closed.');
   await back.locator('.session-select').click();
@@ -380,7 +383,7 @@ test('reopen: a saved session resumes under its id, not while open elsewhere, an
     'earlier: work on the fake task',
   );
   await expect(page.getByRole('region', { name: 'Sessions to reopen' })).toBeHidden();
-  await expect(page.locator('.session-label')).toHaveText('work on the fake task');
+  await expectCardLabel(page.locator('.session'), 'work on the fake task');
   // Its conversation had a turn: seen before its next prompt (sprint 2.14, P3).
   await expect(session(page, key)).toHaveAttribute('data-light', 'seen');
   await type(page, key, 'work');
@@ -1101,7 +1104,7 @@ test('switching conversation: /clear and /resume inside a session follow its lig
     `fake agent resumed (session ${older})`,
   );
   await expect(terminal(page, key).locator('.xterm-rows')).toContainText('earlier: an older task');
-  await expect(page.locator('.session-label')).toHaveText('work on the fake task');
+  await expectCardLabel(page.locator('.session'), 'work on the fake task');
   await type(page, key, 'work');
   await expect(session(page, key)).toHaveAttribute('data-light', 'working');
   await app.close();

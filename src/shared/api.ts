@@ -193,6 +193,11 @@ export interface SavedSession {
   readonly label: string;
   /** The name Canopy gave it with the agent (sprint 5.4, P5): a session from the plan's, `<repo>-<item id>`. */
   readonly name?: string;
+  /**
+   * Its *Session N*, as the window numbered it (T5-23), so main and the window name it the same once it's closed and
+   * after a restart. Absent from a file an older Canopy wrote until the load numbers it.
+   */
+  readonly number?: number;
   /** The branch last read in its folder; absent when detached or unknown. */
   readonly branch?: string;
   /** When it started, in ms since 1970: the list's order. */

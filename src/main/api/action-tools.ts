@@ -177,7 +177,7 @@ export const ACTION_TOOLS: readonly ToolDefinition[] = [
         session: {
           type: 'string',
           description:
-            "The session's id or the name it's shown by, as the `sessions` tool gives them; `you` for your own.",
+            "The session's id, its name or its label, as the `sessions` tool gives them; `you` for your own.",
         },
       },
       required: ['session'],
@@ -353,18 +353,21 @@ async function endSession(
   });
 }
 
-/** The running session of the caller's repo that `wanted` names, or why there's none. */
+/**
+ * The running session of the caller's repo that `wanted` names, or why there's none: by id, by the name it's shown by
+ * (its name, else *Session N*), or by its label, as `message`'s `to` takes it (T5-23).
+ */
 function endTarget(
   world: ActionToolsWorld,
   me: DirectoryEntry,
   wantedArg: unknown,
 ): DirectoryEntry | string {
   const wanted = typeof wantedArg === 'string' ? wantedArg.trim() : '';
-  if (wanted === '') return 'Name the session: `session`, its id or name, or `you`.';
+  if (wanted === '') return 'Name the session: `session`, its id, name or label, or `you`.';
   if (wanted === 'you') return me;
   const mine = world.sessions().filter((s) => s.repoPath === me.repoPath);
   const byId = mine.find((s) => s.id === wanted);
-  const byName = mine.filter((s) => shownName(s) === wanted);
+  const byName = mine.filter((s) => shownName(s) === wanted || s.label === wanted);
   const target = byId ?? (byName.length === 1 ? byName[0] : undefined);
   if (target !== undefined) return target;
   return byName.length > 1

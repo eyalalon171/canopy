@@ -21,7 +21,7 @@ import { join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
-import { launchCanopy, ROOT } from './app';
+import { expectCardLabel, launchCanopy, ROOT } from './app';
 
 let workLink = '';
 let work = '';
@@ -182,10 +182,12 @@ test("a session's first input from a subagent's hand-back keeps Session N; the u
     await expect(session).toHaveAttribute('data-light', 'working');
     await expect(session).not.toHaveAttribute('data-light', 'working');
     await expect(session.locator('.session-label')).toHaveText('Session 1');
+    await expect(session.locator('.session-select')).not.toHaveAttribute('title', /agent-message/);
 
-    // The user's own first prompt labels it.
+    // The user's own first prompt labels it, on the card's tooltip; the card keeps Session 1 (T5-23).
     await type('prompt fix the scroll');
-    await expect(session.locator('.session-label')).toHaveText('fix the scroll');
+    await expectCardLabel(session, 'fix the scroll');
+    await expect(session.locator('.session-label')).toHaveText('Session 1');
   } finally {
     await app.close();
   }
