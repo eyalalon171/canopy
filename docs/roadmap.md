@@ -18,7 +18,7 @@ a session).
 | 4 | Public release | Builds, docs, screenshots, name check | A stranger can install Canopy and start a session from the README | 🟢 |
 | 5 | Plans | A view of each repo's plan across its open branches, in a documented format; sessions started from plan items; the workflow as a per-repo plugin; a session API, each action confirmed in the window ([plans brief](research/briefs/plans-design-brief.md)) | The maintainer starts work from the plans view, and sessions keep the plan readable without per-repo setup | 🟡 |
 | 6 | Phone | Canopy controlled from a phone over the user's own VPN (Tailscale Serve): a web app each Canopy serves, paired by QR code per Mac, showing every session's light, answering prompts, sending prompts, starting and stopping sessions; opt-in push; several Macs in one list ([phone brief](research/briefs/phone-design-brief.md)). After Phases 7 (Fly) and 8 (Projects); it carries Fly's queue and answers ([Fly brief](research/briefs/fly-design-brief.md), decision 7) | The maintainer, away from the desk, learns from the phone that a session needs them and unblocks it from the phone, on any of their Macs | ⚪ |
-| 7 | Fly | A *Fly* page in the window that drives every session: one queue of what needs the user (prompts, questions and plan approvals with their options; turns ended with the last reply; Canopy's own asks; branches clear to merge), answered in place, beside each session's progress ([Fly brief](research/briefs/fly-design-brief.md)). Before Phase 6 | The maintainer answers every session from Fly without looking for the session that waits | ⚪ |
+| 7 | Fly | A *Fly* page in the window that drives every session: one queue of what needs the user (prompts, questions and plan approvals with their options; turns ended with the last reply; Canopy's own asks; branches clear to merge), answered in place, beside each session's progress ([Fly brief](research/briefs/fly-design-brief.md)); a global master session and a master per project, in three modes ([masters brief](research/briefs/masters-design-brief.md)). Before Phase 6 | The maintainer answers every session from Fly without looking for the session that waits | ⚪ |
 | 8 | Projects | One plain vocabulary for developers and non-programmers alike (*Project*, *Branch*, *Snapshot*, *Back up*, *Review request*, *Merge into main*), in the window and, per project, in what Claude says; *Create a project* under `~/Canopy/`, with an optional GitHub or GitLab copy; first-run help ([projects brief](research/briefs/projects-design-brief.md)). After Phase 7, before Phase 6 | The newcomer walk passes: from the README alone, on a fresh macOS account, a project is created, Claude builds a page, and it's snapshotted and backed up | ⚪ |
 
 ## Execution queue
@@ -65,10 +65,12 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 36 | [5.14 session-names](sprints/phase-5/sprint-5.14-session-names.md) | 🟢 | Split from 5.11 (maintainer, 2026-12-10): sessions in worktrees named after their item or `<repo>-<branch>`; a label only from the user's own prompt (a trial first, for machine-made prompts); a session started in each added worktree (per repo, on by default), its item's command typed. Beside 5.11, merged after it |
 | 37 | [5.13 plans-several](sprints/phase-5/sprint-5.13-plans-several.md) | 🟢 | From #53: several roadmaps per repo in *Plan source*, each shown in *Plans* with its own branches' changes; a key per extra plan in its ids, branches and session names (ADR 0018 amended); *Start*, the session API and the workflow plugin across plans. After 5.7, which changed the plan format. Moved ahead of 5.12 (maintainer, 2026-12-10): beside 5.11 and 5.14, merged after both |
 | 38 | [5.12 batch-coordination](sprints/phase-5/sprint-5.12-batch-coordination.md) | ⚪ | From 5.7's split: a session editing a file in another open sprint branch's `touches` is told which branch has it; a repo's notices go to a coordinator session picked from its card; a *`main` moved* notice for a direct commit to `main` (from 5.7's close). After 5.11 (its card menu), 5.14 and 5.13 |
-| 39 | [7.1 fly-watch](sprints/phase-7/sprint-7.1-fly-watch.md) | ⚪ | From the [Fly brief](research/briefs/fly-design-brief.md): the layout spike and the hook trial; the *Fly* page with its queue (and *Not yet*), cards, last replies, feed and plan progress; *Open* on each card, and Canopy's own asks answered from theirs. After 5.11. Before Phase 6 |
-| 40 | [7.2 fly-answer](sprints/phase-7/sprint-7.2-fly-answer.md) | ⚪ | From the Fly brief: answers in place, each dialog kind as 7.1's trial decided (a hook's answer or measured keys); every choice of a permission prompt; a question's options and a typed answer; prompts sent from a card (multi-line, at most 8 KiB); the race rule; the answering ADR; `pnpm e1 checks` per kind. After 7.1 |
-| 41 | 8.1 words | ⚪ | From the [projects brief](research/briefs/projects-design-brief.md): a mockup of four sets of words at the opening; set C across the window, README, guide and screenshots; *Claude's words* per project through the adapter, after a trial, with an e1 check. Not yet planned |
-| 42 | 8.2 create | ⚪ | From the projects brief: *Create a project* (`~/Canopy/<name>/main/`, branches beside it, a README, `.gitignore` and first snapshot, an optional private GitHub or GitLab copy); first-run help that checks and guides. Not yet planned. Then Phase 6 |
+| 39 | [7.3 masters](research/briefs/masters-design-brief.md) | ⚪ | From the masters brief: the global master (always on, its own folder, a card pinned in the sidebar) and a project master per project, on demand (5.12's coordinator made permanent); modes per project (manual, semi-auto), a batch's own; the Claude Code mode sessions start in; the loop guard; one click to manual. After 5.17. Not yet planned |
+| 40 | [7.1 fly-watch](sprints/phase-7/sprint-7.1-fly-watch.md) | ⚪ | From the [Fly brief](research/briefs/fly-design-brief.md): the layout spike and the hook trial; the *Fly* page with its queue (and *Not yet*), cards, last replies, feed and plan progress; *Open* on each card, and Canopy's own asks answered from theirs. Paused 2026-12-11 for the masters interview; resumes after 7.3, with the global master's pane and the mode switch in its layout spike (maintainer). Before Phase 6 |
+| 41 | [7.2 fly-answer](sprints/phase-7/sprint-7.2-fly-answer.md) | ⚪ | From the Fly brief: answers in place, each dialog kind as 7.1's trial decided (a hook's answer or measured keys); every choice of a permission prompt; a question's options and a typed answer; prompts sent from a card (multi-line, at most 8 KiB); the race rule; the answering ADR; `pnpm e1 checks` per kind. After 7.1 |
+| 42 | 7.4 full-auto | ⚪ | From the masters brief: the project master answers its sessions within the worktree limit, escalating to the global master and then the user, in shadow until the brief's criteria pass; it merges a clear branch; the answering-for-the-user ADR. After 7.2. Not yet planned |
+| 43 | 8.1 words | ⚪ | From the [projects brief](research/briefs/projects-design-brief.md): a mockup of four sets of words at the opening; set C across the window, README, guide and screenshots; *Claude's words* per project through the adapter, after a trial, with an e1 check. Not yet planned |
+| 44 | 8.2 create | ⚪ | From the projects brief: *Create a project* (`~/Canopy/<name>/main/`, branches beside it, a README, `.gitignore` and first snapshot, an optional private GitHub or GitLab copy); first-run help that checks and guides. Not yet planned. Then Phase 6 |
 
 ## Phases
 
@@ -268,13 +270,16 @@ deferred items are in the brief's Deferred pile.
 
 ### 7 — Fly
 
-From the [Fly brief](research/briefs/fly-design-brief.md): 7.1 fly-watch, then 7.2 fly-answer, after
-5.7 and 5.11 and before Phase 6 (maintainer). Its deferred items are in the brief's Deferred pile.
+From the [Fly brief](research/briefs/fly-design-brief.md) and the [masters brief](research/briefs/masters-design-brief.md):
+7.3 masters, then 7.1 fly-watch, 7.2 fly-answer and 7.4 full-auto, after 5.17 and before Phase 6 (maintainer,
+2026-12-11). Their deferred items are in the briefs' Deferred piles.
 
 | Sprint | Status | Focus |
 |---|---|---|
+| 7.3 masters | ⚪ | The global master, always on; a project master per project, on demand; the modes, manual and semi-auto; the Claude Code mode sessions start in; the loop guard; one click to manual. Not yet planned |
 | [7.1 fly-watch](sprints/phase-7/sprint-7.1-fly-watch.md) | ⚪ | The layout spike and the hook trial; the *Fly* page: one queue across repos with *Not yet* and *Later*, the feed, last replies and plan progress, *Open* on each card, Canopy's asks answered from their cards; the count on its button; ADR 0003 amended |
 | [7.2 fly-answer](sprints/phase-7/sprint-7.2-fly-answer.md) | ⚪ | Answers in place, each kind as 7.1's trial decided; every choice of a permission prompt; a question's typed answer; prompts sent from a card; the race rule; the answering ADR; `pnpm e1 checks` per kind |
+| 7.4 full-auto | ⚪ | The project master answers within the worktree limit (shadow first), escalating to the global master and the user; it merges a clear branch; the answering-for-the-user ADR. Not yet planned |
 
 **Tasks**
 
@@ -313,6 +318,11 @@ a sprint here.
 | A shell's paths read from its own folder after `cd` (OSC 7, when the shell sends it), not the session's (sprint 2.9) | The maintainer ⌘-clicks a path in a shell that missed after a `cd` |
 
 ## Changelog
+
+### 2026-12-11 — masters and modes brief
+- add: the [masters brief](research/briefs/masters-design-brief.md) (`/interview`): a global master session, always on, and a master per project; three modes (manual, semi-auto, full-auto) per project; 7.3 masters and 7.4 full-auto in Phase 7 (maintainer)
+- reshape: Phase 7's order is 7.3, 7.1, 7.2, 7.4, after 5.17; 7.1 paused for the interview and resumes after 7.3; the page keeps the name *Fly* for now (maintainer)
+- reshape: the Fly brief's decision 1 (no master session) and the sessions brief's decision 2 (a coordinator is an option) amended by the masters brief (maintainer)
 
 ### 2026-12-11 — manual checks (5.11, 5.14, 5.13)
 - reshape: 5.11's, 5.14's and 5.13's deferred manual checks passed on `main`, in a dev Canopy beside the packaged one; T5-17's code spans seen in the *Messages* tab (maintainer)

@@ -58,6 +58,9 @@
    exited), and sessions message each other through it. **A coordinator session is an option, not a need:** a
    per-repo setting, *Canopy's notices go to*, is *each session concerned* (default) or *a coordinator session*,
    which then gets every notice for its repo and can message every session in it.
+   *Note, 2026-12-11 ([masters brief](masters-design-brief.md), maintainer):* the coordinator becomes each
+   project's **master**, a dedicated session in its main folder started when first needed, and the default receiver
+   of the project's notices once sprint 7.3 ships; a global master, always on, sits above the project masters.
 3. **Every message goes through Canopy** (the plans brief's session API, decision 11, gains a message tool). Canopy
    applies the trust rule (decision 6), logs it (decision 7), names its sender and delivers it to the receiver's
    inbox, which wakes it. **Claude Code's own `SendMessage` is turned off in the sessions Canopy starts**, by a deny

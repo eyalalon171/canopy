@@ -51,6 +51,10 @@
    for the user: a session that approves another's prompt breaks ADR 0022's "a message never answers a prompt" and
    the plans brief's decision 12, text one session read could steer it, and Canopy can't tell the user's answer
    relayed by a session from the session's own.
+   *Note, 2026-12-11 ([masters brief](masters-design-brief.md), maintainer):* amended. A global master session,
+   always on, and a master per project exist; in full-auto, a project master answers its own sessions' questions and
+   the permission prompts whose effect stays in their worktree, after a shadow trial, escalating what it isn't sure
+   of. Everything else still comes to the user, and the page holds the global master's pane.
 2. **Fly's queue holds everything that needs the user** (maintainer), across every repo:
    - permission prompts, questions with their options and plan approvals (*needs you*);
    - turns that ended and wait for the next prompt, each with Claude's last reply;
@@ -126,7 +130,7 @@ A failed criterion triggers diagnosis and a discussion with the maintainer, not 
 | Item | Trigger |
 |---|---|
 | A summary of each session's work written by a model | The maintainer reads several last replies to piece together what a session did, most days |
-| A master Claude session as a narrator or coordinator over Fly (never answering prompts) | The maintainer still keeps a coordinating session by hand once 5.12 and Fly are in use |
+| ~~A master Claude session as a narrator or coordinator over Fly (never answering prompts)~~ | Revived 2026-12-11 in the [masters brief](masters-design-brief.md): the maintainer kept a coordinating session by hand before 5.12 and Fly shipped |
 | The feed kept across a restart | Sessions survive a Canopy restart (already deferred) |
 | Fly taking focus, or a sound, when something new waits | The maintainer misses a card while working in another app; revives sprint 1.3's notifications |
 | Answering an unrecognised dialog kind in place | One kind shows *Open* only, more than weekly |
