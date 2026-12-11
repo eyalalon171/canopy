@@ -162,7 +162,7 @@ describe('MessageCenter.send: the trust rule', () => {
     f.running.push({ id: 'here-too', number: 1, repoPath: '/w/canopy' });
     expect(await center.send('me', 'Session 1', 'hello')).toEqual({
       kind: 'error',
-      message: 'More than one session is named Session 1: give its id from the sessions tool.',
+      message: 'More than one session is named Session 1: give one of their ids, here, here-too.',
     });
   });
 
@@ -301,11 +301,38 @@ describe('MessageCenter.send: refusals', () => {
     f.running.push({ id: 'twin2', name: 'twin', repoPath: '/w/canopy' });
     const center = new MessageCenter(f.world);
     expect(await center.send('ghost', 'peer', 'x')).toMatchObject({ kind: 'error' });
-    expect(await center.send('me', 'twin', 'x')).toMatchObject({
+    expect(await center.send('me', 'twin', 'x')).toEqual({
       kind: 'error',
-      message: expect.stringMatching(/More than one session/) as string,
+      message: 'More than one session is named twin: give one of their ids, twin1, twin2.',
     });
     expect(await center.send('me', 'twin2', 'x')).toMatchObject({ kind: 'ok' });
+  });
+
+  it('names the ids and branches of two running sessions in one worktree that share a name, and sends to neither (T5-19)', async () => {
+    const f = fake();
+    f.running.push({
+      id: 'a1',
+      name: 'canopy-T1-3',
+      repoPath: '/w/canopy',
+      branch: 'task-t1-3-fix',
+    });
+    f.running.push({
+      id: 'b2',
+      name: 'canopy-T1-3',
+      repoPath: '/w/canopy',
+      branch: 'task-t1-3-fix',
+    });
+    f.running.push({ id: 'c3', name: 'canopy-T1-3', repoPath: '/w/site' });
+    f.inboxes.set('a1', '/tmp/cc-socks/1.sock');
+    f.inboxes.set('b2', '/tmp/cc-socks/2.sock');
+    const center = new MessageCenter(f.world);
+    expect(await center.send('me', 'canopy-T1-3', 'x')).toEqual({
+      kind: 'error',
+      message:
+        'More than one session is named canopy-T1-3: give one of their ids, a1 (on task-t1-3-fix), b2 (on task-t1-3-fix).',
+    });
+    expect(f.posted).toEqual([]);
+    expect(center.log()).toEqual([]);
   });
 });
 
