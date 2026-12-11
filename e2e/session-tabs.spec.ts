@@ -604,6 +604,49 @@ test('tabs: file and shell tabs reorder by dragging, and a dragged tab types not
   await expect(open.getByRole('tab')).toHaveText(['three.md', 'two.md', 'one.md']);
   await expect(shells.getByRole('tab')).toHaveText(['Shell 3', 'Shell 1', 'Shell 2']);
 
+  // Dropped on the row's blank part, past the last tab, a tab goes to the end, the line on the last tab. A drag that
+  // ends there is no double-click: no untitled file opens (T2-33).
+  const row = await open.boundingBox();
+  const end = await whole(fileTab('one.md')).boundingBox();
+  const from = await fileTab('three.md').boundingBox();
+  if (row === null || end === null || from === null) throw new Error('no tab row');
+  const blank = { x: end.x + end.width + 40, y: row.y + row.height / 2 };
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(blank.x, blank.y, { steps: 5 });
+  // Playwright sends a drag's dragover with the next move.
+  await page.mouse.move(blank.x + 1, blank.y);
+  await expect(whole(fileTab('one.md'))).toHaveClass(/tab-drop-after/);
+  await expect(open.locator('.tab-drop-before, .tab-drop-after')).toHaveCount(1);
+  await page.mouse.up();
+  await page.mouse.move(blank.x + 2, blank.y);
+  await expect(open.getByRole('tab')).toHaveText(['two.md', 'one.md', 'three.md']);
+  await expect(fileTab('three.md')).toHaveAttribute('aria-selected', 'true');
+  await expect(open.locator('.tab-drop-before, .tab-drop-after')).toHaveCount(0);
+  // The shells' row the same: its blank part sends a shell to the end. The drag starts with the focus outside the
+  // panel, which once moved it on to the shell's terminal and lost the drag.
+  await shellTab('Shell 3').dragTo(shells.locator('.spacer'));
+  await expect(shells.getByRole('tab')).toHaveText(['Shell 1', 'Shell 2', 'Shell 3']);
+
+  // An untitled tab drags like a file's; one being named (its Save as box) doesn't drag.
+  const rowNow = await open.boundingBox();
+  const lastTab = await whole(fileTab('three.md')).boundingBox();
+  if (rowNow === null || lastTab === null) throw new Error('no tab row');
+  await open.dblclick({
+    position: { x: lastTab.x - rowNow.x + lastTab.width + 40, y: rowNow.height / 2 },
+  });
+  await expect(fileTab('Untitled-1')).toHaveAttribute('aria-selected', 'true');
+  await expect(open.getByRole('tab')).toHaveText(['two.md', 'one.md', 'three.md', 'Untitled-1']);
+  await fileTab('Untitled-1').dragTo(whole(fileTab('two.md')), { targetPosition: { x: 4, y: 4 } });
+  await expect(open.getByRole('tab')).toHaveText(['Untitled-1', 'two.md', 'one.md', 'three.md']);
+  await expect(fileTab('Untitled-1')).toHaveAttribute('aria-selected', 'true');
+  await page.locator('.code-view[data-loaded="true"] .view-lines').click();
+  await page.keyboard.press(KEYS.save);
+  await expect(page.getByLabel('Save as')).toBeVisible();
+  await expect(open.locator('.file-tab.naming')).not.toHaveAttribute('draggable', 'true');
+  await page.getByLabel('Save as').press('Escape');
+  await expect(fileTab('Untitled-1')).toBeVisible();
+
   expect(problems).toEqual([]);
   await app.close();
 });

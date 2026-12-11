@@ -49,7 +49,7 @@ import {
   type OpenFile,
 } from './files-view';
 import { CHANGES_POLL_MS } from './useChangeList';
-import { tabDragHandlers } from './tab-drag';
+import { stripDropHandlers, tabDragHandlers } from './tab-drag';
 import { FILE_PATH_DRAG_TYPE, type FilesTarget } from './terminal-linker';
 
 /** A session's *Files* tab, as App keeps it: open folders, and open files as tabs (sprint 2.10). */
@@ -720,6 +720,8 @@ function FileTabRow({
       onDoubleClick={(event) => {
         if (event.target === event.currentTarget) onNew();
       }}
+      // A tab dropped on the blank part goes to the end (T2-21).
+      {...stripDropHandlers('file', onMove)}
       onWheel={(event) => {
         // A mouse's wheel scrolls the row sideways, as VS Code's tabs do; a trackpad's sideways swipe already does.
         if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
