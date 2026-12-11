@@ -183,6 +183,9 @@ file wins.
   underline never showed, which only the screenshot look caught. **A test of a fix is run once with the fix taken out,
   and must fail** (maintainer, 2026-12-09, sprint 2.12 retro): 2.12's first e2e test of the artifact watch passed
   without the fix, as the fake's order never met the race the fix is for.
+- **One spec file is `pnpm e2e e2e/<name>.spec.ts`, with no `--`** (maintainer, 2026-12-11, T5-23): Playwright drops a
+  filter that follows `--` and runs every test, so T5-23's three single-spec reruns ran the full suite, about 4 min
+  each. `--list` shows it: with the `--`, every spec file; without it, the one named.
 - **A change to what a light or state means finds the tests it breaks with a full `pnpm e2e` run** (maintainer,
   2026-12-09, sprint 2.14 retro), before naming another sprint's files in *Parallel work*: a grep for the old value
   finds waits before a turn as well as after. 2.14 named T2-22's and 5.6's spec files from a grep for `idle`; the run

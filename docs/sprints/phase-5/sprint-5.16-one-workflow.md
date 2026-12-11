@@ -2,10 +2,10 @@
 sprint: "5.16"
 phase: 5
 title: One workflow — this repo runs on the plugin's skills
-status: in-progress
+status: closed
 planned: 2026-12-11
 opened: 2026-12-11
-closed:
+closed: 2026-12-11
 branch: sprint-5.16-one-workflow
 base: main
 depends_on: ["5.12", "5.15"]
@@ -89,7 +89,7 @@ issues: []
   - The commands' names in living docs (`CLAUDE.md`, `CONTRIBUTING.md`, `docs/plan-format.md`) become
     `/canopy:<name>`, as `plugin/README.md` advises. Closed sprint files, ADRs and briefs keep the names they had.
   - The `meta:` prefix in `CONTRIBUTING.md` names `docs/workflow.md` and `plugin/` in place of `.claude/commands/`.
-- [ ] **P7 The Deferred row** *Moving this repo's own `.claude/commands/`…* leaves Deferred at the close, with a
+- [x] **P7 The Deferred row** *Moving this repo's own `.claude/commands/`…* leaves Deferred at the close, with a
   Changelog line saying the maintainer took it up ahead of its trigger.
 
 ## Testing
@@ -107,7 +107,7 @@ issues: []
 ### Manual verification
 These wait for the batch (maintainer, 2026-12-11): 5.16 merges last, so once 5.17, T5-20, T5-23 and 5.16 are on
 `main`, `main`'s `plugin/` is the branch's copy, and the maintainer's Canopy runs it with *Workflow plugin* on. The
-close defers them as one task row for the batch's checks, run on `main` before the next batch starts; the
+close deferred them as T5-25, run with T5-24 in one build of `main` before the next batch starts; the
 `docs/workflow.md` step comes first.
 
 - [ ] After the merge, in a session the maintainer's Canopy starts in this repo (`main`'s `plugin/`, in the form
@@ -157,20 +157,44 @@ close defers them as one task row for the batch's checks, run on `main` before t
 - 2026-12-11 — `origin/main` brought in at ab4f7cd (T5-20, #82), clean as its trial named. One run of `pnpm check`
   failed `pty-session.test.ts`'s closed-terminal test, untouched by either branch; it passed five runs alone and the
   next full `pnpm check`. The manual checks move to the batch's, after the merge (maintainer).
+- 2026-12-11 — `origin/main` brought in at e28cf78 (5.17, #83) and 0c9431b (T5-23, #84). 5.17's retro had added
+  three lines to `.claude/commands/sprint-close.md` after the cut; the deletion stands, as the same rule is in the
+  skill's step 3 word for word, and the ledger records the dropped attribution and example. The roadmap kept both
+  sides. `CLAUDE.md` gains T5-23's line on running one e2e spec (maintainer). `pnpm check` passes (1,134 tests).
+- 2026-12-11 — closed.
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+- **Outcome:** this repo runs on the `canopy` plugin's skills, typed as `/canopy:<name>`, and `.claude/commands/` is
+  gone. Its own rules for each skill are in [`docs/workflow.md`](../../workflow.md), linked from `CLAUDE.md`'s
+  *Workflow* heading, and `plugin/reference/conventions.md` tells every skill to read such a file. Five lessons the
+  commands had moved into the skills (`sprint-start`, `sprint-plan`, `sprint-close`, `task`). The ledger of every
+  line the commands had is the PR's description. PR: [#85](https://github.com/eyalalon171/canopy/pull/85).
+- **Tests:** `pnpm check` passed after `main` (T5-23) came in: 1,134 tests. `pnpm e1 checks --only
+  plugin-loads,plugin-survives` PASS on Claude Code 2.1.345, 9 of 9 skills listed as `canopy:`. The grep finds
+  `.claude/commands` only where Testing allows. One run of `pnpm check` failed T1-16's race test, which isn't 5.16's
+  (T1-17); the reruns passed. CI: `pnpm ci:report` on the PR's head, recorded below once it passes.
+- **Manual verification:** deferred until 5.17, T5-20, T5-23 and 5.16 are all on `main` (maintainer, 2026-12-11), as
+  T5-25, run with T5-24.
+- **ADRs written:** none. The plans brief's decision 10 has a dated note: this repo moved over.
 - **Retro:**
+  - *Surprised us:* three branches merged into this one mid-sprint, and one of them, 5.17, added a lesson to a
+    command after the ledger was cut. The lead caught it from the merge notice; the ledger grew a rule for such
+    lines (a row of their own, with the branch and commit). The maintainer asked whether the commands were really
+    replaced, so the PR opens with the command → skill table ahead of the ledger.
+  - *Made durable:* running one e2e spec is `pnpm e2e e2e/<name>.spec.ts`, with no `--` (`CLAUDE.md`, from T5-23).
 - **Deferred:**
+  - Manual verification → T5-25 (Phase 5 Tasks).
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: drop
+    target: Deferred
+    change: Moving this repo's own .claude/commands/ onto the canopy plugin
+    rationale: done by 5.16; the maintainer took it up ahead of its trigger
+  - action: add
+    target: Phase 5 Tasks
+    change: T5-25 run 5.16's manual checks with T5-24, once the batch is on main
+    rationale: the maintainer deferred them under the batch rule, to run in one build of main
   ```
-- **Next hint:**
+- **Next hint:** 8.2 create edits `plugin/skills/worktree/` on the single copy; a workflow change now goes to a skill
+  or to `docs/workflow.md`, by `CLAUDE.md`'s *Where things go*.
