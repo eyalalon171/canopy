@@ -113,6 +113,8 @@
     *Note, 2026-12-08 (sprint 5.3):* the plugin is named `canopy` and carries the workflow as skills, invoked as
     `/canopy:<name>`. A repo's own command of the same name wins over a bare `/<name>`, so decision 9's typed command
     takes the prefixed form when the repo's *Workflow plugin* is on.
+    *Note, 2026-12-11 (sprint 5.16):* this repo moved over. Its `.claude/commands/` is gone, it runs the plugin's
+    skills, and its own rules for each skill are in `docs/workflow.md`, linked from `CLAUDE.md`.
 11. **The session API** is an MCP server in that plugin, talking to Canopy over a local socket and identified by
     the session's `CANOPY_SESSION`. Its first version:
     - **reads plans across repos**, including repos other than the session's own;

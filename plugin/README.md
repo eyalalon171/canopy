@@ -31,8 +31,9 @@ own command of the same name wins.
 The skills keep the workflow: the plan's format, sprint files, branches, worktrees and the Changelog. How your repo
 is tested, how its commits are written, its default branch and who may push are your repo's rules. Each skill reads
 them from your `CLAUDE.md`, `AGENTS.md` or `CONTRIBUTING.md`. When a rule it needs isn't written down, it proposes
-one from what's in the repo, asks once, and offers to record the answer in `CLAUDE.md`. The details are in
-[`reference/conventions.md`](reference/conventions.md).
+one from what's in the repo, asks once, and offers to record the answer in `CLAUDE.md`. A repo with many such rules
+can keep them in a file of their own, a section per skill, linked from `CLAUDE.md`'s *Workflow* heading: each skill
+then reads its section too. The details are in [`reference/conventions.md`](reference/conventions.md).
 
 A repo with its own commands of the same names keeps them: bare `/sprint-start` runs the repo's command, and
 `/canopy:sprint-start` the plugin's.

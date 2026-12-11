@@ -10,6 +10,11 @@ Before doing anything, read the repo's own instructions: `CLAUDE.md` (and any ne
 from a skill, the repo wins.** The skills describe a workflow; the repo decides how it is tested, how commits are
 written, and what may be pushed.
 
+**A repo may keep its workflow rules in a file of their own**, linked from those instructions (a *Workflow* heading
+in `CLAUDE.md` that points to `docs/workflow.md`, say). When it does, each skill also reads that file's part for every
+skill and its own section (headed with the skill's name, `## sprint-close`), and the file wins as the repo's rules
+do. A repo with no such file reads as above.
+
 A skill needs a few of the repo's rules. Look each one up where it is likely to be written. When it isn't written
 anywhere, propose the most likely answer from what's in the repo (its scripts, its CI config, `git log`), ask once,
 and offer to record the answer in the repo's `CLAUDE.md` under a *Workflow* heading so it isn't asked again. Never

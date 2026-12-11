@@ -17,10 +17,10 @@ hook payloads and status line JSON carry local folder and transcript paths.
 | `docs/roadmap.md` | **Single source of truth** for the plan: phases, Execution queue, sprints, Tasks, Changelog |
 | `docs/sprints/phase-<n>/sprint-<n>.<m>-<slug>.md` | One file per sprint. `_template.md` is the shape |
 | `docs/adr/` | Architecture decision records. `README.md` is the index and says when to write one |
-| `docs/research/briefs/` | Design briefs from `/interview` |
+| `docs/research/briefs/` | Design briefs from `/canopy:interview` |
 | `docs/plan-format.md` | The plan format Canopy reads (ADR 0018); this repo's roadmap and sprint files follow it |
-| `.claude/commands/` | The maintainer's workflow commands |
-| `plugin/` | Canopy's workflow plugin (sprint 5.3): the plan-keeping steps as generic skills, shipped in the app and passed to a repo's sessions with `--plugin-dir` when it turns *Workflow plugin* on. This repo keeps its own `.claude/commands/` |
+| `docs/workflow.md` | This repo's own rules for each workflow skill (sprint 5.16), read with the skill |
+| `plugin/` | Canopy's workflow plugin (sprint 5.3): the plan-keeping steps as generic skills, shipped in the app and passed to a repo's sessions with `--plugin-dir` when it turns *Workflow plugin* on. This repo's workflow too (*Workflow* below) |
 | `src/` | The Electron app: `main/` (process, PTYs, hook socket; agents in `main/agents/<agent>/`; the session API's socket and tools in `main/api/`, ADR 0021), `preload/`, `renderer/` (React), `shared/` (ADR 0007) |
 | `e2e/` | End-to-end test of the built app (`pnpm e2e`), with a fake `claude` in `e2e/fake-agent/` |
 | `tools/e1-harness/` | The status-detection harness (`pnpm e1`), a regression check after Claude Code upgrades |
@@ -29,47 +29,56 @@ hook payloads and status line JSON carry local folder and transcript paths.
 
 ## Where things go
 
-- **One-off task** → a row in its phase's Tasks table (`/task`). Link the GitHub issue if there is one.
-- **More than ~2 steps, or needs a running log** → a sprint (`/sprint-plan`, `/sprint-start`).
+- **One-off task** → a row in its phase's Tasks table (`/canopy:task`). Link the GitHub issue if there is one.
+- **More than ~2 steps, or needs a running log** → a sprint (`/canopy:sprint-plan`, `/canopy:sprint-start`).
 - **A hard-to-reverse or cross-cutting technical decision** (a dependency, a process boundary, a data format, a
   protocol, a security rule) → an ADR, written in the sprint that makes it.
-- **A decision-dense change to what Canopy is** → `/interview` first, then a brief.
+- **A decision-dense change to what Canopy is** → `/canopy:interview` first, then a brief.
 - **Bugs and requests from others** → GitHub Issues. They become roadmap rows only when the maintainer schedules them.
-- **A change to a workflow command in `.claude/commands/`** is weighed for the plugin's skill of the same name in
-  `plugin/skills/`, and the reverse (maintainer, 2026-12-08, sprint 5.3 retro): the plugin is the generic copy of the
-  same steps, kept free of this repo's own rules.
+- **A change to the workflow** goes where it holds (maintainer, 2026-12-11, sprint 5.16): a step or lesson that
+  holds for any repo in the plugin's skill in `plugin/skills/`, in the user's words, without this repo's names or
+  dates; one that rests on this repo's tools or rules in `docs/workflow.md`, under its skill, dated. The skills stay
+  free of this repo's own rules.
 - **No Claude Code auto-memory** (maintainer, 2026-12-09): never write memories, not even notes on how to work with
-  the maintainer. A rule worth keeping goes in this file or a workflow command, and a project fact in the repo, where
+  the maintainer. A rule worth keeping goes in this file or `docs/workflow.md`, and a project fact in the repo, where
   contributors can see them.
+
+## Workflow
+
+The workflow is the `canopy` plugin's skills (`plugin/skills/`, sprint 5.16), typed as `/canopy:<name>`: this repo's
+*Workflow plugin* is on in Canopy, and outside Canopy a session starts with `claude --plugin-dir plugin`. This repo's
+own rules for each skill are in [`docs/workflow.md`](docs/workflow.md), read with the skill; where they differ, that
+file wins.
 
 ## Branches, worktrees and commits
 
-- **Every sprint runs on its own branch** `sprint-<phase>.<n>-<slug>`, cut from `main` by `/sprint-start`, and reaches
-  `main` through a pull request the maintainer merges.
-- **A task worked in its own worktree runs on a branch** `task-t<phase>-<n>-<slug>`, cut by `/worktree`, and reaches
-  `main` through a PR the same way (maintainer, 2026-12-07). It edits only its own roadmap row.
-- **Planning in its own worktree runs on a branch** `plan-<date>` (maintainer, 2026-12-10): briefs (`/interview`),
-  sprint files (`/sprint-plan`) and their roadmap rows, no code. It reaches `main` through a PR with a merge commit; all
-  Markdown, so `pnpm check` is its gate and `pnpm ci:report` isn't needed.
+- **Every sprint runs on its own branch** `sprint-<phase>.<n>-<slug>`, cut from `main` by `/canopy:sprint-start`, and
+  reaches `main` through a pull request the maintainer merges.
+- **A task worked in its own worktree runs on a branch** `task-t<phase>-<n>-<slug>`, cut by `/canopy:worktree`, and
+  reaches `main` through a PR the same way (maintainer, 2026-12-07). It edits only its own roadmap row.
+- **Planning in its own worktree runs on a branch** `plan-<date>` (maintainer, 2026-12-10): briefs
+  (`/canopy:interview`), sprint files (`/canopy:sprint-plan`) and their roadmap rows, no code. It reaches `main` through
+  a PR with a merge commit; all Markdown, so `pnpm check` is its gate and `pnpm ci:report` isn't needed.
 - **Merge style** (maintainer, 2026-12-04, sprint 0.1 close): **sprint and task PRs get a merge commit** (tasks:
   maintainer, 2026-12-07), which keeps their commits — written as logical commits per plan area — on `main`;
   **contributor PRs are squashed** into one commit.
   Either way the PR title becomes the commit title, so it follows the commit format. Rebase merging is off.
-- **In Canopy, a batch's merge order is Canopy's** (ADR 0023, sprint 5.7): its open sprint and task branches merge
-  one at a time, each clear once its gate passed on its head, what it waits on merged and `origin/main` in it. A
-  branch that must merge after another declares it with `merge_after` at `/sprint-start` or `/task start`; the close
-  steps report the gate with `gate`, read `batch` before asking for the merge, and run `git fetch origin` straight
-  after it, so Canopy tells the other branches. The maintainer still confirms each merge.
+- **In Canopy, a batch's merge order is Canopy's** (ADR 0023, sprint 5.7): its open sprint and task branches merge one
+  at a time, each clear once its gate passed on its head, what it waits on merged and `origin/main` in it. A branch that
+  must merge after another declares it with `merge_after` at `/canopy:sprint-start` or `/canopy:task start`; the close
+  steps report the gate with `gate`, read `batch` before asking for the merge, and run `git fetch origin` straight after
+  it, so Canopy tells the other branches. The maintainer still confirms each merge.
 - **A branch is merged when its PR is** (`gh pr list --state merged --head <branch>`). `git branch --merged` sees
   merge-commit merges but not squashed ones, so use it only when `gh` is unavailable, and say so.
-- **Reading state means reading every open branch**, not just the checkout: `/task list` and `/sprint-resume` look at
-  `main` plus each unmerged `sprint-*`, `task-*` and `plan-*` branch (`git show <branch>:<path>`).
+- **Reading state means reading every open branch**, not just the checkout: `/canopy:task list` and
+  `/canopy:sprint-resume` look at `main` plus each unmerged `sprint-*`, `task-*` and `plan-*` branch (`git show
+  <branch>:<path>`).
 - **Each sprint or task edits only its own roadmap rows**, so merge conflicts stay in the Changelog and shared tables.
-- **Worktrees only when two Claude sessions work at the same time** (`/worktree`, for sprints and tasks, several at
-  once). One session switches branches instead.
+- **Worktrees only when two Claude sessions work at the same time** (`/canopy:worktree`, for sprints and tasks, several
+  at once). One session switches branches instead.
 - **Commits:** Claude commits — on any branch, `main` included — **when the maintainer asks**, and otherwise leaves
-  changes uncommitted. `/commit-message` drafts the message. Prefixes are in `CONTRIBUTING.md`. End commit messages
-  with the Co-Authored-By line the harness specifies.
+  changes uncommitted. `/canopy:commit-message` drafts the message. Prefixes are in `CONTRIBUTING.md`. End commit
+  messages with the Co-Authored-By line the harness specifies.
 - **Push, open PRs and merge them only when the maintainer asks** (maintainer, 2026-12-04). Merge with the style above
   (`gh pr merge --merge` for a sprint or task PR, `--squash` for a contributor's), after CI is green. Never merge on your own.
 - **Before asking to bring `main` in, trial-merge it** (maintainer, 2026-12-10, sprint 5.7 retro): `git merge-tree
@@ -149,18 +158,18 @@ hook payloads and status line JSON carry local folder and transcript paths.
   report failures with their output. **Read a check's exit code, not only its trimmed output** (maintainer,
   2026-12-09, sprint 5.4 retro): `pnpm lint | tail` exits with `tail`'s 0, and 5.4's first e2e commit carried a lint
   error that way. End with `; echo $?`, or write the output to a file and read its end.
-- **`pnpm ci:local` before anything that runs CI** (maintainer, 2026-12-04, sprint 1.4): it runs CI's steps
-  (`pnpm check && pnpm e2e`), and the end-to-end test uses CI's kind of scrollbars, so a local pass means CI should
-  pass. **The gate for a sprint or task PR is `pnpm ci:report`** (maintainer, 2026-12-09, T4-8): on the PR's pushed
-  head, with a clean tree and one run at a time, it runs `pnpm ci:local` in a throwaway clone (its own install, a
-  scrubbed environment, `.nvmrc`'s Node) and `pnpm check` in a new Ubuntu 24.04 container (Docker, x64 emulated), and
-  posts each exit code to that commit as the `ci:local (macOS)` and `ci:local (Linux)` statuses. GitHub's runners don't
-  run for a PR from a branch of this repo: its free macOS runners are scarce (jobs dropped after 15 min with no runner).
-  CI's Ubuntu job runs on a contributor's PR (from a fork) when it is opened ready or marked ready, on a push to `main`
-  and on demand; its macOS job nightly on `main` when it moved since the last nightly run that passed (maintainer,
-  2026-12-09, T4-9), on demand (`gh workflow run CI --ref <branch>`, whose `e2e` input picks where the end-to-end tests
-  run: `macos`, `linux` under xvfb, `both` or `none`), and on a PR labelled `macos-e2e` (a contributor's). **No push to
-  a PR runs CI** (maintainer, 2026-12-05). A sprint or task PR stays a draft until `/sprint-close` or `/task close` is
+- **`pnpm ci:local` before anything that runs CI** (maintainer, 2026-12-04, sprint 1.4): it runs CI's steps (`pnpm check
+  && pnpm e2e`), and the end-to-end test uses CI's kind of scrollbars, so a local pass means CI should pass. **The gate
+  for a sprint or task PR is `pnpm ci:report`** (maintainer, 2026-12-09, T4-8): on the PR's pushed head, with a clean
+  tree and one run at a time, it runs `pnpm ci:local` in a throwaway clone (its own install, a scrubbed environment,
+  `.nvmrc`'s Node) and `pnpm check` in a new Ubuntu 24.04 container (Docker, x64 emulated), and posts each exit code to
+  that commit as the `ci:local (macOS)` and `ci:local (Linux)` statuses. GitHub's runners don't run for a PR from a
+  branch of this repo: its free macOS runners are scarce (jobs dropped after 15 min with no runner). CI's Ubuntu job
+  runs on a contributor's PR (from a fork) when it is opened ready or marked ready, on a push to `main` and on demand;
+  its macOS job nightly on `main` when it moved since the last nightly run that passed (maintainer, 2026-12-09, T4-9),
+  on demand (`gh workflow run CI --ref <branch>`, whose `e2e` input picks where the end-to-end tests run: `macos`,
+  `linux` under xvfb, `both` or `none`), and on a PR labelled `macos-e2e` (a contributor's). **No push to a PR runs CI**
+  (maintainer, 2026-12-05). A sprint or task PR stays a draft until `/canopy:sprint-close` or `/canopy:task close` is
   committed; then `pnpm ci:report` runs on its pushed head, and it is marked ready (sprint 1.5 retro). A push after that
   needs `pnpm ci:report` again before the PR merges, **unless everything pushed since the last green run is Markdown
   (`*.md`: no code, config, lockfile or test) and `pnpm check` passes** (maintainer, 2026-12-05, sprint 2.2 close). A
@@ -174,6 +183,9 @@ hook payloads and status line JSON carry local folder and transcript paths.
   underline never showed, which only the screenshot look caught. **A test of a fix is run once with the fix taken out,
   and must fail** (maintainer, 2026-12-09, sprint 2.12 retro): 2.12's first e2e test of the artifact watch passed
   without the fix, as the fake's order never met the race the fix is for.
+- **One spec file is `pnpm e2e e2e/<name>.spec.ts`, with no `--`** (maintainer, 2026-12-11, T5-23): Playwright drops a
+  filter that follows `--` and runs every test, so T5-23's three single-spec reruns ran the full suite, about 4 min
+  each. `--list` shows it: with the `--`, every spec file; without it, the one named.
 - **A change to what a light or state means finds the tests it breaks with a full `pnpm e2e` run** (maintainer,
   2026-12-09, sprint 2.14 retro), before naming another sprint's files in *Parallel work*: a grep for the old value
   finds waits before a turn as well as after. 2.14 named T2-22's and 5.6's spec files from a grep for `idle`; the run
@@ -287,9 +299,10 @@ hook payloads and status line JSON carry local folder and transcript paths.
   new repo meets the folder-trust prompt, and accepting it writes that folder into `~/.claude.json`. Keep such a repo
   in one stable folder under the e1 harness's `canopy-e1/`, so a rerun adds nothing; trusting a repo covers its
   worktrees.
-- **A sprint that changes a workflow command or skill runs its manual checks in a throwaway repo that carries the
-  branch's copy** (maintainer, 2026-12-09, sprint 5.5 retro): a worktree from *Start* is cut from `main`, so a session
-  Canopy starts in this repo runs `main`'s commands until the merge. 5.5's `/task start` was checked that way.
+- **A sprint that changes a workflow skill runs its manual checks on the branch's copy** (maintainer, 2026-12-09,
+  sprint 5.5 retro; sprint 5.16): the maintainer's Canopy passes the main checkout's `plugin/`, so a session it starts
+  runs `main`'s skills until the merge. Check in a session started with `claude --plugin-dir <worktree>/plugin`, in
+  the form shipped. 5.5's `/task start` was checked in a throwaway repo carrying the branch's commands.
 - Dates are absolute (`YYYY-MM-DD`).
-- When the maintainer corrects a repeated kind of mistake, propose a fix to this file or a command rather than just
-  noting it.
+- When the maintainer corrects a repeated kind of mistake, propose a fix to this file, `docs/workflow.md` or a
+  skill rather than just noting it.
