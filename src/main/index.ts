@@ -82,6 +82,7 @@ import { findExecutable, loginShellPath, needsLoginShellPath } from './find-exec
 import { listenForHooks, type HookListener } from './hook-listener';
 // 5.4: the session API.
 import { SessionApi, sessionName, worktreeSessionName } from './api/session-api';
+import { freeName, takenNames } from './api/directory';
 import { menuTemplate } from './menu';
 import { currentBranch } from './git';
 import { checkReopen, savedForWindow } from './reopen';
@@ -658,7 +659,7 @@ async function startSession(request: StartSessionRequest): Promise<StartSessionR
     await repos.mark(request.repoPath, [place.folder], 'added');
   // 5.4: a session from a plan item is named after it (P5); 5.14: any other in a linked worktree after its branch (P2).
   const repoName = (await repos.get(request.repoPath))?.name;
-  const name =
+  const picked =
     fromMain?.name ?? // 5.11
     (repoName === undefined
       ? undefined
@@ -667,6 +668,11 @@ async function startSession(request: StartSessionRequest): Promise<StartSessionR
         : place.folder !== request.repoPath
           ? worktreeSessionName(repoName, place.branch) // 5.14
           : undefined);
+  // T5-19: never a name another running session in the repo is shown by.
+  const name =
+    picked === undefined
+      ? undefined
+      : freeName(picked, takenNames(sessionApi.directory.list(), request.repoPath));
   const started = await sessions.start({
     cwd: place.folder,
     cols: request.cols,
@@ -744,13 +750,19 @@ async function reopenSession(request: ReopenSessionRequest): Promise<StartSessio
     request.sessionId,
   );
   if (check.kind === 'refused') return { kind: 'failed', reason: check.reason };
+  // T5-19: its saved name, unless a running session in the repo is shown by it now.
+  const savedName = check.session.name;
+  const name =
+    savedName === undefined
+      ? undefined
+      : freeName(savedName, takenNames(sessionApi.directory.list(), check.session.repoPath));
   const started = await sessions.start({
     cwd: check.folder,
     cols: request.cols,
     rows: request.rows,
     resumeId: check.session.id,
     workflow: repos.workflow(check.session.repoPath),
-    ...(check.session.name === undefined ? {} : { name: check.session.name }), // 5.4
+    ...(name === undefined ? {} : { name }), // 5.4
     ...(check.session.conversationId === undefined
       ? {}
       : { conversationId: check.session.conversationId }),
@@ -769,7 +781,7 @@ async function reopenSession(request: ReopenSessionRequest): Promise<StartSessio
     folder: check.folder,
     branch: check.branch,
     label: check.session.label,
-    ...(check.session.name === undefined ? {} : { name: check.session.name }),
+    ...(name === undefined ? {} : { name }),
     number: request.number, // 5.10
   });
   folders.set(started.sessionId, check.folder);
@@ -783,11 +795,12 @@ async function reopenSession(request: ReopenSessionRequest): Promise<StartSessio
       startedAt: Date.now(),
     }),
   );
+  if (name !== savedName && name !== undefined) remember(saved.renamed(started.sessionId, name)); // T5-19
   return {
     ...started,
     folder: check.folder,
     branch: check.branch,
-    ...(check.session.name === undefined ? {} : { name: check.session.name }), // 5.11
+    ...(name === undefined ? {} : { name }), // 5.11
   };
 }
 
