@@ -1589,6 +1589,9 @@ export function App() {
                 dispatch({ type: 'tab', key: selected.key, tab: shellKey });
             }}
             onClose={closeShell}
+            onMove={(from, to, after) => {
+              dispatch({ type: 'shellMoved', from, to, after });
+            }}
             onNew={() => {
               if (selected !== undefined) newShell(selected);
             }}

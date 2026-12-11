@@ -37,6 +37,7 @@ import {
   savedAs,
   shownFile,
   tabLabels,
+  withMovedTab,
   withOpened,
   withoutTab,
   withShown,
@@ -45,6 +46,7 @@ import {
   type OpenFile,
 } from './files-view';
 import { CHANGES_POLL_MS } from './useChangeList';
+import { tabDragHandlers } from './tab-drag';
 import { FILE_PATH_DRAG_TYPE, type FilesTarget } from './terminal-linker';
 
 /** A session's *Files* tab, as App keeps it: open folders, and open files as tabs (sprint 2.10). */
@@ -525,6 +527,9 @@ export function FilesPane({
               onFiles((state) => withShown(state, target));
             }}
             onClose={(target) => void closeTab(target)}
+            onMove={(from, to, after) => {
+              onFiles((state) => withMovedTab(state, from, to, after));
+            }}
           />
         )}
         {file === undefined ? (
@@ -587,17 +592,19 @@ export function FilesPane({
   );
 }
 
-/** The open files' tabs above the editor (sprint 2.10, P6–P10). */
+/** The open files' tabs above the editor (sprint 2.10, P6–P10); a tab drags to another place in the row (T2-21). */
 function FileTabRow({
   tabs,
   shown,
   onShow,
   onClose,
+  onMove,
 }: {
   readonly tabs: readonly OpenFile[];
   readonly shown: string | undefined;
   readonly onShow: (path: string) => void;
   readonly onClose: (path: string) => void;
+  readonly onMove: (from: string, to: string, after: boolean) => void;
 }) {
   const row = useRef<HTMLDivElement>(null);
   const labels = tabLabels(tabs.map((tab) => tab.path));
@@ -633,6 +640,7 @@ function FileTabRow({
               // A middle click closes, as in VS Code.
               if (event.button === 1) onClose(tab.path);
             }}
+            {...tabDragHandlers('file', tab.path, onMove)}
           >
             <button
               type="button"

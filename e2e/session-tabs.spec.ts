@@ -8,7 +8,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 
 import { launchCanopy, type Run } from './app';
 
@@ -380,6 +380,101 @@ test('files: open files as tabs, each keeping its edits, place and undo, closed 
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'seen');
   await filesTab.click();
   await expect(open.getByRole('tab')).toHaveText(['index.ts', 'todo.md', 'a.ts']);
+
+  expect(problems).toEqual([]);
+  await app.close();
+});
+
+test('tabs: file and shell tabs reorder by dragging, and a dragged tab types nothing anywhere (T2-21)', async () => {
+  const repo = newRepo('drag-repo');
+  for (const name of ['one.md', 'two.md', 'three.md'])
+    writeFileSync(join(repo, name), `# ${name}\n`);
+  const { app, page } = await launch('data-drag', repo);
+  const problems: string[] = [];
+  page.on('pageerror', (error) => problems.push(error.message));
+  await page.getByRole('button', { name: 'Add repository…' }).click();
+  await startSession(page, 's1');
+
+  const top = page.getByRole('tablist', { name: 'Session tabs' });
+  await top.getByRole('tab', { name: 'Files', exact: true }).click();
+  const tree = page.getByRole('tree', { name: 'Files' });
+  const open = page.getByRole('tablist', { name: 'Open files' });
+  const fileTab = (name: string) => open.getByRole('tab', { name, exact: true });
+  for (const name of ['one.md', 'two.md', 'three.md']) {
+    await tree.getByRole('treeitem', { name: new RegExp(`^${name}`) }).click();
+    await expect(fileTab(name)).toHaveAttribute('aria-selected', 'true');
+  }
+  await expect(open.getByRole('tab')).toHaveText(['one.md', 'two.md', 'three.md']);
+
+  /** The whole tab (its name and its ×) that holds the tab button `tab`. */
+  const whole = (tab: ReturnType<typeof fileTab>) => tab.locator('xpath=..');
+
+  // Held over the left half of a tab, a line shows on that side; dropped, the tab goes there. The shown tab stays.
+  const source = await fileTab('three.md').boundingBox();
+  const target = await whole(fileTab('one.md')).boundingBox();
+  if (source === null || target === null) throw new Error('no tab boxes');
+  await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(target.x + 6, target.y + target.height / 2, { steps: 5 });
+  await expect(whole(fileTab('one.md'))).toHaveClass(/tab-drop-before/);
+  await expect(whole(fileTab('one.md'))).not.toHaveClass(/tab-drop-after/);
+  await page.mouse.move(target.x + target.width - 6, target.y + target.height / 2, { steps: 5 });
+  await expect(whole(fileTab('one.md'))).toHaveClass(/tab-drop-after/);
+  await page.mouse.move(target.x + 6, target.y + target.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect(open.getByRole('tab')).toHaveText(['three.md', 'one.md', 'two.md']);
+  await expect(fileTab('three.md')).toHaveAttribute('aria-selected', 'true');
+  await expect(open.locator('.tab-drop-before, .tab-drop-after')).toHaveCount(0);
+  // Over the right half of the last tab: it goes to the end.
+  const last = await whole(fileTab('two.md')).boundingBox();
+  await fileTab('one.md').dragTo(whole(fileTab('two.md')), {
+    targetPosition: { x: (last?.width ?? 0) - 6, y: (last?.height ?? 0) / 2 },
+  });
+  await expect(open.getByRole('tab')).toHaveText(['three.md', 'two.md', 'one.md']);
+
+  // The shells' tabs the same way; the shown shell stays shown.
+  await top.getByRole('button', { name: /^Shells/ }).click();
+  const shells = page.getByRole('tablist', { name: 'Shells' });
+  const shellTab = (name: string) => shells.getByRole('tab', { name, exact: true });
+  await expect(shellTab('Shell 1')).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('button', { name: 'New shell' }).click();
+  await page.getByRole('button', { name: 'New shell' }).click();
+  await expect(shellTab('Shell 3')).toHaveAttribute('aria-selected', 'true');
+  await expect(shells.getByRole('tab')).toHaveText(['Shell 1', 'Shell 2', 'Shell 3']);
+  await shellTab('Shell 3').dragTo(shellTab('Shell 1'), { targetPosition: { x: 4, y: 4 } });
+  await expect(shells.getByRole('tab')).toHaveText(['Shell 3', 'Shell 1', 'Shell 2']);
+  await expect(shellTab('Shell 3')).toHaveAttribute('aria-selected', 'true');
+
+  // A tab carries no path: dropped on a shell's terminal or a shell's tab it types nothing, and shows nothing; nor
+  // does a tab move to the other strip.
+  const shell3 = shellTerminal(page, 's1-shell3');
+  await expect(shell3.locator('.xterm-rows')).not.toBeEmpty();
+  const typedNothing = async () => {
+    await page.waitForTimeout(500);
+    await expect(shell3.locator('.xterm-rows')).not.toContainText(/two\.md|shell/);
+    await expect(shellTab('Shell 3')).toHaveAttribute('aria-selected', 'true');
+  };
+  // A pointer's drag never reaches a terminal's drop under Playwright, so it's dispatched (as in
+  // `terminal-links.spec.ts`), with the data the tab's own dragstart sets.
+  const dropOnTerminal = async (tab: Locator) => {
+    const data = await page.evaluateHandle(
+      () => new (globalThis as unknown as { DataTransfer: new () => object }).DataTransfer(),
+    );
+    await tab.dispatchEvent('dragstart', { dataTransfer: data });
+    await shell3.dispatchEvent('dragover', { dataTransfer: data });
+    await shell3.dispatchEvent('drop', { dataTransfer: data });
+    await tab.dispatchEvent('dragend', { dataTransfer: data });
+  };
+  await dropOnTerminal(fileTab('two.md'));
+  await typedNothing();
+  await dropOnTerminal(shellTab('Shell 1'));
+  await typedNothing();
+  await fileTab('two.md').dragTo(shellTab('Shell 2'));
+  await typedNothing();
+  await shellTab('Shell 1').dragTo(whole(fileTab('one.md')));
+  await typedNothing();
+  await expect(open.getByRole('tab')).toHaveText(['three.md', 'two.md', 'one.md']);
+  await expect(shells.getByRole('tab')).toHaveText(['Shell 3', 'Shell 1', 'Shell 2']);
 
   expect(problems).toEqual([]);
   await app.close();
