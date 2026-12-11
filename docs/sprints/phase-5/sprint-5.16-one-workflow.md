@@ -49,7 +49,7 @@ issues: []
 
 ## Plan
 
-- [ ] **P1 The ledger, first.** For each of the eight commands, list every sentence the command has and its skill
+- [x] **P1 The ledger, first.** For each of the eight commands, list every sentence the command has and its skill
   doesn't, as `main` has them at the opening. Each sentence gets one of four outcomes:
   - **plugin:** a generic step or lesson, which the skill gains, in the user's words rather than the maintainer's;
   - **workflow:** this repo's own rule, which goes in `docs/workflow.md` under its skill;
@@ -58,7 +58,7 @@ issues: []
 
   The ledger goes in the PR's description. The Log keeps the counts per outcome, and names every **dropped** line.
   No line leaves without an outcome.
-- [ ] **P2 What the ledger is known to hold,** placed before the rest:
+- [x] **P2 What the ledger is known to hold,** placed before the rest:
   - **5.15's ids:** this repo numbers sprints `<phase>.<n>`, while the plugin's skills take a deeper id the user
     gives (2.4.1). This goes in `docs/workflow.md` as this repo's rule, and the skills stay as 5.15 left them
     (maintainer, 2026-12-11, sprint 5.15).
@@ -70,15 +70,15 @@ issues: []
     briefs' dated notes*, 5.9; *a shared type's fields grep every open branch*, 5.13). A lesson that holds for any
     repo goes into the skill, without the date and sprint. One that rests on this repo's tools (`pnpm e1`, the fake
     `claude`) goes in `docs/workflow.md`, dated as now.
-- [ ] **P3 `docs/workflow.md`** opens with one line saying what it is: this repo's rules for each workflow skill,
+- [x] **P3 `docs/workflow.md`** opens with one line saying what it is: this repo's rules for each workflow skill,
   read with the skill. It has one section per skill (`## sprint-start`, `## task` and so on), each holding only what
   the skill can't know about this repo. `CLAUDE.md` gains a short *Workflow* heading, which says the workflow is the
   `canopy` plugin's skills, turned on in Canopy, and that the rules for each skill are in `docs/workflow.md`.
-- [ ] **P4 The plugin learns to follow the link.** `plugin/reference/conventions.md` says that when the repo's rules
+- [x] **P4 The plugin learns to follow the link.** `plugin/reference/conventions.md` says that when the repo's rules
   point to a file for the workflow, each skill reads that file's section for it too, and that the repo's file wins
   as the repo's rules do. `plugin/README.md` says the same in a line. A repo with no such file reads as before.
-- [ ] **P5 `.claude/commands/` is deleted** in the same commit as P2–P4, so no state has both copies or neither.
-- [ ] **P6 `CLAUDE.md`, `CONTRIBUTING.md` and the living docs.**
+- [x] **P5 `.claude/commands/` is deleted** in the same commit as P2–P4, so no state has both copies or neither.
+- [x] **P6 `CLAUDE.md`, `CONTRIBUTING.md` and the living docs.**
   - In `CLAUDE.md`, the repo map's `.claude/commands/` row goes, and the `plugin/` row stops saying this repo keeps
     its own commands.
   - *Where things go*: the rule about weighing a command against its skill becomes the split P1 uses. A generic
@@ -95,11 +95,11 @@ issues: []
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes. The sprint changes only Markdown, so `pnpm ci:report` isn't needed unless a file other
+- [x] `pnpm check` passes. The sprint changes only Markdown, so `pnpm ci:report` isn't needed unless a file other
   than `*.md` changes (`CLAUDE.md`, *Toolchain*)
-- [ ] `pnpm e1 checks` passes `plugin-loads` and `plugin-survives` with the reconciled skills (`pnpm e1 checks --only
+- [x] `pnpm e1 checks` passes `plugin-loads` and `plugin-survives` with the reconciled skills (`pnpm e1 checks --only
   plugin-loads,plugin-survives`, as sprint 5.3 ran them)
-- [ ] `git grep -n '\.claude/commands'` finds it only in closed sprint files, ADRs, briefs, the Changelog and
+- [x] `git grep -n '\.claude/commands'` finds it only in closed sprint files, ADRs, briefs, the Changelog and
   `src/main/plans/start-ipc.ts`, `e2e/plans.spec.ts` and `src/main/plans/fixture/`. The first looks for any repo's
   own `task` command, and the lookup stays; the second builds a throwaway repo with a `/task` of its own, to test
   that lookup; the third is a closed sprint file in a fixture
@@ -137,6 +137,18 @@ issues: []
   stands. The Testing grep also allows `e2e/plans.spec.ts` and `src/main/plans/fixture/`. 5.16 merges after 5.17,
   T5-20 and T5-23. The skills keep their own frontmatter `description`s: they're generic and say when to use the
   skill, while the commands' are in this repo's words (maintainer; the open question settled).
+- 2026-12-11 — P1–P6. The ledger (`main` at c2869b2, kept for the PR's description) splits the eight commands' 753
+  lines into 107 runs, each with an outcome: **covered** in 86, **workflow** in 26 (14 rules in `docs/workflow.md`:
+  the ids, `sprint-close`'s gate and checks, `task`'s, and `worktree`'s install, side-by-side runs and shared files),
+  **plugin** in 5, **dropped** in 2. Plugin: a Plan item that moves something between two parts of a screen checks
+  both show together (sprint-start, sprint-plan); the CI record is committed and pushed before the merge
+  (sprint-close); a task PR's body carries `start`'s boundary, its done commit has a default message, and a
+  `mergeable` conflict brings the default branch in first (task). **Dropped:** sprint-start's worktree mode requiring
+  "no sprint file yet", which a planned sprint's worktree always has, and the spike's "single variant unless asked",
+  superseded by `CLAUDE.md`'s 2.12 rule of three or four variants. `docs/workflow.md` opens with an *Every skill*
+  section beside the per-skill ones, for the ids, and `conventions.md` reads it too. `pnpm check` passes;
+  `pnpm e1 checks --only plugin-loads,plugin-survives` passes on Claude Code 2.1.345 (9 of 9 skills listed); the grep
+  finds `.claude/commands` only where Testing allows.
 
 ## Close
 
