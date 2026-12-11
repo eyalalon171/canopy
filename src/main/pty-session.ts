@@ -1,4 +1,5 @@
 /** One process in a pseudo-terminal Canopy owns (brief decision 2). Agent-neutral: it runs whatever it's given. */
+import type { EventEmitter } from 'node:events';
 import { basename } from 'node:path';
 
 import { spawn, type IPty } from 'node-pty';
@@ -20,6 +21,12 @@ export interface PtyExit {
 export class PtySession {
   readonly #pty: IPty;
   #exited = false;
+  /**
+   * node-pty has closed the terminal's descriptor (T1-16): when its read side ends, which can come before node-pty's
+   * own exit callback, and `onExit` waits for it. The number is free from then on, so a call on it would fail with
+   * `EBADF`, or reach whatever terminal opened that number next.
+   */
+  #closed = false;
   readonly exited: Promise<PtyExit>;
 
   constructor(options: PtySessionOptions, onData: (data: string) => void) {
@@ -31,9 +38,14 @@ export class PtySession {
       rows: clampSize(options.rows, 24),
     });
     this.#pty.onData(onData);
+    // node-pty's own event, left out of `IPty`'s type: its Unix terminal is an `EventEmitter`.
+    (this.#pty as IPty & Partial<Pick<EventEmitter, 'once'>>).once?.('close', () => {
+      this.#closed = true;
+    });
     this.exited = new Promise((resolve) => {
       this.#pty.onExit(({ exitCode, signal }) => {
         this.#exited = true;
+        this.#closed = true;
         resolve({ exitCode, signal: signal === 0 ? undefined : signal });
       });
     });
@@ -50,10 +62,10 @@ export class PtySession {
   /**
    * The name of the terminal's foreground program, as node-pty reads it (`sleep`, `vim`; the shell itself at its
    * prompt). Only a name: a login `/bin/sh` on macOS calls itself `bash`, so it can't tell whether a shell is busy
-   * (sprint 2.1 Log). Empty once the process has exited.
+   * (sprint 2.1 Log). Empty once the terminal has closed.
    */
   get foreground(): string {
-    if (this.#exited) return '';
+    if (this.#closed) return '';
     try {
       return basename(this.#pty.process);
     } catch {
@@ -62,11 +74,17 @@ export class PtySession {
   }
 
   write(data: string): void {
-    if (!this.#exited) this.#pty.write(data);
+    if (!this.#closed) this.#pty.write(data);
   }
 
+  /** Ignored once the terminal has closed, and its failure is too: a resize can still meet a closing one (T1-16). */
   resize(cols: number, rows: number): void {
-    if (!this.#exited) this.#pty.resize(clampSize(cols, 80), clampSize(rows, 24));
+    if (this.#closed) return;
+    try {
+      this.#pty.resize(clampSize(cols, 80), clampSize(rows, 24));
+    } catch {
+      // The terminal closed under the resize; its `close` comes next.
+    }
   }
 
   /** Ends the process: SIGHUP, as a closing terminal would, then SIGKILL if it's still there after `graceMs`. */
