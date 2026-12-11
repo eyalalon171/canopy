@@ -181,7 +181,7 @@ issues: []
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally, and `pnpm ci:report` passes on the sprint PR's pushed head
+- [x] `pnpm check` passes locally, and `pnpm ci:report` passes on the sprint PR's pushed head
 - [x] P2: `start_sessions` refuses 0 and 13 entries, and a batch with one bad entry, naming each problem with nothing
   made. A batch counts as one of the five asks
 - [x] P3: *Confirm* with one row unticked starts the others, and the reply lists each row's outcome. A row whose
@@ -310,13 +310,15 @@ issues: []
   repo's lead, else the asker. Every prompt main types goes in 128-character pieces (`src/main/agents/claude/typing.ts`).
   The *Setup* tab runs out of the way, closes on success and opens on a failure; the card shows *⚙ setting up*, then
   *⚠ setup failed*. A new worktree from an ask on a plan item's branch is named `<repo>-<id>`, as *Start* names it.
-  `pnpm e1 checks` gains `prompt-sent`. PR: to be opened.
+  `pnpm e1 checks` gains `prompt-sent`. PR: [#83](https://github.com/eyalalon171/canopy/pull/83).
 - **Tests:** `pnpm check` passed after `main` (T5-20) came in: 100 files, 1,127 tests; the full `pnpm e2e` passed
   before it (48 specs, `e2e/coordinated-start.spec.ts` new), and the new spec and 5.11's rewritten `start_session`
   test failed with P4's send taken out. `pnpm e1 checks --only prompt-sent,ready` PASS on Claude Code 2.1.345. The
   first `pnpm ci:local` at the close failed on one unit test that isn't 5.17's, T1-16's race test (`#76`), whose
   child's exit won the race (T1-17). The rerun passed: `pnpm ci:local` exit 0, 100 files and 1,128 tests, 48 e2e
-  specs. `pnpm ci:report`: on the PR's head, below.
+  specs. `pnpm ci:report` on the PR's head `b7f5782` ([#83](https://github.com/eyalalon171/canopy/pull/83)): `ci:local (macOS)` passed
+  (`pnpm ci:local`, 5m07s, 100 files and 1,128 tests, 48 e2e specs), `ci:local (Linux)` passed (`pnpm check`, 2m03s,
+  Docker amd64).
 - **Manual verification:** deferred until 5.17, T5-23 and 5.16 are all on `main` (maintainer, 2026-12-11), as T5-24.
 - **ADRs written:** none new. Amended: [0021](../../adr/0021-session-api.md) (the batch tools, the sent first
   command, typing in pieces), [0009](../../adr/0009-creating-worktrees.md) (one folder rule, the *Setup* tab out of
