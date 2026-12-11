@@ -105,8 +105,13 @@ issues: []
   that lookup; the third is a closed sprint file in a fixture
 
 ### Manual verification
-- [ ] In the sprint's worktree, a session started with `claude --plugin-dir <worktree>/plugin` (the branch's copy,
-  in the form shipped), on the real `claude`:
+These wait for the batch (maintainer, 2026-12-11): 5.16 merges last, so once 5.17, T5-20, T5-23 and 5.16 are on
+`main`, `main`'s `plugin/` is the branch's copy, and the maintainer's Canopy runs it with *Workflow plugin* on. The
+close defers them as one task row for the batch's checks, run on `main` before the next batch starts; the
+`docs/workflow.md` step comes first.
+
+- [ ] After the merge, in a session the maintainer's Canopy starts in this repo (`main`'s `plugin/`, in the form
+  shipped), on the real `claude`:
   - `/canopy:task list` reads every open branch, as `/task list` did;
   - `/canopy:sprint-resume` on 5.16 itself reads `docs/workflow.md` and names this repo's gate, `pnpm ci:report`;
   - `/canopy:commit-message` on a staged change uses `CONTRIBUTING.md`'s prefixes;
@@ -149,6 +154,9 @@ issues: []
   section beside the per-skill ones, for the ids, and `conventions.md` reads it too. `pnpm check` passes;
   `pnpm e1 checks --only plugin-loads,plugin-survives` passes on Claude Code 2.1.345 (9 of 9 skills listed); the grep
   finds `.claude/commands` only where Testing allows.
+- 2026-12-11 — `origin/main` brought in at ab4f7cd (T5-20, #82), clean as its trial named. One run of `pnpm check`
+  failed `pty-session.test.ts`'s closed-terminal test, untouched by either branch; it passed five runs alone and the
+  next full `pnpm check`. The manual checks move to the batch's, after the merge (maintainer).
 
 ## Close
 
