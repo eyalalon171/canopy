@@ -2,6 +2,9 @@
  * Launching the built app for the end-to-end test and the screenshot script (sprint 4.2, P3): its own app data, a
  * folder of stand-in commands first on PATH, the window hidden, and every native dialog stubbed before anything is
  * clicked. Never the user's own app data, and never a running Canopy's dev server.
+ *
+ * The fake `claude` shows only a message's first line, as Claude Code's own preview does: a test of a notice with
+ * several lines reads the rest from `messages.json` in the app data (maintainer, 2026-12-11, sprint 5.17 retro).
  */
 import { delimiter, join, resolve } from 'node:path';
 

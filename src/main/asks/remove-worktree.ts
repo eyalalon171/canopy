@@ -77,12 +77,23 @@ interface Removable {
   readonly merged: string;
 }
 
-/** The ask for `remove_worktree`, or why the worktree can't be removed. */
-export async function removeAsk(
+/** One checked removal, to confirm alone or as a row of a batch (sprint 5.17, P7a). */
+export interface RemoveEntry {
+  readonly branch: string;
+  readonly folder: string;
+  /** What it removes, in one line. */
+  readonly title: string;
+  readonly details: readonly string[];
+  /** Checks again, ends the sessions there, removes it and, with `deleteBranch`, its branch: the outcome. */
+  remove(deleteBranch: boolean): Promise<string>;
+}
+
+/** A removal, checked; or why the worktree can't be removed. */
+export async function checkRemove(
   world: RemoveWorld,
   repo: { readonly name: string; readonly path: string },
   branchArg: unknown,
-): Promise<AskSpec | string> {
+): Promise<RemoveEntry | string> {
   const branch = typeof branchArg === 'string' ? branchArg.trim() : '';
   if (branch === '') return 'Name the worktree by its branch: `branch`.';
   const checked = await checkRemovable(world, repo.path, branch);
@@ -90,21 +101,17 @@ export async function removeAsk(
   const { folder } = checked;
   const running = world.running(folder);
   return {
-    kind: 'remove_worktree',
-    title: `Remove ${repo.name}’s worktree on ${branch}`,
+    branch,
+    folder,
+    title: `${repo.name}’s worktree on ${branch}`,
     details: [
       `Folder: ${folder}`,
       `Its branch is merged: ${checked.merged}. Nothing uncommitted, and no files only it has beyond rebuildable ones.`,
       ...(running.length === 0
         ? []
         : [`Ends first: ${running.map((s) => s.name).join(', ')}, running there.`]),
-      'Its Claude Code history stays under ~/.claude/projects/, and resuming from the repo’s own folder won’t list it.',
-      'Removed with git worktree remove, never forced.',
     ],
-    choices: [
-      { id: DELETE_BRANCH, label: `Also delete the branch ${branch} (git branch -d)`, on: false },
-    ],
-    act: async (choices) => {
+    remove: async (deleteBranch) => {
       // Checked again: the folder may have changed while the ask waited.
       const again = await checkRemovable(world, repo.path, branch);
       if (typeof again === 'string') throw new Error(again);
@@ -119,8 +126,8 @@ export async function removeAsk(
       ]);
       if (!removed.ok) throw new Error(`git worktree remove: ${removed.error}`);
       await world.forget(repo.path, folder);
-      let outcome = `The user confirmed: the worktree ${folder} is removed.`;
-      if (choices.has(DELETE_BRANCH)) {
+      let outcome = `the worktree ${folder} is removed.`;
+      if (deleteBranch) {
         const deleted = await world.git(repo.path, ['branch', '-d', '--end-of-options', branch]);
         outcome += deleted.ok
           ? ` Its branch ${branch} is deleted.`
@@ -130,6 +137,35 @@ export async function removeAsk(
       }
       return outcome;
     },
+  };
+}
+
+/** What every removal ask says beneath its worktrees. */
+export const REMOVE_NOTES: readonly string[] = [
+  'Its Claude Code history stays under ~/.claude/projects/, and resuming from the repo’s own folder won’t list it.',
+  'Removed with git worktree remove, never forced.',
+];
+
+/** The ask for `remove_worktree`, or why the worktree can't be removed. */
+export async function removeAsk(
+  world: RemoveWorld,
+  repo: { readonly name: string; readonly path: string },
+  branchArg: unknown,
+): Promise<AskSpec | string> {
+  const entry = await checkRemove(world, repo, branchArg);
+  if (typeof entry === 'string') return entry;
+  return {
+    kind: 'remove_worktree',
+    title: `Remove ${entry.title}`,
+    details: [...entry.details, ...REMOVE_NOTES],
+    choices: [
+      {
+        id: DELETE_BRANCH,
+        label: `Also delete the branch ${entry.branch} (git branch -d)`,
+        on: false,
+      },
+    ],
+    act: async (choices) => `The user confirmed: ${await entry.remove(choices.has(DELETE_BRANCH))}`,
   };
 }
 

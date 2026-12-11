@@ -2,10 +2,16 @@
  * A session's ask (sprint 5.11, P1; plans brief, decision 12): a bar at the top of the sidebar, beside a held message's,
  * with the asking session, exactly what will happen, its choices and *Confirm* or *Decline*. Nothing runs before
  * *Confirm*; main runs it and tells the session. The oldest first; the others wait their turn.
+ *
+ * A batch's ask (sprint 5.17, P3) shows a row per entry, each ticked unless the user unticks it, with its first command
+ * in full (folded when long) and its own choices. *Confirm* acts on the ticked rows.
  */
 import { useState } from 'react';
 
-import type { Ask } from '../../shared/asks';
+import type { Ask, AskRow } from '../../shared/asks';
+
+/** A first command longer than this shows its start, and unfolds to the rest. */
+const FOLD_CHARS = 160;
 
 interface Props {
   /** Waiting asks, oldest first. */
@@ -46,9 +52,21 @@ function AskCard({
   readonly onDecline: Props['onDecline'];
 }) {
   const [on, setOn] = useState<ReadonlySet<string>>(
-    () => new Set(ask.choices.filter((c) => c.on).map((c) => c.id)),
+    () =>
+      new Set([
+        ...ask.choices.filter((c) => c.on).map((c) => c.id),
+        // Every row starts ticked (P3), with its own choices as the ask sets them.
+        ...ask.rows.flatMap((r) => [r.id, ...r.choices.filter((c) => c.on).map((c) => c.id)]),
+      ]),
   );
   const [answered, setAnswered] = useState(false);
+  const toggle = (id: string, checked: boolean) => {
+    const next = new Set(on);
+    if (checked) next.add(id);
+    else next.delete(id);
+    setOn(next);
+  };
+  const ticked = ask.rows.filter((r) => on.has(r.id)).length;
   return (
     <div className="ask-bar" role="region" aria-label="A session asks you">
       <p className="ask-title">
@@ -61,16 +79,20 @@ function AskCard({
           {line}
         </p>
       ))}
+      {ask.rows.length > 0 && (
+        <ol className="ask-rows">
+          {ask.rows.map((row) => (
+            <RowItem key={row.id} row={row} on={on} onToggle={toggle} />
+          ))}
+        </ol>
+      )}
       {ask.choices.map((choice) => (
         <label key={choice.id} className="ask-choice">
           <input
             type="checkbox"
             checked={on.has(choice.id)}
             onChange={(event) => {
-              const next = new Set(on);
-              if (event.target.checked) next.add(choice.id);
-              else next.delete(choice.id);
-              setOn(next);
+              toggle(choice.id, event.target.checked);
             }}
           />{' '}
           {choice.label}
@@ -79,13 +101,16 @@ function AskCard({
       <button
         type="button"
         className="primary"
-        disabled={answered}
+        // A batch with every row unticked has nothing to confirm: *Decline* says so.
+        disabled={answered || (ask.rows.length > 0 && ticked === 0)}
         onClick={() => {
           setAnswered(true);
           onConfirm(ask.id, [...on]);
         }}
       >
-        Confirm
+        {ask.rows.length > 0 && ticked < ask.rows.length
+          ? `Confirm ${String(ticked)} of ${String(ask.rows.length)}`
+          : 'Confirm'}
       </button>
       <button
         type="button"
@@ -98,5 +123,66 @@ function AskCard({
         Decline
       </button>
     </div>
+  );
+}
+
+/** One row of a batch: its tick, what it does, its first command, and its own choices while it's ticked. */
+function RowItem({
+  row,
+  on,
+  onToggle,
+}: {
+  readonly row: AskRow;
+  readonly on: ReadonlySet<string>;
+  readonly onToggle: (id: string, checked: boolean) => void;
+}) {
+  const ticked = on.has(row.id);
+  return (
+    <li className={ticked ? 'ask-row' : 'ask-row unticked'}>
+      <label className="ask-row-title">
+        <input
+          type="checkbox"
+          checked={ticked}
+          onChange={(event) => {
+            onToggle(row.id, event.target.checked);
+          }}
+        />{' '}
+        {row.title}
+      </label>
+      {row.details.map((line, i) => (
+        <p key={i} className="ask-detail">
+          {line}
+        </p>
+      ))}
+      {row.prompt !== undefined && <FirstCommand text={row.prompt} />}
+      {row.choices.map((choice) => (
+        <label key={choice.id} className="ask-choice">
+          <input
+            type="checkbox"
+            disabled={!ticked}
+            checked={ticked && on.has(choice.id)}
+            onChange={(event) => {
+              onToggle(choice.id, event.target.checked);
+            }}
+          />{' '}
+          {choice.label}
+        </label>
+      ))}
+    </li>
+  );
+}
+
+/** A row's first command, in full: a long one shows its start and unfolds to the rest. */
+function FirstCommand({ text }: { readonly text: string }) {
+  if (text.length <= FOLD_CHARS)
+    return <p className="ask-detail ask-prompt">First command: {text}</p>;
+  return (
+    // Folded, the summary shows its start; unfolded, the whole text replaces it rather than repeating it.
+    <details className="ask-detail ask-prompt">
+      <summary>
+        First command: <span className="ask-prompt-start">{text.slice(0, FOLD_CHARS)}…</span>
+      </summary>
+      {text}
+    </details>
   );
 }

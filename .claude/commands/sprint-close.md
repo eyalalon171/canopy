@@ -24,6 +24,9 @@ Close is already filled, ask whether to overwrite or stop.
 3. **Plan vs commits.** `git log main..HEAD --oneline`. Checked items with no commit; commits that map to no item
    (propose adding them). For each unchecked item ask: done but not ticked, deferred, or dropped? A deferred item
    becomes a roadmap Task in its phase, a new sprint seed, or a GitHub issue — **nothing is silently dropped.**
+   **A ticked Testing item names a test for each of its clauses** (maintainer, 2026-12-11, sprint 5.17 retro): read
+   it clause by clause and find each one's test; a clause with none gets one now, or is asked about. 5.17 ticked P2's
+   line with "a batch counts as one of the five asks" untested, and P4a's with the lead's routing untested.
 
 4. **Automated tests.** Run `pnpm ci:local` and anything specific the sprint's Testing section lists; report per
    item. A sprint that changed packaging (`electron-builder.yml`, `electron.vite.config.ts`, `build/`, `scripts/`,

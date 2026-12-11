@@ -173,7 +173,7 @@ test('a repo’s plan across its open branches, live edits, and the source turne
 /**
  * Start from the plan (sprint 5.2): a sprint's *Start* makes a worktree on its branch name and types its prompt
  * without sending it, in two clicks and under 10 s (the plans brief's step-2 criterion); the repo's setup script runs
- * in a *Setup* tab beside it; a task starts from the right-click menu in the repo's folder; a row with a session shows
+ * in a *Setup* tab beside it, out of the way, which closes once the script passes (sprint 5.17); a task starts from the right-click menu in the repo's folder; a row with a session shows
  * *Show session*; a task whose branch exists gets a worktree that checks it out. The plan source and setup script are
  * on from the start, in the repos file the run begins with. Sprint 5.5: a new worktree's folder is named from the
  * item's id (`<repo>-1.3`, `<repo>-t2-16`), and a task's prompt is `/canopy:task start <id>` with the plugin on,
@@ -186,7 +186,8 @@ test('starting sessions from the plan: a worktree on the item’s branch, its pr
   mkdirSync(join(startRepo, '.canopy'));
   writeFileSync(
     join(startRepo, '.canopy/setup.sh'),
-    '#!/bin/sh\necho "setup in $(basename "$PWD") from $(basename "$CANOPY_REPO_PATH")"\n',
+    // It leaves a note beside the repo: its tab closes once it passes (sprint 5.17, P5).
+    '#!/bin/sh\necho "setup in $(basename "$PWD") from $(basename "$CANOPY_REPO_PATH")" | tee "$CANOPY_REPO_PATH/../setup-ran-$(basename "$PWD")"\n',
     { mode: 0o755 },
   );
   git(startRepo, 'add', '-A');
@@ -262,12 +263,15 @@ test('starting sessions from the plan: a worktree on the item’s branch, its pr
     await page.waitForTimeout(500);
     await expect(terminal('s1')).not.toContainText(/sprint-start 1\.3\s*>/);
 
-    // The setup script ran beside it, in the new worktree, and its tab stays with how it ended.
+    // The setup script ran in the new worktree, out of the way: the panel never opened for it, and its tab closed once
+    // it passed (sprint 5.17, P5), taking the card's mark with it (P6).
+    const ran = join(work, 'setup-ran-start-repo-1.3');
+    await expect.poll(() => existsSync(ran)).toBe(true);
+    expect(readFileSync(ran, 'utf8')).toBe('setup in start-repo-1.3 from start-repo\n');
     const panel = page.locator('.shell-panel');
-    await expect(panel.getByRole('tab', { name: 'Setup · done' })).toBeVisible();
-    const setup = page.locator('.session-terminal[data-shell-key="s1-shell1"] .xterm-rows');
-    await expect(setup).toContainText('setup in start-repo-1.3 from start-repo');
-    await expect(setup).toContainText('[setup script finished]');
+    await expect(panel.getByRole('tab', { name: /^Setup/ })).toHaveCount(0);
+    await expect(panel).toHaveClass(/hidden/);
+    await expect(session('s1').locator('.setup-mark')).toHaveCount(0);
 
     // A task, from the right-click menu, in the repo's own folder: the plugin's step typed, and no setup there.
     await plansButton(page).click();

@@ -1,7 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Ask } from '../../shared/asks';
-import { AskList, MAX_ASKS_PER_SESSION, type AskAction, type AskSpec } from './list';
+import {
+  actOnRows,
+  AskList,
+  MAX_ASKS_PER_SESSION,
+  type AskAction,
+  type AskSpec,
+  type RowAction,
+} from './list';
 
 const CALLER: Ask['caller'] = { sessionId: 's1', name: 'canopy-5.11', repoPath: '/w/canopy' };
 const OTHER: Ask['caller'] = { sessionId: 's2', name: 'canopy-5.14', repoPath: '/w/canopy' };
@@ -53,6 +60,7 @@ describe('AskList', () => {
         title: 'End canopy-5.14',
         details: ['On sprint-5.14-session-names'],
         choices: [],
+        rows: [],
         at: 1000,
       },
     ]);
@@ -149,5 +157,79 @@ describe('AskList', () => {
       reason: `${String(MAX_ASKS_PER_SESSION)} of your asks already wait for the user in Canopy; wait for their answer first.`,
     });
     expect(asks.add(OTHER, spec(act)).kind).toBe('asked');
+  });
+});
+
+describe('a batch’s rows (sprint 5.17, P3)', () => {
+  const row = (id: string, title: string, choices: string[] = []) => ({
+    id,
+    title,
+    details: [],
+    choices: choices.map((c) => ({ id: c, label: c, on: false })),
+  });
+
+  it('passes on the row ticks and row choices the user left on, and nothing else', async () => {
+    const w = world();
+    const asks = new AskList(w.world);
+    const act = vi.fn<AskAction>(() => Promise.resolve('done'));
+    asks.add(
+      CALLER,
+      spec(act, { kind: 'remove_worktrees', rows: [row('row-1', 'a', ['row-1:delete-branch'])] }),
+    );
+    expect(asks.list()[0]?.rows).toHaveLength(1);
+    await asks.confirm('a1', ['row-1', 'row-1:delete-branch', 'row-9', 'nope']);
+    expect(act).toHaveBeenCalledWith(new Set(['row-1', 'row-1:delete-branch']));
+  });
+
+  it('counts as one of the five asks, whatever its rows', () => {
+    const w = world();
+    const asks = new AskList(w.world);
+    const many = Array.from({ length: 12 }, (_, n) => row(`row-${String(n + 1)}`, 'x'));
+    for (let n = 0; n < MAX_ASKS_PER_SESSION; n++)
+      expect(
+        asks.add(
+          CALLER,
+          spec(() => Promise.resolve('x'), { rows: many }),
+        ).kind,
+      ).toBe('asked');
+    expect(
+      asks.add(
+        CALLER,
+        spec(() => Promise.resolve('x')),
+      ).kind,
+    ).toBe('refused');
+  });
+
+  it('runs the ticked rows in order, each alone, and names every row’s outcome', async () => {
+    const ran: string[] = [];
+    const rows: RowAction[] = [
+      {
+        row: row('row-1', 'A new worktree on a'),
+        act: () => (ran.push('a'), Promise.resolve('started.')),
+      },
+      {
+        row: row('row-2', 'A new worktree on b'),
+        act: () => (ran.push('b'), Promise.resolve('started.')),
+      },
+      {
+        row: row('row-3', 'A new worktree on c'),
+        act: () => Promise.reject(new Error('the branch is taken')),
+      },
+      {
+        row: row('row-4', 'A new worktree on d'),
+        act: () => (ran.push('d'), Promise.resolve('started.')),
+      },
+    ];
+    const notice = await actOnRows('Start 4 sessions', rows, new Set(['row-1', 'row-3', 'row-4']));
+    expect(ran).toEqual(['a', 'd']);
+    expect(notice).toBe(
+      [
+        'The user confirmed "Start 4 sessions":',
+        '1. A new worktree on a: started.',
+        '2. A new worktree on b: unticked by the user, nothing done.',
+        '3. A new worktree on c: failed: the branch is taken',
+        '4. A new worktree on d: started.',
+      ].join('\n'),
+    );
   });
 });
