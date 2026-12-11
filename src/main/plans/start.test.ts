@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Overlaid, PlanSprint, PlanTask, RepoPlan } from '../../shared/plan';
 import {
+  branchFolderName,
   defaultPlace,
   findItem,
   itemBranch,
@@ -142,6 +143,21 @@ describe('startPrompt', () => {
   it('names a new worktree’s folder from the item’s id, as /worktree does', () => {
     expect(itemFolderName({ kind: 'sprint', sprint: sprint() })).toBe('5.2');
     expect(itemFolderName({ kind: 'task', task: task() })).toBe('t1-10');
+  });
+
+  it('names a branch’s folder by its item’s id, as Start does, and any other by the branch (sprint 5.17, P7)', () => {
+    expect(branchFolderName('task-t5-19-unique-names')).toBe('t5-19');
+    expect(branchFolderName('sprint-5.12-batch-coordination')).toBe('5.12');
+    expect(branchFolderName('sprint-2.4.1-x')).toBe('2.4.1'); // 5.15's deep id
+    expect(branchFolderName('sprint-ops-1.2-x')).toBe('ops-1.2'); // a keyed plan's (5.13)
+    expect(branchFolderName('task-ops-t1-10-x')).toBe('ops-t1-10');
+    expect(branchFolderName('feat/login')).toBe('feat/login');
+    // One rule with Start's: an item's branch by the format names the folder its item does.
+    const t = task();
+    expect(branchFolderName(taskBranchName(t))).toBe(itemFolderName({ kind: 'task', task: t }));
+    expect(branchFolderName(sprint().branch)).toBe(
+      itemFolderName({ kind: 'sprint', sprint: sprint() }),
+    );
   });
 
   it('starts a sprint with further levels as any other (sprint 5.15, #65)', () => {

@@ -3480,3 +3480,40 @@ button.plan-start-place:hover:not(:disabled) {
 .ask-bar button + button {
   margin-left: 6px;
 }
+
+/* A batch's ask (sprint 5.17, P3): a row per entry, each with its tick. */
+.ask-rows {
+  margin: 0 0 6px;
+  padding: 0 0 0 18px;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.ask-row {
+  margin: 0 0 6px;
+}
+
+.ask-row.unticked .ask-detail {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.ask-row-title {
+  display: block;
+  font-size: 12px;
+  color: var(--text-bright);
+}
+
+.ask-row .ask-detail,
+.ask-row .ask-choice {
+  margin: 2px 0 2px 20px;
+}
+
+.ask-prompt summary {
+  cursor: pointer;
+}
+
+.ask-prompt[open] .ask-prompt-start {
+  display: none;
+}
+

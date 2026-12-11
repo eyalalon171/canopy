@@ -5,11 +5,17 @@
  * outcome reaches the caller as a notice from Canopy.
  */
 import { shownName } from '../../shared/label';
-import type { AskList, AskSpec } from '../asks/list';
+import { actOnRows, type AskList, type AskSpec, type RowAction } from '../asks/list';
 import type { MessageLink } from '../../shared/api';
-import { removeAsk, type RemoveWorld } from '../asks/remove-worktree';
+import {
+  checkRemove,
+  REMOVE_NOTES,
+  removeAsk,
+  type RemoveEntry,
+  type RemoveWorld,
+} from '../asks/remove-worktree';
 import { nameProblem, showLink, type ShowWorld } from '../asks/show';
-import { startAsk, type StartWorld } from '../asks/start-session';
+import { checkStart, startAsk, type StartEntry, type StartWorld } from '../asks/start-session';
 import { takenNames, type DirectoryEntry } from './directory';
 import { findRepo, type ApiRepo, type ToolAnswer, type ToolDefinition } from './tools';
 
@@ -37,14 +43,24 @@ export interface ActionToolsWorld {
 
 const ACTS = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
 
+/** The most entries one batch ask holds (sprint 5.17, P2; maintainer, at the opening). */
+export const MAX_BATCH = 12;
+
+const START_PROMPT = {
+  type: 'string',
+  description:
+    "The new session's first command, sent once Claude is ready and the worktree's setup script, if any, has " +
+    'passed; typed and not sent if setup fails. The user sees it in full before confirming. One line, at most 8 KiB.',
+} as const;
+
 export const ACTION_TOOLS: readonly ToolDefinition[] = [
   {
     name: 'start_session',
     description:
       "Asks the user to start a Claude Code session in Canopy: in a known repo's own folder, in a new worktree on a " +
-      'new branch from the default branch, or in an existing worktree by its branch, with an optional prompt typed ' +
-      "and not sent. It waits for the user's Confirm in Canopy's window; this answers at once, and the outcome comes " +
-      'later as a notice from Canopy. Nothing is made unless the user confirms.',
+      'new branch from the default branch, or in an existing worktree by its branch, with an optional first command. ' +
+      "It waits for the user's Confirm in Canopy's window; this answers at once, and the outcome comes later as a " +
+      'notice from Canopy. Nothing is made unless the user confirms. For several at once, use start_sessions.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -65,13 +81,41 @@ export const ACTION_TOOLS: readonly ToolDefinition[] = [
           description:
             'For `new_worktree`, the new branch; for `worktree`, the branch the worktree has checked out.',
         },
-        prompt: {
-          type: 'string',
-          description:
-            "Typed into the new session once it's ready, and not sent: the user reads it and sends it. One line, at " +
-            'most 8 KiB.',
+        prompt: START_PROMPT,
+      },
+      additionalProperties: false,
+    },
+    annotations: ACTS,
+  },
+  {
+    name: 'start_sessions',
+    description:
+      'Asks the user to start several Claude Code sessions in Canopy at once, each as start_session takes one. Every ' +
+      'entry is checked now, and a batch with any entry that fails is refused whole, naming each problem. Then it ' +
+      "waits as one ask for the user's Confirm in Canopy's window, where the user may untick any entry first. This " +
+      'answers at once; the outcome comes later as one notice from Canopy, entry by entry: started (with its id and ' +
+      'name), unticked by the user, or failed, with why.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        sessions: {
+          type: 'array',
+          minItems: 1,
+          maxItems: MAX_BATCH,
+          description: `The sessions, 1 to ${String(MAX_BATCH)}.`,
+          items: {
+            type: 'object',
+            properties: {
+              repo: { type: 'string', description: "The repo's name or folder; yours by default." },
+              where: { type: 'string', enum: ['folder', 'new_worktree', 'worktree'] },
+              branch: { type: 'string' },
+              prompt: START_PROMPT,
+            },
+            additionalProperties: false,
+          },
         },
       },
+      required: ['sessions'],
       additionalProperties: false,
     },
     annotations: ACTS,
@@ -84,7 +128,8 @@ export const ACTION_TOOLS: readonly ToolDefinition[] = [
       'merged into the default branch (its head in origin/<default>, or a merged pull request in a repo with Issues ' +
       "on), or ignored files beyond rebuildable ones. Then it waits for the user's Confirm in Canopy's window: " +
       'sessions running there end, the worktree is removed without force, and the branch is kept unless the user ' +
-      'ticks its deletion. This answers at once; the outcome comes later as a notice from Canopy.',
+      'ticks its deletion. This answers at once; the outcome comes later as a notice from Canopy. For several at ' +
+      'once, use remove_worktrees.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -96,11 +141,36 @@ export const ACTION_TOOLS: readonly ToolDefinition[] = [
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
   },
   {
+    name: 'remove_worktrees',
+    description:
+      "Asks the user to remove several of your repo's linked worktrees at once, by their branches, each checked as " +
+      'remove_worktree checks one. A batch with any worktree that fails is refused whole, naming each problem, and ' +
+      "nothing is removed. Then it waits as one ask for the user's Confirm in Canopy's window, where the user may " +
+      'untick any, and tick the deletion of each branch. This answers at once; the outcome comes later as one ' +
+      'notice from Canopy, worktree by worktree.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        branches: {
+          type: 'array',
+          minItems: 1,
+          maxItems: MAX_BATCH,
+          items: { type: 'string' },
+          description: `The branches the worktrees have checked out, 1 to ${String(MAX_BATCH)}.`,
+        },
+      },
+      required: ['branches'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+  },
+  {
     name: 'end_session',
     description:
       "Asks the user to end a Claude Code session running in your repo, or your own, as the sidebar's Stop ends " +
       "it (its conversation can be resumed later). It waits for the user's Confirm in Canopy's window; this answers " +
-      'at once, and the outcome comes later as a notice from Canopy (none when it ends you).',
+      'at once, and the outcome comes later as a notice from Canopy (none when it ends you). For several at once, ' +
+      'use end_sessions.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -111,6 +181,29 @@ export const ACTION_TOOLS: readonly ToolDefinition[] = [
         },
       },
       required: ['session'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+  },
+  {
+    name: 'end_sessions',
+    description:
+      'Asks the user to end several Claude Code sessions running in your repo at once, each as end_session names ' +
+      "one. A batch naming any session that isn't found is refused whole. Then it waits as one ask for the user's " +
+      "Confirm in Canopy's window, where the user may untick any. You, if named, end last. This answers at once; the " +
+      'outcome comes later as one notice from Canopy.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        sessions: {
+          type: 'array',
+          minItems: 1,
+          maxItems: MAX_BATCH,
+          items: { type: 'string' },
+          description: `Each session's id or name, or \`you\`, 1 to ${String(MAX_BATCH)}.`,
+        },
+      },
+      required: ['sessions'],
       additionalProperties: false,
     },
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
@@ -186,11 +279,12 @@ async function startSession(
   const repo = findRepo(all, wanted ?? me.repoPath);
   if (typeof repo === 'string') return { kind: 'error', message: repo };
   if (repo.missing === true) return { kind: 'error', message: `${repo.name}'s folder is gone.` };
-  const spec = await startAsk(actions.start, repo, {
-    where: args['where'],
-    branch: args['branch'],
-    prompt: args['prompt'],
-  });
+  const spec = await startAsk(
+    actions.start,
+    repo,
+    { where: args['where'], branch: args['branch'], prompt: args['prompt'] },
+    caller,
+  );
   if (typeof spec === 'string') return { kind: 'error', message: spec };
   return ask(actions, me, spec);
 }
@@ -238,22 +332,8 @@ async function endSession(
   const found = await callerAndRepo(world, caller);
   if (typeof found === 'string') return { kind: 'error', message: found };
   const { me, actions } = found;
-  const wanted = typeof args['session'] === 'string' ? args['session'].trim() : '';
-  if (wanted === '')
-    return { kind: 'error', message: 'Name the session: `session`, its id or name, or `you`.' };
-  const mine = world.sessions().filter((s) => s.repoPath === me.repoPath);
-  const byId = mine.find((s) => s.id === wanted);
-  const byName = mine.filter((s) => shownName(s) === wanted);
-  const target = wanted === 'you' ? me : (byId ?? (byName.length === 1 ? byName[0] : undefined));
-  if (target === undefined) {
-    return {
-      kind: 'error',
-      message:
-        byName.length > 1
-          ? `More than one session in your repo is named ${wanted}: give its id.`
-          : `No session running in your repo is ${wanted}. The sessions tool lists them.`,
-    };
-  }
+  const target = endTarget(world, me, args['session']);
+  if (typeof target === 'string') return { kind: 'error', message: target };
   const name = shownName(target);
   const self = target.id === me.id;
   return ask(actions, me, {
@@ -270,6 +350,225 @@ async function endSession(
       // A session that ended itself gets no notice: it would wait for its reopening.
       return self ? undefined : `The user confirmed: ${name} is ended.`;
     },
+  });
+}
+
+/** The running session of the caller's repo that `wanted` names, or why there's none. */
+function endTarget(
+  world: ActionToolsWorld,
+  me: DirectoryEntry,
+  wantedArg: unknown,
+): DirectoryEntry | string {
+  const wanted = typeof wantedArg === 'string' ? wantedArg.trim() : '';
+  if (wanted === '') return 'Name the session: `session`, its id or name, or `you`.';
+  if (wanted === 'you') return me;
+  const mine = world.sessions().filter((s) => s.repoPath === me.repoPath);
+  const byId = mine.find((s) => s.id === wanted);
+  const byName = mine.filter((s) => shownName(s) === wanted);
+  const target = byId ?? (byName.length === 1 ? byName[0] : undefined);
+  if (target !== undefined) return target;
+  return byName.length > 1
+    ? `More than one session in your repo is named ${wanted}: give its id.`
+    : `No session running in your repo is ${wanted}. The sessions tool lists them.`;
+}
+
+/** A batch's list argument, 1 to `MAX_BATCH` long, or why it isn't one (sprint 5.17, P2, P7a). */
+function batchList(value: unknown, name: string): readonly unknown[] | string {
+  if (!Array.isArray(value) || value.length === 0)
+    return `\`${name}\` is a list of 1 to ${String(MAX_BATCH)}.`;
+  if (value.length > MAX_BATCH)
+    return `\`${name}\` holds at most ${String(MAX_BATCH)}; ask for the rest once these are answered.`;
+  return value as readonly unknown[];
+}
+
+/** A batch refused whole: every entry's problem, named by its place. */
+function refused(problems: readonly string[]): ToolAnswer {
+  return {
+    kind: 'error',
+    message: `Nothing was asked; fix these and ask again:\n${problems.join('\n')}`,
+  };
+}
+
+const rowId = (n: number) => `row-${String(n + 1)}`;
+
+/** `start_sessions` (sprint 5.17, P2): every entry checked as `start_session` checks one, or the batch is refused. */
+async function startSessions(
+  world: ActionToolsWorld,
+  caller: string,
+  args: Readonly<Record<string, unknown>>,
+): Promise<ToolAnswer> {
+  const actions = world.actions;
+  if (actions === undefined) return { kind: 'error', message: NO_ASKS };
+  const me = world.sessions().find((s) => s.id === caller);
+  if (me === undefined) return { kind: 'error', message: "Canopy doesn't know this session." };
+  const list = batchList(args['sessions'], 'sessions');
+  if (typeof list === 'string') return { kind: 'error', message: list };
+  const all = await world.repos();
+  const problems: string[] = [];
+  /** Each checked entry with its place in the batch, as the user and the caller number them. */
+  const entries: { readonly n: number; readonly entry: StartEntry }[] = [];
+  for (const [n, raw] of list.entries()) {
+    const at = `Entry ${String(n + 1)}`;
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+      problems.push(`${at}: not an object with \`where\`, \`branch\` and \`prompt\`.`);
+      continue;
+    }
+    const e = raw as Record<string, unknown>;
+    const wanted = e['repo'];
+    if (wanted !== undefined && typeof wanted !== 'string') {
+      problems.push(`${at}: \`repo\` is a name or folder.`);
+      continue;
+    }
+    const repo = findRepo(all, wanted ?? me.repoPath);
+    if (typeof repo === 'string' || repo.missing === true) {
+      problems.push(`${at}: ${typeof repo === 'string' ? repo : `${repo.name}'s folder is gone.`}`);
+      continue;
+    }
+    const entry = await checkStart(
+      actions.start,
+      repo,
+      { where: e['where'], branch: e['branch'], prompt: e['prompt'] },
+      caller,
+    );
+    if (typeof entry === 'string') problems.push(`${at}: ${entry}`);
+    else entries.push({ n, entry });
+  }
+  // Two new worktrees can't share a branch or a folder: the second would fail at Confirm.
+  const seen = new Map<string, number>();
+  for (const { n, entry } of entries) {
+    if (entry.where !== 'new_worktree') continue;
+    for (const key of [`branch ${entry.branch ?? ''}`, `folder ${entry.folder}`]) {
+      const first = seen.get(key);
+      if (first !== undefined)
+        problems.push(`Entries ${String(first + 1)} and ${String(n + 1)} both make the ${key}.`);
+      else seen.set(key, n);
+    }
+  }
+  if (problems.length > 0) return refused(problems);
+  const title = `Start ${String(entries.length)} session${entries.length === 1 ? '' : 's'}`;
+  const rows: RowAction[] = entries.map(({ entry }, n) => ({
+    row: {
+      id: rowId(n),
+      title: entry.title,
+      details: entry.details,
+      ...(entry.prompt === undefined ? {} : { prompt: entry.prompt }),
+      choices: [],
+    },
+    act: async () => `${await entry.start()}.`,
+  }));
+  return ask(actions, me, {
+    kind: 'start_sessions',
+    title,
+    details: [
+      'Each first command is sent once its Claude is ready and its worktree’s setup script, if any, has passed.',
+      'Untick any you don’t want: nothing is made for it.',
+    ],
+    rows: rows.map((r) => r.row),
+    act: (choices) => actOnRows(title, rows, choices),
+  });
+}
+
+/** `remove_worktrees` (sprint 5.17, P7a): each checked as `remove_worktree` checks one, or the batch is refused. */
+async function removeWorktrees(
+  world: ActionToolsWorld,
+  caller: string,
+  args: Readonly<Record<string, unknown>>,
+): Promise<ToolAnswer> {
+  const found = await callerAndRepo(world, caller);
+  if (typeof found === 'string') return { kind: 'error', message: found };
+  const list = batchList(args['branches'], 'branches');
+  if (typeof list === 'string') return { kind: 'error', message: list };
+  const problems: string[] = [];
+  const entries: RemoveEntry[] = [];
+  for (const [n, branch] of list.entries()) {
+    const at = `${String(n + 1)} (${String(branch)})`;
+    if (list.indexOf(branch) !== n) {
+      problems.push(`${at}: named twice.`);
+      continue;
+    }
+    const entry = await checkRemove(found.actions.remove, found.repo, branch);
+    if (typeof entry === 'string') problems.push(`${at}: ${entry}`);
+    else entries.push(entry);
+  }
+  if (problems.length > 0) return refused(problems);
+  const title = `Remove ${String(entries.length)} worktree${entries.length === 1 ? '' : 's'} of ${found.repo.name}`;
+  const rows: RowAction[] = entries.map((entry, n) => {
+    const deleteBranch = `${rowId(n)}:delete-branch`;
+    return {
+      row: {
+        id: rowId(n),
+        title: entry.title,
+        details: entry.details,
+        choices: [
+          {
+            id: deleteBranch,
+            label: `Also delete the branch ${entry.branch} (git branch -d)`,
+            on: false,
+          },
+        ],
+      },
+      act: (choices) => entry.remove(choices.has(deleteBranch)),
+    };
+  });
+  return ask(found.actions, found.me, {
+    kind: 'remove_worktrees',
+    title,
+    details: [...REMOVE_NOTES, 'Untick any to keep it.'],
+    rows: rows.map((r) => r.row),
+    act: (choices) => actOnRows(title, rows, choices),
+  });
+}
+
+/** `end_sessions` (sprint 5.17, P7a): each found as `end_session` finds one, or the batch is refused; you end last. */
+async function endSessions(
+  world: ActionToolsWorld,
+  caller: string,
+  args: Readonly<Record<string, unknown>>,
+): Promise<ToolAnswer> {
+  const found = await callerAndRepo(world, caller);
+  if (typeof found === 'string') return { kind: 'error', message: found };
+  const { me, actions } = found;
+  const list = batchList(args['sessions'], 'sessions');
+  if (typeof list === 'string') return { kind: 'error', message: list };
+  const problems: string[] = [];
+  const targets: DirectoryEntry[] = [];
+  for (const [n, wanted] of list.entries()) {
+    const target = endTarget(world, me, wanted);
+    if (typeof target === 'string') problems.push(`${String(n + 1)}: ${target}`);
+    else if (targets.some((t) => t.id === target.id))
+      problems.push(`${String(n + 1)}: ${shownName(target)} is named twice.`);
+    else targets.push(target);
+  }
+  if (problems.length > 0) return refused(problems);
+  // The asker ends last, so the others are done before it goes.
+  targets.sort((a, b) => Number(a.id === me.id) - Number(b.id === me.id));
+  const title = `End ${String(targets.length)} session${targets.length === 1 ? '' : 's'}`;
+  const rows: RowAction[] = targets.map((target, n) => {
+    const name = shownName(target);
+    return {
+      row: {
+        id: rowId(n),
+        title: target.id === me.id ? `${name}, the session asking` : name,
+        details: [`On ${target.branch ?? 'no branch'}, in ${target.folder}`],
+        choices: [],
+      },
+      act: async () => {
+        if (!world.sessions().some((s) => s.id === target.id))
+          throw new Error(`${name} isn't running any more`);
+        await actions.endSession(target.id);
+        return `${name} is ended.`;
+      },
+    };
+  });
+  return ask(actions, me, {
+    kind: 'end_sessions',
+    title,
+    details: [
+      'Their shells end with them. Their conversations can be resumed later.',
+      'Untick any to keep it running.',
+    ],
+    rows: rows.map((r) => r.row),
+    act: (choices) => actOnRows(title, rows, choices),
   });
 }
 
@@ -317,8 +616,14 @@ export function callActionTool(
   switch (name) {
     case 'start_session':
       return startSession(world, caller, args);
+    case 'start_sessions':
+      return startSessions(world, caller, args); // 5.17
     case 'remove_worktree':
       return removeWorktree(world, caller, args);
+    case 'remove_worktrees':
+      return removeWorktrees(world, caller, args); // 5.17
+    case 'end_sessions':
+      return endSessions(world, caller, args); // 5.17
     case 'end_session':
       return endSession(world, caller, args);
     case 'show':
