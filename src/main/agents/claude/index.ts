@@ -10,6 +10,7 @@ import type { AgentAdapter, AgentContext, SessionEvents, SessionWatcher } from '
 import { checkClaudeArgs } from './args';
 import { publishedArtifact } from './artifacts';
 import { conversationStart } from './conversation';
+import { editedPath } from './edits';
 import { postToInbox } from './inbox';
 import {
   apiMcpConfig,
@@ -125,6 +126,9 @@ class ClaudeWatcher implements SessionWatcher {
       }
       this.events.prompt(hook.prompt);
     }
+    // An edit about to happen (sprint 5.12, P2), for the ownership warning.
+    const edited = editedPath(hook);
+    if (edited !== undefined) this.events.edit(edited);
     // A published artifact (sprint 2.12, P2): a link on the card, whatever the state.
     const artifact = publishedArtifact(hook as unknown as Readonly<Record<string, unknown>>);
     if (artifact !== undefined) {

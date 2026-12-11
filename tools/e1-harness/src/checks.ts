@@ -11,6 +11,8 @@
 import { publishedArtifact } from '../../../src/main/agents/claude/artifacts.ts';
 // T2-29: what a `SessionStart` says of the conversation, as the adapter reads it. No imports either.
 import { conversationStart } from '../../../src/main/agents/claude/conversation.ts';
+// Sprint 5.12: the path an edit names, as the adapter reads it for the ownership warning. A type import only.
+import { editedPath } from '../../../src/main/agents/claude/edits.ts';
 import type { ReceivedEvent, ReceivedStatus } from './listener.ts';
 import type { RegistryRecord } from './registry.ts';
 import {
@@ -71,6 +73,8 @@ export const SCENARIOS = [
   'inbox-post',
   // Sprint 5.14: a subagent's report in a session a message started, submitted as a prompt the user didn't type.
   'subagent-handback',
+  // Sprint 5.12: the file each edit tool names at its `PreToolUse`, for the ownership warning.
+  'edit-paths',
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -1731,6 +1735,50 @@ export const CHECKS: readonly Check[] = [
     source: 'sprint 5.6 (P1, P4, P10), ADR 0022',
     why: "Canopy delivers sessions' messages by posting to Claude Code's inbox, in a shape the docs don't give.",
     score: (rec) => scoreInbox(rec),
+  },
+  // Sprint 5.12: the file an edit names at its `PreToolUse`.
+  {
+    name: 'edit-paths',
+    scenario: 'edit-paths',
+    source: 'sprint 5.12 (P2)',
+    why: "Canopy warns a session that edits a file another branch's `touches` lists, from the path its `PreToolUse` names.",
+    score: (rec) => {
+      const turn = hooks(rec, num(rec, 'typedAt'), num(rec, 'stopAt') + 1);
+      const pre = turn.filter((e) => e.payload.hook_event_name === 'PreToolUse');
+      const named = (tool: string, file: string): Assertion => {
+        const calls = pre.filter((e) => e.payload.tool_name === tool);
+        const paths = calls.map((e) => editedPath(e.payload));
+        const post = turn.find(
+          (e) => e.payload.hook_event_name === 'PostToolUse' && e.payload.tool_name === tool,
+        );
+        const first = calls[0];
+        return ok(
+          `\`${tool}\`'s \`PreToolUse\` names the absolute path of \`${file}\`, before its \`PostToolUse\``,
+          paths.some((p) => p?.endsWith(`/${file}`) === true) &&
+            first !== undefined &&
+            post !== undefined &&
+            first.at <= post.at,
+          calls.length === 0
+            ? `no ${tool} call`
+            : `${JSON.stringify(paths[0] ?? null)}${
+                first !== undefined && post !== undefined
+                  ? `, ${ms(post.at - first.at)} before PostToolUse`
+                  : ''
+              }`,
+        );
+      };
+      const tools = [...new Set(pre.map((e) => String(e.payload.tool_name)))];
+      return [
+        named('Write', 'e1-edit.txt'),
+        named('Edit', 'e1-edit.txt'),
+        named('NotebookEdit', 'e1-edit.ipynb'),
+        ok(
+          'no other tool edited the files (no `MultiEdit`, no `Bash`)',
+          tools.every((t) => ['Write', 'Edit', 'NotebookEdit', 'Read', 'ToolSearch'].includes(t)),
+          tools.join(', '),
+        ),
+      ];
+    },
   },
   // Sprint 5.14: a subagent's report, as a prompt Claude Code submits itself.
   {

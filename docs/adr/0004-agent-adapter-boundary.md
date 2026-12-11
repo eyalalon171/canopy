@@ -36,3 +36,8 @@ detect a state (e.g. *needs you*) must say so rather than guess.
   adapter's concern. An adapter whose agent has an inbox implements `deliver(inbox, message)`; the trust rule, the
   queue and the log (`src/main/messages/`) know nothing of Claude Code. An adapter without `deliver` gets no messages:
   they stay pending.
+- *Amended 2026-12-11 (sprint [5.12](../sprints/phase-5/sprint-5.12-batch-coordination.md),
+  [ADR 0022](0022-messages-between-sessions.md) amended):* an adapter reports the file a session is about to edit
+  with `SessionEvents.edit(path)`, an absolute path; one whose agent says nothing before an edit never calls it. The
+  Claude adapter reads it from the `PreToolUse` of `Edit`, `Write` and `NotebookEdit` (`agents/claude/edits.ts`). Which
+  branch owns the file, and who is told (`src/main/batch/`), knows nothing of Claude Code.

@@ -91,6 +91,12 @@ export interface SessionEvents {
    * id stays the same; not when it goes on as it was (`/compact`). An adapter that can't tell never calls it.
    */
   conversationStart(start: ConversationStart): void;
+  /**
+   * The session is about to edit a file (sprint 5.12, P2): its absolute path, as the agent's tool call names it. Main
+   * checks it against the other open branches' `touches`; nothing waits on it, so the edit goes ahead. An adapter that
+   * can't tell never calls it.
+   */
+  edit(path: string): void;
 }
 
 /** A message from one session to another (sprint 5.6, ADR 0022), as Canopy hands it to the receiver's adapter. */

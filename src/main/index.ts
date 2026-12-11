@@ -2,6 +2,7 @@
  * Canopy's main process: owns the window, the sessions and the hook socket. Security baseline in ADR 0007.
  */
 import { execFile } from 'node:child_process';
+import { realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -432,6 +433,10 @@ const sessions = new Sessions(
     // T2-29: the conversation a session holds from its start, for the window's light.
     conversationStart: (sessionId, start) => {
       send(CONVERSATION_CHANNELS.started, { sessionId, start });
+    },
+    // 5.12, P2: an edit about to happen, checked against the other open branches' `touches`.
+    edit: (sessionId, path) => {
+      void batch?.service.edited(sessionId, path);
     },
     prompt: (sessionId, text) => {
       send(CHANNELS.prompt, { sessionId, text });
@@ -1508,6 +1513,8 @@ async function main(): Promise<void> {
     notify: async (sessionId, text) => {
       await messages?.center.notify(sessionId, text);
     },
+    realpath: (path) => realpath(path).catch(() => undefined), // 5.12: an edit's folder as the disk has it
+    note: (repoPath, text) => messages?.center.tellUser(repoPath, text), // 5.12, P3: the coordinator's mark
   });
   batch.service.start();
   // 5.11: the asks sessions make, each waiting for the user's *Confirm*; the outcome goes as a notice from Canopy.
@@ -1768,6 +1775,8 @@ function batchMembers(): BatchMember[] {
       sessionId: s.id,
       repoPath: s.repoPath,
       ...(s.branch === undefined ? {} : { branch: s.branch }),
+      folder: s.folder, // 5.12
+      name: shownName(s), // 5.12
     });
   }
   for (const s of sessionApi.directory.list()) {
@@ -1776,6 +1785,8 @@ function batchMembers(): BatchMember[] {
       repoPath: s.repoPath,
       ...(s.branch === undefined ? {} : { branch: s.branch }),
       running: true,
+      folder: s.folder, // 5.12
+      name: shownName(s), // 5.12
     });
   }
   return [...members.values()];

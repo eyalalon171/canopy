@@ -32,6 +32,7 @@ describe('Claude adapter', () => {
   let inboxes: string[] = [];
   let links: [SessionLink, string][] = [];
   let starts: ConversationStart[] = [];
+  let edits: string[] = [];
 
   beforeEach(async () => {
     dir = mkdtempSync(join(tmpdir(), 'canopy-adapter-'));
@@ -44,6 +45,7 @@ describe('Claude adapter', () => {
     inboxes = [];
     links = [];
     starts = [];
+    edits = [];
     watcher = adapter.watch(SESSION, PID, {
       state: (s) => states.push(s),
       prompt: (t) => prompts.push(t),
@@ -52,6 +54,7 @@ describe('Claude adapter', () => {
       inbox: (path) => inboxes.push(path),
       link: (l, url) => links.push([l, url]),
       conversationStart: (s) => starts.push(s),
+      edit: (path) => edits.push(path),
     });
   });
 
@@ -79,6 +82,19 @@ describe('Claude adapter', () => {
   const statusReport = (conversation: string, body: Record<string, unknown>) => ({
     canopy_session: SESSION,
     canopy_status: { session_id: conversation, ...body },
+  });
+
+  // Sprint 5.12, P2: an edit's path at its PreToolUse, for the ownership warning; a read's is not an edit.
+  it('passes on the path an Edit, Write or NotebookEdit is about to change, and nothing else', () => {
+    hook('UserPromptSubmit', { prompt: 'Edit it' });
+    hook('PreToolUse', { tool_name: 'Read', tool_input: { file_path: '/w/a.ts' } });
+    hook('PreToolUse', {
+      tool_name: 'Edit',
+      tool_input: { file_path: '/w/a.ts', old_string: 'a', new_string: 'b' },
+    });
+    hook('PostToolUse', { tool_name: 'Edit', tool_input: { file_path: '/w/a.ts' } });
+    hook('PreToolUse', { tool_name: 'NotebookEdit', tool_input: { notebook_path: '/w/n.ipynb' } });
+    expect(edits).toEqual(['/w/a.ts', '/w/n.ipynb']);
   });
 
   // Sprint 2.12, P2 and P4: the trial's publish and the Stop after it (2.1.340, sprint Log), cut to what's read.
@@ -227,6 +243,7 @@ describe('Claude adapter', () => {
       conversation: () => undefined,
       link: () => undefined,
       conversationStart: () => undefined,
+      edit: () => undefined,
     });
     const report = (body: Record<string, unknown>) => {
       own.hook({ canopy_session: id, canopy_status: { session_id: id, ...body } });
@@ -278,6 +295,7 @@ describe('Claude adapter', () => {
       conversation: () => undefined,
       link: () => undefined,
       conversationStart: () => undefined,
+      edit: () => undefined,
     });
     own.hook({
       canopy_session: id,

@@ -79,6 +79,10 @@ interface Props {
   /** Sprint 5.2: a repo's own *start in* choice, and its setup script. */
   readonly onRepoStartIn: (repo: Repo, kind: PlanItemRef['kind'], value?: StartIn) => void;
   readonly onRepoSetupScript: (repo: Repo, path?: string) => Promise<string | undefined>;
+  /** Sprint 5.12 (P3): the repo's coordinator's name, when it has one. */
+  readonly coordinator: (repo: Repo) => string | undefined;
+  /** Sprint 5.12 (P3): its notices go to each session concerned again. */
+  readonly onClearCoordinator: (repo: Repo) => void;
   readonly onClose: () => void;
 }
 
@@ -102,6 +106,8 @@ export function SettingsView({
   onRepoIssues,
   onRepoStartIn,
   onRepoSetupScript,
+  coordinator,
+  onClearCoordinator,
   onClose,
 }: Props) {
   const [errors, setErrors] = useState<Errors>({});
@@ -359,6 +365,30 @@ export function SettingsView({
             <RepoStartInFields repo={repo} settings={settings} onChange={onRepoStartIn} />
             {/* Issues (sprint 5.8) */}
             <IssuesField repo={repo} onChange={onRepoIssues} />
+            {/* Sprint 5.12 (P3): where Canopy's notices go, picked from a session card's right-click menu. */}
+            <div className="settings-field">
+              <span className="settings-label">Canopy&apos;s notices go to</span>
+              <span className="settings-coordinator">
+                {coordinator(repo) ?? 'Each session concerned'}
+                {coordinator(repo) !== undefined && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClearCoordinator(repo);
+                    }}
+                  >
+                    Clear
+                  </button>
+                )}
+              </span>
+              <span className="settings-help">
+                Its merge order&apos;s notices (<em>clear</em>, <em>merged</em>, <em>ended</em>,{' '}
+                <em>main moved</em>) and a copy of each ownership warning. Right-click a running
+                session&apos;s card and choose <em>Canopy&apos;s notices go here</em> to send them
+                to it alone; when it ends, they go to each session concerned again. Not kept after
+                Canopy quits.
+              </span>
+            </div>
           </>
         )}
       </div>

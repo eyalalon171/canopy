@@ -103,6 +103,14 @@ repo with an `origin`. A branch whose session is closed stays in the batch while
       counts: it does when only Markdown came in, once a check passes on the new head.
     - ***ended***: when a session ends with its branch unmerged and no other running session on it, to the
       branches with an unmet constraint on it.
+    - ***`main` moved*** (*amended 2026-12-11, sprint [5.12](../sprints/phase-5/sprint-5.12-batch-coordination.md),
+      P3a*): when `origin/<default>` moves between two checks with no branch of the batch merged (a direct commit,
+      such as a roadmap edit), to each unmerged branch it isn't in, once per new commit, saying whether its gate still
+      counts as *merged* does. Kept in memory: a move while Canopy wasn't running isn't told, and the chip and card
+      still show *needs main*.
+  - *Amended 2026-12-11 (sprint 5.12, P3):* while the repo has a **coordinator**, a session the user picked from its
+    card, every notice goes to it alone, naming the sessions it concerns ([ADR 0022](0022-messages-between-sessions.md),
+    amended).
 - **The window** (a named `CanopyApi` call each, checked in main):
   - Each sprint or task worktree's title row shows a chip with its place and state.
   - Right-clicking the title row gives the reason, *Hold* or *Release*, and *Put ahead* or its undo. Main acts only

@@ -94,7 +94,10 @@ or its task row (`git show <branch>:<roadmap>`), PR state, and whether it has a 
 7. **Draft each one's boundary**: which open work it runs beside, what it stays out of (step 3), and **which shared
    files it owns** — tests and their helpers, shared config, files every branch adds to — giving each shared file one
    owner, or an order. A sprint's boundary goes into its file's *Parallel work* section at `/canopy:sprint-start`; a
-   task's goes into its PR description.
+   task's goes into its PR description. **The split is what each sprint's `touches:` and *Parallel work* say**: a
+   shared file one sprint owns is in its `touches` only, or in both with an order in *Parallel work*. In Canopy, a
+   session that edits a file another open sprint's `touches` lists, when its own doesn't, is told which branch has
+   it, so keep `touches` to what the sprint changes, and add a file to it once the sprint starts changing it.
 
 8. **Echo**, one block per worktree: the path and branch; the launch line; the boundary draft, with each branch it
    merges after (step 3) for its session to declare. Then a reminder that the branches are local until pushed. Launch

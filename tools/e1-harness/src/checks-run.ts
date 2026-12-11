@@ -1236,6 +1236,56 @@ const DRIVES: Record<Scenario, Drive> = {
   },
 
   /**
+   * The file each edit tool names at its `PreToolUse` (sprint 5.12, P2): a `Write`, an `Edit` and a `NotebookEdit`,
+   * in `acceptEdits` mode. In `check-background`'s folder, trusted already: a new one would add a folder-trust entry
+   * to `~/.claude.json`. The notebook is written first, as `NotebookEdit` edits only one that exists, and is read
+   * first: on 2.1.345 a `NotebookEdit` of a file not yet read, or with no cell id, is refused before its `PreToolUse`.
+   * `NotebookEdit` is a deferred tool there, loaded with `ToolSearch`.
+   */
+  async 'edit-paths'(d) {
+    const folder = join(dirname(d.cwd), 'check-background');
+    mkdirSync(folder, { recursive: true });
+    rmSync(join(folder, 'e1-edit.txt'), { force: true });
+    writeFileSync(
+      join(folder, 'e1-edit.ipynb'),
+      JSON.stringify({
+        cells: [
+          {
+            cell_type: 'code',
+            metadata: {},
+            source: ['print(1)'],
+            outputs: [],
+            execution_count: null,
+          },
+        ],
+        metadata: {},
+        nbformat: 4,
+        nbformat_minor: 5,
+      }),
+    );
+    const id = randomUUID();
+    d.mark('id', id);
+    const launchedAt = now();
+    // `acceptEdits`: no edit prompt to answer (`turn` knows only a command's), and the same `PreToolUse`.
+    const session = d.launch(
+      ['--session-id', id, '--permission-mode', 'acceptEdits'],
+      'A',
+      {},
+      folder,
+    );
+    d.mark('pid', session.pid);
+    await d.ready(session, launchedAt, id);
+    const { typedAt, stop } = await d.turn(
+      session,
+      'Use the Write tool to create e1-edit.txt containing the word one. Then use the Edit tool to change one to two in it. Then use the Read tool to read e1-edit.ipynb, and the NotebookEdit tool to replace the source of its first cell with print(2). Use no other tools. Reply with just the word done.',
+    );
+    d.mark('typedAt', typedAt);
+    d.mark('stopAt', stop.at);
+    await delay(1500);
+    await d.exit(session);
+  },
+
+  /**
    * Esc 20 ms after Enter (sprint 1.6 trial: at 50 ms the registry went `busy` → `idle` before the prompt's hook
    * arrived, and at 120 ms after it; this run's first try, at 50 ms, after it too, so 20 ms). Esc
    * before any output puts the prompt back in the input box, so the session is ended with a signal, not `/exit`.

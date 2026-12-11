@@ -5287,5 +5287,141 @@
     ],
     "registry": [],
     "statuses": []
+  },
+  "edit-paths": {
+    "source": "2026-12-11T06-00-05.415Z-checks",
+    "marks": [
+      {
+        "scenario": "edit-paths",
+        "key": "startAt",
+        "value": 0
+      },
+      {
+        "scenario": "edit-paths",
+        "key": "typedAt",
+        "value": 2239.1
+      },
+      {
+        "scenario": "edit-paths",
+        "key": "stopAt",
+        "value": 10529.6
+      }
+    ],
+    "events": [
+      {
+        "at": 2463.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit"
+        },
+        "tag": "edit-paths"
+      },
+      {
+        "at": 6154.3,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "tool_name": "Write",
+          "tool_input": {
+            "file_path": "/private/tmp/canopy-e1/check-background/e1-edit.txt"
+          }
+        },
+        "tag": "edit-paths"
+      },
+      {
+        "at": 6163.3,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "tool_name": "Write",
+          "tool_input": {
+            "file_path": "/private/tmp/canopy-e1/check-background/e1-edit.txt"
+          }
+        },
+        "tag": "edit-paths"
+      },
+      {
+        "at": 6668.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "tool_name": "Edit",
+          "tool_input": {
+            "file_path": "/private/tmp/canopy-e1/check-background/e1-edit.txt"
+          }
+        },
+        "tag": "edit-paths"
+      },
+      {
+        "at": 6685.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "tool_name": "Edit",
+          "tool_input": {
+            "file_path": "/private/tmp/canopy-e1/check-background/e1-edit.txt"
+          }
+        },
+        "tag": "edit-paths"
+      },
+      {
+        "at": 7980.1,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "tool_name": "Read",
+          "tool_input": {
+            "file_path": "/private/tmp/canopy-e1/check-background/e1-edit.ipynb"
+          }
+        },
+        "tag": "edit-paths"
+      },
+      {
+        "at": 7991.3,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "tool_name": "Read",
+          "tool_input": {
+            "file_path": "/private/tmp/canopy-e1/check-background/e1-edit.ipynb"
+          }
+        },
+        "tag": "edit-paths"
+      },
+      {
+        "at": 9542.8,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "tool_name": "NotebookEdit",
+          "tool_input": {
+            "notebook_path": "/private/tmp/canopy-e1/check-background/e1-edit.ipynb"
+          }
+        },
+        "tag": "edit-paths"
+      },
+      {
+        "at": 9546.1,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "tool_name": "NotebookEdit",
+          "tool_input": {
+            "notebook_path": "/private/tmp/canopy-e1/check-background/e1-edit.ipynb"
+          }
+        },
+        "tag": "edit-paths"
+      },
+      {
+        "at": 10529.6,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop"
+        },
+        "tag": "edit-paths"
+      }
+    ],
+    "registry": [],
+    "statuses": []
   }
 }

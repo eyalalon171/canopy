@@ -269,6 +269,10 @@ const api: CanopyApi = {
     ipcRenderer.invoke(BATCH_CHANNELS.mark, repoPath, branch, what, on) as ReturnType<
       CanopyApi['markBatch']
     >,
+  setCoordinator: (repoPath, sessionId) =>
+    ipcRenderer.invoke(BATCH_CHANNELS.coordinator, repoPath, sessionId) as ReturnType<
+      CanopyApi['setCoordinator']
+    >,
 
   // sprint 5.11: a session's asks, confirmed in the window.
   asks: () => ipcRenderer.invoke(ASK_CHANNELS.list) as ReturnType<CanopyApi['asks']>,

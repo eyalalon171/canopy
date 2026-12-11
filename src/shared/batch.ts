@@ -44,5 +44,10 @@ export interface RepoBatch {
   readonly base: string;
   /** `origin/<base>` at the last check. */
   readonly baseSha: string;
+  /**
+   * The session Canopy's notices for this repo go to, picked in the window (sprint 5.12, P3); absent when each session
+   * concerned gets them. Kept in memory only.
+   */
+  readonly coordinator?: string;
   readonly branches: readonly BatchBranch[];
 }

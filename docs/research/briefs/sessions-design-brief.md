@@ -61,6 +61,11 @@
    *Note, 2026-12-11 ([leads brief](leads-design-brief.md), maintainer):* the coordinator becomes each project's
    **lead**, a dedicated session in its main folder started when first needed, and the default receiver of the
    project's notices once sprint 7.3 ships. *Canopy*, a session of Canopy's own, always on, sits above the leads.
+   *Note, 2026-12-11 (built in sprint [5.12](../../sprints/phase-5/sprint-5.12-batch-coordination.md),
+   [ADR 0022](../../adr/0022-messages-between-sessions.md) amended):* not a setting in *Settings* (ADR 0015): the
+   coordinator is picked from a running session's card, *Canopy's notices go here*, one per repo, and kept in memory
+   only; *Settings* shows it with *Clear*. Each notice to it names the sessions it concerns and their ids; when it ends,
+   notices go to each session concerned again. A *`main` moved* notice was added for a direct commit to `main`.
 3. **Every message goes through Canopy** (the plans brief's session API, decision 11, gains a message tool). Canopy
    applies the trust rule (decision 6), logs it (decision 7), names its sender and delivers it to the receiver's
    inbox, which wakes it. **Claude Code's own `SendMessage` is turned off in the sessions Canopy starts**, by a deny
@@ -102,6 +107,11 @@
    ownership warnings and the coordinator setting).
 10. **Ownership is warned, not blocked:** when a session edits a file another open branch's *Parallel work* owns,
     Canopy's hook tells it at once which branch owns it, so it can message the owner.
+    *Note, 2026-12-11 (built in sprint [5.12](../../sprints/phase-5/sprint-5.12-batch-coordination.md)):* what a
+    branch owns is its sprint file's `touches:` (already in every sprint's front matter), not *Parallel work*'s prose;
+    a task branch owns nothing. A file the editor's own `touches` lists too is a planned overlap and isn't warned
+    (maintainer). The warning is a notice from Canopy after the edit's `PreToolUse`, so it reaches a busy session after
+    that tool call; edits through `Bash` aren't seen.
 11. **A message for a session that isn't running is queued.** When the user reopens that session, Canopy shows what
     waits for it and asks which to deliver: all, some or none. A closed session's card shows how many wait.
 12. **A session waiting on another shows it on its card:** its light stays as it is, and a line says what it waits

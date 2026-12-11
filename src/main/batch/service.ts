@@ -11,9 +11,13 @@
  * - Its notices (P4) go to the branch's sessions as messages from Canopy, each once per event: *clear* once per head
  *   (a hold, a release or another branch's turn sends none again; T5-18), *merged* once per merged branch, and *ended* when a session
  *   others wait on ends with its branch unmerged.
+ * - Sprint 5.12: *`main` moved* when `origin/<default>` moves with no batch branch merged (P3a); a warning to a session
+ *   that edits a file another open sprint branch's `touches` covers (P2, `ownership.ts`); and a coordinator per repo,
+ *   kept in memory, that gets the repo's notices in place of each session concerned (P3).
  */
 import type { BatchBranch, BatchWait, RepoBatch } from '../../shared/batch';
 import { branchItem, keyedId, splitKeyedId, type RepoPlan } from '../../shared/plan';
+import { covers, ownershipText, relativeIn, sprintRowOf, type FileOwner } from './ownership';
 import { itemOf, short, shownBranch, workOut, type BranchFacts, type BranchVerdict } from './rule';
 import type { KeptBranch } from './store';
 
@@ -27,6 +31,10 @@ export interface BatchMember {
   readonly branch?: string;
   /** Whether it's running now; a saved session that isn't is closed. */
   readonly running?: boolean;
+  /** The folder it runs in (sprint 5.12): an edit's path is read relative to it. */
+  readonly folder?: string;
+  /** Its name as Canopy shows it (`shownName()`; sprint 5.12), for the notices that name it. */
+  readonly name?: string;
 }
 
 export interface BatchWorld {
@@ -46,6 +54,10 @@ export interface BatchWorld {
   changed(batch: RepoBatch): void;
   /** Sends a notice from Canopy to a session (P4): through the message log, queued for a closed one. */
   notify(sessionId: string, text: string): Promise<void>;
+  /** A folder as the disk resolves it (sprint 5.12); undefined when it can't be. */
+  realpath?(path: string): Promise<string | undefined>;
+  /** A line from Canopy to the user on the repo's log, posted to no session (sprint 5.12, P3). */
+  note?(repoPath: string, text: string): void;
 }
 
 /** A branch name as the batch takes it: the format's sprint and task branches. */
@@ -81,8 +93,20 @@ function key(repoPath: string, branch: string): string {
   return `${repoPath}\u0000${branch}`;
 }
 
+/** The coordinator's name and id, as a notice to it names a session. */
+function sessionRef(members: readonly BatchMember[], id: string): string {
+  const name = members.find((m) => m.sessionId === id)?.name;
+  return name === undefined ? `id \`${id}\`` : `\`${name}\`, id \`${id}\``;
+}
+
 export class BatchService {
   readonly #kept = new Map<string, Mutable<KeptBranch>>();
+  /** Each repo's coordinator (sprint 5.12, P3): a running session's id, kept in memory only. */
+  readonly #coordinators = new Map<string, string>();
+  /** The ownership warnings sent (P2), once per session, file and other branch: kept in memory only. */
+  readonly #warned = new Set<string>();
+  /** `origin/<default>` at each repo's last check (P3a), in memory: a move between two checks is the event. */
+  readonly #lastBase = new Map<string, string>();
   readonly #batches = new Map<string, RepoBatch>();
   /** Each repo's branches' unmet constraints at its last check, whatever their state (P4's *ended*). */
   readonly #unmet = new Map<string, ReadonlyMap<string, readonly BatchWait[]>>();
@@ -183,6 +207,9 @@ export class BatchService {
    * whose branches wait on it are told.
    */
   async ended(sessionId: string): Promise<void> {
+    for (const [repoPath, coordinator] of [...this.#coordinators]) {
+      if (coordinator === sessionId) await this.#dropCoordinator(repoPath, 'ended');
+    }
     const members = this.world.members();
     const member = members.find((m) => m.sessionId === sessionId);
     const branch = member?.branch;
@@ -208,11 +235,106 @@ export class BatchService {
       if (waits.length === 0) continue;
       const why = waits.map((w) => w.why).join('; ');
       await this.#tell(
+        repoPath,
+        b.branch,
         members,
         b.sessionIds,
         `The session on ${named(branch)} ended with its branch unmerged, and your branch waits on it (${why}). ` +
           `Canopy keeps its place while its session is saved: tell the maintainer, who may reopen it or change the order.`,
       );
+    }
+  }
+
+  /** A repo's coordinator (P3): the running session its notices go to; undefined when each session concerned gets them. */
+  coordinatorOf(repoPath: string): string | undefined {
+    return this.#coordinators.get(repoPath);
+  }
+
+  /**
+   * Makes a running session of the repo its coordinator (P3), in place of any other; or, with undefined, clears it.
+   * False when the session isn't running in that repo, or the repo has no batch.
+   */
+  async setCoordinator(repoPath: string, sessionId: string | undefined): Promise<boolean> {
+    if (sessionId === undefined) {
+      if (this.#coordinators.has(repoPath)) await this.#dropCoordinator(repoPath, 'cleared');
+      return true;
+    }
+    const member = this.world
+      .members()
+      .find((m) => m.sessionId === sessionId && m.running === true && m.repoPath === repoPath);
+    if (member === undefined || !this.#batches.has(repoPath)) return false;
+    if (this.#coordinators.get(repoPath) === sessionId) return true;
+    this.#coordinators.set(repoPath, sessionId);
+    this.world.note?.(
+      repoPath,
+      `Canopy's notices for this repo now go to ${member.name ?? sessionId} alone.`,
+    );
+    await this.check(repoPath);
+    return true;
+  }
+
+  /** The coordinator ended or was cleared: notices go to each session concerned again, and the repo's log says so. */
+  async #dropCoordinator(repoPath: string, why: 'ended' | 'cleared'): Promise<void> {
+    const id = this.#coordinators.get(repoPath);
+    if (id === undefined) return;
+    this.#coordinators.delete(repoPath);
+    const name = this.world.members().find((m) => m.sessionId === id)?.name ?? id;
+    this.world.note?.(
+      repoPath,
+      `${name} ${why === 'ended' ? 'ended' : 'is no longer the lead'}: Canopy's notices for this repo go to each session concerned again.`,
+    );
+    await this.check(repoPath);
+  }
+
+  /**
+   * A running session is about to edit a file (sprint 5.12, P2): `path` as its agent gave it, absolute. When the file
+   * is inside another open sprint branch's `touches`, and the session's own sprint doesn't list it too, the session is
+   * told which branch has it, once per session, file and branch; the coordinator gets a copy. Never blocks the edit.
+   */
+  async edited(sessionId: string, path: string): Promise<void> {
+    const members = this.world.members();
+    const me = members.find((m) => m.sessionId === sessionId && m.running === true);
+    const batch = me === undefined ? undefined : this.#batches.get(me.repoPath);
+    if (me?.folder === undefined || batch === undefined) return;
+    const { repoPath } = me;
+    const real = await this.world.realpath?.(me.folder);
+    const file = relativeIn(real === undefined ? [me.folder] : [me.folder, real], path);
+    if (file === undefined) return;
+    const planOf = (branch: string) => this.world.plan(repoPath, branchItem(branch)?.key);
+    if (me.branch !== undefined && covers(sprintRowOf(planOf(me.branch), me.branch)?.touches, file))
+      return; // a planned overlap (maintainer, 2026-12-11)
+    const owners: FileOwner[] = [];
+    for (const b of batch.branches) {
+      if (b.branch === me.branch || b.state === 'merged') continue;
+      if (!covers(sprintRowOf(planOf(b.branch), b.branch)?.touches, file)) continue;
+      const warned = `${sessionId}\u0000${file}\u0000${b.branch}`;
+      if (this.#warned.has(warned)) continue;
+      this.#warned.add(warned);
+      const sessions = b.sessionIds
+        .map((id) => members.find((m) => m.sessionId === id))
+        .filter((m): m is BatchMember => m !== undefined)
+        .sort((x, y) => Number(y.running === true) - Number(x.running === true));
+      const item = itemOf(b.branch);
+      owners.push({
+        branch: b.branch,
+        ...(item === undefined ? {} : { item }),
+        sessions: sessions.map((m) => m.name ?? m.sessionId),
+        running: sessions.some((m) => m.running === true),
+      });
+    }
+    if (owners.length === 0) return;
+    const text = ownershipText(file, owners);
+    await this.world.notify(sessionId, text).catch((error: unknown) => {
+      console.error('Canopy: an ownership warning failed:', error);
+    });
+    const coordinator = this.#coordinators.get(repoPath);
+    if (coordinator !== undefined && coordinator !== sessionId) {
+      const editor = `${sessionRef(members, sessionId)}${me.branch === undefined ? '' : ` on \`${me.branch}\``}`;
+      await this.world
+        .notify(coordinator, `A copy of what ${editor} was told: ${text}`)
+        .catch((error: unknown) => {
+          console.error('Canopy: an ownership warning failed:', error);
+        });
     }
   }
 
@@ -268,6 +390,20 @@ export class BatchService {
   }
 
   async #checkRepo(repoPath: string, members: readonly BatchMember[]): Promise<void> {
+    const coordinator = this.#coordinators.get(repoPath);
+    if (
+      coordinator !== undefined &&
+      !this.world
+        .members()
+        .some((m) => m.sessionId === coordinator && m.running === true && m.repoPath === repoPath)
+    ) {
+      // Its end was missed (P3): notices go to each session concerned again.
+      this.#coordinators.delete(repoPath);
+      this.world.note?.(
+        repoPath,
+        `The lead ended: Canopy's notices for this repo go to each session concerned again.`,
+      );
+    }
     const base = await this.#base(repoPath);
     if (base === undefined) {
       // No `origin` to merge into: no batch.
@@ -351,10 +487,12 @@ export class BatchService {
     if (await this.#notices(repoPath, base, verdicts, facts, sessions)) changedKept = true;
     if (changedKept) this.#save();
 
+    const current = this.#coordinators.get(repoPath);
     const batch: RepoBatch = {
       repoPath,
       base: base.name,
       baseSha: base.sha,
+      ...(current === undefined ? {} : { coordinator: current }),
       branches: verdicts.map((v) => this.#view(repoPath, v, sessions.get(v.branch) ?? [])),
     };
     this.#batches.set(repoPath, batch);
@@ -375,6 +513,7 @@ export class BatchService {
     const members = this.world.members();
     const factOf = new Map(facts.map((f) => [f.branch, f]));
     let changed = false;
+    let mergedNow = false;
     for (const v of verdicts) {
       const kept = this.keptFor(repoPath, v.branch);
       const fact = factOf.get(v.branch);
@@ -393,7 +532,13 @@ export class BatchService {
       ) {
         kept.told = [...kept.told, told];
         changed = true;
-        await this.#tell(members, sessions.get(v.branch) ?? [], clearText(fact, base.name));
+        await this.#tell(
+          repoPath,
+          v.branch,
+          members,
+          sessions.get(v.branch) ?? [],
+          clearText(fact, base.name),
+        );
       }
       if (v.state === 'merged' && !kept.told.includes('merged')) {
         kept.told = [...kept.told, 'merged'];
@@ -401,8 +546,26 @@ export class BatchService {
         for (const other of verdicts) {
           if (other.branch === v.branch || other.state === 'merged') continue;
           const text = await this.#mergedText(repoPath, v.branch, base, factOf.get(other.branch));
-          await this.#tell(members, sessions.get(other.branch) ?? [], text);
+          await this.#tell(repoPath, other.branch, members, sessions.get(other.branch) ?? [], text);
         }
+        mergedNow = true;
+      }
+    }
+    // P3a: `origin/<default>` moved with no batch branch merged (a direct commit, such as a roadmap edit), once per
+    // new commit, to each branch it moved under. Not at a repo's first check in this run: nothing moved yet.
+    const last = this.#lastBase.get(repoPath);
+    this.#lastBase.set(repoPath, base.sha);
+    if (last !== undefined && last !== base.sha && !mergedNow) {
+      for (const v of verdicts) {
+        const fact = factOf.get(v.branch);
+        if (v.state === 'merged' || fact?.head === undefined || fact.hasMain) continue;
+        const text = await this.#movedText(
+          repoPath,
+          `\`${base.name}\` moved to \`${short(base.sha)}\` with no branch of the batch merged`,
+          base,
+          fact,
+        );
+        await this.#tell(repoPath, v.branch, members, sessions.get(v.branch) ?? [], text);
       }
     }
     return changed;
@@ -415,8 +578,17 @@ export class BatchService {
     base: { name: string; sha: string },
     fact: BranchFacts | undefined,
   ): Promise<string> {
+    return this.#movedText(repoPath, `${named(merged)} merged into \`${base.name}\``, base, fact);
+  }
+
+  /** What a branch is told when the default branch moved (a merge, or P3a's direct commit): bring it in, and its gate. */
+  async #movedText(
+    repoPath: string,
+    first: string,
+    base: { name: string; sha: string },
+    fact: BranchFacts | undefined,
+  ): Promise<string> {
     const head = fact?.head;
-    const first = `${named(merged)} merged into \`${base.name}\``;
     if (head === undefined) return `${first}.`;
     if (fact?.hasMain === true) return `${first}; it's already in your branch.`;
     const gate = fact?.gate;
@@ -432,12 +604,29 @@ export class BatchService {
       : `${first}: bring \`${base.name}\` in; your gate on \`${short(gate.sha)}\` no longer counts.`;
   }
 
-  /** Sends a notice to a branch's running sessions, else to its saved ones (queued). */
+  /**
+   * Sends a notice about a branch to its running sessions, else to its saved ones (queued); or, while the repo has a
+   * coordinator (sprint 5.12, P3), to the coordinator alone, naming the sessions it concerns.
+   */
   async #tell(
+    repoPath: string,
+    branch: string,
     members: readonly BatchMember[],
     sessionIds: readonly string[],
     text: string,
   ): Promise<void> {
+    const coordinator = this.#coordinators.get(repoPath);
+    if (coordinator !== undefined) {
+      const mine = sessionIds.includes(coordinator);
+      const who = sessionIds.map((id) => sessionRef(members, id)).join('; ');
+      const about = mine
+        ? text
+        : `For ${named(branch)}${who === '' ? '' : ` (session ${who})`}: ${text}`;
+      await this.world.notify(coordinator, about).catch((error: unknown) => {
+        console.error('Canopy: a batch notice failed:', error);
+      });
+      return;
+    }
     const running = sessionIds.filter((id) =>
       members.some((m) => m.sessionId === id && m.running === true),
     );
@@ -474,12 +663,10 @@ export class BatchService {
     merged: ReadonlyMap<string, boolean>,
     baseSha: string,
   ): Promise<BatchWait[]> {
-    if (plan?.kind !== 'plan' || !branch.startsWith('sprint-')) return [];
-    const rows = plan.sprints.filter((r) => r.row.branch === branch && r.change !== 'deleted');
-    const row =
-      rows.find((r) => r.branches.includes(branch)) ?? rows.find((r) => r.branches.length === 0);
+    const row = sprintRowOf(plan, branch);
+    if (plan?.kind !== 'plan' || row === undefined) return [];
     const unmet: BatchWait[] = [];
-    for (const id of row?.row.dependsOn ?? []) {
+    for (const id of row.dependsOn ?? []) {
       const dependency = plan.sprints.find((r) => r.branches.length === 0 && r.row.id === id)?.row;
       if (dependency?.status.mark === 'done' || dependency?.status.mark === 'dropped') continue;
       const depBranch = dependency?.branch;

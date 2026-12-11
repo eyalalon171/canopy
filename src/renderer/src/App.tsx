@@ -79,7 +79,14 @@ import { MessagesLog } from './MessagesLog';
 import { heldCount, heldMessages, queuedFor, repoLog, sessionLog } from './messages-view';
 import { QueuedMessagesDialog } from './QueuedMessagesDialog';
 import { useMessages } from './useMessages';
-import { batchBranch, batchMenu, chipText, waitingMark } from './batch-view'; // sprint 5.7
+import {
+  batchBranch,
+  batchMenu,
+  cardMenu,
+  chipText,
+  isCoordinator,
+  waitingMark,
+} from './batch-view'; // sprint 5.7, 5.12
 import { useBatches } from './useBatches'; // sprint 5.7
 import { folderLabel, groupLight, hiddenWorktrees, rowLabel, worktreeRows } from './worktree-rows';
 
@@ -858,6 +865,16 @@ export function App() {
     }
   };
 
+  // Sprint 5.12 (P3): a running session card's menu: *Canopy's notices go here*, or its undo. Main checks the session
+  // runs in that repo.
+  const sessionMenu = async (entry: SessionEntry): Promise<void> => {
+    const items = cardMenu(batches, entry.repoPath, entry.id, isRunning(entry));
+    if (items === undefined || entry.id === undefined) return;
+    const chosen = await window.canopy.popupMenu(items);
+    if (chosen === 'coordinator') await window.canopy.setCoordinator(entry.repoPath, entry.id);
+    else if (chosen === 'not-coordinator') await window.canopy.setCoordinator(entry.repoPath, null);
+  };
+
   const sessionRow = (entry: SessionEntry, titleBranch: string | undefined) => {
     const light = lightOf(entry);
     const label = sessionLabel(entry);
@@ -873,12 +890,23 @@ export function App() {
     const inBatch = batchBranch(batches, entry.repoPath, entry.branch);
     const mark =
       inBatch === undefined ? undefined : waitingMark(inBatch.branch, inBatch.batch.base);
+    // Sprint 5.12 (P3): the repo's notices go to this session.
+    const coordinating = isCoordinator(batches, entry.repoPath, entry.id);
+    const hasMenu = cardMenu(batches, entry.repoPath, entry.id, isRunning(entry)) !== undefined;
     return (
       <li
         key={entry.key}
         className={entry.key === model.selected ? 'session selected' : 'session'}
         data-session-key={entry.key}
         data-light={light}
+        onContextMenu={
+          hasMenu
+            ? (event) => {
+                event.preventDefault();
+                void sessionMenu(entry);
+              }
+            : undefined
+        }
       >
         <LightEdge light={light} />
         <button
@@ -970,6 +998,15 @@ export function App() {
           {mark !== undefined && inBatch !== undefined && (
             <span className={`batch-mark ${inBatch.branch.state}`} title={inBatch.branch.reason}>
               {mark}
+            </span>
+          )}
+          {/* Sprint 5.12 (P3): a line of its own, as the waiting mark's (picked from four; maintainer). */}
+          {coordinating && (
+            <span
+              className="coordinator-mark"
+              title="Canopy's notices for this repo go to this session alone. Right-click to send them to each session concerned again."
+            >
+              Canopy&apos;s notices come here
             </span>
           )}
         </span>
@@ -1749,6 +1786,12 @@ export function App() {
             onRepoIssues={setIssues}
             onRepoStartIn={(repo, kind, value) => void setRepoStartIn(repo, kind, value)}
             onRepoSetupScript={setSetupScript}
+            coordinator={(repo) => {
+              const id = batches.get(repo.path)?.coordinator;
+              const session = model.sessions.find((s) => s.id !== undefined && s.id === id);
+              return session === undefined ? undefined : sessionLabel(session);
+            }}
+            onClearCoordinator={(repo) => void window.canopy.setCoordinator(repo.path, null)}
             onClose={() => {
               setSettingsOpen(false);
             }}

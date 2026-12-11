@@ -86,6 +86,12 @@ now (*Deferred*), but the code that reads a plan shouldn't assume there's only o
   and names what it waits on keyed. The session API's `plan` answers with one plan, the first or the one its `key`
   names, and lists every plan's file and key: one answer per plan, as one plan alone is already long. The workflow
   plugin's skills ask which plan when adding an item to a repo with several.
+- *Noted 2026-12-11 (sprint [5.12](../sprints/phase-5/sprint-5.12-batch-coordination.md)): what a sprint touches.* A
+  sprint file's front matter may list the files and folders (ending in `/`) the sprint changes, `touches:` (a list
+  below it, or `[a, b]`), relative to the repo's folder; an absolute path, one with `..` or a glob is left out. A file
+  without it reads as before, and the format stays version 1. Canopy reads it for its ownership warning
+  ([ADR 0022](0022-messages-between-sessions.md), amended), and a repo's plan is now read once the repo is listed, at
+  the next live check, focused or not, since the batch reads `depends_on` and `touches` from the plan kept.
 
 - *Noted 2026-12-11 (sprint [5.15](../sprints/phase-5/sprint-5.15-deep-ids.md), #65): sprint ids with further
   levels.* A sprint id is `<phase>.<n>` and any number of further `.<n>` levels (`2.4.1`, `2.4.1.2`), for a sprint

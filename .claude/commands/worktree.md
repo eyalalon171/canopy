@@ -93,6 +93,10 @@ and whether it has a worktree.
    one owner, or an order (maintainer, 2026-12-06, sprint 4.2 retro: 4.1 and 4.2 both edited
    `e2e/canopy.spec.ts`'s launch code, which neither split named, and the merge had a code conflict). A sprint's
    boundary goes into its file's *Parallel work* section at `/sprint-start`; a task's goes into its PR description.
+   **The split is what each sprint's `touches:` and *Parallel work* say** (sprint 5.12): a shared file one sprint
+   owns is in its `touches` only, or in both with an order in *Parallel work*. In Canopy, a session that edits a
+   file another open sprint's `touches` lists, when its own doesn't, is told which branch has it, so keep `touches`
+   to what the sprint changes, and add a file to it once the sprint starts changing it.
 
 8. **Echo**, one block per worktree: the path and branch; the launch line; the boundary draft, with each branch it
    merges after (step 3) for its session to declare. Then a reminder that the branches are local until pushed. Launch

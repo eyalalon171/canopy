@@ -1162,3 +1162,31 @@ describe('subagent-handback', () => {
     ]);
   });
 });
+
+describe('edit-paths', () => {
+  it('passes on the run: each edit tool names its file’s absolute path at its PreToolUse', () => {
+    expect(resultOf('edit-paths', recordingOf('edit-paths')).verdict).toBe('PASS');
+  });
+
+  it('fails when a tool names its file another way, or another tool edits', () => {
+    expect(
+      failed(
+        'edit-paths',
+        recordingOf('edit-paths', (f) => ({
+          ...f,
+          events: f.events.map((e) =>
+            e.payload.tool_name === 'Edit'
+              ? { ...e, payload: { ...e.payload, tool_input: { path: 'e1-edit.txt' } } }
+              : e.payload.tool_name === 'NotebookEdit'
+                ? { ...e, payload: { ...e.payload, tool_name: 'MultiEdit' } }
+                : e,
+          ),
+        })),
+      ),
+    ).toEqual([
+      "`Edit`'s `PreToolUse` names the absolute path of `e1-edit.txt`, before its `PostToolUse`",
+      "`NotebookEdit`'s `PreToolUse` names the absolute path of `e1-edit.ipynb`, before its `PostToolUse`",
+      'no other tool edited the files (no `MultiEdit`, no `Bash`)',
+    ]);
+  });
+});

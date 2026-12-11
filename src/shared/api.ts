@@ -1291,6 +1291,12 @@ export interface CanopyApi {
     what: 'hold' | 'ahead',
     on: boolean,
   ): Promise<boolean>;
+  /**
+   * Sprint 5.12, P3: makes a running session its repo's coordinator, which gets the repo's notices in place of each
+   * session concerned; `null` clears it. Kept in memory only. Resolves false when the session doesn't run in that repo,
+   * or the repo has no batch.
+   */
+  setCoordinator(repoPath: string, sessionId: string | null): Promise<boolean>;
 }
 
 /** sprint 5.7: the sender's id on a notice from Canopy itself (P4); no session has it, so none can be answered. */
@@ -1304,6 +1310,8 @@ export const BATCH_CHANNELS = {
   list: 'batch:list',
   changed: 'batch:changed',
   mark: 'batch:mark',
+  /** Sprint 5.12, P3: a repo's coordinator, or none. */
+  coordinator: 'batch:coordinator',
 } as const;
 
 // ---------------------------------------------------------------------------------------------------------------------

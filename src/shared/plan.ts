@@ -53,6 +53,11 @@ export interface PlanSprint {
   readonly issues?: readonly number[];
   /** The sprints its file's front matter says it depends on (`depends_on: [5.6]`, sprint 5.7); absent when none. */
   readonly dependsOn?: readonly string[];
+  /**
+   * The files and folders (ending in `/`) its file's front matter says it touches (`touches:`, sprint 5.12), relative
+   * to the repo's folder; absent when none. Canopy warns a session that edits one from another branch.
+   */
+  readonly touches?: readonly string[];
   readonly line: number;
 }
 

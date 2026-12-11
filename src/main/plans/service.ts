@@ -1,6 +1,7 @@
 /**
  * The plans every repo with a source on (sprint 5.1, P5 and P8), kept fresh for the window:
  * - the live files read in each folder Canopy knows are checked every second, so an edit there shows within 2 s;
+ * - a repo not read yet is read at the next live check (sprint 5.12: the batch's `touches`, focused or not);
  * - every repo is read again when the window gains focus and every 10 s while it has it, which catches commits on
  *   branches that aren't checked out anywhere (ADR 0009's rhythm for found worktrees).
  * Each read that changes a repo's plan is sent to the window as the whole list. Nothing here writes.
@@ -190,7 +191,11 @@ export class PlansService {
     if (changed) this.#host.send(this.#list());
   }
 
-  /** Checks the live files of every repo, and reads again any whose files changed. */
+  /**
+   * Checks the live files of every repo, and reads again any whose files changed. A repo with a source on that hasn't
+   * been read yet is read now (sprint 5.12, P1): the batch reads `depends_on` and `touches` from the plans kept, whether
+   * or not the window has had focus or shown *Plans*, and the repos load after the checks start.
+   */
   async checkLive(): Promise<void> {
     if (this.#checking) return;
     this.#checking = true;
@@ -201,12 +206,15 @@ export class PlansService {
         );
         if (now.join('\0') !== kept.signatures.join('\0')) await this.refresh(path);
       }
+      for (const repo of await this.#host.repos()) {
+        if (repo.plan.kind !== 'none' && !this.#kept.has(repo.path)) await this.refresh(repo.path);
+      }
     } finally {
       this.#checking = false;
     }
   }
 
-  /** Starts checking live files. */
+  /** Starts checking live files, and reading the repos not read yet (sprint 5.12). */
   start(): void {
     this.#live ??= setInterval(() => void this.checkLive(), LIVE_CHECK_MS);
   }

@@ -35,6 +35,8 @@ export interface SessionSink {
   link(sessionId: string, link: SessionLink, url: string): void;
   /** The conversation the session holds from its start, new or resumed (T2-29). */
   conversationStart(sessionId: string, start: ConversationStart): void;
+  /** The session is about to edit a file, by its absolute path (sprint 5.12, P2). */
+  edit(sessionId: string, path: string): void;
   exit(exit: SessionExit): void;
 }
 
@@ -165,6 +167,9 @@ export class Sessions {
           },
           conversationStart: (start) => {
             this.sink.conversationStart(sessionId, start);
+          },
+          edit: (path) => {
+            this.sink.edit(sessionId, path);
           },
         },
         options.resumeId === undefined ? undefined : (options.conversationId ?? options.resumeId),
