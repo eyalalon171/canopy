@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { ApiCallers } from './callers';
-import { SessionDirectory } from './directory';
+import { freeName, SessionDirectory, takenNames } from './directory';
 import { sessionName, worktreeSessionName } from './session-api';
 
 describe('SessionDirectory', () => {
@@ -157,5 +157,41 @@ describe('worktreeSessionName', () => {
   it("leaves a detached HEAD's session to Claude Code's own name", () => {
     expect(worktreeSessionName('canopy', undefined)).toBeUndefined();
     expect(worktreeSessionName('canopy', '')).toBeUndefined();
+  });
+});
+
+describe('a free name (T5-19)', () => {
+  it("gives a session in a worktree another running session's name with -2, as from Start and by hand there", () => {
+    const directory = new SessionDirectory();
+    directory.started('from-start', {
+      repoPath: '/r',
+      folder: '/r-wt',
+      branch: 'task-t1-3-fix',
+      item: { kind: 'task', id: 'T1-3' },
+      name: sessionName('r', { kind: 'task', id: 'T1-3' }),
+    });
+    const byHand = worktreeSessionName('r', 'task-t1-3-fix') ?? '';
+    expect(byHand).toBe('r-T1-3');
+    expect(freeName(byHand, takenNames(directory.list(), '/r'))).toBe('r-T1-3-2');
+  });
+
+  it('keeps a name no running session in the repo is shown by, and steps past every one that is', () => {
+    expect(freeName('r-T1-3', [])).toBe('r-T1-3');
+    expect(freeName('r-T1-3', ['r-T1-3', 'r-T1-3-2', 'r-T1-4'])).toBe('r-T1-3-3');
+  });
+
+  it("reads the names of the repo's other running sessions as they're shown: name, else label, else Session N", () => {
+    const directory = new SessionDirectory();
+    directory.started('a', { repoPath: '/r', folder: '/r', branch: 'main', name: 'r-5.4' });
+    directory.started('b', {
+      repoPath: '/r',
+      folder: '/r',
+      branch: 'main',
+      label: 'fix the tests',
+    });
+    directory.started('c', { repoPath: '/r', folder: '/r', branch: 'main', number: 3 });
+    directory.started('d', { repoPath: '/other', folder: '/other', branch: 'main', name: 'o-1' });
+    expect(takenNames(directory.list(), '/r')).toEqual(['r-5.4', 'fix the tests', 'Session 3']);
+    expect(takenNames(directory.list(), '/r', 'a')).toEqual(['fix the tests', 'Session 3']);
   });
 });
