@@ -195,6 +195,14 @@ issues: []
 - 2026-12-11 — the role is called the repo's **lead** where a user reads it (the log's two lines when it changes, the
   guide), as the leads brief (plan-2026-12-11-2) names it, so 7.3 renames no text (maintainer). The code keeps
   `coordinator` for 7.3 to rename with the rest; the ADRs and the sessions brief's note say what 5.12 decided
+- 2026-12-11 — `origin/main` (T5-19, T2-33) merged in, the Changelog kept-both; `pnpm check` passes. The full
+  `pnpm e2e` then failed once on this sprint's spec: under the full run's load the batch formed before the plan's
+  first read, and the edit came in between, unwarned (the warning reads `touches` from the plan as last read). It
+  passed three times alone. The spec now waits for the plan tool's answer before the first edit; the full run passes
+  (45). An edit in the first second after Canopy starts, before its first read, isn't warned
+- 2026-12-11 — `merge_after` on T5-19 declared again on its branch, `task-t5-19-unique-names`, and the one on the
+  item dropped: a task's id doesn't resolve once its session is gone, so the merged T5-19 would have kept 5.12
+  waiting (T5-20, from the coordinating session). The one on 5.15 resolves through the plan
 
 ## Close
 

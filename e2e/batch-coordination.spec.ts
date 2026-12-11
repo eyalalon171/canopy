@@ -196,6 +196,10 @@ test('batch coordination: an edit in another branch’s touches is warned once, 
       { timeout: 1000 },
     );
   }).toPass({ timeout: 20_000 });
+  // The warning reads the plan as last read (its touches), and the batch can form before the first read under load:
+  // the full run once edited first. The plan tool reads it and keeps it.
+  await type('s1', 'api plan {"repo":"app"}');
+  await expect(terminal('s1')).toContainText('api: plan repo=app sprints=2');
 
   // P2: s1 edits a file 1.2's touches lists. Told at once, naming 1.2's branch and session; and only once.
   const editedAt = Date.now();
