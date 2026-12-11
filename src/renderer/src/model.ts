@@ -32,6 +32,8 @@ import { labelFromPrompt, shownName } from '../../shared/label';
 import { withOptional } from '../../shared/optional';
 import type { PlanItemRef } from '../../shared/start';
 
+import { reordered } from './tab-drag';
+
 export type Light =
   | 'starting'
   | 'working'
@@ -241,6 +243,13 @@ export type Action =
   | { readonly type: 'shellExited'; readonly id: string; readonly exitCode?: number }
   /** An ended *Setup* tab closed (sprint 5.2). */
   | { readonly type: 'shellDismissed'; readonly shellKey: string }
+  /** A shell's tab dragged beside another of its session's, before it or after it (T2-21). */
+  | {
+      readonly type: 'shellMoved';
+      readonly from: string;
+      readonly to: string;
+      readonly after: boolean;
+    }
   | { readonly type: 'shellProgram'; readonly id: string; readonly program: string | undefined };
 
 export { labelFromPrompt };
@@ -1050,6 +1059,17 @@ export function reduce(model: Model, action: Action): Model {
           s === owner ? withoutShell(owner, action.shellKey) : s,
         ),
       });
+    }
+
+    case 'shellMoved': {
+      const owner = ownerOfShell(model, action.from);
+      if (owner === undefined) return model;
+      const shells = reordered(owner.shells, (sh) => sh.key, action.from, action.to, action.after);
+      if (shells === owner.shells) return model;
+      return {
+        ...model,
+        sessions: model.sessions.map((s) => (s === owner ? { ...owner, shells } : s)),
+      };
     }
 
     case 'shellProgram':

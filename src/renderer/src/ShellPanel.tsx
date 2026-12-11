@@ -8,6 +8,7 @@
 import { useRef, type ReactNode } from 'react';
 
 import { canOpenShell, shellLabel, shellName, type SessionEntry, type ShellTab } from './model';
+import { stripDropHandlers, tabDragHandlers } from './tab-drag';
 import { tabDropHandlers } from './terminal-linker';
 
 export interface ShellPanelProps {
@@ -15,6 +16,8 @@ export interface ShellPanelProps {
   readonly entry: SessionEntry | undefined;
   readonly onShow: (shellKey: string) => void;
   readonly onClose: (shell: ShellTab) => void;
+  /** A shell's tab dragged beside another, before it or after it (T2-21). */
+  readonly onMove: (from: string, to: string, after: boolean) => void;
   readonly onNew: () => void;
   readonly onHide: () => void;
   /** The panel's height as a share of the space above and in it, from a drag of its top edge. */
@@ -28,6 +31,7 @@ export function ShellPanel({
   entry,
   onShow,
   onClose,
+  onMove,
   onNew,
   onHide,
   onHeight,
@@ -65,7 +69,12 @@ export function ShellPanel({
       className={shown ? 'shell-panel' : 'shell-panel hidden'}
       style={height === undefined ? undefined : { height: `${String(height * 100)}%` }}
       aria-hidden={!shown}
-      onFocus={onFocus}
+      onFocus={(event) => {
+        // Not from its tabs' row: a press on a shell's tab would move the focus on to its terminal before the press
+        // could start a drag (T2-21). A click shows the shell, which takes the focus then.
+        if (event.target instanceof Element && event.target.closest('.panel-tabs') !== null) return;
+        onFocus();
+      }}
     >
       <div
         className="panel-splitter"
@@ -75,11 +84,20 @@ export function ShellPanel({
         onPointerDown={startDrag}
       />
       {entry !== undefined && (
-        <div className="panel-tabs" role="tablist" aria-label="Shells">
+        <div
+          className="panel-tabs"
+          role="tablist"
+          aria-label="Shells"
+          // A shell's tab dropped on the row's blank part, or its buttons, goes to the end (T2-21).
+          {...stripDropHandlers('shell', onMove)}
+        >
           {entry.shells.map((shell) => (
             <span
               key={shell.key}
               className={entry.panel.shell === shell.key ? 'tab-shell open' : 'tab-shell'}
+              // The tab drags to another place in the row (T2-21); a dragged tab is no file, so the button's drop
+              // below ignores it, and a file's drag passes this by.
+              {...tabDragHandlers('shell', shell.key, onMove)}
             >
               <button
                 type="button"
