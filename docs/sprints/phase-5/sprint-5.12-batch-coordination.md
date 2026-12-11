@@ -203,6 +203,10 @@ issues: []
 - 2026-12-11 — `merge_after` on T5-19 declared again on its branch, `task-t5-19-unique-names`, and the one on the
   item dropped: a task's id doesn't resolve once its session is gone, so the merged T5-19 would have kept 5.12
   waiting (T5-20, from the coordinating session). The one on 5.15 resolves through the plan
+- 2026-12-11 — 5.15 merged (#80) and brought in: `canopy-format.ts` kept 5.12's `pathsIn()` beside 5.15's comment
+  (keep-both), the Changelog both closes; 5.15's close had taken T5-21 too, so 5.12's manual check is T5-22. 5.12's
+  owner lookup goes through `branchItem` and matches rows by branch, so deeper ids need no change; a unit test of a
+  `sprint-1.2.1-c` owner fails with `branchItem`'s two-level pattern back
 
 ## Close
 

@@ -630,6 +630,56 @@ describe('BatchService ownership warnings (sprint 5.12, P2)', GIT_TESTS, () => {
     expect(told(f, 's-main')).toEqual([expect.stringContaining("`src/shared/z.ts` is in 1.2's")]);
   });
 
+  it('finds the owner of a sprint with a deeper id (5.15): `sprint-1.2.1-c` is 1.2.1, not 1.2', async () => {
+    const f = setUpSprints();
+    sh(
+      paths.repo,
+      'worktree',
+      'add',
+      '-q',
+      '-b',
+      'sprint-1.2.1-c',
+      join(paths.dir, 'wt-3'),
+      'main',
+    );
+    f.members.push({
+      sessionId: 's-3',
+      repoPath: paths.repo,
+      branch: 'sprint-1.2.1-c',
+      folder: join(paths.dir, 'wt-3'),
+      name: 'app-1.2.1',
+      running: true,
+    });
+    const plan = f.plan as unknown as {
+      sprints: { row: Record<string, unknown>; branches: string[] }[];
+    };
+    plan.sprints.push({
+      row: {
+        id: '1.2.1',
+        slug: 'c',
+        phase: '1',
+        status: { mark: 'in-progress', note: '' },
+        notes: '',
+        branch: 'sprint-1.2.1-c',
+        line: 1,
+        touches: ['src/deep.ts'],
+      },
+      branches: [],
+    });
+    await f.service.check();
+    await f.service.edited('s-1', join(paths.dir, 'wt-1', 'src/deep.ts'));
+    expect(told(f, 's-1')).toEqual([
+      expect.stringContaining(
+        "`src/deep.ts` is in 1.2.1's `touches` (branch `sprint-1.2.1-c`, session `app-1.2.1`)",
+      ),
+    ]);
+    // The deeper sprint's own touches are its own, not 1.2's: 1.2's file warns it, its own doesn't.
+    await f.service.edited('s-3', join(paths.dir, 'wt-3', 'src/deep.ts'));
+    expect(told(f, 's-3')).toEqual([]);
+    await f.service.edited('s-3', join(paths.dir, 'wt-3', 'src/b.ts'));
+    expect(told(f, 's-3')).toEqual([expect.stringContaining("`src/b.ts` is in 1.2's `touches`")]);
+  });
+
   it('copies a warning to the coordinator, and warns nothing in a repo whose plan isn’t read', async () => {
     const f = setUpSprints();
     await f.service.check();
