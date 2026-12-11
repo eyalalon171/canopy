@@ -1965,6 +1965,26 @@ button.graph-row:hover {
   box-shadow: inset 0 1px var(--accent);
 }
 
+/* With no tab open, the row stays a tab's height: a double-click on it opens an untitled tab (T2-33). */
+.file-tabs:empty {
+  min-height: 28px;
+}
+
+/* An untitled tab's name box, in place of its name (T2-33). */
+.file-tab.naming {
+  padding: 3px 6px;
+}
+
+.file-tab-name {
+  padding: 2px 6px;
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  background: var(--bg);
+  color: var(--text-strong);
+  font: inherit;
+  outline: none;
+}
+
 .file-tab-button,
 .file-tab-close {
   border: none;

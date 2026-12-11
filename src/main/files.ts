@@ -222,16 +222,22 @@ export class FileWorkspace {
       if (currentHash !== request.baseHash) {
         const name = basename(request.path);
         const ok = await this.#host.confirm(
-          currentHash === null
+          request.asNew === true
             ? {
-                message: `“${name}” was deleted on disk. Save it again?`,
-                yes: 'Save',
-              }
-            : {
-                message: `“${name}” changed on disk since you opened it. Replace it with your version?`,
-                detail: 'The version on disk is lost.',
+                message: `“${name}” already exists. Replace it?`,
+                detail: 'The file on disk is lost.',
                 yes: 'Replace',
-              },
+              }
+            : currentHash === null
+              ? {
+                  message: `“${name}” was deleted on disk. Save it again?`,
+                  yes: 'Save',
+                }
+              : {
+                  message: `“${name}” changed on disk since you opened it. Replace it with your version?`,
+                  detail: 'The version on disk is lost.',
+                  yes: 'Replace',
+                },
         );
         if (!ok) return { kind: 'cancelled' };
       }

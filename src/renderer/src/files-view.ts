@@ -1,5 +1,5 @@
 /** What the *Files* tab shows (sprint 2.3), apart from React: paths, tints, messages and the open file's state. */
-import type { ChangeLetter, ChangeList, FileText } from '../../shared/api';
+import type { ChangeLetter, ChangeList, FileText, UntitledText } from '../../shared/api';
 
 import { reordered } from './tab-drag';
 
@@ -81,7 +81,13 @@ export function fileMessage(text: FileText): string | undefined {
 
 /** The file open in a session's *Files* tab (sprint 2.3, P3, P4). */
 export interface OpenFile {
+  /** Its path in the session's folder; for an untitled tab, `untitledKey`, which no path there can be. */
   readonly path: string;
+  /**
+   * An untitled tab's number (T2-33): *Untitled-<n>*, a note not yet saved to a file, edited as Markdown. Its `base` is
+   * null, so it has unsaved edits once it has text.
+   */
+  readonly untitled?: number;
   /** What was read from disk (or last saved): the text and its bytes' hash. Null when it was gone when opened. */
   readonly base: { readonly text: string; readonly hash: string } | null;
   /** The editor's text; differs from `base.text` while there are unsaved edits. */
@@ -165,6 +171,22 @@ export function afterReread(file: OpenFile, text: FileText): OpenFile {
     return { ...file, disk: { kind: 'deleted' } };
   }
   return file;
+}
+
+/** An untitled tab's `path` (T2-33): its key among the tabs. A path in the folder never starts with `/`. */
+export function untitledKey(number: number): string {
+  return `/untitled-${String(number)}`;
+}
+
+/** A tab's name: its file's, or *Untitled-<n>*. */
+export function tabName(file: OpenFile): string {
+  return file.untitled === undefined ? nameOf(file.path) : `Untitled-${String(file.untitled)}`;
+}
+
+/** A new untitled tab, with `text` when it comes back after a restart. */
+export function untitledFile(number: number, text = ''): OpenFile {
+  loads += 1;
+  return { path: untitledKey(number), untitled: number, base: null, buffer: text, load: loads };
 }
 
 /**
@@ -282,4 +304,57 @@ export function tabLabels(paths: readonly string[]): { name: string; folder?: st
     }
     return { name, folder: parentOf(path) === '' ? '.' : parentOf(path) };
   });
+}
+
+/** The lowest number no open untitled tab has, as VS Code numbers them. */
+export function nextUntitled(state: FileTabs): number {
+  const taken = new Set(state.tabs.map((tab) => tab.untitled));
+  let number = 1;
+  while (taken.has(number)) number += 1;
+  return number;
+}
+
+/** `state` with a new untitled tab, shown (T2-33): a double-click on the tab row's blank part. */
+export function withNewUntitled<T extends FileTabs>(state: T): T {
+  return withOpened(state, untitledFile(nextUntitled(state)));
+}
+
+/** The untitled tabs that have text, for main to keep across a restart (ADR 0008 amended). */
+export function untitledTexts(state: FileTabs | undefined): UntitledText[] {
+  return (state?.tabs ?? []).flatMap((tab) =>
+    tab.untitled === undefined || tab.buffer === ''
+      ? []
+      : [{ number: tab.untitled, text: tab.buffer }],
+  );
+}
+
+/** `state` with the untitled tabs kept from the last run, after the open ones; the first shows if none did. */
+export function withRestoredUntitled<T extends FileTabs>(
+  state: T,
+  kept: readonly UntitledText[],
+): T {
+  const fresh = kept
+    .filter((tab) => !state.tabs.some((open) => open.untitled === tab.number))
+    .map((tab) => untitledFile(tab.number, tab.text));
+  const first = fresh[0];
+  if (first === undefined) return state;
+  return { ...state, tabs: [...state.tabs, ...fresh], shown: state.shown ?? first.path };
+}
+
+/**
+ * `state` after the untitled tab `key` was saved as `path` (T2-33): the tab becomes the file's, in the same place and
+ * shown if it was. Another tab already on `path` closes: the user chose to replace that file.
+ */
+export function afterSavedUntitled<T extends FileTabs>(
+  state: T,
+  key: string,
+  path: string,
+  text: string,
+  hash: string,
+): T {
+  const tabs = state.tabs
+    .filter((tab) => tab.path !== path)
+    .map((tab) => (tab.path === key ? loaded(path, text, hash) : tab));
+  const shown = state.shown === key || state.shown === path ? path : state.shown;
+  return { ...state, tabs, ...(shown === undefined ? {} : { shown }) };
 }

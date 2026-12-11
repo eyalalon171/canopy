@@ -23,6 +23,7 @@ import { CodeEditor, forgetFile } from './CodeEditor';
 import {
   afterRename,
   afterReread,
+  afterSavedUntitled,
   afterTrash,
   childPath,
   isDirty,
@@ -37,7 +38,9 @@ import {
   savedAs,
   shownFile,
   tabLabels,
+  tabName,
   withMovedTab,
+  withNewUntitled,
   withOpened,
   withoutTab,
   withShown,
@@ -63,9 +66,27 @@ export interface FilesState extends FileTabs {
     readonly column?: number;
     readonly seq: number;
   };
+  /** The untitled tab whose name box shows (T2-33); `close` when its tab closes once it's saved. */
+  readonly naming?: { readonly path: string; readonly close?: true };
 }
 
 export const EMPTY_FILES: FilesState = { open: [], tabs: [] };
+
+/**
+ * `files` with the untitled tab `path` shown and its name box open (T2-33): ⌘S on it, or *Save* when it closes
+ * (`close`) or its session is removed.
+ */
+export function withNaming(files: FilesState, path: string, close?: true): FilesState {
+  return { ...withShown(files, path), naming: { path, ...(close === undefined ? {} : { close }) } };
+}
+
+/** `files` with no name box open. */
+export function withoutNaming(files: FilesState): FilesState {
+  if (files.naming === undefined) return files;
+  const rest = { ...files };
+  delete (rest as { naming?: FilesState['naming'] }).naming;
+  return rest;
+}
 
 let goTos = 0;
 
@@ -148,6 +169,8 @@ export function FilesPane({
   const [tick, setTick] = useState(0);
   const file = shownFile(files);
   const path = file?.path;
+  /** The shown tab's file on disk: none for an untitled tab (T2-33). */
+  const diskPath = file?.untitled === undefined ? path : undefined;
 
   const reread = useEffectEvent((target: string, text: FileText) => {
     onFiles((state) => withTab(state, target, (tab) => afterReread(tab, text)));
@@ -156,11 +179,11 @@ export function FilesPane({
   // The shown file, read again with the tree (P4), and when its tab shows (2.10, P9): reloaded in place, or a bar
   // when it has unsaved edits.
   useEffect(() => {
-    if (path === undefined) return;
+    if (diskPath === undefined) return;
     let live = true;
     const readNow = () => {
-      void window.canopy.readFile(sessionId, path).then((text) => {
-        if (live) reread(path, text);
+      void window.canopy.readFile(sessionId, diskPath).then((text) => {
+        if (live) reread(diskPath, text);
       });
     };
     readNow();
@@ -169,16 +192,30 @@ export function FilesPane({
       live = false;
       clearInterval(timer);
     };
-  }, [sessionId, path, sessionState, tick]);
+  }, [sessionId, diskPath, sessionState, tick]);
 
   const refresh = () => {
     onRefresh();
     setTick((n) => n + 1);
   };
 
-  /** Saves an open file (`text`: the editor's, when ⌘S gives it); true when it was saved. */
-  const save = async (target: OpenFile, text = target.buffer): Promise<boolean> => {
+  /**
+   * Saves an open file (`text`: the editor's, when ⌘S gives it); true when it was saved. An untitled tab opens its
+   * name box instead (T2-33), and saves once a name is typed: `close` closes it then.
+   */
+  const save = async (target: OpenFile, text = target.buffer, close?: true): Promise<boolean> => {
     if (target.message !== undefined) return false;
+    if (target.untitled !== undefined) {
+      setMessage(undefined);
+      onFiles((state) =>
+        withNaming(
+          withTab(state, target.path, (tab) => ({ ...tab, buffer: text })),
+          target.path,
+          close,
+        ),
+      );
+      return false;
+    }
     const result = await window.canopy.saveFile({
       sessionId,
       path: target.path,
@@ -193,14 +230,46 @@ export function FilesPane({
     return true;
   };
 
+  /**
+   * An untitled tab saved under `name` (T2-33), a path from the folder's top checked as the tree's new file's is, and
+   * again in main (ADR 0014). A file already there is asked about first.
+   */
+  const saveUntitled = async (target: OpenFile, name: string): Promise<void> => {
+    const problem = nameProblem(name);
+    if (problem !== undefined) {
+      setMessage(problem);
+      return;
+    }
+    const close = files.naming?.close;
+    const text = target.buffer;
+    const result = await window.canopy.saveFile({
+      sessionId,
+      path: name,
+      text,
+      baseHash: null,
+      asNew: true,
+    });
+    if (result.kind === 'refused') setMessage(`Couldn’t save: ${result.reason}`);
+    if (result.kind !== 'saved') return;
+    setMessage(undefined);
+    forgetFile(sessionId, target.path);
+    onFiles((state) => {
+      const saved = withoutNaming(afterSavedUntitled(state, target.path, name, text, result.hash));
+      return close === true ? withoutTab(saved, name) : saved;
+    });
+    if (close === true) forgetFile(sessionId, name);
+    onRefresh();
+  };
+
   /** Closes a file's tab (P8), asking first when it has unsaved edits; the tab beside it shows. */
   const closeTab = async (target: string) => {
     const tab = files.tabs.find((t) => t.path === target);
     if (tab === undefined) return;
     if (isDirty(tab)) {
-      const choice = await window.canopy.askUnsaved(nameOf(tab.path));
+      const choice = await window.canopy.askUnsaved(tabName(tab));
       if (choice === 'cancel') return;
-      if (choice === 'save' && !(await save(tab))) return;
+      // An untitled tab's *Save* asks for a name first, and closes it once saved (T2-33).
+      if (choice === 'save' && !(await save(tab, tab.buffer, true))) return;
     }
     onFiles((state) => withoutTab(state, target));
     forgetFile(sessionId, target);
@@ -519,25 +588,35 @@ export function FilesPane({
         </div>
       </div>
       <div className="changes-diff">
-        {files.tabs.length > 0 && (
-          <FileTabRow
-            tabs={files.tabs}
-            shown={path}
-            onShow={(target) => {
-              onFiles((state) => withShown(state, target));
-            }}
-            onClose={(target) => void closeTab(target)}
-            onMove={(from, to, after) => {
-              onFiles((state) => withMovedTab(state, from, to, after));
-            }}
-          />
-        )}
+        <FileTabRow
+          tabs={files.tabs}
+          shown={path}
+          naming={files.naming?.path}
+          onShow={(target) => {
+            onFiles((state) => withShown(state, target));
+          }}
+          onClose={(target) => void closeTab(target)}
+          onNew={() => {
+            onFiles(withNewUntitled);
+          }}
+          onName={(target, name) => {
+            const tab = files.tabs.find((t) => t.path === target);
+            if (tab !== undefined) void saveUntitled(tab, name);
+          }}
+          onStopNaming={() => {
+            setMessage(undefined);
+            onFiles(withoutNaming);
+          }}
+          onMove={(from, to, after) => {
+            onFiles((state) => withMovedTab(state, from, to, after));
+          }}
+        />
         {file === undefined ? (
           <p className="changes-message">Select a file to open it</p>
         ) : (
           <>
             <div className="diff-header">
-              <span className="diff-path">{file.path}</span>
+              <span className="diff-path">{tabName(file)}</span>
               {isDirty(file) && <span className="diff-sides">unsaved · ⌘S to save</span>}
             </div>
             {file.disk?.kind === 'changed' && file.disk.kept !== true && (
@@ -572,6 +651,7 @@ export function FilesPane({
               <CodeEditor
                 scope={sessionId}
                 path={file.path}
+                {...(file.untitled === undefined ? {} : { language: 'markdown' })}
                 text={file.buffer}
                 load={file.load}
                 {...(reveal === undefined ? {} : { reveal })}
@@ -592,18 +672,31 @@ export function FilesPane({
   );
 }
 
-/** The open files' tabs above the editor (sprint 2.10, P6–P10); a tab drags to another place in the row (T2-21). */
+/**
+ * The open files' tabs above the editor (sprint 2.10, P6–P10). A double-click on the row's blank part opens a new
+ * untitled tab (T2-33), and an untitled tab being saved shows its name box in place of its name. A tab drags to
+ * another place in the row (T2-21).
+ */
 function FileTabRow({
   tabs,
   shown,
+  naming,
   onShow,
   onClose,
+  onNew,
+  onName,
+  onStopNaming,
   onMove,
 }: {
   readonly tabs: readonly OpenFile[];
   readonly shown: string | undefined;
+  /** The untitled tab whose name box shows. */
+  readonly naming: string | undefined;
   readonly onShow: (path: string) => void;
   readonly onClose: (path: string) => void;
+  readonly onNew: () => void;
+  readonly onName: (path: string, name: string) => void;
+  readonly onStopNaming: () => void;
   readonly onMove: (from: string, to: string, after: boolean) => void;
 }) {
   const row = useRef<HTMLDivElement>(null);
@@ -622,6 +715,11 @@ function FileTabRow({
       role="tablist"
       aria-label="Open files"
       ref={row}
+      title="Double-click for a new untitled file"
+      // Only the row's own blank part: a double-click on a tab is a click on it.
+      onDoubleClick={(event) => {
+        if (event.target === event.currentTarget) onNew();
+      }}
       onWheel={(event) => {
         // A mouse's wheel scrolls the row sideways, as VS Code's tabs do; a trackpad's sideways swipe already does.
         if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
@@ -630,8 +728,24 @@ function FileTabRow({
       }}
     >
       {tabs.map((tab, i) => {
-        const label = labels[i] ?? { name: nameOf(tab.path) };
+        const label =
+          tab.untitled === undefined
+            ? (labels[i] ?? { name: nameOf(tab.path) })
+            : { name: tabName(tab) };
         const dirty = isDirty(tab);
+        if (tab.path === naming && tab.untitled !== undefined) {
+          return (
+            <span key={tab.path} className="file-tab open naming">
+              <UntitledName
+                number={tab.untitled}
+                onName={(name) => {
+                  onName(tab.path, name);
+                }}
+                onCancel={onStopNaming}
+              />
+            </span>
+          );
+        }
         return (
           <span
             key={tab.path}
@@ -647,7 +761,7 @@ function FileTabRow({
               role="tab"
               className="file-tab-button"
               aria-selected={tab.path === shown}
-              title={tab.path}
+              title={tab.untitled === undefined ? tab.path : `${label.name}: not saved to a file`}
               onClick={() => {
                 onShow(tab.path);
               }}
@@ -675,5 +789,50 @@ function FileTabRow({
         );
       })}
     </div>
+  );
+}
+
+/**
+ * An untitled tab's name box (T2-33), as VS Code's *Save As* asks: `Untitled-<n>.md` with its name part selected, a
+ * path from the session's folder's top. Enter saves, Escape or a click elsewhere goes back to the tab; the box stays when
+ * main asks about a name that's taken, and the answer is No.
+ */
+function UntitledName({
+  number,
+  onName,
+  onCancel,
+}: {
+  readonly number: number;
+  readonly onName: (name: string) => void;
+  readonly onCancel: () => void;
+}) {
+  const [draft, setDraft] = useState(`Untitled-${String(number)}.md`);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const box = input.current;
+    if (box === null) return;
+    box.focus();
+    // Only as it opens: the selection is the user's after that.
+    box.setSelectionRange(0, box.value.lastIndexOf('.'));
+  }, []);
+  return (
+    <input
+      ref={input}
+      className="file-tab-name"
+      aria-label="Save as"
+      value={draft}
+      size={Math.max(12, draft.length)}
+      onChange={(event) => {
+        setDraft(event.target.value);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') onName(draft.trim());
+        if (event.key === 'Escape') onCancel();
+      }}
+      onBlur={() => {
+        // A click elsewhere in the window, not the window losing focus to main's question or another app.
+        if (document.hasFocus()) onCancel();
+      }}
+    />
   );
 }

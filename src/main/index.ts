@@ -40,6 +40,7 @@ import {
   type History,
   type PushStatus,
   type SaveFileRequest,
+  type KeepUntitledResult,
   type SaveFileResult,
   type UnsavedChoice,
   type OpenShellRequest,
@@ -81,6 +82,7 @@ import { findExecutable, loginShellPath, needsLoginShellPath } from './find-exec
 import { listenForHooks, type HookListener } from './hook-listener';
 // 5.4: the session API.
 import { SessionApi, sessionName, worktreeSessionName } from './api/session-api';
+import { freeName, takenNames } from './api/directory';
 import { menuTemplate } from './menu';
 import { currentBranch } from './git';
 import { checkReopen, savedForWindow } from './reopen';
@@ -137,6 +139,7 @@ import { SessionLinks } from './session-links';
 import { findWorkflowPlugin } from './workflow-plugin';
 import { startupFailure } from './startup-failure';
 import { registerMessages, type MessageDeps, type Messages } from './messages/ipc'; // sprint 5.6
+import { UntitledKeeper } from './untitled'; // T2-33
 import type { ApiClosedSession, MessageAnswer } from './api/tools'; // sprint 5.6
 import { registerBatch, type Batch } from './batch/ipc'; // sprint 5.7
 import type { BatchMember } from './batch/service'; // sprint 5.7
@@ -261,6 +264,10 @@ const files = new FileWorkspace({
 
 /** The files with unsaved edits in the window, for the quit question (sprint 2.3, P6). */
 let unsaved: readonly string[] = [];
+/** The text of the sessions' untitled tabs, kept across a restart (T2-33, ADR 0008 amended); loaded with sessions. */
+let untitled: UntitledKeeper | undefined;
+/** Whether a session has a saved row a restart brings back (ADR 0010). */
+const isSaved = (sessionId: string): boolean => saved?.get(sessionId) !== undefined;
 
 function isSaveFileRequest(value: unknown): value is SaveFileRequest {
   if (typeof value !== 'object' || value === null) return false;
@@ -269,7 +276,8 @@ function isSaveFileRequest(value: unknown): value is SaveFileRequest {
     typeof v['sessionId'] === 'string' &&
     typeof v['path'] === 'string' &&
     typeof v['text'] === 'string' &&
-    (typeof v['baseHash'] === 'string' || v['baseHash'] === null)
+    (typeof v['baseHash'] === 'string' || v['baseHash'] === null) &&
+    (v['asNew'] === undefined || v['asNew'] === true)
   );
 }
 
@@ -651,7 +659,7 @@ async function startSession(request: StartSessionRequest): Promise<StartSessionR
     await repos.mark(request.repoPath, [place.folder], 'added');
   // 5.4: a session from a plan item is named after it (P5); 5.14: any other in a linked worktree after its branch (P2).
   const repoName = (await repos.get(request.repoPath))?.name;
-  const name =
+  const picked =
     fromMain?.name ?? // 5.11
     (repoName === undefined
       ? undefined
@@ -660,6 +668,11 @@ async function startSession(request: StartSessionRequest): Promise<StartSessionR
         : place.folder !== request.repoPath
           ? worktreeSessionName(repoName, place.branch) // 5.14
           : undefined);
+  // T5-19: never a name another running session in the repo is shown by.
+  const name =
+    picked === undefined
+      ? undefined
+      : freeName(picked, takenNames(sessionApi.directory.list(), request.repoPath));
   const started = await sessions.start({
     cwd: place.folder,
     cols: request.cols,
@@ -737,13 +750,19 @@ async function reopenSession(request: ReopenSessionRequest): Promise<StartSessio
     request.sessionId,
   );
   if (check.kind === 'refused') return { kind: 'failed', reason: check.reason };
+  // T5-19: its saved name, unless a running session in the repo is shown by it now.
+  const savedName = check.session.name;
+  const name =
+    savedName === undefined
+      ? undefined
+      : freeName(savedName, takenNames(sessionApi.directory.list(), check.session.repoPath));
   const started = await sessions.start({
     cwd: check.folder,
     cols: request.cols,
     rows: request.rows,
     resumeId: check.session.id,
     workflow: repos.workflow(check.session.repoPath),
-    ...(check.session.name === undefined ? {} : { name: check.session.name }), // 5.4
+    ...(name === undefined ? {} : { name }), // 5.4
     ...(check.session.conversationId === undefined
       ? {}
       : { conversationId: check.session.conversationId }),
@@ -762,7 +781,7 @@ async function reopenSession(request: ReopenSessionRequest): Promise<StartSessio
     folder: check.folder,
     branch: check.branch,
     label: check.session.label,
-    ...(check.session.name === undefined ? {} : { name: check.session.name }),
+    ...(name === undefined ? {} : { name }),
     number: request.number, // 5.10
   });
   folders.set(started.sessionId, check.folder);
@@ -776,11 +795,12 @@ async function reopenSession(request: ReopenSessionRequest): Promise<StartSessio
       startedAt: Date.now(),
     }),
   );
+  if (name !== savedName && name !== undefined) remember(saved.renamed(started.sessionId, name)); // T5-19
   return {
     ...started,
     folder: check.folder,
     branch: check.branch,
-    ...(check.session.name === undefined ? {} : { name: check.session.name }), // 5.11
+    ...(name === undefined ? {} : { name }), // 5.11
   };
 }
 
@@ -1093,6 +1113,7 @@ function registerIpc(): void {
       return false;
     }
     await saved?.forget(sessionId);
+    untitled?.forget(sessionId); // T2-33
     // Removing a row ends its shells (sprint 2.1, P5).
     await shells.endSession(sessionId);
     pendingSetup.delete(sessionId);
@@ -1252,6 +1273,19 @@ function registerIpc(): void {
     if (!fromOurWindow(event) || !Array.isArray(names)) return;
     unsaved = names.filter((n): n is string => typeof n === 'string').slice(0, 100);
   });
+  ipcMain.handle(CHANNELS.loadUntitled, (event) => {
+    if (!fromOurWindow(event)) return [];
+    return untitled?.list() ?? [];
+  });
+  ipcMain.handle(
+    CHANNELS.keepUntitled,
+    (event, sessionId: unknown, tabs: unknown): KeepUntitledResult => {
+      if (!fromOurWindow(event) || typeof sessionId !== 'string' || untitled === undefined) {
+        return { kind: 'refused', reason: 'Untitled tabs aren’t kept.' };
+      }
+      return untitled.keep(sessionId, tabs, running.has(sessionId) || isSaved(sessionId));
+    },
+  );
   ipcMain.handle(CHANNELS.popupMenu, async (event, items: unknown) => {
     if (!fromOurWindow(event) || !isMenuItems(items)) return undefined;
     return popupMenu(items);
@@ -1404,6 +1438,18 @@ async function main(): Promise<void> {
     },
   );
 
+  // T2-33: the untitled tabs' text, after the sessions, whose saved rows it is kept for.
+  const untitledFile = new UntitledKeeper(join(app.getPath('userData'), 'untitled.json'));
+  await untitledFile.load(isSaved).then(
+    () => {
+      untitled = untitledFile;
+      if (untitledFile.warning !== undefined) console.error(`Canopy: ${untitledFile.warning}`);
+    },
+    (error: unknown) => {
+      console.error('Canopy: could not load untitled.json:', error);
+    },
+  );
+
   // 5.6: the message log, loaded before any session starts, and the window's calls on it.
   messages = await registerMessages(messageDeps());
 
@@ -1547,7 +1593,7 @@ app.on('window-all-closed', () => {
 async function confirmQuit(): Promise<boolean> {
   const question = withUnsaved(
     quitQuestion(sessions.busyCount(), (await shells.busy()).length),
-    unsaved,
+    [...unsaved, ...(untitled?.lostAtQuit(isSaved) ?? [])], // T2-33
   );
   if (question === undefined) return true;
   const options = {
@@ -1580,6 +1626,7 @@ function requestQuit(): void {
       await saved?.closing(running.keys(), Date.now()).catch(() => undefined);
       await Promise.all([sessions.stopAll(), shells.endAll()]);
       await saved?.flush();
+      await untitled?.flush().catch(() => undefined); // T2-33
       await usageStore?.close().catch(() => undefined);
       await messages?.flush().catch(() => undefined); // 5.6
       batch?.service.stop(); // 5.7

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ChangeList } from '../../shared/api';
 import {
   afterRename,
+  afterSavedUntitled,
   afterReread,
   afterTrash,
   anyDirty,
@@ -10,6 +11,7 @@ import {
   childPath,
   isDirty,
   nameProblem,
+  nextUntitled,
   openedFile,
   parentOf,
   reloaded,
@@ -17,10 +19,16 @@ import {
   savedAs,
   shownFile,
   tabLabels,
+  tabName,
+  untitledFile,
+  untitledKey,
+  untitledTexts,
   withMovedTab,
+  withNewUntitled,
   withOpened,
   withoutTab,
   withShown,
+  withRestoredUntitled,
   withTab,
   type FileTabs,
 } from './files-view';
@@ -204,5 +212,60 @@ describe('the Files tab’s open files (sprint 2.10)', () => {
       { name: 'f', folder: 'a/x' },
       { name: 'f', folder: 'b/x' },
     ]);
+  });
+});
+
+describe('untitled tabs (T2-33)', () => {
+  const file = (path: string, text = path) => openedFile(path, { kind: 'text', text, hash: text });
+  const paths = (state: FileTabs) => state.tabs.map((tab) => tab.path);
+
+  it('opens Untitled-1 after the shown tab, numbered with the lowest free number', () => {
+    const one = withNewUntitled<FileTabs>({ tabs: [file('a.md')], shown: 'a.md' });
+    expect(paths(one)).toEqual(['a.md', untitledKey(1)]);
+    expect(one.shown).toBe(untitledKey(1));
+    expect(tabName(one.tabs[1] ?? file('x'))).toBe('Untitled-1');
+    const three = withNewUntitled(withNewUntitled(one));
+    expect(nextUntitled(withoutTab(three, untitledKey(2)))).toBe(2);
+  });
+
+  it('has unsaved edits once it has text, and is kept only then', () => {
+    const blank = untitledFile(1);
+    expect(isDirty(blank)).toBe(false);
+    const typed = { ...blank, buffer: '# notes' };
+    expect(isDirty(typed)).toBe(true);
+    const state: FileTabs = { tabs: [blank, file('a.md'), { ...untitledFile(2), buffer: 'b' }] };
+    expect(untitledTexts(state)).toEqual([{ number: 2, text: 'b' }]);
+    expect(untitledTexts(undefined)).toEqual([]);
+  });
+
+  it('comes back after a restart, beside the open tabs, without doubling one already open', () => {
+    const state = withRestoredUntitled<FileTabs>({ tabs: [] }, [
+      { number: 2, text: 'two' },
+      { number: 1, text: 'one' },
+    ]);
+    expect(paths(state)).toEqual([untitledKey(2), untitledKey(1)]);
+    expect(state.shown).toBe(untitledKey(2));
+    expect(shownFile(state)?.buffer).toBe('two');
+    expect(withRestoredUntitled(state, [{ number: 1, text: 'one' }])).toBe(state);
+  });
+
+  it('becomes the saved file’s tab in place, closing another tab on that file', () => {
+    const state: FileTabs = {
+      tabs: [file('a.md'), { ...untitledFile(1), buffer: 'note' }, file('n.md')],
+      shown: untitledKey(1),
+    };
+    const saved = afterSavedUntitled(state, untitledKey(1), 'n.md', 'note', 'h');
+    expect(paths(saved)).toEqual(['a.md', 'n.md']);
+    expect(saved.shown).toBe('n.md');
+    const tab = shownFile(saved);
+    expect(tab?.untitled).toBeUndefined();
+    expect(tab?.base).toEqual({ text: 'note', hash: 'h' });
+    expect(isDirty(tab)).toBe(false);
+  });
+
+  it('is never inside a folder the tree renames or trashes', () => {
+    const state: FileTabs = { tabs: [untitledFile(1)], shown: untitledKey(1) };
+    expect(paths(afterRename(state, 'untitled-1', 'x'))).toEqual([untitledKey(1)]);
+    expect(paths(afterTrash(state, 'untitled-1'))).toEqual([untitledKey(1)]);
   });
 });

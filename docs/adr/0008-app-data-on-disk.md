@@ -52,6 +52,18 @@ change once released. The files hold folder paths, which are personal, and must 
   4 with two optional fields per repo: its roadmaps beyond the first, each with its key (`morePlans`), and the folder
   Canopy looks for roadmaps in (`planSearch`). The first plan stays in `plan` with its two keys, so a Canopy one sprint
   older reads it and drops the others on its next save. An entry that doesn't check out is dropped as the file is read.
+- *Amended 2026-12-11 (T2-33), accepted by the maintainer:* a new file follows these rules, `untitled.json`, the text of each session's
+  untitled tabs in *Files* (a note opened from the tab row and not yet saved to a file), so it comes back after a
+  restart, as VS Code's hot exit does. It is the first file that holds text the user typed for themselves: it never
+  leaves the machine, and nothing else reads it.
+  - **What:** per session, by its id, each untitled tab's number (*Untitled-2*) and text; a tab with no text isn't
+    kept. Main checks what the window sends: a session it runs or saved, at most 50 tabs, at most 1 MB of text a tab
+    and 8 MB in all. What doesn't fit isn't kept, and the quit question names it.
+  - **When:** the window sends a session's untitled tabs as they change; main writes the file a second after the last
+    change, and at quit.
+  - **How long:** a session's tabs go when the tab closes or is saved to a file, and when the user removes the
+    session. A session that was never saved (no prompt yet, ADR 0010) has no row to come back to, so its untitled tabs
+    aren't kept: quitting asks about them as about any unsaved file, and they are dropped when Canopy next starts.
 
 ## Alternatives considered
 
