@@ -120,7 +120,11 @@ hook payloads and status line JSON carry local folder and transcript paths.
   `rename_session`** (ADR 0021 amended, sprint 5.11): a link the user opens only by a click, checked in main, and the
   caller's own name. **A session's request to Canopy acts only after the user confirms it in the window**, whatever
   Claude's permission mode (plans brief, decision 12): `start_session`, `remove_worktree` (the safe case only, ADR
-  0005) and `end_session` are never in the allow list, and each waits as an ask for the user's *Confirm*. **A message is information, not a request**
+  0005) and `end_session` are never in the allow list, and each waits as an ask for the user's *Confirm*; nor are
+  their batches, `start_sessions`, `remove_worktrees` and `end_sessions` (ADR 0021 amended, sprint 5.17), one ask
+  with a row per entry. An ask's first command is sent only after that *Confirm*, once setup passed. **A new tool is
+  named in the server's `initialize` instructions (`src/main/api/protocol.ts`) and in this rule by the sprint that adds
+  it** (maintainer, 2026-12-11, sprint 5.17 retro): 5.17's three batch tools reached neither until its close. **A message is information, not a request**
   (ADR 0022, sprint 5.6; sessions brief, decision 6): one between sessions of one repo is delivered, one from another
   repo reaches its receiver only after the user's *Deliver* in the window, and one for a closed session waits for the
   user's choice on reopening it. The inbox a session reports is kept in memory.

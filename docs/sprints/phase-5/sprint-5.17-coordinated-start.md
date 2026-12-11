@@ -2,10 +2,10 @@
 sprint: "5.17"
 phase: 5
 title: Coordinated start — one ask per batch, and each session gets to work
-status: in-progress
+status: closed
 planned: 2026-12-11
 opened: 2026-12-11
-closed:
+closed: 2026-12-11
 branch: sprint-5.17-coordinated-start
 base: main
 depends_on: []
@@ -37,6 +37,12 @@ touches:
   - docs/adr/0009-creating-worktrees.md
   - docs/research/briefs/plans-design-brief.md
   - docs/guide.md
+  - src/main/api/protocol.ts
+  - e2e/app.ts
+  - e2e/plans.spec.ts
+  - CLAUDE.md
+  - .claude/commands/sprint-close.md
+  - plugin/skills/sprint-close/SKILL.md
 issues: []
 ---
 
@@ -211,6 +217,9 @@ issues: []
   removed
 - [ ] The worktree folders from the batch are named `<repo>-<id>`, as *Start* names them
 
+**Deferred** until 5.17, T5-23 and 5.16 are all on `main`, and run together in one build of it (maintainer,
+2026-12-11, the batch rule in `CLAUDE.md`): T5-24.
+
 ## Parallel work
 
 5.12 (#81) and 5.15 (#80) merged before the opening, so P7 builds on 5.15's `branchItem` and deep ids as merged, and
@@ -223,6 +232,12 @@ issues: []
 - **T5-23 lead-names** changes how an unnamed session is named in Canopy's notices (`src/main/batch/service.ts`,
   and the name helpers it uses). No shared file, and no *merges after* (maintainer). P4a names sessions with
   whatever helper `main` has, and the trial merge before 5.17's merge shows whether T5-23 changed it.
+- **At the close (2026-12-11):** T5-20 merged (#82) and was brought in, with no conflict. The order is now 5.17,
+  T5-23, 5.16 (the lead): T5-23 edits `model.ts`, `App.tsx` and `e2e/session-actions.spec.ts` for a card's name,
+  where 5.17 changed `withSetupTab`, the `shellExited` and `shellFailed` cases, the card's setup mark (after the lead's
+  mark) and the first `start_session` test. The retro's lessons edit `CLAUDE.md` (the session API's product rule),
+  `.claude/commands/sprint-close.md` and `plugin/skills/sprint-close/SKILL.md` (step 3), which 5.16 also changes: its
+  merge keeps both. The close adds task rows T1-17 and T5-24; 5.16's close picks its own ids after them.
 - **Next:** 7.3 leads (the leads brief, PR #77) builds semi-auto on P2–P4 and P7a: a lead's batch acts without the
   confirm, and the user is told, with one click back to manual. Nothing in 5.17 should make *Confirm* hard to skip
   per mode later. The confirm is a step before the same action, not part of it. **8.2 create** (planned) puts branch
@@ -281,20 +296,56 @@ issues: []
   in the built app (hidden window, own data): the ask's rows, an unticked row struck through, *Confirm 2 of 3*, a long
   first command folded and unfolded, *⚙ setting up* on two cards with the panel shut, *⚠ setup failed* with the panel
   open on *Setup · exit 1*. Unfolding first showed the start twice; fixed.
+- 2026-12-11 — closed. The close's drift check named the three batch tools in the session API's `initialize`
+  instructions and `CLAUDE.md`'s rule; reading each ticked Testing item clause by clause found P2's "one of the five
+  asks" untested, and its new test a fixed ask id in the test's own world. `pnpm ci:local` failed once on T1-16's
+  race test (T1-17), then passed.
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+- **Outcome:** a session asks for a batch in one ask: `start_sessions`, `remove_worktrees` and `end_sessions`, 1 to
+  12 entries each, checked whole at the ask and row by row at *Confirm*, with a tick per row and one *Confirm N of M*;
+  the notice lists every row's outcome. An ask's first command is sent once Claude is ready and the worktree's setup
+  script passed (`src/main/asks/first-command.ts`), typed and not sent when the setup fails, with a notice to the
+  repo's lead, else the asker. Every prompt main types goes in 128-character pieces (`src/main/agents/claude/typing.ts`).
+  The *Setup* tab runs out of the way, closes on success and opens on a failure; the card shows *⚙ setting up*, then
+  *⚠ setup failed*. A new worktree from an ask on a plan item's branch is named `<repo>-<id>`, as *Start* names it.
+  `pnpm e1 checks` gains `prompt-sent`. PR: to be opened.
+- **Tests:** `pnpm check` passed after `main` (T5-20) came in: 100 files, 1,127 tests; the full `pnpm e2e` passed
+  before it (48 specs, `e2e/coordinated-start.spec.ts` new), and the new spec and 5.11's rewritten `start_session`
+  test failed with P4's send taken out. `pnpm e1 checks --only prompt-sent,ready` PASS on Claude Code 2.1.345. The
+  first `pnpm ci:local` at the close failed on one unit test that isn't 5.17's, T1-16's race test (`#76`), whose
+  child's exit won the race (T1-17). The rerun passed: `pnpm ci:local` exit 0, 100 files and 1,128 tests, 48 e2e
+  specs. `pnpm ci:report`: on the PR's head, below.
+- **Manual verification:** deferred until 5.17, T5-23 and 5.16 are all on `main` (maintainer, 2026-12-11), as T5-24.
+- **ADRs written:** none new. Amended: [0021](../../adr/0021-session-api.md) (the batch tools, the sent first
+  command, typing in pieces), [0009](../../adr/0009-creating-worktrees.md) (one folder rule, the *Setup* tab out of
+  the way). The plans brief's decision 9 has a dated note: amended for asks only.
 - **Retro:**
+  - *Surprised us:* P1's trial found one write over about 800 characters reaches Claude Code as a paste (8 KiB became
+    eight `<pasted_content>` blocks), so typing in pieces covers every prompt main types, not only a sent one; the
+    close's drift check found the session API's `initialize` instructions and `CLAUDE.md`'s rule naming none of the
+    three new tools; two ticked Testing clauses had no test (P2's "one of the five asks", P4a's lead), and the first
+    found a fixed ask id in the test's own world; the look in the built app caught an unfolded first command shown
+    twice, which the e2e passed.
+  - *Made durable:* **a new session-API tool is named in the `initialize` instructions and in `CLAUDE.md`'s rule by
+    the sprint that adds it** (`CLAUDE.md`); **a ticked Testing item names a test for each of its clauses**
+    (`/sprint-close` step 3 and the plugin's `sprint-close`); **an e2e test of a notice with several lines reads it
+    from `messages.json`**, since the fake shows a message's first line, as Claude Code does (`e2e/app.ts`).
 - **Deferred:**
+  - Manual verification → T5-24 (Phase 5 Tasks).
+  - T1-16's race test fails when the exit wins under load → T1-17 (Phase 1 Tasks).
+  - Multi-line first commands → 7.2, as planned.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: add
+    target: Phase 5 Tasks
+    change: T5-24 run 5.17's manual checks once the batch (5.17, T5-23, 5.16) is on main
+    rationale: the maintainer deferred them under the batch rule, to run in one build of main
+  - action: add
+    target: Phase 1 Tasks
+    change: T1-17 T1-16's race test fails when the child's exit wins the race
+    rationale: it failed 5.17's first ci:local at the close, unrelated to 5.17 (maintainer)
   ```
-- **Next hint:**
+- **Next hint:** 7.3 leads lets a lead's batch skip *Confirm*: the batch tools' `act` is the same action after the
+  ask, so semi-auto calls it without the ask; the first command's send and the lead's notice need no change.

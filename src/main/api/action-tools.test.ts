@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import type { Ask } from '../../shared/asks';
-import { AskList } from '../asks/list';
+import { AskList, MAX_ASKS_PER_SESSION } from '../asks/list';
 import { gitRun, linksInto, type RemoveWorld } from '../asks/remove-worktree';
 import type { StartWorld } from '../asks/start-session';
 import type { MainStart } from '../main-starts';
@@ -71,9 +71,10 @@ function setup() {
     endSession: () => Promise.resolve(),
     forget: () => Promise.resolve(),
   };
+  let asked = 0;
   const asks = new AskList({
     now: () => 0,
-    newId: () => 'ask-1',
+    newId: () => `ask-${String(++asked)}`,
     changed: () => undefined,
     notify: (id, text) => {
       notices.push([id, text]);
@@ -124,6 +125,23 @@ describe('start_sessions (sprint 5.17, P2, P3)', () => {
       message: expect.stringContaining('at most 12') as unknown,
     });
     expect(asks.list()).toEqual([]);
+  });
+
+  it('counts a batch as one of the caller’s five waiting asks', async () => {
+    const { call, asks } = setup();
+    const batch = (n: number) => ({
+      sessions: [1, 2, 3].map((m) => ({
+        where: 'new_worktree',
+        branch: `task-t${String(n)}-${String(m)}-x`,
+      })),
+    });
+    for (const n of [1, 2, 3, 4, 5])
+      expect(await call('start_sessions', batch(n))).toMatchObject({ kind: 'ok' });
+    expect(asks.list()).toHaveLength(MAX_ASKS_PER_SESSION);
+    expect(await call('start_sessions', batch(6))).toMatchObject({
+      kind: 'error',
+      message: expect.stringContaining('5 of your asks already wait') as unknown,
+    });
   });
 
   it('refuses a batch whole when any entry fails, naming each problem, with nothing made', async () => {
