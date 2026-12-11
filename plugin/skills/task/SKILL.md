@@ -97,7 +97,7 @@ after `/canopy:worktree <id>`. It reads, marks and checks, then proposes; **it c
    with `after` the item or branch and `reason` the shared file or overlap: Canopy keeps the order from there.
 5. **Its size.** One or two steps → propose the work (what changes, and the repo's check) and **wait for a
    go-ahead**. More, or it needs a running log → say so and offer `/canopy:sprint-start` seeded with the row
-   (`/canopy:sprint-plan` to plan it for later); rename the branch to `sprint-<phase>.<n>-<slug>` only after asking.
+   (`/canopy:sprint-plan` to plan it for later); rename the branch to `sprint-<id>-<slug>` only after asking.
    The row becomes `→ sprint <id>` when that sprint opens.
 
 ## done `<id>`

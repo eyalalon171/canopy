@@ -1,7 +1,7 @@
 ---
 name: sprint-close
 description: Close a sprint — bring the default branch in, check the Plan against commits, run the repo's check and CI, walk manual checks, decision-record and drift checks, a short retro, fill Close, apply Deviations to the roadmap and its Changelog (Canopy's plan format). Merges only when asked.
-argument-hint: "[<phase>.<n> | name]"
+argument-hint: "[<id> | name]"
 disable-model-invocation: true
 ---
 

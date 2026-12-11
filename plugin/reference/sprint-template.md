@@ -1,19 +1,19 @@
 ---
-sprint: "<phase>.<n>"
+sprint: "<id>"                # <phase>.<n>, or deeper (2.4.1) when given
 phase: <phase>
 title: <Title>
 status: in-progress          # planned · in-progress · closed
 planned:                     # YYYY-MM-DD, when it was planned without starting
 opened: YYYY-MM-DD
 closed:
-branch: sprint-<phase>.<n>-<slug>
+branch: sprint-<id>-<slug>
 base: main                   # the branch it was cut from: the default branch, or a sprint it depends on
 depends_on: []               # sprint ids whose work this one needs, e.g. ["0.2"]
 touches: []                  # files or folders it expects to change, e.g. ["src/api/", "docs/guide.md"]
 issues: []                   # issues this sprint closes, e.g. [12, 15]
 ---
 
-# Sprint <phase>.<n> — <Title>
+# Sprint <id> — <Title>
 
 - **Phase:** <phase> — <phase name>
 - **Artifact:** <the concrete thing that exists when this is done>

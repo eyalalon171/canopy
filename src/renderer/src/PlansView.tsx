@@ -66,7 +66,7 @@ import {
   plansOf,
   planTabs,
   refusedOnError,
-  splitDone,
+  sprintTree,
   splitTasks,
   sprintSessions,
   taskBranch,
@@ -183,7 +183,8 @@ export function PlansView({
     setChosen((before) => ({ ...before, [focus.repoPath]: focusPlan.path }));
     const id = focusId?.id;
     if (focusPlan.kind === 'plan') {
-      if (splitDone(focusPlan.sprints).done.some((s) => s.row.id === id)) setShowDone(true);
+      if (sprintTree(focusPlan.sprints, false).folded.some((s) => s.row.id === id))
+        setShowDone(true);
       if (splitTasks(focusPlan.tasks).closed.some((t) => t.row.id === id)) setShowDoneTasks(true);
     }
   }
@@ -533,7 +534,7 @@ function PlanBody({
   /** A row's issues, with their states (sprint 5.8, P6). */
   readonly issueRefs: IssueRefsOf;
 }) {
-  const { done, rest } = splitDone(plan.sprints);
+  const { rows: sprintRows, folded: done } = sprintTree(plan.sprints, showDone);
   const tasks = splitTasks(plan.tasks);
   const progress = openSprints(plan.sprints);
   return (
@@ -611,11 +612,13 @@ function PlanBody({
                     </td>
                   </tr>
                 )}
-                {(showDone ? [...done, ...rest] : rest).map((s, i) => (
+                {sprintRows.map((r, i) => (
                   <SprintRow
-                    key={`${s.row.id}-${String(i)}`}
+                    key={`${r.sprint.row.id}-${String(i)}`}
                     plan={plan}
-                    sprint={s}
+                    sprint={r.sprint}
+                    depth={r.depth}
+                    dim={r.dim}
                     sessions={sessions}
                     actions={actions}
                     issueRefs={issueRefs}
@@ -739,12 +742,18 @@ function rowClass(base: string, overlaid: Overlaid<unknown>): string {
 function SprintRow({
   plan,
   sprint,
+  depth,
+  dim,
   sessions,
   actions,
   issueRefs,
 }: {
   readonly plan: Loaded;
   readonly sprint: Overlaid<PlanSprint>;
+  /** How deep it sits under the sprints it extends (sprint 5.15, P5). */
+  readonly depth: number;
+  /** A done sprint shown only for an open one under it. */
+  readonly dim: boolean;
   readonly sessions: readonly PlanSession[];
   readonly actions: StartActions;
   readonly issueRefs: IssueRefsOf;
@@ -757,15 +766,26 @@ function SprintRow({
   const starting = actions.starting(item);
   return (
     <tr
-      className={startingClass(rowClass('', sprint), starting)}
+      className={startingClass(rowClass(dim ? 'plans-context' : '', sprint), starting)}
       data-sprint={s.id}
+      data-depth={depth > 0 ? depth : undefined}
       aria-busy={starting || undefined}
       onContextMenu={startable ? onMenu(item, actions) : undefined}
     >
       <td className="plans-mark">
         <Mark status={s.status} />
       </td>
-      <td className="plans-id">{s.id}</td>
+      <td
+        className="plans-id"
+        style={depth > 0 ? { paddingLeft: `${String(6 + depth * 14)}px` } : undefined}
+      >
+        {depth > 0 && (
+          <span className="plans-tree" aria-hidden="true">
+            └
+          </span>
+        )}
+        {s.id}
+      </td>
       <td>
         {s.slug}
         <Tags overlaid={sprint} />

@@ -17,7 +17,7 @@ import type {
   PlanStatus,
   PlanTask,
 } from '../../shared/plan';
-import { sprintBranch } from '../../shared/plan';
+import { isSprintId, SPRINT_ID, sprintBranch } from '../../shared/plan';
 import { isSafeRelativePath } from '../changes';
 
 const MARKS: ReadonlyMap<string, PlanMark> = new Map([
@@ -205,8 +205,8 @@ function readRows(
 
 const PHASE_HEADING = /^(\d+)\s*[—–-]\s*(.+)$/;
 const CHANGE_HEADING = /^(\d{4}-\d{2}-\d{2})\s*[—–-]\s*(.*)$/;
-const SPRINT_LINK = /^\[(\d+\.\d+)\s+([^\]]+)\]\(([^)\s]+)\)/;
-const SPRINT_PLAIN = /^(\d+\.\d+)\s+(.+)$/;
+const SPRINT_LINK = new RegExp(`^\\[(${SPRINT_ID})\\s+([^\\]]+)\\]\\(([^)\\s]+)\\)`);
+const SPRINT_PLAIN = new RegExp(`^(${SPRINT_ID})\\s+(.+)$`);
 const TASK_ID = /^T(\d+)-(\d+)$/;
 
 interface SprintCell {
@@ -253,7 +253,7 @@ export function parseRoadmap(text: string, file: string): Plan {
     }
     const plain = SPRINT_PLAIN.exec(cell);
     if (plain) return { id: plain[1] ?? '', slug: (plain[2] ?? '').trim() };
-    problem(line, `couldn't read row: “${cell}” isn't a sprint (“<phase>.<n> <slug>”)`);
+    problem(line, `couldn't read row: “${cell}” isn't a sprint (“<phase>.<n>[.<n>…] <slug>”)`);
     return undefined;
   };
   const status = (cell: string, line: number): PlanStatus | undefined => {
@@ -591,12 +591,12 @@ function pathsIn(raw: string): string[] {
     );
 }
 
-/** The sprint ids in a front matter value: `[5.6, "2.14"]`, `5.6, 2.14` or `5.6` (sprint 5.7). */
+/** The sprint ids in a front matter value: `[5.6, "2.14"]`, `5.6, 2.14` or `5.6` (sprint 5.7), at any depth (5.15). */
 function sprintIdsIn(value: string): string[] {
   return value
     .replace(/[[\]"']/g, ' ')
     .split(/[\s,]+/)
-    .filter((token) => /^\d+\.\d+$/.test(token));
+    .filter(isSprintId);
 }
 
 /** The issue numbers in a front matter value: `[12, 15]`, `12, 15`, `#12` or `12`. */

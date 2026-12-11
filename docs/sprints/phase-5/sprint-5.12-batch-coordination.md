@@ -130,7 +130,7 @@ issues: []
 - [ ] In the dev Canopy with `CANOPY_USER_DATA_DIR` set to a temporary folder, beside the maintainer's own (the steps
   are given at the close), in a throwaway repo that carries this branch's workflow (`CLAUDE.md`, sprint 5.5 retro):
   two sprint sessions; one edits a file in the other's `touches` and messages it; a third session is made the
-  coordinator and relays the next merge. **Deferred** until 5.12 is on `main` (maintainer, 2026-12-11): T5-21.
+  coordinator and relays the next merge. **Deferred** until 5.12 is on `main` (maintainer, 2026-12-11): T5-22.
 
 ## Parallel work
 
@@ -218,7 +218,7 @@ issues: []
 - **Tests:** `pnpm ci:local` passed on `94828fe` (`main` with #79 in): 97 unit files, 1065 tests; 46 e2e specs,
   the new `e2e/batch-coordination.spec.ts` among them. `pnpm e1 checks --only edit-paths` PASS on Claude Code 2.1.345.
   `pnpm ci:report` on the PR: pending.
-- **Manual verification:** deferred until 5.12 is on `main` (maintainer, 2026-12-11), as T5-21, the coordinating
+- **Manual verification:** deferred until 5.12 is on `main` (maintainer, 2026-12-11), as T5-22, the coordinating
   session's choice: 7.3 starts from a check that passed rather than running it.
 - **ADRs written:** none new. Amended: [0004](../../adr/0004-agent-adapter-boundary.md) (`SessionEvents.edit`),
   [0022](../../adr/0022-messages-between-sessions.md) (the ownership notice, the lead, *`main` moved*),
@@ -236,7 +236,7 @@ issues: []
   - The mark's look was settled from four variants in the built app (a line of its own); the role's user-facing name
     became *lead* mid-sprint, from the leads brief, so 7.3 renames only code.
 - **Deferred:**
-  - Manual verification → T5-21 (Phase 5 Tasks).
+  - Manual verification → T5-22 (Phase 5 Tasks).
   - A task branch has no `touches`, so it owns nothing and warns nobody (the open question) → for 7.3, which
     reshapes who is told; the guide says so.
   - An edit in the first second after Canopy starts, before its first read of the plan, isn't warned → for 7.3.
@@ -246,7 +246,7 @@ issues: []
   ```yaml
   - action: add
     target: Phase 5 Tasks
-    change: T5-21 run 5.12's manual checks once it's on main
+    change: T5-22 run 5.12's manual checks once it's on main
     rationale: the maintainer deferred them until the merge; the coordinating session placed them in a task
   ```
 - **Next hint:** 5.15 merges first; when it does, bring `main` in and re-read `pathsIn`, `sprintRowOf` and the

@@ -2693,6 +2693,17 @@ button.graph-row:hover {
   width: 38%;
 }
 
+/* A sprint under the sprint it extends (sprint 5.15, P5): indented a step per level, with a tree mark before its id. */
+.plans-tree {
+  color: var(--text-faint);
+  margin-right: 3px;
+}
+
+/* A done sprint shown only for an open sprint under it: its own cells dimmed. */
+.plans-context > td {
+  opacity: 0.55;
+}
+
 .plans-dim {
   color: var(--text-dim);
 }

@@ -354,6 +354,120 @@ test('starting sessions from the plan: a worktree on the item’s branch, its pr
 });
 
 /**
+ * Sprints with further levels (sprint 5.15, #65): `2.4.1` and `2.4.1.1`, queued before the `2.4` they extend, and a
+ * `2.4.2` an open branch adds, read with no problems and sit under `2.4`, done and dimmed while they're open. A `show`
+ * link to the deepest opens its row, and *Start* on `2.4.1` makes its branch and types its command.
+ */
+test('sprints with further levels: under the sprint they extend, a show link to one, Start on one', async () => {
+  const deepRepo = join(work, 'deep-repo');
+  git(work, 'init', '-q', '-b', 'main', deepRepo);
+  cpSync(join(ROOT, 'src/main/plans/fixture/docs'), join(deepRepo, 'docs'), { recursive: true });
+  const roadmap = join(deepRepo, 'docs/roadmap.md');
+  const insertBefore = (row: string, lines: string[]) => {
+    const text = readFileSync(roadmap, 'utf8');
+    if (!text.includes(row)) throw new Error(`no row ${row}`);
+    writeFileSync(roadmap, text.replace(row, [...lines, row].join('\n')));
+  };
+  // Queued before 2.4 itself, and 1.3: grouped, they move under 2.4.
+  insertBefore('| 7 | 1.3 notify |', [
+    '| 7 | 2.4.1 follow up | 🟡 | Import settings from a file |',
+    '| 7 | 2.4.1.1 deeper | ⚪ | |',
+  ]);
+  git(deepRepo, 'add', '-A');
+  git(deepRepo, 'commit', '-q', '-m', 'plan');
+  // An open branch, checked out nowhere, adds 2.4.2.
+  git(deepRepo, 'switch', '-q', '-c', 'sprint-2.4.2-extra');
+  insertBefore('| 7 | 1.3 notify |', ['| 7 | 2.4.2 extra | ⚪ | |']);
+  git(deepRepo, 'commit', '-q', '-am', '2.4.2 planned');
+  git(deepRepo, 'switch', '-q', 'main');
+  const data = join(workLink, 'deep-data');
+  mkdirSync(data);
+  writeFileSync(
+    join(data, 'repos.json'),
+    JSON.stringify({
+      version: 4,
+      repos: [
+        {
+          path: deepRepo,
+          name: 'deep-repo',
+          worktrees: 'ask',
+          found: 'show',
+          added: [],
+          dismissed: [],
+          collapsed: false,
+          collapsedGroups: [],
+          plan: { kind: 'canopy', path: 'docs/roadmap.md' },
+        },
+      ],
+    }),
+  );
+  const { app, page } = await launchCanopy({
+    data,
+    pick: deepRepo,
+    claudeConfigDir: join(work, 'deep-claude-config'),
+  });
+  const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
+  const terminal = (key: string) =>
+    page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
+  const sprint = (id: string) => plans(page).locator(`tr[data-sprint="${id}"]`);
+  const sprints = plans(page).getByRole('region', { name: 'Sprints', exact: true });
+  try {
+    await plansButton(page).click();
+    await expect(sprint('2.4.1.1')).toBeVisible();
+    // Read, not refused: the plan is loaded, and no row is a problem.
+    await expect(plans(page).getByRole('alert', { name: 'Problems' })).toHaveCount(0);
+    // Under 2.4, which keeps its queue place; 2.4 is done, so it shows dimmed while they're open.
+    const rows = sprints.locator('tr[data-sprint]');
+    const order: string[] = [];
+    for (let i = 0; i < (await rows.count()); i++)
+      order.push((await rows.nth(i).getAttribute('data-sprint')) ?? '');
+    const at = order.indexOf('2.4');
+    expect(order.slice(at, at + 4)).toEqual(['2.4', '2.4.1', '2.4.1.1', '2.4.2']);
+    expect(order.indexOf('1.3')).toBeLessThan(at);
+    await expect(sprint('2.4')).toHaveClass(/plans-context/);
+    await expect(sprint('2.4.1')).toHaveAttribute('data-depth', '1');
+    await expect(sprint('2.4.1.1')).toHaveAttribute('data-depth', '2');
+    await expect(sprint('2.4.1.1').locator('.plans-tree')).toHaveText('└');
+    // The branch's row, under 2.4 too, tagged with the branch.
+    await expect(sprint('2.4.2')).toHaveAttribute('data-depth', '1');
+    await expect(sprint('2.4.2')).toHaveClass(/plans-added/);
+    await expect(sprint('2.4.2')).toContainText('+ sprint-2.4.2-extra');
+    // A done sprint with nothing open under it still folds away.
+    await expect(sprint('2.3')).toHaveCount(0);
+    await plans(page).getByRole('button', { name: 'Close plans' }).click();
+
+    // A show link to the deepest opens its row (5.11's `show`, with a deeper id).
+    await page.getByRole('button', { name: 'New session in deep-repo' }).click();
+    await expect(terminal('s1')).toContainText('fake agent ready');
+    await page.locator('.session-terminal[data-session-key="s1"]').click();
+    await page.keyboard.type('api show {"note":"Next up","plan":"2.4.1.1"}');
+    await page.keyboard.press('Enter');
+    await expect(terminal('s1')).toContainText('in your Messages tab in Canopy');
+    await page.getByRole('tab', { name: /Messages/ }).click();
+    await page
+      .getByRole('region', { name: /^Messages of / })
+      .locator('.message-row', { hasText: 'Next up' })
+      .getByRole('button', { name: 'Open 2.4.1.1 in Plans' })
+      .click();
+    await expect(plans(page)).toBeVisible();
+    await expect(sprint('2.4.1.1')).toHaveClass(/plans-focus/);
+
+    // Start on 2.4.1: a worktree on its branch, in a folder named from its id, its command typed.
+    await sprint('2.4.1').hover();
+    await sprint('2.4.1').getByRole('button', { name: 'Start 2.4.1' }).click();
+    await expect(plans(page)).toBeHidden();
+    await expect(session('s2')).toHaveClass(/selected/);
+    await expect(terminal('s2')).toContainText('> /sprint-start 2.4.1', { timeout: 10_000 });
+    const folder = join(work, 'deep-repo-2.4.1');
+    expect(execFileSync('git', ['-C', folder, 'branch', '--show-current']).toString().trim()).toBe(
+      'sprint-2.4.1-follow-up',
+    );
+  } finally {
+    await app.close();
+  }
+});
+
+/**
  * A busy *Start* (T5-5): from the click until the session shows, the row says *Starting…* with a spinner, its *Start*
  * and every other row's are disabled, and a right-click opens nothing; a failure shows on the row, or in the menu when
  * the place was chosen there. The start is held where it is slow, in `git worktree add`: the repo's `post-checkout`

@@ -1,11 +1,11 @@
 ---
 name: sprint-start
 description: Open a sprint — or start one planned with /canopy:sprint-plan. Reads the plan and the repo's context, surfaces design questions, checks dependencies, overlap and the environment, drafts the sprint file for review, cuts the sprint branch and marks it 🟡 in the roadmap (Canopy's plan format). Commits only if asked.
-argument-hint: "[<phase>.<n>] [slug] | [free-text description]"
+argument-hint: "[<id>] [slug] | [free-text description]"
 disable-model-invocation: true
 ---
 
-Open a new sprint. **Each sprint runs on its own branch** `sprint-<phase>.<n>-<slug>`, cut from the default branch
+Open a new sprint. **Each sprint runs on its own branch** `sprint-<id>-<slug>`, cut from the default branch
 (or stacked on a dependency's branch) and merged into the default branch through a PR.
 
 First read `${CLAUDE_PLUGIN_ROOT}/reference/conventions.md` and follow it.
@@ -29,7 +29,8 @@ planned file isn't on the default branch yet, bring it onto the new branch with
 2. **Pre-flight.**
    - **Worktree mode** when this folder is a linked worktree (`git rev-parse --git-dir` ≠
      `git rev-parse --git-common-dir`), set up by `/canopy:worktree`: the branch already exists and is checked out.
-     Require that it matches `sprint-<phase>.<n>-<slug>`, or a keyed plan's `sprint-<key>-<phase>.<n>-<slug>`; take
+     Require that it matches `sprint-<id>-<slug>`, the id at any depth (`sprint-2.4.1-<slug>`), or a keyed plan's
+     `sprint-<key>-<id>-<slug>`; take
      the id (keyed, `ops-1.2`, for a keyed plan), its plan and the slug from the branch name; skip the branch
      checks below and step 10's branch creation.
    - The default branch has at least one commit. `git fetch` if a remote exists; if the default branch is behind its
@@ -38,8 +39,8 @@ planned file isn't on the default branch yet, bring it onto the new branch with
      tell me what to do with them." Never stash or discard on your own.
    - **Any branch is fine:** the new branch is cut from the default branch (or its stacking base) in step 9. Say
      which branch you're on, and read the roadmap as the default branch has it when you're not on it.
-   - The id isn't taken: no local or remote branch matches `sprint-<phase>.<n>-*` (a keyed plan's
-     `sprint-<key>-<phase>.<n>-*`).
+   - The id isn't taken: no local or remote branch matches `sprint-<id>-*` (a keyed plan's
+     `sprint-<key>-<id>-*`).
    - **Which plan:** a keyed id (`ops-1.2`) names its plan; a bare one the first. In a repo with several plans, a new
      sprint with no id asks which plan (conventions, *A repo with several plans*); everything below reads and edits
      that plan's roadmap and sprint files.
@@ -63,10 +64,11 @@ planned file isn't on the default branch yet, bring it onto the new branch with
    - Linked issues (`gh issue view <n>`), and the code the sprint will change.
    - **Echo the list of what you read**, so the user can flag an omission.
 
-5. **Pick id, slug and phase.** Id = `<phase>.<n>`, `n` one more than the highest sprint number ever used in that
-   phase of its plan — count sprint files on the default branch, the phase's sprints table **and `sprint-<phase>.*`
-   branches** (a keyed plan's `sprint-<key>-<phase>.*`), never reusing a number. Slug: short, lowercase,
-   hyphenated.
+5. **Pick id, slug and phase.** Id = the one the user gave, a deeper one (`2.4.1`) included, once it's checked free
+   (conventions, *A deeper sprint id*); otherwise `<phase>.<n>`, `n` one more than the highest sprint number ever used
+   in that phase of its plan — count sprint files on the default branch, the phase's sprints table **and
+   `sprint-<phase>.*` branches** (a keyed plan's `sprint-<key>-<phase>.*`), never reusing a number. Slug: short,
+   lowercase, hyphenated.
 
 6. **Design questions.** If the work is decision-dense (several real forks, hard to undo) and no brief covers it,
    recommend `/canopy:interview` first. Otherwise, for each non-obvious choice that shapes the Plan, give 2–3 options
@@ -85,7 +87,7 @@ planned file isn't on the default branch yet, bring it onto the new branch with
      code. Surface gaps now, not mid-sprint.
 
 8. **Write the sprint file** (untracked; it follows onto the branch in step 10) at
-   `docs/sprints/phase-<phase>/sprint-<phase>.<n>-<slug>.md` (or where the repo keeps them), from the repo's template
+   `docs/sprints/phase-<phase>/sprint-<id>-<slug>.md` (or where the repo keeps them), from the repo's template
    or `${CLAUDE_PLUGIN_ROOT}/reference/sprint-template.md`:
    - Front matter: `sprint`, `phase`, `title`, `status: in-progress`, `opened: <today>`, `closed:` blank, `branch`,
      `base` (step 3), `depends_on`, `touches`, `issues`.
@@ -106,8 +108,8 @@ planned file isn't on the default branch yet, bring it onto the new branch with
 9. **Ask the user to review the file on disk. Do not paste it.** List what to sanity-check (guesses, judgment
    calls). On amendments, edit the file and say briefly what changed. Iterate until approved.
 
-10. **Cut the branch from its base:** `git switch -c sprint-<phase>.<n>-<slug> <base>` (a keyed plan's
-    `sprint-<key>-<phase>.<n>-<slug>`). The untracked sprint file
+10. **Cut the branch from its base:** `git switch -c sprint-<id>-<slug> <base>` (a keyed plan's
+    `sprint-<key>-<id>-<slug>`). The untracked sprint file
     comes along (stop if the base already has a different file at that path). Worktree mode: already on it — skip.
 
 11. **Update the roadmap on the branch** — only this sprint's rows: its row 🟡 in the phase's sprints table and in the
