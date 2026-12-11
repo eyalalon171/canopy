@@ -1,0 +1,242 @@
+---
+sprint: "5.17"
+phase: 5
+title: Coordinated start — one ask per batch, and each session gets to work
+status: planned
+planned: 2026-12-11
+opened:
+closed:
+branch: sprint-5.17-coordinated-start
+base:
+depends_on: []
+touches:
+  - src/main/api/action-tools.ts
+  - src/main/asks/
+  - src/main/main-starts.ts
+  - src/main/sessions.ts
+  - src/main/worktrees.ts
+  - src/main/plans/start.ts
+  - src/main/agents/claude/index.ts
+  - src/main/index.ts
+  - src/shared/api.ts
+  - src/shared/asks.ts
+  - src/preload/index.ts
+  - src/renderer/src/AskBar.tsx
+  - src/renderer/src/ShellPane.tsx
+  - src/renderer/src/ShellPanel.tsx
+  - src/renderer/src/App.tsx
+  - src/renderer/src/model.ts
+  - src/renderer/src/styles.css
+  - e2e/fake-agent/claude
+  - e2e/session-actions.spec.ts
+  - e2e/coordinated-start.spec.ts
+  - tools/e1-harness/
+  - docs/adr/0021-session-api.md
+  - docs/adr/0009-creating-worktrees.md
+  - docs/research/briefs/plans-design-brief.md
+  - docs/guide.md
+issues: []
+---
+
+# Sprint 5.17 — Coordinated start — one ask per batch, and each session gets to work
+
+- **Phase:** 5 — Plans
+- **Artifact:**
+  - A lead asks once for a batch of sessions, each with where it runs, its branch and its first command. The user
+    confirms them all with one *Confirm*, and can untick any row first. After the merges, one ask removes several
+    merged worktrees, and one ends several sessions, each confirmed once.
+  - Each confirmed session's first command is **sent**, not only typed, once Claude is ready and the worktree's setup
+    script has passed.
+  - The *Setup* tab stays out of the way: hidden while it runs, closed on success, and opened on failure. The card
+    shows a mark while setup runs.
+  - `start_session` names a new worktree's folder as *Start* and `/worktree` do.
+  - The asking session hears from Canopy when a session it started didn't get its first command sent.
+- **Goal:** a batch of seven starts with one click from the user, and every session is working when the user next
+  looks, with no Enter pressed in each. The batch's cleanup is one click too.
+- **Seed:** the maintainer, from the batch of 2026-12-11. The repo's lead, then called the coordinating session,
+  started seven sessions with `start_session`, and the five-ask limit made it send the last two later. The maintainer
+  then pressed Enter in each session and watched each install run in its *Setup* tab. This is *manual mode* in the
+  [leads brief](../../research/briefs/leads-design-brief.md)'s decision 4 (on PR #77): "Start and end sessions, cut
+  worktrees, remove merged ones: the user confirms, once per batch (5.17)" and "first commands sent after the user's
+  *Confirm*". The brief's 7.3 leads builds semi-auto on top of it.
+
+### Decisions at planning (maintainer, 2026-12-11)
+
+- **Only asks send their prompt.** *Start* in *Plans* still types its command and doesn't send it (the plans brief's
+  decision 9), because the user is at the window and may edit it. The plans brief gets a dated note that decision 9
+  is amended for a session's asks only.
+- **A sent prompt waits for the setup script.** It is sent once Claude is ready and the worktree's setup script has
+  ended with 0. If the script fails, the prompt is typed and not sent, and the *Setup* tab opens and says how it
+  ended. With no setup script, it is sent as soon as Claude is ready.
+- **A running setup shows a mark on the card,** which goes on success and turns to a failure mark that opens the tab.
+- **Removes and ends are batched too,** so the brief's manual row holds as written (after the lead's review).
+- **The asking session gets a notice** when setup fails or the session ends before its first command is sent, so a
+  lead never believes a session is working when it isn't (after the lead's review).
+- **What stays** (plans brief, decision 12; sessions brief, decision 6):
+  - A session's request acts only after the user's *Confirm*.
+  - A message is information, never a request.
+  - The first command travels inside the confirmed ask, shown in full, and never in a later message, so the lead's
+    messages stay information.
+
+## Plan
+
+- [ ] **P1 Trial, at the opening, before P4** (`CLAUDE.md`: a change to how keys reach a session gets a check with
+  the real `claude`). One session in a stable folder under the e1 harness's `canopy-e1/`, real `claude` on Haiku,
+  pinned by its own `--settings`. List `~/.claude.json`'s keys before and after. Canopy types a one-line prompt once
+  the adapter calls `whenReady`, then sends `\r`. The Log records three things:
+  - whether the text and the `\r` in one write submit it, or the `\r` needs its own write or a delay;
+  - that exactly one turn starts (`UserPromptSubmit` once);
+  - that the prompt reaches Claude whole, for a prompt of 8 KiB.
+
+  Then the same with Claude Code's folder-trust prompt first, in a new folder, to confirm that `whenReady` still
+  waits for it.
+- [ ] **P2 A batch in one ask: `start_sessions`.** A new tool in the session API, never in the allow list. It takes
+  `sessions`, 1 to 12 entries, each with `where`, `branch` and `prompt` as `start_session` takes them.
+  - Every entry is checked when the ask is made, exactly as `start_session` checks one. A batch with any entry that
+    fails is refused whole, with each problem named, and nothing is made.
+  - The ask counts as one of the session's five waiting asks.
+  - `start_session` stays as it is, the same as a batch of one.
+- [ ] **P3 The batch's confirm in the top bar.** The ask shows one row per entry: the repo, where it runs (folder,
+  new branch or existing worktree), the branch and folder, and the first command in full, which unfolds when long.
+  Each row has a tick, on by default. *Confirm* starts the ticked rows, and *Decline* starts none.
+  - Each ticked row is checked again at *Confirm*, as `start_session`'s is. A row that fails no longer stops the
+    others.
+  - The reply to the asking session lists each row as *started* (with its session's id and name), *unticked by the
+    user* or *failed: <why>*.
+  - A declined or unticked row leaves no worktree, branch or session behind (the plans brief's criterion).
+- [ ] **P4 The first command is sent.** For a session started from an ask (`start_session` or `start_sessions`)
+  with a prompt, main types the prompt and sends it, as P1 found, once `whenReady` has fired and the session's setup
+  script (if it runs one) has ended with 0.
+  - If the setup script fails, the prompt is typed and not sent.
+  - If the session ends first, nothing is typed.
+  - The ask's text says "sent once Claude is ready" in place of "typed and not sent", and the tool's description
+    says the same.
+  - A prompt is still one line of at most 8 KiB, with no control characters. Multi-line first commands are out of
+    scope. 7.2 builds multi-line typing for a card's prompt, which an ask could reuse later.
+- [ ] **P4a A notice when the first command isn't sent.** When a session started from an ask with a prompt has its
+  setup fail, or ends before its prompt is sent, Canopy sends the asking session a notice signed *Canopy*, as 5.7's
+  notices are. The notice names the session, its folder and what happened ("setup failed in `<folder>` with exit
+  code 1; its first command was typed, not sent", or "ended before its first command was sent"). A session asked for
+  in a batch is named as its row. No notice goes when the prompt is sent.
+- [ ] **P5 The *Setup* tab stays out of the way** (`ShellPane.tsx`, `ShellPanel.tsx`).
+  - The setup script still runs in its tab, but the shell panel doesn't open for it, and if it's open, the tab isn't
+    selected.
+  - On exit 0 the tab closes itself and the panel stays as the user left it.
+  - On a non-zero exit, or a script that couldn't start, the panel opens on the *Setup* tab. The tab stays, says how
+    it ended (as today), and takes no more keys.
+  - Applies to every setup run: from an ask, *Start* in *Plans*, the *New session* dialog, or an added worktree's
+    session.
+- [ ] **P6 The card's setup mark.** While a session's setup script runs, its card shows a small *setting up* mark
+  with a tooltip that names the script. On success the mark goes. On failure it becomes a *setup failed* mark, and a
+  click opens the *Setup* tab. A sent prompt that waits on the setup says so in the same tooltip ("its first command
+  is sent when setup finishes").
+- [ ] **P7 One folder rule for new worktrees** (ADR 0009). `start_session`'s and `start_sessions`'
+  `new_worktree` name the folder `<repo>-<id in lower case>` when the branch is a plan item's branch, as the plan
+  format names them (`sprint-5.12-…` → `canopy-5.12`, `task-t5-19-…` → `canopy-t5-19`), with the item's key for a
+  keyed plan as *Start* does. Any other branch keeps `<repo>-<branch>`. The rule is shared with *Start*'s
+  `itemFolderName` (`src/main/plans/start.ts`), not copied, so 5.15's deeper ids follow it
+  (`sprint-2.4.1-x` → `<repo>-2.4.1`).
+- [ ] **P7a Batched removes and ends: `remove_worktrees` and `end_sessions`.** Two new tools in the session API, never
+  in the allow list, beside `remove_worktree` and `end_session`, which stay as batches of one. Each takes 1 to 12
+  entries: branches of the caller's repo's linked worktrees, or sessions as `end_session` names them.
+  - Every entry is checked when the ask is made, exactly as the single tool checks it. For a removal that means ADR
+    0005's safe case only: nothing uncommitted, the branch merged, nothing ignored beyond the rebuildable. A batch
+    with any entry that fails is refused whole, with each problem named.
+  - The ask counts as one of the five, and shows one row per entry with a tick, on by default. Each removal row
+    also has its own *Delete the branch* tick, off by default, as `remove_worktree` has.
+  - *Confirm* checks each ticked row again and acts on the rows that pass. Removing a worktree ends the sessions
+    running there, as today, and never uses `--force` or `git branch -D`.
+  - The reply lists each row's outcome, as P3's does.
+- [ ] **P8 `pnpm e1 checks` gains `prompt-sent`** (`CLAUDE.md`: once a sprint depends on a trial, it adds a check).
+  It covers P1's typing and send on the real `claude`, one turn started, and the fixture is cut from P1's run,
+  keeping only the fields the code reads. The fake `claude` replays the measured order, so the e2e test meets what
+  the real one does.
+- [ ] **P9 ADRs, briefs and the guide.**
+  - **ADR 0021** is amended for `start_sessions` and the sent first command.
+  - **ADR 0009** is amended for P7's folder rule.
+  - **The plans brief** gets the dated note above.
+  - **The guide's** *Asks* section shows a batch's confirm and the *Setup* tab's new behaviour.
+
+## Testing
+
+### Automated tests
+- [ ] `pnpm check` passes locally, and `pnpm ci:report` passes on the sprint PR's pushed head
+- [ ] P2: `start_sessions` refuses 0 and 13 entries, and a batch with one bad entry, naming each problem with nothing
+  made. A batch counts as one of the five asks
+- [ ] P3: *Confirm* with one row unticked starts the others, and the reply lists each row's outcome. A row whose
+  branch was taken between ask and *Confirm* fails alone
+- [ ] P4: a session from an ask with a prompt gets the text and the send in the measured order after `whenReady`,
+  and only after its setup script's exit 0. A failed setup types it without sending. *Start* in *Plans* still types
+  without sending (a test that fails if it sends)
+- [ ] P5/P6: the setup tab isn't selected while running, closes on exit 0, and opens on exit 1. The card's mark
+  follows the script
+- [ ] P7: `start_session` on `task-t5-19-unique-names` makes `<repo>-t5-19`, on `sprint-5.12-batch-coordination`
+  `<repo>-5.12`, on `sprint-2.4.1-x` (5.15's deep id) `<repo>-2.4.1`, and on `feat/login` `<repo>-feat-login`
+- [ ] P4a: a failed setup, and a session ended before its prompt is sent, each send the asking session one notice
+  naming the session and folder. A sent prompt sends none
+- [ ] P7a: `remove_worktrees` refuses a batch with one unmerged or dirty worktree, naming it, with nothing removed.
+  *Confirm* with one row unticked removes the others without `--force`, and deletes a branch only where its own tick
+  was on. `end_sessions` ends the ticked sessions only
+- [ ] e2e (`e2e/coordinated-start.spec.ts`, fake `claude` with a setup script): a session asks for a batch of three.
+  The top bar shows one ask with three rows. One row unticked, *Confirm* starts two. Each starts a turn by itself (its
+  light goes *working* with no key pressed), and neither *Setup* tab is shown once its script passed. The test is
+  run once with P4's send taken out, and must fail (`CLAUDE.md`)
+- [ ] P8: `pnpm e1 checks` passes `prompt-sent`, and its replay test passes on the fixture
+
+### Manual verification
+- [ ] The maintainer has a session ask for a batch of seven sessions in new worktrees, each with a first command.
+  It's one ask, and one *Confirm* gets seven sessions working, with no Enter pressed and no *Setup* tab in the way
+  (the seed's case)
+- [ ] In a repo whose setup script fails, the session's prompt is typed and not sent, the *Setup* tab opens with its
+  exit code, and the card shows *setup failed*
+- [ ] *Start* in *Plans* still types its command and waits for Enter
+- [ ] After the batch's branches merge, the maintainer has the session ask to remove their worktrees in one
+  `remove_worktrees`. One *Confirm* removes them, and a dirty one, if any, is refused by name before anything is
+  removed
+- [ ] The worktree folders from the batch are named `<repo>-<id>`, as *Start* names them
+
+## Parallel work
+
+- **5.12 batch-coordination** (open in its worktree) builds the session picked from a card to get the repo's
+  notices, which becomes the lead in 7.3. It also edits `src/main/index.ts`, `src/shared/api.ts`, `src/preload/index.ts` and
+  `src/renderer/src/`. 5.17 merges after it (`merge_after` at the start), and `e2e/session-actions.spec.ts`'s asks
+  tests are rewritten here, not there.
+- **5.15 deep-ids** (open in its worktree) changes the item-to-folder naming that P7 shares: `src/shared/start.ts`
+  and its tests, `src/main/plans/start.ts` and `start.test.ts`, and the plan reader. Ids gain levels (`2.4.1`), and
+  `branchItem` and `splitKeyedId` change. 5.15 merges before 5.12, and 5.17 after 5.12, so the order holds. P7 builds
+  on 5.15's functions as merged, and its tests include a deep id (`CLAUDE.md`: a change to a shared type's fields).
+- **7.3 leads** (the leads brief, PR #77) comes next, then 7.1 fly-watch restarts. 7.3 builds semi-auto on P2–P4 and
+  P7a (a lead's batch acts without the confirm, and the user is told) and the one-click drop to manual. Nothing in
+  5.17 should make *Confirm* hard to skip per mode later: the confirm is a step before the same action, not a part of
+  it.
+- **8.2 create** (planned) puts branch folders inside a created project. It builds on P7's single rule.
+
+## Open questions
+
+- **The cap of 12 per batch** is a guess (the seed's batch was 7). Settle it at the opening.
+
+## Log
+
+- 2026-12-11 — planned; seed: the maintainer's notes from the batch of 2026-12-11, through the repo's lead,
+  and the leads brief's manual mode (PR #77). *Start* in *Plans* stays typed, a sent prompt waits for setup, and a
+  setup mark goes on the card (maintainer).
+- 2026-12-11 — reviewed by the repo's lead against the leads brief: removes and ends batched (P7a) and a notice when
+  a first command isn't sent (P4a), both chosen by the maintainer; 5.15 named in *Parallel work*, with a deep-id test
+  for P7; T5-19 dropped from *Parallel work* (merged, #74).
+
+## Close
+
+- **Outcome:**
+- **Tests:**
+- **Manual verification:**
+- **ADRs written:**
+- **Retro:**
+- **Deferred:**
+- **Deviations:**
+  ```yaml
+  - action:
+    target:
+    change:
+    rationale:
+  ```
+- **Next hint:**
