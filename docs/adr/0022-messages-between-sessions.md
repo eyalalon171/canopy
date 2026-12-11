@@ -99,6 +99,15 @@ The sprint's opening trial (P1, real `claude` 2.1.340) measured the inbox by rel
     choice is kept in memory only: a coordinator is a session, and a restart ends every session.
   - **`main` moved.** When `origin/<default>` moves between two checks with no branch of the batch merged, each open
     branch it moved under is told once, as *merged* tells it ([ADR 0023](0023-merge-order.md)).
+- *Amended 2026-12-11 (T5-23, maintainer):* **a session with no Canopy name is *Session N* for good**, superseding
+  5.10's "else its label": its label from the first prompt no longer replaces its number. In T5-22's check a lead was
+  *Session 4* in the log's line when it took the repo's notices, and its label in the notices after its first prompt,
+  so one session went by two names. Its card, the log, Canopy's notices, `from-name` and the `sessions` tool (its
+  `name`, now given for every session, with `label` beside it once it has one) all say *Session N*; the card's
+  tooltip carries the label. **`to` still takes the label** as well as the name or id. **The number is kept in
+  `sessions.json`** (an optional field, so the file stays version 1), so a closed session and one reopened after a
+  restart keep it: before, main named a saved session by its label, having no number for it. A session an older
+  Canopy saved is numbered at the load, after its repo's highest.
 
 ## Alternatives considered
 

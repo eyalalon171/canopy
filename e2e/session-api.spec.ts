@@ -132,7 +132,7 @@ test('the session API: each session reads the others through the server Canopy p
     'api: other repo=api-repo branch=sprint-1.3-notify light=working name=api-repo-1.3 item=1.3',
   );
   await expect(terminal(page, 's2')).toContainText(
-    'api: you repo=api-repo branch=main light=idle name=- item=-',
+    'api: you repo=api-repo branch=main light=idle name=Session 2 item=-',
   );
   // The sprint's session sees the same, marked the other way.
   await type(page, 's1', 'api sessions');

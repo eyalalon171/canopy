@@ -774,6 +774,7 @@ async function startSessionAt(request: StartSessionRequest): Promise<StartSessio
       branch: place.branch,
       startedAt: Date.now(),
       ...(name === undefined ? {} : { name }), // 5.4
+      number: request.number, // T5-23
     }),
   );
   const setup = await setupFor(request.repoPath, place.folder, started.sessionId);
@@ -874,6 +875,7 @@ async function reopenSession(request: ReopenSessionRequest): Promise<StartSessio
       folder: check.folder,
       branch: check.branch,
       startedAt: Date.now(),
+      number: request.number, // T5-23
     }),
   );
   if (name !== savedName && name !== undefined) remember(saved.renamed(started.sessionId, name)); // T5-19
@@ -1800,6 +1802,7 @@ function closedSessions(): ApiClosedSession[] {
       repoPath: s.repoPath,
       folder: s.folder,
       ...(s.name === undefined ? {} : { name: s.name }),
+      ...(s.number === undefined ? {} : { number: s.number }), // T5-23
       ...(s.branch === undefined ? {} : { branch: s.branch }),
     }));
 }
@@ -1832,6 +1835,7 @@ function messageDeps(): MessageDeps {
         repoPath: s.repoPath,
         label: s.label,
         ...(s.name === undefined ? {} : { name: s.name }),
+        ...(s.number === undefined ? {} : { number: s.number }), // T5-23
         ...(s.branch === undefined ? {} : { branch: s.branch }),
       })),
     repoName: async (repoPath) => (await repos?.get(repoPath))?.name ?? basename(repoPath),

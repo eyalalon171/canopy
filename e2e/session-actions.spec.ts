@@ -22,7 +22,7 @@ import { join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
-import { launchCanopy, ROOT } from './app';
+import { expectCardLabel, launchCanopy, ROOT } from './app';
 
 let workLink = '';
 let work = '';
@@ -294,7 +294,7 @@ test('show offers a file, a diff and a plan row, each opened only on a click; re
   await expect(terminal('s1')).toContainText('fake agent ready');
   // A prompt labels it, and saves it, so it can be reopened.
   await type('s1', 'prompt review the docs');
-  await expect(session('s1').locator('.session-label')).toHaveText('review the docs');
+  await expectCardLabel(session('s1'), 'review the docs');
   const messagesTab = page.getByRole('tab', { name: /Messages/ });
   const log = page.getByRole('region', { name: /^Messages of / });
 

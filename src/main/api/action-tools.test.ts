@@ -103,7 +103,7 @@ function setup() {
   };
   const call = (name: string, args: Record<string, unknown>) =>
     callActionTool(world, 'lead', name, args) ?? Promise.reject(new Error('no tool'));
-  return { call, asks, done, notices, taken };
+  return { call, asks, done, notices, taken, sessions };
 }
 
 const only = (asks: AskList): Ask => {
@@ -307,5 +307,25 @@ describe('end_sessions (sprint 5.17, P7a)', () => {
     expect(ask.rows.map((r) => r.title)).toEqual(['one', 'two', 'lead, the session asking']);
     await asks.confirm(ask.id, ['row-1', 'row-3']);
     expect(done).toEqual(['end s1', 'end lead']);
+  });
+
+  it('finds a session with no name by its Session N or its label, and calls it Session N (T5-23)', async () => {
+    const { call, asks, sessions } = setup();
+    const unnamed: DirectoryEntry = {
+      id: 's3',
+      repoPath: paths.repo,
+      folder: `${paths.repo}-x`,
+      branch: 'task-x',
+      state: 'idle',
+      startedAt: 1,
+      number: 3,
+      label: 'fix the scroll',
+    };
+    sessions.push(unnamed);
+    await call('end_sessions', { sessions: ['Session 3'] });
+    expect(only(asks).rows.map((r) => r.title)).toEqual(['Session 3']);
+    await asks.decline(only(asks).id);
+    await call('end_sessions', { sessions: ['fix the scroll'] });
+    expect(only(asks).rows.map((r) => r.title)).toEqual(['Session 3']);
   });
 });

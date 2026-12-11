@@ -11,10 +11,12 @@
  * - a session that switches conversation records the one to resume (sprint 2.1, P13). The field is optional, so the
  *   file stays version 1: an older Canopy reads it and resumes the first conversation, as before;
  * - a session Canopy named (sprint 5.4, P5) keeps its name, so a reopen gives it the same one. Optional too, so the
- *   file stays version 1.
+ *   file stays version 1;
+ * - a session keeps its *Session N* (T5-23), the name it goes by without one Canopy gave. Optional too: a session an
+ *   older Canopy saved is numbered at the load, after its repo's highest, oldest first.
  */
 import type { SavedSession, SavedSessionList } from '../shared/api';
-import { labelFromPrompt } from '../shared/label';
+import { isSessionNumber, labelFromPrompt } from '../shared/label';
 import { VersionedFile } from './json-file';
 
 const VERSION = 1;
@@ -36,6 +38,7 @@ function isSavedSession(value: unknown): value is SavedSession {
     (s['conversationId'] === undefined || typeof s['conversationId'] === 'string') &&
     (s['branch'] === undefined || typeof s['branch'] === 'string') &&
     (s['name'] === undefined || typeof s['name'] === 'string') &&
+    (s['number'] === undefined || isSessionNumber(s['number'])) &&
     typeof s['startedAt'] === 'number' &&
     typeof s['since'] === 'number' &&
     typeof s['open'] === 'boolean'
@@ -66,6 +69,26 @@ export interface StartedSession {
   readonly conversationId?: string;
   /** The name Canopy gave it (sprint 5.4, P5). */
   readonly name?: string;
+  /** Its *Session N*, as the window numbered it (T5-23). */
+  readonly number?: number;
+}
+
+/**
+ * `sessions` (oldest first) with a number each (T5-23): one an older Canopy saved without gets the next after its
+ * repo's highest.
+ */
+function numbered(sessions: readonly SavedSession[]): SavedSession[] {
+  const highest = new Map<string, number>();
+  for (const s of sessions) {
+    if (s.number !== undefined)
+      highest.set(s.repoPath, Math.max(highest.get(s.repoPath) ?? 0, s.number));
+  }
+  return sessions.map((s) => {
+    if (s.number !== undefined) return s;
+    const number = (highest.get(s.repoPath) ?? 0) + 1;
+    highest.set(s.repoPath, number);
+    return { ...s, number };
+  });
 }
 
 type Editable = { -readonly [K in keyof SavedSession]: SavedSession[K] };
@@ -130,7 +153,9 @@ export class SessionStore {
           warning: `${name} couldn't be read, so it was set aside as ${loaded.aside}.`,
         };
       case 'ok':
-        this.#sessions = [...loaded.data.sessions].sort((a, b) => a.startedAt - b.startedAt);
+        this.#sessions = numbered(
+          [...loaded.data.sessions].sort((a, b) => a.startedAt - b.startedAt),
+        );
         return { sessions: this.list() };
     }
   }
@@ -153,6 +178,7 @@ export class SessionStore {
     if (this.#sessions.some((s) => s.id === session.id)) {
       await this.change(session.id, (s) => ({
         ...withBranch(s, session.branch),
+        ...(session.number === undefined ? {} : { number: session.number }),
         open: true,
         since: session.startedAt,
       }));
@@ -177,6 +203,7 @@ export class SessionStore {
           folder: pending.folder,
           label,
           ...(pending.name === undefined ? {} : { name: pending.name }),
+          ...(pending.number === undefined ? {} : { number: pending.number }),
           startedAt: pending.startedAt,
           since: at,
           open: true,

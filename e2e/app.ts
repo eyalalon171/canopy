@@ -8,7 +8,13 @@
  */
 import { delimiter, join, resolve } from 'node:path';
 
-import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
+import {
+  _electron as electron,
+  type ElectronApplication,
+  expect,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 
 export const ROOT = resolve(import.meta.dirname, '..');
 export const FAKE_AGENT = join(ROOT, 'e2e', 'fake-agent');
@@ -107,3 +113,15 @@ export async function launchCanopy(options: LaunchOptions): Promise<Run> {
 /** Styling a scrollbar makes Chromium draw a classic one, which takes layout space, whatever the system setting. */
 const CLASSIC_SCROLLBARS =
   '::-webkit-scrollbar { width: 15px; height: 15px; background: #2b2b2b; }';
+
+/**
+ * A session card's label from the user's first prompt, which its tooltip carries on a line of its own (T5-23): the
+ * card shows its name, or *Session N* for a session with none.
+ */
+export async function expectCardLabel(card: Locator, label: string): Promise<void> {
+  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  await expect(card.locator('.session-select')).toHaveAttribute(
+    'title',
+    new RegExp(`\\n${escaped}\\n`),
+  );
+}

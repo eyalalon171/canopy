@@ -10,7 +10,7 @@ import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { launchCanopy, type Run } from './app';
+import { expectCardLabel, launchCanopy, type Run } from './app';
 
 let work = '';
 let repo = '';
@@ -70,7 +70,7 @@ test("an artifact's badge opens main's address, and its watch leaves the light a
 
   // The publish: a badge on the card's first line, its title in the tooltip (P3).
   await type(page, 's1', 'artifact');
-  await expect(card.locator('.session-label')).toHaveText('publish an artifact');
+  await expectCardLabel(card, 'publish an artifact');
   const badge = card.getByRole('button', { name: 'Artifact Fake probe: open in the browser' });
   await expect(badge).toBeVisible();
   await expect(badge).toHaveAttribute('title', /Fake probe/);

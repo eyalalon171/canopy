@@ -11,7 +11,7 @@ import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { launchCanopy, type Run } from './app';
+import { expectCardLabel, launchCanopy, type Run } from './app';
 
 let work = '';
 let repo = '';
@@ -64,9 +64,7 @@ test("a background agent's light: background through its own hooks and after its
 
   // The turn ends with the agent running, and the agent's tool calls follow: still background, not working.
   await type(page, 's1', 'agent');
-  await expect(session(page, 's1').locator('.session-label')).toHaveText(
-    'start a background agent',
-  );
+  await expectCardLabel(session(page, 's1'), 'start a background agent');
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'background');
   await page.waitForTimeout(600);
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'background');
@@ -89,7 +87,7 @@ test('an Esc so early that the registry is idle before the prompt arrives leaves
   const page = await oneSession('esc');
 
   await type(page, 's1', 'escearly');
-  await expect(session(page, 's1').locator('.session-label')).toHaveText('stopped at once');
+  await expectCardLabel(session(page, 's1'), 'stopped at once');
   // No hook and no registry change ends it: the registry's idle held for a second after the prompt does. The turn
   // ended while seen (sprint 2.14).
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'seen', { timeout: 2_500 });

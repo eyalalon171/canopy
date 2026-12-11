@@ -11,7 +11,7 @@ import { join } from 'node:path';
 
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 
-import { launchCanopy } from './app';
+import { expectCardLabel, launchCanopy } from './app';
 
 let work = '';
 
@@ -90,7 +90,7 @@ test('workflow plugin: off by default, then on for new and reopened sessions, th
   await expect(terminalText(page, 's2')).toContainText('plugins: canopy');
   // A conversation to reopen: it exists once it has had a prompt.
   await type(page, 's2', 'work');
-  await expect(row(page, 's2').locator('.session-label')).toHaveText('work on the fake task');
+  await expectCardLabel(row(page, 's2'), 'work on the fake task');
   await type(page, 's2', 'done');
   await quit(first.app);
   const saved = JSON.parse(readFileSync(join(data, 'repos.json'), 'utf8')) as {
