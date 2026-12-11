@@ -2,12 +2,12 @@
 sprint: "5.17"
 phase: 5
 title: Coordinated start — one ask per batch, and each session gets to work
-status: planned
+status: in-progress
 planned: 2026-12-11
-opened:
+opened: 2026-12-11
 closed:
 branch: sprint-5.17-coordinated-start
-base:
+base: main
 depends_on: []
 touches:
   - src/main/api/action-tools.ts
@@ -15,11 +15,13 @@ touches:
   - src/main/main-starts.ts
   - src/main/sessions.ts
   - src/main/worktrees.ts
+  - src/main/shells.ts
   - src/main/plans/start.ts
   - src/main/agents/claude/index.ts
   - src/main/index.ts
   - src/shared/api.ts
   - src/shared/asks.ts
+  - src/shared/plan.ts
   - src/preload/index.ts
   - src/renderer/src/AskBar.tsx
   - src/renderer/src/ShellPane.tsx
@@ -78,6 +80,15 @@ issues: []
   - The first command travels inside the confirmed ask, shown in full, and never in a later message, so the lead's
     messages stay information.
 
+### Decisions at the opening (maintainer, 2026-12-11)
+
+- **A batch holds 1 to 12 entries,** for `start_sessions`, `remove_worktrees` and `end_sessions` alike (the planning's
+  open question).
+- **P4a's notice follows 5.12's lead:** it goes to the repo's lead when one is set, as 5.7's notices do, and otherwise
+  to the session that asked.
+- **No *merges after* on T5-23,** though both name a session in a notice: they share no file, and P4a uses the name
+  helper `main` has when 5.17 merges.
+
 ## Plan
 
 - [ ] **P1 Trial, at the opening, before P4** (`CLAUDE.md`: a change to how keys reach a session gets a check with
@@ -114,8 +125,9 @@ issues: []
   - A prompt is still one line of at most 8 KiB, with no control characters. Multi-line first commands are out of
     scope. 7.2 builds multi-line typing for a card's prompt, which an ask could reuse later.
 - [ ] **P4a A notice when the first command isn't sent.** When a session started from an ask with a prompt has its
-  setup fail, or ends before its prompt is sent, Canopy sends the asking session a notice signed *Canopy*, as 5.7's
-  notices are. The notice names the session, its folder and what happened ("setup failed in `<folder>` with exit
+  setup fail, or ends before its prompt is sent, Canopy sends a notice signed *Canopy*, as 5.7's notices are. It goes
+  to the repo's lead when one is set (5.12's `coordinatorOf`, read and not changed), naming the session that asked,
+  and otherwise to the session that asked. The notice names the session, its folder and what happened ("setup failed in `<folder>` with exit
   code 1; its first command was typed, not sent", or "ended before its first command was sent"). A session asked for
   in a batch is named as its row. No notice goes when the prompt is sent.
 - [ ] **P5 The *Setup* tab stays out of the way** (`ShellPane.tsx`, `ShellPanel.tsx`).
@@ -173,7 +185,7 @@ issues: []
 - [ ] P7: `start_session` on `task-t5-19-unique-names` makes `<repo>-t5-19`, on `sprint-5.12-batch-coordination`
   `<repo>-5.12`, on `sprint-2.4.1-x` (5.15's deep id) `<repo>-2.4.1`, and on `feat/login` `<repo>-feat-login`
 - [ ] P4a: a failed setup, and a session ended before its prompt is sent, each send the asking session one notice
-  naming the session and folder. A sent prompt sends none
+  naming the session and folder; with a lead set, the lead gets it instead, naming the asker. A sent prompt sends none
 - [ ] P7a: `remove_worktrees` refuses a batch with one unmerged or dirty worktree, naming it, with nothing removed.
   *Confirm* with one row unticked removes the others without `--force`, and deletes a branch only where its own tick
   was on. `end_sessions` ends the ticked sessions only
@@ -197,23 +209,20 @@ issues: []
 
 ## Parallel work
 
-- **5.12 batch-coordination** (open in its worktree) builds the session picked from a card to get the repo's
-  notices, which becomes the lead in 7.3. It also edits `src/main/index.ts`, `src/shared/api.ts`, `src/preload/index.ts` and
-  `src/renderer/src/`. 5.17 merges after it (`merge_after` at the start), and `e2e/session-actions.spec.ts`'s asks
-  tests are rewritten here, not there.
-- **5.15 deep-ids** (open in its worktree) changes the item-to-folder naming that P7 shares: `src/shared/start.ts`
-  and its tests, `src/main/plans/start.ts` and `start.test.ts`, and the plan reader. Ids gain levels (`2.4.1`), and
-  `branchItem` and `splitKeyedId` change. 5.15 merges before 5.12, and 5.17 after 5.12, so the order holds. P7 builds
-  on 5.15's functions as merged, and its tests include a deep id (`CLAUDE.md`: a change to a shared type's fields).
-- **7.3 leads** (the leads brief, PR #77) comes next, then 7.1 fly-watch restarts. 7.3 builds semi-auto on P2–P4 and
-  P7a (a lead's batch acts without the confirm, and the user is told) and the one-click drop to manual. Nothing in
-  5.17 should make *Confirm* hard to skip per mode later: the confirm is a step before the same action, not a part of
-  it.
-- **8.2 create** (planned) puts branch folders inside a created project. It builds on P7's single rule.
+5.12 (#81) and 5.15 (#80) merged before the opening, so P7 builds on 5.15's `branchItem` and deep ids as merged, and
+`e2e/session-actions.spec.ts`'s asks tests are rewritten here. The batch beside 5.17, each in its own worktree:
 
-## Open questions
-
-- **The cap of 12 per batch** is a guess (the seed's batch was 7). Settle it at the opening.
+- **5.16 one-workflow** changes `.claude/commands/`, `plugin/`, `CLAUDE.md` and the workflow docs. No shared file.
+  If it merges first, this sprint's close runs its steps from the plugin's skills.
+- **T5-20 merge-after-ids** changes `#resolve` in `src/main/batch/service.ts`. No shared file. P4a reads
+  `coordinatorOf` from that file and doesn't change it.
+- **T5-23 lead-names** changes how an unnamed session is named in Canopy's notices (`src/main/batch/service.ts`,
+  and the name helpers it uses). No shared file, and no *merges after* (maintainer). P4a names sessions with
+  whatever helper `main` has, and the trial merge before 5.17's merge shows whether T5-23 changed it.
+- **Next:** 7.3 leads (the leads brief, PR #77) builds semi-auto on P2–P4 and P7a: a lead's batch acts without the
+  confirm, and the user is told, with one click back to manual. Nothing in 5.17 should make *Confirm* hard to skip
+  per mode later. The confirm is a step before the same action, not part of it. **8.2 create** (planned) puts branch
+  folders inside a created project, and builds on P7's single rule.
 
 ## Log
 
@@ -223,6 +232,10 @@ issues: []
 - 2026-12-11 — reviewed by the repo's lead against the leads brief: removes and ends batched (P7a) and a notice when
   a first command isn't sent (P4a), both chosen by the maintainer; 5.15 named in *Parallel work*, with a deep-id test
   for P7; T5-19 dropped from *Parallel work* (merged, #74).
+- 2026-12-11 — opened (planned 2026-12-11) in its own worktree, beside 5.16, T5-20 and T5-23. 5.12 and 5.15 are
+  merged. A batch holds up to 12, P4a's notice goes to the repo's lead when one is set, and there's no *merges after*
+  (maintainer). `touches` gains `src/main/shells.ts` (setup's exit reaches P4) and `src/shared/plan.ts` (P7's
+  `branchItem`).
 
 ## Close
 
