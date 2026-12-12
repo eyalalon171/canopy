@@ -85,7 +85,9 @@ export async function answerLine(
           'rows the user can untick; a started session sends its first command itself. `show` ' +
           'offers the user a link to a file, a diff or a plan row; `rename_session` sets your own name. ' +
           "`batch` reads a repo's merge order; `gate` and `merge_after` report facts about your own branch. A " +
-          "lead's batch merges as a train: `train` reads it, and its lead builds it again or drops a branch from it.",
+          "lead's batch merges as a train: `train` reads it, and its lead builds it again, drops a branch from it, " +
+          'or names its own `plan-*` branch (`own`), which rides last from any worktree. `gate` `withdrawn` takes ' +
+          'back a running report.',
       });
     }
     case 'ping':

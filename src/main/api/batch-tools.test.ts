@@ -72,6 +72,10 @@ function world(): { world: BatchToolsWorld; calls: Calls } {
       calls.train.push(['report', ...args]);
       return Promise.resolve({ kind: 'ok', sha: 'c'.repeat(40) });
     },
+    trainOwn: (...args) => {
+      calls.train.push(['own', ...args]);
+      return Promise.resolve({ kind: 'ok', branch: args[2] });
+    },
     batchOf: () => BATCH,
     check: () => Promise.resolve(),
     report: (...args) => {
@@ -234,6 +238,56 @@ describe('the batch tools', () => {
       ['build', '/w/canopy', 'lead', ['5.7']],
       ['drop', '/w/canopy', 'lead', 'T2-30', 'its e2e failed'],
     ]);
+  });
+
+  it("names the lead's plan branch with `own`, and takes its check by `branch` from a lead on main (5.22, P1, P2)", async () => {
+    const { world: w, calls } = world();
+    const planned: TrainView = { ...TRAIN, plan: 'plan-2026-12-13' };
+    const lead: BatchToolsWorld = {
+      ...w,
+      batch: { ...(w.batch as BatchModel), trainOf: () => planned },
+      sessions: () => [entry('lead', 'main'), entry('me', 'sprint-5.7-merge-order')],
+    };
+    expect(
+      await call(lead, 'lead', 'train', { action: 'own', branch: 'plan-2026-12-13' }),
+    ).toMatchObject({ kind: 'ok', value: { plan: 'plan-2026-12-13' } });
+    expect(await refusal(call(lead, 'lead', 'train', { action: 'own' }))).toContain('`branch`');
+    expect(
+      await refusal(call(lead, 'me', 'train', { action: 'own', branch: 'plan-2026-12-13' })),
+    ).toContain("Only this repo's lead");
+    expect(calls.train).toEqual([['own', '/w/canopy', 'lead', 'plan-2026-12-13']]);
+
+    await call(lead, 'lead', 'gate', {
+      result: 'passed',
+      commit: 'abc1234',
+      kind: 'check',
+      branch: 'plan-2026-12-13',
+    });
+    expect(calls.report).toEqual([['/w/canopy', 'plan-2026-12-13', 'check', 'passed', 'abc1234']]);
+    // Any other branch from the lead, and the named one from anyone else, are refused.
+    expect(
+      await refusal(
+        call(lead, 'lead', 'gate', { result: 'passed', commit: 'abc1234', branch: 'plan-old' }),
+      ),
+    ).toContain('only a sprint or task branch');
+    expect(
+      await refusal(
+        call(lead, 'me', 'gate', { result: 'passed', commit: 'abc', branch: 'plan-2026-12-13' }),
+      ),
+    ).toContain('your own branch');
+    expect(calls.report).toHaveLength(1);
+  });
+
+  it('passes a withdrawn gate on to the branch or the train (5.22, P7)', async () => {
+    const { world: w, calls } = world();
+    await call(w, 'me', 'gate', { result: 'withdrawn', commit: 'abc1234' });
+    await call(w, 'lead', 'gate', { result: 'withdrawn', commit: 'ccccccc' });
+    expect(calls.report).toEqual([
+      ['/w/canopy', 'sprint-5.7-merge-order', 'gate', 'withdrawn', 'abc1234'],
+    ]);
+    expect(calls.train).toEqual([['report', '/w/canopy', 'lead', 'gate', 'withdrawn', 'ccccccc']]);
+    const gate = BATCH_TOOLS.find((t) => t.name === 'gate');
+    expect(JSON.stringify(gate?.inputSchema)).toContain('withdrawn');
   });
 
   it('answers undefined for a tool that is not one of its own', () => {
