@@ -67,6 +67,7 @@ function setup() {
   /** The repo's linked worktrees, as `where: worktree` finds them. */
   const trees: Worktree[] = [];
   const start: StartWorld = {
+    checkPrompt: () => undefined,
     defaultBase: () =>
       Promise.resolve({
         label: 'origin/main',

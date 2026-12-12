@@ -7,7 +7,7 @@ import { chmod, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { AgentAdapter, AgentContext, SessionEvents, SessionWatcher } from '../adapter';
-import { checkClaudeArgs } from './args';
+import { checkClaudeArgs, checkClaudePrompt } from './args';
 import { publishedArtifact } from './artifacts';
 import { conversationStart } from './conversation';
 import { editedPath } from './edits';
@@ -298,6 +298,7 @@ export function createClaudeAdapter(options: ClaudeAdapterOptions = {}): AgentAd
     name: 'Claude Code',
     command: 'claude',
     checkArgs: checkClaudeArgs,
+    checkPrompt: checkClaudePrompt,
 
     async prepare(context: AgentContext): Promise<void> {
       runDir = context.runDir;
@@ -342,6 +343,7 @@ export function createClaudeAdapter(options: ClaudeAdapterOptions = {}): AgentAd
             ...(withApi === undefined ? {} : { mcpConfig: apiMcpConfig() }),
             ...(launchOptions.name === undefined ? {} : { name: launchOptions.name }),
           },
+          launchOptions.prompt, // 5.21
         ),
         env: claudeEnv(
           baseEnv,

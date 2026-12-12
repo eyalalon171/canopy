@@ -56,6 +56,11 @@ export interface LaunchOptions {
   readonly apiSecret?: string;
   /** A name for the session (sprint 5.4, P5), when Canopy gives one: `<repo>-<item id>` for a session from the plan. */
   readonly name?: string;
+  /**
+   * The session's first prompt, which its first turn runs (sprint 5.21, P1): an ask's first command, once `checkPrompt`
+   * passed it. Only for a new conversation, never with `resume` (P5).
+   */
+  readonly prompt?: string;
 }
 
 /** What a session's watcher reports. */
@@ -162,6 +167,11 @@ export interface AgentAdapter {
    * that break what Canopy relies on, such as its own session id or its hooks.
    */
   checkArgs(args: readonly string[]): string | undefined;
+  /**
+   * Why `prompt` can't be a session's first prompt at launch, or undefined when it can (sprint 5.21, P6a): one the
+   * agent would read as something else, such as one of its own commands.
+   */
+  checkPrompt(prompt: string): string | undefined;
   /** Writes per-run config (e.g. a hook settings file). Called once at startup. */
   prepare(context: AgentContext): Promise<void>;
   /**

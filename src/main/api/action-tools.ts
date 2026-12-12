@@ -49,8 +49,9 @@ export const MAX_BATCH = 12;
 const START_PROMPT = {
   type: 'string',
   description:
-    "The new session's first command, sent once Claude is ready and the worktree's setup script, if any, has " +
-    'passed; typed and not sent if setup fails. The user sees it in full before confirming. One line, at most 8 KiB.',
+    "The new session's first command: Claude starts with it as its own prompt once the worktree's setup script, if " +
+    'any, has passed; typed and not sent if setup fails. The user sees it in full before confirming. One line, at ' +
+    'most 8 KiB, and more than one word.',
 } as const;
 
 /** A plan item to start a new worktree for (T5-27): Canopy names its branch and folder as *Start* does. */
@@ -491,7 +492,7 @@ async function startSessions(
     kind: 'start_sessions',
     title,
     details: [
-      'Each first command is sent once its Claude is ready and its worktree’s setup script, if any, has passed.',
+      'Each first command is its Claude’s own prompt at start, once its worktree’s setup script, if any, has passed.',
       'Untick any you don’t want: nothing is made for it.',
     ],
     rows: rows.map((r) => r.row),

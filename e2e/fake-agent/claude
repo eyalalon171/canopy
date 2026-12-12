@@ -51,7 +51,8 @@
 #   escearly  a prompt with Esc 20 ms after Enter: registry busy, then idle, and only then the prompt's
 #             UserPromptSubmit; no Stop (measured on 2.1.337, sprint 1.6 Log)
 #   scroll    prints 300 numbered lines
-#   where     prints the folder it runs in (sprint 1.4)
+#   where [<words>]  prints the folder it runs in (sprint 1.4); words after it, as a first command of more than one
+#             word has (sprint 5.21, P6a), are ignored
 #   allowed   prints the tools its --settings allows with no prompt, `permissions.allow` (sprint 5.11)
 #   newbranch a turn that switches its folder to a new branch `from-claude` with real git, then ends (Stop)
 #   compact   /compact: registry busy, PreCompact (manual), then 1.5 s later registry idle and SessionStart with
@@ -89,6 +90,12 @@
 #   api <tool> [<arguments JSON>]  calls a tool of the MCP server `--mcp-config` names (Canopy's session API, sprint
 #             5.4) with mcp-call.ts, and prints its answer as `api: …` lines
 #
+# A first prompt (sprint 5.21, P1): `-- <prompt>`, last, as Canopy passes an ask's first command. Shown at start as
+# "prompt argument: <prompt>", then run as the first line typed would be, with nothing typed: the registry goes busy
+# just before that line's own hooks. Measured on 2.1.346 (sprint 5.21 Log: `pnpm e1 checks`' `prompt-argument`, in a
+# trusted folder): registry idle 561 ms after the launch, SessionStart 577, registry busy 584, UserPromptSubmit 615,
+# then the turn. The fake's start keeps its own order above (SessionStart, the prompt, registry idle).
+#
 # The session API, as measured on 2.1.340 (sprint 5.4 Log, P1): `-n <name>` names the session, shown here at start as
 # "name: <name>"; `--mcp-config` is shown as "mcp: <servers>"; every hook's environment carries
 # CLAUDE_CODE_MESSAGING_SOCKET, `/tmp/cc-socks/<claude's pid>.sock`, which `SessionStart`'s own command reports.
@@ -101,6 +108,7 @@ extra=""
 plugins=""
 mcp=""
 name=""
+first=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --session-id) session="$2"; shift 2 ;;
@@ -113,6 +121,8 @@ while [ $# -gt 0 ]; do
     --plugin-dir) plugins="$plugins $(node -e 'try { process.stdout.write(JSON.parse(require("fs").readFileSync(process.argv[1] + "/.claude-plugin/plugin.json", "utf8")).name) } catch { process.stdout.write("(no manifest)") }' "$2")"; shift 2 ;;
     # As the real one prints it (2.1.337), for Settings' Claude page.
     --version) echo "2.1.337 (Claude Code)"; exit 0 ;;
+    # Sprint 5.21: the first prompt, after `--`, as one argument.
+    --) first="${2:-}"; shift $#; break ;;
     # Anything else came from Settings' extra arguments (sprint 2.4, P7): shown at start, so a test can see it.
     *) extra="$extra $1"; shift ;;
   esac
@@ -240,16 +250,15 @@ else
   statusline_start
 fi
 esc=$(printf '\033')
-printf '> '
-# The registry entry last, once the prompt is drawn (the measured order above): text typed on it lands after `> `.
-status idle
-while IFS= read -r line; do
+# Runs one line as a command; returns 1 when it draws no prompt after it.
+run_line() {
+  line="$1"
   case "$line" in
     *"$esc")
       # ESC CR, what Canopy sends for Shift+Enter: Claude Code starts a new line in its prompt instead of submitting
       # (measured on 2.1.337, sprint 2.4 Log). The terminal turns the CR into the end of this line.
       echo "new line after: ${line%"$esc"}"
-      continue ;;
+      return 1 ;;
     work) status busy; prompted 'work on the fake task' ;;
     ask) status waiting; hook PermissionRequest ',"tool_name":"Bash"' ;;
     escape) status idle ;;
@@ -298,7 +307,7 @@ while IFS= read -r line; do
       status idle
       prompted 'stopped at once' ;;
     scroll) i=1; while [ $i -le 300 ]; do printf 'line %03d\n' $i; i=$((i + 1)); done ;;
-    where) echo "cwd: $(pwd -P)" ;;
+    where|where\ *) echo "cwd: $(pwd -P)" ;;
     allowed)
       if [ -n "$settings" ]; then
         node -e 'const s=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));
@@ -366,9 +375,22 @@ process.stdout.write("allowed: "+((s.permissions&&s.permissions.allow)||[]).join
       printf '\033[2J\033[3J\033[H'
       cat "$(dirname "$0")/screens/${line#screen }.ans"
       # No prompt after it: the screen ends as Claude Code left it.
-      continue ;;
+      return 1 ;;
     /exit) hook SessionEnd ',"reason":"prompt_input_exit"'; rm -f "$registry/$$.json"; exit 0 ;;
   esac
-  printf '> '
+  return 0
+}
+
+printf '> '
+# The registry entry last, once the prompt is drawn (the measured order above): text typed on it lands after `> `.
+status idle
+# Sprint 5.21: the first prompt runs with nothing typed, the registry busy just before its hooks (measured above).
+if [ -n "$first" ]; then
+  echo "prompt argument: $first"
+  status busy
+  run_line "$first" && printf '> '
+fi
+while IFS= read -r line; do
+  run_line "$line" && printf '> '
 done
 rm -f "$registry/$$.json"

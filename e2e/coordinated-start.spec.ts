@@ -1,10 +1,11 @@
 /**
  * A coordinated start (sprint 5.17): a session asks for a batch of sessions in one `start_sessions` ask, which waits in
  * the sidebar's top bar with a row per entry, each ticked unless the user unticks it. One *Confirm* starts the ticked
- * rows in new worktrees named by their items' ids (P7). Each first command is sent once Claude is ready and the
- * worktree's setup script passed (P4), so each session starts its turn with no key pressed; the *Setup* tab stays out
- * of the way, a mark on the card while it runs (P5, P6). A setup that fails opens its tab, keeps the command typed
- * and not sent, and tells the asking session (P4a). The built app, its own app data and the fake `claude`.
+ * rows in new worktrees named by their items' ids (P7). Each first command is Claude's own prompt argument once the
+ * worktree's setup script passed (P4; sprint 5.21, P1, P2), so each session starts its turn with no key typed or
+ * pressed, and its Claude waits, unstarted, until then; the *Setup* tab stays out of the way, a mark on the card while
+ * it runs (P5, P6). A setup that fails opens its tab, starts Claude with no prompt and the command typed and not sent,
+ * and tells the asking session (P4a; 5.21, P3). The built app, its own app data and the fake `claude`.
  */
 import { execFileSync } from 'node:child_process';
 import {
@@ -147,9 +148,15 @@ test('start_sessions: one ask, ticked rows started, each first command sent once
     await expect(session('s2')).toBeVisible();
     await expect(session('s3')).toBeVisible();
 
-    // While setup runs, the card says so, the Setup tab isn't shown, and the first command waits (P4, P5, P6).
-    for (const key of ['s2', 's3'])
+    // While setup runs, the card says so, the Setup tab isn't shown, and the first command waits (P4, P5, P6): Claude
+    // isn't started, and its terminal says why (5.21, P2).
+    for (const key of ['s2', 's3']) {
       await expect(session(key).locator('.setup-mark.running')).toHaveText('setting up');
+      await expect(terminal(key)).toContainText(
+        'starts with its first command once the setup script has passed',
+      );
+      await expect(terminal(key)).not.toContainText('fake agent ready');
+    }
     await expect(panel).toHaveClass(/hidden/);
     await expect(session('s2')).not.toHaveAttribute('data-light', 'working');
 
@@ -159,7 +166,8 @@ test('start_sessions: one ask, ticked rows started, each first command sent once
       ['s3', 'task-t1-3-c'],
     ] as const) {
       await expect(session(key)).toHaveAttribute('data-light', 'working', { timeout: 15_000 });
-      await expect(terminal(key)).toContainText(`> prompt build ${branch}`);
+      await expect(terminal(key)).toContainText(`prompt argument: prompt build ${branch}`);
+      await expect(terminal(key)).not.toContainText(`> prompt build ${branch}`);
       await expect(session(key).locator('.setup-mark')).toHaveCount(0);
     }
     await expect(panel).toHaveClass(/hidden/);
@@ -179,7 +187,8 @@ test('start_sessions: one ask, ticked rows started, each first command sent once
         '2. A new worktree of batch-repo on task-t1-2-b: unticked by the user, nothing done.',
       );
 
-    // A setup that fails: its tab opens with how it ended, the card says so, and the command is typed, not sent.
+    // A setup that fails: its tab opens with how it ended, the card says so, and Claude starts with no prompt and the
+    // command typed, not sent (5.21, P3).
     await type(
       's1',
       `api start_session ${JSON.stringify({ where: 'new_worktree', branch: 'task-t1-4-fail', prompt: 'prompt never sent' })}`,
@@ -192,6 +201,7 @@ test('start_sessions: one ask, ticked rows started, each first command sent once
     await expect(panel).not.toHaveClass(/hidden/);
     await expect(panel.getByRole('tab', { name: 'Setup · exit 1' })).toBeVisible();
     await expect(terminal('s4')).toContainText('> prompt never sent');
+    await expect(terminal('s4')).not.toContainText('prompt argument:');
     await page.waitForTimeout(500);
     await expect(session('s4')).not.toHaveAttribute('data-light', 'working');
     // P4a: the asker is told, naming the session and its folder.
@@ -271,7 +281,10 @@ test('start_session with a plan item: its branch and folder named from the plan,
 
     await asks.getByRole('button', { name: 'Confirm' }).click();
     await expect(session('s2')).toBeVisible();
-    await expect(terminal('s2')).toContainText('> prompt build item', { timeout: 15_000 });
+    await expect(terminal('s2')).toContainText('prompt argument: prompt build item', {
+      timeout: 15_000,
+    });
+    await expect(terminal('s2')).not.toContainText('> prompt build item');
     expect(git(`${repo}-t1-1`, 'branch', '--show-current').trim()).toBe('task-t1-1-add-line-one');
   } finally {
     await app.close();

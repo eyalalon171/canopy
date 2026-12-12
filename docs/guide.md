@@ -388,7 +388,7 @@ give, chosen in *Settings → General*.
   session are refused with the reason: for example `--bare`, which skips Canopy's hooks, or `--resume`, which Canopy
   passes itself.
 - **A page per repo**: where its second session runs, whether worktrees made outside Canopy are shown greyed,
-  added at once, or not shown, whether a worktree added to the sidebar gets a session, its
+  added at once, or not shown, its
   [setup script](#the-setup-script), its [plan source](#plans), whether its sessions load the
   [workflow plugin](#the-workflow-plugin), whether *Plans* shows its [issues](#issues), and where its sprints and
   tasks start, if not as in *General*.
@@ -436,13 +436,15 @@ Canopy, a decline too.
 - **start_session:** in a repo's own folder, in a new worktree on a new branch from `origin/main` (or the repo's
   default branch) as your last `git fetch` left it, or in an existing worktree. A new worktree on a plan item's branch
   is named as *Start* names it (`<repo>-t2-3`, `<repo>-2.2`); any other is `<repo>-<branch>`. Its first command is
-  sent once Claude is ready and the worktree's [setup script](#the-setup-script) has passed, so the session gets to
-  work with no Enter from you. If the script fails, the command is typed and not sent, and the asking session (or the
-  repo's lead) hears so from Canopy.
+  Claude's own prompt when it starts, so the session gets to work with no key typed and no Enter from you. With a
+  [setup script](#the-setup-script), Claude starts once the script has passed: until then its tab says it waits. If
+  the script fails, Claude starts with no prompt, the command is typed and not sent, and the asking session (or the
+  repo's lead) hears so from Canopy. A first command of one bare word is refused, since `claude` could read it as a
+  command of its own.
 - **remove_worktree:** only a worktree that's safe to remove: nothing uncommitted or untracked, its branch merged
   (its last commit in `origin/main`, or, with the repo's [*Issues*](#issues) on, a merged pull request at that commit,
   found with your `gh` or `glab`), and no ignored files beyond rebuildable ones such as `node_modules` or build output,
-or copies the main folder holds the same.
+  or copies the main folder holds the same.
   Anything else is refused with the reason, for you to deal with. On *Confirm*, Canopy checks again, ends the sessions
   running there, and removes the worktree with `git worktree remove`, never forced. The branch is kept unless you tick
   *Also delete the branch*, which deletes it only if its last commit is in `origin/main` and nothing moved it since
@@ -564,10 +566,10 @@ Branches the lead didn't start keep the merge order above, one at a time.
   folder or checkout changes, and it's deleted when the lead goes.
 - **Destroy files.** *Files* asks before saving over a file that changed on disk, and deletes only to the Trash,
   after asking.
-- **Answer Claude for you.** The folder-trust prompt, permissions and questions are yours to answer. The only things
-  Canopy types into a session are the prompt of a sprint or task you started from *Plans*, which it never sends, and
-  the first command of a session you confirmed a request for, which it sends only once the session's setup script
-  has passed.
+- **Answer Claude for you.** The folder-trust prompt, permissions and questions are yours to answer. The first
+  command of a session you confirmed a request for is given to Claude as its own prompt, once the session's setup
+  script has passed. Canopy types into a session only the prompt of a sprint or task you started from *Plans*, and
+  that first command when the setup script failed, and it sends neither.
 
 ## Troubleshooting
 
