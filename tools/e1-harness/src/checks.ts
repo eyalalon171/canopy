@@ -13,6 +13,8 @@ import { publishedArtifact } from '../../../src/main/agents/claude/artifacts.ts'
 import { conversationStart } from '../../../src/main/agents/claude/conversation.ts';
 // Sprint 5.12: the path an edit names, as the adapter reads it for the ownership warning. A type import only.
 import { editedPath } from '../../../src/main/agents/claude/edits.ts';
+// T5-41: how long a sent prompt waits for its submit before the second Enter. No imports.
+import { SUBMIT_WAIT_MS } from '../../../src/main/agents/claude/typing.ts';
 import type { ReceivedEvent, ReceivedStatus } from './listener.ts';
 import type { RegistryRecord } from './registry.ts';
 import {
@@ -1816,44 +1818,86 @@ export const CHECKS: readonly Check[] = [
       ];
     },
   },
-  // Sprint 5.17 (P1, P8): a first command sent on the registry entry's first status, as main sends an ask's.
+  // Sprint 5.17 (P1, P8): a first command sent on the registry entry's first status, as main sends an ask's. T5-41:
+  // with main's check that it was submitted, and Enter once more when it wasn't.
   {
     name: 'prompt-sent',
     scenario: 'prompt-sent',
-    source: 'sprint 5.17 (P1, P4)',
-    why: "An ask's first command is sent, not only typed: it must start exactly one turn, with the whole prompt.",
-    score: (rec) =>
-      PROMPT_SENT_FORMS.flatMap((form) => {
-        const submitted = str(rec, `${form}.submitted`);
-        if (submitted !== 'yes')
-          return [ok(`${form}: the prompt is submitted`, false, str(rec, `${form}.line`))];
-        const prompts = num(rec, `${form}.prompts`);
-        return [
-          ok(
-            `${form}: the prompt is submitted`,
-            true,
-            `${ms(num(rec, `${form}.submitMs`))} after the write`,
-          ),
-          ok(
-            `${form}: exactly one turn starts`,
-            prompts === 1,
-            `${String(prompts)} UserPromptSubmit`,
-          ),
-          ok(
-            `${form}: the prompt arrives whole`,
-            str(rec, `${form}.whole`) === 'whole',
-            str(rec, `${form}.whole`),
-          ),
-        ];
+    source: 'sprint 5.17 (P1, P4), T5-41',
+    why: "An ask's first command is sent, not only typed: it must start exactly one turn, with the whole prompt, even when its first Enter is lost.",
+    score: (rec) => [
+      ...PROMPT_SENT_FORMS.flatMap((form) => sentForm(rec, form)),
+      // T5-41: the loss is rare (one of three in T5-40's check, none of six in its trials), so a second Enter here is
+      // that loss met and covered: a WARN to read, not a failure.
+      ...PROMPT_SENT_TOGETHER.map((form) => {
+        const enters = num(rec, `${form}.enters`);
+        return {
+          what: `${form}: its first Enter sends it`,
+          verdict: enters === 1 ? 'PASS' : 'WARN',
+          measured:
+            enters === 1
+              ? '1 Enter'
+              : `${String(enters)} Enters: the first was lost, and the check's second sent it (T5-41)`,
+        } satisfies Assertion;
       }),
+      heldSent(rec),
+      ok(
+        'spare: the registry is not idle when the submit is reported, so the check presses no second Enter',
+        str(rec, 'spare.statusAtSubmit') !== 'idle',
+        str(rec, 'spare.statusAtSubmit'),
+      ),
+      ok(
+        'spare: an Enter just after the submit starts no second turn',
+        num(rec, 'spare.prompts') === 1,
+        `${String(num(rec, 'spare.prompts'))} UserPromptSubmit`,
+      ),
+    ],
   },
 ];
 
+/** `held`, whose first Enter never reached Claude (T5-41): the check's second Enter sent it, after its wait. */
+function heldSent(rec: ScenarioRecording): Assertion {
+  const what = "held: with its first Enter lost, the check's second sends it";
+  const enters = `${String(num(rec, 'held.enters'))} Enter reached Claude`;
+  if (str(rec, 'held.submitted') !== 'yes') return ok(what, false, `${enters}; never submitted`);
+  const submitMs = num(rec, 'held.submitMs');
+  return ok(
+    what,
+    num(rec, 'held.enters') === 1 && submitMs >= SUBMIT_WAIT_MS,
+    `${enters}, the prompt ${ms(submitMs)} after the write`,
+  );
+}
+
+/** A sent form's assertions: submitted, one turn, whole. */
+function sentForm(rec: ScenarioRecording, form: string): Assertion[] {
+  const submitted = str(rec, `${form}.submitted`);
+  if (submitted !== 'yes')
+    return [ok(`${form}: the prompt is submitted`, false, str(rec, `${form}.line`))];
+  const prompts = num(rec, `${form}.prompts`);
+  return [
+    ok(
+      `${form}: the prompt is submitted`,
+      true,
+      `${ms(num(rec, `${form}.submitMs`))} after the write`,
+    ),
+    ok(`${form}: exactly one turn starts`, prompts === 1, `${String(prompts)} UserPromptSubmit`),
+    ok(
+      `${form}: the prompt arrives whole`,
+      str(rec, `${form}.whole`) === 'whole',
+      str(rec, `${form}.whole`),
+    ),
+  ];
+}
+
+/** The three plugin commands `prompt-sent` sends at once, as one `start_sessions` ask's (T5-41). */
+export const PROMPT_SENT_TOGETHER = ['together-1', 'together-2', 'together-3'] as const;
+
 /**
  * The prompts `prompt-sent` types and sends as main does (sprint 5.17, P1): a short one, and one of 8 KiB, the ask's
- * limit, which written at once would reach Claude as pasted blocks.
+ * limit, which written at once would reach Claude as pasted blocks. T5-41: three at once, and `held`, whose first Enter
+ * never reaches Claude.
  */
-export const PROMPT_SENT_FORMS = ['short', 'long'] as const;
+export const PROMPT_SENT_FORMS = ['short', 'long', ...PROMPT_SENT_TOGETHER, 'held'] as const;
 
 /** The probe's words (`inbox-post` in checks-run.ts), and how long an idle session may take (sessions brief). */
 const INBOX_IDLE_MS = 5000;

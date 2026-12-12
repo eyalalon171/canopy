@@ -374,7 +374,13 @@ function worktree(branch: string): string {
   return folder;
 }
 
-describe('remove_worktrees (sprint 5.17, P7a)', () => {
+/**
+ * Each test runs real git dozens of times; in `pnpm ci:report`'s x64-emulated Linux container one took over Vitest's
+ * default 5 s with the whole suite running (T5-34's gate, 2026-12-12), as the batch service's did (sprint 5.7).
+ */
+const GIT_TESTS = { timeout: 30_000 };
+
+describe('remove_worktrees (sprint 5.17, P7a)', GIT_TESTS, () => {
   /** Three merged worktrees: origin/main holds each one's commit. */
   function merged(...branches: string[]): string[] {
     const folders = branches.map(worktree);

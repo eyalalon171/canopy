@@ -27,6 +27,7 @@ import {
   reduce,
   runningIn,
   sessionDetail,
+  sharesFolder,
   sessionLabel,
   stamp,
   usageLevel,
@@ -69,6 +70,9 @@ function oneSession(): Model {
     { type: 'sessionStarted', key: 's1', id: 'id1' },
   );
 }
+
+/** Each session's *another session in this folder* note, in order (T5-34). */
+const shares = (model: Model) => model.sessions.map((s) => sharesFolder(model, s));
 
 const lightOfKey = (model: Model, key: string) => {
   const entry = model.sessions.find((s) => s.key === key);
@@ -253,11 +257,12 @@ describe('sessions', () => {
       { type: 'sessionRequested', repoPath: REPO.path },
       { type: 'sessionRequested', repoPath: OTHER.path },
     );
-    expect(model.sessions.map((s) => [s.key, s.number, s.sharesFolder])).toEqual([
-      ['s1', 1, false],
-      ['s2', 2, true],
-      ['s3', 1, false],
+    expect(model.sessions.map((s) => [s.key, s.number])).toEqual([
+      ['s1', 1],
+      ['s2', 2],
+      ['s3', 1],
     ]);
+    expect(shares(model)).toEqual([true, true, false]);
     expect(model.selected).toBe('s3');
   });
 
@@ -267,7 +272,25 @@ describe('sessions', () => {
       { type: 'exited', exit: { sessionId: 'id1', exitCode: 0, signal: undefined } },
       { type: 'sessionRequested', repoPath: REPO.path },
     );
-    expect(model.sessions[1]?.sharesFolder).toBe(false);
+    expect(shares(model)).toEqual([false, false]);
+  });
+
+  it('works the note out from the sessions running now (T5-34)', () => {
+    const alone = oneSession();
+    expect(shares(alone)).toEqual([false]);
+    // A second joins: the first, already in the folder, gets the note too.
+    const joined = apply(
+      alone,
+      { type: 'sessionRequested', repoPath: REPO.path },
+      { type: 'sessionStarted', key: 's2', id: 'id2' },
+    );
+    expect(shares(joined)).toEqual([true, true]);
+    // The other ends: the note clears on the one still running, and never shows on the one that ended.
+    const ended = apply(joined, {
+      type: 'exited',
+      exit: { sessionId: 'id1', exitCode: 0, signal: undefined },
+    });
+    expect(shares(ended)).toEqual([false, false]);
   });
 
   it('labels a session with its first prompt only', () => {
@@ -365,10 +388,11 @@ describe('folders and worktrees', () => {
       oneSession(),
       { type: 'sessionRequested', repoPath: REPO.path, folder: WT },
       { type: 'sessionRequested', repoPath: REPO.path, folder: WT },
-      { type: 'sessionRequested', repoPath: REPO.path },
     );
-    expect(model.sessions.map((s) => s.sharesFolder)).toEqual([false, false, true, true]);
+    expect(shares(model)).toEqual([false, true, true]);
     expect(runningIn(model, WT).map((s) => s.key)).toEqual(['s2', 's3']);
+    const more = apply(model, { type: 'sessionRequested', repoPath: REPO.path });
+    expect(shares(more)).toEqual([true, true, true, true]);
   });
 
   it('numbers sessions per repo across its folders', () => {
@@ -523,7 +547,8 @@ describe('saved sessions', () => {
     // Not running: they don't take their folder, and a new session is numbered after them.
     expect(runningIn(model, REPO.path)).toEqual([]);
     const next = apply(model, { type: 'sessionRequested', repoPath: REPO.path });
-    expect(next.sessions.at(-1)).toMatchObject({ key: 's4', number: 3, sharesFolder: false });
+    expect(next.sessions.at(-1)).toMatchObject({ key: 's4', number: 3 });
+    expect(shares(next)).toEqual([false, false, false, false]);
   });
 
   it('keep the number they were saved with, unless their repo already has it (T5-23)', () => {
