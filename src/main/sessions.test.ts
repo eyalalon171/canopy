@@ -18,6 +18,8 @@ function fakeAdapter(script = 'echo ready; read line; echo "got $line"; exit 3')
   events: Map<string, SessionEvents>;
   /** Says a session is ready for input, as the agent's signal would. */
   ready: (sessionId: string) => void;
+  /** Each launch's first prompt (sprint 5.21). */
+  prompts: [string, string | undefined][];
   /** The check each `typeInput` got (T5-41), undefined for a prompt only typed. */
   checks: (SendCheck | undefined)[];
 } {
@@ -27,6 +29,7 @@ function fakeAdapter(script = 'echo ready; read line; echo "got $line"; exit 3')
   const extraArgs: (readonly string[] | undefined)[] = [];
   const api: [string | undefined, string | undefined][] = [];
   const watched: [string, string | undefined][] = [];
+  const prompts: [string, string | undefined][] = [];
   const watchers = new Map<string, SessionEvents>();
   const waiting = new Map<string, () => void>();
   return {
@@ -37,16 +40,19 @@ function fakeAdapter(script = 'echo ready; read line; echo "got $line"; exit 3')
     extraArgs,
     api,
     watched,
+    prompts,
     events: watchers,
     id: 'fake',
     name: 'Fake Agent',
     command: 'sh',
     checkArgs: () => undefined,
+    checkPrompt: () => undefined,
     prepare: () => Promise.resolve(),
     launch: (sessionId, _env, options) => {
       launches.push([sessionId, options?.resume]);
       extraArgs.push(options?.extraArgs);
       api.push([options?.apiSecret, options?.name]);
+      prompts.push([sessionId, options?.prompt]);
       return {
         args: ['-c', script],
         env: { PATH: '/bin:/usr/bin' },
@@ -307,6 +313,79 @@ describe('Sessions', () => {
     adapter.events.get(id)?.conversation('66666666-6666-4666-8666-666666666666');
     expect(log.conversations).toEqual([[id, '66666666-6666-4666-8666-666666666666']]);
     await sessions.stopAll();
+  });
+
+  it('passes a first prompt at launch, and never with a resume (sprint 5.21, P1, P5)', async () => {
+    const adapter = fakeAdapter();
+    const { sink } = recorder();
+    const sessions = new Sessions(adapter, sink, () => Promise.resolve('/bin/sh'));
+    const a = await sessions.start({ cwd: '/', cols: 80, rows: 24, prompt: '/task start T1-1' });
+    if (a.kind !== 'started') throw new Error('not started');
+    await sessions.stop(a.sessionId);
+    await expect.poll(() => sessions.has(a.sessionId)).toBe(false);
+    await sessions.start({ cwd: '/', cols: 80, rows: 24, resumeId: a.sessionId, prompt: 'again' });
+    expect(adapter.prompts).toEqual([
+      [a.sessionId, '/task start T1-1'],
+      [a.sessionId, undefined],
+    ]);
+    await sessions.stopAll();
+  });
+
+  it('holds a session with no agent until its launch, with the prompt the launch gives and its latest size (sprint 5.21, P2)', async () => {
+    const adapter = fakeAdapter('echo ready; stty size; read line; echo "got $line"');
+    const { log, sink } = recorder();
+    const sessions = new Sessions(adapter, sink, () => Promise.resolve('/bin/sh'));
+    const a = await sessions.start({ cwd: '/', cols: 80, rows: 24, hold: true });
+    if (a.kind !== 'started') throw new Error('not started');
+    expect(adapter.launches).toEqual([]);
+    expect(sessions.has(a.sessionId)).toBe(true);
+    expect(sessions.isHeld(a.sessionId)).toBe(true);
+    expect(sessions.runningIn('/')).toBe(true);
+    expect(sessions.runningIn('/elsewhere')).toBe(false);
+    expect(sessions.typeWhenReady(a.sessionId, 'later')).toBe(true);
+    sessions.resize(a.sessionId, 100, 30);
+    sessions.write(a.sessionId, 'dropped\r');
+    expect(sessions.launch(a.sessionId, '/sprint-start 5.21')).toBe(true);
+    expect(sessions.launch(a.sessionId, 'twice')).toBe(false);
+    expect(sessions.isHeld(a.sessionId)).toBe(false);
+    expect(adapter.prompts).toEqual([[a.sessionId, '/sprint-start 5.21']]);
+    await expect.poll(() => log.data.get(a.sessionId)).toContain('30 100');
+    adapter.ready(a.sessionId);
+    // The keys written while held never reached the agent; the prompt typed when ready did.
+    await expect.poll(() => log.data.get(a.sessionId)).toContain('later');
+    expect(log.data.get(a.sessionId)).not.toContain('dropped');
+    await sessions.stopAll();
+  });
+
+  it('launches a held session with no prompt when the launch gives none (sprint 5.21, P3)', async () => {
+    const adapter = fakeAdapter();
+    const { sink } = recorder();
+    const sessions = new Sessions(adapter, sink, () => Promise.resolve('/bin/sh'));
+    const a = await sessions.start({ cwd: '/', cols: 80, rows: 24, hold: true, prompt: 'ignored' });
+    if (a.kind !== 'started') throw new Error('not started');
+    expect(sessions.launch(a.sessionId)).toBe(true);
+    expect(adapter.prompts).toEqual([[a.sessionId, undefined]]);
+    await sessions.stopAll();
+  });
+
+  it('ends a held session with no agent started, and what waits on it gives up (sprint 5.21, P4)', async () => {
+    const adapter = fakeAdapter();
+    const { log, sink } = recorder();
+    const sessions = new Sessions(adapter, sink, () => Promise.resolve('/bin/sh'));
+    const a = await sessions.start({ cwd: '/', cols: 80, rows: 24, hold: true });
+    const b = await sessions.start({ cwd: '/', cols: 80, rows: 24, hold: true });
+    if (a.kind !== 'started' || b.kind !== 'started') throw new Error('not started');
+    const ready = sessions.whenReady(a.sessionId);
+    await sessions.stop(a.sessionId);
+    expect(await ready).toBe(false);
+    expect(sessions.has(a.sessionId)).toBe(false);
+    expect(sessions.launch(a.sessionId, 'late')).toBe(false);
+    await sessions.stopAll();
+    expect(log.exits).toEqual([
+      { sessionId: a.sessionId, exitCode: 0, signal: undefined },
+      { sessionId: b.sessionId, exitCode: 0, signal: undefined },
+    ]);
+    expect(adapter.launches).toEqual([]);
   });
 
   it('stops every session', async () => {

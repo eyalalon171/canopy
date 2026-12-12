@@ -106,6 +106,12 @@ export function claudeArgs(
   pluginDir?: string,
   /** The session API (sprint 5.4): its MCP config and the session's name, when Canopy gives them. */
   api: { readonly mcpConfig?: string; readonly name?: string } = {},
+  /**
+   * The first prompt (sprint 5.21, P1), already passed by `checkClaudePrompt`: last, after a `--`, so neither a flag
+   * of several values in the user's extra arguments (`--add-dir <dir>`) nor a leading `-` takes it (the sprint's
+   * opening trial on 2.1.346). Never with a resume (P5).
+   */
+  prompt?: string,
 ): string[] {
   // `--mcp-config` takes several values: a flag of Canopy's always follows it, so nothing after it is read as one.
   const mcp = api.mcpConfig === undefined ? [] : ['--mcp-config', api.mcpConfig];
@@ -115,7 +121,8 @@ export function claudeArgs(
       : ['--settings', settingsPath, ...mcp, '--resume', resumeConversation];
   const plugin = pluginDir === undefined ? [] : ['--plugin-dir', pluginDir];
   const name = api.name === undefined ? [] : ['-n', api.name];
-  return [...own, ...plugin, ...name, ...extraArgs];
+  const first = prompt === undefined || resumeConversation !== undefined ? [] : ['--', prompt];
+  return [...own, ...plugin, ...name, ...extraArgs, ...first];
 }
 
 /** Variables of VS Code's own terminal, inherited when Canopy is started from one. */

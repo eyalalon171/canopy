@@ -9,9 +9,15 @@ import {
 
 function world() {
   const typed: [string, string, boolean][] = [];
+  const launched: [string, string | undefined][] = [];
   const ready = new Map<string, (ok: boolean) => void>();
   const gone = new Set<string>();
   const w: FirstCommandWorld = {
+    launch: (id, prompt) => {
+      if (gone.has(id)) return false;
+      launched.push([id, prompt]);
+      return true;
+    },
     whenReady: (id) =>
       new Promise((resolve) => {
         ready.set(id, resolve);
@@ -22,39 +28,28 @@ function world() {
       return Promise.resolve(true);
     },
   };
-  return { w, typed, ready: (id: string, ok = true) => ready.get(id)?.(ok), gone };
+  return { w, typed, launched, ready: (id: string, ok = true) => ready.get(id)?.(ok), gone };
 }
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-describe('FirstCommands (sprint 5.17, P4)', () => {
-  it('sends the prompt as soon as the session is ready when no setup runs', async () => {
-    const t = world();
-    const commands = new FirstCommands(t.w);
-    const outcome = commands.send('s1', '/sprint-start 5.17');
-    await tick();
-    expect(t.typed).toEqual([]);
-    t.ready('s1');
-    expect(await outcome).toEqual({ kind: 'sent' });
-    expect(t.typed).toEqual([['s1', '/sprint-start 5.17', true]]);
-  });
-
-  it('waits for the setup script, and sends only after its exit 0', async () => {
+describe('FirstCommands (sprint 5.17, P4; sprint 5.21)', () => {
+  it('launches the held session with the prompt only after its setup script ends with 0, typing nothing', async () => {
     const t = world();
     const commands = new FirstCommands(t.w);
     commands.setupRuns('s1');
     expect(commands.waitsOnSetup('s1')).toBe(true);
-    const outcome = commands.send('s1', 'go');
-    t.ready('s1');
+    const outcome = commands.send('s1', '/sprint-start 5.17');
     await tick();
-    expect(t.typed).toEqual([]);
+    expect(t.launched).toEqual([]);
     commands.setupEnded('s1', 0);
     expect(await outcome).toEqual({ kind: 'sent' });
-    expect(t.typed).toEqual([['s1', 'go', true]]);
+    expect(t.launched).toEqual([['s1', '/sprint-start 5.17']]);
+    expect(t.typed).toEqual([]);
     expect(commands.waitsOnSetup('s1')).toBe(false);
   });
 
-  it('types without sending when the setup script fails or could not start', async () => {
+  it('launches with no prompt and types it unsent when the setup script fails or could not start (P3)', async () => {
     const t = world();
     const commands = new FirstCommands(t.w);
     commands.setupRuns('a');
@@ -63,6 +58,12 @@ describe('FirstCommands (sprint 5.17, P4)', () => {
     const b = commands.send('b', 'go b');
     commands.setupEnded('a', 1);
     commands.setupEnded('b', undefined);
+    await tick();
+    expect(t.launched).toEqual([
+      ['a', undefined],
+      ['b', undefined],
+    ]);
+    expect(t.typed).toEqual([]);
     t.ready('a');
     t.ready('b');
     expect(await a).toEqual({ kind: 'setup-failed', exitCode: 1 });
@@ -73,27 +74,37 @@ describe('FirstCommands (sprint 5.17, P4)', () => {
     ]);
   });
 
-  it('types nothing when the session ends first, before ready or during setup', async () => {
+  it('launches and types nothing when the session ends during setup (P4)', async () => {
     const t = world();
     const commands = new FirstCommands(t.w);
-    const before = commands.send('a', 'x');
-    t.ready('a', false);
     commands.setupRuns('b');
     const during = commands.send('b', 'y');
-    t.ready('b');
     commands.sessionEnded('b');
-    expect(await before).toEqual({ kind: 'ended' });
     expect(await during).toEqual({ kind: 'ended' });
+    expect(t.launched).toEqual([]);
     expect(t.typed).toEqual([]);
   });
 
-  it('answers ended when the session goes while the prompt is typed', async () => {
+  it('answers ended when the session is gone at its launch, or goes before it is ready or while typed', async () => {
     const t = world();
     const commands = new FirstCommands(t.w);
-    const outcome = commands.send('a', 'x');
-    t.gone.add('a');
-    t.ready('a');
-    expect(await outcome).toEqual({ kind: 'ended' });
+    for (const id of ['gone', 'unready', 'typing']) commands.setupRuns(id);
+    t.gone.add('gone');
+    const gone = commands.send('gone', 'x');
+    commands.setupEnded('gone', 0);
+    expect(await gone).toEqual({ kind: 'ended' });
+    const unready = commands.send('unready', 'x');
+    commands.setupEnded('unready', 2);
+    await tick();
+    t.ready('unready', false);
+    expect(await unready).toEqual({ kind: 'ended' });
+    const typing = commands.send('typing', 'x');
+    commands.setupEnded('typing', 2);
+    await tick();
+    t.gone.add('typing');
+    t.ready('typing');
+    expect(await typing).toEqual({ kind: 'ended' });
+    expect(t.typed).toEqual([]);
   });
 });
 

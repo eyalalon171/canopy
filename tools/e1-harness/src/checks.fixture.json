@@ -5601,5 +5601,118 @@
     "events": [],
     "registry": [],
     "statuses": []
+  },
+  "prompt-argument": {
+    "source": "2026-12-12T19-38-28.704Z-checks",
+    "marks": [
+      {
+        "scenario": "prompt-argument",
+        "key": "startAt",
+        "value": 0.0
+      },
+      {
+        "scenario": "prompt-argument",
+        "key": "skill-3.submitted",
+        "value": "yes"
+      },
+      {
+        "scenario": "prompt-argument",
+        "key": "skill-3.whole",
+        "value": "whole"
+      },
+      {
+        "scenario": "prompt-argument",
+        "key": "skill-2.submitted",
+        "value": "yes"
+      },
+      {
+        "scenario": "prompt-argument",
+        "key": "skill-2.whole",
+        "value": "whole"
+      },
+      {
+        "scenario": "prompt-argument",
+        "key": "skill-1.submitted",
+        "value": "yes"
+      },
+      {
+        "scenario": "prompt-argument",
+        "key": "skill-1.whole",
+        "value": "whole"
+      },
+      {
+        "scenario": "prompt-argument",
+        "key": "skill-1.prompts",
+        "value": 1
+      },
+      {
+        "scenario": "prompt-argument",
+        "key": "skill-1.reply",
+        "value": "⏺ PLUGIN-PROBE T1-1 — alpha beta gamma delta epsilon zeta eta theta alpha beta gamma delta epsilon zeta eta theta alpha"
+      },
+      {
+        "scenario": "prompt-argument",
+        "key": "skill-1.order",
+        "value": "registry missing 6, registry busy 1084, SessionStart 1123, UserPromptSubmit 1138, registry idle 2655, Stop 2689"
+      },
+      {
+        "scenario": "prompt-argument",
+        "key": "skill-2.prompts",
+        "value": 1
+      },
+      {
+        "scenario": "prompt-argument",
+        "key": "skill-2.reply",
+        "value": "⏺ PLUGIN-PROBE T1-2 — alpha beta gamma delta epsilon zeta eta theta alpha beta gamma delta epsilon zeta eta theta alpha"
+      },
+      {
+        "scenario": "prompt-argument",
+        "key": "skill-2.order",
+        "value": "registry missing 4, registry busy 1100, SessionStart 1127, UserPromptSubmit 1143, registry idle 2671, Stop 2703"
+      },
+      {
+        "scenario": "prompt-argument",
+        "key": "skill-3.prompts",
+        "value": 1
+      },
+      {
+        "scenario": "prompt-argument",
+        "key": "skill-3.reply",
+        "value": "⏺ PLUGIN-PROBE T1-3 — alpha beta gamma delta epsilon zeta eta theta alpha beta gamma delta epsilon zeta eta theta alpha"
+      },
+      {
+        "scenario": "prompt-argument",
+        "key": "skill-3.order",
+        "value": "registry missing 4, registry busy 1101, SessionStart 1117, UserPromptSubmit 1125, registry idle 2655, Stop 2703"
+      },
+      {
+        "scenario": "prompt-argument",
+        "key": "plain.submitted",
+        "value": "yes"
+      },
+      {
+        "scenario": "prompt-argument",
+        "key": "plain.whole",
+        "value": "whole"
+      },
+      {
+        "scenario": "prompt-argument",
+        "key": "plain.prompts",
+        "value": 1
+      },
+      {
+        "scenario": "prompt-argument",
+        "key": "plain.order",
+        "value": "registry missing 2, registry unknown 541, registry idle 561, SessionStart 577, registry busy 584, UserPromptSubmit 615, registry idle 1396, Stop 1423"
+      },
+      {
+        "scenario": "prompt-argument",
+        "key": "endAt",
+        "value": 10970.1
+      }
+    ],
+    "events": [],
+    "registry": [],
+    "statuses": []
   }
 }

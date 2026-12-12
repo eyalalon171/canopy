@@ -3,7 +3,8 @@
  * folder, in a new worktree on a named branch from the default branch, or in an existing worktree by its branch, with
  * an optional first command. Everything is checked when the ask is made, so the confirm says exactly what will happen;
  * nothing is made before *Confirm* (the plans brief's criterion: a declined ask leaves no worktree, branch or session
- * behind). The first command is sent once Claude is ready and the worktree's setup script passed (5.17, P4). A new
+ * behind). The first command is Claude's own launch prompt, once any setup script of the worktree passed (5.17, P4;
+ * 5.21, P1, P2); one the agent would read as something else is refused at the ask (5.21, P6a). A new
  * worktree for a plan item is named by the item (T5-27): its branch and folder as *Start* names them.
  *
  * T5-32: an existing worktree may already have a session, such as the one Canopy starts in a worktree added while it
@@ -51,6 +52,8 @@ export interface StartWorld {
   madeWorktree(path: string): void;
   /** Asks the window to start the session (P2), and answers how that went (5.17, P3). */
   startFromMain(start: MainStart): Promise<MainStartOutcome>;
+  /** The agent's own refusal of a first prompt at launch (sprint 5.21, P6a), or undefined when it takes it. */
+  checkPrompt(prompt: string): string | undefined;
 }
 
 /** A session running in a folder, as the confirm names it. */
@@ -92,14 +95,17 @@ function text(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
 }
 
-/** Why `prompt` can't be typed, or undefined when it can: one line of plain text, at most 8 KiB. */
+/**
+ * Why `prompt` can't be a first command, or undefined when it can: one line of plain text, at most 8 KiB. It is the
+ * agent's launch prompt (sprint 5.21), but typed when the setup script fails (P3), so it stays one line.
+ */
 export function promptProblem(prompt: string): string | undefined {
   if (Buffer.byteLength(prompt, 'utf8') > PROMPT_MAX_BYTES)
     return `The prompt is over ${String(PROMPT_MAX_BYTES / 1024)} KiB.`;
-  // Typed as keys: a newline would send it, and an escape would drive the terminal.
+  // Typed as keys when the setup fails: a newline would send it, and an escape would drive the terminal.
   // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001f\u007f]/.test(prompt))
-    return 'The prompt must be one line, with no control characters: it is typed, and a newline would send it.';
+    return 'The prompt must be one line, with no control characters: it may be typed, and a newline would send it.';
   return undefined;
 }
 
@@ -109,7 +115,7 @@ function startedLine(outcome: MainStartOutcome, prompt: string | undefined): str
   const who = `${outcome.name ?? 'a session'} (id \`${outcome.sessionId}\`)`;
   return prompt === undefined
     ? `started as ${who}`
-    : `started as ${who}; its first command is sent once Claude is ready and any setup script has passed`;
+    : `started as ${who}; Claude starts with its first command once any setup script has passed`;
 }
 
 /** A start, checked; or why it can't be. `askedBy` is told if its first command isn't sent (P4a). */
@@ -126,7 +132,8 @@ export async function checkStart(
   const prompt = args.prompt === undefined ? undefined : text(args.prompt);
   if (args.prompt !== undefined && prompt === undefined)
     return 'The prompt is empty: leave it out for none.';
-  const problem = prompt === undefined ? undefined : promptProblem(prompt);
+  const problem =
+    prompt === undefined ? undefined : (promptProblem(prompt) ?? world.checkPrompt(prompt)); // 5.21, P6a
   if (problem !== undefined) return problem;
   const main = (folder: string): MainStart => ({
     repoPath: repo.path,
@@ -270,7 +277,7 @@ export async function startAsk(
       ...entry.details,
       entry.prompt === undefined
         ? 'No first command.'
-        : `Its first command, sent once Claude is ready and any setup script has passed: ${entry.prompt}`,
+        : `Its first command, which Claude starts with once any setup script has passed: ${entry.prompt}`,
     ],
     act: async () => `The user confirmed ${await entry.start()}.`,
   };
