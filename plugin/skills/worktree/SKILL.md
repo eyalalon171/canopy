@@ -55,6 +55,9 @@ or its task row (`git show <branch>:<roadmap>`), PR state, and whether it has a 
      say so too: branches cut now carry those commits into their PRs until it's pushed.
    - **What the worktrees need must be on the default branch**: a planned sprint's file, the roadmap rows of the
      tasks. If any is only uncommitted in the main folder or on another branch, stop and say what to commit first.
+     **In Canopy** (*Starting them in Canopy* below) it must be **pushed** too: Canopy cuts each branch from the
+     default branch as git last heard it from the remote, and fetches nothing, so a commit that is only local isn't
+     in the new worktrees. Ask to push it first, or say which items will be missing it.
    - Run `list` and show it.
 
 2. **Resolve each id** from `$ARGUMENTS` (several may be given; with none, propose the next unstarted sprint in the
@@ -71,6 +74,26 @@ or its task row (`git show <branch>:<roadmap>`), PR state, and whether it has a 
    within each branch's constraints. An order recommended here is such a constraint, and the later branch's own
    session declares it with `merge_after` at `/canopy:sprint-start` or `/canopy:task start` (a session declares only
    for its own branch), so step 8 names it. Outside Canopy it stays a recommendation.
+
+**Starting them in Canopy.** When Canopy's `start_sessions` tool answers (`mcp__canopy__start_sessions`; load it with
+`ToolSearch` if it's deferred), steps 4 to 6 are one call to it instead, and step 8 changes as it says. Canopy makes
+each worktree, runs the repo's setup script and starts each session with its first command sent, after the user's
+one *Confirm*. Don't make the worktrees with `git worktree add` and then ask for sessions in them: Canopy starts a
+session of its own in a worktree that appears while it runs, so a second ask puts two sessions in one folder.
+
+- **One entry per id:** `item` the id (keyed in a repo with several plans), which Canopy finds in the plan and names
+  the branch and folder of as the table above, its slug from the item's title; and `prompt` the launch line's command
+  (step 8) followed by that worktree's boundary (step 7) and each branch it merges after, on one line: a prompt is
+  typed, so it has no newlines. The boundary rides in the first command, so no message needs to follow it. Where
+  Canopy's tool takes no `item`, give `where: new_worktree` and `branch` the format's name instead.
+- **A branch that already exists** can't be a new worktree's, so step 2's refusal still comes first. Its worktree, if
+  it has one, is in the sidebar with its session: send that session a `message`, never another `start_sessions` entry.
+- **Local files and dependencies come only from the repo's setup script**, which Canopy runs in each worktree it
+  makes when the repo has one turned on. Without one, say so before asking: the sessions start with no links and no
+  install, and each worktree's session installs before its check.
+- **The ask answers at once**; the user confirms or unticks rows in Canopy's window, and the outcome, each started
+  session's name and id, comes later as a notice. A refused batch names each entry's problem and makes nothing: fix
+  them and ask again.
 
 4. **For each id, create the worktree and branch** (reserves the id):
    ```bash
@@ -105,11 +128,16 @@ or its task row (`git show <branch>:<roadmap>`), PR state, and whether it has a 
    - a sprint: `cd <wt> && claude`, then `/canopy:sprint-start <id> <slug>`;
    - a task: `cd <wt> && claude`, then `/canopy:task start <id>`, the task itself, and `/canopy:task close <id>`.
 
-   In Canopy, a new worktree shows under its repo in the sidebar, or is added at once when the repo is set to. Once
-   it's added, with the repo's *Start a session in a new worktree* on (the default), Canopy starts its session within
-   10 s, named after the item, with the launch line's command typed and not sent when the repo's plan is on: the echo
-   says to look for it in the sidebar and press Enter there, not to launch another. With the setting off, add the
-   worktree, then start its session in it.
+   **Started through `start_sessions`**, the echo is each row's outcome from Canopy's notice (the session's name and
+   id, or why it didn't start) with the branches it merges after, and a reminder that the branches are local until
+   pushed. Nothing is to launch: each session already runs its command.
+
+   **Made with `git worktree add` while Canopy runs**, a new worktree shows under its repo in the sidebar, or is added
+   at once when the repo is set to. Once it's added, with the repo's *Start a session in a new worktree* on (the
+   default), Canopy starts its session within 10 s, named after the item, with the launch line's command typed and
+   not sent when the repo's plan is on: the echo says to look for it in the sidebar and press Enter there, not to
+   launch another, and its boundary goes to that session as a `message`. With the setting off, add the worktree,
+   then start its session in it.
 
 Don't open a sprint, write a sprint file, edit the roadmap or commit: the session in each worktree does that.
 

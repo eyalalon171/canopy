@@ -85,7 +85,9 @@ export const ACTION_TOOLS: readonly ToolDefinition[] = [
           description:
             "`folder`: the repo's own folder (the default, or `new_worktree` with an `item`). `new_worktree`: a new " +
             'worktree on a new branch, named by `item` or `branch`, from the default branch. `worktree`: the existing ' +
-            'worktree with `branch` checked out.',
+            'worktree with `branch` checked out. A worktree made while Canopy runs usually has a session already, which ' +
+            'Canopy started there: read `sessions` first, and `message` that session rather than start another. The ' +
+            'confirm names any session running there.',
         },
         branch: {
           type: 'string',
@@ -453,7 +455,18 @@ async function startSessions(
   }
   // Two new worktrees can't share a branch or a folder: the second would fail at Confirm.
   const seen = new Map<string, number>();
+  // T5-32: nor can two entries start in one existing worktree, which would put two sessions there from one ask.
+  const into = new Map<string, number>();
   for (const { n, entry } of entries) {
+    if (entry.where === 'worktree') {
+      const first = into.get(entry.folder);
+      if (first !== undefined)
+        problems.push(
+          `Entries ${String(first + 1)} and ${String(n + 1)} both start a session in the worktree ${entry.folder}.`,
+        );
+      else into.set(entry.folder, n);
+      continue;
+    }
     if (entry.where !== 'new_worktree') continue;
     for (const key of [`branch ${entry.branch ?? ''}`, `folder ${entry.folder}`]) {
       const first = seen.get(key);

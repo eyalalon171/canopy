@@ -84,6 +84,7 @@ function world(overrides: Partial<StartWorld> = {}) {
     worktreeFolder: (repoPath, name) => `${repoPath}-${name}`,
     listWorktrees: () =>
       Promise.resolve([tree('/w/app', 'main', { main: true }), tree('/w/app-t1', 'task-t1')]),
+    sessionsIn: () => [],
     plan: (_repo, key) =>
       Promise.resolve(key === undefined || key === 'ops' ? plan(key) : undefined),
     localBranches: () => Promise.resolve(['main', 'task-t1']),
@@ -183,6 +184,31 @@ describe('start_session', () => {
     expect(started).toEqual([
       { repoPath: '/w/app', folder: '/w/app' },
       { repoPath: '/w/app', folder: '/w/app-t1' },
+    ]);
+  });
+
+  it('names the sessions already running in the worktree, and still starts one beside them on Confirm (T5-32)', async () => {
+    const running = [{ id: 'auto', name: 'app-T1-1' }];
+    const { w, started } = world({
+      sessionsIn: (folder) => (folder === '/w/app-t1' ? running : []),
+    });
+    const one = await ask(w, { where: 'worktree', branch: 'task-t1', prompt: 'go' });
+    expect(one.details).toContain(
+      'A session runs here already: app-T1-1 (id `auto`). Confirming starts a second one beside it.',
+    );
+    running.push({ id: 'other', name: 'Session 3' });
+    expect((await ask(w, { where: 'worktree', branch: 'task-t1' })).details).toContain(
+      'Sessions run here already: app-T1-1 (id `auto`), Session 3 (id `other`). Confirming starts another beside them.',
+    );
+    await one.act(new Set());
+    expect(started).toHaveLength(1);
+  });
+
+  it('names no session when none runs in the worktree', async () => {
+    const { w } = world();
+    expect((await ask(w, { where: 'worktree', branch: 'task-t1' })).details).toEqual([
+      'Folder: /w/app-t1',
+      'No first command.',
     ]);
   });
 
