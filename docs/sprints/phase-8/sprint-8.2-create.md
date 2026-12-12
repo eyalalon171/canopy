@@ -60,6 +60,9 @@ issues: []
   which every session needs.
 - **After 8.1** (`depends_on`). The dialogs use 8.1's table of words, and a created project turns on 8.1's
   *Claude's words*.
+- **Sprint 4.3 builds part of this first** (maintainer, 2026-12-12): the checks that `claude` is installed and
+  signed in, the git check and a `gh` check, in `src/main/first-run.ts`, shown in the empty pane, along with P1 (a)
+  and (c)'s trials. P2 starts from what 4.3 left and adds the git name and email. P4's welcome replaces 4.3's pane.
 
 ## Plan
 
