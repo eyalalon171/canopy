@@ -2,12 +2,12 @@
 sprint: "5.18"
 phase: 5
 title: Batch flow — a batch merges as a train, notices go where they're acted on, three asks a batch
-status: planned
+status: in-progress
 planned: 2026-12-12
-opened:
+opened: 2026-12-12
 closed:
 branch: sprint-5.18-batch-flow
-base:
+base: origin/main
 depends_on: []
 touches:
   - src/main/batch/
@@ -76,6 +76,14 @@ issues: []
 - **The batch's first ask is `start_sessions`' own *Confirm*,** which already shows each task's prompt and
   boundary. No extra ask comes before it.
 
+### Decisions at the opening (maintainer, 2026-12-12)
+
+- **A failed train is bisected by halves, one gate after the other, unless the failure plainly belongs to one
+  branch** (the failing test or file is in its diff): then that branch drops out and the rest are gated once.
+- **A batch whose rows all exist on the default branch needs no plan PR.** `start_sessions`' `item`s are found in
+  the existing ⚪ rows, and the lead's `plan-<date>` branch carries the 🟡 rows and rides last in the train. A plan
+  PR comes first only when a row must be added.
+
 ## Plan
 
 - [ ] **P1 Trial, at the opening, before P2 and P3.** In a throwaway repo under `canopy-e1/`, whose `origin` is a
@@ -119,7 +127,9 @@ issues: []
   - Equal: the lead is told "train merged as tested".
   - Not equal: the lead is told, naming the paths that differ.
 - [ ] **P6 A failed train is bisected.** The lead rebuilds with the first half of the train's branches (`train`
-  `build` with a subset), gates it, and goes on halving until the failing branch is found. That branch and those
+  `build` with a subset), gates it, and goes on halving until the failing branch is found. When the failure plainly
+  belongs to one branch (the failing test or file is in its diff), the lead drops that branch and gates the rest once
+  instead (decided at the opening). That branch and those
   after it that depend on it drop out, and their sessions are told in one line why. The rest merge. The `batch` skill
   holds the steps; Canopy holds the state.
 - [ ] **P7 Notices go where they're acted on** (the brief's decision 6; ADR 0022 as 5.12 amended it).
@@ -132,7 +142,8 @@ issues: []
 - [ ] **P8 The `batch` skill** (`plugin/skills/batch/SKILL.md`, new), invoked fresh for each batch. It holds the
   lead's steps:
   - **Plan.** Each task's boundary, `merge_after`, and one manual-check row for the batch. Rows that don't exist yet
-    go to the default branch first, through a plan PR, as today.
+    go to the default branch first, through a plan PR, as today; when every row exists, no plan PR (decided at the
+    opening).
   - **Start.** The lead cuts its batch branch `plan-<date>` with the rows marked 🟡, pushes it as a draft PR, then
     sends one `start_sessions` with `new_worktree` and `item`s (the user's first *Confirm*).
   - **Watch.** The lead answers what a worker raises (the brief's decision 9) and keeps each worker's follow-ups.
@@ -215,24 +226,30 @@ issues: []
 
 ## Parallel work
 
-- **7.3 leads** goes after this sprint (`depends_on: ["5.18"]` is added to its file). They share
+- **Running beside it** (2026-12-12, in a batch on `main` at `e631f6c`):
+  - **T5-34** (the *another session in this folder* note) edits `src/renderer/src/App.tsx`, as P12 does. 5.18 merges
+    after it, declared with `merge_after` at the opening; the second to merge keeps both.
+  - **T5-41** (a first command typed and never sent) works in `src/main/agents/claude/typing.ts` and `pnpm e1
+    checks`. If it also changes `e2e/fake-agent/claude`, that file is a keep-both merge.
+  - **T2-34** (*Usage*) is renderer only and shares nothing with this sprint.
+- **7.3 leads** goes after this sprint (its file already has `depends_on: ["5.18"]`). They share
   `src/main/batch/service.ts`, `src/main/api/`, `src/main/messages/` and `plugin/skills/worktree/`. 7.3 turns the
   coordinator into a lead that is kept; 5.18 changes only what the coordinator is sent.
 - **5.19 activity and 5.20 canopy-issues** (the brief, (C) and (D)) are planned after this, and declare
   `merge_after` on 5.18 if they run beside it.
-- **T2-34** (*Usage*) is renderer only and shares nothing with this sprint.
 
 ## Open questions
 
 - Where the train's commit is kept, if not a ref under `refs/canopy/` (P1 decides).
-- Whether a bisect gates the halves one after the other or lets the lead choose per failure.
-- Whether a batch's start still needs a plan PR when no row is new, or the batch branch alone is enough.
 
 ## Log
 
 - 2026-12-12 — planned; seed: [batch-flow brief](../../research/briefs/batch-flow-design-brief.md), (A). The
   planning trial: branches changing neighbouring table rows conflict, and keeping both sides duplicates the rows; so
   in a batch only the lead edits the roadmap (maintainer).
+- 2026-12-12 — opened (planned 2026-12-12), in a batch beside T5-34, T5-41 and T2-34; declared it merges after T5-34
+  (`App.tsx`). At the opening (maintainer): bisect by halves unless the failure plainly belongs to one branch; no plan
+  PR when every row of a batch exists.
 
 ## Close
 
