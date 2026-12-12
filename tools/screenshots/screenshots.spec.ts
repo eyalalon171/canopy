@@ -7,7 +7,7 @@
  *   pnpm screenshots
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -19,11 +19,17 @@ const IMAGES = join(ROOT, 'docs', 'images');
 /** The window's content size. The captured Claude screen was drawn at this size; another would wrap it wrongly. */
 const SIZE = { width: 1280, height: 800 };
 
+/** The temporary folder as made, for app data: a short path, under the link. */
+let workLink = '';
+/** The same folder by its real path, for repos. */
 let work = '';
 
 test.beforeAll(() => {
   // Short base path: the hook socket lives in the app data folder, and Unix socket paths are limited to ~104 bytes.
-  work = mkdtempSync(join(tmpdir(), 'cnp-shots-'));
+  // Repos go under the real path: macOS's temporary folder is reached through a link, and git reports real paths, so
+  // a worktree a session asks for is matched to its repo only under the real one.
+  workLink = mkdtempSync(join(tmpdir(), 'cnp-shots-'));
+  work = realpathSync(workLink);
 });
 
 test.afterAll(() => {
@@ -165,6 +171,23 @@ const session = (page: Page, key: string) => page.locator(`.session[data-session
 const terminal = (page: Page, key: string) =>
   page.locator(`.session-terminal[data-session-key="${key}"]`);
 
+/** The keys of the sessions the sidebar shows. */
+async function sessionKeys(page: Page): Promise<string[]> {
+  const cards = await page.locator('.session').all();
+  return Promise.all(cards.map(async (c) => (await c.getAttribute('data-session-key')) ?? ''));
+}
+
+/** The key of the one session that appears beside those `before`. */
+async function newKey(page: Page, before: readonly string[]): Promise<string> {
+  let key = '';
+  await expect(async () => {
+    const added = (await sessionKeys(page)).filter((k) => !before.includes(k));
+    expect(added).toHaveLength(1);
+    key = added[0] ?? '';
+  }).toPass();
+  return key;
+}
+
 /** Types a line into a session's terminal, which selects it. */
 async function type(page: Page, key: string, line: string): Promise<void> {
   await terminal(page, key).click();
@@ -233,14 +256,14 @@ async function shot(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: join(IMAGES, `${name}.png`) });
 }
 
-test('screenshots', async () => {
+test('screenshots of the window', async () => {
   const weather = weatherCli();
   const notes = notesApp();
   mkdirSync(IMAGES, { recursive: true });
-  demoUsage(join(work, 'data'), weather, notes);
+  demoUsage(join(workLink, 'data'), weather, notes);
 
   const { app, page } = await launchCanopy({
-    data: join(work, 'data'),
+    data: join(workLink, 'data'),
     pick: weather,
     claudeConfigDir: join(work, 'claude-config'),
     // Floating scrollbars, as most Macs show them.
@@ -270,6 +293,8 @@ test('screenshots', async () => {
     // Its branch has an open pull request, waiting on review (sprint 2.11, P7).
     await type(page, 's2', 'pr 14 pending');
     await type(page, 's2', 'prompt Show a three-day forecast with highs and lows');
+    // Claude Code's registry says busy too, as in a real turn, so the light stays on *working*.
+    await type(page, 's2', 'busy');
     await expect(session(page, 's2')).toHaveAttribute('data-light', 'working');
     const tree = join(work, 'weather-cli-forecast');
     write(tree, 'src/forecast.ts', FORECAST_DAYS);
@@ -279,46 +304,60 @@ test('screenshots', async () => {
     await pick(app, notes);
     await page.getByRole('button', { name: 'Add repository…' }).click();
     const notesRepo = page.locator('.repo').filter({ hasText: 'notes-app' });
-    // The old spike's worktree, added and then removed outside Canopy: the next listing marks it gone (P5).
+    const newNotesSession = page.getByRole('button', { name: 'New session in notes-app' });
+    // The old spike's worktree, added and then removed outside Canopy: the next listing marks it gone (P5). Canopy
+    // may start a session in a worktree added to the sidebar, within 10 s, refused here as its folder is gone; the
+    // wait lets that pass, and the next *New session* clears the refusal from the sidebar.
     await notesRepo.getByRole('button', { name: 'Add old-spike' }).click();
     rmSync(join(work, 'notes-app-old-spike'), { recursive: true, force: true });
-    await notesRepo
-      .getByRole('button', { name: /New session/ })
-      .first()
-      .click();
-    await expect(session(page, 's3')).toHaveAttribute('data-light', 'idle');
-    await type(page, 's3', 'prompt Fix the search box on narrow screens');
-    // Close to where it compacts: the bar turns yellow short of its tick (sprint 2.11, P10).
-    await type(page, 's3', 'usage 81 1.27');
-    await type(page, 's3', 'later');
-    await notesRepo
-      .getByRole('button', { name: /New session/ })
-      .first()
-      .click();
+    await expect(notesRepo.getByText('folder gone')).toBeVisible({ timeout: 15_000 });
+    await page.waitForTimeout(11_000);
+    // A session Canopy started in the added worktree, refused, may have taken a key: each new one's is read from the
+    // sidebar.
     const notesDialog = page.getByRole('dialog', { name: 'New session in notes-app' });
+    let before = await sessionKeys(page);
+    await newNotesSession.click();
+    // Asked only while a worktree of the repo is listed; the gone one may not count.
+    await expect(async () => {
+      const asked = await notesDialog.isVisible();
+      const started = (await sessionKeys(page)).length > before.length;
+      expect(asked || started).toBe(true);
+    }).toPass();
+    if (await notesDialog.isVisible()) {
+      await notesDialog.getByLabel("The repo's own folder").check();
+      await notesDialog.getByRole('button', { name: 'Start' }).click();
+    }
+    const search = await newKey(page, before);
+    await expect(session(page, search)).toHaveAttribute('data-light', 'idle');
+    await type(page, search, 'prompt Fix the search box on narrow screens');
+    // Close to where it compacts: the bar turns yellow short of its tick (sprint 2.11, P10).
+    await type(page, search, 'usage 81 1.27');
+    await type(page, search, 'later');
+    before = await sessionKeys(page);
+    await newNotesSession.click();
     await notesDialog.locator('input[name="worktree-name"]').fill('e2e-run');
     await notesDialog.getByRole('button', { name: 'Start' }).click();
-    await expect(session(page, 's4')).toHaveAttribute('data-light', 'idle');
-    await type(page, 's4', 'prompt Run the end-to-end tests and report back');
-    await type(page, 's4', 'usage 7 0.12');
-    await type(page, 's4', 'bg');
-    await expect(session(page, 's4')).toHaveAttribute('data-light', 'background');
-    await expect(session(page, 's3')).toHaveAttribute('data-light', 'finished');
-    await notesRepo
-      .getByRole('button', { name: /New session/ })
-      .first()
-      .click();
+    const e2e = await newKey(page, before);
+    await expect(session(page, e2e)).toHaveAttribute('data-light', 'idle');
+    await type(page, e2e, 'prompt Run the end-to-end tests and report back');
+    await type(page, e2e, 'usage 7 0.12');
+    await type(page, e2e, 'bg');
+    await expect(session(page, e2e)).toHaveAttribute('data-light', 'background');
+    await expect(session(page, search)).toHaveAttribute('data-light', 'finished');
+    before = await sessionKeys(page);
+    await newNotesSession.click();
     await notesDialog.locator('input[name="worktree-name"]').fill('tag-tests');
     await notesDialog.getByRole('button', { name: 'Start' }).click();
-    await expect(session(page, 's5')).toHaveAttribute('data-light', 'idle');
-    await type(page, 's5', 'prompt Write tests for renaming a tag');
-    await expect(session(page, 's5')).toHaveAttribute('data-light', 'working');
-    await type(page, 's5', 'done');
+    const tags = await newKey(page, before);
+    await expect(session(page, tags)).toHaveAttribute('data-light', 'idle');
+    await type(page, tags, 'prompt Write tests for renaming a tag');
+    await expect(session(page, tags)).toHaveAttribute('data-light', 'working');
+    await type(page, tags, 'done');
     // Ended while on screen: seen, a green ring (sprint 2.14).
-    await expect(session(page, 's5')).toHaveAttribute('data-light', 'seen');
+    await expect(session(page, tags)).toHaveAttribute('data-light', 'seen');
     // After `done`, whose own status line it replaces.
-    await type(page, 's5', 'usage 15 0.33');
-    await expect(session(page, 's5')).toContainText('15%');
+    await type(page, tags, 'usage 15 0.33');
+    await expect(session(page, tags)).toContainText('15%');
 
     // The window, with the waiting session's Claude tab.
     await session(page, 's1').locator('.session-select').click();
@@ -359,6 +398,208 @@ test('screenshots', async () => {
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Settings' })).toBeVisible();
     await shot(page, 'settings');
+  } finally {
+    await app.close();
+  }
+});
+
+/** A demo plan in Canopy's format (docs/plan-format.md): one phase done, one under way, one ahead. */
+const ROADMAP = `# weather-cli roadmap
+
+## Phase overview
+
+| # | Phase | Status | Done when |
+|---|---|---|---|
+| 1 | Today | 🟢 | \`weather <city>\` prints today's weather |
+| 2 | Forecasts | 🟡 | Several days, by the hour, with alerts |
+| 3 | Offline | ⚪ | The last forecast shows with no network |
+
+## Execution queue
+
+| Sprint | Status | Notes |
+|---|---|---|
+| [2.2 hourly](sprints/phase-2/sprint-2.2-hourly.md) | ⚪ | Rain chances by the hour |
+| [2.3 alerts](sprints/phase-2/sprint-2.3-alerts.md) | ⚪ | Severe weather alerts |
+| [3.1 cache](sprints/phase-3/sprint-3.1-cache.md) | ⚪ | Keep the last forecast |
+
+## Phases
+
+### 1 — Today
+
+| Sprint | Status | Focus |
+|---|---|---|
+| 1.1 cli | 🟢 | The CLI and the API client |
+| 1.2 units | 🟢 | Celsius and Fahrenheit |
+
+### 2 — Forecasts
+
+| Sprint | Status | Focus |
+|---|---|---|
+| 2.1 days | 🟢 | A three-day forecast with highs and lows |
+| [2.2 hourly](sprints/phase-2/sprint-2.2-hourly.md) | ⚪ | Rain chances by the hour |
+| [2.3 alerts](sprints/phase-2/sprint-2.3-alerts.md) | ⚪ | Severe weather alerts |
+
+| Id | Task | Status | Next step |
+|---|---|---|---|
+| T2-1 | Colour the temperatures in the table | 🟢 | Done |
+| T2-2 | The table's dates in the city's time zone | ⚪ | Read the zone from the API's answer |
+| T2-3 | Retry once when the API times out | ⚪ | A test with a slow server first |
+| T2-4 | \`--json\` for scripts | ⚪ | After 2.2, which changes the shape |
+
+### 3 — Offline
+
+| Sprint | Status | Focus |
+|---|---|---|
+| [3.1 cache](sprints/phase-3/sprint-3.1-cache.md) | ⚪ | Keep the last forecast |
+
+## Deferred
+
+| Item | Trigger |
+|---|---|
+| A map of the city's weather | Asked for twice |
+
+## Changelog
+
+### 2026-12-10 — 2.1 done
+
+- 2.1 🟢 a three-day forecast with highs and lows
+`;
+
+/** A planned sprint's file: its branch, and a plan of checkboxes. */
+const sprintFile = (id: string, slug: string, title: string, steps: readonly string[]) =>
+  [
+    '---',
+    `sprint: "${id}"`,
+    'status: planned',
+    `branch: sprint-${id}-${slug}`,
+    '---',
+    '',
+    `# Sprint ${id} — ${title}`,
+    '',
+    '## Plan',
+    '',
+    ...steps.map((s) => `- [ ] ${s}`),
+    '',
+  ].join('\n');
+
+/** weather-cli with a plan, pushed to a local `origin` whose HEAD is `main`. */
+function plannedWeatherCli(): string {
+  const repo = join(work, 'plan', 'weather-cli');
+  mkdirSync(repo, { recursive: true });
+  git(repo, ['init', '-q', '-b', 'main']);
+  write(repo, 'README.md', '# weather-cli\n\nToday’s weather for a city, in the terminal.\n');
+  write(repo, 'src/cli.ts', CLI);
+  write(repo, 'src/forecast.ts', FORECAST_DAYS);
+  write(repo, 'src/table.ts', TABLE);
+  write(repo, 'docs/roadmap.md', ROADMAP);
+  write(
+    repo,
+    'docs/sprints/phase-2/sprint-2.2-hourly.md',
+    sprintFile('2.2', 'hourly', 'Hourly', ['P1 the hourly API', 'P2 a row per hour', 'P3 docs']),
+  );
+  write(
+    repo,
+    'docs/sprints/phase-2/sprint-2.3-alerts.md',
+    sprintFile('2.3', 'alerts', 'Alerts', ['P1 read alerts', 'P2 show them first']),
+  );
+  write(
+    repo,
+    'docs/sprints/phase-3/sprint-3.1-cache.md',
+    sprintFile('3.1', 'cache', 'Cache', ['P1 save the last answer', 'P2 show it offline']),
+  );
+  commit(repo, 'a three-day forecast, and the plan', 20);
+  const origin = join(work, 'plan', 'origin', 'weather-cli.git');
+  git(work, ['init', '-q', '--bare', '-b', 'main', origin]);
+  git(repo, ['remote', 'add', 'origin', origin]);
+  git(repo, ['push', '-q', '-u', 'origin', 'main']);
+  git(repo, ['remote', 'set-head', 'origin', 'main']);
+  return repo;
+}
+
+test('screenshots of a lead’s batch', async () => {
+  const repo = plannedWeatherCli();
+  const data = join(workLink, 'plan-data');
+  mkdirSync(data);
+  // The repo as Settings leaves it with *Plan source* and *Workflow plugin* on.
+  writeFileSync(
+    join(data, 'repos.json'),
+    JSON.stringify({
+      version: 4,
+      repos: [
+        {
+          path: repo,
+          name: 'weather-cli',
+          worktrees: 'ask',
+          found: 'show',
+          added: [],
+          dismissed: [],
+          collapsed: false,
+          collapsedGroups: [],
+          plan: { kind: 'canopy', path: 'docs/roadmap.md' },
+          workflow: true,
+        },
+      ],
+    }),
+  );
+  const { app, page } = await launchCanopy({
+    data,
+    pick: repo,
+    claudeConfigDir: join(work, 'plan-claude-config'),
+    classicScrollbars: false,
+  });
+  const plansButton = page.getByRole('button', { name: 'Plans', exact: true });
+  const plans = page.getByRole('region', { name: 'Plans' });
+  const asks = page.getByRole('region', { name: 'A session asks you' });
+  try {
+    await app.evaluate(({ BrowserWindow }, size) => {
+      BrowserWindow.getAllWindows()[0]?.setContentSize(size.width, size.height);
+    }, SIZE);
+
+    // The lead, in the repo's own folder, asks to start two sprints and a task, each in a worktree of its own.
+    await page.getByRole('button', { name: 'New session in weather-cli' }).click();
+    await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
+    await type(page, 's1', 'prompt /canopy:batch 2.2 2.3 T2-3');
+    await type(page, 's1', 'usage 18 0.52');
+    const entries = [
+      { item: '2.2', where: 'new_worktree', prompt: '/canopy:sprint-start 2.2' },
+      { item: '2.3', where: 'new_worktree', prompt: '/canopy:sprint-start 2.3' },
+      { item: 'T2-3', where: 'new_worktree', prompt: '/canopy:task start T2-3' },
+    ];
+    await type(page, 's1', `api start_sessions ${JSON.stringify({ sessions: entries })}`);
+    await expect(asks.getByRole('button', { name: /^Confirm/ })).toBeVisible();
+
+    await asks.getByRole('button', { name: /^Confirm/ }).click();
+    for (const key of ['s2', 's3', 's4']) {
+      await expect(session(page, key)).toBeVisible({ timeout: 20_000 });
+    }
+    await expect(session(page, 's1').locator('.coordinator-mark')).toHaveText(
+      "Lead of this repo's batch",
+      { timeout: 20_000 },
+    );
+
+    // The workers at work, each named for its item; the lead's turn over.
+    const workers = [
+      ['s2', 'prompt /canopy:sprint-start 2.2', 'usage 34 0.88'],
+      ['s3', 'prompt /canopy:sprint-start 2.3', 'usage 21 0.47'],
+      ['s4', 'prompt /canopy:task start T2-3', 'usage 12 0.19'],
+    ] as const;
+    for (const [key, prompt, usage] of workers) {
+      // Its card first: only the selected session's terminal shows.
+      await session(page, key).locator('.session-select').click();
+      await type(page, key, prompt);
+      // Claude Code's registry says busy too, as in a real turn, so the light stays on *working*.
+      await type(page, key, 'busy');
+      await type(page, key, usage);
+      await expect(session(page, key)).toHaveAttribute('data-light', 'working');
+    }
+    await session(page, 's1').locator('.session-select').click();
+    await type(page, 's1', 'done');
+    await expect(session(page, 's1')).toHaveAttribute('data-light', 'seen');
+
+    // Plans, with each item's session marked on its row, and the lead's card in the sidebar.
+    await plansButton.click();
+    await expect(plans.locator('tr[data-sprint="2.2"]')).toBeVisible();
+    await shot(page, 'plans');
   } finally {
     await app.close();
   }
