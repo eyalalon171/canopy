@@ -269,7 +269,10 @@ file wins.
 - **Trial while planning when the plan's choices rest on an external tool's behaviour** (maintainer, 2026-12-05,
   sprint 1.5 retro): run it before asking the maintainer to choose. In 1.5 a choice was asked on the belief that
   `claude --resume` only works in the original folder; the trial at the sprint's start showed otherwise, and the
-  question had to be asked again.
+  question had to be asked again. **A value passed as a CLI's positional argument is trialled behind a flag of several
+  values and as a word that names one of the CLI's own commands** (maintainer, 2026-12-12, sprint 5.21 retro): 5.21's
+  planned prompt "after the extra arguments" was read as a folder behind `--add-dir`, and `claude -- doctor` still ran
+  `claude doctor`.
 - **Driving the app, stub native dialogs first** (maintainer, 2026-12-04, sprint 1.1 retro): when Claude clicks
   through Canopy's window, it checks that each native dialog (folder picker, message boxes) is stubbed before the
   click — an unstubbed one opens on the maintainer's screen.
