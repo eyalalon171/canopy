@@ -11,12 +11,30 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ConversationStart, PlanLimits, SessionLink, SessionUsage } from '../../../shared/api';
 import type { AgentAdapter, AgentState, SessionWatcher } from '../adapter';
 import { createClaudeAdapter } from '.';
 import { apiMcpConfig } from './hooks';
+
+/**
+ * The watcher's registry reads (T4-17): the real read, recorded in order, after `delayMs` when a test sets it, as a
+ * loaded machine delays it.
+ */
+const registryReads = vi.hoisted(() => ({ statuses: [] as (string | undefined)[], delayMs: 0 }));
+vi.mock('./registry', async (importOriginal) => {
+  const real = await importOriginal<typeof import('./registry')>();
+  return {
+    ...real,
+    readRegistryStatus: async (...args: Parameters<typeof real.readRegistryStatus>) => {
+      if (registryReads.delayMs > 0) await new Promise((r) => setTimeout(r, registryReads.delayMs));
+      const status = await real.readRegistryStatus(...args);
+      registryReads.statuses.push(status);
+      return status;
+    },
+  };
+});
 
 const SESSION = 'f6c1a9d2-0000-4000-8000-000000000001';
 const PID = 4242;
@@ -61,6 +79,7 @@ describe('Claude adapter', () => {
   afterEach(() => {
     watcher?.dispose();
     rmSync(dir, { recursive: true, force: true });
+    registryReads.delayMs = 0;
   });
 
   const registry = (status: string | undefined, sessionId = SESSION): void => {
@@ -127,26 +146,36 @@ describe('Claude adapter', () => {
   // Sprint 2.12, P4: why the ring stuck. The registry went `idle` 22 ms before the `Stop` in two of the trial's three
   // turns; a read in that gap ends the turn, and the `Stop` listing the watch then set background, with polling's new
   // baseline already `idle`, so nothing ended it.
-  it('stays a finished turn when the registry ends it just before a Stop that lists only the watch', async () => {
-    const watch = {
-      type: 'monitor',
-      status: 'running',
-      description: 'live updates for artifact https://claude.ai/artifact/x (auto-armed on publish)',
-    };
-    registry('busy');
-    hook('UserPromptSubmit', { prompt: 'Publish an artifact' });
-    await new Promise((r) => setTimeout(r, 30));
-    registry('idle');
-    await new Promise((r) => setTimeout(r, 50));
-    expect(states).toEqual(['working', 'turn_ended']);
-    hook('Stop', { background_tasks: [watch] });
-    await new Promise((r) => setTimeout(r, 50));
-    expect(states).toEqual(['working', 'turn_ended']);
-    // A shell listed beside it is still background work.
-    hook('UserPromptSubmit', { prompt: 'Start a shell' });
-    hook('Stop', { background_tasks: [watch, { type: 'shell', status: 'running' }] });
-    expect(states).toEqual(['working', 'turn_ended', 'working', 'background']);
-  });
+  // T4-17: it waits for the reads, not a fixed time. With 30 ms for the `busy` baseline and 50 ms for the `idle` read,
+  // a loaded machine read `idle` as the baseline, which only the held-idle rule ends, 150 ms after the hook; the
+  // 40 ms delay on each read is that machine, every run. The waits' bound is for a machine slower still.
+  it(
+    'stays a finished turn when the registry ends it just before a Stop that lists only the watch',
+    { timeout: 15_000 },
+    async () => {
+      const watch = {
+        type: 'monitor',
+        status: 'running',
+        description:
+          'live updates for artifact https://claude.ai/artifact/x (auto-armed on publish)',
+      };
+      registryReads.delayMs = 40;
+      registry('busy');
+      registryReads.statuses = [];
+      hook('UserPromptSubmit', { prompt: 'Publish an artifact' });
+      await expect.poll(() => registryReads.statuses, { timeout: 5_000 }).toContain('busy');
+      registry('idle');
+      await expect.poll(() => states, { timeout: 5_000 }).toEqual(['working', 'turn_ended']);
+      expect(registryReads.statuses.at(-1)).toBe('idle');
+      hook('Stop', { background_tasks: [watch] });
+      await new Promise((r) => setTimeout(r, 50));
+      expect(states).toEqual(['working', 'turn_ended']);
+      // A shell listed beside it is still background work.
+      hook('UserPromptSubmit', { prompt: 'Start a shell' });
+      hook('Stop', { background_tasks: [watch, { type: 'shell', status: 'running' }] });
+      expect(states).toEqual(['working', 'turn_ended', 'working', 'background']);
+    },
+  );
 
   it("writes each session's settings privately and launches claude with them and the session id", () => {
     const launch = adapter.launch(SESSION, { PATH: '/bin', CLAUDECODE: '1' });
