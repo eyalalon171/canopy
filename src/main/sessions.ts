@@ -1,6 +1,8 @@
 /**
  * The sessions Canopy runs: one PTY and one adapter watcher each. Knows nothing agent-specific — the adapter launches
- * them and turns their signals into states (ADR 0004).
+ * them and turns their signals into states (ADR 0004). A session may be held (sprint 5.21, P2): it exists, with its id,
+ * folder and size, but its agent starts only when `launch` is called, so an ask's first command can wait on the
+ * worktree's setup script and still reach the agent as its launch's prompt.
  */
 import { randomUUID } from 'node:crypto';
 
@@ -73,6 +75,24 @@ export interface StartOptions {
   readonly workflow?: boolean;
   /** The name Canopy gives the session (sprint 5.4, P5): a session from the plan's, kept when it reopens. */
   readonly name?: string;
+  /**
+   * Its first prompt, passed to the agent at launch (sprint 5.21, P1); never with `resumeId` (P5). A held session takes
+   * the one `launch` gives instead.
+   */
+  readonly prompt?: string;
+  /** Hold it: the agent starts only at `launch` (sprint 5.21, P2), with the prompt `launch` gives, if any. */
+  readonly hold?: true;
+}
+
+/** A held session (sprint 5.21, P2): what its launch needs, and who waits for it to launch or end. */
+interface Held {
+  readonly options: StartOptions;
+  readonly executable: string;
+  readonly extraArgs: readonly string[] | undefined;
+  cols: number;
+  rows: number;
+  /** Called once when it launches (true) or ends first (false). */
+  readonly waiting: ((launched: boolean) => void)[];
 }
 
 /** What Settings say about launching the agent (sprint 2.4, P7), read at each start. */
@@ -85,6 +105,7 @@ export interface AgentLaunchSettings {
 
 export class Sessions {
   readonly #running = new Map<string, Running>();
+  readonly #held = new Map<string, Held>();
 
   constructor(
     private readonly adapter: AgentAdapter,
@@ -106,9 +127,60 @@ export class Sessions {
       };
     }
     const sessionId = options.resumeId ?? randomUUID();
-    if (this.#running.has(sessionId)) {
+    if (this.has(sessionId)) {
       return { kind: 'failed', reason: 'That session is already running.' };
     }
+    if (options.hold === true) {
+      this.#held.set(sessionId, {
+        options,
+        executable,
+        extraArgs,
+        cols: options.cols,
+        rows: options.rows,
+        waiting: [],
+      });
+      return { kind: 'started', sessionId };
+    }
+    const size = { cols: options.cols, rows: options.rows };
+    return this.#spawn(sessionId, options, executable, extraArgs, size, options.prompt);
+  }
+
+  /**
+   * Starts a held session's agent (sprint 5.21, P2), with `prompt` as its first prompt when given. False when it isn't
+   * held (it ended, or launched already) or its agent couldn't start, which ends it.
+   */
+  launch(sessionId: string, prompt?: string): boolean {
+    const held = this.#held.get(sessionId);
+    if (held === undefined) return false;
+    this.#held.delete(sessionId);
+    const size = { cols: held.cols, rows: held.rows };
+    const result = this.#spawn(
+      sessionId,
+      held.options,
+      held.executable,
+      held.extraArgs,
+      size,
+      prompt,
+    );
+    const launched = result.kind === 'started';
+    for (const waiting of held.waiting.splice(0)) waiting(launched);
+    if (!launched) this.sink.exit({ sessionId, exitCode: 1, signal: undefined });
+    return launched;
+  }
+
+  /** Whether the session is held, its agent not started yet (sprint 5.21, P2). */
+  isHeld(sessionId: string): boolean {
+    return this.#held.has(sessionId);
+  }
+
+  #spawn(
+    sessionId: string,
+    options: StartOptions,
+    executable: string,
+    extraArgs: readonly string[] | undefined,
+    { cols, rows }: { readonly cols: number; readonly rows: number },
+    prompt: string | undefined,
+  ): StartResult {
     const apiSecret = this.secrets?.issue(sessionId);
     const launch = this.adapter.launch(sessionId, this.baseEnv, {
       ...(options.resumeId === undefined
@@ -119,6 +191,8 @@ export class Sessions {
       ...(options.workflow === true ? { workflow: true } : {}),
       ...(apiSecret === undefined ? {} : { apiSecret }),
       ...(options.name === undefined ? {} : { name: options.name }),
+      // 5.21 (P1, P5): the first prompt belongs to a new conversation's launch only.
+      ...(prompt === undefined || options.resumeId !== undefined ? {} : { prompt }),
     });
     let pty: PtySession;
     try {
@@ -128,8 +202,8 @@ export class Sessions {
           args: launch.args,
           cwd: options.cwd,
           env: { ...launch.env },
-          cols: options.cols,
-          rows: options.rows,
+          cols,
+          rows,
         },
         (data) => {
           this.sink.data(sessionId, data);
@@ -201,6 +275,7 @@ export class Sessions {
     if (sessionId !== undefined) this.#running.get(sessionId)?.watcher.hook(payload);
   }
 
+  /** Keys for a session's agent; dropped while it is held (sprint 5.21), since nothing reads them yet. */
   write(sessionId: string, data: string): void {
     this.#running.get(sessionId)?.pty.write(data);
   }
@@ -210,7 +285,7 @@ export class Sessions {
    * until the user presses Enter. Dropped when the session ends first. False when it isn't running.
    */
   typeWhenReady(sessionId: string, text: string): boolean {
-    if (!this.#running.has(sessionId)) return false;
+    if (!this.has(sessionId)) return false;
     void this.whenReady(sessionId).then((ready) => ready && this.typeInto(sessionId, text, false));
     return true;
   }
@@ -220,6 +295,15 @@ export class Sessions {
    * (sprint 5.17, P4).
    */
   whenReady(sessionId: string): Promise<boolean> {
+    // 5.21: a held session is ready once it launched and its agent takes input.
+    const held = this.#held.get(sessionId);
+    if (held !== undefined) {
+      return new Promise((resolve) => {
+        held.waiting.push((launched) => {
+          resolve(launched ? this.whenReady(sessionId) : false);
+        });
+      });
+    }
     const session = this.#running.get(sessionId);
     if (session === undefined) return Promise.resolve(false);
     return new Promise((resolve) => {
@@ -248,17 +332,25 @@ export class Sessions {
   }
 
   resize(sessionId: string, cols: number, rows: number): void {
+    const held = this.#held.get(sessionId);
+    if (held !== undefined) {
+      held.cols = cols;
+      held.rows = rows;
+      return;
+    }
     this.#running.get(sessionId)?.pty.resize(cols, rows);
   }
 
-  /** Whether any session runs in folder `cwd`. */
+  /** Whether any session runs in folder `cwd`, a held one included (sprint 5.21). */
   runningIn(cwd: string): boolean {
     for (const session of this.#running.values()) if (session.cwd === cwd) return true;
+    for (const held of this.#held.values()) if (held.options.cwd === cwd) return true;
     return false;
   }
 
+  /** Whether the session runs, or is held (sprint 5.21). */
   has(sessionId: string): boolean {
-    return this.#running.has(sessionId);
+    return this.#running.has(sessionId) || this.#held.has(sessionId);
   }
 
   /** How many sessions are mid-turn, have background work, or wait on the user: what quitting would interrupt. */
@@ -276,13 +368,25 @@ export class Sessions {
     return count;
   }
 
-  /** Ends one session's process, as closing its terminal would. */
+  /** Ends one session's process, as closing its terminal would; a held one ends with none started (sprint 5.21, P4). */
   async stop(sessionId: string): Promise<void> {
+    if (this.#endHeld(sessionId)) return;
     await this.#running.get(sessionId)?.pty.kill();
   }
 
   async stopAll(): Promise<void> {
+    for (const sessionId of [...this.#held.keys()]) this.#endHeld(sessionId);
     await Promise.all([...this.#running.values()].map((s) => s.pty.kill()));
+  }
+
+  /** Ends a held session (sprint 5.21, P4): what waits on it gives up, and it exits as a closed terminal's does. */
+  #endHeld(sessionId: string): boolean {
+    const held = this.#held.get(sessionId);
+    if (held === undefined) return false;
+    this.#held.delete(sessionId);
+    for (const waiting of held.waiting.splice(0)) waiting(false);
+    this.sink.exit({ sessionId, exitCode: 0, signal: undefined });
+    return true;
   }
 }
 

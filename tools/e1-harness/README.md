@@ -35,8 +35,8 @@ Each run writes `tools/e1-harness/runs/<timestamp>/` (gitignored).
 ## `checks`: what else Canopy depends on
 
 E1 measured the lights' original transitions. Canopy has since come to depend on more of Claude Code's behaviour,
-each measured once in a sprint's trial. `checks` (sprint 2.7) re-measures them all. Twenty scenarios run at once
-(twenty-one with `--live-artifacts`), each with short sessions in its own folder (`canopy-e1/check-<scenario>`; the
+each measured once in a sprint's trial. `checks` (sprint 2.7) re-measures them all. Twenty-three scenarios run at
+once (twenty-four with `--live-artifacts`), each with short sessions in its own folder (`canopy-e1/check-<scenario>`; the
 two of sprint 5.4 and 5.6's `inbox-post` share `check-session-api`, and 5.14's `subagent-handback` runs in
 `check-background-agent`). Their hooks and status line are tagged with the scenario's name. Each
 check scores one scenario:
@@ -77,6 +77,7 @@ check scores one scenario:
 | `inbox-post` | inbox-post | the adapter's post to a session's inbox (sprint 5.6), with its deny rules: an idle session starts a turn within 5 s, the prompt carries Canopy's `<cross-session-message from="canopy" …>` wrapper and the screen previews *Message from @<sender>*, a busy session reads it before its turn ends, and one posted while a permission prompt waits is held until the answer (three short Haiku turns) | ADR 0022 |
 | `subagent-handback` | subagent-handback | a subagent's report in auto mode (sprint 5.14): a session started by a message posted to its inbox launches an agent, whose report reaches it as a `UserPromptSubmit` starting `<agent-message from="…">` (WARN when none came), and every prompt the session submitted itself, the message's included, is one `isUserPrompt` skips, so none labels the session (one short Haiku turn and a subagent's "ok") | sprint 5.14 |
 | `prompt-sent` | prompt-sent | the adapter's `typePrompt` on the registry's first status (sprint 5.17), with main's check that it was submitted (T5-41): a short prompt, an 8 KiB one and three ~600-character plugin commands sent at once, typed in pieces and sent, each start exactly one turn (`UserPromptSubmit` once) with the text whole and no `<pasted_content>` (a second Enter among the three is a WARN: the loss T5-41 covers); one whose first Enter never reaches Claude is sent by the check's second, after its wait; and the registry isn't `idle` when a submit is reported, and an Enter just after it starts no second turn (seven short Haiku turns) | ADR 0021 |
+| `prompt-argument` | prompt-argument | an ask's first command as `claude`'s own prompt argument (sprint 5.21), last after the user's extra arguments and a `--`, as the adapter's `claudeArgs` builds it, with nothing typed: three ~600-character plugin commands at once behind `--add-dir <folder>`, a flag of several values that takes a prompt with no `--`, and a plain prompt starting with `-`, each start exactly one turn with the text whole, the plugin's skill answering with its arguments; marks each start's order of registry statuses and hooks, which the e2e fake replays (four short Haiku turns) | ADR 0015 |
 
 **What a check runs as shipped comes from a module with no imports** (maintainer, 2026-12-09, sprint 5.4 retro).
 Node runs the harness without a bundler, so it can't load the app's extensionless imports. The adapter's code that a

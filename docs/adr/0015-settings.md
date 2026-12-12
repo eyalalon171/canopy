@@ -139,6 +139,25 @@ Claude Code's own settings.
     `newWorktreeSession` still loads, the key ignored whatever its value and dropped on the next save. Worktrees
     Canopy makes itself keep their sessions (*Start*, the new session's choice, `start_session(s)`).
 
+- *Amended 2026-12-12 (sprint [5.21](../sprints/phase-5/sprint-5.21-prompt-argument.md)): an ask's first command is
+  `claude`'s own prompt argument.* A session started from `start_session` or `start_sessions` with a first command,
+  which the user saw in full and confirmed, gets it as one more argument of the same `claude` launch, never typed.
+  - **Where it goes:** last, after Canopy's own flags, the user's checked extra arguments and a `--`, as one argument,
+    never through a shell. Without the `--`, a flag of several values at the end of the extra arguments
+    (`--add-dir <dir>`) reads the prompt as another value, and a prompt starting with `-` reads as a flag (the sprint's
+    opening trial on Claude Code 2.1.346). The adapter builds it ([ADR 0004](0004-agent-adapter-boundary.md)).
+  - **What it may run:** the turn the prompt starts, as if the user had typed it. A prompt of one bare word (letters,
+    digits, `-`, `_`) is refused at the ask, before any *Confirm*: `claude` reads its first argument as a command of
+    its own when it names one, even after `--` (`claude -- doctor` ran `claude doctor`, which calls Anthropic's
+    servers), so a prompt such as `update` would run a command, not a turn.
+  - **Only at the first launch:** a reopen (`--resume`) never passes it, and it isn't kept in `sessions.json`.
+  - **The setup script holds Claude's start, for such a session only.** In a worktree Canopy made with a setup script,
+    the session exists at once, with its card and its *Setup* tab, but `claude` starts only once the script ended
+    with 0, with the prompt; its terminal says so until then. A script that fails or can't start lets `claude` start
+    with no prompt, and the command is typed and not sent, as before. A session ended while it waits starts nothing.
+    Every other session's start is held up by nothing, as above. *Start* in *Plans* and a found worktree's command
+    stay typed, never sent.
+
 ## Alternatives considered
 
 - **Settings in `repos.json`, or one file for everything** — one loader, but a corrupt or newer file would then lose

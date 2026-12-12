@@ -79,6 +79,29 @@ describe('claudeArgs', () => {
     ]);
   });
 
+  it("passes a first prompt last, after the user's arguments and a `--`, and none with a resume (sprint 5.21, P1, P5, P6)", () => {
+    const prompt = '-x "quoted" $HOME `ticks` /canopy:task start T1-3';
+    expect(
+      claudeArgs('/s.json', 'abc', undefined, ['--add-dir', '/a', '/b'], undefined, {}, prompt),
+    ).toEqual([
+      '--settings',
+      '/s.json',
+      '--session-id',
+      'abc',
+      '--add-dir',
+      '/a',
+      '/b',
+      '--',
+      prompt,
+    ]);
+    expect(claudeArgs('/s.json', 'abc', 'abc', [], undefined, {}, prompt)).toEqual([
+      '--settings',
+      '/s.json',
+      '--resume',
+      'abc',
+    ]);
+  });
+
   it("loads Canopy's workflow plugin beside the settings, before the user's arguments (sprint 5.3)", () => {
     expect(claudeArgs('/s.json', 'abc', undefined, ['--model', 'haiku'], '/app/plugin')).toEqual([
       '--settings',

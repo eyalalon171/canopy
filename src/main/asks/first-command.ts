@@ -1,8 +1,9 @@
 /**
- * An ask's first command (sprint 5.17, P4): a session started from `start_session` or `start_sessions` with a prompt
- * gets it typed and sent once its agent takes input and its setup script, if it runs one, has ended with 0. When the
- * script fails, the prompt is typed and not sent; when the session ends first, nothing is typed. What happened is
- * answered, so the asker can be told when the command wasn't sent (P4a).
+ * An ask's first command (sprint 5.17, P4; sprint 5.21): a session started from `start_session` or `start_sessions`
+ * with a prompt gets it as its agent's own launch prompt, never typed (5.21, P1): at once with no setup script, and with
+ * one, the session is held and its agent launched once the script ended with 0 (P2). When the script fails, the agent
+ * launches with no prompt and the prompt is typed into it, not sent (P3); when the session ends first, nothing is
+ * launched or typed (P4). What happened is answered, so the asker can be told when the command wasn't sent (P4a).
  */
 
 /** What became of a first command. */
@@ -15,6 +16,8 @@ export type FirstCommandOutcome =
 
 /** What sending needs from the sessions. */
 export interface FirstCommandWorld {
+  /** Launches the held session's agent, with `prompt` as its first prompt when given: false when it ended first. */
+  launch(sessionId: string, prompt?: string): boolean;
   /** True once the session takes input, false when it ends first. */
   whenReady(sessionId: string): Promise<boolean>;
   /** Types `text`, and with `send` submits it: false when the session ended first. */
@@ -32,7 +35,7 @@ export class FirstCommands {
 
   constructor(private readonly world: FirstCommandWorld) {}
 
-  /** The session's setup script will run: its first command waits for it. */
+  /** The session's setup script will run: its held session waits for it to launch with its first command. */
   setupRuns(sessionId: string): void {
     if (this.#setups.has(sessionId)) return;
     let end: (how: SetupEnd) => void = () => undefined;
@@ -57,17 +60,19 @@ export class FirstCommands {
     this.#settle(sessionId, 'ended');
   }
 
-  /** Types and sends `prompt` when the session is ready and its setup passed; answers what happened. */
+  /**
+   * Launches the held session with `prompt` once its setup passed (5.21, P2), or with none and `prompt` typed into it
+   * when the setup failed (P3); answers what happened.
+   */
   async send(sessionId: string, prompt: string): Promise<FirstCommandOutcome> {
-    const setup = this.#setups.get(sessionId)?.ended ?? Promise.resolve<SetupEnd>(0);
-    const [ready, end] = await Promise.all([this.world.whenReady(sessionId), setup]);
-    if (!ready || end === 'ended') return { kind: 'ended' };
-    if (end !== 0) {
-      const typed = await this.world.typeInto(sessionId, prompt, false);
-      return typed ? { kind: 'setup-failed', exitCode: end } : { kind: 'ended' };
-    }
-    const sent = await this.world.typeInto(sessionId, prompt, true);
-    return sent ? { kind: 'sent' } : { kind: 'ended' };
+    const end = await (this.#setups.get(sessionId)?.ended ?? Promise.resolve<SetupEnd>(0));
+    if (end === 'ended') return { kind: 'ended' };
+    if (end === 0)
+      return this.world.launch(sessionId, prompt) ? { kind: 'sent' } : { kind: 'ended' };
+    if (!this.world.launch(sessionId) || !(await this.world.whenReady(sessionId)))
+      return { kind: 'ended' };
+    const typed = await this.world.typeInto(sessionId, prompt, false);
+    return typed ? { kind: 'setup-failed', exitCode: end } : { kind: 'ended' };
   }
 
   #settle(sessionId: string, how: SetupEnd): void {

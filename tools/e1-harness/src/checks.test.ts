@@ -1265,3 +1265,55 @@ describe('prompt-sent', () => {
     ]);
   });
 });
+
+// Sprint 5.21: the first command as `claude`'s own prompt argument (fixture: the sprint's run on Claude Code 2.1.346,
+// Haiku, 2026-12-12).
+describe('prompt-argument', () => {
+  const set = (key: string, value: string | number) => (f: Fixture) => ({
+    ...f,
+    marks: f.marks.map((m) => (m.key === key ? { ...m, value } : m)),
+  });
+
+  it('passes on the run: three plugin commands behind `--add-dir <folder> --` and a prompt starting with `-`, each one turn, whole', () => {
+    expect(resultOf('prompt-argument', recordingOf('prompt-argument')).verdict).toBe('PASS');
+  });
+
+  it('fails when the prompt starts no turn, as one read by `--add-dir` did in the opening trial', () => {
+    const eaten = (f: Fixture) =>
+      set(
+        'skill-2.submitted',
+        'no',
+      )({
+        ...f,
+        marks: [
+          ...f.marks,
+          {
+            scenario: 'prompt-argument',
+            key: 'skill-2.line',
+            value: 'was read as a value of --add-dir',
+          },
+        ],
+      });
+    expect(failed('prompt-argument', recordingOf('prompt-argument', eaten))).toEqual([
+      'skill-2: the prompt argument starts a turn',
+    ]);
+  });
+
+  it('fails when a prompt starts two turns, arrives cut, or its skill never runs', () => {
+    expect(
+      failed('prompt-argument', recordingOf('prompt-argument', set('plain.prompts', 2))),
+    ).toEqual(['plain: exactly one turn starts']);
+    expect(
+      failed('prompt-argument', recordingOf('prompt-argument', set('skill-1.whole', 'differs'))),
+    ).toEqual(['skill-1: the prompt arrives whole']);
+    expect(
+      failed(
+        'prompt-argument',
+        recordingOf(
+          'prompt-argument',
+          set('skill-3.reply', '∷ Unknown command: /canopy-probe:probe'),
+        ),
+      ),
+    ).toEqual(["skill-3: the plugin's skill runs with its arguments"]);
+  });
+});

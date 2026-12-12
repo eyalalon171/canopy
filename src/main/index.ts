@@ -478,11 +478,18 @@ const sessions = new Sessions(
 
 /** Each running *Setup* tab's shell, by its session (sprint 5.17, P4). */
 const setupShells = new Map<string, string>();
-/** An ask's first command, sent once its session is ready and its setup passed (sprint 5.17, P4). */
+/** An ask's first command, Claude's launch prompt once its setup passed (sprint 5.17, P4; sprint 5.21, P2). */
 const firstCommands = new FirstCommands({
+  launch: (sessionId, prompt) => sessions.launch(sessionId, prompt), // 5.21, P2
   whenReady: (sessionId) => sessions.whenReady(sessionId),
   typeInto: (sessionId, text, send) => sessions.typeInto(sessionId, text, send),
 });
+
+/**
+ * What a held session's terminal shows until its agent starts (sprint 5.21, P2): dim, as the window's own
+ * *[session ended]* line is.
+ */
+const HELD_LINE = `\x1b[2m${adapter.name} starts with its first command once the setup script has passed (the Setup tab).\x1b[0m\r\n`;
 
 /**
  * Sends an ask's first command (P4) and, when it wasn't sent, tells the repo's lead if it has one, or else the session
@@ -618,13 +625,18 @@ const madeWorktrees = new Set<string>();
 const pendingSetup = new Map<string, { readonly repoPath: string; readonly script: string }>();
 let planStart: PlanStartHost | undefined;
 
-/** Whether a session starting in `folder` opens a *Setup* tab: the folder is a worktree Canopy just made. */
-async function setupFor(repoPath: string, folder: string, sessionId: string): Promise<boolean> {
-  if (!madeWorktrees.delete(folder)) return false;
+/**
+ * The setup script a session starting in `folder` runs in its *Setup* tab, or undefined when it runs none: the folder
+ * is a worktree Canopy just made. Read before the start, since a first command waits on it (sprint 5.21, P2).
+ */
+async function setupFor(
+  repoPath: string,
+  folder: string,
+): Promise<{ readonly repoPath: string; readonly script: string } | undefined> {
+  if (!madeWorktrees.delete(folder)) return undefined;
   const repo = await repos?.get(repoPath);
-  if (repo?.setupScript === undefined) return false;
-  pendingSetup.set(sessionId, { repoPath: repo.path, script: repo.setupScript });
-  return true;
+  if (repo?.setupScript === undefined) return undefined;
+  return { repoPath: repo.path, script: repo.setupScript };
 }
 
 /** A session started from an item: main finds the item again and types its prompt once the session is ready (P4). */
@@ -720,14 +732,25 @@ async function startSessionAt(request: StartSessionRequest): Promise<StartSessio
     picked === undefined
       ? undefined
       : freeName(picked, takenNames(sessionApi.directory.list(), request.repoPath));
+  // 5.21: an ask's first command is Claude's launch prompt (P1), and with a setup script the session is held until the
+  // script passed (P2), when `sendFirstCommand` launches it.
+  const setupScript = await setupFor(request.repoPath, place.folder);
+  const firstCommand = fromMain?.send === true ? fromMain.prompt : undefined;
+  const holds = firstCommand !== undefined && setupScript !== undefined;
   const started = await sessions.start({
     cwd: place.folder,
     cols: request.cols,
     rows: request.rows,
     workflow: repos.workflow(request.repoPath),
     ...(name === undefined ? {} : { name }),
+    ...(holds
+      ? { hold: true as const }
+      : firstCommand === undefined
+        ? {}
+        : { prompt: firstCommand }), // 5.21
   });
   if (started.kind !== 'started') return started;
+  if (holds) send(CHANNELS.data, started.sessionId, HELD_LINE); // 5.21, P2
   if (quitting) return endStartedLate(started.sessionId);
   usageStore?.ledger.started(started.sessionId, request.repoPath, Date.now());
   running.set(started.sessionId, {
@@ -757,24 +780,27 @@ async function startSessionAt(request: StartSessionRequest): Promise<StartSessio
       number: request.number, // T5-23
     }),
   );
-  const setup = await setupFor(request.repoPath, place.folder, started.sessionId);
-  if (setup) firstCommands.setupRuns(started.sessionId); // 5.17, P4
+  const setup = setupScript !== undefined;
+  if (setupScript !== undefined) pendingSetup.set(started.sessionId, setupScript);
+  if (holds) firstCommands.setupRuns(started.sessionId); // 5.17, P4; 5.21, P2
   // 5.18: a session a lead's ask started for a plan item joins that lead's batch, and its branch rides in the train.
   if (fromMain?.joinsBatchOf !== undefined && place.branch !== undefined) {
     void batch?.service.join(request.repoPath, place.branch, fromMain.joinsBatchOf);
   }
-  // 5.11: main's own prompt for a start it asked for: an ask's is sent once ready and set up (5.17, P4).
+  // 5.11: main's own prompt for a start it asked for, typed; an ask's is Claude's launch prompt (5.21, P1), at once or
+  // once its setup passed (P2).
   if (fromMain?.prompt !== undefined) {
     if (fromMain.send === true) {
-      void sendFirstCommand(
-        started.sessionId,
-        {
-          repoPath: request.repoPath,
-          folder: place.folder,
-          ...(fromMain.askedBy === undefined ? {} : { askedBy: fromMain.askedBy }),
-        },
-        fromMain.prompt,
-      );
+      if (holds)
+        void sendFirstCommand(
+          started.sessionId,
+          {
+            repoPath: request.repoPath,
+            folder: place.folder,
+            ...(fromMain.askedBy === undefined ? {} : { askedBy: fromMain.askedBy }),
+          },
+          fromMain.prompt,
+        );
     } else sessions.typeWhenReady(started.sessionId, fromMain.prompt);
   } else void typeStartPrompt(started.sessionId, request);
   return {
@@ -1899,6 +1925,7 @@ const startWorld: StartWorld = {
     madeWorktrees.add(path);
   },
   startFromMain,
+  checkPrompt: (prompt) => adapter.checkPrompt(prompt), // 5.21, P6a
 };
 
 /** Ends a session as the sidebar's *Stop* does, with no dialog: the user confirmed the ask (P4, P3). */

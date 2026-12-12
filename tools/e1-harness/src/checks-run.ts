@@ -43,6 +43,7 @@ import { readRegistryStatus, registryDir } from '../../../src/main/agents/claude
 import { type SubmitCheck, typePrompt } from '../../../src/main/agents/claude/typing.ts';
 import {
   ARTIFACT_TITLE,
+  PROMPT_ARGUMENT_SKILLS,
   SETTINGS_ENV,
   SETTINGS_ENV_NAMES,
   type MarkRecord,
@@ -1581,7 +1582,90 @@ const DRIVES: Record<Scenario, Drive> = {
     await sendOnReady(d, 'held', short, { dropFirstEnter: true });
     await spareEnter(d, short);
   },
+
+  /**
+   * An ask's first command as `claude`'s own prompt argument (sprint 5.21, P1, P8): last, after the user's extra
+   * arguments and a `--`, as the adapter's `claudeArgs` builds it, with nothing typed. Three ~600-character plugin
+   * commands at once, as one `start_sessions` ask's, behind `--add-dir <folder>`, a flag of several values that would
+   * take the prompt without the `--`; and a plain prompt starting with `-`. One short turn each, four in all.
+   */
+  async 'prompt-argument'(d) {
+    const probe = probePlugin(d.runDir);
+    const plugins = ['--plugin-dir', CANOPY_PLUGIN, '--plugin-dir', probe];
+    await Promise.all(
+      PROMPT_ARGUMENT_SKILLS.map((form, i) =>
+        promptArgument(d, form, slashCommand(i + 1), [...plugins, '--add-dir', d.cwd]),
+      ),
+    );
+    await promptArgument(d, 'plain', '- Reply with only the word OK.', []);
+  },
 };
+
+/**
+ * Launches `claude` with `text` as its prompt argument after `extra` and a `--`, types nothing, and marks whether one
+ * turn ran it whole, what the screen replied, and the order of its start: the registry entry's statuses and the hooks,
+ * by milliseconds from the launch, which the e2e fake replays (sprint 5.21).
+ */
+async function promptArgument(
+  d: Driver,
+  form: string,
+  text: string,
+  extra: readonly string[],
+): Promise<void> {
+  const id = randomUUID();
+  const at = now();
+  const session = d.launch(['--session-id', id, ...extra, '--', text], form);
+  const statuses: { at: number; status: string }[] = [];
+  const stop = watchRegistry(
+    session.pid,
+    `${form}-order`,
+    d.scenario,
+    (record) => statuses.push({ at: record.at, status: record.status }),
+    20,
+  );
+  // A new folder's trust prompt comes first (T5-50's trial): accepted here, as a user would.
+  await waitReady(session, (m) => {
+    d.log(m);
+  });
+  const submit = await d
+    .hook((p) => p.hook_event_name === 'UserPromptSubmit' && p.session_id === id, at, 60_000)
+    .catch(() => undefined);
+  if (submit === undefined) {
+    stop();
+    d.mark(`${form}.submitted`, 'no');
+    d.mark(`${form}.line`, screenTail(session));
+    session.kill('SIGTERM');
+    await session.waitForExit(10_000).catch(() => {
+      session.kill('SIGKILL');
+    });
+    return;
+  }
+  d.mark(`${form}.submitted`, 'yes');
+  const prompt = submit.payload.prompt ?? '';
+  d.mark(
+    `${form}.whole`,
+    prompt === text
+      ? 'whole'
+      : `differs: ${String(prompt.length)} of ${String(text.length)} chars, starting ${JSON.stringify(prompt.slice(0, 60))}`,
+  );
+  const ended = await d.hook((p) => p.hook_event_name === 'Stop' && p.session_id === id, submit.at);
+  await delay(2000);
+  stop();
+  d.mark(`${form}.prompts`, promptsSince(d, id, at));
+  d.mark(`${form}.reply`, lastReply(session) || screenTail(session));
+  const hooks = d
+    .eventsSince(at)
+    .filter((e) => e.payload.session_id === id && e.at <= ended.at)
+    .map((e) => ({ at: e.at, what: e.payload.hook_event_name }));
+  d.mark(
+    `${form}.order`,
+    [...statuses.map((s) => ({ at: s.at, what: `registry ${s.status}` })), ...hooks]
+      .sort((a, b) => a.at - b.at)
+      .map((e) => `${e.what} ${String(Math.round(e.at - at))}`)
+      .join(', '),
+  );
+  await d.exit(session);
+}
 
 /** A plugin skill's command of about 600 characters, as an ask's `/canopy:task start <id> — …` (T5-41). */
 function slashCommand(n: number): string {
