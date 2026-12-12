@@ -14,8 +14,34 @@ import { listWorktrees, type Worktree } from '../worktrees';
 import './tools';
 import { callActionTool, MAX_BATCH, type ActionToolsWorld } from './action-tools';
 import type { DirectoryEntry } from './directory';
+import type { RepoPlan } from '../../shared/plan';
 
 const paths = useTempRepo();
+
+/** The repo's plan: T1-1 to T1-3 open (T5-27). */
+const PLAN: RepoPlan = {
+  kind: 'plan',
+  repo: '/r',
+  path: 'docs/roadmap.md',
+  base: 'main',
+  branches: [],
+  phases: [],
+  sprints: [],
+  tasks: [1, 2, 3].map((n) => ({
+    row: {
+      id: `T1-${String(n)}`,
+      phase: '1',
+      text: `Add line ${String(n)}`,
+      status: { mark: 'planned', note: '' },
+      next: '',
+      line: n,
+    },
+    branches: [],
+  })),
+  deferred: [],
+  changelog: [],
+  problems: [],
+};
 
 const entry = (id: string, name: string, extra: Partial<DirectoryEntry> = {}): DirectoryEntry => ({
   id,
@@ -55,6 +81,8 @@ function setup() {
     listWorktrees: () => Promise.resolve(trees),
     sessionsIn: (folder) =>
       sessions.filter((s) => s.folder === folder).map((s) => ({ id: s.id, name: s.name ?? '' })),
+    plan: () => Promise.resolve(PLAN),
+    localBranches: () => Promise.resolve(['main']),
     createWorktree: (_repo, name, _base, folder) => {
       if (taken.has(name)) return Promise.resolve({ kind: 'refused', reason: `${name} is taken` });
       done.push(`create ${name} at ${folder}`);
@@ -215,6 +243,61 @@ describe('start_sessions (sprint 5.17, P2, P3)', () => {
     ]);
     expect(free?.details).toEqual([`Folder: ${paths.repo}-free`]);
     expect(done).toEqual([]);
+  });
+
+  it('names each plan item’s branch and folder as Start does, and refuses one item twice (T5-27)', async () => {
+    const { call, asks, done } = setup();
+    expect(
+      await call('start_sessions', {
+        sessions: [
+          { item: 'T1-1', prompt: '/canopy:task start T1-1' },
+          { item: 'T1-2', where: 'new_worktree' },
+        ],
+      }),
+    ).toMatchObject({ kind: 'ok' });
+    const ask = only(asks);
+    expect(ask.rows.map((r) => [r.title, r.details])).toEqual([
+      [
+        'A new worktree of app on task-t1-1-add-line-1',
+        [
+          'For T1-1: Add line 1',
+          'New branch task-t1-1-add-line-1, from origin/main (c0ffee)',
+          `Folder: ${paths.repo}-t1-1`,
+        ],
+      ],
+      [
+        'A new worktree of app on task-t1-2-add-line-2',
+        [
+          'For T1-2: Add line 2',
+          'New branch task-t1-2-add-line-2, from origin/main (c0ffee)',
+          `Folder: ${paths.repo}-t1-2`,
+        ],
+      ],
+    ]);
+    await asks.confirm(ask.id, ['row-1']);
+    expect(done).toEqual([
+      `create task-t1-1-add-line-1 at ${paths.repo}-t1-1`,
+      `start in ${paths.repo}-t1-1, sending "/canopy:task start T1-1"`,
+    ]);
+
+    expect(
+      await call('start_sessions', { sessions: [{ item: 'T1-3' }, { item: 'T1-3' }] }),
+    ).toMatchObject({
+      kind: 'error',
+      message: expect.stringContaining(
+        'Entries 1 and 2 both make the branch task-t1-3-add-line-3.',
+      ) as unknown,
+    });
+  });
+
+  it('passes start_session’s item through (T5-27)', async () => {
+    const { call, asks } = setup();
+    expect(await call('start_session', { item: 'T1-1' })).toMatchObject({ kind: 'ok' });
+    expect(only(asks).details).toContain(`Folder: ${paths.repo}-t1-1`);
+    expect(await call('start_session', { item: 'T1-1', branch: 'task/T1-1' })).toMatchObject({
+      kind: 'error',
+      message: expect.stringContaining('not both') as unknown,
+    });
   });
 
   it('asks once, a row per entry with its first command, and starts only the ticked rows', async () => {

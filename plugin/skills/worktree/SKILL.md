@@ -81,10 +81,11 @@ each worktree, runs the repo's setup script and starts each session with its fir
 one *Confirm*. Don't make the worktrees with `git worktree add` and then ask for sessions in them: Canopy starts a
 session of its own in a worktree that appears while it runs, so a second ask puts two sessions in one folder.
 
-- **One entry per id:** `where: new_worktree`, `branch` the format's (the table above; Canopy then names the folder
-  `<main>-<id>` as above), and `prompt` the launch line's command (step 8) followed by that worktree's boundary (step
-  7) and each branch it merges after, on one line: a prompt is typed, so it has no newlines. The boundary rides in
-  the first command, so no message needs to follow it.
+- **One entry per id:** `item` the id (keyed in a repo with several plans), which Canopy finds in the plan and names
+  the branch and folder of as the table above, its slug from the item's title; and `prompt` the launch line's command
+  (step 8) followed by that worktree's boundary (step 7) and each branch it merges after, on one line: a prompt is
+  typed, so it has no newlines. The boundary rides in the first command, so no message needs to follow it. Where
+  Canopy's tool takes no `item`, give `where: new_worktree` and `branch` the format's name instead.
 - **A branch that already exists** can't be a new worktree's, so step 2's refusal still comes first. Its worktree, if
   it has one, is in the sidebar with its session: send that session a `message`, never another `start_sessions` entry.
 - **Local files and dependencies come only from the repo's setup script**, which Canopy runs in each worktree it

@@ -3,7 +3,8 @@
  * folder, in a new worktree on a named branch from the default branch, or in an existing worktree by its branch, with
  * an optional first command. Everything is checked when the ask is made, so the confirm says exactly what will happen;
  * nothing is made before *Confirm* (the plans brief's criterion: a declined ask leaves no worktree, branch or session
- * behind). The first command is sent once Claude is ready and the worktree's setup script passed (5.17, P4).
+ * behind). The first command is sent once Claude is ready and the worktree's setup script passed (5.17, P4). A new
+ * worktree for a plan item is named by the item (T5-27): its branch and folder as *Start* names them.
  *
  * T5-32: an existing worktree may already have a session, such as the one Canopy starts in a worktree added while it
  * runs (sprint 5.14). Several sessions in one folder are allowed, so the ask isn't refused: its confirm names each
@@ -11,8 +12,9 @@
  */
 import type { AskSpec } from './list';
 import type { MainStart, MainStartOutcome } from '../main-starts';
-import { branchFolderName } from '../plans/start';
+import { branchFolderName, findItem, itemBranch, itemFolderName, itemLabel } from '../plans/start';
 import type { Base, CreateResult, Worktree } from '../worktrees';
+import { keyedId, splitKeyedId, type RepoPlan } from '../../shared/plan';
 
 /** A prompt's limit, in bytes of UTF-8. */
 export const PROMPT_MAX_BYTES = 8 * 1024;
@@ -35,6 +37,10 @@ export interface StartWorld {
   listWorktrees(repoPath: string): Promise<readonly Worktree[]>;
   /** The sessions running in `folder` now, as the sidebar names them (T5-32). */
   sessionsIn(folder: string): readonly RunningSession[];
+  /** The repo's plan, or a keyed one (T5-27): where an `item` is looked for, as *Start* finds it. */
+  plan(repoPath: string, key?: string): Promise<RepoPlan | undefined>;
+  /** The repo's local branches: a task's branch already open is its branch (`itemBranch`). */
+  localBranches(repoPath: string): Promise<readonly string[]>;
   createWorktree(
     repoPath: string,
     name: string,
@@ -57,6 +63,8 @@ export interface StartArgs {
   readonly where: unknown;
   readonly branch: unknown;
   readonly prompt: unknown;
+  /** A plan item's id (`T1-3`, `5.2`, keyed `ops-T1-3`), naming a new worktree's branch and folder (T5-27). */
+  readonly item?: unknown;
 }
 
 /** One checked start, to confirm alone or as a row of a batch. */
@@ -111,7 +119,8 @@ export async function checkStart(
   args: StartArgs,
   askedBy: string,
 ): Promise<StartEntry | string> {
-  const where = args.where ?? 'folder';
+  // An item is started in a new worktree, as *Start* starts it, unless `where` says otherwise (and is refused).
+  const where = args.where ?? (args.item === undefined ? 'folder' : 'new_worktree');
   if (where !== 'folder' && where !== 'new_worktree' && where !== 'worktree')
     return '`where` is `folder`, `new_worktree` or `worktree`.';
   const prompt = args.prompt === undefined ? undefined : text(args.prompt);
@@ -125,6 +134,9 @@ export async function checkStart(
     ...(prompt === undefined ? {} : { prompt, send: true as const, askedBy }),
   });
   const withPrompt = prompt === undefined ? {} : { prompt };
+
+  if (args.item !== undefined && where !== 'new_worktree')
+    return 'An `item` names a new worktree: use `where: new_worktree`, or name an existing worktree by its `branch`.';
 
   if (where === 'folder') {
     if (args.branch !== undefined) return 'A session in the repo’s own folder takes no `branch`.';
@@ -140,13 +152,9 @@ export async function checkStart(
     };
   }
 
-  const branch = text(args.branch);
-  if (branch === undefined)
-    return where === 'new_worktree'
-      ? 'Name the new worktree’s branch: `branch`.'
-      : 'Name the worktree by its branch: `branch`.';
-
   if (where === 'worktree') {
+    const branch = text(args.branch);
+    if (branch === undefined) return 'Name the worktree by its branch: `branch`.';
     const found = await findWorktree(world, repo.path, branch);
     if (typeof found === 'string') return found;
     const { folder } = found;
@@ -168,17 +176,26 @@ export async function checkStart(
     };
   }
 
-  // A plan item's branch names its folder by the item's id, as *Start* does (P7; ADR 0009).
-  const folder = world.worktreeFolder(repo.path, branchFolderName(branch));
+  const named = await newWorktreeNames(world, repo, args);
+  if (typeof named === 'string') return named;
+  const { branch, label } = named;
+  const folder = world.worktreeFolder(repo.path, named.folderName);
   const taken = await world.checkName(repo.path, branch, folder);
-  if (taken !== undefined) return taken;
+  if (taken !== undefined)
+    return label === undefined
+      ? taken
+      : `${label}: ${taken} If a worktree has ${branch} checked out, start there: \`where: worktree\`, \`branch: ${branch}\`.`;
   const base = await world.defaultBase(repo.path);
   if (base === undefined) return `${repo.name} has no commits to start a branch from.`;
   return {
     where,
     title: `A new worktree of ${repo.name} on ${branch}`,
     askTitle: `Start a session in a new worktree of ${repo.name}`,
-    details: [`New branch ${branch}, from ${base.label} (${base.short})`, `Folder: ${folder}`],
+    details: [
+      ...(label === undefined ? [] : [`For ${label}`]),
+      `New branch ${branch}, from ${base.label} (${base.short})`,
+      `Folder: ${folder}`,
+    ],
     branch,
     folder,
     ...withPrompt,
@@ -191,6 +208,47 @@ export async function checkStart(
         throw new Error(`the worktree ${created.path} was made, but ${outcome.reason}`);
       return `a session in a new worktree, ${created.path}, on a new branch ${branch} from ${base.label} (${base.short}): ${startedLine(outcome, prompt)}`;
     },
+  };
+}
+
+/**
+ * A new worktree's branch and the name of its folder after `<repo>-`, or why there are none. Named by `branch`: a plan
+ * item's branch by the format's names gets its folder by the item's id, as *Start* does (5.17, P7; ADR 0009). Named by
+ * `item` (T5-27): the item found in the repo's plan, open, and both names *Start*'s, with the item's label.
+ */
+async function newWorktreeNames(
+  world: StartWorld,
+  repo: StartRepo,
+  args: StartArgs,
+): Promise<{ branch: string; folderName: string; label?: string } | string> {
+  if (args.item === undefined) {
+    const branch = text(args.branch);
+    if (branch === undefined)
+      return 'Name the new worktree’s branch, `branch`, or the plan item it is for, `item`.';
+    return { branch, folderName: branchFolderName(branch) };
+  }
+  if (args.branch !== undefined)
+    return 'Give an `item` or a `branch`, not both: the item names its own branch.';
+  const ref = typeof args.item === 'string' ? splitKeyedId(args.item.trim()) : undefined;
+  if (ref === undefined)
+    return '`item` is a plan item’s id, as the `plan` tool gives it: `5.2`, `T1-3`, or keyed `ops-T1-3`.';
+  const named = keyedId(ref.id, ref.key);
+  const plan = await world.plan(repo.path, ref.key);
+  if (plan?.kind !== 'plan')
+    return ref.key === undefined
+      ? `${repo.name} has no plan Canopy can read.`
+      : `${repo.name} has no plan keyed ${ref.key} that Canopy can read.`;
+  const found = findItem(plan, {
+    kind: ref.id.startsWith('T') ? 'task' : 'sprint',
+    id: ref.id,
+    ...(ref.key === undefined ? {} : { key: ref.key }),
+  });
+  if (found === undefined)
+    return `${named} isn’t an open item of ${repo.name}’s plan: it isn’t there, or it is done or dropped.`;
+  return {
+    branch: itemBranch(found, await world.localBranches(repo.path)),
+    folderName: itemFolderName(found),
+    label: itemLabel(found),
   };
 }
 

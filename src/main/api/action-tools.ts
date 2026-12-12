@@ -53,12 +53,22 @@ const START_PROMPT = {
     'passed; typed and not sent if setup fails. The user sees it in full before confirming. One line, at most 8 KiB.',
 } as const;
 
+/** A plan item to start a new worktree for (T5-27): Canopy names its branch and folder as *Start* does. */
+const START_ITEM = {
+  type: 'string',
+  description:
+    'A plan item to start in a new worktree: its id as the `plan` tool gives it (`5.2`, `T1-3`, keyed `ops-T1-3`). ' +
+    'Canopy names the branch and folder as its *Start* does (`task-t1-3-<slug>` in `<repo>-t1-3`), so the branch ' +
+    "joins the repo's merge order. Give it in place of `branch`; `where` is then `new_worktree` by default.",
+} as const;
+
 export const ACTION_TOOLS: readonly ToolDefinition[] = [
   {
     name: 'start_session',
     description:
       "Asks the user to start a Claude Code session in Canopy: in a known repo's own folder, in a new worktree on a " +
       'new branch from the default branch, or in an existing worktree by its branch, with an optional first command. ' +
+      "For an item of a repo's plan, give `item`, not a branch name of your own. " +
       "It waits for the user's Confirm in Canopy's window; this answers at once, and the outcome comes later as a " +
       'notice from Canopy. Nothing is made unless the user confirms. For several at once, use start_sessions.',
     inputSchema: {
@@ -73,16 +83,19 @@ export const ACTION_TOOLS: readonly ToolDefinition[] = [
           type: 'string',
           enum: ['folder', 'new_worktree', 'worktree'],
           description:
-            "`folder`: the repo's own folder (the default). `new_worktree`: a new worktree on a new branch, `branch`, " +
-            'from the default branch. `worktree`: the existing worktree with `branch` checked out. A worktree made ' +
-            'while Canopy runs usually has a session already, which Canopy started there: read `sessions` first, ' +
-            'and `message` that session rather than start another. The confirm names any session running there.',
+            "`folder`: the repo's own folder (the default, or `new_worktree` with an `item`). `new_worktree`: a new " +
+            'worktree on a new branch, named by `item` or `branch`, from the default branch. `worktree`: the existing ' +
+            'worktree with `branch` checked out. A worktree made while Canopy runs usually has a session already, which ' +
+            'Canopy started there: read `sessions` first, and `message` that session rather than start another. The ' +
+            'confirm names any session running there.',
         },
         branch: {
           type: 'string',
           description:
-            'For `new_worktree`, the new branch; for `worktree`, the branch the worktree has checked out.',
+            'For `new_worktree`, the new branch, when it is for no plan item; for `worktree`, the branch the ' +
+            'worktree has checked out.',
         },
+        item: START_ITEM,
         prompt: START_PROMPT,
       },
       additionalProperties: false,
@@ -92,7 +105,8 @@ export const ACTION_TOOLS: readonly ToolDefinition[] = [
   {
     name: 'start_sessions',
     description:
-      'Asks the user to start several Claude Code sessions in Canopy at once, each as start_session takes one. Every ' +
+      'Asks the user to start several Claude Code sessions in Canopy at once, each as start_session takes one: a ' +
+      "plan item's by its `item`. Every " +
       'entry is checked now, and a batch with any entry that fails is refused whole, naming each problem. Then it ' +
       "waits as one ask for the user's Confirm in Canopy's window, where the user may untick any entry first. This " +
       'answers at once; the outcome comes later as one notice from Canopy, entry by entry: started (with its id and ' +
@@ -111,6 +125,7 @@ export const ACTION_TOOLS: readonly ToolDefinition[] = [
               repo: { type: 'string', description: "The repo's name or folder; yours by default." },
               where: { type: 'string', enum: ['folder', 'new_worktree', 'worktree'] },
               branch: { type: 'string' },
+              item: START_ITEM,
               prompt: START_PROMPT,
             },
             additionalProperties: false,
@@ -284,7 +299,7 @@ async function startSession(
   const spec = await startAsk(
     actions.start,
     repo,
-    { where: args['where'], branch: args['branch'], prompt: args['prompt'] },
+    { where: args['where'], branch: args['branch'], item: args['item'], prompt: args['prompt'] },
     caller,
   );
   if (typeof spec === 'string') return { kind: 'error', message: spec };
@@ -415,7 +430,7 @@ async function startSessions(
   for (const [n, raw] of list.entries()) {
     const at = `Entry ${String(n + 1)}`;
     if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-      problems.push(`${at}: not an object with \`where\`, \`branch\` and \`prompt\`.`);
+      problems.push(`${at}: not an object with \`where\`, \`branch\` or \`item\`, and \`prompt\`.`);
       continue;
     }
     const e = raw as Record<string, unknown>;
@@ -432,7 +447,7 @@ async function startSessions(
     const entry = await checkStart(
       actions.start,
       repo,
-      { where: e['where'], branch: e['branch'], prompt: e['prompt'] },
+      { where: e['where'], branch: e['branch'], item: e['item'], prompt: e['prompt'] },
       caller,
     );
     if (typeof entry === 'string') problems.push(`${at}: ${entry}`);
