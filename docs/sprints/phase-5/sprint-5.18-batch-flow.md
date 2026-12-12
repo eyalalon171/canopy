@@ -187,7 +187,7 @@ issues: []
   must run while the sprint is open. Before committing the close (the 🟢 row, the Close section), message the lead
   and wait while it runs `/canopy:sprint-resume` in this worktree with `--plugin-dir <worktree>/plugin`. T5-31's row
   stays the lead's.
-- [ ] **P13 ADRs, rules and docs.**
+- [x] **P13 ADRs, rules and docs.**
   - **ADR 0024 *Merge trains*:** P2 to P7, amending ADR 0023 (the rule, the notices, T5-33), ADR 0022 (where notices
     go), ADR 0021 (the `train` tool, in the allow list) and ADR 0014 (one ref under `refs/canopy/` in the user's
     repo).
@@ -352,6 +352,14 @@ issues: []
     yours: message it if your change affects its work."
   - `e2e/batch.spec.ts`: 5.7's *merged* notice now reads "T1-1 merged into `main`: …". It, `coordinated-start` and
     `session-actions` pass; `pnpm check` passes (1167 tests).
+- 2026-12-12 — **P13:** [ADR 0024](../../adr/0024-merge-trains.md) *A lead's batch merges as a train*, with dated
+  notes in ADRs 0023 (the train, the lead, T5-33), 0022 (notices to the session that acts), 0021 (`train`, and an
+  item's start joining the asker's batch) and 0014 (the one ref in `.git`), and its row in the index. `CLAUDE.md`:
+  the train in *Branches* (with the build as the train's trial merge), the lead alone editing the roadmap in a
+  batch, `train` in the session-API rule, the train's gate in *Toolchain*, and *Working together*'s go-ahead and
+  one manual-check row per batch. The guide gets *A lead's batch, merged as a train* and the ref in *What Canopy
+  never does*, and loses the lead's copy of ownership warnings. The leads brief and 7.3's file get dated notes
+  (7.3 already had `depends_on: ["5.18"]`). `docs/workflow.md` and `conventions.md` came with P9.
 
 ## Close
 
