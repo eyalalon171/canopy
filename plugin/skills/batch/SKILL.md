@@ -91,8 +91,16 @@ hand.
    with the train's: *merged as tested*, or the paths that differ, to look into before anything else.
 
 7. **Clean up.** One `remove_worktrees` ask, with each merged branch deleted (the user's third *Confirm*), which ends
-   the workers' sessions. Then the batch's follow-ups are on the default branch with the lead's own PR, which merged
-   last in the train; the manual-check row waits for the user's walk through it.
+   the workers' sessions.
+   - **First, the files only a worktree has.** List each worktree's ignored files beyond the rebuildable ones
+     (installed dependencies, build output, caches) and links to the main folder: `git -C <wt> status --porcelain
+     --ignored`, as `/canopy:worktree`'s removal does. Canopy refuses to remove a worktree that has any.
+   - **For each one, ask the user**, in one question where it can: copy it into the main folder (never over a file
+     that's there; check the copy is identical), move it to the Trash, or keep that worktree out of this cleanup.
+   - **If Canopy still refuses** a worktree, do the same for the files it names, then ask again.
+
+   Then the batch's follow-ups are on the default branch with the lead's own PR, which merged last in the train; the
+   manual-check row waits for the user's walk through it.
 
 8. **Retro**, once every branch has merged or dropped out:
    - **The timeline**, from the start ask to the last merge: each *ready*, gate run, merge and ask, with its time.
