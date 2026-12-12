@@ -34,11 +34,18 @@ planned file isn't on the default branch yet, bring it onto the new branch with
      the id (keyed, `ops-1.2`, for a keyed plan), its plan and the slug from the branch name; skip the branch
      checks below and step 10's branch creation.
    - The default branch has at least one commit. `git fetch` if a remote exists; if the default branch is behind its
-     remote, say so and ask before updating it.
+     remote, say so and ask before updating it. **From here on the default branch is the remote's**
+     (`origin/<default>`; the local `<default>` only when there is no remote): in a worktree the local one is checked
+     out in the main folder, may not have pulled, and can't be updated from here, so compared with it, merged work
+     reads as open. When the local `<default>` is **ahead** (`git log --oneline origin/<default>..<default>`: commits
+     not yet pushed, a planned sprint's file among them, say), use `<default>` in its place and name those commits:
+     the new branch carries them into its PR until they're pushed. Diverged (each has commits the other lacks) → say
+     so and ask.
    - **Working tree clean** (`git status --porcelain` empty). If not, stop: "Uncommitted changes — commit them or
      tell me what to do with them." Never stash or discard on your own.
-   - **Any branch is fine:** the new branch is cut from the default branch (or its stacking base) in step 9. Say
-     which branch you're on, and read the roadmap as the default branch has it when you're not on it.
+   - **Any branch is fine:** the new branch is cut from the default branch (or its stacking base) in step 10. Say
+     which branch you're on, and read the roadmap as the default branch has it when you're not on it
+     (`git show origin/<default>:<roadmap>`).
    - The id isn't taken: no local or remote branch matches `sprint-<id>-*` (a keyed plan's
      `sprint-<key>-<id>-*`).
    - **Which plan:** a keyed id (`ops-1.2`) names its plan; a bare one the first. In a repo with several plans, a new
@@ -46,9 +53,9 @@ planned file isn't on the default branch yet, bring it onto the new branch with
      that plan's roadmap and sprint files.
 
 3. **Dependencies and overlap** (`depends_on`, `touches` — ask for them if the file has none).
-   - **Each dependency:** merged into the default branch → fine. Still open on its branch → ask: **wait** until it
-     merges (stop here), or **stack**: cut this sprint from that branch (`base: <that branch>`); that sprint must
-     merge first.
+   - **Each dependency:** merged into the default branch (its PR merged, or its branch's head in `origin/<default>`)
+     → fine. Still open on its branch → ask: **wait** until it merges (stop here), or **stack**: cut this sprint from
+     that branch (`base: <that branch>`); that sprint must merge first.
    - **Overlap:** compare `touches` with every open and planned sprint on every branch (`git show <branch>:<file>`).
      Name each shared path and suggest an order or a dependency.
 
@@ -111,8 +118,8 @@ planned file isn't on the default branch yet, bring it onto the new branch with
    calls). On amendments, edit the file and say briefly what changed. Iterate until approved.
 
 10. **Cut the branch from its base:** `git switch -c sprint-<id>-<slug> <base>` (a keyed plan's
-    `sprint-<key>-<id>-<slug>`). The untracked sprint file
-    comes along (stop if the base already has a different file at that path). Worktree mode: already on it — skip.
+    `sprint-<key>-<id>-<slug>`), the base `origin/<default>` unless it stacks. The untracked sprint file comes along
+    (stop if the base already has a different file at that path). Worktree mode: already on it — skip.
 
 11. **Update the roadmap on the branch** — only this sprint's rows: its row 🟡 in the phase's sprints table and in the
     Execution queue (or turn a planned sprint's ⚪ rows 🟡), the phase 🟡 if it wasn't, and a source task →
