@@ -34,6 +34,8 @@ touches:
   - plugin/skills/task/SKILL.md
   - plugin/skills/sprint-start/SKILL.md
   - plugin/skills/sprint-close/SKILL.md
+  - plugin/skills/sprint-plan/SKILL.md
+  - docs/roadmap.md
   - plugin/skills/worktree/SKILL.md
   - plugin/reference/conventions.md
   - src/main/workflow-plugin.test.ts
@@ -207,22 +209,23 @@ issues: []
 
 ### Automated tests
 - [ ] `pnpm check` passes locally, and `pnpm ci:report` passes on the sprint PR's pushed head
-- [ ] P2 (unit, real git, `src/main/test-git.ts`): three branches build one train commit in `merge_after` order,
+- [x] P2 (unit, real git, `src/main/test-git.ts`): three branches build one train commit in `merge_after` order,
   with no worktree added; two branches changing neighbouring lines stop the build, naming both and the file; a subset
   build holds only the branches named
-- [ ] P5 (unit, real git): merging a built train's branches in order into a bare `origin` leaves its tree equal to the
+- [x] P5 (unit, real git): merging a built train's branches in order into a bare `origin` leaves its tree equal to the
   train's; a branch pushed after the build gives *not equal*, naming its paths
-- [ ] P3: `ci:report --train` posts to every branch's head, naming the train (dry run), and refuses when a branch's
+- [x] P3: `ci:report --train` posts to every branch's head, naming the train (dry run), and refuses when a branch's
   head on `origin` moved since the build
-- [ ] P4: the rule's table: a ready branch in a passed train is clear without the default branch in it; a code move
+- [x] P4: the rule's table: a ready branch in a passed train is clear without the default branch in it; a code move
   voids the train; a Markdown move keeps its gate once a check passes on the rebuilt commit; a branch outside a batch
   behaves as before (5.7's tests unchanged)
-- [ ] P7: no notice reaches a merged branch's session; every notice is at most 200 characters and names no session
-  id; the lead gets only the batch's events (the e2e test drives a batch of three with the fake `claude`)
-- [ ] P10: a branch cut from an unpushed default branch, with no commit of its own, isn't marked merged when that
+- [x] P7: no notice reaches a merged branch's session; every notice is at most 200 characters and names no session
+  id; the lead gets only the batch's events (the e2e test drives a batch of three with the fake `claude`: the lead
+  on `main` and two workers it started; the conflict is P2's unit test)
+- [x] P10: a branch cut from an unpushed default branch, with no commit of its own, isn't marked merged when that
   commit reaches `origin/<default>` (the brief's criterion), and sends no *merged*
-- [ ] Each fix's test is run once with the fix taken out, and fails (`CLAUDE.md` → *Toolchain*)
-- [ ] `src/main/workflow-plugin.test.ts` finds the `batch` skill in the plugin
+- [x] Each fix's test is run once with the fix taken out, and fails (`CLAUDE.md` → *Toolchain*)
+- [x] `src/main/workflow-plugin.test.ts` finds the `batch` skill in the plugin
 
 ### Manual verification
 - [ ] Prepared, walked, then verified (`CLAUDE.md` → *Working together*). Use a throwaway repo under `canopy-e1/` with
@@ -360,6 +363,21 @@ issues: []
   one manual-check row per batch. The guide gets *A lead's batch, merged as a train* and the ref in *What Canopy
   never does*, and loses the lead's copy of ownership warnings. The leads brief and 7.3's file get dated notes
   (7.3 already had `depends_on: ["5.18"]`). `docs/workflow.md` and `conventions.md` came with P9.
+- 2026-12-12 — **Two additions, the maintainer's yes through the lead:**
+  - **Unreadable rows.** *Plans* couldn't read T5-33, T5-36 and T5-42: a status of `→ sprint 5.18` has no mark
+    (`docs/plan-format.md`, *Status marks*). On this branch they're `🟡 → sprint 5.18`, and the close turns them 🟢.
+    The skills that wrote or read the bare arrow now put the mark first: `sprint-plan` (`⚪ → sprint <id>
+    (planned)`), `sprint-start` and `task` (`🟡 → sprint <id>`), and the checks in `task`, `worktree` and
+    `sprint-close`. `workflow-plugin.test.ts` asserts that every code span naming `→ sprint` in the plugin starts with
+    a mark; with `sprint-plan`'s old wording put back, it fails.
+  - **A batch retro**, the `batch` skill's step 8: the timeline from the start ask to the last merge, where the time
+    went, each failure with its cause, the counts of asks, messages and false notices, and each finding sent where it
+    holds. `docs/workflow.md` → *batch*: measured against the brief's *Success measures*, in
+    `docs/batches/<date>.md`, its follow-up rows added by the lead on `main`.
+- 2026-12-12 — **The manual check waits for the whole batch to merge** (the maintainer, through the lead): no
+  throwaway repo or built Canopy before then. Before the merge, only the lead's T5-31 check and a read-through of
+  the skills in a session with this branch's `plugin/`. The steps that need the app go in the batch's manual-check
+  row, which the lead writes after the merge.
 
 ## Close
 
