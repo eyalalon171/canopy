@@ -37,7 +37,7 @@ issues: []
 
 ## Plan
 
-- [ ] **P1** T5-44, each item re-checked against the skills as 5.18 left them first, and either put back or marked
+- [x] **P1** T5-44, each item re-checked against the skills as 5.18 left them first, and either put back or marked
   already there in the Log:
   - `task` reaches the shared-files list and the built-app look for a UI change (or both move under *Every skill* in
     `docs/workflow.md`);
@@ -49,11 +49,11 @@ issues: []
   - `claude --version` and the ADR index read first are back where they were;
   - the skill's *Decisions recorded* and the template's *ADRs written* use one name.
   Generic wording in `plugin/skills/`; this repo's own in `docs/workflow.md`, dated (CLAUDE.md → *Where things go*).
-- [ ] **P2** T5-47: in a lead's batch, a worker commits, pushes its own branch and opens its draft PR with no ask,
+- [x] **P2** T5-47: in a lead's batch, a worker commits, pushes its own branch and opens its draft PR with no ask,
   the start's *Confirm* covering them (batch-flow brief, decision 7); merging, deleting a branch and removing a
   worktree still wait for the user. CLAUDE.md's *Commits* and *Push* rules say so for a batch's workers; `task`,
   `sprint-start` and `sprint-close` say it in their worker steps, and `batch` in what it tells the workers.
-- [ ] **P3** T5-49: one dated rule in `docs/workflow.md` under *batch*: a sprint in a batch that changes skills checks
+- [x] **P3** T5-49: one dated rule in `docs/workflow.md` under *batch*: a sprint in a batch that changes skills checks
   before its merge only what needs the sprint open and the branch's skills (e.g. `sprint-resume` on it, a read of the
   skills in a session started with the branch's `plugin/`); anything that needs the built app goes in the batch's
   manual-check row. CLAUDE.md's line on checking skills on the branch's copy points to it.
@@ -92,13 +92,37 @@ In the batch of 2026-12-12 (third), beside 5.21, 5.22, T5-45, T5-46, T4-14 with 
 - 2026-12-12 — planned; seed: T5-44, T5-47, T5-49.
 - 2026-12-12 — opened (planned 2026-12-12), in the third batch of 2026-12-12, from `origin/main` 4c5ab49; Claude
   Code 2.1.346.
+- 2026-12-12 — P1: each T5-44 item re-checked against the old `.claude/commands` (from 54b2dc3^) and the skills as
+  5.18 left them; all seven held, none was already back. Put back: the interview test's *touches or supersedes
+  recorded decisions* (`sprint-start` step 6, `sprint-plan` step 5); planning branches (`plan-<date>`) read for
+  overlap (`sprint-plan` step 2, and the conventions' *Reading state*); `claude --version` (`sprint-start` step 7); the
+  index first (`sprint-resume` step 3; `sprint-start` had it); the Monitor tool for the CI watch (`task close`,
+  `sprint-close`). T5-27's order, generically: `task close` gates the draft PR's head before the done row; `sprint-close`
+  step 4 commits the work, opens the draft PR and gates it before the close, and step 14 pushes the close on the check
+  alone where the repo allows, then ready. The shared-files rules and the built-app look moved from *worktree* to
+  *Every skill* in `docs/workflow.md`, and `task close` asks for whatever the repo's rules want before a PR. One name:
+  the repo's `_template.md` says *Decisions recorded*, as the plugin does; nothing parses the line (only fixtures carry
+  *ADRs written*), and `docs/workflow.md` notes the older name.
+- 2026-12-12 — judgment call, for the maintainer's review: asking for `sprint-close` is now the ask to commit the work,
+  push it and open the draft PR (as `task close` already said), since the gate must run on the pushed work before the
+  close; before, step 13 asked again for the close commit.
+- 2026-12-12 — P2: a batch's worker commits, pushes its own branch and opens its draft PR with no ask, in `CLAUDE.md`
+  (*Commits*, *Push*), the conventions, `task`, `sprint-start` (step 12), `sprint-close` and `batch` (step 2).
+- 2026-12-12 — P3: the rule under *batch* in `docs/workflow.md`, and `CLAUDE.md`'s line on checking skills on the
+  branch's copy points to it. `pnpm check` passed (exit 0; 101 files, 1184 tests).
+- 2026-12-12 — the lead asked (for T5-46, #99): `batch` step 7 now says an ignored file the main folder holds
+  identically goes with the worktree, and the copy option needs only the copy checked identical, with no second ask.
+  It describes #99's behaviour, so it should land in the same train as #99.
+- 2026-12-12 — the lead asked (for T5-45, #100): `docs/workflow.md`'s *worktree* install rule now says Canopy links
+  the main folder's `.claude/settings.local.json` and `.env*` into every worktree it makes (ADR 0009 amended in #100),
+  where it said no links were made. It lands right only in the same train as #100.
 
 ## Close
 
 - **Outcome:**
 - **Tests:**
 - **Manual verification:**
-- **ADRs written:**
+- **Decisions recorded:**
 - **Retro:**
 - **Deferred:**
 - **Deviations:**
