@@ -96,13 +96,7 @@ function mergeOnOrigin(name: string): void {
   sh(repo, 'fetch', '-q', 'origin');
 }
 
-/**
- * Each test runs real git dozens of times; in `pnpm ci:report`'s x64-emulated Linux container one took over Vitest's
- * default 5 s (sprint 5.7 close).
- */
-const GIT_TESTS = { timeout: 30_000 };
-
-describe('BatchService', GIT_TESTS, () => {
+describe('BatchService', () => {
   it("takes the repo's sprint and task branches, not main, and keeps a fresh branch working, not merged", async () => {
     const f = setUp();
     await f.service.check();
@@ -474,7 +468,7 @@ describe('BatchService', GIT_TESTS, () => {
   });
 });
 
-describe('BatchService notices (P4)', GIT_TESTS, () => {
+describe('BatchService notices (P4)', () => {
   it('tells a branch it is clear once per head, not again after a hold and its release, nor after a restart', async () => {
     const f = setUp();
     const wtA = join(paths.dir, 'wt-a');
@@ -694,7 +688,7 @@ function commitOnOrigin(file: string): string {
   return sha;
 }
 
-describe('BatchService ownership warnings (sprint 5.12, P2)', GIT_TESTS, () => {
+describe('BatchService ownership warnings (sprint 5.12, P2)', () => {
   it('tells a session once that a file it edits is in another branch’s touches, and not when its own lists it', async () => {
     const f = setUpSprints();
     await f.service.check();
@@ -787,7 +781,7 @@ describe('BatchService ownership warnings (sprint 5.12, P2)', GIT_TESTS, () => {
   });
 });
 
-describe('BatchService lead (sprint 5.18; 5.12 coordinator)', GIT_TESTS, () => {
+describe('BatchService lead (sprint 5.18; 5.12 coordinator)', () => {
   it('sends a branch outside its batch its own notices, and keeps the lead after its session ends', async () => {
     const f = setUp();
     f.members.splice(
@@ -863,7 +857,7 @@ describe('BatchService lead (sprint 5.18; 5.12 coordinator)', GIT_TESTS, () => {
   });
 });
 
-describe('BatchService main moved (sprint 5.12, P3a)', GIT_TESTS, () => {
+describe('BatchService main moved (sprint 5.12, P3a)', () => {
   it('tells each branch once when main moves with no branch merged, and only merged when one did', async () => {
     const f = setUp();
     const wtA = join(paths.dir, 'wt-a');
@@ -944,7 +938,7 @@ function expectShortNotices(f: Fixture): void {
   }
 }
 
-describe('BatchService train (sprint 5.18)', GIT_TESTS, () => {
+describe('BatchService train (sprint 5.18)', () => {
   it('builds the train once every branch is ready, gates it once, and sees it merged as tested', async () => {
     const f = await setUpTrain();
     expect(f.service.coordinatorOf(paths.repo)).toBe('s-main');
@@ -1157,7 +1151,7 @@ describe('BatchService train (sprint 5.18)', GIT_TESTS, () => {
   });
 });
 
-describe("BatchService lead's plan branch (sprint 5.22)", GIT_TESTS, () => {
+describe("BatchService lead's plan branch (sprint 5.22)", () => {
   /** The train fixture, with the lead on `main` and a `plan-*` branch cut in a worktree of its own: no session on it. */
   async function setUpPlan(name = 'plan-2026-12-13'): Promise<Fixture> {
     const f = await setUpTrain();
@@ -1277,7 +1271,7 @@ describe("BatchService lead's plan branch (sprint 5.22)", GIT_TESTS, () => {
   });
 });
 
-describe('BatchService withdrawn gates (sprint 5.22, P7)', GIT_TESTS, () => {
+describe('BatchService withdrawn gates (sprint 5.22, P7)', () => {
   it("withdraws a branch's running gate on its commit, and drops one its head moved past", async () => {
     const f = setUp();
     const wtA = join(paths.dir, 'wt-a');
