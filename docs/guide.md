@@ -428,7 +428,8 @@ Canopy, a decline too.
   found with your `gh` or `glab`), and no ignored files beyond rebuildable ones such as `node_modules` or build output.
   Anything else is refused with the reason, for you to deal with. On *Confirm*, Canopy checks again, ends the sessions
   running there, and removes the worktree with `git worktree remove`, never forced. The branch is kept unless you tick
-  *Also delete the branch*, which runs `git branch -d` and keeps it if git says it isn't merged.
+  *Also delete the branch*, which deletes it only if its last commit is in `origin/main` and nothing moved it since
+  the check; a branch merged by a squashed pull request is kept.
 - **end_session:** the asking session or another in its repo, ended as *Stop* ends it. Its conversation can be
   reopened.
 - **start_sessions, remove_worktrees, end_sessions:** up to 12 of the above in one request. It shows as one request

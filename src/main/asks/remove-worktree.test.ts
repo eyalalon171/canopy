@@ -167,7 +167,11 @@ describe('remove_worktree: the ask', () => {
     expect(spec.details.join('\n')).toContain('Ends first: app-t1, running there.');
     expect(spec.details.join('\n')).toContain('~/.claude/projects/');
     expect(spec.choices).toEqual([
-      { id: DELETE_BRANCH, label: `Also delete the branch ${BRANCH} (git branch -d)`, on: false },
+      {
+        id: DELETE_BRANCH,
+        label: `Also delete the branch ${BRANCH} (only if its head is in origin/main)`,
+        on: false,
+      },
     ]);
     expect(existsSync(folder)).toBe(true);
     const outcome = await spec.act(new Set());
@@ -178,20 +182,65 @@ describe('remove_worktree: the ask', () => {
     expect(outcome).toContain(`Its branch ${BRANCH} is kept.`);
   });
 
-  it('deletes the branch with -d when ticked, and keeps it, saying why, when git refuses', async () => {
+  it('deletes a branch in origin/main when ticked, though the repo’s own folder lags (T5-29)', async () => {
     worktree(true);
+    sh(paths.repo, 'config', `branch.${BRANCH}.remote`, 'origin');
     const spec = await removeAsk(world().w, { name: 'app', path: paths.repo }, BRANCH);
     if (typeof spec === 'string') throw new Error(spec);
-    // Merged into origin/main but not into the folder's own main: `-d` refuses, and nothing forces it.
+    // The folder's own main is behind origin/main, where `git branch -d` would have refused.
+    expect(() => sh(paths.repo, 'merge-base', '--is-ancestor', BRANCH, 'main')).toThrow();
     const outcome = await spec.act(new Set([DELETE_BRANCH]));
-    expect(outcome).toContain(`Its branch ${BRANCH} is kept: git branch -d said`);
-    expect(sh(paths.repo, 'branch', '--list', '--format=%(refname:short)', BRANCH)).toBe(BRANCH);
-    sh(paths.repo, 'merge', '-q', '--ff-only', BRANCH);
-    sh(paths.repo, 'worktree', 'add', '-q', join(paths.dir, 'again'), BRANCH);
-    const again = await removeAsk(world().w, { name: 'app', path: paths.repo }, BRANCH);
-    if (typeof again === 'string') throw new Error(again);
-    expect(await again.act(new Set([DELETE_BRANCH]))).toContain(`Its branch ${BRANCH} is deleted.`);
+    expect(outcome).toContain(`Its branch ${BRANCH} is deleted.`);
     expect(sh(paths.repo, 'branch', '--list', BRANCH)).toBe('');
+    expect(sh(paths.repo, 'config', '--list')).not.toContain(`branch.${BRANCH}.`);
+  });
+
+  it('keeps a branch merged only by its pull request (a squash merge), saying why', async () => {
+    worktree(false);
+    const w = world({ prMerged: () => Promise.resolve('merged') }).w;
+    const spec = await removeAsk(w, { name: 'app', path: paths.repo }, BRANCH);
+    if (typeof spec === 'string') throw new Error(spec);
+    const outcome = await spec.act(new Set([DELETE_BRANCH]));
+    expect(outcome).toContain('is removed.');
+    expect(outcome).toContain(`Its branch ${BRANCH} is kept: its head isn’t in origin/main`);
+    expect(sh(paths.repo, 'branch', '--list', '--format=%(refname:short)', BRANCH)).toBe(BRANCH);
+  });
+
+  it('keeps a branch that moved, or was checked out again, by the time it is deleted', async () => {
+    worktree(true);
+    const moved = commit(paths.repo, 'elsewhere');
+    // The removal itself sees the checked worktree; the branch then moves before its delete runs.
+    const w = world({
+      forget: () => {
+        sh(paths.repo, 'update-ref', `refs/heads/${BRANCH}`, moved);
+        return Promise.resolve();
+      },
+    }).w;
+    const spec = await removeAsk(w, { name: 'app', path: paths.repo }, BRANCH);
+    if (typeof spec === 'string') throw new Error(spec);
+    expect(await spec.act(new Set([DELETE_BRANCH]))).toContain(
+      `Its branch ${BRANCH} is kept: git update-ref said`,
+    );
+    expect(sh(paths.repo, 'rev-parse', BRANCH)).toBe(moved);
+
+    sh(paths.repo, 'update-ref', 'refs/remotes/origin/main', moved);
+    sh(paths.repo, 'worktree', 'add', '-q', join(paths.dir, 'again'), BRANCH);
+    const other = join(paths.dir, 'other');
+    const again = await removeAsk(
+      world({
+        forget: () => {
+          sh(paths.repo, 'worktree', 'add', '-q', other, BRANCH);
+          return Promise.resolve();
+        },
+      }).w,
+      { name: 'app', path: paths.repo },
+      BRANCH,
+    );
+    if (typeof again === 'string') throw new Error(again);
+    expect(await again.act(new Set([DELETE_BRANCH]))).toContain(
+      `Its branch ${BRANCH} is kept: it is checked out in ${other}.`,
+    );
+    expect(sh(paths.repo, 'branch', '--list', '--format=%(refname:short)', BRANCH)).toBe(BRANCH);
   });
 
   it('checks again on Confirm, and removes nothing when the worktree changed meanwhile', async () => {
