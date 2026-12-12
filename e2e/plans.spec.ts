@@ -16,11 +16,11 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { launchCanopy, ROOT } from './app';
+import { FAKE_AGENT, launchCanopy, ROOT } from './app';
 
 let work = '';
 /** The same folder by the link macOS reaches it through: app data goes here, so the hook socket's path stays short. */
@@ -171,7 +171,65 @@ test('a repo’s plan across its open branches, live edits, and the source turne
 });
 
 /**
- * Start from the plan (sprint 5.2): a sprint's *Start* makes a worktree on its branch name and types its prompt
+ * *Plans* opened before the saved repos load (T5-4): main answers the view's first read with no plan, and the next
+ * live check reads the repo once it's listed and sends its plan (sprint 5.12), with the window hidden and *Plans* never
+ * reopened. Before 5.12 nothing read it again, and the start test below timed out on its first row about one run in
+ * ten. The load runs git once per repo (`resolveRepo`): a `git` first on PATH holds that one call back, so the race
+ * happens every run, and the empty tab list shows it did.
+ */
+test('a plan opened before the saved repos load: an empty first answer, then the plan from the live check', async () => {
+  const slowGit = join(work, 'slow-git');
+  mkdirSync(slowGit);
+  const realGit = execFileSync('/bin/sh', ['-c', 'command -v git']).toString().trim();
+  writeFileSync(
+    join(slowGit, 'git'),
+    `#!/bin/sh\ncase " $* " in *" --git-dir --git-common-dir "*) sleep 5 ;; esac\nexec '${realGit}' "$@"\n`,
+    { mode: 0o755 },
+  );
+  const data = join(workLink, 'slow-data');
+  mkdirSync(data);
+  writeFileSync(
+    join(data, 'repos.json'),
+    JSON.stringify({
+      version: 4,
+      repos: [
+        {
+          path: repo,
+          name: 'plan-repo',
+          worktrees: 'ask',
+          found: 'show',
+          added: [],
+          dismissed: [],
+          collapsed: false,
+          collapsedGroups: [],
+          plan: { kind: 'canopy', path: 'docs/roadmap.md' },
+        },
+      ],
+    }),
+  );
+  const { app, page } = await launchCanopy({
+    data,
+    pick: repo,
+    // The slow `git` ahead of the fake `claude`.
+    bin: `${slowGit}${delimiter}${FAKE_AGENT}`,
+    claudeConfigDir: join(work, 'slow-claude-config'),
+  });
+  try {
+    await plansButton(page).click();
+    // The race happened: no repo listed yet, so main's answer to the view's first read had no plan.
+    await expect(plans(page).getByText('Add a repo to see its plan here.')).toBeVisible();
+    await expect(plans(page).getByRole('tab', { name: 'plan-repo' })).toBeVisible({
+      timeout: 10_000,
+    });
+    // Within a live check of the load (1 s), not after a focus or a reopening.
+    await expect(plans(page).locator('tr[data-sprint="1.3"]')).toBeVisible();
+  } finally {
+    await app.close();
+  }
+});
+
+/**
+ * Start from the plan (sprint 5.2):a sprint's *Start* makes a worktree on its branch name and types its prompt
  * without sending it, in two clicks and under 10 s (the plans brief's step-2 criterion); the repo's setup script runs
  * in a *Setup* tab beside it, out of the way, which closes once the script passes (sprint 5.17); a task starts from the right-click menu in the repo's folder; a row with a session shows
  * *Show session*; a task whose branch exists gets a worktree that checks it out. The plan source and setup script are
