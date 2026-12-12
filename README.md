@@ -6,8 +6,52 @@
 
 ![Canopy with five sessions across two repos. The selected one needs you: Claude Code asks to overwrite a file and shows its diff](docs/images/window.png)
 
+Canopy is a desktop app that runs several [Claude Code](https://code.claude.com) sessions side by side, one per git
+worktree: a list of every session with a light for its state, and a light workspace for the one you select (Claude's
+terminal, the changed files, the branch's history, shells). It can also show the plan a repo keeps, and let one Claude
+session, the *lead*, start a batch of others from that plan, watch them, and merge their work once you say yes.
+
 > **Status: early.** Canopy runs every day on its maintainer's Mac. Builds for macOS and Linux are on the releases
 > page ([Install](#install)); they aren't signed yet. macOS first; Linux is less tested.
+
+## Quick start
+
+**You need** [git](https://git-scm.com), and [Claude Code](https://code.claude.com) installed as `claude` and logged
+in (run `claude` once in a terminal first).
+
+1. **Install.** Download the `.dmg` (macOS) or `.AppImage` (Linux) from the
+   [latest release](https://github.com/eyalalon171/canopy/releases) and open it. The builds aren't signed yet, so
+   macOS refuses it the first time: [Install](#macos) says how to get past that.
+2. **Add a repository.** Click *Add repository…* and choose a folder that is a git repository.
+3. **Start a session.** Click the **+** on the repo's row. Claude Code starts in the repo's folder. The first time it
+   runs in a folder, it asks whether you trust it, and its default answer is *No, exit*: pick *Yes, I trust this
+   folder*. Canopy never answers for you.
+4. **Give it a prompt.** The light turns blue while Claude works, red when it needs you, and bright green when the
+   turn ends while you're looking elsewhere. Click the session to see it: its light becomes a green ring.
+5. **Start another.** Click the repo's **+** again: Canopy offers a new worktree, a folder of its own on a new
+   branch, so the two sessions don't edit the same files.
+
+That's Canopy as a window for parallel sessions. The rest is for a repo whose work you plan:
+
+6. **Turn on the workflow.** Open *Settings* (⌘,), then the repo's page, and set *Workflow plugin* on. Sessions you
+   start from then on get Canopy's `/canopy:` skills for keeping a plan, loaded for that session only.
+7. **Get a plan.** Open *Plans* in the sidebar. A repo with no plan offers *Start a plan*: a session that drafts a
+   roadmap from what the repo already has, and writes it once you agree. Then turn on the repo's *Plan source*, and
+   *Plans* shows its phases, sprints and tasks.
+8. **Run a batch.** In a session in the repo's own folder, type `/canopy:batch` with the items to work on
+   (`/canopy:batch 2.2 2.3 T2-3`), or none to have it propose some. That session is the batch's lead: it plans who
+   owns which files and the order they merge in, then asks Canopy to start a session for each item. The ask shows at
+   the top of the sidebar, with a row per session; *Confirm* starts each in its own worktree, on its own branch,
+   already at work.
+
+   ![Plans for a demo repo, beside the sidebar: the lead's card in the repo's folder, and a session at work on each of two sprints and a task, each in its worktree](docs/images/plans.png)
+
+9. **Merge it.** Each worker commits, pushes and opens a pull request, and reports ready. Canopy then merges their
+   branches into one local commit, a *train*, which the lead tests once with your repo's own check. It asks you once
+   to merge the pull requests in order, and once more to remove the merged worktrees. The batch needs an `origin`
+   (GitHub with [`gh`](https://cli.github.com), say) for its pull requests.
+
+The [user guide](docs/guide.md) covers each step in full.
 
 ## Why
 
@@ -16,8 +60,7 @@ Code window per session, so you can see each session's terminal, files and git s
 lose track of which one is working, which one finished, and which one is waiting on you for a permission or an
 answer.
 
-Canopy puts them in one window: a list of every session with a light for its state, and a light workspace for the
-one you select.
+Canopy puts them in one window, each with a light that says which.
 
 ## What it does
 
@@ -80,7 +123,8 @@ More in the [user guide](docs/guide.md).
 - Notifications and a Dock badge for sessions that need you.
 - Git actions in *Changes*: stage, commit, push, pull and switching branches. Claude, a shell or your editor do
   them meanwhile.
-- Removing a worktree from Canopy, with a check that nothing is lost. Remove it with git for now.
+- A *Remove* button for a worktree. A session can ask Canopy to remove a merged one, which you confirm; otherwise,
+  `git worktree remove`.
 - Windows, and signed macOS builds.
 
 Each has the trigger that brings it back in the [roadmap](docs/roadmap.md#deferred).
@@ -126,18 +170,6 @@ The end-to-end tests run on macOS only, so Linux is less tested.
 Follow [Development setup](CONTRIBUTING.md#development-setup). `pnpm dist` builds the app for your platform into
 `dist/`.
 
-## Your first session
-
-1. **Add a repository.** Click *Add repository…* and choose a folder that is a git repository. It appears in the
-   sidebar.
-2. **Start a session.** Click the **+** on the repo's row. Claude Code starts in the repo's folder, in the *Claude* tab.
-3. **Trust the folder, if asked.** The first time Claude Code runs in a folder it asks whether you trust it. Its
-   default answer is *No, exit*: pick *Yes, I trust this folder* in the terminal. Canopy never answers for you.
-4. **Give it a prompt.** The light turns blue while Claude works, red when it needs you, and bright green when the
-   turn ends while you're looking elsewhere. Click a session to see it: its light becomes a green ring.
-5. **Start another.** Click the repo's **+** again: Canopy offers a new worktree, so the two sessions don't edit the
-   same folder.
-
 ## Your machine, your settings
 
 - **Your Claude Code settings are never changed.** Canopy passes its hooks and status line to each session it starts,
@@ -146,11 +178,13 @@ Follow [Development setup](CONTRIBUTING.md#development-setup). `pnpm dist` build
   session, end one or remove a merged worktree. Only a session Canopy started can reach it; a message from another
   repo waits for your *Deliver*, and nothing a session asks for happens before your *Confirm*.
 - **Nothing leaves your machine.** No telemetry, no network calls of its own. It never even fetches: whether a branch is
-  pushed is measured against your last fetch.
+  pushed is measured against your last fetch. The exceptions run your own `gh` or `glab`: a repo's open issues, once you
+  turn on its *Issues*, and whether a branch's pull request merged, when a session asks to remove its worktree.
 - **Your files are safe.** *Files* never saves over a file that changed on disk without asking, and deletes only to
   the Trash after asking. *Changes* only reads.
 
-Canopy's own data (your repos, sessions and settings) is kept in `~/Library/Application Support/Canopy/`.
+Canopy's own data (your repos, sessions and settings) is kept in `~/Library/Application Support/Canopy/` on macOS
+and `~/.config/Canopy/` on Linux.
 
 ## Design
 
