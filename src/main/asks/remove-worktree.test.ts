@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -12,6 +12,7 @@ import {
   linksInto,
   rebuildable,
   removeAsk,
+  sameIn,
   type PrMerged,
   type RemoveWorld,
 } from './remove-worktree';
@@ -131,7 +132,7 @@ describe('remove_worktree: its checks, in order', () => {
     mkdirSync(join(folder, 'node_modules'));
     writeFileSync(join(folder, 'node_modules', 'x.js'), '');
     expect(await checkRemovable(world().w, paths.repo, BRANCH)).toContain(
-      'ignored files only it may have (.env)',
+      'ignored files the repo’s own folder lacks or holds with different content (.env)',
     );
   });
 
@@ -155,6 +156,83 @@ describe('remove_worktree: its checks, in order', () => {
     expect(await checkRemovable(world().w, paths.repo, 'nope')).toContain(
       'No worktree of this repo has nope',
     );
+  });
+});
+
+/** A worktree whose commit ignores `runs/` and `.env`, merged; the same tree of ignored files in both folders. */
+function withIgnoredCopies(): string {
+  const folder = worktree(true);
+  writeFileSync(join(folder, '.gitignore'), 'runs/\n.env\nnode_modules/\n');
+  sh(folder, 'add', '.gitignore');
+  sh(folder, 'commit', '-q', '-m', 'ignore');
+  sh(paths.repo, 'update-ref', 'refs/remotes/origin/main', sh(folder, 'rev-parse', 'HEAD'));
+  for (const root of [folder, paths.repo]) {
+    mkdirSync(join(root, 'runs', 'a'), { recursive: true });
+    writeFileSync(join(root, 'runs', 'a', 'report.json'), '{"verdict":"PASS"}');
+    writeFileSync(join(root, 'runs', 'top.log'), 'one\ntwo\n');
+    writeFileSync(join(root, '.env'), 'SECRET=1');
+  }
+  // Rebuildable entries inside a copy are left out of the comparison.
+  mkdirSync(join(folder, 'runs', 'node_modules'));
+  writeFileSync(join(folder, 'runs', 'node_modules', 'x.js'), '');
+  return folder;
+}
+
+describe('remove_worktree: ignored files the repo’s own folder holds the same (T5-46, ADR 0005 step 2)', () => {
+  it('takes them, and the ask names them', async () => {
+    withIgnoredCopies();
+    const checked = await checkRemovable(world().w, paths.repo, BRANCH);
+    if (typeof checked === 'string') throw new Error(checked);
+    expect([...checked.copies].sort()).toEqual(['.env', 'runs/']);
+    const spec = await removeAsk(world().w, { name: 'app', path: paths.repo }, BRANCH);
+    if (typeof spec === 'string') throw new Error(spec);
+    expect(spec.details.join('\n')).toContain(
+      'Ignored, and the same in the repo’s own folder: .env, runs/.',
+    );
+  });
+
+  it('refuses a file whose copy differs, is missing, or is another kind', async () => {
+    const folder = withIgnoredCopies();
+    writeFileSync(join(paths.repo, 'runs', 'a', 'report.json'), '{"verdict":"FAIL"}');
+    expect(await checkRemovable(world().w, paths.repo, BRANCH)).toContain('(runs/)');
+
+    writeFileSync(join(paths.repo, 'runs', 'a', 'report.json'), '{"verdict":"PASS"}');
+    writeFileSync(join(folder, 'runs', 'a', 'only-here.txt'), 'mine');
+    expect(await checkRemovable(world().w, paths.repo, BRANCH)).toContain('(runs/)');
+
+    writeFileSync(join(paths.repo, 'runs', 'a', 'only-here.txt'), 'mine');
+    expect(await checkRemovable(world().w, paths.repo, BRANCH)).toMatchObject({ folder });
+
+    // The main folder's copy a link to the same bytes: not the same kind, so the worktree's file is its own.
+    rmSync(join(paths.repo, '.env'));
+    writeFileSync(join(paths.dir, 'elsewhere.env'), 'SECRET=1');
+    symlinkSync(join(paths.dir, 'elsewhere.env'), join(paths.repo, '.env'));
+    expect(await checkRemovable(world().w, paths.repo, BRANCH)).toContain('(.env)');
+  });
+
+  it('checks again on Confirm, and removes nothing when a copy changed meanwhile', async () => {
+    const folder = withIgnoredCopies();
+    const spec = await removeAsk(world().w, { name: 'app', path: paths.repo }, BRANCH);
+    if (typeof spec === 'string') throw new Error(spec);
+    appendFileSync(join(folder, 'runs', 'top.log'), 'three\n');
+    await expect(spec.act(new Set())).rejects.toThrow('(runs/)');
+    expect(existsSync(folder)).toBe(true);
+  });
+});
+
+describe('sameIn', () => {
+  it('compares links by their target, never following them', () => {
+    const a = join(paths.dir, 'a');
+    const b = join(paths.dir, 'b');
+    writeFileSync(join(paths.dir, 'one'), 'same');
+    writeFileSync(join(paths.dir, 'two'), 'same');
+    symlinkSync('one', a);
+    symlinkSync('two', b);
+    return Promise.all([
+      expect(sameIn(a, b)).resolves.toBe(false),
+      expect(sameIn(a, a)).resolves.toBe(true),
+      expect(sameIn(a, join(paths.dir, 'none'))).resolves.toBe(false),
+    ]);
   });
 });
 

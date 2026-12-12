@@ -33,6 +33,10 @@ file to carry over (merged meaning the head is in `origin/<default>`, or, for a 
 merged at its head, [ADR 0020](0020-reading-issues.md), amended), step 4 shown in the ask, and step 5 on the user's
 *Confirm* in the window. Anything else is refused with its reason, for the user to handle; carry-over isn't offered.
 
+*Note, 2026-12-12 (T5-46):* step 2 holds in that safe case too: an ignored entry the main folder holds with the same
+content is no file only the worktree has, and is removed with it, named in the ask. Compared byte for byte, a folder
+entry by entry (rebuildable ones aside) and a link by its target, never followed; anything else is refused.
+
 ## Alternatives considered
 
 - **`git worktree remove --force` after a merge check** — loses ignored and untracked files.

@@ -6,7 +6,9 @@
  * 2. the branch is merged: its head is in `origin/<default>` as the last fetch left it, or, only in a repo whose
  *    *Issues* is on, a pull request from it merged into the default branch at that head, as the user's own `gh` or
  *    `glab` says (squash-aware, as ADR 0005 asks; ADR 0020, amended);
- * 3. no ignored files beyond the rebuildable ones and links back to the repo's own folder.
+ * 3. no ignored files beyond the rebuildable ones, links back to the repo's own folder, and copies that folder holds
+ *    with the same content (ADR 0005's step 2: only a file the main folder lacks or has with different content is the
+ *    worktree's own; T5-46). Compared byte for byte, a folder entry by entry and a link by its target, never followed.
  *
  * Anything else is refused: ADR 0005's file-by-file carry-over stays Phase 3's. On *Confirm* the checks run again, the
  * sessions running there end, and `git worktree remove` runs without `--force`. The branch is deleted only when the
@@ -14,8 +16,8 @@
  * with `git update-ref -d` (T5-29). `git branch -d` compared it with the repo's own folder's checkout instead, which
  * refused a merged branch while that folder lagged; and never `-D`.
  */
-import { lstat, realpath } from 'node:fs/promises';
-import { basename } from 'node:path';
+import { lstat, readdir, readFile, readlink, realpath } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 
 import { git, GitError } from '../git';
 import type { AskSpec } from './list';
@@ -81,6 +83,8 @@ interface Removable {
   readonly base: string;
   /** Whether the head is in `origin/<base>`, not only merged by a pull request: only then is the branch deleted. */
   readonly inBase: boolean;
+  /** Ignored entries the repo's own folder holds with the same content: removed with the worktree. */
+  readonly copies: readonly string[];
 }
 
 /** One checked removal, to confirm alone or as a row of a batch (sprint 5.17, P7a). */
@@ -116,6 +120,9 @@ export async function checkRemove(
     details: [
       `Folder: ${folder}`,
       `Its branch is merged: ${checked.merged}. Nothing uncommitted, and no files only it has beyond rebuildable ones.`,
+      ...(checked.copies.length === 0
+        ? []
+        : [`Ignored, and the same in the repo’s own folder: ${listed(checked.copies)}.`]),
       ...(running.length === 0
         ? []
         : [`Ends first: ${running.map((s) => s.name).join(', ')}, running there.`]),
@@ -217,7 +224,7 @@ export async function checkRemovable(
     }
   }
 
-  // 3. No ignored files beyond the rebuildable ones and links back to the repo's own folder.
+  // 3. No ignored files beyond the rebuildable ones, links back to the repo's own folder and its identical copies.
   const ignored = await world.git(folder, [
     'ls-files',
     '--others',
@@ -228,15 +235,18 @@ export async function checkRemovable(
   ]);
   if (!ignored.ok) return `git ls-files failed in ${folder}: ${ignored.error}`;
   const kept: string[] = [];
+  const copies: string[] = [];
   for (const entry of ignored.out.split('\0').filter((e) => e !== '')) {
     if (rebuildable(entry)) continue;
-    if (await world.linksInto(`${folder}/${entry.replace(/\/$/, '')}`, repoPath)) continue;
-    kept.push(entry);
+    const path = entry.replace(/\/$/, '');
+    if (await world.linksInto(`${folder}/${path}`, repoPath)) continue;
+    if (await sameIn(join(folder, path), join(repoPath, path))) copies.push(entry);
+    else kept.push(entry);
   }
   if (kept.length > 0)
-    return `The worktree on ${branch} has ignored files only it may have (${listed(kept)}): move or remove them first.`;
+    return `The worktree on ${branch} has ignored files the repo’s own folder lacks or holds with different content (${listed(kept)}): move or remove them first.`;
 
-  return { folder, head: tree.head, merged, base: base.name, inBase };
+  return { folder, head: tree.head, merged, base: base.name, inBase, copies };
 }
 
 /**
@@ -291,6 +301,33 @@ export async function linksInto(path: string, folder: string): Promise<boolean> 
     const target = await realpath(path);
     const root = await realpath(folder);
     return target === root || target.startsWith(`${root}/`);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether `copy` (in the worktree) is the same as `original` (in the repo's own folder): a file with the same bytes, a
+ * link with the same target, a folder whose every entry is the same, rebuildable ones aside. Never follows a link, and
+ * anything else (a socket, a missing original, a read that fails) is not the same.
+ */
+export async function sameIn(copy: string, original: string): Promise<boolean> {
+  try {
+    const [a, b] = await Promise.all([lstat(copy), lstat(original)]);
+    if (a.isSymbolicLink() && b.isSymbolicLink())
+      return (await readlink(copy)) === (await readlink(original));
+    if (a.isFile() && b.isFile()) {
+      if (a.size !== b.size) return false;
+      return (await readFile(copy)).equals(await readFile(original));
+    }
+    if (a.isDirectory() && b.isDirectory()) {
+      for (const name of await readdir(copy)) {
+        if (rebuildable(name)) continue;
+        if (!(await sameIn(join(copy, name), join(original, name)))) return false;
+      }
+      return true;
+    }
+    return false;
   } catch {
     return false;
   }
