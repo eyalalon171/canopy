@@ -57,7 +57,7 @@ issues: []
   before its merge only what needs the sprint open and the branch's skills (e.g. `sprint-resume` on it, a read of the
   skills in a session started with the branch's `plugin/`); anything that needs the built app goes in the batch's
   manual-check row. CLAUDE.md's line on checking skills on the branch's copy points to it.
-- [ ] **P4** Every skill this sprint changed is read in a session started with `claude --plugin-dir <worktree>/plugin`
+- [x] **P4** Every skill this sprint changed is read in a session started with `claude --plugin-dir <worktree>/plugin`
   (the form shipped), and `/canopy:sprint-resume 5.23` runs on the branch (P3's rule, applied to itself).
 
 ## Testing
@@ -68,7 +68,7 @@ Skills and docs only: no code.
 - [ ] `pnpm check` passes (format and the plugin's own tests, if any read the skills)
 
 ### Manual verification
-- [ ] P4 above, before the merge
+- [x] P4 above, before the merge
 - [ ] In the batch's manual-check row: in the next batch, a worker commits and pushes with no ask, and asks only for
   a real choice
 
@@ -116,6 +116,15 @@ In the batch of 2026-12-12 (third), beside 5.21, 5.22, T5-45, T5-46, T4-14 with 
 - 2026-12-12 — the lead asked (for T5-45, #100): `docs/workflow.md`'s *worktree* install rule now says Canopy links
   the main folder's `.claude/settings.local.json` and `.env*` into every worktree it makes (ADR 0009 amended in #100),
   where it said no links were made. It lands right only in the same train as #100.
+- 2026-12-12 — P4: two sessions started with `claude --plugin-dir <this worktree>/plugin` (Haiku, read-only tools,
+  Canopy's session variables left out), the plugin listed as `canopy@inline` from this worktree's `plugin/`.
+  `/canopy:sprint-resume 5.23` read the branch rightly (P1–P3 done, P4 open, 5.22 after this sprint) and named the
+  worker's draft PR as needing no ask. A second session read the six changed skills and the conventions and answered
+  ten checks, one per change, all as written. It flagged four gaps between skills; three are fixed here: `task list`
+  reads planning branches, `sprint-start` counts planned sprint files on every branch for a new id, and
+  `sprint-close` in a batch walks only the checks that need the sprint open, the rest going to the batch's row. The
+  fourth, `task close` merging the default branch in where `sprint-close` asks merge or rebase, is older than 5.16 and
+  stays. `~/.claude.json`'s keys were the same before and after.
 
 ## Close
 
