@@ -103,6 +103,47 @@ export function timeStack(time: LightTime): { key: UsageLight; value: number }[]
 export const totalOf = (time: LightTime): number =>
   USAGE_LIGHTS.reduce((sum, light) => sum + time[light], 0);
 
+/** A session's active time (T2-34): every light but *idle*. */
+export const activeOf = (time: LightTime): number => totalOf(time) - time.idle;
+
+/** Its time neither *idle* nor *needs you* (T2-34): Claude at work, in the foreground or the background. */
+export const workingOf = (time: LightTime): number => time.working + time.background;
+
+/** The lights a hover card lists (T2-34): those with any time, in the legend's order. */
+export function lightsWithTime(time: LightTime): { light: UsageLight; ms: number }[] {
+  return USAGE_LIGHTS.filter((light) => time[light] > 0).map((light) => ({
+    light,
+    ms: time[light],
+  }));
+}
+
+export interface Rect {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** The room a hover card keeps from its anchor and from the window's edges. */
+export const CARD_MARGIN = 8;
+
+/**
+ * Where a hover card goes (T2-34), in window coordinates: centred above its anchor, below it when there's no room
+ * above, and kept inside the window.
+ */
+export function placeCard(
+  anchor: Rect,
+  card: { readonly width: number; readonly height: number },
+  view: { readonly width: number; readonly height: number },
+): { left: number; top: number } {
+  const centred = anchor.left + anchor.width / 2 - card.width / 2;
+  const maxLeft = view.width - card.width - CARD_MARGIN;
+  const left = Math.max(CARD_MARGIN, Math.min(centred, maxLeft));
+  const above = anchor.top - card.height - CARD_MARGIN;
+  const top = above >= CARD_MARGIN ? above : anchor.top + anchor.height + CARD_MARGIN;
+  return { left, top };
+}
+
 /** "$12.34", "$0.04", "<$0.01" for a little above nothing, "$0" for nothing. */
 export function formatUsd(value: number): string {
   if (value === 0) return '$0';
