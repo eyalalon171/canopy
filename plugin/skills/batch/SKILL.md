@@ -58,10 +58,10 @@ hand.
    - Read the ask's outcome (a notice from Canopy): each session's name, or why it didn't start.
 
 3. **Watch.**
-   - Answer what a worker raises. A choice inside a task is the user's,
-     asked by the worker; one across branches (a file another owns, a conflict, a dependency) is the lead's (order,
-     boundaries, who rides the train), and the user's only if the batch's scope changes; a rule that changed
-     mid-batch is landed on the default branch, and each worker is told once to re-read it from `origin/<default>`.
+   - Answer what a worker raises. A choice inside a task is the user's, asked by the worker. One across branches (a
+     file another owns, a conflict, a dependency) is the lead's (order, boundaries, who rides the train), and the
+     user's only if the batch's scope changes. A rule that changed mid-batch is landed on the default branch, and
+     each worker is told once to re-read it from `origin/<default>`.
    - Keep each worker's end message: its Changelog line, its follow-ups and its manual check.
    - Read the batch with `batch` and `train` (`action: read`) when asked where things stand; a notice already says
      what changed.
