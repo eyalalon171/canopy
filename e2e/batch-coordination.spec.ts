@@ -185,7 +185,12 @@ test('a lead’s batch: one start, warnings to the editor alone, a train built o
   // The lead, in the repo's own folder, starts both sprints in one ask.
   await page.getByRole('button', { name: 'New session in app' }).click();
   await expect(terminal('s1')).toContainText('fake agent ready');
-  const entries = ['1.1', '1.2'].map((item) => ({ item, where: 'new_worktree', prompt: 'where' }));
+  // More than one word: a bare word is refused, as `claude` could run it as a command (sprint 5.21, P6a).
+  const entries = ['1.1', '1.2'].map((item) => ({
+    item,
+    where: 'new_worktree',
+    prompt: 'where am I',
+  }));
   await type('s1', `api start_sessions ${JSON.stringify({ sessions: entries })}`);
   await expect(terminal('s1')).toContainText("api: waiting for the user's OK in Canopy");
   await asks.getByRole('button', { name: 'Confirm' }).click();

@@ -147,6 +147,10 @@ test('start_session: nothing until Confirm, nothing left by Decline, a session t
     'api error: No worktree of this repo has nope checked out.',
   );
   await expect(asks).toHaveCount(0);
+  // Sprint 5.21 (P6a): a first command of one bare word, which `claude` could run as a command of its own.
+  await type('s1', 'api start_session {"where":"folder","prompt":"update"}');
+  await expect(terminal('s1')).toContainText('api error: The prompt is one word');
+  await expect(asks).toHaveCount(0);
 
   // An ask waits in the top bar, saying exactly what will happen; the tool has answered, and nothing exists yet.
   // The fake takes `prompt <text>` as a turn, labelled with the text.
@@ -163,7 +167,7 @@ test('start_session: nothing until Confirm, nothing left by Decline, a session t
   await expect(asks).toContainText(`New branch ${branch}, from main`);
   await expect(asks).toContainText(`Folder: ${folder}`);
   await expect(asks).toContainText(
-    'Its first command, sent once Claude is ready and any setup script has passed: prompt fix the asked thing',
+    'Its first command, which Claude starts with once any setup script has passed: prompt fix the asked thing',
   );
   nothingMade();
   await expect(session('s2')).toHaveCount(0);
@@ -175,14 +179,17 @@ test('start_session: nothing until Confirm, nothing left by Decline, a session t
   nothingMade();
   await expect(session('s2')).toHaveCount(0);
 
-  // Asked again and confirmed: the worktree on its new branch, a session there whose first command is sent: its turn
-  // starts with no key pressed (sprint 5.17, P4).
+  // Asked again and confirmed: the worktree on its new branch, a session there whose first command is Claude's own
+  // prompt argument: its turn starts with no key typed or pressed (sprint 5.17, P4; sprint 5.21, P1).
   await type('s1', `api start_session ${ask}`);
   await expect(asks).toContainText('Start a session in a new worktree of act-repo');
   await asks.getByRole('button', { name: 'Confirm' }).click();
   await expect(asks).toHaveCount(0);
   await expect(session('s2')).toBeVisible();
-  await expect(terminal('s2')).toContainText('> prompt fix the asked thing', { timeout: 10_000 });
+  await expect(terminal('s2')).toContainText('prompt argument: prompt fix the asked thing', {
+    timeout: 10_000,
+  });
+  await expect(terminal('s2')).not.toContainText('> prompt fix the asked thing');
   expect(git(repo, 'branch', '--list', '--format=%(refname:short)', branch).trim()).toBe(branch);
   expect(git(folder, 'rev-parse', '--abbrev-ref', 'HEAD').trim()).toBe(branch);
   await expect(session('s2')).toHaveAttribute('data-light', 'working');
