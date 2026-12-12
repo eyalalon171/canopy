@@ -1,17 +1,27 @@
 # Canopy user guide
 
-How to use Canopy once it's installed. The [README](../README.md) covers installing it and a first session.
+How to use Canopy once it's installed. The [README](../README.md) covers installing it, and a quick start from a
+first session to a first batch.
 
 - [Repos, sessions and worktrees](#repos-sessions-and-worktrees)
 - [The lights](#the-lights)
 - [A session's tabs](#a-sessions-tabs)
 - [Plans](#plans)
+  - [Several plans in a repo](#several-plans-in-a-repo)
   - [Issues](#issues)
+  - [Starting from the plan](#starting-from-the-plan)
+  - [The setup script](#the-setup-script)
 - [The workflow plugin](#the-workflow-plugin)
 - [Usage](#usage)
 - [Open in your editor](#open-in-your-editor)
 - [Settings](#settings)
 - [Quitting and reopening](#quitting-and-reopening)
+- [Sessions can ask Canopy](#sessions-can-ask-canopy)
+  - [Requests you confirm](#requests-you-confirm)
+  - [Links and names](#links-and-names)
+  - [Messages between sessions](#messages-between-sessions)
+  - [The merge order](#the-merge-order)
+  - [A lead's batch, merged as a train](#a-leads-batch-merged-as-a-train)
 - [What Canopy never does](#what-canopy-never-does)
 - [Troubleshooting](#troubleshooting)
 
@@ -46,16 +56,17 @@ makes itself get their session as they're made.
 
 **Stop** on a running session's card ends it, after asking. **Remove** on a repo's row (on hover) takes it out of the
 list once its sessions are stopped; nothing on disk changes. **Remove** on an ended session's card takes it out of the
-list; its conversation stays with Claude Code. Canopy doesn't remove worktrees yet: remove one with `git worktree
-remove`, and its title shows ⚠, struck through, with a *folder gone* chip, and its sessions say *folder gone* too. Hide
-it with the × on its title once its sessions are removed.
+list; its conversation stays with Claude Code. Canopy has no button to remove a worktree yet: a session can
+[ask Canopy](#requests-you-confirm) to remove a merged one, which you confirm, or remove one with `git worktree
+remove`. A worktree removed outside Canopy shows ⚠ on its title, struck through, with a *folder gone* chip, and its
+sessions say *folder gone* too. Hide it with the × on its title once its sessions are removed.
 
 ### A session's card
 
-Each session's card has two lines. The first is its name, if Canopy or the session gave it one (`canopy-5.4` from the
-plan, `canopy-T1-15` or `canopy-fix-scroll` in a worktree on that branch, or one the session chose), else *Session N*,
-numbered per repo and kept across restarts, then its pull request and its
-artifact, if it has them, and *Stop*, or *Reopen* and × once it has ended. The second is its branch, its context bar and how long since its light
+Each session's card has two lines. The first is its name, if Canopy or the session gave it one (`weather-cli-2.2` from
+the plan, `weather-cli-T2-3` or `weather-cli-fix-scroll` in a worktree on that branch, or one the session chose), else
+*Session N*, numbered per repo and kept across restarts, then its pull request and its artifact, if it has them, and
+*Stop*, or *Reopen* and × once it has ended. The second is its branch, its context bar and how long since its light
 last changed. The branch shows only when it isn't the branch of the title the card sits under, for example after
 Claude switched branches. Hover over the card for its branch and folder in full, and for its label: your first
 prompt (Claude's own, such as a subagent's report, never labels it). Sessions and Canopy's notices call a session by
@@ -178,7 +189,10 @@ or a shell) types the path there and opens the tab, which is how a file dragged 
 **Plans**, above *Usage* in the sidebar, shows each repo's plan: its phases, its sprints in the order they're worked,
 its tasks, each open sprint's progress, the Deferred pile and the last five Changelog entries. Done sprints, and done
 or dropped tasks, fold away under a toggle. It reads a roadmap kept in the repo in
-[Canopy's plan format](plan-format.md), the way this repo keeps `docs/roadmap.md`.
+[Canopy's plan format](plan-format.md): a Markdown file of headings and tables, `docs/roadmap.md` by default, that
+you and Claude edit like any other.
+
+![Plans for a demo repo: its phases, sprints and tasks, each item with a session running on its branch marked, and the sidebar with the lead's card and the three sessions it started](images/plans.png)
 
 Turn it on per repo in *Settings* → the repo's page → *Plan source*: *Canopy format*, with the roadmap's path
 (`docs/roadmap.md` by default). When a repo you add already has a roadmap in the format, Canopy offers to turn it on,
@@ -256,8 +270,8 @@ Once Claude is ready for input, Canopy types the item's prompt: `/sprint-start <
 (`/canopy:sprint-start <id>` when the repo has the [workflow plugin](#the-workflow-plugin) on), `Work on <id>: <its
 text>` for a task. It types the prompt but never sends it: read it, change it if you like, and press Enter yourself.
 If Claude first asks whether you trust the folder, nothing is typed until you answer; answer *No, exit* and nothing
-is typed at all. The session is named after its repo and item, `<repo>-<id>` (for example `canopy-5.4`, shown in
-Claude's `/status`), and keeps that name when it's reopened. A keyed plan's item starts the same way with its keyed
+is typed at all. The session is named after its repo and item, `<repo>-<id>` (for example `weather-cli-2.2`, shown
+in Claude's `/status`), and keeps that name when it's reopened. A keyed plan's item starts the same way with its keyed
 id: branch `sprint-ops-1.2-<slug>`, folder `<repo>-ops-1.2`, `/canopy:sprint-start ops-1.2` typed, session
 `<repo>-ops-1.2`.
 
@@ -274,9 +288,12 @@ session* instead, which takes you to it.
 
 ### The setup script
 
-A new worktree has none of the repo's untracked files: no `.env`, no `node_modules`. A repo can name a script that
-gets a new worktree ready: *Settings* → the repo's page → *Setup script*, with its path in the repo
-(`.canopy/setup.sh` by default). It must be an executable file with a `#!` line (`chmod +x`).
+A new worktree has none of the repo's untracked files. Canopy links two kinds into each worktree it makes, before
+anything runs there: the repo folder's `.claude/settings.local.json` (your local Claude Code settings for the repo,
+such as its permissions) and its top-level `.env*` files, each only where git ignores it, so a change in one shows in
+all. It then checks that the new worktree is clean and on its branch. Anything else, such as `node_modules`, is for a
+script of the repo's own that gets a new worktree ready: *Settings* → the repo's page → *Setup script*, with its path
+in the repo (`.canopy/setup.sh` by default). It must be an executable file with a `#!` line (`chmod +x`).
 
 Once it's on, every worktree Canopy makes, whether from *Plans*, the *New session* dialog, a session's request or a
 repo set to *always*, gets a *Setup* tab in its shell panel that runs the script while Claude starts beside it. The
@@ -288,25 +305,24 @@ runs (hover for the script; click to watch it). When the script passes, the tab 
 can't start, the panel opens on the *Setup* tab, which shows its output and exit code, and the card shows *⚠ setup
 failed* until you close the tab.
 
-Canopy itself links and copies nothing; the script does what you write in it. For example:
+Beyond those links, Canopy copies nothing; the script does what you write in it. For example:
 
 ```sh
 #!/bin/sh
 set -e
-# The repo's .env files, linked rather than copied, so a change in one shows in all.
-for file in "$CANOPY_REPO_PATH"/.env*; do
-  [ -e "$file" ] && ln -sf "$file" .
-done
+# Another ignored file from the repo's own folder, linked as Canopy links .env files.
+[ -e "$CANOPY_REPO_PATH/.npmrc" ] && ln -sf "$CANOPY_REPO_PATH/.npmrc" .
 pnpm install
 ```
 
 ## The workflow plugin
 
 Canopy ships a Claude Code plugin with skills that keep a plan in [its format](plan-format.md): `/canopy:plan-init`
-(a first roadmap for a repo with none, from what the repo has), `/canopy:task` (add, update, finish or list tasks), `/canopy:sprint-plan`, `/canopy:sprint-start`, `/canopy:sprint-resume`,
-`/canopy:sprint-close`, `/canopy:interview` (a design interview before decision-dense work), `/canopy:commit-message`
-and `/canopy:worktree` (parallel sessions in worktrees). They edit the roadmap and sprint files so the *Plans* view
-keeps reading them.
+(a first roadmap for a repo with none, from what the repo has), `/canopy:task` (add, update, finish or list tasks),
+`/canopy:sprint-plan`, `/canopy:sprint-start`, `/canopy:sprint-resume`, `/canopy:sprint-close`, `/canopy:interview` (a
+design interview before decision-dense work), `/canopy:commit-message`, `/canopy:worktree` (parallel sessions in
+worktrees) and `/canopy:batch` (a [lead's batch](#a-leads-batch-merged-as-a-train)). They edit the roadmap and sprint
+files so the *Plans* view keeps reading them.
 
 Turn it on per repo in *Settings* → the repo's page → *Workflow plugin*. The repo's sessions started or reopened from
 then on load it with `claude --plugin-dir`, for that session only; sessions already running keep what they started
@@ -367,7 +383,7 @@ give, chosen in *Settings → General*.
   session are refused with the reason: for example `--bare`, which skips Canopy's hooks, or `--resume`, which Canopy
   passes itself.
 - **A page per repo**: where its second session runs, whether worktrees made outside Canopy are shown greyed,
-  added at once, or not shown, whether a worktree added to the sidebar gets a session, its
+  added at once, or not shown, its
   [setup script](#the-setup-script), its [plan source](#plans), whether its sessions load the
   [workflow plugin](#the-workflow-plugin), whether *Plans* shows its [issues](#issues), and where its sprints and
   tasks start, if not as in *General*.
@@ -407,14 +423,14 @@ Your own MCP servers and plugins load beside it, and nothing is written to your 
 ### Requests you confirm
 
 A session can ask Canopy to start a session, remove a worktree or end a session: *"start a session on a new branch
-for the docs fix"*, *"T5-3 merged: remove its worktree"*. Nothing happens until you say so, whatever Claude's
+for the docs fix"*, *"T2-3 merged: remove its worktree"*. Nothing happens until you say so, whatever Claude's
 permission mode. The request shows in a bar at the top of the sidebar, saying which session asks, in which repo, and
 exactly what would happen, with *Confirm* and *Decline*. The asking session hears the outcome as a message from
 Canopy, a decline too.
 
 - **start_session:** in a repo's own folder, in a new worktree on a new branch from `origin/main` (or the repo's
   default branch) as your last `git fetch` left it, or in an existing worktree. A new worktree on a plan item's branch
-  is named as *Start* names it (`<repo>-t5-19`, `<repo>-5.12`); any other is `<repo>-<branch>`. Its first command is
+  is named as *Start* names it (`<repo>-t2-3`, `<repo>-2.2`); any other is `<repo>-<branch>`. Its first command is
   Claude's own prompt when it starts, so the session gets to work with no key typed and no Enter from you. With a
   [setup script](#the-setup-script), Claude starts once the script has passed: until then its tab says it waits. If
   the script fails, Claude starts with no prompt, the command is typed and not sent, and the asking session (or the
@@ -422,7 +438,8 @@ Canopy, a decline too.
   command of its own.
 - **remove_worktree:** only a worktree that's safe to remove: nothing uncommitted or untracked, its branch merged
   (its last commit in `origin/main`, or, with the repo's [*Issues*](#issues) on, a merged pull request at that commit,
-  found with your `gh` or `glab`), and no ignored files beyond rebuildable ones such as `node_modules` or build output.
+  found with your `gh` or `glab`), and no ignored files beyond rebuildable ones such as `node_modules` or build output,
+  or copies the main folder holds the same.
   Anything else is refused with the reason, for you to deal with. On *Confirm*, Canopy checks again, ends the sessions
   running there, and removes the worktree with `git worktree remove`, never forced. The branch is kept unless you tick
   *Also delete the branch*, which deletes it only if its last commit is in `origin/main` and nothing moved it since
@@ -481,7 +498,7 @@ the order they merge in. A repo needs an `origin` for it. It works the order out
 Each worktree's title row in the sidebar shows a chip with the branch's place and state: `1 · clear`,
 `2 · needs main`, `3 · waits`, `gating`, `held` or `merged`; its tooltip says why. Right-click the title row to
 **Hold** a branch (it won't be clear until you release it) or **Put ahead** one (it's clear first once it's ready). A
-session whose branch waits shows it on its card's second line: *waits on 5.6 to merge*, or *needs main*.
+session whose branch waits shows it on its card's second line: *waits on 2.2 to merge*, or *needs main*.
 
 Canopy tells the sessions concerned with a message from Canopy in the repo's log:
 
@@ -496,8 +513,7 @@ about to edit a file that another open sprint branch's `touches` lists, and its 
 at once which branch has it and that branch's session, so it can send that session a message if its change matters
 there. It's told once per file and branch, and the edit goes ahead: Canopy warns, it never blocks. Canopy sees edits made with Claude's own *Edit*, *Write* and *NotebookEdit* tools; a
 file changed by a command (`sed`, a script) isn't seen. A task's branch has no `touches`, so it owns nothing, though
-it's warned like any other. The repo's plan must be on (*Settings → Plan*).
-
+it's warned like any other. The repo's *Plan source* must be on, on its page in Settings.
 
 ### A lead's batch, merged as a train
 
@@ -528,24 +544,28 @@ most one.
   one short line.
 
 Branches the lead didn't start keep the merge order above, one at a time.
+
 ## What Canopy never does
 
 - **Change your Claude Code settings.** `~/.claude/settings.json` is never written. Canopy passes its hooks and status
   line to each session it starts, with `--settings`, its [session API](#sessions-can-ask-canopy) with `--mcp-config`,
   and its workflow plugin, when a repo turns it on, with `--plugin-dir`; sessions you start elsewhere are untouched.
-- **Send anything anywhere.** No telemetry, no network calls of its own, not even a `git fetch`.
+- **Send anything anywhere.** No telemetry, no network calls of its own, not even a `git fetch`. Only your own `gh`
+  or `glab` reaches your repo's host, for a repo's [issues](#issues) once you turn them on, and to see whether a
+  branch's pull request merged when a session asks to remove its worktree.
 - **Change your repo behind your back.** *Changes* only reads. The git that Canopy runs itself only reads, apart
-  from creating a worktree and its branch, or checking out an existing branch in one, and removing a merged, clean
+  from creating a worktree and its branch (with links to the repo folder's ignored `.env*` files and
+`.claude/settings.local.json`), or checking out an existing branch in one, and removing a merged, clean
   worktree (and its branch, if you tick it), each when you ask or confirm a session's request. A
   [setup script](#the-setup-script) runs only if you turn it on for that repo. A
   [lead's train](#a-leads-batch-merged-as-a-train) is one commit Canopy keeps as `refs/canopy/train/main`: no branch,
   folder or checkout changes, and it's deleted when the lead goes.
 - **Destroy files.** *Files* asks before saving over a file that changed on disk, and deletes only to the Trash,
   after asking.
-- **Answer Claude for you.** The folder-trust prompt, permissions and questions are yours to answer. The only things
-  Canopy types into a session are the prompt of a sprint or task you started from *Plans*, which it never sends, and
-  the first command of a session you confirmed a request for, which it sends only once the session's setup script
-  has passed.
+- **Answer Claude for you.** The folder-trust prompt, permissions and questions are yours to answer. The first
+  command of a session you confirmed a request for is given to Claude as its own prompt, once the session's setup
+  script has passed. Canopy types into a session only the prompt of a sprint or task you started from *Plans*, and
+  that first command when the setup script failed, and it sends neither.
 
 ## Troubleshooting
 
@@ -560,7 +580,8 @@ Code versions. Please [open an issue](https://github.com/eyalalon171/canopy/issu
 **A worktree's sessions say *folder gone*.** The worktree's folder was removed or moved. Remove the rows; start a new
 session where the work is now.
 
-**Starting over.** Canopy keeps its own data in `~/Library/Application Support/Canopy/`: the repos you added
+**Starting over.** Canopy keeps its own data in `~/Library/Application Support/Canopy/` on macOS and
+`~/.config/Canopy/` on Linux: the repos you added
 (`repos.json`), the sessions it can reopen (`sessions.json`), your settings (`settings.json`) and the Usage view's
 records (`usage.json`). Quit Canopy before
 changing anything there. Deleting the folder resets Canopy; your repos, worktrees and Claude Code's conversations are
