@@ -1156,3 +1156,180 @@ describe('BatchService train (sprint 5.18)', GIT_TESTS, () => {
     expect(f.notices.filter((n) => n.text.includes('merged into'))).toEqual([]);
   });
 });
+
+describe("BatchService lead's plan branch (sprint 5.22)", GIT_TESTS, () => {
+  /** The train fixture, with the lead on `main` and a `plan-*` branch cut in a worktree of its own: no session on it. */
+  async function setUpPlan(name = 'plan-2026-12-13'): Promise<Fixture> {
+    const f = await setUpTrain();
+    sh(paths.repo, 'worktree', 'add', '-q', '-b', name, join(paths.dir, `wt-${name}`), 'main');
+    return f;
+  }
+
+  it('takes a named plan branch from the lead alone, in last place, and merges it as tested (P1-P3)', async () => {
+    const f = await setUpPlan();
+    const wtPlan = join(paths.dir, 'wt-plan-2026-12-13');
+    expect(await f.service.trainOwn(paths.repo, 's-a', 'plan-2026-12-13')).toMatchObject({
+      kind: 'error',
+      message: "Only this repo's lead names its plan branch.",
+    });
+    expect(await f.service.trainOwn(paths.repo, 's-main', 'task-t1-1-a')).toMatchObject({
+      kind: 'error',
+    });
+    sh(paths.repo, 'branch', 'plan-2026-12-01', 'main'); // a branch no worktree has
+    expect(await f.service.trainOwn(paths.repo, 's-main', 'plan-2026-12-01')).toMatchObject({
+      kind: 'error',
+      message: expect.stringContaining("isn't checked out") as unknown,
+    });
+    await f.service.check();
+    expect(f.service.batchOf(paths.repo)?.branches.map((b) => b.branch)).toEqual([
+      'task-t1-1-a',
+      'task-t1-2-b',
+    ]);
+
+    expect(await f.service.trainOwn(paths.repo, 's-main', 'plan-2026-12-13')).toEqual({
+      kind: 'ok',
+      branch: 'plan-2026-12-13',
+    });
+    expect(f.notes.at(-1)).toBe(
+      "`plan-2026-12-13` is the lead's plan branch: it rides last in the train.",
+    );
+    expect(branch(f, 'plan-2026-12-13')).toMatchObject({ batched: true, sessionIds: [] });
+    expect(f.service.trainOf(paths.repo)).toMatchObject({
+      state: 'building',
+      plan: 'plan-2026-12-13',
+      cars: ['task-t1-1-a', 'task-t1-2-b', 'plan-2026-12-13'],
+    });
+
+    const a = pushFile(join(paths.dir, 'wt-a'), 'task-t1-1-a', 'a.ts', 'a\n');
+    const b = pushFile(join(paths.dir, 'wt-b'), 'task-t1-2-b', 'b.ts', 'b\n');
+    const p = pushFile(wtPlan, 'plan-2026-12-13', 'roadmap.md', 'rows\n');
+    await f.service.report(paths.repo, 'task-t1-1-a', 'check', 'passed', a);
+    await f.service.report(paths.repo, 'task-t1-2-b', 'check', 'passed', b);
+    expect(f.service.trainOf(paths.repo)).toMatchObject({
+      state: 'building',
+      reason: '2 of 3 ready',
+    });
+    await f.service.report(paths.repo, 'plan-2026-12-13', 'check', 'passed', p);
+    const built = f.service.trainOf(paths.repo);
+    expect(built).toMatchObject({
+      state: 'built',
+      cars: ['task-t1-1-a', 'task-t1-2-b', 'plan-2026-12-13'],
+    });
+    const commit = built?.commit ?? '';
+    await f.service.trainReport(paths.repo, 's-main', 'gate', 'passed', commit);
+    mergeInOrder(['task-t1-1-a', 'task-t1-2-b', 'plan-2026-12-13']);
+    await f.service.check();
+    await f.service.check();
+    expect(f.service.trainOf(paths.repo)?.state).toBe('merged');
+    expect(told(f, 's-main').slice(-2)).toEqual([
+      '`plan-2026-12-13` merged (3 of 3).',
+      `Train merged as tested: \`origin/main\`'s tree is the train's (\`${commit.slice(0, 7)}\`).`,
+    ]);
+    expectShortNotices(f);
+  });
+
+  it('replaces a named plan branch with a second, and forgets one that was deleted (P1)', async () => {
+    const f = await setUpPlan();
+    sh(
+      paths.repo,
+      'worktree',
+      'add',
+      '-q',
+      '-b',
+      'plan-2026-12-14',
+      join(paths.dir, 'wt-14'),
+      'main',
+    );
+    await f.service.trainOwn(paths.repo, 's-main', 'plan-2026-12-13');
+    expect(await f.service.trainOwn(paths.repo, 's-main', 'plan-2026-12-14')).toEqual({
+      kind: 'ok',
+      branch: 'plan-2026-12-14',
+      replaced: 'plan-2026-12-13',
+    });
+    expect(f.notes.at(-1)).toBe(
+      "`plan-2026-12-14` is the lead's plan branch now, in place of `plan-2026-12-13`.",
+    );
+    await f.service.check();
+    const names = f.service.batchOf(paths.repo)?.branches.map((b) => b.branch);
+    expect(names).toContain('plan-2026-12-14');
+    expect(names).not.toContain('plan-2026-12-13');
+
+    sh(paths.repo, 'worktree', 'remove', join(paths.dir, 'wt-14'));
+    sh(paths.repo, 'branch', '-D', 'plan-2026-12-14');
+    await f.service.check();
+    expect(f.service.trainOf(paths.repo)?.plan).toBeUndefined();
+    expect(f.service.batchOf(paths.repo)?.branches.map((b) => b.branch)).toEqual([
+      'task-t1-1-a',
+      'task-t1-2-b',
+    ]);
+  });
+
+  it("still takes the lead's own plan branch when its session is on it, unnamed (P4, 5.18's case)", async () => {
+    const f = await setUpPlan();
+    const lead = f.members.findIndex((m) => m.sessionId === 's-main');
+    f.members[lead] = { ...f.members[lead], branch: 'plan-2026-12-13' } as (typeof f.members)[0];
+    await f.service.check();
+    expect(f.service.trainOf(paths.repo)).toMatchObject({
+      cars: ['task-t1-1-a', 'task-t1-2-b', 'plan-2026-12-13'],
+    });
+    expect(f.service.trainOf(paths.repo)?.plan).toBeUndefined();
+    expect(branch(f, 'plan-2026-12-13')).toMatchObject({ batched: true, sessionIds: ['s-main'] });
+  });
+});
+
+describe('BatchService withdrawn gates (sprint 5.22, P7)', GIT_TESTS, () => {
+  it("withdraws a branch's running gate on its commit, and drops one its head moved past", async () => {
+    const f = setUp();
+    const wtA = join(paths.dir, 'wt-a');
+    const a = commit(wtA, 'a.ts');
+    expect(await f.service.report(paths.repo, 'task-t1-1-a', 'gate', 'withdrawn', a)).toMatchObject(
+      {
+        kind: 'error',
+      },
+    );
+    await f.service.report(paths.repo, 'task-t1-1-a', 'gate', 'running', a);
+    expect(branch(f, 'task-t1-1-a').state).toBe('gating');
+    expect(
+      await f.service.report(paths.repo, 'task-t1-1-a', 'check', 'withdrawn', a),
+    ).toMatchObject({
+      kind: 'error',
+    });
+    expect(await f.service.report(paths.repo, 'task-t1-1-a', 'gate', 'withdrawn', a)).toEqual({
+      kind: 'ok',
+      sha: a,
+    });
+    expect(branch(f, 'task-t1-1-a').state).toBe('working');
+    expect(branch(f, 'task-t1-1-a').gate).toBeUndefined();
+
+    // A running report its head moved past is dropped by itself, and can be withdrawn no more.
+    await f.service.report(paths.repo, 'task-t1-1-a', 'gate', 'running', a);
+    commit(wtA, 'a2.ts');
+    await f.service.check();
+    expect(branch(f, 'task-t1-1-a').state).toBe('working');
+    expect(branch(f, 'task-t1-1-a').gate).toBeUndefined();
+    expect(await f.service.report(paths.repo, 'task-t1-1-a', 'gate', 'withdrawn', a)).toMatchObject(
+      {
+        kind: 'error',
+      },
+    );
+  });
+
+  it("withdraws the lead's running gate on the train's commit", async () => {
+    const f = await setUpTrain();
+    const a = pushFile(join(paths.dir, 'wt-a'), 'task-t1-1-a', 'a.ts', 'a\n');
+    const b = pushFile(join(paths.dir, 'wt-b'), 'task-t1-2-b', 'b.ts', 'b\n');
+    await f.service.report(paths.repo, 'task-t1-1-a', 'check', 'passed', a);
+    await f.service.report(paths.repo, 'task-t1-2-b', 'check', 'passed', b);
+    const commitSha = f.service.trainOf(paths.repo)?.commit ?? '';
+    expect(
+      await f.service.trainReport(paths.repo, 's-main', 'gate', 'withdrawn', commitSha),
+    ).toMatchObject({ kind: 'error' });
+    await f.service.trainReport(paths.repo, 's-main', 'gate', 'running', commitSha);
+    expect(f.service.trainOf(paths.repo)?.state).toBe('gating');
+    expect(
+      await f.service.trainReport(paths.repo, 's-main', 'gate', 'withdrawn', commitSha),
+    ).toEqual({ kind: 'ok', sha: commitSha });
+    expect(f.service.trainOf(paths.repo)).toMatchObject({ state: 'built' });
+    expect(f.service.trainOf(paths.repo)?.gate).toBeUndefined();
+  });
+});

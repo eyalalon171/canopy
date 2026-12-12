@@ -38,14 +38,9 @@ or *The repo's own folder*.
 **Worktrees you make yourself** (with `git worktree add`, or another tool) show up greyed under their repo, to add or
 dismiss. A repo's page in Settings can add them at once instead, or hide them.
 
-**A worktree you add gets a session.** When a worktree made outside Canopy is added to the sidebar while Canopy runs,
-by its *Add* or at once, Canopy starts a session in it within 10 s, unless one runs there already. On a sprint's or
-a task's branch, with the repo's [plan](#plans) on, the command [*Start*](#starting-from-the-plan) would type is
-typed and not sent: press Enter in that session to begin. A session started for a worktree added at once doesn't
-take the selection, so what you're typing elsewhere stays there. Worktrees already there when Canopy starts aren't
-given one by being added at once, and the ones Canopy makes itself already get theirs. A repo set to add found
-worktrees at once is looked at every 10 s, even while Canopy isn't the window in front. Turn it off on the repo's
-page in Settings: *Start a session in a new worktree*.
+**A worktree you add gets a row, not a session.** A worktree made outside Canopy and added to the sidebar, by its
+*Add* or at once, starts nothing by itself: start a session from its row's **+** when you want one. Worktrees Canopy
+makes itself get their session as they're made.
 
 **Repos and worktrees fold** with the arrow beside their name; Canopy remembers which are folded.
 
@@ -517,7 +512,8 @@ most one.
 - **The train:** once every branch of the batch is ready (its check passed on its pushed commit), Canopy merges
   them, in order, into one local commit of the latest `origin/main`, without touching any folder or branch. It keeps
   that commit as `refs/canopy/train/main` in your repo. The lead's own `plan-…` branch, with the batch's roadmap
-  rows, rides last. The lead runs the repo's gate once, on that commit. When it passes, the lead asks you once to
+  rows, rides last: the one its session is on, or one it cut in a worktree of its own and named to Canopy, so the
+  lead can stay in the repo's own folder. The lead runs the repo's gate once, on that commit. When it passes, the lead asks you once to
   merge the pull requests in the train's order. After the last one, Canopy checks that `origin/main` is exactly what
   was tested.
 - **A conflict** while building: Canopy tells the later branch's session which branch to merge in, keeping both

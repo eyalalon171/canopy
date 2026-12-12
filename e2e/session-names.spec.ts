@@ -1,10 +1,9 @@
 /**
- * Sessions named after their work, and one in each added worktree (sprint 5.14). A worktree made with `git worktree
- * add` in a repo that adds found worktrees at once gets a session within 10 s, found by main's own read while the
- * (hidden, unfocused) window doesn't look: named after its task, with the task's start command typed and not sent,
- * and without taking the selection. With the repo's *Start a session in a new worktree* off, none starts. A session
- * whose first input is a subagent's hand-back keeps *Session N*, and takes the label of the prompt typed after. The
- * built app, its own app data and the fake `claude`.
+ * Sessions named after their work (sprint 5.14). A worktree Canopy finds, made with `git worktree add`, gets a row
+ * and no session of its own, whether the repo adds found worktrees at once or the user clicks *Add* (sprint 5.22, P5);
+ * a session started from its row is named after its task or branch. A session whose first input is a subagent's
+ * hand-back keeps *Session N*, and takes the label of the prompt typed after. The built app, its own app data and the
+ * fake `claude`.
  */
 import { execFileSync } from 'node:child_process';
 import {
@@ -19,7 +18,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import { expectCardLabel, launchCanopy, ROOT } from './app';
 
@@ -57,7 +56,16 @@ test.afterAll(() => {
   rmSync(work, { recursive: true, force: true });
 });
 
-test('a worktree added at once gets a session named after its task, with its command typed; none with the setting off', async () => {
+/** Has the window read the repos' worktrees again, as it does when it gets focus (as canopy.spec's `refocus`). */
+async function refocus(page: Page): Promise<void> {
+  for (const type of ['blur', 'focus']) {
+    await page.evaluate((name) => {
+      (globalThis as unknown as EventTarget).dispatchEvent(new Event(name));
+    }, type);
+  }
+}
+
+test('a worktree added at once gets a row and no session; one started from its row is named after its task (5.22, P5)', async () => {
   // A repo with the plan parser's fixture roadmap (T1-6 is open in it) and a `task` command of its own, so the
   // command typed for a task is `/task start <id>` (sprint 5.5); one worktree made before Canopy starts.
   const repo = join(work, 'names');
@@ -112,41 +120,40 @@ test('a worktree added at once gets a session named after its task, with its com
     // The worktree there at launch is added at once, but gets no session.
     await expect(page.getByText('task-t1-3-before').first()).toBeVisible({ timeout: 15_000 });
 
-    // A worktree made now, on T1-6's branch: within 10 s of main's next read, a session there.
+    // A read before it, so the next one sees it as new (5.14's sessions came only from a second read).
+    await refocus(page);
+    await page.waitForTimeout(1_000);
+    // A worktree made now, on T1-6's branch: added at once at the window's next read, with no session.
     const t16 = join(work, 'names-t1-6');
     git(repo, 'worktree', 'add', '-q', '-b', 'task-t1-6-esc-early', t16);
-    const named = cards.filter({ hasText: 'names-T1-6' });
-    // Main reads every 10 s; the window then starts it.
-    await expect(named).toHaveCount(1, { timeout: 15_000 });
-    await expect(cards).toHaveCount(2);
-    // It didn't take the selection: keys typed in the user's session stay there.
+    await refocus(page);
+    await expect(page.getByText('task-t1-6-esc-early').first()).toBeVisible({ timeout: 15_000 });
+    // Past the 10 s in which 5.14's own read of main would have started one.
+    await page.waitForTimeout(12_000);
+    await expect(cards).toHaveCount(1);
     await expect(own).toHaveClass(/selected/);
-    await expect(named).not.toHaveClass(/selected/);
-    // Named after its task (P2), with the task's command typed and not sent: no turn, so the light stays idle.
-    await named.click();
+
+    // The user starts one from its row: named after its task (5.14, P2).
+    await page.getByRole('button', { name: 'Start a session in task-t1-6-esc-early' }).click();
+    const named = cards.filter({ hasText: 'names-T1-6' });
+    await expect(named).toHaveCount(1, { timeout: 10_000 });
+    await expect(cards).toHaveCount(2);
     const terminal = await terminalOf(named);
     await expect(terminal).toContainText('name: names-T1-6');
-    await expect(terminal).toContainText('> /task start T1-6', { timeout: 10_000 });
-    await expect(named).toHaveAttribute('data-light', 'idle');
     await expect(named.locator('.session-label')).toHaveText('names-T1-6');
 
-    // With the repo's setting off (Settings, the repo's page), a worktree made now gets none.
+    // Settings has no *Start a session in a new worktree* any more (P6).
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     const settings = page.getByRole('region', { name: 'Settings' });
     await settings
       .getByRole('navigation', { name: 'Settings pages' })
       .getByRole('button', { name: 'names', exact: true })
       .click();
-    const setting = settings.getByRole('checkbox', { name: 'Start a session in a new worktree' });
-    await expect(setting).toBeChecked();
-    await setting.uncheck();
-    await expect(setting).not.toBeChecked();
+    await expect(settings.getByLabel('Worktrees made outside Canopy')).toBeVisible();
+    await expect(
+      settings.getByRole('checkbox', { name: 'Start a session in a new worktree' }),
+    ).toHaveCount(0);
     await page.getByRole('button', { name: 'Close Settings' }).click();
-    git(repo, 'worktree', 'add', '-q', '-b', 'task-t1-7-off', join(work, 'names-off'));
-    await expect(page.getByText('task-t1-7-off').first()).toBeVisible({ timeout: 15_000 });
-    // Two of main's reads later, still none.
-    await page.waitForTimeout(12_000);
-    await expect(cards).toHaveCount(2);
   } finally {
     await app.close();
   }
@@ -193,7 +200,7 @@ test("a session's first input from a subagent's hand-back keeps Session N; the u
   }
 });
 
-test("a found worktree's Add starts a session there, selected and named after its branch", async () => {
+test("a found worktree's Add gives it a row and no session; one started there is named after its branch (5.22, P5)", async () => {
   const repo = join(work, 'found');
   git(work, 'init', '-q', '-b', 'main', repo);
   writeFileSync(join(repo, 'README.md'), 'test\n');
@@ -208,15 +215,17 @@ test("a found worktree's Add starts a session there, selected and named after it
   });
   try {
     await page.getByRole('button', { name: 'Add repository…' }).click();
-    // A worktree made in a terminal shows greyed once the window has focus again (as canopy.spec's `refocus`).
+    // A worktree made in a terminal shows greyed once the window has focus again.
     git(repo, 'worktree', 'add', '-q', '-b', 'fix/scroll', join(work, 'found-fix'));
-    for (const type of ['blur', 'focus']) {
-      await page.evaluate((name) => {
-        (globalThis as unknown as EventTarget).dispatchEvent(new Event(name));
-      }, type);
-    }
+    await refocus(page);
     await page.getByRole('button', { name: 'Add fix/scroll' }).click();
-    // The user's Add: a session there, selected, named `<repo>-<branch>` with `/` made `-`, and nothing typed.
+    // The user's Add: a row, and no session.
+    const start = page.getByRole('button', { name: 'Start a session in fix/scroll' });
+    await expect(start).toBeVisible();
+    await page.waitForTimeout(3_000);
+    await expect(page.locator('.session')).toHaveCount(0);
+    // A session started from the row: selected, named `<repo>-<branch>` with `/` made `-`, and nothing typed.
+    await start.click();
     const card = page.locator('.session', { hasText: 'found-fix-scroll' });
     await expect(card).toHaveCount(1, { timeout: 10_000 });
     await expect(card).toHaveClass(/selected/);
@@ -253,6 +262,8 @@ test('a reopened session whose name a running one took meanwhile is given a free
   try {
     await first.page.getByRole('button', { name: 'Add repository…' }).click();
     await first.page.getByRole('button', { name: 'Add fix/scroll' }).click();
+    // Sprint 5.22 (P5): the row's start, as *Add* gives a found worktree no session.
+    await first.page.getByRole('button', { name: 'Start a session in fix/scroll' }).click();
     const card = first.page.locator('.session', { hasText: 'again-fix-scroll' });
     await expect(card).toHaveCount(1, { timeout: 10_000 });
     const savedId = (await card.getAttribute('data-session-key')) ?? '';

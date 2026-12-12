@@ -16,7 +16,6 @@ import type {
 } from '../shared/api';
 import { currentBranch } from './git';
 import type { RepoStore, WorktreeMark } from './repo-store';
-import type { WorktreeListing } from './worktree-sessions';
 import {
   checkName,
   baseFor,
@@ -97,13 +96,11 @@ export async function worktreeOptions(
  * The repo's linked worktrees with their marks (sprint 2.4, P8), in git's order, then added ones git no longer lists
  * (shown as gone). A dismissed mark lasts only while git lists its worktree, so one made later at the same path is
  * new again (T1-15). New ones are added first when the repo is set to add found worktrees at once. Reads git only:
- * nothing is fetched or changed in the repo. `observe` is told what git listed and what was added at once (sprint
- * 5.14, P4), for the session each added worktree gets.
+ * nothing is fetched or changed in the repo. A worktree added gets no session (sprint 5.22, P5).
  */
 export async function repoWorktrees(
   store: RepoStore,
   repoPath: string,
-  observe?: (listing: WorktreeListing) => void,
 ): Promise<RepoWorktree[] | undefined> {
   const repo = await usableRepo(store, repoPath);
   if (repo === undefined) return undefined;
@@ -116,16 +113,14 @@ export async function repoWorktrees(
     await store.unmark(repo.path, forgotten);
     marks = store.marks(repo.path) ?? marks;
   }
-  let found: string[] = [];
   if (repo.found === 'add') {
     const known = new Set([...marks.added, ...marks.dismissed]);
-    found = listed.filter((w) => !w.missing && !known.has(w.path)).map((w) => w.path);
+    const found = listed.filter((w) => !w.missing && !known.has(w.path)).map((w) => w.path);
     if (found.length > 0) {
       await store.mark(repo.path, found, 'added');
       marks = store.marks(repo.path) ?? marks;
     }
   }
-  observe?.({ listed: listed.map((w) => w.path), added: found });
   const { added, dismissed } = marks;
   const markOf = (path: string): RepoWorktree['mark'] =>
     added.includes(path) ? 'added' : dismissed.includes(path) ? 'dismissed' : 'new';

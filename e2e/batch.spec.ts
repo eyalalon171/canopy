@@ -4,15 +4,19 @@
  * tells it *clear*; the other waits its turn. The title row's chip shows each branch's place and state, and its menu
  * holds and releases one. When the first merges on `origin` and the repo fetches, the other is told *merged* within
  * 60 s, and its card shows that it needs `main`. The built app, its own app data and the fake `claude`.
+ *
+ * Sprint 5.22: a lead that stays on `main` in the repo's own folder names the `plan-*` branch it cut in a worktree of
+ * its own (`train` `own`); that worktree, found and added at once, gets no session; the branch rides last in the train,
+ * the lead reporting its check with `branch`, and the tree check covers it. A *running* gate is withdrawn.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { expect, test, type ElectronApplication } from '@playwright/test';
 
-import { launchCanopy } from './app';
+import { launchCanopy, ROOT } from './app';
 
 let workLink = '';
 let work = '';
@@ -214,6 +218,157 @@ test('batch: a gate makes a branch clear, a hold stops it, and a merge tells the
   // Long after the put-ahead, A was still told clear only once on its head.
   await session('s1').click();
   expect(await clears('s1')).toBe(1);
+
+  expect(problems).toEqual([]);
+  await app.close();
+});
+
+test('a lead on main: its plan branch in a worktree with no session rides last in the train, merged as tested (5.22)', async () => {
+  test.setTimeout(180_000);
+  // The plan parser's fixture roadmap, where T1-6 is open; a bare origin; the repo adds found worktrees at once.
+  const repo = join(work, 'led');
+  const origin = join(work, 'led-origin.git');
+  git(work, 'init', '-q', '-b', 'main', repo);
+  cpSync(join(ROOT, 'src/main/plans/fixture/docs'), join(repo, 'docs'), { recursive: true });
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'plan');
+  git(work, 'init', '-q', '--bare', '-b', 'main', origin);
+  git(repo, 'remote', 'add', 'origin', origin);
+  git(repo, 'push', '-q', '-u', 'origin', 'main');
+  git(repo, 'remote', 'set-head', 'origin', 'main');
+
+  const data = join(workLink, 'data-led');
+  mkdirSync(data);
+  writeFileSync(
+    join(data, 'repos.json'),
+    JSON.stringify({
+      version: 4,
+      repos: [
+        {
+          path: repo,
+          name: 'led',
+          worktrees: 'ask',
+          found: 'add',
+          added: [],
+          dismissed: [],
+          collapsed: false,
+          collapsedGroups: [],
+          plan: { kind: 'canopy', path: 'docs/roadmap.md' },
+        },
+      ],
+    }),
+  );
+  const { app, page } = await launchCanopy({
+    data,
+    pick: repo,
+    claudeConfigDir: join(work, 'claude-config-led'),
+  });
+  const problems: string[] = [];
+  page.on('pageerror', (error) => problems.push(error.message));
+  const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
+  const terminal = (key: string) =>
+    page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
+  const type = async (key: string, line: string) => {
+    await session(key).click();
+    await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
+    await page.keyboard.type(line);
+    await page.keyboard.press('Enter');
+  };
+  const api = (key: string, tool: string, args: unknown) =>
+    type(key, `api ${tool} ${JSON.stringify(args)}`);
+  const folderOf = (branch: string): string => {
+    const lines = git(repo, 'worktree', 'list', '--porcelain').split('\n');
+    const at = lines.indexOf(`branch refs/heads/${branch}`);
+    return (lines[at - 2] ?? '').replace(/^worktree /, '');
+  };
+
+  // The lead, in the repo's own folder on main, starts T1-6 in a worktree of its own and becomes the repo's lead.
+  await page.getByRole('button', { name: 'New session in led' }).click();
+  await expect(terminal('s1')).toContainText('fake agent ready');
+  await api('s1', 'start_sessions', {
+    // More than one word: 5.21 refuses a bare word as a first command (P6a).
+    sessions: [{ item: 'T1-6', where: 'new_worktree', prompt: 'where am I' }],
+  });
+  await page
+    .getByRole('region', { name: 'A session asks you' })
+    .getByRole('button', { name: 'Confirm' })
+    .click();
+  await expect(terminal('s2')).toContainText('cwd:', { timeout: 20_000 });
+  await expect(session('s1').locator('.coordinator-mark')).toHaveText("Lead of this repo's batch", {
+    timeout: 20_000,
+  });
+  const worker = git(repo, 'for-each-ref', '--format=%(refname:short)', 'refs/heads/task-t1-6-*');
+  const wtWorker = folderOf(worker);
+  expect(wtWorker).not.toBe('');
+
+  // It cuts its plan branch in a worktree of its own and names it to Canopy.
+  const plan = 'plan-2026-12-13';
+  const wtPlan = join(work, 'led-plan');
+  git(repo, 'worktree', 'add', '-q', '-b', plan, wtPlan, 'origin/main');
+  await api('s1', 'train', { action: 'own', branch: plan });
+  await expect(terminal('s1')).toContainText(`"plan": "${plan}"`);
+  expect(git(repo, 'branch', '--show-current')).toBe('main');
+
+  // The plan worktree is found and added at once, with a row and no session of its own (P5).
+  for (const name of ['blur', 'focus']) {
+    await page.evaluate((n) => {
+      (globalThis as unknown as EventTarget).dispatchEvent(new Event(n));
+    }, name);
+  }
+  await expect(page.getByRole('button', { name: `Start a session in ${plan}` })).toBeVisible({
+    timeout: 15_000,
+  });
+  await page.waitForTimeout(12_000);
+  await expect(page.locator('.session')).toHaveCount(2);
+
+  // Both in the train's order, the plan branch last (P2).
+  await expect(async () => {
+    await type('s1', 'api train');
+    await expect(terminal('s1')).toContainText(
+      `api: train state=building commit=- cars=${worker},${plan}`,
+      { timeout: 1000 },
+    );
+  }).toPass({ timeout: 20_000 });
+
+  // The worker's check, then the lead's on its plan branch, with `branch`: the train is built.
+  const w = commit(wtWorker, 'w.ts');
+  git(wtWorker, 'push', '-q', '-u', 'origin', worker);
+  await api('s2', 'gate', { kind: 'check', result: 'passed', commit: w });
+  await expect(terminal('s2')).toContainText(`api: gate branch=${worker} state=ready`);
+  const p = commit(wtPlan, 'rows.md');
+  git(wtPlan, 'push', '-q', '-u', 'origin', plan);
+  await api('s1', 'gate', { kind: 'check', result: 'passed', commit: p, branch: plan });
+  await expect(terminal('s1')).toContainText(`api: gate branch=${plan} state=`);
+  await expect(terminal('s1')).toContainText('Message from @Canopy: All 2 ready; train built: `', {
+    timeout: 30_000,
+  });
+  const train = git(repo, 'rev-parse', 'refs/canopy/train/main');
+  await type('s1', 'api train');
+  await expect(terminal('s1')).toContainText(
+    `api: train state=built commit=${train.slice(0, 7)} cars=${worker},${plan}`,
+  );
+
+  // A running gate on the train's commit, withdrawn: back to built (P7). Then the gate that passes.
+  await api('s1', 'gate', { result: 'running', commit: train });
+  await expect(terminal('s1')).toContainText('api: gate branch= state=gating');
+  await api('s1', 'gate', { result: 'withdrawn', commit: train });
+  await expect(terminal('s1')).toContainText('api: gate branch= state=built');
+  await api('s1', 'gate', { result: 'passed', commit: train });
+  await expect(terminal('s1')).toContainText('api: gate branch= state=passed');
+
+  // The merges in the train's order, the plan branch last, with a fetch after each: merged as tested (P3).
+  const gh = join(work, 'led-gh');
+  git(work, 'clone', '-q', origin, gh);
+  for (const branch of [worker, plan]) {
+    git(gh, 'fetch', '-q', 'origin');
+    git(gh, 'merge', '-q', '--no-ff', `origin/${branch}`, '-m', `Merge ${branch}`);
+    git(gh, 'push', '-q', 'origin', 'main');
+    git(repo, 'fetch', '-q', 'origin');
+  }
+  await expect(terminal('s1')).toContainText(
+    "Message from @Canopy: Train merged as tested: `origin/main`'s tree is the train's",
+    { timeout: 30_000 },
+  );
 
   expect(problems).toEqual([]);
   await app.close();

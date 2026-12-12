@@ -93,6 +93,23 @@ The sprint's opening trial (P1, git 2.54.0) measured what a train needs:
   title row's menu gives the train's commit and order, and *Hold*, which takes it out of the train. There's no *Put
   ahead*, since the train sets the order. The lead's card says *Lead of this repo's batch*.
 
+*Amended 2026-12-12 (sprint [5.22](../sprints/phase-5/sprint-5.22-lead-branch.md); T5-51, T5-48).*
+
+- **The lead names its plan branch** with `train`'s fourth action, `own` (`branch: plan-<date>`), so its session can
+  stay in the repo's main folder on the default branch while the branch sits in a worktree of its own. Canopy takes
+  the name only from the repo's lead, only for a `plan-*` branch git lists as checked out in one of the repo's
+  worktrees, and one at a time: a second replaces the first, with a line on the repo's log. It's kept in
+  `batch.json`'s `trains` entry (`planBranch`, optional, so the file stays version 1), and forgotten when the branch
+  is deleted or the lead goes. With no session on it, the branch is in the batch all the same: listed last by
+  `batch` and `train`, ready on the lead's `gate` with `kind: check` and `branch` naming it, built last into the
+  train, and covered by the tree check after the merges. The lead on its plan branch in its own folder (5.18's case)
+  still rides last with no name given. `own` writes only Canopy's data, so it stays in the allow list with the rest
+  of `train`.
+- **A *running* gate report can be withdrawn**: `gate`'s fourth `result`, `withdrawn`, on the commit of a kept
+  *running* report clears it, for a branch's gate and for the lead's gate on the train's commit; it's refused when no
+  running report is kept there. Canopy also drops a branch's *running* report by itself once the branch's head is
+  another commit, so a run that never finished can't leave a branch *gating*.
+
 ## Alternatives considered
 
 - **Build the train in a worktree** (a checkout, `git merge` per branch). Rejected by P1: `merge-tree` and

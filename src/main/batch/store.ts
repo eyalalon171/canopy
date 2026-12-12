@@ -7,6 +7,8 @@
  * Sprint 5.18 (ADR 0024): still version 1, with optional fields, as ADR 0008's note for 5.13 allows. A branch keeps
  * when it joined its repo's lead's batch and why the lead dropped it from the train; each repo with a lead's batch
  * keeps its lead and its train (`trains`). A Canopy from before 5.18 reads the file and drops them when it saves.
+ *
+ * Sprint 5.22: a train keeps the lead's named plan branch (`planBranch`), the same way.
  */
 import type { CheckRecord, GateRecord } from './rule';
 import type { TrainCar } from './train';
@@ -79,6 +81,11 @@ export interface KeptTrain {
   readonly check?: CheckRecord;
   /** Every branch merged and the tree was checked (P5). */
   readonly merged?: boolean;
+  /**
+   * The lead's own `plan-*` branch, named with `train` `own` (sprint 5.22, P1): it rides last in the train from any
+   * worktree of the repo, with no session on it.
+   */
+  readonly planBranch?: string;
   /** The notices sent for it, by event key, so none goes twice. */
   readonly told: readonly string[];
 }
@@ -156,6 +163,7 @@ export function isKeptTrain(value: unknown): value is KeptTrain {
     (t['carried'] === undefined || isGate(t['carried'])) &&
     (t['check'] === undefined || isCheck(t['check'])) &&
     (t['merged'] === undefined || typeof t['merged'] === 'boolean') &&
+    optionalString(t['planBranch']) &&
     strings(t['told'])
   );
 }

@@ -131,6 +131,13 @@ Claude Code's own settings.
     main, focused or not, as the window reads it while focused. Nothing is fetched or written in the repo.
   - The window passes only a repo and on or off (`setNewWorktreeSession`). A session started this way doesn't take
     the selection, so keys typed in another session stay there; one from the user's *Add* does.
+  - *Superseded 2026-12-12 (sprint [5.22](../sprints/phase-5/sprint-5.22-lead-branch.md), T5-52; the maintainer's
+    choice at the batch's planning).* A worktree Canopy finds gets a row and **no session of its own**, whether the
+    repo adds found worktrees at once or the user clicks *Add*: in T5-43's check a session sat idle for hours in the
+    worktree a lead cut for its own plan branch. The user starts one from the row. The setting, its
+    `setNewWorktreeSession` call and main's 10 s read of each repo's worktrees are gone; a `repos.json` that has
+    `newWorktreeSession` still loads, the key ignored whatever its value and dropped on the next save. Worktrees
+    Canopy makes itself keep their sessions (*Start*, the new session's choice, `start_session(s)`).
 
 - *Amended 2026-12-12 (sprint [5.21](../sprints/phase-5/sprint-5.21-prompt-argument.md)): an ask's first command is
   `claude`'s own prompt argument.* A session started from `start_session` or `start_sessions` with a first command,

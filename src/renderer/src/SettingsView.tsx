@@ -22,7 +22,6 @@ import { PlanSourceField } from './PlanSourceField';
 // The workflow plugin (sprint 5.3)
 import { IssuesField } from './IssuesField';
 import { WorkflowPluginField } from './WorkflowPluginField';
-import { NewWorktreeSessionField } from './NewWorktreeSessionField'; // sprint 5.14
 import { RepoStartInFields, SetupScriptField, START_IN_CHOICES } from './RepoStartFields';
 
 export type SettingsPage = 'general' | 'terminal' | 'claude' | `repo:${string}`;
@@ -57,7 +56,6 @@ interface Props {
   /** What the repo does with worktrees found in its git (sprint 2.4, P8). */
   readonly onRepoFound: (repo: Repo, found: FoundWorktrees) => void;
   /** Whether a worktree added to the repo's sidebar gets a session (sprint 5.14, P4). */
-  readonly onRepoNewWorktreeSession: (repo: Repo, on: boolean) => Promise<boolean>;
   /** The repo's worktrees the sidebar doesn't show: dismissed, or new while it hides them. */
   readonly hidden: (repo: Repo) => readonly RepoWorktree[];
   readonly onAddWorktree: (repo: Repo, path: string) => void;
@@ -96,7 +94,6 @@ export function SettingsView({
   onPage,
   onRepoWorktrees,
   onRepoFound,
-  onRepoNewWorktreeSession,
   hidden,
   onAddWorktree,
   onRepoPlan,
@@ -325,12 +322,9 @@ export function SettingsView({
               </select>
               <span className="settings-help">
                 Found in the repo&apos;s git while Canopy has focus, and shown in the sidebar under
-                the repo. Added at once, with a session in each new worktree, they&apos;re also
-                looked for every 10 s while it hasn&apos;t.
+                the repo. A found worktree gets no session of its own: start one from its row.
               </span>
             </div>
-            {/* 5.14 (P4) */}
-            <NewWorktreeSessionField repo={repo} onChange={onRepoNewWorktreeSession} />
             {hidden(repo).length > 0 && (
               <div className="settings-field">
                 <span className="settings-label">Not in the sidebar</span>

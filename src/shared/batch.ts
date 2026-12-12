@@ -23,6 +23,8 @@ export interface TrainView {
   readonly state: TrainState;
   /** The lead's session. */
   readonly lead: string;
+  /** The `plan-*` branch the lead named as its own (sprint 5.22, P1), which rides last from any worktree. */
+  readonly plan?: string;
   /** Its commit, kept in `refs/canopy/train/<default>`; absent before a build or after a conflict. */
   readonly commit?: string;
   /** Its branches in order: as built, or as it would be built while *building*. */

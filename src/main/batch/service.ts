@@ -37,6 +37,12 @@ import {
 import type { KeptBranch, KeptTrain } from './store';
 import { buildTrain, dropTrainRef, treeCheck, type GitRun, type TrainCar } from './train';
 
+/**
+ * What a session reports with `gate`: a run starting, its outcome, or (sprint 5.22, P7) a *running* report withdrawn,
+ * which clears it.
+ */
+export type ReportResult = 'running' | 'passed' | 'failed' | 'withdrawn';
+
 /** How often every repo's batch is checked. */
 export const CHECK_MS = 10_000;
 
@@ -191,7 +197,7 @@ export class BatchService {
     repoPath: string,
     branch: string,
     kind: 'gate' | 'check',
-    result: 'running' | 'passed' | 'failed',
+    result: ReportResult,
     sha: string,
   ): Promise<{ kind: 'ok'; sha: string } | { kind: 'error'; message: string }> {
     const head = await this.#commit(repoPath, `refs/heads/${branch}`);
@@ -199,6 +205,21 @@ export class BatchService {
     const named = /^[0-9a-f]{4,64}$/i.test(sha)
       ? await this.#commit(repoPath, sha.toLowerCase())
       : undefined;
+    if (result === 'withdrawn') {
+      // Sprint 5.22 (P7): on the commit of the *running* report kept, which may be behind the head by now.
+      const kept = this.keptFor(repoPath, branch);
+      const running = kept.gate?.result === 'running' ? kept.gate.sha : undefined;
+      if (kind !== 'gate' || running === undefined || named !== running) {
+        return {
+          kind: 'error',
+          message: `No running gate is kept for ${branch}${named === undefined ? '' : ` on ${short(named)}`}: \`withdrawn\` takes back a running gate, on its commit.`,
+        };
+      }
+      delete kept.gate;
+      this.#save();
+      await this.check(repoPath);
+      return { kind: 'ok', sha: running };
+    }
     if (named !== head) {
       return {
         kind: 'error',
@@ -448,9 +469,13 @@ export class BatchService {
           (isLeadBranch(m.branch) && this.#trains.get(m.repoPath)?.lead === m.sessionId),
       );
     const repos = new Set(members.map((m) => m.repoPath));
+    // Sprint 5.22 (P2): a lead's named plan branch is in its batch with no session on it, the lead's folder anywhere.
+    for (const t of this.#trains.values()) if (t.planBranch !== undefined) repos.add(t.repoPath);
     if (only === undefined) {
       // Branches no session is on any more leave the batch, with what was kept for them.
       const live = new Set(members.map((m) => key(m.repoPath, m.branch ?? '')));
+      for (const t of this.#trains.values())
+        if (t.planBranch !== undefined) live.add(key(t.repoPath, t.planBranch));
       let dropped = false;
       for (const k of [...this.#kept.keys()]) {
         if (!live.has(k)) {
@@ -493,6 +518,7 @@ export class BatchService {
       const branch = m.branch ?? '';
       sessions.set(branch, [...(sessions.get(branch) ?? []), m.sessionId]);
     }
+    if (await this.#keepPlanBranch(repoPath, sessions)) this.#save();
     const branches = [...sessions.keys()].sort();
     const heads = new Map<string, string | undefined>();
     for (const branch of branches)
@@ -505,6 +531,11 @@ export class BatchService {
     for (const branch of branches) {
       const head = heads.get(branch);
       const kept = this.keptFor(repoPath, branch);
+      if (kept.gate?.result === 'running' && head !== undefined && kept.gate.sha !== head) {
+        // Sprint 5.22 (P7): a *running* report on a commit the branch moved past is stale: no gate runs on the head.
+        delete kept.gate;
+        changedKept = true;
+      }
       if (head === undefined) {
         merged.set(branch, false);
         hasMain.set(branch, false);
@@ -783,11 +814,15 @@ export class BatchService {
     };
   }
 
-  /** Whether a branch is in its repo's lead's batch (sprint 5.18): it joined it, or it's the lead's own `plan-*`. */
+  /**
+   * Whether a branch is in its repo's lead's batch (sprint 5.18): it joined it, or it's the lead's own `plan-*`: the
+   * one its session is on, or since sprint 5.22 the one it named.
+   */
   #isBatched(repoPath: string, branch: string): boolean {
     const train = this.#trains.get(repoPath);
     if (train === undefined) return false;
     if (this.keptFor(repoPath, branch).batchedAt !== undefined) return true;
+    if (train.planBranch === branch) return true; // sprint 5.22 (P2)
     return (
       isLeadBranch(branch) &&
       this.world.members().some((m) => m.sessionId === train.lead && m.branch === branch)
@@ -908,6 +943,7 @@ export class BatchService {
     return {
       state,
       lead: train.lead,
+      ...(train.planBranch === undefined ? {} : { plan: train.planBranch }),
       ...(train.commit === undefined ? {} : { commit: train.commit }),
       cars,
       ...(train.subset === true ? { subset: true } : {}),
@@ -1292,6 +1328,64 @@ export class BatchService {
   }
 
   /**
+   * The lead names its own `plan-*` branch (sprint 5.22, P1, `train` `own`): it rides last in the train from whichever
+   * of the repo's worktrees it's checked out in, with no session on it. Only the lead, only a `plan-*` branch git lists
+   * in one of the repo's worktrees, one at a time: a second replaces the first, and the log says so.
+   */
+  async trainOwn(
+    repoPath: string,
+    caller: string,
+    branch: string,
+  ): Promise<
+    { kind: 'ok'; branch: string; replaced?: string } | { kind: 'error'; message: string }
+  > {
+    const train = this.#trains.get(repoPath);
+    if (train?.lead !== caller)
+      return { kind: 'error', message: "Only this repo's lead names its plan branch." };
+    if (!/^plan-/.test(branch))
+      return { kind: 'error', message: `${branch} isn't a plan branch (plan-…).` };
+    if (!(await this.#checkedOut(repoPath, branch)))
+      return {
+        kind: 'error',
+        message: `${branch} isn't checked out in any of this repo's worktrees: cut it in one first.`,
+      };
+    const replaced = train.planBranch;
+    if (replaced === branch) return { kind: 'ok', branch };
+    train.planBranch = branch;
+    this.#save();
+    this.world.note?.(
+      repoPath,
+      replaced === undefined
+        ? `\`${branch}\` is the lead's plan branch: it rides last in the train.`
+        : `\`${branch}\` is the lead's plan branch now, in place of \`${replaced}\`.`,
+    );
+    await this.check(repoPath);
+    return { kind: 'ok', branch, ...(replaced === undefined ? {} : { replaced }) };
+  }
+
+  /** Whether git lists the branch as checked out in one of the repo's worktrees, the main folder included. */
+  async #checkedOut(repoPath: string, branch: string): Promise<boolean> {
+    const out = await this.world.git(repoPath, ['worktree', 'list', '--porcelain']);
+    return (out ?? '').split('\n').some((line) => line.trim() === `branch refs/heads/${branch}`);
+  }
+
+  /**
+   * Adds the lead's named plan branch to a check's branches when no session is on it (P2), and forgets the name once
+   * the branch is gone (deleted at the cleanup). Answers whether what's kept changed.
+   */
+  async #keepPlanBranch(repoPath: string, sessions: Map<string, string[]>): Promise<boolean> {
+    const train = this.#trains.get(repoPath);
+    const plan = train?.planBranch;
+    if (train === undefined || plan === undefined || sessions.has(plan)) return false;
+    if ((await this.#commit(repoPath, `refs/heads/${plan}`)) === undefined) {
+      delete train.planBranch;
+      return true;
+    }
+    sessions.set(plan, []);
+    return false;
+  }
+
+  /**
    * The lead's gate, or check, on the train's commit (P4), reported with the `gate` tool. Kept only when `sha` is the
    * train's commit and nothing of it merged yet. A passed or failed gate tells the lead what's next.
    */
@@ -1299,7 +1393,7 @@ export class BatchService {
     repoPath: string,
     caller: string,
     kind: 'gate' | 'check',
-    result: 'running' | 'passed' | 'failed',
+    result: ReportResult,
     sha: string,
   ): Promise<{ kind: 'ok'; sha: string } | { kind: 'error'; message: string }> {
     const train = this.#trains.get(repoPath);
@@ -1315,6 +1409,19 @@ export class BatchService {
     }
     if ((this.#mergedCars.get(repoPath) ?? 0) > 0 || train.merged === true) {
       return { kind: 'error', message: 'The train is already merging.' };
+    }
+    if (result === 'withdrawn') {
+      // Sprint 5.22 (P7).
+      if (kind !== 'gate' || train.gate?.sha !== commit || train.gate.result !== 'running') {
+        return {
+          kind: 'error',
+          message: `No running gate is kept on the train's commit (${short(commit)}): \`withdrawn\` takes back a running gate.`,
+        };
+      }
+      delete train.gate;
+      this.#save();
+      await this.check(repoPath);
+      return { kind: 'ok', sha: commit };
     }
     const at = this.world.now();
     if (kind === 'gate') train.gate = { sha: commit, result, at };
