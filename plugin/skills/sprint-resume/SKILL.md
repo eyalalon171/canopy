@@ -24,16 +24,21 @@ First read `${CLAUDE_PLUGIN_ROOT}/reference/conventions.md` and follow it.
    - Checked out in another worktree → don't switch here; say "sprint <id> is open in `<path>` — continue there
      (`cd <path> && claude`), or I can read it from here without editing." Stop unless read-only is wanted.
    - Otherwise: dirty tree → stop and say what's uncommitted (never stash or discard); clean → `git switch <branch>`.
-   - If the default branch moved since the branch was cut (`git log --oneline HEAD..<default>`), mention it; bringing
-     it in is offered at close, or now if a conflict is likely.
+   - `git fetch` if a remote exists. **The default branch is the remote's** from here on (`origin/<default>`; the
+     local `<default>` only when there is no remote): a local one that hasn't pulled, the main folder's in a
+     worktree, makes merged commits read as the sprint's own. When the local `<default>` is ahead
+     (`git log --oneline origin/<default>..<default>`: commits not yet pushed), use it in place of `origin/<default>`
+     and name those commits, which reach the sprint's PR until they're pushed.
+   - If the default branch moved since the branch was cut (`git log --oneline HEAD..origin/<default>`), mention it;
+     bringing it in is offered at close, or now if a conflict is likely.
 
 3. **Read** the repo's own rules, the sprint file in full, the decision records its scope touches if the repo keeps
    them, and its roadmap rows. **Echo the list.**
 
 4. **Inventory progress.**
    - Plan, Automated tests, Manual verification: checked vs unchecked.
-   - `git log <default>..HEAD --oneline` against the Plan: items checked with no commit behind them, and commits that
-     map to no Plan item (scope creep — propose adding it, or a Plan item not ticked).
+   - `git log origin/<default>..HEAD --oneline` against the Plan: items checked with no commit behind them, and
+     commits that map to no Plan item (scope creep — propose adding it, or a Plan item not ticked).
    - The PR, if one exists (`gh pr view <branch>`): CI state, review comments not yet addressed.
    - Log entries that raised a problem and never closed it.
    - Close should still be scaffolding; if it's filled, the sprint is closing — say so.

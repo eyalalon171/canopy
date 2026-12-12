@@ -69,19 +69,29 @@ notes), offer to promote it to a sprint (`/canopy:sprint-plan` seeded with the t
 Begin work on a task, in the folder it will be worked in: typed by Canopy's *Start* on the task's row, or by hand
 after `/canopy:worktree <id>`. It reads, marks and checks, then proposes; **it commits nothing** (`close` does).
 
+**The default branch is the remote's** here and in `close`: `git fetch origin` first, then compare with
+`origin/<default>`, and with the local `<default>` only when the repo has no remote. A worktree's local default branch
+is the one checked out in the main folder, which may not have pulled: compared with it, commits already merged read
+as the task's own, and a branch looks stacked on work that has landed. **When the local `<default>` is ahead** of it
+(`git log --oneline origin/<default>..<default>`: commits not yet pushed), use `<default>` in its place and name those
+commits: a branch cut from it carries them into its PR until they're pushed. Diverged (each has commits the other
+lacks) → say so and ask.
+
 1. **The whole row.** Read the task's row (every column it has: task, status, next step, and any source or due date)
-   from the default branch (`git show <default>:<roadmap>`), and from its own branch if one exists, local or remote
-   (`task-<id>-*`, lower-case id: `git show <branch>:<roadmap>`); the branch's row wins. Stop if it's 🟢, ✖ or
+   from the default branch (`git show origin/<default>:<roadmap>`), and from its own branch if one exists, local or
+   remote (`task-<id>-*`, lower-case id: `git show <branch>:<roadmap>`); the branch's row wins. Stop if it's 🟢, ✖ or
    `→ sprint` (say where it went). Show the row.
 2. **The branch.** `git branch --show-current`. On the task's branch → go on. Anywhere else → say so and stop: offer
    `/canopy:worktree <id>` when another session is at work, or, with a clean tree, `git switch -c task-<id>-<slug>
-   <default>` here.
+   origin/<default>` here.
 3. **Mark it 🟡** on the task's branch, that row only (the `worktree` skill → *Working a task in its worktree*), with
    a concrete next step: the first thing to do, from the row's own next step. Show the changed row.
 4. **The other open work** (the `worktree` skill, steps 3 and 7), read-only:
    - every worktree (`git worktree list --porcelain`) and its uncommitted work (`git -C <wt> status --short`);
    - every open sprint and task branch, local and remote (merged means its PR merged: `gh pr list --state merged
-     --head <branch>`), with a sprint's `touches` or `git diff --stat <default>...<branch>`;
+     --head <branch>`), with a sprint's `touches` or `git diff --stat origin/<default>...<branch>`;
+   - this branch's own commits: `git log --oneline origin/<default>..HEAD`. A commit already in `origin/<default>` is
+     not the task's, and the branch that brought it has merged: no reason to stack on it or merge after it;
    - the Claude Code sessions running in the repo's folders: list the other Claude Code sessions on this machine with
      `ListAgents` (load it first if it's deferred: `ToolSearch` with `select:ListAgents`), and match each to a
      worktree by its name, which starts with the folder's; without the tool, say that sessions can't be seen and go
@@ -114,13 +124,15 @@ Finish a task worked on its own branch, as `/canopy:sprint-close` finishes a spr
 retro. Asking for `close` is the user's ask to commit, push and open the PR; **never to merge**.
 
 1. **Pre-flight.** The branch is `task-<id>-*` (lower-case id) and its row is 🟡. Otherwise stop: on the default
-   branch, `done` is enough. Show `git status --short` and `git log --oneline <default>..HEAD`: every change belongs
+   branch, `done` is enough. `git fetch origin`, then show `git status --short` and
+   `git log --oneline origin/<default>..HEAD` (the remote's default branch, as in `start`): every change belongs
    to the task, or was asked for on this branch.
-2. **Bring the default branch in if it moved,** as `/canopy:sprint-close` does (a merge, unless the user prefers a
-   rebase; conflicts in the roadmap's Changelog keep both sides). A conflict in a lockfile is resolved by running the
+2. **Bring the default branch in if it moved** (`git log --oneline HEAD..origin/<default>`), as `/canopy:sprint-close`
+   does: merge `origin/<default>`, not a local copy that may lag (a merge, unless the user prefers a rebase;
+   conflicts in the roadmap's Changelog keep both sides). A conflict in a lockfile is resolved by running the
    package manager's install again, not by hand.
-3. **Evidence.** The row's next step is done in the diff (`git diff <default>...HEAD` plus uncommitted); say what
-   was checked. The repo's check passes, with its output. Scan the diff for secrets and personal data (the
+3. **Evidence.** The row's next step is done in the diff (`git diff origin/<default>...HEAD` plus uncommitted); say
+   what was checked. The repo's check passes, with its output. Scan the diff for secrets and personal data (the
    `commit-message` skill → *Rules*).
 4. **Commit the work and open a draft PR.** Logical commits (`/canopy:commit-message`), push with `-u`, then
    `gh pr create --draft`: the title in the repo's commit format naming the task (`fix: … (T2-11)`), and a body with
