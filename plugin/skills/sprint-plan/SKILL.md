@@ -57,7 +57,7 @@ First read `${CLAUDE_PLUGIN_ROOT}/reference/conventions.md` and follow it.
    Iterate until approved.
 
 8. **Roadmap, on the current branch:** a ⚪ row in the phase's sprints table linking the file, and an Execution queue
-   row placed where the user wants it. A source task → status `→ sprint <id> (planned)`. Re-read the rows you added:
+   row placed where the user wants it. A source task → status `⚪ → sprint <id> (planned)`, the mark first. Re-read the rows you added:
    they must stay readable in Canopy's format.
 
 9. **Echo:** file path, the branch it was written on, `depends_on` / `touches` and any overlap, what's left open.

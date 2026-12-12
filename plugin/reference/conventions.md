@@ -120,6 +120,11 @@ branch plus every unmerged `sprint-*` and `task-*` branch, local and remote, a k
 **Each sprint or task edits only its own roadmap rows**, so merges conflict only in the Changelog and shared tables,
 where both sides are kept.
 
+**In a lead's batch** (`/canopy:batch`), **only the lead edits the roadmap**, on its own branch, which merges last:
+each item's 🟡 and 🟢 rows, the batch's one Changelog entry, the follow-up rows and the batch's manual-check row.
+Workers edit only their own sprint files and send the lead their rows and Changelog lines. Two branches changing
+neighbouring rows of a table conflict, and keeping both sides duplicates the rows.
+
 ## Rules every skill keeps
 
 - **Never destroy work.** No stash, discard, `reset --hard`, force-push, branch deletion or `git worktree remove

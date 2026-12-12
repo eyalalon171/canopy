@@ -14,6 +14,19 @@ whether to overwrite or stop.
 **Every question goes through `AskUserQuestion`**: up to 4 per call, 2–4 options each, recommended option first,
 `multiSelect` where several answers can be true. Offer your own candidates (surprises, durable lessons) as options.
 
+**A sprint in a lead's batch** (`/canopy:batch`; its start prompt said so, or Canopy's `batch` tool shows its branch
+`batched`) closes the same, with these differences, as `/canopy:task` → *In a lead's batch* says for a task:
+
+- **Step 2 is skipped**: the default branch comes in only when Canopy tells the session to (a conflict in the train).
+- **Step 4 runs the repo's check and the end-to-end tests its Testing names**, never the whole suite: the train's gate
+  runs that, once, for the whole batch.
+- **The sprint file is still its own**, Close included (steps 3 and 5 to 9, 12 and 13). **Steps 10 and 11 are the
+  lead's**: no roadmap row and no Changelog on this branch.
+- **Step 14 becomes:** commit, push, open the draft PR, then report it ready with Canopy's `gate` tool (`kind:
+  check`, `result: passed`, `commit` the pushed head), and send the lead one message: a Changelog line, the rows it
+  should add or change (the sprint's 🟢, its Deviations, follow-ups) and the manual check, if one waits until the
+  batch has merged. The lead gates the train and asks the user for the merge.
+
 ## Steps
 
 1. **Stacked sprints first.** If `base` is another sprint's branch: has that sprint merged? If not, stop — it merges
@@ -72,7 +85,7 @@ whether to overwrite or stop.
    - **Next hint:** optional one line, a change against the roadmap.
 
 10. **Apply to the roadmap:** this sprint's rows → 🟢 (sprints table and Execution queue); each Deviation; the step-3
-    rows; any task that pointed here (`→ sprint <id>`) → 🟢; the phase → 🟢 if all its sprints are. Re-read the rows
+    rows; any task that pointed here (`🟡 → sprint <id>`) → 🟢; the phase → 🟢 if all its sprints are. Re-read the rows
     you touched: they must stay readable in Canopy's format.
 
 11. **Changelog**, at the top of `## Changelog`:

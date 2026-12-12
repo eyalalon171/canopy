@@ -21,6 +21,12 @@
  * The result is each run's exit code, never its output. Nothing leaves the machine but the statuses, `git ls-remote`'s
  * read of `origin`, and whatever the image's build and `pnpm install` must fetch that their caches haven't got.
  *
+ * `--train` (sprint 5.18, P3; ADR 0024) runs the same on the repo's train instead: the commit in
+ * `refs/canopy/train/<default>`, which Canopy built from the batch's branches merged into `origin/<default>`. It reads
+ * the train's branches from the commit itself, each merge's subject naming a branch and its second parent the head it
+ * was built from, refuses when `origin`'s copy of a branch isn't that head any more, and posts each status to every
+ * branch's head, its description naming the train. The tree it's run from needn't be clean: the run is on the train.
+ *
  * `--only macos|linux` runs one of the two. `--linux-platform amd64|arm64` picks the container's CPU (default amd64,
  * GitHub's, emulated on Apple silicon). `--dry-run` checks the same things and prints what it would post, without a
  * run or a post; `--no-post` does everything but the post.
@@ -140,6 +146,8 @@ export function describe(state: StatusState, what: string, detail: string): stri
 }
 
 export interface Options {
+  /** Run on the repo's train and post to each of its branches' heads (sprint 5.18, P3). */
+  readonly train: boolean;
   readonly dryRun: boolean;
   readonly noPost: boolean;
   readonly macos: boolean;
@@ -160,7 +168,7 @@ export function parseArgs(argv: readonly string[], platform: NodeJS.Platform): O
       if (value === undefined) return `${arg} needs a value`;
       if (arg === '--only') only = value;
       else linuxPlatform = value;
-    } else if (['--dry-run', '--no-post', '--linux-e2e'].includes(arg)) {
+    } else if (['--dry-run', '--no-post', '--linux-e2e', '--train'].includes(arg)) {
       flags.add(arg);
     } else {
       return `unknown argument ${arg}`;
@@ -175,6 +183,7 @@ export function parseArgs(argv: readonly string[], platform: NodeJS.Platform): O
   const linux = only !== 'macos';
   if (flags.has('--linux-e2e') && !linux) return '--linux-e2e needs the Linux run';
   return {
+    train: flags.has('--train'),
     dryRun: flags.has('--dry-run'),
     noPost: flags.has('--dry-run') || flags.has('--no-post'),
     macos: only !== 'linux' && platform === 'darwin',
@@ -204,6 +213,56 @@ export const LINUX_SCRIPT = [
   'if [ "$LINUX_E2E" = 1 ]; then CANOPY_E2E_SHOW=1 xvfb-run -a pnpm e2e; fi',
 ].join('\n');
 
+/** The subject of each of a train's merges, as `src/main/batch/train.ts` writes it (`TRAIN_SUBJECT`). */
+export const TRAIN_SUBJECT = 'Canopy train: merge ';
+
+/** Where Canopy keeps a repo's train (`src/main/batch/train.ts`). */
+export function trainRef(base: string): string {
+  return `refs/canopy/train/${base}`;
+}
+
+/** A branch of a train, at the head the train was built from. */
+export interface TrainCar {
+  readonly branch: string;
+  readonly head: string;
+}
+
+/**
+ * A train's branches, in order, from `git log --first-parent --format=%H%x00%P%x00%s` of its commit: the merges whose
+ * subject is a train's, from the oldest, up to the first commit that isn't one (the default branch's).
+ */
+export function parseTrain(log: string): TrainCar[] {
+  const cars: TrainCar[] = [];
+  for (const line of log.split('\n')) {
+    if (line.trim() === '') continue;
+    const [, parents = '', subject = ''] = line.split('\u0000');
+    if (!subject.startsWith(TRAIN_SUBJECT)) break;
+    const head = parents.split(' ')[1];
+    const branch = subject.slice(TRAIN_SUBJECT.length).trim();
+    if (head === undefined || branch === '') break;
+    cars.push({ branch, head });
+  }
+  return cars.reverse();
+}
+
+/** Why the train can't be gated, or undefined when it can: each branch's head on `origin` must be the one it was built from. */
+export function trainRefusal(
+  cars: readonly TrainCar[],
+  onOrigin: ReadonlyMap<string, string | undefined>,
+): string | undefined {
+  if (cars.length === 0)
+    return "the train has no branch; Canopy builds it once the batch's branches are ready";
+  for (const car of cars) {
+    const tip = onOrigin.get(car.branch);
+    if (tip === undefined)
+      return `${car.branch} isn't on origin; the train was built from ${car.head.slice(0, 7)}`;
+    if (tip !== car.head) {
+      return `origin/${car.branch} is at ${tip.slice(0, 7)}, not ${car.head.slice(0, 7)}, the head the train was built from; Canopy rebuilds it once that branch is ready again`;
+    }
+  }
+  return undefined;
+}
+
 /** `git ls-remote` prints `<sha>\t<ref>` for the branch, or nothing when origin hasn't got it. */
 export function parseLsRemote(output: string, branch: string): string | undefined {
   for (const line of output.split('\n')) {
@@ -228,6 +287,36 @@ function readTree(): TreeState {
         ? undefined
         : parseLsRemote(git('ls-remote', '--heads', 'origin', `refs/heads/${branch}`), branch),
   };
+}
+
+/** The repo's train: its commit and branches, each branch's head on `origin` checked; or why it can't be gated. */
+function readTrain(): { commit: string; cars: TrainCar[] } | string {
+  const head = spawnSync('git', ['symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD'], {
+    encoding: 'utf8',
+  }).stdout.trim();
+  const base = head.startsWith('refs/remotes/origin/')
+    ? head.slice('refs/remotes/origin/'.length)
+    : 'main';
+  const ref = trainRef(base);
+  const found = spawnSync('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], {
+    encoding: 'utf8',
+  });
+  const commit = found.stdout.trim();
+  if (found.status !== 0 || commit === '') {
+    return `the repo has no train (${ref}); Canopy builds it once the batch's branches are ready`;
+  }
+  const cars = parseTrain(
+    git('log', '--first-parent', '--max-count=64', '--format=%H%x00%P%x00%s', commit),
+  );
+  const onOrigin = new Map<string, string | undefined>();
+  for (const car of cars) {
+    onOrigin.set(
+      car.branch,
+      parseLsRemote(git('ls-remote', '--heads', 'origin', `refs/heads/${car.branch}`), car.branch),
+    );
+  }
+  const why = trainRefusal(cars, onOrigin);
+  return why ?? { commit, cars };
 }
 
 function isAlive(pid: number): boolean {
@@ -302,12 +391,21 @@ function main(): number {
     return 1;
   }
   const before = readTree();
-  const why = refusal(before);
+  // Sprint 5.18, P3: the train's commit and its branches' heads, or the branch's own pushed head.
+  const train = options.train ? readTrain() : undefined;
+  if (typeof train === 'string') {
+    console.error(`ci:report: not running: ${train}`);
+    return 1;
+  }
+  const why = train === undefined ? refusal(before) : undefined;
   if (why !== undefined) {
     console.error(`ci:report: not running: ${why}`);
     return 1;
   }
-  const sha = before.head;
+  const sha = train?.commit ?? before.head;
+  /** The commits each status is posted to: the branch's head, or each train branch's. */
+  const postTo = train === undefined ? [sha] : train.cars.map((c) => c.head);
+  const named = train === undefined ? '' : `, train ${sha.slice(0, 7)}`;
   const nvmrc = git('show', `${sha}:.nvmrc`);
   const env = scrubbedEnv(process.env);
   const targets: Target[] = [];
@@ -343,31 +441,35 @@ function main(): number {
   }
 
   const post = (target: Target, state: StatusState, detail: string): void => {
-    const description = describe(state, target.what, detail);
-    console.log(
-      `ci:report: ${options.noPost ? 'would post' : 'posting'} ${target.context} ${state} to ${sha.slice(0, 7)}: ${description}`,
-    );
-    if (options.noPost) return;
-    execFileSync(
-      'gh',
-      [
-        'api',
-        '--method',
-        'POST',
-        `repos/{owner}/{repo}/statuses/${sha}`,
-        '-f',
-        `state=${state}`,
-        '-f',
-        `context=${target.context}`,
-        '-f',
-        `description=${description}`,
-      ],
-      { stdio: ['ignore', 'ignore', 'inherit'] },
-    );
+    const description = describe(state, target.what, `${detail}${named}`);
+    for (const to of postTo) {
+      console.log(
+        `ci:report: ${options.noPost ? 'would post' : 'posting'} ${target.context} ${state} to ${to.slice(0, 7)}: ${description}`,
+      );
+      if (options.noPost) continue;
+      execFileSync(
+        'gh',
+        [
+          'api',
+          '--method',
+          'POST',
+          `repos/{owner}/{repo}/statuses/${to}`,
+          '-f',
+          `state=${state}`,
+          '-f',
+          `context=${target.context}`,
+          '-f',
+          `description=${description}`,
+        ],
+        { stdio: ['ignore', 'ignore', 'inherit'] },
+      );
+    }
   };
 
   console.log(
-    `ci:report: ${before.branch} at ${sha.slice(0, 7)}, reported as ${targets.map((t) => `"${t.context}"`).join(' and ')}`,
+    train === undefined
+      ? `ci:report: ${before.branch} at ${sha.slice(0, 7)}, reported as ${targets.map((t) => `"${t.context}"`).join(' and ')}`
+      : `ci:report: the train ${sha.slice(0, 7)} (${train.cars.map((c) => c.branch).join(', ')}), reported as ${targets.map((t) => `"${t.context}"`).join(' and ')} on each branch's head`,
   );
   if (options.dryRun) {
     const held = lockHeld();
@@ -381,7 +483,7 @@ function main(): number {
 
   const locked = takeLock({
     pid: process.pid,
-    branch: before.branch,
+    branch: train === undefined ? before.branch : `train ${sha.slice(0, 7)}`,
     sha,
     started: new Date().toISOString(),
   });

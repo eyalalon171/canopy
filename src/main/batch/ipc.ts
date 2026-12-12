@@ -9,7 +9,8 @@ import { BATCH_CHANNELS } from '../../shared/api';
 import type { RepoBatch } from '../../shared/batch';
 import type { RepoPlan } from '../../shared/plan';
 import { BatchService, type BatchMember } from './service';
-import { BatchStore, type KeptBranch } from './store';
+import { BatchStore, type KeptBranch, type KeptTrain } from './store';
+import type { GitRun } from './train';
 
 export interface BatchDeps {
   readonly handle: (
@@ -29,6 +30,8 @@ export interface BatchDeps {
   readonly realpath: (path: string) => Promise<string | undefined>;
   /** A line from Canopy to the user on a repo's log (sprint 5.12, P3). */
   readonly note: (repoPath: string, text: string) => void;
+  /** Git with its exit code (`gitExit`), which building a train needs (sprint 5.18, P2). */
+  readonly run: GitRun;
 }
 
 export interface Batch {
@@ -41,9 +44,9 @@ export interface Batch {
 /** Loads what's kept, then answers the window. Call it before the window opens; `service.start()` begins the checks. */
 export async function registerBatch(deps: BatchDeps): Promise<Batch> {
   const store = new BatchStore(deps.file);
-  const kept = await store.load().catch((error: unknown) => {
+  const kept = await store.loadAll().catch((error: unknown) => {
     console.error('Canopy: could not load batch.json:', error);
-    return [] as KeptBranch[];
+    return { branches: [] as KeptBranch[], trains: [] as KeptTrain[] };
   });
   const service = new BatchService(
     {
@@ -51,8 +54,8 @@ export async function registerBatch(deps: BatchDeps): Promise<Batch> {
       plan: deps.plan,
       git: deps.git,
       now: Date.now,
-      save: (branches) =>
-        store.save(branches).catch((error: unknown) => {
+      save: (branches, trains) =>
+        store.save(branches, trains).catch((error: unknown) => {
           console.error('Canopy: could not save batch.json:', error);
         }),
       changed: (batch: RepoBatch) => {
@@ -61,8 +64,10 @@ export async function registerBatch(deps: BatchDeps): Promise<Batch> {
       notify: deps.notify,
       realpath: deps.realpath,
       note: deps.note,
+      run: deps.run, // 5.18, P2
     },
-    kept,
+    kept.branches,
+    kept.trains,
   );
 
   deps.handle(BATCH_CHANNELS.list, (event): RepoBatch[] =>

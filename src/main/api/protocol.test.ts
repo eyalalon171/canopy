@@ -10,7 +10,7 @@ import {
   PARSE_ERROR,
   type JsonRpcResponse,
 } from './protocol';
-import { callTool, type ApiModel, type ApiRepo } from './tools';
+import { callTool, TOOLS, type ApiModel, type ApiRepo } from './tools';
 
 const SESSIONS: DirectoryEntry[] = [
   {
@@ -166,6 +166,24 @@ describe('answerLine: MCP', () => {
     });
   });
 
+  it('names every tool but the three read ones in its instructions (CLAUDE.md, sprint 5.17 retro; 5.18)', async () => {
+    const response = await ask({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'initialize',
+      params: {
+        protocolVersion: '2025-11-25',
+        capabilities: {},
+        clientInfo: { name: 'claude-code' },
+      },
+    });
+    const instructions = (response as { result: { instructions: string } }).result.instructions;
+    const named = TOOLS.map((t) => t.name).filter(
+      (n) => !['sessions', 'repos', 'plan'].includes(n),
+    );
+    expect(named.filter((n) => !instructions.includes(`\`${n}\``))).toEqual([]);
+  });
+
   it('answers no notification, and pings', async () => {
     expect(await ask({ jsonrpc: '2.0', method: 'notifications/initialized' })).toBeUndefined();
     expect(await ask({ jsonrpc: '2.0', id: 'p', method: 'ping' })).toEqual({
@@ -175,7 +193,7 @@ describe('answerLine: MCP', () => {
     });
   });
 
-  it('lists three read-only tools, then message (sprint 5.6), the batch tools (sprint 5.7) and the action tools (sprint 5.11)', async () => {
+  it('lists three read-only tools, then message (sprint 5.6), the batch tools (sprint 5.7; train, 5.18) and the action tools (sprint 5.11)', async () => {
     const response = await ask({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
     const tools = (response as { result: { tools: { name: string; annotations: unknown }[] } })
       .result.tools;
@@ -187,6 +205,7 @@ describe('answerLine: MCP', () => {
       'batch',
       'gate',
       'merge_after',
+      'train',
       'start_session',
       'start_sessions',
       'remove_worktree',

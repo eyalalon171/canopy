@@ -13,12 +13,37 @@ A lesson from a retro goes in the skill when it holds for any repo, and here whe
   uses none of the skills' deeper ids (`2.4.1`). A follow-up is the next sprint in its phase, on a branch
   `sprint-<phase>.<n>-<slug>`, and a task promoted to a sprint renames its branch to that, after asking.
 
+## batch
+
+- **The gate of a batch is the train's: `pnpm ci:report --train`** (sprint 5.18), run by the lead once Canopy has built
+  the train. It runs on the train's commit as the plain `ci:report` runs on a branch's head, and posts both statuses
+  to every train branch's pushed head, naming the train; the lead reports it with `gate` on the train's commit. It
+  refuses when a branch's head on `origin` moved since the build. One run at a time, behind the same lock.
+- **A worker never runs `pnpm ci:report` or `pnpm ci:local`**: its close is `pnpm check`, then the e2e specs its
+  boundary names (`pnpm e2e e2e/<name>.spec.ts`, no `--`: `CLAUDE.md` → *Toolchain*), a push, and `gate` with `kind:
+  check` on the pushed head.
+- **The lead's batch branch is `plan-<date>`** (`CLAUDE.md` → *Branches*), in a worktree of its own: the main checkout
+  is what the maintainer's `pnpm dev` serves, and Claude switches its branch only after asking.
+- **The merge** is `gh pr merge --merge` for each PR in the train's order, the lead's `plan-<date>` PR last, with `git
+  fetch origin` after each. A Linux half that fails only on Vitest timeouts in real-git tests the batch didn't change
+  is run again alone (`pnpm ci:report --train --only linux`) once the machine is less loaded (T4-14).
+- **The batch's manual checks are one row**, written by the lead at the start, walked once the whole batch is on
+  `main`, in one build of it (`CLAUDE.md` → *Working together*).
+- **The retro** (maintainer, 2026-12-12) is measured against the
+  [batch-flow brief](research/briefs/batch-flow-design-brief.md)'s *Success measures*: time from the last *ready* to
+  the last merge, full gate runs, messages per task, asks, false notices. It goes in `docs/batches/<date>.md`, one
+  file per batch, written as public (no personal data, no local paths), and its follow-up rows are added by the lead
+  on `main`.
+
 ## sprint-close
 
 - **The check before the close is `pnpm check`** (`CLAUDE.md` → *Toolchain*), and anything the sprint's Testing
   lists; `pnpm ci:local` runs once, inside the gate (maintainer, 2026-12-12, T5-27). A sprint that changed packaging
   (`electron-builder.yml`, `electron.vite.config.ts`, `build/`, `scripts/`, or a dependency) also runs `pnpm dist`
   and `pnpm e2e:packaged`.
+- **In a lead's batch** (sprint 5.18): no `pnpm ci:report` and no roadmap rows; the close is `pnpm check`, the e2e
+  specs its Testing names, the sprint file's Close, a push, `gate` with `kind: check`, and one message to the lead
+  (*batch* above).
 - **Licence notices in the build** (maintainer, 2026-12-06, sprint 2.5 retro): for each piece of third-party code
   the sprint adds, build (`pnpm exec electron-vite build`) and check that `out/` still contains its notice
   (`CLAUDE.md` → *Third-party code*).
@@ -45,6 +70,8 @@ A lesson from a retro goes in the skill when it holds for any repo, and here whe
 
 - **Before `close`'s PR:** `pnpm check` passes, with its output; a packaging change also passes `pnpm dist` and
   `pnpm e2e:packaged`, as for a sprint (*sprint-close* above).
+- **In a lead's batch** (sprint 5.18), `close` runs no `pnpm ci:report` and marks no row: `pnpm check`, the e2e specs
+  its boundary names, a push, `gate` with `kind: check`, and one message to the lead (*batch* above).
 - **The gate** is the same as a sprint's, and comes before the done row (maintainer, 2026-12-12, T5-27): the work
   committed and pushed to the draft PR, `pnpm ci:report` on that head, and only once both statuses pass, the 🟢 row
   and its Changelog line committed and pushed on `pnpm check` alone (`gate` with `kind: check`), then `gh pr ready`.

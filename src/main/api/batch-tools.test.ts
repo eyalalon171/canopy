@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { RepoBatch } from '../../shared/batch';
+import type { RepoBatch, TrainView } from '../../shared/batch';
 import { BATCH_TOOLS, callBatchTool, type BatchModel, type BatchToolsWorld } from './batch-tools';
 import type { DirectoryEntry } from './directory';
 import { TOOLS, type ToolAnswer } from './tools';
@@ -42,11 +42,36 @@ const BATCH: RepoBatch = {
 interface Calls {
   report: unknown[][];
   after: unknown[][];
+  /** Sprint 5.18: the train calls. */
+  train: unknown[][];
 }
 
+/** The repo's train (sprint 5.18), led by `lead`. */
+const TRAIN: TrainView = {
+  state: 'built',
+  lead: 'lead',
+  commit: 'c'.repeat(40),
+  cars: ['sprint-5.7-merge-order', 'task-t2-30-api-light'],
+  reason: 'built as ccccccc',
+};
+
 function world(): { world: BatchToolsWorld; calls: Calls } {
-  const calls: Calls = { report: [], after: [] };
+  const calls: Calls = { report: [], after: [], train: [] };
   const batch: BatchModel = {
+    coordinatorOf: () => 'lead',
+    trainOf: () => TRAIN,
+    trainBuild: (...args) => {
+      calls.train.push(['build', ...args]);
+      return Promise.resolve({ kind: 'ok', train: TRAIN });
+    },
+    trainDrop: (...args) => {
+      calls.train.push(['drop', ...args]);
+      return Promise.resolve({ kind: 'ok', dropped: [args[2]] });
+    },
+    trainReport: (...args) => {
+      calls.train.push(['report', ...args]);
+      return Promise.resolve({ kind: 'ok', sha: 'c'.repeat(40) });
+    },
     batchOf: () => BATCH,
     check: () => Promise.resolve(),
     report: (...args) => {
@@ -65,7 +90,8 @@ function world(): { world: BatchToolsWorld; calls: Calls } {
       sessions: () => [
         entry('me', 'sprint-5.7-merge-order'),
         entry('peer', 'task-t2-30-api-light'),
-        entry('lead', 'main'),
+        entry('lead', 'plan-2026-12-12'),
+        entry('other', 'main'),
       ],
       repos: () => Promise.resolve([REPO]),
     },
@@ -125,7 +151,7 @@ describe('the batch tools', () => {
       ),
     ).toContain('your own branch');
     expect(
-      await refusal(call(w, 'lead', 'gate', { result: 'passed', commit: 'abc1234' })),
+      await refusal(call(w, 'other', 'gate', { result: 'passed', commit: 'abc1234' })),
     ).toContain('only a sprint or task branch');
     expect(await call(w, 'stranger', 'gate', { result: 'passed', commit: 'abc' })).toMatchObject({
       kind: 'error',
@@ -161,6 +187,52 @@ describe('the batch tools', () => {
     expect(calls.after).toEqual([
       ['/w/canopy', 'sprint-5.7-merge-order', 'T2-30', 'it adds to tools.ts first'],
       ['/w/canopy', 'sprint-5.7-merge-order', 'T2-30', undefined],
+    ]);
+  });
+
+  it("routes the lead's gate on the train's commit to the train, and its plan branch's check to its branch (5.18)", async () => {
+    const { world: w, calls } = world();
+    expect(await call(w, 'lead', 'gate', { result: 'passed', commit: 'ccccccc' })).toMatchObject({
+      kind: 'ok',
+      value: { train: 'c'.repeat(40), state: 'built' },
+    });
+    expect(calls.train).toEqual([['report', '/w/canopy', 'lead', 'gate', 'passed', 'ccccccc']]);
+    await call(w, 'lead', 'gate', { result: 'passed', commit: 'abc1234', kind: 'check' });
+    expect(calls.report).toEqual([['/w/canopy', 'plan-2026-12-12', 'check', 'passed', 'abc1234']]);
+    // Another session's gate on the train's commit is its own branch's report, which the service refuses.
+    await call(w, 'me', 'gate', { result: 'passed', commit: 'ccccccc' });
+    expect(calls.train).toHaveLength(1);
+  });
+
+  it("reads the train for anyone, and builds or drops for the repo's lead only (5.18)", async () => {
+    const { world: w, calls } = world();
+    expect(await call(w, 'me', 'train', {})).toMatchObject({
+      kind: 'ok',
+      value: { repo: 'canopy', state: 'built', cars: TRAIN.cars },
+    });
+    expect(await call(w, 'lead', 'train', { action: 'read' })).toMatchObject({
+      value: { you: 'lead' },
+    });
+    expect(await refusal(call(w, 'me', 'train', { action: 'build' }))).toContain(
+      "Only this repo's lead",
+    );
+    expect(await call(w, 'lead', 'train', { action: 'build', branches: ['5.7'] })).toMatchObject({
+      kind: 'ok',
+      value: { state: 'built' },
+    });
+    expect(
+      await refusal(call(w, 'lead', 'train', { action: 'build', branches: 'T2-30' })),
+    ).toContain('`branches`');
+    expect(await refusal(call(w, 'lead', 'train', { action: 'drop', branch: 'T2-30' }))).toContain(
+      'reason',
+    );
+    expect(
+      await call(w, 'lead', 'train', { action: 'drop', branch: 'T2-30', reason: 'its e2e failed' }),
+    ).toMatchObject({ kind: 'ok', value: { dropped: ['T2-30'] } });
+    expect(await refusal(call(w, 'lead', 'train', { action: 'merge' }))).toContain('`action`');
+    expect(calls.train).toEqual([
+      ['build', '/w/canopy', 'lead', ['5.7']],
+      ['drop', '/w/canopy', 'lead', 'T2-30', 'its e2e failed'],
     ]);
   });
 

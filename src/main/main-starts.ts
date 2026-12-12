@@ -24,6 +24,11 @@ export interface MainStart {
   /** The session whose ask started this one: told when its first command isn't sent (P4a). */
   readonly askedBy?: string;
   /**
+   * Sprint 5.18 (P4): the session whose ask started this one for a plan item, in a new worktree: its branch joins that
+   * session's batch, whose lead it is or becomes. Set whether or not the ask sent a first command.
+   */
+  readonly joinsBatchOf?: string;
+  /**
    * `false`: its card doesn't take the selection (sprint 5.14's start in an added worktree), so keys the user is typing
    * in another session stay there. Selected by default, as a confirmed ask's session is.
    */

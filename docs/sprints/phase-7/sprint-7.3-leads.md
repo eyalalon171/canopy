@@ -265,6 +265,20 @@ is merged, with throwaway repos under `canopy-e1/`:
 
 - 2026-12-12 — planned; seed: [leads brief](../../research/briefs/leads-design-brief.md); T5-28 taken in
 - 2026-12-12 — depends on 5.18 batch-flow (maintainer): the lead's role is the [batch-flow brief](../../research/briefs/batch-flow-design-brief.md)'s decision 5 (it owns the batch, relays nothing, and alone edits the roadmap in a batch), and 5.18 changes what the coordinator is sent before this sprint makes it the lead. They share `src/main/batch/service.ts`, `src/main/api/`, `src/main/messages/` and `plugin/skills/worktree/`
+- 2026-12-12 — noted by 5.18 ([ADR 0024](../../adr/0024-merge-trains.md)), for this sprint's opening:
+  - **The lead exists already.** 5.12's coordinator is the repo's lead, kept in `batch.json`'s `trains` (no longer
+    in memory only), cleared when its session is neither running nor saved. A session that starts plan items with
+    `start_session(s)` becomes it when the repo has none (`joinsBatchOf` in `src/main/main-starts.ts`). The card
+    menu, its mark and *Settings* say *lead*.
+  - **Notices**: the lead hears only its batch's events; a batch branch's session only its own conflict, drop and
+    *ended*. 5.12's routing of every notice to the coordinator is gone, so 7.3's lead work starts from 5.18's
+    `#tellLead`, not 5.12's routing.
+  - **The `train` tool** (read; build, a part, drop for the lead), and `gate` on the train's commit from the lead.
+    This sprint's open question on `gate` for the lead's own branch: a lead on `plan-<date>` reports `kind: check`
+    on it already, and the branch rides last in the train; a lead on the default branch has none.
+  - **More shared files** than the line above names: `src/main/batch/` (train.ts, rule.ts, store.ts),
+    `src/main/main-starts.ts`, `src/main/asks/start-session.ts`, `src/renderer/src/batch-view.ts`,
+    `SettingsView.tsx` and the plugin's `batch` skill, which holds the lead's steps.
 
 ## Close
 

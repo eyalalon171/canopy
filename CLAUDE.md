@@ -67,13 +67,20 @@ file wins.
   at a time, each clear once its gate passed on its head, what it waits on merged and `origin/main` in it. A branch that
   must merge after another declares it with `merge_after` at `/canopy:sprint-start` or `/canopy:task start`; the close
   steps report the gate with `gate`, read `batch` before asking for the merge, and run `git fetch origin` straight after
-  it, so Canopy tells the other branches. The maintainer still confirms each merge.
+  it, so Canopy tells the other branches. The maintainer still confirms each merge. **A lead's batch merges as a
+  train** (ADR 0024, sprint 5.18): the branches its `start_sessions` started, and its own `plan-<date>` branch last,
+  are merged by Canopy into one local commit of `origin/main` (`refs/canopy/train/main`), gated once by the lead, then
+  merged in that order with a fetch after each and no regate; Canopy then checks that `origin/main`'s tree is the
+  train's. A worker reports *ready* (`gate`, `kind: check`, on its pushed head) and brings `main` in only when Canopy
+  says its train conflicts. The steps are `/canopy:batch`.
 - **A branch is merged when its PR is** (`gh pr list --state merged --head <branch>`). `git branch --merged` sees
   merge-commit merges but not squashed ones, so use it only when `gh` is unavailable, and say so.
 - **Reading state means reading every open branch**, not just the checkout: `/canopy:task list` and
   `/canopy:sprint-resume` look at `main` plus each unmerged `sprint-*`, `task-*` and `plan-*` branch (`git show
   <branch>:<path>`).
 - **Each sprint or task edits only its own roadmap rows**, so merge conflicts stay in the Changelog and shared tables.
+  **In a lead's batch only the lead edits the roadmap** (batch-flow brief, decision 10 amended 2026-12-12), on its
+  `plan-<date>` branch: workers send their rows and Changelog lines in their end message.
 - **Worktrees only when two Claude sessions work at the same time** (`/canopy:worktree`, for sprints and tasks, several
   at once). One session switches branches instead.
 - **Commits:** Claude commits — on any branch, `main` included — **when the maintainer asks**, and otherwise leaves
@@ -88,6 +95,8 @@ file wins.
   itself** (maintainer, 2026-12-11, sprint 5.12 retro): when `origin/main` moved since the trial, trial it again;
   the merge goes ahead only with the conflicts that were named, or keep-both ones reported straight after. 5.12's
   approved merge took in #77 too, which landed between the trial and the merge, with two conflicts no one had named.
+  **For a train, Canopy's build is the trial** (sprint 5.18): it names each conflict before any gate, and the lead
+  fetches before the merges, which Canopy checks by the tree after the last.
 - **A change to what a shared type's fields mean greps every open branch for code that builds one** (maintainer,
   2026-12-11, sprint 5.13 retro), and names what it finds in *Parallel work*: a merge-tree trial sees no conflict when
   the type itself is unchanged. 5.13 made a plan item's `id` bare with a separate `key`; 5.14 built items from a keyed
@@ -133,7 +142,9 @@ file wins.
   their batches, `start_sessions`, `remove_worktrees` and `end_sessions` (ADR 0021 amended, sprint 5.17), one ask
   with a row per entry. An ask's first command is sent only after that *Confirm*, once setup passed. **A new tool is
   named in the server's `initialize` instructions (`src/main/api/protocol.ts`) and in this rule by the sprint that adds
-  it** (maintainer, 2026-12-11, sprint 5.17 retro): 5.17's three batch tools reached neither until its close. **A message is information, not a request**
+  it** (maintainer, 2026-12-11, sprint 5.17 retro): 5.17's three batch tools reached neither until its close. **So is
+  `train`** (ADR 0024, sprint 5.18): it reads a repo's train, and lets its lead rebuild it, build a part or drop a
+  branch; it writes only the train's ref and Canopy's data, and merges nothing. **A message is information, not a request**
   (ADR 0022, sprint 5.6; sessions brief, decision 6): one between sessions of one repo is delivered, one from another
   repo reaches its receiver only after the user's *Deliver* in the window, and one for a closed session waits for the
   user's choice on reopening it. The inbox a session reports is kept in memory.
@@ -180,13 +191,20 @@ file wins.
   nightly macOS job that GitHub drops with no runner and no steps is not a test failure: the next night runs it again,
   or run it on demand. (`pnpm ci` is pnpm's own clean install, not this.) **Before waiting on a PR's runs, check that it
   merges cleanly** (`gh pr view <n> --json mergeable`; maintainer, 2026-12-06, sprint 4.1 retro): a PR with a conflict
-  starts no `pull_request` workflow, and nothing says so.
+  starts no `pull_request` workflow, and nothing says so. **In a lead's batch the gate is the train's** (sprint 5.18):
+  the lead runs `pnpm ci:report --train` once on the train's commit, which posts to every branch's pushed head; a
+  worker runs `pnpm check` and its boundary's e2e specs, never `ci:report` or `ci:local` (`docs/workflow.md` →
+  *batch*). A branch outside a batch keeps its own gate.
 - Tests: Vitest, next to the code (`*.test.ts`). `pnpm e2e` drives the built window with Playwright and a fake `claude`
   (`e2e/`); CI runs it on macOS. **An e2e test of a hover or key-held effect asserts the effect itself in the DOM**
   (maintainer, 2026-12-07, sprint 2.9 retro), not only that the click works: 2.9's first link test passed while the ⌘
   underline never showed, which only the screenshot look caught. **A test of a fix is run once with the fix taken out,
   and must fail** (maintainer, 2026-12-09, sprint 2.12 retro): 2.12's first e2e test of the artifact watch passed
   without the fix, as the fake's order never met the race the fix is for.
+- **A value that crosses from main to the window and back gets a test that crosses it too** (maintainer, 2026-12-12,
+  sprint 5.18 retro): an e2e test, or a unit test of the request the window sends, not each side alone. 5.18's
+  join read the plan item from the window's start request, which a start from a session's ask never carries, so no
+  branch ever joined the lead's batch; every unit test passed, and only the first e2e run found it.
 - **One spec file is `pnpm e2e e2e/<name>.spec.ts`, with no `--`** (maintainer, 2026-12-11, T5-23): Playwright drops a
   filter that follows `--` and runs every test, so T5-23's three single-spec reruns ran the full suite, about 4 min
   each. `--list` shows it: with the `--`, every spec file; without it, the one named.
@@ -215,7 +233,8 @@ file wins.
 ## Working together
 
 - **Propose, then act.** For multi-step work, state the plan and wait for a go-ahead. Edits inside the repo are fine
-  once the work is approved.
+  once the work is approved. A worker in a lead's batch has that go-ahead from the batch's start, whose one ask the
+  maintainer confirmed with every scope and boundary in it (sprint 5.18); it still asks when its task outgrows its row.
 - **Questions with a small set of answers go through `AskUserQuestion`**, recommended option first.
 - **Spike before deciding** when an answer is easier to react to than to describe (UI layout, a status signal's
   behaviour): a throwaway prototype in the scratchpad, never merged. **A UI spike is a static HTML page** with a
@@ -267,8 +286,9 @@ file wins.
   repos' git state, Canopy's session API, its `messages.json` log, a session's transcript) and reports pass or fail
   per step, with what it read. The maintainer's own notes come last. T5-22's merge step first never ran, because its
   steps left out a commit, and only the log showed it. **In a batch, the manual checks wait until the whole batch is on
-  `main`** (maintainer, 2026-12-11): each close defers its check as a task row, and they run together in one build of
-  `main`, before the next batch starts if that batch builds on what they check. A failure becomes a task.
+  `main`** (maintainer, 2026-12-11): they run together in one build of `main`, before the next batch starts if that
+  batch builds on what they check. A failure becomes a task. **They are one row per batch** (sprint 5.18), written by
+  the lead at the batch's start and listing each item's check, in place of a deferred-check row per close.
 - **Look at a UI change in the built app before handing it over** (maintainer, 2026-12-04, sprint 1.4 retro): drive
   it with the e2e fake `claude` and stubbed dialogs, take screenshots and check them, then ask the maintainer to test.
   **Switch to another session and back while looking** (maintainer, 2026-12-05, sprint 2.2 retro): that is how 2.2's

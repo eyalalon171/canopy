@@ -2,8 +2,10 @@
  * How the window shows a batch (sprint 5.7, P5 and P6; ADR 0023): a chip on each sprint or task worktree's title row
  * with its place and state, the title row's right-click menu, and the waiting mark on a session's card. Sprint 5.12
  * (P3): a session card's right-click menu, which makes it its repo's coordinator, and the mark on the coordinator's card.
+ * Sprint 5.18 (P12): a branch in a lead's batch shows its place in the train and the train's state, its menu the
+ * train's commit and order, and the coordinator is the repo's lead.
  */
-import type { BatchBranch, RepoBatch } from '../../shared/batch';
+import type { BatchBranch, RepoBatch, TrainView } from '../../shared/batch';
 
 /** Each repo's batch, by its path. */
 export type BatchMap = ReadonlyMap<string, RepoBatch>;
@@ -29,15 +31,45 @@ export function batchBranch(
 }
 
 /**
+ * Sprint 5.18 (P12): what a ready branch in a lead's batch shows of its train: `ready` while the others aren't,
+ * then the train's state, in a word, so the branch's name keeps its room. A branch the train stopped on says
+ * `conflict`; the others, `stopped`.
+ */
+export function trainLabel(train: TrainView, branch: string): string {
+  if (train.state === 'conflict') return train.conflict?.branch === branch ? 'conflict' : 'stopped';
+  return {
+    building: 'ready',
+    built: 'built',
+    gating: 'gating',
+    passed: 'clear',
+    failed: 'failed',
+    merging: 'merging',
+    merged: 'merged',
+  }[train.state];
+}
+
+/** The train a branch rides, when it's in its repo's lead's batch and ready or clear in it. */
+function riding(b: BatchBranch, train: TrainView | undefined): TrainView | undefined {
+  return b.batched === true && (b.state === 'ready' || b.state === 'clear') ? train : undefined;
+}
+
+/**
  * The title row's chip: its place, when it has one, and its state (`1 · clear`, `2 · needs main`, `3 · waits`,
  * `gating`, `held`, `merged`). A branch still being worked on gets none: the chip says where it stands once it's
- * near the merge.
+ * near the merge. Sprint 5.18: a branch riding a lead's train shows its place in it and the train's state
+ * (`2 · gating`).
  */
-export function chipText(b: BatchBranch, base: string): string | undefined {
+export function chipText(b: BatchBranch, base: string, train?: TrainView): string | undefined {
+  const rides = riding(b, train);
+  if (rides !== undefined) {
+    const label = trainLabel(rides, b.branch);
+    return b.place === undefined ? label : `${String(b.place)} · ${label}`;
+  }
   const state = {
     clear: 'clear',
     waiting: 'waits',
     'needs-main': `needs ${base}`,
+    ready: 'ready', // sprint 5.18
     gating: 'gating',
     held: 'held',
     merged: 'merged',
@@ -47,22 +79,63 @@ export function chipText(b: BatchBranch, base: string): string | undefined {
   return b.place === undefined ? state : `${String(b.place)} · ${state}`;
 }
 
+/** Sprint 5.18: the chip's colour, as its state's; a train's own state where the branch rides one. */
+export function chipClass(b: BatchBranch, train?: TrainView): string {
+  const rides = riding(b, train);
+  if (rides === undefined) return b.state;
+  if (rides.state === 'conflict')
+    return rides.conflict?.branch === b.branch ? 'needs-main' : 'waiting';
+  if (rides.state === 'built' || rides.state === 'gating') return 'gating';
+  if (rides.state === 'failed') return 'held';
+  if (rides.state === 'passed' || rides.state === 'merging') return 'clear';
+  return b.state;
+}
+
+/** Sprint 5.18 (P12): the train's commit and order, for the menu: one greyed line, at most two. */
+export function trainLines(train: TrainView): string[] {
+  const at = train.commit === undefined ? `not built (${train.state})` : train.commit.slice(0, 12);
+  const lines = [
+    `Train ${at}${train.subset === true ? ', a part' : ''}: ${train.cars.join(' → ')}`,
+  ];
+  const c = train.conflict;
+  if (train.state === 'conflict' && c !== undefined) {
+    const files = c.files.slice(0, 3).join(', ') + (c.files.length > 3 ? ', …' : '');
+    lines.push(`Stopped: ${c.branch} conflicts with ${c.with ?? 'the default branch'} in ${files}`);
+  }
+  return lines;
+}
+
 /** What the title row's menu does: its items, for `popupMenu`. */
 export type BatchMenuChoice = 'hold' | 'release' | 'ahead' | 'not-ahead';
 
-/** The title row's right-click menu: why it's in its state, then *Hold* or *Release*, and *Put ahead* or its undo. */
-export function batchMenu(b: BatchBranch): {
-  readonly id: BatchMenuChoice | 'reason';
+/**
+ * The title row's right-click menu: why it's in its state, then *Hold* or *Release*, and *Put ahead* or its undo.
+ * Sprint 5.18 (P12): a branch in a lead's batch shows the train's commit and order under its reason; its order is
+ * the train's, so it has no *Put ahead*, and *Hold* takes it out of the train.
+ */
+export function batchMenu(
+  b: BatchBranch,
+  train?: TrainView,
+): {
+  readonly id: BatchMenuChoice | 'reason' | 'train';
   readonly label: string;
   readonly enabled?: boolean;
 }[] {
   const reason = { id: 'reason' as const, label: `${b.branch}: ${b.reason}`, enabled: false };
-  if (b.state === 'merged') return [reason];
+  const trainInfo =
+    b.batched === true && train !== undefined
+      ? trainLines(train).map((label) => ({ id: 'train' as const, label, enabled: false }))
+      : [];
+  if (b.state === 'merged') return [reason, ...trainInfo];
+  const hold = b.held
+    ? { id: 'release' as const, label: 'Release' }
+    : b.batched === true
+      ? { id: 'hold' as const, label: 'Hold — out of the train until released' }
+      : { id: 'hold' as const, label: 'Hold — no clear until released' };
+  if (b.batched === true) return [reason, ...trainInfo, hold];
   return [
     reason,
-    b.held
-      ? { id: 'release', label: 'Release' }
-      : { id: 'hold', label: 'Hold — no clear until released' },
+    hold,
     b.ahead
       ? { id: 'not-ahead', label: "Don't put ahead" }
       : { id: 'ahead', label: 'Put ahead — clear first once ready' },
@@ -81,8 +154,9 @@ export function waitingMark(b: BatchBranch, base: string): string | undefined {
 export type CardMenuChoice = 'coordinator' | 'not-coordinator';
 
 /**
- * A running session's card menu (P3), in a repo with a batch: *Canopy's notices go here*, or its undo on the
- * coordinator's own card. Undefined when it has nothing to offer.
+ * A running session's card menu (P3), in a repo with a batch: *Make this the repo's lead*, or its undo on the lead's
+ * own card (sprint 5.18: the coordinator is the lead, which gets its batch's events). Undefined when it has nothing
+ * to offer.
  */
 export function cardMenu(
   batches: BatchMap,
@@ -95,8 +169,8 @@ export function cardMenu(
   const batch = batches.get(repoPath);
   if (sessionId === undefined || !running || batch === undefined) return undefined;
   return batch.coordinator === sessionId
-    ? [{ id: 'not-coordinator', label: "Canopy's notices go to each session concerned" }]
-    : [{ id: 'coordinator', label: "Canopy's notices go here" }];
+    ? [{ id: 'not-coordinator', label: 'No lead — branches merge one at a time' }]
+    : [{ id: 'coordinator', label: "Make this the repo's lead — its batch's events come here" }];
 }
 
 /** P3: whether a session is its repo's coordinator. */

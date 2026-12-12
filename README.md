@@ -61,7 +61,9 @@ one you select.
   is clear at a time, once its gate passed, what it waits on merged and `main` in it. Each worktree's row shows its
   place, you can hold one or put one ahead, and Canopy tells the sessions when it's their turn or another merged
   ([guide](docs/guide.md#the-merge-order)). A session about to edit a file another open sprint lists in its
-  `touches` is told which branch has it, and one session, the repo's lead, can take all of Canopy's notices.
+  `touches` is told which branch has it. A lead session's batch merges as a train: Canopy merges its branches into
+  one commit, gated once, then merged in order and checked to be what was tested
+  ([guide](docs/guide.md#a-leads-batch-merged-as-a-train)).
 - **Usage at a glance.** Each session shows how full its context is, with a tick where it compacts, and its estimated
   cost; the sidebar shows your plan's 5-hour and weekly limits. A *Usage* view shows spend and session time per day, per repo and per session,
   recorded on your machine only.

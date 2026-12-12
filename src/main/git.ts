@@ -65,6 +65,38 @@ export async function git(
   }
 }
 
+/** How a git command ended: its exit code (null when it was killed) and its output, for commands whose code is data. */
+export interface GitExit {
+  readonly code: number | null;
+  readonly stdout: string;
+}
+
+/**
+ * Like `git`, but answers the exit code with the output instead of throwing (sprint 5.18, P2): `merge-tree` exits 1 on
+ * a conflict and still prints what it found. `env` adds variables, such as the identity `commit-tree` needs.
+ */
+export async function gitExit(
+  folder: string,
+  args: readonly string[],
+  env: Readonly<Record<string, string>> = {},
+  timeout = 10_000,
+): Promise<GitExit> {
+  try {
+    const { stdout } = await exec('git', ['-C', folder, ...args], {
+      env: { ...gitEnv(), ...env },
+      timeout,
+      maxBuffer: 16 * 1024 * 1024,
+    });
+    return { code: 0, stdout };
+  } catch (error) {
+    const e = error as { code?: unknown; stdout?: unknown };
+    return {
+      code: typeof e.code === 'number' ? e.code : null,
+      stdout: typeof e.stdout === 'string' ? e.stdout : '',
+    };
+  }
+}
+
 /** Like `git`, but returns the output's bytes: for file contents, which may not be text (sprint 2.2). */
 export async function gitBytes(
   folder: string,

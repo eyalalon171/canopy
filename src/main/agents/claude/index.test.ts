@@ -565,6 +565,22 @@ describe('Claude adapter', () => {
     expect(ready).toBe(0);
   });
 
+  // T5-41: a second Enter for a sent prompt goes only to the input box: the registry's `idle`, not a turn or a dialog.
+  it('says the session waits at its input only while its registry entry says idle', async () => {
+    expect(await watcher?.waitsForInput?.()).toBeUndefined();
+    registry('idle', 'someone-else');
+    expect(await watcher?.waitsForInput?.()).toBeUndefined();
+    registry('idle');
+    expect(await watcher?.waitsForInput?.()).toBe(true);
+    for (const status of ['busy', 'waiting', 'shell']) {
+      registry(status);
+      expect(await watcher?.waitsForInput?.()).toBe(false);
+    }
+    registry('idle');
+    watcher?.exit();
+    expect(await watcher?.waitsForInput?.()).toBe(false);
+  });
+
   it('ends a working turn when the registry changes to idle (an interrupt: no hook)', async () => {
     registry('idle');
     hook('UserPromptSubmit', { prompt: 'go' });
