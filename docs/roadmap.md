@@ -276,6 +276,7 @@ workflow as a per-repo plugin, 5.4 the session API, in that order.
 | T5-29 | A worktree removal that also deletes the branch runs `git branch -d`, which compares with the main folder's checked-out branch: in the T5-24 check `task-t1-4-line-4` was in `origin/main`, the main folder lagged, and git refused ("not fully merged"), so the branch was kept | ⚪ | T5-24 check (maintainer, 2026-12-11) | Delete a branch whose head is in `origin/<default>` (the check `remove_worktree` already makes) without relying on the checkout, still never `-D` on an unmerged one. A unit test with a lagging checkout | |
 | T5-30 | `/canopy:task start` compares a branch with the local default branch: in the T5-24 check, a worktree cut from `origin/main` read T1-4's merged commits as its own (`git log main..HEAD`, `main` lagging), called itself stacked on T1-4 and declared it merges after T1-4, already merged | ⚪ | T5-24 check (maintainer, 2026-12-11) | In the plugin's `task` skill (and `sprint-start`, `sprint-resume` where they do the same), compare with `origin/<default>` after a fetch. Generic, so the skill, not `docs/workflow.md` | |
 | T5-31 | Check that `/canopy:sprint-resume` reads `docs/workflow.md` (T5-25's first step): run on 5.16, closed, it stopped before reading the file, so the check didn't show it | ⚪ | T5-24 check (maintainer, 2026-12-11) | In the next batch's manual checks, on a sprint still open: it names this repo's gate, `pnpm ci:report`, and the two `ci:local` statuses | |
+| T5-37 | Run T5-27's manual check once the batch is on `main`, in one build of it, prepared, walked and then verified: in a throwaway repo under `canopy-e1/` with a plan of open tasks, a session asked to start a session for each of three of them calls `start_sessions` with `item`s, unprompted, not branch names of its own; the one ask shows *For T1-n: …* on each row; *Confirm* makes `<repo>-t1-n` on `task-t1-n-<slug>`, and `batch` lists each branch with its item; an item that's done is refused with its reason | ⚪ | T5-27 close (maintainer: deferred until the batch is on `main`) | With the batch's other manual checks, in one build of `main` | |
 
 ### 6 — Phone
 
@@ -347,6 +348,8 @@ a sprint here.
 
 ### 2026-12-12 — T5-27
 - reshape: T5-27 🟢, `start_session` and `start_sessions` take a plan item's `item`, its branch and folder named as *Start* names them (#87)
+- meta: a close runs `pnpm ci:report` once, on the work, before its done row; `pnpm check`, not `pnpm ci:local`, before the PR (maintainer)
+- add: T5-37 run T5-27's manual check once the batch is on `main` (deferred)
 
 ### 2026-12-12 — T1-17
 - reshape: T1-17 🟢, T1-16's race test tries a new child when the exit wins the race, instead of failing the run (#88)
