@@ -12,7 +12,7 @@ import type {
   SessionState,
   SessionUsage,
 } from '../shared/api';
-import type { AgentAdapter, SessionWatcher } from './agents';
+import type { AgentAdapter, SendCheck, SessionWatcher } from './agents';
 import { PtySession } from './pty-session';
 
 /** Where a session's output and changes go: the window, in the app. */
@@ -50,6 +50,8 @@ interface Running {
   readonly cwd: string;
   /** Called once when the session ends: what waits for it to be ready gives up (sprint 5.17, P4). */
   readonly ended: (() => void)[];
+  /** Called once at the session's next submitted prompt: a sent prompt waits for it (T5-41). */
+  readonly prompted: (() => void)[];
   readonly pty: PtySession;
   readonly watcher: SessionWatcher;
   state: SessionState;
@@ -143,6 +145,7 @@ export class Sessions {
     const session: Running = {
       cwd: options.cwd,
       ended: [],
+      prompted: [],
       pty,
       state: 'idle',
       watcher: this.adapter.watch(
@@ -154,6 +157,7 @@ export class Sessions {
             this.sink.state(sessionId, state);
           },
           prompt: (text) => {
+            for (const prompted of session.prompted.splice(0)) prompted();
             this.sink.prompt(sessionId, text);
           },
           usage: (usage, limits, pullRequestUrl) => {
@@ -240,7 +244,7 @@ export class Sessions {
       session.pty.write(data);
       return true;
     };
-    return this.adapter.typeInput(write, text, send);
+    return this.adapter.typeInput(write, text, send, send ? sendCheck(session) : undefined);
   }
 
   resize(sessionId: string, cols: number, rows: number): void {
@@ -280,4 +284,31 @@ export class Sessions {
   async stopAll(): Promise<void> {
     await Promise.all([...this.#running.values()].map((s) => s.pty.kill()));
   }
+}
+
+/**
+ * A sent prompt's check (T5-41): the session's next submitted prompt, as its watcher reports it, and whether it still
+ * waits at its input. A session that ends meanwhile answers false to both.
+ */
+function sendCheck(session: Running): SendCheck {
+  return {
+    listen() {
+      let done: ((submitted: boolean) => void) | undefined;
+      const submitted = new Promise<boolean>((resolve) => {
+        done = resolve;
+      });
+      const settle = (value: boolean) => () => {
+        done?.(value);
+      };
+      session.prompted.push(settle(true));
+      session.ended.push(settle(false));
+      return (ms) => {
+        const timer = setTimeout(settle(false), ms);
+        return submitted.finally(() => {
+          clearTimeout(timer);
+        });
+      };
+    },
+    waitsForInput: () => session.watcher.waitsForInput?.() ?? Promise.resolve(undefined),
+  };
 }

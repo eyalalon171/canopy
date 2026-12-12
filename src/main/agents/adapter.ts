@@ -132,6 +132,22 @@ export interface SessionWatcher {
    * ends first. An adapter that can't tell calls it at once.
    */
   whenReady(onReady: () => void): void;
+  /**
+   * Whether the session waits at its input now, with no turn running and no dialog open (T5-41): only then may a
+   * second Enter go to a sent prompt the session didn't report. Undefined when the adapter can't tell, or leaves it out.
+   */
+  waitsForInput?(): Promise<boolean | undefined>;
+}
+
+/**
+ * What main tells an adapter's typing about a session, so a sent prompt can be checked (T5-41): its submitted prompts,
+ * from the watcher's `prompt` events, and the watcher's `waitsForInput`.
+ */
+export interface SendCheck {
+  /** Starts listening for the session's next submitted prompt: the answer waits up to `ms` for one. */
+  listen(): (ms: number) => Promise<boolean>;
+  /** The watcher's `waitsForInput`, undefined when it has none. */
+  waitsForInput(): Promise<boolean | undefined>;
 }
 
 export interface AgentAdapter {
@@ -171,9 +187,15 @@ export interface AgentAdapter {
   /**
    * Types `text` into a session's input through `write` and, with `send`, submits it (sprint 5.17, P1): in the way the
    * agent takes it as typed, never as a paste. `write` answers false once the session is gone, which stops it; the
-   * promise answers whether everything was written.
+   * promise answers whether everything was written. With `check`, a sent prompt the session doesn't report submitted
+   * may get Enter once more (T5-41).
    */
-  typeInput(write: (data: string) => boolean, text: string, send: boolean): Promise<boolean>;
+  typeInput(
+    write: (data: string) => boolean,
+    text: string,
+    send: boolean,
+    check?: SendCheck,
+  ): Promise<boolean>;
   /** Canopy's id for the session a payload from the socket belongs to, or undefined if it isn't this adapter's. */
   sessionOf(payload: Readonly<Record<string, unknown>>): string | undefined;
   /**

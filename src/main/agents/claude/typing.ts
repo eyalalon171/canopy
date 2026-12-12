@@ -26,18 +26,44 @@ export function typingPieces(text: string): string[] {
 }
 
 /**
+ * How long a sent prompt waits for the session to report it submitted before Enter is pressed again (T5-41). A prompt
+ * sent on its own reported in 75–400 ms in `prompt-sent`, three at once included.
+ */
+export const SUBMIT_WAIT_MS = 2000;
+
+/**
+ * What the session tells a sent prompt (T5-41), the shape of the adapter's `SendCheck`. In T5-40's check one of three
+ * first commands sent together stayed typed in Claude's input with its Enter lost, and the cause wasn't reproduced:
+ * so a sent prompt is checked, and Enter pressed once more when it wasn't taken.
+ */
+export interface SubmitCheck {
+  /** Starts listening for the session's next submitted prompt: the answer waits up to `ms` for one. */
+  listen(): (ms: number) => Promise<boolean>;
+  /** Whether the session still waits at its input with no turn running, or undefined when it can't tell. */
+  waitsForInput(): Promise<boolean | undefined>;
+}
+
+/**
  * Types `text` a piece at a time and, with `send`, presses Enter after it. `write` is the terminal's; it returns false
- * once the session is gone, which stops the typing.
+ * once the session is gone, which stops the typing. With `check`, a sent prompt the session doesn't report submitted
+ * within `SUBMIT_WAIT_MS` gets Enter once more, only when the session still waits at its input: a spare Enter then
+ * never answers a dialog or reaches a running turn.
  */
 export async function typePrompt(
   write: (data: string) => boolean,
   text: string,
   send: boolean,
-  wait: (ms: number) => Promise<void> = (ms) =>
-    new Promise((resolve) => {
-      setTimeout(resolve, ms);
-    }),
+  options: {
+    readonly check?: SubmitCheck;
+    readonly wait?: (ms: number) => Promise<void>;
+  } = {},
 ): Promise<boolean> {
+  const wait =
+    options.wait ??
+    ((ms: number) =>
+      new Promise<void>((resolve) => {
+        setTimeout(resolve, ms);
+      }));
   const pieces = typingPieces(text);
   for (const [n, piece] of pieces.entries()) {
     if (n > 0) await wait(TYPE_GAP_MS);
@@ -45,5 +71,11 @@ export async function typePrompt(
   }
   if (!send) return true;
   await wait(TYPE_GAP_MS);
+  const { check } = options;
+  if (check === undefined) return write('\r');
+  const submitted = check.listen();
+  if (!write('\r')) return false;
+  if (await submitted(SUBMIT_WAIT_MS)) return true;
+  if ((await check.waitsForInput()) !== true) return true;
   return write('\r');
 }
