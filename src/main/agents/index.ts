@@ -12,7 +12,6 @@ export type {
   AgentState,
   LaunchOptions,
   LaunchSpec,
-  SendCheck,
   SessionEvents,
   SessionWatcher,
 } from './adapter';

@@ -76,6 +76,10 @@ function world(): { world: BatchToolsWorld; calls: Calls } {
       calls.train.push(['own', ...args]);
       return Promise.resolve({ kind: 'ok', branch: args[2] });
     },
+    trainAdopt: (...args) => {
+      calls.train.push(['adopt', ...args]);
+      return Promise.resolve({ kind: 'ok', branch: 'task-t2-30-api-light' });
+    },
     batchOf: () => BATCH,
     check: () => Promise.resolve(),
     report: (...args) => {
@@ -276,6 +280,24 @@ describe('the batch tools', () => {
       ),
     ).toContain('your own branch');
     expect(calls.report).toHaveLength(1);
+  });
+
+  it('adopts a branch into the batch for the lead alone, named by item or branch (T5-59)', async () => {
+    const { world: w, calls } = world();
+    expect(await call(w, 'lead', 'train', { action: 'adopt', branch: 'T2-30' })).toMatchObject({
+      kind: 'ok',
+      value: { adopted: 'task-t2-30-api-light' },
+    });
+    expect(await refusal(call(w, 'lead', 'train', { action: 'adopt' }))).toContain('`branch`');
+    expect(await refusal(call(w, 'me', 'train', { action: 'adopt', branch: 'T2-30' }))).toContain(
+      "Only this repo's lead",
+    );
+    expect(
+      await refusal(call(w, 'lead', 'train', { action: 'adopt', branch: 'T2-30', repo: 'x' })),
+    ).toContain('own repo only');
+    expect(calls.train).toEqual([['adopt', '/w/canopy', 'lead', 'T2-30']]);
+    const train = BATCH_TOOLS.find((t) => t.name === 'train');
+    expect(JSON.stringify(train?.inputSchema)).toContain('adopt');
   });
 
   it('passes a withdrawn gate on to the branch or the train (5.22, P7)', async () => {

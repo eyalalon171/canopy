@@ -300,9 +300,9 @@ test('a lead’s batch: one start, warnings to the editor alone, a train built o
   git(gh, 'merge', '-q', '--no-ff', 'origin/sprint-1.1-a', '-m', 'Merge 1.1');
   git(gh, 'push', '-q', 'origin', 'main');
   git(repo, 'fetch', '-q', 'origin');
-  await expect(terminal('s1')).toContainText('Message from @Canopy: 1.1 merged (1 of 2).', {
-    timeout: 30_000,
-  });
+  // T5-57: the train is merging, and the lead hears nothing of it until its last branch merged.
+  await expect(chip(wtB)).toHaveText('2 · merging', { timeout: 30_000 });
+  expect(await notices('s1', '1.1 merged')).toBe(0);
   git(gh, 'fetch', '-q', 'origin');
   git(gh, 'merge', '-q', '--no-ff', 'origin/sprint-1.2-b', '-m', 'Merge 1.2');
   git(gh, 'push', '-q', 'origin', 'main');
@@ -311,6 +311,9 @@ test('a lead’s batch: one start, warnings to the editor alone, a train built o
     "Message from @Canopy: Train merged as tested: `origin/main`'s tree is the train's",
     { timeout: 30_000 },
   );
+  // One notice for the whole train's merge, not one per merge (T5-57).
+  expect(await notices('s1', 'Train merged')).toBe(1);
+  expect(await notices('s1', '1.2 merged')).toBe(0);
   await expect(chip(wtA)).toHaveText('merged', { timeout: 20_000 });
 
   // The workers heard none of the train's events: each acts on nothing there.

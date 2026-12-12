@@ -382,6 +382,24 @@ describe('start_session’s plan item (T5-27)', () => {
   });
 });
 
+describe('a start that joins no batch (T5-59)', () => {
+  it('says why in its outcome', async () => {
+    const { w } = world({
+      startFromMain: () =>
+        Promise.resolve<MainStartOutcome>({
+          kind: 'started',
+          sessionId: 's1',
+          name: 'app-1',
+          joinsNoBatch: "Session 4 leads this repo's batch, and only its asks join it",
+        }),
+    });
+    const spec = await ask(w, { item: 'T1-1' });
+    expect(await spec.act(new Set())).toMatch(
+      /: started as app-1 \(id `s1`\); it joined no batch: Session 4 leads this repo's batch, and only its asks join it\.$/,
+    );
+  });
+});
+
 describe('a start that fails in the window', () => {
   it('says so, keeping the worktree it made', async () => {
     const { w } = world({

@@ -113,9 +113,12 @@ export function promptProblem(prompt: string): string | undefined {
 function startedLine(outcome: MainStartOutcome, prompt: string | undefined): string {
   if (outcome.kind === 'failed') throw new Error(outcome.reason);
   const who = `${outcome.name ?? 'a session'} (id \`${outcome.sessionId}\`)`;
+  // T5-59: a start for a plan item that joined no lead's batch says why.
+  const joined =
+    outcome.joinsNoBatch === undefined ? '' : `; it joined no batch: ${outcome.joinsNoBatch}`;
   return prompt === undefined
-    ? `started as ${who}`
-    : `started as ${who}; Claude starts with its first command once any setup script has passed`;
+    ? `started as ${who}${joined}`
+    : `started as ${who}; Claude starts with its first command once any setup script has passed${joined}`;
 }
 
 /** A start, checked; or why it can't be. `askedBy` is told if its first command isn't sent (P4a). */

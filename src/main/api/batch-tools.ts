@@ -12,6 +12,9 @@
  * Sprint 5.22: `train` `own`, the lead's too, names its `plan-*` branch, which then rides last from whichever worktree
  * it's in, and `gate` takes that branch's check from the lead with `branch`, wherever the lead's session sits (P1, P2).
  * `gate`'s `withdrawn` takes back a *running* report on its commit (P7).
+ *
+ * T5-59: `train` `adopt`, the lead's too, adds an open sprint or task branch of its repo to its batch: one its ask
+ * didn't start, or one that joined nothing. It writes only Canopy's data, and tells the branch's session.
  */
 import type { RepoBatch, TrainView } from '../../shared/batch';
 import { shownName } from '../../shared/label';
@@ -54,6 +57,12 @@ export interface BatchModel {
   ): Promise<
     { kind: 'ok'; branch: string; replaced?: string } | { kind: 'error'; message: string }
   >;
+  /** T5-59: the lead adds an open sprint or task branch of its repo to its batch. */
+  trainAdopt(
+    repoPath: string,
+    caller: string,
+    name: string,
+  ): Promise<{ kind: 'ok'; branch: string; already?: true } | { kind: 'error'; message: string }>;
   trainReport(
     repoPath: string,
     caller: string,
@@ -148,11 +157,12 @@ export const BATCH_TOOLS: readonly ToolDefinition[] = [
       'gives its state, commit, branches and why. Only the lead: `build` builds it again, from the `branches` it ' +
       'names (items or branches, each ready) for a bisect, or the whole batch; `drop` takes a `branch` out, with a ' +
       "`reason` its session is told, and the branches waiting on it with it; `own` names the lead's `plan-*` " +
-      "`branch`, which then rides last from whichever worktree it's checked out in. None merges anything.",
+      "`branch`, which then rides last from whichever worktree it's checked out in; `adopt` adds an open sprint or " +
+      'task `branch` of the repo, with a session, to the batch, and tells its session. None merges anything.',
     inputSchema: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['read', 'build', 'drop', 'own'] },
+        action: { type: 'string', enum: ['read', 'build', 'drop', 'own', 'adopt'] },
         branches: {
           type: 'array',
           items: { type: 'string' },
@@ -162,7 +172,8 @@ export const BATCH_TOOLS: readonly ToolDefinition[] = [
         branch: {
           type: 'string',
           description:
-            'For `drop`: the branch to take out, by item or branch. For `own`: your `plan-*` branch.',
+            'For `drop`: the branch to take out, by item or branch. For `own`: your `plan-*` branch. For `adopt`: ' +
+            'the branch to add to the batch, by item or branch.',
         },
         reason: { type: 'string', description: 'For `drop`: why, as its session is told.' },
         repo: {
@@ -381,8 +392,14 @@ async function train(
   const batch = world.batch;
   if (batch === undefined) return { kind: 'error', message: NO_BATCH };
   const action = args['action'] ?? 'read';
-  if (action !== 'read' && action !== 'build' && action !== 'drop' && action !== 'own') {
-    return { kind: 'error', message: '`action` is read, build, drop or own.' };
+  if (
+    action !== 'read' &&
+    action !== 'build' &&
+    action !== 'drop' &&
+    action !== 'own' &&
+    action !== 'adopt'
+  ) {
+    return { kind: 'error', message: '`action` is read, build, drop, own or adopt.' };
   }
   if (action === 'read') {
     const repo = await trainRepo(world, caller, text(args['repo']));
@@ -401,12 +418,34 @@ async function train(
     };
   }
   if (args['repo'] !== undefined) {
-    return { kind: 'error', message: 'The lead builds, drops and owns in its own repo only.' };
+    return {
+      kind: 'error',
+      message: 'The lead builds, drops, owns and adopts in its own repo only.',
+    };
   }
   const me = world.sessions().find((s) => s.id === caller);
   if (me === undefined) return { kind: 'error', message: "Canopy doesn't know this session." };
   if (batch.coordinatorOf(me.repoPath) !== caller) {
-    return { kind: 'error', message: "Only this repo's lead builds, drops or owns in its train." };
+    return {
+      kind: 'error',
+      message: "Only this repo's lead builds, drops, owns or adopts in its train.",
+    };
+  }
+  if (action === 'adopt') {
+    // T5-59.
+    const branch = text(args['branch']);
+    if (branch === undefined)
+      return { kind: 'error', message: 'Name the branch to adopt: `branch`, by item or branch.' };
+    const answer = await batch.trainAdopt(me.repoPath, caller, branch);
+    if (answer.kind === 'error') return answer;
+    return {
+      kind: 'ok',
+      value: {
+        adopted: answer.branch,
+        ...(answer.already === true ? { note: 'It was in the batch already.' } : {}),
+        train: batch.trainOf(me.repoPath),
+      },
+    };
   }
   if (action === 'own') {
     // Sprint 5.22 (P1).
