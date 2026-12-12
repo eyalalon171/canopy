@@ -2,12 +2,12 @@
 sprint: "5.23"
 phase: 5
 title: Skills restore — what 5.16 weakened put back, a batch's workers commit and push on the start's Confirm, a batch's skill checks placed
-status: planned
+status: in-progress
 planned: 2026-12-12
-opened:
+opened: 2026-12-12
 closed:
 branch: sprint-5.23-skills-restore
-base:
+base: main
 depends_on: []
 touches:
   - plugin/skills/task/SKILL.md
@@ -79,10 +79,19 @@ In the batch of 2026-12-12 (third), beside 5.21, 5.22, T5-45, T5-46, T4-14 with 
   `CLAUDE.md` too.
 - **Owns** `plugin/` and the workflow rules in `docs/workflow.md` and `CLAUDE.md` for this batch; T5-46 stays out of
   `plugin/skills/`. No code.
+- **Boundary from the batch's start** (lead's start prompt, confirmed by the maintainer at the batch's start): owns
+  `plugin/` and the workflow rules in `docs/workflow.md` and `CLAUDE.md`; no code; 5.22 merges after this sprint (5.22
+  declares it with `merge_after`); the changed skills are checked in a session started with `claude --plugin-dir
+  <this worktree>/plugin`; the close is `pnpm check`, a push and `gate` with `kind: check`; no roadmap row is
+  committed here, the rows and Changelog line go to the lead in the end message.
+- **The other work's tests this reshapes:** none; 5.22 rebases its `plugin/skills/batch/SKILL.md`, `docs/workflow.md`
+  (*batch*) and `CLAUDE.md` edits onto this sprint's.
 
 ## Log
 
 - 2026-12-12 — planned; seed: T5-44, T5-47, T5-49.
+- 2026-12-12 — opened (planned 2026-12-12), in the third batch of 2026-12-12, from `origin/main` 4c5ab49; Claude
+  Code 2.1.346.
 
 ## Close
 
