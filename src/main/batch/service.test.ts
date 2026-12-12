@@ -989,13 +989,14 @@ describe('BatchService train (sprint 5.18)', GIT_TESTS, () => {
       state: 'merging',
       reason: '1 of 2 merged',
     });
-    expect(told(f, 's-main').at(-1)).toBe('T1-1 merged (1 of 2).');
+    // T5-57: no notice per merge; the lead hears the train once, after the last.
+    const before = told(f, 's-main').length;
+    expect(told(f, 's-main').at(-1)).toMatch(/^Train passed on /);
     mergeInOrder(['task-t1-2-b']);
     await f.service.check();
     await f.service.check();
     expect(f.service.trainOf(paths.repo)?.state).toBe('merged');
-    expect(told(f, 's-main').slice(-2)).toEqual([
-      'T1-2 merged (2 of 2).',
+    expect(told(f, 's-main').slice(before)).toEqual([
       `Train merged as tested: \`origin/main\`'s tree is the train's (\`${commit.slice(0, 7)}\`).`,
     ]);
     expect(
@@ -1222,7 +1223,7 @@ describe("BatchService lead's plan branch (sprint 5.22)", GIT_TESTS, () => {
     await f.service.check();
     expect(f.service.trainOf(paths.repo)?.state).toBe('merged');
     expect(told(f, 's-main').slice(-2)).toEqual([
-      '`plan-2026-12-13` merged (3 of 3).',
+      `Train passed on \`${commit.slice(0, 7)}\`: ask the user once to merge T1-1, T1-2, \`plan-2026-12-13\` in that order, with \`git fetch origin\` after each.`,
       `Train merged as tested: \`origin/main\`'s tree is the train's (\`${commit.slice(0, 7)}\`).`,
     ]);
     expectShortNotices(f);

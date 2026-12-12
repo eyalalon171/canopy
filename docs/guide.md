@@ -540,8 +540,8 @@ most one.
   `2 · clear`, `2 · conflict`, `2 · stopped` or `2 · failed`. Right-click the title row for the train's commit and order, or to
   **Hold** the branch out of it.
 - **Notices** go to the session that must act: a branch's session hears only about its own conflict or drop, or a
-  branch it waits on ending; the lead hears the batch's own events (the train built, its gate, each merge). Each is
-  one short line.
+  branch it waits on ending; the lead hears the batch's own events (the train built, its gate, and once its last
+  branch merged, the tree check). Each is one short line.
 
 Branches the lead didn't start keep the merge order above, one at a time.
 

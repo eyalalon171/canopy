@@ -79,8 +79,10 @@ The sprint's opening trial (P1, git 2.54.0) measured what a train needs:
   naming a branch by its item, with no session id.
   - A branch in the batch hears only what it must act on: its own conflict, its drop, and *ended* for a branch it
     waits on.
-  - The lead hears the batch's own events: the train built, stopped, voided or rebuilt, its gate's result, each
-    merge, the tree check, and the default branch moving.
+  - The lead hears the batch's own events: the train built, stopped, voided or rebuilt, its gate's result, the tree
+    check, and the default branch moving. *Amended 2026-12-12 (T5-57):* no notice per merge (the third batch of
+    2026-12-12 sent seven in 41 s); the lead hears the train once, after its last branch merged, with the tree
+    check's result.
   - 5.12's routing of every notice to the coordinator, and its copy of each ownership warning, are gone.
 - **The session API** ([ADR 0021](0021-session-api.md), amended): a **`train`** tool reads a repo's train (any
   session), and lets its lead build it again, build a part, or drop a branch. It is in the allow list with no

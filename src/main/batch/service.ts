@@ -1103,13 +1103,8 @@ export class BatchService {
         if (await this.#isAncestor(repoPath, car.head, base.sha)) merged.push(car.branch);
       }
       this.#mergedCars.set(repoPath, merged.length);
-      for (const [i, b] of merged.entries()) {
-        await this.#tellLead(
-          train,
-          `merged:${commit}:${b}`,
-          `${named(b)} merged (${String(i + 1)} of ${String(cars.length)}).`,
-        );
-      }
+      // T5-57: no notice per merge (the third batch of 2026-12-12 sent seven in 41 s); the lead hears the train once,
+      // after its last branch merged, with the tree check's result.
       if (merged.length === cars.length) {
         const check =
           run === undefined
