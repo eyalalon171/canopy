@@ -101,6 +101,8 @@ test('first run: an empty data folder shows the checks passing, and goes once a 
     await expect(row('signIn')).toContainText('Signed in.');
     await expect(row('gh')).toContainText('(optional)');
     await expect(pane).toContainText('All set.');
+    // A way to the guide (P2); not clicked, as it opens the machine's browser.
+    await expect(pane.getByRole('button', { name: 'User guide' })).toBeVisible();
     await expect(pane.getByRole('button', { name: /^Copy/ })).toHaveCount(0);
 
     // A repo listed: the checks give way to what's next (P2's hint), and don't run again on their own.
