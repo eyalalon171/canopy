@@ -5425,12 +5425,17 @@
     "statuses": []
   },
   "prompt-sent": {
-    "source": "2026-12-11T17-03-23.018Z-checks",
+    "source": "2026-12-12T08-40-15.485Z-checks",
     "marks": [
       {
         "scenario": "prompt-sent",
         "key": "startAt",
-        "value": 0
+        "value": 0.0
+      },
+      {
+        "scenario": "prompt-sent",
+        "key": "short.enters",
+        "value": 1
       },
       {
         "scenario": "prompt-sent",
@@ -5440,7 +5445,7 @@
       {
         "scenario": "prompt-sent",
         "key": "short.submitMs",
-        "value": 92.2
+        "value": 131.5
       },
       {
         "scenario": "prompt-sent",
@@ -5454,13 +5459,18 @@
       },
       {
         "scenario": "prompt-sent",
+        "key": "long.enters",
+        "value": 1
+      },
+      {
+        "scenario": "prompt-sent",
         "key": "long.submitted",
         "value": "yes"
       },
       {
         "scenario": "prompt-sent",
         "key": "long.submitMs",
-        "value": 828.6
+        "value": 774.6
       },
       {
         "scenario": "prompt-sent",
@@ -5474,8 +5484,118 @@
       },
       {
         "scenario": "prompt-sent",
+        "key": "together-2.enters",
+        "value": 1
+      },
+      {
+        "scenario": "prompt-sent",
+        "key": "together-2.submitted",
+        "value": "yes"
+      },
+      {
+        "scenario": "prompt-sent",
+        "key": "together-2.submitMs",
+        "value": 331.8
+      },
+      {
+        "scenario": "prompt-sent",
+        "key": "together-2.whole",
+        "value": "whole"
+      },
+      {
+        "scenario": "prompt-sent",
+        "key": "together-3.enters",
+        "value": 1
+      },
+      {
+        "scenario": "prompt-sent",
+        "key": "together-3.submitted",
+        "value": "yes"
+      },
+      {
+        "scenario": "prompt-sent",
+        "key": "together-3.submitMs",
+        "value": 123.9
+      },
+      {
+        "scenario": "prompt-sent",
+        "key": "together-3.whole",
+        "value": "whole"
+      },
+      {
+        "scenario": "prompt-sent",
+        "key": "together-1.enters",
+        "value": 1
+      },
+      {
+        "scenario": "prompt-sent",
+        "key": "together-1.submitted",
+        "value": "yes"
+      },
+      {
+        "scenario": "prompt-sent",
+        "key": "together-1.submitMs",
+        "value": 126.4
+      },
+      {
+        "scenario": "prompt-sent",
+        "key": "together-1.whole",
+        "value": "whole"
+      },
+      {
+        "scenario": "prompt-sent",
+        "key": "together-2.prompts",
+        "value": 1
+      },
+      {
+        "scenario": "prompt-sent",
+        "key": "together-1.prompts",
+        "value": 1
+      },
+      {
+        "scenario": "prompt-sent",
+        "key": "together-3.prompts",
+        "value": 1
+      },
+      {
+        "scenario": "prompt-sent",
+        "key": "held.enters",
+        "value": 1
+      },
+      {
+        "scenario": "prompt-sent",
+        "key": "held.submitted",
+        "value": "yes"
+      },
+      {
+        "scenario": "prompt-sent",
+        "key": "held.submitMs",
+        "value": 2083.2
+      },
+      {
+        "scenario": "prompt-sent",
+        "key": "held.whole",
+        "value": "whole"
+      },
+      {
+        "scenario": "prompt-sent",
+        "key": "held.prompts",
+        "value": 1
+      },
+      {
+        "scenario": "prompt-sent",
+        "key": "spare.statusAtSubmit",
+        "value": "busy"
+      },
+      {
+        "scenario": "prompt-sent",
+        "key": "spare.prompts",
+        "value": 1
+      },
+      {
+        "scenario": "prompt-sent",
         "key": "endAt",
-        "value": 10393.6
+        "value": 28510.1
       }
     ],
     "events": [],

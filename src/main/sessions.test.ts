@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ConversationStart, SessionExit, SessionLink, SessionState } from '../shared/api';
-import type { AgentAdapter, SessionEvents } from './agents';
+import type { AgentAdapter, SendCheck, SessionEvents } from './agents';
 import { Sessions } from './sessions';
 
 /**
  * A stand-in adapter that runs /bin/sh and turns `{"session_id", "state"}` payloads into states, so the session
  * plumbing is tested without `claude`.
  */
-function fakeAdapter(): AgentAdapter & {
+function fakeAdapter(script = 'echo ready; read line; echo "got $line"; exit 3'): AgentAdapter & {
   exits: string[];
   launches: [string, string | undefined][];
   extraArgs: (readonly string[] | undefined)[];
@@ -18,7 +18,10 @@ function fakeAdapter(): AgentAdapter & {
   events: Map<string, SessionEvents>;
   /** Says a session is ready for input, as the agent's signal would. */
   ready: (sessionId: string) => void;
+  /** The check each `typeInput` got (T5-41), undefined for a prompt only typed. */
+  checks: (SendCheck | undefined)[];
 } {
+  const checks: (SendCheck | undefined)[] = [];
   const exits: string[] = [];
   const launches: [string, string | undefined][] = [];
   const extraArgs: (readonly string[] | undefined)[] = [];
@@ -28,6 +31,7 @@ function fakeAdapter(): AgentAdapter & {
   const waiting = new Map<string, () => void>();
   return {
     ready: (sessionId) => waiting.get(sessionId)?.(),
+    checks,
     exits,
     launches,
     extraArgs,
@@ -44,12 +48,15 @@ function fakeAdapter(): AgentAdapter & {
       extraArgs.push(options?.extraArgs);
       api.push([options?.apiSecret, options?.name]);
       return {
-        args: ['-c', 'echo ready; read line; echo "got $line"; exit 3'],
+        args: ['-c', script],
         env: { PATH: '/bin:/usr/bin' },
       };
     },
     openElsewhere: () => Promise.resolve(false),
-    typeInput: (write, text, send) => Promise.resolve(write(text) && (!send || write('\r'))),
+    typeInput: (write, text, send, check) => {
+      checks.push(check);
+      return Promise.resolve(write(text) && (!send || write('\r')));
+    },
     sessionOf: (payload) =>
       typeof payload['session_id'] === 'string' ? payload['session_id'] : undefined,
     watch: (sessionId, _pid, events, conversationId) => {
@@ -68,6 +75,7 @@ function fakeAdapter(): AgentAdapter & {
         whenReady: (onReady) => {
           waiting.set(sessionId, onReady);
         },
+        waitsForInput: () => Promise.resolve(true),
       };
     },
   };
@@ -205,6 +213,33 @@ describe('Sessions', () => {
     await sessions.stop(b.sessionId);
     expect(await never).toBe(false);
     expect(await sessions.typeInto(b.sessionId, 'late', true)).toBe(false);
+  });
+
+  it("gives a sent prompt's typing the session's next submit and whether it waits at its input (T5-41)", async () => {
+    const adapter = fakeAdapter('echo ready; while read line; do echo "got $line"; done');
+    const { log, sink } = recorder();
+    const sessions = new Sessions(adapter, sink, () => Promise.resolve('/bin/sh'));
+    const a = await sessions.start({ cwd: '/', cols: 80, rows: 24 });
+    if (a.kind !== 'started') throw new Error('not started');
+    await expect.poll(() => log.data.get(a.sessionId)).toContain('ready');
+
+    await sessions.typeInto(a.sessionId, 'typed', false);
+    expect(adapter.checks).toEqual([undefined]);
+    await sessions.typeInto(a.sessionId, 'sent', true);
+    const check = adapter.checks[1];
+    if (check === undefined) throw new Error('no check');
+    expect(await check.waitsForInput()).toBe(true);
+
+    const submitted = check.listen()(60_000);
+    sessions.hook({ session_id: a.sessionId, prompt: 'sent' });
+    expect(await submitted).toBe(true);
+    expect(log.prompts).toEqual([[a.sessionId, 'sent']]);
+
+    expect(await check.listen()(20)).toBe(false);
+
+    const ended = check.listen()(60_000);
+    await sessions.stop(a.sessionId);
+    expect(await ended).toBe(false);
   });
 
   it("says so when the agent's command isn't found", async () => {
