@@ -37,7 +37,13 @@ export interface MainStart {
 
 /** How a start main asked for went (sprint 5.17, P3): the session and its name, or why there's none. */
 export type MainStartOutcome =
-  | { readonly kind: 'started'; readonly sessionId: string; readonly name?: string }
+  | {
+      readonly kind: 'started';
+      readonly sessionId: string;
+      readonly name?: string;
+      /** T5-59: why a start for a plan item joined no lead's batch, when it was to join one. */
+      readonly joinsNoBatch?: string;
+    }
   | { readonly kind: 'failed'; readonly reason: string };
 
 /** How long a ticket waits for the window: a start it never made is forgotten. */

@@ -482,7 +482,7 @@ const setupShells = new Map<string, string>();
 const firstCommands = new FirstCommands({
   launch: (sessionId, prompt) => sessions.launch(sessionId, prompt), // 5.21, P2
   whenReady: (sessionId) => sessions.whenReady(sessionId),
-  typeInto: (sessionId, text, send) => sessions.typeInto(sessionId, text, send),
+  typeInto: (sessionId, text) => sessions.typeInto(sessionId, text),
 });
 
 /**
@@ -679,10 +679,19 @@ async function endStartedLate(sessionId: string): Promise<StartSessionResult> {
   return { kind: 'failed', reason: 'Canopy is quitting.' };
 }
 
+/** T5-59: each started session's join of its asker's batch, until its start's outcome is settled. */
+const joining = new Map<string, Promise<string | undefined>>();
+
 async function startSession(request: StartSessionRequest): Promise<StartSessionResult> {
   const result = await startSessionAt(request);
+  const join = result.kind === 'started' ? joining.get(result.sessionId) : undefined;
+  if (result.kind === 'started') joining.delete(result.sessionId);
   // 5.17, P3: whoever waits on a start main asked for hears how it went.
   if (request.fromMain !== undefined) {
+    const joinsNoBatch = await join?.catch((error: unknown) => {
+      console.error('Canopy: joining the batch failed:', error);
+      return 'joining failed';
+    });
     mainStarts.settle(
       request.fromMain,
       result.kind === 'started'
@@ -690,6 +699,7 @@ async function startSession(request: StartSessionRequest): Promise<StartSessionR
             kind: 'started',
             sessionId: result.sessionId,
             ...(result.name === undefined ? {} : { name: result.name }),
+            ...(joinsNoBatch === undefined ? {} : { joinsNoBatch }),
           }
         : { kind: 'failed', reason: result.reason },
     );
@@ -784,8 +794,12 @@ async function startSessionAt(request: StartSessionRequest): Promise<StartSessio
   if (setupScript !== undefined) pendingSetup.set(started.sessionId, setupScript);
   if (holds) firstCommands.setupRuns(started.sessionId); // 5.17, P4; 5.21, P2
   // 5.18: a session a lead's ask started for a plan item joins that lead's batch, and its branch rides in the train.
-  if (fromMain?.joinsBatchOf !== undefined && place.branch !== undefined) {
-    void batch?.service.join(request.repoPath, place.branch, fromMain.joinsBatchOf);
+  // T5-59: the start's outcome says why when it joins none.
+  if (fromMain?.joinsBatchOf !== undefined && place.branch !== undefined && batch !== undefined) {
+    joining.set(
+      started.sessionId,
+      batch.service.join(request.repoPath, place.branch, fromMain.joinsBatchOf),
+    );
   }
   // 5.11: main's own prompt for a start it asked for, typed; an ask's is Claude's launch prompt (5.21, P1), at once or
   // once its setup passed (P2).

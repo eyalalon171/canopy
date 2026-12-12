@@ -212,13 +212,6 @@ class ClaudeWatcher implements SessionWatcher {
     void check();
   }
 
-  // T5-41: the registry's `idle` is the input box with no turn running; `waiting` is a dialog, `busy` a turn.
-  async waitsForInput(): Promise<boolean | undefined> {
-    if (this.rule.light === 'exited') return false;
-    const status = await readRegistryStatus(this.dir, this.pid, this.conversation);
-    return status === undefined || status === 'missing' ? undefined : status === 'idle';
-  }
-
   private stopReady(): void {
     if (this.readyTimer !== undefined) clearInterval(this.readyTimer);
     this.readyTimer = undefined;
@@ -362,10 +355,9 @@ export function createClaudeAdapter(options: ClaudeAdapterOptions = {}): AgentAd
       return postToInbox(inbox, message);
     },
 
-    // Sprint 5.17, P1: in 128-character pieces, so Claude Code takes it as typed and not as a paste. T5-41: a sent one
-    // Claude doesn't report submitted gets Enter once more.
-    typeInput(write, text, send, check) {
-      return typePrompt(write, text, send, check === undefined ? {} : { check });
+    // Sprint 5.17, P1: in 128-character pieces, so Claude Code takes it as typed and not as a paste.
+    typeInput(write, text) {
+      return typePrompt(write, text);
     },
 
     async openElsewhere(conversationId) {
