@@ -1,12 +1,12 @@
 ---
 name: batch
-description: Run a batch of sprints and tasks in Canopy as its lead — plan each one's boundary and order, start them all with one ask, answer what workers raise, write the batch's roadmap rows, gate the train Canopy builds once, merge it in order on the user's one yes, and clean up with one ask. Invoke it fresh for each batch. Needs Canopy's session API.
+description: Run a batch of sprints and tasks in Canopy as its lead — plan each one's boundary and order, start them all with one ask, answer what workers raise, write the batch's roadmap rows, gate the train Canopy builds once, merge it in order on the user's one yes, clean up with one ask, and run the batch's retro. Invoke it fresh for each batch. Needs Canopy's session API.
 argument-hint: "<id> [<id> …]   (sprints like 2.9, tasks like T2-16; none: propose from the plan)"
 disable-model-invocation: true
 ---
 
 Run several sprints and tasks at once in Canopy, as their **lead**: the session that owns the batch from plan to
-cleanup. Canopy keeps the facts (sessions, the batch, gates, the train); the workers do the work, one per worktree;
+retro. Canopy keeps the facts (sessions, the batch, gates, the train); the workers do the work, one per worktree;
 the lead plans, watches, writes the batch's rows, gates the train and merges it. **The user is asked three times a
 batch:** the start, the merge and the cleanup, plus any real choice a worker raises.
 
@@ -93,6 +93,17 @@ hand.
 7. **Clean up.** One `remove_worktrees` ask, with each merged branch deleted (the user's third *Confirm*), which ends
    the workers' sessions. Then the batch's follow-ups are on the default branch with the lead's own PR, which merged
    last in the train; the manual-check row waits for the user's walk through it.
+
+8. **Retro**, once every branch has merged or dropped out:
+   - **The timeline**, from the start ask to the last merge: each *ready*, gate run, merge and ask, with its time.
+     Read it from the pull requests' statuses and times, Canopy's message log and the workers' end messages.
+   - **Where the time went:** gates, waiting on the user, waiting on another branch, bringing the default branch in,
+     idle.
+   - **Each failure with its cause** (code, a flaky test, load, tooling, process), and each surprise.
+   - **The counts:** asks of the user, messages, and false or stale notices.
+   - **Each finding goes where it holds:** a task row, a skill change, or the repo's workflow rules.
+
+   Write it where the repo's rules say, and show the user a short summary.
 
 ## Rules
 

@@ -30,7 +30,7 @@ In a repo with several plans, an item of a keyed plan has a keyed id, and its br
 `ops-1.2` → `sprint-ops-1.2-<slug>` in `<main>-ops-1.2`, `ops-T1-3` → `task-ops-t1-3-<slug>` in `<main>-ops-t1-3`
 (conventions, *A repo with several plans*). A bare id is the first plan's.
 
-A task's id must be a ⚪ or 🟡 row in the default branch's roadmap (its own plan's), not already `→ sprint`. A sprint's id is a planned
+A task's id must be a ⚪ or 🟡 row in the default branch's roadmap (its own plan's), not already sent to a sprint (a status such as `🟡 → sprint <id>`). A sprint's id is a planned
 sprint (a file with `status: planned` on any branch) or the next free number in its phase (never reused). The slug
 comes from `$ARGUMENTS`, else from the planned sprint's branch name or a few words of the task; confirm it.
 

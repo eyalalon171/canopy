@@ -29,6 +29,11 @@ A lesson from a retro goes in the skill when it holds for any repo, and here whe
   is run again alone (`pnpm ci:report --train --only linux`) once the machine is less loaded (T4-14).
 - **The batch's manual checks are one row**, written by the lead at the start, walked once the whole batch is on
   `main`, in one build of it (`CLAUDE.md` → *Working together*).
+- **The retro** (maintainer, 2026-12-12) is measured against the
+  [batch-flow brief](research/briefs/batch-flow-design-brief.md)'s *Success measures*: time from the last *ready* to
+  the last merge, full gate runs, messages per task, asks, false notices. It goes in `docs/batches/<date>.md`, one
+  file per batch, written as public (no personal data, no local paths), and its follow-up rows are added by the lead
+  on `main`.
 
 ## sprint-close
 

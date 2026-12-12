@@ -85,7 +85,7 @@ whether to overwrite or stop.
    - **Next hint:** optional one line, a change against the roadmap.
 
 10. **Apply to the roadmap:** this sprint's rows → 🟢 (sprints table and Execution queue); each Deviation; the step-3
-    rows; any task that pointed here (`→ sprint <id>`) → 🟢; the phase → 🟢 if all its sprints are. Re-read the rows
+    rows; any task that pointed here (`🟡 → sprint <id>`) → 🟢; the phase → 🟢 if all its sprints are. Re-read the rows
     you touched: they must stay readable in Canopy's format.
 
 11. **Changelog**, at the top of `## Changelog`:

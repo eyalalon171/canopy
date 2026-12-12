@@ -118,6 +118,16 @@ describe("the workflow plugin's files", () => {
     }
   });
 
+  // Sprint 5.18: a status with no mark doesn't read (`docs/plan-format.md`, *Status marks*), so a skill never writes
+  // one starting with the arrow: three rows read `→ sprint 5.18` and *Plans* couldn't read them.
+  it('writes a status that names a sprint after its mark', () => {
+    for (const file of files()) {
+      const text = readFileSync(join(plugin, file), 'utf8');
+      for (const [, span] of text.matchAll(/`([^`\n]*→ sprint[^`\n]*)`/g))
+        expect(span, `${file}: \`${span ?? ''}\``).toMatch(/^(⚪|🟡|🟢|⏸|✖) → sprint/u);
+    }
+  });
+
   it("holds none of this repo's own rules", () => {
     const own: readonly RegExp[] = [
       /\bpnpm (check|ci:local|e1|e2e|dev|dist)\b/, // this repo's scripts

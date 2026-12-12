@@ -93,8 +93,8 @@ lacks) → say so and ask.
 
 1. **The whole row.** Read the task's row (every column it has: task, status, next step, and any source or due date)
    from the default branch (`git show origin/<default>:<roadmap>`), and from its own branch if one exists, local or
-   remote (`task-<id>-*`, lower-case id: `git show <branch>:<roadmap>`); the branch's row wins. Stop if it's 🟢, ✖ or
-   `→ sprint` (say where it went). Show the row.
+   remote (`task-<id>-*`, lower-case id: `git show <branch>:<roadmap>`); the branch's row wins. Stop if it's 🟢 or ✖, or its
+   status names a sprint after its mark (`🟡 → sprint <id>`: say where it went). Show the row.
 2. **The branch.** `git branch --show-current`. On the task's branch → go on. Anywhere else → say so and stop: offer
    `/canopy:worktree <id>` when another session is at work, or, with a clean tree, `git switch -c task-<id>-<slug>
    origin/<default>` here.
@@ -126,7 +126,8 @@ lacks) → say so and ask.
    go-ahead**; **in a lead's batch**, the user's approval at the batch's start is that go-ahead: say what you'll do and
    begin. More, or it needs a running log → say so and offer `/canopy:sprint-start` seeded with the row
    (`/canopy:sprint-plan` to plan it for later); rename the branch to `sprint-<id>-<slug>` only after asking.
-   The row becomes `→ sprint <id>` when that sprint opens.
+   The row becomes `🟡 → sprint <id>` when that sprint opens: the mark first, since a status with no mark doesn't
+   read.
 
 ## done `<id>`
 
