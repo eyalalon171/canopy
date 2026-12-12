@@ -1,9 +1,50 @@
 /**
- * A batch's merge order as main works it out and the window and the session API show it (sprint 5.7, ADR 0023).
+ * A batch's merge order as main works it out and the window and the session API show it (sprint 5.7, ADR 0023), and a
+ * lead's batch merged as a train (sprint 5.18, ADR 0024).
  */
 
+/**
+ * A branch's state. *ready* (sprint 5.18) is a branch of a lead's batch with a check passed on its pushed head, which
+ * waits for the train; the others are 5.7's, and a branch of a batch is *clear* once its train's gate passed.
+ */
 export type BatchState =
-  'working' | 'gating' | 'waiting' | 'needs-main' | 'clear' | 'held' | 'merged';
+  'working' | 'gating' | 'waiting' | 'needs-main' | 'ready' | 'clear' | 'held' | 'merged';
+
+/**
+ * A train's state (sprint 5.18, P4): *building* while some branch of the batch isn't ready yet; *conflict* when two
+ * branches stopped its build; *built*, then *gating*, *passed* or *failed* by the lead's gate on its commit; *merging*
+ * once one of its branches merged; *merged* once all did.
+ */
+export type TrainState =
+  'building' | 'conflict' | 'built' | 'gating' | 'passed' | 'failed' | 'merging' | 'merged';
+
+/** A lead's batch's train, as of the repo's last check (sprint 5.18). */
+export interface TrainView {
+  readonly state: TrainState;
+  /** The lead's session. */
+  readonly lead: string;
+  /** Its commit, kept in `refs/canopy/train/<default>`; absent before a build or after a conflict. */
+  readonly commit?: string;
+  /** Its branches in order: as built, or as it would be built while *building*. */
+  readonly cars: readonly string[];
+  /** Built from the branches the lead named (a bisect, P6), not the whole batch. */
+  readonly subset?: boolean;
+  /** The pair that stopped the build. */
+  readonly conflict?: {
+    readonly branch: string;
+    /** The earlier branch; absent when it conflicts with the default branch itself. */
+    readonly with?: string;
+    readonly files: readonly string[];
+  };
+  /** The lead's gate on its commit. */
+  readonly gate?: {
+    readonly sha: string;
+    readonly result: 'running' | 'passed' | 'failed';
+    readonly at: number;
+  };
+  /** One line saying why it's in this state. */
+  readonly reason: string;
+}
 
 /** Something a branch waits on: an item or branch, and why. */
 export interface BatchWait {
@@ -35,6 +76,8 @@ export interface BatchBranch {
   readonly after: readonly BatchWait[];
   readonly held: boolean;
   readonly ahead: boolean;
+  /** In its repo's lead's batch, so it merges in the train (sprint 5.18). */
+  readonly batched?: true;
 }
 
 /** A repo's batch, as of its last check. */
@@ -50,4 +93,6 @@ export interface RepoBatch {
    */
   readonly coordinator?: string;
   readonly branches: readonly BatchBranch[];
+  /** The lead's batch's train (sprint 5.18); absent when the repo has no lead's batch. */
+  readonly train?: TrainView;
 }

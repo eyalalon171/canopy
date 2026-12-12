@@ -83,7 +83,9 @@ export async function answerLine(
           '(`task-t1-3-<slug>`), never with a branch name of your own. ' +
           '`start_sessions`, `remove_worktrees` and `end_sessions` ask for up to 12 at once, in one ask whose ' +
           'rows the user can untick; a started session sends its first command itself. `show` ' +
-          'offers the user a link to a file, a diff or a plan row; `rename_session` sets your own name.',
+          'offers the user a link to a file, a diff or a plan row; `rename_session` sets your own name. ' +
+          "`batch` reads a repo's merge order; `gate` and `merge_after` report facts about your own branch. A " +
+          "lead's batch merges as a train: `train` reads it, and its lead builds it again or drops a branch from it.",
       });
     }
     case 'ping':

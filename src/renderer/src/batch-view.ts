@@ -38,6 +38,7 @@ export function chipText(b: BatchBranch, base: string): string | undefined {
     clear: 'clear',
     waiting: 'waits',
     'needs-main': `needs ${base}`,
+    ready: 'ready', // sprint 5.18
     gating: 'gating',
     held: 'held',
     merged: 'merged',

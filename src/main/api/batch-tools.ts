@@ -3,8 +3,13 @@
  * `gate` and `merge_after` report facts about the caller's own branch, which its secret names: a gate on a commit, and
  * "my branch merges after X". Another branch is refused. Neither acts on anything: Canopy keeps them and works the
  * order out, and the merge itself still waits for the user in the session (sessions brief, decision 4).
+ *
+ * Sprint 5.18 (ADR 0024): `train`, the lead's: `read` gives its repo's train, `build` builds it again (from the branches
+ * it names, for a bisect), and `drop` takes a branch out of it. It refuses a session that isn't the repo's lead, a
+ * branch that isn't ready, or another repo's. The lead reports the train's gate with `gate` on the train's commit, and
+ * its own `plan-*` branch's check like any branch's. None merges anything; `build` writes git objects and one ref.
  */
-import type { RepoBatch } from '../../shared/batch';
+import type { RepoBatch, TrainView } from '../../shared/batch';
 import { shownName } from '../../shared/label';
 import { itemOf } from '../batch/rule';
 import type { DirectoryEntry } from './directory';
@@ -22,6 +27,27 @@ export interface BatchModel {
     sha: string,
   ): Promise<{ kind: 'ok'; sha: string } | { kind: 'error'; message: string }>;
   mergeAfter(repoPath: string, branch: string, on: string, why: string | undefined): Promise<void>;
+  /** Sprint 5.18: the repo's lead, its train, and the lead's calls on it. */
+  coordinatorOf(repoPath: string): string | undefined;
+  trainOf(repoPath: string): TrainView | undefined;
+  trainBuild(
+    repoPath: string,
+    caller: string,
+    names: readonly string[] | undefined,
+  ): Promise<{ kind: 'ok'; train: TrainView | undefined } | { kind: 'error'; message: string }>;
+  trainDrop(
+    repoPath: string,
+    caller: string,
+    name: string,
+    why: string,
+  ): Promise<{ kind: 'ok'; dropped: string[] } | { kind: 'error'; message: string }>;
+  trainReport(
+    repoPath: string,
+    caller: string,
+    kind: 'gate' | 'check',
+    result: 'running' | 'passed' | 'failed',
+    sha: string,
+  ): Promise<{ kind: 'ok'; sha: string } | { kind: 'error'; message: string }>;
 }
 
 /** What the tools read beside the batch. */
@@ -58,8 +84,9 @@ export const BATCH_TOOLS: readonly ToolDefinition[] = [
     description:
       "Reports your branch's gate to Canopy (`pnpm ci:report` in a repo that has it): `running` when it starts, then " +
       '`passed` or `failed`, on the commit it ran on, which must be your branch\'s head. `kind: "check"` reports a ' +
-      'passed `pnpm check` on the head instead, which keeps an earlier gate when only Markdown came after it. Your ' +
-      'own branch only.',
+      'passed `pnpm check` on the head instead, which keeps an earlier gate when only Markdown came after it; in a ' +
+      "lead's batch it makes your branch ready for the train. Your own branch only; the repo's lead also reports " +
+      "the train's gate here, on the train's commit.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -96,6 +123,39 @@ export const BATCH_TOOLS: readonly ToolDefinition[] = [
     },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   },
+  {
+    name: 'train',
+    description:
+      "The repo's lead's train (sprint 5.18): its batch's branches merged into one local commit of the default " +
+      'branch, in order, which the lead gates once before the branches merge in that order. `read` (the default) ' +
+      'gives its state, commit, branches and why. Only the lead: `build` builds it again, from the `branches` it ' +
+      'names (items or branches, each ready) for a bisect, or the whole batch; `drop` takes a `branch` out, with a ' +
+      '`reason` its session is told, and the branches waiting on it with it. Neither merges anything.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['read', 'build', 'drop'] },
+        branches: {
+          type: 'array',
+          items: { type: 'string' },
+          description:
+            'For `build`: the branches to build from, by item or branch; all ready ones when left out.',
+        },
+        branch: {
+          type: 'string',
+          description: 'For `drop`: the branch to take out, by item or branch.',
+        },
+        reason: { type: 'string', description: 'For `drop`: why, as its session is told.' },
+        repo: {
+          type: 'string',
+          description:
+            "For `read`: a repo's name or folder, as the `repos` tool gives it; your own when left out.",
+        },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  },
 ];
 
 const NO_BATCH = "Canopy's batch isn't running.";
@@ -109,7 +169,10 @@ function own(
   const me = world.sessions().find((s) => s.id === caller);
   if (me === undefined) return "Canopy doesn't know this session.";
   const branch = me.branch;
-  if (branch === undefined || !/^(sprint|task)-/.test(branch)) {
+  // Sprint 5.18: the lead's own `plan-*` branch rides last in its train, and reports its check like any branch.
+  const leads =
+    branch?.startsWith('plan-') === true && world.batch?.coordinatorOf(me.repoPath) === caller;
+  if (branch === undefined || (!/^(sprint|task)-/.test(branch) && !leads)) {
     return `Your session is on ${branch ?? 'no branch'}: only a sprint or task branch (sprint-…, task-…) is in a batch.`;
   }
   if (named !== undefined && named !== branch) {
@@ -183,8 +246,6 @@ async function gate(
   args: Readonly<Record<string, unknown>>,
 ): Promise<ToolAnswer> {
   if (world.batch === undefined) return { kind: 'error', message: NO_BATCH };
-  const mine = own(world, caller, args['branch']);
-  if (typeof mine === 'string') return { kind: 'error', message: mine };
   const result = args['result'];
   if (result !== 'running' && result !== 'passed' && result !== 'failed') {
     return { kind: 'error', message: '`result` is running, passed or failed.' };
@@ -195,6 +256,30 @@ async function gate(
   const commit = text(args['commit']);
   if (commit === undefined)
     return { kind: 'error', message: "Name the commit: `commit`, your branch's head." };
+  // Sprint 5.18: the lead's gate on its train's commit.
+  const me = world.sessions().find((s) => s.id === caller);
+  const train = me === undefined ? undefined : world.batch.trainOf(me.repoPath);
+  if (
+    me !== undefined &&
+    train?.lead === caller &&
+    train.commit !== undefined &&
+    commit.length >= 7 &&
+    train.commit.startsWith(commit.toLowerCase())
+  ) {
+    const kept = await world.batch.trainReport(me.repoPath, caller, kind, result, commit);
+    if (kept.kind === 'error') return kept;
+    const now = world.batch.trainOf(me.repoPath);
+    return {
+      kind: 'ok',
+      value: {
+        train: kept.sha,
+        kept: { kind, result, commit: kept.sha },
+        ...(now === undefined ? {} : { state: now.state, reason: now.reason }),
+      },
+    };
+  }
+  const mine = own(world, caller, args['branch']);
+  if (typeof mine === 'string') return { kind: 'error', message: mine };
   const answer = await world.batch.report(mine.repoPath, mine.branch, kind, result, commit);
   if (answer.kind === 'error') return answer;
   const now = world.batch.batchOf(mine.repoPath)?.branches.find((b) => b.branch === mine.branch);
@@ -239,6 +324,81 @@ async function mergeAfter(
   };
 }
 
+/** The repo a `train` read names, or the caller's own; else why not. */
+async function trainRepo(
+  world: BatchToolsWorld,
+  caller: string,
+  wanted: string | undefined,
+): Promise<ApiRepo | string> {
+  const repos = await world.repos();
+  if (wanted === undefined) {
+    const me = world.sessions().find((s) => s.id === caller);
+    return repos.find((r) => r.path === me?.repoPath) ?? "Canopy doesn't know your repo.";
+  }
+  const byName = repos.filter((r) => r.path === wanted || r.name === wanted);
+  if (byName.length > 1) return `More than one repo is named ${wanted}: give its folder.`;
+  return byName[0] ?? `Canopy doesn't know a repo named ${wanted}.`;
+}
+
+/** Sprint 5.18: the lead's `train`. */
+async function train(
+  world: BatchToolsWorld,
+  caller: string,
+  args: Readonly<Record<string, unknown>>,
+): Promise<ToolAnswer> {
+  const batch = world.batch;
+  if (batch === undefined) return { kind: 'error', message: NO_BATCH };
+  const action = args['action'] ?? 'read';
+  if (action !== 'read' && action !== 'build' && action !== 'drop') {
+    return { kind: 'error', message: '`action` is read, build or drop.' };
+  }
+  if (action === 'read') {
+    const repo = await trainRepo(world, caller, text(args['repo']));
+    if (typeof repo === 'string') return { kind: 'error', message: repo };
+    await batch.check(repo.path);
+    const view = batch.trainOf(repo.path);
+    return {
+      kind: 'ok',
+      value:
+        view === undefined
+          ? {
+              repo: repo.name,
+              note: 'No train: the repo has no lead, or its lead started no batch.',
+            }
+          : { repo: repo.name, ...view, ...(view.lead === caller ? { you: 'lead' } : {}) },
+    };
+  }
+  if (args['repo'] !== undefined) {
+    return { kind: 'error', message: 'The lead builds and drops in its own repo only.' };
+  }
+  const me = world.sessions().find((s) => s.id === caller);
+  if (me === undefined) return { kind: 'error', message: "Canopy doesn't know this session." };
+  if (batch.coordinatorOf(me.repoPath) !== caller) {
+    return { kind: 'error', message: "Only this repo's lead builds or drops in its train." };
+  }
+  if (action === 'build') {
+    const named = args['branches'];
+    if (
+      named !== undefined &&
+      (!Array.isArray(named) || !named.every((n) => typeof n === 'string'))
+    ) {
+      return { kind: 'error', message: '`branches` is a list of items or branches.' };
+    }
+    const answer = await batch.trainBuild(me.repoPath, caller, named);
+    if (answer.kind === 'error') return answer;
+    return { kind: 'ok', value: answer.train ?? { note: 'No train built.' } };
+  }
+  const branch = text(args['branch']);
+  if (branch === undefined) return { kind: 'error', message: 'Name the branch to drop: `branch`.' };
+  const reason = text(args['reason']);
+  if (reason === undefined) {
+    return { kind: 'error', message: 'Say why: `reason`, as its session is told.' };
+  }
+  const answer = await batch.trainDrop(me.repoPath, caller, branch, reason);
+  if (answer.kind === 'error') return answer;
+  return { kind: 'ok', value: { dropped: answer.dropped, train: batch.trainOf(me.repoPath) } };
+}
+
 /** Runs a batch tool; undefined when `name` isn't one. */
 export function callBatchTool(
   world: BatchToolsWorld,
@@ -253,6 +413,8 @@ export function callBatchTool(
       return gate(world, caller, args);
     case 'merge_after':
       return mergeAfter(world, caller, args);
+    case 'train':
+      return train(world, caller, args); // sprint 5.18
     default:
       return undefined;
   }

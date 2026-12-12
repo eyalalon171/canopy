@@ -3,8 +3,13 @@
  * rules through `VersionedFile`. Per open sprint or task branch: the last gate and check its session reported, the
  * *merges after* it declared, the user's hold and put-ahead, whether it was ever seen ahead of the default branch, when
  * it became ready, and which notices it was sent. A branch leaves when it merges or its saved session is removed.
+ *
+ * Sprint 5.18 (ADR 0024): still version 1, with optional fields, as ADR 0008's note for 5.13 allows. A branch keeps
+ * when it joined its repo's lead's batch and why the lead dropped it from the train; each repo with a lead's batch
+ * keeps its lead and its train (`trains`). A Canopy from before 5.18 reads the file and drops them when it saves.
  */
 import type { CheckRecord, GateRecord } from './rule';
+import type { TrainCar } from './train';
 import { VersionedFile } from '../json-file';
 
 export const BATCH_VERSION = 1;
@@ -31,11 +36,57 @@ export interface KeptBranch {
   readonly readySince?: number;
   /** The notices sent for it, by event key (P4), so none goes twice. */
   readonly told: readonly string[];
+  /** When it joined its repo's lead's batch (sprint 5.18): the order the lead's `start_sessions` gave. */
+  readonly batchedAt?: number;
+  /**
+   * Why the lead dropped it from the train (P6), and the head it was dropped on: a new head brings it back. `on` names
+   * the dropped branch it waits on, when that's why: it comes back with that branch.
+   */
+  readonly dropped?: { readonly why: string; readonly head: string; readonly on?: string };
+}
+
+/** The pair that stopped a train's build, and the heads it was found on (sprint 5.18, P2). */
+export interface TrainConflict {
+  readonly branch: string;
+  readonly with?: string;
+  readonly files: readonly string[];
+  readonly cars: readonly TrainCar[];
+  readonly baseSha: string;
+}
+
+/** A repo's lead and its batch's train (sprint 5.18, ADR 0024). */
+export interface KeptTrain {
+  readonly repoPath: string;
+  /** The lead's session. */
+  readonly lead: string;
+  /** The default branch's commit the train was built on. */
+  readonly baseSha?: string;
+  /** The train's commit, kept in `refs/canopy/train/<default>`. */
+  readonly commit?: string;
+  /** Its branches, in order, at the pushed heads it was built from. */
+  readonly cars?: readonly TrainCar[];
+  /** Built from the branches the lead named (P6). */
+  readonly subset?: boolean;
+  readonly conflict?: TrainConflict;
+  /** The lead's gate on the train's commit. */
+  readonly gate?: GateRecord;
+  /**
+   * A passed gate on an earlier train commit, kept through a rebuild after only Markdown came into the default branch
+   * (P4): it counts for this commit once a check passes on it.
+   */
+  readonly carried?: GateRecord;
+  /** A check that passed on the train's commit. */
+  readonly check?: CheckRecord;
+  /** Every branch merged and the tree was checked (P5). */
+  readonly merged?: boolean;
+  /** The notices sent for it, by event key, so none goes twice. */
+  readonly told: readonly string[];
 }
 
 interface BatchFile {
   readonly version: number;
   readonly branches: readonly KeptBranch[];
+  readonly trains?: readonly KeptTrain[];
 }
 
 function isGate(value: unknown): value is GateRecord {
@@ -61,6 +112,53 @@ function isAfter(value: unknown): value is AfterRecord {
 }
 
 const optionalNumber = (v: unknown): boolean => v === undefined || typeof v === 'number';
+const optionalString = (v: unknown): boolean => v === undefined || typeof v === 'string';
+const strings = (v: unknown): boolean => Array.isArray(v) && v.every((t) => typeof t === 'string');
+
+function isCar(value: unknown): value is TrainCar {
+  if (typeof value !== 'object' || value === null) return false;
+  const c = value as Record<string, unknown>;
+  return typeof c['branch'] === 'string' && typeof c['head'] === 'string';
+}
+
+function isDropped(value: unknown): boolean {
+  if (value === undefined) return true;
+  if (typeof value !== 'object' || value === null) return false;
+  const d = value as Record<string, unknown>;
+  return typeof d['why'] === 'string' && typeof d['head'] === 'string' && optionalString(d['on']);
+}
+
+function isConflict(value: unknown): value is TrainConflict {
+  if (typeof value !== 'object' || value === null) return false;
+  const c = value as Record<string, unknown>;
+  return (
+    typeof c['branch'] === 'string' &&
+    optionalString(c['with']) &&
+    strings(c['files']) &&
+    Array.isArray(c['cars']) &&
+    c['cars'].every(isCar) &&
+    typeof c['baseSha'] === 'string'
+  );
+}
+
+export function isKeptTrain(value: unknown): value is KeptTrain {
+  if (typeof value !== 'object' || value === null) return false;
+  const t = value as Record<string, unknown>;
+  return (
+    typeof t['repoPath'] === 'string' &&
+    typeof t['lead'] === 'string' &&
+    optionalString(t['baseSha']) &&
+    optionalString(t['commit']) &&
+    (t['cars'] === undefined || (Array.isArray(t['cars']) && t['cars'].every(isCar))) &&
+    (t['subset'] === undefined || typeof t['subset'] === 'boolean') &&
+    (t['conflict'] === undefined || isConflict(t['conflict'])) &&
+    (t['gate'] === undefined || isGate(t['gate'])) &&
+    (t['carried'] === undefined || isGate(t['carried'])) &&
+    (t['check'] === undefined || isCheck(t['check'])) &&
+    (t['merged'] === undefined || typeof t['merged'] === 'boolean') &&
+    strings(t['told'])
+  );
+}
 
 export function isKeptBranch(value: unknown): value is KeptBranch {
   if (typeof value !== 'object' || value === null) return false;
@@ -77,7 +175,9 @@ export function isKeptBranch(value: unknown): value is KeptBranch {
     typeof b['seenAhead'] === 'boolean' &&
     optionalNumber(b['readySince']) &&
     Array.isArray(b['told']) &&
-    b['told'].every((t) => typeof t === 'string')
+    b['told'].every((t) => typeof t === 'string') &&
+    optionalNumber(b['batchedAt']) &&
+    isDropped(b['dropped'])
   );
 }
 
@@ -89,7 +189,8 @@ function isBatchFile(value: unknown): value is BatchFile {
     Number.isInteger(v['version']) &&
     v['version'] >= 1 &&
     Array.isArray(v['branches']) &&
-    v['branches'].every(isKeptBranch)
+    v['branches'].every(isKeptBranch) &&
+    (v['trains'] === undefined || (Array.isArray(v['trains']) && v['trains'].every(isKeptTrain)))
   );
 }
 
@@ -106,27 +207,37 @@ export class BatchStore {
   }
 
   async load(): Promise<KeptBranch[]> {
+    return (await this.loadAll()).branches;
+  }
+
+  /** The branches and, since sprint 5.18, each repo's lead and train. */
+  async loadAll(): Promise<{ branches: KeptBranch[]; trains: KeptTrain[] }> {
     const loaded = await this.#file.read();
     const name = this.#file.name;
+    const none = { branches: [], trains: [] };
     switch (loaded.kind) {
       case 'missing':
-        return [];
+        return none;
       case 'ok':
-        return [...loaded.data.branches];
+        return { branches: [...loaded.data.branches], trains: [...(loaded.data.trains ?? [])] };
       case 'unreadable':
         this.#warning = `Couldn't read ${name}; the merge order won't be kept.`;
-        return [];
+        return none;
       case 'newer':
         this.#warning = `${name} is from a newer version of Canopy; the merge order won't be kept.`;
-        return [];
+        return none;
       case 'set-aside':
         this.#warning = `${name} couldn't be read, so it was set aside as ${loaded.aside}.`;
-        return [];
+        return none;
     }
   }
 
-  save(branches: readonly KeptBranch[]): Promise<void> {
-    return this.#file.write({ version: BATCH_VERSION, branches });
+  save(branches: readonly KeptBranch[], trains: readonly KeptTrain[] = []): Promise<void> {
+    return this.#file.write({
+      version: BATCH_VERSION,
+      branches,
+      ...(trains.length === 0 ? {} : { trains }),
+    });
   }
 
   flush(): Promise<void> {
