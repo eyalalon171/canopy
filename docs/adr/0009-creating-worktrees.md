@@ -86,6 +86,20 @@ must be predictable, must never overwrite anything, and must not reach the netwo
   way:** its tab is added without opening the panel or selecting it, closes itself on exit 0, and opens the panel on
   itself when the script fails or can't start; the session's card shows *setting up*, then *setup failed* until the
   tab is closed.
+- *Amended 2026-12-12 (T5-45, maintainer):* **a new worktree gets links to the repo folder's local files, and is
+  checked.** This replaces 5.2's "Canopy itself still links nothing" for these files, in every repo, however the
+  worktree is made (*New session*, *Plans*' *Start*, a session's `start_session` or `start_sessions`), before its setup
+  script or session starts.
+  - **Linked:** the repo folder's `.claude/settings.local.json` (Claude Code's local settings) and each `.env*` at its
+    top, so the worktree's session runs with them, from one source of truth, as the workflow's `/worktree` did. A
+    link to the file's absolute path, made only when the repo's file is a regular file (not a link or a folder), git
+    ignores the path in the new worktree, and nothing is at it: a tracked `.env.example` stays the branch's, and a link
+    never dirties the tree or replaces anything. The files are never read, copied or printed; ADR 0005's removal
+    already counts a link back into the repo's own folder as safe. Linked rather than copied for now (maintainer):
+    copying waits on removal's check accepting a copy identical to the repo folder's (T5-46).
+  - **Checked:** once linked, the worktree must be on the branch asked for, with nothing in `git status`. A repo's own
+    `post-checkout` hook, say, can leave files that a session would then commit. When it isn't, the start is refused
+    with what was found, and the worktree is left as git made it: nothing is removed, and it shows as found.
 
 ADR 0008's "nothing is written inside the user's repos" is about Canopy's own data and still holds: Canopy stores
 nothing in a repo. The worktree folder, the branch and `.git/worktrees/` are git's, made at the user's request.
