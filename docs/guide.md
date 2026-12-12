@@ -420,9 +420,11 @@ Canopy, a decline too.
 - **start_session:** in a repo's own folder, in a new worktree on a new branch from `origin/main` (or the repo's
   default branch) as your last `git fetch` left it, or in an existing worktree. A new worktree on a plan item's branch
   is named as *Start* names it (`<repo>-t5-19`, `<repo>-5.12`); any other is `<repo>-<branch>`. Its first command is
-  sent once Claude is ready and the worktree's [setup script](#the-setup-script) has passed, so the session gets to
-  work with no Enter from you. If the script fails, the command is typed and not sent, and the asking session (or the
-  repo's lead) hears so from Canopy.
+  Claude's own prompt when it starts, so the session gets to work with no key typed and no Enter from you. With a
+  [setup script](#the-setup-script), Claude starts once the script has passed: until then its tab says it waits. If
+  the script fails, Claude starts with no prompt, the command is typed and not sent, and the asking session (or the
+  repo's lead) hears so from Canopy. A first command of one bare word is refused, since `claude` could read it as a
+  command of its own.
 - **remove_worktree:** only a worktree that's safe to remove: nothing uncommitted or untracked, its branch merged
   (its last commit in `origin/main`, or, with the repo's [*Issues*](#issues) on, a merged pull request at that commit,
   found with your `gh` or `glab`), and no ignored files beyond rebuildable ones such as `node_modules` or build output.

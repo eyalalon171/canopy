@@ -121,7 +121,9 @@ file wins.
 - **Settings run only what ADR 0015 names** (maintainer, 2026-12-06, sprint 2.4 retro): the chosen editor, when the
   user clicks *Open in…* or ⌘-clicks a file outside the session's folder in a terminal (ADR 0019), `claude` with
   extra arguments its adapter checked, and a repo's setup script, which the user turned on for that repo, once in
-  each worktree Canopy makes (sprint 5.2). Never through a shell; every value is checked in main before it's saved
+  each worktree Canopy makes (sprint 5.2). **An ask's first command, which the user confirmed, is `claude`'s own prompt
+  argument** (sprint 5.21): last, after a `--`, at its first launch only, never one bare word, and with a setup script
+  only once it passed. Never through a shell; every value is checked in main before it's saved
   or used. **Reading a repo's issues runs only what ADR 0020 names** (sprint 5.8): the user's own `gh` or `glab`,
   with fixed arguments and the repo built from `origin`, once that repo's *Issues* is on; never a token read. The
   same CLI, the same way, checks whether a branch's pull request merged, for a session's `remove_worktree` (ADR 0020
