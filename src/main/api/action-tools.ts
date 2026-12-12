@@ -533,7 +533,7 @@ async function removeWorktrees(
         choices: [
           {
             id: deleteBranch,
-            label: `Also delete the branch ${entry.branch} (git branch -d)`,
+            label: entry.deleteLabel,
             on: false,
           },
         ],
