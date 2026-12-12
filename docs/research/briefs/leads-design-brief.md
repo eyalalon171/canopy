@@ -196,7 +196,12 @@ A failed criterion triggers diagnosis and a discussion with the maintainer, not 
     push, in semi-auto and full-auto;
   - this repo's own workflow (`.claude/commands/` and the plugin's skills): `/worktree`'s coordination moves to the
     lead.
-- **Sprint 5.12:** its coordinator is built as planned, and 7.3 makes it the lead.
+- **Sprint 5.12:** its coordinator is built as planned, and 7.3 makes it the lead. *Noted 2026-12-12, sprint
+  [5.18](../../sprints/phase-5/sprint-5.18-batch-flow.md):* the [batch-flow brief](batch-flow-design-brief.md)'s
+  decision 5 settles the lead's role: it owns a batch end to end, relays nothing, edits no code, and alone edits the
+  roadmap in a batch. 5.18 already renames the coordinator the lead, keeps it in `batch.json` across a restart,
+  makes a session that starts plan items the lead when there's none, and sends it only the batch's own events
+  ([ADR 0024](../../adr/0024-merge-trains.md)). 7.3 adds the modes and Canopy's own session on top.
 - **Sprint 5.17:** its one ask for a batch and its sent first commands are manual mode's rows. 7.3 builds semi-auto
   on them.
 - **Sprint 7.1:** restarts after 7.3, from the Fly brief's note on its paused work. Its layout spike adds the pane of

@@ -44,6 +44,12 @@ each checked in main (`src/main/files.ts`).
   decides whether the window saves first. The hash check guards against stale saves, not against a script in the
   window, which could read a file and send its hash. What keeps such a script in bounds is the path rule above.
 
+- *Amended 2026-12-12 (sprint [5.18](../sprints/phase-5/sprint-5.18-batch-flow.md), [ADR 0024](0024-merge-trains.md), maintainer):* **main writes one ref in a repo's `.git`**,
+  `refs/canopy/train/<default>`: a lead's train commit, built from git objects with `merge-tree` and `commit-tree`,
+  set with `update-ref` and deleted when the lead goes. No branch, tag, `HEAD`, index or file in a worktree changes.
+  The window can't name it: no `CanopyApi` call writes it, and the path rule above still keeps `.git` out of the
+  window's reach.
+
 ## Alternatives considered
 
 - **A general `writeFile(path)` checked against allowed roots** — rejected in ADR 0013 for reading, and worse for
