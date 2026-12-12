@@ -200,3 +200,80 @@ test('start_sessions: one ask, ticked rows started, each first command sent once
     await app.close();
   }
 });
+
+test('start_session with a plan item: its branch and folder named from the plan, as Start names them (T5-27)', async () => {
+  const repo = join(work, 'item-repo');
+  git(work, 'init', '-q', '-b', 'main', repo);
+  mkdirSync(join(repo, 'docs'));
+  writeFileSync(
+    join(repo, 'docs/roadmap.md'),
+    [
+      '# Roadmap',
+      '',
+      '## Phases',
+      '',
+      '### 1 — First',
+      '',
+      '| Id | Task | Status | Next step |',
+      '|---|---|---|---|',
+      '| T1-1 | Add *line one* to the file | ⚪ | Write it |',
+      '',
+    ].join('\n'),
+  );
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'plan');
+  const data = join(workLink, 'data-item');
+  mkdirSync(data);
+  writeFileSync(
+    join(data, 'repos.json'),
+    JSON.stringify({
+      version: 4,
+      repos: [
+        {
+          path: repo,
+          name: 'item-repo',
+          worktrees: 'ask',
+          found: 'show',
+          added: [],
+          dismissed: [],
+          collapsed: false,
+          collapsedGroups: [],
+          plan: { kind: 'canopy', path: 'docs/roadmap.md' },
+        },
+      ],
+    }),
+  );
+  const { app, page } = await launchCanopy({
+    data,
+    pick: repo,
+    claudeConfigDir: join(work, 'claude-config-item'),
+  });
+  const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
+  const terminal = (key: string) =>
+    page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
+  const asks = page.getByRole('region', { name: 'A session asks you' });
+
+  try {
+    await page.getByRole('button', { name: 'New session in item-repo' }).click();
+    await expect(terminal('s1')).toContainText('fake agent ready');
+    await session('s1').click();
+    await page.locator('.session-terminal[data-session-key="s1"]').click();
+    await page.keyboard.type(
+      `api start_session ${JSON.stringify({ item: 'T1-1', prompt: 'prompt build item' })}`,
+    );
+    await page.keyboard.press('Enter');
+
+    // The ask names the item, and the branch and folder main named from the plan.
+    await expect(asks).toContainText('For T1-1: Add line one to the file');
+    await expect(asks).toContainText('New branch task-t1-1-add-line-one');
+    await expect(asks).toContainText(`Folder: ${repo}-t1-1`);
+    expect(existsSync(`${repo}-t1-1`)).toBe(false);
+
+    await asks.getByRole('button', { name: 'Confirm' }).click();
+    await expect(session('s2')).toBeVisible();
+    await expect(terminal('s2')).toContainText('> prompt build item', { timeout: 15_000 });
+    expect(git(`${repo}-t1-1`, 'branch', '--show-current').trim()).toBe('task-t1-1-add-line-one');
+  } finally {
+    await app.close();
+  }
+});

@@ -15,34 +15,40 @@ A lesson from a retro goes in the skill when it holds for any repo, and here whe
 
 ## sprint-close
 
-- **The check before the close is `pnpm ci:local`** (`CLAUDE.md` → *Toolchain*), and anything the sprint's Testing
-  lists. A sprint that changed packaging (`electron-builder.yml`, `electron.vite.config.ts`, `build/`, `scripts/`, or
-  a dependency) also runs `pnpm dist` and `pnpm e2e:packaged`.
+- **The check before the close is `pnpm check`** (`CLAUDE.md` → *Toolchain*), and anything the sprint's Testing
+  lists; `pnpm ci:local` runs once, inside the gate (maintainer, 2026-12-12, T5-27). A sprint that changed packaging
+  (`electron-builder.yml`, `electron.vite.config.ts`, `build/`, `scripts/`, or a dependency) also runs `pnpm dist`
+  and `pnpm e2e:packaged`.
 - **Licence notices in the build** (maintainer, 2026-12-06, sprint 2.5 retro): for each piece of third-party code
   the sprint adds, build (`pnpm exec electron-vite build`) and check that `out/` still contains its notice
   (`CLAUDE.md` → *Third-party code*).
-- **The PR's gate is `pnpm ci:report`** (maintainer, 2026-12-09, T4-8). The PR stays a draft until the close is
-  committed, so CI runs once. Once the close is pushed, run `pnpm ci:report` on the pushed head with a clean tree: it
-  runs `pnpm ci:local` on this Mac and `pnpm check` in a Linux container, and posts each exit code to the commit as
-  the `ci:local (macOS)` and `ci:local (Linux)` statuses. Report each result with the end of its output; a failure →
-  fix, push, run it again. Once both pass, `gh pr ready` (sprint 1.5 retro), and report the result with Canopy's
-  `gate`.
+- **The PR's gate is `pnpm ci:report`** (maintainer, 2026-12-09, T4-8), **run once, on the work, before the close**
+  (maintainer, 2026-12-12, T5-27). Push the work to the draft PR, report `gate` `running`, and run `pnpm ci:report` on
+  the pushed head with a clean tree: it runs `pnpm ci:local` on this Mac and `pnpm check` in a Linux container, and
+  posts each exit code to the commit as the `ci:local (macOS)` and `ci:local (Linux)` statuses. Report each result
+  with the end of its output, and with Canopy's `gate`; a failure → fix, push, run it again. Once both pass, write the
+  close with the run in **Tests** (both statuses, with their times) and commit it: it is Markdown only, so `pnpm
+  check` on its head is enough, reported with `gate` and `kind: check` (the exception below). Then `gh pr ready`
+  (sprint 1.5 retro). The PR stays a draft until then. Before T5-27 the gate ran after the close, `pnpm ci:local`
+  before both, and a third commit recorded the green run.
 - **A PR from a branch of this repo starts no GitHub job** (`CLAUDE.md` → *Toolchain*): `gh pr checks <n>` shows the
   two statuses, and green means both on the head commit. A run on demand (`gh workflow run CI`) is watched as the
   skill says.
-- **Once green,** tick the sprint file's CI box, record the two statuses in **Tests**, and commit it as
-  `sprint <id> close: CI passed on the PR` (maintainer, 2026-12-05, sprint 2.2 close).
+- **The CI box and Tests are filled in the close itself**, since the gate passed before it (maintainer, 2026-12-12,
+  T5-27); no separate `sprint <id> close: CI passed on the PR` commit (sprint 2.2 close) is needed.
 - **The Markdown-only exception** (maintainer, 2026-12-05, sprint 2.2 close): a push after the green run needs
   `pnpm ci:report` again before the merge, unless everything pushed since is Markdown (`*.md`) and `pnpm check`
-  passes; report that `pnpm check` with `gate` and `kind: check` on the new head. The CI-passed commit above is such a
+  passes; report that `pnpm check` with `gate` and `kind: check` on the new head. The close above is such a
   push.
 
 ## task
 
-- **Before `close`'s PR:** `pnpm ci:local` passes, with its output; a packaging change also passes `pnpm dist` and
+- **Before `close`'s PR:** `pnpm check` passes, with its output; a packaging change also passes `pnpm dist` and
   `pnpm e2e:packaged`, as for a sprint (*sprint-close* above).
-- **The gate** is the same as a sprint's: `pnpm ci:report` on the pushed head once the done row is pushed, `gh pr
-  ready` once both statuses pass, and the Markdown-only exception after it (*sprint-close* above).
+- **The gate** is the same as a sprint's, and comes before the done row (maintainer, 2026-12-12, T5-27): the work
+  committed and pushed to the draft PR, `pnpm ci:report` on that head, and only once both statuses pass, the 🟢 row
+  and its Changelog line committed and pushed on `pnpm check` alone (`gate` with `kind: check`), then `gh pr ready`.
+  So the row never says *Done* before the gate passed.
 
 ## worktree
 

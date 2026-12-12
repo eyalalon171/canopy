@@ -112,6 +112,7 @@ import {
   createWorktree,
   defaultBase,
   listWorktrees,
+  localBranches,
   resolveRepo,
   worktreeFolder,
 } from './worktrees';
@@ -1913,6 +1914,8 @@ const startWorld: StartWorld = {
   checkName: (repoPath, name, folder) => checkName(repoPath, name, folder),
   worktreeFolder,
   listWorktrees,
+  plan: async (repoPath, key) => plans?.repoPlan(repoPath, key), // T5-27
+  localBranches, // T5-27
   createWorktree: (repoPath, name, baseCommit, folder) =>
     createWorktree(repoPath, name, baseCommit, folder),
   madeWorktree: (path) => {
