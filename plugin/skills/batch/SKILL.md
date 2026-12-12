@@ -53,7 +53,9 @@ hand.
    - **One `start_sessions` call**, one entry per item: `item` its id, `where: new_worktree`, and `prompt` its start
      command (`/canopy:sprint-start <id>` or `/canopy:task start <id>`) followed, on the same line, by its boundary,
      the branches it merges after, and "in <lead's name>'s batch, approved by the user at the batch's start". This
-     ask is the user's first *Confirm*: it shows every prompt and boundary, so each worker starts with no "go ahead?".
+     ask is the user's first *Confirm*: it shows every prompt and boundary, so each worker starts with no "go ahead?",
+     and commits, pushes its own branch and opens its draft PR with no ask either. Merging, deleting a branch and
+     removing a worktree still wait for the user.
      A session started this way joins the lead's batch, and the asker becomes the repo's lead when it has none.
    - Read the ask's outcome (a notice from Canopy): each session's name, or why it didn't start.
 
@@ -94,9 +96,12 @@ hand.
    the workers' sessions.
    - **First, the files only a worktree has.** List each worktree's ignored files beyond the rebuildable ones
      (installed dependencies, build output, caches) and links to the main folder: `git -C <wt> status --porcelain
-     --ignored`, as `/canopy:worktree`'s removal does. Canopy refuses to remove a worktree that has any.
+     --ignored`, as `/canopy:worktree`'s removal does. Canopy refuses to remove a worktree that has a file the main
+     folder doesn't hold with the same content; one it holds identically is removed with the worktree, named in the
+     ask.
    - **For each one, ask the user**, in one question where it can: copy it into the main folder (never over a file
-     that's there; check the copy is identical), move it to the Trash, or keep that worktree out of this cleanup.
+     that's there; check the copy is identical, and the original then goes with the worktree, with no second ask),
+     move it to the Trash, or keep that worktree out of this cleanup.
    - **If Canopy still refuses** a worktree, do the same for the files it names, then ask again.
 
    Then the batch's follow-ups are on the default branch with the lead's own PR, which merged last in the train; the

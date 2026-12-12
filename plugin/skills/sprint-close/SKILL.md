@@ -18,8 +18,11 @@ whether to overwrite or stop.
 `batched`) closes the same, with these differences, as `/canopy:task` → *In a lead's batch* says for a task:
 
 - **Step 2 is skipped**: the default branch comes in only when Canopy tells the session to (a conflict in the train).
-- **Step 4 runs the repo's check and the end-to-end tests its Testing names**, never the whole suite: the train's gate
-  runs that, once, for the whole batch.
+- **Step 4 runs the repo's check and the end-to-end tests its Testing names**, never the whole suite, and no gate:
+  the train's gate runs once, for the whole batch.
+- **It commits, pushes its own branch and opens its draft PR with no ask**: the user's *Confirm* at the batch's start
+  covers them. Merging, deleting a branch and removing a worktree still wait for the user, and a real choice is still
+  asked.
 - **The sprint file is still its own**, Close included (steps 3 and 5 to 9, 12 and 13). **Steps 10 and 11 are the
   lead's**: no roadmap row and no Changelog on this branch.
 - **Step 14 becomes:** commit, push, open the draft PR, then report it ready with Canopy's `gate` tool (`kind:
@@ -45,9 +48,26 @@ whether to overwrite or stop.
    **A ticked Testing item names a test for each of its clauses:** read it clause by clause and find each one's
    test; a clause with none gets one now, or is asked about.
 
-4. **Automated tests.** Run the repo's check and anything specific the sprint's Testing section lists; report per
-   item. If the PR exists and CI has run, check it (`gh pr checks <branch>`). Any failure → ask: fix now, defer
-   (documented), or known-broken.
+4. **Automated tests, then the gate, before the close.** Run the repo's check and anything specific the sprint's
+   Testing section lists; report per item. Any failure → ask: fix now, defer (documented), or known-broken. Then gate
+   the work itself, so the close never records a gate that hasn't passed:
+   - **Commit the work and open the draft PR.** Asking for the close is the user's ask to commit the sprint's work,
+     push it and open the PR, as for a task's `close`; never to merge. Logical commits (`/canopy:commit-message`),
+     push, then `gh pr create --draft` (title in the repo's commit format, body linking the sprint file and closing its
+     `issues`), or the PR it already has.
+   - **Check that it merges cleanly** (`gh pr view <n> --json mergeable`, until it isn't `UNKNOWN`): a PR with a
+     conflict may start no CI, and nothing says so. A conflict → step 2 first.
+   - **Run the repo's gate on the pushed head:** a local run that posts a status to that commit when the repo's
+     instructions name one, otherwise its CI (a run on demand, or the runs a push starts). Only when the repo's CI runs
+     on nothing but a PR marked ready, mark it ready now and gate on that. **Watch every run, job by job**, with the
+     Monitor tool where the session has it (otherwise a poll in the foreground): `gh run list --commit <sha>` and each
+     run's jobs every ~45 s, each job reported the moment it ends, success or failure, until every run has completed.
+     Report a failure at once, with its log (`gh api repos/<owner>/<repo>/actions/jobs/<id>/logs`; `gh run view
+     --log-failed` waits for the whole run). Green means every job of every run on that commit. A job still queued
+     after ~10 min is reported, not waited on in silence. A failure → fix, push, run the gate again.
+   - **In Canopy, report the gate with its `gate` tool** (`mcp__canopy__gate`, loaded with `ToolSearch` if it's
+     deferred: `running` when it starts, then `result` passed or failed, `commit` the head it ran on); nothing else
+     reports it.
 
 5. **Manual verification:** prepare, walk, then verify each item. First set up what it needs (a throwaway folder or
    repo, its data, the build to run). Then give the user numbered steps, each saying what to do and what should
@@ -77,7 +97,8 @@ whether to overwrite or stop.
 
 9. **Fill Close:**
    - **Outcome:** what exists now, with a pointer (PR, files).
-   - **Tests:** pass/fail summary, CI link. **Manual verification:** confirmed or deferred items.
+   - **Tests:** pass/fail summary, and step 4's gate: each status or run, with its time.
+   - **Manual verification:** confirmed or deferred items.
    - **Decisions recorded:** the records written or amended, or "none".
    - **Retro:** step 8. **Deferred:** each item and where it went (step 3).
    - **Deviations:** a YAML list of roadmap changes this close drives — `action` (`add` · `reshape` · `split` ·
@@ -98,29 +119,18 @@ whether to overwrite or stop.
 12. **Front matter:** `status: closed`, `closed: <today>`.
 
 13. **Show the diff** (sprint file, roadmap, any decision record or doc edits) with the Deviations and Changelog side
-    by side. Commit only if the user asks (by default the prefix `sprint <id> close:`).
+    by side, then commit it (by default the prefix `sprint <id> close:`): the close is part of the user's ask.
 
-14. **CI, then merge only when asked.** Offer to push and open (or update) the PR (`gh pr create`, as a draft if the
-    repo's CI runs when a PR is marked ready; title in the repo's commit format, body linking the sprint file and
-    closing its `issues`). Before waiting on CI, check that it merges cleanly (`gh pr view <n> --json mergeable`): a PR
-    with a conflict may start no CI, and nothing says so. If the repo gates part of CI on a local run that posts a
-    status to the pushed head (its instructions name the script), run it before marking the PR ready; green then
-    includes that status. **Watch every run, job by job:** marking it ready may start several workflows on its head
-    commit (tests, a build, a release dry run). Poll `gh run list --commit <sha>` and each run's jobs every ~45 s,
-    report each job the moment it ends, success or failure, and stop once every run has completed. Report a failure at
-    once, with its log (`gh api repos/<owner>/<repo>/actions/jobs/<id>/logs`; `gh run view --log-failed` waits for the
-    whole run). Green means every job of every run on that commit. A job still queued after ~10 min is reported, not
-    waited on in silence. Once CI is green, record the run in **Tests**, then commit and push that record **before**
-    the merge, so it reaches the default branch with the sprint. **In Canopy, report the gate's result with its
-    `gate` tool** (`mcp__canopy__gate`, loaded with `ToolSearch` if it's deferred: `result` passed or failed, `commit`
-    the head the repo's gate ran on); nothing else reports it. A later push that the repo lets through on its check
-    alone (Markdown only, say) is reported with `kind: check` on the new head. **Before asking for the merge, read
+14. **Ready, then merge only when asked.** Push the close. It is the plan only: where the repo lets such a push
+    through on its check alone, run the check and report it with `gate` and `kind: check` on the new head; otherwise
+    run the gate again (step 4). Then mark the PR ready (`gh pr ready`), if it isn't yet. Any later push needs the gate
+    again before the merge, unless the repo lets it through on its check alone. **Before asking for the merge, read
     Canopy's `batch`** (in Canopy): say the branch is clear, or what it waits on. The user merges it, or asks Claude to,
     in the repo's merge style (by default a merge commit for a sprint PR). Name any open sprint stacked on this one:
     after the merge it should bring the default branch in. **Straight after the merge** (or once the user says they
     merged), `git fetch origin`: Canopy sees the merge from the fetched `origin` and tells the other branches. After
-    the merge, if the sprint has a worktree, offer
-    `/canopy:worktree remove <id>`; deleting the branch is asked, not assumed.
+    the merge, if the sprint has a worktree, offer `/canopy:worktree remove <id>`; deleting the branch is asked, not
+    assumed.
 
 Never merge without the user asking.
 

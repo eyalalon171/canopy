@@ -113,7 +113,8 @@ valid id.
 ## Reading state means reading every open branch
 
 Several sprints and tasks may be open at once, each on its own branch. Reading the plan's state means the default
-branch plus every unmerged `sprint-*` and `task-*` branch, local and remote, a keyed plan's included
+branch plus every unmerged `sprint-*` and `task-*` branch, and every planning branch (a lead's `plan-<date>`, which
+carries planned sprints and rows until it merges), local and remote, a keyed plan's included
 (`git show <branch>:<path>`). A branch is merged when its PR is (`gh pr list --state merged --head <branch>`);
 `git branch --merged` misses squash merges, so use it only when `gh` isn't available, and say so.
 
@@ -122,7 +123,9 @@ where both sides are kept.
 
 **In a lead's batch** (`/canopy:batch`), **only the lead edits the roadmap**, on its own branch, which merges last:
 each item's 🟡 and 🟢 rows, the batch's one Changelog entry, the follow-up rows and the batch's manual-check row.
-Workers edit only their own sprint files and send the lead their rows and Changelog lines. Two branches changing
+Workers edit only their own sprint files and send the lead their rows and Changelog lines. **The user's *Confirm* at
+the batch's start covers each worker's commits, the pushes of its own branch and its draft PR**, which it makes with
+no ask; merging, deleting a branch and removing a worktree still wait for the user. Two branches changing
 neighbouring rows of a table conflict, and keeping both sides duplicates the rows.
 
 ## Rules every skill keeps
