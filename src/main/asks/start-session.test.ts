@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { MainStart, MainStartOutcome } from '../main-starts';
 import type { Worktree } from '../worktrees';
+import type { PlanMark, PlanSprint, PlanTask, RepoPlan } from '../../shared/plan';
 import {
   checkStart,
   PROMPT_MAX_BYTES,
@@ -21,6 +22,46 @@ const tree = (path: string, branch: string, extra: Partial<Worktree> = {}): Work
   missing: false,
   ...extra,
 });
+
+const status = (mark: PlanMark) => ({ mark, note: '' });
+const task = (id: string, text: string, mark: PlanMark = 'planned'): PlanTask => ({
+  id,
+  phase: '1',
+  text,
+  status: status(mark),
+  next: '',
+  line: 1,
+});
+const sprint: PlanSprint = {
+  id: '5.2',
+  slug: 'start-from-plan',
+  phase: '5',
+  status: status('in-progress'),
+  notes: '',
+  branch: 'sprint-5.2-start-from-plan',
+  line: 2,
+};
+/** The repo's plan, and one keyed `ops` (sprint 5.13). */
+function plan(key?: string): RepoPlan {
+  const tasks =
+    key === undefined
+      ? [task('T1-1', 'Add line 1 to the *file*'), task('T1-2', 'Done already', 'done')]
+      : [task('T1-3', 'Rotate the logs')];
+  return {
+    kind: 'plan',
+    repo: '/w/app',
+    path: key === undefined ? 'docs/roadmap.md' : 'ops/roadmap.md',
+    ...(key === undefined ? {} : { key }),
+    base: 'main',
+    branches: [],
+    phases: [],
+    sprints: key === undefined ? [{ row: sprint, branches: [] }] : [],
+    tasks: tasks.map((row) => ({ row, branches: [] })),
+    deferred: [],
+    changelog: [],
+    problems: [],
+  };
+}
 
 function world(overrides: Partial<StartWorld> = {}) {
   const started: MainStart[] = [];
@@ -43,6 +84,9 @@ function world(overrides: Partial<StartWorld> = {}) {
     worktreeFolder: (repoPath, name) => `${repoPath}-${name}`,
     listWorktrees: () =>
       Promise.resolve([tree('/w/app', 'main', { main: true }), tree('/w/app-t1', 'task-t1')]),
+    plan: (_repo, key) =>
+      Promise.resolve(key === undefined || key === 'ops' ? plan(key) : undefined),
+    localBranches: () => Promise.resolve(['main', 'task-t1']),
     createWorktree: (repoPath, name, base, folder) => {
       created.push([repoPath, name, base, folder]);
       return Promise.resolve({ kind: 'created', path: folder, branch: name });
@@ -67,7 +111,7 @@ async function ask(w: StartWorld, args: Record<string, unknown>) {
   const spec = await startAsk(
     w,
     REPO,
-    { where: args['where'], branch: args['branch'], prompt: args['prompt'] },
+    { where: args['where'], branch: args['branch'], item: args['item'], prompt: args['prompt'] },
     'asker',
   );
   if (typeof spec === 'string') throw new Error(spec);
@@ -230,6 +274,77 @@ describe('start_session’s new worktree folder (sprint 5.17, P7)', () => {
       ['sprint-2.4.1-x', '/w/app-2.4.1'],
       ['feat/login', '/w/app-feat/login'],
     ]);
+  });
+});
+
+describe('start_session’s plan item (T5-27)', () => {
+  const entry = async (w: StartWorld, args: Record<string, unknown>) =>
+    checkStart(
+      w,
+      REPO,
+      { where: args['where'], branch: args['branch'], item: args['item'], prompt: args['prompt'] },
+      'a',
+    );
+
+  it('names a task’s, a sprint’s and a keyed task’s branch and folder as Start does', async () => {
+    const { w, checked } = world();
+    for (const item of ['T1-1', '5.2', 'ops-T1-3']) {
+      const made = await entry(w, { item });
+      if (typeof made === 'string') throw new Error(made);
+      expect(made.where).toBe('new_worktree');
+    }
+    expect(checked).toEqual([
+      ['task-t1-1-add-line-1', '/w/app-t1-1'],
+      ['sprint-5.2-start-from-plan', '/w/app-5.2'],
+      ['task-ops-t1-3-rotate-the-logs', '/w/app-ops-t1-3'],
+    ]);
+  });
+
+  it('shows the item in the ask, and makes its branch and folder on Confirm', async () => {
+    const { w, created, started } = world();
+    const spec = await ask(w, { item: 'T1-1', prompt: '/task start T1-1' });
+    expect(spec.details.slice(0, 3)).toEqual([
+      'For T1-1: Add line 1 to the file',
+      'New branch task-t1-1-add-line-1, from origin/main (c0ffee1)',
+      'Folder: /w/app-t1-1',
+    ]);
+    await spec.act(new Set());
+    expect(created).toEqual([['/w/app', 'task-t1-1-add-line-1', 'c0ffee1234', '/w/app-t1-1']]);
+    expect(started[0]?.folder).toBe('/w/app-t1-1');
+  });
+
+  it('takes a task’s branch already open, and refuses it as taken, saying where to start instead', async () => {
+    const { w, checked } = world({
+      localBranches: () => Promise.resolve(['main', 'task-t1-1-earlier-name']),
+      checkName: (_repo, name, folder) => {
+        checked.push([name, folder]);
+        return Promise.resolve(`A branch named “${name}” already exists.`);
+      },
+    });
+    const made = await entry(w, { item: 'T1-1' });
+    expect(checked).toEqual([['task-t1-1-earlier-name', '/w/app-t1-1']]);
+    expect(made).toBe(
+      'T1-1: Add line 1 to the file: A branch named “task-t1-1-earlier-name” already exists. If a worktree has ' +
+        'task-t1-1-earlier-name checked out, start there: `where: worktree`, `branch: task-t1-1-earlier-name`.',
+    );
+  });
+
+  it('refuses an item that isn’t open, isn’t an id, has no plan, or comes with a branch or another place', async () => {
+    const { w, checked } = world();
+    expect(await entry(w, { item: 'T1-2' })).toContain('isn’t an open item of app’s plan');
+    expect(await entry(w, { item: 'T9-9' })).toContain('T9-9 isn’t an open item');
+    expect(await entry(w, { item: 'ops-T1-1' })).toContain('ops-T1-1 isn’t an open item');
+    expect(await entry(w, { item: 'task/T1-1' })).toContain('`item` is a plan item’s id');
+    expect(await entry(w, { item: 7 })).toContain('`item` is a plan item’s id');
+    expect(await entry(w, { item: 'dev-T1-1' })).toBe(
+      'app has no plan keyed dev that Canopy can read.',
+    );
+    expect(await entry(w, { item: 'T1-1', branch: 'task/T1-1' })).toContain('not both');
+    expect(await entry(w, { item: 'T1-1', where: 'folder' })).toContain('`where: new_worktree`');
+    expect(await entry(w, { item: 'T1-1', where: 'worktree' })).toContain('`where: new_worktree`');
+    const none = world({ plan: () => Promise.resolve(undefined) });
+    expect(await entry(none.w, { item: 'T1-1' })).toBe('app has no plan Canopy can read.');
+    expect(checked).toEqual([]);
   });
 });
 
