@@ -15,16 +15,20 @@ touches:
   - src/main/api/batch-tools.ts
   - src/main/api/protocol.ts
   - src/main/index.ts
+  - src/main/main-starts.ts
+  - src/main/asks/start-session.ts
   - src/shared/batch.ts
   - src/shared/api.ts
   - src/preload/index.ts
   - src/renderer/src/batch-view.ts
   - src/renderer/src/App.tsx
+  - src/renderer/src/SettingsView.tsx
   - scripts/ci-report.ts
   - scripts/ci-report.test.ts
   - e2e/batch.spec.ts
   - e2e/batch-coordination.spec.ts
   - e2e/fake-agent/claude
+  - e2e/fake-agent/mcp-call.ts
   - plugin/skills/batch/
   - plugin/README.md
   - plugin/skills/task/SKILL.md
@@ -138,7 +142,7 @@ issues: []
   instead (decided at the opening). That branch and those
   after it that depend on it drop out, and their sessions are told in one line why. The rest merge. The `batch` skill
   holds the steps; Canopy holds the state.
-- [ ] **P7 Notices go where they're acted on** (the brief's decision 6; ADR 0022 as 5.12 amended it).
+- [x] **P7 Notices go where they're acted on** (the brief's decision 6; ADR 0022 as 5.12 amended it).
   - A branch's own session gets only what it must act on: its train conflict (P2), its drop from a failed train
     (P6), and *ended* for a branch it waits on.
   - The repo's lead gets only the batch's own events: all ready, the train built or stopped, its gate's result, each
@@ -177,7 +181,7 @@ issues: []
 - [x] **P11 T5-36: the `worktree` skill is for outside Canopy.** Inside Canopy it points to `batch`. Outside, its
   overlap check and its `git worktree add` compare with `origin/<default>` after a `git fetch`, as T5-30 made the
   other skills do.
-- [ ] **P12 The window.** Each branch's chip shows its place in the train and the train's state. Right-clicking a
+- [x] **P12 The window.** Each branch's chip shows its place in the train and the train's state. Right-clicking a
   title row gives the train's commit and order.
 - [ ] **T5-31 before the close** (the lead, 2026-12-12): the maintainer folded T5-31 into 5.18's manual check, which
   must run while the sprint is open. Before committing the close (the 🟢 row, the Close section), message the lead
@@ -329,6 +333,25 @@ issues: []
     fetch (T5-36). The Canopy-only parts moved to `batch`.
   - `conventions.md`: only the lead edits the roadmap in a batch. The plugin's README lists `batch`;
     `workflow-plugin.test.ts` finds it.
+- 2026-12-12 — **P7 and P12:**
+  - `e2e/batch-coordination.spec.ts` is now the batch's own flow: a lead on `main` starts 1.1 and 1.2 with one
+    `start_sessions` and becomes the repo's lead; an edit in another's `touches` warns the editor alone; both report a
+    check on their pushed heads, the train is built and only the lead hears it; the lead's `gate` on the train's
+    commit passes; both merge on `origin` in order, and the lead hears each merge and *merged as tested*. Every
+    notice in `messages.json` is one line of at most 200 characters with no session id. 5.12's coordinator routing
+    it tested is gone (P7).
+  - **The first run found a bug**: a confirmed ask's start reached `startSession` without its plan item, so no branch
+    ever joined the lead's batch. The ask now carries `joinsBatchOf` (its asker) in the start for an `item` in a new
+    worktree. That first run, failing at the lead's mark, was the run with the fix out.
+  - The window (P12): a branch riding a train shows `<place> · <state>` in one word (`2 · gating`; `ready` until all
+    are, `conflict` on the branch it stopped on, `stopped` on the others), coloured as that state; its title row's
+    menu gives `Train <commit>: a → b`, and the conflict when there is one, then *Hold*, and no *Put ahead*. The
+    card menu and its mark say *lead*; *Settings* names the batch's lead. Looked at in the hidden built app: the
+    first labels (`1 · train built`) cut the branch names short, so they became one word.
+  - The ownership warning was cut at 200 characters with a long path: it now reads "… (branch …, session …), not
+    yours: message it if your change affects its work."
+  - `e2e/batch.spec.ts`: 5.7's *merged* notice now reads "T1-1 merged into `main`: …". It, `coordinated-start` and
+    `session-actions` pass; `pnpm check` passes (1167 tests).
 
 ## Close
 
