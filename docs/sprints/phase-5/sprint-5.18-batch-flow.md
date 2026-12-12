@@ -1,0 +1,249 @@
+---
+sprint: "5.18"
+phase: 5
+title: Batch flow — a batch merges as a train, notices go where they're acted on, three asks a batch
+status: planned
+planned: 2026-12-12
+opened:
+closed:
+branch: sprint-5.18-batch-flow
+base:
+depends_on: []
+touches:
+  - src/main/batch/
+  - src/main/git.ts
+  - src/main/api/batch-tools.ts
+  - src/main/api/protocol.ts
+  - src/main/index.ts
+  - src/shared/batch.ts
+  - src/shared/api.ts
+  - src/preload/index.ts
+  - src/renderer/src/batch-view.ts
+  - src/renderer/src/App.tsx
+  - scripts/ci-report.ts
+  - scripts/ci-report.test.ts
+  - e2e/batch.spec.ts
+  - e2e/batch-coordination.spec.ts
+  - e2e/fake-agent/claude
+  - plugin/skills/batch/
+  - plugin/skills/task/SKILL.md
+  - plugin/skills/sprint-start/SKILL.md
+  - plugin/skills/sprint-close/SKILL.md
+  - plugin/skills/worktree/SKILL.md
+  - plugin/reference/conventions.md
+  - src/main/workflow-plugin.test.ts
+  - docs/adr/0024-merge-trains.md
+  - docs/adr/0023-merge-order.md
+  - docs/adr/0022-messages-between-sessions.md
+  - docs/adr/0021-session-api.md
+  - docs/adr/0014-what-canopy-may-write.md
+  - docs/adr/README.md
+  - docs/workflow.md
+  - docs/guide.md
+  - CLAUDE.md
+  - docs/research/briefs/leads-design-brief.md
+  - docs/sprints/phase-7/sprint-7.3-leads.md
+issues: []
+---
+
+# Sprint 5.18 — Batch flow — a batch merges as a train, notices go where they're acted on, three asks a batch
+
+- **Phase:** 5 — Plans
+- **Artifact:**
+  - Once a batch's branches are ready, Canopy builds a **train**: one local commit of `origin/<default>` with each
+    branch merged in, in order. The lead runs the gate once on it. The PRs merge in that order with no regate, and
+    Canopy checks that the default branch's tree is the one that was tested.
+  - Canopy's notices go to the session that must act on them, in one line. The lead gets only the batch's own events
+    and relays nothing.
+  - A new `batch` skill holds the lead's steps from plan to cleanup. A worker's close in a batch is `pnpm check`, a
+    push and *ready*. The lead is the only one who edits the roadmap in a batch, on a branch that rides last in the
+    train.
+  - The user is asked three times a batch: the start, the merge and the cleanup.
+- **Goal:** a batch of five small tasks, once its workers are ready, is merged within 15 min on one gate run, with
+  no relayed message.
+- **Seed:** the [batch-flow brief](../../research/briefs/batch-flow-design-brief.md), part (A): decisions 1 to 12 and
+  its pre-registered criteria. It takes in T5-33 (a branch seen ahead only through the local default branch's
+  unpushed commits) and T5-36 (the `worktree` skill comparing with the local default branch).
+
+### Decisions at planning (maintainer, 2026-12-12)
+
+- **In a batch, only the lead edits `docs/roadmap.md`.** A planning trial found that two branches changing
+  neighbouring rows of a table conflict, and keeping both sides duplicates the rows; the Changelog conflicts the same
+  way. So a worker commits no row and no Changelog line. The lead's batch branch (`plan-<date>`) carries the rows
+  marked 🟡 at the start, and at the end every 🟢 row, one Changelog entry, the follow-up rows and the batch's one
+  manual-check row. It rides last in the train, so nothing is pushed after the gate. This amends the brief's
+  decision 10 (a dated note there).
+- **The batch's first ask is `start_sessions`' own *Confirm*,** which already shows each task's prompt and
+  boundary. No extra ask comes before it.
+
+## Plan
+
+- [ ] **P1 Trial, at the opening, before P2 and P3.** In a throwaway repo under `canopy-e1/`, whose `origin` is a
+  local bare repo, three branches, two of them changing one file in neighbouring lines. The Log records:
+  - how the train commit is built with no checkout and no worktree (`git merge-tree --write-tree` and `git
+    commit-tree`, one merge per branch, in order), and where it is kept: a ref under `refs/canopy/`, or what the trial
+    shows is better;
+  - that the conflict is named (the two branches and the file) before any gate would run;
+  - that `git clone --shared` (macOS) and a plain clone of the mounted `.git` (Linux), as `ci:report` makes them,
+    reach the train commit;
+  - that merging the three in order with `git merge --no-ff` and pushing, as `gh pr merge --merge` does, leaves the
+    bare repo's tree equal to the train's, in 3 of 3 runs (the brief's criterion).
+
+  `git worktree list` before and after shows nothing new, so Canopy's *add found worktrees* adds nothing.
+- [ ] **P2 Canopy builds the train.** Once every branch of a repo's batch is ready (P4), Canopy builds the train as
+  P1 found, with no network call. The order follows each branch's `merge_after` and `depends_on`, then the batch's
+  order.
+  - A clean build tells the lead the train's commit, its branches in order, and to run the gate.
+  - A conflict stops the build. The later branch's session is told, in one line, to merge the earlier *branch* in,
+    keep both sides, push, and report *ready* again; the lead is told which pair stopped it. The next build starts
+    when that branch is ready again.
+  - A new session API tool, **`train`**, in the allow list as `gate` is: `read` gives the train's state, and `build`
+    rebuilds it, optionally from a subset of the ready branches (for P6's bisect). It refuses a branch that isn't
+    ready, or another repo's. It writes git objects and the one ref, and nothing else.
+- [ ] **P3 `pnpm ci:report --train`.** It runs the gate on the repo's current train commit, both platforms as
+  today, and posts each status to every train branch's pushed head, its description naming the train's commit.
+  - It refuses when a branch's head on `origin` isn't the head the train was built from, naming the branch.
+  - One run at a time, behind the lock, as today. `ci:report` with no flag is unchanged.
+- [ ] **P4 The batch rule learns the train** (`src/main/batch/rule.ts`).
+  - A branch in a batch is **ready** when a check passed on its pushed head (`gate` with `kind: check`). It needs
+    no gate of its own and no default branch in it.
+  - The train's states are *building*, *conflict*, *built*, *gating*, *passed*, *failed*, *merging* and
+    *merged*. A passed gate on the train's commit makes each of its branches clear, in the train's order.
+  - A branch outside any batch keeps today's rule, as a train of one.
+  - The default branch moving while a train is out: Markdown only means a rebuild, whose gate still counts once a
+    check passes on the new train commit; code means the train is void and is rebuilt and gated again. The lead is
+    told which, once per move.
+- [ ] **P5 The merge, and the tree check.** After the user's one yes, the lead merges each PR in the train's order
+  with the repo's merge style and fetches after each (the `batch` skill, P8). Canopy sees each merge as today. After
+  the last, it compares `origin/<default>`'s tree with the train's.
+  - Equal: the lead is told "train merged as tested".
+  - Not equal: the lead is told, naming the paths that differ.
+- [ ] **P6 A failed train is bisected.** The lead rebuilds with the first half of the train's branches (`train`
+  `build` with a subset), gates it, and goes on halving until the failing branch is found. That branch and those
+  after it that depend on it drop out, and their sessions are told in one line why. The rest merge. The `batch` skill
+  holds the steps; Canopy holds the state.
+- [ ] **P7 Notices go where they're acted on** (the brief's decision 6; ADR 0022 as 5.12 amended it).
+  - A branch's own session gets only what it must act on: its train conflict (P2), its drop from a failed train
+    (P6), and *ended* for a branch it waits on.
+  - The repo's lead gets only the batch's own events: all ready, the train built or stopped, its gate's result, each
+    merge, the tree check, and the default branch moving (P4).
+  - No session gets a notice about a branch that has already merged, nor anything once its own branch has merged.
+  - Every notice is one line of at most 200 characters, naming the branch by its item (`T5-32`), with no session id.
+- [ ] **P8 The `batch` skill** (`plugin/skills/batch/SKILL.md`, new), invoked fresh for each batch. It holds the
+  lead's steps:
+  - **Plan.** Each task's boundary, `merge_after`, and one manual-check row for the batch. Rows that don't exist yet
+    go to the default branch first, through a plan PR, as today.
+  - **Start.** The lead cuts its batch branch `plan-<date>` with the rows marked 🟡, pushes it as a draft PR, then
+    sends one `start_sessions` with `new_worktree` and `item`s (the user's first *Confirm*).
+  - **Watch.** The lead answers what a worker raises (the brief's decision 9) and keeps each worker's follow-ups.
+  - **Close.** Once all are ready, the lead commits the 🟢 rows, one Changelog entry, the follow-up rows and the
+    manual-check row on its branch, and reports it ready; the train is built and gated.
+  - **Merge.** One yes from the user (the second ask), then the merges in order (P5).
+  - **Clean up.** One `remove_worktrees` with each branch deleted (the third ask), ending the workers' sessions.
+
+  The skill holds steps that serve any repo. This repo's own rules go in `docs/workflow.md` → `## batch`.
+- [ ] **P9 A worker in a batch** (`task`, `sprint-start`, `sprint-close`).
+  - **Start.** A start prompt that carries the batch's approval skips the scope ask, unless the task turns out
+    bigger than its row. It commits no roadmap change.
+  - **Close.** `pnpm check`, then the e2e specs its boundary names, then the work pushed to a draft PR, then *ready*
+    (`gate` with `kind: check` on the pushed head). Last, **one message to the lead**: a Changelog line, its
+    follow-ups, and its manual check. It runs no `ci:report` and brings the default branch in only when P2 tells it
+    to.
+  - A sprint's worker still writes its own sprint file, its close section included.
+  - A branch outside a batch keeps today's close.
+- [ ] **P10 T5-33: no false *merged*.** A branch is seen ahead of `origin/<default>` only by a commit of its own,
+  not by commits it shares with the local default branch, so a branch cut from an unpushed default branch isn't
+  marked merged when a PR carries those commits in.
+- [ ] **P11 T5-36: the `worktree` skill is for outside Canopy.** Inside Canopy it points to `batch`. Outside, its
+  overlap check and its `git worktree add` compare with `origin/<default>` after a `git fetch`, as T5-30 made the
+  other skills do.
+- [ ] **P12 The window.** Each branch's chip shows its place in the train and the train's state. Right-clicking a
+  title row gives the train's commit and order.
+- [ ] **P13 ADRs, rules and docs.**
+  - **ADR 0024 *Merge trains*:** P2 to P7, amending ADR 0023 (the rule, the notices, T5-33), ADR 0022 (where notices
+    go), ADR 0021 (the `train` tool, in the allow list) and ADR 0014 (one ref under `refs/canopy/` in the user's
+    repo).
+  - **`train`** is named in the server's `initialize` instructions (`src/main/api/protocol.ts`) and in `CLAUDE.md`'s
+    session-API rule.
+  - **`CLAUDE.md`:** the brief's touchpoints for (A). *Branches* (the train; the trial merge and the fetch before a
+    merge apply to the train as a whole), *Toolchain* (a batch's gate is the train's), *Working together* ("Propose,
+    then act" met by the batch's approved start; one manual-check row per batch, written by the lead), and the
+    product rule's tools.
+  - **`docs/workflow.md`:** a `## batch` section; *task* and *sprint-close* in a batch.
+  - **`conventions.md`:** in a batch the lead edits the roadmap, and workers edit only their own sprint files.
+  - **The guide:** a batch's train.
+  - **The leads brief and 7.3's file:** dated notes. The lead's role is the batch-flow brief's decision 5, and 7.3
+    builds on 5.18. 7.3's `depends_on` gains `5.18`.
+
+## Testing
+
+### Automated tests
+- [ ] `pnpm check` passes locally, and `pnpm ci:report` passes on the sprint PR's pushed head
+- [ ] P2 (unit, real git, `src/main/test-git.ts`): three branches build one train commit in `merge_after` order,
+  with no worktree added; two branches changing neighbouring lines stop the build, naming both and the file; a subset
+  build holds only the branches named
+- [ ] P5 (unit, real git): merging a built train's branches in order into a bare `origin` leaves its tree equal to the
+  train's; a branch pushed after the build gives *not equal*, naming its paths
+- [ ] P3: `ci:report --train` posts to every branch's head, naming the train (dry run), and refuses when a branch's
+  head on `origin` moved since the build
+- [ ] P4: the rule's table: a ready branch in a passed train is clear without the default branch in it; a code move
+  voids the train; a Markdown move keeps its gate once a check passes on the rebuilt commit; a branch outside a batch
+  behaves as before (5.7's tests unchanged)
+- [ ] P7: no notice reaches a merged branch's session; every notice is at most 200 characters and names no session
+  id; the lead gets only the batch's events (the e2e test drives a batch of three with the fake `claude`)
+- [ ] P10: a branch cut from an unpushed default branch, with no commit of its own, isn't marked merged when that
+  commit reaches `origin/<default>` (the brief's criterion), and sends no *merged*
+- [ ] Each fix's test is run once with the fix taken out, and fails (`CLAUDE.md` → *Toolchain*)
+- [ ] `src/main/workflow-plugin.test.ts` finds the `batch` skill in the plugin
+
+### Manual verification
+- [ ] Prepared, walked, then verified (`CLAUDE.md` → *Working together*). Use a throwaway repo under `canopy-e1/` with
+  a local bare `origin` and a plan of three tasks, two of them on neighbouring lines of one file. Run a lead with
+  `claude --plugin-dir <worktree>/plugin` and `/canopy:batch`. It passes when:
+  - one *Confirm* starts three working sessions;
+  - each worker sends one message, at its end;
+  - the train stops on the conflict and the later worker resolves it;
+  - one gate runs, then one yes for the merges in order, then the tree check reports *as tested*, then one
+    `remove_worktrees`.
+
+  The messages log shows no relay.
+- [ ] After merge, this repo's next batch is measured against the brief's success measures, as a task row the close
+  writes.
+
+## Parallel work
+
+- **7.3 leads** goes after this sprint (`depends_on: ["5.18"]` is added to its file). They share
+  `src/main/batch/service.ts`, `src/main/api/`, `src/main/messages/` and `plugin/skills/worktree/`. 7.3 turns the
+  coordinator into a lead that is kept; 5.18 changes only what the coordinator is sent.
+- **5.19 activity and 5.20 canopy-issues** (the brief, (C) and (D)) are planned after this, and declare
+  `merge_after` on 5.18 if they run beside it.
+- **T2-34** (*Usage*) is renderer only and shares nothing with this sprint.
+
+## Open questions
+
+- Where the train's commit is kept, if not a ref under `refs/canopy/` (P1 decides).
+- Whether a bisect gates the halves one after the other or lets the lead choose per failure.
+- Whether a batch's start still needs a plan PR when no row is new, or the batch branch alone is enough.
+
+## Log
+
+- 2026-12-12 — planned; seed: [batch-flow brief](../../research/briefs/batch-flow-design-brief.md), (A). The
+  planning trial: branches changing neighbouring table rows conflict, and keeping both sides duplicates the rows; so
+  in a batch only the lead edits the roadmap (maintainer).
+
+## Close
+
+- **Outcome:**
+- **Tests:**
+- **Manual verification:**
+- **ADRs written:**
+- **Retro:**
+- **Deferred:**
+- **Deviations:**
+  ```yaml
+  - action:
+    target:
+    change:
+    rationale:
+  ```
+- **Next hint:**

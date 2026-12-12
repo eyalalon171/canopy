@@ -8,7 +8,7 @@ opened:
 closed:
 branch: sprint-7.3-leads
 base:
-depends_on: []
+depends_on: ["5.18"]
 touches:
   - src/main/leads/
   - src/main/api/
@@ -264,6 +264,7 @@ is merged, with throwaway repos under `canopy-e1/`:
 ## Log
 
 - 2026-12-12 — planned; seed: [leads brief](../../research/briefs/leads-design-brief.md); T5-28 taken in
+- 2026-12-12 — depends on 5.18 batch-flow (maintainer): the lead's role is the [batch-flow brief](../../research/briefs/batch-flow-design-brief.md)'s decision 5 (it owns the batch, relays nothing, and alone edits the roadmap in a batch), and 5.18 changes what the coordinator is sent before this sprint makes it the lead. They share `src/main/batch/service.ts`, `src/main/api/`, `src/main/messages/` and `plugin/skills/worktree/`
 
 ## Close
 
