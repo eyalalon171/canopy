@@ -1199,7 +1199,7 @@ describe('prompt-sent', () => {
     marks: f.marks.map((m) => (m.key === key ? { ...m, value } : m)),
   });
 
-  it('passes on the run: the short prompt and the 8 KiB one each start one turn, whole', () => {
+  it('passes on the run: each prompt, three at once and one whose first Enter was lost included, starts one turn, whole', () => {
     expect(resultOf('prompt-sent', recordingOf('prompt-sent')).verdict).toBe('PASS');
   });
 
@@ -1221,6 +1221,47 @@ describe('prompt-sent', () => {
       )({ ...f, marks: [...f.marks, { scenario: 'prompt-sent', key: 'long.line', value: '❯ x' }] });
     expect(failed('prompt-sent', recordingOf('prompt-sent', unsent))).toEqual([
       'long: the prompt is submitted',
+    ]);
+  });
+
+  // T5-41: the check's second Enter, when the first was lost.
+  it("fails when a held prompt's lost Enter isn't followed by a second, as before T5-41", () => {
+    const unsent = (f: Fixture) =>
+      set(
+        'held.submitted',
+        'no',
+      )({ ...f, marks: [...f.marks, { scenario: 'prompt-sent', key: 'held.line', value: '❯ x' }] });
+    expect(failed('prompt-sent', recordingOf('prompt-sent', set('held.enters', 0)))).toEqual([
+      "held: with its first Enter lost, the check's second sends it",
+    ]);
+    expect(failed('prompt-sent', recordingOf('prompt-sent', unsent))).toEqual([
+      'held: the prompt is submitted',
+      "held: with its first Enter lost, the check's second sends it",
+    ]);
+  });
+
+  it('fails when a held prompt was sent before the check had waited', () => {
+    expect(failed('prompt-sent', recordingOf('prompt-sent', set('held.submitMs', 300)))).toEqual([
+      "held: with its first Enter lost, the check's second sends it",
+    ]);
+  });
+
+  it('warns, and passes, when one of three sent at once needed the second Enter', () => {
+    const result = resultOf('prompt-sent', recordingOf('prompt-sent', set('together-2.enters', 2)));
+    expect(result.verdict).toBe('WARN');
+    expect(result.assertions.filter((a) => a.verdict === 'WARN').map((a) => a.what)).toEqual([
+      'together-2: its first Enter sends it',
+    ]);
+  });
+
+  it('fails when a spare Enter after a submit starts a turn, or the registry says idle at the submit', () => {
+    expect(failed('prompt-sent', recordingOf('prompt-sent', set('spare.prompts', 2)))).toEqual([
+      'spare: an Enter just after the submit starts no second turn',
+    ]);
+    expect(
+      failed('prompt-sent', recordingOf('prompt-sent', set('spare.statusAtSubmit', 'idle'))),
+    ).toEqual([
+      'spare: the registry is not idle when the submit is reported, so the check presses no second Enter',
     ]);
   });
 });
