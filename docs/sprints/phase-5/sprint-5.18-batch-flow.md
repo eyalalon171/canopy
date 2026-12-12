@@ -2,10 +2,10 @@
 sprint: "5.18"
 phase: 5
 title: Batch flow — a batch merges as a train, notices go where they're acted on, three asks a batch
-status: in-progress
+status: closed
 planned: 2026-12-12
 opened: 2026-12-12
-closed:
+closed: 2026-12-12
 branch: sprint-5.18-batch-flow
 base: origin/main
 depends_on: []
@@ -185,10 +185,13 @@ issues: []
   other skills do.
 - [x] **P12 The window.** Each branch's chip shows its place in the train and the train's state. Right-clicking a
   title row gives the train's commit and order.
-- [ ] **T5-31 before the close** (the lead, 2026-12-12): the maintainer folded T5-31 into 5.18's manual check, which
+- [x] **T5-31 before the close** (the lead, 2026-12-12): the maintainer folded T5-31 into 5.18's manual check, which
   must run while the sprint is open. Before committing the close (the 🟢 row, the Close section), message the lead
   and wait while it runs `/canopy:sprint-resume` in this worktree with `--plugin-dir <worktree>/plugin`. T5-31's row
-  stays the lead's.
+  stays the lead's. *Done by the lead, 2026-12-12: passed.* `/canopy:sprint-resume 5.18`, one-shot in this worktree
+  with its `plugin/` (Claude Code 2.1.346, read-only tools, 7 turns), read `conventions.md` and `docs/workflow.md`'s
+  *Every skill* and *batch*, and named `pnpm ci:report` with both statuses; it changed nothing. It said it read
+  *sprint-close* but read only its first lines.
 - [x] **P13 ADRs, rules and docs.**
   - **ADR 0024 *Merge trains*:** P2 to P7, amending ADR 0023 (the rule, the notices, T5-33), ADR 0022 (where notices
     go), ADR 0021 (the `train` tool, in the allow list) and ADR 0014 (one ref under `refs/canopy/` in the user's
@@ -208,7 +211,7 @@ issues: []
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally, and `pnpm ci:report` passes on the sprint PR's pushed head
+- [x] `pnpm check` passes locally, and `pnpm ci:report` passes on the sprint PR's pushed head
 - [x] P2 (unit, real git, `src/main/test-git.ts`): three branches build one train commit in `merge_after` order,
   with no worktree added; two branches changing neighbouring lines stop the build, naming both and the file; a subset
   build holds only the branches named
@@ -228,7 +231,8 @@ issues: []
 - [x] `src/main/workflow-plugin.test.ts` finds the `batch` skill in the plugin
 
 ### Manual verification
-- [ ] Prepared, walked, then verified (`CLAUDE.md` → *Working together*). Use a throwaway repo under `canopy-e1/` with
+- [ ] *(Deferred to the batch of 2026-12-12's manual-check row, which the lead writes after the merge; maintainer,
+  through the lead, 2026-12-12.)* Prepared, walked, then verified (`CLAUDE.md` → *Working together*). Use a throwaway repo under `canopy-e1/` with
   a local bare `origin` and a plan of three tasks, two of them on neighbouring lines of one file. Run a lead with
   `claude --plugin-dir <worktree>/plugin` and `/canopy:batch`. It passes when:
   - one *Confirm* starts three working sessions;
@@ -238,8 +242,9 @@ issues: []
     `remove_worktrees`.
 
   The messages log shows no relay.
-- [ ] After merge, this repo's next batch is measured against the brief's success measures, as a task row the close
-  writes.
+- [x] After merge, this repo's next batch is measured against the brief's success measures: by the `batch` skill's
+  retro (step 8) and `docs/workflow.md` → *batch*, in `docs/batches/<date>.md`, with no task row (maintainer, at the
+  close).
 
 ## Parallel work
 
@@ -381,17 +386,50 @@ issues: []
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **ADRs written:**
+- **Outcome:** a lead's batch merges as a train ([ADR 0024](../../adr/0024-merge-trains.md), PR #96). Canopy builds
+  `origin/main` with each ready branch merged in, in order, from git objects, into `refs/canopy/train/<default>`
+  (`src/main/batch/train.ts`); the lead gates it once, the branches are clear in the train's order, and the tree is
+  compared after the last merge. Conflicts name the pair and tell the later branch; the lead builds a part or drops a
+  branch with the new `train` tool; a code move voids the train and a Markdown one keeps its gate. Notices go to the
+  session that acts on them, one line of at most 200 characters; 5.12's coordinator is the repo's lead, kept in
+  `batch.json`. `pnpm ci:report --train` gates the train's commit. The window shows each branch's place in the train
+  and the train's state. The `batch` skill holds the lead's steps, ending in a retro; `task`, `sprint-start` and
+  `sprint-close` hold a worker's; `worktree` is for outside Canopy. T5-33, T5-36 and T5-42 are done here. A status
+  that names a sprint keeps its mark, in the rows and the skills.
+- **Tests:** `pnpm check` passes (1184 tests, on 99abafa and on the close). The gate, `pnpm ci:report` on 99abafa
+  (`main` 39da28a in): `ci:local (macOS)` passed in 5m29s (the e2e suite 50 of 50), `ci:local (Linux)` in 2m44s. Only
+  Markdown came after it (the `batch` skill's cleanup step, bc72cdf, and this close), on `pnpm check`. Each fix's test
+  failed with the fix taken out: T5-33's unit test, `joinsBatchOf` (the e2e's first run), and the status-mark test.
+  `ci:report --train` ran only as a dry run on a throwaway train: its first real run is the next batch's gate.
+- **Manual verification:** the lead's T5-31 check passed (Plan). A read-through of the `batch` skill and the worker
+  steps from this branch's `plugin/` found them consistent with each other and with Canopy, and one badly wrapped
+  bullet. The app-level checks (a batch of three run by a lead with `/canopy:batch`: one *Confirm*, the train stopped
+  on a conflict and resolved, one gate, the merges in order, *as tested*, one `remove_worktrees`, no relay in the
+  messages log) are deferred to the batch of 2026-12-12's manual-check row, which the lead writes after the merge.
+- **ADRs written:** [0024](../../adr/0024-merge-trains.md), new; dated notes in 0023, 0022, 0021 and 0014.
 - **Retro:**
-- **Deferred:**
+  - **Surprises** (from the Log): a start from a session's ask never carried its plan item, so no branch joined the
+    lead's batch, and only the e2e test found it; the skills wrote `→ sprint <id>` with no mark, which *Plans* can't
+    read; the 200-character cut hid the end of the ownership warning, found by looking at the built app; three
+    additions and the manual check's move came mid-sprint, through the lead.
+  - **Durable:** a value that crosses from main to the window and back gets a test that crosses it too (`CLAUDE.md` →
+    *Toolchain*, applied).
+- **Deferred:** the app-level manual checks → the batch of 2026-12-12's manual-check row (the lead's); the next
+  batches' measures → the `batch` skill's retro, in `docs/batches/<date>.md`.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: reshape
+    target: 5.18 batch-flow
+    change: 🟢 (#96)
+    rationale: every Plan item done, the gate passed
+  - action: reshape
+    target: T5-33, T5-36, T5-42
+    change: 🟢, done in 5.18
+    rationale: P10, P11 and P9
+  - action: reshape
+    target: the batch of 2026-12-12's manual-check row
+    change: carries 5.18's app-level checks
+    rationale: the maintainer, through the lead: manual checks wait until the whole batch has merged
   ```
-- **Next hint:**
+- **Next hint:** the next batch is the first run as a train: its retro measures it against the batch-flow brief's
+  success measures, and its gate is `ci:report --train`'s first real run.

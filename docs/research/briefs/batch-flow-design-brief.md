@@ -221,6 +221,13 @@ bisect on a failure. What they give up: the default branch's commits in between 
 - **How a bisect runs** on a failed train: halves one after the other, or the lead's call per failure.
 - **What the train's chip and card show,** in the window's batch view.
 
+*Settled 2026-12-12, sprint [5.18](../../sprints/phase-5/sprint-5.18-batch-flow.md) ([ADR
+0024](../../adr/0024-merge-trains.md)):* the train commit lives in `refs/canopy/train/<default>`, built from git
+objects, and both of `ci:report`'s clones reach it (the opening trial); a failed train drops the branch plainly at
+fault, else bisects by halves (maintainer); a branch's chip shows its place and the train's state in one word
+(`2 · gating`), its title row's menu the train's commit and order. A batch is the branches the lead's ask started,
+plus its own `plan-*` branch last (maintainer, at the opening).
+
 ## Pre-registered criteria
 
 | Step | Criterion | Pass |

@@ -201,6 +201,10 @@ file wins.
   underline never showed, which only the screenshot look caught. **A test of a fix is run once with the fix taken out,
   and must fail** (maintainer, 2026-12-09, sprint 2.12 retro): 2.12's first e2e test of the artifact watch passed
   without the fix, as the fake's order never met the race the fix is for.
+- **A value that crosses from main to the window and back gets a test that crosses it too** (maintainer, 2026-12-12,
+  sprint 5.18 retro): an e2e test, or a unit test of the request the window sends, not each side alone. 5.18's
+  join read the plan item from the window's start request, which a start from a session's ask never carries, so no
+  branch ever joined the lead's batch; every unit test passed, and only the first e2e run found it.
 - **One spec file is `pnpm e2e e2e/<name>.spec.ts`, with no `--`** (maintainer, 2026-12-11, T5-23): Playwright drops a
   filter that follows `--` and runs every test, so T5-23's three single-spec reruns ran the full suite, about 4 min
   each. `--list` shows it: with the `--`, every spec file; without it, the one named.
