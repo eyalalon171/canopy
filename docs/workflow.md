@@ -41,6 +41,13 @@ A lesson from a retro goes in the skill when it holds for any repo, and here whe
   worktrees), and then one worker at a time, which the boundary says; otherwise the named specs alone, as the train's
   gate runs the whole suite once. In that batch 5.21 and 5.22 each ran it unasked, at the same time, on a machine
   where another worker's unit test had just failed on timing under load.
+- **One heavy run at a time on the machine, and no CPU burners** (maintainer, 2026-12-12, the fourth batch): a batch's
+  workers and its lead share one machine, so each runs every `pnpm check`, `test`, `typecheck`, `lint`, `e2e`,
+  `build` or `dist`, every `vitest` run and the built app's launch through the one lock the lead names in each
+  start prompt (`lockf -k /tmp/canopy-batch-<n>.lock <command>`), and the others wait their turn. A loop takes the lock for one run at a time. A
+  timing failure is reproduced with a driven clock, a stubbed delay or a forced order, never by loading the machine.
+  In that batch T4-17's 28 busy loops beside six workers' own checks took the load average past 100: 29 unit tests in
+  the lead's `pnpm check` failed on timeouts, and the laptop logged out, ending every session's turn.
 - **The lead's batch branch is `plan-<date>`** (`CLAUDE.md` → *Branches*), in a worktree of its own: the main checkout
   is what the maintainer's `pnpm dev` serves, and Claude switches its branch only after asking. The lead stays in the
   main checkout on `main` and names the branch to Canopy with `train` `own` (sprint 5.22, 2026-12-12), so it rides
