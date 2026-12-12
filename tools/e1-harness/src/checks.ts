@@ -79,6 +79,8 @@ export const SCENARIOS = [
   'edit-paths',
   // Sprint 5.17: an ask's first command, typed and sent once the registry entry first appears.
   'prompt-sent',
+  // Sprint 5.21: an ask's first command as `claude`'s own prompt argument, after a `--`.
+  'prompt-argument',
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -1853,7 +1855,41 @@ export const CHECKS: readonly Check[] = [
       ),
     ],
   },
+  // Sprint 5.21 (P1, P8): the first command as `claude`'s own prompt argument, last after a `--`, nothing typed.
+  {
+    name: 'prompt-argument',
+    scenario: 'prompt-argument',
+    source: 'sprint 5.21 (P1, P6, P8), T5-50',
+    why: "An ask's first command is `claude`'s own prompt argument: behind the user's extra arguments and a `--`, it must start exactly one turn with the whole prompt, a plugin skill's command run as the user's own.",
+    score: (rec) => [
+      ...[...PROMPT_ARGUMENT_SKILLS, 'plain'].flatMap((form) => promptArgumentForm(rec, form)),
+      ...PROMPT_ARGUMENT_SKILLS.map((form, i) => {
+        const reply = str(rec, `${form}.reply`);
+        return ok(
+          `${form}: the plugin's skill runs with its arguments`,
+          reply.includes(`PLUGIN-PROBE T1-${String(i + 1)}`),
+          reply,
+        );
+      }),
+    ],
+  },
 ];
+
+/** A prompt argument's turn (sprint 5.21): started with nothing typed, once, with the whole prompt. */
+function promptArgumentForm(rec: ScenarioRecording, form: string): Assertion[] {
+  if (str(rec, `${form}.submitted`) !== 'yes')
+    return [ok(`${form}: the prompt argument starts a turn`, false, str(rec, `${form}.line`))];
+  const prompts = num(rec, `${form}.prompts`);
+  return [
+    ok(`${form}: the prompt argument starts a turn`, true, str(rec, `${form}.order`)),
+    ok(`${form}: exactly one turn starts`, prompts === 1, `${String(prompts)} UserPromptSubmit`),
+    ok(
+      `${form}: the prompt arrives whole`,
+      str(rec, `${form}.whole`) === 'whole',
+      str(rec, `${form}.whole`),
+    ),
+  ];
+}
 
 /** `held`, whose first Enter never reached Claude (T5-41): the check's second Enter sent it, after its wait. */
 function heldSent(rec: ScenarioRecording): Assertion {
@@ -1888,6 +1924,9 @@ function sentForm(rec: ScenarioRecording, form: string): Assertion[] {
     ),
   ];
 }
+
+/** The three plugin commands `prompt-argument` passes at once, as one `start_sessions` ask's (sprint 5.21). */
+export const PROMPT_ARGUMENT_SKILLS = ['skill-1', 'skill-2', 'skill-3'] as const;
 
 /** The three plugin commands `prompt-sent` sends at once, as one `start_sessions` ask's (T5-41). */
 export const PROMPT_SENT_TOGETHER = ['together-1', 'together-2', 'together-3'] as const;
