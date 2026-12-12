@@ -178,7 +178,9 @@ Measured on Claude Code 2.1.340 (sprint 5.4's P1 trial and its e1 checks, `sessi
   - **Every prompt main types goes in pieces**, 128 characters 10 ms apart and the Enter 10 ms after (the adapter's
     `typeInput`). Measured on 2.1.345: one write over about 800 characters reaches Claude Code as a paste, and an
     8 KiB prompt typed at once became eight `<pasted_content>` blocks; in pieces it arrives whole, as typed text, in
-    one turn. `pnpm e1 checks` re-checks it as `prompt-sent`.
+    one turn. `pnpm e1 checks` re-checked it as `prompt-sent`. *Since T5-55 (2026-12-12)* nothing main types is
+    sent: sprint 5.21 made an ask's first command Claude's launch prompt, so the Enter, T5-41's second Enter and
+    `prompt-sent` are gone, and a prompt typed in pieces waits for the user's own Enter.
 - *Amended 2026-12-12 (T5-29, maintainer):* **a removed worktree's branch is deleted by its checked head**, no
   longer with `git branch -d`, which compares a branch with no upstream with the repo's own folder's checkout: a
   branch in `origin/<default>` was kept while that folder lagged. Once the worktree is removed, the branch goes only

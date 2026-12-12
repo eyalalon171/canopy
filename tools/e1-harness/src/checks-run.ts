@@ -37,10 +37,6 @@ import {
 // Sprint 5.6: the adapter's inbox post and its deny rules, run as shipped. Node's own modules only.
 import { DENIED_TOOLS } from '../../../src/main/agents/claude/commands.ts';
 import { postToInbox } from '../../../src/main/agents/claude/inbox.ts';
-// Sprint 5.17: how main types a prompt, in pieces so it isn't taken as a paste. No imports. T5-41: with main's check
-// that it was submitted, which reads the registry as the adapter does (Node's own modules only).
-import { readRegistryStatus, registryDir } from '../../../src/main/agents/claude/registry.ts';
-import { type SubmitCheck, typePrompt } from '../../../src/main/agents/claude/typing.ts';
 import {
   ARTIFACT_TITLE,
   PROMPT_ARGUMENT_SKILLS,
@@ -1562,28 +1558,6 @@ const DRIVES: Record<Scenario, Drive> = {
   },
 
   /**
-   * An ask's first command (sprint 5.17, P1, P8): typed and sent the moment the registry entry first shows a status,
-   * as the adapter's `whenReady` fires, through the adapter's own `typePrompt` with the check main gives it (T5-41).
-   * A short prompt and an 8 KiB one; three ~600-character plugin commands at once, as one `start_sessions` ask sends
-   * them; one whose first Enter is dropped, as T5-40's check saw; and a spare Enter just after a submit. One short turn
-   * each, seven in all.
-   */
-  async 'prompt-sent'(d) {
-    const short = 'Reply with only the word OK.';
-    await sendOnReady(d, 'short', short);
-    await sendOnReady(d, 'long', eightKib(`${short} Ignore the filler that follows:`));
-    const probe = probePlugin(d.runDir);
-    const plugins = ['--plugin-dir', CANOPY_PLUGIN, '--plugin-dir', probe];
-    await Promise.all(
-      [1, 2, 3].map((n) =>
-        sendOnReady(d, `together-${String(n)}`, slashCommand(n), { args: plugins }),
-      ),
-    );
-    await sendOnReady(d, 'held', short, { dropFirstEnter: true });
-    await spareEnter(d, short);
-  },
-
-  /**
    * An ask's first command as `claude`'s own prompt argument (sprint 5.21, P1, P8): last, after the user's extra
    * arguments and a `--`, as the adapter's `claudeArgs` builds it, with nothing typed. Three ~600-character plugin
    * commands at once, as one `start_sessions` ask's, behind `--add-dir <folder>`, a flag of several values that would
@@ -1667,43 +1641,12 @@ async function promptArgument(
   await d.exit(session);
 }
 
-/** A plugin skill's command of about 600 characters, as an ask's `/canopy:task start <id> — …` (T5-41). */
+/** A plugin skill's command of about 600 characters, as an ask's `/canopy:task start <id> — …` (sprint 5.21). */
 function slashCommand(n: number): string {
   const words = ' alpha beta gamma delta epsilon zeta eta theta';
   let text = `/canopy-probe:probe T1-${String(n)} —`;
   while (text.length < 600) text += words;
   return text.slice(0, 600).trimEnd();
-}
-
-/** A one-line prompt of exactly 8 KiB: `head`, then plain words. */
-function eightKib(head: string): string {
-  const words = ' alpha beta gamma delta epsilon zeta eta theta';
-  let text = head;
-  while (text.length < 8192) text += words;
-  return text.slice(0, 8192).trimEnd().padEnd(8192, 'x');
-}
-
-/**
- * The check main gives a sent prompt (T5-41), as `sessions.ts` builds it: the session's next `UserPromptSubmit`, and
- * whether its registry entry says `idle`, read with the adapter's own `readRegistryStatus`.
- */
-function submitCheck(d: Driver, session: PtySession, id: string): SubmitCheck {
-  return {
-    listen() {
-      const since = now();
-      return (ms) =>
-        d
-          .hook((p) => p.hook_event_name === 'UserPromptSubmit' && p.session_id === id, since, ms)
-          .then(
-            () => true,
-            () => false,
-          );
-    },
-    async waitsForInput() {
-      const status = await readRegistryStatus(registryDir(process.env), session.pid, id);
-      return status === undefined || status === 'missing' ? undefined : status === 'idle';
-    },
-  };
 }
 
 /** The screen's last lines, for a prompt that wasn't sent. */
@@ -1717,138 +1660,12 @@ function screenTail(session: PtySession): string {
     .slice(0, 400);
 }
 
-/**
- * Starts a session and types and sends `text` on its registry entry's first status, with the adapter's `typePrompt`
- * and main's check. Marks whether it was submitted, how many turns started, whether the prompt arrived whole, not
- * pasted, and how many Enters reached Claude. With `dropFirstEnter`, the first Enter never reaches it, as in T5-40.
- */
-async function sendOnReady(
-  d: Driver,
-  form: string,
-  text: string,
-  options: { readonly args?: readonly string[]; readonly dropFirstEnter?: boolean } = {},
-): Promise<void> {
-  const id = randomUUID();
-  const session = d.launch(['--session-id', id, ...(options.args ?? [])], form);
-  let enters = 0;
-  let dropped = options.dropFirstEnter !== true;
-  let typing: Promise<boolean> = Promise.resolve(true);
-  let stop: (() => void) | undefined;
-  const written = new Promise<number>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      stop?.();
-      reject(new Error(`${form}: the registry entry never appeared`));
-    }, 60_000);
-    stop = watchRegistry(
-      session.pid,
-      `${form}-ready`,
-      d.scenario,
-      (record) => {
-        if (record.status === 'missing') return;
-        clearTimeout(timer);
-        stop?.();
-        const at = now();
-        typing = typePrompt(
-          (data) => {
-            if (data === '\r') {
-              if (!dropped) {
-                dropped = true;
-                return true;
-              }
-              enters += 1;
-            }
-            session.press(data);
-            return session.exitedAt === undefined;
-          },
-          text,
-          true,
-          { check: submitCheck(d, session, id) },
-        );
-        resolve(at);
-      },
-      20,
-    );
-  });
-  // waitReady accepts the folder-trust prompt on the scenario folder's first run; the write waits for the entry.
-  const [writtenAt] = await Promise.all([
-    written,
-    waitReady(session, (m) => {
-      d.log(m);
-    }),
-  ]);
-  const submit = await d
-    .hook((p) => p.hook_event_name === 'UserPromptSubmit' && p.session_id === id, writtenAt, 15_000)
-    .catch(() => undefined);
-  await typing;
-  d.mark(`${form}.enters`, enters);
-  if (submit === undefined) {
-    d.mark(`${form}.submitted`, 'no');
-    d.mark(`${form}.line`, screenTail(session));
-    session.kill('SIGTERM');
-    await session.waitForExit(10_000).catch(() => {
-      session.kill('SIGKILL');
-    });
-    return;
-  }
-  d.mark(`${form}.submitted`, 'yes');
-  d.mark(`${form}.submitMs`, submit.at - writtenAt);
-  const prompt = submit.payload.prompt ?? '';
-  d.mark(
-    `${form}.whole`,
-    prompt === text
-      ? 'whole'
-      : `differs: ${String(prompt.length)} of ${String(text.length)} chars, starting ${JSON.stringify(prompt.slice(0, 60))}`,
-  );
-  await d.hook((p) => p.hook_event_name === 'Stop' && p.session_id === id, submit.at);
-  await delay(2000);
-  d.mark(`${form}.prompts`, promptsSince(d, id, writtenAt));
-  await d.exit(session);
-}
-
 /** How many prompts session `id` submitted since `from`. */
 function promptsSince(d: Driver, id: string, from: number): number {
   return d
     .eventsSince(from)
     .filter((e) => e.payload.hook_event_name === 'UserPromptSubmit' && e.payload.session_id === id)
     .length;
-}
-
-/**
- * A spare Enter just after a submit (T5-41): what a second Enter would do had the submit's hook come too late. Marks
- * the registry's status when the submit is reported, which the check reads before a second Enter, and how many turns
- * started.
- */
-async function spareEnter(d: Driver, text: string): Promise<void> {
-  const id = randomUUID();
-  const at = now();
-  const session = d.launch(['--session-id', id], 'spare');
-  await d.ready(session, at, id);
-  const typedAt = now();
-  await typePrompt(
-    (data) => {
-      session.press(data);
-      return session.exitedAt === undefined;
-    },
-    text,
-    true,
-  );
-  const submit = await d
-    .hook((p) => p.hook_event_name === 'UserPromptSubmit' && p.session_id === id, typedAt, 15_000)
-    .catch(() => undefined);
-  if (submit === undefined) {
-    d.mark('spare.line', screenTail(session));
-    await d.exit(session);
-    return;
-  }
-  d.mark(
-    'spare.statusAtSubmit',
-    (await readRegistryStatus(registryDir(process.env), session.pid, id)) ?? 'unreadable',
-  );
-  session.press('\r');
-  await d.hook((p) => p.hook_event_name === 'Stop' && p.session_id === id, submit.at);
-  await delay(2000);
-  d.mark('spare.prompts', promptsSince(d, id, typedAt));
-  await d.exit(session);
 }
 
 /** The top of the git checkout the harness runs from. */

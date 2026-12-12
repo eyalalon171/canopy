@@ -14,7 +14,7 @@ import type {
   SessionState,
   SessionUsage,
 } from '../shared/api';
-import type { AgentAdapter, SendCheck, SessionWatcher } from './agents';
+import type { AgentAdapter, SessionWatcher } from './agents';
 import { PtySession } from './pty-session';
 
 /** Where a session's output and changes go: the window, in the app. */
@@ -52,8 +52,6 @@ interface Running {
   readonly cwd: string;
   /** Called once when the session ends: what waits for it to be ready gives up (sprint 5.17, P4). */
   readonly ended: (() => void)[];
-  /** Called once at the session's next submitted prompt: a sent prompt waits for it (T5-41). */
-  readonly prompted: (() => void)[];
   readonly pty: PtySession;
   readonly watcher: SessionWatcher;
   state: SessionState;
@@ -219,7 +217,6 @@ export class Sessions {
     const session: Running = {
       cwd: options.cwd,
       ended: [],
-      prompted: [],
       pty,
       state: 'idle',
       watcher: this.adapter.watch(
@@ -231,7 +228,6 @@ export class Sessions {
             this.sink.state(sessionId, state);
           },
           prompt: (text) => {
-            for (const prompted of session.prompted.splice(0)) prompted();
             this.sink.prompt(sessionId, text);
           },
           usage: (usage, limits, pullRequestUrl) => {
@@ -286,7 +282,7 @@ export class Sessions {
    */
   typeWhenReady(sessionId: string, text: string): boolean {
     if (!this.has(sessionId)) return false;
-    void this.whenReady(sessionId).then((ready) => ready && this.typeInto(sessionId, text, false));
+    void this.whenReady(sessionId).then((ready) => ready && this.typeInto(sessionId, text));
     return true;
   }
 
@@ -317,10 +313,11 @@ export class Sessions {
   }
 
   /**
-   * Types `text` into a running session now, as its agent takes typed input, and with `send` submits it (sprint 5.17,
-   * P1, P4). False when the session isn't running, or ended before it was all written.
+   * Types `text` into a running session now, as its agent takes typed input, and never sends it (sprint 5.17, P1;
+   * T5-55): nothing runs until the user presses Enter. False when the session isn't running, or ended before it was
+   * all written.
    */
-  typeInto(sessionId: string, text: string, send: boolean): Promise<boolean> {
+  typeInto(sessionId: string, text: string): Promise<boolean> {
     const session = this.#running.get(sessionId);
     if (session === undefined) return Promise.resolve(false);
     const write = (data: string): boolean => {
@@ -328,7 +325,7 @@ export class Sessions {
       session.pty.write(data);
       return true;
     };
-    return this.adapter.typeInput(write, text, send, send ? sendCheck(session) : undefined);
+    return this.adapter.typeInput(write, text);
   }
 
   resize(sessionId: string, cols: number, rows: number): void {
@@ -388,31 +385,4 @@ export class Sessions {
     this.sink.exit({ sessionId, exitCode: 0, signal: undefined });
     return true;
   }
-}
-
-/**
- * A sent prompt's check (T5-41): the session's next submitted prompt, as its watcher reports it, and whether it still
- * waits at its input. A session that ends meanwhile answers false to both.
- */
-function sendCheck(session: Running): SendCheck {
-  return {
-    listen() {
-      let done: ((submitted: boolean) => void) | undefined;
-      const submitted = new Promise<boolean>((resolve) => {
-        done = resolve;
-      });
-      const settle = (value: boolean) => () => {
-        done?.(value);
-      };
-      session.prompted.push(settle(true));
-      session.ended.push(settle(false));
-      return (ms) => {
-        const timer = setTimeout(settle(false), ms);
-        return submitted.finally(() => {
-          clearTimeout(timer);
-        });
-      };
-    },
-    waitsForInput: () => session.watcher.waitsForInput?.() ?? Promise.resolve(undefined),
-  };
 }

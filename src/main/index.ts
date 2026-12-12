@@ -482,7 +482,7 @@ const setupShells = new Map<string, string>();
 const firstCommands = new FirstCommands({
   launch: (sessionId, prompt) => sessions.launch(sessionId, prompt), // 5.21, P2
   whenReady: (sessionId) => sessions.whenReady(sessionId),
-  typeInto: (sessionId, text, send) => sessions.typeInto(sessionId, text, send),
+  typeInto: (sessionId, text) => sessions.typeInto(sessionId, text),
 });
 
 /**
