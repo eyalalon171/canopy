@@ -2,10 +2,10 @@
 sprint: "4.3"
 phase: 4
 title: First run — a newcomer's first run walked and smoothed, and first-run checks of claude, git and gh
-status: in-progress
+status: done
 planned: 2026-12-12
 opened: 2026-12-12
-closed:
+closed: 2026-12-12
 branch: sprint-4.3-first-run
 base: origin/main
 depends_on: []
@@ -84,12 +84,12 @@ issues: []
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes. In the batch, the train's `pnpm ci:report --train` is the gate.
-- [ ] Unit tests of each check, run against fake executables: found and passing, missing, signed out, and a
+- [x] `pnpm check` passes. In the batch, the train's `pnpm ci:report --train` is the gate.
+- [x] Unit tests of each check, run against fake executables: found and passing, missing, signed out, and a
   `claude auth status` reply that isn't JSON.
-- [ ] `e2e/startup.spec.ts`: an empty data folder shows the checks passing with the fake `claude`. A PATH without
+- [x] `e2e/startup.spec.ts`: an empty data folder shows the checks passing with the fake `claude`. A PATH without
   the fake shows *`claude` not found* with its fix, and *Check again* clears it once the fake is back.
-- [ ] Each fix of P2 that changes what the window shows is covered by an e2e assertion, or the Log says why not.
+- [x] Each fix of P2 that changes what the window shows is covered by an e2e assertion, or the Log says why not.
 
 ### Manual verification
 - [ ] Goes in the batch's manual-check row, walked once the batch is on `main` in one build of it. The maintainer
@@ -168,17 +168,53 @@ Runs in the fourth batch of 2026-12-12, beside T4-20 (dependency updates), T4-19
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **Decisions recorded:**
+- **Outcome:** done. With no repo listed, the empty pane checks that Claude Code is installed and signed in, that git
+  is there and, optionally, `gh`, and gives each failed one its command to copy, a page and *Check again*. The walk's
+  small rough edges are fixed (the empty pane's line centred, a hint that says *Click +* once a repo is listed, a link
+  to the user guide); one bigger edge goes to the lead as a row (the folder-trust prompt under an *Idle* light).
+- **Tests:** `pnpm check` (under the batch's lock), exit 0: 103 test files, 1,220 tests, new ones in
+  `src/main/first-run.test.ts` (each check against fake programs: passing, missing, signed out, a reply that isn't
+  JSON, macOS's git shim never run, `xcode-select` with and without the developer tools, `gh`'s environment; the IPC
+  copying only a failed check's own command) and `src/main/agents/claude/first-run.test.ts`. `pnpm e2e
+  e2e/startup.spec.ts e2e/canopy.spec.ts e2e/workflow-plugin.spec.ts`, started once T4-20 showed ready: 19 passed
+  (1.2 min), two of them new in `startup.spec.ts` (the checks passing with the fake `claude`, giving way to *Click +*
+  once a repo is added; no `claude` on the PATH, its fix copied, and *Check again* clearing it). The pane's centring
+  has no assertion: it was checked on screenshots, and the overlay's clicks are exercised by the second test, which
+  first failed on them. No `ci:report`: the train's gate is the lead's.
+- **Manual verification:** deferred to the batch's manual-check row, once the batch is on `main`: in one build of
+  it, launched with an empty data folder (`CANOPY_USER_DATA_DIR` a new folder), every check passes. Then, to see
+  `gh`'s note, quit and launch the same build from a terminal with a PATH that has `claude` and git but not `gh`, and
+  a `SHELL` that finds nothing more: Homebrew's folder is in `/etc/paths.d`, so any login shell finds `gh` (`env
+  PATH=<claude's folder>:/usr/bin:/bin:/usr/sbin:/sbin SHELL=/usr/bin/false CANOPY_USER_DATA_DIR=<new folder>
+  <the build's executable>`). The `gh` row shows a yellow mark, *(optional)*, *Not found on your PATH* and `brew
+  install gh`. Then add a repo and start a first session: Claude's folder-trust prompt shows; answer it.
+- **Decisions recorded:** ADR 0015 amended (first-run checks: when they run, what each runs, what a fix offers, and
+  that Canopy never installs). `CLAUDE.md`'s *Settings run only what ADR 0015 names* names them.
 - **Retro:**
-- **Deferred:**
+  - The P1 trials settled every check's command before any code: `claude auth status --json` runs with no network
+    call, so no fallback to a hint was needed.
+  - The first e2e run caught the pane's overlay under the terminal stack, which no screenshot showed: a screenshot
+    shows what's drawn, not what takes a click.
+  - The window's `navigator.clipboard` is refused under ADR 0007's deny-all permissions. A copy button goes through
+    main, by a name main knows, which keeps the window from putting any text on the clipboard.
+  - `pnpm check` lints `.look/` though git ignores it: the walk's scripts failed the first run. Delete them before
+    the check, not after.
+- **Deferred:** the folder-trust prompt under an *Idle* light (a row for the lead). `gh`'s telemetry in ADR 0020's
+  `cliEnv`, which the lead gave to T5-56. The backticks in *Start*'s *Couldn't find `claude`* message, left for a
+  later change to `sessions.ts`.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: added
+    target: src/main/first-run.ts (registerFirstRun, copyFirstRunFix)
+    change: a second window call, copyFirstRunFix(id), beside the planned firstRunChecks
+    rationale: the window's own clipboard write is denied (ADR 0007); main copies the check's own command by its id
+  - action: changed
+    target: src/main/agents/adapter.ts
+    change: an optional firstRun on AgentAdapter, outside the touches list's src/main/agents/claude/
+    rationale: ADR 0004 keeps the agent's commands in its adapter; the interface carries them
+  - action: changed
+    target: e2e/fake-agent/gh, docs/sprints/phase-8/sprint-8.2-create.md
+    change: gh --version in the fake; 8.2's dated note
+    rationale: the checks run gh --version; P5 asked for the note
   ```
-- **Next hint:**
+- **Next hint:** 8.2's P2 builds on `first-run.ts`; its P1 (b) is the only trial left.
