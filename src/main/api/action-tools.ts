@@ -143,7 +143,8 @@ export const ACTION_TOOLS: readonly ToolDefinition[] = [
       "Asks the user to remove one of your repo's linked worktrees, by its branch, once its work is merged. Canopy " +
       'checks first and refuses, with the reason, a worktree with anything uncommitted or untracked, a branch not ' +
       'merged into the default branch (its head in origin/<default>, or a merged pull request in a repo with Issues ' +
-      "on), or ignored files beyond rebuildable ones. Then it waits for the user's Confirm in Canopy's window: " +
+      'on), or ignored files beyond rebuildable ones and those the main folder holds with the same content. Then it ' +
+      "waits for the user's Confirm in Canopy's window: " +
       'sessions running there end, the worktree is removed without force, and the branch is kept unless the user ' +
       'ticks its deletion. This answers at once; the outcome comes later as a notice from Canopy. For several at ' +
       'once, use remove_worktrees.',
