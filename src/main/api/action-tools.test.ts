@@ -9,7 +9,7 @@ import { gitRun, linksInto, type RemoveWorld } from '../asks/remove-worktree';
 import type { StartWorld } from '../asks/start-session';
 import type { MainStart } from '../main-starts';
 import { commit, sh, useTempRepo } from '../test-git';
-import { listWorktrees } from '../worktrees';
+import { listWorktrees, type Worktree } from '../worktrees';
 // `tools` first, as main loads them: it spreads `ACTION_TOOLS`, and `action-tools` imports from it.
 import './tools';
 import { callActionTool, MAX_BATCH, type ActionToolsWorld } from './action-tools';
@@ -38,6 +38,8 @@ function setup() {
     entry('s2', 'two'),
   ];
   const taken = new Set(['task-taken']);
+  /** The repo's linked worktrees, as `where: worktree` finds them. */
+  const trees: Worktree[] = [];
   const start: StartWorld = {
     defaultBase: () =>
       Promise.resolve({
@@ -50,7 +52,9 @@ function setup() {
     checkName: (_repo, name) =>
       Promise.resolve(taken.has(name) ? `A branch named “${name}” already exists.` : undefined),
     worktreeFolder: (repoPath, name) => `${repoPath}-${name}`,
-    listWorktrees: () => Promise.resolve([]),
+    listWorktrees: () => Promise.resolve(trees),
+    sessionsIn: (folder) =>
+      sessions.filter((s) => s.folder === folder).map((s) => ({ id: s.id, name: s.name ?? '' })),
     createWorktree: (_repo, name, _base, folder) => {
       if (taken.has(name)) return Promise.resolve({ kind: 'refused', reason: `${name} is taken` });
       done.push(`create ${name} at ${folder}`);
@@ -103,7 +107,7 @@ function setup() {
   };
   const call = (name: string, args: Record<string, unknown>) =>
     callActionTool(world, 'lead', name, args) ?? Promise.reject(new Error('no tool'));
-  return { call, asks, done, notices, taken, sessions };
+  return { call, asks, done, notices, taken, sessions, trees };
 }
 
 const only = (asks: AskList): Ask => {
@@ -165,6 +169,51 @@ describe('start_sessions (sprint 5.17, P2, P3)', () => {
       ].join('\n'),
     });
     expect(asks.list()).toEqual([]);
+    expect(done).toEqual([]);
+  });
+
+  it('refuses two entries in one existing worktree, and names a session already running in one (T5-32)', async () => {
+    const { call, asks, done, trees } = setup();
+    const linked = (name: string): Worktree => ({
+      path: `${paths.repo}-${name}`,
+      branch: `task-${name}`,
+      head: 'abc',
+      main: false,
+      bare: false,
+      missing: false,
+    });
+    trees.push(linked('one'), linked('free'));
+    expect(
+      await call('start_sessions', {
+        sessions: [
+          { where: 'worktree', branch: 'task-one', prompt: 'go' },
+          { where: 'worktree', branch: 'task-one', prompt: 'go again' },
+        ],
+      }),
+    ).toEqual({
+      kind: 'error',
+      message: [
+        'Nothing was asked; fix these and ask again:',
+        `Entries 1 and 2 both start a session in the worktree ${paths.repo}-one.`,
+      ].join('\n'),
+    });
+    expect(asks.list()).toEqual([]);
+
+    // A session runs in task-one's worktree (s1, "one"): the row says so, and confirming still starts one beside it.
+    expect(
+      await call('start_sessions', {
+        sessions: [
+          { where: 'worktree', branch: 'task-one', prompt: 'go' },
+          { where: 'worktree', branch: 'task-free', prompt: 'go' },
+        ],
+      }),
+    ).toMatchObject({ kind: 'ok' });
+    const [busy, free] = only(asks).rows;
+    expect(busy?.details).toEqual([
+      `Folder: ${paths.repo}-one`,
+      'A session runs here already: one (id `s1`). Confirming starts a second one beside it.',
+    ]);
+    expect(free?.details).toEqual([`Folder: ${paths.repo}-free`]);
     expect(done).toEqual([]);
   });
 

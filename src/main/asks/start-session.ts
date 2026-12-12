@@ -4,6 +4,10 @@
  * an optional first command. Everything is checked when the ask is made, so the confirm says exactly what will happen;
  * nothing is made before *Confirm* (the plans brief's criterion: a declined ask leaves no worktree, branch or session
  * behind). The first command is sent once Claude is ready and the worktree's setup script passed (5.17, P4).
+ *
+ * T5-32: an existing worktree may already have a session, such as the one Canopy starts in a worktree added while it
+ * runs (sprint 5.14). Several sessions in one folder are allowed, so the ask isn't refused: its confirm names each
+ * session running there, so the user sees that confirming starts another beside it.
  */
 import type { AskSpec } from './list';
 import type { MainStart, MainStartOutcome } from '../main-starts';
@@ -29,6 +33,8 @@ export interface StartWorld {
   /** The folder a new worktree named `name` gets: `<repo>-<name>` beside the repo. */
   worktreeFolder(repoPath: string, name: string): string;
   listWorktrees(repoPath: string): Promise<readonly Worktree[]>;
+  /** The sessions running in `folder` now, as the sidebar names them (T5-32). */
+  sessionsIn(folder: string): readonly RunningSession[];
   createWorktree(
     repoPath: string,
     name: string,
@@ -39,6 +45,12 @@ export interface StartWorld {
   madeWorktree(path: string): void;
   /** Asks the window to start the session (P2), and answers how that went (5.17, P3). */
   startFromMain(start: MainStart): Promise<MainStartOutcome>;
+}
+
+/** A session running in a folder, as the confirm names it. */
+export interface RunningSession {
+  readonly id: string;
+  readonly name: string;
 }
 
 export interface StartArgs {
@@ -138,11 +150,12 @@ export async function checkStart(
     const found = await findWorktree(world, repo.path, branch);
     if (typeof found === 'string') return found;
     const { folder } = found;
+    const already = runningLine(world.sessionsIn(folder));
     return {
       where,
       title: `A session in ${repo.name}’s worktree on ${branch}`,
       askTitle: `Start a session in ${repo.name}’s worktree on ${branch}`,
-      details: [`Folder: ${folder}`],
+      details: [`Folder: ${folder}`, ...(already === undefined ? [] : [already])],
       branch,
       folder,
       ...withPrompt,
@@ -201,6 +214,15 @@ export async function startAsk(
     ],
     act: async () => `The user confirmed ${await entry.start()}.`,
   };
+}
+
+/** The confirm's line for the sessions already running in a folder, or undefined when none runs there (T5-32). */
+export function runningLine(running: readonly RunningSession[]): string | undefined {
+  if (running.length === 0) return undefined;
+  const names = running.map((s) => `${s.name} (id \`${s.id}\`)`).join(', ');
+  return running.length === 1
+    ? `A session runs here already: ${names}. Confirming starts a second one beside it.`
+    : `Sessions run here already: ${names}. Confirming starts another beside them.`;
 }
 
 /** The folder of the repo's linked worktree with `branch` checked out, or why there's none. */

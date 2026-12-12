@@ -1913,6 +1913,12 @@ const startWorld: StartWorld = {
   checkName: (repoPath, name, folder) => checkName(repoPath, name, folder),
   worktreeFolder,
   listWorktrees,
+  // T5-32: the sessions running in a worktree, named in the confirm.
+  sessionsIn: (folder) =>
+    sessionApi.directory
+      .list()
+      .filter((s) => s.folder === folder)
+      .map((s) => ({ id: s.id, name: shownName(s) })),
   createWorktree: (repoPath, name, baseCommit, folder) =>
     createWorktree(repoPath, name, baseCommit, folder),
   madeWorktree: (path) => {
