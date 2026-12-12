@@ -158,7 +158,9 @@ file wins.
   user's choice on reopening it. The inbox a session reports is kept in memory.
 - **Nothing leaves the user's machine.** No telemetry, no network calls except those the user asks for (e.g. git push),
   and a repo's open issues, read through the user's own `gh` or `glab` while *Plans* shows, once its *Issues* setting
-  is on (ADR 0020), as is a branch's merged pull request when a session asks to remove its worktree. **A CLI Canopy runs makes no call of its own** (maintainer, 2026-12-09, sprint 5.8 retro): its
+  is on (ADR 0020), as is a branch's merged pull request when a session asks to remove its worktree, and the user's
+  own `git push --delete` of a removed worktree's merged branch on `origin`, on its own tick in that ask (ADR 0005,
+  T5-56). **A CLI Canopy runs makes no call of its own** (maintainer, 2026-12-09, sprint 5.8 retro): its
   update checks and telemetry are turned off in its environment, and a trial checks it calls nothing else. `glab`
   checked gitlab.com for a new version on every run until `GLAB_CHECK_UPDATE=false`.
 - **Never destroy user work.** No `git worktree remove --force`, `rm -rf`, `reset --hard` or branch deletion without

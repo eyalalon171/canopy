@@ -271,8 +271,15 @@ test('remove_worktree refuses a dirty worktree and removes a merged one, keeping
   await type('s1', `api remove_worktree {"branch":"${branch}"}`);
   await expect(terminal('s1')).toContainText('api error: task-t8-done isn’t merged');
 
+  // Its branch pushed to a bare origin (T5-56): the copy there gets a tick of its own.
+  const origin = join(work, 'rm-origin.git');
+  git(work, 'init', '-q', '--bare', '-b', 'main', origin);
+  git(repo, 'remote', 'add', 'origin', origin);
+  git(folder, 'push', '-q', 'origin', branch);
+
   // Merged (origin/main moved onto it) and clean: the ask names the session that ends first, and nothing goes before
-  // Confirm. Then the folder goes, the branch stays, and the session that ran there has ended.
+  // Confirm. Then the folder goes, the branch stays, its copy on origin goes on its tick, and the session that ran
+  // there has ended.
   git(repo, 'update-ref', 'refs/remotes/origin/main', git(folder, 'rev-parse', 'HEAD').trim());
   await type('s1', `api remove_worktree {"branch":"${branch}"}`);
   await expect(asks).toContainText(`Remove rm-repo’s worktree on ${branch}`);
@@ -283,6 +290,12 @@ test('remove_worktree refuses a dirty worktree and removes a merged one, keeping
       name: `Also delete the branch ${branch} (only if its head is in origin/main)`,
     }),
   ).not.toBeChecked();
+  const onOrigin = asks.getByRole('checkbox', {
+    name: /^Also delete its copy on origin with git push --delete/,
+  });
+  await expect(onOrigin).not.toBeChecked();
+  await onOrigin.check();
+  expect(git(origin, 'branch', '--list', '--format=%(refname:short)', branch).trim()).toBe(branch);
   expect(existsSync(folder)).toBe(true);
   await asks.getByRole('button', { name: 'Confirm' }).click();
   await expect(asks).toHaveCount(0);
@@ -290,8 +303,10 @@ test('remove_worktree refuses a dirty worktree and removes a merged one, keeping
   await expect(terminal('s1')).toContainText(
     'Message from @Canopy: The user confirmed: the worktree',
   );
+  await expect(terminal('s1')).toContainText('Its copy on origin is deleted.');
   await expect.poll(() => existsSync(folder)).toBe(false);
   expect(git(repo, 'branch', '--list', '--format=%(refname:short)', branch).trim()).toBe(branch);
+  expect(git(origin, 'branch', '--list', branch).trim()).toBe('');
 
   await app.close();
 });

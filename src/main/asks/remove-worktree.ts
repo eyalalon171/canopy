@@ -15,10 +15,16 @@
  * user ticks it, its head is in `origin/<default>` as checked again, and no worktree has it checked out: by that head,
  * with `git update-ref -d` (T5-29). `git branch -d` compared it with the repo's own folder's checkout instead, which
  * refused a merged branch while that folder lagged; and never `-D`.
+ *
+ * Its copy on `origin` has a tick of its own (T5-56): offered when the last fetch left `origin/<branch>` at a merged
+ * commit (the checked head, or one in `origin/<default>`), and deleted, when the user ticks it, with the user's own
+ * `git push --delete`, leased on that commit, so a copy someone pushed to since is kept. Unticked, it stays. It is the
+ * only call Canopy's git makes off the machine, and only on that tick.
  */
 import { lstat, readdir, readFile, readlink, realpath } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 
+import type { AskChoice } from '../../shared/asks';
 import { git, GitError } from '../git';
 import type { AskSpec } from './list';
 import type { Worktree } from '../worktrees';
@@ -73,6 +79,15 @@ export interface RemoveWorld {
 }
 
 export const DELETE_BRANCH = 'delete-branch';
+/** The tick that deletes the branch's copy on `origin` (T5-56). */
+export const DELETE_REMOTE = 'delete-remote';
+
+/** The branch's copy on `origin`, as the last fetch left it. */
+interface OriginCopy {
+  readonly sha: string;
+  /** At the checked head, or in `origin/<default>`: only then is it offered for deletion. */
+  readonly merged: boolean;
+}
 
 interface Removable {
   readonly folder: string;
@@ -85,6 +100,8 @@ interface Removable {
   readonly inBase: boolean;
   /** Ignored entries the repo's own folder holds with the same content: removed with the worktree. */
   readonly copies: readonly string[];
+  /** `origin/<branch>`, when the last fetch left one. */
+  readonly remote: OriginCopy | undefined;
 }
 
 /** One checked removal, to confirm alone or as a row of a batch (sprint 5.17, P7a). */
@@ -94,10 +111,13 @@ export interface RemoveEntry {
   /** What it removes, in one line. */
   readonly title: string;
   readonly details: readonly string[];
-  /** The label of its *delete the branch* tick. */
-  readonly deleteLabel: string;
-  /** Checks again, ends the sessions there, removes it and, with `deleteBranch`, its branch: the outcome. */
-  remove(deleteBranch: boolean): Promise<string>;
+  /** Its ticks, each off: *delete the branch*, and *delete its copy on origin* when it has a merged one (T5-56). */
+  readonly choices: readonly AskChoice[];
+  /**
+   * Checks again, ends the sessions there, removes it and, by the ids of the choices left on, its branch and its copy
+   * on `origin`: the outcome.
+   */
+  remove(on: ReadonlySet<string>): Promise<string>;
 }
 
 /** A removal, checked; or why the worktree can't be removed. */
@@ -112,22 +132,41 @@ export async function checkRemove(
   if (typeof checked === 'string') return checked;
   const { folder } = checked;
   const running = world.running(folder);
+  const { remote } = checked;
+  const choices: AskChoice[] = [
+    {
+      id: DELETE_BRANCH,
+      label: `Also delete the branch ${branch} (only if its head is in origin/${checked.base})`,
+      on: false,
+    },
+  ];
+  if (remote?.merged === true)
+    choices.push({
+      id: DELETE_REMOTE,
+      label: `Also delete its copy on origin with git push --delete (only while origin has it at ${remote.sha.slice(0, 7)}, merged)`,
+      on: false,
+    });
   return {
     branch,
     folder,
     title: `${repo.name}’s worktree on ${branch}`,
-    deleteLabel: `Also delete the branch ${branch} (only if its head is in origin/${checked.base})`,
+    choices,
     details: [
       `Folder: ${folder}`,
       `Its branch is merged: ${checked.merged}. Nothing uncommitted, and no files only it has beyond rebuildable ones.`,
       ...(checked.copies.length === 0
         ? []
         : [`Ignored, and the same in the repo’s own folder: ${listed(checked.copies)}.`]),
+      ...(remote === undefined || remote.merged
+        ? []
+        : [
+            'Its copy on origin has commits that aren’t merged, as the last fetch left it: it is kept.',
+          ]),
       ...(running.length === 0
         ? []
         : [`Ends first: ${running.map((s) => s.name).join(', ')}, running there.`]),
     ],
-    remove: async (deleteBranch) => {
+    remove: async (on) => {
       // Checked again: the folder may have changed while the ask waited.
       const again = await checkRemovable(world, repo.path, branch);
       if (typeof again === 'string') throw new Error(again);
@@ -143,9 +182,13 @@ export async function checkRemove(
       if (!removed.ok) throw new Error(`git worktree remove: ${removed.error}`);
       await world.forget(repo.path, folder);
       let outcome = `the worktree ${folder} is removed.`;
-      outcome += deleteBranch
+      outcome += on.has(DELETE_BRANCH)
         ? await deleteMerged(world, repo.path, branch, again)
         : ` Its branch ${branch} is kept.`;
+      // The copy the ask showed, never one a fetch brought since: the lease is on its commit.
+      if (on.has(DELETE_REMOTE) && remote?.merged === true)
+        outcome += await deleteOnOrigin(world, repo.path, branch, remote.sha);
+      else if (remote !== undefined) outcome += ' Its copy on origin is kept.';
       return outcome;
     },
   };
@@ -169,14 +212,8 @@ export async function removeAsk(
     kind: 'remove_worktree',
     title: `Remove ${entry.title}`,
     details: [...entry.details, ...REMOVE_NOTES],
-    choices: [
-      {
-        id: DELETE_BRANCH,
-        label: entry.deleteLabel,
-        on: false,
-      },
-    ],
-    act: async (choices) => `The user confirmed: ${await entry.remove(choices.has(DELETE_BRANCH))}`,
+    choices: entry.choices,
+    act: async (choices) => `The user confirmed: ${await entry.remove(choices)}`,
   };
 }
 
@@ -246,7 +283,58 @@ export async function checkRemovable(
   if (kept.length > 0)
     return `The worktree on ${branch} has ignored files the repo’s own folder lacks or holds with different content (${listed(kept)}): move or remove them first.`;
 
-  return { folder, head: tree.head, merged, base: base.name, inBase, copies };
+  // Its copy on origin, if the last fetch left one: merged at the head that was checked, or in origin/<default>.
+  const remoteSha = await world.git(repoPath, [
+    'rev-parse',
+    '--verify',
+    '--quiet',
+    '--end-of-options',
+    `refs/remotes/origin/${branch}^{commit}`,
+  ]);
+  const sha = remoteSha.ok ? remoteSha.out.trim() : '';
+  const remote =
+    sha === ''
+      ? undefined
+      : { sha, merged: sha === tree.head || (await isAncestor(world, repoPath, sha, base.sha)) };
+
+  return { folder, head: tree.head, merged, base: base.name, inBase, copies, remote };
+}
+
+/**
+ * Deletes the branch's copy on `origin` with the user's own `git push --delete` (T5-56), leased on the commit the ask
+ * showed: a copy someone pushed to since is kept, and git says so. The push drops `origin/<branch>` here too. The
+ * outcome's sentence, without git's `To <url>` line, whose URL may carry a token.
+ */
+async function deleteOnOrigin(
+  world: RemoveWorld,
+  repoPath: string,
+  branch: string,
+  sha: string,
+): Promise<string> {
+  const ref = `refs/heads/${branch}`;
+  const pushed = await world.git(repoPath, [
+    'push',
+    `--force-with-lease=${ref}:${sha}`,
+    '--delete',
+    'origin',
+    ref,
+  ]);
+  if (pushed.ok) return ' Its copy on origin is deleted.';
+  return ` Its copy on origin is kept: git push said ${pushSaid(pushed.error)}`;
+}
+
+/**
+ * What a refused push said, without the remote's URL, which may carry a token: its rejection lines (`! [rejected] …`)
+ * when it has any, otherwise its other lines with anything URL-shaped left out.
+ */
+export function pushSaid(error: string): string {
+  const lines = error
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l !== '' && !l.startsWith('To '));
+  const rejected = lines.filter((l) => l.startsWith('!'));
+  if (rejected.length > 0) return rejected.join(' ');
+  return lines.map((l) => l.replace(/\S*:\/\/\S*/g, '<origin’s URL>')).join(' ');
 }
 
 /**

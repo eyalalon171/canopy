@@ -8,8 +8,10 @@ import { listWorktrees } from '../worktrees';
 import {
   checkRemovable,
   DELETE_BRANCH,
+  DELETE_REMOTE,
   gitRun,
   linksInto,
+  pushSaid,
   rebuildable,
   removeAsk,
   sameIn,
@@ -368,6 +370,100 @@ describe('remove_worktree: the ask', () => {
     writeFileSync(join(folder, 'late.txt'), 'written while the ask waited');
     await expect(spec.act(new Set())).rejects.toThrow('(late.txt)');
     expect(existsSync(folder)).toBe(true);
+  });
+});
+
+describe('remove_worktree: the branch’s copy on origin (T5-56)', () => {
+  /** A bare `origin` holding the worktree's branch, pushed from it; the repo's origin/main as `worktree` set it. */
+  function onOrigin(folder: string): string {
+    const bare = join(paths.dir, 'origin.git');
+    sh(paths.dir, 'init', '-q', '--bare', '-b', 'main', bare);
+    sh(paths.repo, 'remote', 'add', 'origin', bare);
+    sh(folder, 'push', '-q', 'origin', BRANCH);
+    return bare;
+  }
+  const remoteChoice = (spec: { choices?: readonly { id: string }[] }) =>
+    spec.choices?.find((c) => c.id === DELETE_REMOTE);
+
+  it('offers its own tick for a merged copy, keeps it unticked, and deletes it with git push when ticked', async () => {
+    const folder = worktree(true);
+    const head = sh(folder, 'rev-parse', 'HEAD');
+    const bare = onOrigin(folder);
+    const spec = await removeAsk(world().w, { name: 'app', path: paths.repo }, BRANCH);
+    if (typeof spec === 'string') throw new Error(spec);
+    expect(remoteChoice(spec)).toEqual({
+      id: DELETE_REMOTE,
+      label: `Also delete its copy on origin with git push --delete (only while origin has it at ${head.slice(0, 7)}, merged)`,
+      on: false,
+    });
+    const outcome = await spec.act(new Set([DELETE_REMOTE]));
+    expect(outcome).toContain('Its copy on origin is deleted.');
+    expect(sh(bare, 'branch', '--list', BRANCH)).toBe('');
+    // The push drops the tracking ref too; the local branch has its own tick, left off.
+    expect(sh(paths.repo, 'branch', '--remotes', '--list', `origin/${BRANCH}`)).toBe('');
+    expect(outcome).toContain(`Its branch ${BRANCH} is kept.`);
+  });
+
+  it('keeps the copy on origin when its tick is off, the local branch deleted on its own tick', async () => {
+    const folder = worktree(true);
+    const bare = onOrigin(folder);
+    const spec = await removeAsk(world().w, { name: 'app', path: paths.repo }, BRANCH);
+    if (typeof spec === 'string') throw new Error(spec);
+    const outcome = await spec.act(new Set([DELETE_BRANCH]));
+    expect(outcome).toContain(`Its branch ${BRANCH} is deleted.`);
+    expect(outcome).toContain('Its copy on origin is kept.');
+    expect(sh(bare, 'branch', '--list', '--format=%(refname:short)', BRANCH)).toBe(BRANCH);
+  });
+
+  it('keeps a copy someone pushed to after the ask, saying what git said without its URL', async () => {
+    const folder = worktree(true);
+    const bare = onOrigin(folder);
+    const spec = await removeAsk(world().w, { name: 'app', path: paths.repo }, BRANCH);
+    if (typeof spec === 'string') throw new Error(spec);
+    // Another clone pushes onto it while the ask waits.
+    const other = join(paths.dir, 'other');
+    sh(paths.dir, 'clone', '-q', '-b', BRANCH, bare, other);
+    const moved = commit(other, 'later');
+    sh(other, 'push', '-q', 'origin', BRANCH);
+    const outcome = await spec.act(new Set([DELETE_REMOTE]));
+    expect(outcome).toContain('Its copy on origin is kept: git push said');
+    expect(outcome).toContain('stale info');
+    expect(outcome).not.toContain(bare);
+    expect(sh(bare, 'rev-parse', BRANCH)).toBe(moved);
+  });
+
+  it('leaves a URL out of what a refused push said', () => {
+    expect(
+      pushSaid(
+        "fatal: unable to access 'https://user:secret@example.com/r.git/': The requested URL returned error: 403",
+      ),
+    ).toBe('fatal: unable to access <origin’s URL> The requested URL returned error: 403');
+  });
+
+  it('offers no tick for a copy with commits that aren’t merged, and says it is kept', async () => {
+    const folder = worktree(true);
+    const bare = onOrigin(folder);
+    commit(folder, 'unmerged');
+    sh(folder, 'push', '-q', 'origin', BRANCH);
+    sh(folder, 'reset', '-q', '--hard', 'HEAD~1');
+    const spec = await removeAsk(world().w, { name: 'app', path: paths.repo }, BRANCH);
+    if (typeof spec === 'string') throw new Error(spec);
+    expect(remoteChoice(spec)).toBeUndefined();
+    expect(spec.details.join('\n')).toContain(
+      'Its copy on origin has commits that aren’t merged, as the last fetch left it: it is kept.',
+    );
+    // A tick sent anyway (an id the ask didn't offer) deletes nothing.
+    expect(await spec.act(new Set([DELETE_REMOTE]))).toContain('Its copy on origin is kept.');
+    expect(sh(bare, 'branch', '--list', '--format=%(refname:short)', BRANCH)).toBe(BRANCH);
+  });
+
+  it('offers it for a copy at the head a squashed pull request merged', async () => {
+    const folder = worktree(false);
+    onOrigin(folder);
+    const w = world({ prMerged: () => Promise.resolve('merged') }).w;
+    const spec = await removeAsk(w, { name: 'app', path: paths.repo }, BRANCH);
+    if (typeof spec === 'string') throw new Error(spec);
+    expect(remoteChoice(spec)).toBeDefined();
   });
 });
 
