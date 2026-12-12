@@ -37,8 +37,10 @@ hand.
      origin/<default>:<roadmap>`). **Rows that don't exist yet go to the default branch first**, through a plan PR as
      the repo plans; when every row exists, no plan PR is needed.
    - **Each one's boundary**: what it runs beside, what it stays out of, which shared files it owns (tests and their
-     helpers, files every branch adds to), and the e2e specs, if any, its close runs. Read each sprint's `touches`
-     and *Parallel work*, each task's row and the code it names.
+     helpers, files every branch adds to), and the e2e specs, if any, its close runs: the ones that cover its change,
+     or the whole suite only for a change on a path every session takes, and then one worker at a time, since the
+     train's gate runs it all once. Read each sprint's `touches` and *Parallel work*, each task's row and the code it
+     names.
    - **Order**: where two plainly share a file, the later one merges after the earlier (its boundary says so, and its
      session declares it with `merge_after`); where one needs another's code, it is cut from that branch and rides
      right after it.
