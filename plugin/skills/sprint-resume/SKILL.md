@@ -33,7 +33,7 @@ First read `${CLAUDE_PLUGIN_ROOT}/reference/conventions.md` and follow it.
      bringing it in is offered at close, or now if a conflict is likely.
 
 3. **Read** the repo's own rules, the sprint file in full, the decision records its scope touches if the repo keeps
-   them, and its roadmap rows. **Echo the list.**
+   them (their index first), and its roadmap rows. **Echo the list.**
 
 4. **Inventory progress.**
    - Plan, Automated tests, Manual verification: checked vs unchecked.

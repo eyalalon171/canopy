@@ -71,6 +71,8 @@ its start prompt says so, or when Canopy's `batch` tool (`mcp__canopy__batch`) s
 
 - **The user approved its scope and boundary at the batch's start**, in the one ask that started it. `start` doesn't
   ask again before the work, unless the task turns out bigger than its row, or needs a choice of the user's.
+- **That *Confirm* also covers its commits, the pushes of its own branch and its draft PR**: it makes them with no
+  ask. Merging, deleting a branch and removing a worktree still wait for the user.
 - **It edits no roadmap row and no Changelog**: the lead writes them on its own branch, which merges last. Its
   follow-ups, a Changelog line and its manual check go to the lead in one message at the end.
 - **It runs no gate of its own and doesn't bring the default branch in**, unless Canopy tells it to (a conflict in the
@@ -167,28 +169,31 @@ Outside a batch, the steps are these:
    conflicts in the roadmap's Changelog keep both sides). A conflict in a lockfile is resolved by running the
    package manager's install again, not by hand.
 3. **Evidence.** The row's next step is done in the diff (`git diff origin/<default>...HEAD` plus uncommitted); say
-   what was checked. The repo's check passes, with its output. Scan the diff for secrets and personal data (the
+   what was checked. The repo's check passes, with its output, and anything else the repo's rules ask before a PR (a
+   packaging build, a look at a UI change in the running app). Scan the diff for secrets and personal data (the
    `commit-message` skill → *Rules*).
 4. **Commit the work and open a draft PR.** Logical commits (`/canopy:commit-message`), push with `-u`, then
    `gh pr create --draft`: the title in the repo's commit format naming the task (`fix: … (T2-11)`), and a body with
    what changed, what was checked, and the boundary `start` drafted (what it runs beside, which shared files it owns,
-   its place in the merge order). `Closes #<n>` if the row links an issue.
-5. **Mark the row done in its own commit** (now that the PR's number is known): 🟢, next step "Done <date>, #<PR>:
-   …", and any follow-up kept in the row's next step or offered as a new row on the default branch (this branch
-   edits only its own row). A Changelog line under a `<date> — <id>` heading: `reshape: <id> 🟢, … (#<PR>)`. Commit
-   (by default `roadmap: <id> done (#<PR>)`) and push.
-6. **CI.** `gh pr view <n> --json mergeable` until it isn't `UNKNOWN`: a PR with a conflict may start no CI, and nothing
-   says so. A conflict → bring the default branch in (step 2) first. If the repo gates part of CI on a local run that
-   posts a status to the pushed head (its instructions name the script), run it first. Then mark it ready
-   (`gh pr ready`) if the repo's CI runs on ready PRs, then watch. **Watch
-   every run, job by job:** marking it ready may start several workflows on its head commit (tests, a build, a release
-   dry run). Poll `gh run list --commit <sha>` and each run's jobs every ~45 s, report each job the moment it ends,
-   success or failure, and stop once every run has completed. Report a failure at once, with its log
-   (`gh api repos/<owner>/<repo>/actions/jobs/<id>/logs`; `gh run view --log-failed` waits for the whole run). Green
-   means every job of every run on that commit. A job still queued after ~10 min is reported, not waited on in silence.
-   A failure → fix and push. **In Canopy, report the gate's result with its `gate` tool** (`mcp__canopy__gate`:
-   `result` passed or failed, `commit` the head the repo's gate ran on); nothing else reports it. A later push that
-   the repo lets through on its check alone (Markdown only, say) is reported with `kind: check` on the new head.
+   its place in the merge order). `Closes #<n>` if the row links an issue. The row stays 🟡 for now.
+5. **The gate, on the work, before the row says done.** `gh pr view <n> --json mergeable` until it isn't `UNKNOWN`:
+   a PR with a conflict may start no CI, and nothing says so. A conflict → bring the default branch in (step 2) first.
+   Then run the repo's gate on the draft's pushed head: a local run that posts a status to that commit when the repo's
+   instructions name one, otherwise its CI (a run on demand, or the runs a push starts). Only when the repo's CI runs
+   on nothing but a PR marked ready, mark it ready now (`gh pr ready`) and gate on that. **Watch every run, job by
+   job**, with the Monitor tool where the session has it (otherwise a poll in the foreground): `gh run list --commit
+   <sha>` and each run's jobs every ~45 s, each job reported the moment it ends, success or failure, until every run
+   has completed. Report a failure at once, with its log (`gh api repos/<owner>/<repo>/actions/jobs/<id>/logs`; `gh
+   run view --log-failed` waits for the whole run). Green means every job of every run on that commit. A job still
+   queued after ~10 min is reported, not waited on in silence. A failure → fix, push, run the gate again. **In Canopy,
+   report the gate with its `gate` tool** (`mcp__canopy__gate`: `running` when it starts, then `result` passed or
+   failed, `commit` the head it ran on); nothing else reports it.
+6. **Mark the row done in its own commit**, once the gate passed (so the row never says done before it did): 🟢,
+   next step "Done <date>, #<PR>: …", and any follow-up kept in the row's next step or offered as a new row on the
+   default branch (this branch edits only its own row). A Changelog line under a `<date> — <id>` heading: `reshape:
+   <id> 🟢, … (#<PR>)`. Commit (by default `roadmap: <id> done (#<PR>)`) and push. That push is the plan only: where
+   the repo lets such a push through on its check alone, run the check and report it with `gate` and `kind: check` on
+   the new head; otherwise the gate runs again. Then mark the PR ready (`gh pr ready`), if it isn't yet.
 7. **Merge only when asked**, in the repo's merge style. **Before asking for it, read Canopy's `batch`** (in Canopy):
    say the branch is clear, or what it waits on. **Straight after the merge** (or once the user says they merged),
    `git fetch origin`: Canopy sees the merge from the fetched `origin` and tells the other branches. After it, offer
@@ -197,8 +202,9 @@ Outside a batch, the steps are these:
 
 ## list `[phase | issues]`
 
-Read-only. **Read the default branch plus every open sprint and task branch** (`git show <branch>:<roadmap>`), and
-mark rows that exist only on a branch with that branch's sprint or task id. Default: every open task (⚪ 🟡) grouped by
+Read-only. **Read the default branch plus every open sprint, task and planning branch** (`git show
+<branch>:<roadmap>`; a lead's `plan-<date>` among them), and mark rows that exist only on a branch with that branch's
+sprint or task id, or its name for a planning branch. Default: every open task (⚪ 🟡) grouped by
 phase, due-dated first. `issues`: open issues (`gh issue list`) with whether a roadmap row or sprint covers each.
 Keep it short: id · task · next step · due.
 

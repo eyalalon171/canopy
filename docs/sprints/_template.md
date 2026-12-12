@@ -56,7 +56,7 @@ issues: []                   # GitHub issues this sprint closes, e.g. [12, 15]
 - **Outcome:**
 - **Tests:**
 - **Manual verification:**
-- **ADRs written:**
+- **Decisions recorded:**
 - **Retro:**
 - **Deferred:**
 - **Deviations:**

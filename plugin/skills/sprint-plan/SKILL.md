@@ -18,7 +18,8 @@ First read `${CLAUDE_PLUGIN_ROOT}/reference/conventions.md` and follow it.
 2. **Read context:** the repo's own rules, any design brief for the product, the roadmap as the default branch has
    it (`git show <default>:<roadmap>`), related decision records if the repo keeps them, any brief for this work,
    linked issues, and every open or planned sprint on every branch (the sprint files on each unmerged `sprint-*`
-   branch, plus the sprint folder on the current branch). Echo what you read.
+   branch and each planning branch, such as a lead's `plan-<date>`, where planned sprints wait to merge; plus the
+   sprint folder on the current branch). Echo what you read.
 
 3. **Which plan, id, slug, phase.** In a repo with several plans, ask which one the sprint belongs to unless a keyed
    id (`ops-1.2`) or the request says (conventions, *A repo with several plans*); the steps below read and write that
@@ -34,11 +35,11 @@ First read `${CLAUDE_PLUGIN_ROOT}/reference/conventions.md` and follow it.
    - `touches`: files or folders it expects to change. Compare with every open or planned sprint's `touches` and name
      any overlap: overlapping sprints should be ordered, or one should depend on the other.
 
-5. **Open questions.** If the work is decision-dense (several real forks, hard to undo) and no brief covers it,
-   recommend `/canopy:interview` first. Otherwise, for each non-obvious choice that shapes the Plan, give 2–3 options
-   with pros, cons and a recommendation, and wait. Questions that can wait until the sprint starts go in the file
-   under `## Open questions`. **A choice that rests on how an external tool behaves** (a CLI flag, a file it writes)
-   gets a small trial first, before the user is asked.
+5. **Open questions.** If the work is decision-dense (several real forks, touches or supersedes recorded decisions,
+   hard to undo) and no brief covers it, recommend `/canopy:interview` first. Otherwise, for each non-obvious choice
+   that shapes the Plan, give 2–3 options with pros, cons and a recommendation, and wait. Questions that can wait until
+   the sprint starts go in the file under `## Open questions`. **A choice that rests on how an external tool behaves**
+   (a CLI flag, a file it writes) gets a small trial first, before the user is asked.
 
 6. **Write the sprint file** at `docs/sprints/phase-<phase>/sprint-<id>-<slug>.md` (or where the repo keeps
    them), from the repo's template or `${CLAUDE_PLUGIN_ROOT}/reference/sprint-template.md`, on the **current branch**:

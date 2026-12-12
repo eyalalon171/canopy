@@ -28,6 +28,9 @@ same, with these differences:
   scope question unless the sprint turns out bigger than its row, or a design question in step 6 is the user's to
   settle. Step 9's review of the sprint file still happens when the file is new or its Plan changed.
 - **Step 11 is the lead's**: no roadmap row and no Changelog on this branch. The sprint file is its own.
+- **Step 12 commits and pushes with no ask**: the opened sprint file, as `sprint <id> open:`, pushed with `-u`. The
+  *Confirm* at the batch's start covers a worker's commits, the pushes of its own branch and its draft PR; merging,
+  deleting a branch and removing a worktree still wait for the user.
 - The worktree and its branch are Canopy's (worktree mode), and its boundary is in the start prompt: copy it into
   *Parallel work*.
 
@@ -83,13 +86,13 @@ same, with these differences:
 
 5. **Pick id, slug and phase.** Id = the one the user gave, a deeper one (`2.4.1`) included, once it's checked free
    (conventions, *A deeper sprint id*); otherwise `<phase>.<n>`, `n` one more than the highest sprint number ever used
-   in that phase of its plan — count sprint files on the default branch, the phase's sprints table **and
-   `sprint-<phase>.*` branches** (a keyed plan's `sprint-<key>-<phase>.*`), never reusing a number. Slug: short,
-   lowercase, hyphenated.
+   in that phase of its plan — count sprint files on the default branch, the phase's sprints table, **planned sprint
+   files on every branch** (a planning branch's included) **and `sprint-<phase>.*` branches** (a keyed plan's
+   `sprint-<key>-<phase>.*`), never reusing a number. Slug: short, lowercase, hyphenated.
 
-6. **Design questions.** If the work is decision-dense (several real forks, hard to undo) and no brief covers it,
-   recommend `/canopy:interview` first. Otherwise, for each non-obvious choice that shapes the Plan, give 2–3 options
-   with pros, cons and a recommendation, and wait. Skip when there are none.
+6. **Design questions.** If the work is decision-dense (several real forks, touches or supersedes recorded decisions,
+   hard to undo) and no brief covers it, recommend `/canopy:interview` first. Otherwise, for each non-obvious choice
+   that shapes the Plan, give 2–3 options with pros, cons and a recommendation, and wait. Skip when there are none.
 
    **Spike before deciding** (optional) — when a question is easier to *react to* than to describe (a layout, a
    tool's real behaviour, a library's ergonomics), offer a throwaway prototype first: outside the repo or untracked,
@@ -100,8 +103,8 @@ same, with these differences:
    - **Roadmap drift:** if the scope diverges from the phase's focus, either the roadmap changes in this sprint's
      opening (its own rows only) or the scope is questioned. The sprint file and the roadmap must not disagree.
    - **Environment readiness:** check what the scope needs — the language and package manager versions the repo pins,
-     the CLIs it drives (`<tool> --version`), `gh auth status` for anything touching PRs, the platform for native
-     code. Surface gaps now, not mid-sprint.
+     the CLIs it drives (`<tool> --version`; `claude --version` for anything that drives Claude Code), `gh auth
+     status` for anything touching PRs, the platform for native code. Surface gaps now, not mid-sprint.
 
 8. **Write the sprint file** (untracked; it follows onto the branch in step 10) at
    `docs/sprints/phase-<phase>/sprint-<id>-<slug>.md` (or where the repo keeps them), from the repo's template
