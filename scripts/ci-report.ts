@@ -625,9 +625,11 @@ async function main(): Promise<number> {
     const held = lockHeld();
     if (held !== undefined) console.log(`ci:report: would not run now: ${held}`);
     console.log(`ci:report: would run: ${planOf(options)}`);
-    console.log(
-      `ci:report: macOS would run in a throwaway clone, with only: ${Object.keys(env).join(' ')}`,
-    );
+    if (options.macos) {
+      console.log(
+        `ci:report: macOS would run in a throwaway clone, with only: ${Object.keys(env).join(' ')}`,
+      );
+    }
     for (const target of targets) await post(target, 'success', `<duration>, ${target.where}`);
     return 0;
   }
