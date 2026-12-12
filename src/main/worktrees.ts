@@ -8,6 +8,7 @@ import { basename, dirname, join } from 'node:path';
 
 import type { WorktreeBaseRule } from '../shared/api';
 import { currentBranch, git, gitMaybe } from './git';
+import { readyNewWorktree } from './worktree-local-files';
 
 export interface Worktree {
   readonly path: string;
@@ -234,9 +235,21 @@ export type CreateResult =
   | { readonly kind: 'refused'; readonly reason: string };
 
 /**
+ * A worktree just made at `folder`, readied (T5-45, ADR 0009 amended): the repo folder's local files linked in, then
+ * checked clean and on `branch`. Refused when it isn't, the reason naming the folder, which is left as git made it.
+ */
+async function ready(repoPath: string, folder: string, branch: string): Promise<CreateResult> {
+  const problem = await readyNewWorktree(repoPath, folder, branch);
+  return problem === undefined
+    ? { kind: 'created', path: folder, branch }
+    : { kind: 'refused', reason: problem };
+}
+
+/**
  * Creates a worktree `<repo>-<name>` (or at `folder`) on a new branch `<name>` at `baseCommit`, with no upstream, so a
  * later push can't go to the base's branch by mistake. Refused, with nothing changed, when the name or folder is
- * taken; git itself also refuses an existing branch or a non-empty folder, so a race can't overwrite either.
+ * taken; git itself also refuses an existing branch or a non-empty folder, so a race can't overwrite either. Once
+ * made, it is readied as `ready` says.
  */
 export async function createWorktree(
   repoPath: string,
@@ -258,7 +271,7 @@ export async function createWorktree(
       reason: `Couldn't create the worktree: ${(error as { stderr?: string }).stderr || String(error)}`,
     };
   }
-  return { kind: 'created', path: folder, branch: name };
+  return ready(repoPath, folder, name);
 }
 
 // Start from the plan (sprint 5.2, P2).
@@ -305,7 +318,7 @@ export async function checkCheckout(
 /**
  * Creates a worktree `<repo>-<name>` (or at `folder`) with the existing branch `name` checked out, rather than cutting
  * it again (P2). Its upstream, if it has one, is the branch's own. Refused, with nothing changed, when the branch is
- * checked out already or the folder is taken; git itself refuses both too.
+ * checked out already or the folder is taken; git itself refuses both too. Once made, it is readied as `ready` says.
  */
 export async function checkoutWorktree(
   repoPath: string,
@@ -322,5 +335,5 @@ export async function checkoutWorktree(
       reason: `Couldn't create the worktree: ${(error as { stderr?: string }).stderr || String(error)}`,
     };
   }
-  return { kind: 'created', path: folder, branch: name };
+  return ready(repoPath, folder, name);
 }
