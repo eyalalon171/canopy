@@ -2,8 +2,19 @@
  * The Usage view (sprint 2.8, P7, ADR 0017): spend and session time per day, and totals per repo and per session,
  * from Canopy's own records in main. Opened from the sidebar like Settings, over the session pane. Spend is the agent's
  * own estimate at list price; time is how long each session spent in each light while Canopy ran.
+ *
+ * Each session's active and working time stand beside its spend, and hovering a day's bar or a split shows a card of
+ * its time in each light (T2-34).
  */
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 
 import {
   USAGE_LIGHTS,
@@ -16,6 +27,7 @@ import {
 import { folderName } from './model';
 import { repoHue } from './repo-tint';
 import {
+  activeOf,
   durationScale,
   formatDay,
   formatDuration,
@@ -24,11 +36,15 @@ import {
   formatUsdTick,
   labelledDays,
   layoutBars,
+  lightsWithTime,
   niceScale,
+  placeCard,
   timeStack,
   totalOf,
+  workingOf,
   yOf,
   type ChartBox,
+  type Rect,
   type Scale,
 } from './usage-chart';
 
@@ -145,6 +161,21 @@ function UsageContent({
   const spend = summary.days.reduce((sum, d) => sum + d.costUsd, 0);
   const time = sumTimes(summary.days.map((d) => d.time));
   const rangeLabel = range === 'all' ? 'all' : `${String(range)} days`;
+  const [hover, setHover] = useState<Hover>();
+  const hide = () => {
+    setHover(undefined);
+  };
+  const show: ShowCard = (anchor, card) => {
+    setHover({ ...card, anchor: anchor.getBoundingClientRect() });
+  };
+  // A card stays where its anchor was: a scroll moves the anchor away, so it goes.
+  useEffect(() => {
+    if (hover === undefined) return;
+    window.addEventListener('scroll', hide, true);
+    return () => {
+      window.removeEventListener('scroll', hide, true);
+    };
+  }, [hover]);
   return (
     <>
       <div className="usage-tiles">
@@ -155,12 +186,12 @@ function UsageContent({
       </div>
       <section className="usage-chart" aria-label="Spend per day">
         <h3>Spend per day</h3>
-        <SpendChart summary={summary} />
+        <SpendChart summary={summary} show={show} hide={hide} />
       </section>
       <section className="usage-chart" aria-label="Session time per day, by light">
         <h3>Session time per day, by light</h3>
         <Legend />
-        <TimeChart summary={summary} />
+        <TimeChart summary={summary} show={show} hide={hide} />
       </section>
       <div className="usage-tables">
         <section className="usage-chart" aria-label="Per repo">
@@ -171,6 +202,7 @@ function UsageContent({
                 <th>Repo</th>
                 <th className="n">Spend</th>
                 <th className="n">Time</th>
+                <ActiveHeads />
                 <th>Split</th>
               </tr>
             </thead>
@@ -183,8 +215,14 @@ function UsageContent({
                   </td>
                   <td className="n">{formatUsd(r.costUsd)}</td>
                   <td className="n">{formatDuration(totalOf(r.time))}</td>
+                  <ActiveCells time={r.time} />
                   <td>
-                    <Split time={r.time} />
+                    <Split
+                      time={r.time}
+                      card={{ heading: repoName(r.repoPath), costUsd: r.costUsd, time: r.time }}
+                      show={show}
+                      hide={hide}
+                    />
                   </td>
                 </tr>
               ))}
@@ -200,6 +238,7 @@ function UsageContent({
                 <th>Days</th>
                 <th className="n">Spend</th>
                 <th className="n">Time</th>
+                <ActiveHeads />
                 <th>Split</th>
               </tr>
             </thead>
@@ -220,8 +259,18 @@ function UsageContent({
                   </td>
                   <td className="n">{formatUsd(s.costUsd)}</td>
                   <td className="n">{formatDuration(totalOf(s.time))}</td>
+                  <ActiveCells time={s.time} />
                   <td>
-                    <Split time={s.time} />
+                    <Split
+                      time={s.time}
+                      card={{
+                        heading: s.label ?? 'No prompt yet',
+                        costUsd: s.costUsd,
+                        time: s.time,
+                      }}
+                      show={show}
+                      hide={hide}
+                    />
                   </td>
                 </tr>
               ))}
@@ -229,7 +278,100 @@ function UsageContent({
           </table>
         </section>
       </div>
+      {hover !== undefined && <HoverCard hover={hover} />}
     </>
+  );
+}
+
+/** The tables' active and working columns (T2-34), beside the time in all. */
+function ActiveHeads() {
+  return (
+    <>
+      <th className="n" title="Every light but idle">
+        Active
+      </th>
+      <th className="n" title="Working and background: neither idle nor needs you">
+        Working
+      </th>
+    </>
+  );
+}
+
+function ActiveCells({ time }: { time: LightTime }) {
+  return (
+    <>
+      <td className="n usage-active">{formatDuration(activeOf(time))}</td>
+      <td className="n usage-working">{formatDuration(workingOf(time))}</td>
+    </>
+  );
+}
+
+/** What a hover card shows (T2-34): a day's or a row's spend and its time in each light. */
+interface Card {
+  readonly heading: string;
+  readonly costUsd: number;
+  readonly time: LightTime;
+}
+
+interface Hover extends Card {
+  /** Where its anchor was, in window coordinates, when the hover began. */
+  readonly anchor: Rect;
+}
+
+type ShowCard = (anchor: Element, card: Card) => void;
+
+/** The card itself: in the window's coordinates, above its anchor, measured before it shows. */
+function HoverCard({ hover }: { hover: Hover }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState<{ left: number; top: number }>();
+  useLayoutEffect(() => {
+    const card = ref.current;
+    if (card === null) return;
+    setAt(
+      placeCard(
+        hover.anchor,
+        { width: card.offsetWidth, height: card.offsetHeight },
+        { width: window.innerWidth, height: window.innerHeight },
+      ),
+    );
+  }, [hover]);
+  const { time } = hover;
+  return (
+    <div
+      ref={ref}
+      className="usage-card"
+      role="tooltip"
+      style={at === undefined ? { left: 0, top: 0, visibility: 'hidden' } : at}
+    >
+      <div className="usage-card-head">{hover.heading}</div>
+      <CardRow label="Spend" value={formatUsd(hover.costUsd)} />
+      {lightsWithTime(time).map(({ light, ms }) => (
+        <CardRow
+          key={light}
+          label={
+            <>
+              <i className={`usage-key usage-key-${light}`} aria-hidden="true" />
+              {USAGE_LIGHT_NAMES[light]}
+            </>
+          }
+          value={formatDuration(ms)}
+        />
+      ))}
+      <div className="usage-card-sums">
+        <CardRow label="Active (all but idle)" value={formatDuration(activeOf(time))} />
+        <CardRow label="Working + background" value={formatDuration(workingOf(time))} />
+        <CardRow label="In all" value={formatDuration(totalOf(time))} />
+      </div>
+    </div>
+  );
+}
+
+function CardRow({ label, value }: { label: ReactNode; value: string }) {
+  return (
+    <div className="usage-card-row">
+      <span>{label}</span>
+      <span className="n">{value}</span>
+    </div>
   );
 }
 
@@ -272,14 +414,36 @@ function Legend() {
   );
 }
 
-/** A thin bar of the time split by light, in the tables. */
-function Split({ time }: { time: LightTime }) {
+/** A thin bar of the time split by light, in the tables; hovered or focused, its card. */
+function Split({
+  time,
+  card,
+  show,
+  hide,
+}: {
+  time: LightTime;
+  card: Card;
+  show: ShowCard;
+  hide: () => void;
+}) {
   const total = totalOf(time);
-  const title = USAGE_LIGHTS.filter((l) => time[l] > 0)
-    .map((l) => `${USAGE_LIGHT_NAMES[l]} ${formatDuration(time[l])}`)
+  const label = lightsWithTime(time)
+    .map(({ light, ms }) => `${USAGE_LIGHT_NAMES[light]} ${formatDuration(ms)}`)
     .join(' · ');
+  const open = (event: { currentTarget: Element }) => {
+    show(event.currentTarget, card);
+  };
   return (
-    <span className="usage-split" title={title} aria-label={title}>
+    <span
+      className="usage-split"
+      role="img"
+      aria-label={label}
+      tabIndex={0}
+      onMouseEnter={open}
+      onFocus={open}
+      onMouseLeave={hide}
+      onBlur={hide}
+    >
       {total > 0 &&
         USAGE_LIGHTS.filter((l) => time[l] > 0).map((l) => (
           <i key={l} className={`usage-key-${l}`} style={{ flexGrow: time[l] / total }} />
@@ -290,7 +454,20 @@ function Split({ time }: { time: LightTime }) {
 
 const BOX: ChartBox = { width: 900, height: 180, left: 44, bottom: 22, top: 8 };
 
-function SpendChart({ summary }: { summary: UsageSummary }) {
+interface ChartProps {
+  readonly summary: UsageSummary;
+  readonly show: ShowCard;
+  readonly hide: () => void;
+}
+
+/** A day's bar's card: its spend and its time in each light, whichever chart it's hovered in. */
+const dayCard = (day: UsageSummary['days'][number]): Card => ({
+  heading: formatDay(day.day),
+  costUsd: day.costUsd,
+  time: day.time,
+});
+
+function SpendChart({ summary, show, hide }: ChartProps) {
   const scale = niceScale(Math.max(...summary.days.map((d) => d.costUsd)));
   const bars = layoutBars(
     summary.days.map((d) => [{ key: 'spend' as const, value: d.costUsd }]),
@@ -303,8 +480,15 @@ function SpendChart({ summary }: { summary: UsageSummary }) {
         const day = summary.days[i];
         if (day === undefined) return null;
         return (
-          <g key={day.day} className="usage-bar">
-            <title>{`${formatDay(day.day)}: ${formatUsd(day.costUsd)}`}</title>
+          <g
+            key={day.day}
+            className="usage-bar"
+            data-day={day.day}
+            onMouseEnter={(event) => {
+              show(event.currentTarget, dayCard(day));
+            }}
+            onMouseLeave={hide}
+          >
             <rect
               className="usage-hit"
               x={bar.x}
@@ -330,7 +514,7 @@ function SpendChart({ summary }: { summary: UsageSummary }) {
   );
 }
 
-function TimeChart({ summary }: { summary: UsageSummary }) {
+function TimeChart({ summary, show, hide }: ChartProps) {
   const hatch = useId();
   const scale = durationScale(Math.max(...summary.days.map((d) => totalOf(d.time))));
   const bars = layoutBars(
@@ -360,16 +544,17 @@ function TimeChart({ summary }: { summary: UsageSummary }) {
       {bars.map((bar, i) => {
         const day = summary.days[i];
         if (day === undefined) return null;
-        const title = [
-          `${formatDay(day.day)}: ${formatDuration(totalOf(day.time))}`,
-          ...USAGE_LIGHTS.filter((l) => day.time[l] > 0).map(
-            (l) => `${USAGE_LIGHT_NAMES[l]} ${formatDuration(day.time[l])}`,
-          ),
-        ].join('\n');
         const last = bar.segments.length - 1;
         return (
-          <g key={day.day} className="usage-bar">
-            <title>{title}</title>
+          <g
+            key={day.day}
+            className="usage-bar"
+            data-day={day.day}
+            onMouseEnter={(event) => {
+              show(event.currentTarget, dayCard(day));
+            }}
+            onMouseLeave={hide}
+          >
             <rect
               className="usage-hit"
               x={bar.x}

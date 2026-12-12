@@ -2417,19 +2417,14 @@ button.graph-row:hover {
   background: var(--chart-idle);
 }
 
+/* One above the other (T2-34): the per-session table's seven columns need the whole width. */
 .usage-tables {
   display: flex;
-  gap: 14px;
-  align-items: flex-start;
+  flex-direction: column;
 }
 
 .usage-tables > .usage-chart {
-  flex: 1;
   min-width: 0;
-}
-
-.usage-tables > .usage-sessions {
-  flex: 1.6;
 }
 
 .usage-table {
@@ -2457,8 +2452,11 @@ button.graph-row:hover {
   text-align: right;
 }
 
-.usage-session-label {
-  max-width: 260px;
+/* The name takes what the other columns leave, cut short with an ellipsis (T2-34): a long label no longer pushes the
+   split out of the panel. */
+.usage-table td:first-child {
+  width: 100%;
+  max-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -2487,6 +2485,54 @@ button.graph-row:hover {
 
 .usage-split i {
   min-width: 2px;
+}
+
+.usage-split:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* A day's or a row's time in each light, on hover (T2-34): placed in window coordinates by the view. */
+.usage-card {
+  position: fixed;
+  z-index: 20;
+  min-width: 210px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg-popover);
+  box-shadow: 0 6px 18px var(--shadow);
+  color: var(--text-soft);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.usage-card-head {
+  max-width: 280px;
+  margin-bottom: 4px;
+  overflow: hidden;
+  color: var(--text-heading);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.usage-card-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  line-height: 1.6;
+}
+
+.usage-card-row .n {
+  color: var(--text-strong);
+}
+
+.usage-card-sums {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
 }
 
 /* The Plans view (sprint 5.1, P7): over the session pane as Usage is; a tab per repo; a branch's rows tagged. */

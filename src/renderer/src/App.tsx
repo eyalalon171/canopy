@@ -35,6 +35,7 @@ import {
   setupMark,
   setupMarkTitle,
   runningIn,
+  sharesFolder,
   limitParts,
   cardDetail,
   sessionDetail,
@@ -1408,7 +1409,7 @@ export function App() {
                 <span className="exited">{exitText(selected)}</span>
               )
             )}
-            {selected.sharesFolder && isRunning(selected) && (
+            {sharesFolder(model, selected) && (
               <span className="note">
                 Another session is running in this folder; both edit the same files.
               </span>
