@@ -11,6 +11,7 @@ import { promisify } from 'node:util';
 import {
   app,
   BrowserWindow,
+  clipboard, // sprint 4.3
   dialog,
   ipcMain,
   Menu,
@@ -154,6 +155,7 @@ import type { StartWorld } from './asks/start-session'; // sprint 5.11
 import { gitRun, linksInto, type RemoveWorld } from './asks/remove-worktree'; // sprint 5.11
 import type { ShowWorld } from './asks/show'; // sprint 5.11
 import { readPrMerged } from './issues/merged'; // sprint 5.11
+import { firstRunChecks, registerFirstRun } from './first-run'; // sprint 4.3
 import { originRemote } from './issues/remote'; // sprint 5.11
 
 // Development runs keep their data in `canopy-dev`, and tests and checks in a folder of their own, packaged or not
@@ -1437,6 +1439,25 @@ function registerIpc(): void {
     } catch {
       return false;
     }
+  });
+
+  // First-run checks (sprint 4.3, P3): fixed commands, never through a shell, with Claude Code's variables removed.
+  registerFirstRun({
+    handle: (channel, listener) => {
+      ipcMain.handle(channel, listener);
+    },
+    fromOurWindow,
+    run: () =>
+      firstRunChecks(adapter, {
+        platform: process.platform,
+        env: shellEnv(process.env),
+        agentExecutable: async () =>
+          agentLaunchSettings().executable ?? (await findExecutable(adapter.command)),
+        find: findExecutable,
+        run: runCli,
+        isExecutableFile,
+      }),
+    writeClipboard: (text) => clipboard.writeText(text),
   });
 
   // Session cards (sprint 2.11, P7): the window names a session; main opens the address it holds for it.

@@ -7,6 +7,7 @@ import type { KeyedPlanPath, PlanSource, RepoPlan } from './plan';
 import type { PlanItemRef, StartIn } from './start';
 import type { RepoBatch } from './batch'; // sprint 5.7
 import type { Ask } from './asks'; // sprint 5.11
+import type { FirstRunCheckId, FirstRunChecks } from './first-run'; // sprint 4.3
 
 /** Whether a second session on a repo gets a worktree: ask each time, always, or never (brief decision 4). */
 export type WorktreeChoice = 'ask' | 'always' | 'never';
@@ -1363,4 +1364,27 @@ export interface CanopyApi {
 export const MAIN_START_CHANNELS = {
   requested: 'sessions:start-requested',
   renamed: 'sessions:renamed',
+} as const;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// sprint 4.3: first-run checks (P3, P4), shown in the empty pane while no repo is listed.
+
+export interface CanopyApi {
+  /**
+   * Runs the first-run checks, `claude` installed and signed in, git and `gh`, and gives what each found. Read-only:
+   * fixed commands main chose, and nothing installed. The window asks only while no repo is listed, or on *Check
+   * again*.
+   */
+  firstRunChecks(): Promise<FirstRunChecks>;
+  /**
+   * Puts a failed check's own fix command, from main's last run of the checks, on the clipboard. The window names the
+   * check, never the text. False when that check passed or has no command.
+   */
+  copyFirstRunFix(id: FirstRunCheckId): Promise<boolean>;
+}
+
+/** sprint 4.3: the IPC channels of the first-run checks. */
+export const FIRST_RUN_CHANNELS = {
+  checks: 'first-run:checks',
+  copyFix: 'first-run:copy-fix',
 } as const;

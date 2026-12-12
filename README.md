@@ -21,7 +21,9 @@ in (run `claude` once in a terminal first).
 
 1. **Install.** Download the `.dmg` (macOS) or `.AppImage` (Linux) from the
    [latest release](https://github.com/eyalalon171/canopy/releases) and open it. The builds aren't signed yet, so
-   macOS refuses it the first time: [Install](#macos) says how to get past that.
+   macOS refuses it the first time: [Install](#macos) says how to get past that. With no repository added yet, the
+   window checks that Claude Code is installed and signed in and that git is there (and `gh`, which is optional),
+   and gives the command to copy for anything missing.
 2. **Add a repository.** Click *Add repository…* and choose a folder that is a git repository.
 3. **Start a session.** Click the **+** on the repo's row. Claude Code starts in the repo's folder. The first time it
    runs in a folder, it asks whether you trust it, and its default answer is *No, exit*: pick *Yes, I trust this
@@ -133,7 +135,8 @@ Each has the trigger that brings it back in the [roadmap](docs/roadmap.md#deferr
 
 **You need:** [git](https://git-scm.com), and [Claude Code](https://code.claude.com) installed as `claude` and logged
 in (run `claude` once in a terminal first). Canopy finds `claude` on your login shell's PATH, even when you open it
-from the Finder or the Dock.
+from the Finder or the Dock. Until you add a repository, its window checks both, and says how to fix what's missing
+([user guide](docs/guide.md#repos-sessions-and-worktrees)); it never installs anything itself.
 
 Download the file for your machine from the [latest release](https://github.com/eyalalon171/canopy/releases).
 `SHA256SUMS` beside them lets you check a download: `shasum -a 256 -c SHA256SUMS --ignore-missing` on macOS,

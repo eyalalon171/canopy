@@ -3590,3 +3590,139 @@ button.plan-start-place:hover:not(:disabled) {
 .setup-mark.failed::before {
   content: '⚠ ';
 }
+
+/* sprint 4.3: the empty pane, and the first-run checks while no repo is listed (P2, P4). Over the pane, so it
+   centres whatever the stacked terminals below it take; above them, which come later and would take its clicks, and
+   below Settings, Plans and Usage (5). */
+.pane-empty {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+  padding: 24px 16px;
+  box-sizing: border-box;
+}
+
+.pane-empty .empty {
+  margin: 0;
+  text-align: center;
+}
+
+.first-run {
+  max-width: 620px;
+  width: 100%;
+  margin: auto;
+  color: var(--text);
+}
+
+.first-run h2 {
+  margin: 0 0 6px;
+  font-size: 18px;
+  color: var(--text-heading);
+}
+
+.first-run-intro,
+.first-run-next {
+  color: var(--text-soft);
+  line-height: 1.45;
+}
+
+.first-run-checks {
+  list-style: none;
+  margin: 14px 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.first-run-checks[aria-busy='true'] {
+  opacity: 0.6;
+}
+
+.first-run-check {
+  display: flex;
+  gap: 10px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--line);
+}
+
+.first-run-mark {
+  width: 16px;
+  flex: none;
+  text-align: center;
+  font-weight: 600;
+}
+
+.first-run-check.ok .first-run-mark {
+  color: var(--light-finished);
+}
+
+.first-run-check.failed .first-run-mark {
+  color: var(--error);
+}
+
+.first-run-check.optional .first-run-mark {
+  color: var(--warning);
+}
+
+.first-run-check.unknown .first-run-mark {
+  color: var(--text-muted);
+}
+
+.first-run-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.first-run-label {
+  color: var(--text-bright);
+  font-weight: 600;
+}
+
+.first-run-optional,
+.first-run-detail {
+  color: var(--text-muted);
+}
+
+.first-run-detail {
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+.first-run-fix p {
+  margin: 6px 0 4px;
+}
+
+.first-run-command {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.first-run-command code {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 7px;
+  background: var(--bg-input);
+  border-radius: 4px;
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+
+.first-run-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

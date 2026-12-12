@@ -203,6 +203,11 @@ issues: []
   the Execution queue. Layout and first-run placement decided (maintainer). Checked while planning, with local help
   only: `claude auth status --json` (2.1.345) has a `loggedIn` field; `gh repo create` takes
   `--private --source --remote --push`; `glab repo create` takes `--private` and `--remoteName`.
+- 2026-12-12 — noted by sprint [4.3](../phase-4/sprint-4.3-first-run.md): P2 starts from `src/main/first-run.ts`
+  (`firstRunChecks`, with the agent's part behind the adapter's `firstRun`, ADR 0004) and the window's
+  `firstRunChecks` and `copyFirstRunFix` calls. P1 (a) and (c) are measured in 4.3's Log, on 2.1.346: `claude auth
+  status --json` makes no network call, and `xcode-select -p`'s folder is trusted only once its `usr/bin/git` is an
+  executable file. P1 (b) is still to do. P4's welcome replaces `FirstRunPane` (`src/renderer/src/FirstRunChecks.tsx`).
 
 ## Close
 

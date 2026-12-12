@@ -101,6 +101,17 @@
 # CLAUDE_CODE_MESSAGING_SOCKET, `/tmp/cc-socks/<claude's pid>.sock`, which `SessionStart`'s own command reports.
 set -u
 
+# `claude auth status --json` (sprint 4.3, P1 (a), measured on 2.1.346): signed in, exit 0 and `"loggedIn": true`;
+# signed out, exit 1 and `"loggedIn": false`. The real one also names the account, which Canopy never reads. A test
+# signs this one out with CANOPY_FAKE_CLAUDE_AUTH=out, or makes it answer something else with `garbled`.
+if [ "${1:-}" = auth ] && [ "${2:-}" = status ]; then
+  case "${CANOPY_FAKE_CLAUDE_AUTH:-in}" in
+    out) printf '{\n  "loggedIn": false,\n  "authMethod": "none",\n  "apiProvider": "firstParty"\n}\n'; exit 1 ;;
+    garbled) echo 'Not logged in'; exit 1 ;;
+    *) printf '{\n  "loggedIn": true,\n  "authMethod": "claude.ai",\n  "apiProvider": "firstParty"\n}\n'; exit 0 ;;
+  esac
+fi
+
 session=""
 resume=""
 settings=""

@@ -27,6 +27,19 @@ first session to a first batch.
 
 ## Repos, sessions and worktrees
 
+**Before the first repo**, the window checks what Canopy needs on this machine, and says how to fix what's missing.
+It runs no installer and changes nothing: each fix is a command to copy into a terminal, or a page to open. Run
+*Check again* once you've fixed one.
+
+| Check | When it fails |
+|---|---|
+| Claude Code installed | `curl -fsSL https://claude.ai/install.sh \| bash`, from [Claude Code's setup page](https://code.claude.com/docs/en/setup). If `claude` runs in your terminal but not here, give its full path in *Settings → Claude* |
+| Claude Code signed in | `claude auth login`, or run `claude` and sign in |
+| git installed | macOS: `xcode-select --install`, Apple's command line developer tools. Linux: your package manager's `git` |
+| GitHub CLI (`gh`) installed | Optional: only *Issues* in *Plans*, and the merged pull request a worktree's removal checks, use it. `brew install gh`, or [its page](https://cli.github.com) |
+
+The checks run only while no repo is listed, and make no network call.
+
 **Add a repository** with *Add repository…* at the top of the sidebar. It must be a git repository. Adding one of its
 worktrees' folders adds the repo itself, with that worktree under it.
 
@@ -576,7 +589,8 @@ Branches the lead didn't start keep the merge order above, one at a time.
 ## Troubleshooting
 
 **A session won't start: *Couldn't find `claude` on your PATH*.** *Settings → Claude* says *Not found on your PATH*
-too. Canopy looks for `claude` on its own PATH, then on your login shell's. Check that `claude` runs in a terminal; if it does, give its full path in
+too, and with no repo listed, so does the first check ([Before the first repo](#repos-sessions-and-worktrees)), with
+the install command. Canopy looks for `claude` on its own PATH, then on your login shell's. Check that `claude` runs in a terminal; if it does, give its full path in
 *Settings → Claude* (`command -v claude` prints it).
 
 **A light looks wrong.** Lights depend on how Claude Code reports a session's state, which can change between Claude

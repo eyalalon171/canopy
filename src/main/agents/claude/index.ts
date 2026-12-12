@@ -10,6 +10,7 @@ import type { AgentAdapter, AgentContext, SessionEvents, SessionWatcher } from '
 import { checkClaudeArgs, checkClaudePrompt } from './args';
 import { publishedArtifact } from './artifacts';
 import { conversationStart } from './conversation';
+import { claudeFirstRun } from './first-run';
 import { editedPath } from './edits';
 import { postToInbox } from './inbox';
 import { typePrompt } from './typing';
@@ -292,6 +293,7 @@ export function createClaudeAdapter(options: ClaudeAdapterOptions = {}): AgentAd
     command: 'claude',
     checkArgs: checkClaudeArgs,
     checkPrompt: checkClaudePrompt,
+    firstRun: claudeFirstRun, // sprint 4.3
 
     async prepare(context: AgentContext): Promise<void> {
       runDir = context.runDir;

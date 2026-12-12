@@ -129,7 +129,10 @@ file wins.
   each worktree Canopy makes (sprint 5.2). **An ask's first command, which the user confirmed, is `claude`'s own prompt
   argument** (sprint 5.21): last, after a `--`, at its first launch only, never one bare word, and with a setup script
   only once it passed. Never through a shell; every value is checked in main before it's saved
-  or used. **Reading a repo's issues runs only what ADR 0020 names** (sprint 5.8): the user's own `gh` or `glab`,
+  or used. **The first-run checks run only what ADR 0015 names** (sprint 4.3), while no repo is listed or on *Check
+  again*: `claude --version` and `claude auth status --json` (its `loggedIn` only), `git --version` of a git that
+  isn't macOS's `/usr/bin/git` shim, `xcode-select -p` and its folder's own git, and `gh --version` with its update
+  check and telemetry off; nothing is installed, and a fix is text the user copies. **Reading a repo's issues runs only what ADR 0020 names** (sprint 5.8): the user's own `gh` or `glab`,
   with fixed arguments and the repo built from `origin`, once that repo's *Issues* is on; never a token read. The
   same CLI, the same way, checks whether a branch's pull request merged, for a session's `remove_worktree` (ADR 0020
   amended, sprint 5.11).
