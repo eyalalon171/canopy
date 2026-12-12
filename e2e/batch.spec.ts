@@ -286,7 +286,8 @@ test('a lead on main: its plan branch in a worktree with no session rides last i
   await page.getByRole('button', { name: 'New session in led' }).click();
   await expect(terminal('s1')).toContainText('fake agent ready');
   await api('s1', 'start_sessions', {
-    sessions: [{ item: 'T1-6', where: 'new_worktree', prompt: 'where' }],
+    // More than one word: 5.21 refuses a bare word as a first command (P6a).
+    sessions: [{ item: 'T1-6', where: 'new_worktree', prompt: 'where am I' }],
   });
   await page
     .getByRole('region', { name: 'A session asks you' })
