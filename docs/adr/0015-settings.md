@@ -158,6 +158,31 @@ Claude Code's own settings.
     Every other session's start is held up by nothing, as above. *Start* in *Plans* and a found worktree's command
     stay typed, never sent.
 
+- *Amended 2026-12-12 (sprint [4.3](../sprints/phase-4/sprint-4.3-first-run.md)): first-run checks.* With no repo
+  listed, the empty pane shows whether the agent is installed and signed in, and whether git and `gh` are there.
+  They're not a setting, but they run programs on the user's machine, so they're named here.
+  - **When:** as the pane opens while no repo is listed, and on its *Check again*. Never on their own once a repo is
+    listed. The window asks with `firstRunChecks()` and gets each check's result; it passes nothing.
+  - **What they run**, each with fixed arguments, never through a shell, in Canopy's environment with Claude Code's
+    own variables removed (`shellEnv`), with a 10 s limit:
+    - the agent sessions would run (*Settings → Claude*'s path, else `claude` found on the PATH), with the adapter's
+      `--version`, then `auth status --json`, of whose answer only `loggedIn` is read
+      ([ADR 0004](0004-agent-adapter-boundary.md)): its JSON also names the account, which is never kept;
+    - **git:** on macOS, a `git` on the PATH other than `/usr/bin/git`, with `--version`; otherwise
+      `/usr/bin/xcode-select -p`, and `usr/bin/git --version` inside the folder it prints, once that is an executable
+      file. `/usr/bin/git` is never run: without Apple's developer tools it opens their installer. On Linux, `git
+      --version`;
+    - **`gh`:** found on the PATH, with `--version`, and `GH_NO_UPDATE_NOTIFIER=1`, `GH_PROMPT_DISABLED=1` and
+      `GH_TELEMETRY=false`. Optional: only *Issues* and a removal's merged-PR check ([ADR 0020](0020-reading-issues.md))
+      use it. Whether it's signed in isn't checked: `gh auth status` asks GitHub.
+
+    None makes a network call: the sprint's opening trials ran each with outbound network denied, on Claude Code
+    2.1.346 and `gh` 2.106.1 (sprint 4.3 Log, P1).
+  - **What a failed check offers:** words, a command, and a page. **Canopy never installs anything** and never runs
+    a fix. *Copy* puts a failed check's command on the clipboard through main (`copyFirstRunFix(id)`): the window
+    names the check, and main copies the command its last run gave it, never text from the window. A page opens with
+    `openLink`, as any `https` link ([ADR 0019](0019-links-and-drops-in-the-terminals.md)).
+
 ## Alternatives considered
 
 - **Settings in `repos.json`, or one file for everything** — one loader, but a corrupt or newer file would then lose
