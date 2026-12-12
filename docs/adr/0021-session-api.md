@@ -134,7 +134,7 @@ Measured on Claude Code 2.1.340 (sprint 5.4's P1 trial and its e1 checks, `sessi
     ([ADR 0005](0005-worktree-removal-safety.md)): refused with the reason unless nothing is uncommitted or untracked,
     the branch is merged, and no ignored file is beyond the rebuildable list. *Confirm* checks again, ends the sessions
     running there, and runs `git worktree remove` without `--force`; the branch goes only when its box is ticked, with
-    `git branch -d`.
+    `git branch -d` (by its checked head since T5-29, amended below).
   - **`end_session`:** the caller or another running session in its repo, ended as the sidebar's *Stop* ends it,
     without that dialog: the ask was the confirm.
   - **`show` and `rename_session` are in the allow list, with no confirm**: neither touches the user's files or
@@ -179,6 +179,12 @@ Measured on Claude Code 2.1.340 (sprint 5.4's P1 trial and its e1 checks, `sessi
     `typeInput`). Measured on 2.1.345: one write over about 800 characters reaches Claude Code as a paste, and an
     8 KiB prompt typed at once became eight `<pasted_content>` blocks; in pieces it arrives whole, as typed text, in
     one turn. `pnpm e1 checks` re-checks it as `prompt-sent`.
+- *Amended 2026-12-12 (T5-29, maintainer):* **a removed worktree's branch is deleted by its checked head**, no
+  longer with `git branch -d`, which compares a branch with no upstream with the repo's own folder's checkout: a
+  branch in `origin/<default>` was kept while that folder lagged. Once the worktree is removed, the branch goes only
+  when its box is ticked, its head is in `origin/<default>` as *Confirm*'s second check found, and no worktree has it
+  checked out: `git update-ref -d refs/heads/<branch> <head>`, which refuses a branch that moved since, then its
+  `branch.<name>` settings. A branch merged only by its pull request (a squash merge) is kept, saying so. Never `-D`.
 
 ## Alternatives considered
 
