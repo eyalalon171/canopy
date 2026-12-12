@@ -61,13 +61,15 @@ export interface IssueDeps {
 
 /**
  * The CLI's environment: Canopy's, with the CLIs' own update checks and prompts off. `glab` otherwise checks for a
- * new version on a run, a call to gitlab.com nobody asked for (P1).
+ * new version on a run, a call to gitlab.com nobody asked for (P1); `gh` sends telemetry unless `GH_TELEMETRY` is off,
+ * on by default in gh 2.106 (`gh help environment`; T5-56, found by sprint 4.3).
  */
 export function cliEnv(base: Readonly<Record<string, string | undefined>>): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(base)) if (value !== undefined) env[key] = value;
   env['GH_NO_UPDATE_NOTIFIER'] = '1';
   env['GH_PROMPT_DISABLED'] = '1';
+  env['GH_TELEMETRY'] = 'false';
   env['GLAB_CHECK_UPDATE'] = 'false';
   env['NO_COLOR'] = '1';
   env['GIT_TERMINAL_PROMPT'] = '0';

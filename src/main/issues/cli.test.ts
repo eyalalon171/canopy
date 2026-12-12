@@ -371,9 +371,14 @@ describe('cliEnv', () => {
       A: '1',
       GH_NO_UPDATE_NOTIFIER: '1',
       GH_PROMPT_DISABLED: '1',
+      GH_TELEMETRY: 'false',
       GLAB_CHECK_UPDATE: 'false',
       NO_COLOR: '1',
       GIT_TERMINAL_PROMPT: '0',
     });
+  });
+
+  it('turns gh’s telemetry off, over a value Canopy’s own environment has (T5-56)', () => {
+    expect(cliEnv({ GH_TELEMETRY: '1' })['GH_TELEMETRY']).toBe('false');
   });
 });
