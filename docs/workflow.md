@@ -36,6 +36,11 @@ A lesson from a retro goes in the skill when it holds for any repo, and here whe
 - **A worker never runs `pnpm ci:report` or `pnpm ci:local`**: its close is `pnpm check`, then the e2e specs its
   boundary names (`pnpm e2e e2e/<name>.spec.ts`, no `--`: `CLAUDE.md` → *Toolchain*), a push, and `gate` with `kind:
   check` on the pushed head.
+- **The lead decides in each boundary whether a worker runs the full `pnpm e2e`** (maintainer, 2026-12-12, the third
+  batch): only for a change on a path every session takes (how a session starts, what a light means, found
+  worktrees), and then one worker at a time, which the boundary says; otherwise the named specs alone, as the train's
+  gate runs the whole suite once. In that batch 5.21 and 5.22 each ran it unasked, at the same time, on a machine
+  where another worker's unit test had just failed on timing under load.
 - **The lead's batch branch is `plan-<date>`** (`CLAUDE.md` → *Branches*), in a worktree of its own: the main checkout
   is what the maintainer's `pnpm dev` serves, and Claude switches its branch only after asking. The lead stays in the
   main checkout on `main` and names the branch to Canopy with `train` `own` (sprint 5.22, 2026-12-12), so it rides
