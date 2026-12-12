@@ -47,7 +47,9 @@ A lesson from a retro goes in the skill when it holds for any repo, and here whe
   last in the train and gets no session of its own; its check is reported with `gate` and `branch`.
 - **The merge** is `gh pr merge --merge` for each PR in the train's order, the lead's `plan-<date>` PR last, with `git
   fetch origin` after each. A Linux half that fails only on Vitest timeouts in real-git tests the batch didn't change
-  is run again alone (`pnpm ci:report --train --only linux`) once the machine is less loaded (T4-14).
+  is run again alone (`pnpm ci:report --train --only linux`) once the machine is less loaded (T4-14), once: every
+  real-git test file has 30 s since T4-14, and the first train with it passed its Linux half on the first run (3 min,
+  2026-12-12; T4-18), so a second timeout is a failure, reported with a task row.
 - **The batch's manual checks are one row**, written by the lead at the start, walked once the whole batch is on
   `main`, in one build of it (`CLAUDE.md` → *Working together*).
 - **A sprint in a batch that changes skills checks before its merge only what needs the sprint open and the branch's
