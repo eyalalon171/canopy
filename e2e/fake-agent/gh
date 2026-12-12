@@ -9,6 +9,12 @@
 #   - logged-out: gh's own words on stderr, nothing on stdout, exit 4;
 #   - offline: what gh printed when the host's name couldn't be looked up, exit 1.
 # Without CANOPY_FAKE_GH it answers as logged out.
+# `gh --version` (sprint 4.3, P1 (c), measured on 2.106.1), for the first-run checks: whatever the mode.
+if [ "${1:-}" = --version ]; then
+  echo 'gh version 2.106.1 (2026-12-03)'
+  echo 'https://github.com/cli/cli/releases/tag/v2.106.1'
+  exit 0
+fi
 dir="$CANOPY_FAKE_GH"
 mode=logged-out
 if [ -n "$dir" ]; then

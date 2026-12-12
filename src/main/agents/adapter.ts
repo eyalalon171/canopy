@@ -1,4 +1,5 @@
 import type { ConversationStart, PlanLimits, SessionLink, SessionUsage } from '../../shared/api';
+import type { FirstRunFix } from '../../shared/first-run';
 
 /**
  * The boundary between Canopy and a coding agent (ADR 0004). Everything agent-specific — the command, its
@@ -218,4 +219,23 @@ export interface AgentAdapter {
     events: SessionEvents,
     conversationId?: string,
   ): SessionWatcher;
+  /** What the first-run checks need of this agent (sprint 4.3, P3); an adapter without it gets only *installed*. */
+  readonly firstRun?: AgentFirstRun;
+}
+
+/**
+ * How the first-run checks (sprint 4.3, P3) tell whether the agent is installed and signed in, and what the user does
+ * when it isn't. Each command is the agent's executable with these fixed arguments, never run through a shell.
+ */
+export interface AgentFirstRun {
+  /** Prints the agent's version, e.g. `--version`. */
+  readonly versionArgs: readonly string[];
+  /** Says whether the agent is signed in, with no network call of its own (P1). */
+  readonly signInArgs: readonly string[];
+  /** Read from that command's output and exit code: signed in, signed out, or undefined when it can't tell. */
+  signedIn(stdout: string, exitCode: number | null): boolean | undefined;
+  /** How to install the agent on `platform`. */
+  install(platform: NodeJS.Platform): FirstRunFix;
+  /** How to sign in. */
+  readonly signIn: FirstRunFix;
 }

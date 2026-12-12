@@ -77,6 +77,7 @@ import { useRepoWorktrees } from './useRepoWorktrees';
 // Sprint 5.6: messages between sessions.
 import { HeldMessageBar } from './HeldMessageBar';
 import { AskBar } from './AskBar'; // sprint 5.11
+import { FirstRunPane } from './FirstRunChecks'; // sprint 4.3
 import { useAsks } from './useAsks'; // sprint 5.11
 import { MessagesLog } from './MessagesLog';
 import { heldCount, heldMessages, queuedFor, repoLog, sessionLog } from './messages-view';
@@ -275,6 +276,8 @@ export function App() {
   const [closeFileTab, setCloseFileTab] = useState(0);
   /** Each repo's worktrees as main last listed them, with their marks (sprint 2.4, P8). */
   const worktrees = useRepoWorktrees(model.repos, model.focused);
+  /** Sprint 4.3: the saved repos have been read, so an empty list means none, and the first-run checks may run. */
+  const [reposLoaded, setReposLoaded] = useState(false);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -336,6 +339,7 @@ export function App() {
     };
     void window.canopy.listRepos().then(({ repos, warning }) => {
       dispatch({ type: 'reposLoaded', repos });
+      setReposLoaded(true); // sprint 4.3
       if (warning !== undefined) setMessage(warning);
     });
     void window.canopy.listSessions().then(({ sessions, warning }) => {
@@ -1380,11 +1384,18 @@ export function App() {
       </aside>
       <main className="pane">
         {selected === undefined ? (
-          <p className="empty">
-            {model.sessions.length > 0
-              ? 'Select a session, or start a new one.'
-              : 'Add a repository, then start a Claude session in it.'}
-          </p>
+          // Sprint 4.3: the first-run checks while no repo is listed (P4), and a hint that says what's next (P2).
+          <div className="pane-empty">
+            {!reposLoaded ? null : model.repos.length === 0 ? (
+              <FirstRunPane />
+            ) : (
+              <p className="empty">
+                {model.sessions.length > 0
+                  ? 'Select a session, or start a new one.'
+                  : 'Click + beside a repository to start a Claude session in it.'}
+              </p>
+            )}
+          </div>
         ) : (
           <header className="pane-header">
             <LightPill light={lightOf(selected)} />

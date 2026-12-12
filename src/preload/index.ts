@@ -7,6 +7,7 @@ import {
   MAIN_START_CHANNELS,
   CHANNELS,
   CONVERSATION_CHANNELS,
+  FIRST_RUN_CHANNELS, // sprint 4.3
   LIGHT_CHANNELS,
   MESSAGE_CHANNELS,
   type CanopyApi,
@@ -279,6 +280,12 @@ const api: CanopyApi = {
     ipcRenderer.invoke(ASK_CHANNELS.decline, id) as ReturnType<CanopyApi['declineAsk']>,
   onStartRequested: (listener) => subscribe(MAIN_START_CHANNELS.requested, listener),
   onSessionRenamed: (listener) => subscribe(MAIN_START_CHANNELS.renamed, listener),
+
+  // sprint 4.3: first-run checks.
+  firstRunChecks: () =>
+    ipcRenderer.invoke(FIRST_RUN_CHANNELS.checks) as ReturnType<CanopyApi['firstRunChecks']>,
+  copyFirstRunFix: (id) =>
+    ipcRenderer.invoke(FIRST_RUN_CHANNELS.copyFix, id) as ReturnType<CanopyApi['copyFirstRunFix']>,
 };
 
 contextBridge.exposeInMainWorld('canopy', api);
