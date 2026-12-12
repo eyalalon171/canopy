@@ -25,6 +25,9 @@ whether to overwrite or stop.
   asked.
 - **The sprint file is still its own**, Close included (steps 3 and 5 to 9, 12 and 13). **Steps 10 and 11 are the
   lead's**: no roadmap row and no Changelog on this branch.
+- **Step 5 walks only the checks that need the sprint open and its branch** (the repo's rules may name them); one
+  that needs the batch merged, or a build of the default branch, goes to the lead for the batch's manual-check row,
+  and the Close says so.
 - **Step 14 becomes:** commit, push, open the draft PR, then report it ready with Canopy's `gate` tool (`kind:
   check`, `result: passed`, `commit` the pushed head), and send the lead one message: a Changelog line, the rows it
   should add or change (the sprint's 🟢, its Deviations, follow-ups) and the manual check, if one waits until the

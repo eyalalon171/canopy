@@ -202,8 +202,9 @@ Outside a batch, the steps are these:
 
 ## list `[phase | issues]`
 
-Read-only. **Read the default branch plus every open sprint and task branch** (`git show <branch>:<roadmap>`), and
-mark rows that exist only on a branch with that branch's sprint or task id. Default: every open task (⚪ 🟡) grouped by
+Read-only. **Read the default branch plus every open sprint, task and planning branch** (`git show
+<branch>:<roadmap>`; a lead's `plan-<date>` among them), and mark rows that exist only on a branch with that branch's
+sprint or task id, or its name for a planning branch. Default: every open task (⚪ 🟡) grouped by
 phase, due-dated first. `issues`: open issues (`gh issue list`) with whether a roadmap row or sprint covers each.
 Keep it short: id · task · next step · due.
 

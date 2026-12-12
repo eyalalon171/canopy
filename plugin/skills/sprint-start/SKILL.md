@@ -86,9 +86,9 @@ same, with these differences:
 
 5. **Pick id, slug and phase.** Id = the one the user gave, a deeper one (`2.4.1`) included, once it's checked free
    (conventions, *A deeper sprint id*); otherwise `<phase>.<n>`, `n` one more than the highest sprint number ever used
-   in that phase of its plan — count sprint files on the default branch, the phase's sprints table **and
-   `sprint-<phase>.*` branches** (a keyed plan's `sprint-<key>-<phase>.*`), never reusing a number. Slug: short,
-   lowercase, hyphenated.
+   in that phase of its plan — count sprint files on the default branch, the phase's sprints table, **planned sprint
+   files on every branch** (a planning branch's included) **and `sprint-<phase>.*` branches** (a keyed plan's
+   `sprint-<key>-<phase>.*`), never reusing a number. Slug: short, lowercase, hyphenated.
 
 6. **Design questions.** If the work is decision-dense (several real forks, touches or supersedes recorded decisions,
    hard to undo) and no brief covers it, recommend `/canopy:interview` first. Otherwise, for each non-obvious choice
