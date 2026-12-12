@@ -81,6 +81,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 52 | [5.21 prompt-argument](sprints/phase-5/sprint-5.21-prompt-argument.md) | 🟢 | From T5-50: an ask's first command passed as `claude`'s own prompt argument once the setup script passed, never typed; a failed setup still types it unsent; ADR 0015 amended; e1's `prompt-argument`. In the batch of 2026-12-12 (third). Closed 2026-12-12, #105 |
 | 53 | [5.22 lead-branch](sprints/phase-5/sprint-5.22-lead-branch.md) | 🟢 | From T5-51, T5-52, T5-48: the lead's `plan-*` branch rides in its train from any worktree; a found worktree gets a row and no session; a *running* gate report withdrawn; ADRs 0024 and 0015 amended. In the batch of 2026-12-12 (third), after 5.23. Closed 2026-12-12, #104 |
 | 54 | [5.23 skills-restore](sprints/phase-5/sprint-5.23-skills-restore.md) | 🟢 | From T5-44, T5-47, T5-49: what 5.16 weakened in the skills put back; a batch's workers commit and push on the start's *Confirm*; which checks a skills sprint in a batch runs before its merge. In the batch of 2026-12-12 (third). Closed 2026-12-12, #102 |
+| 55 | [4.3 first-run](sprints/phase-4/sprint-4.3-first-run.md) | ⚪ | The fourth batch of 2026-12-12 (maintainer), before v0.5.0: a newcomer's first run walked in the built app with an empty data folder, small rough edges fixed and bigger ones sent as rows; first-run checks that `claude` is installed and signed in and that `git` and `gh` are there, ahead of 8.2's welcome |
 
 ## Phases
 
@@ -205,6 +206,7 @@ script, left out of 2.4's Settings, moved to sprint 5.2 (maintainer, 2026-12-08)
 |---|---|---|
 | [4.1 build](sprints/phase-4/sprint-4.1-build.md) | 🟢 | Unsigned builds for macOS (both chips) and Linux (AppImage), a tag-driven draft release, a packaged smoke test; ADR 0016 |
 | [4.2 docs](sprints/phase-4/sprint-4.2-docs.md) | 🟢 | README, screenshots from a script, install and first session, a user guide; T4-1 |
+| [4.3 first-run](sprints/phase-4/sprint-4.3-first-run.md) | ⚪ | A newcomer's first run walked and smoothed; first-run checks of `claude` (installed, signed in), `git` and `gh` |
 
 **Tasks**
 
@@ -228,6 +230,8 @@ script, left out of 2.4's Settings, moved to sprint 5.2 (maintainer, 2026-12-08)
 | T4-16 | Release v0.5.0 once the third batch of 2026-12-12 and its manual checks are done: the version bumped, `pnpm screenshots` run and its images checked (it had stopped working on `main` unseen until T4-15), the Release workflow's dry run on `main` (the Intel build and the Linux AppImage), the `v0.5.0` tag, the draft release read and published, and a build downloaded in a browser and opened from the Finder (CLAUDE.md → *Toolchain*) | ⚪ | the third batch of 2026-12-12 (maintainer) | After T5-53 (done 2026-12-12) and T5-58, which blocks the release | |
 | T4-17 | `src/main/agents/claude/index.test.ts` › *stays a finished turn when the registry ends it just before a Stop that lists only the watch* failed once in `pnpm check` while the third batch of 2026-12-12's other workers were testing (expected `[working, turn_ended]`, got `[working]`); it passed three runs alone and the full rerun | ⚪ | T4-15's check (2026-12-12) | Find the timing margin it depends on and widen it, or drive the clock | |
 | T4-18 | After T4-14, the four real-git test files' own `GIT_TESTS` timeouts (`plans/service`, `batch/service`, `batch/train`, `api/action-tools` tests) are redundant, and `docs/workflow.md` → *batch*'s rerun of the Linux half on real-git timeouts may no longer be needed | ⚪ | T4-14 (2026-12-12) | Drop the four; ease the rerun line once a train's Linux run passes under load without it | |
+| T4-19 | A security pass before v0.5.0. It's a review with no code edits of what a stranger runs: the session API's socket and secret (ADR 0021), the window's IPC path checks (ADRs 0013, 0014), the setup script and an ask's first command (ADR 0015), and worktree removal (ADR 0005). Each finding goes to the batch's lead as a row. A serious one goes straight to the maintainer and stays out of the public repo until it's fixed | ⚪ | the fourth batch of 2026-12-12 (maintainer) | Read each ADR and the code that enforces it, and try each boundary; send the findings as rows. It commits nothing | |
+| T4-20 | Update the dependencies before v0.5.0: Electron 45.6.1 → 45.7.0, `@playwright/test` 1.65 → 1.66, and the patch releases of `vite`, `eslint` and `typescript-eslint`. No major versions (TypeScript 7 and `@types/node` 26 wait). Only `package.json` and `pnpm-lock.yaml` change | ⚪ | the fourth batch of 2026-12-12 (maintainer) | Its close runs the full `pnpm e2e`, alone, as the update changes what every session runs on | |
 
 ### 5 — Plans
 
