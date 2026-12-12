@@ -20,7 +20,8 @@ repo or to your Claude Code settings. A change applies to sessions started or re
 | `/canopy:sprint-close` | Closes a sprint: plan against commits, checks, retro, its rows 🟢 |
 | `/canopy:interview` | A design interview before decision-dense work, ending in a written brief |
 | `/canopy:commit-message` | Drafts a commit message in the repo's format, after scanning for secrets |
-| `/canopy:worktree` | Sets up worktrees so sprints and tasks run in parallel sessions; lists or removes them |
+| `/canopy:batch` | In Canopy, runs a batch of sprints and tasks as its lead: plans each one's boundary, starts them all with one ask, writes the batch's rows, gates the train Canopy builds once, merges it in order on one yes, and cleans up with one ask |
+| `/canopy:worktree` | Outside Canopy, sets up worktrees so sprints and tasks run in parallel sessions; lists or removes them |
 
 **Type the `canopy:` prefix**, as in `/canopy:sprint-start 2.4`: it always reaches the plugin. Measured on Claude
 Code 2.1.339, a bare `/sprint-start 2.4` reaches it too, but only when the repo has nothing of that name; a repo's

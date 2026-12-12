@@ -21,6 +21,16 @@ instead: `status: in-progress`, `opened: <today>`, `base`, and a Log line `<toda
 planned file isn't on the default branch yet, bring it onto the new branch with
 `git checkout <branch it's on> -- <path>` after step 10.
 
+**A sprint in a lead's batch** (`/canopy:batch`: the start prompt says so and carries the batch's approval) starts the
+same, with these differences:
+
+- The user approved its scope and boundary at the batch's start: **no re-check of the Plan with the user** and no
+  scope question unless the sprint turns out bigger than its row, or a design question in step 6 is the user's to
+  settle. Step 9's review of the sprint file still happens when the file is new or its Plan changed.
+- **Step 11 is the lead's**: no roadmap row and no Changelog on this branch. The sprint file is its own.
+- The worktree and its branch are Canopy's (worktree mode), and its boundary is in the start prompt: copy it into
+  *Parallel work*.
+
 ## Steps
 
 1. **Is this a sprint?** One or two steps → say so and offer `/canopy:task`. Stop unless the user still wants a

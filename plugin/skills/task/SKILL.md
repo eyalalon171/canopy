@@ -64,6 +64,20 @@ Never stash or discard uncommitted work on your own.
 Edit the row: status, next step, due date, source. 🟡 needs a next step. If the task has grown (more steps, needs
 notes), offer to promote it to a sprint (`/canopy:sprint-plan` seeded with the task). Show the changed row.
 
+## In a lead's batch
+
+A task started as part of a lead's batch (`/canopy:batch`) works the same, with these differences. It is in one when
+its start prompt says so, or when Canopy's `batch` tool (`mcp__canopy__batch`) shows its branch `batched`.
+
+- **The user approved its scope and boundary at the batch's start**, in the one ask that started it. `start` doesn't
+  ask again before the work, unless the task turns out bigger than its row, or needs a choice of the user's.
+- **It edits no roadmap row and no Changelog**: the lead writes them on its own branch, which merges last. Its
+  follow-ups, a Changelog line and its manual check go to the lead in one message at the end.
+- **It runs no gate of its own and doesn't bring the default branch in**, unless Canopy tells it to (a conflict in the
+  train). The lead gates the whole batch once, on the train Canopy builds.
+- **Something across branches** (a file another owns, a conflict, a dependency) goes to the lead in one message of at
+  most five lines: what was seen, the evidence, the effect on the batch, a proposal, who must decide.
+
 ## start `<id>`
 
 Begin work on a task, in the folder it will be worked in: typed by Canopy's *Start* on the task's row, or by hand
@@ -85,17 +99,20 @@ lacks) → say so and ask.
    `/canopy:worktree <id>` when another session is at work, or, with a clean tree, `git switch -c task-<id>-<slug>
    origin/<default>` here.
 3. **Mark it 🟡** on the task's branch, that row only (the `worktree` skill → *Working a task in its worktree*), with
-   a concrete next step: the first thing to do, from the row's own next step. Show the changed row.
+   a concrete next step: the first thing to do, from the row's own next step. Show the changed row. **In a lead's
+   batch, skip this**: the lead marks the row.
 4. **The other open work** (the `worktree` skill, steps 3 and 7), read-only:
    - every worktree (`git worktree list --porcelain`) and its uncommitted work (`git -C <wt> status --short`);
    - every open sprint and task branch, local and remote (merged means its PR merged: `gh pr list --state merged
      --head <branch>`), with a sprint's `touches` or `git diff --stat origin/<default>...<branch>`;
    - this branch's own commits: `git log --oneline origin/<default>..HEAD`. A commit already in `origin/<default>` is
      not the task's, and the branch that brought it has merged: no reason to stack on it or merge after it;
-   - the Claude Code sessions running in the repo's folders: list the other Claude Code sessions on this machine with
-     `ListAgents` (load it first if it's deferred: `ToolSearch` with `select:ListAgents`), and match each to a
-     worktree by its name, which starts with the folder's; without the tool, say that sessions can't be seen and go
-     by the worktrees.
+   - the Claude Code sessions running in the repo's folders. **In Canopy**, its `sessions` tool
+     (`mcp__canopy__sessions`, loaded with `ToolSearch` if it's deferred) lists them with each one's folder and
+     branch: match them to the worktrees by folder. Canopy denies its sessions Claude Code's own `ListAgents`.
+     **Outside Canopy**, list the other Claude Code sessions on this machine with `ListAgents` (`ToolSearch` with
+     `select:ListAgents`), and match each to a worktree by its name, which starts with the folder's. Without either,
+     say that sessions can't be seen and go by the worktrees.
 
    Run each git command on its own, with no loops or shell variables: Claude Code asks permission for a command it
    can't check before it runs.
@@ -106,7 +123,8 @@ lacks) → say so and ask.
    `mcp__canopy__merge_after`, loaded with `ToolSearch` if it's deferred), declare each branch the task merges after,
    with `after` the item or branch and `reason` the shared file or overlap: Canopy keeps the order from there.
 5. **Its size.** One or two steps → propose the work (what changes, and the repo's check) and **wait for a
-   go-ahead**. More, or it needs a running log → say so and offer `/canopy:sprint-start` seeded with the row
+   go-ahead**; **in a lead's batch**, the user's approval at the batch's start is that go-ahead: say what you'll do and
+   begin. More, or it needs a running log → say so and offer `/canopy:sprint-start` seeded with the row
    (`/canopy:sprint-plan` to plan it for later); rename the branch to `sprint-<id>-<slug>` only after asking.
    The row becomes `→ sprint <id>` when that sprint opens.
 
@@ -122,6 +140,22 @@ A task on its own branch (`task-t<phase>-<n>-*`) is finished with `close` instea
 
 Finish a task worked on its own branch, as `/canopy:sprint-close` finishes a sprint, without the sprint file or
 retro. Asking for `close` is the user's ask to commit, push and open the PR; **never to merge**.
+
+**In a lead's batch** (*In a lead's batch* above), `close` is shorter:
+
+1. `git fetch origin`; every change in `git status --short` and `git log --oneline origin/<default>..HEAD` belongs to
+   the task. Its row isn't 🟡 (the lead marks it), and that's expected.
+2. The repo's check passes, with its output, then the end-to-end tests its boundary names, if any; never the whole
+   suite, which the train's gate runs. Scan the diff for secrets and personal data.
+3. Commit the work (`/canopy:commit-message`), push with `-u`, and open a draft PR (step 4 below), with no roadmap
+   change.
+4. **Report it ready** with Canopy's `gate` tool: `kind: check`, `result: passed`, `commit` the pushed head. Canopy
+   puts the branch in the train once every branch of the batch is ready.
+5. **One message to the lead** (`mcp__canopy__message`): a Changelog line for the task (with its PR), its follow-ups
+   as new rows to add, and its manual check, if any. Then stop: the lead gates the train and asks the user for the
+   merge, and Canopy tells you if you must act (a conflict in the train, or a drop).
+
+Outside a batch, the steps are these:
 
 1. **Pre-flight.** The branch is `task-<id>-*` (lower-case id) and its row is 🟡. Otherwise stop: on the default
    branch, `done` is enough. `git fetch origin`, then show `git status --short` and

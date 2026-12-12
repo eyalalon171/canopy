@@ -74,6 +74,7 @@ describe("the workflow plugin's files", () => {
     'commit-message',
     'worktree',
     'plan-init', // sprint 5.9
+    'batch', // sprint 5.18
   ];
 
   /** Every text file in the plugin, relative to it. */

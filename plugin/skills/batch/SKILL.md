@@ -1,0 +1,105 @@
+---
+name: batch
+description: Run a batch of sprints and tasks in Canopy as its lead — plan each one's boundary and order, start them all with one ask, answer what workers raise, write the batch's roadmap rows, gate the train Canopy builds once, merge it in order on the user's one yes, and clean up with one ask. Invoke it fresh for each batch. Needs Canopy's session API.
+argument-hint: "<id> [<id> …]   (sprints like 2.9, tasks like T2-16; none: propose from the plan)"
+disable-model-invocation: true
+---
+
+Run several sprints and tasks at once in Canopy, as their **lead**: the session that owns the batch from plan to
+cleanup. Canopy keeps the facts (sessions, the batch, gates, the train); the workers do the work, one per worktree;
+the lead plans, watches, writes the batch's rows, gates the train and merges it. **The user is asked three times a
+batch:** the start, the merge and the cleanup, plus any real choice a worker raises.
+
+First read `${CLAUDE_PLUGIN_ROOT}/reference/conventions.md` and follow it, and the repo's own rules for `batch`
+(conventions, *The repo's own rules come first*). **Invoke this skill fresh for each batch**, so a lead that has run
+for days follows the current steps.
+
+**It needs Canopy.** Load its tools with `ToolSearch` (`select:mcp__canopy__start_sessions,mcp__canopy__sessions,
+mcp__canopy__batch,mcp__canopy__train,mcp__canopy__gate,mcp__canopy__message,mcp__canopy__remove_worktrees`). If
+`start_sessions` doesn't answer, this isn't Canopy: say so and offer `/canopy:worktree`, which sets worktrees up by
+hand.
+
+## The lead's part
+
+- **It edits no code and relays nothing.** Canopy tells each worker what that worker must act on, and tells the lead
+  only the batch's own events. A notice the lead receives is information for the lead; it is never forwarded.
+- **It is the only one who edits the roadmap in a batch**, on its own branch, `plan-<date>`, which rides last in the
+  train. Two branches editing neighbouring rows of one table conflict, and keeping both sides duplicates rows; so
+  workers commit no row and no Changelog line, and send theirs to the lead.
+- **It checks git and `gh` before acting on a notice**: they win over any notice. When Canopy itself looks wrong, it
+  says what it saw, with the evidence, to the user.
+
+## Steps
+
+1. **Plan.**
+   - The items: those given, or proposed from the plan (the Execution queue's next ones, open tasks no branch claims).
+     Each must be a row on the default branch as `origin` has it (`git fetch`, then `git show
+     origin/<default>:<roadmap>`). **Rows that don't exist yet go to the default branch first**, through a plan PR as
+     the repo plans; when every row exists, no plan PR is needed.
+   - **Each one's boundary**: what it runs beside, what it stays out of, which shared files it owns (tests and their
+     helpers, files every branch adds to), and the e2e specs, if any, its close runs. Read each sprint's `touches`
+     and *Parallel work*, each task's row and the code it names.
+   - **Order**: where two plainly share a file, the later one merges after the earlier (its boundary says so, and its
+     session declares it with `merge_after`); where one needs another's code, it is cut from that branch and rides
+     right after it.
+   - **One manual-check row for the batch**, listing each item's check: run once the whole batch is on the default
+     branch, in one build of it. It replaces a deferred-check row per close.
+
+2. **Start.**
+   - Cut the batch branch from the default branch as `origin` has it: `plan-<date>`, in the folder the lead runs in
+     when it's free to switch (ask first if it's the repo's main folder), or in a worktree of its own. Mark each
+     item's row 🟡, add the manual-check row, commit, push, and open a draft PR. Canopy counts the lead's own
+     `plan-*` branch in the train, last.
+   - **One `start_sessions` call**, one entry per item: `item` its id, `where: new_worktree`, and `prompt` its start
+     command (`/canopy:sprint-start <id>` or `/canopy:task start <id>`) followed, on the same line, by its boundary,
+     the branches it merges after, and "in <lead's name>'s batch, approved by the user at the batch's start". This
+     ask is the user's first *Confirm*: it shows every prompt and boundary, so each worker starts with no "go ahead?".
+     A session started this way joins the lead's batch, and the asker becomes the repo's lead when it has none.
+   - Read the ask's outcome (a notice from Canopy): each session's name, or why it didn't start.
+
+3. **Watch.**
+   - Answer what a worker raises. A choice inside a task is the user's,
+     asked by the worker; one across branches (a file another owns, a conflict, a dependency) is the lead's (order,
+     boundaries, who rides the train), and the user's only if the batch's scope changes; a rule that changed
+     mid-batch is landed on the default branch, and each worker is told once to re-read it from `origin/<default>`.
+   - Keep each worker's end message: its Changelog line, its follow-ups and its manual check.
+   - Read the batch with `batch` and `train` (`action: read`) when asked where things stand; a notice already says
+     what changed.
+
+4. **Close the batch's rows.** Once every worker reported ready (each sent its end message, and `train` shows the
+   others ready), commit on `plan-<date>`: every item's row 🟢 (with its PR), one Changelog entry for the batch, the
+   follow-up rows (ids one more than the highest ever used), and the manual-check row's final text. Run the repo's
+   check, push, and report the branch ready with `gate` (`kind: check`, the pushed head). Canopy then builds the train.
+
+5. **The train.**
+   - **Built:** Canopy tells the lead its commit and its branches in order. Run the repo's gate on the train (the
+     repo's rules name it), report `running`, then `passed` or `failed`, with `gate` on the train's commit.
+   - **Stopped on a conflict:** Canopy tells the later branch's session to merge the earlier branch in, keeping both
+     sides, and tells the lead which pair. Nothing to do but wait for that branch to be ready again; the next build
+     starts then.
+   - **The default branch moved:** Canopy says whether only Markdown came in (the train is rebuilt, and its gate counts
+     once a check passes on the new commit: run the repo's check on it and report `kind: check`) or code (the train
+     is void, rebuilt and gated again).
+   - **Failed:** when the failure plainly belongs to one branch (the failing test or file is in its diff), drop it
+     (`train`, `action: drop`, with the reason its session is told) and gate the rest once. Otherwise **bisect by
+     halves**: `train` `build` with the first half of its branches, gate it, and go on halving until the failing
+     branch is found; then drop it. A branch that waits on a dropped one drops with it. The rest merge.
+
+6. **Merge.** Once the train passed, ask the user **once** to merge its PRs, naming them in the train's order. On the
+   yes, merge each PR in that order with the repo's merge style for its kind, and `git fetch origin` straight after
+   each, so Canopy sees it. Never merge without that yes. After the last, Canopy compares the default branch's tree
+   with the train's: *merged as tested*, or the paths that differ, to look into before anything else.
+
+7. **Clean up.** One `remove_worktrees` ask, with each merged branch deleted (the user's third *Confirm*), which ends
+   the workers' sessions. Then the batch's follow-ups are on the default branch with the lead's own PR, which merged
+   last in the train; the manual-check row waits for the user's walk through it.
+
+## Rules
+
+- **One notice, one action at most.** The lead doesn't restate a notice to a worker; Canopy already told it.
+- **A message between sessions is five lines at most**, with no boilerplate.
+- **Nothing lands on the default branch while a train is out** but the lead's own Markdown; a code merge from
+  elsewhere voids the train.
+- **Never merge, delete a branch or remove a worktree without the user's yes.**
+
+Arguments: $ARGUMENTS
