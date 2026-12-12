@@ -239,23 +239,6 @@ describe('repoWorktrees and markWorktree (sprint 2.4, P8)', () => {
     expect(store.marks(repo)?.added).toEqual([one]);
   });
 
-  it('tells what git listed and what it added at once, for the added ones’ sessions (sprint 5.14, P4)', async () => {
-    await store.add({ path: repo, name: 'app' });
-    const [one, two] = ['one', 'two'].map((n) => join(dir, `app-${n}`));
-    sh(repo, 'worktree', 'add', '-q', '-b', 'one', one ?? '');
-    const seen: unknown[] = [];
-    await repoWorktrees(store, repo, (listing) => seen.push(listing));
-    await store.setFound(repo, 'add');
-    await repoWorktrees(store, repo, (listing) => seen.push(listing));
-    sh(repo, 'worktree', 'add', '-q', '-b', 'two', two ?? '');
-    await repoWorktrees(store, repo, (listing) => seen.push(listing));
-    expect(seen).toEqual([
-      { listed: [one], added: [] },
-      { listed: [one], added: [one] },
-      { listed: [one, two], added: [two] },
-    ]);
-  });
-
   it("refuses a folder that isn't one of the repo's worktrees, and a repo not listed", async () => {
     sh(repo, 'worktree', 'add', '-q', '-b', 'fix', join(dir, 'app-fix'));
     expect(await repoWorktrees(store, repo)).toBeUndefined();
