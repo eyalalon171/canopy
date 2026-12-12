@@ -10,7 +10,9 @@
  *
  * Anything else is refused: ADR 0005's file-by-file carry-over stays Phase 3's. On *Confirm* the checks run again, the
  * sessions running there end, and `git worktree remove` runs without `--force`. The branch is deleted only when the
- * user ticks it, with `git branch -d`, never `-D`.
+ * user ticks it, its head is in `origin/<default>` as checked again, and no worktree has it checked out: by that head,
+ * with `git update-ref -d` (T5-29). `git branch -d` compared it with the repo's own folder's checkout instead, which
+ * refused a merged branch while that folder lagged; and never `-D`.
  */
 import { lstat, realpath } from 'node:fs/promises';
 import { basename } from 'node:path';
@@ -75,6 +77,10 @@ interface Removable {
   readonly head: string;
   /** How it's merged, as the user reads it. */
   readonly merged: string;
+  /** `origin`'s default branch, by name. */
+  readonly base: string;
+  /** Whether the head is in `origin/<base>`, not only merged by a pull request: only then is the branch deleted. */
+  readonly inBase: boolean;
 }
 
 /** One checked removal, to confirm alone or as a row of a batch (sprint 5.17, P7a). */
@@ -84,6 +90,8 @@ export interface RemoveEntry {
   /** What it removes, in one line. */
   readonly title: string;
   readonly details: readonly string[];
+  /** The label of its *delete the branch* tick. */
+  readonly deleteLabel: string;
   /** Checks again, ends the sessions there, removes it and, with `deleteBranch`, its branch: the outcome. */
   remove(deleteBranch: boolean): Promise<string>;
 }
@@ -104,6 +112,7 @@ export async function checkRemove(
     branch,
     folder,
     title: `${repo.name}’s worktree on ${branch}`,
+    deleteLabel: `Also delete the branch ${branch} (only if its head is in origin/${checked.base})`,
     details: [
       `Folder: ${folder}`,
       `Its branch is merged: ${checked.merged}. Nothing uncommitted, and no files only it has beyond rebuildable ones.`,
@@ -127,14 +136,9 @@ export async function checkRemove(
       if (!removed.ok) throw new Error(`git worktree remove: ${removed.error}`);
       await world.forget(repo.path, folder);
       let outcome = `the worktree ${folder} is removed.`;
-      if (deleteBranch) {
-        const deleted = await world.git(repo.path, ['branch', '-d', '--end-of-options', branch]);
-        outcome += deleted.ok
-          ? ` Its branch ${branch} is deleted.`
-          : ` Its branch ${branch} is kept: git branch -d said ${deleted.error}`;
-      } else {
-        outcome += ` Its branch ${branch} is kept.`;
-      }
+      outcome += deleteBranch
+        ? await deleteMerged(world, repo.path, branch, again)
+        : ` Its branch ${branch} is kept.`;
       return outcome;
     },
   };
@@ -161,7 +165,7 @@ export async function removeAsk(
     choices: [
       {
         id: DELETE_BRANCH,
-        label: `Also delete the branch ${entry.branch} (git branch -d)`,
+        label: entry.deleteLabel,
         on: false,
       },
     ],
@@ -196,7 +200,8 @@ export async function checkRemovable(
   if (base === undefined)
     return `Canopy can't tell whether ${branch} is merged: the repo has no origin/main, origin/master or origin/HEAD.`;
   let merged: string | undefined;
-  if (await isAncestor(world, repoPath, tree.head, base.sha)) {
+  const inBase = await isAncestor(world, repoPath, tree.head, base.sha);
+  if (inBase) {
     merged = `its head is in origin/${base.name}`;
   } else {
     const pr = await world.prMerged(repoPath, branch, tree.head, base.name);
@@ -231,7 +236,36 @@ export async function checkRemovable(
   if (kept.length > 0)
     return `The worktree on ${branch} has ignored files only it may have (${listed(kept)}): move or remove them first.`;
 
-  return { folder, head: tree.head, merged };
+  return { folder, head: tree.head, merged, base: base.name, inBase };
+}
+
+/**
+ * Deletes a removed worktree's branch, once checked again: its head in `origin/<default>` and no worktree on it. By
+ * the head that was checked, so a branch that moved since is kept; its `branch.<name>` settings go with it, as
+ * `git branch -d` drops them. The outcome's sentence.
+ */
+async function deleteMerged(
+  world: RemoveWorld,
+  repoPath: string,
+  branch: string,
+  checked: Removable,
+): Promise<string> {
+  if (!checked.inBase)
+    return ` Its branch ${branch} is kept: its head isn’t in origin/${checked.base}, and only a branch whose head is there is deleted.`;
+  const holder = (await world.listWorktrees(repoPath)).find((w) => w.branch === branch);
+  if (holder !== undefined)
+    return ` Its branch ${branch} is kept: it is checked out in ${holder.path}.`;
+  const deleted = await world.git(repoPath, [
+    'update-ref',
+    '-d',
+    '--end-of-options',
+    `refs/heads/${branch}`,
+    checked.head,
+  ]);
+  if (!deleted.ok) return ` Its branch ${branch} is kept: git update-ref said ${deleted.error}`;
+  // Settings it may not have: a missing section is no failure.
+  await world.git(repoPath, ['config', '--remove-section', '--end-of-options', `branch.${branch}`]);
+  return ` Its branch ${branch} is deleted.`;
 }
 
 /** Whether an ignored entry is one a build or install makes again. */

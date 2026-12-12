@@ -262,7 +262,9 @@ test('remove_worktree refuses a dirty worktree and removes a merged one, keeping
   // Named after its branch, as a session in a worktree is (sprint 5.14, P2).
   await expect(asks).toContainText(`Ends first: rm-repo-${branch}, running there.`);
   await expect(
-    asks.getByRole('checkbox', { name: `Also delete the branch ${branch} (git branch -d)` }),
+    asks.getByRole('checkbox', {
+      name: `Also delete the branch ${branch} (only if its head is in origin/main)`,
+    }),
   ).not.toBeChecked();
   expect(existsSync(folder)).toBe(true);
   await asks.getByRole('button', { name: 'Confirm' }).click();
