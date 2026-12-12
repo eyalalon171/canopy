@@ -337,6 +337,10 @@ describe('start_session’s plan item (T5-27)', () => {
     await spec.act(new Set());
     expect(created).toEqual([['/w/app', 'task-t1-1-add-line-1', 'c0ffee1234', '/w/app-t1-1']]);
     expect(started[0]?.folder).toBe('/w/app-t1-1');
+    // Sprint 5.18: an item's session joins its asker's batch; a branch named by hand doesn't.
+    expect(started[0]?.joinsBatchOf).toBe('asker');
+    await (await ask(w, { where: 'new_worktree', branch: 'task-t9-own' })).act(new Set());
+    expect(started[1]?.joinsBatchOf).toBeUndefined();
   });
 
   it('takes a task’s branch already open, and refuses it as taken, saying where to start instead', async () => {

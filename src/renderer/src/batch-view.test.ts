@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import type { BatchBranch, RepoBatch } from '../../shared/batch';
+import type { BatchBranch, RepoBatch, TrainView } from '../../shared/batch';
 import {
   batchBranch,
   batchMenu,
+  chipClass,
   chipText,
+  trainLabel,
   waitingMark,
   withBatch,
   type BatchMap,
@@ -69,6 +71,82 @@ describe('batchMenu', () => {
       'not-ahead',
     ]);
     expect(batchMenu(branch({ state: 'merged' })).map((i) => i.id)).toEqual(['reason']);
+  });
+});
+
+// Sprint 5.18 (P12): a branch in a lead's batch shows its place in the train and the train's state.
+describe('a branch riding a train', () => {
+  /** A train as main sends it; `built` false leaves out its commit, as before a build or after a conflict. */
+  const train = (over: Partial<TrainView> = {}, built = true): TrainView => {
+    const view: TrainView = {
+      state: 'gating',
+      lead: 's-lead',
+      cars: ['task-t1-1-a', 'task-t1-2-b', 'plan-2026-12-12'],
+      reason: 'gating on cccccccc',
+      ...over,
+    };
+    return built ? { commit: 'c'.repeat(40), ...view } : view;
+  };
+  const riding = branch({ batched: true, state: 'ready', place: 2 });
+
+  it('shows its place and the train’s state on the chip, coloured as that state', () => {
+    expect(chipText(riding, 'main', train())).toBe('2 · gating');
+    expect(chipClass(riding, train())).toBe('gating');
+    expect(chipText(riding, 'main', train({ state: 'building' }, false))).toBe('2 · ready');
+    expect(
+      chipText(
+        branch({ batched: true, state: 'clear', place: 2 }),
+        'main',
+        train({ state: 'passed' }),
+      ),
+    ).toBe('2 · clear');
+    expect(chipClass(riding, train({ state: 'failed' }))).toBe('held');
+    // Merged, held or still being worked on: the branch's own state, as outside a train.
+    expect(chipText(branch({ batched: true, state: 'merged' }), 'main', train())).toBe('merged');
+    expect(chipText(branch({ batched: true }), 'main', train())).toBeUndefined();
+    // A branch outside the lead's batch keeps the 5.7 chip.
+    expect(chipText(branch({ state: 'clear', place: 1 }), 'main', train())).toBe('1 · clear');
+  });
+
+  it('says which branch the train stopped on', () => {
+    const stopped = train(
+      {
+        state: 'conflict',
+        conflict: { branch: 'task-t1-2-b', with: 'task-t1-1-a', files: ['src/a.ts'] },
+      },
+      false,
+    );
+    expect(trainLabel(stopped, 'task-t1-2-b')).toBe('conflict');
+    expect(trainLabel(stopped, 'task-t1-1-a')).toBe('stopped');
+    expect(chipClass(riding, stopped)).toBe('needs-main');
+  });
+
+  it('gives the train’s commit and order in the menu, Hold, and no Put ahead', () => {
+    expect(batchMenu(riding, train())).toEqual([
+      { id: 'reason', label: 'task-t1-2-b: no gate on its head yet', enabled: false },
+      {
+        id: 'train',
+        label: `Train ${'c'.repeat(12)}: task-t1-1-a → task-t1-2-b → plan-2026-12-12`,
+        enabled: false,
+      },
+      { id: 'hold', label: 'Hold — out of the train until released' },
+    ]);
+    const stopped = batchMenu(
+      riding,
+      train(
+        {
+          state: 'conflict',
+          conflict: { branch: 'task-t1-2-b', files: ['a', 'b', 'c', 'd'] },
+        },
+        false,
+      ),
+    ).map((i) => i.label);
+    expect(stopped).toContain(
+      'Train not built (conflict): task-t1-1-a → task-t1-2-b → plan-2026-12-12',
+    );
+    expect(stopped).toContain(
+      'Stopped: task-t1-2-b conflicts with the default branch in a, b, c, …',
+    );
   });
 });
 

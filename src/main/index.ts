@@ -781,8 +781,8 @@ async function startSessionAt(request: StartSessionRequest): Promise<StartSessio
   const setup = await setupFor(request.repoPath, place.folder, started.sessionId);
   if (setup) firstCommands.setupRuns(started.sessionId); // 5.17, P4
   // 5.18: a session a lead's ask started for a plan item joins that lead's batch, and its branch rides in the train.
-  if (fromMain?.askedBy !== undefined && request.item !== undefined && place.branch !== undefined) {
-    void batch?.service.join(request.repoPath, place.branch, fromMain.askedBy);
+  if (fromMain?.joinsBatchOf !== undefined && place.branch !== undefined) {
+    void batch?.service.join(request.repoPath, place.branch, fromMain.joinsBatchOf);
   }
   // 5.11: main's own prompt for a start it asked for: an ask's is sent once ready and set up (5.17, P4).
   if (fromMain?.prompt !== undefined) {

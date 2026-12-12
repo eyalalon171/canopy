@@ -84,11 +84,12 @@ import { useMessages } from './useMessages';
 import {
   batchBranch,
   batchMenu,
+  chipClass,
   cardMenu,
   chipText,
   isCoordinator,
   waitingMark,
-} from './batch-view'; // sprint 5.7, 5.12
+} from './batch-view'; // sprint 5.7, 5.12; chipClass, sprint 5.18
 import { useBatches } from './useBatches'; // sprint 5.7
 import { folderLabel, groupLight, hiddenWorktrees, rowLabel, worktreeRows } from './worktree-rows';
 
@@ -858,8 +859,9 @@ export function App() {
    * badge and the actions sit above it as buttons of their own, never inside it.
    */
   // Sprint 5.7 (P5): a worktree title row's menu in the merge order; main checks the branch is in the repo's batch.
+  // Sprint 5.18 (P12): a branch in a lead's batch shows the train's commit and order there.
   const batchRowMenu = async (repoPath: string, b: BatchBranch): Promise<void> => {
-    const chosen = await window.canopy.popupMenu(batchMenu(b));
+    const chosen = await window.canopy.popupMenu(batchMenu(b, batches.get(repoPath)?.train));
     if (chosen === 'hold' || chosen === 'release') {
       await window.canopy.markBatch(repoPath, b.branch, 'hold', chosen === 'hold');
     } else if (chosen === 'ahead' || chosen === 'not-ahead') {
@@ -868,7 +870,7 @@ export function App() {
   };
 
   // Sprint 5.12 (P3): a running session card's menu: *Canopy's notices go here*, or its undo. Main checks the session
-  // runs in that repo.
+  // runs in that repo. Sprint 5.18: it makes the session the repo's lead.
   const sessionMenu = async (entry: SessionEntry): Promise<void> => {
     const items = cardMenu(batches, entry.repoPath, entry.id, isRunning(entry));
     if (items === undefined || entry.id === undefined) return;
@@ -1009,9 +1011,9 @@ export function App() {
           {coordinating && (
             <span
               className="coordinator-mark"
-              title="Canopy's notices for this repo go to this session alone. Right-click to send them to each session concerned again."
+              title="This repo's lead: its batch's events come to this session, and its batch merges as a train. Right-click to clear it."
             >
-              Canopy&apos;s notices come here
+              Lead of this repo&apos;s batch
             </span>
           )}
           {/* Sprint 5.17 (P6): a line of its own, as the marks above; a click opens the *Setup* tab. */}
@@ -1231,7 +1233,7 @@ export function App() {
                         const chip =
                           inBatch === undefined
                             ? undefined
-                            : chipText(inBatch.branch, inBatch.batch.base);
+                            : chipText(inBatch.branch, inBatch.batch.base, inBatch.batch.train);
                         return (
                           <li key={row.path} className="worktree" data-worktree={row.path}>
                             <div
@@ -1268,9 +1270,13 @@ export function App() {
                               {row.gone && <span className="gone-chip">folder gone</span>}
                               {chip !== undefined && inBatch !== undefined && (
                                 <span
-                                  className={`batch-chip ${inBatch.branch.state}`}
+                                  className={`batch-chip ${chipClass(inBatch.branch, inBatch.batch.train)}`}
                                   data-batch-state={inBatch.branch.state}
-                                  title={`${inBatch.branch.reason}\nRight-click for Hold and Put ahead`}
+                                  title={
+                                    inBatch.branch.batched === true
+                                      ? `${inBatch.branch.reason}\nRight-click for the train and Hold`
+                                      : `${inBatch.branch.reason}\nRight-click for Hold and Put ahead`
+                                  }
                                 >
                                   {chip}
                                 </span>

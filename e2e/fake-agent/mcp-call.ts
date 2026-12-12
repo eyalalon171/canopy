@@ -7,7 +7,8 @@
  * Prints what a test reads, one line each: `api: you repo=… branch=… light=… name=… item=… id=… label="…"` per session,
  * `api: plan repo=… sprints=…` for a plan, `api: repo …` per repo, `api: message to=… status=…` for a message (sprint
  * 5.6), `api: gate branch=… state=…` for a gate and `api: batch <branch>=<state> …` for a batch (sprint 5.7),
- * `api: waiting for …` for an action tool's ask (sprint 5.11), or `api error: …`.
+ * `api: waiting for …` for an action tool's ask (sprint 5.11), `api: train state=… commit=… cars=…` for a train
+ * (sprint 5.18), or `api error: …`.
  *
  * Usage: node mcp-call.ts <config JSON> <tool> [arguments JSON]
  */
@@ -99,6 +100,9 @@ function show(message: Response): void {
     branches?: { branch: string; state: string }[];
     // Sprint 5.11: an action tool's answer, its ask waiting in the window.
     waiting?: string;
+    // Sprint 5.18: the `train` tool's answer.
+    cars?: string[];
+    commit?: string;
   };
   if (value.sessions !== undefined) {
     for (const s of value.sessions) {
@@ -124,6 +128,10 @@ function show(message: Response): void {
     console.log(
       `api: plan repo=${value.repo ?? ''} sprints=${String(value.sprints?.length ?? 0)} base=${value.base ?? ''}` +
         (value.key === undefined ? '' : ` path=${value.path ?? ''} key=${value.key}`),
+    );
+  } else if (value.cars !== undefined) {
+    console.log(
+      `api: train state=${value.state ?? '-'} commit=${(value.commit ?? '-').slice(0, 7)} cars=${value.cars.join(',')}`,
     );
   } else if (value.branches !== undefined) {
     // After the plan's check: a plan has branches too.
