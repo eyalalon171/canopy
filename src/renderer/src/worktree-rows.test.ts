@@ -24,7 +24,6 @@ function session(folder: string, extra: Partial<SessionEntry> = {}): SessionEntr
     repoPath: REPO.path,
     folder,
     number: 1,
-    sharesFolder: false,
     branch: 'from-session',
     detached: false,
     since: 0,

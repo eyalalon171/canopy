@@ -103,8 +103,6 @@ export interface SessionEntry {
   readonly folder: string;
   /** 1, 2, … per repo, for the "Session N" label. */
   readonly number: number;
-  /** Another session was running in the same folder when this one started. */
-  readonly sharesFolder: boolean;
   /** The branch checked out in its folder, once known; undefined when unknown or detached (see `detached`). */
   readonly branch: string | undefined;
   readonly detached: boolean;
@@ -376,6 +374,15 @@ export function isRunning(entry: SessionEntry): boolean {
 /** Sessions still running in `folder`. */
 export function runningIn(model: Model, folder: string): SessionEntry[] {
   return model.sessions.filter((s) => s.folder === folder && isRunning(s));
+}
+
+/**
+ * Whether the header notes that another session runs in this one's folder: it is running, and so is another session
+ * there. Worked out from the sessions now, not stored when it started, so it clears when the other ends and shows on a
+ * session already in the folder when a second joins (T5-34).
+ */
+export function sharesFolder(model: Model, entry: SessionEntry): boolean {
+  return isRunning(entry) && runningIn(model, entry.folder).some((s) => s.key !== entry.key);
 }
 
 /**
@@ -730,7 +737,6 @@ export function reduce(model: Model, action: Action): Model {
         repoPath: action.repoPath,
         folder,
         number: Math.max(0, ...mine.map((s) => s.number)) + 1,
-        sharesFolder: runningIn(model, folder).length > 0,
         branch: undefined,
         detached: false,
         unseen: false,
@@ -922,7 +928,6 @@ export function reduce(model: Model, action: Action): Model {
           repoPath: saved.repoPath,
           folder: saved.folder,
           number,
-          sharesFolder: false,
           branch: saved.branch,
           detached: false,
           since: saved.since,
@@ -955,7 +960,6 @@ export function reduce(model: Model, action: Action): Model {
         repoPath: entry.repoPath,
         folder: entry.folder,
         number: entry.number,
-        sharesFolder: runningIn(model, entry.folder).length > 0,
         branch: entry.branch,
         detached: entry.detached,
         since: 0,
