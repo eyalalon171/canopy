@@ -275,6 +275,7 @@ workflow as a per-repo plugin, 5.4 the session API, in that order.
 | T5-29 | A worktree removal that also deletes the branch runs `git branch -d`, which compares with the main folder's checked-out branch: in the T5-24 check `task-t1-4-line-4` was in `origin/main`, the main folder lagged, and git refused ("not fully merged"), so the branch was kept | ⚪ | T5-24 check (maintainer, 2026-12-11) | Delete a branch whose head is in `origin/<default>` (the check `remove_worktree` already makes) without relying on the checkout, still never `-D` on an unmerged one. A unit test with a lagging checkout | |
 | T5-30 | `/canopy:task start` compares a branch with the local default branch: in the T5-24 check, a worktree cut from `origin/main` read T1-4's merged commits as its own (`git log main..HEAD`, `main` lagging), called itself stacked on T1-4 and declared it merges after T1-4, already merged | ⚪ | T5-24 check (maintainer, 2026-12-11) | In the plugin's `task` skill (and `sprint-start`, `sprint-resume` where they do the same), compare with `origin/<default>` after a fetch. Generic, so the skill, not `docs/workflow.md` | |
 | T5-31 | Check that `/canopy:sprint-resume` reads `docs/workflow.md` (T5-25's first step): run on 5.16, closed, it stopped before reading the file, so the check didn't show it | ⚪ | T5-24 check (maintainer, 2026-12-11) | In the next batch's manual checks, on a sprint still open: it names this repo's gate, `pnpm ci:report`, and the two `ci:local` statuses | |
+| T5-32 | `start_session` and `start_sessions` with `where: worktree` start a second session in a worktree that already has one running: in the batch of 2026-12-12 each of five worktrees, already with a session, got another from one `start_sessions` ask, and two sessions in one folder can commit each other's files (`src/main/asks/start-session.ts` finds the worktree by its branch and checks for no session there) | ⚪ | batch of 2026-12-12 (maintainer) | Refuse such an entry, naming the running session so the caller can `message` it, or send the first command to that session; weigh which with the maintainer. A unit test of a worktree with a running session. Merges after T5-27, which owns `start-session.ts` | |
 
 ### 6 — Phone
 
@@ -345,6 +346,7 @@ a sprint here.
 
 ### 2026-12-12 — next batch
 - reshape: T4-12 🟢, CI's nightly macOS schedule kept: 2026-12-11's night ran `e2e` and passed, late (maintainer)
+- add: T5-32 `start_sessions` starts a second session in a worktree that has one (maintainer)
 
 ### 2026-12-11 — after the batch
 - reshape: T5-24 🟢 and T5-25 🟢, the batch's manual checks run together in one build of `main` (maintainer)
