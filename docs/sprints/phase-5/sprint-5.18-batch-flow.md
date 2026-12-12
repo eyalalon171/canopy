@@ -86,7 +86,7 @@ issues: []
 
 ## Plan
 
-- [ ] **P1 Trial, at the opening, before P2 and P3.** In a throwaway repo under `canopy-e1/`, whose `origin` is a
+- [x] **P1 Trial, at the opening, before P2 and P3.** In a throwaway repo under `canopy-e1/`, whose `origin` is a
   local bare repo, three branches, two of them changing one file in neighbouring lines. The Log records:
   - how the train commit is built with no checkout and no worktree (`git merge-tree --write-tree` and `git
     commit-tree`, one merge per branch, in order), and where it is kept: a ref under `refs/canopy/`, or what the trial
@@ -240,7 +240,7 @@ issues: []
 
 ## Open questions
 
-- Where the train's commit is kept, if not a ref under `refs/canopy/` (P1 decides).
+- None left: P1 settled where the train's commit is kept (a ref under `refs/canopy/train/`, see the Log).
 
 ## Log
 
@@ -250,6 +250,30 @@ issues: []
 - 2026-12-12 — opened (planned 2026-12-12), in a batch beside T5-34, T5-41 and T2-34; declared it merges after T5-34
   (`App.tsx`). At the opening (maintainer): bisect by halves unless the failure plainly belongs to one branch; no plan
   PR when every row of a batch exists.
+- 2026-12-12 — **P1 trial** (git 2.54.0, in `canopy-e1/train-trial-<n>`, each with a local bare `origin`; three task
+  branches, `t1` and `t2` changing lines 4 and 5 of one file, `t3` another file and a Markdown file; in order
+  `t1, t2, t3`). Passes, 3 of 3:
+  - **Build, objects only:** from `origin/main`, for each branch's pushed head in order, `git merge-tree --write-tree
+    --name-only <train so far> <head>`, then `git commit-tree <tree> -p <train so far> -p <head>`; the last commit is
+    kept with `git update-ref refs/canopy/train/main`. The checkout, `HEAD` and the index are untouched, and `git
+    worktree list` is the same before and after.
+  - **The conflict is named before any gate:** `merge-tree` exits 1 at `t2`, and its `--name-only` output lists
+    `f.txt`; the pair is `t2` and the branch merged before it, `t1`. Once `t2` merged `t1`'s branch in, keeping both
+    lines, and pushed, the next build was clean.
+  - **ci:report's clones reach it:** `git clone --shared --no-checkout` of the common `.git`, then a checkout of the
+    train's commit (macOS), and a plain clone of the `.git` mounted read-only in `canopy-ci-linux:node24-amd64`, then
+    the same checkout (Linux), each gave the train's tree. A local clone copies the whole object store, so the
+    commit needs no branch.
+  - **Merged as tested:** `git merge --no-ff` of each branch in order, in a second clone standing for GitHub's side,
+    pushed after each, with a fetch after each: `origin/main`'s tree equal to the train's in runs 1, 2 and 3. A
+    fourth run, with `t3` pushed again after the build: *not equal*, `git diff --name-only <train> origin/main`
+    naming `late.txt`.
+  - **The ref stays local:** `git branch -a` doesn't list it, `git push --all` doesn't send it (only `--mirror`
+    would), and `origin` never has it; `git gc --prune=now` keeps it. Canopy's own `for-each-ref` calls all name
+    `refs/heads/` or `refs/remotes/`, so none sees it.
+  - **For P2:** `commit-tree` needs an identity, so Canopy passes its own (`GIT_AUTHOR_*` and `GIT_COMMITTER_*`) and
+    doesn't depend on the user's config. Each build gets a new commit id, because the commit date changes; the tree
+    doesn't change, so the gate is recorded on the commit and the tree check compares trees.
 
 ## Close
 
