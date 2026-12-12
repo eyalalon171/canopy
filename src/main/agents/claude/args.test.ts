@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { checkClaudeArgs } from './args';
+import { checkClaudeArgs, checkClaudePrompt } from './args';
 
 describe('checkClaudeArgs', () => {
   it('allows flags that leave Canopy able to follow the session', () => {
@@ -43,5 +43,24 @@ describe('checkClaudeArgs', () => {
     expect(checkClaudeArgs(['--worktree', 'x'])).toMatch(/outside/);
     expect(checkClaudeArgs(['--no-session-persistence'])).toMatch(/reopen/);
     expect(checkClaudeArgs(['--version'])).toMatch(/exit/);
+  });
+});
+
+describe('checkClaudePrompt (sprint 5.21, P6a)', () => {
+  it('refuses one bare word, which claude could read as a command of its own', () => {
+    for (const word of ['update', 'doctor', 'mcp', 'go', 'setup-token', 'T1_2'])
+      expect(checkClaudePrompt(word)).toContain('one word');
+  });
+
+  it('takes a slash command, several words, or one word with other characters', () => {
+    for (const prompt of [
+      '/canopy:task start T1-3',
+      '/clear',
+      'update the readme',
+      'update.',
+      '-x reply',
+      '"quoted" $HOME `ticks`',
+    ])
+      expect(checkClaudePrompt(prompt)).toBeUndefined();
   });
 });

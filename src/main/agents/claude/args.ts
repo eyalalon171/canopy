@@ -63,3 +63,15 @@ export function checkClaudeArgs(args: readonly string[]): string | undefined {
   }
   return undefined;
 }
+
+/**
+ * Why `prompt` can't be `claude`'s first prompt, or undefined when it can (sprint 5.21, P6a). One bare word, of a
+ * command's shape, is refused: `claude` reads its first argument as a command of its own when it names one, even after
+ * a `--` (the sprint's opening trial on 2.1.346: `claude -- doctor` ran `claude doctor`), so a prompt such as `update`
+ * would run a command and start no turn. Refused whatever the word, since the commands change with Claude Code.
+ */
+export function checkClaudePrompt(prompt: string): string | undefined {
+  if (/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(prompt))
+    return `The prompt is one word, which \`claude\` could read as a command of its own (\`claude ${prompt}\`): say what to do in a few words.`;
+  return undefined;
+}

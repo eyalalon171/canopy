@@ -103,6 +103,7 @@ function world(overrides: Partial<StartWorld> = {}) {
         name: `app-${String(started.length)}`,
       });
     },
+    checkPrompt: (prompt) => (prompt === 'update' ? 'one word' : undefined),
     ...overrides,
   };
   return { w, started, made, created, checked };
@@ -131,7 +132,7 @@ describe('start_session', () => {
     expect(spec.details).toEqual([
       'New branch task-t2, from origin/main (c0ffee1)',
       'Folder: /w/app-task-t2',
-      'Its first command, sent once Claude is ready and any setup script has passed: /task start T2',
+      'Its first command, which Claude starts with once any setup script has passed: /task start T2',
     ]);
     expect([started, made, created]).toEqual([[], [], []]);
     const outcome = await spec.act(new Set());
@@ -149,8 +150,8 @@ describe('start_session', () => {
     ]);
     expect(outcome).toBe(
       'The user confirmed a session in a new worktree, /w/app-task-t2, on a new branch task-t2 from origin/main ' +
-        '(c0ffee1): started as app-1 (id `s1`); its first command is sent once Claude is ready and any setup script ' +
-        'has passed.',
+        '(c0ffee1): started as app-1 (id `s1`); Claude starts with its first command once any setup script has ' +
+        'passed.',
     );
   });
 
@@ -253,6 +254,9 @@ describe('start_session', () => {
     expect(await call({ where: 'folder', branch: 'x' })).toContain('takes no `branch`');
     expect(await call({ prompt: '  ' })).toContain('empty');
     expect(await call({ prompt: 'two\nlines' })).toContain('one line');
+    // 5.21, P6a: the agent's own refusal, before any ask.
+    expect(await call({ prompt: 'update' })).toBe('one word');
+    expect(await call({ prompt: 'update the readme' })).not.toBe('one word');
   });
 });
 
