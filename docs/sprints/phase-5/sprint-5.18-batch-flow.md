@@ -83,6 +83,11 @@ issues: []
 - **A batch whose rows all exist on the default branch needs no plan PR.** `start_sessions`' `item`s are found in
   the existing ⚪ rows, and the lead's `plan-<date>` branch carries the 🟡 rows and rides last in the train. A plan
   PR comes first only when a row must be added.
+- **A batch is the branches its lead started** (asked before P2): the sessions a lead's `start_sessions` started for
+  plan items, kept in `batch.json` (still version 1, with optional fields, as ADR 0008's note for 5.13 allows), plus
+  the lead's own `plan-*` branch, which rides last. The session that asks becomes the repo's lead, 5.12's coordinator
+  mark in the window, when the repo has none. Any other open branch, one started by hand say, is a train of one under
+  today's rule.
 
 ## Plan
 
@@ -98,7 +103,7 @@ issues: []
     bare repo's tree equal to the train's, in 3 of 3 runs (the brief's criterion).
 
   `git worktree list` before and after shows nothing new, so Canopy's *add found worktrees* adds nothing.
-- [ ] **P2 Canopy builds the train.** Once every branch of a repo's batch is ready (P4), Canopy builds the train as
+- [x] **P2 Canopy builds the train.** Once every branch of a repo's batch is ready (P4), Canopy builds the train as
   P1 found, with no network call. The order follows each branch's `merge_after` and `depends_on`, then the batch's
   order.
   - A clean build tells the lead the train's commit, its branches in order, and to run the gate.
@@ -112,7 +117,7 @@ issues: []
   today, and posts each status to every train branch's pushed head, its description naming the train's commit.
   - It refuses when a branch's head on `origin` isn't the head the train was built from, naming the branch.
   - One run at a time, behind the lock, as today. `ci:report` with no flag is unchanged.
-- [ ] **P4 The batch rule learns the train** (`src/main/batch/rule.ts`).
+- [x] **P4 The batch rule learns the train** (`src/main/batch/rule.ts`).
   - A branch in a batch is **ready** when a check passed on its pushed head (`gate` with `kind: check`). It needs
     no gate of its own and no default branch in it.
   - The train's states are *building*, *conflict*, *built*, *gating*, *passed*, *failed*, *merging* and
@@ -165,7 +170,7 @@ issues: []
   - **T5-42:** in Canopy, `task start` lists the running sessions with the session API's `sessions`, matched by
     folder, not Claude Code's `ListAgents`, which Canopy denies its sessions; `ListAgents` stays the way outside
     Canopy.
-- [ ] **P10 T5-33: no false *merged*.** A branch is seen ahead of `origin/<default>` only by a commit of its own,
+- [x] **P10 T5-33: no false *merged*.** A branch is seen ahead of `origin/<default>` only by a commit of its own,
   not by commits it shares with the local default branch, so a branch cut from an unpushed default branch isn't
   marked merged when a PR carries those commits in.
 - [ ] **P11 T5-36: the `worktree` skill is for outside Canopy.** Inside Canopy it points to `batch`. Outside, its
@@ -173,6 +178,10 @@ issues: []
   other skills do.
 - [ ] **P12 The window.** Each branch's chip shows its place in the train and the train's state. Right-clicking a
   title row gives the train's commit and order.
+- [ ] **T5-31 before the close** (the lead, 2026-12-12): the maintainer folded T5-31 into 5.18's manual check, which
+  must run while the sprint is open. Before committing the close (the 🟢 row, the Close section), message the lead
+  and wait while it runs `/canopy:sprint-resume` in this worktree with `--plugin-dir <worktree>/plugin`. T5-31's row
+  stays the lead's.
 - [ ] **P13 ADRs, rules and docs.**
   - **ADR 0024 *Merge trains*:** P2 to P7, amending ADR 0023 (the rule, the notices, T5-33), ADR 0022 (where notices
     go), ADR 0021 (the `train` tool, in the allow list) and ADR 0014 (one ref under `refs/canopy/` in the user's
@@ -274,6 +283,33 @@ issues: []
   - **For P2:** `commit-tree` needs an identity, so Canopy passes its own (`GIT_AUTHOR_*` and `GIT_COMMITTER_*`) and
     doesn't depend on the user's config. Each build gets a new commit id, because the commit date changes; the tree
     doesn't change, so the gate is recorded on the commit and the tree check compares trees.
+- 2026-12-12 — the lead: T5-31 runs on this branch before the close (Plan, *T5-31 before the close*); T4-13 (the
+  Linux check overlapping macOS's in `ci:report`) starts only after 5.18 merges, so P3 needn't allow for it.
+- 2026-12-12 — before P2 (maintainer): a batch is the branches its lead's `start_sessions` started, plus the lead's
+  `plan-*` branch, last; the asker becomes the repo's lead when it has none.
+- 2026-12-12 — the lead's merge order for the batch: T5-34, T2-34, T5-41, then 5.18; `merge_after` T5-41 declared
+  beside T5-34. No `main` brought in and no `ci:report` until the lead says it's 5.18's turn.
+- 2026-12-12 — **P2, P4, P10 in code**, with parts of P5 to P7 that live in Canopy:
+  - `src/main/batch/train.ts` builds the train as P1 found (`buildTrain`), names the pair on a conflict (the first
+    part of the train the branch conflicts with, so `t2` after `t1, t3` names `t1`), and compares trees
+    (`treeCheck`); `gitExit` in `src/main/git.ts` gives `merge-tree`'s exit 1 with its output.
+  - The service keeps the repo's lead and train in `batch.json` (still version 1). A lead's `start_sessions` for an
+    item makes the branch join its batch (`join`, from `startSession` in `index.ts`). It builds once every branch is
+    ready, voids a train when a branch moves or joins, rebuilds after a Markdown move with its gate carried until a
+    check passes on the new commit, voids it after a code move, counts each merge, and checks the tree after the last.
+  - The `train` tool (`read`, `build` with `branches`, `drop` with `reason`) is in the allow list as `gate` is; the
+    lead reports the train's gate with `gate` on its commit. `protocol.ts`'s instructions name `train`, `batch`,
+    `gate` and `merge_after`, and a test now checks that every tool but the three read ones is named there.
+  - Notices (P7): a batch's branches get no *clear*, *merged* or *main moved*; the lead gets the batch's events; 5.12's
+    copy-to-coordinator is gone; every notice goes through `oneLine` (one line, at most 200 characters), and names a
+    branch by its item. 5.12's coordinator tests were rewritten to the lead's.
+  - T5-33's test fails with the fix taken out (the old `seenAhead`), and passes with it.
+  - `pnpm check` passes: 1159 tests in 101 files.
+- 2026-12-12 — the lead, for the gate: T5-34's Linux half failed twice on Vitest's 5 s timeout in real-git tests it
+  didn't change (machine load under x64 emulation; T4-14, after the batch). The new real-git tests already carry
+  `{ timeout: 30_000 }` (`train.test.ts`; the train tests in `service.test.ts` under `GIT_TESTS`). If the Linux half
+  fails only on such timeouts in tests this sprint didn't change, rerun `pnpm ci:report --only linux` once the load is
+  lower, and fix nothing of theirs here. While another branch's gate runs, keep e2e runs and builds to what's needed.
 
 ## Close
 
