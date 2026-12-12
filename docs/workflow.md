@@ -47,6 +47,9 @@ A lesson from a retro goes in the skill when it holds for any repo, and here whe
 ## worktree
 
 - **Install** with `pnpm install --frozen-lockfile` in each new worktree; pnpm's store is shared, so it's fast.
+  **In Canopy, `.canopy/setup.sh` is that install** (maintainer, 2026-12-12, T5-32): worktrees started through
+  `start_sessions` get it from the repo's setup script, and no links to the main folder's local files, which the
+  script doesn't make.
 - **Side by side:** `pnpm e2e` and a launch by hand use a temporary data folder and a hidden window (`CLAUDE.md` →
   *Never touch the maintainer's own Canopy*), so several worktrees run them at once. Never `pnpm dev`.
 - **Files every branch adds to** (maintainer, 2026-12-07, sprint 5.1 retro): `src/shared/api.ts`,
