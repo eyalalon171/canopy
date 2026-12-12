@@ -45,7 +45,13 @@ function t1(sent: readonly (readonly RepoPlan[])[]): string {
   return `${task?.row.status.mark ?? '?'} ${task?.branches.join('+') ?? ''}`.trim();
 }
 
-describe('PlansService keeps plans fresh (real git)', () => {
+/**
+ * Each test runs real git dozens of times; in `pnpm ci:report`'s x64-emulated Linux container one took over Vitest's
+ * default 5 s with the whole suite running (T5-34's gate, 2026-12-12), as the batch service's did (sprint 5.7).
+ */
+const GIT_TESTS = { timeout: 30_000 };
+
+describe('PlansService keeps plans fresh (real git)', GIT_TESTS, () => {
   const temp = useTempRepo();
 
   afterEach(() => {

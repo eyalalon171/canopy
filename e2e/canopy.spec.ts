@@ -153,6 +153,10 @@ test('sessions, lights, switching, stop and quit, and repos and sessions kept ac
 
   // Lights follow the hooks: working → needs you → working → finished (unseen) → idle (seen).
   await session(page, 's1').locator('.session-select').click();
+  // The first session, already in the folder, gets the note too once a second joins (T5-34).
+  await expect(page.locator('.pane-header .note')).toContainText(
+    'Another session is running in this folder',
+  );
   await type(page, 's1', 'work');
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'working');
   await expectCardLabel(session(page, 's1'), 'work on the fake task');
