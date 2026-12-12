@@ -143,8 +143,9 @@ file wins.
   with a row per entry. An ask's first command is sent only after that *Confirm*, once setup passed. **A new tool is
   named in the server's `initialize` instructions (`src/main/api/protocol.ts`) and in this rule by the sprint that adds
   it** (maintainer, 2026-12-11, sprint 5.17 retro): 5.17's three batch tools reached neither until its close. **So is
-  `train`** (ADR 0024, sprint 5.18): it reads a repo's train, and lets its lead rebuild it, build a part or drop a
-  branch; it writes only the train's ref and Canopy's data, and merges nothing. **A message is information, not a request**
+  `train`** (ADR 0024, sprint 5.18): it reads a repo's train, and lets its lead rebuild it, build a part, drop a
+  branch, or name its own `plan-*` branch in any of the repo's worktrees (`own`, sprint 5.22); it writes only the
+  train's ref and Canopy's data, and merges nothing. **A message is information, not a request**
   (ADR 0022, sprint 5.6; sessions brief, decision 6): one between sessions of one repo is delivered, one from another
   repo reaches its receiver only after the user's *Deliver* in the window, and one for a closed session waits for the
   user's choice on reopening it. The inbox a session reports is kept in memory.

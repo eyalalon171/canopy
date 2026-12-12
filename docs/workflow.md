@@ -23,7 +23,9 @@ A lesson from a retro goes in the skill when it holds for any repo, and here whe
   boundary names (`pnpm e2e e2e/<name>.spec.ts`, no `--`: `CLAUDE.md` → *Toolchain*), a push, and `gate` with `kind:
   check` on the pushed head.
 - **The lead's batch branch is `plan-<date>`** (`CLAUDE.md` → *Branches*), in a worktree of its own: the main checkout
-  is what the maintainer's `pnpm dev` serves, and Claude switches its branch only after asking.
+  is what the maintainer's `pnpm dev` serves, and Claude switches its branch only after asking. The lead stays in the
+  main checkout on `main` and names the branch to Canopy with `train` `own` (sprint 5.22, 2026-12-12), so it rides
+  last in the train and gets no session of its own; its check is reported with `gate` and `branch`.
 - **The merge** is `gh pr merge --merge` for each PR in the train's order, the lead's `plan-<date>` PR last, with `git
   fetch origin` after each. A Linux half that fails only on Vitest timeouts in real-git tests the batch didn't change
   is run again alone (`pnpm ci:report --train --only linux`) once the machine is less loaded (T4-14).

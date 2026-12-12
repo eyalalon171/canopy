@@ -46,10 +46,13 @@ hand.
      branch, in one build of it. It replaces a deferred-check row per close.
 
 2. **Start.**
-   - Cut the batch branch from the default branch as `origin` has it: `plan-<date>`, in the folder the lead runs in
-     when it's free to switch (ask first if it's the repo's main folder), or in a worktree of its own. Mark each
-     item's row 🟡, add the manual-check row, commit, push, and open a draft PR. Canopy counts the lead's own
-     `plan-*` branch in the train, last.
+   - Cut the batch branch from the default branch as `origin` has it: `plan-<date>`, in a worktree of its own
+     (`git worktree add -b plan-<date> <folder> origin/<default>`), so the lead's own folder stays where it is; or in
+     the folder the lead runs in, when it's free to switch (ask first if it's the repo's main folder). **Name it to
+     Canopy** with `train` (`action: own`, `branch: plan-<date>`) once the lead's first `start_sessions` made it the
+     repo's lead (in its own folder, the branch counts with no name given). Mark each item's row 🟡, add the
+     manual-check row, commit, push, and open a draft PR. Canopy counts the lead's `plan-*` branch in the train,
+     last, and starts no session in its worktree.
    - **One `start_sessions` call**, one entry per item: `item` its id, `where: new_worktree`, and `prompt` its start
      command (`/canopy:sprint-start <id>` or `/canopy:task start <id>`) followed, on the same line, by its boundary,
      the branches it merges after, and "in <lead's name>'s batch, approved by the user at the batch's start". This
@@ -69,11 +72,13 @@ hand.
 4. **Close the batch's rows.** Once every worker reported ready (each sent its end message, and `train` shows the
    others ready), commit on `plan-<date>`: every item's row 🟢 (with its PR), one Changelog entry for the batch, the
    follow-up rows (ids one more than the highest ever used), and the manual-check row's final text. Run the repo's
-   check, push, and report the branch ready with `gate` (`kind: check`, the pushed head). Canopy then builds the train.
+   check, push, and report the branch ready with `gate` (`kind: check`, the pushed head, and `branch: plan-<date>`
+   when the lead's session isn't on it). Canopy then builds the train.
 
 5. **The train.**
    - **Built:** Canopy tells the lead its commit and its branches in order. Run the repo's gate on the train (the
-     repo's rules name it), report `running`, then `passed` or `failed`, with `gate` on the train's commit.
+     repo's rules name it), report `running`, then `passed` or `failed`, with `gate` on the train's commit; a run
+     that stops with no result is reported `withdrawn`, on the same commit, so the train doesn't stay *gating*.
    - **Stopped on a conflict:** Canopy tells the later branch's session to merge the earlier branch in, keeping both
      sides, and tells the lead which pair. Nothing to do but wait for that branch to be ready again; the next build
      starts then.
