@@ -23,6 +23,7 @@ The P1 and P2 trials (sprint 5.8 Log, `gh` 2.106.1 and `glab` 1.131.0) measured 
 - `gh` logged out exits 4; `glab` prints its errors as JSON on stdout; with `-R`, a host `glab` has no login for
   answers `404 Not Found`, since a private project is hidden; unreachable, both say so in Go's words or `gh`'s own;
 - `glab` checks for its own new version on a run, a call to gitlab.com, unless `GLAB_CHECK_UPDATE=false`;
+- `gh` sends telemetry unless `GH_TELEMETRY=false`: on by default in gh 2.106 (`gh help environment`; T5-56);
 - `gh issue view <n>` answers for pull requests too, from the same numbers.
 
 ## Decision
@@ -42,8 +43,9 @@ The P1 and P2 trials (sprint 5.8 Log, `gh` 2.106.1 and `glab` 1.131.0) measured 
   - `gh issue view <n> -R <url> --json number,state,url` or `glab issue view <n> -R <url> --output json`, once for
     each issue the plan names that isn't in the open list.
 
-  with Canopy's environment plus `GH_NO_UPDATE_NOTIFIER=1`, `GH_PROMPT_DISABLED=1`, `GLAB_CHECK_UPDATE=false`,
-  `NO_COLOR=1` and `GIT_TERMINAL_PROMPT=0`, so neither CLI calls anywhere but the repo's host or waits on a prompt.
+  with Canopy's environment plus `GH_NO_UPDATE_NOTIFIER=1`, `GH_PROMPT_DISABLED=1`, `GH_TELEMETRY=false` (T5-56),
+  `GLAB_CHECK_UPDATE=false`, `NO_COLOR=1` and `GIT_TERMINAL_PROMPT=0`, so neither CLI calls anywhere but the repo's
+  host or waits on a prompt.
   Canopy never reads, stores or passes a token: each CLI uses its own login.
 - **What's kept: in memory only** (maintainer, 2026-12-09). Of each issue, its number, title, labels, assignees,
   created time and an `https` page; the rest of the JSON, `glab`'s bodies included, is dropped. The last good list

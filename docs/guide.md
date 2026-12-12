@@ -443,14 +443,17 @@ Canopy, a decline too.
   Anything else is refused with the reason, for you to deal with. On *Confirm*, Canopy checks again, ends the sessions
   running there, and removes the worktree with `git worktree remove`, never forced. The branch is kept unless you tick
   *Also delete the branch*, which deletes it only if its last commit is in `origin/main` and nothing moved it since
-  the check; a branch merged by a squashed pull request is kept.
+  the check; a branch merged by a squashed pull request is kept. Its copy on `origin` is kept too, unless you tick
+  *Also delete its copy on origin*, offered when the last fetch left that copy at a merged commit: Canopy then runs
+  your own `git push --delete`, which deletes it only if no one pushed to it since. GitHub's *Automatically delete
+  head branches* setting does the same on GitHub's side, if you'd rather turn that on.
 - **end_session:** the asking session or another in its repo, ended as *Stop* ends it. Its conversation can be
   reopened.
 - **start_sessions, remove_worktrees, end_sessions:** up to 12 of the above in one request. It shows as one request
   with a row per session or worktree, each ticked; untick the ones you don't want, and *Confirm N of M* acts on the
   rest, each on its own, so one that fails doesn't stop the others. A long first command folds; click it to read it
-  whole. A worktree's row has its own *Also delete the branch* box. The asking session hears what happened to each
-  row.
+  whole. A worktree's row has its own *Also delete the branch* and *Also delete its copy on origin* boxes. The asking
+  session hears what happened to each row.
 
 ### Links and names
 
@@ -552,12 +555,13 @@ Branches the lead didn't start keep the merge order above, one at a time.
   and its workflow plugin, when a repo turns it on, with `--plugin-dir`; sessions you start elsewhere are untouched.
 - **Send anything anywhere.** No telemetry, no network calls of its own, not even a `git fetch`. Only your own `gh`
   or `glab` reaches your repo's host, for a repo's [issues](#issues) once you turn them on, and to see whether a
-  branch's pull request merged when a session asks to remove its worktree.
+  branch's pull request merged when a session asks to remove its worktree; and your own `git push --delete`, when
+  you tick the deletion of a removed worktree's branch on `origin`.
 - **Change your repo behind your back.** *Changes* only reads. The git that Canopy runs itself only reads, apart
   from creating a worktree and its branch (with links to the repo folder's ignored `.env*` files and
 `.claude/settings.local.json`), or checking out an existing branch in one, and removing a merged, clean
-  worktree (and its branch, if you tick it), each when you ask or confirm a session's request. A
-  [setup script](#the-setup-script) runs only if you turn it on for that repo. A
+  worktree (and its branch, and its copy on `origin`, each if you tick it), each when you ask or confirm a session's
+  request. A [setup script](#the-setup-script) runs only if you turn it on for that repo. A
   [lead's train](#a-leads-batch-merged-as-a-train) is one commit Canopy keeps as `refs/canopy/train/main`: no branch,
   folder or checkout changes, and it's deleted when the lead goes.
 - **Destroy files.** *Files* asks before saving over a file that changed on disk, and deletes only to the Trash,

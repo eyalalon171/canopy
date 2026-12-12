@@ -41,6 +41,14 @@ entry by entry (rebuildable ones aside) and a link by its target, never followed
 path is the same too, as a top-level link back into the main folder already was: removing it loses nothing. A
 worktree Canopy makes links `.claude/settings.local.json` that way (T5-45), and every one was refused until then.
 
+*Note, 2026-12-12 (T5-56):* step 5's branch has a copy on `origin` too, which a session's removal deletes only on a
+tick of its own, off by default. The tick is offered when the last fetch left `origin/<branch>` at a merged commit (the
+checked head, or one in `origin/<default>`); on *Confirm* Canopy runs the user's own `git push --delete`, leased on
+that commit (`--force-with-lease`), so a copy someone pushed to since is kept. A copy with commits that aren't merged
+gets no tick, and the ask says it is kept. GitHub's *Automatically delete head branches* was the other way: a repo
+setting the user turns on, which Canopy neither reads nor needs. The push is the user's ask, as `CLAUDE.md`'s rule on
+network calls allows; nothing else in removal leaves the machine.
+
 ## Alternatives considered
 
 - **`git worktree remove --force` after a merge check** — loses ignored and untracked files.

@@ -1,6 +1,7 @@
 /**
- * Git, run as the `git` command in a repo's folder. Only local commands: nothing here fetches or pushes, so nothing
- * leaves the machine (brief, product rules).
+ * Git, run as the `git` command in a repo's folder. Only local commands: nothing here fetches, and the one push is a
+ * removed worktree's branch deleted on `origin`, on the user's own tick in that ask (`asks/remove-worktree.ts`, T5-56),
+ * so nothing else leaves the machine (brief, product rules).
  */
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';

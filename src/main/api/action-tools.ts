@@ -147,7 +147,8 @@ export const ACTION_TOOLS: readonly ToolDefinition[] = [
       'on), or ignored files beyond rebuildable ones and those the main folder holds with the same content. Then it ' +
       "waits for the user's Confirm in Canopy's window: " +
       'sessions running there end, the worktree is removed without force, and the branch is kept unless the user ' +
-      'ticks its deletion. This answers at once; the outcome comes later as a notice from Canopy. For several at ' +
+      "ticks its deletion; so is its copy on origin, which has a tick of its own when it's merged. This answers " +
+      'at once; the outcome comes later as a notice from Canopy. For several at ' +
       'once, use remove_worktrees.',
     inputSchema: {
       type: 'object',
@@ -526,21 +527,17 @@ async function removeWorktrees(
   if (problems.length > 0) return refused(problems);
   const title = `Remove ${String(entries.length)} worktree${entries.length === 1 ? '' : 's'} of ${found.repo.name}`;
   const rows: RowAction[] = entries.map((entry, n) => {
-    const deleteBranch = `${rowId(n)}:delete-branch`;
+    // A row's choices carry its id: `row-1:delete-branch`, `row-1:delete-remote` (T5-56).
+    const own = (id: string) => `${rowId(n)}:${id}`;
     return {
       row: {
         id: rowId(n),
         title: entry.title,
         details: entry.details,
-        choices: [
-          {
-            id: deleteBranch,
-            label: entry.deleteLabel,
-            on: false,
-          },
-        ],
+        choices: entry.choices.map((c) => ({ ...c, id: own(c.id) })),
       },
-      act: (choices) => entry.remove(choices.has(deleteBranch)),
+      act: (choices) =>
+        entry.remove(new Set(entry.choices.filter((c) => choices.has(own(c.id))).map((c) => c.id))),
     };
   });
   return ask(found.actions, found.me, {

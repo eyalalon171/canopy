@@ -431,6 +431,32 @@ describe('remove_worktrees (sprint 5.17, P7a)', GIT_TESTS, () => {
     expect(branches).toEqual(expect.arrayContaining(['task-t1-2-b', 'task-t1-3-c']));
     expect(notices[0]?.[1]).toContain('2. app’s worktree on task-t1-2-b: unticked by the user');
   });
+
+  it('gives a row with a merged copy on origin its own tick, and deletes only the copies ticked (T5-56)', async () => {
+    const bare = join(paths.dir, 'origin.git');
+    sh(paths.dir, 'init', '-q', '--bare', '-b', 'main', bare);
+    sh(paths.repo, 'remote', 'add', 'origin', bare);
+    const [a, b] = merged('task-t1-1-a', 'task-t1-2-b');
+    sh(a ?? '', 'push', '-q', 'origin', 'task-t1-1-a');
+    sh(b ?? '', 'push', '-q', 'origin', 'task-t1-2-b');
+    const { call, asks, notices } = setup();
+    await call('remove_worktrees', { branches: ['task-t1-1-a', 'task-t1-2-b'] });
+    const ask = only(asks);
+    expect(ask.rows.map((r) => r.choices.map((ch) => [ch.id, ch.on]))).toEqual([
+      [
+        ['row-1:delete-branch', false],
+        ['row-1:delete-remote', false],
+      ],
+      [
+        ['row-2:delete-branch', false],
+        ['row-2:delete-remote', false],
+      ],
+    ]);
+    await asks.confirm(ask.id, ['row-1', 'row-1:delete-remote', 'row-2']);
+    expect(sh(bare, 'branch', '--format=%(refname:short)').split('\n')).toEqual(['task-t1-2-b']);
+    expect(notices[0]?.[1]).toContain('Its copy on origin is deleted.');
+    expect(notices[0]?.[1]).toContain('Its copy on origin is kept.');
+  });
 });
 
 describe('end_sessions (sprint 5.17, P7a)', () => {
