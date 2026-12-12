@@ -1,4 +1,12 @@
+import { spawnSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { describe as group, expect, it } from 'vitest';
+
+import { gitExit } from '../src/main/git';
+import { buildTrain, TRAIN_SUBJECT as BUILT_SUBJECT } from '../src/main/batch/train';
+import { sh, useTempRepo } from '../src/main/test-git';
 import {
   describe,
   formatDuration,
@@ -9,6 +17,9 @@ import {
   nodeRefusal,
   parseArgs,
   parseLsRemote,
+  parseTrain,
+  TRAIN_SUBJECT,
+  trainRefusal,
   refusal,
   scrubbedEnv,
   statusContext,
@@ -130,6 +141,7 @@ group('lockRefusal', () => {
 group('parseArgs', () => {
   it('runs macOS and Linux by default on a Mac, Linux only elsewhere', () => {
     expect(parseArgs([], 'darwin')).toEqual({
+      train: false,
       dryRun: false,
       noPost: false,
       macos: true,
@@ -178,5 +190,136 @@ group('LINUX_SCRIPT', () => {
 
   it("keeps pnpm's store in the cache volume, so a second run downloads nothing (T4-10)", () => {
     expect(LINUX_STORE_DIR.startsWith(`${LINUX_CACHE_DIR}/`)).toBe(true);
+  });
+});
+
+group('the train (sprint 5.18, P3)', () => {
+  const a = 'a'.repeat(40);
+  const b = 'b'.repeat(40);
+  const base = '0'.repeat(40);
+  /** `git log --first-parent --format=%H%x00%P%x00%s` of a train of two, newest first. */
+  const log = [
+    `${'2'.repeat(40)}\u0000${'1'.repeat(40)} ${b}\u0000${TRAIN_SUBJECT}task-t1-2-b`,
+    `${'1'.repeat(40)}\u0000${base} ${a}\u0000${TRAIN_SUBJECT}task-t1-1-a`,
+    `${base}\u0000${'9'.repeat(40)} ${'8'.repeat(40)}\u0000Merge pull request #1 from x/y`,
+    `${'9'.repeat(40)}\u0000\u0000first`,
+  ].join('\n');
+
+  it('reads the subject Canopy writes', () => {
+    expect(TRAIN_SUBJECT).toBe(BUILT_SUBJECT);
+  });
+
+  it("reads a train's branches in order, up to the default branch's own commit", () => {
+    expect(parseTrain(log)).toEqual([
+      { branch: 'task-t1-1-a', head: a },
+      { branch: 'task-t1-2-b', head: b },
+    ]);
+    expect(parseTrain('')).toEqual([]);
+  });
+
+  it('refuses a train whose branch moved on origin since the build, naming it', () => {
+    const cars = parseTrain(log);
+    expect(
+      trainRefusal(
+        cars,
+        new Map([
+          ['task-t1-1-a', a],
+          ['task-t1-2-b', b],
+        ]),
+      ),
+    ).toBeUndefined();
+    expect(
+      trainRefusal(
+        cars,
+        new Map([
+          ['task-t1-1-a', a],
+          ['task-t1-2-b', 'c'.repeat(40)],
+        ]),
+      ),
+    ).toBe(
+      'origin/task-t1-2-b is at ccccccc, not bbbbbbb, the head the train was built from; Canopy rebuilds it once that branch is ready again',
+    );
+    expect(trainRefusal(cars, new Map([['task-t1-1-a', a]]))).toContain(
+      "task-t1-2-b isn't on origin",
+    );
+    expect(trainRefusal([], new Map())).toContain('no branch');
+  });
+
+  it('takes --train with the other flags', () => {
+    expect(parseArgs(['--train', '--only', 'linux'], 'darwin')).toMatchObject({
+      train: true,
+      macos: false,
+      linux: true,
+    });
+  });
+});
+
+group('ci:report --train, run on a real train (sprint 5.18, P3)', { timeout: 60_000 }, () => {
+  const paths = useTempRepo();
+  const script = join(process.cwd(), 'scripts/ci-report.ts');
+
+  /** A repo with a bare origin, `.nvmrc` of this node's major, and two task branches pushed. */
+  function setUp(): { cars: { branch: string; head: string }[] } {
+    const { dir, repo } = paths;
+    writeFileSync(join(repo, '.nvmrc'), `${process.versions.node.split('.')[0] ?? ''}\n`);
+    sh(repo, 'add', '.nvmrc');
+    sh(repo, 'commit', '-q', '-m', 'nvmrc');
+    sh(dir, 'init', '-q', '--bare', '-b', 'main', 'origin.git');
+    sh(repo, 'remote', 'add', 'origin', join(dir, 'origin.git'));
+    sh(repo, 'push', '-q', '-u', 'origin', 'main');
+    sh(repo, 'remote', 'set-head', 'origin', 'main');
+    const cars = ['task-t1-1-a', 'task-t1-2-b'].map((branch) => {
+      sh(repo, 'switch', '-q', '-c', branch, 'main');
+      writeFileSync(join(repo, `${branch}.txt`), branch);
+      sh(repo, 'add', '.');
+      sh(repo, 'commit', '-q', '-m', branch);
+      sh(repo, 'push', '-q', 'origin', branch);
+      return { branch, head: sh(repo, 'rev-parse', 'HEAD') };
+    });
+    sh(repo, 'switch', '-q', 'main');
+    return { cars };
+  }
+
+  function dryRun(): { status: number | null; out: string } {
+    const run = spawnSync(
+      'node',
+      [script, '--train', '--dry-run', '--only', process.platform === 'darwin' ? 'macos' : 'linux'],
+      {
+        cwd: paths.repo,
+        encoding: 'utf8',
+      },
+    );
+    return { status: run.status, out: `${run.stdout}${run.stderr}` };
+  }
+
+  it("posts to every branch's head, naming the train, and refuses once a branch moved on origin", async () => {
+    if (process.platform !== 'darwin') return; // the Linux half's dry run needs Docker
+    const { cars } = setUp();
+    expect(dryRun().out).toContain('the repo has no train');
+    const base = { name: 'main', sha: sh(paths.repo, 'rev-parse', 'origin/main') };
+    const built = await buildTrain(gitExit, paths.repo, base, cars);
+    if (built.kind !== 'built') throw new Error(built.kind);
+    const short = built.commit.slice(0, 7);
+
+    const ok = dryRun();
+    expect(ok.status).toBe(0);
+    for (const car of cars) {
+      expect(ok.out).toContain(
+        `would post ci:local (macOS) success to ${car.head.slice(0, 7)}: pnpm ci:local passed (<duration>, macOS`,
+      );
+    }
+    expect(ok.out).toContain(`, train ${short})`);
+    expect(ok.out).toContain(`the train ${short} (task-t1-1-a, task-t1-2-b)`);
+
+    // T1-2 pushed again after the build: refused, naming it.
+    sh(paths.repo, 'switch', '-q', 'task-t1-2-b');
+    writeFileSync(join(paths.repo, 'late.txt'), 'late');
+    sh(paths.repo, 'add', '.');
+    sh(paths.repo, 'commit', '-q', '-m', 'late');
+    sh(paths.repo, 'push', '-q', 'origin', 'task-t1-2-b');
+    sh(paths.repo, 'switch', '-q', 'main');
+    const refused = dryRun();
+    expect(refused.status).toBe(1);
+    expect(refused.out).toContain('not running: origin/task-t1-2-b is at');
   });
 });

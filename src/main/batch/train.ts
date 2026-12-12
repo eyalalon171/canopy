@@ -37,6 +37,12 @@ export const TRAIN_IDENTITY: Readonly<Record<string, string>> = {
   GIT_COMMITTER_EMAIL: 'canopy@localhost',
 };
 
+/**
+ * The subject of each merge in a train: `ci:report --train` reads the train's branches back from them, the second
+ * parent being the head each was built from (`scripts/ci-report.ts`, `TRAIN_SUBJECT`).
+ */
+export const TRAIN_SUBJECT = 'Canopy train: merge ';
+
 /** A branch in a train, at the pushed head it was built from. */
 export interface TrainCar {
   readonly branch: string;
@@ -136,7 +142,7 @@ export async function buildTrain(
         '-p',
         car.head,
         '-m',
-        `Canopy train: merge ${car.branch}`,
+        `${TRAIN_SUBJECT}${car.branch}`,
       ],
       TRAIN_IDENTITY,
     );
