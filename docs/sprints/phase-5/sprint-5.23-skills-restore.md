@@ -2,10 +2,10 @@
 sprint: "5.23"
 phase: 5
 title: Skills restore — what 5.16 weakened put back, a batch's workers commit and push on the start's Confirm, a batch's skill checks placed
-status: in-progress
+status: closed
 planned: 2026-12-12
 opened: 2026-12-12
-closed:
+closed: 2026-12-12
 branch: sprint-5.23-skills-restore
 base: main
 depends_on: []
@@ -65,11 +65,11 @@ issues: []
 Skills and docs only: no code.
 
 ### Automated tests
-- [ ] `pnpm check` passes (format and the plugin's own tests, if any read the skills)
+- [x] `pnpm check` passes (format and the plugin's own tests, if any read the skills)
 
 ### Manual verification
 - [x] P4 above, before the merge
-- [ ] In the batch's manual-check row: in the next batch, a worker commits and pushes with no ask, and asks only for
+- [ ] (the batch's manual-check row, sent to the lead) In the next batch, a worker commits and pushes with no ask, and asks only for
   a real choice
 
 ## Parallel work
@@ -128,11 +128,38 @@ In the batch of 2026-12-12 (third), beside 5.21, 5.22, T5-45, T5-46, T4-14 with 
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **Decisions recorded:**
+- **Outcome:** draft PR #102. The skills carry each detail T5-44's audit found weakened, T5-27's order in
+  `task close` and `sprint-close` included; a batch's workers commit, push their own branch and open their draft PR
+  under the start's *Confirm* (T5-47); `docs/workflow.md` places a skills sprint's checks in a batch (T5-49). From the
+  lead: `batch` step 7 for T5-46 (#99) and the worktree install rule for T5-45 (#100), which describe those PRs' code.
+  From P4's read: `task list` reads planning branches, `sprint-start` counts planned sprint files for a new id, and a
+  batch's `sprint-close` walks only the checks that need the sprint open.
+- **Tests:** `pnpm check` passed on the work (exit 0; 101 files, 1184 tests) and again on the close. No gate of its
+  own: the train's gate runs once for the batch.
+- **Manual verification:** P4 passed before the merge (Log). The batch's check (in the next batch, a worker commits
+  and pushes with no ask, and asks only for a real choice) goes to the lead for the batch's manual-check row.
+- **Decisions recorded:** none. T5-47 carries out the batch-flow brief's decision 7 as written; no ADR changes.
 - **Retro:**
-- **Deferred:**
+  - P4's fresh read, one check per change and a hunt for contradictions, found three gaps between skills that the
+    audit being restored had missed: made durable in `sprint-close`'s drift checks (generic) and `docs/workflow.md` →
+    *sprint-close* (this repo's form), maintainer, 2026-12-12.
+  - The sprint asked for its own commits four times, the asks T5-47 removes; the next batch measures it.
+  - Two of the lead's requests made `plugin/` and `docs/workflow.md` describe code from #99 and #100: correct only in
+    one train with them. Kept in the Log and the end message; no rule (maintainer).
+  - The maintainer kept the judgment call: asking for `sprint-close` is the ask to commit the work, push it and open
+    the draft PR.
+- **Deferred:** none. Not changed: `task close` merges the default branch in where `sprint-close` asks merge or
+  rebase, older than 5.16 (Log).
 - **Deviations:**
-- **Next hint:**
+  ```yaml
+  - action: reshape
+    target: 5.23 (sprints table and Execution queue)
+    change: 🟢, closed 2026-12-12 (#102)
+    rationale: the lead's batch rows
+  - action: reshape
+    target: T5-44, T5-47, T5-49
+    change: 🟢 → sprint 5.23 (#102)
+    rationale: done in this sprint
+  ```
+- **Next hint:** 5.22 merges after this sprint and rebases its `batch`, `docs/workflow.md` (*batch*) and `CLAUDE.md`
+  edits onto these.
