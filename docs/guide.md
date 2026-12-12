@@ -524,7 +524,9 @@ most one.
 - **Who is the lead:** the session that asks Canopy to start sessions for plan items, when the repo has none yet.
   Each branch it starts that way joins its batch. You can also right-click a running session's card and choose
   *Make this the repo's lead*, and clear it from the same menu or under the repo in *Settings*. Its card shows
-  *📣 Lead of this repo's batch*. Canopy keeps the lead while its session is running or saved.
+  *📣 Lead of this repo's batch*. Canopy keeps the lead while its session is running or saved, except that a closed
+  lead with nothing of its batch left to merge gives way to the next session that starts plan items. A start that
+  joins no batch says why in its outcome, and the lead can add an open branch to its batch later (`train` `adopt`).
 - **The train:** once every branch of the batch is ready (its check passed on its pushed commit), Canopy merges
   them, in order, into one local commit of the latest `origin/main`, without touching any folder or branch. It keeps
   that commit as `refs/canopy/train/main` in your repo. The lead's own `plan-…` branch, with the batch's roadmap

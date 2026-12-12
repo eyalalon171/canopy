@@ -35,8 +35,9 @@ The sprint's opening trial (P1, git 2.54.0) measured what a train needs:
   the repo's lead when it has none. Each such branch **joins the lead's batch**, in the order the ask started them.
   A start asked by a session other than the lead joins nothing.
 - The user makes a running session the lead from its card's right-click menu, or clears it there or in *Settings*.
-- The lead stays while its session is running or saved. When it's gone or cleared, its batch's branches merge one
-  at a time again, by ADR 0023, and a line on the repo's log says so.
+- The lead stays while its session is running or saved (a closed lead with nothing left to merge gives way to the
+  next asker: T5-59, below). When it's gone or cleared, its batch's branches merge one at a time again, by ADR 0023,
+  and a line on the repo's log says so.
 - The lead's own `plan-*` branch, which carries the batch's roadmap rows, rides in the train last.
 
 **Every branch outside the lead's batch follows ADR 0023 unchanged**: a train of one.
@@ -111,6 +112,20 @@ The sprint's opening trial (P1, git 2.54.0) measured what a train needs:
   *running* report clears it, for a branch's gate and for the lead's gate on the train's commit; it's refused when no
   running report is kept there. Canopy also drops a branch's *running* report by itself once the branch's head is
   another commit, so a run that never finished can't leave a branch *gating*.
+
+*Amended 2026-12-12 (T5-59).* In the fourth batch of 2026-12-12 the third batch's lead, closed but saved, was still
+the repo's lead: six of the new lead's seven starts joined nothing, and no outcome said so.
+
+- **A closed lead with nothing left to merge gives way.** When a session that isn't the lead starts a plan item, and
+  the lead's session is saved but not running, with no branch of its batch still to merge (its own `plan-*`
+  included), that lead stops being the lead, with a line on the repo's log, and the asker becomes the lead. A
+  running lead, or a closed one with a branch still to merge, stays.
+- **A start that joins no batch says why** in its outcome, which names the lead and whether it's running or has
+  branches to merge.
+- **The lead adopts a branch** with `train`'s fifth action, `adopt` (`branch`, by item or branch): an open sprint or
+  task branch of its repo, with a running or saved session, not merged and not yet in the batch. It joins the batch
+  as a start would, and its session is told, in one line, that it now merges in the train and reports ready with
+  `gate`, `kind: check`. `adopt` writes only Canopy's data, so it stays in the allow list with the rest of `train`.
 
 ## Alternatives considered
 
