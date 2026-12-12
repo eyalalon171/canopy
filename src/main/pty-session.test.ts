@@ -80,12 +80,25 @@ describe('PtySession', () => {
 
   // T1-16: node-pty closes the terminal's descriptor when its read side ends, which can come before its own exit
   // callback; `onExit` waits for that. A resize in between threw `ioctl(2) failed, EBADF`, uncaught in main. A child
-  // that ends after a short sleep lands there 40 times in 40 (trial, 2026-12-11).
+  // that ends after a short sleep lands there 40 times in 40 (trial, 2026-12-11), but not every time: in a busy
+  // `pnpm ci:local` the exit came first (T1-17). So a child that misses the race is let go and a new one started, up
+  // to a few tries, and a run where none lands fails, saying so.
   it('ignores writes and resizes once the terminal has closed, before the exit', async () => {
-    const pty = shell('sleep 0.2', () => undefined);
-    const terminal = spawned.at(-1) as IPty & EventEmitter;
-    await new Promise((resolve) => terminal.once('close', resolve));
-    expect(pty.isRunning).toBe(true); // the race happened: closed, not yet exited
+    const tries = 5;
+    let pty: PtySession | undefined;
+    for (let i = 0; i < tries && !pty; i++) {
+      const candidate = shell('sleep 0.2', () => undefined);
+      const terminal = spawned.at(-1) as IPty & EventEmitter;
+      await new Promise((resolve) => terminal.once('close', resolve));
+      if (candidate.isRunning) {
+        pty = candidate; // the race happened: closed, not yet exited
+      } else {
+        await candidate.exited;
+      }
+    }
+    if (!pty) {
+      expect.fail(`the terminal's close never came before the exit, in ${String(tries)} tries`);
+    }
     expect(() => {
       pty.resize(100, 30);
       pty.write('x');
