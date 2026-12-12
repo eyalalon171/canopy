@@ -300,9 +300,12 @@ file wins.
   in one stable folder under the e1 harness's `canopy-e1/`, so a rerun adds nothing; trusting a repo covers its
   worktrees.
 - **A sprint that changes a workflow skill runs its manual checks on the branch's copy** (maintainer, 2026-12-09,
-  sprint 5.5 retro; sprint 5.16): the maintainer's Canopy passes the main checkout's `plugin/`, so a session it starts
-  runs `main`'s skills until the merge. Check in a session started with `claude --plugin-dir <worktree>/plugin`, in
-  the form shipped. 5.5's `/task start` was checked in a throwaway repo carrying the branch's commands.
+  sprint 5.5 retro; sprint 5.16; T5-26, 2026-12-12): a session Canopy starts runs the skills of the Canopy that
+  started it, never the branch's (`src/main/workflow-plugin.ts`). A packaged Canopy passes the `plugin/` in its
+  build's resources, so its sessions run that build's skills until it is rebuilt and installed again; `pnpm dev`
+  passes the `plugin/` of the checkout it runs from, the main checkout, so its sessions run `main`'s skills once that
+  checkout is pulled. Check in a session started with `claude --plugin-dir <worktree>/plugin`, in the form shipped.
+  5.5's `/task start` was checked in a throwaway repo carrying the branch's commands.
 - Dates are absolute (`YYYY-MM-DD`).
 - When the maintainer corrects a repeated kind of mistake, propose a fix to this file, `docs/workflow.md` or a
   skill rather than just noting it.
