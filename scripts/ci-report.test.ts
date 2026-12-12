@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe as group, expect, it } from 'vitest';
@@ -14,13 +14,19 @@ import {
   LINUX_SCRIPT,
   LINUX_STORE_DIR,
   lockRefusal,
+  MAC_STEPS,
+  type MacRun,
   nodeRefusal,
   parseArgs,
   parseLsRemote,
   parseTrain,
+  planOf,
+  prefixer,
+  runOverlapped,
   TRAIN_SUBJECT,
   trainRefusal,
   refusal,
+  type Outcome,
   scrubbedEnv,
   statusContext,
   type TreeState,
@@ -193,6 +199,173 @@ group('LINUX_SCRIPT', () => {
   });
 });
 
+group('the overlap (T4-13)', () => {
+  /** A promise settled from outside, to hold a run until the test lets it end. */
+  function deferred<T>(): { promise: Promise<T>; settle: (value: T) => void } {
+    let settle: (value: T) => void = () => undefined;
+    const promise = new Promise<T>((resolve) => {
+      settle = resolve;
+    });
+    return { promise, settle };
+  }
+  const passed: Outcome = { state: 'success', detail: '1s, here' };
+  const failed: Outcome = { state: 'failure', detail: '1s, here' };
+  /** Lets every settled promise's callbacks run. */
+  const flush = (): Promise<void> =>
+    new Promise((resolve) => {
+      setImmediate(resolve);
+    });
+
+  /** A macOS run and a Linux run held by the test, logging each step's start and each report. */
+  function fakes() {
+    const log: string[] = [];
+    const linux = deferred<Outcome>();
+    const prepare = deferred<Outcome | undefined>();
+    const e2e = deferred<Outcome>();
+    const mac: MacRun = {
+      prepare: () => {
+        log.push('mac prepare');
+        return prepare.promise;
+      },
+      e2e: () => {
+        log.push('mac e2e');
+        return e2e.promise;
+      },
+      cleanup: () => {
+        log.push('mac cleanup');
+      },
+    };
+    const runLinux = (): Promise<Outcome> => {
+      log.push('linux');
+      return linux.promise;
+    };
+    const report = (which: string, outcome: Outcome): Promise<void> => {
+      log.push(`report ${which} ${outcome.state}`);
+      return Promise.resolve();
+    };
+    return { log, linux, prepare, e2e, mac, runLinux, report };
+  }
+
+  it("runs macOS's install and check beside Linux, and its e2e tests only once Linux has finished", async () => {
+    const f = fakes();
+    const done = runOverlapped({ macos: f.mac, linux: f.runLinux }, f.report);
+    await flush();
+    expect(f.log).toEqual(['linux', 'mac prepare']);
+    f.prepare.settle(undefined);
+    await flush();
+    expect(f.log).toEqual(['linux', 'mac prepare']); // still waiting for Linux
+    f.linux.settle(failed);
+    await flush();
+    expect(f.log).toEqual(['linux', 'mac prepare', 'report linux failure', 'mac e2e']);
+    f.e2e.settle(passed);
+    expect(await done).toBe(false);
+    expect(f.log.slice(4)).toEqual(['mac cleanup', 'report macos success']);
+  });
+
+  it('starts the e2e tests once Linux has finished, when Linux ends before the check', async () => {
+    const f = fakes();
+    const done = runOverlapped({ macos: f.mac, linux: f.runLinux }, f.report);
+    f.linux.settle(passed);
+    await flush();
+    expect(f.log).toEqual(['linux', 'mac prepare', 'report linux success']);
+    f.prepare.settle(undefined);
+    await flush();
+    expect(f.log.at(-1)).toBe('mac e2e');
+    f.e2e.settle(passed);
+    expect(await done).toBe(true);
+  });
+
+  it('reports a failed install or check at once, runs no e2e tests, and still waits for Linux', async () => {
+    const f = fakes();
+    let finished = false;
+    const done = runOverlapped({ macos: f.mac, linux: f.runLinux }, f.report).then((ok) => {
+      finished = true;
+      return ok;
+    });
+    f.prepare.settle(failed);
+    await flush();
+    expect(f.log).toEqual(['linux', 'mac prepare', 'mac cleanup', 'report macos failure']);
+    expect(finished).toBe(false);
+    f.linux.settle(passed);
+    expect(await done).toBe(false);
+    expect(f.log).not.toContain('mac e2e');
+  });
+
+  it('runs one alone when the other is left out (--only)', async () => {
+    const linuxOnly = fakes();
+    const linuxDone = runOverlapped(
+      { macos: undefined, linux: linuxOnly.runLinux },
+      linuxOnly.report,
+    );
+    linuxOnly.linux.settle(passed);
+    expect(await linuxDone).toBe(true);
+    expect(linuxOnly.log).toEqual(['linux', 'report linux success']);
+
+    const macOnly = fakes();
+    const notes: string[] = [];
+    const macDone = runOverlapped({ macos: macOnly.mac, linux: undefined }, macOnly.report, (t) => {
+      notes.push(t);
+    });
+    macOnly.prepare.settle(undefined);
+    await flush();
+    expect(macOnly.log).toEqual(['mac prepare', 'mac e2e']);
+    macOnly.e2e.settle(passed);
+    expect(await macDone).toBe(true);
+    expect(notes).toEqual([]);
+  });
+
+  it('reports a run that throws as an error, and still cleans up', async () => {
+    const f = fakes();
+    const mac: MacRun = { ...f.mac, prepare: () => Promise.reject(new Error('no git')) };
+    const outcomes: Outcome[] = [];
+    const done = runOverlapped(
+      { macos: mac, linux: () => Promise.reject(new Error('no docker')) },
+      (_which, outcome) => {
+        outcomes.push(outcome);
+        return Promise.resolve();
+      },
+    );
+    expect(await done).toBe(false);
+    expect(outcomes.map((o) => o.detail).sort()).toEqual([
+      'the run broke: no docker',
+      'the run broke: no git',
+    ]);
+    expect(f.log).toContain('mac cleanup');
+  });
+
+  it('splits pnpm ci:local into the steps package.json gives it', () => {
+    const pkg = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as {
+      scripts: Record<string, string>;
+    };
+    expect(pkg.scripts['ci:local']).toBe(MAC_STEPS.map((step) => `pnpm ${step}`).join(' && '));
+  });
+
+  it('says what runs beside what', () => {
+    expect(planOf({ macos: true, linux: true, linuxE2e: false })).toBe(
+      "Linux's pnpm check runs beside macOS's install and pnpm check; macOS's pnpm e2e runs alone once both have finished",
+    );
+    expect(planOf({ macos: true, linux: true, linuxE2e: true })).toMatch(
+      /^Linux's pnpm check and pnpm e2e runs beside/,
+    );
+    expect(planOf({ macos: false, linux: true, linuxE2e: false })).toBe('Linux runs pnpm check');
+    expect(planOf({ macos: true, linux: false, linuxE2e: false })).toBe(
+      'macOS runs its install, pnpm check, then pnpm e2e',
+    );
+  });
+
+  it("puts each run's name in front of every line, holding a part line until it ends", () => {
+    const out: string[] = [];
+    const p = prefixer('[Linux] ', (text) => out.push(text));
+    p.push('one\ntw');
+    p.push('o\n\nthr');
+    expect(out).toEqual(['[Linux] one\n', '[Linux] two\n', '[Linux] \n']);
+    p.end();
+    p.end();
+    expect(out.at(-1)).toBe('[Linux] thr\n');
+    expect(out).toHaveLength(4);
+  });
+});
+
 group('the train (sprint 5.18, P3)', () => {
   const a = 'a'.repeat(40);
   const b = 'b'.repeat(40);
@@ -310,6 +483,7 @@ group('ci:report --train, run on a real train (sprint 5.18, P3)', { timeout: 60_
     }
     expect(ok.out).toContain(`, train ${short})`);
     expect(ok.out).toContain(`the train ${short} (task-t1-1-a, task-t1-2-b)`);
+    expect(ok.out).toContain('would run: macOS runs its install, pnpm check, then pnpm e2e');
 
     // T1-2 pushed again after the build: refused, naming it.
     sh(paths.repo, 'switch', '-q', 'task-t1-2-b');
