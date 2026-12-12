@@ -11,6 +11,7 @@ import { execFileSync } from 'node:child_process';
 import {
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   realpathSync,
@@ -219,6 +220,14 @@ test('remove_worktree refuses a dirty worktree and removes a merged one, keeping
     await expect(asks).toHaveCount(0);
   };
 
+  // Local settings in the repo's folder, which a worktree Canopy makes links (T5-45): its removal must still go through
+  // (T5-58).
+  writeFileSync(join(repo, '.gitignore'), '.claude/settings.local.json\n');
+  git(repo, 'add', '.gitignore');
+  git(repo, 'commit', '-q', '-m', 'ignore local settings');
+  mkdirSync(join(repo, '.claude'));
+  writeFileSync(join(repo, '.claude', 'settings.local.json'), '{}\n');
+
   await page.getByRole('button', { name: 'New session in rm-repo' }).click();
   await expect(terminal('s1')).toContainText('fake agent ready');
   // A second session, in the repo's folder; then a third, in a new worktree whose work gets merged.
@@ -229,6 +238,7 @@ test('remove_worktree refuses a dirty worktree and removes a merged one, keeping
     'Start a session in a new worktree of rm-repo',
   );
   await expect(terminal('s3')).toContainText('fake agent ready');
+  expect(lstatSync(join(folder, '.claude', 'settings.local.json')).isSymbolicLink()).toBe(true);
   await expect(page.getByRole('region', { name: 'A session asks you' })).toHaveCount(0);
 
   // end_session: the other session in its repo ends after Confirm, as the sidebar's Stop ends it.

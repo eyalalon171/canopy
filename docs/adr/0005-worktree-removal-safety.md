@@ -37,6 +37,10 @@ merged at its head, [ADR 0020](0020-reading-issues.md), amended), step 4 shown i
 content is no file only the worktree has, and is removed with it, named in the ask. Compared byte for byte, a folder
 entry by entry (rebuildable ones aside) and a link by its target, never followed; anything else is refused.
 
+*Note, 2026-12-12 (T5-58):* a link inside an ignored folder that resolves to the main folder's own entry at the same
+path is the same too, as a top-level link back into the main folder already was: removing it loses nothing. A
+worktree Canopy makes links `.claude/settings.local.json` that way (T5-45), and every one was refused until then.
+
 ## Alternatives considered
 
 - **`git worktree remove --force` after a merge check** — loses ignored and untracked files.
