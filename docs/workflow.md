@@ -48,6 +48,14 @@ A lesson from a retro goes in the skill when it holds for any repo, and here whe
   timing failure is reproduced with a driven clock, a stubbed delay or a forced order, never by loading the machine.
   In that batch T4-17's 28 busy loops beside six workers' own checks took the load average past 100: 29 unit tests in
   the lead's `pnpm check` failed on timeouts, and the laptop logged out, ending every session's turn.
+- **The lead's own runs go through the batch's lock too** (the fourth batch's retro, 2026-12-13): its checks of the
+  plan branch and the train's gate (`lockf -k /tmp/canopy-batch-<n>.lock pnpm ci:report --train`); under the lock
+  that batch's load average stayed near 10.
+- **A sprint file's `touches` in a batch names files, not folders** (the fourth batch's retro): Canopy warns a worker
+  on each file another branch touches, and 4.3's `src/main/agents/claude/` warned T4-17 about a test 4.3 never
+  changed.
+- **A check and what follows it are chained with `&&`, never `;`** (the fourth batch's retro; `CLAUDE.md` → *read a
+  check's exit code*): the lead's `pnpm check …; git commit … && git push` pushed a commit whose check had failed.
 - **The lead's batch branch is `plan-<date>`** (`CLAUDE.md` → *Branches*), in a worktree of its own: the main checkout
   is what the maintainer's `pnpm dev` serves, and Claude switches its branch only after asking. The lead stays in the
   main checkout on `main` and names the branch to Canopy with `train` `own` (sprint 5.22, 2026-12-12), so it rides
