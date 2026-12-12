@@ -258,7 +258,11 @@ file wins.
   caught it.
 - **A manual check is prepared, walked, then verified** (maintainer, 2026-12-11, T5-21 and T5-22). Claude first sets
   up everything it needs: a throwaway repo under `canopy-e1/` with its plan and files, and the build or the `pnpm dev`
-  command to run it in. It gives numbered steps, each saying what to type or click and what should happen. The
+  command to run it in. It gives numbered steps, each saying what to type or click and what should happen. **The steps name every
+  setting the check needs** (maintainer, 2026-12-12, T5-40), in Canopy (a repo's plan, *Workflow plugin*, *Issues*,
+  setup script, found worktrees; app settings) and in Claude Code, at the step that needs it: one the maintainer sets
+  says where and to what, and one Claude wrote into the check's data folder says what to look for once it opens. The
+  prompts on the way (a new folder's trust, Claude's permission prompts) are named too. The
   maintainer runs them and says when they're done. Claude then checks each step against what it left behind (the
   repos' git state, Canopy's session API, its `messages.json` log, a session's transcript) and reports pass or fail
   per step, with what it read. The maintainer's own notes come last. T5-22's merge step first never ran, because its
