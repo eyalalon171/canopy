@@ -38,7 +38,7 @@ function base(): { name: string; sha: string } {
   return { name: 'main', sha: sh(repo, 'rev-parse', 'HEAD') };
 }
 
-describe('buildTrain (sprint 5.18, P2)', { timeout: 30_000 }, () => {
+describe('buildTrain (sprint 5.18, P2)', () => {
   it('builds one commit with each branch merged in, in order, keeping only a ref', async () => {
     const { repo } = paths;
     const at = base();
@@ -135,7 +135,7 @@ describe('buildTrain (sprint 5.18, P2)', { timeout: 30_000 }, () => {
   });
 });
 
-describe('treeCheck (sprint 5.18, P5)', { timeout: 30_000 }, () => {
+describe('treeCheck (sprint 5.18, P5)', () => {
   /** A bare `origin` with `main`, the three branches pushed, and a second clone standing for the forge's side. */
   function withOrigin(): { origin: string; forge: string } {
     const { dir, repo } = paths;
