@@ -151,6 +151,9 @@ issues: []
     to.
   - A sprint's worker still writes its own sprint file, its close section included.
   - A branch outside a batch keeps today's close.
+  - **T5-42:** in Canopy, `task start` lists the running sessions with the session API's `sessions`, matched by
+    folder, not Claude Code's `ListAgents`, which Canopy denies its sessions; `ListAgents` stays the way outside
+    Canopy.
 - [ ] **P10 T5-33: no false *merged*.** A branch is seen ahead of `origin/<default>` only by a commit of its own,
   not by commits it shares with the local default branch, so a branch cut from an unpushed default branch isn't
   marked merged when a PR carries those commits in.
