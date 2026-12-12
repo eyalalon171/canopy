@@ -2,9 +2,9 @@
 sprint: "4.3"
 phase: 4
 title: First run — a newcomer's first run walked and smoothed, and first-run checks of claude, git and gh
-status: planned
+status: in-progress
 planned: 2026-12-12
-opened:
+opened: 2026-12-12
 closed:
 branch: sprint-4.3-first-run
 base: origin/main
@@ -103,8 +103,9 @@ Runs in the fourth batch of 2026-12-12, beside T4-20 (dependency updates), T4-19
 (`src/main/batch/`, `src/main/agents/claude/typing.ts`, `src/main/sessions.ts`), T4-17 and T4-18 (tests) and T4-13
 (`scripts/ci-report.ts`).
 
-- **Merges last of the workers** (`merge_after` every other branch). Where the train finds a conflict with T5-56 in
-  `App.tsx`, `CLAUDE.md` or `docs/guide.md`, this branch keeps both sides.
+- **Merges last of the workers**: `merge_after` T4-20, T5-56, T5-57, T4-17 and T4-13, declared to Canopy at the
+  opening. Where the train finds a conflict with T5-56 in `App.tsx`, `CLAUDE.md` or `docs/guide.md`, this branch
+  keeps both sides.
 - **Stays out of** `src/main/asks/`, `src/main/batch/`, and `sessions.ts`'s send path.
 - **Its close runs** `pnpm check`, then `pnpm e2e e2e/startup.spec.ts`, `e2e/canopy.spec.ts`,
   `e2e/workflow-plugin.spec.ts` and any spec it adds. It runs no full `pnpm e2e`: the train's gate runs the whole
@@ -112,6 +113,8 @@ Runs in the fourth batch of 2026-12-12, beside T4-20 (dependency updates), T4-19
 - **No roadmap rows.** Its rows and Changelog line go to the lead in its end message.
 
 ## Log
+
+- 2026-12-12 — opened (planned 2026-12-12), in the fourth batch of 2026-12-12; seed: the batch's plan (#107).
 
 ## Close
 
