@@ -88,6 +88,9 @@ whether to overwrite or stop.
      sections the diff touches conceptually and fix what's stale.
    - **Brief:** did the sprint change a decision in a brief? Amend the brief with a dated note rather than let it
      drift.
+   - **Skills and agent instructions:** when the sprint changed a skill or other text an agent follows, a fresh
+     session started with the branch's copy reads them and answers one check per change, quoting the line that says
+     it, and flags anything one skill says against another. Fix each finding, or defer it as a row.
    - **Content scan:** scan everything this sprint adds — `git diff <default>...HEAD` plus uncommitted changes — for
      secrets and personal data (the full list is in the `commit-message` skill → *Rules*), and for code copied from
      projects whose licence forbids it. A per-commit scan misses what was committed without it; this one doesn't.

@@ -64,6 +64,11 @@ A lesson from a retro goes in the skill when it holds for any repo, and here whe
 - **In a lead's batch** (sprint 5.18): no `pnpm ci:report` and no roadmap rows; the close is `pnpm check`, the e2e
   specs its Testing names, the sprint file's Close, a push, `gate` with `kind: check`, and one message to the lead
   (*batch* above).
+- **A skills sprint's fresh read** (maintainer, 2026-12-12, sprint 5.23 retro) is `claude -p` from the worktree with
+  `--plugin-dir <worktree>/plugin`, `--model claude-haiku-5-5`, `--allowedTools Read,Grep,Glob` and `< /dev/null`,
+  under `env -u` for each `CANOPY_*` variable (the session's socket and secret are not the child's), with
+  `~/.claude.json`'s keys listed before and after. 5.23's, ten checks and a hunt for contradictions, found three gaps
+  between skills that the audit it restored had missed.
 - **Licence notices in the build** (maintainer, 2026-12-06, sprint 2.5 retro): for each piece of third-party code
   the sprint adds, build (`pnpm exec electron-vite build`) and check that `out/` still contains its notice
   (`CLAUDE.md` → *Third-party code*).
