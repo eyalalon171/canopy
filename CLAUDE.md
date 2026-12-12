@@ -158,8 +158,10 @@ file wins.
   report failures with their output. **Read a check's exit code, not only its trimmed output** (maintainer,
   2026-12-09, sprint 5.4 retro): `pnpm lint | tail` exits with `tail`'s 0, and 5.4's first e2e commit carried a lint
   error that way. End with `; echo $?`, or write the output to a file and read its end.
-- **`pnpm ci:local` before anything that runs CI** (maintainer, 2026-12-04, sprint 1.4): it runs CI's steps (`pnpm check
-  && pnpm e2e`), and the end-to-end test uses CI's kind of scrollbars, so a local pass means CI should pass. **The gate
+- **`pnpm ci:local` before a CI run on GitHub** (maintainer, 2026-12-04, sprint 1.4): it runs CI's steps (`pnpm check
+  && pnpm e2e`), and the end-to-end test uses CI's kind of scrollbars, so a local pass means CI should pass. Not before
+  `pnpm ci:report`, which runs it itself (maintainer, 2026-12-12, T5-27): T5-27's close ran the whole e2e suite twice
+  in ten minutes, once as the warning run and once as the gate. **The gate
   for a sprint or task PR is `pnpm ci:report`** (maintainer, 2026-12-09, T4-8): on the PR's pushed head, with a clean
   tree and one run at a time, it runs `pnpm ci:local` in a throwaway clone (its own install, a scrubbed environment,
   `.nvmrc`'s Node) and `pnpm check` in a new Ubuntu 24.04 container (Docker, x64 emulated), and posts each exit code to
@@ -169,8 +171,10 @@ file wins.
   its macOS job nightly on `main` when it moved since the last nightly run that passed (maintainer, 2026-12-09, T4-9),
   on demand (`gh workflow run CI --ref <branch>`, whose `e2e` input picks where the end-to-end tests run: `macos`,
   `linux` under xvfb, `both` or `none`), and on a PR labelled `macos-e2e` (a contributor's). **No push to a PR runs CI**
-  (maintainer, 2026-12-05). A sprint or task PR stays a draft until `/canopy:sprint-close` or `/canopy:task close` is
-  committed; then `pnpm ci:report` runs on its pushed head, and it is marked ready (sprint 1.5 retro). A push after that
+  (maintainer, 2026-12-05). A sprint or task PR stays a draft until its close is committed (sprint 1.5 retro), and the
+  gate runs once, before the close (maintainer, 2026-12-12, T5-27): `pnpm check`, then the work pushed to the draft PR,
+  `pnpm ci:report` on that head, and only once it passes the close (the 🟢 row, the sprint file: Markdown) committed
+  on `pnpm check` alone, as below, and the PR marked ready. A push after that
   needs `pnpm ci:report` again before the PR merges, **unless everything pushed since the last green run is Markdown
   (`*.md`: no code, config, lockfile or test) and `pnpm check` passes** (maintainer, 2026-12-05, sprint 2.2 close). A
   nightly macOS job that GitHub drops with no runner and no steps is not a test failure: the next night runs it again,
