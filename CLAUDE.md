@@ -85,9 +85,14 @@ file wins.
   at once). One session switches branches instead.
 - **Commits:** Claude commits — on any branch, `main` included — **when the maintainer asks**, and otherwise leaves
   changes uncommitted. `/canopy:commit-message` drafts the message. Prefixes are in `CONTRIBUTING.md`. End commit
-  messages with the Co-Authored-By line the harness specifies.
+  messages with the Co-Authored-By line the harness specifies. **A worker in a lead's batch commits with no ask**
+  (maintainer, 2026-12-12, T5-47, sprint 5.23): the batch's start *Confirm* covers its commits (the batch-flow brief's
+  decision 7). In the second batch of 2026-12-12 its workers asked about 30 times, and 5.18's finished work waited 3 h
+  for an OK to commit.
 - **Push, open PRs and merge them only when the maintainer asks** (maintainer, 2026-12-04). Merge with the style above
   (`gh pr merge --merge` for a sprint or task PR, `--squash` for a contributor's), after CI is green. Never merge on your own.
+  **A worker in a lead's batch pushes its own branch and opens its draft PR with no ask**, under the same *Confirm*
+  (T5-47); merging, deleting a branch and removing a worktree still wait for the maintainer.
 - **Before asking to bring `main` in, trial-merge it** (maintainer, 2026-12-10, sprint 5.7 retro): `git merge-tree
   --write-tree` of the work (uncommitted work as a throwaway commit object, from a temporary index) and `origin/main`
   writes nothing and names every conflict, so the ask can say which files conflict and how each resolves. 5.7 brought
@@ -333,7 +338,9 @@ file wins.
   build's resources, so its sessions run that build's skills until it is rebuilt and installed again; `pnpm dev`
   passes the `plugin/` of the checkout it runs from, the main checkout, so its sessions run `main`'s skills once that
   checkout is pulled. Check in a session started with `claude --plugin-dir <worktree>/plugin`, in the form shipped.
-  5.5's `/task start` was checked in a throwaway repo carrying the branch's commands.
+  5.5's `/task start` was checked in a throwaway repo carrying the branch's commands. **In a batch, only the checks
+  that need the sprint open and the branch's skills run before the merge**; one that needs the built app goes in the
+  batch's manual-check row (`docs/workflow.md` → *batch*, T5-49).
 - Dates are absolute (`YYYY-MM-DD`).
 - When the maintainer corrects a repeated kind of mistake, propose a fix to this file, `docs/workflow.md` or a
   skill rather than just noting it.

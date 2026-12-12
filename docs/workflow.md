@@ -12,6 +12,20 @@ A lesson from a retro goes in the skill when it holds for any repo, and here whe
 - **Sprint ids are `<phase>.<n>`** (maintainer, 2026-12-11, sprint 5.15): this repo numbers no follow-ups, so it
   uses none of the skills' deeper ids (`2.4.1`). A follow-up is the next sprint in its phase, on a branch
   `sprint-<phase>.<n>-<slug>`, and a task promoted to a sprint renames its branch to that, after asking.
+- **Every boundary names these files' owners** (moved here from *worktree* on 2026-12-12, sprint 5.23, so `task`,
+  `sprint-start` and `batch` reach them outside a worktree too):
+  - **Files every branch adds to** (maintainer, 2026-12-07, sprint 5.1 retro): `src/shared/api.ts`,
+    `src/preload/index.ts` and `src/main/index.ts`. Each branch adds its calls in a block of its own, commented with
+    its sprint or task, at the end of `CanopyApi`, of `CHANNELS` and of the preload's object, and its imports in one
+    place in `main/index.ts`; the second to merge keeps both blocks. 5.1's merge with 1.6 and 2.9 conflicted only
+    there.
+  - **Shared files to give an owner** in the boundary: `e2e/` and its helpers (`e2e/app.ts`), and `src/shared/api.ts`
+    (maintainer, 2026-12-06, sprint 4.2 retro: 4.1 and 4.2 both edited the e2e launch code, which neither split
+    named, and the merge had a code conflict).
+- **A UI change is looked at in the built app** before it is called done or handed over (`CLAUDE.md` → *Working
+  together*), by a task's `close` and a sprint's alike (moved here from *worktree*, sprint 5.23).
+- **Decision records are the ADRs** in `docs/adr/`, `README.md` its index; a sprint file's Close lists them under
+  *Decisions recorded*, which older sprint files call *ADRs written* (sprint 5.23).
 
 ## batch
 
@@ -29,6 +43,12 @@ A lesson from a retro goes in the skill when it holds for any repo, and here whe
   is run again alone (`pnpm ci:report --train --only linux`) once the machine is less loaded (T4-14).
 - **The batch's manual checks are one row**, written by the lead at the start, walked once the whole batch is on
   `main`, in one build of it (`CLAUDE.md` → *Working together*).
+- **A sprint in a batch that changes skills checks before its merge only what needs the sprint open and the branch's
+  skills** (maintainer, 2026-12-12, T5-49, sprint 5.23): `/canopy:sprint-resume` on its own branch, and a read of each
+  changed skill in a session started with `claude --plugin-dir <its worktree>/plugin`. A check that needs the built app
+  (a skill driving Canopy's session API, Canopy's view of the plan) goes in the batch's manual-check row, walked after
+  the merge. In the second batch of 2026-12-12 the lead read `CLAUDE.md`'s two rules (checks on the branch's copy;
+  in a batch, checks wait) the other way.
 - **The retro** (maintainer, 2026-12-12) is measured against the
   [batch-flow brief](research/briefs/batch-flow-design-brief.md)'s *Success measures*: time from the last *ready* to
   the last merge, full gate runs, messages per task, asks, false notices. It goes in `docs/batches/<date>.md`, one
@@ -81,16 +101,10 @@ A lesson from a retro goes in the skill when it holds for any repo, and here whe
 
 - **Install** with `pnpm install --frozen-lockfile` in each new worktree; pnpm's store is shared, so it's fast.
   **In Canopy, `.canopy/setup.sh` is that install** (maintainer, 2026-12-12, T5-32): worktrees started through
-  `start_sessions` get it from the repo's setup script, and no links to the main folder's local files, which the
-  script doesn't make.
+  `start_sessions` get it from the repo's setup script. **Canopy links the main folder's local files itself**
+  (maintainer, 2026-12-12, T5-45, ADR 0009 amended): every worktree it makes gets links to the repo folder's
+  `.claude/settings.local.json` and each top-level `.env*` that git ignores there, before the setup script runs, so
+  the script makes none. A worktree made by hand gets them from `/canopy:worktree`.
 - **Side by side:** `pnpm e2e` and a launch by hand use a temporary data folder and a hidden window (`CLAUDE.md` →
   *Never touch the maintainer's own Canopy*), so several worktrees run them at once. Never `pnpm dev`.
-- **Files every branch adds to** (maintainer, 2026-12-07, sprint 5.1 retro): `src/shared/api.ts`,
-  `src/preload/index.ts` and `src/main/index.ts`. Each branch adds its calls in a block of its own, commented with its
-  sprint or task, at the end of `CanopyApi`, of `CHANNELS` and of the preload's object, and its imports in one place in
-  `main/index.ts`; the second to merge keeps both blocks. 5.1's merge with 1.6 and 2.9 conflicted only there.
-- **Shared files to give an owner** in the boundary: `e2e/` and its helpers (`e2e/app.ts`), and `src/shared/api.ts`
-  (maintainer, 2026-12-06, sprint 4.2 retro: 4.1 and 4.2 both edited the e2e launch code, which neither split named,
-  and the merge had a code conflict).
-- **A task in its worktree** runs `pnpm check` before calling it done, and is gated as *task* above. A UI change is
-  looked at in the built app first (`CLAUDE.md` → *Working together*).
+- **A task in its worktree** runs `pnpm check` before calling it done, and is gated as *task* above.
