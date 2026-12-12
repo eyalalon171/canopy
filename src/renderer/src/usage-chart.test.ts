@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  activeOf,
+  CARD_MARGIN,
   durationScale,
   formatDuration,
   formatDurationTick,
@@ -8,7 +10,10 @@ import {
   GAP,
   labelledDays,
   layoutBars,
+  lightsWithTime,
   niceScale,
+  placeCard,
+  workingOf,
   yOf,
   type ChartBox,
 } from './usage-chart';
@@ -102,5 +107,47 @@ describe('labels', () => {
       '6 h',
       '8 h',
     ]);
+  });
+});
+
+describe('a session’s time beyond its lights (T2-34)', () => {
+  const time = { working: 2 * HOUR, background: HOUR / 2, needs_you: HOUR / 4, idle: 5 * HOUR };
+
+  it('counts active time as every light but idle, and working time as working and background', () => {
+    expect(activeOf(time)).toBe(2.75 * HOUR);
+    expect(workingOf(time)).toBe(2.5 * HOUR);
+  });
+
+  it('lists only the lights with time, in the legend’s order', () => {
+    expect(lightsWithTime({ ...time, background: 0 })).toEqual([
+      { light: 'working', ms: 2 * HOUR },
+      { light: 'needs_you', ms: HOUR / 4 },
+      { light: 'idle', ms: 5 * HOUR },
+    ]);
+    expect(lightsWithTime({ working: 0, background: 0, needs_you: 0, idle: 0 })).toEqual([]);
+  });
+});
+
+describe('placeCard', () => {
+  const view = { width: 1000, height: 800 };
+  const card = { width: 200, height: 100 };
+
+  it('centres the card above its anchor', () => {
+    const anchor = { left: 400, top: 300, width: 20, height: 50 };
+    expect(placeCard(anchor, card, view)).toEqual({ left: 310, top: 300 - 100 - CARD_MARGIN });
+  });
+
+  it('puts it below when there is no room above', () => {
+    const anchor = { left: 400, top: 60, width: 20, height: 50 };
+    expect(placeCard(anchor, card, view).top).toBe(60 + 50 + CARD_MARGIN);
+  });
+
+  it('keeps it inside the window at either edge', () => {
+    expect(placeCard({ left: 0, top: 300, width: 10, height: 10 }, card, view).left).toBe(
+      CARD_MARGIN,
+    );
+    expect(placeCard({ left: 990, top: 300, width: 10, height: 10 }, card, view).left).toBe(
+      1000 - 200 - CARD_MARGIN,
+    );
   });
 });
