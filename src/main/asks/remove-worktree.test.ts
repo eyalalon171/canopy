@@ -191,6 +191,23 @@ describe('remove_worktree: ignored files the repo’s own folder holds the same 
     );
   });
 
+  it('takes a worktree Canopy made, whose ignored `.claude/` holds its link to the local settings (T5-58)', async () => {
+    const folder = worktree(true);
+    writeFileSync(join(folder, '.gitignore'), '.claude/settings.local.json\n');
+    sh(folder, 'add', '.gitignore');
+    sh(folder, 'commit', '-q', '-m', 'ignore');
+    sh(paths.repo, 'update-ref', 'refs/remotes/origin/main', sh(folder, 'rev-parse', 'HEAD'));
+    mkdirSync(join(paths.repo, '.claude'));
+    writeFileSync(join(paths.repo, '.claude', 'settings.local.json'), '{}');
+    // As T5-45 links it: inside a folder of the worktree's own, so the ignored entry is the folder.
+    mkdirSync(join(folder, '.claude'));
+    symlinkSync(
+      join(paths.repo, '.claude', 'settings.local.json'),
+      join(folder, '.claude', 'settings.local.json'),
+    );
+    expect(await checkRemovable(world().w, paths.repo, BRANCH)).toMatchObject({ folder });
+  });
+
   it('refuses a file whose copy differs, is missing, or is another kind', async () => {
     const folder = withIgnoredCopies();
     writeFileSync(join(paths.repo, 'runs', 'a', 'report.json'), '{"verdict":"FAIL"}');
@@ -232,6 +249,29 @@ describe('sameIn', () => {
       expect(sameIn(a, b)).resolves.toBe(false),
       expect(sameIn(a, a)).resolves.toBe(true),
       expect(sameIn(a, join(paths.dir, 'none'))).resolves.toBe(false),
+    ]);
+  });
+
+  it('takes a link to the original itself, in a folder too, and no other link (T5-58)', () => {
+    // As a worktree Canopy made holds `.claude/settings.local.json` (T5-45): a link to the repo folder's own file.
+    const original = join(paths.dir, 'main', '.claude');
+    const copy = join(paths.dir, 'wt', '.claude');
+    mkdirSync(original, { recursive: true });
+    mkdirSync(copy, { recursive: true });
+    writeFileSync(join(original, 'settings.local.json'), '{}');
+    writeFileSync(join(paths.dir, 'other.json'), '{}');
+    symlinkSync(join(original, 'settings.local.json'), join(copy, 'settings.local.json'));
+    symlinkSync(join(paths.dir, 'other.json'), join(copy, 'other.json'));
+    symlinkSync(join(paths.dir, 'other.json'), join(original, 'other.json'));
+    const elsewhere = join(paths.dir, 'elsewhere');
+    symlinkSync(join(paths.dir, 'other.json'), elsewhere);
+    return Promise.all([
+      expect(
+        sameIn(join(copy, 'settings.local.json'), join(original, 'settings.local.json')),
+      ).resolves.toBe(true),
+      expect(sameIn(copy, original)).resolves.toBe(true),
+      // Same bytes, another file: not the original.
+      expect(sameIn(elsewhere, join(original, 'settings.local.json'))).resolves.toBe(false),
     ]);
   });
 });

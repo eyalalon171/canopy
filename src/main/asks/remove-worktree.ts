@@ -308,12 +308,14 @@ export async function linksInto(path: string, folder: string): Promise<boolean> 
 
 /**
  * Whether `copy` (in the worktree) is the same as `original` (in the repo's own folder): a file with the same bytes, a
- * link with the same target, a folder whose every entry is the same, rebuildable ones aside. Never follows a link, and
- * anything else (a socket, a missing original, a read that fails) is not the same.
+ * link with the same target, a link that resolves to the original itself, as a worktree Canopy made links its local
+ * files (T5-45, T5-58), and a folder whose every entry is the same, rebuildable ones aside. Follows a link only to
+ * see whether it is the original; anything else (a socket, a missing original, a read that fails) is not the same.
  */
 export async function sameIn(copy: string, original: string): Promise<boolean> {
   try {
     const [a, b] = await Promise.all([lstat(copy), lstat(original)]);
+    if (a.isSymbolicLink() && (await realpath(copy)) === (await realpath(original))) return true;
     if (a.isSymbolicLink() && b.isSymbolicLink())
       return (await readlink(copy)) === (await readlink(original));
     if (a.isFile() && b.isFile()) {
