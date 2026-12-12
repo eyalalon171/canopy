@@ -402,7 +402,7 @@ repo's plan?"*, and it answers from Canopy's own view:
   with their keys);
 - **plan:** any known repo's plan, the rows its *Plans* view shows: its first, or another by its key;
 - **message:** a message to another session, below;
-- **batch**, **gate** and **merge_after:** a repo's merge order, below;
+- **batch**, **gate**, **merge_after** and **train:** a repo's merge order and a lead's train, below;
 - **start_session**, **remove_worktree** and **end_session:** requests you confirm, below;
 - **show** and **rename_session:** a link for you to look at, and the session's own name, below.
 
@@ -494,19 +494,42 @@ Canopy tells the sessions concerned with a message from Canopy in the repo's log
 - **main moved:** every open branch `origin/main` moved under when it moved with no branch of the batch merged (a
   commit straight to `main`, such as a roadmap edit), once per commit, saying whether its gate still counts.
 
-**A lead.** To have one session relay instead, the repo's lead, right-click its card and choose *Canopy's notices go
-here*. The repo's notices then go to it alone, each naming the sessions it concerns and their ids, and its card shows
-*📣 Canopy's notices come here*. Right-click it again, or *Clear* it under the repo in *Settings*, to send them to
-each session concerned again; they do once it ends, too, and the repo's log says so. Canopy doesn't keep the choice after it quits.
-
 **Who owns a file.** A sprint file's `touches:` lists the files and folders the sprint changes. When a session is
 about to edit a file that another open sprint branch's `touches` lists, and its own sprint's doesn't, Canopy tells it
 at once which branch has it and that branch's session, so it can send that session a message if its change matters
-there. It's told once per file and branch, and the edit goes ahead: Canopy warns, it never blocks. The lead, if
-there is one, gets a copy. Canopy sees edits made with Claude's own *Edit*, *Write* and *NotebookEdit* tools; a
+there. It's told once per file and branch, and the edit goes ahead: Canopy warns, it never blocks. Canopy sees edits made with Claude's own *Edit*, *Write* and *NotebookEdit* tools; a
 file changed by a command (`sed`, a script) isn't seen. A task's branch has no `touches`, so it owns nothing, though
 it's warned like any other. The repo's plan must be on (*Settings → Plan*).
 
+
+### A lead's batch, merged as a train
+
+A **lead** is a session that runs a batch of sprints and tasks for you: it plans them, starts them all with one
+request, watches them, and gets them merged (the workflow plugin's `/canopy:batch` holds its steps). A repo has at
+most one.
+
+- **Who is the lead:** the session that asks Canopy to start sessions for plan items, when the repo has none yet.
+  Each branch it starts that way joins its batch. You can also right-click a running session's card and choose
+  *Make this the repo's lead*, and clear it from the same menu or under the repo in *Settings*. Its card shows
+  *📣 Lead of this repo's batch*. Canopy keeps the lead while its session is running or saved.
+- **The train:** once every branch of the batch is ready (its check passed on its pushed commit), Canopy merges
+  them, in order, into one local commit of the latest `origin/main`, without touching any folder or branch. It keeps
+  that commit as `refs/canopy/train/main` in your repo. The lead's own `plan-…` branch, with the batch's roadmap
+  rows, rides last. The lead runs the repo's gate once, on that commit. When it passes, the lead asks you once to
+  merge the pull requests in the train's order. After the last one, Canopy checks that `origin/main` is exactly what
+  was tested.
+- **A conflict** while building: Canopy tells the later branch's session which branch to merge in, keeping both
+  sides, and builds again once that session says it's ready. Canopy resolves nothing itself.
+- **A failed gate:** the lead takes out the branch at fault, finding it by halves when the failure doesn't name it,
+  and the rest merge.
+- **The chips** show a branch's place in the train and the train's state: `2 · ready`, `2 · built`, `2 · gating`,
+  `2 · clear`, `2 · conflict`, `2 · stopped` or `2 · failed`. Right-click the title row for the train's commit and order, or to
+  **Hold** the branch out of it.
+- **Notices** go to the session that must act: a branch's session hears only about its own conflict or drop, or a
+  branch it waits on ending; the lead hears the batch's own events (the train built, its gate, each merge). Each is
+  one short line.
+
+Branches the lead didn't start keep the merge order above, one at a time.
 ## What Canopy never does
 
 - **Change your Claude Code settings.** `~/.claude/settings.json` is never written. Canopy passes its hooks and status
@@ -516,7 +539,9 @@ it's warned like any other. The repo's plan must be on (*Settings → Plan*).
 - **Change your repo behind your back.** *Changes* only reads. The git that Canopy runs itself only reads, apart
   from creating a worktree and its branch, or checking out an existing branch in one, and removing a merged, clean
   worktree (and its branch, if you tick it), each when you ask or confirm a session's request. A
-  [setup script](#the-setup-script) runs only if you turn it on for that repo.
+  [setup script](#the-setup-script) runs only if you turn it on for that repo. A
+  [lead's train](#a-leads-batch-merged-as-a-train) is one commit Canopy keeps as `refs/canopy/train/main`: no branch,
+  folder or checkout changes, and it's deleted when the lead goes.
 - **Destroy files.** *Files* asks before saving over a file that changed on disk, and deletes only to the Trash,
   after asking.
 - **Answer Claude for you.** The folder-trust prompt, permissions and questions are yours to answer. The only things

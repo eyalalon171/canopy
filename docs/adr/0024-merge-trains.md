@@ -1,0 +1,123 @@
+# 0024 — A lead's batch merges as a train
+
+- **Status:** Accepted (2026-12-12, maintainer)
+- **Date:** 2026-12-12
+- **Sprint / PR:** [5.18](../sprints/phase-5/sprint-5.18-batch-flow.md); the
+  [batch-flow brief](../research/briefs/batch-flow-design-brief.md)'s decisions 1 to 8 and 12
+- **Amends:** [0014](0014-what-canopy-may-write.md), [0021](0021-session-api.md),
+  [0022](0022-messages-between-sessions.md), [0023](0023-merge-order.md)
+
+## Context
+
+[ADR 0023](0023-merge-order.md) merges a batch's branches one at a time: each is clear once its gate passed on its
+head, with `origin/<default>` in it. In the batch of 2026-12-12 that meant, per branch, a gate, a merge, then every
+other branch bringing `main` in and gating again. The lead relayed Canopy's notices, and the user was asked about
+three times per task. The batch-flow brief's decisions settle a different shape: the batch's branches merge as one
+train, gated once.
+
+The sprint's opening trial (P1, git 2.54.0) measured what a train needs:
+
+- `git merge-tree --write-tree` names a conflict between two branches, and with `git commit-tree` builds the train's
+  commit from git objects alone: no checkout, no worktree, no change to any branch or `HEAD`.
+- A ref under `refs/canopy/` is reached by both of `ci:report`'s clones: `git clone --shared` on macOS, and a plain
+  clone of the repo's `.git` mounted read-only in its Linux container.
+- The same ref isn't listed by `git branch -a`, isn't sent by `git push --all` (only `--mirror` sends it), and
+  survives `git gc --prune=now`. Canopy's own `for-each-ref` calls read only `refs/heads/` and `refs/remotes/`.
+- After the branches merge into a bare `origin` with `--no-ff`, in order, `origin/<default>`'s tree is the train's
+  in three runs of three. When a branch gets a new commit after the build, the two trees differ, and `git diff
+  --name-only` names the new file.
+
+## Decision
+
+**A repo's lead is a session**, at most one per repo, kept in `batch.json`. 5.12's coordinator becomes this lead.
+
+- A session that starts plan items with `start_session` or `start_sessions` (an `item`, in a new worktree) becomes
+  the repo's lead when it has none. Each such branch **joins the lead's batch**, in the order the ask started them.
+  A start asked by a session other than the lead joins nothing.
+- The user makes a running session the lead from its card's right-click menu, or clears it there or in *Settings*.
+- The lead stays while its session is running or saved. When it's gone or cleared, its batch's branches merge one
+  at a time again, by ADR 0023, and a line on the repo's log says so.
+- The lead's own `plan-*` branch, which carries the batch's roadmap rows, rides in the train last.
+
+**Every branch outside the lead's batch follows ADR 0023 unchanged**: a train of one.
+
+- **A branch in the batch** is *merged*, *held*, *working* (no check on its pushed head, or dropped from the train),
+  *waiting* (on a branch outside the batch), *ready* (a passed check or gate on its head, and that head pushed), or
+  *clear* (ready, and the train passed its gate). Its place is its place in the train.
+- **The train's order**: a branch after every batch branch it waits on (`merge_after`, `depends_on`), then by when it
+  joined, then by name, and the lead's branch last.
+- **Building** (`src/main/batch/train.ts`). When every live branch of the batch is ready, Canopy builds the train:
+  `origin/<default>` with each branch's pushed head merged in, in order, as git objects (`merge-tree --write-tree`,
+  `commit-tree`, with Canopy as author and committer, unsigned). Its commit is kept in
+  `refs/canopy/train/<default>` in the user's repo (`update-ref`), and in `batch.json`.
+  - **A conflict** names the pair: the branch, the earliest branch before it that it conflicts with (or the default
+    branch itself), and the files. Canopy tells the branch's session to merge that branch in from `origin`, keeping
+    both sides, push, and report ready again. It tells the lead which pair stopped the train. Canopy resolves
+    nothing itself. The next build starts once that branch is ready again.
+  - **The lead builds a part** (`train`, `build` with branches named) for a bisect, and **drops a branch**
+    (`train`, `drop`, with a reason its session is told). A branch that waits on a dropped one drops with it. A new
+    head brings a dropped branch back.
+- **The gate.** The lead runs the repo's gate on the train's commit and reports it with `gate` on that commit
+  (`running`, `passed`, `failed`). Canopy runs no new command: in this repo the gate is `pnpm ci:report --train`,
+  which posts its statuses to each branch's pushed head and refuses when a head on `origin` moved since the build.
+  - **Passed:** every branch of the train is *clear*, and the lead is told to ask the user once to merge them, in
+    order, with a fetch after each.
+  - **Failed:** the lead finds the branch at fault (plainly from the failure, else by halves), drops it, and gates
+    the rest.
+- **While the train is out**:
+  - a branch with a new head, or a new branch joining, voids it: it's built again;
+  - `origin/<default>` moving with only Markdown rebuilds it, and its passed gate counts once a check passes on the
+    new commit;
+  - a move with code voids it, and it's built and gated again.
+- **The merge.** Each branch merged into `origin/<default>` is counted to the lead (*1 of 3*). After the last,
+  Canopy compares `origin/<default>`'s tree with the train's. The lead hears either *merged as tested* or the paths
+  that differ. Then the lead's next batch starts a new train.
+- **Ahead by its own commits (T5-33).** A branch counts as seen ahead only when it has a commit in neither
+  `origin/<default>` nor the local `<default>`. A merged branch that gets new commits is unmarked as merged, so its
+  next merge is told again.
+- **Notices** ([ADR 0022](0022-messages-between-sessions.md), amended): each is one line of at most 200 characters,
+  naming a branch by its item, with no session id.
+  - A branch in the batch hears only what it must act on: its own conflict, its drop, and *ended* for a branch it
+    waits on.
+  - The lead hears the batch's own events: the train built, stopped, voided or rebuilt, its gate's result, each
+    merge, the tree check, and the default branch moving.
+  - 5.12's routing of every notice to the coordinator, and its copy of each ownership warning, are gone.
+- **The session API** ([ADR 0021](0021-session-api.md), amended): a **`train`** tool reads a repo's train (any
+  session), and lets its lead build it again, build a part, or drop a branch. It is in the allow list with no
+  confirm, as `gate` and `merge_after` are: it writes only the train's ref and Canopy's data, and merges nothing. Only
+  the lead's own `gate` on the train's commit reports the train's gate.
+- **What's kept.** `batch.json` stays version 1, with optional fields (as sprint 5.13 added one): each branch's
+  `batchedAt` and its drop, and a `trains` list with each repo's lead, train commit, cars, conflict, gate, and the
+  events already told. A Canopy from before 5.18 reads the file and drops them when it saves.
+- **The window**: a branch riding a train shows its place and the train's state on its chip (`2 · gating`). Its
+  title row's menu gives the train's commit and order, and *Hold*, which takes it out of the train. There's no *Put
+  ahead*, since the train sets the order. The lead's card says *Lead of this repo's batch*.
+
+## Alternatives considered
+
+- **Build the train in a worktree** (a checkout, `git merge` per branch). Rejected by P1: `merge-tree` and
+  `commit-tree` name the conflict and build the same commit with no checkout, so nothing on disk changes under a
+  session, and there's no folder to clean up.
+- **Push the train as a branch** for CI. Rejected: Canopy makes no network call of its own. The gate runs from the
+  local ref, which both of `ci:report`'s clones reach.
+- **Keep the train commit only in memory.** Rejected: `ci:report` runs in another process and reads the ref, and a
+  restart mid-gate would lose the commit the gate reports on.
+- **Canopy resolves a conflict itself** (keep both sides). Rejected (the brief's decision 2): a keep-both guess on
+  code can compile and be wrong. The later branch's session merges, with its tests.
+- **Every open branch in a repo with a lead joins the batch.** Rejected at the opening (maintainer): a session the
+  user started by hand would ride a train it wasn't planned for. A batch is what the lead started.
+- **Bisect one branch at a time.** Rejected at the opening (maintainer): halves take fewer gates past three
+  branches, and a failure that plainly belongs to one branch drops it with no bisect.
+
+## Consequences
+
+- **One gate per batch instead of one per branch**, and no worker brings `main` in unless its train conflicts.
+- **The tree check is what makes "no regate" safe.** A merge that took in anything the train didn't have shows up
+  as named paths, to look into before the next batch.
+- **A train waits for its slowest branch.** The lead offers to send the ready ones and give the straggler a train of
+  its own (the brief's decision 3) by dropping it.
+- **Canopy writes one ref in the user's repo**, `refs/canopy/train/<default>`, and deletes it when the lead goes
+  ([ADR 0014](0014-what-canopy-may-write.md), amended). `git push --mirror` would send it.
+- **Squash merges still aren't seen** (ADR 0023): the tree check would report every path. This repo merges sprint
+  and task PRs with a merge commit.
+- **Revisit** if a batch should span repos, or if a lead should merge on its own (the leads brief, sprint 7.3).

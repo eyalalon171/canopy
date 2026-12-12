@@ -55,7 +55,10 @@ export interface FileOwner {
   readonly running: boolean;
 }
 
-/** The notice for the editing session (P2): which branches have the file, and that it may message them. */
+/**
+ * The notice for the editing session (P2): which branches have the file, and that it may message them. Sprint 5.18
+ * (P7): short enough for a notice's 200 characters with a long path.
+ */
 export function ownershipText(file: string, owners: readonly FileOwner[]): string {
   const each = owners.map((owner) => {
     const id = owner.item === undefined ? `\`${owner.branch}\`` : owner.item;
@@ -67,8 +70,7 @@ export function ownershipText(file: string, owners: readonly FileOwner[]): strin
     return `${id}'s \`touches\` (${branch}${who})`;
   });
   return (
-    `\`${file}\` is in ${each.join(' and in ')}: message ${owners.length === 1 ? 'it' : 'them'} ` +
-    `if your change affects ${owners.length === 1 ? 'its' : 'their'} work. ` +
-    `Your own sprint's \`touches\` doesn't list it, so no one planned this overlap.`
+    `\`${file}\` is in ${each.join(' and in ')}, not yours: message ${owners.length === 1 ? 'it' : 'them'} ` +
+    `if your change affects ${owners.length === 1 ? 'its' : 'their'} work.`
   );
 }

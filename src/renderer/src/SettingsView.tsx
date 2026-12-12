@@ -367,9 +367,9 @@ export function SettingsView({
             <IssuesField repo={repo} onChange={onRepoIssues} />
             {/* Sprint 5.12 (P3): where Canopy's notices go, picked from a session card's right-click menu. */}
             <div className="settings-field">
-              <span className="settings-label">Canopy&apos;s notices go to</span>
+              <span className="settings-label">The batch&apos;s lead</span>
               <span className="settings-coordinator">
-                {coordinator(repo) ?? 'Each session concerned'}
+                {coordinator(repo) ?? 'None: branches merge one at a time'}
                 {coordinator(repo) !== undefined && (
                   <button
                     type="button"
@@ -382,11 +382,11 @@ export function SettingsView({
                 )}
               </span>
               <span className="settings-help">
-                Its merge order&apos;s notices (<em>clear</em>, <em>merged</em>, <em>ended</em>,{' '}
-                <em>main moved</em>) and a copy of each ownership warning. Right-click a running
-                session&apos;s card and choose <em>Canopy&apos;s notices go here</em> to send them
-                to it alone; when it ends, they go to each session concerned again. Not kept after
-                Canopy quits.
+                The session that runs this repo&apos;s batch: the sessions it starts join it, and
+                their branches merge as one train it gates. Its batch&apos;s events go to it; each
+                other session hears only what it must act on. A session that starts others becomes
+                the lead when there is none; or right-click a running session&apos;s card and choose{' '}
+                <em>Make this the repo&apos;s lead</em>. When it ends, there is none.
               </span>
             </div>
           </>

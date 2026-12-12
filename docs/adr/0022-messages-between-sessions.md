@@ -99,6 +99,15 @@ The sprint's opening trial (P1, real `claude` 2.1.340) measured the inbox by rel
     choice is kept in memory only: a coordinator is a session, and a restart ends every session.
   - **`main` moved.** When `origin/<default>` moves between two checks with no branch of the batch merged, each open
     branch it moved under is told once, as *merged* tells it ([ADR 0023](0023-merge-order.md)).
+- *Amended 2026-12-12 (sprint [5.18](../sprints/phase-5/sprint-5.18-batch-flow.md), [ADR 0024](0024-merge-trains.md), the batch-flow brief's decision 6, maintainer):* **a notice goes
+  to the session that acts on it**, superseding 5.12's coordinator:
+  - A branch in a lead's batch hears only its own train conflict, its drop from the train, and *ended* for a branch
+    it waits on.
+  - The repo's lead (5.12's coordinator, renamed) hears the batch's own events, and no copy of an ownership notice
+    or of another branch's notice.
+  - Each notice from Canopy is one line of at most 200 characters, naming a branch by its item and a session by its
+    name, never its id.
+  - The lead is kept in `batch.json`, so it survives a restart while its session is saved.
 - *Amended 2026-12-11 (T5-23, maintainer):* **a session with no Canopy name is *Session N* for good**, superseding
   5.10's "else its label": its label from the first prompt no longer replaces its number. In T5-22's check a lead was
   *Session 4* in the log's line when it took the repo's notices, and its label in the notices after its first prompt,

@@ -186,6 +186,14 @@ Measured on Claude Code 2.1.340 (sprint 5.4's P1 trial and its e1 checks, `sessi
   checked out: `git update-ref -d refs/heads/<branch> <head>`, which refuses a branch that moved since, then its
   `branch.<name>` settings. A branch merged only by its pull request (a squash merge) is kept, saying so. Never `-D`.
 
+- *Amended 2026-12-12 (sprint [5.18](../sprints/phase-5/sprint-5.18-batch-flow.md), [ADR 0024](0024-merge-trains.md), maintainer):* **a `train` tool** reads a repo's train (its
+  state, commit, branches in order, any conflict), and lets the repo's lead build it again, build a part of it for a
+  bisect, or drop a branch from it with a reason its session is told. It is in the allow list with no confirm, as
+  `gate` and `merge_after` are: it writes only the train's ref and Canopy's data, and merges nothing. Building and
+  dropping are refused to any session but the lead. `gate` from the lead, on the train's commit, reports the train's
+  gate. A start for a plan item (`start_session` or `start_sessions`, an `item` in a new worktree) joins the
+  asker's batch, making the asker the repo's lead when it has none.
+
 ## Alternatives considered
 
 - **The server inside the workflow plugin** (plans brief, decision 11). Only sessions of repos with *Workflow

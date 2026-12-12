@@ -145,7 +145,7 @@ import { UntitledKeeper } from './untitled'; // T2-33
 import type { ApiClosedSession, MessageAnswer } from './api/tools'; // sprint 5.6
 import { registerBatch, type Batch } from './batch/ipc'; // sprint 5.7
 import type { BatchMember } from './batch/service'; // sprint 5.7
-import { gitMaybe } from './git'; // sprint 5.7
+import { gitExit, gitMaybe } from './git'; // sprint 5.7; gitExit, sprint 5.18
 import { WorktreeSessions } from './worktree-sessions'; // sprint 5.14
 import { registerAsks } from './asks/ipc'; // sprint 5.11
 import { firstCommandMessage, FirstCommands } from './asks/first-command'; // sprint 5.17
@@ -780,6 +780,10 @@ async function startSessionAt(request: StartSessionRequest): Promise<StartSessio
   );
   const setup = await setupFor(request.repoPath, place.folder, started.sessionId);
   if (setup) firstCommands.setupRuns(started.sessionId); // 5.17, P4
+  // 5.18: a session a lead's ask started for a plan item joins that lead's batch, and its branch rides in the train.
+  if (fromMain?.joinsBatchOf !== undefined && place.branch !== undefined) {
+    void batch?.service.join(request.repoPath, place.branch, fromMain.joinsBatchOf);
+  }
   // 5.11: main's own prompt for a start it asked for: an ask's is sent once ready and set up (5.17, P4).
   if (fromMain?.prompt !== undefined) {
     if (fromMain.send === true) {
@@ -1601,6 +1605,7 @@ async function main(): Promise<void> {
     },
     realpath: (path) => realpath(path).catch(() => undefined), // 5.12: an edit's folder as the disk has it
     note: (repoPath, text) => messages?.center.tellUser(repoPath, text), // 5.12, P3: the coordinator's mark
+    run: gitExit, // 5.18, P2: the train is built from git objects
   });
   batch.service.start();
   // 5.11: the asks sessions make, each waiting for the user's *Confirm*; the outcome goes as a notice from Canopy.

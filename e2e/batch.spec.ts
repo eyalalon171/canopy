@@ -203,7 +203,8 @@ test('batch: a gate makes a branch clear, a hold stops it, and a merge tells the
   const fetched = Date.now();
   // The brief's criterion: B is told within 60 s of the fetch, and its card shows it needs main.
   await session('s2').click();
-  await expect(terminal('s2')).toContainText('Message from @Canopy: T1-1 (`task-t1-1-a`) merged', {
+  // Sprint 5.18 (P7): one short line, named by item.
+  await expect(terminal('s2')).toContainText('Message from @Canopy: T1-1 merged into `main`', {
     timeout: 60_000,
   });
   expect(Date.now() - fetched).toBeLessThan(60_000);

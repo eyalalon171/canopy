@@ -12,9 +12,14 @@
  * Among branches whose own conditions are met, one is clear at a time, the first in the order; the others wait on it,
  * as each must bring `main` in once it merges. A held branch is never clear; a branch put ahead goes first once its own
  * conditions are met.
+ *
+ * Sprint 5.18 (P4; ADR 0024): a branch of a lead's batch merges in its train instead, and this rule is a train of one
+ * for every other branch. A branch of a batch is **ready** when a check passed on its pushed head: it needs no gate of
+ * its own and no default branch in it. It is **clear** once the lead's gate passed on the train's commit, in the
+ * train's order. It waits only on what's outside the batch; a branch of the batch it waits on rides ahead of it.
  */
 
-import type { BatchState, BatchWait } from '../../shared/batch';
+import type { BatchState, BatchWait, TrainState } from '../../shared/batch';
 import { branchItem, keyedId } from '../../shared/plan';
 
 export type { BatchState } from '../../shared/batch';
@@ -57,6 +62,12 @@ export interface BranchFacts {
   readonly aheadAt?: number;
   /** When its own conditions were all first met, as the last check gave it. */
   readonly readySince?: number;
+  /** In the repo's lead's batch (sprint 5.18): it merges in the train. */
+  readonly batched?: boolean;
+  /** Its head is `origin`'s copy of it, as the last fetch or push left it (sprint 5.18). */
+  readonly pushed?: boolean;
+  /** Why the lead dropped it from the train (P6); undefined when it didn't. */
+  readonly dropped?: string;
 }
 
 export interface BranchVerdict {
@@ -77,6 +88,12 @@ export interface BatchInput {
   readonly base: string;
   readonly branches: readonly BranchFacts[];
   readonly now: number;
+  /** The lead's batch's train, when the repo has one (sprint 5.18): its state, commit and branches in order. */
+  readonly train?: {
+    readonly state: TrainState;
+    readonly commit?: string;
+    readonly cars: readonly string[];
+  };
 }
 
 /** A commit as the user reads it. */
@@ -104,6 +121,105 @@ function gateHolds(b: BranchFacts): boolean {
   if (gate?.result !== 'passed' || head === undefined) return false;
   if (gate.sha === head) return true;
   return b.markdownSinceGate && b.check?.sha === head;
+}
+
+/** Whether a check, or a gate, passed on the branch's head: what makes a branch of a batch ready (sprint 5.18). */
+export function checkedHead(b: Pick<BranchFacts, 'head' | 'check' | 'gate'>): boolean {
+  if (b.head === undefined) return false;
+  return b.check?.sha === b.head || (b.gate?.result === 'passed' && b.gate.sha === b.head);
+}
+
+/** What a branch of a batch waits on outside the batch: a branch of the batch it waits on rides ahead of it instead. */
+function outsideWaits(b: BranchFacts, batched: ReadonlySet<string>): readonly Wait[] {
+  return b.unmet.filter((w) => !batched.has(w.on));
+}
+
+/** A branch of a lead's batch (sprint 5.18, P4): its state, from its check, its push and the train. */
+function batchedState(
+  b: BranchFacts,
+  input: BatchInput,
+  batched: ReadonlySet<string>,
+): { state: BatchState; reason: string } {
+  const { base, train } = input;
+  if (b.merged) return { state: 'merged', reason: `merged into ${base}` };
+  if (b.held) return { state: 'held', reason: 'held by the user: out of the train until released' };
+  const { head } = b;
+  if (head === undefined) return { state: 'working', reason: 'its branch is gone' };
+  if (b.dropped !== undefined) {
+    return { state: 'working', reason: `dropped from the train: ${b.dropped}` };
+  }
+  if (!checkedHead(b)) return { state: 'working', reason: 'no check on its head yet' };
+  if (b.pushed !== true) {
+    return { state: 'working', reason: `its head ${short(head)} isn't pushed` };
+  }
+  const waits = outsideWaits(b, batched);
+  if (waits.length > 0) {
+    return {
+      state: 'waiting',
+      reason: waits.map((w) => `waits on ${w.on} (${w.why})`).join('; '),
+    };
+  }
+  const place = train?.cars.indexOf(b.branch) ?? -1;
+  if (train !== undefined && place >= 0 && train.state === 'passed') {
+    const at = train.commit === undefined ? '' : ` on ${short(train.commit)}`;
+    return {
+      state: 'clear',
+      reason: `the train passed its gate${at}; it merges ${ordinal(place + 1)}`,
+    };
+  }
+  return {
+    state: 'ready',
+    reason: `check passed on its pushed head ${short(head)}; the train is ${train?.state ?? 'building'}`,
+  };
+}
+
+function ordinal(n: number): string {
+  const tail = n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
+  return `${String(n)}${tail}`;
+}
+
+/** One branch of a batch, as `trainOrder` takes it. */
+export interface TrainMember {
+  readonly branch: string;
+  /** When it joined the batch: the order the lead's `start_sessions` gave. */
+  readonly joinedAt: number;
+  /** What it waits on (a `depends_on` sprint, a *merges after*), by item or branch. */
+  readonly waits: readonly Wait[];
+  /** The lead's own branch, which rides last. */
+  readonly lead?: boolean;
+}
+
+/**
+ * A train's order (sprint 5.18, P2): each branch after every branch of the batch it waits on, otherwise in the order
+ * the batch was started, then by name; the lead's own branch last. A cycle is broken by that order.
+ */
+export function trainOrder(members: readonly TrainMember[]): string[] {
+  const sorted = [...members].sort((a, b) => {
+    if ((a.lead === true) !== (b.lead === true)) return a.lead === true ? 1 : -1;
+    if (a.joinedAt !== b.joinedAt) return a.joinedAt - b.joinedAt;
+    return a.branch < b.branch ? -1 : a.branch > b.branch ? 1 : 0;
+  });
+  const byName = new Map<string, string>();
+  for (const m of sorted) {
+    byName.set(m.branch, m.branch);
+    const item = itemOf(m.branch);
+    if (item !== undefined) byName.set(item, m.branch);
+  }
+  const waitsOn = (m: TrainMember): string[] =>
+    m.waits
+      .map((w) => byName.get(w.on))
+      .filter((n): n is string => n !== undefined && n !== m.branch);
+  const placed: string[] = [];
+  const done = new Set<string>();
+  let rest = sorted;
+  while (rest.length > 0) {
+    const next = rest.find((m) => waitsOn(m).every((n) => done.has(n))) ?? rest[0];
+    if (next === undefined) break;
+    placed.push(next.branch);
+    done.add(next.branch);
+    rest = rest.filter((m) => m !== next);
+  }
+  return placed;
 }
 
 /** A branch's own state, before the order: everything but *clear* among branches ready together. */
@@ -182,12 +298,26 @@ function order(inOrder: readonly BranchFacts[], ready: ReadonlyMap<string, numbe
 
 /** Works out every branch's state and place. */
 export function workOut(input: BatchInput): BranchVerdict[] {
-  const own = new Map(input.branches.map((b) => [b.branch, ownState(b, input.base)]));
+  const batched = new Set<string>();
+  for (const b of input.branches) {
+    if (b.batched !== true) continue;
+    batched.add(b.branch);
+    const item = itemOf(b.branch);
+    if (item !== undefined) batched.add(item);
+  }
+  const own = new Map(
+    input.branches.map((b) => [
+      b.branch,
+      b.batched === true ? batchedState(b, input, batched) : ownState(b, input.base),
+    ]),
+  );
   const ready = new Map<string, number>();
   for (const b of input.branches) {
+    if (b.batched === true) continue;
     if (own.get(b.branch)?.state === 'clear') ready.set(b.branch, b.readySince ?? input.now);
   }
   const inOrder = input.branches.filter((b) => {
+    if (b.batched === true) return false;
     const state = own.get(b.branch)?.state;
     return state === 'waiting' || state === 'needs-main' || state === 'clear';
   });
@@ -197,6 +327,18 @@ export function workOut(input: BatchInput): BranchVerdict[] {
 
   return input.branches.map((b) => {
     const mine = own.get(b.branch) ?? { state: 'working' as const, reason: '' };
+    if (b.batched === true) {
+      // Sprint 5.18: its place is its place in the train.
+      const car = input.train?.cars.indexOf(b.branch) ?? -1;
+      const live = mine.state !== 'merged' && mine.state !== 'held';
+      return {
+        branch: b.branch,
+        state: mine.state,
+        ...(car >= 0 && live ? { place: car + 1 } : {}),
+        waitsOn: mine.state === 'waiting' ? outsideWaits(b, batched) : [],
+        reason: mine.reason,
+      };
+    }
     const place = places.get(b.branch);
     const readySince = ready.get(b.branch);
     const base = {

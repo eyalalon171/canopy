@@ -116,6 +116,16 @@ repo with an `origin`. A branch whose session is closed stays in the batch while
   - Right-clicking the title row gives the reason, *Hold* or *Release*, and *Put ahead* or its undo. Main acts only
     on a branch in that repo's batch.
   - A session's card shows what its branch waits on, or that it needs the default branch; its light doesn't change.
+- *Amended 2026-12-12 (sprint [5.18](../sprints/phase-5/sprint-5.18-batch-flow.md), [ADR 0024](0024-merge-trains.md), maintainer):* **a lead's batch merges as a train.**
+  - The branches a repo's lead started join its batch, and merge as one train, gated once on a commit Canopy builds.
+    They're *ready* once a check passed on their pushed head, and *clear* once the train's gate passed. Every other
+    branch keeps this rule: a train of one.
+  - The coordinator becomes the repo's lead, kept in `batch.json`. Its notices are the batch's own events. 5.12's
+    routing of every notice to it is gone.
+  - Every notice is one line of at most 200 characters, naming a branch by its item.
+  - **A branch counts as seen ahead only by a commit of its own** (T5-33): one in neither `origin/<default>` nor
+    the local `<default>`. A worktree's branch cut from a local default branch with unpushed commits was seen ahead
+    by those, and then *merged* once they were pushed.
 
 ## Alternatives considered
 

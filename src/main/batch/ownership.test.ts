@@ -64,8 +64,8 @@ describe('ownership (sprint 5.12)', () => {
         { branch: 'sprint-1.2-b', item: '1.2', sessions: ['app-1.2'], running: true },
       ]),
     ).toBe(
-      "`src/b.ts` is in 1.2's `touches` (branch `sprint-1.2-b`, session `app-1.2`): message it if your change " +
-        "affects its work. Your own sprint's `touches` doesn't list it, so no one planned this overlap.",
+      "`src/b.ts` is in 1.2's `touches` (branch `sprint-1.2-b`, session `app-1.2`), not yours: message it if " +
+        'your change affects its work.',
     );
     const two = ownershipText('src/b.ts', [
       { branch: 'sprint-1.2-b', item: '1.2', sessions: ['app-1.2'], running: false },

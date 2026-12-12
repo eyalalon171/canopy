@@ -132,6 +132,8 @@ export async function checkStart(
     repoPath: repo.path,
     folder,
     ...(prompt === undefined ? {} : { prompt, send: true as const, askedBy }),
+    // Sprint 5.18: a plan item started by a session's ask joins that session's batch.
+    ...(args.item !== undefined && where === 'new_worktree' ? { joinsBatchOf: askedBy } : {}),
   });
   const withPrompt = prompt === undefined ? {} : { prompt };
 
