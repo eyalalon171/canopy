@@ -26,6 +26,7 @@ touches:
   - e2e/batch-coordination.spec.ts
   - e2e/fake-agent/claude
   - plugin/skills/batch/
+  - plugin/README.md
   - plugin/skills/task/SKILL.md
   - plugin/skills/sprint-start/SKILL.md
   - plugin/skills/sprint-close/SKILL.md
@@ -113,7 +114,7 @@ issues: []
   - A new session API tool, **`train`**, in the allow list as `gate` is: `read` gives the train's state, and `build`
     rebuilds it, optionally from a subset of the ready branches (for P6's bisect). It refuses a branch that isn't
     ready, or another repo's. It writes git objects and the one ref, and nothing else.
-- [ ] **P3 `pnpm ci:report --train`.** It runs the gate on the repo's current train commit, both platforms as
+- [x] **P3 `pnpm ci:report --train`.** It runs the gate on the repo's current train commit, both platforms as
   today, and posts each status to every train branch's pushed head, its description naming the train's commit.
   - It refuses when a branch's head on `origin` isn't the head the train was built from, naming the branch.
   - One run at a time, behind the lock, as today. `ci:report` with no flag is unchanged.
@@ -126,12 +127,12 @@ issues: []
   - The default branch moving while a train is out: Markdown only means a rebuild, whose gate still counts once a
     check passes on the new train commit; code means the train is void and is rebuilt and gated again. The lead is
     told which, once per move.
-- [ ] **P5 The merge, and the tree check.** After the user's one yes, the lead merges each PR in the train's order
+- [x] **P5 The merge, and the tree check.** After the user's one yes, the lead merges each PR in the train's order
   with the repo's merge style and fetches after each (the `batch` skill, P8). Canopy sees each merge as today. After
   the last, it compares `origin/<default>`'s tree with the train's.
   - Equal: the lead is told "train merged as tested".
   - Not equal: the lead is told, naming the paths that differ.
-- [ ] **P6 A failed train is bisected.** The lead rebuilds with the first half of the train's branches (`train`
+- [x] **P6 A failed train is bisected.** The lead rebuilds with the first half of the train's branches (`train`
   `build` with a subset), gates it, and goes on halving until the failing branch is found. When the failure plainly
   belongs to one branch (the failing test or file is in its diff), the lead drops that branch and gates the rest once
   instead (decided at the opening). That branch and those
@@ -144,7 +145,7 @@ issues: []
     merge, the tree check, and the default branch moving (P4).
   - No session gets a notice about a branch that has already merged, nor anything once its own branch has merged.
   - Every notice is one line of at most 200 characters, naming the branch by its item (`T5-32`), with no session id.
-- [ ] **P8 The `batch` skill** (`plugin/skills/batch/SKILL.md`, new), invoked fresh for each batch. It holds the
+- [x] **P8 The `batch` skill** (`plugin/skills/batch/SKILL.md`, new), invoked fresh for each batch. It holds the
   lead's steps:
   - **Plan.** Each task's boundary, `merge_after`, and one manual-check row for the batch. Rows that don't exist yet
     go to the default branch first, through a plan PR, as today; when every row exists, no plan PR (decided at the
@@ -158,7 +159,7 @@ issues: []
   - **Clean up.** One `remove_worktrees` with each branch deleted (the third ask), ending the workers' sessions.
 
   The skill holds steps that serve any repo. This repo's own rules go in `docs/workflow.md` → `## batch`.
-- [ ] **P9 A worker in a batch** (`task`, `sprint-start`, `sprint-close`).
+- [x] **P9 A worker in a batch** (`task`, `sprint-start`, `sprint-close`).
   - **Start.** A start prompt that carries the batch's approval skips the scope ask, unless the task turns out
     bigger than its row. It commits no roadmap change.
   - **Close.** `pnpm check`, then the e2e specs its boundary names, then the work pushed to a draft PR, then *ready*
@@ -173,7 +174,7 @@ issues: []
 - [x] **P10 T5-33: no false *merged*.** A branch is seen ahead of `origin/<default>` only by a commit of its own,
   not by commits it shares with the local default branch, so a branch cut from an unpushed default branch isn't
   marked merged when a PR carries those commits in.
-- [ ] **P11 T5-36: the `worktree` skill is for outside Canopy.** Inside Canopy it points to `batch`. Outside, its
+- [x] **P11 T5-36: the `worktree` skill is for outside Canopy.** Inside Canopy it points to `batch`. Outside, its
   overlap check and its `git worktree add` compare with `origin/<default>` after a `git fetch`, as T5-30 made the
   other skills do.
 - [ ] **P12 The window.** Each branch's chip shows its place in the train and the train's state. Right-clicking a
@@ -310,6 +311,24 @@ issues: []
   `{ timeout: 30_000 }` (`train.test.ts`; the train tests in `service.test.ts` under `GIT_TESTS`). If the Linux half
   fails only on such timeouts in tests this sprint didn't change, rerun `pnpm ci:report --only linux` once the load is
   lower, and fix nothing of theirs here. While another branch's gate runs, keep e2e runs and builds to what's needed.
+- 2026-12-12 — **P3:** `pnpm ci:report --train` reads the train from `refs/canopy/train/<default>` and its branches
+  from the commit itself (each merge's subject, `TRAIN_SUBJECT` in `train.ts`, and its second parent), so it needs
+  nothing of Canopy's state. It refuses when `origin`'s copy of a branch isn't the head it was built from, naming the
+  branch, runs both halves on the train's commit, and posts each status to every branch's head with `, train <commit>`
+  in the description. A test runs the real script's dry run on a train built in a throwaway repo.
+- 2026-12-12 — **P5, P6 (Canopy's side in the P2 commit), P8, P9, P11:**
+  - `plugin/skills/batch/SKILL.md` (new): plan, start (the lead's `plan-<date>` branch with the 🟡 rows and the
+    manual-check row, then one `start_sessions`), watch, close the rows, the train (gate, conflict, a move of the
+    default branch, a failure: drop the branch at fault when it's plain, else halves), the merge on one yes with a
+    fetch after each, and one `remove_worktrees`. Generic: this repo's gate and branches are in `docs/workflow.md` →
+    `## batch`.
+  - `task`: *In a lead's batch* (no scope ask, no row, no gate of its own, one end message) for `start` and `close`;
+    T5-42, `sessions` matched by folder in Canopy and `ListAgents` outside. `sprint-start` and `sprint-close`: the
+    same for a sprint, which keeps its own file and Close.
+  - `worktree`: inside Canopy it points to `batch`; outside, it compares and cuts with `origin/<default>` after the
+    fetch (T5-36). The Canopy-only parts moved to `batch`.
+  - `conventions.md`: only the lead edits the roadmap in a batch. The plugin's README lists `batch`;
+    `workflow-plugin.test.ts` finds it.
 
 ## Close
 
