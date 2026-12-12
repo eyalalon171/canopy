@@ -6,6 +6,11 @@
  * - `ci:local (Linux)`: `pnpm check` in a new Ubuntu 24.04 container (`scripts/ci-linux/Dockerfile`, Docker), as CI's
  *   Ubuntu job runs it; `--linux-e2e` adds `pnpm e2e` under xvfb, for a flake hunt.
  *
+ * The two overlap where it's safe (T4-14's load, T4-13): the container's build, install and `pnpm check` run beside
+ * macOS's install and `pnpm check`, and macOS's `pnpm e2e`, whose tests are timing-sensitive, runs alone once Linux has
+ * finished. That is `pnpm ci:local` in its two steps (`MAC_STEPS`). Each status is posted the moment its run ends, and
+ * each run's output comes line by line with its name in front (`[macOS] `, `[Linux] `), so the two don't mix.
+ *
  * A run comes as close to a fresh CI machine as a Mac allows (a runner is a fresh VM; macOS has no containers):
  * - it refuses a tree with any change or untracked file, and a `HEAD` that `origin`'s copy of the branch isn't;
  * - it refuses a `node` whose major isn't the commit's `.nvmrc` (the container's Node is that major by construction);
@@ -31,10 +36,11 @@
  * GitHub's, emulated on Apple silicon). `--dry-run` checks the same things and prints what it would post, without a
  * run or a post; `--no-post` does everything but the post.
  */
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFile, execFileSync, spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 
 export type StatusState = 'pending' | 'success' | 'failure' | 'error';
 
@@ -371,7 +377,7 @@ function releaseLock(): void {
   if (readOwner()?.pid === process.pid) rmSync(LOCK, { recursive: true, force: true });
 }
 
-interface Outcome {
+export interface Outcome {
   readonly state: StatusState;
   readonly detail: string;
 }
@@ -381,10 +387,159 @@ interface Target {
   readonly what: string;
   /** Where it runs, for the description; filled in once known. */
   where: string;
-  readonly run: () => Outcome;
 }
 
-function main(): number {
+/** `pnpm ci:local` in its two steps (`package.json`), so the second can wait for Linux; a test keeps them the same. */
+export const MAC_STEPS = ['check', 'e2e'] as const;
+
+/** A run on this Mac, in its steps: `prepare` (clone, install, check) beside Linux, `e2e` alone after it. */
+export interface MacRun {
+  /** The clone, the install and `pnpm check`: the outcome when they end the run, undefined when the e2e tests follow. */
+  readonly prepare: () => Promise<Outcome | undefined>;
+  readonly e2e: () => Promise<Outcome>;
+  /** Deletes the throwaway clone: called once, whatever happened. */
+  readonly cleanup: () => void;
+}
+
+/** What a dry run says the run would do. */
+export function planOf(options: Pick<Options, 'macos' | 'linux' | 'linuxE2e'>): string {
+  const linux = options.linuxE2e ? 'pnpm check and pnpm e2e' : 'pnpm check';
+  if (options.macos && options.linux) {
+    return `Linux's ${linux} runs beside macOS's install and pnpm check; macOS's pnpm e2e runs alone once both have finished`;
+  }
+  if (options.macos) return 'macOS runs its install, pnpm check, then pnpm e2e';
+  return `Linux runs ${linux}`;
+}
+
+/**
+ * Runs Linux beside macOS's `prepare`, then macOS's `e2e` once both have finished: the e2e tests are timing-sensitive,
+ * and a container's `pnpm check` beside them would slow them (T4-14). Each outcome is reported as soon as it is known; a
+ * run that throws is an `error`. True when every run passed.
+ */
+export async function runOverlapped(
+  runs: {
+    readonly macos: MacRun | undefined;
+    readonly linux: (() => Promise<Outcome>) | undefined;
+  },
+  report: (which: 'macos' | 'linux', outcome: Outcome) => Promise<void>,
+  note: (text: string) => void = () => undefined,
+): Promise<boolean> {
+  const broke = (error: unknown): Outcome => ({
+    state: 'error',
+    detail: `the run broke: ${error instanceof Error ? error.message : String(error)}`,
+  });
+  const linuxRun = runs.linux;
+  const linuxDone: Promise<Outcome | undefined> =
+    linuxRun === undefined ? Promise.resolve(undefined) : linuxRun().catch(broke);
+  const linux = linuxDone.then(async (outcome) => {
+    if (outcome !== undefined) await report('linux', outcome);
+    return outcome;
+  });
+  const mac = runs.macos;
+  const macos =
+    mac === undefined
+      ? Promise.resolve(undefined)
+      : (async (): Promise<Outcome> => {
+          let outcome: Outcome;
+          try {
+            const stopped = await mac.prepare().catch(broke);
+            if (stopped !== undefined) {
+              outcome = stopped;
+            } else {
+              if (linuxRun !== undefined) {
+                note('macOS: pnpm check passed; pnpm e2e runs once Linux has finished');
+                await linuxDone;
+              }
+              outcome = await mac.e2e().catch(broke);
+            }
+          } finally {
+            mac.cleanup();
+          }
+          await report('macos', outcome);
+          return outcome;
+        })();
+  // Both settle before anything is thrown: a run left going would outlive the lock.
+  const settled = await Promise.allSettled([linux, macos]);
+  const outcomes: (Outcome | undefined)[] = [];
+  for (const result of settled) {
+    if (result.status === 'rejected') throw result.reason;
+    outcomes.push(result.value);
+  }
+  return outcomes.every((o) => o === undefined || o.state === 'success');
+}
+
+/** Puts `prefix` in front of each line of a stream's text, holding a part line until its end comes. */
+export function prefixer(
+  prefix: string,
+  write: (text: string) => void,
+): { readonly push: (chunk: string) => void; readonly end: () => void } {
+  let rest = '';
+  return {
+    push: (chunk) => {
+      const lines = (rest + chunk).split('\n');
+      rest = lines.pop() ?? '';
+      for (const line of lines) write(`${prefix}${line}\n`);
+    },
+    end: () => {
+      if (rest !== '') write(`${prefix}${rest}\n`);
+      rest = '';
+    },
+  };
+}
+
+interface StepResult {
+  readonly status: number | null;
+  readonly signal: NodeJS.Signals | null;
+  readonly stdout: string;
+}
+
+/**
+ * Runs a command with its output shown line by line behind `[label] `, or kept when `capture` is set. Never through a
+ * shell; stdin is closed. A command that can't start ends with no exit code.
+ */
+function runStep(
+  label: string,
+  command: string,
+  args: readonly string[],
+  options: {
+    cwd?: string | undefined;
+    env?: Record<string, string> | undefined;
+    capture?: boolean;
+  } = {},
+): Promise<StepResult> {
+  return new Promise((resolve) => {
+    const child = spawn(command, args, {
+      cwd: options.cwd,
+      env: options.env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    const out = prefixer(`[${label}] `, (text) => process.stdout.write(text));
+    const err = prefixer(`[${label}] `, (text) => process.stderr.write(text));
+    let captured = '';
+    child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+      if (options.capture === true) captured += chunk;
+      else out.push(chunk);
+    });
+    child.stderr.setEncoding('utf8').on('data', err.push);
+    let done = false;
+    const finish = (status: number | null, signal: NodeJS.Signals | null): void => {
+      if (done) return;
+      done = true;
+      out.end();
+      err.end();
+      resolve({ status, signal, stdout: captured });
+    };
+    child.on('error', (error) => {
+      err.push(`couldn't run ${command}: ${error.message}\n`);
+      finish(null, null);
+    });
+    child.on('close', finish);
+  });
+}
+
+const execFileAsync = promisify(execFile);
+
+async function main(): Promise<number> {
   const options = parseArgs(process.argv.slice(2), process.platform);
   if (typeof options === 'string') {
     console.error(`ci:report: ${options}`);
@@ -408,7 +563,8 @@ function main(): number {
   const named = train === undefined ? '' : `, train ${sha.slice(0, 7)}`;
   const nvmrc = git('show', `${sha}:.nvmrc`);
   const env = scrubbedEnv(process.env);
-  const targets: Target[] = [];
+  let macTarget: Target | undefined;
+  let linuxTarget: Target | undefined;
   if (options.macos) {
     const nodeVersion = execFileSync('node', ['-v'], { encoding: 'utf8', env }).trim();
     const wrongNode = nodeRefusal(nvmrc, nodeVersion);
@@ -416,13 +572,11 @@ function main(): number {
       console.error(`ci:report: not running: ${wrongNode}`);
       return 1;
     }
-    const where = `macOS ${process.arch}, Node ${nodeVersion}`;
-    targets.push({
+    macTarget = {
       context: statusContext('darwin'),
       what: 'pnpm ci:local',
-      where,
-      run: () => runOnMac(sha, env, where),
-    });
+      where: `macOS ${process.arch}, Node ${nodeVersion}`,
+    };
   }
   if (options.linux) {
     if (spawnSync('docker', ['info'], { stdio: 'ignore' }).status !== 0) {
@@ -431,38 +585,34 @@ function main(): number {
       );
       return 1;
     }
-    const target: Target = {
+    linuxTarget = {
       context: statusContext('linux'),
       what: options.linuxE2e ? 'pnpm check and pnpm e2e' : 'pnpm check',
       where: `Linux ${options.linuxPlatform} (Docker)`,
-      run: () => runInContainer(sha, nvmrc, options, target),
     };
-    targets.push(target);
   }
+  const targets = [macTarget, linuxTarget].filter((t): t is Target => t !== undefined);
 
-  const post = (target: Target, state: StatusState, detail: string): void => {
+  const post = async (target: Target, state: StatusState, detail: string): Promise<void> => {
     const description = describe(state, target.what, `${detail}${named}`);
     for (const to of postTo) {
       console.log(
         `ci:report: ${options.noPost ? 'would post' : 'posting'} ${target.context} ${state} to ${to.slice(0, 7)}: ${description}`,
       );
       if (options.noPost) continue;
-      execFileSync(
-        'gh',
-        [
-          'api',
-          '--method',
-          'POST',
-          `repos/{owner}/{repo}/statuses/${to}`,
-          '-f',
-          `state=${state}`,
-          '-f',
-          `context=${target.context}`,
-          '-f',
-          `description=${description}`,
-        ],
-        { stdio: ['ignore', 'ignore', 'inherit'] },
-      );
+      // Not a blocking call: a run beside it writes to a pipe this process must keep reading.
+      await execFileAsync('gh', [
+        'api',
+        '--method',
+        'POST',
+        `repos/{owner}/{repo}/statuses/${to}`,
+        '-f',
+        `state=${state}`,
+        '-f',
+        `context=${target.context}`,
+        '-f',
+        `description=${description}`,
+      ]);
     }
   };
 
@@ -474,10 +624,11 @@ function main(): number {
   if (options.dryRun) {
     const held = lockHeld();
     if (held !== undefined) console.log(`ci:report: would not run now: ${held}`);
+    console.log(`ci:report: would run: ${planOf(options)}`);
     console.log(
       `ci:report: macOS would run in a throwaway clone, with only: ${Object.keys(env).join(' ')}`,
     );
-    for (const target of targets) post(target, 'success', `<duration>, ${target.where}`);
+    for (const target of targets) await post(target, 'success', `<duration>, ${target.where}`);
     return 0;
   }
 
@@ -491,19 +642,29 @@ function main(): number {
     console.error(`ci:report: not running: ${locked}`);
     return 1;
   }
-  // Ctrl-C reaches the run, which stops; this script stays to clean up and post the result.
+  // Ctrl-C reaches the runs, which stop; this script stays to clean up and post the results.
   const ignore = (): void => undefined;
   process.on('SIGINT', ignore).on('SIGTERM', ignore);
   try {
-    for (const target of targets) post(target, 'pending', target.where);
-    // One after the other: the e2e tests are timing-sensitive, and two runs at once would slow both.
-    let passed = true;
-    for (const target of targets) {
-      const outcome = target.run();
-      post(target, outcome.state, outcome.detail);
-      passed &&= outcome.state === 'success';
-    }
-    return passed ? 0 : 1;
+    for (const target of targets) await post(target, 'pending', target.where);
+    console.log(`ci:report: ${planOf(options)}`);
+    const linux = linuxTarget;
+    const mac = macTarget;
+    return (await runOverlapped(
+      {
+        macos: mac === undefined ? undefined : macRun(sha, env, mac.where),
+        linux: linux === undefined ? undefined : () => runInContainer(sha, nvmrc, options, linux),
+      },
+      async (which, outcome) => {
+        const target = which === 'macos' ? mac : linux;
+        if (target !== undefined) await post(target, outcome.state, outcome.detail);
+      },
+      (text) => {
+        console.log(`ci:report: ${text}`);
+      },
+    ))
+      ? 0
+      : 1;
   } finally {
     releaseLock();
   }
@@ -520,38 +681,66 @@ function outcomeOf(
   return { state: status === 0 ? 'success' : 'failure', detail: `${took}, ${where}` };
 }
 
-function runOnMac(sha: string, env: Record<string, string>, where: string): Outcome {
+/**
+ * `pnpm ci:local` on this Mac, in a throwaway clone of the commit, in `MAC_STEPS`. Its time is the time it ran, the wait
+ * for Linux left out.
+ */
+function macRun(sha: string, env: Record<string, string>, where: string): MacRun {
   const parent = mkdtempSync(join(tmpdir(), 'canopy-ci-'));
   const dir = join(parent, 'checkout');
-  const gitDir = git('rev-parse', '--path-format=absolute', '--git-common-dir').trim();
-  const cloned =
-    spawnSync('git', ['clone', '--quiet', '--shared', '--no-checkout', gitDir, dir], {
-      stdio: 'inherit',
-    }).status === 0 &&
-    spawnSync('git', ['-c', 'advice.detachedHead=false', 'checkout', '--quiet', '--detach', sha], {
-      cwd: dir,
-      stdio: 'inherit',
-    }).status === 0;
-  if (!cloned) {
-    removeRunFolder(parent);
-    return { state: 'error', detail: "couldn't clone the commit" };
-  }
-  console.log(`ci:report: macOS: running in ${dir}`);
-  const started = Date.now();
-  const step = (args: string[]): ReturnType<typeof spawnSync> =>
-    spawnSync('pnpm', args, { cwd: dir, env, stdio: 'inherit' });
-  const install = step(['install', '--frozen-lockfile', '--prefer-offline']);
-  const run = install.status === 0 ? step(['ci:local']) : install;
-  const took = formatDuration(Date.now() - started);
-
-  removeRunFolder(parent);
-  if (install.status !== 0 && install.status !== null) {
-    return { state: 'failure', detail: `pnpm install failed, ${took}, ${where}` };
-  }
-  return outcomeOf(run.status, run.signal, took, where);
+  let busy = 0;
+  /** `git` gets this environment, as a plain clone would; `pnpm` and what it runs only the scrubbed one. */
+  const step = async (
+    command: 'git' | 'pnpm',
+    args: readonly string[],
+    cwd?: string,
+  ): Promise<StepResult> => {
+    const started = Date.now();
+    const result = await runStep('macOS', command, args, {
+      cwd,
+      env: command === 'pnpm' ? env : undefined,
+    });
+    busy += Date.now() - started;
+    return result;
+  };
+  const took = (): string => formatDuration(busy);
+  const [check, e2e] = MAC_STEPS;
+  return {
+    prepare: async () => {
+      const gitDir = git('rev-parse', '--path-format=absolute', '--git-common-dir').trim();
+      const cloned =
+        (await step('git', ['clone', '--quiet', '--shared', '--no-checkout', gitDir, dir]))
+          .status === 0 &&
+        (
+          await step(
+            'git',
+            ['-c', 'advice.detachedHead=false', 'checkout', '--quiet', '--detach', sha],
+            dir,
+          )
+        ).status === 0;
+      if (!cloned) return { state: 'error', detail: "couldn't clone the commit" };
+      console.log(`ci:report: macOS: running in ${dir}`);
+      const install = await step('pnpm', ['install', '--frozen-lockfile', '--prefer-offline'], dir);
+      if (install.status === null) return outcomeOf(null, install.signal, took(), where);
+      if (install.status !== 0) {
+        return { state: 'failure', detail: `pnpm install failed, ${took()}, ${where}` };
+      }
+      const checked = await step('pnpm', [check], dir);
+      return checked.status === 0
+        ? undefined
+        : outcomeOf(checked.status, checked.signal, took(), where);
+    },
+    e2e: async () => {
+      const run = await step('pnpm', [e2e], dir);
+      return outcomeOf(run.status, run.signal, took(), where);
+    },
+    cleanup: () => {
+      removeRunFolder(parent);
+    },
+  };
 }
 
-/** Deletes the folder `runOnMac` made with `mkdtempSync`, and only that: it says so and leaves it if that fails. */
+/** Deletes the folder `macRun` made with `mkdtempSync`, and only that: it says so and leaves it if that fails. */
 function removeRunFolder(parent: string): void {
   try {
     rmSync(parent, { recursive: true });
@@ -560,7 +749,12 @@ function removeRunFolder(parent: string): void {
   }
 }
 
-function runInContainer(sha: string, nvmrc: string, options: Options, target: Target): Outcome {
+async function runInContainer(
+  sha: string,
+  nvmrc: string,
+  options: Options,
+  target: Target,
+): Promise<Outcome> {
   const major = /^v?(\d+)/.exec(nvmrc.trim())?.[1];
   if (major === undefined) return { state: 'error', detail: '.nvmrc names no major version' };
   const platform = `linux/${options.linuxPlatform}`;
@@ -568,7 +762,8 @@ function runInContainer(sha: string, nvmrc: string, options: Options, target: Ta
   const started = Date.now();
   // The image is built from this checkout, which is clean and at the commit; Docker's cache makes a rebuild quick.
   console.log(`ci:report: Linux: building ${image}`);
-  const built = spawnSync(
+  const built = await runStep(
+    'Linux',
     'docker',
     [
       'build',
@@ -581,45 +776,41 @@ function runInContainer(sha: string, nvmrc: string, options: Options, target: Ta
       image,
       'scripts/ci-linux',
     ],
-    { stdio: ['ignore', 'ignore', 'inherit'] },
+    { capture: true },
   );
   if (built.status !== 0) return { state: 'error', detail: "couldn't build the Linux image" };
-  const nodeVersion = execFileSync(
+  const node = await runStep(
+    'Linux',
     'docker',
     ['run', '--rm', '--platform', platform, image, 'node', '-v'],
-    {
-      encoding: 'utf8',
-    },
-  ).trim();
-  target.where = `Linux ${options.linuxPlatform} (Docker), Node ${nodeVersion}`;
+    { capture: true },
+  );
+  if (node.status !== 0) return { state: 'error', detail: "couldn't start the Linux image's node" };
+  target.where = `Linux ${options.linuxPlatform} (Docker), Node ${node.stdout.trim()}`;
   const gitDir = git('rev-parse', '--path-format=absolute', '--git-common-dir').trim();
   console.log(`ci:report: Linux: running in a new container`);
-  const run = spawnSync(
-    'docker',
-    [
-      'run',
-      '--rm',
-      '--init',
-      '--platform',
-      platform,
-      // Chromium's default /dev/shm of 64 MB is too small for Electron.
-      '--shm-size=1g',
-      '-e',
-      `SHA=${sha}`,
-      '-e',
-      `LINUX_E2E=${options.linuxE2e ? '1' : ''}`,
-      '-v',
-      `${gitDir}:/repo.git:ro`,
-      '-v',
-      `canopy-ci-cache-${options.linuxPlatform}:${LINUX_CACHE_DIR}`,
-      image,
-      'bash',
-      '-c',
-      LINUX_SCRIPT,
-    ],
-    { stdio: 'inherit' },
-  );
+  const run = await runStep('Linux', 'docker', [
+    'run',
+    '--rm',
+    '--init',
+    '--platform',
+    platform,
+    // Chromium's default /dev/shm of 64 MB is too small for Electron.
+    '--shm-size=1g',
+    '-e',
+    `SHA=${sha}`,
+    '-e',
+    `LINUX_E2E=${options.linuxE2e ? '1' : ''}`,
+    '-v',
+    `${gitDir}:/repo.git:ro`,
+    '-v',
+    `canopy-ci-cache-${options.linuxPlatform}:${LINUX_CACHE_DIR}`,
+    image,
+    'bash',
+    '-c',
+    LINUX_SCRIPT,
+  ]);
   return outcomeOf(run.status, run.signal, formatDuration(Date.now() - started), target.where);
 }
 
-if (import.meta.main) process.exit(main());
+if (import.meta.main) process.exit(await main());
