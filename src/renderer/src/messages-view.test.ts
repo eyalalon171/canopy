@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { MessageEntry, MessageStatus } from '../../shared/api';
 import {
+  statusText,
   codeSpans,
   heldCount,
   heldMessages,
@@ -137,5 +138,15 @@ describe('codeSpans', () => {
 
   it('starts and ends with a span', () => {
     expect(codeSpans('`dfb779b`')).toEqual([{ text: 'dfb779b', code: true }]);
+  });
+});
+
+describe("a held message's status (sprint 7.3, P5)", () => {
+  it("says why the loop guard holds it, and only 'waits for you' for another repo's", () => {
+    const held = entry('h', 1, 'held', ['s1', '/canopy'], ['s2', '/canopy']);
+    expect(statusText(held)).toBe('waits for you');
+    const note = 'held by the loop guard: s1 and s2 woke each other 3 times without you';
+    expect(statusText({ ...held, note })).toBe(note);
+    expect(statusText({ ...held, note: 'not posted: no inbox' })).toBe('waits for you');
   });
 });

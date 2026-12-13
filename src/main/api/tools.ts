@@ -22,6 +22,8 @@ export interface ApiRepo {
   readonly morePlans?: readonly KeyedPlanPath[];
   /** Its folder is gone. */
   readonly missing?: true;
+  /** Its sessions load Canopy's workflow plugin (sprint 5.3); read by Canopy's own session's starts (sprint 7.3). */
+  readonly workflow?: boolean;
 }
 
 /** A session saved but not running (sprint 5.6): a message to it is queued. */
@@ -225,8 +227,10 @@ async function sessions(model: ApiModel, caller: string): Promise<ToolAnswer> {
         id: s.id,
         ...(s.id === caller ? { you: true } : {}),
         ...naming(s),
-        repo: repoName(repos, s.repoPath),
-        repoFolder: s.repoPath,
+        // Sprint 7.3 (P3): Canopy's own session belongs to no repo.
+        ...(s.canopy === true
+          ? { canopy: true }
+          : { repo: repoName(repos, s.repoPath), repoFolder: s.repoPath }),
         folder: s.folder,
         ...(s.branch === undefined ? {} : { branch: s.branch }),
         ...(s.item === undefined ? {} : { item: s.item }),
@@ -344,6 +348,37 @@ async function plan(model: ApiModel, args: Readonly<Record<string, unknown>>): P
   };
 }
 
+// Sprint 7.3 (P3): what Canopy's own session may not do. It belongs to no repo: these act on, or report for, a repo's own
+// sessions and branches, which are its sessions' and its lead's.
+
+/** The tools Canopy's own session is refused, whatever their arguments. */
+const NOT_FOR_CANOPY: ReadonlySet<string> = new Set([
+  'remove_worktree',
+  'remove_worktrees',
+  'end_session',
+  'end_sessions',
+  'gate',
+  'merge_after',
+  'show',
+  'rename_session',
+]);
+
+/** Why Canopy's own session may not call `name` so, or undefined when it may. `train` only reads for it. */
+export function canopyRefusal(
+  name: string,
+  args: Readonly<Record<string, unknown>>,
+): string | undefined {
+  const action = args['action'];
+  const call =
+    NOT_FOR_CANOPY.has(name)
+      ? `\`${name}\``
+      : name === 'train' && action !== undefined && action !== 'read'
+        ? `\`train\` \`${typeof action === 'string' ? action : 'that action'}\``
+        : undefined;
+  if (call === undefined) return undefined;
+  return `Canopy's own session belongs to no repo: ${call} belongs to a repo's own sessions and its lead. Message the repo's lead, or ask the user.`;
+}
+
 /** Runs tool `name` for `caller`, Canopy's id for the calling session. */
 export async function callTool(
   model: ApiModel,
@@ -351,6 +386,10 @@ export async function callTool(
   name: string,
   args: Readonly<Record<string, unknown>>,
 ): Promise<ToolAnswer> {
+  if (model.sessions().find((s) => s.id === caller)?.canopy === true) {
+    const refusal = canopyRefusal(name, args); // sprint 7.3, P3
+    if (refusal !== undefined) return { kind: 'error', message: refusal };
+  }
   switch (name) {
     case 'sessions':
       return sessions(model, caller);
