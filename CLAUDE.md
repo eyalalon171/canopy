@@ -316,7 +316,11 @@ file wins.
   setting the check needs** (maintainer, 2026-12-12, T5-40), in Canopy (a repo's plan, *Workflow plugin*, *Issues*,
   setup script, found worktrees; app settings) and in Claude Code, at the step that needs it: one the maintainer sets
   says where and to what, and one Claude wrote into the check's data folder says what to look for once it opens. The
-  prompts on the way (a new folder's trust, Claude's permission prompts) are named too. The
+  prompts on the way (a new folder's trust, Claude's permission prompts) are named too. **The steps go on a walk
+  page** (maintainer, 2026-12-13, T4-27): when the session has the artifacts tools, Claude publishes them as a private
+  artifact, each step with *Pass*, *Fail*, *Skip*, a note and screenshots, kept in the page's own database, and the
+  maintainer's notes last. It is made from the last walk's page with only its steps and setup changed, and Claude
+  reads the results there (the screenshots too) rather than from the chat. The page stays out of the repo. The
   maintainer runs them and says when they're done. Claude then checks each step against what it left behind (the
   repos' git state, Canopy's session API, its `messages.json` log, a session's transcript) and reports pass or fail
   per step, with what it read. The maintainer's own notes come last. T5-22's merge step first never ran, because its
