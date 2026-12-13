@@ -77,6 +77,8 @@ export const SCENARIOS = [
   'edit-paths',
   // Sprint 5.21: an ask's first command as `claude`'s own prompt argument, after a `--`.
   'prompt-argument',
+  // T1-18: the folder-trust prompt, read from the output for *needs you*. No prompt.
+  'trust',
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -1833,6 +1835,85 @@ export const CHECKS: readonly Check[] = [
         );
       }),
     ],
+  },
+  // T1-18: the folder-trust prompt lights *needs you*, read from the output by the adapter's own `trust.ts`.
+  {
+    name: 'trust-needs-you',
+    scenario: 'trust',
+    source: 'T1-18, ADR 0003 (amended 2026-12-13)',
+    why: "Canopy lights *needs you* while Claude Code's folder-trust prompt shows, from its words in the output: nothing else says so, and should they change, the light stays *idle* with Claude waiting on the user.",
+    score: (rec) => {
+      const shown = str(rec, 'freshTrust');
+      const launchAt = num(rec, 'freshLaunchAt');
+      const holdEnd = num(rec, 'freshHoldEndAt');
+      const wordsAt = num(rec, 'freshWordsAt');
+      const shownAt = num(rec, 'freshShownAt');
+      const freshPid = num(rec, 'freshPid');
+      const freshStatuses = [
+        ...new Set(
+          registryOf(rec, freshPid)
+            .filter((r) => r.at <= holdEnd)
+            .map((r) => r.status),
+        ),
+      ];
+      const exitAt = num(rec, 'freshExitAt');
+      const answerAt = num(rec, 'freshAnswerAt');
+      const trustedLaunch = num(rec, 'trustedLaunchAt');
+      const whileShown = hooks(rec, launchAt, exitAt >= 0 ? exitAt + 500 : holdEnd);
+      const trustedPid = num(rec, 'trustedPid');
+      const entry = registryOf(rec, trustedPid).find(
+        (r) => r.at >= trustedLaunch && r.status !== 'missing',
+      );
+      const startAt = num(rec, 'trustedStartAt');
+      return [
+        // A fresh repo that showed no prompt didn't test the case.
+        shown === 'prompt'
+          ? ok(
+              'a fresh repo shows the folder-trust prompt',
+              true,
+              `shown ${ms(shownAt - launchAt)} after the start`,
+            )
+          : {
+              what: 'a fresh repo shows the folder-trust prompt',
+              verdict: 'WARN',
+              measured: 'not shown',
+            },
+        ok(
+          "the adapter's `showsTrustPrompt` finds its words in the output",
+          wordsAt >= 0,
+          wordsAt >= 0 ? `${ms(wordsAt - launchAt)} after the start` : 'not found',
+        ),
+        ok(
+          'no hook comes while it shows, nor once No, exit ends it',
+          whileShown.length === 0,
+          describeHooks(whileShown),
+        ),
+        ok(
+          'its registry entry stays missing while it shows',
+          freshStatuses.length > 0 && freshStatuses.every((st) => st === 'missing'),
+          freshStatuses.join(', ') || 'no reads',
+        ),
+        ok(
+          'No, exit ends the process, saying the folder isn’t trusted',
+          exitAt >= 0 && str(rec, 'freshExitWords') === 'yes',
+          exitAt >= 0
+            ? `exit ${String(num(rec, 'freshExitCode'))} ${ms(exitAt - answerAt)} after Enter`
+            : 'still running',
+        ),
+        ok(
+          'in a trusted folder the words don’t show before its SessionStart',
+          str(rec, 'trustedWords') === 'no',
+          str(rec, 'trustedWords') === 'no' ? 'not shown' : 'shown',
+        ),
+        ok(
+          'in a trusted folder the registry entry and SessionStart come at its start',
+          entry !== undefined,
+          entry === undefined
+            ? 'no entry'
+            : `entry ${entry.status} at ${ms(entry.at - trustedLaunch)}, SessionStart at ${ms(startAt - trustedLaunch)}`,
+        ),
+      ];
+    },
   },
 ];
 

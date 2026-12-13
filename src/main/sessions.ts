@@ -205,6 +205,8 @@ export class Sessions {
         },
         (data) => {
           this.sink.data(sessionId, data);
+          // T1-18: the adapter reads it for a prompt nothing else signals (Claude Code's folder trust).
+          this.#running.get(sessionId)?.watcher.output?.(data);
         },
       );
     } catch (error) {

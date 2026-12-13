@@ -13,6 +13,7 @@ import { conversationStart } from './conversation';
 import { claudeFirstRun } from './first-run';
 import { editedPath } from './edits';
 import { postToInbox } from './inbox';
+import { showsTrustPrompt, TRUST_TAIL } from './trust';
 import { typePrompt } from './typing';
 import {
   apiMcpConfig,
@@ -79,6 +80,13 @@ class ClaudeWatcher implements SessionWatcher {
    * after a compaction.
    */
   private compactPercent: number | undefined;
+  /**
+   * The latest output, kept while the session may still be at the folder-trust prompt (T1-18): until its first hook,
+   * its exit or the prompt's words. Undefined from then on, when the output is no longer read.
+   */
+  private trustTail: string | undefined = '';
+  /** The session sent a report or ended (T1-18): a registry read made for the trust prompt before then says nothing. */
+  private started = false;
 
   constructor(
     /** The conversation it holds now (Claude Code's `session_id`). */
@@ -95,6 +103,9 @@ class ClaudeWatcher implements SessionWatcher {
   ) {}
 
   hook(payload: Readonly<Record<string, unknown>>): void {
+    // Any report means the session started: the trust prompt was answered, or never shown (T1-18).
+    this.trustTail = undefined;
+    this.started = true;
     // The status line's report (ADR 0011): usage, never a change of state.
     const status = statusOf(payload);
     if (status !== undefined) {
@@ -179,8 +190,28 @@ class ClaudeWatcher implements SessionWatcher {
   }
 
   exit(): void {
+    this.trustTail = undefined;
+    this.started = true;
     this.stopReady();
     this.apply({ source: 'exit' });
+  }
+
+  /**
+   * The session's output, read only for the folder-trust prompt (T1-18), until the session starts. Its words alone
+   * don't make it *needs you*: the registry entry must be missing too, as it is while the prompt shows, so a resumed
+   * conversation that prints them before its first hook can't.
+   */
+  output(data: string): void {
+    if (this.trustTail === undefined) return;
+    const tail = (this.trustTail + data).slice(-TRUST_TAIL);
+    if (!showsTrustPrompt(tail)) {
+      this.trustTail = tail;
+      return;
+    }
+    this.trustTail = undefined;
+    void readRegistryStatus(this.dir, this.pid, this.conversation).then((status) => {
+      if (status === 'missing' && !this.started) this.apply({ source: 'trust' });
+    });
   }
 
   dispose(): void {
@@ -189,8 +220,8 @@ class ClaudeWatcher implements SessionWatcher {
     if (this.settingsPath !== undefined) rmSync(this.settingsPath, { force: true });
   }
 
-  // Ready for input (sprint 5.2, P5). Measured on 2.1.339 (sprint 5.2 Log): no hook fires at startup, and the folder
-  // trust prompt drops typed text. The registry entry appears only once that prompt is answered, `idle` about 70 ms
+  // Ready for input (sprint 5.2, P5). Measured on 2.1.339 (sprint 5.2 Log): no hook fires at startup (2.1.346 sends
+  // `SessionStart` with the entry, T1-18), and the folder trust prompt drops typed text. The registry entry appears only once that prompt is answered, `idle` about 70 ms
   // after the input box is drawn, and text typed then lands in the box. So the entry's first appearance is the signal.
   private readyTimer: NodeJS.Timeout | undefined;
   private readyReading = false;

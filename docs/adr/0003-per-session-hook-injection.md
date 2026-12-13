@@ -194,6 +194,25 @@ Canopy derives each session's state from three signals:
   `/resume` no longer looks like `/clear`, and a `/clear` that changes no state (a reopened session before any
   prompt) still reaches the light. The state rule is unchanged. Measured in the saved e1 runs and on 2.1.341
   (`pnpm e1 checks`' `resume-clear-before-prompt`).
+- *Amended 2026-12-13 (T1-18, maintainer): **the folder-trust prompt is *needs you*, read from the screen.*** A
+  session in a folder Claude Code doesn't trust waits on the user at its trust prompt, and its light said *idle*.
+  Nothing but the screen says the prompt shows. Measured on 2.1.346 (T1-18's trial, and `pnpm e1 checks`'
+  `trust-needs-you`): the prompt is drawn about 0.2 s after the start, and then no hook comes and no registry entry
+  appears until it's answered. In a trusted folder the entry and `SessionStart` come 0.26–0.41 s after the start (the
+  `SessionStart` at startup is new since 5.2's 2.1.339, which sent none). Once *Yes, I trust this folder* is chosen,
+  the input box is drawn 67 ms later, the entry appears at 112 ms (`idle` at 131 ms) and `SessionStart` with it;
+  *No, exit* (exit 1) and Esc (exit 0) print that the folder isn't trusted and end the process, with no hook.
+  - **The one exception to *Screen reading* below.** Until the session's first hook or its exit, the adapter reads the
+    session's output (`SessionWatcher.output`, which main feeds with what the terminal gets) for the prompt's option,
+    "Yes, I trust this folder", with the terminal's controls and spaces taken out (`trust.ts`): the real output places
+    each word with a cursor move. Seen, and with the registry entry still missing, the light is *needs you*; the
+    entry's first status or any hook ends it, and the light goes on from *idle*, as for a session that never showed the
+    prompt (`advance` remembers that the wait is the trust prompt's). After the first hook the output is no longer read.
+  - Why this exception and not a timeout on the missing entry: a slow start (a loaded machine, a cold start after an
+    upgrade) would light *needs you* with nothing on screen, and ADR 0004 has an adapter report only what it detects.
+    Words that change between versions are the reason screen reading was rejected; here the failure is safe. Reworded,
+    nothing matches and the light stays *idle*, as before, and `trust-needs-you` fails on the next run after an
+    upgrade.
 
 The mapping from signals to states lives in the Claude Code adapter ([ADR 0004](0004-agent-adapter-boundary.md)).
 Its reference implementation and the measurements are in `tools/e1-harness/`; re-scoring the E1 run with this exact
@@ -206,7 +225,8 @@ rule passes every criterion.
 - **Registry only** — passes everything alone, but an undocumented file is the only source; one Claude Code update
   could break every light silently.
 - **Screen reading** (the `esc to interrupt` footer) — Canopy owns the terminal, so it's possible, but it depends on
-  on-screen text that changes between versions.
+  on-screen text that changes between versions. Since T1-18 the folder-trust prompt is read from the screen, as nothing else
+  signals it (amended 2026-12-13, above).
 
 ## Consequences
 

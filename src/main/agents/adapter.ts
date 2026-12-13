@@ -128,6 +128,12 @@ export interface AgentMessage {
 export interface SessionWatcher {
   /** A payload from the hook socket that `sessionOf` matched to this session. */
   hook(payload: Readonly<Record<string, unknown>>): void;
+  /**
+   * What the session's process printed, as the terminal gets it (T1-18): for a prompt of the agent's own that nothing
+   * else signals, such as Claude Code's folder trust (ADR 0003, amended 2026-12-13). An adapter that reads nothing
+   * there leaves it out.
+   */
+  output?(data: string): void;
   /** The session's process ended. Final: later signals are ignored. */
   exit(): void;
   /** Stops any polling. Called after `exit`, or when Canopy drops the session. */

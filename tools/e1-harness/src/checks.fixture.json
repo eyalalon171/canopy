@@ -5536,5 +5536,194 @@
     "events": [],
     "registry": [],
     "statuses": []
+  },
+  "trust": {
+    "source": "2026-12-13T08-34-39.888Z-checks",
+    "marks": [
+      {
+        "scenario": "trust",
+        "key": "startAt",
+        "value": 0
+      },
+      {
+        "scenario": "trust",
+        "key": "freshLaunchAt",
+        "value": 22.7
+      },
+      {
+        "scenario": "trust",
+        "key": "freshPid",
+        "value": 89032
+      },
+      {
+        "scenario": "trust",
+        "key": "freshTrust",
+        "value": "prompt"
+      },
+      {
+        "scenario": "trust",
+        "key": "freshShownAt",
+        "value": 286.8
+      },
+      {
+        "scenario": "trust",
+        "key": "freshWordsAt",
+        "value": 286.8
+      },
+      {
+        "scenario": "trust",
+        "key": "freshHoldEndAt",
+        "value": 3294.6
+      },
+      {
+        "scenario": "trust",
+        "key": "freshAnswerAt",
+        "value": 3296.5
+      },
+      {
+        "scenario": "trust",
+        "key": "freshExitAt",
+        "value": 4046.2
+      },
+      {
+        "scenario": "trust",
+        "key": "freshExitCode",
+        "value": 1
+      },
+      {
+        "scenario": "trust",
+        "key": "freshExitWords",
+        "value": "yes"
+      },
+      {
+        "scenario": "trust",
+        "key": "trustedLaunchAt",
+        "value": 8223.7
+      },
+      {
+        "scenario": "trust",
+        "key": "trustedPid",
+        "value": 89504
+      },
+      {
+        "scenario": "trust",
+        "key": "trustedStartAt",
+        "value": 8558.4
+      },
+      {
+        "scenario": "trust",
+        "key": "trustedWords",
+        "value": "no"
+      },
+      {
+        "scenario": "trust",
+        "key": "endAt",
+        "value": 10418.1
+      }
+    ],
+    "events": [
+      {
+        "at": 4937.8,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "e83f3859-6eba-4b95-af5b-eddb70704477",
+          "source": "startup"
+        },
+        "tag": "trust"
+      },
+      {
+        "at": 7544.2,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd",
+          "session_id": "e83f3859-6eba-4b95-af5b-eddb70704477",
+          "reason": "prompt_input_exit"
+        },
+        "tag": "trust"
+      },
+      {
+        "at": 8558.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "e94e27e2-eac2-4bcb-851f-5a5f3d158ae2",
+          "source": "startup"
+        },
+        "tag": "trust"
+      },
+      {
+        "at": 9779.3,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd",
+          "session_id": "e94e27e2-eac2-4bcb-851f-5a5f3d158ae2",
+          "reason": "prompt_input_exit"
+        },
+        "tag": "trust"
+      }
+    ],
+    "registry": [
+      {
+        "at": 29.8,
+        "label": "trust",
+        "sessionId": "fresh",
+        "pid": 89032,
+        "status": "missing"
+      },
+      {
+        "at": 4062,
+        "label": "trust",
+        "sessionId": "setup",
+        "pid": 89102,
+        "status": "missing"
+      },
+      {
+        "at": 4870.2,
+        "label": "trust",
+        "sessionId": "setup",
+        "pid": 89102,
+        "status": "unknown",
+        "entrySessionId": "e83f3859-6eba-4b95-af5b-eddb70704477"
+      },
+      {
+        "at": 5066.6,
+        "label": "trust",
+        "sessionId": "setup",
+        "pid": 89102,
+        "status": "idle",
+        "entrySessionId": "e83f3859-6eba-4b95-af5b-eddb70704477"
+      },
+      {
+        "at": 7274.4,
+        "label": "trust",
+        "sessionId": "setup",
+        "pid": 89102,
+        "status": "missing"
+      },
+      {
+        "at": 8230,
+        "label": "trust",
+        "sessionId": "trusted",
+        "pid": 89504,
+        "status": "missing"
+      },
+      {
+        "at": 8633.3,
+        "label": "trust",
+        "sessionId": "trusted",
+        "pid": 89504,
+        "status": "idle",
+        "entrySessionId": "e94e27e2-eac2-4bcb-851f-5a5f3d158ae2"
+      },
+      {
+        "at": 9636.9,
+        "label": "trust",
+        "sessionId": "trusted",
+        "pid": 89504,
+        "status": "missing"
+      }
+    ],
+    "statuses": []
   }
 }

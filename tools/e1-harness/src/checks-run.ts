@@ -37,6 +37,8 @@ import {
 // Sprint 5.6: the adapter's inbox post and its deny rules, run as shipped. Node's own modules only.
 import { DENIED_TOOLS } from '../../../src/main/agents/claude/commands.ts';
 import { postToInbox } from '../../../src/main/agents/claude/inbox.ts';
+// T1-18: the adapter's reading of the folder-trust prompt, run on the real output. It has no imports.
+import { showsTrustPrompt, TRUST_TAIL } from '../../../src/main/agents/claude/trust.ts';
 import {
   ARTIFACT_TITLE,
   PROMPT_ARGUMENT_SKILLS,
@@ -1563,6 +1565,79 @@ const DRIVES: Record<Scenario, Drive> = {
    * commands at once, as one `start_sessions` ask's, behind `--add-dir <folder>`, a flag of several values that would
    * take the prompt without the `--`; and a plain prompt starting with `-`. One short turn each, four in all.
    */
+  /**
+   * T1-18: the folder-trust prompt, which the adapter reads from the output to light *needs you*, since nothing else
+   * says it shows. First in a repo Claude Code has never seen, made for this run, answered *No, exit* (only while that
+   * option is the one selected) and deleted: never trusted, and nothing written (T1-18's trial). Then in the
+   * scenario's own folder, trusted on its first run as every scenario's is, where the words must not show before the
+   * session's `SessionStart`. No prompt is sent.
+   */
+  async trust(d) {
+    const fresh = mkdtempSync(join(tmpdir(), 'canopy-e1-fresh-'));
+    try {
+      // A repo of its own: a parent folder's trust doesn't reach a repo inside it (sprint 5.2 retro).
+      spawnSync('git', ['init', '-q', fresh]);
+      d.mark('freshLaunchAt', now());
+      const first = d.launch([], 'fresh', {}, fresh);
+      d.mark('freshPid', first.pid);
+      let output = '';
+      let wordsAt = -1;
+      first.onOutput((data, at) => {
+        if (wordsAt >= 0) return;
+        output = (output + data).slice(-TRUST_TAIL);
+        if (showsTrustPrompt(output)) wordsAt = at;
+      });
+      const shownAt = await first.waitForScreen(
+        (s) => SCREEN.trust.test(s) || SCREEN.ready.test(s),
+        30_000,
+      );
+      d.mark('freshTrust', SCREEN.trust.test(first.screen()) ? 'prompt' : 'no prompt');
+      d.mark('freshShownAt', shownAt);
+      // Long enough for anything a start sends: a trusted folder's entry and SessionStart came within 0.35 s.
+      await delay(3000);
+      d.mark('freshWordsAt', wordsAt);
+      d.mark('freshHoldEndAt', now());
+      if (/❯ No, exit/.test(first.screen())) {
+        first.press('\r');
+        d.mark('freshAnswerAt', now());
+        d.mark('freshExitAt', await first.waitForExit(10_000).catch(() => -1));
+        d.mark('freshExitCode', first.exitCode ?? -1);
+        d.mark('freshExitWords', /isn't trusted/.test(first.screen()) ? 'yes' : 'no');
+      }
+      if (first.exitedAt === undefined) {
+        first.kill('SIGTERM');
+        await first.waitForExit(10_000).catch(() => {
+          first.kill('SIGKILL');
+        });
+      }
+    } finally {
+      rmSync(fresh, { recursive: true, force: true });
+    }
+
+    // The scenario's folder: trusted by the first launch on a first run, then measured on a second.
+    const setup = d.launch([], 'setup');
+    await d.ready(setup, now());
+    await d.exit(setup);
+    const at = now();
+    d.mark('trustedLaunchAt', at);
+    const session = d.launch([], 'trusted');
+    d.mark('trustedPid', session.pid);
+    // Set from the output listener: an object, so the reads below aren't narrowed to the initial values.
+    const seen = { output: '', words: false, started: false };
+    session.onOutput((data) => {
+      if (seen.started || seen.words) return;
+      seen.output = (seen.output + data).slice(-TRUST_TAIL);
+      seen.words = showsTrustPrompt(seen.output);
+    });
+    const start = await d.hook((p) => p.hook_event_name === 'SessionStart', at, 30_000);
+    seen.started = true;
+    d.mark('trustedStartAt', start.at);
+    d.mark('trustedWords', seen.words ? 'yes' : 'no');
+    await session.waitForScreen((s) => SCREEN.ready.test(s), 30_000);
+    await delay(500);
+    await d.exit(session);
+  },
+
   async 'prompt-argument'(d) {
     const probe = probePlugin(d.runDir);
     const plugins = ['--plugin-dir', CANOPY_PLUGIN, '--plugin-dir', probe];
