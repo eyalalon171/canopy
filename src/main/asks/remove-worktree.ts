@@ -2,7 +2,8 @@
  * `remove_worktree`'s ask (sprint 5.11, P3; ADR 0005, the safe case only): one of the caller's repo's linked
  * worktrees, by its branch. Main checks, in order, and stops at the first that fails, with its reason:
  *
- * 1. nothing uncommitted or untracked (ignored files aside);
+ * 1. nothing uncommitted or untracked (ignored files aside), and no tracked file on disk marked skip-worktree or
+ *    assume-unchanged, whose edits git status doesn't see (T5-60);
  * 2. the branch is merged: its head is in `origin/<default>` as the last fetch left it, or, only in a repo whose
  *    *Issues* is on, a pull request from it merged into the default branch at that head, as the user's own `gh` or
  *    `glab` says (squash-aware, as ADR 0005 asks; ADR 0020, amended);
@@ -10,8 +11,9 @@
  *    with the same content (ADR 0005's step 2: only a file the main folder lacks or has with different content is the
  *    worktree's own; T5-46). Compared byte for byte, a folder entry by entry and a link by its target, never followed.
  *
- * Anything else is refused: ADR 0005's file-by-file carry-over stays Phase 3's. On *Confirm* the checks run again, the
- * sessions running there end, and `git worktree remove` runs without `--force`. The branch is deleted only when the
+ * Anything else is refused: ADR 0005's file-by-file carry-over stays Phase 3's. On *Confirm* the sessions running there
+ * end, then the checks run again (T5-61; refused, the sessions stay ended), and `git worktree remove` runs without
+ * `--force`. The branch is deleted only when the
  * user ticks it, its head is in `origin/<default>` as checked again, and no worktree has it checked out: by that head,
  * with `git update-ref -d` (T5-29). `git branch -d` compared it with the repo's own folder's checkout instead, which
  * refused a merged branch while that folder lagged; and never `-D`.
@@ -114,7 +116,7 @@ export interface RemoveEntry {
   /** Its ticks, each off: *delete the branch*, and *delete its copy on origin* when it has a merged one (T5-56). */
   readonly choices: readonly AskChoice[];
   /**
-   * Checks again, ends the sessions there, removes it and, by the ids of the choices left on, its branch and its copy
+   * Ends the sessions there, checks again, removes it and, by the ids of the choices left on, its branch and its copy
    * on `origin`: the outcome.
    */
   remove(on: ReadonlySet<string>): Promise<string>;
@@ -164,15 +166,23 @@ export async function checkRemove(
           ]),
       ...(running.length === 0
         ? []
-        : [`Ends first: ${running.map((s) => s.name).join(', ')}, running there.`]),
+        : [
+            `Ends first: ${running.map((s) => s.name).join(', ')}, running there. The checks then run again, and if one fails the worktree is kept and ${running.length === 1 ? 'it stays' : 'they stay'} ended.`,
+          ]),
     ],
     remove: async (on) => {
-      // Checked again: the folder may have changed while the ask waited.
+      // The sessions there end first, then the checks run again (T5-61): checked before, a session or its
+      // background job could still write a file between the check and the removal. Refused, they stay ended.
+      const ended = world.running(folder);
+      for (const s of ended) await world.endSession(s.id);
+      const stays =
+        ended.length === 0
+          ? ''
+          : ` ${listed(ended.map((s) => s.name))} ended first, and stay${ended.length === 1 ? 's' : ''} ended.`;
       const again = await checkRemovable(world, repo.path, branch);
-      if (typeof again === 'string') throw new Error(again);
+      if (typeof again === 'string') throw new Error(`${again}${stays}`);
       if (again.folder !== folder || again.head !== checked.head)
-        throw new Error(`the worktree on ${branch} changed while the ask waited`);
-      for (const s of world.running(folder)) await world.endSession(s.id);
+        throw new Error(`the worktree on ${branch} changed while the ask waited.${stays}`);
       const removed = await world.git(repo.path, [
         'worktree',
         'remove',
@@ -238,6 +248,11 @@ export async function checkRemovable(
   const dirty = status.out.split('\n').filter((l) => l.trim() !== '');
   if (dirty.length > 0)
     return `The worktree on ${branch} has uncommitted or untracked changes (${listed(dirty.map((l) => l.slice(3)))}): commit or remove them first.`;
+  // Tracked files git status doesn't look at (T5-60): `git worktree remove` deletes their edits unforced.
+  const hidden = await hiddenFiles(world, folder);
+  if (typeof hidden === 'string') return `git ls-files failed in ${folder}: ${hidden}`;
+  if (hidden.length > 0)
+    return `The worktree on ${branch} has tracked files git status doesn’t check, marked skip-worktree or assume-unchanged (${listed(hidden)}): their edits would be lost. Clear the marks (git update-index --no-skip-worktree --no-assume-unchanged <file>), then commit or undo the edits first.`;
 
   // 2. Merged into the default branch.
   const base = await defaultBranch(world, repoPath);
@@ -364,6 +379,37 @@ async function deleteMerged(
   // Settings it may not have: a missing section is no failure.
   await world.git(repoPath, ['config', '--remove-section', '--end-of-options', `branch.${branch}`]);
   return ` Its branch ${branch} is deleted.`;
+}
+
+/**
+ * The tracked files on disk in `folder` that git status doesn't check (T5-60): those `git ls-files -v` tags `S`
+ * (skip-worktree) or in lower case (assume-unchanged). One a sparse checkout left off the disk holds nothing to lose,
+ * and is left out. Its message when git fails.
+ */
+async function hiddenFiles(
+  world: RemoveWorld,
+  folder: string,
+): Promise<readonly string[] | string> {
+  const files = await world.git(folder, ['ls-files', '-v', '-z']);
+  if (!files.ok) return files.error;
+  const hidden: string[] = [];
+  for (const entry of files.out.split('\0')) {
+    // `<tag> <path>`, the tag one letter.
+    const tag = entry.charAt(0);
+    if (entry.charAt(1) !== ' ' || (tag !== 'S' && tag === tag.toUpperCase())) continue;
+    const path = entry.slice(2);
+    if (await onDisk(join(folder, path))) hidden.push(path);
+  }
+  return hidden;
+}
+
+async function onDisk(path: string): Promise<boolean> {
+  try {
+    await lstat(path);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Whether an ignored entry is one a build or install makes again. */

@@ -49,6 +49,15 @@ gets no tick, and the ask says it is kept. GitHub's *Automatically delete head b
 setting the user turns on, which Canopy neither reads nor needs. The push is the user's ask, as `CLAUDE.md`'s rule on
 network calls allows; nothing else in removal leaves the machine.
 
+*Note, 2026-12-13 (T5-60, T5-61):* step 1's *nothing uncommitted* also covers the edits `git status` doesn't see: a
+tracked file on disk marked `--skip-worktree` or `--assume-unchanged` (`git ls-files -v` tags it `S` or in lower
+case) is refused, naming it, since `git worktree remove` deletes its edit without `--force`. A marked file a sparse
+checkout left off the disk holds nothing, and passes. And a session's removal changes its order on *Confirm*: **the
+sessions running in the worktree end first, then the checks run again**, then step 5. Checked before they ended, a
+session or its background job could still write a file between the check and `git worktree remove`, which would
+delete it unasked. A check that fails then refuses with its reason, and the sessions stay ended: the ask named them,
+and the user confirmed ending them.
+
 ## Alternatives considered
 
 - **`git worktree remove --force` after a merge check** — loses ignored and untracked files.

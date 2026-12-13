@@ -209,7 +209,7 @@ test('start_session: nothing until Confirm, nothing left by Decline, a session t
   await app.close();
 });
 
-test('remove_worktree refuses a dirty worktree and removes a merged one, keeping its branch; end_session ends another', async () => {
+test('remove_worktree refuses a dirty worktree, ends its sessions before checking again, and removes a merged one, keeping its branch; end_session ends another', async () => {
   const { repo, app, page, session, terminal, type, asks } = await launchOn('rm-repo');
   const branch = 'task-t8-done';
   const folder = join(work, `rm-repo-${branch}`);
@@ -265,8 +265,19 @@ test('remove_worktree refuses a dirty worktree and removes a merged one, keeping
   );
   await expect(asks).toHaveCount(0);
 
-  // Clean, but not merged: refused too.
+  // Clean by git status, but a tracked file's edit hidden from it with skip-worktree: refused, naming it (T5-60).
   rmSync(join(folder, 'notes.txt'));
+  git(folder, 'update-index', '--skip-worktree', 'work.txt');
+  writeFileSync(join(folder, 'work.txt'), 'edited, hidden from git status\n');
+  await type('s1', `api remove_worktree {"branch":"${branch}"}`);
+  await expect(terminal('s1')).toContainText(
+    'api error: The worktree on task-t8-done has tracked files git status doesn’t check, marked skip-worktree or assume-unchanged (work.txt)',
+  );
+  await expect(asks).toHaveCount(0);
+  git(folder, 'update-index', '--no-skip-worktree', 'work.txt');
+  git(folder, 'checkout', '--', 'work.txt');
+
+  // Clean, but not merged: refused too.
   git(repo, 'update-ref', 'refs/remotes/origin/main', git(repo, 'rev-parse', 'main').trim());
   await type('s1', `api remove_worktree {"branch":"${branch}"}`);
   await expect(terminal('s1')).toContainText('api error: task-t8-done isn’t merged');
@@ -278,8 +289,7 @@ test('remove_worktree refuses a dirty worktree and removes a merged one, keeping
   git(folder, 'push', '-q', 'origin', branch);
 
   // Merged (origin/main moved onto it) and clean: the ask names the session that ends first, and nothing goes before
-  // Confirm. Then the folder goes, the branch stays, its copy on origin goes on its tick, and the session that ran
-  // there has ended.
+  // Confirm.
   git(repo, 'update-ref', 'refs/remotes/origin/main', git(folder, 'rev-parse', 'HEAD').trim());
   await type('s1', `api remove_worktree {"branch":"${branch}"}`);
   await expect(asks).toContainText(`Remove rm-repo’s worktree on ${branch}`);
@@ -290,6 +300,23 @@ test('remove_worktree refuses a dirty worktree and removes a merged one, keeping
       name: `Also delete the branch ${branch} (only if its head is in origin/main)`,
     }),
   ).not.toBeChecked();
+
+  // A file written there while the ask waited: on Confirm the session there ends first, then the check runs again and
+  // refuses, with the reason; the session stays ended and the folder stays (T5-61).
+  writeFileSync(join(folder, 'late.txt'), 'written while the ask waited\n');
+  await asks.getByRole('button', { name: 'Confirm' }).click();
+  await expect(asks).toHaveCount(0);
+  await expect(session('s3')).toHaveAttribute('data-light', 'exited');
+  await expect(terminal('s1')).toContainText('but it failed: The worktree on task-t8-done has');
+  await expect(terminal('s1')).toContainText(`rm-repo-${branch} ended first, and stays ended.`);
+  expect(existsSync(folder)).toBe(true);
+
+  // Removed, asked again: no session runs there now. The folder goes, the branch stays, and its copy on origin goes on
+  // its tick.
+  rmSync(join(folder, 'late.txt'));
+  await type('s1', `api remove_worktree {"branch":"${branch}"}`);
+  await expect(asks).toContainText(`Remove rm-repo’s worktree on ${branch}`);
+  await expect(asks).not.toContainText('Ends first');
   const onOrigin = asks.getByRole('checkbox', {
     name: /^Also delete its copy on origin with git push --delete/,
   });
@@ -299,7 +326,6 @@ test('remove_worktree refuses a dirty worktree and removes a merged one, keeping
   expect(existsSync(folder)).toBe(true);
   await asks.getByRole('button', { name: 'Confirm' }).click();
   await expect(asks).toHaveCount(0);
-  await expect(session('s3')).toHaveAttribute('data-light', 'exited');
   await expect(terminal('s1')).toContainText(
     'Message from @Canopy: The user confirmed: the worktree',
   );
