@@ -1435,8 +1435,7 @@ export const FIRST_RUN_CHANNELS = {
 
 /** Whether this run has Canopy's session, and the folder it runs in (its card's `repoPath` and `folder`). */
 export type CanopySessionInfo =
-  | { readonly on: true; readonly folder: string; readonly name: string }
-  | { readonly on: false };
+  { readonly on: true; readonly folder: string; readonly name: string } | { readonly on: false };
 
 export interface CanopyApi {
   /** Whether Canopy's session runs in this launch, and where. */

@@ -369,12 +369,11 @@ export function canopyRefusal(
   args: Readonly<Record<string, unknown>>,
 ): string | undefined {
   const action = args['action'];
-  const call =
-    NOT_FOR_CANOPY.has(name)
-      ? `\`${name}\``
-      : name === 'train' && action !== undefined && action !== 'read'
-        ? `\`train\` \`${typeof action === 'string' ? action : 'that action'}\``
-        : undefined;
+  const call = NOT_FOR_CANOPY.has(name)
+    ? `\`${name}\``
+    : name === 'train' && action !== undefined && action !== 'read'
+      ? `\`train\` \`${typeof action === 'string' ? action : 'that action'}\``
+      : undefined;
   if (call === undefined) return undefined;
   return `Canopy's own session belongs to no repo: ${call} belongs to a repo's own sessions and its lead. Message the repo's lead, or ask the user.`;
 }

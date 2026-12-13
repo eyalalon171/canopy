@@ -344,7 +344,11 @@ async function startSession(
   );
   if (typeof spec === 'string') return { kind: 'error', message: spec };
   const lead = leadLine(actions, repo, spec.prompt); // 7.3, P4
-  return ask(actions, me, lead === undefined ? spec : { ...spec, details: [...spec.details, lead] });
+  return ask(
+    actions,
+    me,
+    lead === undefined ? spec : { ...spec, details: [...spec.details, lead] },
+  );
 }
 
 // Sprint 7.3 (P3, P4): Canopy's own session belongs to no repo, starts a repo's lead and never is one.

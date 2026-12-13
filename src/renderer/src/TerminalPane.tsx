@@ -91,18 +91,18 @@ function startOnce(
       canopy === true
         ? window.canopy.startCanopySession(cols, rows) // sprint 7.3
         : resumeId === undefined
-        ? window.canopy.startSession({
-            repoPath,
-            folder,
-            cols,
-            rows,
-            ...(item === undefined ? {} : { item }),
-            ...(issue === undefined ? {} : { issue }),
-            ...(planInit === true ? { planInit } : {}),
-            ...(ticket === undefined ? {} : { fromMain: ticket }),
-            number,
-          })
-        : window.canopy.reopenSession({ sessionId: resumeId, cols, rows, number });
+          ? window.canopy.startSession({
+              repoPath,
+              folder,
+              cols,
+              rows,
+              ...(item === undefined ? {} : { item }),
+              ...(issue === undefined ? {} : { issue }),
+              ...(planInit === true ? { planInit } : {}),
+              ...(ticket === undefined ? {} : { fromMain: ticket }),
+              number,
+            })
+          : window.canopy.reopenSession({ sessionId: resumeId, cols, rows, number });
     starts.set(key, start);
   }
   return start;
