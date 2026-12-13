@@ -16,7 +16,7 @@ import { join } from 'node:path';
 
 import { expect, test, type ElectronApplication } from '@playwright/test';
 
-import { launchCanopy } from './app';
+import { launchCanopy, SHORT_READS } from './app';
 
 let workLink = '';
 let work = '';
@@ -162,6 +162,7 @@ test('a lead’s batch: one start, warnings to the editor alone, a train built o
     data,
     pick: repo,
     claudeConfigDir: join(work, 'claude-config'),
+    env: SHORT_READS,
   });
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));

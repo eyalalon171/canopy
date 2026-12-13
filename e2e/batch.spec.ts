@@ -129,6 +129,7 @@ test('batch: a gate makes a branch clear, a hold stops it, and a merge tells the
     data,
     pick: repo,
     claudeConfigDir: join(work, 'claude-config'),
+    env: SHORT_READS,
   });
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
@@ -276,6 +277,7 @@ test('a lead whose batch has no branch left keeps its mark, and its card offers 
     data,
     pick: repo,
     claudeConfigDir: join(work, 'claude-config-kept'),
+    env: SHORT_READS,
   });
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
@@ -530,6 +532,7 @@ test('a lead adopts a branch started outside its batch, through an ask with its 
     data,
     pick: repo,
     claudeConfigDir: join(work, 'claude-config-adopt'),
+    env: SHORT_READS,
   });
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
@@ -648,6 +651,7 @@ test('a running card offers the lead in a repo with an origin and no batch (T5-2
     data,
     pick: repo,
     claudeConfigDir: join(work, 'claude-config-unled'),
+    env: SHORT_READS,
   });
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
