@@ -1267,7 +1267,7 @@ export function App() {
           {message !== undefined && <p className="message">{message}</p>}
           {notice !== undefined && <p className="notice">{notice}</p>}
           {/* Sprint 7.6 (P5): only while a batch is semi-auto. */}
-          <AllToManual count={semiAutoRepos(batches).length} />
+          <AllToManual count={semiAutoRepos(batches).length} compact={compact} />
           {reopenable.length + goneOnes.length > 0 && (
             <div className="reopen-bar" role="region" aria-label="Sessions to reopen">
               <p>
@@ -1324,7 +1324,11 @@ export function App() {
                       {repo.name}
                     </span>
                     {/* Sprint 7.6 (P5): the batch's mode, and its switch to manual. */}
-                    <ModeChip repoName={repo.name} batch={batches.get(repo.path)} />
+                    <ModeChip
+                      repoName={repo.name}
+                      batch={batches.get(repo.path)}
+                      compact={compact}
+                    />
                     {repo.missing === true && <span className="gone-chip">folder gone</span>}
                     {repo.collapsed && <GroupLight sessions={inRepo} />}
                     <button

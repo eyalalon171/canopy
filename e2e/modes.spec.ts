@@ -275,6 +275,17 @@ test('the default pre-sets the tick, and All to manual sets everything to manual
     await asks.getByRole('button', { name: /^Confirm/ }).click();
     await expect(terminal('s2')).toContainText('cwd:', { timeout: 20_000 });
     await expect(chip).toBeVisible({ timeout: 20_000 });
+    await expect(chip).toHaveText('semi-auto');
+    await expect(allManual).toContainText('1 batch semi-auto');
+
+    // Sprint 1.7's compact look, below 180 px: the chip one letter, All to manual the button alone; both still work.
+    const border = page.getByRole('separator', { name: 'Sidebar width' });
+    await border.focus();
+    for (let i = 0; i < 7; i++) await page.keyboard.press('ArrowLeft');
+    await expect(page.locator('aside.sidebar')).toHaveClass(/compact/);
+    await expect(chip).toHaveText('A');
+    await expect(allManual).not.toContainText('1 batch semi-auto');
+    await expect(allManual.getByRole('button', { name: 'All to manual' })).toHaveText('All manual');
 
     // All to manual: the batch, and the default.
     await allManual.getByRole('button', { name: 'All to manual' }).click();

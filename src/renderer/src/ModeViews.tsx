@@ -19,8 +19,19 @@ export function semiAutoRepos(batches: ReadonlyMap<string, RepoBatch>): string[]
   return [...batches.values()].filter((b) => b.train?.mode === 'semi-auto').map((b) => b.repoPath);
 }
 
-/** The amber chip on a repo's row while its batch is semi-auto, with its menu (P5). */
-export function ModeChip({ repoName, batch }: { repoName: string; batch: RepoBatch | undefined }) {
+/**
+ * The amber chip on a repo's row while its batch is semi-auto, with its menu (P5). In sprint 1.7's compact look, below
+ * 180 px, it is one amber `A`, named in its tooltip, so the repo's name keeps its room.
+ */
+export function ModeChip({
+  repoName,
+  batch,
+  compact = false,
+}: {
+  repoName: string;
+  batch: RepoBatch | undefined;
+  compact?: boolean;
+}) {
   if (batch?.train?.mode !== 'semi-auto') return null;
   const open = async () => {
     const chosen = await window.canopy.popupMenu([
@@ -32,7 +43,7 @@ export function ModeChip({ repoName, batch }: { repoName: string; batch: RepoBat
   return (
     <button
       type="button"
-      className="mode-chip"
+      className={compact ? 'mode-chip compact' : 'mode-chip'}
       aria-label={`${repoName}’s batch is semi-auto`}
       title="This batch is semi-auto: its lead’s cleanup, ends, restarts and adoptions run with no Confirm. Click for Manual."
       onClick={(event) => {
@@ -40,23 +51,34 @@ export function ModeChip({ repoName, batch }: { repoName: string; batch: RepoBat
         void open();
       }}
     >
-      semi-auto
+      {compact ? 'A' : 'semi-auto'}
     </button>
   );
 }
 
-/** *N batches semi-auto · All to manual*, only while a batch is semi-auto (P5). */
-export function AllToManual({ count }: { count: number }) {
+/**
+ * *N batches semi-auto · All to manual*, only while a batch is semi-auto (P5). In the compact look the button alone, as
+ * *+ Add* is, with the count in its tooltip.
+ */
+export function AllToManual({ count, compact = false }: { count: number; compact?: boolean }) {
   if (count === 0) return null;
+  const many = count === 1 ? '1 batch semi-auto' : `${String(count)} batches semi-auto`;
+  const what =
+    "every batch, every repo's own mode and the default to manual: asks wait for your Confirm";
   return (
-    <div className="all-manual" role="region" aria-label="Semi-auto batches">
-      <span>{count === 1 ? '1 batch semi-auto' : `${String(count)} batches semi-auto`}</span>
+    <div
+      className={compact ? 'all-manual compact' : 'all-manual'}
+      role="region"
+      aria-label="Semi-auto batches"
+    >
+      {!compact && <span>{many}</span>}
       <button
         type="button"
-        title="Every batch, every repo's own mode and the default to manual: asks wait for your Confirm"
+        aria-label="All to manual"
+        title={compact ? `${many}: ${what}` : `All to manual: ${what}`}
         onClick={() => void window.canopy.allToManual()}
       >
-        All to manual
+        {compact ? 'All manual' : 'All to manual'}
       </button>
     </div>
   );

@@ -4051,6 +4051,13 @@ button.plan-start-place:hover:not(:disabled) {
   cursor: pointer;
 }
 
+/* Sprint 1.7's compact look: one amber letter, so the repo's name keeps its room. */
+.repo-row .mode-chip.compact {
+  margin-left: 2px;
+  padding: 0 4px;
+  font-weight: 700;
+}
+
 /* *N batches semi-auto · All to manual*, under *Add repository…* while one is (P5). */
 .all-manual {
   display: flex;
@@ -4106,4 +4113,8 @@ button.plan-start-place:hover:not(:disabled) {
   color: var(--info);
   font-size: 11px;
   cursor: pointer;
+}
+
+.all-manual.compact button {
+  width: 100%;
 }
