@@ -12,6 +12,7 @@ import { access, realpath, stat } from 'node:fs/promises';
 import { join, sep } from 'node:path';
 
 import { isSafeRelativePath } from './changes';
+import { namesGit } from './git-folder';
 
 /** Longer than any real script path; keeps a hand-edited `repos.json` from holding anything odd. */
 const PATH_CAP = 400;
@@ -28,7 +29,8 @@ export function setupPathProblem(path: string): string | undefined {
   if (path.includes('\\')) return 'Use / between folders.';
   if (!isSafeRelativePath(path))
     return 'Give a path inside the repo, like .canopy/setup.sh, with no . or .. in it.';
-  if (path.split('/').includes('.git')) return 'The script can’t be inside .git.';
+  // Whatever its case: macOS disks ignore it (T5-62).
+  if (namesGit(path)) return 'The script can’t be inside .git.';
   return undefined;
 }
 

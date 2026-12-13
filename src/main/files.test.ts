@@ -49,6 +49,8 @@ describe('the path rule (ADR 0014)', () => {
       '.git/config',
       'sub/.git/HEAD',
       '.git',
+      '.GIT/hooks/pre-commit',
+      'sub/.Git/HEAD',
     ]) {
       expect(isWorkspacePath(bad)).toBe(false);
     }
@@ -196,6 +198,45 @@ describe('FileWorkspace', () => {
       );
     }
     expect(readFileSync(join(temp.dir, 'secret'), 'utf8')).toBe('no\n');
+  });
+
+  it('never reaches .git through a name in another case or a link (T5-62)', async () => {
+    const repo = temp.repo;
+    // A link as a repo would commit it: relative, to the folder's own `.git`.
+    symlinkSync('.git', join(repo, 'g'));
+    mkdirSync(join(repo, 'src'));
+    symlinkSync('../.git/config', join(repo, 'src', 'cfg'));
+    const { files } = workspace();
+
+    // Listed as a link that isn't followed, and never listed, read or written through.
+    expect(names(await files.list('s1', ''))).toContain('g/ → outside');
+    expect(names(await files.list('s1', 'src'))).toContain('cfg → outside');
+    expect(await files.list('s1', 'g')).toEqual({ kind: 'none', reason: 'refused' });
+    expect(await files.list('s1', 'g/hooks')).toEqual({ kind: 'none', reason: 'refused' });
+    expect(await files.list('s1', '.GIT')).toEqual({ kind: 'none', reason: 'refused' });
+    for (const path of ['g/config', 'src/cfg', '.GIT/config', '.Git/HEAD'])
+      expect(await files.read('s1', path)).toEqual({ kind: 'none', reason: 'refused' });
+
+    const config = readFileSync(join(repo, '.git', 'config'), 'utf8');
+    for (const path of ['g/hooks/pre-commit', 'src/cfg', '.GIT/hooks/pre-commit']) {
+      expect((await files.save({ sessionId: 's1', path, text: 'x', baseHash: null })).kind).toBe(
+        'refused',
+      );
+    }
+    for (const change of [
+      { sessionId: 's1', kind: 'newFile', path: 'g/hooks/post-checkout' },
+      { sessionId: 's1', kind: 'newFolder', path: 'g/new' },
+      { sessionId: 's1', kind: 'rename', from: 'one', to: 'g/one' },
+      { sessionId: 's1', kind: 'rename', from: 'g/config', to: 'config' },
+      { sessionId: 's1', kind: 'trash', path: 'g/config' },
+    ] as const) {
+      expect((await files.change(change)).kind).toBe('refused');
+    }
+    expect(readFileSync(join(repo, '.git', 'config'), 'utf8')).toBe(config);
+    expect(existsSync(join(repo, '.git', 'hooks', 'pre-commit'))).toBe(false);
+    expect(existsSync(join(repo, '.git', 'hooks', 'post-checkout'))).toBe(false);
+    expect(existsSync(join(repo, '.git', 'new'))).toBe(false);
+    expect(existsSync(join(repo, 'one'))).toBe(true);
   });
 
   it('creates, renames and moves, never over something that exists', async () => {

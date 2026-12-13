@@ -15,6 +15,7 @@ import { DIFF_SIZE_CAP } from '../../shared/api';
 import { branchTiedTo, type Plan, type PlanBranch, type RepoPlan } from '../../shared/plan';
 import { isBinary, isSafeRelativePath } from '../changes';
 import { currentBranch, git, gitBytes, gitMaybe } from '../git';
+import { isInGitFolder, namesGit } from '../git-folder';
 import { defaultBase } from '../worktrees';
 import { overlay, type BranchPlan } from './overlay';
 import type { FileRead, FileReader, PlanRead, PlanSource } from './source';
@@ -31,9 +32,10 @@ function decode(bytes: Buffer): FileRead {
   }
 }
 
-const isPlanPath = (path: string) => isSafeRelativePath(path) && !path.split('/').includes('.git');
+/** ADR 0013's rule, and no `.git` name in it, whatever its case (T5-62). */
+const isPlanPath = (path: string) => isSafeRelativePath(path) && !namesGit(path);
 
-/** Reads a file of a folder's working tree: inside the folder, never through a link, at most 1 MB. */
+/** Reads a file of a folder's working tree: inside the folder and not in its `.git`, never a link, at most 1 MB. */
 export function folderReader(folder: string): FileReader {
   return async (path) => {
     if (!isPlanPath(path)) return { kind: 'refused', reason: 'that path isn’t allowed' };
@@ -52,6 +54,8 @@ export function folderReader(folder: string): FileReader {
       const real = await realpath(full);
       if (!real.startsWith(root + sep))
         return { kind: 'refused', reason: 'it’s outside the repo’s folder' };
+      // A folder on its way may be a link into `.git` (T5-62).
+      if (await isInGitFolder(root, real)) return { kind: 'refused', reason: 'it’s in .git' };
       const handle = await open(real, constants.O_RDONLY | constants.O_NOFOLLOW);
       try {
         const { size } = await handle.stat();
