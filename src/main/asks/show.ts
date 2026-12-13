@@ -8,6 +8,7 @@ import { join } from 'node:path';
 
 import type { MessageLink } from '../../shared/api';
 import { isInside, isWorkspacePath } from '../files';
+import { isInGitFolder } from '../git-folder';
 import type { GitRun } from './remove-worktree';
 
 /** How long a link's note may be. */
@@ -23,13 +24,18 @@ export interface ShowWorld {
   planItems(repoPath: string): Promise<readonly string[] | undefined>;
 }
 
-/** Whether `path`, relative to `folder`, names a regular file inside it, links followed (ADR 0013). */
+/**
+ * Whether `path`, relative to `folder`, names a regular file inside it and not in its `.git`, links followed (ADR 0013,
+ * ADR 0014 amended by T5-62).
+ */
 export async function isFileInside(folder: string, path: string): Promise<boolean> {
   if (!isWorkspacePath(path)) return false;
   try {
     const root = await realpath(folder);
     const real = await realpath(join(root, path));
-    return isInside(root, real) && (await stat(real)).isFile();
+    return (
+      isInside(root, real) && !(await isInGitFolder(root, real)) && (await stat(real)).isFile()
+    );
   } catch {
     return false;
   }

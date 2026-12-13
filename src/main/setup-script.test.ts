@@ -33,6 +33,9 @@ describe('setupPathProblem', () => {
     expect(setupPathProblem('../other/setup.sh')).toMatch(/inside the repo/);
     expect(setupPathProblem('a/./b')).toMatch(/inside the repo/);
     expect(setupPathProblem('.git/hooks/post-checkout')).toMatch(/\.git/);
+    // Whatever its case (T5-62).
+    expect(setupPathProblem('.GIT/hooks/post-checkout')).toMatch(/\.git/);
+    expect(setupPathProblem('sub/.Git/hooks/x')).toMatch(/\.git/);
     expect(setupPathProblem('a\\b')).toMatch(/Use \//);
     expect(setupPathProblem('a\nb')).toMatch(/control/);
     expect(setupPathProblem('x'.repeat(401))).toMatch(/too long/);

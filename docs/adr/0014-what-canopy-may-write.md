@@ -49,6 +49,18 @@ each checked in main (`src/main/files.ts`).
   set with `update-ref` and deleted when the lead goes. No branch, tag, `HEAD`, index or file in a worktree changes.
   The window can't name it: no `CanopyApi` call writes it, and the path rule above still keeps `.git` out of the
   window's reach.
+- *Amended 2026-12-13 (T5-62):* **`.git` is matched whatever its case, and by what a path resolves to.** The rule
+  above checked only the names in a path, as written: on a disk that ignores case (macOS's default) `.GIT/hooks/…` is
+  `.git/hooks/…`, and a link the repo commits (`g -> .git`) reaches it with no `.git` in the path; the link's
+  `config` was listed and read. Now no name in the path may be `.git` in any case, and the folder an entry is in, or
+  a link's resolved target, may not be `<root>/.git` or under it, matched by the folder's identity (device and inode)
+  rather than its spelling, so no folding of case or Unicode gets around it. A link into `.git` is listed as one that
+  isn't followed, as a link outside the folder is. The same checks hold where other code reads a path the same way:
+  `show`'s file link (`src/main/asks/show.ts`) and a plan read from a folder (`src/main/plans/read.ts`); a plan's
+  path and a setup script's path refuse a `.git` name in any case. The helpers are in `src/main/git-folder.ts`. A
+  linked worktree's `.git` is a file naming its git folder in the main checkout, outside the worktree's folder, which
+  the inside rule already refuses. The rule still takes the user's own saves, or a window a script took over, in the
+  rest of the folder: what it keeps out is `.git`.
 
 ## Alternatives considered
 
