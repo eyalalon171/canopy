@@ -4,6 +4,7 @@ import type { BatchBranch, RepoBatch, TrainView } from '../../shared/batch';
 import {
   batchBranch,
   batchMenu,
+  cardMenu,
   chipClass,
   chipText,
   isCoordinator,
@@ -185,5 +186,29 @@ describe('waitingMark', () => {
     expect(waitingMark(branch({ state: 'needs-main' }), 'main')).toBe('needs main');
     expect(waitingMark(branch({ state: 'clear' }), 'main')).toBeUndefined();
     expect(waitingMark(branch(), 'main')).toBeUndefined();
+  });
+});
+
+describe('cardMenu (T5-28)', () => {
+  const lead = {
+    id: 'coordinator',
+    label: "Make this the repo's lead — its batch's events come here",
+  };
+  it('offers the lead on a running card in a repo with an origin, batch or not', () => {
+    const none: BatchMap = new Map();
+    expect(cardMenu(none, '/w/app', 's-main', true, true)).toEqual([lead]);
+    expect(cardMenu(none, '/w/app', 's-main', true, false)).toBeUndefined();
+    const batches: BatchMap = new Map([['/w/app', BATCH]]);
+    expect(cardMenu(batches, '/w/app', 's-main', true, true)).toEqual([lead]);
+  });
+
+  it('gives its undo on the lead’s own card, and nothing on a stopped or unnamed one', () => {
+    const batches: BatchMap = new Map([['/w/app', { ...BATCH, coordinator: 's-main' }]]);
+    expect(cardMenu(batches, '/w/app', 's-main', true, true)).toEqual([
+      { id: 'not-coordinator', label: 'No lead — branches merge one at a time' },
+    ]);
+    expect(cardMenu(batches, '/w/app', 's-b', true, true)).toEqual([lead]);
+    expect(cardMenu(batches, '/w/app', 's-main', false, true)).toBeUndefined();
+    expect(cardMenu(batches, '/w/app', undefined, true, true)).toBeUndefined();
   });
 });

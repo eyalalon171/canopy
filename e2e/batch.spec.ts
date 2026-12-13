@@ -609,3 +609,60 @@ test('a lead adopts a branch started outside its batch, through an ask with its 
   expect(problems).toEqual([]);
   await app.close();
 });
+
+test('a running card offers the lead in a repo with an origin and no batch (T5-28)', async () => {
+  test.setTimeout(60_000);
+  const repo = join(work, 'unled');
+  const origin = join(work, 'unled-origin.git');
+  git(work, 'init', '-q', '-b', 'main', repo);
+  commit(repo, 'README.md');
+  git(work, 'init', '-q', '--bare', '-b', 'main', origin);
+  git(repo, 'remote', 'add', 'origin', origin);
+  git(repo, 'push', '-q', '-u', 'origin', 'main');
+  git(repo, 'remote', 'set-head', 'origin', 'main');
+
+  const data = join(workLink, 'data-unled');
+  mkdirSync(data);
+  writeFileSync(
+    join(data, 'repos.json'),
+    JSON.stringify({
+      version: 4,
+      repos: [
+        {
+          path: repo,
+          name: 'unled',
+          worktrees: 'ask',
+          found: 'show',
+          added: [],
+          dismissed: [],
+          collapsed: false,
+          collapsedGroups: [],
+          plan: { kind: 'none' },
+        },
+      ],
+    }),
+  );
+  const { app, page } = await launchCanopy({
+    data,
+    pick: repo,
+    claudeConfigDir: join(work, 'claude-config-unled'),
+  });
+  const problems: string[] = [];
+  page.on('pageerror', (error) => problems.push(error.message));
+  const terminal = page.locator('.session-terminal[data-session-key="s1"] .xterm-rows');
+
+  // One session on main, no sprint or task branch: no batch, and still the card's menu makes it the lead.
+  await page.getByRole('button', { name: 'New session in unled' }).click();
+  await expect(terminal).toContainText('fake agent ready');
+  await pickFromNextMenu(app, "Make this the repo's lead — its batch's events come here");
+  await page.locator('.session[data-session-key="s1"]').click({ button: 'right' });
+  await expect(terminal).toContainText(
+    "Message from @the-Canopy-app: You are now this repo's lead",
+    {
+      timeout: 20_000,
+    },
+  );
+
+  expect(problems).toEqual([]);
+  await app.close();
+});

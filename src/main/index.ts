@@ -1686,10 +1686,15 @@ async function main(): Promise<void> {
     ...(api === undefined ? {} : { api }), // 5.4
   });
   startupStep = 'loading saved data';
-  repos = new RepoStore(join(app.getPath('userData'), 'repos.json'), async (path) => {
-    const resolved = await resolveRepo(path);
-    return resolved?.worktree === undefined ? undefined : resolved.repo;
-  });
+  repos = new RepoStore(
+    join(app.getPath('userData'), 'repos.json'),
+    async (path) => {
+      const resolved = await resolveRepo(path);
+      return resolved?.worktree === undefined ? undefined : resolved.repo;
+    },
+    // T5-28: a repo with an `origin` offers a lead on every running card, batch or not.
+    async (path) => (await gitMaybe(path, ['remote', 'get-url', 'origin'])) !== undefined,
+  );
   loadedRepos = repos.load().catch((error: unknown) => ({
     repos: [],
     warning: `Couldn't load the saved repos: ${error instanceof Error ? error.message : String(error)}`,

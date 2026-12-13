@@ -47,6 +47,8 @@ export interface Repo {
   readonly setupScript?: string;
   /** The folder is gone (moved or deleted since it was added); no session can start in it. */
   readonly missing?: true;
+  /** T5-28: it has an `origin` remote, so a running session's card offers to make it the repo's lead. */
+  readonly origin?: true;
 }
 
 export interface RepoList {

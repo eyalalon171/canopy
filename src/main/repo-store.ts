@@ -214,6 +214,8 @@ export class RepoStore {
   constructor(
     file: string,
     private readonly repoOfWorktree: RepoOfWorktree = () => Promise.resolve(undefined),
+    /** T5-28: whether a repo's folder has an `origin` remote. */
+    private readonly hasOrigin: (path: string) => Promise<boolean> = () => Promise.resolve(false),
   ) {
     this.#file = new VersionedFile(file, VERSION, isRepoFile);
   }
@@ -291,12 +293,15 @@ export class RepoStore {
     return { repos, changed };
   }
 
-  /** The repos, in the order they were added, each checked for a folder that's gone. */
+  /** The repos, in the order they were added, each checked for a folder that's gone, and for an `origin` (T5-28). */
   async list(): Promise<Repo[]> {
     return Promise.all(
-      this.#repos.map(async (r) =>
-        (await isFolder(r.path)) ? shown(r) : { ...shown(r), missing: true as const },
-      ),
+      this.#repos.map(async (r) => {
+        if (!(await isFolder(r.path))) return { ...shown(r), missing: true as const };
+        return (await this.hasOrigin(r.path).catch(() => false))
+          ? { ...shown(r), origin: true as const }
+          : shown(r);
+      }),
     );
   }
 
