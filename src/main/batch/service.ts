@@ -1541,44 +1541,135 @@ export class BatchService {
   }
 
   /**
-   * The lead adds an open sprint or task branch of its repo to its batch (T5-59, `train` `adopt`): one its ask didn't
-   * start, or one that joined nothing. The branch has a running or saved session, isn't merged, and isn't the lead's
-   * `plan-*` (that's `own`). Its session is told it now merges in the train.
+   * What an adopt ask checks at the call, before any ask (T5-59's `train` `adopt`, an ask since sprint 5.24, P1): only
+   * the lead; an open sprint or task branch of the repo with a running or saved session, not merged and not the lead's
+   * `plan-*` (that's `own`); and an `after`, when given, that names a branch of the batch still to merge. A branch
+   * already batched answers `already`, with no ask. `place` says where it would ride.
    */
-  async trainAdopt(
+  async adoptCheck(
     repoPath: string,
     caller: string,
     name: string,
-  ): Promise<{ kind: 'ok'; branch: string; already?: true } | { kind: 'error'; message: string }> {
+    after: string | undefined,
+  ): Promise<
+    | { kind: 'error'; message: string }
+    | { kind: 'already'; branch: string }
+    | {
+        kind: 'ok';
+        branch: string;
+        sessions: readonly { id: string; name?: string }[];
+        after?: string;
+        place: string;
+      }
+  > {
     const train = this.#trains.get(repoPath);
     if (train?.lead !== caller)
       return { kind: 'error', message: "Only this repo's lead adopts a branch into its batch." };
     await this.check(repoPath);
-    const found = this.#batches
-      .get(repoPath)
-      ?.branches.find((b) => b.branch === name || itemOf(b.branch) === name);
+    const branches = this.#batches.get(repoPath)?.branches ?? [];
+    const found = branches.find((b) => b.branch === name || itemOf(b.branch) === name);
     if (found === undefined || !inBatch(found.branch))
       return {
         kind: 'error',
         message: `${name} isn't an open sprint or task branch of this repo with a session.`,
       };
     if (found.state === 'merged') return { kind: 'error', message: `${name} has merged.` };
-    if (this.#isBatched(repoPath, found.branch))
-      return { kind: 'ok', branch: found.branch, already: true };
-    const kept = this.keptFor(repoPath, found.branch);
-    const at = Math.max(this.world.now(), this.#lastJoin + 1);
-    this.#lastJoin = at;
-    kept.batchedAt = at;
+    if (this.#isBatched(repoPath, found.branch)) return { kind: 'already', branch: found.branch };
+    let afterBranch: string | undefined;
+    if (after !== undefined) {
+      afterBranch = branches.find(
+        (b) =>
+          (b.branch === after || itemOf(b.branch) === after) &&
+          b.state !== 'merged' &&
+          this.#isBatched(repoPath, b.branch),
+      )?.branch;
+      if (afterBranch === undefined || afterBranch === found.branch)
+        return {
+          kind: 'error',
+          message: `${after} isn't a branch of the batch still to merge: \`after\` names one, or leave it out to ride last.`,
+        };
+      if (isLeadBranch(afterBranch))
+        return {
+          kind: 'error',
+          message: `${after} is the lead's plan branch, which rides last: leave \`after\` out instead.`,
+        };
+    }
+    const members = this.world.members();
+    return {
+      kind: 'ok',
+      branch: found.branch,
+      sessions: found.sessionIds.map((id) => {
+        const n = members.find((m) => m.sessionId === id)?.name;
+        return { id, ...(n === undefined ? {} : { name: n }) };
+      }),
+      ...(afterBranch === undefined ? {} : { after: afterBranch }),
+      place:
+        afterBranch === undefined
+          ? train.planBranch === undefined
+            ? 'last'
+            : "last before the lead's plan branch"
+          : `after ${named(afterBranch)}`,
+    };
+  }
+
+  /**
+   * The user confirmed the lead's adopt ask (sprint 5.24, P3): checked again, the branch joins the batch, placed right
+   * after `after` when given (kept as its *merges after*, *the lead's adopt*), else last. Its sessions get `handover`,
+   * the lead's boundary and Canopy's rules, in full: the one notice longer than 200 characters, as it stands in for a
+   * start prompt. Answers the branch's place in the train, for the lead's outcome.
+   */
+  async adopt(
+    repoPath: string,
+    caller: string,
+    name: string,
+    after: string | undefined,
+    handover: string,
+  ): Promise<{ kind: 'ok'; branch: string; place: string } | { kind: 'error'; message: string }> {
+    const checked = await this.adoptCheck(repoPath, caller, name, after);
+    if (checked.kind === 'error') return checked;
+    if (checked.kind === 'already')
+      return { kind: 'error', message: `${named(checked.branch)} is in the batch already.` };
+    const { branch } = checked;
+    const kept = this.keptFor(repoPath, branch);
+    const now = Math.max(this.world.now(), this.#lastJoin + 1);
+    if (checked.after === undefined) {
+      this.#lastJoin = now;
+      kept.batchedAt = now;
+    } else {
+      // Between the branch it follows and the next one to have joined after that.
+      const from = this.keptFor(repoPath, checked.after).batchedAt ?? now;
+      const later = [...this.#kept.values()]
+        .filter((k) => k.repoPath === repoPath && k.batchedAt !== undefined && k.batchedAt > from)
+        .map((k) => k.batchedAt ?? now);
+      kept.batchedAt = later.length === 0 ? from + 0.5 : (from + Math.min(...later)) / 2;
+      const on = shownBranch(checked.after);
+      kept.after = [
+        ...kept.after.filter((a) => a.on !== on),
+        { on, why: "the lead's adopt", at: this.world.now() },
+      ];
+    }
     this.#save();
-    const lead = this.world.members().find((m) => m.sessionId === caller)?.name ?? 'The lead';
-    await this.#tell(
-      found.branch,
-      this.world.members(),
-      found.sessionIds,
-      `${lead} adopted your branch into its batch: it merges in the train. Report ready with \`gate\`, kind \`check\`, on your pushed head.`,
+    const members = this.world.members();
+    const ids = checked.sessions.map((s) => s.id);
+    const running = ids.filter((id) =>
+      members.some((m) => m.sessionId === id && m.running === true),
     );
+    for (const id of running.length > 0 ? running : ids) {
+      await this.world.notify(id, handover).catch((error: unknown) => {
+        console.error(`Canopy: the handover to ${branch} failed:`, error);
+      });
+    }
     await this.check(repoPath);
-    return { kind: 'ok', branch: found.branch };
+    const cars = this.#trainViews.get(repoPath)?.cars ?? [];
+    const at = cars.indexOf(branch);
+    return {
+      kind: 'ok',
+      branch,
+      place:
+        at < 0
+          ? checked.place
+          : `${checked.place}: ${String(at + 1)} of ${String(cars.length)} in the train`,
+    };
   }
 
   /**

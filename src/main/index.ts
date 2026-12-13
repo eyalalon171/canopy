@@ -1609,6 +1609,9 @@ async function main(): Promise<void> {
             show: showWorld,
             offer: (sessionId, text, link) => messages?.center.show(sessionId, text, link) ?? false,
             rename: renameSession,
+            // 5.24, P7: an end the repo's lead asked for tells the branches waiting on it nothing.
+            leadEnds: (caller, sessionId) => batch?.service.leadEnds(caller, sessionId),
+            leadEndFailed: (sessionId) => batch?.service.leadEndFailed(sessionId),
           }, // 5.11
   });
   const api = sessionApi.agentContext();

@@ -32,6 +32,28 @@ export interface ActionModel {
   offer(sessionId: string, text: string, link: MessageLink): boolean;
   /** Names a running session: the sidebar, the `sessions` tool, messages and `sessions.json`. */
   rename(sessionId: string, name: string): Promise<void>;
+  // Sprint 5.24 (P7): an end the repo's lead asked for.
+  /**
+   * `caller` is about to end `sessionId`: when it's the repo's lead, the branches waiting on that session's branch get
+   * no *ended* notice, and this answers them (by item or branch) for the outcome; undefined otherwise.
+   */
+  leadEnds?(caller: string, sessionId: string): readonly string[] | undefined;
+  /** That end failed: the notices go as before. */
+  leadEndFailed?(sessionId: string): void;
+}
+
+/** Sprint 5.24 (P7): ends a session for `caller`, and the line naming who waited on it when the lead asked. */
+async function endFor(actions: ActionModel, caller: string, sessionId: string): Promise<string> {
+  const waiters = actions.leadEnds?.(caller, sessionId);
+  try {
+    await actions.endSession(sessionId);
+  } catch (error: unknown) {
+    if (waiters !== undefined) actions.leadEndFailed?.(sessionId);
+    throw error;
+  }
+  return waiters === undefined || waiters.length === 0
+    ? ''
+    : ` ${waiters.join(', ')} ${waiters.length === 1 ? 'waits' : 'wait'} on its branch, told nothing.`;
 }
 
 export interface ActionToolsWorld {
@@ -368,9 +390,9 @@ async function endSession(
     act: async () => {
       if (!world.sessions().some((s) => s.id === target.id))
         throw new Error(`${name} isn't running any more`);
-      await actions.endSession(target.id);
+      const waiting = await endFor(actions, me.id, target.id); // sprint 5.24, P7
       // A session that ended itself gets no notice: it would wait for its reopening.
-      return self ? undefined : `The user confirmed: ${name} is ended.`;
+      return self ? undefined : `The user confirmed: ${name} is ended.${waiting}`;
     },
   });
 }
@@ -587,8 +609,7 @@ async function endSessions(
       act: async () => {
         if (!world.sessions().some((s) => s.id === target.id))
           throw new Error(`${name} isn't running any more`);
-        await actions.endSession(target.id);
-        return `${name} is ended.`;
+        return `${name} is ended.${await endFor(actions, me.id, target.id)}`; // sprint 5.24, P7
       },
     };
   });

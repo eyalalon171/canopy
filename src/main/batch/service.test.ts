@@ -993,28 +993,60 @@ describe('BatchService stale lead (T5-59)', () => {
     expect(branch(f, 'task-t1-2-b').batched).toBeUndefined();
   });
 
-  it("adopts an open branch into the lead's batch, for the lead alone, and tells its session", async () => {
+  it('checks an adopt at the call, then adopts on confirm, placed after the branch it names (sprint 5.24, P1, P3)', async () => {
     const f = setUpLeads();
+    addThird(f);
     await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
-    expect(await f.service.trainAdopt(paths.repo, 's-a', 'T1-2')).toMatchObject({ kind: 'error' });
-    expect(await f.service.trainAdopt(paths.repo, 's-main', 'main')).toMatchObject({
+    await f.service.join(paths.repo, 'task-t1-3-c', 's-main');
+    f.notices.length = 0;
+    // Each refusal comes at the call.
+    expect(await f.service.adoptCheck(paths.repo, 's-a', 'T1-2', undefined)).toMatchObject({
+      kind: 'error',
+      message: "Only this repo's lead adopts a branch into its batch.",
+    });
+    expect(await f.service.adoptCheck(paths.repo, 's-main', 'main', undefined)).toMatchObject({
       kind: 'error',
     });
-    expect(await f.service.trainAdopt(paths.repo, 's-main', 'T1-2')).toEqual({
+    expect(await f.service.adoptCheck(paths.repo, 's-main', 'T1-2', 'T9-9')).toMatchObject({
+      kind: 'error',
+      message: expect.stringContaining("isn't a branch of the batch still to merge") as unknown,
+    });
+    expect(await f.service.adoptCheck(paths.repo, 's-main', 'T1-1', undefined)).toEqual({
+      kind: 'already',
+      branch: 'task-t1-1-a',
+    });
+    expect(await f.service.adoptCheck(paths.repo, 's-main', 'T1-2', 'T1-1')).toEqual({
       kind: 'ok',
       branch: 'task-t1-2-b',
+      sessions: [{ id: 's-b' }],
+      after: 'task-t1-1-a',
+      place: 'after T1-1',
     });
-    expect(branch(f, 'task-t1-2-b')).toMatchObject({ batched: true });
-    expect(told(f, 's-b')).toEqual([
-      'Session 4 adopted your branch into its batch: it merges in the train. Report ready with `gate`, kind `check`, on your pushed head.',
+    // The check changes nothing, and tells no one.
+    expect(branch(f, 'task-t1-2-b').batched).toBeUndefined();
+    expect(f.notices).toEqual([]);
+
+    expect(
+      await f.service.adopt(paths.repo, 's-main', 'T1-2', 'T1-1', 'Boundary.\nRules.'),
+    ).toEqual({
+      kind: 'ok',
+      branch: 'task-t1-2-b',
+      place: 'after T1-1: 2 of 3 in the train',
+    });
+    expect(branch(f, 'task-t1-2-b')).toMatchObject({
+      batched: true,
+      after: [{ on: 'T1-1', why: "the lead's adopt" }],
+    });
+    expect(f.service.trainOf(paths.repo)?.cars).toEqual([
+      'task-t1-1-a',
+      'task-t1-2-b',
+      'task-t1-3-c',
     ]);
-    expect(await f.service.trainAdopt(paths.repo, 's-main', 'task-t1-2-b')).toEqual({
-      kind: 'ok',
-      branch: 'task-t1-2-b',
-      already: true,
+    // Its session gets the handover in full, newlines and all: the one notice over one line.
+    expect(told(f, 's-b')).toEqual(['Boundary.\nRules.']);
+    expect(await f.service.adopt(paths.repo, 's-main', 'T1-2', undefined, 'x')).toMatchObject({
+      kind: 'error',
     });
-    expect(told(f, 's-b')).toHaveLength(1);
-    expectShortNotices(f);
   });
 });
 
