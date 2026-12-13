@@ -18,8 +18,8 @@ function uriOf(monaco: MonacoApi, side: string, group: string, path: string): Mo
 }
 
 export interface DiffViewProps {
-  /** A list's group, or `commit-<hash>` for a file in a commit (sprint 2.5). */
-  readonly group: ChangeGroup | `commit-${string}`;
+  /** A list's group, `commit-<hash>` for a file in a commit (sprint 2.5), or `setup-<tab>` for a setup ask (T5-63). */
+  readonly group: ChangeGroup | `commit-${string}` | `setup-${string}`;
   readonly path: string;
   readonly original: string;
   readonly modified: string;

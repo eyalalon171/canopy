@@ -377,9 +377,41 @@ export interface OpenShellRequest {
   readonly setup?: true;
 }
 
-export type OpenShellResult =
+/** A shell opened, or why it couldn't be. */
+export type ShellOpened =
   | { readonly kind: 'opened'; readonly shellId: string }
   | { readonly kind: 'failed'; readonly reason: string };
+
+export type OpenShellResult =
+  | ShellOpened
+  /** A *Setup* tab whose script isn't the version the user turned on: it waits on their answer (T5-63). */
+  | { readonly kind: 'asks'; readonly change: SetupChange }
+  /** A *Setup* tab the user skipped: its script didn't run (T5-63). */
+  | { readonly kind: 'skipped' };
+
+/**
+ * A setup script whose file isn't the version the user turned on or last trusted (T5-63, ADR 0015 amended), as its
+ * *Setup* tab's ask shows it: `trusted` is that version's text, absent when Canopy kept none (turned on before
+ * T5-63); `current` the file's text now, absent when it can't be shown, with `unshowable` saying why.
+ */
+export interface SetupChange {
+  /** Its path inside the repo. */
+  readonly script: string;
+  readonly trusted?: string;
+  readonly current?: string;
+  readonly unshowable?: string;
+}
+
+/** The user's answer to a *Setup* tab's ask (T5-63): run this file once, trust and run it, or run nothing. */
+export type SetupAnswer = 'once' | 'trust' | 'skip';
+
+/** A *Setup* tab's answer, with its terminal's size for the script's run (T5-63). */
+export interface SetupAnswerRequest {
+  readonly sessionId: string;
+  readonly answer: SetupAnswer;
+  readonly cols: number;
+  readonly rows: number;
+}
 
 export interface ShellExit {
   readonly shellId: string;
@@ -727,6 +759,11 @@ export interface CanopyApi {
    * (reopen it first) or whose folder is gone.
    */
   openShell(request: OpenShellRequest): Promise<OpenShellResult>;
+  /**
+   * Answers a session's *Setup* tab that asks (T5-63): main checks the file again, and runs it (`opened`), asks again
+   * when it changed since it was shown, or with `skip` runs nothing (`skipped`).
+   */
+  answerSetup(request: SetupAnswerRequest): Promise<OpenShellResult>;
   writeShell(shellId: string, data: string): void;
   resizeShell(shellId: string, cols: number, rows: number): void;
   /**
@@ -1067,6 +1104,7 @@ export const CHANNELS = {
   branch: 'session:branch',
   exit: 'session:exit',
   openShell: 'shell:open',
+  answerSetup: 'shell:answer-setup', // T5-63
   writeShell: 'shell:write',
   resizeShell: 'shell:resize',
   closeShell: 'shell:close',

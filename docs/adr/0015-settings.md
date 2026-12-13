@@ -183,6 +183,31 @@ Claude Code's own settings.
     names the check, and main copies the command its last run gave it, never text from the window. A page opens with
     `openLink`, as any `https` link ([ADR 0019](0019-links-and-drops-in-the-terminals.md)).
 
+- *Amended 2026-12-13 (T5-63, maintainer; from T4-19's security pass): the setup script runs the version the user
+  trusted.* Turning a script on trusted the file at that moment, but Canopy then ran whatever it held in each new
+  worktree: a pulled change from a contributor ran with no new *Confirm*.
+  - **What's kept:** the script's text as it was when the user turned it on, beside its path in `repos.json`
+    (`setupTrusted`, only with `setupScript`; no version change). Its text, not a hash, so the change can be shown.
+    A script that can't be kept as text (not UTF-8, a NUL byte, over 64 KB) can't be turned on, and says why. The
+    window never gets the text but in an ask; it's forgotten when the script is turned off, and replaced when its path
+    changes.
+  - **Before each run,** after the machine check above, main reads the file and compares it with that text. The same
+    text runs as before. Any other, or a script turned on before T5-63 with no text kept, **runs nothing until the
+    user answers** in the session's *Setup* tab, which opens on the ask and marks the card *setup changed*: the change
+    from the trusted version (all of it new when none was kept) in a read-only diff, and three answers:
+    - **Run once:** runs this file here, and the next worktree asks again;
+    - **Trust this version:** keeps its text as the trusted one, then runs it. Offered only when the text could be
+      shown;
+    - **Skip:** runs nothing in this worktree. An ask's first command is then typed, not sent, as on a failed setup
+      (5.21 above), and the asker or the repo's lead is told.
+  - **An answer runs only the text it was shown:** main reads the file again and, when it changed while shown, asks
+    again with the new change. A file that couldn't be shown runs on *Run once* as it is, which the ask says.
+  - **The machine check refuses a script that resolves into `.git`** too (from T5-62, [ADR 0014](0014-what-canopy-may-write.md)
+    amended): a committed link such as `setup.sh -> .git/hooks/x` names no `.git` in its path.
+  - **Not covered:** the file is read, then run by its path, so a write between the two runs unseen. The threat is a
+    change pulled into the repo, not a process of the user's racing Canopy; nothing else on the machine runs as
+    another user (T4-19).
+
 ## Alternatives considered
 
 - **Settings in `repos.json`, or one file for everything** — one loader, but a corrupt or newer file would then lose

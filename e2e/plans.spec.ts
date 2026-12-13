@@ -242,12 +242,10 @@ test('starting sessions from the plan: a worktree on the item’s branch, its pr
   git(work, 'init', '-q', '-b', 'main', startRepo);
   cpSync(join(ROOT, 'src/main/plans/fixture/docs'), join(startRepo, 'docs'), { recursive: true });
   mkdirSync(join(startRepo, '.canopy'));
-  writeFileSync(
-    join(startRepo, '.canopy/setup.sh'),
-    // It leaves a note beside the repo: its tab closes once it passes (sprint 5.17, P5).
-    '#!/bin/sh\necho "setup in $(basename "$PWD") from $(basename "$CANOPY_REPO_PATH")" | tee "$CANOPY_REPO_PATH/../setup-ran-$(basename "$PWD")"\n',
-    { mode: 0o755 },
-  );
+  // It leaves a note beside the repo: its tab closes once it passes (sprint 5.17, P5).
+  const setupText =
+    '#!/bin/sh\necho "setup in $(basename "$PWD") from $(basename "$CANOPY_REPO_PATH")" | tee "$CANOPY_REPO_PATH/../setup-ran-$(basename "$PWD")"\n';
+  writeFileSync(join(startRepo, '.canopy/setup.sh'), setupText, { mode: 0o755 });
   git(startRepo, 'add', '-A');
   git(startRepo, 'commit', '-q', '-m', 'plan');
   // T2-16 has a branch already, checked out nowhere, which has a `task` command of its own (sprint 5.5).
@@ -287,6 +285,7 @@ test('starting sessions from the plan: a worktree on the item’s branch, its pr
           collapsedGroups: [],
           plan: { kind: 'canopy', path: 'docs/roadmap.md' },
           setupScript: '.canopy/setup.sh',
+          setupTrusted: setupText, // T5-63: the version turned on, which runs with no ask
           // 5.3's workflow plugin on: a sprint's command is typed with its prefix.
           workflow: true,
         },

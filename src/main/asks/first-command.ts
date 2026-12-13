@@ -3,7 +3,8 @@
  * with a prompt gets it as its agent's own launch prompt, never typed (5.21, P1): at once with no setup script, and with
  * one, the session is held and its agent launched once the script ended with 0 (P2). When the script fails, the agent
  * launches with no prompt and the prompt is typed into it, not sent (P3); when the session ends first, nothing is
- * launched or typed (P4). What happened is answered, so the asker can be told when the command wasn't sent (P4a).
+ * launched or typed (P4). A setup the user skipped at its ask (T5-63) is no pass: the prompt is typed, as on a failure.
+ * What happened is answered, so the asker can be told when the command wasn't sent (P4a).
  */
 
 /** What became of a first command. */
@@ -11,6 +12,8 @@ export type FirstCommandOutcome =
   | { readonly kind: 'sent' }
   /** The setup script ended with `exitCode`, or couldn't start (undefined): the prompt was typed, not sent. */
   | { readonly kind: 'setup-failed'; readonly exitCode: number | undefined }
+  /** The user skipped the setup script at its ask (T5-63): the prompt was typed, not sent. */
+  | { readonly kind: 'setup-skipped' }
   /** The session ended before its prompt was sent. */
   | { readonly kind: 'ended' };
 
@@ -24,8 +27,11 @@ export interface FirstCommandWorld {
   typeInto(sessionId: string, text: string): Promise<boolean>;
 }
 
-/** How a setup script ended: its exit code, undefined when it couldn't start, or `ended` with its session. */
-type SetupEnd = number | undefined | 'ended';
+/**
+ * How a setup script ended: its exit code, undefined when it couldn't start, `skipped` by the user (T5-63), or `ended`
+ * with its session.
+ */
+type SetupEnd = number | undefined | 'skipped' | 'ended';
 
 export class FirstCommands {
   readonly #setups = new Map<
@@ -55,6 +61,11 @@ export class FirstCommands {
     this.#settle(sessionId, exitCode);
   }
 
+  /** The user skipped the session's setup script at its ask (T5-63). */
+  setupSkipped(sessionId: string): void {
+    this.#settle(sessionId, 'skipped');
+  }
+
   /** The session ended: whatever waits on its setup gives up. */
   sessionEnded(sessionId: string): void {
     this.#settle(sessionId, 'ended');
@@ -72,7 +83,8 @@ export class FirstCommands {
     if (!this.world.launch(sessionId) || !(await this.world.whenReady(sessionId)))
       return { kind: 'ended' };
     const typed = await this.world.typeInto(sessionId, prompt);
-    return typed ? { kind: 'setup-failed', exitCode: end } : { kind: 'ended' };
+    if (!typed) return { kind: 'ended' };
+    return end === 'skipped' ? { kind: 'setup-skipped' } : { kind: 'setup-failed', exitCode: end };
   }
 
   #settle(sessionId: string, how: SetupEnd): void {
@@ -96,11 +108,13 @@ export function firstCommandNotice(
   const what =
     outcome.kind === 'ended'
       ? 'ended before its first command was sent'
-      : `${
-          outcome.exitCode === undefined
-            ? 'couldn’t start its setup script'
-            : `had its setup script fail with exit code ${String(outcome.exitCode)}`
-        } in \`${session.folder}\`; its first command was typed, not sent`;
+      : outcome.kind === 'setup-skipped'
+        ? `had its setup script skipped by the user in \`${session.folder}\`; its first command was typed, not sent`
+        : `${
+            outcome.exitCode === undefined
+              ? 'couldn’t start its setup script'
+              : `had its setup script fail with exit code ${String(outcome.exitCode)}`
+          } in \`${session.folder}\`; its first command was typed, not sent`;
   const about = `${session.name} (\`${session.folder}\`)`;
   const head = outcome.kind === 'ended' ? `${about} ${what}.` : `${session.name} ${what}.`;
   return asker === undefined ? head : `For ${asker}'s ask: ${head}`;

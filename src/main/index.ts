@@ -47,6 +47,8 @@ import {
   type UnsavedChoice,
   type OpenShellRequest,
   type OpenShellResult,
+  type SetupAnswer,
+  type SetupAnswerRequest,
   type PickRepoResult,
   type ReopenSessionRequest,
   type RepoList,
@@ -131,7 +133,8 @@ import {
   registerPlanStart,
   type PlanStartHost,
 } from './plans/start-ipc';
-import { REPO_PATH_VARIABLE, setupFile } from './setup-script';
+import { REPO_PATH_VARIABLE, checkSetup } from './setup-script';
+import { withOptional } from '../shared/optional';
 import { keyedId } from '../shared/plan';
 import { isPlanItemRef } from '../shared/start';
 import type { PlansService } from './plans/service';
@@ -466,6 +469,7 @@ const sessions = new Sessions(
       void batch?.service.ended(exit.sessionId); // 5.7
       asks?.ended(exit.sessionId); // 5.11
       firstCommands.sessionEnded(exit.sessionId); // 5.17
+      setupAsks.delete(exit.sessionId); // T5-63
       sessionLinks.ended(exit.sessionId);
       usageStore?.ledger.ended(exit.sessionId, Date.now());
       send(CHANNELS.exit, exit);
@@ -625,6 +629,14 @@ function withIssue(issue: Issue | undefined): { issue?: Issue } {
 const madeWorktrees = new Set<string>();
 /** Sessions whose *Setup* tab hasn't opened yet, with the script to run in it, once. */
 const pendingSetup = new Map<string, { readonly repoPath: string; readonly script: string }>();
+/**
+ * T5-63: sessions whose *Setup* tab asks, its script's file not the version the user turned on, with the text shown
+ * (absent when it couldn't be): an answer runs that text only.
+ */
+const setupAsks = new Map<
+  string,
+  { readonly repoPath: string; readonly script: string; readonly shown?: string }
+>();
 let planStart: PlanStartHost | undefined;
 
 /**
@@ -924,6 +936,99 @@ function isOpenShellRequest(value: unknown): value is OpenShellRequest {
   );
 }
 
+/**
+ * Checks a *Setup* tab's script and runs it (sprint 5.2, P9), or with its file not the version the user turned on, asks
+ * them first, showing the change (T5-63). `shown` is the text an answer was given to: it runs only while the file
+ * still holds it; `trust` keeps it as the trusted version first.
+ */
+async function checkAndRunSetup(
+  request: { readonly sessionId: string; readonly cols: number; readonly rows: number },
+  folder: string,
+  setup: { readonly repoPath: string; readonly script: string },
+  answer?: { readonly shown: string | undefined; readonly trust: boolean },
+): Promise<OpenShellResult> {
+  const stored = repos?.setupTrusted(setup.repoPath, setup.script);
+  const check = await checkSetup(
+    setup.repoPath,
+    setup.script,
+    answer === undefined ? stored : answer.shown,
+  );
+  // A file that can't be shown runs on *Run once* as it is: the ask said it couldn't be shown.
+  const runs =
+    check.kind === 'run' ||
+    (check.kind === 'changed' &&
+      answer !== undefined &&
+      answer.shown === undefined &&
+      check.change.current === undefined);
+  if (check.kind === 'refused') {
+    firstCommands.setupEnded(request.sessionId, undefined); // 5.17, P4: typed, not sent
+    return { kind: 'failed', reason: `Setup script: ${check.reason}` };
+  }
+  if (!runs) {
+    const { current } = check.change;
+    setupAsks.set(request.sessionId, {
+      ...setup,
+      ...(current === undefined ? {} : { shown: current }),
+    });
+    // Asked again after an answer (the file changed while shown): the change is still from the trusted version.
+    return {
+      kind: 'asks',
+      change: withOptional(check.change, 'trusted', stored),
+    };
+  }
+  if (answer?.trust === true && answer.shown !== undefined)
+    await repos?.trustSetup(setup.repoPath, setup.script, answer.shown);
+  const opened = shells.open({
+    sessionId: request.sessionId,
+    cwd: folder,
+    cols: request.cols,
+    rows: request.rows,
+    program: {
+      file: check.file,
+      name: basename(setup.script),
+      env: { [REPO_PATH_VARIABLE]: setup.repoPath },
+    },
+  });
+  // 5.17, P4: its end decides the first command; one that didn't start keeps it typed.
+  if (opened.kind === 'opened') setupShells.set(opened.shellId, request.sessionId);
+  else firstCommands.setupEnded(request.sessionId, undefined);
+  return opened;
+}
+
+/** The user's answer to a *Setup* tab's ask (T5-63). */
+async function answerSetup({
+  sessionId,
+  answer,
+  ...size
+}: SetupAnswerRequest): Promise<OpenShellResult> {
+  const ask = setupAsks.get(sessionId);
+  const folder = folders.get(sessionId);
+  if (ask === undefined || folder === undefined)
+    return { kind: 'failed', reason: 'There’s no setup to answer.' };
+  setupAsks.delete(sessionId);
+  if (answer === 'skip') {
+    firstCommands.setupSkipped(sessionId);
+    return { kind: 'skipped' };
+  }
+  return checkAndRunSetup({ sessionId, ...size }, folder, ask, {
+    shown: ask.shown,
+    trust: answer === 'trust',
+  });
+}
+
+const SETUP_ANSWERS: readonly unknown[] = ['once', 'trust', 'skip'] satisfies SetupAnswer[];
+
+function isSetupAnswerRequest(value: unknown): value is SetupAnswerRequest {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return (
+    typeof v['sessionId'] === 'string' &&
+    SETUP_ANSWERS.includes(v['answer']) &&
+    typeof v['cols'] === 'number' &&
+    typeof v['rows'] === 'number'
+  );
+}
+
 async function openShell(request: OpenShellRequest): Promise<OpenShellResult> {
   const folder = folders.get(request.sessionId);
   if (folder === undefined) {
@@ -934,26 +1039,7 @@ async function openShell(request: OpenShellRequest): Promise<OpenShellResult> {
     const pending = pendingSetup.get(request.sessionId);
     if (pending === undefined) return { kind: 'failed', reason: 'There’s no setup to run.' };
     pendingSetup.delete(request.sessionId);
-    const file = await setupFile(pending.repoPath, pending.script);
-    if (file.kind === 'refused') {
-      firstCommands.setupEnded(request.sessionId, undefined); // 5.17, P4: typed, not sent
-      return { kind: 'failed', reason: `Setup script: ${file.reason}` };
-    }
-    const opened = shells.open({
-      sessionId: request.sessionId,
-      cwd: folder,
-      cols: request.cols,
-      rows: request.rows,
-      program: {
-        file: file.file,
-        name: basename(pending.script),
-        env: { [REPO_PATH_VARIABLE]: pending.repoPath },
-      },
-    });
-    // 5.17, P4: its end decides the first command; one that didn't start keeps it typed.
-    if (opened.kind === 'opened') setupShells.set(opened.shellId, request.sessionId);
-    else firstCommands.setupEnded(request.sessionId, undefined);
-    return opened;
+    return checkAndRunSetup(request, folder, pending);
   }
   return shells.open({
     sessionId: request.sessionId,
@@ -1246,6 +1332,16 @@ function registerIpc(): void {
     }
     return openShell(request);
   });
+  // T5-63
+  ipcMain.handle(
+    CHANNELS.answerSetup,
+    async (event, request: unknown): Promise<OpenShellResult> => {
+      if (!fromOurWindow(event) || !isSetupAnswerRequest(request)) {
+        return { kind: 'failed', reason: 'Bad request.' };
+      }
+      return answerSetup(request);
+    },
+  );
   ipcMain.on(CHANNELS.writeShell, (event, shellId: unknown, data: unknown) => {
     if (!fromOurWindow(event) || typeof shellId !== 'string' || typeof data !== 'string') return;
     shells.write(shellId, data);

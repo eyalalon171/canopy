@@ -108,6 +108,26 @@ describe('FirstCommands (sprint 5.17, P4; sprint 5.21)', () => {
   });
 });
 
+describe('FirstCommands: a skipped setup (T5-63)', () => {
+  it('launches with no prompt and types it unsent when the user skipped the setup script', async () => {
+    const t = world();
+    const commands = new FirstCommands(t.w);
+    commands.setupRuns('s');
+    const outcome = commands.send('s', 'go');
+    commands.setupSkipped('s');
+    await tick();
+    expect(t.launched).toEqual([['s', undefined]]);
+    t.ready('s');
+    expect(await outcome).toEqual({ kind: 'setup-skipped' });
+    expect(t.typed).toEqual([['s', 'go']]);
+    expect(
+      firstCommandNotice({ kind: 'setup-skipped' }, { name: 'app-5.2', folder: '/repos/app-5.2' }),
+    ).toBe(
+      'app-5.2 had its setup script skipped by the user in `/repos/app-5.2`; its first command was typed, not sent.',
+    );
+  });
+});
+
 describe('firstCommandNotice (sprint 5.17, P4a)', () => {
   const session = { name: 'app-5.2', folder: '/repos/app-5.2' };
 

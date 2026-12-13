@@ -835,6 +835,35 @@ describe('tabs and shells', () => {
     expect(setupMark(entryOf(model))?.kind).toBe('failed');
   });
 
+  it('opens the panel on a Setup tab that asks, and runs or skips on the answer (T5-63)', () => {
+    let model = apply(
+      initialModel,
+      { type: 'repoAdded', repo: REPO },
+      { type: 'sessionRequested', repoPath: REPO.path },
+      { type: 'sessionStarted', key: 's1', id: 'id1', setup: true, sendsAfterSetup: true },
+      { type: 'setupAsks', shellKey: 's1-shell1' },
+    );
+    expect(entryOf(model).shells.map(shellLabel)).toEqual(['Setup · changed']);
+    expect(entryOf(model).panel).toMatchObject({ shown: true, shell: 's1-shell1', focus: false });
+    const mark = setupMark(entryOf(model));
+    expect(mark?.kind).toBe('asks');
+    if (mark === undefined) throw new Error('no mark');
+    expect(setupMarkTitle(mark, '.canopy/setup.sh')).toBe(
+      'The setup script, setup.sh, changed since you trusted it: it runs only once you choose, and its first command waits. Click to see the change.',
+    );
+
+    // Run: the tab is a running setup again.
+    const ran = apply(model, { type: 'shellOpened', shellKey: 's1-shell1', id: 'sh1' });
+    expect(entryOf(ran).shells[0]).not.toHaveProperty('asks');
+    expect(setupMark(entryOf(ran))?.kind).toBe('running');
+
+    // Skip: the tab says so, with no mark on the card.
+    model = apply(model, { type: 'setupSkipped', shellKey: 's1-shell1' });
+    expect(entryOf(model).shells.map(shellLabel)).toEqual(['Setup · skipped']);
+    expect(entryOf(model).shells[0]).not.toHaveProperty('asks');
+    expect(setupMark(entryOf(model))).toBeUndefined();
+  });
+
   it('moves a dragged shell tab beside another of its session’s, the shown one kept (T2-21)', () => {
     let model = apply(
       oneSession(),

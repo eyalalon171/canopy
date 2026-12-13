@@ -3591,6 +3591,41 @@ button.plan-start-place:hover:not(:disabled) {
   content: '⚠ ';
 }
 
+/* T5-63: a setup script changed since the user trusted it waits on their answer. */
+.setup-mark.asks {
+  color: var(--warning);
+}
+
+.setup-mark.asks::before {
+  content: '⚠ ';
+}
+
+/* T5-63: a *Setup* tab's ask, over its terminal until answered: what changed, the three answers, then the diff. */
+.session-terminal.setup-ask {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+.setup-ask-head {
+  padding: 8px 12px;
+}
+
+.setup-ask-head h3 {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+
+.setup-ask-head p {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+}
+
+.setup-ask-buttons {
+  display: flex;
+  gap: 8px;
+}
+
 /* sprint 4.3: the empty pane, and the first-run checks while no repo is listed (P2, P4). Over the pane, so it
    centres whatever the stacked terminals below it take; above them, which come later and would take its clicks, and
    below Settings, Plans and Usage (5). */
