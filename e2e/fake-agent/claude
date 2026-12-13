@@ -96,6 +96,17 @@
 # trusted folder): registry idle 561 ms after the launch, SessionStart 577, registry busy 584, UserPromptSubmit 615,
 # then the turn. The fake's start keeps its own order above (SessionStart, the prompt, registry idle).
 #
+# The folder-trust prompt (T1-18), with CANOPY_FAKE_CLAUDE_TRUST=ask, in a folder not yet listed in
+# $CLAUDE_CONFIG_DIR/fake-trusted. Measured on 2.1.346 (T1-18's trial): the prompt is drawn about 0.2 s after the
+# start (screens/trust-prompt.ans, its real bytes less the terminal queries and modes, the folder filled in), and
+# then nothing: no hook, no registry entry, until it's answered. Here a line answers it, as the real one's keys do:
+#   Down, Enter   "Yes, I trust this folder": the folder is listed, and the session starts in the measured order,
+#                 the input box drawn 67 ms after Enter, the registry entry at 112 ms (idle at 131 ms), SessionStart
+#                 with it
+#   Enter         "No, exit" (the default): "Claude Code didn't start because this folder isn't trusted.", and exit
+#                 1, 0.76 s after Enter, with no hook
+#   Esc, Enter    Esc: the same words, and exit 0
+#
 # The session API, as measured on 2.1.340 (sprint 5.4 Log, P1): `-n <name>` names the session, shown here at start as
 # "name: <name>"; `--mcp-config` is shown as "mcp: <servers>"; every hook's environment carries
 # CLAUDE_CODE_MESSAGING_SOCKET, `/tmp/cc-socks/<claude's pid>.sock`, which `SessionStart`'s own command reports.
@@ -139,8 +150,8 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-# Ready for input, as measured on 2.1.339 (sprint 5.2 Log): no hook fires at startup, and the registry entry appears
-# `idle` just after the input box is drawn (after the folder-trust prompt, which this fake doesn't draw). Canopy
+# Ready for input, as measured on 2.1.339 (sprint 5.2 Log): the registry entry appears `idle` just after the input
+# box is drawn, after the folder-trust prompt (drawn here only with CANOPY_FAKE_CLAUDE_TRUST=ask, T1-18). Canopy
 # types a start prompt from the plan only once the entry is there.
 #
 # The hook commands from the settings file, or plain nc without one: `SessionStart` has its own since sprint 5.4,
@@ -235,6 +246,29 @@ statusline_resumed() {
 
 trap 'rm -f "$registry/$$.json"; exit 129' HUP
 
+# T1-18: the folder-trust prompt, before anything else Claude Code does (see the top).
+trusted_now=""
+trusted_list="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/fake-trusted"
+if [ "${CANOPY_FAKE_CLAUDE_TRUST:-}" = ask ] && ! grep -qxF "$PWD" "$trusted_list" 2>/dev/null; then
+  sleep 0.2
+  sed "s|@FOLDER@|$PWD|" "$(dirname "$0")/screens/trust-prompt.ans"
+  stty -echo 2>/dev/null
+  IFS= read -r answer || answer=""
+  stty echo 2>/dev/null
+  case "$answer" in
+    *"[B"*)
+      mkdir -p "$(dirname "$trusted_list")"
+      printf '%s\n' "$PWD" >> "$trusted_list"
+      printf '\033[2J\033[3J\033[H'
+      trusted_now=1 ;;
+    *)
+      sleep 0.25
+      printf "\r\nClaude Code didn't start because this folder isn't trusted.\r\nRun claude again and choose Yes, or run it in another folder.\r\n"
+      sleep 0.5
+      case "$answer" in "$(printf '\033')"*) exit 0 ;; *) exit 1 ;; esac ;;
+  esac
+fi
+
 # Sprint 5.6: the inbox, listening before `SessionStart` reports it, so a message Canopy posts at once is taken. A
 # message's turn is replayed by inbox.ts, in the order measured there.
 node "$(dirname "$0")/inbox.ts" "$CLAUDE_CODE_MESSAGING_SOCKET" "$session" "$$" "$registry" "$hook_command" &
@@ -253,6 +287,16 @@ if [ -n "$resume" ]; then
   launched_with
   sed 's/^/earlier: /' "$conversations/$session"
   hook SessionStart ',"source":"resume"'
+  statusline_start
+elif [ -n "$trusted_now" ]; then
+  # T1-18: just trusted, in the measured order: the input box, the registry entry, then SessionStart.
+  echo "fake agent ready (session $session)"
+  launched_with
+  sleep 0.05
+  printf '> '
+  sleep 0.05
+  status idle
+  hook SessionStart ',"source":"startup"'
   statusline_start
 else
   echo "fake agent ready (session $session)"
@@ -392,9 +436,11 @@ process.stdout.write("allowed: "+((s.permissions&&s.permissions.allow)||[]).join
   return 0
 }
 
-printf '> '
-# The registry entry last, once the prompt is drawn (the measured order above): text typed on it lands after `> `.
-status idle
+if [ -z "$trusted_now" ]; then
+  printf '> '
+  # The registry entry last, once the prompt is drawn (the measured order above): text typed on it lands after `> `.
+  status idle
+fi
 # Sprint 5.21: the first prompt runs with nothing typed, the registry busy just before its hooks (measured above).
 if [ -n "$first" ]; then
   echo "prompt argument: $first"
