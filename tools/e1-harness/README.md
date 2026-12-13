@@ -35,8 +35,8 @@ Each run writes `tools/e1-harness/runs/<timestamp>/` (gitignored).
 ## `checks`: what else Canopy depends on
 
 E1 measured the lights' original transitions. Canopy has since come to depend on more of Claude Code's behaviour,
-each measured once in a sprint's trial. `checks` (sprint 2.7) re-measures them all. Twenty-three scenarios run at
-once (twenty-four with `--live-artifacts`), each with short sessions in its own folder (`canopy-e1/check-<scenario>`; the
+each measured once in a sprint's trial. `checks` (sprint 2.7) re-measures them all. Twenty-four scenarios run at
+once (twenty-five with `--live-artifacts`), each with short sessions in its own folder (`canopy-e1/check-<scenario>`; the
 two of sprint 5.4 and 5.6's `inbox-post` share `check-session-api`, and 5.14's `subagent-handback` runs in
 `check-background-agent`). Their hooks and status line are tagged with the scenario's name. Each
 check scores one scenario:
@@ -77,6 +77,7 @@ check scores one scenario:
 | `inbox-post` | inbox-post | the adapter's post to a session's inbox (sprint 5.6), with its deny rules: an idle session starts a turn within 5 s, the prompt carries Canopy's `<cross-session-message from="canopy" …>` wrapper and the screen previews *Message from @<sender>*, a busy session reads it before its turn ends, and one posted while a permission prompt waits is held until the answer (three short Haiku turns) | ADR 0022 |
 | `subagent-handback` | subagent-handback | a subagent's report in auto mode (sprint 5.14): a session started by a message posted to its inbox launches an agent, whose report reaches it as a `UserPromptSubmit` starting `<agent-message from="…">` (WARN when none came), and every prompt the session submitted itself, the message's included, is one `isUserPrompt` skips, so none labels the session (one short Haiku turn and a subagent's "ok") | sprint 5.14 |
 | `prompt-argument` | prompt-argument | an ask's first command as `claude`'s own prompt argument (sprint 5.21), last after the user's extra arguments and a `--`, as the adapter's `claudeArgs` builds it, with nothing typed: three ~600-character plugin commands at once behind `--add-dir <folder>`, a flag of several values that takes a prompt with no `--`, and a plain prompt starting with `-`, each start exactly one turn with the text whole, the plugin's skill answering with its arguments; marks each start's order of registry statuses and hooks, which the e2e fake replays (four short Haiku turns) | ADR 0015 |
+| `trust-needs-you` | trust | in a new repo the folder-trust prompt shows, the adapter's own `showsTrustPrompt` finds its words in the output, and no hook and no registry entry come while it shows; *No, exit* ends the process with no hook, saying the folder isn't trusted; in a trusted folder the words don't show before `SessionStart`, and the entry and `SessionStart` come at the start (T1-18; no prompt sent; WARN when no trust prompt shows) | ADR 0003 |
 
 **What a check runs as shipped comes from a module with no imports** (maintainer, 2026-12-09, sprint 5.4 retro).
 Node runs the harness without a bundler, so it can't load the app's extensionless imports. The adapter's code that a
@@ -121,7 +122,8 @@ Claude Code 2.1.336 and are the first thing to check when a run fails on a newer
 - Permission scenarios create empty files `e1-<round>.txt` in the test folders.
 - The paste scenario writes a 1-pixel `dot.png` and `notes dir/a file.md` in its test folder.
 - The ready scenario starts one session in a new temporary folder and stops it at the folder-trust prompt, so that
-  folder is never trusted, then deletes it.
+  folder is never trusted, then deletes it. The trust scenario does the same in a new git repo, answering *No, exit*
+  only while that option is selected; Claude Code writes nothing for it.
 - The inbox scenario posts three probe messages, from `canopy-e1-sender`, to its own session's inbox, as Canopy
   does; it reads nothing from the inbox and never its token.
 - The plugin scenarios write a probe plugin, `canopy-probe`, into the run's folder and pass it with `--plugin-dir`.

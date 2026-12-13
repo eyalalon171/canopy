@@ -562,6 +562,47 @@ describe('the checks fail, naming what differed', () => {
     expect(resultOf('ready-after-trust', rec).verdict).toBe('WARN');
   });
 
+  it('trust-needs-you: reworded words, a hook and an entry while it shows, an exit that never came, words when trusted', () => {
+    const rec = recordingOf('trust', (f) => {
+      const launchAt = mark(f, 'freshLaunchAt');
+      return {
+        ...f,
+        marks: f.marks.map((m) =>
+          m.key === 'freshWordsAt' || m.key === 'freshExitAt'
+            ? { ...m, value: -1 }
+            : m.key === 'trustedWords'
+              ? { ...m, value: 'yes' }
+              : m,
+        ),
+        events: [
+          ...f.events,
+          {
+            at: launchAt + 300,
+            transport: 'command',
+            payload: { hook_event_name: 'SessionStart', session_id: 'x', source: 'startup' },
+            tag: 'trust',
+          },
+        ],
+        registry: f.registry.map((r) => (r.sessionId === 'fresh' ? { ...r, status: 'idle' } : r)),
+      };
+    });
+    expect(failed('trust-needs-you', rec)).toEqual([
+      "the adapter's `showsTrustPrompt` finds its words in the output",
+      'no hook comes while it shows, nor once No, exit ends it',
+      'its registry entry stays missing while it shows',
+      'No, exit ends the process, saying the folder isn’t trusted',
+      'in a trusted folder the words don’t show before its SessionStart',
+    ]);
+  });
+
+  it('trust-needs-you: a fresh repo with no trust prompt is a WARN, not a FAIL', () => {
+    const rec = recordingOf('trust', (f) => ({
+      ...f,
+      marks: f.marks.map((m) => (m.key === 'freshTrust' ? { ...m, value: 'no prompt' } : m)),
+    }));
+    expect(resultOf('trust-needs-you', rec).verdict).toBe('WARN');
+  });
+
   it('a scenario that stopped early fails the checks it never reached, with its error', () => {
     const rec = recordingOf('switch', (f) => ({
       ...f,

@@ -58,6 +58,7 @@ export class PtySession {
   private readonly term: InstanceType<typeof Terminal>;
   private waiters: ScreenWaiter[] = [];
   private readonly exitWaiters: ((at: number) => void)[] = [];
+  private readonly outputListeners: ((data: string, at: number) => void)[] = [];
 
   constructor(options: SessionOptions) {
     this.label = options.label;
@@ -77,6 +78,7 @@ export class PtySession {
     });
     this.pty.onData((data) => {
       const at = now();
+      for (const listener of this.outputListeners) listener(data, at);
       this.term.write(data, () => {
         this.checkWaiters(at);
       });
@@ -91,6 +93,11 @@ export class PtySession {
 
   get pid(): number {
     return this.pty.pid;
+  }
+
+  /** Calls `listener` with each write the session makes, as Canopy's terminal gets it (T1-18), from now on. */
+  onOutput(listener: (data: string, at: number) => void): void {
+    this.outputListeners.push(listener);
   }
 
   /** The visible screen as plain text, one line per row. */
