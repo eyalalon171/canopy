@@ -10,10 +10,17 @@ branch: sprint-7.2-fly-answer
 base:
 depends_on: ["7.1"]
 touches:
-  - src/main/fly/
-  - src/main/agents/claude/
+  - src/main/fly/queue.ts
+  - src/main/fly/answers.ts
+  - src/main/fly/ipc.ts
+  - src/main/agents/claude/hooks.ts
+  - src/main/agents/claude/commands.ts
+  - src/main/agents/claude/index.ts
+  - src/main/agents/claude/answers.ts
+  - src/main/agents/claude/typing.ts
   - src/main/agents/adapter.ts
   - src/main/hook-listener.ts
+  - src/main/api/protocol.ts
   - src/main/pty-session.ts
   - src/main/sessions.ts
   - src/main/index.ts
@@ -24,111 +31,150 @@ touches:
   - src/renderer/src/fly-view.ts
   - e2e/fake-agent/claude
   - e2e/fly.spec.ts
-  - tools/e1-harness/
-  - docs/adr/
+  - tools/e1-harness/src/hooks-config.ts
+  - tools/e1-harness/src/checks.ts
+  - tools/e1-harness/src/checks-run.ts
+  - docs/adr/0003-per-session-hook-injection.md
+  - docs/adr/0006-hook-transport.md
+  - docs/adr/0021-session-api.md
   - docs/research/briefs/fly-design-brief.md
   - docs/guide.md
+  - CLAUDE.md
 issues: []
 ---
 
 # Sprint 7.2 — Fly — answer every session in place
 
 - **Phase:** 7 — Fly
-- **Artifact:** Fly's cards answer Claude's dialogs in place: a permission prompt with every choice the terminal
-  offers, a question with its options and a typed answer, and a plan approval. Each kind is answered the way 7.1's
-  trial decided. A *turn ended* card takes the next prompt. Every answer is matched to the request it was given for,
-  and refused once that request is gone. Its own ADR and `pnpm e1 checks` cover it.
+- **Artifact:** Fly's cards answer Claude's dialogs in place, each by a hook's reply. A permission prompt gets allow,
+  deny and its session-scoped rules. A question gets its options and a typed answer. A plan approval gets the choices a
+  hook can give. A *turn ended* card takes the next prompt, sent the way the opening trial decides. Every answer is
+  matched to the request it was given for, and refused once that request is gone. Its own ADR and `pnpm e1 checks`
+  cover it.
 - **Goal:** the maintainer answers every session from Fly without looking for the session that waits (the Fly brief's
   *Done when*).
-- **Seed:** the [Fly brief](../../research/briefs/fly-design-brief.md): decisions 4–6, its accepted defaults (the race
-  rule, matching each answer to its request), its pre-registered criteria for 7.2, and its *Touchpoints*. 7.1's trial
-  verdicts, written into the brief as a dated note.
+- **Seed:** the [Fly brief](../../research/briefs/fly-design-brief.md): decisions 4–6 as amended on 2026-12-13, its
+  accepted defaults (the race rule, matching each answer to its request), its pre-registered criteria for 7.2, its
+  *Touchpoints*, and its dated notes: the hook trial of 2026-12-11 and 7.1's re-run of it.
 
-### Decisions at planning (maintainer, 2026-12-10)
+### Decisions at planning (maintainer, 2026-12-10; amended 2026-12-13)
 
-- **A question card offers a typed answer** beside its options, as the terminal does, if the trial shows the answer
-  path carries free text (a hook's `updatedInput.answers`, or keys). If it doesn't, the card offers *Open* for a typed
-  answer.
-- **A prompt from a card is multi-line, at most 8 KiB.** Shift+Enter adds a line and Enter sends. It is typed into
-  the session's terminal as one paste, as if typed there (brief, decision 5), the same cap as 5.11's `start_session`.
+- **A question card offers a typed answer** beside its options, as the terminal does, if the opening trial shows
+  `updatedInput.answers` carries free text. If it doesn't, the card offers *Open* for a typed answer.
+- **A prompt from a card is multi-line, at most 8 KiB.** Shift+Enter adds a line and Enter sends, the same cap as
+  5.11's `start_session`.
+- **A permission card offers Allow, Deny and the session's rules** (2026-12-13). It offers *Allow*, *Deny*, and each
+  of the request's `permission_suggestions` as *Allow, and don't ask again this session: <rule>*. The hook applies each
+  in the session's scope, as the trial measured. The terminal's own choices differ (*Yes, and always allow access to
+  the folder from this project*, *Yes, and switch to auto mode*), so they stay behind *Open*. No card switches a session
+  to auto mode: a session's permission mode is 7.5's, per project. The Fly brief's decision 6 is amended to say so.
+- **How a card's prompt reaches the session is decided by a trial at the opening** (2026-12-13, P1). The send path
+  that pressed Enter by machine was removed (T5-55). 5.21 made it unused when an ask's first command became `claude`'s
+  own prompt argument, which works at launch only. T5-50's lost Enter came right after `claude` started, before its
+  input box was ready. A card's prompt goes to a session whose turn ended and whose input box has long been up, a case
+  never measured. A message through the inbox isn't a way: it arrives as from another session, and a message is
+  information, not the user's prompt (ADR 0022).
+- **Canopy's items are not this sprint's.** 7.1 answers them through 5.25's `WaitingPanel`. Claude's dialog cards are
+  never drawn in its *CANOPY* frame, which says that Canopy itself asks.
 
-### How each kind is answered (from 7.1's trial; brief, decision 4)
+### How each kind is answered (the Fly brief's note of 2026-12-11; re-run by 7.1's P2)
 
-This is filled at `/sprint-start` from the brief's dated note, one line per kind: a permission prompt, a question, a
-plan approval. Each kind gets one of three:
+Rule (b) held for every kind tried on Claude Code 2.1.345. The terminal showed the dialog while the hook waited, and
+an answer typed there won over the hook's later reply. So each kind is answered by **a hook's reply**:
 
-- **a hook's answer:** where the hook's reply applies the choice and the terminal still shows the dialog while the
-  hook waits;
-- **measured keys:** where the hook can't wait but keys typed into the terminal can answer it, measured from the
-  real `claude`;
-- ***Open* only:** where neither works.
+- **A permission prompt:** `PermissionRequest`'s `allow` or `deny`, and `allow` with the chosen suggestion in
+  `updatedPermissions`.
+- **A question:** `PermissionRequest` for `AskUserQuestion`, `allow` with `updatedInput` (the questions plus
+  `answers`, each question to its label).
+- **A plan approval:** `ExitPlanMode`'s `PermissionRequest`, `allow` with the input as given (approve, the mode from
+  `plan` to `default`). Its other choices are tried at the opening (P1).
 
-P2 and P3 below are written for both answering paths. `/sprint-start` keeps the one each kind needs and drops what no
-kind uses.
+No kind needs measured keys. If 7.1's re-run or P1 finds a kind or a choice a hook no longer answers, it gets *Open*
+only, and its keys become a follow-up sprint after a trial; this sprint types no answer keys.
 
 ## Plan
 
-- [ ] **P1 Answers in the Claude adapter** (ADR 0004). The dialog kinds, the choices each offers and how each is
-  answered (a hook's reply or keys) live in the adapter. Fly's queue in main names a card and a choice, and never
-  builds a reply or a key itself. A kind the adapter doesn't recognise keeps *Open* only.
-- [ ] **P2 A hook's answer, for each kind the trial passed by it:**
-  - Canopy passes a synchronous hook for that kind. It waits for main's reply on the hook socket, and no other hook
-    does (ADR 0006 amended).
+- [ ] **P1 Trials, at the opening,** in one session pinned by its own `--settings` under `canopy-e1/`, real `claude`,
+  `~/.claude.json`'s keys listed before and after (`CLAUDE.md`). Each result goes in the Log, and the verdicts into the
+  Fly brief as a dated note:
+  - (a) **A card's prompt:** after a turn ended and the session sat idle at least 5 s, the text pasted and Enter
+    pressed by machine, 20 times, short and multi-line texts. Each try's `UserPromptSubmit` is matched to the text.
+    Then the confirmed send (below) on the same 20. The maintainer picks the send from the counts:
+    - **confirmed send:** paste, Enter, then wait for `UserPromptSubmit` carrying the text. With none in 2 s, Enter
+      once more. With none again, the card says *typed, not sent* and offers *Open*;
+    - **typed unsent:** Fly pastes the text and the user presses Enter in the terminal, through *Open*. The Fly brief's
+      decision 5 is amended.
+  - (b) **The answer's transport:** a synchronous hook that waits for main's reply. It is tried two ways, and the
+    answering ADR records the pick:
+    - over the hook socket, made two-way for this hook only (ADR 0006 amended);
+    - through the session API's socket (ADR 0021), whose caller is the session its secret names.
+
+    Each must reply within the hook's timeout, and return at once with no decision when Canopy isn't listening. No
+    process but the session's own hook may take a reply meant for it.
+  - (c) **A plan approval's other choices:** whether a hook's reply can give each (keep planning with feedback, and
+    approve with edits accepted for the session), in the session's scope. A choice that switches to auto or bypass
+    mode isn't offered (*Decisions at planning*).
+  - (d) **A typed answer:** whether `updatedInput.answers` takes free text for a question, as the terminal's *Other*
+    does.
+- [ ] **P2 Answers in the Claude adapter** (ADR 0004). The dialog kinds, the choices each offers and each hook reply
+  live in the adapter. Fly's queue in main names a card and a choice, and never builds a reply itself. A kind the
+  adapter doesn't recognise keeps *Open* only.
+- [ ] **P3 The answering hook:**
+  - Canopy passes a synchronous `PermissionRequest` hook. It waits for main's reply over P1 (b)'s transport, and no
+    other hook does.
   - The hook returns at once, with no decision, when Fly has nothing to say: Canopy isn't listening, or the session
     has no card for it.
   - The hook's timeout is set so that a wait ends with the dialog still answerable in the terminal (Open questions).
   - An answer typed in the terminal closes the dialog, and the hook's later reply is ignored, as the trial found.
-- [ ] **P3 Measured keys, for each kind answered that way.** Canopy's hook returns at once, and Fly types the keys
-  measured from the real `claude` for the choice. The sequences are cited in the adapter's comments, never invented
-  ones (`CLAUDE.md`).
-- [ ] **P4 Permission prompts: every choice** (brief, decision 6). The card offers allow, deny, and each "don't ask
-  again" choice from `permission_suggestions`, with the scope the terminal shows. A lasting rule lands only where the
-  terminal would put it. *Open* stays.
+- [ ] **P4 Permission prompts:** the card offers *Allow*, *Deny* and each suggestion as a session rule (*Decisions at
+  planning*), with the rule's text as the suggestion gives it. A rule lands only in the session's scope, never in a
+  settings file. *Open* stays, for the terminal's other choices.
 - [ ] **P5 Questions:** each question with its options. `multiSelect` allows several picks, and a typed answer is
   offered as in *Decisions at planning*. A card with several questions sends them all in one answer.
-- [ ] **P6 Plan approvals:** the choices the terminal offers for `ExitPlanMode`, if the trial found an answer path.
-  If not, *Open* only.
-- [ ] **P7 A prompt from a *turn ended* card,** as in *Decisions at planning*. It reaches the session once, typed as a
-  paste into its terminal, and the card leaves when the turn starts. It is refused if the session isn't waiting for a
-  prompt any more (a turn started, or the session ended).
+- [ ] **P6 Plan approvals:** approve, and each other choice P1 (c) found a hook gives. The plan's text is the payload's
+  `plan`, as 7.1 shows it. *Open* stays.
+- [ ] **P7 A prompt from a *turn ended* card,** sent as P1 (a) decided. It reaches the session once, and the card
+  leaves when the turn starts. It is refused if the session isn't waiting for a prompt any more: a turn started, a
+  message started one, or the session ended.
 - [ ] **P8 The race rule** (brief, accepted defaults). Each answer carries the exact request it was given for, matched
   as T1-10 matches a `PermissionRequest` to its `PreToolUse` (the tool and its input). Main refuses an answer when:
   - the session's light has left *needs you*;
   - a different request now waits;
   - the card is gone.
 
-  A refused answer is never typed or sent, and the card says why. Every answer and every refusal is a line in 7.1's
-  feed.
+  A refused answer is never sent, and the card says why. Every answer and every refusal is a line in 7.1's feed.
 - [ ] **P9 `CanopyApi`** (ADR 0007): `flyAnswer(cardId, request, choice)` and `flySendPrompt(cardId, text)`, each
   checked in main. The choice must be one the card offered, the typed text plain, and the prompt at most 8 KiB. The
-  window names a card and a choice, never a key sequence or a hook reply.
+  window names a card and a choice, never a hook reply or a key sequence.
 - [ ] **P10 `pnpm e1 checks`:** a scenario for each kind answered in place, which answers it the shipped way and checks
-  Claude got that choice. It is short Haiku turns in a session pinned by flags. After a Claude Code upgrade, a FAIL
-  names the change before a user answers wrongly.
+  Claude got that choice, and one for the card's prompt sent the shipped way. Short Haiku turns in a session pinned by
+  flags. After a Claude Code upgrade, a FAIL names the change before a user answers wrongly.
 - [ ] **P11 Docs:**
-  - A new ADR: answering sessions from the window. It covers which kinds are answered how, the measured keys or the
-    hook's reply, the race rule, and what's refused.
-  - ADR 0006 amended if a hook answers: the transport is two-way for that hook only.
-  - ADR 0003 amended if the hooks Canopy passes change (a synchronous hook).
+  - A new ADR (the next free number): answering sessions from the window. Which kinds are answered how, the hook's
+    replies, the transport P1 (b) picked, how a card's prompt is sent, the race rule, and what's refused.
+  - ADR 0006 or ADR 0021 amended, for the transport picked.
+  - ADR 0003 amended: the synchronous hook.
+  - `CLAUDE.md`'s product rules: a session's permission dialog answered from Fly, as the user, in the window; with
+    ADR 0021's rule if its socket carries the answer (a new call named in `src/main/api/protocol.ts` too).
   - A dated note on the Fly brief.
   - `docs/guide.md`.
 
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally, and `pnpm ci:report` on the sprint PR
-- [ ] Unit: the adapter's answer for each kind and choice (a hook reply's JSON, or a key sequence), from the trial's
-  fixtures; the race rule's refusals (light left *needs you*, a different request, the card gone); `flyAnswer`'s and
-  `flySendPrompt`'s checks in main (a choice not offered, text over 8 KiB); the synchronous hook returning at once
-  with no decision when main isn't listening
+- [ ] `pnpm check` passes locally, and the PR's gate (`pnpm ci:report`, or the train's in a batch)
+- [ ] Unit: the adapter's hook reply for each kind and choice, from the trial's fixtures; the race rule's refusals
+  (light left *needs you*, a different request, the card gone); `flyAnswer`'s and `flySendPrompt`'s checks in main (a
+  choice not offered, text over 8 KiB); the synchronous hook returning at once with no decision when main isn't
+  listening; the prompt's send as P1 (a) decided (a confirmed send's second Enter and its *typed, not sent*)
 - [ ] e2e (`e2e/fly.spec.ts`, the fake `claude` replaying sequences measured in 7.1's trial and this sprint's, in the
   measured order):
-  - **(brief)** an answer from Fly for each kind the trial passed closes the dialog with that choice, and the light
-    leaves *needs you* within 3 s;
+  - **(brief)** an answer from Fly for each kind closes the dialog with that choice, and the light leaves *needs you*
+    within 3 s;
   - **(brief)** an answer in the terminal while Fly's card shows: the card leaves within 2 s, and a click on it after
-    that is refused with nothing typed;
+    that is refused with nothing sent;
   - **(brief)** a prompt sent from a card reaches the session once, and the light is *working* within 2 s;
-  - a "don't ask again" choice from a permission card;
+  - a session rule from a permission card, with no settings file written;
   - a question card with `multiSelect` and a typed answer;
   - a prompt over 8 KiB is refused in the window and in main
 - [ ] Each test of a fix is run once with the fix taken out, and fails (`CLAUDE.md`, sprint 2.12 retro); the race
@@ -137,43 +183,51 @@ kind uses.
   upgrade, it gives a PASS, or a FAIL that names the change.
 
 ### Manual verification
-- [ ] A check with the real `claude` in the hidden window (`CLAUDE.md`, sprint 2.4 retro): for each kind answered by
-  keys, the keys land on the dialog and pick the choice, with the smallest turn that raises it.
-- [ ] In a dev Canopy with `CANOPY_USER_DATA_DIR` set to a temporary folder, beside the maintainer's own (the steps
-  are given at the close), the maintainer answers, from Fly only:
-  - a permission prompt, "don't ask again" included;
-  - a question;
+- [ ] In the built app with `CANOPY_USER_DATA_DIR` set to a temporary folder (the steps are given at the close), the
+  maintainer answers, from Fly only:
+  - a permission prompt, a session rule included;
+  - a question, with a typed answer;
   - a plan approval;
   - the next prompt after a turn ends.
 
-  Each answer picks the choice clicked (the feed against the session).
+  Each answer picks the choice clicked (the feed against the session's transcript).
 
 ## Parallel work
 
-This sprint starts after 7.1 merges. By then the Phase 5 sprints planned beside 7.1 (5.14, 5.13, 5.12) may still be
-open. They edit `src/main/index.ts`, `src/shared/api.ts`, `src/preload/index.ts`, `e2e/fake-agent/claude` and the
-Claude adapter. Each keeps the others' blocks, and the order goes in with `merge_after` once on the branch (ADR 0023).
-Phase 6's 6.3 phone-act carries this sprint's answers to the phone afterwards (Fly brief, decision 7).
+This sprint starts after 7.1 merges.
+
+- **7.4 full-auto** answers through this sprint's answering (leads brief, decision 12): its shadow trial reads the
+  answering ADR. **7.5 project-settings** owns a session's permission mode, which is why no card here switches it.
+- **T5-67** (e1's no-token `prompt-typed`) re-measures typing in pieces; P10's prompt scenario sits beside it in
+  `tools/e1-harness/src/checks.ts`, and the second to merge keeps both.
+- **Phase 6's 6.3 phone-act** carries this sprint's answers to the phone afterwards (Fly brief, decision 7; the phone
+  brief's note of 2026-12-13).
+- **Files every branch adds to** (`docs/workflow.md`): `src/shared/api.ts`, `src/preload/index.ts` and
+  `src/main/index.ts`, each in a block of its own; `e2e/fake-agent/claude` and the Claude adapter keep other open
+  branches' sequences and code. The order goes in with `merge_after` once on the branch (ADR 0023).
 
 ## Open questions
 
-- **Each kind's answer path** (P2, P3, P6): from 7.1's trial, filled in at `/sprint-start`.
-- **The synchronous hook's timeout** (P2): Claude Code's default is 600 s, after which the hook's output is discarded.
-  Should the hook give up sooner, or wait longer, so a card answered after a long wait still lands? This is decided
-  from the trial's finding on (b).
-- **The new ADR's number:** the next free one when it's written, since 5.11–5.14 may add ADRs first.
+- **The synchronous hook's timeout** (P3): Claude Code's default is 600 s, after which the hook's output is discarded.
+  Should the hook give up sooner, or wait longer, so a card answered after a long wait still lands? Decided from the
+  trial's finding on (b).
+- **The send of a card's prompt** (P1 (a)): the maintainer picks from the trial's counts.
 
 ## Log
 
 - 2026-12-10 — planned; seed: the [Fly brief](../../research/briefs/fly-design-brief.md) and the Execution queue's
   row 40; the maintainer's two choices at planning (above)
+- 2026-12-13 — amended to match what shipped and was decided: every kind answered by a hook's reply (the 2026-12-11
+  trial), no measured keys; permission cards with Allow, Deny and session rules, never auto mode; a card's prompt and
+  the answer's transport decided by trials at the opening (T5-50, T5-55); Canopy's items left to 7.1 and 5.25
+  (maintainer)
 
 ## Close
 
 - **Outcome:**
 - **Tests:**
 - **Manual verification:**
-- **ADRs written:**
+- **Decisions recorded:**
 - **Retro:**
 - **Deferred:**
 - **Deviations:**
