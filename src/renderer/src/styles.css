@@ -441,7 +441,7 @@ body,
 .canopy-pinned {
   margin-top: 12px;
   padding: 4px 6px;
-  border-left: 2px solid var(--accent, #6aa2ff);
+  border-left: 2px solid var(--accent);
   border-radius: 0 8px 8px 0;
   background: var(--bg-selected-session);
   background: color-mix(in srgb, var(--bg-selected-session) 45%, transparent);
