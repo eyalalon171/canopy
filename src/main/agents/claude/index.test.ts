@@ -649,4 +649,68 @@ describe('Claude adapter', () => {
     hook('UserPromptSubmit');
     expect(states).toEqual(['working', 'exited']);
   });
+
+  // T1-18: the folder-trust prompt, read from the output; its real writes on 2.1.346 (T1-18's trial).
+  describe('the folder-trust prompt', () => {
+    const trustWrites = (
+      JSON.parse(readFileSync(new URL('trust.fixture.json', import.meta.url), 'utf8')) as {
+        writes: string[];
+      }
+    ).writes;
+    const showPrompt = () => {
+      for (const write of trustWrites) watcher?.output?.(write);
+    };
+
+    it('needs you while it shows, idle once the registry entry appears, and stays idle at SessionStart', async () => {
+      showPrompt();
+      await expect.poll(() => states).toEqual(['needs_you']);
+      await new Promise((r) => setTimeout(r, 50));
+      // Measured order once answered: the entry (idle) with SessionStart.
+      registry('idle');
+      await expect.poll(() => states).toEqual(['needs_you', 'idle']);
+      hook('SessionStart', { source: 'startup' });
+      expect(states).toEqual(['needs_you', 'idle']);
+      expect(starts).toEqual(['new']);
+    });
+
+    it('ends at SessionStart when it comes before the registry is read', async () => {
+      showPrompt();
+      await expect.poll(() => states).toEqual(['needs_you']);
+      hook('SessionStart', { source: 'startup' });
+      expect(states).toEqual(['needs_you', 'idle']);
+    });
+
+    it('is exited when the user answers No, exit', async () => {
+      showPrompt();
+      await expect.poll(() => states).toEqual(['needs_you']);
+      watcher?.exit();
+      expect(states).toEqual(['needs_you', 'exited']);
+    });
+
+    it("isn't read once the session started, nor while its registry entry exists", async () => {
+      registry('idle');
+      showPrompt();
+      await new Promise((r) => setTimeout(r, 100));
+      expect(states).toEqual([]);
+      hook('SessionStart', { source: 'resume' });
+      registry(undefined);
+      showPrompt();
+      await new Promise((r) => setTimeout(r, 100));
+      expect(states).toEqual([]);
+    });
+
+    it("isn't raised by a registry read that ends after the session started", async () => {
+      registryReads.delayMs = 80;
+      showPrompt();
+      hook('SessionStart', { source: 'startup' });
+      await new Promise((r) => setTimeout(r, 200));
+      expect(states).toEqual([]);
+    });
+
+    it('says nothing for output without the prompt', async () => {
+      watcher?.output?.('fake agent ready (session 1)\r\n> ');
+      await new Promise((r) => setTimeout(r, 100));
+      expect(states).toEqual([]);
+    });
+  });
 });

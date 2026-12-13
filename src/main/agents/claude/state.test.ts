@@ -667,3 +667,77 @@ describe('asHookPayload', () => {
     expect(asHookPayload({ hook_event_name: 'Stop' })).toBeUndefined();
   });
 });
+
+// T1-18: the folder-trust prompt, measured on 2.1.346 (T1-18's trial).
+describe('the folder-trust prompt (advance)', () => {
+  const trust: Signal = { source: 'trust' };
+
+  it('needs you while it shows, and is idle once the session starts, in either order', () => {
+    expect(
+      runRule([trust, registry('idle', 'missing'), hook('SessionStart', { source: 'startup' })]),
+    ).toEqual(['needs_you', 'idle', 'idle']);
+    expect(
+      runRule([trust, hook('SessionStart', { source: 'startup' }), registry('idle', 'missing')]),
+    ).toEqual(['needs_you', 'idle', 'idle']);
+  });
+
+  it('keeps needs you while the registry entry is missing, and through the signal again', () => {
+    expect(runRule([trust, registry('missing'), trust])).toEqual([
+      'needs_you',
+      'needs_you',
+      'needs_you',
+    ]);
+  });
+
+  it('is exited when the user answers No, exit or Esc: the process ends with no hook', () => {
+    expect(runRule([trust, { source: 'exit' }, registry('idle', 'missing')])).toEqual([
+      'needs_you',
+      'exited',
+      'exited',
+    ]);
+  });
+
+  it('goes on as any session once started: a first prompt works', () => {
+    expect(
+      runRule([
+        trust,
+        registry('idle', 'missing'),
+        registry('busy', 'idle'),
+        hook('UserPromptSubmit'),
+      ]),
+    ).toEqual(['needs_you', 'idle', 'idle', 'working']);
+    // A first prompt's hook straight after the start (sprint 5.21) starts the turn, as from idle.
+    expect(runRule([trust, hook('UserPromptSubmit', { prompt: 'go' })])).toEqual([
+      'needs_you',
+      'working',
+    ]);
+  });
+
+  it('says nothing to a session that already started', () => {
+    expect(runRule([hook('SessionStart'), hook('UserPromptSubmit'), trust])).toEqual([
+      'idle',
+      'working',
+      'working',
+    ]);
+    expect(runRule([hook('UserPromptSubmit'), hook('Stop'), trust])).toEqual([
+      'working',
+      'turn_ended',
+      'turn_ended',
+    ]);
+    expect(nextState('turn_ended', trust)).toBe('turn_ended');
+    expect(nextState('idle', trust)).toBe('needs_you');
+  });
+
+  it("isn't remembered once the session starts: a later wait is a turn's", () => {
+    let rule = advance(INITIAL_RULE_STATE, trust);
+    expect(rule.trust).toBe(true);
+    rule = advance(rule, registry('idle', 'missing'));
+    expect(rule).toEqual(INITIAL_RULE_STATE);
+    rule = advance(rule, hook('UserPromptSubmit'));
+    rule = advance(rule, hook('PermissionRequest', { tool_name: 'Bash' }));
+    expect(rule.light).toBe('needs_you');
+    expect(rule.trust).toBeUndefined();
+    // An approval ends it as for any permission prompt: the registry waiting → busy.
+    expect(advance(rule, registry('busy', 'waiting')).light).toBe('working');
+  });
+});

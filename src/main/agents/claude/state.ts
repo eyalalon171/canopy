@@ -7,7 +7,8 @@
  * file, so `pnpm e1 merge` re-scores the rule Canopy runs.
  *
  * `nextState` maps one signal to the next light. `advance` adds the one thing the light alone can't hold (sprint 1.6):
- * whether a *needs you* came from a background agent after the turn ended, so answering it returns to *background*.
+ * whether a *needs you* came from a background agent after the turn ended, so answering it returns to *background*;
+ * and (T1-18) whether it is the folder-trust prompt's, which the session's start ends.
  *
  * This file has no imports: the harness runs it directly with Node's type stripping.
  */
@@ -49,6 +50,11 @@ export type Signal =
       /** The status it changed from, when known. */
       readonly previous?: string;
     }
+  /**
+   * The folder-trust prompt shows (T1-18): the adapter saw its words in the session's output (`trust.ts`) before any
+   * hook, with no registry entry yet.
+   */
+  | { readonly source: 'trust' }
   | { readonly source: 'exit' };
 
 /** Background task statuses that mean it's over. Claude Code doesn't list them; anything else counts as running. */
@@ -248,6 +254,9 @@ export function nextState(current: AgentState, signal: Signal): AgentState {
       const from = signal.previous === undefined ? undefined : registryState(signal.previous);
       return proposed === undefined ? current : combinedState(current, 'registry', proposed, from);
     }
+    case 'trust':
+      // Only a session that hasn't started: once it holds any other light, the prompt was answered long ago.
+      return current === 'idle' ? 'needs_you' : current;
     case 'exit':
       return 'exited';
   }
@@ -275,6 +284,8 @@ export interface RuleState {
   readonly afterTurn: boolean;
   /** While a permission prompt waits: the tool call it asked about (`toolCall`), so its late `PreToolUse` is known. */
   readonly asked?: string;
+  /** The *needs you* is the folder-trust prompt's (T1-18): the session hasn't started, and its start ends the wait. */
+  readonly trust?: true;
 }
 
 export const INITIAL_RULE_STATE: RuleState = { light: 'idle', afterTurn: false };
@@ -287,6 +298,12 @@ export const INITIAL_RULE_STATE: RuleState = { light: 'idle', afterTurn: false }
  * goes back to *background* until the agent ends and wakes the session with a `<task-notification>`.
  */
 export function advance(current: RuleState, signal: Signal): RuleState {
+  if (current.trust === true) return afterTrust(current, signal);
+  if (signal.source === 'trust') {
+    return current.light === 'idle'
+      ? { light: 'needs_you', afterTurn: false, trust: true }
+      : current;
+  }
   if (lateAskedPreToolUse(current, signal))
     return { light: current.light, afterTurn: current.afterTurn };
   let light = nextState(current.light, signal);
@@ -306,6 +323,26 @@ export function advance(current: RuleState, signal: Signal): RuleState {
       ? toolCall(signal.payload)
       : current.asked;
   return asked === undefined ? next : { ...next, asked };
+}
+
+/**
+ * The rule's state after `signal` while the folder-trust prompt waits (T1-18). Measured on 2.1.346 (T1-18's trial):
+ * once *Yes, I trust this folder* is chosen, the input box is drawn 67 ms later, the registry entry appears at 112 ms
+ * (`idle` at 131 ms) and `SessionStart` arrives with it. Either is the session's start, and the light goes on from
+ * *idle*, as for a session that never showed the prompt: the registry's entry is that light, and a hook is read as
+ * if the session had been *idle*, so `SessionStart` leaves it there. *No, exit* and Esc end the process, with no hook.
+ */
+function afterTrust(current: RuleState, signal: Signal): RuleState {
+  switch (signal.source) {
+    case 'trust':
+      return current;
+    case 'registry':
+      return signal.status === 'missing' ? current : INITIAL_RULE_STATE;
+    case 'hook':
+      return advance(INITIAL_RULE_STATE, signal);
+    case 'exit':
+      return { light: 'exited', afterTurn: false };
+  }
 }
 
 /**
