@@ -94,6 +94,19 @@ in your browser. It goes once the pull request is merged or closed.
 private to you until you share it). Hover over it for its title; click it to open the artifact in your browser. It shows
 the latest one, and goes when the session ends.
 
+**The sidebar's width:** drag its right border to make it narrower or wider, from 150 to 360 pixels; the border lights
+while you hover or drag it, and the terminals refit once you let go. Double-click the border for its usual width,
+240. Canopy keeps the width when you quit.
+
+**The compact look:** below 180 pixels each card has two lines. The first is its light, its name and its marks as
+dots: red while it asks you, purple for an open pull request (click it to open it), amber when its setup script
+changed (click it for the *Setup* tab). Hover over a dot for what it means. The second is its context as a %, and on
+the right its branch's place in the merge order (`1 · clear`, `2 · needs main`, `waits`), as its worktree's title row
+shows it in the full look. The worktree title rows go: a worktree with sessions shows only their cards, and one with
+none keeps a slim row. Right-click a card for what its title row and its buttons offer: *Stop* (or *Reopen* and
+*Remove*), a new session in its worktree, and its branch's *Hold* and *Put ahead*. A repo's ✉ and **+** show when you
+hover over its row, and *Add repository…* reads *+ Add*. Drag the border past 180 pixels for the full look again.
+
 ## The lights
 
 Each session has a light: a bar down its card's left edge and a dot, each with its own colour and shape, so they read
@@ -454,8 +467,8 @@ for the docs fix"*, *"T2-3 merged: remove its worktree"*. Nothing happens until 
 permission mode. The request docks under the asking session's *Claude* tab, in a frame labelled *CANOPY*, which
 pushes its terminal down: Canopy's own words, never text the session printed. It says which session asks, in which
 repo, and exactly what would happen, with *Confirm* and *Decline*; a folder is named by its name and where it sits
-from your home folder, and the finer points fold behind *Details*. The asking session's card shows *asks you* and its
-*Claude* tab a red dot. While you're looking elsewhere (another session, another tab, or *Plans*, *Usage* or
+from your home folder, and the finer points fold behind *Details*. The asking session's card shows a red dot after its
+name (hover over it for *asks you*; click it to go to the ask) and its *Claude* tab a red dot too. While you're looking elsewhere (another session, another tab, or *Plans*, *Usage* or
 *Settings*), a line at the top of the sidebar says *N asks waiting*; *Show* takes you to the oldest. Several from one
 session wait their turn, *1 of N*. The asking session hears the outcome as a message from Canopy, a decline too.
 

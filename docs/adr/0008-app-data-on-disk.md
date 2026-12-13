@@ -64,6 +64,11 @@ change once released. The files hold folder paths, which are personal, and must 
   - **How long:** a session's tabs go when the tab closes or is saved to a file, and when the user removes the
     session. A session that was never saved (no prompt yet, ADR 0010) has no row to come back to, so its untitled tabs
     aren't kept: quitting asks about them as about any unsaved file, and they are dropped when Canopy next starts.
+- *Noted 2026-12-13 (sprint [1.7](../sprints/phase-1/sprint-1.7-sidebar-width.md)):* the sidebar's width is kept in
+  the window's own storage (`localStorage`, under `canopy.sidebarWidth`), which Electron keeps in the same app data
+  folder, not in a file of these rules. It is the window's own look: a number of pixels, nothing personal, written and
+  read by the window alone, and losing it loses only the width. A stored value that isn't a whole number from 150 to
+  360 is read as the usual 240.
 
 ## Alternatives considered
 
