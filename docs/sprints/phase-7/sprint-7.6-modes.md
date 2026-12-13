@@ -2,12 +2,12 @@
 sprint: "7.6"
 phase: 7
 title: Modes — manual and semi-auto, chosen at a batch's confirmed start
-status: planned
+status: in-progress
 planned: 2026-12-13
-opened:
+opened: 2026-12-13
 closed:
 branch: sprint-7.6-modes
-base:
+base: origin/main
 depends_on: ["5.24", "5.25"]
 touches:
   - src/shared/modes.ts
@@ -168,14 +168,39 @@ In the batch's manual-check row, prepared, walked, then verified in a build of `
 
 ## Parallel work
 
-- **5.24 batch-hygiene** makes `adopt` an ask with a boundary (T5-72), names the lead in `batch` (T5-73) and changes
-  `batch/service.ts`, `api/batch-tools.ts` and the `batch` skill (T5-70). 7.6 depends on it.
-- **5.25 docked-asks** moves asks out of `AskBar.tsx`'s top bar to the asking session's Claude tab. The *done* rows go
-  there or to the log. 7.6 depends on it.
-- **[7.3](sprint-7.3-leads.md)** shares `api/action-tools.ts`, `protocol.ts`, `batch/service.ts`, `App.tsx`, ADR
-  0021, ADR 0024 and `CLAUDE.md`. It can run beside it; the later to start declares `merge_after` on the other.
-- **7.5 project-settings** shares `settings-store.ts`, `SettingsView.tsx` and ADR 0015: it merges after 7.6, or runs
-  beside it with `SettingsView.tsx` split by section.
+In the batch of 2026-12-13 (fourth), led by Session 3, beside T5-85, T5-82, 5.26, 1.7 and 7.3. The boundary, from the
+start prompt the user approved at the batch's start:
+
+- **Scope:** this file as planned: P1's look spike at the opening (three or four variants each, then one question to
+  the user), then P2–P7.
+- **Owned:** `src/renderer/src/SettingsView.tsx`, `src/main/settings-store.ts`, `src/shared/modes.ts`,
+  `src/renderer/src/AskPanel.tsx`, `src/main/batch/store.ts`, `src/main/asks/list.ts`, `src/main/asks/ipc.ts`,
+  `src/main/asks/remove-worktree.ts`, `e2e/modes.spec.ts`, `plugin/skills/batch/SKILL.md`, `docs/workflow.md`'s
+  *batch* section, ADRs 0005 and 0015 (5.26 also amends 0015: both kept).
+- **Shared:**
+  - `src/main/index.ts`, `src/shared/api.ts`, `src/preload/index.ts`: a block of 7.6's own, commented `7.6`.
+  - `src/main/asks/start-session.ts` with T5-82.
+  - `src/renderer/src/App.tsx` and `styles.css` with 1.7 and 7.3.
+  - `src/main/batch/service.ts`, `api/action-tools.ts`, `api/batch-tools.ts`, `api/protocol.ts`,
+    `messages/center.ts`, `MessagesLog.tsx`, ADRs 0021 and 0024 and `CLAUDE.md` with 7.3.
+  - `e2e/app.ts` is 7.3's: Session 3 is asked before 7.6 touches it.
+- **Merge order:** after 7.3 (declared with `merge_after`), which merges after 1.7. Before its *ready*, 7.6 merges 7.3's
+  ready head in (1.7's with it), keeping both sides, and builds the mode chip and *All to manual* in both of 1.7's
+  sidebar looks (1.7's P4).
+- **Close:** `pnpm check`, then `e2e/modes.spec.ts`, `e2e/batch.spec.ts`, `e2e/coordinated-start.spec.ts` and
+  `e2e/session-actions.spec.ts` (`pnpm e2e e2e/<name>.spec.ts`, no `--`), not the full suite; a push; `gate` with
+  `kind: check` on the pushed head; one end message to Session 3 with the Changelog line, follow-ups and the manual
+  check. No `pnpm ci:report` or `ci:local`, no roadmap row or Changelog line on this branch.
+- **Rules:** every heavy run (`pnpm check`, `test`, `typecheck`, `lint`, `e2e`, `build`, `dist`, any `vitest` run, an
+  app launch) through `lockf -k /tmp/canopy-batch-7.lock <command>`, one at a time; no CPU burners; a timing failure
+  reproduced with a forced order, never load. Commits, pushes of this branch and its draft PR with no ask (the batch's
+  *Confirm*).
+
+Planned neighbours, from planning:
+
+- **5.24 batch-hygiene** and **5.25 docked-asks** merged on 2026-12-13 (#126, #125): `adopt` is an ask, `batch` names
+  the lead, and asks dock under the asking session's Claude tab in a *CANOPY* frame. The *done* rows go there.
+- **7.5 project-settings** shares `settings-store.ts`, `SettingsView.tsx` and ADR 0015: it merges after 7.6.
 - **7.4 full-auto** builds on this: its merge is the one yes skipped for a passed train.
 
 ## Open questions
@@ -187,6 +212,8 @@ In the batch's manual-check row, prepared, walked, then verified in a build of `
 
 - 2026-12-13 — planned; seed: [leads brief](../../research/briefs/leads-design-brief.md) (decisions 4 and 6 as
   amended 2026-12-13), split from [7.3](sprint-7.3-leads.md)'s plan of 2026-12-12 (P5, P6, P10) on the shipped lead
+- 2026-12-13 — opened (planned 2026-12-13) in the batch of 2026-12-13 (fourth), led by Session 3; 5.24 and 5.25 on
+  `main`; merges after 7.3
 
 ## Close
 
