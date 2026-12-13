@@ -2,21 +2,50 @@
 sprint: "4.4"
 phase: 4
 title: CI diet — one run of each test where it counts, deterministic, with nothing run twice
-status: planned
+status: in-progress
 planned: 2026-12-13
-opened:
+opened: 2026-12-13
 closed:
 branch: sprint-4.4-ci-diet
-base:
+base: origin/main
 depends_on: []
 touches:
   - .github/workflows/ci.yml
   - .github/workflows/release.yml
   - scripts/ci-report.ts
   - scripts/ci-report.test.ts
-  - scripts/ci-linux/
+  - scripts/ci-linux/Dockerfile
   - playwright.config.ts
-  - e2e/
+  - e2e/app.ts
+  - e2e/artifacts.spec.ts
+  - e2e/batch-coordination.spec.ts
+  - e2e/batch.spec.ts
+  - e2e/canopy-session.spec.ts
+  - e2e/canopy.spec.ts
+  - e2e/coordinated-start.spec.ts
+  - e2e/docked-asks.spec.ts
+  - e2e/fake-agent/claude
+  - e2e/fake-agent/gh
+  - e2e/fake-agent/inbox.ts
+  - e2e/fake-agent/mcp-call.ts
+  - e2e/issues.spec.ts
+  - e2e/lights-agents.spec.ts
+  - e2e/linked-repo.spec.ts
+  - e2e/messages.spec.ts
+  - e2e/modes.spec.ts
+  - e2e/plans.spec.ts
+  - e2e/session-actions.spec.ts
+  - e2e/session-api.spec.ts
+  - e2e/session-names.spec.ts
+  - e2e/session-tabs.spec.ts
+  - e2e/setup-trust.spec.ts
+  - e2e/sidebar-width.spec.ts
+  - e2e/startup.spec.ts
+  - e2e/terminal-links.spec.ts
+  - e2e/trust-prompt.spec.ts
+  - e2e/usage.spec.ts
+  - e2e/workflow-plugin.spec.ts
+  - e2e/wrap.spec.ts
   - package.json
   - CLAUDE.md
   - docs/workflow.md
@@ -115,9 +144,38 @@ issues: []
 
 ## Parallel work
 
-It touches `e2e/` broadly (P7–P11), so a sprint in the same batch that edits e2e specs conflicts with it. It runs
-best alone in its batch, or beside work that doesn't touch `e2e/`: T5-95 changes `src/main/batch/service.ts` and its
-own spec's assertions only.
+In the lead's batch of 2026-12-13 (Session 1), on Canopy's worktree and branch `sprint-4.4-ci-diet`, cut from
+`origin/main` at `a41369c`.
+
+- **Owns:** `.github/workflows/ci.yml` and `release.yml`, `scripts/ci-report.ts` and its test, `scripts/ci-linux/`,
+  `playwright.config.ts`, everything under `e2e/` (specs, `app.ts`, the fake `claude`), `package.json`, `CLAUDE.md`,
+  `docs/workflow.md` and `CONTRIBUTING.md`. No other branch in the batch edits them, except T5-90, which adds one new
+  spec file of its own.
+- **Beside it:** T5-95 (`src/main/batch/service.ts`, a unit test only: the semi-auto race that makes
+  `e2e/modes.spec.ts` flaky), T5-87 and T5-88 (`src/main/asks/remove-worktree.ts`), T5-66 (`tools/e1-harness`),
+  T5-90 (`SettingsView.tsx` plus a new e2e spec) and T5-86 (`src/main/api/batch-tools.ts`). It stays out of all of
+  them.
+- **Merge order:** last of the code branches, before the lead's `plan-*` branch. Declared with `merge_after`: after
+  T5-95 (the three-in-a-row runs of P8 and P11 need its fix) and after T5-90 (its new spec must fit the per-worker
+  isolation of P11). `e2e/app.ts`'s exported launch helpers keep working for a spec written against `main`'s; when
+  T5-90 is ready, Session 1 names its spec, and this branch checks that it fits, merging T5-90's branch in only if it
+  needs a change.
+- **Tests the others' work drives:** T5-90's new spec (above) is the only e2e file another branch adds. T5-95's fix
+  is what `e2e/modes.spec.ts` needs to pass three times in a row; until it is on `main`, a red `modes.spec.ts` in a
+  measured run is T5-95's race, read from its trace, not this sprint's.
+- **The gate:** the lead runs the train's gate with this branch's `scripts/ci-report.ts` (maintainer's choice,
+  2026-12-13), so `--train` and `--only linux` keep working. That run is the *after* timing of P4 and P11; the
+  *before* is the 4m30s Linux part of 2026-12-13's train gate. This branch never runs `pnpm ci:report` or
+  `pnpm ci:local`: its close is `pnpm check`, the full `pnpm e2e` at the chosen worker count, a push, and `gate`
+  `kind: check` on the pushed head.
+- **On GitHub:** P1's throwaway tag and draft release, and any workflow dispatch, wait for the maintainer's yes, asked
+  before each.
+- **The machine:** every `pnpm check`, `test`, `typecheck`, `lint`, `e2e`, `build`, `dist`, `vitest` run and built-app
+  launch goes through `lockf -k /tmp/canopy-batch-5.lock <command>`, one at a time; a timing failure is reproduced with
+  a forced order, never by load. This is the only worker that runs the full `pnpm e2e`. The code-only steps (P1–P6,
+  P12) come first, while the small branches finish; the measured e2e runs (P7–P11) after, each through the lock.
+- **The roadmap:** no row and no Changelog here. The row text, the Changelog line, the follow-ups and the manual check
+  (for T4-30) go to Session 1 in the end message.
 
 ## Open questions
 
@@ -128,6 +186,17 @@ own spec's assertions only.
 ## Log
 
 - 2026-12-13 — planned; seed: the maintainer's CI interview after v0.5.0's dry runs (T4-16, T4-29, T5-95)
+- 2026-12-13 — opened (planned 2026-12-13), in the lead's batch of 2026-12-13 (Session 1); `merge_after` T5-95 and
+  T5-90 declared. Read at the opening: `ci.yml`, `release.yml`, `scripts/ci-report.ts` (`MAC_STEPS`, `macRun`,
+  `parseArgs`), `scripts/ci-linux/Dockerfile`, `playwright.config.ts`, `e2e/app.ts`. Two findings for the work:
+  - **P6:** the gate's macOS part already runs `pnpm check` then `pnpm e2e` in the clone (`MAC_STEPS`), not
+    `pnpm ci:local`, so it checks once per platform today. P6 is a test that keeps it so, and the words that say
+    otherwise (the header comment, `CLAUDE.md`'s "runs `pnpm ci:local` in a throwaway clone").
+  - **P3:** a train posts its statuses to the cars' heads, and none of them has `main`'s tree after the merge (the
+    lead's `plan-*` head rides last, but its own tree lacks the cars'); a single PR's head has it only when `main`
+    hadn't moved. So the gate names the tree it checked in each status's description, and CI on a push reads the
+    `ci:local (Linux)` statuses of the commits the push brought in and skips when a success names the pushed tree.
+    P5 reads the same description for "the last tree it posted success for".
 
 ## Close
 
