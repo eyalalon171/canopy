@@ -141,6 +141,10 @@ wrapper, signed with the sender's name, and a receiver answers by that name, its
 `SendMessage` and `ListAgents` are both denied. Decision 7's log is reached from the repo's row and from each
 session's *Messages* tab; the card's mark is *✉ N new* on its second line; a held message shows in a bar at the top
 of the sidebar and on its log row. `pnpm e1 checks`' `inbox-post` re-checks the inbox after each upgrade.
+*Note, 2026-12-13 (sprint [5.25](../../sprints/phase-5/sprint-5.25-docked-asks.md),
+[ADR 0022](../../adr/0022-messages-between-sessions.md) amended, maintainer):* the held-message bar gives way to a dock
+under the receiver's Claude tab, in Canopy's own frame, with an *asks you* pill on its card and one pointer line at the
+sidebar's top; decision 11's ask on reopening docks the same way under the reopened session, in place of a dialog.
 
 *Note, 2026-12-09 (sprint [5.10](../../sprints/phase-5/sprint-5.10-message-names.md), T5-13, maintainer):* a
 receiver answers by the sender's session id, which the message's last line gives, since the wrapper's cleaned name
