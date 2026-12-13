@@ -782,6 +782,30 @@ describe('BatchService ownership warnings (sprint 5.12, P2)', () => {
 });
 
 describe('BatchService lead (sprint 5.18; 5.12 coordinator)', () => {
+  it('takes a lead before any batch in a repo with an origin, and none without one (T5-28)', async () => {
+    const f = setUp();
+    f.members.splice(0, f.members.length, {
+      sessionId: 's-main',
+      repoPath: paths.repo,
+      branch: 'main',
+      name: 'app',
+      running: true,
+    });
+    await f.service.check();
+    expect(f.service.batchOf(paths.repo)).toBeUndefined();
+    expect(await f.service.setCoordinator(paths.repo, 's-main')).toBe(true);
+    expect(f.service.coordinatorOf(paths.repo)).toBe('s-main');
+    expect(f.notes).toEqual(["app is now this repo's lead: its batch's events go to it."]);
+    expect(told(f, 's-main')).toEqual([NEW_LEAD]);
+    expect(await f.service.setCoordinator(paths.repo, undefined)).toBe(true);
+    expect(f.service.coordinatorOf(paths.repo)).toBeUndefined();
+
+    // No `origin` to merge into: no lead, as no batch.
+    sh(paths.repo, 'remote', 'remove', 'origin');
+    expect(await f.service.setCoordinator(paths.repo, 's-main')).toBe(false);
+    expect(f.service.coordinatorOf(paths.repo)).toBeUndefined();
+  });
+
   it('sends a branch outside its batch its own notices, and keeps the lead after its session ends', async () => {
     const f = setUp();
     f.members.splice(

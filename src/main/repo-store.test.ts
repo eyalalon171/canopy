@@ -77,6 +77,28 @@ describe('RepoStore', () => {
     expect(statSync(app).isDirectory()).toBe(true);
   });
 
+  it('marks a repo with an origin, asking only about a folder that is there (T5-28)', async () => {
+    const asked: string[] = [];
+    const store = new RepoStore(
+      file,
+      () => Promise.resolve(undefined),
+      (path) => {
+        asked.push(path);
+        return path === app ? Promise.resolve(true) : Promise.reject(new Error('no git'));
+      },
+    );
+    await store.load();
+    await store.add({ path: app, name: 'app' });
+    await store.add({ path: lib, name: 'lib' });
+    await store.add({ path: join(dir, 'gone'), name: 'gone' });
+    expect((await store.list()).map((r) => [r.name, r.origin, r.missing])).toEqual([
+      ['app', true, undefined],
+      ['lib', undefined, undefined],
+      ['gone', undefined, true],
+    ]);
+    expect([...asked].sort()).toEqual([app, lib].sort());
+  });
+
   it('marks a repo whose folder is gone as missing', async () => {
     const store = new RepoStore(file);
     await store.load();

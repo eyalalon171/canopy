@@ -154,21 +154,22 @@ export function waitingMark(b: BatchBranch, base: string): string | undefined {
 export type CardMenuChoice = 'coordinator' | 'not-coordinator';
 
 /**
- * A running session's card menu (P3), in a repo with a batch: *Make this the repo's lead*, or its undo on the lead's
- * own card (sprint 5.18: the coordinator is the lead, which gets its batch's events). Undefined when it has nothing
- * to offer.
+ * A running session's card menu (P3): *Make this the repo's lead*, or its undo on the lead's own card (sprint 5.18:
+ * the coordinator is the lead, which gets its batch's events). T5-28: in every repo with an `origin`, batch or not,
+ * since a batch exists only once a session is on a sprint or task branch. Undefined when it has nothing to offer.
  */
 export function cardMenu(
   batches: BatchMap,
   repoPath: string,
   sessionId: string | undefined,
   running: boolean,
+  origin: boolean,
 ):
   | readonly { readonly id: CardMenuChoice; readonly label: string; readonly enabled?: boolean }[]
   | undefined {
   const batch = batches.get(repoPath);
-  if (sessionId === undefined || !running || batch === undefined) return undefined;
-  return batch.coordinator === sessionId
+  if (sessionId === undefined || !running || (batch === undefined && !origin)) return undefined;
+  return batch?.coordinator === sessionId
     ? [{ id: 'not-coordinator', label: 'No lead — branches merge one at a time' }]
     : [{ id: 'coordinator', label: "Make this the repo's lead — its batch's events come here" }];
 }

@@ -487,7 +487,8 @@ export class BatchService {
   /**
    * Makes a running session of the repo its lead (5.12's coordinator, picked in the window), in place of any other; or,
    * with undefined, clears it, and its batch's branches go back to trains of one. False when the session isn't running
-   * in that repo, or the repo has no batch.
+   * in that repo, or the repo has neither a batch nor an `origin` to merge into (T5-28: a lead may be picked before
+   * its batch).
    */
   async setCoordinator(repoPath: string, sessionId: string | undefined): Promise<boolean> {
     if (sessionId === undefined) {
@@ -497,7 +498,8 @@ export class BatchService {
     const member = this.world
       .members()
       .find((m) => m.sessionId === sessionId && m.running === true && m.repoPath === repoPath);
-    if (member === undefined || !this.#batches.has(repoPath)) return false;
+    if (member === undefined) return false;
+    if (!this.#batches.has(repoPath) && (await this.#base(repoPath)) === undefined) return false;
     if (this.#trains.get(repoPath)?.lead === sessionId) return true;
     await this.#setLead(repoPath, sessionId, member.name);
     await this.check(repoPath);

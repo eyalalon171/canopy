@@ -938,10 +938,19 @@ export function App() {
     }
   };
 
+  // T5-28: the card menu's lead items show in a repo with an `origin`, batch or not.
+  const hasOrigin = (repoPath: string): boolean =>
+    model.repos.find((r) => r.path === repoPath)?.origin === true;
   // Sprint 5.12 (P3): a running session card's menu: *Canopy's notices go here*, or its undo. Main checks the session
   // runs in that repo. Sprint 5.18: it makes the session the repo's lead.
   const sessionMenu = async (entry: SessionEntry): Promise<void> => {
-    const items = cardMenu(batches, entry.repoPath, entry.id, isRunning(entry));
+    const items = cardMenu(
+      batches,
+      entry.repoPath,
+      entry.id,
+      isRunning(entry),
+      hasOrigin(entry.repoPath),
+    );
     if (items === undefined || entry.id === undefined) return;
     const chosen = await window.canopy.popupMenu(items);
     if (chosen === 'coordinator') await window.canopy.setCoordinator(entry.repoPath, entry.id);
@@ -979,7 +988,7 @@ export function App() {
             ...(canReopen(entry) ? [{ id: 'reopen', label: 'Reopen' }] : []),
             { id: 'remove', label: 'Remove from the list' },
           ]),
-      ...(cardMenu(batches, entry.repoPath, entry.id, running) ?? []),
+      ...(cardMenu(batches, entry.repoPath, entry.id, running, repo.origin === true) ?? []),
       ...(inBatch === undefined ? [] : batchMenu(inBatch.branch, inBatch.batch.train)),
       ...(startable ? [{ id: 'new-session', label: `New session in ${where}` }] : []),
       ...(own
@@ -1047,7 +1056,9 @@ export function App() {
     const setup = setupMark(entry);
     const setupScript = model.repos.find((r) => r.path === entry.repoPath)?.setupScript;
     const hasMenu =
-      compact || cardMenu(batches, entry.repoPath, entry.id, isRunning(entry)) !== undefined;
+      compact ||
+      cardMenu(batches, entry.repoPath, entry.id, isRunning(entry), hasOrigin(entry.repoPath)) !==
+        undefined;
     const openSetup = (event: { stopPropagation: () => void }) => {
       if (setup === undefined) return;
       event.stopPropagation();
