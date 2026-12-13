@@ -1859,6 +1859,34 @@ describe('BatchService modes (sprint 7.6)', () => {
     expect(covers('s-main', { kind: 'adopt' })).toBe(false);
   });
 
+  it('keeps an ended worker’s branch in the batch while its worktree is there: its removal needs no Confirm (T5-95)', async () => {
+    const f = setUpModes();
+    await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
+    await f.service.setSemiAuto(paths.repo, 's-main');
+    const covers = () =>
+      f.service.semiAutoCovers('s-main', paths.repo, {
+        kind: 'remove',
+        branches: ['task-t1-1-a'],
+      });
+    // The lead ends its worker: the session is gone, its worktree still there, and a check runs before the removal.
+    f.members.splice(
+      f.members.findIndex((m) => m.sessionId === 's-a'),
+      1,
+    );
+    await f.service.check();
+    expect(covers()).toBe(true);
+    expect(branch(f, 'task-t1-1-a').batched).toBe(true);
+    expect(f.service.modeOf(paths.repo)).toBe('semi-auto');
+    expect(f.saved.at(-1)?.some((k) => k.branch === 'task-t1-1-a')).toBe(true);
+
+    // Once its worktree is removed, it leaves the batch, and the batch is done.
+    sh(paths.repo, 'worktree', 'remove', join(paths.dir, 'wt-a'));
+    await f.service.check();
+    expect(covers()).toBe(false);
+    expect(f.service.modeOf(paths.repo)).toBe('manual');
+    expect(f.saved.at(-1)?.some((k) => k.branch === 'task-t1-1-a')).toBe(false);
+  });
+
   it('drops to manual on the user’s switch, at once, and tells the lead once (P5, P6)', async () => {
     const f = setUpModes();
     await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
@@ -1894,6 +1922,7 @@ describe('BatchService modes (sprint 7.6)', () => {
       f.members.findIndex((m) => m.sessionId === 's-a'),
       1,
     );
+    sh(paths.repo, 'worktree', 'remove', join(paths.dir, 'wt-a'));
     await f.service.check();
     expect(f.service.modeOf(paths.repo)).toBe('manual');
     expect(told(f, 's-main')).toEqual([
@@ -1935,6 +1964,11 @@ describe('BatchService the lead ends with its batch (T5-93, T5-91)', () => {
       1,
     );
   };
+  /** A worker's session removed with its worktree, as a removal does (T5-95: a worktree left keeps it batched). */
+  const removeWorker = (f: Fixture, id: 's-a' | 's-b') => {
+    removeSession(f, id);
+    sh(paths.repo, 'worktree', 'remove', join(paths.dir, id === 's-a' ? 'wt-a' : 'wt-b'));
+  };
 
   const DONE =
     "Your batch is done: you are no longer this repo's lead. The next session to start plan items leads the next batch.";
@@ -1953,12 +1987,13 @@ describe('BatchService the lead ends with its batch (T5-93, T5-91)', () => {
     expect(branch(f, 'task-t1-1-a').state).toBe('merged');
     expect(f.service.coordinatorOf(paths.repo)).toBe('s-main');
     // One branch gone with its session: the other is left.
-    removeSession(f, 's-b');
+    removeWorker(f, 's-b');
     await f.service.check();
     expect(f.service.coordinatorOf(paths.repo)).toBe('s-main');
     expect(told(f, 's-main')).toEqual([]);
 
-    // The last one gone: the batch is done, and so is its lead, though its session still runs.
+    // The last one's session gone: merged, it leaves the batch with its worktree still there (T5-95), the batch is
+    // done, and so is its lead, though its session still runs.
     removeSession(f, 's-a');
     await f.service.check();
     expect(f.service.coordinatorOf(paths.repo)).toBeUndefined();
@@ -1981,7 +2016,7 @@ describe('BatchService the lead ends with its batch (T5-93, T5-91)', () => {
     const f = setUpEnds();
     addThird(f); // T1-3: started by hand, outside the batch
     await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
-    removeSession(f, 's-a');
+    removeWorker(f, 's-a');
     // No check ran since: the start's own finds the batch done, rather than turning the asker away.
     expect(await f.service.join(paths.repo, 'task-t1-2-b', 's-new')).toBeUndefined();
     expect(f.service.coordinatorOf(paths.repo)).toBe('s-new');
@@ -2005,8 +2040,8 @@ describe('BatchService the lead ends with its batch (T5-93, T5-91)', () => {
     sh(paths.repo, 'worktree', 'add', '-q', '-b', plan, wtPlan, 'main');
     await f.service.trainOwn(paths.repo, 's-main', plan);
     pushFile(wtPlan, plan, 'roadmap.md', 'rows\n');
-    removeSession(f, 's-a');
-    removeSession(f, 's-b');
+    removeWorker(f, 's-a');
+    removeWorker(f, 's-b');
     await f.service.check();
     expect(f.service.coordinatorOf(paths.repo)).toBe('s-main'); // its plan branch is still to merge
 

@@ -141,6 +141,21 @@ function clearText(fact: BranchFacts, base: string): string {
   return `Clear to merge: ${gated}, \`origin/${base}\` in, nothing to wait for. Ask the maintainer to merge, then run \`git fetch origin\`.`;
 }
 
+/**
+ * The branches `git worktree list --porcelain` names as checked out (T5-95), leaving out a worktree git would prune:
+ * its folder is gone.
+ */
+function worktreeBranches(porcelain: string): Set<string> {
+  const branches = new Set<string>();
+  for (const block of porcelain.split(/\n\s*\n/)) {
+    const lines = block.split('\n').map((l) => l.trim());
+    if (lines.some((l) => l.startsWith('prunable'))) continue;
+    for (const l of lines)
+      if (l.startsWith('branch refs/heads/')) branches.add(l.slice('branch refs/heads/'.length));
+  }
+  return branches;
+}
+
 function key(repoPath: string, branch: string): string {
   return `${repoPath}\u0000${branch}`;
 }
@@ -741,9 +756,15 @@ export class BatchService {
     const repos = new Set(members.map((m) => m.repoPath));
     // Sprint 5.22 (P2): a lead's named plan branch is in its batch with no session on it, the lead's folder anywhere.
     for (const t of this.#trains.values()) if (t.planBranch !== undefined) repos.add(t.repoPath);
+    // T5-95: so is a branch of the batch with no session on it, while its worktree is there and it hasn't merged.
+    const live = new Set(members.map((m) => key(m.repoPath, m.branch ?? '')));
+    const idle = await this.#idleBatched(live);
+    for (const [repoPath, branches] of idle) {
+      repos.add(repoPath);
+      for (const b of branches) live.add(key(repoPath, b));
+    }
     if (only === undefined) {
       // Branches no session is on any more leave the batch, with what was kept for them.
-      const live = new Set(members.map((m) => key(m.repoPath, m.branch ?? '')));
       for (const t of this.#trains.values())
         if (t.planBranch !== undefined) live.add(key(t.repoPath, t.planBranch));
       let dropped = false;
@@ -774,11 +795,47 @@ export class BatchService {
       await this.#checkRepo(
         repoPath,
         members.filter((m) => m.repoPath === repoPath),
+        idle.get(repoPath),
       );
     }
   }
 
-  async #checkRepo(repoPath: string, members: readonly BatchMember[]): Promise<void> {
+  /**
+   * T5-95: the branches of each repo's lead's batch that no session is on any more, still checked out in one of its
+   * worktrees and not merged. They stay in the batch until they merge or their worktree is removed, as they did while a
+   * session was saved there: a semi-auto lead that ended a worker's session removes its worktree with no *Confirm*,
+   * whether or not a check ran in between, and a batch isn't done while one of its worktrees is still to remove.
+   */
+  async #idleBatched(live: ReadonlySet<string>): Promise<Map<string, string[]>> {
+    const candidates = new Map<string, string[]>();
+    for (const [k, kept] of this.#kept) {
+      if (live.has(k) || kept.batchedAt === undefined || !inBatch(kept.branch)) continue;
+      if (!this.#trains.has(kept.repoPath) || this.#wasMerged(kept.repoPath, kept.branch)) continue;
+      candidates.set(kept.repoPath, [...(candidates.get(kept.repoPath) ?? []), kept.branch]);
+    }
+    const idle = new Map<string, string[]>();
+    for (const [repoPath, branches] of candidates) {
+      const out = await this.world.git(repoPath, ['worktree', 'list', '--porcelain']);
+      const there = worktreeBranches(out ?? '');
+      const kept = branches.filter((b) => there.has(b));
+      if (kept.length > 0) idle.set(repoPath, kept);
+    }
+    return idle;
+  }
+
+  /** Whether a branch merged, as its notices and the repo's last check say. */
+  #wasMerged(repoPath: string, branch: string): boolean {
+    return (
+      this.#kept.get(key(repoPath, branch))?.told.includes('merged') === true ||
+      this.#batches.get(repoPath)?.branches.find((b) => b.branch === branch)?.state === 'merged'
+    );
+  }
+
+  async #checkRepo(
+    repoPath: string,
+    members: readonly BatchMember[],
+    idle: readonly string[] = [],
+  ): Promise<void> {
     const lead = this.#trains.get(repoPath)?.lead;
     if (lead !== undefined && !this.world.members().some((m) => m.sessionId === lead)) {
       // Sprint 5.18: the lead's session is neither running nor saved any more.
@@ -796,6 +853,7 @@ export class BatchService {
       sessions.set(branch, [...(sessions.get(branch) ?? []), m.sessionId]);
     }
     if (await this.#keepPlanBranch(repoPath, sessions)) this.#save();
+    for (const b of idle) if (!sessions.has(b)) sessions.set(b, []); // T5-95
     const branches = [...sessions.keys()].sort();
     const heads = new Map<string, string | undefined>();
     for (const branch of branches)
@@ -1909,9 +1967,7 @@ export class BatchService {
     const k = key(repoPath, branch);
     const kept = this.#kept.get(k);
     const train = this.#trains.get(repoPath);
-    const merged =
-      kept?.told.includes('merged') === true ||
-      this.#batches.get(repoPath)?.branches.find((b) => b.branch === branch)?.state === 'merged';
+    const merged = this.#wasMerged(repoPath, branch);
     const batched = train !== undefined && kept?.batchedAt !== undefined;
     let changed = this.#kept.delete(k);
     const names = new Set([branch, shownBranch(branch)]);
