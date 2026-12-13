@@ -81,13 +81,17 @@ issues: []
 
 ## Plan
 
-- [ ] **P1 Look spike, at the opening.** A static HTML page with three or four variants each, rendered to screenshots
+- [x] **P1 Look spike, at the opening.** A static HTML page with three or four variants each, rendered to screenshots
   (`CLAUDE.md` → *Spike before deciding*):
   - the *Semi-auto for this batch* tick on the start ask;
   - the batch's mode on the repo's row, with its switch;
   - a semi-auto *done* row in 5.25's dock, and how long it stays.
 
   The maintainer picks one of each in one question.
+  - **Picked 2026-12-13 (maintainer):** the tick in an **amber band** above *Confirm*, with what it lets the lead do
+    listed in it; an amber **`semi-auto` chip** after the repo's name, whose click opens *Manual for this batch*, and
+    *N batches semi-auto · All to manual* under *Add repository…* only while one is; the *done* rows as **one line
+    each, the last three, each kept for a minute**, with a link to the repo's *Messages* log.
 - [ ] **P2 The modes' defaults.** *Settings* has a global default mode (*Manual* until the user changes it), and each
   repo's page has a mode of its own (*Use the default*, *Manual* or *Semi-auto*). Both are saved in `settings.json`
   (ADR 0015), so a relaunch keeps them. Each only pre-sets the tick (P3); neither acts on its own.
@@ -214,6 +218,10 @@ Planned neighbours, from planning:
   amended 2026-12-13), split from [7.3](sprint-7.3-leads.md)'s plan of 2026-12-12 (P5, P6, P10) on the shipped lead
 - 2026-12-13 — opened (planned 2026-12-13) in the batch of 2026-12-13 (fourth), led by Session 3; 5.24 and 5.25 on
   `main`; merges after 7.3
+- 2026-12-13 — P1: the look spike, four variants each, drawn on the built window's own HTML and styles (the fake
+  `claude`, hidden), as screenshots; the maintainer picked the amber band, the chip with its menu, and the last three
+  *done* lines kept a minute each (above). T5-82 merged in before `asks/start-session.ts` is touched (Session 3): it
+  moved 5.24's origin check to `src/main/origin-branch.ts`
 
 ## Close
 
