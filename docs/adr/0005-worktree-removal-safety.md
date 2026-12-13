@@ -69,6 +69,14 @@ branch deleted, and its merged copy on `origin` too where the ask would offer it
 is the explicit yes, named there as removing its merged worktrees and deleting their branches here and on `origin`.
 Anything outside the safe case is refused as before.
 
+*Note, 2026-12-13 (T5-87):* step 2's rebuildable paths are one list in the app, the same for every repo, not one per
+repo: `node_modules`, `out`, `dist`, `build`, `coverage`, `.cache`, `.turbo`, `.next`, `target`, `test-results`,
+`playwright-report`, `.DS_Store`, files ending `.tsbuildinfo` or `.pyc`, and Python's `__pycache__`, `.pytest_cache`,
+`.venv`, `.ruff_cache`, `.mypy_cache` and `.import_linter_cache`. A path counts when any of its folders is on the list,
+since a folder that ignores itself with a `.gitignore` of `*` (a virtualenv, and ruff's, mypy's and pytest's caches)
+is listed by git with its own entries, `.venv/.gitignore` among them. Until then every cleanup in a Python repo was
+refused.
+
 ## Alternatives considered
 
 - **`git worktree remove --force` after a merge check** — loses ignored and untracked files.
