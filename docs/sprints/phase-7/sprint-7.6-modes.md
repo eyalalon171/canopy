@@ -28,7 +28,7 @@ touches:
   - src/main/messages/center.ts
   - src/main/index.ts
   - src/renderer/src/App.tsx
-  - src/renderer/src/AskBar.tsx
+  - src/renderer/src/AskPanel.tsx
   - src/renderer/src/SettingsView.tsx
   - src/renderer/src/batch-view.ts
   - src/renderer/src/MessagesLog.tsx

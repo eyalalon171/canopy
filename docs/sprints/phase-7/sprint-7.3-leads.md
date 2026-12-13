@@ -30,7 +30,7 @@ touches:
   - src/preload/index.ts
   - src/renderer/src/App.tsx
   - src/renderer/src/model.ts
-  - src/renderer/src/HeldMessageBar.tsx
+  - src/renderer/src/WaitingPanel.tsx
   - src/renderer/src/MessagesLog.tsx
   - src/renderer/src/styles.css
   - e2e/app.ts
