@@ -25,6 +25,7 @@ hook payloads and status line JSON carry local folder and transcript paths.
 | `e2e/` | End-to-end test of the built app (`pnpm e2e`), with a fake `claude` in `e2e/fake-agent/` |
 | `tools/e1-harness/` | The status-detection harness (`pnpm e1`), a regression check after Claude Code upgrades |
 | `tools/screenshots/` | The README's screenshots, from the hidden built app and the fake `claude` (`pnpm screenshots`); rerun when the window's look changes |
+| `tools/transcript/` | Each session of a check's data folder with its prompts, answers, tool calls and any question still waiting, read-only from Claude Code's transcripts (`pnpm transcript <data folder>`, T5-74) |
 | `.github/` | CI, issue and PR templates |
 
 ## Where things go
