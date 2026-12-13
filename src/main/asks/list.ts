@@ -20,6 +20,10 @@ export interface AskSpec {
   readonly kind: AskKind;
   readonly title: string;
   readonly details: readonly string[];
+  /** Behind the ask's *Details* (sprint 5.25, P3). */
+  readonly notes?: readonly string[];
+  /** `start_session`'s first command (sprint 5.25, P4). */
+  readonly prompt?: string;
   readonly choices?: readonly AskChoice[];
   /** A batch's rows (sprint 5.17, P3): each ticked unless the user unticks it, and its id among the choices then. */
   readonly rows?: readonly AskRow[];
@@ -65,6 +69,8 @@ export class AskList {
       caller,
       title: spec.title,
       details: spec.details,
+      notes: spec.notes ?? [],
+      ...(spec.prompt === undefined ? {} : { prompt: spec.prompt }),
       choices: spec.choices ?? [],
       rows: spec.rows ?? [],
       at: this.world.now(),

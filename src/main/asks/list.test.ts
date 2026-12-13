@@ -59,6 +59,7 @@ describe('AskList', () => {
         caller: CALLER,
         title: 'End canopy-5.14',
         details: ['On sprint-5.14-session-names'],
+        notes: [],
         choices: [],
         rows: [],
         at: 1000,

@@ -1,3 +1,6 @@
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
 import { describe, expect, it, vi } from 'vitest';
 
 import type { MainStart, MainStartOutcome } from '../main-starts';
@@ -10,6 +13,7 @@ import {
   startAsk,
   type StartWorld,
 } from './start-session';
+import { expectTrimmed } from './test-text';
 
 const REPO = { name: 'app', path: '/w/app' };
 
@@ -131,9 +135,10 @@ describe('start_session', () => {
     expect(spec.title).toBe('Start a session in a new worktree of app');
     expect(spec.details).toEqual([
       'New branch task-t2, from origin/main (c0ffee1)',
-      'Folder: /w/app-task-t2',
-      'Its first command, which Claude starts with once any setup script has passed: /task start T2',
+      'Folder: app-task-t2, in …/w',
     ]);
+    // Sprint 5.25, P4: the first command is the ask's own, shown whole, not a detail line.
+    expect(spec.prompt).toBe('/task start T2');
     expect([started, made, created]).toEqual([[], [], []]);
     const outcome = await spec.act(new Set());
     expect(created).toEqual([['/w/app', 'task-t2', 'c0ffee1234', '/w/app-task-t2']]);
@@ -208,7 +213,7 @@ describe('start_session', () => {
   it('names no session when none runs in the worktree', async () => {
     const { w } = world();
     expect((await ask(w, { where: 'worktree', branch: 'task-t1' })).details).toEqual([
-      'Folder: /w/app-t1',
+      'Folder: app-t1, in …/w',
       'No first command.',
     ]);
   });
@@ -336,7 +341,7 @@ describe('start_session’s plan item (T5-27)', () => {
     expect(spec.details.slice(0, 3)).toEqual([
       'For T1-1: Add line 1 to the file',
       'New branch task-t1-1-add-line-1, from origin/main (c0ffee1)',
-      'Folder: /w/app-t1-1',
+      'Folder: app-t1-1, in …/w',
     ]);
     await spec.act(new Set());
     expect(created).toEqual([['/w/app', 'task-t1-1-add-line-1', 'c0ffee1234', '/w/app-t1-1']]);
@@ -410,5 +415,57 @@ describe('a start that fails in the window', () => {
     await expect(spec.act(new Set())).rejects.toThrow(
       'the worktree /w/app-task-t2 was made, but Canopy’s window never started it',
     );
+  });
+});
+
+describe('start_session’s text, trimmed (sprint 5.25, P3)', () => {
+  const home = homedir();
+  const repo = { name: 'app', path: join(home, 'w', 'app') };
+  const at = (name: string) => join(home, 'w', name);
+
+  function homeWorld(running: { id: string; name: string }[] = []) {
+    return world({
+      worktreeFolder: (_repo, name) => at(`app-${name}`),
+      listWorktrees: () => Promise.resolve([tree(at('app-t1'), 'task-t1')]),
+      sessionsIn: () => running,
+    }).w;
+  }
+
+  it('names each folder by its name and from the home folder, with no absolute path and one-line titles', async () => {
+    const w = homeWorld([{ id: 'auto', name: 'app-T1-1' }]);
+    const asks = await Promise.all(
+      [
+        { where: 'folder' },
+        { where: 'worktree', branch: 'task-t1', prompt: 'go' },
+        { where: 'new_worktree', branch: 'task-t2', prompt: '/task start T2' },
+        { item: 'T1-1' },
+      ].map(async (args) => {
+        const spec = await startAsk(w, repo, args as never, 'asker');
+        if (typeof spec === 'string') throw new Error(spec);
+        return spec;
+      }),
+    );
+    for (const spec of asks) expectTrimmed(spec, home);
+    expect(asks[0]?.details).toEqual(['Folder: app, in ~/w', 'No first command.']);
+    expect(asks[2]?.details).toContain('Folder: app-task-t2, in ~/w');
+  });
+
+  it('gives a row a title that names its branch, base and folder, and the sessions already there', async () => {
+    const w = homeWorld([{ id: 'auto', name: 'app-T1-1' }]);
+    const made = await checkStart(
+      w,
+      repo,
+      { where: 'new_worktree', branch: 'task-t2', prompt: undefined },
+      'a',
+    );
+    const there = await checkStart(
+      w,
+      repo,
+      { where: 'worktree', branch: 'task-t1', prompt: undefined },
+      'a',
+    );
+    if (typeof made === 'string' || typeof there === 'string') throw new Error('refused');
+    expect(made.title).toBe('A new worktree app-task-t2 on task-t2, from origin/main');
+    expect(there.title).toBe('A session in app’s worktree on task-t1 (app-t1) · beside app-T1-1');
   });
 });

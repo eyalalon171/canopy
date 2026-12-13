@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { Ask } from '../../shared/asks';
 import { AskList, MAX_ASKS_PER_SESSION } from '../asks/list';
+import { shownFolder } from '../asks/shown-path';
+import { expectTrimmed } from '../asks/test-text';
 import { gitRun, linksInto, type RemoveWorld } from '../asks/remove-worktree';
 import type { StartWorld } from '../asks/start-session';
 import type { MainStart } from '../main-starts';
@@ -239,10 +241,10 @@ describe('start_sessions (sprint 5.17, P2, P3)', () => {
     ).toMatchObject({ kind: 'ok' });
     const [busy, free] = only(asks).rows;
     expect(busy?.details).toEqual([
-      `Folder: ${paths.repo}-one`,
+      `Folder: ${shownFolder(`${paths.repo}-one`)}`,
       'A session runs here already: one (id `s1`). Confirming starts a second one beside it.',
     ]);
-    expect(free?.details).toEqual([`Folder: ${paths.repo}-free`]);
+    expect(free?.details).toEqual([`Folder: ${shownFolder(`${paths.repo}-free`)}`]);
     expect(done).toEqual([]);
   });
 
@@ -259,19 +261,19 @@ describe('start_sessions (sprint 5.17, P2, P3)', () => {
     const ask = only(asks);
     expect(ask.rows.map((r) => [r.title, r.details])).toEqual([
       [
-        'A new worktree of app on task-t1-1-add-line-1',
+        'A new worktree app-t1-1 on task-t1-1-add-line-1, from origin/main',
         [
           'For T1-1: Add line 1',
           'New branch task-t1-1-add-line-1, from origin/main (c0ffee)',
-          `Folder: ${paths.repo}-t1-1`,
+          `Folder: ${shownFolder(`${paths.repo}-t1-1`)}`,
         ],
       ],
       [
-        'A new worktree of app on task-t1-2-add-line-2',
+        'A new worktree app-t1-2 on task-t1-2-add-line-2, from origin/main',
         [
           'For T1-2: Add line 2',
           'New branch task-t1-2-add-line-2, from origin/main (c0ffee)',
-          `Folder: ${paths.repo}-t1-2`,
+          `Folder: ${shownFolder(`${paths.repo}-t1-2`)}`,
         ],
       ],
     ]);
@@ -294,7 +296,7 @@ describe('start_sessions (sprint 5.17, P2, P3)', () => {
   it('passes start_session’s item through (T5-27)', async () => {
     const { call, asks } = setup();
     expect(await call('start_session', { item: 'T1-1' })).toMatchObject({ kind: 'ok' });
-    expect(only(asks).details).toContain(`Folder: ${paths.repo}-t1-1`);
+    expect(only(asks).details).toContain(`Folder: ${shownFolder(`${paths.repo}-t1-1`)}`);
     expect(await call('start_session', { item: 'T1-1', branch: 'task/T1-1' })).toMatchObject({
       kind: 'error',
       message: expect.stringContaining('not both') as unknown,
@@ -316,9 +318,9 @@ describe('start_sessions (sprint 5.17, P2, P3)', () => {
     expect(ask.kind).toBe('start_sessions');
     expect(ask.title).toBe('Start 3 sessions');
     expect(ask.rows.map((r) => [r.id, r.title, r.prompt])).toEqual([
-      ['row-1', 'A new worktree of app on task-t1-1-a', '/task start T1-1'],
-      ['row-2', 'A new worktree of app on sprint-1.2-b', '/sprint-start 1.2'],
-      ['row-3', 'A new worktree of app on feat-c', undefined],
+      ['row-1', 'A new worktree app-t1-1 on task-t1-1-a, from origin/main', '/task start T1-1'],
+      ['row-2', 'A new worktree app-1.2 on sprint-1.2-b, from origin/main', '/sprint-start 1.2'],
+      ['row-3', 'A new worktree app-feat-c on feat-c, from origin/main', undefined],
     ]);
     expect(done).toEqual([]);
 
@@ -333,11 +335,15 @@ describe('start_sessions (sprint 5.17, P2, P3)', () => {
     const [to, text] = notices[0] ?? [];
     expect(to).toBe('lead');
     expect(text).toContain(
-      `1. A new worktree of app on task-t1-1-a: a session in a new worktree, ${paths.repo}-t1-1,`,
+      `1. A new worktree app-t1-1 on task-t1-1-a, from origin/main: a session in a new worktree, ${paths.repo}-t1-1,`,
     );
     expect(text).toContain(`started as new (id \`id-${paths.repo}-t1-1\`)`);
-    expect(text).toContain('2. A new worktree of app on sprint-1.2-b: unticked by the user');
-    expect(text).toContain(`3. A new worktree of app on feat-c: a session in a new worktree`);
+    expect(text).toContain(
+      '2. A new worktree app-1.2 on sprint-1.2-b, from origin/main: unticked by the user',
+    );
+    expect(text).toContain(
+      `3. A new worktree app-feat-c on feat-c, from origin/main: a session in a new worktree`,
+    );
   });
 
   it('fails a row alone when its branch was taken between the ask and Confirm', async () => {
@@ -355,7 +361,7 @@ describe('start_sessions (sprint 5.17, P2, P3)', () => {
       `start in ${paths.repo}-t1-2`,
     ]);
     expect(notices[0]?.[1]).toContain(
-      '1. A new worktree of app on task-t1-1-a: failed: task-t1-1-a is taken',
+      '1. A new worktree app-t1-1 on task-t1-1-a, from origin/main: failed: task-t1-1-a is taken',
     );
   });
 
@@ -423,7 +429,9 @@ describe('remove_worktrees (sprint 5.17, P7a)', () => {
     const branches = sh(paths.repo, 'branch', '--format=%(refname:short)').split('\n');
     expect(branches).not.toContain('task-t1-1-a');
     expect(branches).toEqual(expect.arrayContaining(['task-t1-2-b', 'task-t1-3-c']));
-    expect(notices[0]?.[1]).toContain('2. app’s worktree on task-t1-2-b: unticked by the user');
+    expect(notices[0]?.[1]).toContain(
+      '2. app’s worktree on task-t1-2-b (app-task-t1-2-b): unticked by the user',
+    );
   });
 
   it('gives a row with a merged copy on origin its own tick, and deletes only the copies ticked (T5-56)', async () => {
@@ -486,5 +494,40 @@ describe('end_sessions (sprint 5.17, P7a)', () => {
     await asks.decline(only(asks).id);
     await call('end_sessions', { sessions: ['fix the scroll'] });
     expect(only(asks).rows.map((r) => r.title)).toEqual(['Session 3']);
+  });
+});
+
+describe('every ask’s text, trimmed (sprint 5.25, P3)', () => {
+  it('holds no absolute path and has one-line titles, for each kind', async () => {
+    const folder = worktree('task-t1-9-z');
+    sh(paths.repo, 'merge', '-q', '--no-edit', sh(folder, 'rev-parse', 'HEAD'));
+    sh(paths.repo, 'update-ref', 'refs/remotes/origin/main', sh(paths.repo, 'rev-parse', 'main'));
+    writeFileSync(join(paths.repo, '.gitignore'), '');
+    const { call, asks } = setup();
+    const calls: [string, Record<string, unknown>][] = [
+      ['start_session', { where: 'folder', prompt: 'go' }],
+      [
+        'start_sessions',
+        {
+          sessions: [
+            { item: 'T1-1', prompt: 'go' },
+            { where: 'new_worktree', branch: 'feat-c' },
+          ],
+        },
+      ],
+      ['remove_worktree', { branch: 'task-t1-9-z' }],
+      ['end_session', { session: 'one' }],
+      ['end_sessions', { sessions: ['one', 'two'] }],
+    ];
+    for (const [name, args] of calls) {
+      expect(await call(name, args), name).toMatchObject({ kind: 'ok' });
+      const ask = only(asks);
+      expectTrimmed(ask, paths.repo);
+      await asks.decline(ask.id);
+    }
+    // The same ask's `remove_worktrees` row (P3: its details behind *Details*).
+    await call('remove_worktrees', { branches: ['task-t1-9-z'] });
+    expectTrimmed(only(asks), paths.repo);
+    expect(only(asks).rows[0]?.title).toBe('app’s worktree on task-t1-9-z (app-task-t1-9-z)');
   });
 });
