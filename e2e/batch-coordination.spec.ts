@@ -177,7 +177,7 @@ test('a lead’s batch: one start, warnings to the editor alone, a train built o
   };
   /** How many of Canopy's notices a session's terminal shows that start with `text`. */
   const notices = async (key: string, text: string) =>
-    (await terminal(key).innerText()).split(`Message from @Canopy: ${text}`).length - 1;
+    (await terminal(key).innerText()).split(`Message from @the-Canopy-app: ${text}`).length - 1;
   const row = (folder: string) => page.locator(`.worktree[data-worktree="${folder}"]`);
   const chip = (folder: string) => row(folder).locator('.worktree-row .batch-chip');
   const asks = page.getByRole('region', { name: 'A session asks you' });
@@ -232,7 +232,7 @@ test('a lead’s batch: one start, warnings to the editor alone, a train built o
   const editedAt = Date.now();
   await type('s2', 'edit src/b.ts');
   await expect(terminal('s2')).toContainText(
-    "Message from @Canopy: `src/b.ts` is in 1.2's `touches` (branch `sprint-1.2-b`",
+    "Message from @the-Canopy-app: `src/b.ts` is in 1.2's `touches` (branch `sprint-1.2-b`",
     { timeout: 5000 },
   );
   // The brief's criterion: within the session's next tool call. The fake's measured edit takes 10 ms; a real tool
@@ -245,7 +245,7 @@ test('a lead’s batch: one start, warnings to the editor alone, a train built o
   // The other way round, inside a folder 1.2 lists, from the lead on main.
   await type('s1', 'edit src/shared/x.ts');
   await expect(terminal('s1')).toContainText(
-    "Message from @Canopy: `src/shared/x.ts` is in 1.2's `touches`",
+    "Message from @the-Canopy-app: `src/shared/x.ts` is in 1.2's `touches`",
   );
   // A line after the edits, then a second for their hooks to land: still the one notice, and none to the lead.
   await type('s2', 'where');
@@ -267,9 +267,12 @@ test('a lead’s batch: one start, warnings to the editor alone, a train built o
 
   // Both ready: the train is built, from git objects, and the lead alone hears it.
   await session('s1').click();
-  await expect(terminal('s1')).toContainText('Message from @Canopy: All 2 ready; train built: `', {
-    timeout: 30_000,
-  });
+  await expect(terminal('s1')).toContainText(
+    'Message from @the-Canopy-app: All 2 ready; train built: `',
+    {
+      timeout: 30_000,
+    },
+  );
   const train = git(repo, 'rev-parse', 'refs/canopy/train/main');
   expect(git(repo, 'branch', '--show-current')).toBe('main');
   await expect(chip(wtA)).toHaveText('1 · built');
@@ -289,7 +292,7 @@ test('a lead’s batch: one start, warnings to the editor alone, a train built o
   await type('s1', `api gate ${JSON.stringify({ result: 'passed', commit: train })}`);
   await expect(terminal('s1')).toContainText('api: gate branch= state=passed');
   await expect(terminal('s1')).toContainText(
-    `Message from @Canopy: Train passed on \`${train.slice(0, 7)}\`: ask the user once to merge`,
+    `Message from @the-Canopy-app: Train passed on \`${train.slice(0, 7)}\`: ask the user once to merge`,
   );
   await expect(chip(wtA)).toHaveText('1 · clear');
   await expect(chip(wtB)).toHaveText('2 · clear');
@@ -308,7 +311,7 @@ test('a lead’s batch: one start, warnings to the editor alone, a train built o
   git(gh, 'push', '-q', 'origin', 'main');
   git(repo, 'fetch', '-q', 'origin');
   await expect(terminal('s1')).toContainText(
-    "Message from @Canopy: Train merged as tested: `origin/main`'s tree is the train's",
+    "Message from @the-Canopy-app: Train merged as tested: `origin/main`'s tree is the train's",
     { timeout: 30_000 },
   );
   // One notice for the whole train's merge, not one per merge (T5-57).
