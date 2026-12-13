@@ -966,6 +966,8 @@ export type PlanPlacesResult =
       readonly base?: WorktreeBase;
       /** Where *Start* puts it without asking, or `ask`. */
       readonly place: PlanPlace | 'ask';
+      /** T5-82: `origin` already has the item's new branch, as last fetched; *Start* then opens the menu. */
+      readonly origin?: PlanOriginClash;
     }
   | { readonly kind: 'refused'; readonly reason: string };
 
@@ -980,6 +982,8 @@ export interface PlanStartRequest {
   readonly name?: string;
   /** For a new worktree on a new branch: the base commit the menu showed. */
   readonly baseCommit?: string;
+  /** T5-82: the merged copy on `origin` the menu showed, ticked to be deleted: its commit, the push's lease. */
+  readonly deleteOrigin?: string;
 }
 
 export type PlanStartResult =
@@ -1429,6 +1433,22 @@ export const FIRST_RUN_CHANNELS = {
   checks: 'first-run:checks',
   copyFix: 'first-run:copy-fix',
 } as const;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// T5-82: *Start* from *Plans* on a branch name `origin` has, as a session's start checks it (sprint 5.24, P10).
+
+/** The item's new branch on `origin`, as last fetched: what the menu shows before anything is made. */
+export interface PlanOriginClash {
+  /** The copy's commit, sent back as `deleteOrigin` when the user ticks the tick. */
+  readonly commit: string;
+  readonly merged: boolean;
+  /** The name the session starts on unless a merged copy is deleted. */
+  readonly fallback: string;
+  /** What happens, in one line, as a session's start says it. */
+  readonly line: string;
+  /** A merged copy's tick, off until the user ticks it. */
+  readonly tick?: string;
+}
 
 // ---------------------------------------------------------------------------------------------------------------------
 // sprint 5.26: the setup script's trust from the repo's settings (P2–P4), and one trust answering each waiting ask for

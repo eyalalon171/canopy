@@ -9,7 +9,7 @@ import type { PlanSprint, PlanTask, RepoPlan } from '../../shared/plan';
 import { RepoStore } from '../repo-store';
 import { DEFAULT_SETTINGS } from '../settings-store';
 import { currentBranch } from '../git';
-import { sh, useTempRepo } from '../test-git';
+import { commit, sh, useTempRepo } from '../test-git';
 import type { PlansService } from './service';
 import {
   isPlanStartRequest,
@@ -247,6 +247,146 @@ describe('preparePlanStart', () => {
   });
 });
 
+// T5-82: *Start* from *Plans* on a branch name `origin` has, as last fetched, with a session's start's check (5.24, P10).
+describe('a start from the plan on a name origin has (T5-82)', () => {
+  const planned = 'sprint-5.2-start-from-plan';
+  const sprintRef = { kind: 'sprint', id: '5.2' } as const;
+  const origin = () => join(paths.dir, 'origin.git');
+
+  /** A bare `origin` with `main`, and `name` on it at main's commit (merged) or one past it, fetched. */
+  function originWith(at: 'merged' | 'unmerged', name = planned): string {
+    const { dir, repo } = paths;
+    if (!existsSync(origin())) {
+      sh(dir, 'init', '-q', '--bare', '-b', 'main', 'origin.git');
+      sh(repo, 'remote', 'add', 'origin', origin());
+      sh(repo, 'push', '-q', 'origin', 'main');
+    }
+    if (at === 'unmerged') {
+      sh(repo, 'switch', '-q', '-c', `work-${name}`);
+      commit(repo, `${name}.ts`);
+      sh(repo, 'push', '-q', 'origin', `work-${name}:refs/heads/${name}`);
+      sh(repo, 'switch', '-q', 'main');
+      sh(repo, 'branch', '-q', '-D', `work-${name}`);
+    } else sh(repo, 'push', '-q', 'origin', `main:refs/heads/${name}`);
+    sh(repo, 'fetch', '-q', 'origin');
+    return sh(repo, 'rev-parse', `origin/${name}`);
+  }
+  const onOrigin = (name: string) => sh(origin(), 'branch', '--list', name) !== '';
+
+  /** The places main gives, then the request the menu sends from them, as `PlanStartMenu` builds it. */
+  async function fromMenu(ticked: boolean, name?: string): Promise<PlanStartRequest> {
+    const places = await planPlaces(host, paths.repo, sprintRef);
+    if (places.kind !== 'places' || places.base === undefined) throw new Error('no places');
+    return request({
+      baseCommit: places.base.commit,
+      ...(name === undefined ? {} : { name }),
+      ...(ticked && places.origin !== undefined ? { deleteOrigin: places.origin.commit } : {}),
+    });
+  }
+
+  it('shows a merged copy with its tick, and ticked, deletes it and starts on the plan’s name', async () => {
+    const sha = originWith('merged');
+    expect(await planPlaces(host, paths.repo, sprintRef)).toMatchObject({
+      kind: 'places',
+      place: 'worktree',
+      origin: {
+        commit: sha,
+        merged: true,
+        fallback: `${planned}-2`,
+        line: `origin has ${planned} already, merged (at ${sha.slice(0, 7)}): ticked below, that copy is deleted and the session starts on ${planned}; unticked, on ${planned}-2.`,
+        tick: `Also delete its copy on origin with git push --delete (merged, at ${sha.slice(0, 7)})`,
+      },
+    });
+    const folder = join(paths.dir, 'app-5.2');
+    expect(await preparePlanStart(host, await fromMenu(true))).toEqual({
+      kind: 'ready',
+      folder,
+      worktree: { path: folder, name: 'app-5.2', branch: planned },
+    });
+    expect(onOrigin(planned)).toBe(false);
+  });
+
+  it('unticked, keeps the merged copy and starts on the next free name, in the item’s folder', async () => {
+    originWith('merged');
+    expect(await preparePlanStart(host, await fromMenu(false))).toMatchObject({
+      kind: 'ready',
+      worktree: { name: 'app-5.2', branch: `${planned}-2` },
+    });
+    expect(onOrigin(planned)).toBe(true);
+  });
+
+  it('offers no tick for an unmerged copy, and skips a -2 that origin has too', async () => {
+    const sha = originWith('unmerged');
+    originWith('merged', `${planned}-2`);
+    const places = await planPlaces(host, paths.repo, sprintRef);
+    expect(places).toMatchObject({
+      origin: {
+        commit: sha,
+        merged: false,
+        fallback: `${planned}-3`,
+        line: `origin has ${planned} already, with commits not merged (at ${sha.slice(0, 7)}): the session starts on ${planned}-3.`,
+      },
+    });
+    expect(places.kind === 'places' && places.origin?.tick).toBe(undefined);
+    expect(await preparePlanStart(host, await fromMenu(false))).toMatchObject({
+      kind: 'ready',
+      worktree: { branch: `${planned}-3` },
+    });
+    expect(onOrigin(planned)).toBe(true);
+  });
+
+  it('refuses a ticked delete whose lease fails, making nothing and keeping the copy', async () => {
+    originWith('merged');
+    const ticked = await fromMenu(true);
+    // Someone pushes to origin's copy after the menu showed it; this clone hasn't fetched it.
+    sh(paths.dir, 'clone', '-q', origin(), 'other');
+    const other = join(paths.dir, 'other');
+    sh(other, 'switch', '-q', planned);
+    commit(other, 'more.ts');
+    sh(other, 'push', '-q', 'origin', planned);
+    const result = await preparePlanStart(host, ticked);
+    expect(result).toMatchObject({ kind: 'refused' });
+    expect(result.kind === 'refused' && result.reason).toMatch(
+      new RegExp(
+        `^Its copy on origin is kept: git push said .+ Nothing was made: untick it to start on ${planned}-2\\.$`,
+      ),
+    );
+    expect(onOrigin(planned)).toBe(true);
+    expect(existsSync(join(paths.dir, 'app-5.2'))).toBe(false);
+    expect(sh(paths.repo, 'branch', '--list')).toBe('* main');
+    expect(made).toEqual([]);
+  });
+
+  it('refuses a ticked delete of a copy that moved since the menu, as fetched', async () => {
+    originWith('merged');
+    const ticked = await fromMenu(true);
+    sh(paths.repo, 'switch', '-q', '-c', 'later');
+    commit(paths.repo, 'later.ts');
+    sh(paths.repo, 'push', '-q', 'origin', `later:${planned}`);
+    sh(paths.repo, 'switch', '-q', 'main');
+    sh(paths.repo, 'branch', '-q', '-D', 'later');
+    sh(paths.repo, 'fetch', '-q', 'origin');
+    const result = await preparePlanStart(host, ticked);
+    expect(result.kind === 'refused' && result.reason).toMatch(
+      new RegExp(
+        `^origin’s copy of ${planned} changed since the menu showed it, so it is kept\\. origin has ${planned} already, with commits not merged`,
+      ),
+    );
+    expect(onOrigin(planned)).toBe(true);
+    expect(made).toEqual([]);
+  });
+
+  it('refuses a typed name origin has, naming a free one, and says nothing for a name it hasn’t', async () => {
+    originWith('merged', 'my-name');
+    expect(await preparePlanStart(host, await fromMenu(false, 'my-name'))).toEqual({
+      kind: 'refused',
+      reason: `origin has my-name already (at ${sh(paths.repo, 'rev-parse', '--short=7', 'origin/my-name')}): type another name, such as my-name-2.`,
+    });
+    expect(await planPlaces(host, paths.repo, sprintRef)).not.toHaveProperty('origin');
+    expect(made).toEqual([]);
+  });
+});
+
 describe('requests and prompts', () => {
   it('checks what the window sends', () => {
     expect(isPlanStartRequest(request({}))).toBe(true);
@@ -256,6 +396,9 @@ describe('requests and prompts', () => {
     expect(isPlanStartRequest({ ...request({}), place: 'elsewhere' })).toBe(false);
     expect(isPlanStartRequest({ ...request({}), baseCommit: 'HEAD' })).toBe(false);
     expect(isPlanStartRequest({ ...request({}), name: 'x'.repeat(201) })).toBe(false);
+    // T5-82: the ticked copy's commit, never a ref.
+    expect(isPlanStartRequest({ ...request({}), deleteOrigin: 'a'.repeat(40) })).toBe(true);
+    expect(isPlanStartRequest({ ...request({}), deleteOrigin: 'main' })).toBe(false);
   });
 
   it('derives the prompt from the plan, and nothing for an item no longer there', async () => {
