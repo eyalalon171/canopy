@@ -43,7 +43,7 @@ export interface StartWorld {
   worktreeFolder(repoPath: string, name: string): string;
   listWorktrees(repoPath: string): Promise<readonly Worktree[]>;
   /** The sessions running in `folder` now, as the sidebar names them (T5-32). */
-  sessionsIn(folder: string): readonly RunningSession[];
+  sessionsIn(folder: string): Promise<readonly RunningSession[]>;
   /** The repo's plan, or a keyed one (T5-27): where an `item` is looked for, as *Start* finds it. */
   plan(repoPath: string, key?: string): Promise<RepoPlan | undefined>;
   /** The repo's local branches: a task's branch already open is its branch (`itemBranch`). */
@@ -192,7 +192,7 @@ export async function checkStart(
     const found = await findWorktree(world, repo.path, branch);
     if (typeof found === 'string') return found;
     const { folder } = found;
-    const running = world.sessionsIn(folder);
+    const running = await world.sessionsIn(folder);
     const already = runningLine(running);
     return {
       where,

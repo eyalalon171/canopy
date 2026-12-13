@@ -97,7 +97,7 @@ function world(overrides: Partial<StartWorld> = {}) {
     worktreeFolder: (repoPath, name) => `${repoPath}-${name}`,
     listWorktrees: () =>
       Promise.resolve([tree('/w/app', 'main', { main: true }), tree('/w/app-t1', 'task-t1')]),
-    sessionsIn: () => [],
+    sessionsIn: () => Promise.resolve([]),
     plan: (_repo, key) =>
       Promise.resolve(key === undefined || key === 'ops' ? plan(key) : undefined),
     localBranches: () => Promise.resolve(['main', 'task-t1']),
@@ -205,7 +205,7 @@ describe('start_session', () => {
   it('names the sessions already running in the worktree, and still starts one beside them on Confirm (T5-32)', async () => {
     const running = [{ id: 'auto', name: 'app-T1-1' }];
     const { w, started } = world({
-      sessionsIn: (folder) => (folder === '/w/app-t1' ? running : []),
+      sessionsIn: (folder) => Promise.resolve(folder === '/w/app-t1' ? running : []),
     });
     const one = await ask(w, { where: 'worktree', branch: 'task-t1', prompt: 'go' });
     expect(one.details).toContain(
@@ -436,7 +436,7 @@ describe('start_session’s text, trimmed (sprint 5.25, P3)', () => {
     return world({
       worktreeFolder: (_repo, name) => at(`app-${name}`),
       listWorktrees: () => Promise.resolve([tree(at('app-t1'), 'task-t1')]),
-      sessionsIn: () => running,
+      sessionsIn: () => Promise.resolve(running),
     }).w;
   }
 
