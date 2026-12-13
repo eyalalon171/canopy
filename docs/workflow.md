@@ -24,6 +24,8 @@ A lesson from a retro goes in the skill when it holds for any repo, and here whe
     named, and the merge had a code conflict).
 - **A UI change is looked at in the built app** before it is called done or handed over (`CLAUDE.md` → *Working
   together*), by a task's `close` and a sprint's alike (moved here from *worktree*, sprint 5.23).
+- **Canopy is dark only, so a plan asks for dark screenshots only** (maintainer, 2026-12-13, T2-35): 5.25's plan asked
+  for a look "in light and dark", and only dark could be taken. A light theme is in the roadmap's Deferred.
 - **Decision records are the ADRs** in `docs/adr/`, `README.md` its index; a sprint file's Close lists them under
   *Decisions recorded*, which older sprint files call *ADRs written* (sprint 5.23).
 
