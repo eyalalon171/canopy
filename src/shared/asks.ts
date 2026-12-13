@@ -28,10 +28,14 @@ export interface AskChoice {
  */
 export interface AskRow {
   readonly id: string;
-  /** What this row does, in one line: "A new worktree of app on sprint-5.2-x". */
+  /** What this row does, in one line: "A new worktree app-5.2 on sprint-5.2-x, from origin/main". */
   readonly title: string;
+  /**
+   * The rest of what it does, behind the row's closed *Details* (sprint 5.25, P3): no absolute path, a folder named by
+   * its name and where it sits from the home folder (`~/…`).
+   */
   readonly details: readonly string[];
-  /** A start's first command, shown in full (folded when long). */
+  /** A start's first command, shown whole in a scroll box with its length (sprint 5.25, P4; T5-64). */
   readonly prompt?: string;
   /** This row's own choices, e.g. *Delete the branch*: off unless `on`. */
   readonly choices: readonly AskChoice[];
@@ -48,8 +52,15 @@ export interface Ask {
   };
   /** What will happen, in one line: "Start a session in a new worktree". */
   readonly title: string;
-  /** The rest of what will happen, each line as the user reads it: the repo, the place, the prompt's full text. */
+  /**
+   * The rest of what will happen, each line as the user reads it, in view: the branch, its base, the folder's name, the
+   * sessions (plans brief, decision 12). No absolute path (sprint 5.25, P3).
+   */
   readonly details: readonly string[];
+  /** The ask's own notes, behind its closed *Details* (sprint 5.25, P3): how it's done, what stays. */
+  readonly notes: readonly string[];
+  /** `start_session`'s first command, shown whole as a `start_sessions` row's is (sprint 5.25, P4; T5-64). */
+  readonly prompt?: string;
   readonly choices: readonly AskChoice[];
   /** A batch's entries, each with its tick (sprint 5.17, P3); none for an ask of one. */
   readonly rows: readonly AskRow[];

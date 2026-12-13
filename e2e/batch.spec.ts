@@ -472,7 +472,8 @@ test('a lead adopts a branch started outside its batch, through an ask with its 
   );
   await expect(asks).toContainText('Adopt T1-9 into its batch');
   await expect(asks).toContainText(`Branch ${other}, its session`);
-  await expect(asks).toContainText(`Boundary: ${boundary}`);
+  // Whole, in the first command's box under its own label (sprint 5.25, P4).
+  await expect(asks.getByLabel('Boundary', { exact: true })).toHaveText(boundary);
   await expect(asks).toContainText('Place in the train: after T1-6');
   await expect(asks).toContainText('Its worker will commit, push its own branch');
   await expect(terminal('s3')).not.toContainText('Message from @Canopy');

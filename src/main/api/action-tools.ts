@@ -15,6 +15,7 @@ import {
   type RemoveWorld,
 } from '../asks/remove-worktree';
 import { nameProblem, showLink, type ShowWorld } from '../asks/show';
+import { shownFolder } from '../asks/shown-path';
 import {
   checkStart,
   DELETE_ORIGIN, // sprint 5.24, P10
@@ -389,10 +390,8 @@ async function endSession(
   return ask(actions, me, {
     kind: 'end_session',
     title: self ? `End ${name}, the session asking` : `End ${name}`,
-    details: [
-      `On ${target.branch ?? 'no branch'}, in ${target.folder}`,
-      'Its shells end with it. Its conversation can be resumed later.',
-    ],
+    details: [`On ${target.branch ?? 'no branch'}, in ${shownFolder(target.folder)}`],
+    notes: ['Its shells end with it. Its conversation can be resumed later.'],
     act: async () => {
       if (!world.sessions().some((s) => s.id === target.id))
         throw new Error(`${name} isn't running any more`);
@@ -527,9 +526,9 @@ async function startSessions(
   return ask(actions, me, {
     kind: 'start_sessions',
     title,
-    details: [
+    details: ['Untick any you don’t want: nothing is made for it.'],
+    notes: [
       'Each first command is its Claude’s own prompt at start, once its worktree’s setup script, if any, has passed.',
-      'Untick any you don’t want: nothing is made for it.',
     ],
     rows: rows.map((r) => r.row),
     act: (choices) => actOnRows(title, rows, choices),
@@ -567,7 +566,7 @@ async function removeWorktrees(
       row: {
         id: rowId(n),
         title: entry.title,
-        details: entry.details,
+        details: [...entry.details, ...entry.notes],
         choices: entry.choices.map((c) => ({ ...c, id: own(c.id) })),
       },
       act: (choices) =>
@@ -577,7 +576,8 @@ async function removeWorktrees(
   return ask(found.actions, found.me, {
     kind: 'remove_worktrees',
     title,
-    details: [...REMOVE_NOTES, 'Untick any to keep it.'],
+    details: ['Untick any to keep it.'],
+    notes: REMOVE_NOTES,
     rows: rows.map((r) => r.row),
     act: (choices) => actOnRows(title, rows, choices),
   });
@@ -613,7 +613,7 @@ async function endSessions(
       row: {
         id: rowId(n),
         title: target.id === me.id ? `${name}, the session asking` : name,
-        details: [`On ${target.branch ?? 'no branch'}, in ${target.folder}`],
+        details: [`On ${target.branch ?? 'no branch'}, in ${shownFolder(target.folder)}`],
         choices: [],
       },
       act: async () => {
@@ -626,10 +626,8 @@ async function endSessions(
   return ask(actions, me, {
     kind: 'end_sessions',
     title,
-    details: [
-      'Their shells end with them. Their conversations can be resumed later.',
-      'Untick any to keep it running.',
-    ],
+    details: ['Untick any to keep it running.'],
+    notes: ['Their shells end with them. Their conversations can be resumed later.'],
     rows: rows.map((r) => r.row),
     act: (choices) => actOnRows(title, rows, choices),
   });

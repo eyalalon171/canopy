@@ -29,6 +29,7 @@ import { basename, join } from 'node:path';
 import type { AskChoice } from '../../shared/asks';
 import { git, GitError } from '../git';
 import type { AskSpec } from './list';
+import { shownFolder } from './shown-path';
 import type { Worktree } from '../worktrees';
 
 /**
@@ -110,9 +111,12 @@ interface Removable {
 export interface RemoveEntry {
   readonly branch: string;
   readonly folder: string;
-  /** What it removes, in one line. */
+  /** What it removes, in one line, with the folder's name and the sessions it ends (sprint 5.25, P3). */
   readonly title: string;
+  /** In view on an ask of one: the folder, by its name and from the home folder, and the sessions it ends. */
   readonly details: readonly string[];
+  /** Behind *Details* (P3): the checks it passed, and what stays. */
+  readonly notes: readonly string[];
   /** Its ticks, each off: *delete the branch*, and *delete its copy on origin* when it has a merged one (T5-56). */
   readonly choices: readonly AskChoice[];
   /**
@@ -148,13 +152,19 @@ export async function checkRemove(
       label: `Also delete its copy on origin with git push --delete (only while origin has it at ${remote.sha.slice(0, 7)}, merged)`,
       on: false,
     });
+  const ends =
+    running.length === 0
+      ? []
+      : [
+          `Ends first: ${running.map((s) => s.name).join(', ')}, running there. The checks then run again, and if one fails the worktree is kept and ${running.length === 1 ? 'it stays' : 'they stay'} ended.`,
+        ];
   return {
     branch,
     folder,
-    title: `${repo.name}’s worktree on ${branch}`,
+    title: `${repo.name}’s worktree on ${branch} (${basename(folder)})${running.length === 0 ? '' : ` · ends ${running.map((s) => s.name).join(', ')}`}`,
     choices,
-    details: [
-      `Folder: ${folder}`,
+    details: [`Folder: ${shownFolder(folder)}`, ...ends],
+    notes: [
       `Its branch is merged: ${checked.merged}. Nothing uncommitted, and no files only it has beyond rebuildable ones.`,
       ...(checked.copies.length === 0
         ? []
@@ -163,11 +173,6 @@ export async function checkRemove(
         ? []
         : [
             'Its copy on origin has commits that aren’t merged, as the last fetch left it: it is kept.',
-          ]),
-      ...(running.length === 0
-        ? []
-        : [
-            `Ends first: ${running.map((s) => s.name).join(', ')}, running there. The checks then run again, and if one fails the worktree is kept and ${running.length === 1 ? 'it stays' : 'they stay'} ended.`,
           ]),
     ],
     remove: async (on) => {
@@ -221,7 +226,8 @@ export async function removeAsk(
   return {
     kind: 'remove_worktree',
     title: `Remove ${entry.title}`,
-    details: [...entry.details, ...REMOVE_NOTES],
+    details: entry.details,
+    notes: [...entry.notes, ...REMOVE_NOTES],
     choices: entry.choices,
     act: async (choices) => `The user confirmed: ${await entry.remove(choices)}`,
   };

@@ -437,9 +437,13 @@ Your own MCP servers and plugins load beside it, and nothing is written to your 
 
 A session can ask Canopy to start a session, remove a worktree or end a session: *"start a session on a new branch
 for the docs fix"*, *"T2-3 merged: remove its worktree"*. Nothing happens until you say so, whatever Claude's
-permission mode. The request shows in a bar at the top of the sidebar, saying which session asks, in which repo, and
-exactly what would happen, with *Confirm* and *Decline*. The asking session hears the outcome as a message from
-Canopy, a decline too.
+permission mode. The request docks under the asking session's *Claude* tab, in a frame labelled *CANOPY*, which
+pushes its terminal down: Canopy's own words, never text the session printed. It says which session asks, in which
+repo, and exactly what would happen, with *Confirm* and *Decline*; a folder is named by its name and where it sits
+from your home folder, and the finer points fold behind *Details*. The asking session's card shows *asks you* and its
+*Claude* tab a red dot. While you're looking elsewhere (another session, another tab, or *Plans*, *Usage* or
+*Settings*), a line at the top of the sidebar says *N asks waiting*; *Show* takes you to the oldest. Several from one
+session wait their turn, *1 of N*. The asking session hears the outcome as a message from Canopy, a decline too.
 
 - **start_session:** in a repo's own folder, in a new worktree on a new branch from `origin/main` (or the repo's
   default branch) as your last `git fetch` left it, or in an existing worktree. A new worktree on a plan item's branch
@@ -470,8 +474,8 @@ Canopy, a decline too.
   reopened.
 - **start_sessions, remove_worktrees, end_sessions:** up to 12 of the above in one request. It shows as one request
   with a row per session or worktree, each ticked; untick the ones you don't want, and *Confirm N of M* acts on the
-  rest, each on its own, so one that fails doesn't stop the others. A long first command folds; click it to read it
-  whole. A worktree's row has its own *Also delete the branch* and *Also delete its copy on origin* boxes. The asking
+  rest, each on its own, so one that fails doesn't stop the others. Every first command shows whole, in a box that
+  scrolls, with its length beside it, so you can read it to the end before you confirm. A worktree's row has its own *Also delete the branch* and *Also delete its copy on origin* boxes. The asking
   session hears what happened to each row.
 
 ### Links and names
@@ -492,9 +496,11 @@ for one with no name of its own) or by its label, and Canopy decides what happen
 
 - **To a session of the same repo:** delivered at once. The receiver starts a turn with it, marked as from another
   session, never from you, with the sender's name and the address to answer to.
-- **From another repo:** held. A bar at the top of the sidebar shows who sent it, to whom, and the full text, with
-  *Deliver* and *Decline*; nothing reaches the receiver before *Deliver*.
-- **To a closed session:** it waits. Its card shows *N waiting*, and when you reopen it Canopy asks which to deliver.
+- **From another repo:** held. It docks under the receiver's *Claude* tab, as a request does, with who sent it, to
+  whom, and the full text, and *Deliver* and *Decline*; nothing reaches the receiver before *Deliver*. For a session
+  that isn't running, *Deliver* keeps it for when you reopen it.
+- **To a closed session:** it waits. Its card shows *N waiting*, and when you reopen it the messages dock under it,
+  each ticked: *Deliver N* sends the ticked ones and declines the rest.
 - **While the receiver waits on a permission prompt or a question,** Claude Code keeps the message until you answer:
   a message never answers a prompt.
 

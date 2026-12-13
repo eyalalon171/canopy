@@ -214,7 +214,7 @@ describe('remove_worktree: ignored files the repo’s own folder holds the same 
     expect([...checked.copies].sort()).toEqual(['.env', 'runs/']);
     const spec = await removeAsk(world().w, { name: 'app', path: paths.repo }, BRANCH);
     if (typeof spec === 'string') throw new Error(spec);
-    expect(spec.details.join('\n')).toContain(
+    expect((spec.notes ?? []).join('\n')).toContain(
       'Ignored, and the same in the repo’s own folder: .env, runs/.',
     );
   });
@@ -313,7 +313,7 @@ describe('remove_worktree: the ask', () => {
     expect(spec.details.join('\n')).toContain(
       'Ends first: app-t1, running there. The checks then run again, and if one fails the worktree is kept and it stays ended.',
     );
-    expect(spec.details.join('\n')).toContain('~/.claude/projects/');
+    expect((spec.notes ?? []).join('\n')).toContain('~/.claude/projects/');
     expect(spec.choices).toEqual([
       {
         id: DELETE_BRANCH,
@@ -506,7 +506,7 @@ describe('remove_worktree: the branch’s copy on origin (T5-56)', () => {
     const spec = await removeAsk(world().w, { name: 'app', path: paths.repo }, BRANCH);
     if (typeof spec === 'string') throw new Error(spec);
     expect(remoteChoice(spec)).toBeUndefined();
-    expect(spec.details.join('\n')).toContain(
+    expect((spec.notes ?? []).join('\n')).toContain(
       'Its copy on origin has commits that aren’t merged, as the last fetch left it: it is kept.',
     );
     // A tick sent anyway (an id the ask didn't offer) deletes nothing.

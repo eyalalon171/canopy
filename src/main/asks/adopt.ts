@@ -94,9 +94,9 @@ export async function adoptAsk(
   return {
     kind: 'adopt',
     title: `Adopt ${item} into its batch`,
-    details: [
-      `Branch ${branch}, its session ${sessions}`,
-      `Place in the train: ${checked.place}`,
+    details: [`Branch ${branch}, its session ${sessions}`, `Place in the train: ${checked.place}`],
+    // Sprint 5.25, P3: the finer point behind *Details*.
+    notes: [
       'Its worker will commit, push its own branch and open its draft PR with no ask, as the batch’s start allows.',
     ],
     text: { label: 'Boundary', body: boundary },

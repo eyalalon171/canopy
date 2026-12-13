@@ -10,6 +10,7 @@
     "src/preload",
     "src/shared",
     "src/renderer/src/styles.test.ts",
+    "src/renderer/src/waiting-imports.test.ts",
     "scripts",
     "e2e",
     "tools/screenshots",

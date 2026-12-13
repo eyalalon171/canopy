@@ -129,9 +129,12 @@
   --message-bubble-in: #2d2d30;
   --message-bubble-out: #1f3a5a;
 
-  /* A session's ask (sprint 5.11): an action waiting for the user's Confirm, in the accent's blue. */
-  --ask-bg: rgb(55 148 255 / 8%);
-  --ask-line: #2f5d8a;
+  /* What waits on the user (sprint 5.25): the *CANOPY* frame's green, apart from the lights' and the accent's blue. */
+  --canopy-frame: #4f9a63;
+  --canopy-frame-bg: #1c2620;
+  --canopy-label: #8fd0a0;
+  --asks-pill-line: #a04545;
+  --asks-pill-text: #f6a5a5;
   --message-code-bg: rgb(255 255 255 / 9%);
 
   /* The Plans view (sprint 5.1, P7): a branch's rows carry its colour, as the spike showed */
@@ -3215,31 +3218,8 @@ button.plan-start-place:hover:not(:disabled) {
   font-size: 11px;
 }
 
-.held-bar {
-  margin: 8px 0;
-  padding: 8px;
-  border: 1px solid var(--message-held-line);
-  border-radius: 4px;
-  background: var(--message-held-bg);
-}
-
-.held-bar p {
-  margin: 0 0 6px;
-}
-
-.held-title {
-  font-weight: 600;
-  color: var(--text-bright);
-}
-
-.held-more,
-.held-who {
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: normal;
-}
-
 .held-text {
+  margin: 0 0 6px;
   padding: 5px 7px;
   border-radius: 3px;
   background: var(--bg);
@@ -3249,10 +3229,6 @@ button.plan-start-place:hover:not(:disabled) {
   overflow-wrap: anywhere;
   max-height: 160px;
   overflow-y: auto;
-}
-
-.held-bar button + button {
-  margin-left: 6px;
 }
 
 .messages-waiting {
@@ -3432,30 +3408,6 @@ button.plan-start-place:hover:not(:disabled) {
   border-radius: 4px;
 }
 
-.queued-dialog {
-  width: 520px;
-  padding: 16px 20px;
-  color: var(--text);
-  background: var(--bg-panel);
-  border: 1px solid var(--line-dialog);
-  border-radius: 6px;
-}
-
-.queued-dialog::backdrop {
-  background: var(--backdrop);
-}
-
-.queued-dialog h2 {
-  font-size: 14px;
-  margin: 0 0 6px;
-}
-
-.queued-dialog .hint {
-  font-size: 12px;
-  color: var(--text-muted);
-  margin: 0 0 8px;
-}
-
 .queued-list {
   list-style: none;
   margin: 0;
@@ -3478,24 +3430,56 @@ button.plan-start-place:hover:not(:disabled) {
   overflow-wrap: anywhere;
 }
 
-.queued-dialog .dialog-buttons {
+/*
+ * Sprint 5.25 (P5, P6): what waits on the user, docked under the session's Claude tab in the *CANOPY* frame. The dock
+ * sits between the tab strip and the terminals, so it pushes the terminal down; it takes at most half the pane, with
+ * its own scroll. The frame is the window's own element and font, apart from anything a terminal prints.
+ */
+.waiting-dock {
+  flex: none;
+  max-height: 50%;
+  overflow-y: auto;
+  background: var(--canopy-frame-bg);
+  border-bottom: 2px solid var(--canopy-frame);
+}
+
+.canopy-frame {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 13px;
+  padding: 6px 12px 10px;
+  border-left: 3px solid var(--canopy-frame);
+}
+
+.canopy-frame-head {
   display: flex;
-  justify-content: flex-end;
+  align-items: baseline;
   gap: 8px;
-  margin-top: 12px;
-}
-
-/* A session's ask (sprint 5.11, P1): a bar at the top of the sidebar, beside a held message's, built as it is. */
-.ask-bar {
-  margin: 8px 0;
-  padding: 8px;
-  border: 1px solid var(--ask-line);
-  border-radius: 4px;
-  background: var(--ask-bg);
-}
-
-.ask-bar p {
   margin: 0 0 6px;
+}
+
+.canopy-frame-label {
+  color: var(--canopy-label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.canopy-frame-more {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.canopy-frame-body p {
+  margin: 0 0 6px;
+}
+
+/* The Claude tab while its session's dock shows: open into the frame, like a folder's tab (P6). */
+.tab.docked[aria-selected='true'] {
+  background: var(--canopy-frame-bg);
+  box-shadow: inset 0 2px var(--canopy-frame);
+  margin-bottom: -1px;
+  border-bottom: 1px solid var(--canopy-frame-bg);
 }
 
 .ask-title {
@@ -3503,7 +3487,6 @@ button.plan-start-place:hover:not(:disabled) {
   color: var(--text-bright);
 }
 
-.ask-more,
 .ask-who {
   color: var(--text-muted);
   font-size: 12px;
@@ -3523,44 +3506,133 @@ button.plan-start-place:hover:not(:disabled) {
   font-size: 12px;
 }
 
-.ask-bar button + button {
-  margin-left: 6px;
+.ask-buttons {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
 }
 
-/* A batch's ask (sprint 5.17, P3): a row per entry, each with its tick. */
+/* A row's details and the ask's notes, folded (P3). */
+.ask-details {
+  margin: 0 0 6px;
+  font-size: 12px;
+}
+
+.ask-details summary {
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.ask-details .ask-detail {
+  margin: 2px 0 2px 14px;
+  color: var(--text-soft);
+}
+
+/* A batch's ask (sprint 5.17, P3): a row per entry, each with its tick; one line each (P3). */
 .ask-rows {
   margin: 0 0 6px;
   padding: 0 0 0 18px;
-  max-height: 50vh;
-  overflow-y: auto;
 }
 
 .ask-row {
-  margin: 0 0 6px;
-}
-
-.ask-row.unticked .ask-detail {
-  color: var(--text-muted);
-  text-decoration: line-through;
+  margin: 0 0 8px;
 }
 
 .ask-row-title {
   display: block;
   font-size: 12px;
   color: var(--text-bright);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.ask-row .ask-detail,
-.ask-row .ask-choice {
-  margin: 2px 0 2px 20px;
+.ask-row.unticked .ask-row-title {
+  color: var(--text-muted);
+  text-decoration: line-through;
 }
 
-.ask-prompt summary {
+.ask-row .ask-choice,
+.ask-row .ask-details,
+.ask-row .first-command {
+  margin-left: 20px;
+}
+
+/* A first command, whole (P4; T5-64): 8 lines high at most, scrolling, its length beside it. */
+.first-command {
+  margin: 2px 0 6px;
+}
+
+.first-command-head {
+  margin: 0 0 2px;
+  font-size: 12px;
+  color: var(--text-soft);
+}
+
+.first-command-length {
+  color: var(--text-muted);
+}
+
+.first-command-text {
+  margin: 0;
+  padding: 4px 7px;
+  max-height: calc(8 * 1.4em + 8px);
+  overflow-y: auto;
+  line-height: 1.4;
+  border: 1px solid var(--line-input);
+  border-radius: 3px;
+  background: var(--bg);
+  color: var(--text-bright);
+  font-family: Menlo, Monaco, 'SF Mono', monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* P7: a session something waits on, on its card and its Claude tab. */
+.asks-pill {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid var(--asks-pill-line);
+  border-radius: 8px;
+  color: var(--asks-pill-text);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.tab-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--light-needs-you);
+}
+
+/* P8: one line at the sidebar's top while something waits out of view. */
+.waiting-pointer {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 8px 0;
+  padding: 5px 8px;
+  border-left: 3px solid var(--canopy-frame);
+  border-radius: 3px;
+  background: var(--canopy-frame-bg);
+  color: var(--text-bright);
+  font-size: 12px;
+}
+
+.waiting-pointer-show {
+  padding: 0 4px;
+  border: none;
+  background: transparent;
+  color: var(--canopy-label);
+  font: inherit;
+  font-weight: 600;
   cursor: pointer;
 }
 
-.ask-prompt[open] .ask-prompt-start {
-  display: none;
+.waiting-pointer-show:hover {
+  text-decoration: underline;
 }
 
 /* A session's setup script out of sight (sprint 5.17, P6): a line of its own, as the marks above; a click shows it. */
@@ -3605,6 +3677,15 @@ button.plan-start-place:hover:not(:disabled) {
   display: flex;
   flex-direction: column;
   padding: 0;
+}
+
+/*
+ * T5-81: hidden, it leaves the layout. `visibility: hidden` alone, as a terminal keeps its size, let Monaco's diff
+ * show through over another session's view, without its answers: some of Monaco's own elements set their visibility.
+ * Its diff editor lays itself out again when shown (`automaticLayout`).
+ */
+.session-terminal.setup-ask.hidden {
+  display: none;
 }
 
 .setup-ask-head {

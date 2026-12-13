@@ -371,6 +371,8 @@ describe('the batch tools', () => {
         details: [
           'Branch task-t2-30-api-light, its session Session 3',
           'Place in the train: after 5.7',
+        ],
+        notes: [
           'Its worker will commit, push its own branch and open its draft PR with no ask, as the batch’s start allows.',
         ],
         text: { label: 'Boundary', body: boundary },
@@ -380,7 +382,9 @@ describe('the batch tools', () => {
     expect(calls.train.filter((c) => c[0] === 'adopt')).toEqual([]);
     // What the window shows has no absolute path (the caller's repo shows by its name).
     const shown = asks.list()[0];
-    expect(JSON.stringify([shown?.title, shown?.details, shown?.text])).not.toContain('/w/');
+    expect(JSON.stringify([shown?.title, shown?.details, shown?.notes, shown?.text])).not.toContain(
+      '/w/',
+    );
 
     await asks.confirm('ask-1', []);
     const acted = calls.train.filter((c) => c[0] === 'adopt');

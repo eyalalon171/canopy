@@ -11,9 +11,12 @@
  * runs (sprint 5.14). Several sessions in one folder are allowed, so the ask isn't refused: its confirm names each
  * session running there, so the user sees that confirming starts another beside it.
  */
+import { basename } from 'node:path';
+
 import type { AskChoice } from '../../shared/asks';
 import type { AskSpec } from './list';
 import { deleteOnOrigin, type GitRun } from './remove-worktree';
+import { shownFolder } from './shown-path';
 import type { MainStart, MainStartOutcome } from '../main-starts';
 import { branchFolderName, findItem, itemBranch, itemFolderName, itemLabel } from '../plans/start';
 import type { Base, CreateResult, Worktree } from '../worktrees';
@@ -81,11 +84,14 @@ export interface StartArgs {
 /** One checked start, to confirm alone or as a row of a batch. */
 export interface StartEntry {
   readonly where: StartWhere;
-  /** What it starts as a batch's row, in one line: "A new worktree of app on sprint-5.2-x". */
+  /**
+   * What it starts as a batch's row, in one line that names the branch, its base and the folder's name (sprint 5.25,
+   * P3; decision 12): "A new worktree app-5.2 on sprint-5.2-x, from origin/main".
+   */
   readonly title: string;
   /** What it starts as an ask of its own (5.11's words): "Start a session in a new worktree of app". */
   readonly askTitle: string;
-  /** Where: the folder, and a new branch's base. */
+  /** Where: the folder by its name and from the home folder, and a new branch's base; no absolute path (P3). */
   readonly details: readonly string[];
   /** The first command, shown in full. */
   readonly prompt?: string;
@@ -227,7 +233,7 @@ export async function checkStart(
       where,
       title: `A session in ${repo.name}’s own folder`,
       askTitle: `Start a session in ${repo.name}’s own folder`,
-      details: [`Folder: ${repo.path}`],
+      details: [`Folder: ${shownFolder(repo.path)}`],
       folder: repo.path,
       ...withPrompt,
       start: async () =>
@@ -241,12 +247,14 @@ export async function checkStart(
     const found = await findWorktree(world, repo.path, branch);
     if (typeof found === 'string') return found;
     const { folder } = found;
-    const already = runningLine(world.sessionsIn(folder));
+    const running = world.sessionsIn(folder);
+    const already = runningLine(running);
     return {
       where,
-      title: `A session in ${repo.name}’s worktree on ${branch}`,
+      // The sessions already there stay in view on a row, whose details fold (P3; T5-32).
+      title: `A session in ${repo.name}’s worktree on ${branch} (${basename(folder)})${running.length === 0 ? '' : ` · beside ${running.map((r) => r.name).join(', ')}`}`,
       askTitle: `Start a session in ${repo.name}’s worktree on ${branch}`,
-      details: [`Folder: ${folder}`, ...(already === undefined ? [] : [already])],
+      details: [`Folder: ${shownFolder(folder)}`, ...(already === undefined ? [] : [already])],
       branch,
       folder,
       ...withPrompt,
@@ -287,13 +295,13 @@ export async function checkStart(
           ];
   return {
     where,
-    title: `A new worktree of ${repo.name} on ${shown}`,
+    title: `A new worktree ${basename(folder)} on ${shown}, from ${base.label}`,
     askTitle: `Start a session in a new worktree of ${repo.name}`,
     details: [
       ...(label === undefined ? [] : [`For ${label}`]),
       `New branch ${shown}, from ${base.label} (${base.short})`,
       ...clash,
-      `Folder: ${folder}`,
+      `Folder: ${shownFolder(folder)}`,
     ],
     branch: shown,
     folder,
@@ -396,15 +404,18 @@ export async function startAsk(
     entry.originTick === undefined
       ? []
       : [{ id: DELETE_ORIGIN, label: entry.originTick, on: false }];
+  // Sprint 5.25, P4 (T5-64): the first command is the ask's own, shown whole as a batch row's is, not a detail line.
   return {
     kind: 'start_session',
     title: entry.askTitle,
-    details: [
-      ...entry.details,
+    details: entry.prompt === undefined ? [...entry.details, 'No first command.'] : entry.details,
+    notes:
       entry.prompt === undefined
-        ? 'No first command.'
-        : `Its first command, which Claude starts with once any setup script has passed: ${entry.prompt}`,
-    ],
+        ? []
+        : [
+            'Claude starts with its first command, as its own prompt, once any setup script has passed.',
+          ],
+    ...(entry.prompt === undefined ? {} : { prompt: entry.prompt }),
     choices,
     act: async (on) => `The user confirmed ${await entry.start(on.has(DELETE_ORIGIN))}.`,
   };

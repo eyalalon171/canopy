@@ -1,6 +1,6 @@
 /**
- * A coordinated start (sprint 5.17): a session asks for a batch of sessions in one `start_sessions` ask, which waits in
- * the sidebar's top bar with a row per entry, each ticked unless the user unticks it. One *Confirm* starts the ticked
+ * A coordinated start (sprint 5.17): a session asks for a batch of sessions in one `start_sessions` ask, which waits
+ * docked under the asking session (sprint 5.25) with a row per entry, each ticked unless the user unticks it. One *Confirm* starts the ticked
  * rows in new worktrees named by their items' ids (P7). Each first command is Claude's own prompt argument once the
  * worktree's setup script passed (P4; sprint 5.21, P1, P2), so each session starts its turn with no key typed or
  * pressed, and its Claude waits, unstarted, until then; the *Setup* tab stays out of the way, a mark on the card while
@@ -18,7 +18,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
@@ -129,14 +129,16 @@ test('start_sessions: one ask, ticked rows started, each first command sent once
       "api: waiting for the user's OK in Canopy: Start 3 sessions",
     );
     await expect(asks).toHaveCount(1);
-    const row = (branch: string) =>
-      asks.getByRole('checkbox', { name: `A new worktree of batch-repo on ${branch}` });
-    for (const e of entries) {
+    const row = (branch: string) => asks.getByRole('checkbox', { name: `on ${branch}, from main` });
+    // Sprint 5.25 (P4): each first command whole, in its own box.
+    const commands = asks.locator('.first-command-text');
+    for (const [n, e] of entries.entries()) {
       await expect(row(e.branch)).toBeChecked();
-      await expect(asks).toContainText(`First command: prompt build ${e.branch}`);
+      await expect(commands.nth(n)).toHaveText(`prompt build ${e.branch}`);
     }
-    // P7: the folders are named by the items' ids, as Start names them.
-    await expect(asks).toContainText(`Folder: ${repo}-t1-1`);
+    // P7: the folders are named by the items' ids, as Start names them; by name, with no absolute path (5.25, P3).
+    await expect(asks).toContainText(`Folder: ${basename(repo)}-t1-1, in`);
+    await expect(asks).not.toContainText(repo);
     expect(existsSync(`${repo}-t1-1`)).toBe(false);
 
     // One unticked; one Confirm starts the other two.
@@ -182,7 +184,7 @@ test('start_sessions: one ask, ticked rows started, each first command sent once
     await expect
       .poll(() => (existsSync(log) ? readFileSync(log, 'utf8') : ''))
       .toContain(
-        '2. A new worktree of batch-repo on task-t1-2-b: unticked by the user, nothing done.',
+        '2. A new worktree batch-repo-t1-2 on task-t1-2-b, from main: unticked by the user, nothing done.',
       );
 
     // A setup that fails: its tab opens with how it ended, the card says so, and Claude starts with no prompt and the
@@ -398,7 +400,7 @@ test('start_session with a plan item: its branch and folder named from the plan,
     // The ask names the item, and the branch and folder main named from the plan.
     await expect(asks).toContainText('For T1-1: Add line one to the file');
     await expect(asks).toContainText('New branch task-t1-1-add-line-one');
-    await expect(asks).toContainText(`Folder: ${repo}-t1-1`);
+    await expect(asks).toContainText(`Folder: ${basename(repo)}-t1-1, in`);
     expect(existsSync(`${repo}-t1-1`)).toBe(false);
 
     await asks.getByRole('button', { name: 'Confirm' }).click();

@@ -117,6 +117,13 @@ The sprint's opening trial (P1, real `claude` 2.1.340) measured the inbox by rel
   `sessions.json`** (an optional field, so the file stays version 1), so a closed session and one reopened after a
   restart keep it: before, main named a saved session by its label, having no number for it. A session an older
   Canopy saved is numbered at the load, after its repo's highest.
+- *Amended 2026-12-13 (sprint [5.25](../sprints/phase-5/sprint-5.25-docked-asks.md), maintainer):* **what waits on
+  the user docks under the session it's for**, as a session's ask does ([ADR 0021](0021-session-api.md), amended).
+  A held message docks under its receiver's Claude tab, superseding the bar at the top of the sidebar; for a receiver
+  that isn't running it docks in that session's view, and *Deliver* there queues it for the reopen, as before. The
+  messages queued for a reopened session dock under it, a tick each, superseding 5.6's dialog: nothing reaches Claude
+  before the answer, and the answer is the same call. The repo row's held count and the log's *Deliver* stay. The
+  card's *asks you*, the tab's dot and the sidebar's one pointer line count these as they count asks.
 
 ## Alternatives considered
 

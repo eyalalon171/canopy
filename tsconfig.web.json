@@ -7,5 +7,5 @@
     "tsBuildInfoFile": "node_modules/.cache/tsc/web.tsbuildinfo"
   },
   "include": ["src/renderer/src", "src/shared"],
-  "exclude": ["src/renderer/src/styles.test.ts"]
+  "exclude": ["src/renderer/src/styles.test.ts", "src/renderer/src/waiting-imports.test.ts"]
 }
