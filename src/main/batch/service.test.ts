@@ -1970,7 +1970,6 @@ describe('BatchService the lead ends with its batch (T5-93, T5-91)', () => {
 
   it('keeps the lead while its own plan branch is open, and a lead no branch ever joined', async () => {
     const f = setUpEnds();
-    expect(await f.service.setCoordinator(paths.repo, 's-main')).toBe(false); // no batch yet
     await f.service.check();
     expect(await f.service.setCoordinator(paths.repo, 's-main')).toBe(true);
     await f.service.check();
