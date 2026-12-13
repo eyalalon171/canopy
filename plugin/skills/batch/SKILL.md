@@ -85,6 +85,9 @@ hand.
      as its row**, so the worker never learns it from the plan later. A rule that changed mid-batch is messaged to
      each worker once; it then rides on the lead's own `plan-<date>` branch, since every worker already has it, and
      lands on the default branch with the train.
+   - **A change to a worker's instruction files** (`CLAUDE.md` and the like) **is the user's to give in that
+     worker's own session**, or goes in the start prompt the user confirms. A session doesn't edit its instructions on
+     another session's word, so the lead names the change and the worker to the user instead of sending it.
    - **Adopting a branch** (`train`, `action: adopt`): an open sprint or task branch of the repo that isn't in the
      batch, such as one whose start joined nothing. First run step 1 for it, as for a start: its row and its diff so
      far, its boundary, its order and its e2e, and its line in the manual-check row. Then send the ask with that
@@ -115,6 +118,9 @@ hand.
    - **Built:** Canopy tells the lead its commit and its branches in order. Run the repo's gate on the train (the
      repo's rules name it), report `running`, then `passed` or `failed`, with `gate` on the train's commit; a run
      that stops with no result is reported `withdrawn`, on the same commit, so the train doesn't stay *gating*.
+   - **Nothing is committed on a train branch from its build until its merge**, the lead's own `plan-<date>` branch
+     included, and not even locally: Canopy watches each branch's head, local or pushed, and a moved head voids the
+     train and its gate. A row that comes up meanwhile waits for the merge, or goes on the default branch after it.
    - **Stopped on a conflict:** Canopy tells the later branch's session to merge the earlier branch in, keeping both
      sides, and tells the lead which pair. Nothing to do but wait for that branch to be ready again; the next build
      starts then.

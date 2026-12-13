@@ -473,6 +473,8 @@ a sprint here.
 
 ### 2026-12-13 — the fifth batch's retro
 - add: the batch's [retro](batches/2026-12-13-5.md): 15m44s from the last *ready* to the last merge, 44 s over the measure, after the lead's own commit voided a running gate; 4.4's gate in 3m58s, from 11 min
+- reshape: no commit on a train branch from its build until its merge, and a change to a worker's instruction files given by the user in its own session (the `batch` skill, maintainer)
+- reshape: a boundary names the files found in the code, and a branch a later one needs messages it itself (`docs/workflow.md`, maintainer)
 
 ### 2026-12-13 — the fifth batch of 2026-12-13
 - reshape: the fifth batch of 2026-12-13, sprint 4.4 beside T5-95, T5-87, T5-88, T5-66 and T5-90 (a train of six and the lead's plan branch), the train gated with 4.4's own `ci-report.ts` (maintainer); T5-86 closed with a finding and left the train

@@ -56,6 +56,13 @@ A lesson from a retro goes in the skill when it holds for any repo, and here whe
 - **A sprint file's `touches` in a batch names files, not folders** (the fourth batch's retro): Canopy warns a worker
   on each file another branch touches, and 4.3's `src/main/agents/claude/` warned T4-17 about a test 4.3 never
   changed.
+- **A boundary names the files the lead found in the code, not the ones a row names** (the fifth batch's retro,
+  2026-12-13): T5-90's row and boundary named `SettingsView.tsx` and a case today's window can't reach, though the
+  lead's own grep found no setup state there; its worker found the real file, `RepoStartFields.tsx`. The fourth
+  batch's T5-89 was the same kind.
+- **A branch whose spec or code a later branch needs messages that branch's session itself** (the fifth batch's
+  retro): its boundary says so, and the lead relays nothing. In that batch the lead passed T5-90's spec name and
+  readiness to 4.4, as 4.4's boundary had promised.
 - **A check and what follows it are chained with `&&`, never `;`** (the fourth batch's retro; `CLAUDE.md` → *read a
   check's exit code*): the lead's `pnpm check …; git commit … && git push` pushed a commit whose check had failed.
 - **When Canopy looks wrong in a batch, the lead reads the transcripts of the sessions involved** (maintainer,
