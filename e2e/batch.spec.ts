@@ -25,7 +25,7 @@ import { join } from 'node:path';
 
 import { expect, test, type ElectronApplication } from '@playwright/test';
 
-import { launchCanopy, ROOT } from './app';
+import { launchCanopy, PAST_TWO_READS_MS, ROOT, SHORT_READS } from './app';
 
 let workLink = '';
 let work = '';
@@ -373,6 +373,7 @@ test('a lead on main: its plan branch in a worktree with no session rides last i
     data,
     pick: repo,
     claudeConfigDir: join(work, 'claude-config-led'),
+    env: SHORT_READS,
   });
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
@@ -429,7 +430,8 @@ test('a lead on main: its plan branch in a worktree with no session rides last i
   await expect(page.getByRole('button', { name: `Start a session in ${plan}` })).toBeVisible({
     timeout: 15_000,
   });
-  await page.waitForTimeout(12_000);
+  // Past two of main's reads (shortened, sprint 4.4): the plan worktree still has no session.
+  await page.waitForTimeout(PAST_TWO_READS_MS);
   await expect(page.locator('.session')).toHaveCount(2);
 
   // Both in the train's order, the plan branch last (P2).

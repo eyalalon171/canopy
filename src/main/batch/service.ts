@@ -723,10 +723,11 @@ export class BatchService {
     });
   }
 
-  start(): void {
+  /** Checks now and every `everyMs`: `CHECK_MS`, or the end-to-end test's shorter read (sprint 4.4, P8). */
+  start(everyMs = CHECK_MS): void {
     if (this.#timer !== undefined) return;
     void this.check();
-    this.#timer = setInterval(() => void this.check(), CHECK_MS);
+    this.#timer = setInterval(() => void this.check(), everyMs);
     this.#timer.unref();
   }
 
