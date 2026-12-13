@@ -4,13 +4,14 @@
  * when the shell ends.
  *
  * A *Setup* tab whose script's file isn't the version the user turned on asks first (T5-63): the change, and *Run
- * once*, *Trust this version* or *Skip*, over its terminal until answered.
+ * once*, *Trust this version* or *Skip*, over its terminal until answered. Sprint 5.26, P1: a trust of the same text in
+ * another tab or in the repo's settings answers it too, and main sends the result.
  */
 import type { Terminal } from '@xterm/xterm';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import type { OpenShellResult, SetupAnswer, SetupChange } from '../../shared/api';
-import { DiffView } from './DiffView';
+import { SetupDiff } from './SetupDiff'; // sprint 5.26
 import { openTerminal } from './terminal';
 import type { FilesTarget } from './terminal-linker';
 
@@ -152,6 +153,12 @@ export function ShellPane({
       }
     };
     take.current = handle;
+    // Sprint 5.26, P1: answered by a trust given elsewhere, as by an answer of its own.
+    const offAnswered = setup
+      ? window.canopy.onSetupAnswered((answered) => {
+          if (answered.sessionId === sessionId) handle(answered.result);
+        })
+      : undefined;
     void openOnce(shellKey, sessionId, setup, term.cols, term.rows).then(handle);
 
     return () => {
@@ -163,6 +170,7 @@ export function ShellPane({
       input.dispose();
       offData();
       offExit();
+      offAnswered?.();
       links.dispose();
       term.dispose();
     };
@@ -279,13 +287,7 @@ function SetupAsk({
         </div>
       </div>
       {current !== undefined && (
-        <DiffView
-          group={`setup-${shellKey}`}
-          path={script}
-          original={trusted ?? ''}
-          modified={current}
-          ignoreWhitespace={false}
-        />
+        <SetupDiff group={`setup-${shellKey}`} change={{ ...change, current }} />
       )}
     </div>
   );
