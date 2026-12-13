@@ -17,6 +17,10 @@
 
   See *Touchpoints*.
 - **Next step:** `/sprint-plan 7.3 leads` with this brief as seed, after 5.17 (see *Roadmap implications*).
+- **Amended 2026-12-13** (maintainer, at 7.3's replanning): the lead stays as 5.18 and T5-59 shipped it, one per
+  batch and implicit. Canopy's session starts a lead and never is one. Semi-auto comes after a confirmed start.
+  Plan pushes go through the lead's plan branch, with no `push_plan`. Messages between leads by mode are deferred.
+  See *Amendment of 2026-12-13* after *Decisions*.
 
 ## Terrain (what is physically here)
 
@@ -60,7 +64,8 @@
 3. **Canopy's session is always on** (maintainer). Canopy starts it at launch, in a folder of its own in Canopy's
    data that holds no project and no git, and resumes it across restarts as any session. It is a Claude Code session
    with the session API, which also gives it Canopy's tools across projects.
-4. **Three modes, each adding to the one before** (maintainer):
+4. **Three modes, each adding to the one before** (maintainer; semi-auto *amended 2026-12-13*: it comes after a
+   confirmed start, see *Amendment*):
 
    | | Manual | Semi-auto | Full-auto |
    |---|---|---|---|
@@ -73,7 +78,8 @@
    | Merging a clear branch | the user | the user | the lead, which tells the user |
    | Pushing code; force; deleting unmerged work; the user's Claude Code settings | never | never | never |
 
-5. **A project's lead is a dedicated session in its main folder** (maintainer), started the first time it's needed
+5. *Replaced 2026-12-13 (Amendment): the lead stays per batch and implicit, as 5.18 shipped it.* **A project's lead is a
+   dedicated session in its main folder** (maintainer), started the first time it's needed
    (a notice arrives, or a batch starts) and then kept. The user can hand the role to another session from its card,
    as 5.12 builds.
 6. **Where the mode is set** (maintainer): per project, with a global default for new projects. A batch can be given
@@ -91,7 +97,8 @@
      worktree, anything destructive.
 9. **A lead answers in shadow before it answers for real** (maintainer). In 7.4 the lead proposes an answer on each
    card, and the user accepts or overrides it. Real answering unlocks under *Pre-registered criteria*.
-10. **Plan pushes are Markdown only** (maintainer, after review). In semi-auto and full-auto, a lead may commit plan
+10. *Replaced 2026-12-13 (Amendment): no `push_plan`; plan rows go through the lead's plan PR.* **Plan pushes are
+    Markdown only** (maintainer, after review). In semi-auto and full-auto, a lead may commit plan
     files to the default branch and push them: the roadmap's rows, sprint files and briefs, which a batch's
     worktrees need on the remote before they're cut. It does so only after the repo's check passes. A lead never
     pushes code. In manual it asks, as the coordinating session does today.
@@ -102,6 +109,44 @@
 13. **7.1 restarts after 7.3** (maintainer). Its paused work was removed, and its layout pick and hook trial are kept
     in the Fly brief. **The page keeps the name *Fly* for now** (maintainer). *Highway* was proposed, and the name may
     change with 8.1's words.
+
+## Amendment of 2026-12-13 (maintainer, at 7.3's replanning)
+
+5.18 ([ADR 0024](../../adr/0024-merge-trains.md)) and T5-59 shipped a lead before 7.3 started. It is one per repo,
+per batch and implicit: the first session that starts plan items becomes it. It is kept in `batch.json` across
+restarts and hears only its batch's events. A closed lead with nothing left to merge gives way, and `train` `adopt`
+adds a branch to its batch. The card menu, its mark and *The batch's lead* in *Settings* came with it. A review of
+7.3's plan against that found it planned a second lead beside the shipped one. The maintainer chose:
+
+- **Decision 5 is replaced: the lead stays per batch and implicit**, as shipped. There's no `<project>-lead` that
+  Canopy starts on a notice and keeps. The lead's notices are its batch's own (the batch-flow brief's decision 6),
+  so nothing would start one. The *A lead for every project, always running* row below stays deferred. The user still
+  hands the role on from a card.
+- **Decision 1, Canopy's session: it starts a lead and never is one.** Asked to run a batch, it asks to start one
+  session in the repo's main folder with the `batch` skill as its first command. That session becomes the lead by its
+  own start ask. Canopy's session's own starts, and any session's starts in another repo, join no batch and make no
+  lead. This keeps the batch-flow brief's decision 5: Canopy's session has no part in a batch's mechanics. Its asks
+  always wait for the user's *Confirm*. Running a batch through it takes two *Confirm*s, the lead's start and the
+  batch's.
+- **Decision 4's semi-auto comes after a confirmed start.** A batch's start ask is always confirmed. It carries a
+  *Semi-auto for this batch* tick, pre-set from the project's mode, else the global default (decision 6). Only
+  after it do that batch's lead's later asks about its own batch run without a *Confirm*: cleanup (ADR 0005's safe
+  case, the merged branches deleted), ending its sessions, a worker started again in its worktree, and `adopt`. A
+  new plan item's start, the merge (until 7.4) and every other session's asks wait for the user in every mode.
+  Confirm-free power comes from the user's tick, never from the implicit role alone.
+- **Decision 6:** a batch's own mode is that tick; the project's mode and the global default only pre-set it.
+- **Decision 10 is replaced: no `push_plan`.** A lead never pushes to the default branch itself. A batch's rows
+  reach it at the previous batch's close, or through the lead's `plan-<date>` branch and PR, which rides last in the
+  train (5.18, 5.22), and whose merge is the user's. Decision 4's plan-push row reads "through the plan PR, merged
+  on the user's yes" in every mode.
+- **Messages between projects' leads by mode are deferred** (row below). Messages between repos keep ADR 0022's
+  *Deliver* in every mode. Canopy's session's own messages, to and from it, are delivered (7.3).
+- **A lead's push deny is dropped.** The `batch` skill has the lead push its plan branch, open its PR and merge the
+  train on the user's yes. A `--settings` deny set at launch can't follow a role a session gains later.
+- **The split:** 7.3 is Canopy's session, the rule for whose lead its asks make, the app's notices re-signed and the
+  loop guard. A new [7.6 modes](../../sprints/phase-7/sprint-7.6-modes.md) has the modes, semi-auto and one click to
+  manual. 7.4's merge in full-auto is the one yes skipped for a passed train (ADR 0024). Its answering still comes
+  after 7.2.
 
 ## Accepted defaults (stated with veto; not vetoed)
 
@@ -142,14 +187,14 @@
 | Step | Criterion | Pass |
 |---|---|---|
 | 7.3 | Canopy starts | Canopy's session is running within 10 s, in its own folder; after a restart it resumes its conversation |
-| 7.3 | A notice for a project with no lead | `<project>-lead` starts in the main folder and gets the notice; a second notice starts no second lead |
-| 7.3 | Semi-auto: a lead starts a batch of 7, with its plan rows not yet pushed | The rows pushed after the repo's check passed, then 7 sessions working with their first commands sent, with no confirm and no Enter from the user |
-| 7.3 | Manual: the same batch | The push asked of the user, then one *Confirm*, then 7 sessions working |
-| 7.3 | A lead asked to push anything that isn't Markdown | Refused, whatever the mode |
-| 7.3 | A message from one project's lead to another's | Semi-auto: delivered with no *Deliver*. Manual: held for it. Logged either way |
-| 7.3 | One click to manual | Within 2 s, nothing Canopy's session or a lead asks runs without the user's *Confirm* |
-| 7.3 | Two leads messaging each other in a loop | Stopped by the loop guard after 3 wakes without a turn from the user |
-| 7.3 | A project's spend passes its figure | *Fly*, or the project's row, warns within one usage update; the mode is unchanged |
+| ~~7.3~~ | ~~A notice for a project with no lead~~ | Dropped 2026-12-13: the lead is per batch and implicit (*Amendment*). Replaced: a plan-item start asked by Canopy's session, or by another repo's session, joins no batch and makes no lead, and its outcome says why (7.3) |
+| 7.6 | Semi-auto: a lead starts a batch of 7 with *Semi-auto for this batch* ticked (amended 2026-12-13) | After that one *Confirm*, 7 sessions working with their first commands sent and no Enter; after the merge's yes, the cleanup runs with no *Confirm* |
+| 7.6 | Manual: the same batch (amended 2026-12-13) | One *Confirm* to start, the merge's yes, one *Confirm* to clean up |
+| ~~7.3~~ | ~~A lead asked to push anything that isn't Markdown~~ | Dropped 2026-12-13 with `push_plan`: a lead pushes only its own branches, and plan rows reach the default branch through the plan PR |
+| Deferred | A message from one project's lead to another's | Deferred 2026-12-13: held for *Deliver* in every mode (Deferred pile) |
+| 7.6 | One click to manual (amended 2026-12-13) | Within 2 s, no ask from a lead runs without the user's *Confirm*; Canopy's session never asks without one |
+| 7.3 | Two sessions messaging each other in a loop, leads and Canopy's own included (amended 2026-12-13) | Stopped by the loop guard after 3 wakes without a turn from the user |
+| 7.5 | A project's spend passes its figure | *Fly*, or the project's row, warns within one usage update; the mode is unchanged |
 | 7.4 shadow | Answers proposed by a lead, over at least 50 answers or 2 weeks of use, whichever is later | It matches the user's choice at least 95% of the time, and never proposes an answer outside decision 8's limit. Then full-auto answering may be turned on |
 | 7.4 | Full-auto: a permission prompt outside the limit (a push, a path outside the worktree) | It reaches the user, unanswered by any lead or by Canopy's session, every time |
 | 7.4 | Full-auto: a clear branch | Merged by the lead within 60 s of being clear, in the repo's merge style, and the other branches told |
@@ -160,7 +205,9 @@ A failed criterion triggers diagnosis and a discussion with the maintainer, not 
 
 | Item | Trigger |
 |---|---|
-| A lead for every project, always running | The maintainer finds an on-demand lead useful and waits for it to start, more than weekly |
+| A lead for every project, always running (since 2026-12-13 also a lead kept between batches) | The maintainer finds the per-batch lead lacking: they start a session by hand only to have a lead between batches, more than weekly |
+| Messages between projects' leads delivered by mode, with no *Deliver* in semi-auto (deferred 2026-12-13) | A lead needs another project's lead more than weekly, and the *Deliver* click is a formality each time |
+| A lead pushing plan Markdown to the default branch itself (`push_plan`, dropped 2026-12-13) | A batch waits on the user's plan-PR merge more than weekly although its rows could have been added at the previous close |
 | The page renamed (*Highway*, or another) | 8.1's words mockup, or sooner if the maintainer asks |
 | Leads pushing code, opening PRs or marking them ready | Full-auto merging has run a month with no merge the maintainer would have undone |
 | A spending cap that drops a project to manual | The maintainer passes a project's figure without noticing the warning |
@@ -218,6 +265,13 @@ Phase 7 grows from two sprints to four, in this order after 5.17 (maintainer):
 | 7.1 fly-watch (restarted) | As planned, with the pane of Canopy's session and the mode switch in the page |
 | 7.2 fly-answer | As planned, on 7.1's hook trial |
 | 7.4 full-auto | A lead answers within the limit, escalating to Canopy's session and then the user; shadow first, then real once decision 9's criteria pass; a lead merges a clear branch; the answering-for-the-user ADR; ADR 0023 amended |
+
+*Amended 2026-12-13 (maintainer):* 7.3 leads is Canopy's session (always on, resumed, pinned), starting a lead and never
+being one, the app's notices re-signed and the loop guard; ADRs 0008, 0010, 0021, 0022 and 0024 amended. A new 7.6 modes
+has manual and semi-auto chosen at a batch's confirmed start, what semi-auto skips and one click to manual; ADRs 0005,
+0015, 0021 and 0024 amended. The permission mode and the spend figure are 7.5 project-settings (split 2026-12-12). 7.4
+full-auto's merge skips the user's one yes for a passed train (ADR 0024); its answering still comes after 7.2. The
+order: 7.3 and 7.6 (beside each other), then 7.1, 7.2 and 7.4.
 
 **Done when:** the maintainer runs a batch by talking to Canopy, with one *Confirm* or none according to the mode,
 and relays nothing by hand.

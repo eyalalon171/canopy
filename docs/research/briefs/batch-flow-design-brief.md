@@ -119,6 +119,12 @@ bisect on a failure. What they give up: the default branch's commits in between 
    | **The lead** (one per project) | Owns the batch end to end: plan, one start ask, watching, the train and its gate, one merge ask, cleanup. The only writer of new rows on the default branch. Edits no code, relays nothing | the user; a worker that must act |
    | **A worker** (one per branch) | Its task within its boundary: `pnpm check`, its work pushed to a draft PR, then *ready* through a tool. Runs no gate of its own | the lead, only when blocked, or once at the end with its follow-ups |
 
+   *Amended 2026-12-13, at 7.3's replanning (maintainer):* **Canopy's session starts a lead and never is one.** Asked to
+   run a batch, it asks to start one session in the repo's main folder with the `batch` skill as its first command,
+   and that session becomes the lead by its own start ask. A start asked by Canopy's session, or by a session of
+   another repo, joins no batch and makes no lead. Canopy's session's part in a batch ends at that one ask, which the
+   user confirms. See the [leads brief](leads-design-brief.md)'s *Amendment of 2026-12-13*.
+
 6. **Notices go to the branch they're about** (maintainer).
    - Each is one line: what happened, and the one thing to do when there is one.
    - The lead gets only the batch's own events: all ready, the train built, its gate's result, merged, a branch
@@ -131,6 +137,11 @@ bisect on a failure. What they give up: the default branch's commits in between 
    - the cleanup.
 
    A worker still asks when its task outgrows its row or needs a choice of the user's.
+
+   *Amended 2026-12-13, at 7.3's replanning (maintainer):* the start ask carries a *Semi-auto for this batch* tick
+   ([7.6](../../sprints/phase-7/sprint-7.6-modes.md)). With it ticked, the cleanup (decision 8) runs with no
+   *Confirm*, and so do the lead's other asks about its own batch's branches and sessions: ending them, starting a
+   worker again, and `adopt`. The start and the merge are asked in every mode, so a semi-auto batch asks twice.
 8. **Cleanup is the lead's, in one ask** (maintainer). After the train merges, one `remove_worktrees` with each
    branch deleted (ADR 0005's safe case), ending each worker's session.
 9. **The unexpected, mid-work** (maintainer). Whoever finds it diagnoses it once, in five lines at most: what was
