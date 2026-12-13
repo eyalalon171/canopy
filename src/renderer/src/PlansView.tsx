@@ -345,7 +345,10 @@ export function PlansView({
       setFailed({ repoPath, item, reason: places.reason });
       return;
     }
-    if (ask || places.place === 'ask') {
+    // T5-82: a new branch whose name `origin` has opens the menu, which says what happens before anything is made.
+    const onOrigin =
+      places.place === 'worktree' && !places.branchExists && places.origin !== undefined;
+    if (ask || places.place === 'ask' || onOrigin) {
       setStarting(undefined);
       setMenu({ repoPath, item, places, at });
       return;

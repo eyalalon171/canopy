@@ -17,6 +17,7 @@ import type { AskChoice } from '../../shared/asks';
 import type { AskSpec } from './list';
 import { deleteOnOrigin, type GitRun } from './remove-worktree';
 import { shownFolder } from './shown-path';
+import { nextFree, originClash } from '../origin-branch';
 import type { MainStart, MainStartOutcome } from '../main-starts';
 import { branchFolderName, findItem, itemBranch, itemFolderName, itemLabel } from '../plans/start';
 import type { Base, CreateResult, Worktree } from '../worktrees';
@@ -111,62 +112,6 @@ export interface StartEntry {
 
 /** The id of a start's tick that deletes a merged copy on `origin` (P10); a batch's row prefixes it with its own. */
 export const DELETE_ORIGIN = 'delete-origin';
-
-/** A commit as git names it, or undefined. */
-async function commitOf(
-  world: StartWorld,
-  repoPath: string,
-  ref: string,
-): Promise<string | undefined> {
-  const out = await world.git?.(repoPath, [
-    'rev-parse',
-    '--verify',
-    '--quiet',
-    '--end-of-options',
-    `${ref}^{commit}`,
-  ]);
-  const sha = out?.ok === true ? out.out.trim() : '';
-  return sha === '' ? undefined : sha;
-}
-
-/**
- * The copy of `branch` the last fetch left on `origin`, and whether it is merged: in `origin/<default>`
- * (`origin/HEAD`, else `origin/main`, else `origin/master`). Undefined when there is none, or no `git` to ask.
- */
-async function originCopy(
-  world: StartWorld,
-  repoPath: string,
-  branch: string,
-): Promise<{ readonly sha: string; readonly merged: boolean } | undefined> {
-  const sha = await commitOf(world, repoPath, `refs/remotes/origin/${branch}`);
-  if (sha === undefined) return undefined;
-  for (const ref of [
-    'refs/remotes/origin/HEAD',
-    'refs/remotes/origin/main',
-    'refs/remotes/origin/master',
-  ]) {
-    const base = await commitOf(world, repoPath, ref);
-    if (base === undefined) continue;
-    const merged = await world.git?.(repoPath, ['merge-base', '--is-ancestor', sha, base]);
-    return { sha, merged: merged?.ok === true };
-  }
-  return { sha, merged: false };
-}
-
-/** The next free name after `branch`: `<branch>-2`, then `-3` …, free here and on `origin` as last fetched. */
-async function nextFree(
-  world: StartWorld,
-  repoPath: string,
-  branch: string,
-  folder: string,
-): Promise<string> {
-  for (let n = 2; ; n++) {
-    const name = `${branch}-${String(n)}`;
-    if ((await world.checkName(repoPath, name, folder)) !== undefined) continue;
-    if ((await commitOf(world, repoPath, `refs/remotes/origin/${name}`)) !== undefined) continue;
-    return name;
-  }
-}
 
 function text(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
@@ -279,20 +224,9 @@ export async function checkStart(
   const base = await world.defaultBase(repo.path);
   if (base === undefined) return `${repo.name} has no commits to start a branch from.`;
   // Sprint 5.24 (P10): a name `origin` already has, merged (a tick to delete it) or not (the next free name).
-  const copy = await originCopy(world, repo.path, branch);
-  const fallback =
-    copy === undefined ? undefined : await nextFree(world, repo.path, branch, folder);
-  const shown = copy !== undefined && !copy.merged && fallback !== undefined ? fallback : branch;
-  const clash =
-    copy === undefined || fallback === undefined
-      ? []
-      : copy.merged
-        ? [
-            `origin has ${branch} already, merged (at ${copy.sha.slice(0, 7)}): ticked below, that copy is deleted and the session starts on ${branch}; unticked, on ${fallback}.`,
-          ]
-        : [
-            `origin has ${branch} already, with commits not merged (at ${copy.sha.slice(0, 7)}): the session starts on ${fallback}.`,
-          ];
+  const clash = await originClash(world, repo.path, branch, folder);
+  const copy = clash?.copy;
+  const shown = clash !== undefined && !clash.copy.merged ? clash.fallback : branch;
   return {
     where,
     title: `A new worktree ${basename(folder)} on ${shown}, from ${base.label}`,
@@ -300,17 +234,13 @@ export async function checkStart(
     details: [
       ...(label === undefined ? [] : [`For ${label}`]),
       `New branch ${shown}, from ${base.label} (${base.short})`,
-      ...clash,
+      ...(clash === undefined ? [] : [clash.line]),
       `Folder: ${shownFolder(folder)}`,
     ],
     branch: shown,
     folder,
     ...withPrompt,
-    ...(copy?.merged === true
-      ? {
-          originTick: `Also delete its copy on origin with git push --delete (merged, at ${copy.sha.slice(0, 7)})`,
-        }
-      : {}),
+    ...(clash?.tick === undefined ? {} : { originTick: clash.tick }),
     start: async (deleteOrigin?: boolean) => {
       let name = branch;
       let onOrigin = '';

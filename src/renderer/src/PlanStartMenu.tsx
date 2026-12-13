@@ -2,7 +2,8 @@
  * Where an item of the plan starts (sprint 5.2, P2): a right-click on a sprint or task row, or *Start* when the repo is
  * set to *ask*. It lists every place main found for the item: the worktree already on its branch (first, when there
  * is one), a new worktree on the item's branch name, which the user may type over, and the repo's own folder. Main
- * found the item, its branch and the base; this only shows them, and sends back the choice and the typed name.
+ * found the item, its branch and the base; this only shows them, and sends back the choice and the typed name. When
+ * `origin` already has the item's new branch, it says what happens and offers a merged copy's tick (T5-82).
  */
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
@@ -43,6 +44,8 @@ export function PlanStartMenu({
   onClose,
 }: Props) {
   const [name, setName] = useState(places.branch);
+  /** T5-82: the tick that deletes a merged copy of the item's branch on `origin`, off until the user ticks it. */
+  const [deleteOrigin, setDeleteOrigin] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -56,6 +59,12 @@ export function PlanStartMenu({
     };
   }, [onClose]);
 
+  // T5-82: `origin` has the item's new branch: said, with a merged copy's tick, while its name is the one typed.
+  const onOrigin =
+    places.origin !== undefined && places.existing === undefined && name.trim() === places.branch
+      ? places.origin
+      : undefined;
+
   const choose = (place: PlanPlace) => {
     const typed = name.trim();
     onChoose({
@@ -67,6 +76,10 @@ export function PlanStartMenu({
       places.base !== undefined &&
       !(places.branchExists && typed === places.branch)
         ? { baseCommit: places.base.commit }
+        : {}),
+      // T5-82: the commit the menu showed is the delete's lease, so a copy pushed to since is kept.
+      ...(place === 'worktree' && onOrigin !== undefined && deleteOrigin
+        ? { deleteOrigin: onOrigin.commit }
         : {}),
     });
   };
@@ -93,7 +106,11 @@ export function PlanStartMenu({
     name.trim() !== '' &&
     (checksOut || places.base !== undefined);
   const left = Math.max(8, Math.min(at.x, window.innerWidth - WIDTH - 8));
-  const top = Math.max(8, Math.min(at.y, window.innerHeight - 260));
+  // T5-82: the origin line and its tick make the menu taller.
+  const top = Math.max(
+    8,
+    Math.min(at.y, window.innerHeight - (onOrigin === undefined ? 260 : 360)),
+  );
 
   return (
     <div
@@ -157,6 +174,24 @@ export function PlanStartMenu({
                   ? 'The repo has no commits to start a branch from.'
                   : `${folder}, a new branch from ${places.base.label} at ${places.base.short} (committed ${agoText(now - places.base.time * 1000)}).`}
         </span>
+        {onOrigin !== undefined && (
+          <span className="plan-start-origin">
+            {onOrigin.line}
+            {onOrigin.tick !== undefined && (
+              <label className="plan-start-origin-tick">
+                <input
+                  type="checkbox"
+                  checked={deleteOrigin}
+                  disabled={busy}
+                  onChange={(event) => {
+                    setDeleteOrigin(event.target.checked);
+                  }}
+                />
+                {onOrigin.tick}
+              </label>
+            )}
+          </span>
+        )}
         <button
           type="button"
           className="primary"
