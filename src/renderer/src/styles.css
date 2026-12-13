@@ -95,6 +95,8 @@
   /* Session cards (sprint 2.11, spike): a PR's review state, and a folder that's gone */
   --pr-line: #555;
   --pr-text: #ddd;
+  /* Sprint 1.7: the compact card's PR mark, a dot */
+  --mark-pr: #b083f0;
   /* The artifact badge's mark (sprint 2.12): Claude's own orange, apart from the PR states' colours. */
   --artifact-mark: #d97757;
   --pr-draft: #8b949e;
@@ -133,8 +135,6 @@
   --canopy-frame: #4f9a63;
   --canopy-frame-bg: #1c2620;
   --canopy-label: #8fd0a0;
-  --asks-pill-line: #a04545;
-  --asks-pill-text: #f6a5a5;
   --message-code-bg: rgb(255 255 255 / 9%);
 
   /* The modes (sprint 7.6; P1's look): semi-auto in amber, the start tick's band and the repo's chip; done lines' tick */
@@ -289,12 +289,61 @@ body,
 }
 
 .sidebar {
+  /* Sprint 1.7: the width is set on the element, from 150 to 360 px (sidebar-width.ts). */
   width: 240px;
   flex: none;
   display: flex;
   flex-direction: column;
+  position: relative;
   background: var(--bg-panel);
   border-right: 1px solid var(--line);
+}
+
+/* Sprint 1.7 (P1): the right border's handle, astride the line; it lights in the accent while hovered or dragged. */
+.sidebar-border {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -4px;
+  z-index: 5;
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.sidebar-border::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 1px;
+  background: transparent;
+  transition: background-color 0.1s;
+}
+
+.sidebar-border:hover::after,
+.sidebar-border:focus-visible::after,
+.app.resizing .sidebar-border::after {
+  width: 2px;
+  left: 2px;
+  background: var(--accent);
+}
+
+.sidebar-border:focus-visible {
+  outline: none;
+}
+
+/* While the border is dragged, nothing is selected, and the cursor stays the drag's across the window. */
+.app.resizing,
+.app.resizing * {
+  cursor: col-resize !important;
+  user-select: none;
+}
+
+/* The pane keeps its width during a drag (sprint 1.7, P1), so a wider sidebar pushes it past the window's edge. */
+.app {
+  overflow: hidden;
 }
 
 /* The repos and sessions scroll; the plan line stays at the bottom (sprint 2.1, P11). */
@@ -701,6 +750,100 @@ body,
 .session:hover .session-action,
 .session.selected .session-action {
   display: inline-block;
+}
+
+/*
+ * Sprint 1.7 (P2, P3): a card's marks as dots after its name, each named in its tooltip: red while it asks you (both
+ * looks, T5-83), purple for an open PR and amber for a changed setup script (the compact look).
+ */
+.mark-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+}
+
+.session-card button.mark-dot {
+  cursor: pointer;
+}
+
+.asks-dot {
+  background: var(--light-needs-you);
+}
+
+.pr-dot {
+  background: var(--mark-pr);
+}
+
+.setup-dot {
+  background: var(--warning);
+}
+
+/*
+ * Sprint 1.7 (P2): the compact look, below 180 px (the spike's F). Each card has two lines: its light, name and dots,
+ * then its context as a % and its branch's merge label. No worktree headings: a worktree with sessions shows its cards
+ * alone; one with none keeps a slim row. The repo's ✉ and + show on hover.
+ */
+.sidebar.compact .sidebar-list {
+  padding: 12px 8px;
+}
+
+.sidebar.compact .repo {
+  padding: 4px 4px 6px;
+}
+
+.sidebar.compact .repo-row {
+  gap: 4px;
+}
+
+/* *Remove* would push the name out at this width: it shows in the full look (the sidebar dragged wider). */
+.sidebar.compact .repo-messages,
+.sidebar.compact .repo-row .new-session,
+.sidebar.compact .repo-row:hover .repo-remove {
+  display: none;
+}
+
+.sidebar.compact .repo-row:hover .repo-messages,
+.sidebar.compact .repo-row:hover .new-session,
+.sidebar.compact .repo-messages.on,
+.sidebar.compact .repo-messages:has(.repo-messages-held) {
+  display: inline-block;
+}
+
+.sidebar.compact .session {
+  gap: 6px;
+  padding: 4px 4px 4px 14px;
+}
+
+.sidebar.compact .session-line {
+  gap: 4px;
+}
+
+.sidebar.compact .worktree .sessions,
+.sidebar.compact .worktree.headless .sessions {
+  padding-left: 0;
+}
+
+.sidebar.compact .worktree-row {
+  padding: 2px 4px;
+}
+
+.compact-detail {
+  justify-content: space-between;
+}
+
+.compact-detail .usage-percent {
+  flex: none;
+}
+
+/* The label shows whole, or cut with … at the card's edge, never past it. */
+.compact-detail .batch-chip {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Lights: colour and shape both carry the state (P6). */
@@ -3615,17 +3758,7 @@ button.plan-start-place:hover:not(:disabled) {
   overflow-wrap: anywhere;
 }
 
-/* P7: a session something waits on, on its card and its Claude tab. */
-.asks-pill {
-  flex: none;
-  padding: 0 6px;
-  border: 1px solid var(--asks-pill-line);
-  border-radius: 8px;
-  color: var(--asks-pill-text);
-  font-size: 11px;
-  white-space: nowrap;
-}
-
+/* P7: a session something waits on, on its card (a dot since sprint 1.7, T5-83) and its Claude tab. */
 .tab-dot {
   width: 7px;
   height: 7px;

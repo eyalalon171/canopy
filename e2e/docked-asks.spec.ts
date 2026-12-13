@@ -1,7 +1,7 @@
 /**
  * Docked asks (sprint 5.25): what waits on the user's answer docks under the Claude tab of the session it's for, in a
- * *CANOPY* frame outside the terminal, which it pushes down (P5, P6). The session's card shows *asks you* and its
- * Claude tab a dot (P7); while its dock is out of view, one pointer line at the sidebar's top goes to it (P8). An ask's
+ * *CANOPY* frame outside the terminal, which it pushes down (P5, P6). The session's card shows *asks you*, a red dot
+ * since sprint 1.7 (T5-83), and its Claude tab a dot (P7); while its dock is out of view, one pointer line at the sidebar's top goes to it (P8). An ask's
  * text names no absolute path (P3), and each first command shows whole in a scroll box with its length (P4). A held
  * message for a closed session docks under it, and *Deliver* there queues it (P9). A changed setup script's diff shows
  * only in its own session's view (T5-81). The built app, its own app data and the fake `claude`.
@@ -138,17 +138,17 @@ test('an ask docks under the session that asked: pointer, Show, frame, whole fir
     await expect(terminal('s1')).toContainText("api: waiting for the user's OK in Canopy");
     await expect(asks).toBeVisible();
 
-    // Another session selected: the ask's dock is out of view, so the pointer shows; its card keeps the pill (P7, P8).
+    // Another session selected: the ask's dock is out of view, so the pointer shows; its card keeps the dot (P7, P8).
     await session('s2').click();
     await expect(asks).toHaveCount(0);
     await expect(pointer).toContainText('1 ask waiting');
-    await expect(session('s1').locator('.asks-pill')).toHaveText('asks you');
-    await expect(session('s2').locator('.asks-pill')).toHaveCount(0);
+    await expect(session('s1').locator('.asks-dot')).toHaveAccessibleName('Asks you');
+    await expect(session('s2').locator('.asks-dot')).toHaveCount(0);
     await pointer.getByRole('button', { name: 'Show' }).click();
     await expect(page.locator('.session.selected')).toHaveAttribute('data-session-key', 's1');
     await expect(claudeTab).toHaveAttribute('aria-selected', 'true');
-    // The card with its pill and the dock with the ask show together; the pointer goes.
-    await expect(session('s1').locator('.asks-pill')).toBeVisible();
+    // The card with its dot and the dock with the ask show together; the pointer goes.
+    await expect(session('s1').locator('.asks-dot')).toBeVisible();
     await expect(asks).toBeVisible();
     await expect(pointer).toHaveCount(0);
     await expect(asks).toContainText('Start 3 sessions');
@@ -223,10 +223,10 @@ test('an ask docks under the session that asked: pointer, Show, frame, whole fir
     await claudeTab.click();
     await expect(asks).toBeVisible();
 
-    // *Confirm* starts the ticked rows; the pill and the dot go within 1 s.
+    // *Confirm* starts the ticked rows; the card's and the tab's dots go within 1 s.
     await asks.getByRole('button', { name: 'Confirm 2 of 3' }).click();
     await expect(asks).toHaveCount(0);
-    await expect(session('s1').locator('.asks-pill')).toHaveCount(0, { timeout: 1000 });
+    await expect(session('s1').locator('.asks-dot')).toHaveCount(0, { timeout: 1000 });
     await expect(claudeTab.locator('.tab-dot')).toHaveCount(0, { timeout: 1000 });
     await expect(page.locator('.session')).toHaveCount(4, { timeout: 15_000 });
     // Rows 1 and 3 started, in order; row 2, unticked, didn't. Row 1's Claude starts with its whole command.
@@ -271,7 +271,7 @@ test('a held message for a closed session docks under it, and Deliver keeps it f
     await expect(terminal('s2')).toContainText('status=held');
     await expect(held).toHaveCount(0);
     await expect(pointer).toContainText('1 ask waiting');
-    await expect(session('s1').locator('.asks-pill')).toHaveText('asks you');
+    await expect(session('s1').locator('.asks-dot')).toHaveAccessibleName('Asks you');
 
     // *Show* selects the session that isn't running; the message docks in its view, over its ended terminal.
     await pointer.getByRole('button', { name: 'Show' }).click();
@@ -281,11 +281,11 @@ test('a held message for a closed session docks under it, and Deliver keeps it f
     await expect(held).toContainText('isn’t running');
     await expect(page.locator(`.repo[data-repo="${repoA}"] .repo-messages-held`)).toHaveText('1');
 
-    // *Deliver* queues it for the reopen, as `deliverHeld` does; the card counts it, and the pill goes.
+    // *Deliver* queues it for the reopen, as `deliverHeld` does; the card counts it, and the dot goes.
     await held.getByRole('button', { name: 'Deliver' }).click();
     await expect(held).toHaveCount(0);
     await expect(session('s1').locator('.messages-waiting')).toHaveText('1 waiting');
-    await expect(session('s1').locator('.asks-pill')).toHaveCount(0, { timeout: 1000 });
+    await expect(session('s1').locator('.asks-dot')).toHaveCount(0, { timeout: 1000 });
     await expect(pointer).toHaveCount(0);
 
     // Reopened, its queued message docks under it (P10), and nothing reaches Claude before the answer.

@@ -97,6 +97,7 @@ import {
 import { useBatches } from './useBatches'; // sprint 5.7
 import { AllToManual, DoneDock, ModeChip, semiAutoRepos, useDoneAsks } from './ModeViews'; // sprint 7.6
 import { folderLabel, groupLight, hiddenWorktrees, rowLabel, worktreeRows } from './worktree-rows';
+import { SIDEBAR_MAX, SIDEBAR_MIN, useSidebarWidth } from './sidebar-width'; // sprint 1.7
 
 /** The reducer, with each light change stamped with the time (for the row's age). */
 function reduceNow(model: Model, action: Action): Model {
@@ -170,6 +171,28 @@ function PullRequestBadge({ sessionId, pr }: { sessionId: string; pr: SessionPul
       {pr.number}
     </button>
   );
+}
+
+/** Sprint 1.7 (P2): the compact card's PR mark, a purple dot named in its tooltip; a click opens it, as the badge's. */
+function PullRequestDot({ sessionId, pr }: { sessionId: string; pr: SessionPullRequest }) {
+  const name = `${pr.kind === 'mr' ? 'Merge request !' : 'Pull request #'}${String(pr.number)}`;
+  const state = pr.reviewState === undefined ? '' : `, ${REVIEW_TEXT[pr.reviewState]}`;
+  return (
+    <button
+      type="button"
+      className="mark-dot pr-dot"
+      aria-label={`${name}${state}: open in the browser`}
+      title={`${name}${state}. Click to open it in the browser.`}
+      onClick={() => void window.canopy.openPullRequest(sessionId)}
+    />
+  );
+}
+
+/** A branch's merge chip's tooltip: why it's in its state, and what its right-click offers (sprint 5.7, 5.18). */
+function chipTitle(b: BatchBranch): string {
+  return b.batched === true
+    ? `${b.reason}\nRight-click for the train and Hold`
+    : `${b.reason}\nRight-click for Hold and Put ahead`;
 }
 
 /**
@@ -281,6 +304,9 @@ export function App() {
   const worktrees = useRepoWorktrees(model.repos, model.focused);
   /** Sprint 4.3: the saved repos have been read, so an empty list means none, and the first-run checks may run. */
   const [reposLoaded, setReposLoaded] = useState(false);
+  /** Sprint 1.7: the sidebar's width, dragged by its border, and the compact look below 180 px. */
+  const sidebar = useSidebarWidth(() => document.querySelector<HTMLElement>('main.pane'));
+  const compact = sidebar.compact;
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -914,6 +940,64 @@ export function App() {
     else if (chosen === 'not-coordinator') await window.canopy.setCoordinator(entry.repoPath, null);
   };
 
+  // Sprint 1.7 (P2): the compact card's menu: its own actions (*Stop*, or *Reopen* and *Remove*), which would cut its
+  // name on the card, the lead's items, its branch's place in the merge order, and what its worktree's heading offered
+  // (a new session there, *Hide*), as the heading isn't shown.
+  const compactMenu = async (entry: SessionEntry): Promise<void> => {
+    const repo = model.repos.find((r) => r.path === entry.repoPath);
+    if (repo === undefined) return;
+    const inBatch = batchBranch(batches, entry.repoPath, entry.branch);
+    const own = entry.folder === repo.path;
+    const where = own ? repo.name : (entry.branch ?? entry.folder.split('/').pop() ?? entry.folder);
+    const startable = repo.missing !== true && !entry.gone;
+    const running = isRunning(entry);
+    const chosen = await window.canopy.popupMenu([
+      ...(running
+        ? [{ id: 'stop', label: 'Stop — end this session', enabled: entry.id !== undefined }]
+        : [
+            ...(canReopen(entry) ? [{ id: 'reopen', label: 'Reopen' }] : []),
+            { id: 'remove', label: 'Remove from the list' },
+          ]),
+      ...(cardMenu(batches, entry.repoPath, entry.id, running) ?? []),
+      ...(inBatch === undefined ? [] : batchMenu(inBatch.branch, inBatch.batch.train)),
+      ...(startable ? [{ id: 'new-session', label: `New session in ${where}` }] : []),
+      ...(own
+        ? []
+        : [
+            { id: 'hide', label: 'Hide this worktree — remove its sessions first', enabled: false },
+          ]),
+    ]);
+    if (chosen === 'stop') {
+      await stop(entry);
+    } else if (chosen === 'reopen') {
+      reopen(entry);
+    } else if (chosen === 'remove') {
+      await removeSession(entry);
+    } else if (chosen === 'coordinator' && entry.id !== undefined) {
+      await window.canopy.setCoordinator(entry.repoPath, entry.id);
+    } else if (chosen === 'not-coordinator') {
+      await window.canopy.setCoordinator(entry.repoPath, null);
+    } else if (chosen === 'hold' || chosen === 'release') {
+      if (inBatch !== undefined) {
+        await window.canopy.markBatch(repo.path, inBatch.branch.branch, 'hold', chosen === 'hold');
+      }
+    } else if (chosen === 'ahead' || chosen === 'not-ahead') {
+      if (inBatch !== undefined) {
+        await window.canopy.markBatch(
+          repo.path,
+          inBatch.branch.branch,
+          'ahead',
+          chosen === 'ahead',
+        );
+      }
+    } else if (chosen === 'new-session') {
+      setMessage(undefined);
+      setNotice(undefined);
+      if (own) await newSession(repo);
+      else startIn(repo, entry.folder);
+    }
+  };
+
   const sessionRow = (entry: SessionEntry, titleBranch: string | undefined) => {
     const light = lightOf(entry);
     const label = sessionLabel(entry);
@@ -931,12 +1015,33 @@ export function App() {
     const inBatch = batchBranch(batches, entry.repoPath, entry.branch);
     const mark =
       inBatch === undefined ? undefined : waitingMark(inBatch.branch, inBatch.batch.base);
+    // Sprint 1.7 (P2): the compact card's merge label, the worktree heading's chip.
+    const chip =
+      inBatch === undefined
+        ? undefined
+        : chipText(inBatch.branch, inBatch.batch.base, inBatch.batch.train);
     // Sprint 5.12 (P3): the repo's notices go to this session.
     const coordinating = isCoordinator(batches, entry.repoPath, entry.id);
     // Sprint 5.17 (P6): the setup script running out of sight, or failed.
     const setup = setupMark(entry);
     const setupScript = model.repos.find((r) => r.path === entry.repoPath)?.setupScript;
-    const hasMenu = cardMenu(batches, entry.repoPath, entry.id, isRunning(entry)) !== undefined;
+    const hasMenu =
+      compact || cardMenu(batches, entry.repoPath, entry.id, isRunning(entry)) !== undefined;
+    const openSetup = (event: { stopPropagation: () => void }) => {
+      if (setup === undefined) return;
+      event.stopPropagation();
+      dispatch({ type: 'select', key: entry.key });
+      dispatch({ type: 'tab', key: entry.key, tab: setup.shell.key });
+    };
+    // Sprint 1.7 (P2): what the compact card leaves out goes in its tooltip.
+    const compactNotes = compact
+      ? [
+          coordinating ? "\nThis repo's lead" : '',
+          fresh > 0 ? `\n${String(fresh)} new messages` : '',
+          queued > 0 ? `\n${String(queued)} messages waiting` : '',
+          artifact !== undefined ? `\nArtifact: ${artifact.title}` : '',
+        ].join('')
+      : '';
     return (
       <li
         key={entry.key}
@@ -947,7 +1052,7 @@ export function App() {
           hasMenu
             ? (event) => {
                 event.preventDefault();
-                void sessionMenu(entry);
+                void (compact ? compactMenu(entry) : sessionMenu(entry));
               }
             : undefined
         }
@@ -957,7 +1062,7 @@ export function App() {
           type="button"
           className="session-select"
           aria-label={label}
-          title={`${label} · ${lightTitle(light)}${labelLine(entry)}\n${sessionDetail(entry, now)}`}
+          title={`${label} · ${lightTitle(light)}${labelLine(entry)}\n${sessionDetail(entry, now)}${compactNotes}`}
           onClick={() => {
             showSession(entry);
           }}
@@ -966,21 +1071,39 @@ export function App() {
         <span className="session-card">
           <span className="session-line">
             <span className="session-label">{label}</span>
-            {pr !== undefined && entry.id !== undefined && (
-              <PullRequestBadge sessionId={entry.id} pr={pr} />
+            {/* Sprint 1.7 (P3, T5-83): a red dot after the name, so an asking card keeps its name. */}
+            {asksYou && (
+              <button
+                type="button"
+                className="mark-dot asks-dot"
+                aria-label="Asks you"
+                title="Asks you: something waits for your answer, docked under its Claude tab"
+                onClick={() => {
+                  showSession(entry);
+                  dispatch({ type: 'tab', key: entry.key, tab: CLAUDE_TAB });
+                }}
+              />
             )}
-            {artifact !== undefined && entry.id !== undefined && (
+            {pr !== undefined &&
+              entry.id !== undefined &&
+              (compact ? (
+                <PullRequestDot sessionId={entry.id} pr={pr} />
+              ) : (
+                <PullRequestBadge sessionId={entry.id} pr={pr} />
+              ))}
+            {!compact && artifact !== undefined && entry.id !== undefined && (
               <ArtifactBadge sessionId={entry.id} artifact={artifact} />
             )}
-            {asksYou && (
-              <span
-                className="asks-pill"
-                title="Something waits for your answer, docked under its Claude tab"
-              >
-                asks you
-              </span>
+            {compact && setup?.kind === 'asks' && (
+              <button
+                type="button"
+                className="mark-dot setup-dot"
+                aria-label="Setup changed"
+                title={setupMarkTitle(setup, setupScript)}
+                onClick={openSetup}
+              />
             )}
-            {queued > 0 && (
+            {!compact && queued > 0 && (
               <span
                 className="messages-waiting"
                 title="Messages sent while it was closed: you choose which to deliver when you reopen it"
@@ -988,7 +1111,8 @@ export function App() {
                 {queued} waiting
               </span>
             )}
-            {isRunning(entry) ? (
+            {/* Sprint 1.7 (P2): in the compact look these are in the card's right-click menu. */}
+            {compact ? null : isRunning(entry) ? (
               <button
                 type="button"
                 className="session-action"
@@ -1026,30 +1150,59 @@ export function App() {
               </>
             )}
           </span>
-          <span className="session-detail">
-            {detail.gone && <span className="session-gone">folder gone</span>}
-            {detail.branch !== undefined && <span className="session-branch">{detail.branch}</span>}
-            {fresh > 0 && (
-              <span className="messages-new" title="Messages delivered since you last looked at it">
-                ✉ {fresh} new
-              </span>
-            )}
-            <span
-              className="session-usage"
-              title={parts === undefined ? undefined : contextTitle(parts)}
-            >
-              {parts !== undefined && <ContextBar parts={parts} />}
-              {detail.age !== undefined && <span className="session-age">{detail.age}</span>}
+          {compact ? (
+            // Sprint 1.7 (P2): the context as a % on the left, the branch's merge label on the right.
+            <span className="session-detail compact-detail">
+              {detail.gone ? (
+                <span className="session-gone">folder gone</span>
+              ) : (
+                parts?.contextPercent !== undefined && (
+                  <span className="usage-percent" title={contextTitle(parts)}>
+                    {Math.round(parts.contextPercent)}%
+                  </span>
+                )
+              )}
+              {chip !== undefined && inBatch !== undefined && (
+                <span
+                  className={`batch-chip ${chipClass(inBatch.branch, inBatch.batch.train)}`}
+                  data-batch-state={inBatch.branch.state}
+                  title={chipTitle(inBatch.branch)}
+                >
+                  {chip}
+                </span>
+              )}
             </span>
-          </span>
+          ) : (
+            <span className="session-detail">
+              {detail.gone && <span className="session-gone">folder gone</span>}
+              {detail.branch !== undefined && (
+                <span className="session-branch">{detail.branch}</span>
+              )}
+              {fresh > 0 && (
+                <span
+                  className="messages-new"
+                  title="Messages delivered since you last looked at it"
+                >
+                  ✉ {fresh} new
+                </span>
+              )}
+              <span
+                className="session-usage"
+                title={parts === undefined ? undefined : contextTitle(parts)}
+              >
+                {parts !== undefined && <ContextBar parts={parts} />}
+                {detail.age !== undefined && <span className="session-age">{detail.age}</span>}
+              </span>
+            </span>
+          )}
           {/* T5-17: on a line of its own, so the context bar keeps its % and age (picked from four). */}
-          {mark !== undefined && inBatch !== undefined && (
+          {!compact && mark !== undefined && inBatch !== undefined && (
             <span className={`batch-mark ${inBatch.branch.state}`} title={inBatch.branch.reason}>
               {mark}
             </span>
           )}
           {/* Sprint 5.12 (P3): a line of its own, as the waiting mark's (picked from four; maintainer). */}
-          {coordinating && (
+          {!compact && coordinating && (
             <span
               className="coordinator-mark"
               title="This repo's lead: its batch's events come to this session, and its batch merges as a train. Right-click to clear it."
@@ -1058,16 +1211,12 @@ export function App() {
             </span>
           )}
           {/* Sprint 5.17 (P6): a line of its own, as the marks above; a click opens the *Setup* tab. */}
-          {setup !== undefined && (
+          {setup !== undefined && !(compact && setup.kind === 'asks') && (
             <button
               type="button"
               className={`setup-mark ${setup.kind}`}
               title={setupMarkTitle(setup, setupScript)}
-              onClick={(event) => {
-                event.stopPropagation();
-                dispatch({ type: 'select', key: entry.key });
-                dispatch({ type: 'tab', key: entry.key, tab: setup.shell.key });
-              }}
+              onClick={openSetup}
             >
               {setup.kind === 'running'
                 ? 'setting up'
@@ -1082,15 +1231,38 @@ export function App() {
   };
 
   return (
-    <div className="app">
-      <aside className="sidebar">
+    <div className={sidebar.dragging ? 'app resizing' : 'app'}>
+      <aside
+        className={compact ? 'sidebar compact' : 'sidebar'}
+        style={{ width: sidebar.width }}
+        data-width={sidebar.width}
+      >
+        {/* Sprint 1.7 (P1): the right border drags the sidebar from 150 to 360 px; a double-click puts back 240. */}
+        <div
+          className="sidebar-border"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Sidebar width"
+          aria-valuemin={SIDEBAR_MIN}
+          aria-valuemax={SIDEBAR_MAX}
+          aria-valuenow={sidebar.width}
+          tabIndex={0}
+          title="Drag to resize the sidebar; double-click for its usual width"
+          {...sidebar.border}
+        />
         <div className="sidebar-list">
           <div className="sidebar-title">
             <h1>Canopy</h1>
             <LightLegend />
           </div>
-          <button type="button" className="primary" onClick={() => void addRepo()}>
-            Add repository…
+          <button
+            type="button"
+            className="primary add-repo"
+            aria-label="Add repository…"
+            title={compact ? 'Add repository…' : undefined}
+            onClick={() => void addRepo()}
+          >
+            {compact ? '+ Add' : 'Add repository…'}
           </button>
           {message !== undefined && <p className="message">{message}</p>}
           {notice !== undefined && <p className="notice">{notice}</p>}
@@ -1202,12 +1374,13 @@ export function App() {
                       +
                     </button>
                   </div>
-                  {!repo.collapsed && !ownRow && (
+                  {/* Sprint 1.7 (P2): the compact look has no worktree headings; each card carries its label. */}
+                  {!repo.collapsed && (!ownRow || compact) && (
                     <ul className="sessions">{own.map((e) => sessionRow(e, undefined))}</ul>
                   )}
                   {!repo.collapsed && rows.length > 0 && (
                     <ul className="worktrees">
-                      {ownRow && (
+                      {ownRow && !compact && (
                         <li className="worktree own" data-worktree={repo.path}>
                           <div
                             className="worktree-row"
@@ -1268,6 +1441,20 @@ export function App() {
                             </li>
                           );
                         }
+                        // Sprint 1.7 (P2): in the compact look a worktree with sessions shows its cards alone.
+                        if (compact && inRow.length > 0) {
+                          return (
+                            <li
+                              key={row.path}
+                              className="worktree headless"
+                              data-worktree={row.path}
+                            >
+                              <ul className="sessions">
+                                {inRow.map((e) => sessionRow(e, row.branch))}
+                              </ul>
+                            </li>
+                          );
+                        }
                         // Sprint 5.7 (P5): its place and state in the merge order, and its menu.
                         const inBatch = batchBranch(batches, repo.path, row.branch);
                         const chip =
@@ -1312,11 +1499,7 @@ export function App() {
                                 <span
                                   className={`batch-chip ${chipClass(inBatch.branch, inBatch.batch.train)}`}
                                   data-batch-state={inBatch.branch.state}
-                                  title={
-                                    inBatch.branch.batched === true
-                                      ? `${inBatch.branch.reason}\nRight-click for the train and Hold`
-                                      : `${inBatch.branch.reason}\nRight-click for Hold and Put ahead`
-                                  }
+                                  title={chipTitle(inBatch.branch)}
                                 >
                                   {chip}
                                 </span>
@@ -1427,7 +1610,12 @@ export function App() {
           </footer>
         )}
       </aside>
-      <main className="pane">
+      <main
+        className="pane"
+        style={
+          sidebar.paneWidth === undefined ? undefined : { flex: 'none', width: sidebar.paneWidth }
+        }
+      >
         {selected === undefined ? (
           // Sprint 4.3: the first-run checks while no repo is listed (P4), and a hint that says what's next (P2).
           <div className="pane-empty">
