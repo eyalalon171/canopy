@@ -13,6 +13,7 @@ import {
   MESSAGE_CHANNELS,
   SETUP_TRUST_CHANNELS, // sprint 5.26
   MODE_CHANNELS, // sprint 7.6
+  WORKTREE_REMOVED_CHANNEL, // T5-89
   type CanopyApi,
 } from '../shared/api';
 
@@ -285,6 +286,7 @@ const api: CanopyApi = {
     ipcRenderer.invoke(ASK_CHANNELS.decline, id) as ReturnType<CanopyApi['declineAsk']>,
   onStartRequested: (listener) => subscribe(MAIN_START_CHANNELS.requested, listener),
   onSessionRenamed: (listener) => subscribe(MAIN_START_CHANNELS.renamed, listener),
+  onWorktreeRemoved: (listener) => subscribe(WORKTREE_REMOVED_CHANNEL, listener), // T5-89
 
   // sprint 4.3: first-run checks.
   firstRunChecks: () =>

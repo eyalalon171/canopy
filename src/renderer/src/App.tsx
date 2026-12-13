@@ -13,6 +13,7 @@ import type {
   SettingsInfo,
   WorktreeChoice,
   WorktreeOptions,
+  WorktreeRemoved,
 } from '../../shared/api';
 import type { KeyedPlanPath, PlanSource } from '../../shared/plan';
 import type { BatchBranch } from '../../shared/batch'; // sprint 5.7
@@ -753,6 +754,12 @@ export function App() {
     if (request.folder !== request.repoPath) worktrees.refresh();
   });
   useEffect(() => window.canopy.onStartRequested(onStartRequested), []);
+  // T5-89: a worktree an ask removed goes from the sidebar with its ended cards, which main forgot.
+  const onWorktreeRemoved = useEffectEvent((removed: WorktreeRemoved) => {
+    dispatch({ type: 'worktreeRemoved', ids: removed.sessionIds });
+    worktrees.refresh();
+  });
+  useEffect(() => window.canopy.onWorktreeRemoved(onWorktreeRemoved), []);
   // P5: a session renamed itself.
   useEffect(
     () =>

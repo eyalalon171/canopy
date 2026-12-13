@@ -218,6 +218,11 @@ export type Action =
       readonly name: string;
     }
   | {
+      /** T5-89: a removed worktree's ended sessions, which main forgot: their cards go, as each one's *Remove*. */
+      readonly type: 'worktreeRemoved';
+      readonly ids: readonly string[];
+    }
+  | {
       /** sprint 5.11, P5: a session renamed itself. */
       readonly type: 'sessionRenamed';
       readonly id: string;
@@ -973,6 +978,12 @@ export function reduce(model: Model, action: Action): Model {
           : model.selected;
       return see({ ...model, sessions, selected });
     }
+
+    case 'worktreeRemoved':
+      // Each as its card's *Remove*, which leaves a running one be.
+      return model.sessions
+        .filter((s) => s.id !== undefined && action.ids.includes(s.id))
+        .reduce((m, s) => reduce(m, { type: 'remove', key: s.key }), model);
 
     case 'focus':
       return see({ ...model, focused: action.focused });

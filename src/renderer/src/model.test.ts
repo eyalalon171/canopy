@@ -741,6 +741,14 @@ describe('saved sessions', () => {
     ]);
   });
 
+  it('go with a worktree an ask removed, and one reopened since stays (T5-89)', () => {
+    let model = loaded(saved('a'), saved('b'), saved('c'));
+    model = apply(model, { type: 'reopenRequested', key: 's3' });
+    model = apply(model, { type: 'worktreeRemoved', ids: ['b', 'c', 'unknown'] });
+    // c was reopened: its row starts again, so it stays.
+    expect(model.sessions.map((s) => s.id ?? s.resumeId)).toEqual(['a', 'c']);
+  });
+
   it('can be removed, and go with their repo', () => {
     let model = loaded(saved('a'), saved('b'));
     model = apply(model, { type: 'remove', key: 's1' });

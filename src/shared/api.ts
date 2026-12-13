@@ -1421,6 +1421,25 @@ export const MAIN_START_CHANNELS = {
   renamed: 'sessions:renamed',
 } as const;
 
+// T5-89: a worktree a session's ask removed (confirmed, or a semi-auto batch's with no *Confirm*).
+
+/**
+ * The removed worktree's ended sessions, which main forgot as a card's *Remove* does: the window drops their cards and
+ * reads the repo's worktrees again, so the worktree's group goes from the sidebar (maintainer, 2026-12-13).
+ */
+export interface WorktreeRemoved {
+  readonly repoPath: string;
+  readonly sessionIds: readonly string[];
+}
+
+export interface CanopyApi {
+  /** A session's ask removed one of a repo's worktrees (T5-89). */
+  onWorktreeRemoved(listener: (removed: WorktreeRemoved) => void): Unsubscribe;
+}
+
+/** T5-89: the IPC channel of a removed worktree. */
+export const WORKTREE_REMOVED_CHANNEL = 'worktrees:removed';
+
 // ---------------------------------------------------------------------------------------------------------------------
 // sprint 4.3: first-run checks (P3, P4), shown in the empty pane while no repo is listed.
 

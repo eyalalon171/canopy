@@ -30,6 +30,8 @@ import {
   MODE_CHANNELS, // sprint 7.6
   type MainStartRequest, // sprint 5.11
   type SessionRenamed, // sprint 5.11
+  WORKTREE_REMOVED_CHANNEL, // T5-89
+  type WorktreeRemoved, // T5-89
   CANOPY_SESSION_CHANNELS, // sprint 7.3
   type CanopySessionInfo, // sprint 7.3
   type ChangeList,
@@ -1348,14 +1350,7 @@ function registerIpc(): void {
     if (!fromOurWindow(event) || typeof sessionId !== 'string' || running.has(sessionId)) {
       return false;
     }
-    await saved?.forget(sessionId);
-    untitled?.forget(sessionId); // T2-33
-    // Removing a row ends its shells (sprint 2.1, P5).
-    await shells.endSession(sessionId);
-    pendingSetup.delete(sessionId);
-    folders.delete(sessionId);
-    changes.forget(sessionId);
-    history.forget(sessionId);
+    await forgetEnded(sessionId);
     return true;
   });
   ipcMain.handle(CHANNELS.dismissReopen, async (event) => {
@@ -2142,6 +2137,34 @@ async function endSession(sessionId: string): Promise<void> {
   await Promise.all([sessions.stop(sessionId), shells.endSession(sessionId)]);
 }
 
+/** Forgets an ended session, as removing its row does: its saved entry, untitled tabs, shells and what's read for it. */
+async function forgetEnded(sessionId: string): Promise<void> {
+  await saved?.forget(sessionId);
+  untitled?.forget(sessionId); // T2-33
+  // Removing a row ends its shells (sprint 2.1, P5).
+  await shells.endSession(sessionId);
+  pendingSetup.delete(sessionId);
+  folders.delete(sessionId);
+  changes.forget(sessionId);
+  history.forget(sessionId);
+}
+
+/**
+ * T5-89 (maintainer, 2026-12-13): a worktree an ask removed takes its ended sessions' cards with it, as each card's
+ * *Remove* would, since none can be reopened there: those of this run and those saved, matched by real path (T5-85).
+ * The window drops the cards and reads the repo's worktrees again, so the group goes. A running one can't be there:
+ * the removal ended each first.
+ */
+async function forgetRemovedWorktree(repoPath: string, folder: string): Promise<void> {
+  const known = [
+    ...[...folders].map(([id, place]) => ({ id, folder: place })),
+    ...(saved?.list() ?? []).map((s) => ({ id: s.id, folder: s.folder })),
+  ].filter((s) => !running.has(s.id));
+  const ids = [...new Set((await inFolder(known, folder)).map((s) => s.id))];
+  for (const id of ids) await forgetEnded(id);
+  send(WORKTREE_REMOVED_CHANNEL, { repoPath, sessionIds: ids } satisfies WorktreeRemoved);
+}
+
 /** What `remove_worktree` checks and removes with (P3). */
 const removeWorld: RemoveWorld = {
   listWorktrees,
@@ -2168,6 +2191,7 @@ const removeWorld: RemoveWorld = {
   endSession,
   forget: async (repoPath, folder) => {
     if (repos !== undefined) await forgetWorktree(repos, repoPath, folder);
+    await forgetRemovedWorktree(repoPath, folder); // T5-89
   },
 };
 
