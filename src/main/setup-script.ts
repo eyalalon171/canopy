@@ -16,7 +16,7 @@ import { join, sep } from 'node:path';
 
 import type { SetupChange } from '../shared/api';
 import { isSafeRelativePath } from './changes';
-import { namesGit } from './git-folder';
+import { isInGitFolder, namesGit } from './git-folder';
 
 /** Longer than any real script path; keeps a hand-edited `repos.json` from holding anything odd. */
 const PATH_CAP = 400;
@@ -63,6 +63,9 @@ export async function setupFile(repoPath: string, path: string): Promise<SetupFi
   }
   if (!file.startsWith(root + sep))
     return { kind: 'refused', reason: `${path} leads out of the repo.` };
+  // T5-63, from T5-62: a link that resolves into `.git` (`setup.sh -> .git/hooks/x`) names no `.git` in its path.
+  if (await isInGitFolder(root, file))
+    return { kind: 'refused', reason: `${path} leads into .git.` };
   if (!(await stat(file)).isFile()) return { kind: 'refused', reason: `${path} isn’t a file.` };
   try {
     await access(file, constants.X_OK);

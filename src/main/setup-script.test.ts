@@ -86,6 +86,36 @@ describe('setupFile', () => {
   });
 });
 
+describe('setupFile: a link into .git (T5-63, from T5-62)', () => {
+  let dir = '';
+  let repo = '';
+  beforeEach(() => {
+    dir = realpathSync(mkdtempSync(join(tmpdir(), 'canopy-setup-')));
+    repo = join(dir, 'app');
+    mkdirSync(join(repo, '.git/hooks'), { recursive: true });
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('refuses a script that resolves into .git, through a link to the file or to the folder', async () => {
+    writeFileSync(join(repo, '.git/hooks/post-checkout'), '#!/bin/sh\n', { mode: 0o755 });
+    symlinkSync('.git/hooks/post-checkout', join(repo, 'setup.sh'));
+    expect(await setupFile(repo, 'setup.sh')).toEqual({
+      kind: 'refused',
+      reason: 'setup.sh leads into .git.',
+    });
+    symlinkSync('.git', join(repo, 'scripts'));
+    expect(await setupFile(repo, 'scripts/hooks/post-checkout')).toEqual({
+      kind: 'refused',
+      reason: 'scripts/hooks/post-checkout leads into .git.',
+    });
+    // A script beside .git still runs.
+    writeFileSync(join(repo, 'ok.sh'), '#!/bin/sh\n', { mode: 0o755 });
+    expect(await setupFile(repo, 'ok.sh')).toMatchObject({ kind: 'ok' });
+  });
+});
+
 // T5-63
 describe('readSetupText and checkSetup', () => {
   let dir = '';
