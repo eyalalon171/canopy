@@ -13,6 +13,7 @@
     "scripts",
     "e2e",
     "tools/screenshots",
+    "tools/transcript",
     "playwright.config.ts",
     "electron.vite.config.ts",
     "vitest.config.ts"
