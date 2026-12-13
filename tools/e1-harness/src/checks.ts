@@ -81,6 +81,8 @@ export const SCENARIOS = [
   'trust',
   // Sprint 7.3: Canopy's own session, in a folder of its own that isn't a git repo, resumed after a restart.
   'canopy',
+  // T5-66: whether `gh`, run with Canopy's environment, records telemetry. No `claude`, no login, no tokens.
+  'gh-telemetry',
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -1391,6 +1393,14 @@ export const CHECKS: readonly Check[] = [
     why: 'Plans lists a repo’s issues, and says why it can’t, from what `gh` and `glab` print.',
     score: (rec) => issuesCliAssertions(rec),
   },
+  // T5-66: `gh` sends telemetry unless `GH_TELEMETRY` is off (on by default in 2.106; T5-56).
+  {
+    name: 'gh-telemetry-off',
+    scenario: 'gh-telemetry',
+    source: 'ADR 0020, T5-56, T5-66',
+    why: 'Canopy runs the user’s `gh` with telemetry off, so nothing leaves the machine that the user didn’t ask for.',
+    score: (rec) => ghTelemetryAssertions(rec),
+  },
   {
     name: 'plugin-loads',
     scenario: 'plugin-loads',
@@ -2108,7 +2118,7 @@ export function scoreChecks(recs: readonly ScenarioRecording[]): CheckResult[] {
 // Sprint 5.8: scoring `issues-cli`. Each mark is a run's `{ status, stdout, stderr }`, or `missing` when the CLI
 // isn't installed, which is a WARN: the check can't say anything then.
 
-const GITHUB: IssueRemote = {
+export const GITHUB: IssueRemote = {
   host: 'github.com',
   path: 'cli/cli',
   cli: 'gh',
@@ -2226,6 +2236,95 @@ function issuesCliAssertions(rec: ScenarioRecording): Assertion[] {
         measured: r.stderr.trim().slice(0, 120) || 'nothing on stderr',
       };
     },
+  );
+  return out;
+}
+
+// T5-66: scoring `gh-telemetry-off`. `GH_TELEMETRY=log` makes `gh` print, on stderr, what it would send instead of
+// sending it (`gh help environment`, 2.106.1): `Telemetry payload:` and a JSON object of `events`, each with its
+// `dimensions.command`, or `Telemetry payload: none` for a command that records no event (`gh --version`, trial
+// 2026-12-13). Its absence is what telemetry turned off looks like, so the log run without Canopy's environment is
+// what shows the variable still works.
+
+/** The marker `GH_TELEMETRY=log` prints before its payload. */
+export const TELEMETRY_MARKER = 'Telemetry payload:';
+
+/**
+ * The commands of the events a `GH_TELEMETRY=log` run would have sent: `[]` for `Telemetry payload: none`, undefined
+ * when it printed no payload at all. A payload that doesn't parse reads as one event, `(unreadable payload)`.
+ */
+export function telemetryCommands(stderr: string): string[] | undefined {
+  const at = stderr.indexOf(TELEMETRY_MARKER);
+  if (at < 0) return undefined;
+  const rest = stderr.slice(at + TELEMETRY_MARKER.length).trimStart();
+  if (rest.startsWith('none')) return [];
+  try {
+    const payload = JSON.parse(rest.slice(rest.indexOf('{'), rest.lastIndexOf('}') + 1)) as unknown;
+    const events = field(payload, 'events');
+    if (!Array.isArray(events)) return ['(unreadable payload)'];
+    return events.map((e) => {
+      const command = field(e, 'dimensions', 'command');
+      return typeof command === 'string' ? command : '(an event with no command)';
+    });
+  } catch {
+    return ['(unreadable payload)'];
+  }
+}
+
+function describeTelemetry(commands: readonly string[] | undefined): string {
+  if (commands === undefined) return 'no payload printed';
+  return commands.length === 0 ? '`Telemetry payload: none`' : `events: ${commands.join(', ')}`;
+}
+
+function ghTelemetryAssertions(rec: ScenarioRecording): Assertion[] {
+  const logged = runMark(rec, 'logOnly');
+  if (logged === 'missing')
+    return [{ what: '`gh` is installed', verdict: 'WARN', measured: 'gh isn’t installed' }];
+  const out: Assertion[] = [];
+  const list = '`gh issue list` with Canopy’s arguments';
+  const seen = telemetryCommands(logged.stderr);
+  const detects = seen?.includes('gh issue list') === true;
+  out.push(
+    ok(
+      `with \`GH_TELEMETRY=log\` alone, ${list} prints the event it would send, so \`gh\` still reads the variable`,
+      detects,
+      `exit ${String(logged.code)}, ${describeTelemetry(seen)}`,
+    ),
+  );
+  const canopy = runMark(rec, 'canopyEnv');
+  if (canopy !== 'missing') {
+    const what = `with Canopy’s environment (\`cliEnv\`) over \`GH_TELEMETRY=log\`, ${list} prints no payload`;
+    const got = telemetryCommands(canopy.stderr);
+    const measured = `\`GH_TELEMETRY=${str(rec, 'canopyTelemetry')}\`, exit ${String(canopy.code)}, ${describeTelemetry(got)}`;
+    // Without the log run's payload, no payload here says nothing: the off switch and a renamed variable look alike.
+    out.push(
+      detects || got !== undefined
+        ? ok(what, got === undefined, measured)
+        : {
+            what,
+            verdict: 'WARN',
+            measured: `${measured}; can’t tell, as the log run printed none either`,
+          },
+    );
+  }
+  const version = runMark(rec, 'versionLog');
+  if (version !== 'missing') {
+    const got = telemetryCommands(version.stderr);
+    // Canopy's first-run check runs `gh --version` with `ghEnv`, which sets the same `GH_TELEMETRY` as `cliEnv`
+    // (a unit test says so): an event here is a note, not a leak.
+    out.push({
+      what: '`gh --version`, the first-run check, records no event',
+      verdict: got === undefined || got.length === 0 ? 'PASS' : 'WARN',
+      measured: describeTelemetry(got),
+    });
+  }
+  const connections = JSON.parse(str(rec, 'connections')) as string[];
+  out.push(
+    ok(
+      'no run reached for the network (a local proxy that refuses everything saw no connection)',
+      connections.length === 0,
+      connections.length === 0 ? 'none' : connections.join('; '),
+    ),
   );
   return out;
 }
