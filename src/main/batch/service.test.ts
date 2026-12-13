@@ -1407,3 +1407,84 @@ describe('BatchService withdrawn gates (sprint 5.22, P7)', () => {
     expect(f.service.trainOf(paths.repo)?.gate).toBeUndefined();
   });
 });
+
+// T5-80 (sprint 5.24, P13): a car that merged `origin/<default>` in after the gate, so GitHub would merge it.
+describe('BatchService train, a car that merged main in (sprint 5.24, P13)', () => {
+  /** The train fixture with a third task branch, T1-3, in the lead's batch. */
+  async function setUpThree(): Promise<Fixture> {
+    const f = await setUpTrain();
+    sh(paths.repo, 'worktree', 'add', '-q', '-b', 'task-t1-3-c', join(paths.dir, 'wt-c'), 'main');
+    f.members.push({
+      sessionId: 's-c',
+      repoPath: paths.repo,
+      branch: 'task-t1-3-c',
+      running: true,
+    });
+    await f.service.join(paths.repo, 'task-t1-3-c', 's-main');
+    return f;
+  }
+
+  /** Gates a three-car train and merges its first car; answers the train's commit. */
+  async function gatedAndFirstMerged(f: Fixture): Promise<string> {
+    const a = pushFile(join(paths.dir, 'wt-a'), 'task-t1-1-a', 'a.ts', 'a\n');
+    const b = pushFile(join(paths.dir, 'wt-b'), 'task-t1-2-b', 'b.ts', 'b\n');
+    const c = pushFile(join(paths.dir, 'wt-c'), 'task-t1-3-c', 'c.ts', 'c\n');
+    await f.service.report(paths.repo, 'task-t1-1-a', 'check', 'passed', a);
+    await f.service.report(paths.repo, 'task-t1-2-b', 'check', 'passed', b);
+    await f.service.report(paths.repo, 'task-t1-3-c', 'check', 'passed', c);
+    const train = f.service.trainOf(paths.repo);
+    expect(train).toMatchObject({
+      state: 'built',
+      cars: ['task-t1-1-a', 'task-t1-2-b', 'task-t1-3-c'],
+    });
+    const commit = train?.commit ?? '';
+    await f.service.trainReport(paths.repo, 's-main', 'gate', 'passed', commit);
+    f.notices.length = 0;
+    mergeInOrder(['task-t1-1-a']);
+    await f.service.check();
+    return commit;
+  }
+
+  /** T1-2's worker merges `origin/main` in and pushes, as the hardening batch's T5-63 did. */
+  function mergeMainIntoB(): void {
+    const wtB = join(paths.dir, 'wt-b');
+    sh(wtB, 'fetch', '-q', 'origin');
+    sh(wtB, 'merge', '-q', '--no-ff', 'origin/main', '-m', 'Merge origin/main');
+    sh(wtB, 'push', '-q', 'origin', 'task-t1-2-b');
+    sh(paths.repo, 'fetch', '-q', 'origin');
+  }
+
+  it("merges with no *main moved* notice when the car's new head has the train's tree for it", async () => {
+    const f = await setUpThree();
+    const commit = await gatedAndFirstMerged(f);
+    mergeMainIntoB();
+    await f.service.check();
+    mergeInOrder(['task-t1-2-b']);
+    await f.service.check();
+    expect(f.service.trainOf(paths.repo)).toMatchObject({
+      state: 'merging',
+      reason: '2 of 3 merged',
+    });
+    mergeInOrder(['task-t1-3-c']);
+    await f.service.check();
+    await f.service.check();
+    expect(told(f, 's-main')).toEqual([
+      `Train merged as tested: \`origin/main\`'s tree is the train's (\`${commit.slice(0, 7)}\`).`,
+    ]);
+    expectShortNotices(f);
+  });
+
+  it("still names a car's merge as foreign when its new head brought something the train hadn't", async () => {
+    const f = await setUpThree();
+    await gatedAndFirstMerged(f);
+    pushFile(join(paths.dir, 'wt-b'), 'task-t1-2-b', 'late.ts', 'late\n');
+    mergeMainIntoB();
+    await f.service.check();
+    mergeInOrder(['task-t1-2-b']);
+    await f.service.check();
+    const base = sh(paths.repo, 'rev-parse', 'origin/main');
+    expect(told(f, 's-main')).toEqual([
+      `\`main\` moved to \`${base.slice(0, 7)}\` mid-merge, not by the train: the tree check will name what it brought.`,
+    ]);
+  });
+});

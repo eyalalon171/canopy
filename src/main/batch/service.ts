@@ -1032,6 +1032,7 @@ export class BatchService {
     from: string,
     to: string,
     cars: readonly TrainCar[],
+    trainCommit: string,
   ): Promise<string[] | undefined> {
     if (!(await this.#isAncestor(repoPath, from, to))) return undefined;
     const out = await this.world.git(repoPath, [
@@ -1045,13 +1046,55 @@ export class BatchService {
     if (out === undefined) return undefined;
     const foreign: string[] = [];
     let next = 0;
+    let trees: readonly string[] | undefined;
     for (const line of out.split('\n')) {
       const [commit, , second] = line.trim().split(' ');
       if (commit === undefined || commit === '') continue;
-      if (second !== undefined && cars[next]?.head === second) next += 1;
-      else foreign.push(commit);
+      const car = cars[next];
+      if (second !== undefined && car !== undefined) {
+        if (car.head === second) {
+          next += 1;
+          continue;
+        }
+        // Sprint 5.24 (P13, T5-80): the car moved past its build with what was tested, as when its worker merged
+        // `origin/<default>` in so the forge would merge it: a later head of the branch with the train's tree for it.
+        trees ??= await this.#carTrees(repoPath, from, trainCommit);
+        if (
+          trees?.[next] !== undefined &&
+          (await this.#isAncestor(repoPath, car.head, second)) &&
+          (await this.world.git(repoPath, ['rev-parse', `${second}^{tree}`]))?.trim() ===
+            trees[next]
+        ) {
+          next += 1;
+          continue;
+        }
+      }
+      foreign.push(commit);
     }
     return foreign;
+  }
+
+  /**
+   * The train's tree after each of its cars, in order (sprint 5.24, P13): its first-parent commits from the base it was
+   * built on. Undefined when git can't list them.
+   */
+  async #carTrees(
+    repoPath: string,
+    baseSha: string,
+    trainCommit: string,
+  ): Promise<string[] | undefined> {
+    const out = await this.world.git(repoPath, [
+      'log',
+      '--first-parent',
+      '--reverse',
+      '--format=%T',
+      `${baseSha}..${trainCommit}`,
+      '--',
+    ]);
+    return out
+      ?.split('\n')
+      .filter((t) => t.trim() !== '')
+      .map((t) => t.trim());
   }
 
   /** Builds the train from `cars` and tells whom it concerns: the lead, and on a conflict the later branch too (P2). */
@@ -1168,7 +1211,7 @@ export class BatchService {
         changed = true;
       } else if (merged.length > 0) {
         if (train.baseSha !== undefined && train.baseSha !== base.sha) {
-          const foreign = await this.#foreign(repoPath, train.baseSha, base.sha, cars);
+          const foreign = await this.#foreign(repoPath, train.baseSha, base.sha, cars, commit);
           if (foreign === undefined || foreign.length > 0) {
             await this.#tellLead(
               train,
@@ -1202,7 +1245,7 @@ export class BatchService {
           this.#resetTrain(train);
           changed = true;
         } else if (train.baseSha !== undefined && train.baseSha !== base.sha) {
-          const foreign = await this.#foreign(repoPath, train.baseSha, base.sha, cars);
+          const foreign = await this.#foreign(repoPath, train.baseSha, base.sha, cars, commit);
           if (foreign === undefined || foreign.length > 0) {
             let markdown = foreign !== undefined;
             for (const c of foreign ?? []) {
