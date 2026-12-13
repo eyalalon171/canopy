@@ -3,6 +3,7 @@
 How to use Canopy once it's installed. The [README](../README.md) covers installing it, and a quick start from a
 first session to a first batch.
 
+- [Canopy's own session](#canopys-own-session)
 - [Repos, sessions and worktrees](#repos-sessions-and-worktrees)
 - [The lights](#the-lights)
 - [A session's tabs](#a-sessions-tabs)
@@ -25,6 +26,26 @@ first session to a first batch.
   - [Manual or semi-auto](#manual-or-semi-auto)
 - [What Canopy never does](#what-canopy-never-does)
 - [Troubleshooting](#troubleshooting)
+
+## Canopy's own session
+
+Canopy starts a Claude Code session of its own with the window: the card named *Canopy*, pinned above every repo. It
+belongs to no repo. Ask it about Canopy as a whole: *"how far is each repo's plan?"*, *"what is running, and what
+waits on me?"*. It reads every repo's sessions and plans through [Canopy's tools](#sessions-can-ask-canopy), as any
+session can.
+
+**Starting a batch.** Ask it *"run T1-3 and T1-4 in my-app as a batch"*. In a repo whose [workflow
+plugin](#the-workflow-plugin) is on, it asks to start a session in the repo's own folder with `/canopy:batch T1-3
+T1-4`; you *Confirm* it, as any request. That session becomes the repo's lead and asks for its workers in turn. With
+the plugin off, it says so and starts nothing. When the repo's lead is already running, it messages the lead instead;
+a request to start a second one says so on its row.
+
+What it can't do: end sessions, remove worktrees, or report a branch's gate. Those belong to a repo's own sessions
+and its lead. Nothing it asks for happens before your *Confirm*.
+
+It runs in a folder of its own inside Canopy's data, and picks up its conversation when Canopy starts again, with no
+click. The first time, Claude Code asks once whether to trust that folder. It has no *Stop*; if it ends, its card
+offers *Restart*, in its right-click menu when the sidebar is narrow.
 
 ## Repos, sessions and worktrees
 
@@ -332,6 +353,20 @@ runs (hover for the script; click to watch it). When the script passes, the tab 
 can't start, the panel opens on the *Setup* tab, which shows its output and exit code, and the card shows *⚠ setup
 failed* until you close the tab.
 
+**Canopy runs only the version you trusted.** It keeps the script's text as it was when you turned it on. When the
+file holds anything else, say a change pulled from a contributor, the *Setup* tab runs nothing: it opens on the
+change from your version, in a diff, and the card shows *⚠ setup changed*. Pick *Run once* to run it in this
+worktree only, *Trust this version* to keep it as your version and run it, or *Skip* to run nothing there. A file
+that changes again while it's shown asks again, with the new change. One *Trust this version* also runs every other
+*Setup* tab of that repo waiting on the same text, such as the worktrees of one batch; *Run once* and *Skip* answer
+only their own tab.
+
+The repo's page in *Settings* shows the same, under *Setup script*: *Trusted*, or *Changed since you trusted it* with
+the change and *Trust this version*, so you can trust a change before any worktree asks. A trust there runs nothing,
+answers the *Setup* tabs waiting on that text, and is refused, showing the new change, when the file changed again
+since the page read it. A script turned on before Canopy kept your version shows *Not yet trusted*, all of it new; a
+file that can't be run or shown says why, with nothing to trust.
+
 Beyond those links, Canopy copies nothing; the script does what you write in it. For example:
 
 ```sh
@@ -424,7 +459,8 @@ is lost.
 
 The next time Canopy starts, a bar says how many sessions were open, with *Reopen all* and *Dismiss*. Reopening runs
 `claude --resume` in each session's own folder, so the conversation goes on where it was. Sessions that had ended
-before you quit stay in the list as *closed*; each can be reopened from its card. Nothing reopens without a click.
+before you quit stay in the list as *closed*; each can be reopened from its card. Nothing reopens without a click,
+except [Canopy's own session](#canopys-own-session).
 
 A session whose folder is gone (a removed worktree, say) shows *folder gone* and isn't reopened anywhere else.
 
@@ -517,6 +553,13 @@ for one with no name of its own) or by its label, and Canopy decides what happen
   each ticked: *Deliver N* sends the ticked ones and declines the rest.
 - **While the receiver waits on a permission prompt or a question,** Claude Code keeps the message until you answer:
   a message never answers a prompt.
+- **To or from [Canopy's own session](#canopys-own-session):** delivered at once, whatever the repo.
+- **Two sessions that keep waking each other:** once they have woken each other 3 times with no turn of yours in
+  either, the next message between them is held for your *Deliver*, saying so. A prompt of yours in either, or the
+  *Deliver*, starts the count again.
+
+Canopy's own notices (a batch's *clear to merge*, a request's outcome) come signed *the Canopy app*; no one can answer
+them.
 
 A card shows *✉ N new* under its name until you look at the session. Each repo has a log of every message to or
 from its sessions, from the ✉ on its row, and a session's *Messages* tab shows its own, what it sent on the right;
@@ -628,7 +671,8 @@ until you change it). Neither does anything on its own.
   from creating a worktree and its branch (with links to the repo folder's ignored `.env*` files and
 `.claude/settings.local.json`), or checking out an existing branch in one, and removing a merged, clean
   worktree (and its branch, and its copy on `origin`, each if you tick it), each when you ask or confirm a session's
-  request. A [setup script](#the-setup-script) runs only if you turn it on for that repo. A
+  request. A [setup script](#the-setup-script) runs only if you turn it on for that repo, and only in the version
+  you trusted, in its *Setup* tab or on the repo's page in *Settings*. A
   [lead's train](#a-leads-batch-merged-as-a-train) is one commit Canopy keeps as `refs/canopy/train/main`: no branch,
   folder or checkout changes, and it's deleted when the lead goes.
 - **Destroy files.** *Files* asks before saving over a file that changed on disk, and deletes only to the Trash,

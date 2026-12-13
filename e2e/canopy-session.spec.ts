@@ -1,0 +1,391 @@
+/**
+ * Canopy's own session (sprint 7.3): a Claude Code session Canopy starts with the window, in a folder of its own in
+ * its data, on a card pinned above every repo (P2). It resumes its conversation after a restart, has no *Stop*, and
+ * offers *Restart* once it ended. It starts a repo's lead and never is one (P4): its `start_session` of
+ * `/canopy:batch` in a repo's folder waits for the user's *Confirm*, the session started there becomes the lead by its
+ * own `start_sessions`, and a plan item Canopy's session starts joins no batch. Two sessions that keep waking each
+ * other get their next message held by the loop guard until a turn from the user (P5). The app's notices are signed
+ * *the Canopy app* (P6). The built app, its own app data and the fake `claude`, which replays only measured sequences.
+ */
+import { execFileSync } from 'node:child_process';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+
+import { launchCanopy, ROOT } from './app';
+
+let workLink = '';
+let work = '';
+
+/** git with no user or system config, so the user's hooks or settings can't change a run. */
+function git(cwd: string, ...args: string[]): string {
+  const config = join(work, 'gitconfig');
+  writeFileSync(config, '');
+  return execFileSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: {
+      ...process.env,
+      GIT_CONFIG_GLOBAL: config,
+      GIT_CONFIG_NOSYSTEM: '1',
+      GIT_AUTHOR_NAME: 'Test',
+      GIT_AUTHOR_EMAIL: 'test@example.com',
+      GIT_COMMITTER_NAME: 'Test',
+      GIT_COMMITTER_EMAIL: 'test@example.com',
+    },
+  });
+}
+
+/** A repo with the plans fixture, a bare `origin` (so it has a batch), and *Workflow plugin* on. */
+function planRepo(name: string): string {
+  const repo = join(work, name);
+  const origin = join(work, `${name}-origin.git`);
+  git(work, 'init', '-q', '-b', 'main', repo);
+  cpSync(join(ROOT, 'src/main/plans/fixture/docs'), join(repo, 'docs'), { recursive: true });
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'plan');
+  git(work, 'init', '-q', '--bare', '-b', 'main', origin);
+  git(repo, 'remote', 'add', 'origin', origin);
+  git(repo, 'push', '-q', '-u', 'origin', 'main');
+  git(repo, 'remote', 'set-head', 'origin', 'main');
+  return repo;
+}
+
+function reposFile(data: string, repo: string, name: string, workflow: boolean): void {
+  mkdirSync(data, { recursive: true });
+  writeFileSync(
+    join(data, 'repos.json'),
+    JSON.stringify({
+      version: 4,
+      repos: [
+        {
+          path: repo,
+          name,
+          worktrees: 'never',
+          found: 'show',
+          added: [],
+          dismissed: [],
+          collapsed: false,
+          collapsedGroups: [],
+          plan: { kind: 'canopy', path: 'docs/roadmap.md' },
+          ...(workflow ? { workflow: true } : {}),
+        },
+      ],
+    }),
+  );
+}
+
+interface LoggedMessage {
+  readonly from: { readonly sessionId: string; readonly name: string };
+  readonly to: { readonly name: string };
+  readonly text: string;
+  readonly status: string;
+  readonly note?: string;
+}
+
+function messageLog(data: string): LoggedMessage[] {
+  const file = join(data, 'messages.json');
+  if (!existsSync(file)) return [];
+  return (JSON.parse(readFileSync(file, 'utf8')) as { messages: LoggedMessage[] }).messages;
+}
+
+/**
+ * A right-click menu's item, picked as the user would: native menus can't be clicked from Playwright, so the next menu
+ * that opens clicks `label` itself (as `e2e/batch.spec.ts` does).
+ */
+async function pickFromNextMenu(app: ElectronApplication, label: string): Promise<void> {
+  await app.evaluate(({ Menu }, wanted) => {
+    const proto = Menu.prototype;
+    const own = Object.getOwnPropertyDescriptor(proto, 'popup');
+    proto.popup = function (this: Electron.Menu, options?: Electron.PopupOptions) {
+      if (own === undefined) Reflect.deleteProperty(proto, 'popup');
+      else Object.defineProperty(proto, 'popup', own);
+      const item = this.items.find((i) => i.label === wanted);
+      if (item === undefined) throw new Error(`no menu item ${wanted}`);
+      (item.click as () => void)();
+      options?.callback?.();
+    };
+  }, label);
+}
+
+function driver(page: Page) {
+  const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
+  const terminal = (key: string) =>
+    page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
+  const type = async (key: string, line: string) => {
+    // Its row first: only the selected session's terminal shows.
+    await session(key).click();
+    await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
+    await page.keyboard.type(line);
+    await page.keyboard.press('Enter');
+  };
+  const api = (key: string, tool: string, args: unknown) =>
+    type(key, `api ${tool} ${JSON.stringify(args)}`);
+  const canopyCard = page.locator('.canopy-pinned .session');
+  /** Canopy's card's key, once it's there. */
+  const canopyKey = async () => {
+    await expect(canopyCard).toHaveCount(1);
+    return (await canopyCard.getAttribute('data-session-key')) ?? '';
+  };
+  const asks = page.getByRole('region', { name: 'A session asks you' });
+  return { session, terminal, type, api, canopyCard, canopyKey, asks };
+}
+
+test.beforeAll(() => {
+  // The real path: macOS's temporary folder is reached through a link, and git reports real paths. App data goes
+  // under the link, so the sockets' paths stay short.
+  workLink = mkdtempSync(join(tmpdir(), 'cnp-cs-'));
+  work = realpathSync(workLink);
+});
+
+test.afterAll(() => {
+  rmSync(work, { recursive: true, force: true });
+});
+
+test("Canopy's session: pinned, running within 10 s, resumed after a relaunch, restarted once ended (P2)", async () => {
+  test.setTimeout(180_000);
+  const repo = join(work, 'plain');
+  git(work, 'init', '-q', '-b', 'main', repo);
+  const data = join(workLink, 'data-pinned');
+  reposFile(data, repo, 'plain', false);
+  const claudeConfigDir = join(work, 'claude-config-pinned');
+
+  const first = await launchCanopy({ data, pick: repo, claudeConfigDir, canopySession: true });
+  let conversation: string;
+  try {
+    const d = driver(first.page);
+    // Above every repo, named Canopy, with its light, and running within 10 s of the window.
+    await expect(d.canopyCard).toBeVisible({ timeout: 10_000 });
+    const key = await d.canopyKey();
+    await expect(d.canopyCard.locator('.session-label')).toHaveText('Canopy');
+    await expect(first.page.locator('.repo .session')).toHaveCount(0);
+    await expect(d.canopyCard).toHaveAttribute('data-light', 'idle', { timeout: 10_000 });
+    await expect(d.canopyCard.getByRole('button', { name: 'Stop' })).toHaveCount(0);
+    // Its own folder in the data folder, with the session API and no workflow plugin.
+    await d.session(key).click();
+    await expect(d.terminal(key)).toContainText('fake agent ready');
+    await expect(d.terminal(key)).toContainText('name: Canopy');
+    await expect(d.terminal(key)).toContainText('mcp: canopy');
+    await expect(d.terminal(key)).not.toContainText('plugins:');
+    await d.type(key, 'where');
+    await expect(d.terminal(key)).toContainText(
+      `cwd: ${join(realpathSync(data), 'canopy-session')}`,
+    );
+    conversation =
+      /fake agent ready \(session ([0-9a-f-]+)\)/.exec(await d.terminal(key).innerText())?.[1] ??
+      '';
+    expect(conversation).not.toBe('');
+    // A prompt makes its conversation one `--resume` finds.
+    await d.type(key, 'prompt hello from the user');
+    await d.type(key, 'done');
+    await expect(d.canopyCard).toHaveAttribute('data-light', 'seen');
+  } finally {
+    await first.app.close();
+  }
+
+  const second = await launchCanopy({ data, pick: repo, claudeConfigDir, canopySession: true });
+  try {
+    const d = driver(second.page);
+    await expect(d.canopyCard).toBeVisible({ timeout: 10_000 });
+    const key = await d.canopyKey();
+    // The same conversation, resumed with no click, and no offer to reopen it.
+    await d.session(key).click();
+    await expect(d.terminal(key)).toContainText(`fake agent resumed (session ${conversation})`);
+    await expect(d.terminal(key)).toContainText('earlier: hello from the user');
+    await expect(second.page.getByRole('region', { name: 'Sessions to reopen' })).toHaveCount(0);
+
+    // Ended, its card offers Restart, which resumes it again.
+    await d.type(key, '/exit');
+    await expect(d.canopyCard).toHaveAttribute('data-light', 'exited');
+    await d.canopyCard.getByRole('button', { name: 'Restart' }).click();
+    const again = await d.canopyKey();
+    expect(again).not.toBe(key);
+    await expect(d.canopyCard).toHaveClass(/selected/);
+    await expect(d.terminal(again)).toContainText(`fake agent resumed (session ${conversation})`);
+    await expect(d.canopyCard.getByRole('button', { name: 'Restart' })).toHaveCount(0);
+    // Sprint 1.7's compact look, kept for the next launch.
+    await second.page.evaluate(`localStorage.setItem('canopy.sidebarWidth', '160')`);
+  } finally {
+    await second.app.close();
+  }
+
+  // The compact look (sprint 1.7): pinned the same, and Restart in the card's right-click menu, not on the card.
+  const third = await launchCanopy({ data, pick: repo, claudeConfigDir, canopySession: true });
+  try {
+    const d = driver(third.page);
+    await expect(third.page.locator('.sidebar')).toHaveClass(/compact/);
+    await expect(d.canopyCard).toBeVisible({ timeout: 10_000 });
+    const key = await d.canopyKey();
+    await d.session(key).click();
+    await expect(d.terminal(key)).toContainText(`fake agent resumed (session ${conversation})`);
+    await d.type(key, '/exit');
+    await expect(d.canopyCard).toHaveAttribute('data-light', 'exited');
+    await expect(d.canopyCard.getByRole('button', { name: 'Restart' })).toHaveCount(0);
+    await pickFromNextMenu(third.app, "Restart — resume Canopy's conversation");
+    await d.canopyCard.click({ button: 'right' });
+    await expect(d.canopyCard).not.toHaveAttribute('data-session-key', key);
+    await expect(d.canopyCard).toHaveAttribute('data-light', 'idle', { timeout: 10_000 });
+  } finally {
+    await third.app.close();
+  }
+});
+
+test("Canopy's session starts a repo's lead and never is one; the app's notices are signed (P4, P6)", async () => {
+  test.setTimeout(180_000);
+  const repo = planRepo('app');
+  const data = join(workLink, 'data-lead');
+  reposFile(data, repo, 'app', true);
+  const { app, page } = await launchCanopy({
+    data,
+    pick: repo,
+    claudeConfigDir: join(work, 'claude-config-lead'),
+    canopySession: true,
+  });
+  const problems: string[] = [];
+  page.on('pageerror', (error) => problems.push(error.message));
+  try {
+    const d = driver(page);
+    const canopy = await d.canopyKey();
+    await expect(d.terminal(canopy)).toContainText('fake agent ready');
+
+    // Its start of `/canopy:batch` in the repo's own folder waits for the user's Confirm, docked under its card.
+    await d.api(canopy, 'start_session', {
+      repo: 'app',
+      where: 'folder',
+      prompt: '/canopy:batch T1-6',
+    });
+    await expect(d.terminal(canopy)).toContainText('api: waiting for');
+    await expect(d.asks).toContainText('Start a session in app’s own folder');
+    await expect(page.locator('.repo .session')).toHaveCount(0);
+    await d.asks.getByRole('button', { name: 'Confirm' }).click();
+
+    // The session started there runs the batch's command and becomes the lead by its own start_sessions.
+    const leadCard = page.locator('.repo .session').first();
+    await expect(leadCard).toBeVisible({ timeout: 15_000 });
+    const lead = (await leadCard.getAttribute('data-session-key')) ?? '';
+    await expect(d.terminal(lead)).toContainText('prompt argument: /canopy:batch T1-6', {
+      timeout: 15_000,
+    });
+    await d.api(lead, 'start_sessions', {
+      sessions: [{ item: 'T1-6', where: 'new_worktree', prompt: 'where am I' }],
+    });
+    await d.asks.getByRole('button', { name: 'Confirm' }).click();
+    await expect(d.terminal(lead)).toContainText(
+      "Message from @the-Canopy-app: You are now this repo's lead",
+      { timeout: 20_000 },
+    );
+    // P6: signed by the app on the log, with no one to answer.
+    await expect(() => {
+      const notice = messageLog(data).find((m) =>
+        m.text.startsWith("You are now this repo's lead"),
+      );
+      expect(notice?.from).toEqual(
+        expect.objectContaining({ sessionId: 'canopy', name: 'the Canopy app' }),
+      );
+    }).toPass({ timeout: 10_000 });
+
+    // Asked again while that lead runs, the row names it.
+    await d.api(canopy, 'start_session', {
+      repo: 'app',
+      where: 'folder',
+      prompt: '/canopy:batch T1-9',
+    });
+    await expect(d.asks).toContainText("leads app's batch and runs now");
+    await d.asks.getByRole('button', { name: 'Decline' }).click();
+
+    // A plan item Canopy's own session starts joins no batch, and its outcome says why.
+    await d.api(canopy, 'start_sessions', {
+      sessions: [{ repo: 'app', item: 'T1-9', where: 'new_worktree', prompt: 'where am I' }],
+    });
+    await d.asks.getByRole('button', { name: 'Confirm' }).click();
+    await expect(() => {
+      const outcome = messageLog(data).find(
+        (m) => m.to.name === 'Canopy' && m.text.includes('T1-9'),
+      );
+      expect(outcome?.text).toContain(
+        "it joined no batch: Canopy's own session asked for it, and it starts a repo's lead but never is one",
+      );
+      expect(outcome?.from.name).toBe('the Canopy app');
+    }).toPass({ timeout: 20_000 });
+    await expect(d.terminal(canopy)).toContainText(
+      'Message from @the-Canopy-app: The user confirmed',
+    );
+    // Canopy's session was never told it leads.
+    await expect(d.terminal(canopy)).not.toContainText("You are now this repo's lead");
+    expect(problems).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('the loop guard holds a message between two sessions that woke each other 3 times, until a turn from the user (P5)', async () => {
+  test.setTimeout(120_000);
+  const repo = join(work, 'loop');
+  git(work, 'init', '-q', '-b', 'main', repo);
+  writeFileSync(join(repo, 'README.md'), 'test\n');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'first');
+  const data = join(workLink, 'data-loop');
+  reposFile(data, repo, 'loop', false);
+  const { app, page } = await launchCanopy({
+    data,
+    pick: repo,
+    claudeConfigDir: join(work, 'claude-config-loop'),
+  });
+  try {
+    const d = driver(page);
+    for (const key of ['s1', 's2']) {
+      await page.getByRole('button', { name: 'New session in loop' }).click();
+      await expect(d.terminal(key)).toContainText('fake agent ready');
+    }
+    const send = (from: string, to: string, text: string) => d.api(from, 'message', { to, text });
+    // Three wakes, by turns, with no turn from the user.
+    await send('s1', 'Session 2', 'one');
+    await expect(d.terminal('s1')).toContainText('api: message to=Session 2 status=delivered');
+    await send('s2', 'Session 1', 'two');
+    await expect(d.terminal('s2')).toContainText('api: message to=Session 1 status=delivered');
+    await send('s1', 'Session 2', 'three');
+    await expect(d.terminal('s1')).toContainText('status=delivered', { timeout: 10_000 });
+    // The fourth is held, saying why, and reaches no one.
+    await send('s2', 'Session 1', 'four');
+    await expect(d.terminal('s2')).toContainText('api: message to=Session 1 status=held');
+    await expect(() => {
+      expect(messageLog(data).find((m) => m.text === 'four')).toMatchObject({
+        status: 'held',
+        note: 'held by the loop guard: Session 2 and Session 1 woke each other 3 times without you',
+      });
+    }).toPass({ timeout: 10_000 });
+    await expect(d.terminal('s1')).not.toContainText('four');
+    // Docked under its receiver, saying why, with Deliver.
+    await d.session('s1').click();
+    const held = page.getByRole('region', { name: 'A message waits for you' });
+    await expect(held).toContainText('Two sessions keep waking each other');
+    await expect(held).toContainText(
+      'It is held by the loop guard: Session 2 and Session 1 woke each other 3 times without you',
+    );
+    await expect(held.getByRole('button', { name: 'Deliver' })).toBeVisible();
+
+    // A turn from the user in either starts the count again.
+    await d.type('s1', 'prompt the user steps in');
+    await d.type('s1', 'done');
+    await send('s2', 'Session 1', 'five');
+    await expect(() => {
+      expect(messageLog(data).find((m) => m.text === 'five')?.status).toBe('delivered');
+    }).toPass({ timeout: 10_000 });
+    expect(messageLog(data).find((m) => m.text === 'four')?.status).toBe('held');
+  } finally {
+    await app.close();
+  }
+});

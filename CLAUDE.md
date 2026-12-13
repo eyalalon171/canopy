@@ -129,7 +129,8 @@ file wins.
   extra arguments its adapter checked, and a repo's setup script, which the user turned on for that repo, once in
   each worktree Canopy makes (sprint 5.2), **only in the version the user trusted** (T5-63): a file that changed
   since runs nothing until the user, shown the change in the *Setup* tab, picks *Run once*, *Trust this version* or
-  *Skip*. **An ask's first command, which the user confirmed, is `claude`'s own prompt
+  *Skip*, or trusts it on the repo's settings page, which runs nothing there (sprint 5.26); one trust runs every
+  *Setup* tab of that repo waiting on the same text. **An ask's first command, which the user confirmed, is `claude`'s own prompt
   argument** (sprint 5.21): last, after a `--`, at its first launch only, never one bare word, and with a setup script
   only once it passed. Never through a shell; every value is checked in main before it's saved
   or used. **The first-run checks run only what ADR 0015 names** (sprint 4.3), while no repo is listed or on *Check
@@ -164,10 +165,17 @@ file wins.
   rules. **A semi-auto batch's lead's asks about its own batch run with no *Confirm*** (ADR 0024 amended, sprint 7.6):
   its worktrees' removal in ADR 0005's safe case, ending its sessions, a worker's restart in its worktree, and
   `adopt`, as ADR 0024 lists, because the user ticked *Semi-auto for this batch* on its confirmed start; the batch's
-  start, a new item's start, the merge and every other session's ask still wait. **A message is information, not a request**
+  start, a new item's start, the merge and every other session's ask still wait.
+  **Canopy's own session belongs to no repo** (ADR 0021 amended, sprint 7.3): it reads every repo, asks only
+  `start_session(s)` in a repo it names, each waiting for the *Confirm* as above, and is refused the tools of a repo's
+  own sessions and its lead. **It starts a lead and never is one** (ADR 0024 amended): only a session of the repo
+  joins its batch or becomes its lead. **A message is information, not a request**
   (ADR 0022, sprint 5.6; sessions brief, decision 6): one between sessions of one repo is delivered, one from another
   repo reaches its receiver only after the user's *Deliver* in the window, and one for a closed session waits for the
-  user's choice on reopening it. The inbox a session reports is kept in memory.
+  user's choice on reopening it. The inbox a session reports is kept in memory. **Canopy's own session's messages go
+  both ways with no *Deliver***, and **the loop guard** holds the next message between two sessions that woke each
+  other 3 times with no turn of the user's, until the user's *Deliver* or turn (ADR 0022 amended, sprint 7.3). The
+  app's own notices are signed *the Canopy app*, which no one can answer.
 - **Nothing leaves the user's machine.** No telemetry, no network calls except those the user asks for (e.g. git push),
   and a repo's open issues, read through the user's own `gh` or `glab` while *Plans* shows, once its *Issues* setting
   is on (ADR 0020), as is a branch's merged pull request when a session asks to remove its worktree, and the user's

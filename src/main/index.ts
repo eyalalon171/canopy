@@ -30,6 +30,8 @@ import {
   MODE_CHANNELS, // sprint 7.6
   type MainStartRequest, // sprint 5.11
   type SessionRenamed, // sprint 5.11
+  CANOPY_SESSION_CHANNELS, // sprint 7.3
+  type CanopySessionInfo, // sprint 7.3
   type ChangeList,
   type CommitDiffRequest,
   type CommitFiles,
@@ -64,6 +66,8 @@ import {
   type StartSessionRequest,
   type StartSessionResult,
   type WorktreeOptions,
+  SETUP_TRUST_CHANNELS, // sprint 5.26
+  type SetupAnswered, // sprint 5.26
 } from '../shared/api';
 import { userDataFolder } from './app-data';
 import { defaultAdapter } from './agents';
@@ -137,6 +141,8 @@ import {
   type PlanStartHost,
 } from './plans/start-ipc';
 import { REPO_PATH_VARIABLE, checkSetup } from './setup-script';
+// Sprint 5.26: one trust answers every ask for its text; the trust from the repo's settings.
+import { registerSetupTrust, SetupAsks } from './setup-trust';
 import { withOptional } from '../shared/optional';
 import { keyedId } from '../shared/plan';
 import { isPlanItemRef } from '../shared/start';
@@ -164,6 +170,14 @@ import type { ShowWorld } from './asks/show'; // sprint 5.11
 import { readPrMerged } from './issues/merged'; // sprint 5.11
 import { firstRunChecks, registerFirstRun } from './first-run'; // sprint 4.3
 import { originRemote } from './issues/remote'; // sprint 5.11
+// sprint 7.3: Canopy's own session.
+import {
+  CANOPY_SESSION_NAME,
+  CanopySessionStore,
+  canopySessionFolder,
+  canopySessionOn,
+  makeCanopySessionFolder,
+} from './canopy-session';
 
 // Development runs keep their data in `canopy-dev`, and tests and checks in a folder of their own, packaged or not
 // (sprint 1.2, P10; sprint 4.1, ADR 0016).
@@ -439,6 +453,7 @@ const sessions = new Sessions(
     },
     conversation: (sessionId, conversationId) => {
       remember(saved?.conversation(sessionId, conversationId));
+      void canopySession?.store.conversation(sessionId, conversationId).catch(keptFailed); // 7.3
     },
     // 5.4: the session's inbox, kept for 5.6's messages.
     inbox: (sessionId, path) => {
@@ -453,6 +468,7 @@ const sessions = new Sessions(
     // T2-29: the conversation a session holds from its start, for the window's light.
     conversationStart: (sessionId, start) => {
       send(CONVERSATION_CHANNELS.started, { sessionId, start });
+      canopySession?.store.conversationStarted(sessionId); // 7.3: a resume found its conversation
     },
     // 5.12, P2: an edit about to happen, checked against the other open branches' `touches`.
     edit: (sessionId, path) => {
@@ -462,6 +478,8 @@ const sessions = new Sessions(
       send(CHANNELS.prompt, { sessionId, text });
       sessionApi.directory.prompt(sessionId, text); // 5.4
       remember(saved?.prompted(sessionId, text, Date.now()));
+      void canopySession?.store.prompted(sessionId).catch(keptFailed); // 7.3
+      messages?.center.userTurn(sessionId); // 7.3, P5: the loop guard counts again
       const label = labelFromPrompt(text);
       if (label !== undefined) usageStore?.ledger.labelled(sessionId, label);
     },
@@ -478,6 +496,7 @@ const sessions = new Sessions(
       usageStore?.ledger.ended(exit.sessionId, Date.now());
       send(CHANNELS.exit, exit);
       remember(saved?.exited(exit.sessionId, Date.now()));
+      void canopySession?.store.exited(exit.sessionId).catch(keptFailed); // 7.3
     },
   },
   findExecutable,
@@ -635,12 +654,9 @@ const madeWorktrees = new Set<string>();
 const pendingSetup = new Map<string, { readonly repoPath: string; readonly script: string }>();
 /**
  * T5-63: sessions whose *Setup* tab asks, its script's file not the version the user turned on, with the text shown
- * (absent when it couldn't be): an answer runs that text only.
+ * (absent when it couldn't be): an answer runs that text only. Sprint 5.26, P1: a trust takes each that showed its text.
  */
-const setupAsks = new Map<
-  string,
-  { readonly repoPath: string; readonly script: string; readonly shown?: string }
->();
+const setupAsks = new SetupAsks();
 let planStart: PlanStartHost | undefined;
 
 /**
@@ -980,8 +996,12 @@ async function checkAndRunSetup(
       change: withOptional(check.change, 'trusted', stored),
     };
   }
-  if (answer?.trust === true && answer.shown !== undefined)
-    await repos?.trustSetup(setup.repoPath, setup.script, answer.shown);
+  if (
+    answer?.trust === true &&
+    answer.shown !== undefined &&
+    (await repos?.trustSetup(setup.repoPath, setup.script, answer.shown)) === true
+  )
+    answerTrusted(setup.repoPath, setup.script, answer.shown); // sprint 5.26, P1
   const opened = shells.open({
     sessionId: request.sessionId,
     cwd: folder,
@@ -997,6 +1017,26 @@ async function checkAndRunSetup(
   if (opened.kind === 'opened') setupShells.set(opened.shellId, request.sessionId);
   else firstCommands.setupEnded(request.sessionId, undefined);
   return opened;
+}
+
+/**
+ * Sprint 5.26, P1: a trust of `text`, in a *Setup* tab or the repo's settings, answers each other tab of that repo's
+ * `script` waiting on the same text. Each runs as a check after the trust would: the same text runs, and a file that
+ * changed again since it was shown asks again with the new change. Main sends each result as an answer's, and the tab
+ * sizes the script's terminal once it opens. Gives how many it answered.
+ */
+function answerTrusted(repoPath: string, script: string, text: string): number {
+  const answered = setupAsks.takeShown(repoPath, script, text);
+  for (const sessionId of answered) {
+    const folder = folders.get(sessionId);
+    if (folder === undefined) continue;
+    void checkAndRunSetup({ sessionId, cols: 80, rows: 24 }, folder, { repoPath, script }).then(
+      (result) => {
+        send(SETUP_TRUST_CHANNELS.answered, { sessionId, result } satisfies SetupAnswered);
+      },
+    );
+  }
+  return answered.length;
 }
 
 /** The user's answer to a *Setup* tab's ask (T5-63). */
@@ -1541,6 +1581,16 @@ function registerIpc(): void {
     }
   });
 
+  // Sprint 5.26: the repo's settings read and trust its setup script (P2–P4); a trust answers waiting tabs (P1).
+  registerSetupTrust({
+    handle: (channel, listener) => {
+      ipcMain.handle(channel, listener);
+    },
+    fromOurWindow,
+    repos: () => repos,
+    answerTrusted,
+  });
+
   // First-run checks (sprint 4.3, P3): fixed commands, never through a shell, with Claude Code's variables removed.
   registerFirstRun({
     handle: (channel, listener) => {
@@ -1616,6 +1666,7 @@ async function main(): Promise<void> {
             // 5.24, P7: an end the repo's lead asked for tells the branches waiting on it nothing.
             leadEnds: (caller, sessionId) => batch?.service.leadEnds(caller, sessionId),
             leadEndFailed: (sessionId) => batch?.service.leadEndFailed(sessionId),
+            runningLead, // 7.3, P4
             // 7.6, P3 and P4: the batch's mode.
             semiAuto: (caller, repoPath, scope) =>
               batch?.service.semiAutoCovers(caller, repoPath, scope) ?? false,
@@ -1670,6 +1721,9 @@ async function main(): Promise<void> {
       console.error('Canopy: could not load sessions.json:', error);
     },
   );
+
+  // 7.3: Canopy's own session, its kept conversation read before the window can start it.
+  await registerCanopySession();
 
   // T2-33: the untitled tabs' text, after the sessions, whose saved rows it is kept for.
   const untitledFile = new UntitledKeeper(join(app.getPath('userData'), 'untitled.json'));
@@ -1861,6 +1915,7 @@ function requestQuit(): void {
       quitting = true;
       // Sessions still running are remembered as open, to offer reopening next time (sprint 1.5).
       await saved?.closing(running.keys(), Date.now()).catch(() => undefined);
+      canopySession?.store.closing(); // 7.3
       await Promise.all([sessions.stopAll(), shells.endAll()]);
       await saved?.flush();
       await untitled?.flush().catch(() => undefined); // T2-33
@@ -1972,6 +2027,7 @@ function messageDeps(): MessageDeps {
         ...(s.label === undefined ? {} : { label: s.label }),
         ...(s.number === undefined ? {} : { number: s.number }), // 5.10
         ...(s.branch === undefined ? {} : { branch: s.branch }),
+        ...(s.canopy === true ? { canopy: true as const } : {}), // 7.3, P3
       })),
     saved: () =>
       (saved?.list() ?? []).map((s) => ({
@@ -2018,6 +2074,7 @@ function batchMembers(): BatchMember[] {
       running: true,
       folder: s.folder, // 5.12
       name: shownName(s), // 5.12
+      ...(s.canopy === true ? { canopy: true as const } : {}), // 7.3, P4
     });
   }
   return [...members.values()];
@@ -2128,6 +2185,116 @@ async function renameSession(sessionId: string, name: string): Promise<void> {
   sessionApi.directory.renamed(sessionId, name);
   send(MAIN_START_CHANNELS.renamed, { sessionId, name } satisfies SessionRenamed);
   await saved?.renamed(sessionId, name);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// sprint 7.3: Canopy's own session (P2), started by the window at launch in its own folder, resumed after a restart.
+// It belongs to no repo: its `repoPath` is its own folder, which no repo has, so no repo's group, log or batch lists
+// it.
+
+/** Canopy's session in this launch: undefined when it's off (`CANOPY_NO_SESSION=1`) or its store didn't load. */
+let canopySession: { readonly folder: string; readonly store: CanopySessionStore } | undefined;
+
+function keptFailed(error: unknown): void {
+  console.error('Canopy: could not save canopy-session.json:', error);
+}
+
+async function registerCanopySession(): Promise<void> {
+  if (canopySessionOn(process.env)) {
+    const userData = app.getPath('userData');
+    const store = new CanopySessionStore(join(userData, 'canopy-session.json'));
+    await store.load().then(
+      () => {
+        canopySession = { folder: canopySessionFolder(userData), store };
+      },
+      (error: unknown) => {
+        console.error('Canopy: could not load canopy-session.json:', error);
+      },
+    );
+  }
+  ipcMain.handle(CANOPY_SESSION_CHANNELS.info, (event): CanopySessionInfo => {
+    if (!fromOurWindow(event) || canopySession === undefined) return { on: false };
+    return { on: true, folder: canopySession.folder, name: CANOPY_SESSION_NAME };
+  });
+  ipcMain.handle(
+    CANOPY_SESSION_CHANNELS.start,
+    async (event, cols: unknown, rows: unknown): Promise<StartSessionResult> => {
+      if (!fromOurWindow(event) || !isSize(cols) || !isSize(rows))
+        return { kind: 'failed', reason: 'Bad request.' };
+      return startCanopySession(cols, rows);
+    },
+  );
+}
+
+function isSize(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 && value < 10_000;
+}
+
+/** The name of `repoPath`'s lead while it runs (P4): a start of `/canopy:batch` there says so on its row. */
+function runningLead(repoPath: string): string | undefined {
+  const lead = batch?.service.leadOf(repoPath);
+  if (lead === undefined || !sessionApi.directory.has(lead.id)) return undefined;
+  return lead.name ?? 'Another session';
+}
+
+/**
+ * Starts Canopy's session (P2): its kept conversation resumed with `--resume`, or a new one; when it runs already (a
+ * reloaded window), its id. In its own folder, made if missing, with the session API and no workflow plugin.
+ */
+async function startCanopySession(cols: number, rows: number): Promise<StartSessionResult> {
+  if (canopySession === undefined)
+    return { kind: 'failed', reason: "Canopy's session is off in this run." };
+  if (hooks === undefined) return { kind: 'failed', reason: 'The hook listener is not running.' };
+  const { folder, store } = canopySession;
+  const runningId = store.runningId;
+  if (runningId !== undefined && sessions.has(runningId))
+    return {
+      kind: 'started',
+      sessionId: runningId,
+      folder,
+      branch: undefined,
+      name: CANOPY_SESSION_NAME,
+    };
+  try {
+    await makeCanopySessionFolder(folder);
+  } catch (error) {
+    return {
+      kind: 'failed',
+      reason: `Couldn't make its folder: ${error instanceof Error ? error.message : String(error)}`,
+    };
+  }
+  const next = store.next();
+  const started = await sessions.start({
+    cwd: folder,
+    cols,
+    rows,
+    name: CANOPY_SESSION_NAME,
+    ...(next.kind === 'resume'
+      ? {
+          resumeId: next.id,
+          ...(next.conversationId === undefined ? {} : { conversationId: next.conversationId }),
+        }
+      : {}),
+  });
+  if (started.kind !== 'started') return started;
+  if (quitting) return endStartedLate(started.sessionId);
+  await store.started(started.sessionId, next.kind === 'resume').catch(keptFailed);
+  running.set(started.sessionId, { repoPath: folder, folder, branch: undefined });
+  sessionApi.directory.started(started.sessionId, {
+    repoPath: folder,
+    folder,
+    branch: undefined,
+    name: CANOPY_SESSION_NAME,
+    canopy: true,
+  });
+  folders.set(started.sessionId, folder);
+  return {
+    kind: 'started',
+    sessionId: started.sessionId,
+    folder,
+    branch: undefined,
+    name: CANOPY_SESSION_NAME,
+  };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

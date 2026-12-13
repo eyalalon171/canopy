@@ -79,6 +79,8 @@ export const SCENARIOS = [
   'prompt-argument',
   // T1-18: the folder-trust prompt, read from the output for *needs you*. No prompt.
   'trust',
+  // Sprint 7.3: Canopy's own session, in a folder of its own that isn't a git repo, resumed after a restart.
+  'canopy',
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -1915,7 +1917,85 @@ export const CHECKS: readonly Check[] = [
       ];
     },
   },
+  // Sprint 7.3 (P1, P2): Canopy's own session, in `<app data>/canopy-session/`, a folder that isn't a git repo.
+  {
+    name: 'canopy-folder',
+    scenario: 'canopy',
+    source: 'sprint 7.3 (P1, P2), ADRs 0003, 0008',
+    why: "Canopy starts its own session in a folder of its own that isn't a git repo: a first start there may meet the folder-trust prompt, which the user answers once on its card, and the adapter's ready signal must wait for it; a later start meets none.",
+    score: (rec) => {
+      const first = str(rec, 'firstTrust');
+      const firstAt = num(rec, 'firstAt');
+      const holdEnd = num(rec, 'firstHoldEndAt');
+      const firstStatuses = [
+        ...new Set(
+          registryOf(rec, num(rec, 'pidA'))
+            .filter((r) => r.at >= firstAt && r.at <= holdEnd)
+            .map((r) => r.status),
+        ),
+      ];
+      const second = str(rec, 'secondTrust');
+      const resumeAt = num(rec, 'resumeAt');
+      const entry = registryOf(rec, num(rec, 'pidB')).find(
+        (r) => r.at >= resumeAt && r.status !== 'missing',
+      );
+      return [
+        // The stable folder is trusted on the scenario's first run, and meets no prompt after: the fresh folder's
+        // case is `ready-after-trust`'s on every run.
+        first === 'prompt'
+          ? ok(
+              "while the first start's folder-trust prompt shows, its registry entry stays missing, so the ready signal waits",
+              firstStatuses.length > 0 && firstStatuses.every((st) => st === 'missing'),
+              firstStatuses.join(', ') || 'no reads',
+            )
+          : ok(
+              'the first start meets no folder-trust prompt: the folder was trusted on an earlier run',
+              first === 'no prompt',
+              first,
+            ),
+        ok(
+          'a later start in the same folder meets no folder-trust prompt',
+          second === 'no prompt',
+          second,
+        ),
+        ok(
+          "a later start's registry entry appears, the adapter's ready signal",
+          entry !== undefined,
+          entry === undefined
+            ? 'no entry'
+            : `${entry.status} ${ms(entry.at - resumeAt)} after the start`,
+        ),
+      ];
+    },
+  },
+  {
+    name: 'canopy-resume',
+    scenario: 'canopy',
+    source: 'sprint 7.3 (P1, P2), ADR 0010',
+    why: 'After a quit and relaunch Canopy resumes its own session with `--resume <id>` in its folder, and the user expects the same conversation, not a new one.',
+    score: (rec) => {
+      const id = str(rec, 'idA');
+      const resumeAt = num(rec, 'resumeAt');
+      const starts = hooks(rec, resumeAt, Number.POSITIVE_INFINITY, named('SessionStart'));
+      const recalled = str(rec, 'recalled');
+      return [
+        ok(
+          '`--resume <id>` sends `SessionStart` with `source: resume` and that id',
+          starts.some((e) => e.payload.source === 'resume' && e.payload.session_id === id),
+          `${describeHooks(starts)}; id ${short(id)}`,
+        ),
+        ok(
+          'the resumed conversation recalls a word said before the quit',
+          recalled.toUpperCase().includes(CANOPY_WORD),
+          recalled.slice(0, 80),
+        ),
+      ];
+    },
+  },
 ];
+
+/** The word `canopy` asks its session to remember before a quit, and to recall after `--resume` (sprint 7.3). */
+export const CANOPY_WORD = 'PINECONE';
 
 /** A prompt argument's turn (sprint 5.21): started with nothing typed, once, with the whole prompt. */
 function promptArgumentForm(rec: ScenarioRecording, form: string): Assertion[] {

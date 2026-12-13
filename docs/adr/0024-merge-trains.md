@@ -152,6 +152,11 @@ batches' retros counted notices no one had to act on.
 - **The merge watch accepts a car that merged `origin/<default>` in** (T5-80): a merge on the default branch whose
   second parent is a later head of the car's branch, with the train's tree for that car, is the train's, so no
   *`main` moved … not by the train* notice follows.
+- *Amended 2026-12-13 (sprint [7.3](../sprints/phase-7/sprint-7.3-leads.md)):* **only a session of the repo joins its batch or becomes its lead.** A start's
+  join takes a branch in, or makes the asker the lead, only when the asker is a session of that repo. Canopy's own
+  session ([ADR 0021](0021-session-api.md), amended) starts a repo's lead, whose own `start_sessions` then make it
+  the lead, and is never one; nor is another repo's session, which until now could become a repo's lead by a start
+  there. Either start's outcome says why it joined no batch.
 
 *Amended 2026-12-13 (sprint [7.6](../sprints/phase-7/sprint-7.6-modes.md), maintainer).* A batch of seven cost the user a *Confirm* at its start, the merge's
 yes, and a *Confirm* for each ask its lead made between them: restarts, ends, an adoption, the cleanup.

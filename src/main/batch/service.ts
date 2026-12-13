@@ -57,6 +57,8 @@ export interface BatchMember {
   readonly folder?: string;
   /** Its name as Canopy shows it (`shownName()`; sprint 5.12), for the notices that name it. */
   readonly name?: string;
+  /** Canopy's own session (sprint 7.3): it belongs to no repo, and starts a lead but never is one. */
+  readonly canopy?: true;
 }
 
 export interface BatchWorld {
@@ -527,10 +529,18 @@ export class BatchService {
    * A session a lead's `start_sessions` started for a plan item (sprint 5.18): its branch joins the lead's batch. The
    * asker becomes the repo's lead when the repo has none, or since T5-59 when its lead is closed with nothing of its
    * batch left to merge; a start asked by a session that isn't the lead joins nothing, and its branch is a train of
-   * one. Answers why it joined no batch, for the start's outcome (T5-59), or undefined once it joined.
+   * one. Only a session of the repo joins a branch or becomes its lead (sprint 7.3, P4): never Canopy's own session,
+   * which starts a repo's lead but leads nothing, nor another repo's session. Answers why it joined no batch, for the
+   * start's outcome (T5-59), or undefined once it joined.
    */
   async join(repoPath: string, branch: string, askedBy: string): Promise<string | undefined> {
     if (!inBatch(branch)) return "it isn't a sprint or task branch";
+    // Sprint 7.3 (P4): only a session of the repo joins its batch or becomes its lead; Canopy's own never does.
+    const asker = this.world.members().find((m) => m.sessionId === askedBy);
+    if (asker?.canopy === true)
+      return "Canopy's own session asked for it, and it starts a repo's lead but never is one";
+    if (asker?.repoPath !== repoPath)
+      return 'a session of another repo asked for it, and only a session of this repo leads its batch';
     let lead = this.#trains.get(repoPath)?.lead;
     if (lead !== undefined && lead !== askedBy && !this.#runs(lead)) {
       await this.check(repoPath);
@@ -546,8 +556,7 @@ export class BatchService {
       }
     }
     if (lead === undefined) {
-      const asker = this.world.members().find((m) => m.sessionId === askedBy);
-      await this.#setLead(repoPath, askedBy, asker?.name);
+      await this.#setLead(repoPath, askedBy, asker.name);
     } else if (lead !== askedBy) {
       const name =
         this.world.members().find((m) => m.sessionId === lead)?.name ?? 'another session';

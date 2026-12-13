@@ -148,7 +148,8 @@ test('batch: a gate makes a branch clear, a hold stops it, and a merge tells the
     type(key, `api gate ${JSON.stringify({ result: 'passed', commit: sha })}`);
   /** How many of Canopy's *clear* notices a session's terminal shows. */
   const clears = async (key: string) =>
-    ((await terminal(key).innerText()).match(/Message from @Canopy: Clear to merge/g) ?? []).length;
+    ((await terminal(key).innerText()).match(/Message from @the-Canopy-app: Clear to merge/g) ?? [])
+      .length;
 
   // A session in each worktree.
   await page.getByRole('button', { name: 'Start a session in task-t1-1-a' }).click();
@@ -171,7 +172,7 @@ test('batch: a gate makes a branch clear, a hold stops it, and a merge tells the
   await gate('s1', a);
   await expect(terminal('s1')).toContainText('api: gate branch=task-t1-1-a state=clear');
   await expect(chip(wtA)).toHaveText('1 · clear');
-  await expect(terminal('s1')).toContainText('Message from @Canopy: Clear to merge');
+  await expect(terminal('s1')).toContainText('Message from @the-Canopy-app: Clear to merge');
   // B's gate: ready too, but it waits its turn behind A's; its card says so, its chip beside it.
   await gate('s2', b);
   await expect(chip(wtB)).toHaveText('2 · waits');
@@ -193,7 +194,7 @@ test('batch: a gate makes a branch clear, a hold stops it, and a merge tells the
   await row(wtA).locator('.worktree-row').click({ button: 'right' });
   await expect(chip(wtA)).toHaveText('held');
   await expect(chip(wtB)).toHaveText('1 · clear');
-  await expect(terminal('s2')).toContainText('Message from @Canopy: Clear to merge');
+  await expect(terminal('s2')).toContainText('Message from @the-Canopy-app: Clear to merge');
   // Release lets A through, behind B, which keeps the turn it was told it has; Put ahead makes A first again, and
   // A isn't told clear again: nothing about its branch changed, and it was told once on this head (T5-18).
   await pickFromNextMenu(app, 'Release');
@@ -204,7 +205,7 @@ test('batch: a gate makes a branch clear, a hold stops it, and a merge tells the
   await expect(chip(wtA)).toHaveText('1 · clear');
   await expect(chip(wtB)).toHaveText('2 · waits');
   await session('s1').click();
-  await expect(terminal('s1')).toContainText('Message from @Canopy: Clear to merge');
+  await expect(terminal('s1')).toContainText('Message from @the-Canopy-app: Clear to merge');
   expect(await clears('s1')).toBe(1);
 
   // A merges on origin, as GitHub's button does, and the repo fetches, as the close steps do after the merge.
@@ -217,9 +218,12 @@ test('batch: a gate makes a branch clear, a hold stops it, and a merge tells the
   // The brief's criterion: B is told within 60 s of the fetch, and its card shows it needs main.
   await session('s2').click();
   // Sprint 5.18 (P7): one short line, named by item.
-  await expect(terminal('s2')).toContainText('Message from @Canopy: T1-1 merged into `main`', {
-    timeout: 60_000,
-  });
+  await expect(terminal('s2')).toContainText(
+    'Message from @the-Canopy-app: T1-1 merged into `main`',
+    {
+      timeout: 60_000,
+    },
+  );
   expect(Date.now() - fetched).toBeLessThan(60_000);
   await expect(chip(wtA)).toHaveText('merged');
   await expect(chip(wtB)).toHaveText('1 · needs main');
@@ -348,9 +352,12 @@ test('a lead on main: its plan branch in a worktree with no session rides last i
   git(wtPlan, 'push', '-q', '-u', 'origin', plan);
   await api('s1', 'gate', { kind: 'check', result: 'passed', commit: p, branch: plan });
   await expect(terminal('s1')).toContainText(`api: gate branch=${plan} state=`);
-  await expect(terminal('s1')).toContainText('Message from @Canopy: All 2 ready; train built: `', {
-    timeout: 30_000,
-  });
+  await expect(terminal('s1')).toContainText(
+    'Message from @the-Canopy-app: All 2 ready; train built: `',
+    {
+      timeout: 30_000,
+    },
+  );
   const train = git(repo, 'rev-parse', 'refs/canopy/train/main');
   await type('s1', 'api train');
   await expect(terminal('s1')).toContainText(
@@ -375,7 +382,7 @@ test('a lead on main: its plan branch in a worktree with no session rides last i
     git(repo, 'fetch', '-q', 'origin');
   }
   await expect(terminal('s1')).toContainText(
-    "Message from @Canopy: Train merged as tested: `origin/main`'s tree is the train's",
+    "Message from @the-Canopy-app: Train merged as tested: `origin/main`'s tree is the train's",
     { timeout: 30_000 },
   );
 
@@ -447,9 +454,12 @@ test('a lead adopts a branch started outside its batch, through an ask with its 
   });
   await asks.getByRole('button', { name: 'Confirm' }).click();
   await expect(terminal('s2')).toContainText('cwd:', { timeout: 20_000 });
-  await expect(terminal('s1')).toContainText("Message from @Canopy: You are now this repo's lead", {
-    timeout: 20_000,
-  });
+  await expect(terminal('s1')).toContainText(
+    "Message from @the-Canopy-app: You are now this repo's lead",
+    {
+      timeout: 20_000,
+    },
+  );
   const first = git(repo, 'for-each-ref', '--format=%(refname:short)', 'refs/heads/task-t1-6-*');
 
   // T1-9 on a branch named by hand: a train of one.
@@ -476,15 +486,15 @@ test('a lead adopts a branch started outside its batch, through an ask with its 
   await expect(asks.getByLabel('Boundary', { exact: true })).toHaveText(boundary);
   await expect(asks).toContainText('Place in the train: after T1-6');
   await expect(asks).toContainText('Its worker will commit, push its own branch');
-  await expect(terminal('s3')).not.toContainText('Message from @Canopy');
+  await expect(terminal('s3')).not.toContainText('Message from @the-Canopy-app');
 
   // Confirm: batched after T1-6; its worker gets the handover, the lead the outcome (P3).
   await asks.getByRole('button', { name: 'Confirm' }).click();
-  await expect(terminal('s3')).toContainText('Message from @Canopy: The user confirmed: ', {
+  await expect(terminal('s3')).toContainText('Message from @the-Canopy-app: The user confirmed: ', {
     timeout: 20_000,
   });
   await expect(terminal('s1')).toContainText(
-    'Message from @Canopy: The user confirmed: T1-9 is adopted into your batch, after T1-6',
+    'Message from @the-Canopy-app: The user confirmed: T1-9 is adopted into your batch, after T1-6',
     { timeout: 20_000 },
   );
   // The fake shows a message's first line, as Claude Code does; the log keeps it whole.

@@ -161,6 +161,11 @@ export interface SessionEntry {
   readonly ticket?: string;
   /** The name Canopy gave it with the agent (`-n`; sprint 5.11): shown before its label. */
   readonly name?: string;
+  /**
+   * Canopy's own session (sprint 7.3, P2): pinned at the top of the sidebar, in no repo's group. Its `repoPath` and
+   * `folder` are its own folder, which no repo has.
+   */
+  readonly canopy?: true;
 }
 
 export interface Model {
@@ -202,6 +207,15 @@ export type Action =
       readonly ticket?: string;
       /** sprint 5.11: `false` leaves the selection where it is (a start the user didn't just ask for). */
       readonly select?: false;
+    }
+  | {
+      /**
+       * sprint 7.3, P2: Canopy's own session, at launch or on its card's *Restart*: its card replaces an ended one, and
+       * keeps the selection when that one had it.
+       */
+      readonly type: 'canopyRequested';
+      readonly folder: string;
+      readonly name: string;
     }
   | {
       /** sprint 5.11, P5: a session renamed itself. */
@@ -326,6 +340,8 @@ export function agoText(ms: number): string {
 
 /** Where a session runs: its branch (or "detached"), and the worktree's folder when it isn't the repo's own. */
 export function whereText(entry: SessionEntry): string {
+  // Sprint 7.3: Canopy's own session runs in no repo.
+  if (entry.canopy === true) return 'every repo';
   const parts: string[] = [];
   if (entry.branch !== undefined) parts.push(entry.branch);
   else if (entry.detached) parts.push('detached');
@@ -365,7 +381,9 @@ export function cardDetail(
   titleBranch: string | undefined,
   now: number,
 ): CardDetail {
-  const branch = entry.branch ?? (entry.detached ? 'detached' : undefined);
+  // Sprint 7.3: Canopy's own session's folder isn't a repo, so it has no branch, detached or not.
+  const branch =
+    entry.canopy === true ? undefined : (entry.branch ?? (entry.detached ? 'detached' : undefined));
   return {
     gone: entry.gone,
     ...(branch === undefined || branch === titleBranch ? {} : { branch }),
@@ -780,6 +798,39 @@ export function reduce(model: Model, action: Action): Model {
       };
     }
 
+    case 'canopyRequested': {
+      const old = model.sessions.find((s) => s.canopy === true);
+      if (old !== undefined && isRunning(old)) return model;
+      const key = `s${String(model.nextKey)}`;
+      const entry: SessionEntry = {
+        key,
+        repoPath: action.folder,
+        folder: action.folder,
+        number: 1,
+        branch: undefined,
+        detached: false,
+        unseen: false,
+        hasTurn: false,
+        since: 0,
+        closed: false,
+        openAtClose: false,
+        gone: false,
+        shells: [],
+        panel: NO_PANEL,
+        tab: CLAUDE_TAB,
+        nextShell: 1,
+        name: action.name,
+        canopy: true,
+      };
+      const others = model.sessions.filter((s) => s !== old);
+      return {
+        ...model,
+        sessions: [entry, ...others],
+        selected: old !== undefined && model.selected === old.key ? key : model.selected,
+        nextKey: model.nextKey + 1,
+      };
+    }
+
     case 'sessionRenamed':
       return {
         ...model,
@@ -819,6 +870,16 @@ export function reduce(model: Model, action: Action): Model {
     }
 
     case 'sessionFailed': {
+      // Sprint 7.3 (P2): Canopy's own card stays, ended, so it offers *Restart*.
+      if (model.sessions.some((s) => s.key === action.key && s.canopy === true))
+        return {
+          ...model,
+          sessions: model.sessions.map((s) =>
+            s.key === action.key
+              ? { ...s, exit: { sessionId: '', exitCode: 1, signal: undefined } }
+              : s,
+          ),
+        };
       const sessions = model.sessions.filter((s) => s.key !== action.key);
       return {
         ...model,

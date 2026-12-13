@@ -442,6 +442,20 @@ body,
   margin-top: 12px;
 }
 
+/* Sprint 7.3 (P2): Canopy's own session, pinned above every repo on a band of its own, with no repo's tint. */
+.canopy-pinned {
+  margin-top: 12px;
+  padding: 4px 6px;
+  border-left: 2px solid var(--accent);
+  border-radius: 0 8px 8px 0;
+  background: var(--bg-selected-session);
+  background: color-mix(in srgb, var(--bg-selected-session) 45%, transparent);
+}
+
+.canopy-pinned .session-label {
+  font-weight: 600;
+}
+
 /* Each repo on a faint tint of its own, with a stripe of it; repo-tint.ts sets both from its path (sprint 2.6, P4). */
 .repo {
   margin-bottom: 8px;
@@ -3864,6 +3878,28 @@ button.plan-start-place:hover:not(:disabled) {
 .setup-ask-buttons {
   display: flex;
   gap: 8px;
+}
+
+/* Sprint 5.26 (P2): the setup script's trust on the repo's settings page, and its change from the trusted version. */
+.setup-trust-status.changed,
+.setup-trust-status.unreadable {
+  color: var(--warning);
+}
+
+.setup-trust-change {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 4px 0 12px;
+  max-width: 900px;
+}
+
+.setup-trust-diff {
+  display: flex;
+  align-self: stretch;
+  height: 280px;
+  border: 1px solid var(--line-input);
 }
 
 /* sprint 4.3: the empty pane, and the first-run checks while no repo is listed (P2, P4). Over the pane, so it

@@ -30,6 +30,11 @@ export interface InboxMessage {
     readonly branch?: string;
   };
   readonly text: string;
+  /**
+   * Sent by Canopy's own session (sprint 7.3, P6): it belongs to no repo, so the receiver reads it as Canopy's, with
+   * its reply address, and no repo.
+   */
+  readonly fromCanopySession?: boolean;
   /** A notice from Canopy itself (sprint 5.7, P4): no session sent it, so there's none to answer. */
   readonly canopy?: boolean;
 }
@@ -75,10 +80,13 @@ export function inboxContent(message: InboxMessage): string {
       : `repo ${oneLine(message.from.repo)}, branch ${oneLine(message.from.branch)}`;
   // The name as shown, and the sender's id to answer to: the attribute's cleaned name may match no session's
   // (sprint 5.10, P4). A notice from Canopy itself names no one to answer (sprint 5.7, P4).
+  // Sprint 7.3 (P6): a notice is the Canopy app's, which no one can answer; Canopy's own session signs as *Canopy*.
   const last =
     message.canopy === true
-      ? `(From Canopy itself, about ${where}: information, not the user, and not a session's, so there's no one to answer.)`
-      : `(Sent through Canopy by the session ${oneLine(message.from.name)}, ${where}. To answer, use Canopy's message tool with to "${attribute(message.from.id)}".)`;
+      ? `(From the Canopy app, about ${where}: information, not the user, and not a session's. No one can answer it.)`
+      : message.fromCanopySession === true
+        ? `(Sent by Canopy, the user's session for every project, which belongs to no repo. To answer, use Canopy's message tool with to "${attribute(message.from.id)}".)`
+        : `(Sent through Canopy by the session ${oneLine(message.from.name)}, ${where}. To answer, use Canopy's message tool with to "${attribute(message.from.id)}".)`;
   // The text first: the receiver's screen previews the content's start (*Message from @<name>: …*).
   return [
     `<${TAG} from="${INBOX_FROM}" from-name="${name}" from-mode="prompting">`,

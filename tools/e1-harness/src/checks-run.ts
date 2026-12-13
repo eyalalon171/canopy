@@ -41,6 +41,7 @@ import { postToInbox } from '../../../src/main/agents/claude/inbox.ts';
 import { showsTrustPrompt, TRUST_TAIL } from '../../../src/main/agents/claude/trust.ts';
 import {
   ARTIFACT_TITLE,
+  CANOPY_WORD,
   PROMPT_ARGUMENT_SKILLS,
   SETTINGS_ENV,
   SETTINGS_ENV_NAMES,
@@ -1647,6 +1648,46 @@ const DRIVES: Record<Scenario, Drive> = {
       ),
     );
     await promptArgument(d, 'plain', '- Reply with only the word OK.', []);
+  },
+
+  /**
+   * Sprint 7.3 (P1, P2): Canopy's own session, in a folder of its own that isn't a git repo, as
+   * `<app data>/canopy-session/` is; here the scenario's stable folder, never `git init`ed. The first start meets the
+   * folder-trust prompt only on the scenario's first run: held 3 s for the registry's reads, then answered once, as
+   * the user does on the card. A word is said, the session quits, and `--resume <id>` in the same folder, as Canopy
+   * relaunched starts it, must meet no prompt and recall the word. Two short turns.
+   */
+  async canopy(d) {
+    const id = randomUUID();
+    d.mark('idA', id);
+    const firstAt = now();
+    d.mark('firstAt', firstAt);
+    const a = d.launch(['--session-id', id], 'A');
+    d.mark('pidA', a.pid);
+    await a.waitForScreen((s) => SCREEN.trust.test(s) || SCREEN.ready.test(s), 30_000);
+    const prompted = SCREEN.trust.test(a.screen());
+    d.mark('firstTrust', prompted ? 'prompt' : 'no prompt');
+    if (prompted) await delay(3000);
+    d.mark('firstHoldEndAt', now());
+    await d.ready(a, firstAt, id);
+    await d.turn(a, `Remember the word ${CANOPY_WORD} for later. Reply with just the word ok.`);
+    await d.exit(a);
+
+    const resumeAt = now();
+    d.mark('resumeAt', resumeAt);
+    const b = d.launch(['--resume', id], 'B');
+    d.mark('pidB', b.pid);
+    await b.waitForScreen((s) => SCREEN.trust.test(s) || SCREEN.ready.test(s), 30_000);
+    d.mark('secondTrust', SCREEN.trust.test(b.screen()) ? 'prompt' : 'no prompt');
+    await d.ready(b, resumeAt, id);
+    // The reply from the turn's `Stop`: the screen shows the first start's prompt with the word too.
+    const { stop } = await d.turn(
+      b,
+      'Which word did I ask you to remember? Reply with just that word.',
+    );
+    const reply = (stop.payload as unknown as Record<string, unknown>)['last_assistant_message'];
+    d.mark('recalled', typeof reply === 'string' ? reply.trim().slice(0, 200) : 'no reply');
+    await d.exit(b);
   },
 };
 

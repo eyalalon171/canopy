@@ -216,9 +216,12 @@ test('a semi-auto batch: one Confirm to start, its lead’s ends and cleanup wit
     // The lead's end of its worker runs with no Confirm, says so, and shows done under the lead (P4).
     await api('s1', 'end_sessions', { sessions: [nine] });
     await expect(terminal('s1')).toContainText('with no Confirm: End 1 session');
-    await expect(terminal('s1')).toContainText('Message from @Canopy: Ran with no Confirm', {
-      timeout: 20_000,
-    });
+    await expect(terminal('s1')).toContainText(
+      'Message from @the-Canopy-app: Ran with no Confirm',
+      {
+        timeout: 20_000,
+      },
+    );
     await expect(asks).toHaveCount(0);
     await expect(done).toContainText('End 1 session');
     await expect.poll(logged).toContain('Semi-auto, no Confirm:');
@@ -245,7 +248,7 @@ test('a semi-auto batch: one Confirm to start, its lead’s ends and cleanup wit
     await api('s1', 'end_session', { session: six });
     await expect(terminal('s1')).toContainText("api: waiting for the user's OK in Canopy: End");
     await expect(terminal('s1')).toContainText(
-      'Message from @Canopy: The user set your batch to manual',
+      'Message from @the-Canopy-app: The user set your batch to manual',
     );
     await expect(asks).toHaveCount(1);
     expect(problems).toEqual([]);

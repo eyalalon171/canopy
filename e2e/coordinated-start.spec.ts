@@ -178,7 +178,9 @@ test('start_sessions: one ask, ticked rows started, each first command sent once
     expect(existsSync(`${repo}-t1-2`)).toBe(false);
     expect(git(repo, 'branch', '--list', 'task-t1-2-b').trim()).toBe('');
     // The asker heard each row's outcome.
-    await expect(terminal('s1')).toContainText('Message from @Canopy: The user confirmed "Start 3');
+    await expect(terminal('s1')).toContainText(
+      'Message from @the-Canopy-app: The user confirmed "Start 3',
+    );
     // The fake shows a message's first line, as Claude Code does; the log keeps it whole.
     const log = join(data, 'messages.json');
     await expect

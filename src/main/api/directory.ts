@@ -26,6 +26,11 @@ export interface DirectoryStart {
   readonly label?: string;
   /** Its *Session N* in the sidebar, as the window numbered it (sprint 5.10, P1): its name until it has a label. */
   readonly number?: number;
+  /**
+   * Canopy's own session (sprint 7.3, P2): it belongs to no repo, and its `repoPath` is its own folder, which no repo
+   * has.
+   */
+  readonly canopy?: true;
 }
 
 export interface DirectoryEntry extends DirectoryStart {

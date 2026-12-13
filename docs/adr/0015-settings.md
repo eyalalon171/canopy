@@ -208,6 +208,20 @@ Claude Code's own settings.
     change pulled into the repo, not a process of the user's racing Canopy; nothing else on the machine runs as
     another user (T4-19).
 
+- *Amended 2026-12-13 (sprint [5.26](../sprints/phase-5/sprint-5.26-setup-trust.md), from T5-84 and T5-79): one
+  trust answers every ask for its text, and the repo's settings can trust.* A batch started after a pulled change
+  asked once per worktree for one script, and a change could be trusted only once a worktree asked.
+  - **One trust answers every ask for its text:** *Trust this version* keeps the text, then each other *Setup* tab
+    of that repo and script waiting on the same shown text runs as a check after the trust would: the same text runs
+    with no answer of its own, and a file that changed again since it was shown asks again with the new change. An
+    ask that showed another text, or none, keeps waiting. *Run once* and *Skip* answer only their own tab.
+  - **The repo's settings page** reads the script when it opens, through `setupState(repoPath)`: off, trusted,
+    changed (the change from the trusted version, all new when none was kept), or unreadable, with why. The window
+    names a listed repo only, and the path is the repo's own setting. The window now gets the text on that page too.
+  - **Its *Trust this version* runs nothing:** `trustSetupScript(repoPath, script, text)` keeps `text` only when the
+    repo is listed, `script` is its setup script, and the file, checked as before a run, still holds `text`; a file
+    that changed since the page read it is refused with its state now. It then answers the waiting tabs as above.
+  - **Still not covered:** the file is run by its path, as above (T5-78 stays open).
 - *Amended 2026-12-13 (sprint [7.6](../sprints/phase-7/sprint-7.6-modes.md)): a batch's mode.* *General* → *Batches* has *A batch's mode starts as*
   (`modes.default`: *Manual*, the default, or *Semi-auto*), and each repo's page the same choice of its own with *Use
   the default* (`modes.repos`, keyed by the repo's folder; a value that isn't a mode, or a relative key, is dropped on
