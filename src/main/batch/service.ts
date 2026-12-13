@@ -145,6 +145,13 @@ export class BatchService {
   readonly #lastFacts = new Map<string, readonly BranchFacts[]>();
   /** How many of each repo's train's branches have merged, as of its last check (P5). */
   readonly #mergedCars = new Map<string, number>();
+  /**
+   * Sessions an end ask of the repo's lead is ending (sprint 5.24, P7): their *ended* notices aren't sent, as the lead's
+   * outcome names the branches waiting on them. In memory only.
+   */
+  readonly #quietEnds = new Set<string>();
+  /** Repos whose lead's train finished merging in this check (sprint 5.24, P8): the train's one *bring main in*. */
+  readonly #trainLanded = new Map<string, number>();
   /** The ownership warnings sent (P2), once per session, file and other branch: kept in memory only. */
   readonly #warned = new Set<string>();
   /** `origin/<default>` at each repo's last check (P3a), in memory: a move between two checks is the event. */
@@ -268,6 +275,8 @@ export class BatchService {
    * whose branches wait on it are told.
    */
   async ended(sessionId: string): Promise<void> {
+    // Sprint 5.24 (P7): ended by the lead's own ask, whose outcome named the branches waiting on it.
+    if (this.#quietEnds.delete(sessionId)) return;
     // Sprint 5.18: a lead that ends stays the lead while its session is saved; its batch's events wait for it.
     const members = this.world.members();
     const member = members.find((m) => m.sessionId === sessionId);
@@ -307,6 +316,46 @@ export class BatchService {
     return this.#trains.get(repoPath)?.lead;
   }
 
+  /** A repo's lead with the name it's shown by (sprint 5.24, P5), running or saved; undefined when it has none. */
+  leadOf(repoPath: string): { id: string; name?: string } | undefined {
+    const id = this.#trains.get(repoPath)?.lead;
+    if (id === undefined) return undefined;
+    const name = this.world.members().find((m) => m.sessionId === id)?.name;
+    return { id, ...(name === undefined ? {} : { name }) };
+  }
+
+  /**
+   * An end ask of the repo's lead is about to end `sessionId` (sprint 5.24, P7): no *ended* notice goes to the branches
+   * waiting on its branch, and this answers them, by item or branch, for the lead's outcome. Undefined when `caller`
+   * isn't the lead of the session's repo: the notices go as before.
+   */
+  leadEnds(caller: string, sessionId: string): string[] | undefined {
+    const member = this.world.members().find((m) => m.sessionId === sessionId);
+    if (member === undefined || this.#trains.get(member.repoPath)?.lead !== caller)
+      return undefined;
+    this.#quietEnds.add(sessionId);
+    const branch = member.branch;
+    const batch = this.#batches.get(member.repoPath);
+    if (!inBatch(branch) || batch === undefined) return [];
+    const own = batch.branches.find((b) => b.branch === branch);
+    if (own === undefined || own.state === 'merged') return [];
+    const names = new Set([branch, shownBranch(branch)]);
+    const unmet = this.#unmet.get(member.repoPath);
+    return batch.branches
+      .filter(
+        (b) =>
+          b.branch !== branch &&
+          b.state !== 'merged' &&
+          (unmet?.get(b.branch) ?? []).some((w) => names.has(w.on)),
+      )
+      .map((b) => b.item ?? b.branch);
+  }
+
+  /** An end the lead asked for didn't happen (sprint 5.24, P7): the session's *ended* notices go as before. */
+  leadEndFailed(sessionId: string): void {
+    this.#quietEnds.delete(sessionId);
+  }
+
   /** A repo's train as of its last check (sprint 5.18); undefined when the repo has no lead's batch. */
   trainOf(repoPath: string): TrainView | undefined {
     return this.#trainViews.get(repoPath);
@@ -327,13 +376,14 @@ export class BatchService {
       .find((m) => m.sessionId === sessionId && m.running === true && m.repoPath === repoPath);
     if (member === undefined || !this.#batches.has(repoPath)) return false;
     if (this.#trains.get(repoPath)?.lead === sessionId) return true;
-    this.#setLead(repoPath, sessionId, member.name);
+    await this.#setLead(repoPath, sessionId, member.name);
     await this.check(repoPath);
     return true;
   }
 
-  #setLead(repoPath: string, sessionId: string, name: string | undefined): void {
+  async #setLead(repoPath: string, sessionId: string, name: string | undefined): Promise<void> {
     const train = this.#trains.get(repoPath);
+    if (train?.lead === sessionId) return;
     if (train === undefined) this.#trains.set(repoPath, { repoPath, lead: sessionId, told: [] });
     else train.lead = sessionId;
     this.#save();
@@ -341,6 +391,15 @@ export class BatchService {
       repoPath,
       `${name ?? sessionId} is now this repo's lead: its batch's events go to it.`,
     );
+    // Sprint 5.24 (P6): the session is told too, whichever way it became the lead.
+    await this.world
+      .notify(
+        sessionId,
+        "You are now this repo's lead: its batch's events come to you, and `train` reads its train.",
+      )
+      .catch((error: unknown) => {
+        console.error('Canopy: a notice to the new lead failed:', error);
+      });
   }
 
   /**
@@ -367,7 +426,7 @@ export class BatchService {
     }
     if (lead === undefined) {
       const asker = this.world.members().find((m) => m.sessionId === askedBy);
-      this.#setLead(repoPath, askedBy, asker?.name);
+      await this.#setLead(repoPath, askedBy, asker?.name);
     } else if (lead !== askedBy) {
       const name =
         this.world.members().find((m) => m.sessionId === lead)?.name ?? 'another session';
@@ -574,6 +633,14 @@ export class BatchService {
     const merged = new Map<string, boolean>();
     const hasMain = new Map<string, boolean>();
     let changedKept = false;
+    // Sprint 5.24 (P9): a sprint or task branch whose ref is gone, with no running session on it, leaves the batch.
+    const runningOn = new Set(members.filter((m) => m.running === true).map((m) => m.branch));
+    for (const branch of [...branches]) {
+      if (!inBatch(branch) || heads.get(branch) !== undefined || runningOn.has(branch)) continue;
+      branches.splice(branches.indexOf(branch), 1);
+      sessions.delete(branch);
+      if (await this.#gone(repoPath, branch)) changedKept = true;
+    }
     for (const branch of branches) {
       const head = heads.get(branch);
       const kept = this.keptFor(repoPath, branch);
@@ -751,6 +818,8 @@ export class BatchService {
           const fact = factOf.get(other.branch);
           if (other.branch === v.branch || other.state === 'merged' || fact?.batched === true)
             continue;
+          // Sprint 5.24 (P8): a branch with no commits of its own has nothing to bring `main` into.
+          if (!this.keptFor(repoPath, other.branch).seenAhead) continue;
           const text = await this.#mergedText(repoPath, v.branch, base, fact);
           await this.#tell(other.branch, members, sessions.get(other.branch) ?? [], text);
         }
@@ -761,11 +830,34 @@ export class BatchService {
     // new commit, to each branch it moved under. Not at a repo's first check in this run: nothing moved yet.
     const last = this.#lastBase.get(repoPath);
     this.#lastBase.set(repoPath, base.sha);
-    if (last !== undefined && last !== base.sha && !mergedNow) {
+    // Sprint 5.24 (P8): while the lead's train merges, the branches outside it hear nothing per merge; once its last
+    // branch merged, they hear the train once.
+    const train = this.#trains.get(repoPath);
+    const merging =
+      train?.commit !== undefined &&
+      train.merged !== true &&
+      (this.#mergedCars.get(repoPath) ?? 0) > 0;
+    const landed = this.#trainLanded.get(repoPath);
+    this.#trainLanded.delete(repoPath);
+    if (landed !== undefined) {
+      for (const v of verdicts) {
+        const fact = factOf.get(v.branch);
+        if (v.state === 'merged' || fact?.head === undefined || fact.hasMain) continue;
+        if (fact.batched === true || !this.keptFor(repoPath, v.branch).seenAhead) continue;
+        const text = await this.#movedText(
+          repoPath,
+          `The train of ${String(landed)} merged into \`${base.name}\``,
+          base,
+          fact,
+        );
+        await this.#tell(v.branch, members, sessions.get(v.branch) ?? [], text);
+      }
+    } else if (last !== undefined && last !== base.sha && !mergedNow && !merging) {
       for (const v of verdicts) {
         const fact = factOf.get(v.branch);
         if (v.state === 'merged' || fact?.head === undefined || fact.hasMain) continue;
         if (fact.batched === true) continue; // P7: the lead is told of a move under its train
+        if (!this.keptFor(repoPath, v.branch).seenAhead) continue; // sprint 5.24, P8
         const text = await this.#movedText(
           repoPath,
           `\`${base.name}\` moved to \`${short(base.sha)}\` with no branch merged`,
@@ -1207,6 +1299,7 @@ export class BatchService {
               : `Train merged; the tree check failed: ${check.message}.`;
         await this.#tellLead(train, `tree:${commit}`, text);
         train.merged = true;
+        this.#trainLanded.set(repoPath, cars.length); // sprint 5.24, P8
         if (run !== undefined) await dropTrainRef(run, repoPath, base.name);
         changed = true;
       } else if (merged.length > 0) {
@@ -1486,6 +1579,38 @@ export class BatchService {
     );
     await this.check(repoPath);
     return { kind: 'ok', branch: found.branch };
+  }
+
+  /**
+   * A branch whose ref is gone with no running session left the batch (sprint 5.24, P9): what was kept for it is
+   * forgotten, as `#keepPlanBranch` forgets the plan branch, and so are the *merges after* that named it. The lead is
+   * told once when it was batched and hadn't merged. Answers whether what's kept changed.
+   */
+  async #gone(repoPath: string, branch: string): Promise<boolean> {
+    const k = key(repoPath, branch);
+    const kept = this.#kept.get(k);
+    const train = this.#trains.get(repoPath);
+    const merged =
+      kept?.told.includes('merged') === true ||
+      this.#batches.get(repoPath)?.branches.find((b) => b.branch === branch)?.state === 'merged';
+    const batched = train !== undefined && kept?.batchedAt !== undefined;
+    let changed = this.#kept.delete(k);
+    const names = new Set([branch, shownBranch(branch)]);
+    for (const other of this.#kept.values()) {
+      if (other.repoPath !== repoPath) continue;
+      const after = other.after.filter((a) => !names.has(a.on));
+      if (after.length === other.after.length) continue;
+      other.after = after;
+      changed = true;
+    }
+    if (batched && !merged) {
+      await this.#tellLead(
+        train,
+        `gone:${branch}`,
+        `${named(branch)}'s branch is gone with no session: it left the batch.`,
+      );
+    }
+    return changed;
   }
 
   /** Whether git lists the branch as checked out in one of the repo's worktrees, the main folder included. */
