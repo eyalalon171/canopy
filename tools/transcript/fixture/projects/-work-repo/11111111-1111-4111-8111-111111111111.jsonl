@@ -1,0 +1,16 @@
+{"type":"mode","mode":"normal"}
+{"type":"user","timestamp":"2026-12-13T09:00:00.000Z","origin":{"kind":"human"},"message":{"content":"<command-message>canopy:batch</command-message>\n<command-name>/canopy:batch</command-name>\n<command-args>start T1-2</command-args>"}}
+{"type":"user","timestamp":"2026-12-13T09:00:00.100Z","isMeta":true,"message":{"content":[{"type":"text","text":"The skill's own text."}]}}
+{"type":"assistant","timestamp":"2026-12-13T09:00:05.000Z","message":{"content":[{"type":"text","text":"Reading the plan."}]}}
+{"type":"assistant","timestamp":"2026-12-13T09:00:06.000Z","message":{"content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"git status --short","description":"Show working tree status"}}]}}
+{"type":"user","timestamp":"2026-12-13T09:00:07.000Z","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_01","content":"","is_error":false}]}}
+{"type":"assistant","timestamp":"2026-12-13T09:00:08.000Z","message":{"content":[{"type":"tool_use","id":"toolu_02","name":"Read","input":{"file_path":"/work/repo/missing.md"}}]}}
+{"type":"user","timestamp":"2026-12-13T09:00:09.000Z","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_02","content":"File does not exist.","is_error":true}]}}
+{"type":"assistant","timestamp":"2026-12-13T09:00:09.500Z","isSidechain":true,"message":{"content":[{"type":"text","text":"A subagent's line."}]}}
+{"type":"user","timestamp":"2026-12-13T09:01:00.000Z","isMeta":true,"origin":{"kind":"peer","name":"Canopy","body":"The user confirmed \"Start 1 session\"."},"message":{"content":"Another Claude session sent a message: …"}}
+{"type":"user","timestamp":"2026-12-13T09:05:00.000Z","isMeta":true,"origin":{"kind":"peer","name":"repo-T1-2","body":"T1-2 is ready: draft PR #9."},"message":{"content":"Another Claude session sent a message: …"}}
+{"type":"user","timestamp":"2026-12-13T09:06:00.000Z","isCompactSummary":true,"message":{"content":"This session is being continued from a previous conversation."}}
+{"type":"user","timestamp":"2026-12-13T09:07:00.000Z","origin":{"kind":"human"},"message":{"content":"merge it"}}
+{"type":"assistant","timestamp":"2026-12-13T09:07:05.000Z","message":{"content":[{"type":"tool_use","id":"toolu_03","name":"mcp__canopy__message","input":{"to":"repo-T1-2","text":"Merging now."}}]}}
+{"type":"user","timestamp":"2026-12-13T09:07:06.000Z","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_03","content":[{"type":"text","text":"Delivered."}]}]}}
+{"type":"assistant","timestamp":"2026-12-13T09:07:10.000Z","message":{"content":[{"type":"tool_use","id":"toolu_04","name":"AskUserQuestion","input":{"questions":[{"question":"Merge T1-2's PR now?","header":"Merge","multiSelect":false,"options":[{"label":"Merge (Recommended)","description":"With a merge commit."},{"label":"Wait","description":"Not yet."}]}]}}]}}

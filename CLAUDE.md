@@ -309,6 +309,7 @@ file wins.
   folder's `sessions.json`, and each transcript is `~/.claude/projects/<its folder, each / and . as ->/<id>.jsonl`.
   It shows what each session was sent (a first command, Canopy's notices, another session's messages), what it
   answered and ran, and any question still waiting for the maintainer, which neither git nor `messages.json` holds.
+  `pnpm transcript <data folder>` prints all of that for each session (T5-74; `--session`, `--last <n>`, `--full`).
   Read-only, and never quoted into a commit: transcripts carry local paths and private text. (Canopy itself still
   reads only what an ADR names; this is Claude checking it.) T4-21's walk first reported a stuck batch to the
   maintainer as a choice for them to make, while the lead's transcript showed it had already asked them. **In a batch, the manual checks wait until the whole batch is on

@@ -1,0 +1,4 @@
+{"type":"user","timestamp":"2026-12-13T09:04:00.000Z","origin":{"kind":"human"},"message":{"content":"Carry on with the label"}}
+{"type":"assistant","timestamp":"2026-12-13T09:04:30.000Z","message":{"content":[{"type":"tool_use","id":"toolu_21","name":"Bash","input":{"command":"pnpm check","description":"Run the check"}}]}}
+{"type":"user","timestamp":"2026-12-13T09:04:40.000Z","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_21","content":"passed","is_error":false}]}}
+{"type":"assistant","timestamp":"2026-12-13T09:04:50.000Z","message":{"content":[{"type":"text","text":"The check passed.\n\nWant me to commit it?"}]}}

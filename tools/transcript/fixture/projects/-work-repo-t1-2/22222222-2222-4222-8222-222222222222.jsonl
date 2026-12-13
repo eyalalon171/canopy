@@ -1,0 +1,5 @@
+{"type":"user","timestamp":"2026-12-13T09:02:00.000Z","origin":{"kind":"human"},"message":{"content":"Fix the label"}}
+{"type":"assistant","timestamp":"2026-12-13T09:02:30.000Z","message":{"content":[{"type":"tool_use","id":"toolu_11","name":"Edit","input":{"file_path":"/work/repo-t1.2/src/label.ts","old_string":"a","new_string":"b"}}]}}
+{"type":"user","timestamp":"2026-12-13T09:02:31.000Z","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_11","content":"The file has been updated."}]}}
+{"type":"user","timestamp":"2026-12-13T09:03:00.000Z","origin":{"kind":"human"},"message":{"content":"<command-name>/clear</command-name>\n<command-message>clear</command-message>\n<command-args></command-args>"}}
+{"type":"user","timestamp":"2026-12-13T09:03:00.100Z","message":{"content":"<local-command-stdout></local-command-stdout>"}}

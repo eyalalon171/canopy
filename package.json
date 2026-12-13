@@ -31,6 +31,7 @@
     "ci:local": "pnpm check && pnpm e2e",
     "ci:report": "node scripts/ci-report.ts",
     "e1": "node tools/e1-harness/src/run.ts",
+    "transcript": "node tools/transcript/src/transcript.ts",
     "postinstall": "node scripts/fix-spawn-helper.ts && install-electron"
   },
   "devDependencies": {
