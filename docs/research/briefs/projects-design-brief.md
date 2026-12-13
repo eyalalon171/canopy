@@ -27,7 +27,12 @@
 - **What a newcomer meets first** isn't a word:
   - installing `claude` and signing in;
   - on a fresh Mac, the first `git` opens Apple's "install developer tools" dialog;
-  - a first commit fails with no git name and email set.
+  - a first commit fails with no git name and email set;
+  - Claude's folder-trust prompt in every new folder, under an *Idle* light (T1-18, found by sprint 4.3's walk).
+- **Shipped since (sprint 4.3, 2026-12-12, #109):** with no repo listed, the empty pane checks that `claude` is
+  installed and signed in, that git is there and, optionally, `gh`, and gives each failed check a command to copy and
+  *Check again* (`src/main/first-run.ts`, `FirstRunPane`; ADR 0015 amended). It never installs anything. 8.2 builds
+  on it.
 - **Words already taken:** *Checkpoint* is Claude Code's own `/rewind`; *Workspace* is Canopy's name for a session's
   pane (Phase 2); *Save* is ⌘S in *Files*; *Version* reads as a snapshot, not a parallel copy.
 - **Comparable tools:** Figma serves designers and kept *branch* and *merge*, explained in plain words. Lovable, Bolt
@@ -53,20 +58,32 @@
    | merge | **Merge into main** |
 
    *Worktree* leaves the window's words: a branch's folder is a detail of the branch.
+
+   *Amended 2026-12-13 (maintainer):* Canopy's own words that show in the window, added since this brief
+   (*batch*, *train*, *ask*, *gate*, *Hold*, *Put ahead*), are newcomers' jargon too. 8.1's mockup shows each with
+   one or two plain names beside it, and the maintainer keeps or renames each. The picks are noted here. *Lead* stays
+   (sprint 8.1, decisions at planning), and *Fly*'s name is picked there too. Code and the session API keep the
+   current names.
 3. **Claude's words can match**, a per-project setting (maintainer): Canopy passes the session a short instruction to
    use these words and avoid jargon, through the adapter, never in the user's settings. It is on for projects Canopy
    creates and off for existing ones until turned on.
 4. **Create a project** (maintainer): a name, then a folder with `git init`, a starter `README` and `.gitignore`, and
    a first snapshot, added to the sidebar with a session ready. **An online copy is optional:** a GitHub or GitLab
-   repo made through the user's own `gh` or `glab`, only when ticked.
+   repo made through the user's own `gh` or `glab`, only when ticked. *Amended 2026-12-13 (maintainer):* the tick
+   is offered when that CLI is found, with no sign-in check, since `gh auth status` asks GitHub (ADR 0015). A create
+   or push that fails because the user is signed out says so after, with the sign-in command to copy.
 5. **The layout** (maintainer): projects live under `~/Canopy/` by default, each in a folder of its own holding
    **`main/`**, the project's git folder, and **each branch's folder beside it**: `~/Canopy/my-app/main/`,
    `~/Canopy/my-app/t1-2/`. Another parent folder can be chosen. The project is named after its folder
    (`my-app`), not `main`, in the sidebar, in session names (`my-app-1.2`) and in the API.
 6. **First-run help checks and guides** (maintainer): before creating, Canopy checks that git is installed, a git name
-   and email exist, and `claude` is installed and signed in. It explains what's missing, opens Apple's developer
-   tools installer for git, and sets the git name and email **for that project only**, never in the user's global git
-   config. It shows the `claude` install command and the sign-in steps; it never runs an installer.
+   and email exist, and `claude` is installed and signed in. It explains what's missing, and sets the git name and
+   email **for that project only**, never in the user's global git config. It shows the `claude` install command and
+   the sign-in steps; it never runs an installer. *Amended 2026-12-13 (maintainer):* it doesn't open Apple's
+   developer tools installer either. git's fix is `xcode-select --install` to copy, as sprint 4.3 shipped and ADR
+   0015 says (Canopy never installs anything and never runs a fix). The checks are 4.3's, extended
+   (`src/main/first-run.ts`), and the git name and email are read with the git 4.3's check found, never macOS's
+   `/usr/bin/git` shim.
 7. **Snapshots and back ups are asked of Claude**, in the matched words; the window's git buttons stay deferred.
    Settled by the words (decision 2): the maintainer wanted the names decided before the buttons.
 8. **A new Phase 8 — Projects, after Phase 7 (Fly) and before Phase 6 (Phone)** (maintainer), in two sprints: the
@@ -123,7 +140,10 @@ A failed criterion triggers diagnosis and a discussion with the maintainer, not 
   plugin's) follow the same rule.
 - **ADR 0008 (8.2):** a project's name stored or taken from its folder's parent when the git folder is `main/`.
 - **ADR 0015:** the projects folder, the per-project *Claude's words* setting (8.1), and the first-run checks Canopy
-  runs (8.2: `git --version`, `xcode-select --install`, the project's `git config`, `claude --version`).
+  runs. 4.3 named `claude --version`, `claude auth status --json`, git's checks (never `/usr/bin/git`) and `gh
+  --version`. 8.2 adds a read of the git name and email with the git 4.3 found, `glab --version`, the checks' run
+  as the user opens *Create a project*, and *Create*'s own `git` commands. Nothing runs `xcode-select --install`
+  (decision 6, amended).
 - **ADR 0020 (8.2):** `gh` and `glab` may also create a repo when the user ticks it, with fixed arguments.
 - **ADR 0003 and 0004 (8.1):** `--append-system-prompt` passed by the Claude adapter; *Claude's extra arguments* refuse
   it as Canopy's own flag; a `pnpm e1 checks` scenario.
@@ -135,7 +155,9 @@ A failed criterion triggers diagnosis and a discussion with the maintainer, not 
 
 ## Roadmap implications
 
-A new **Phase 8 — Projects**, after Phase 7 and before Phase 6 in the Execution queue (maintainer).
+A new **Phase 8 — Projects**, after Phase 7 and before Phase 6 in the Execution queue (maintainer). *Amended
+2026-12-13 (maintainer):* 8.1 also waits for 5.25 docked-asks, which rewrites the asks' text, and T1-18 (the
+folder-trust prompt's light) is done before 8.2.
 
 | Sprint | Ships |
 |---|---|

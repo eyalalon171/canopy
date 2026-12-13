@@ -103,6 +103,20 @@
     Typing into sessions, the riskiest and most version-dependent part, comes after the safe parts are proven.
     Phase 6 runs after Phase 5 (maintainer), so 5.4's session API exists by then.
 
+*Note, 2026-12-13 ([Fly brief](fly-design-brief.md), decision 7; sprints 7.1 and 7.2 amended this date):* Phase 7's
+*Fly* page comes first, and Phase 6 carries it over the network.
+- **Decision 8's cards become Fly's.** Each kind of Claude's dialogs is answered by a hook's reply, not by typed keys
+  (the Fly brief's hook trial of 2026-12-11): a permission prompt with *Allow*, *Deny* and its session rules, a
+  question with its options, a plan approval. A dialog Canopy doesn't recognise keeps the terminal fallback. 6.3
+  phone-act carries 7.2's answers and its `pnpm e1 checks` scenarios rather than building its own.
+- **The accepted default "answers are typed as keys measured from the real `claude`"** is replaced by 7.2's answering
+  ADR. A prompt is sent the way 7.2's opening trial decides: the machine's Enter is no longer used (T5-50, T5-55).
+- **The Deferred row "the phone confirming a session's request" falls out.** Canopy's own asks, held messages and
+  queued messages are items in Fly's queue, drawn by sprint 5.25's docked component, so the phone gets them with the
+  rest.
+- **The last reply comes from a hook,** as this brief's default says: `Stop`'s `last_assistant_message`, kept by
+  5.19's per-turn records.
+
 ## Accepted defaults (stated with veto at 6.1's opening; not yet vetoed)
 
 - **The server lives in main**, apart from `CanopyApi`.

@@ -139,6 +139,12 @@
     built as asks in a bar at the top of the sidebar, for `start_session`, `remove_worktree` (the safe case only) and
     `end_session`: each names its branch, folder, prompt or sessions, and nothing acts before *Confirm*. `show` and
     `rename_session` need none: neither writes, starts or types.
+    *Note, 2026-12-13 (sprint [5.25](../../sprints/phase-5/sprint-5.25-docked-asks.md), planned; maintainer, from four
+    spiked placements):* the bar at the sidebar's top gives way to a dock under the asking session's Claude tab, in a
+    *CANOPY* frame that terminal text can't pass for, with an *asks you* pill on its card, a dot on its tab and one
+    pointer line at the sidebar's top. An ask's text is trimmed (one line per row, no absolute path, details behind a
+    disclosure) and still names exactly what will happen; each first command shows whole, in a scroll box with its
+    length (T5-64). Held messages and those queued on a reopen dock the same way, under the session they're for.
 
 ## Accepted defaults (stated with veto; not vetoed)
 

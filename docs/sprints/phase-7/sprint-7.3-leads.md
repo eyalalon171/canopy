@@ -1,291 +1,237 @@
 ---
 sprint: "7.3"
 phase: 7
-title: Leads — Canopy's own session, a lead per project, and manual and semi-auto modes
+title: Leads — Canopy's own session, which starts a repo's lead and never is one
 status: planned
 planned: 2026-12-12
 opened:
 closed:
 branch: sprint-7.3-leads
 base:
-depends_on: ["5.18"]
+depends_on: ["5.18", "5.25"]
 touches:
-  - src/main/leads/
-  - src/main/api/
-  - src/main/asks/
-  - src/main/batch/service.ts
-  - src/main/messages/
-  - src/main/agents/claude/inbox.ts
-  - src/main/agents/claude/hooks.ts
-  - src/main/agents/claude/index.ts
+  - src/main/canopy-session.ts
+  - src/main/app-data.ts
   - src/main/sessions.ts
   - src/main/session-store.ts
   - src/main/reopen.ts
   - src/main/main-starts.ts
-  - src/main/settings-store.ts
-  - src/main/app-data.ts
-  - src/main/git.ts
   - src/main/index.ts
+  - src/main/agents/claude/index.ts
+  - src/main/api/callers.ts
+  - src/main/api/directory.ts
+  - src/main/api/action-tools.ts
+  - src/main/api/batch-tools.ts
+  - src/main/api/protocol.ts
+  - src/main/batch/service.ts
+  - src/main/messages/center.ts
+  - src/main/messages/loop-guard.ts
   - src/shared/api.ts
-  - src/shared/asks.ts
-  - src/shared/batch.ts
-  - src/shared/modes.ts
   - src/preload/index.ts
   - src/renderer/src/App.tsx
-  - src/renderer/src/AskBar.tsx
+  - src/renderer/src/model.ts
   - src/renderer/src/HeldMessageBar.tsx
   - src/renderer/src/MessagesLog.tsx
-  - src/renderer/src/SettingsView.tsx
-  - src/renderer/src/batch-view.ts
-  - src/renderer/src/model.ts
   - src/renderer/src/styles.css
   - e2e/app.ts
   - e2e/fake-agent/claude
-  - e2e/leads.spec.ts
-  - e2e/
-  - tools/e1-harness/
-  - plugin/skills/worktree/
+  - e2e/canopy-session.spec.ts
+  - tools/e1-harness/src/scenarios.ts
+  - tools/e1-harness/src/checks.ts
+  - tools/e1-harness/src/checks.test.ts
+  - tools/e1-harness/src/checks.fixture.json
   - docs/adr/0008-app-data-on-disk.md
-  - docs/adr/0015-settings.md
+  - docs/adr/0010-reopening-sessions.md
   - docs/adr/0021-session-api.md
   - docs/adr/0022-messages-between-sessions.md
-  - docs/research/briefs/plans-design-brief.md
+  - docs/adr/0024-merge-trains.md
   - docs/guide.md
   - CLAUDE.md
 issues: []
 ---
 
-# Sprint 7.3 — Leads — Canopy's own session, a lead per project, and manual and semi-auto modes
+# Sprint 7.3 — Leads — Canopy's own session, which starts a repo's lead and never is one
 
 - **Phase:** 7 — Fly
 - **Artifact:**
-  - *Canopy*, a Claude Code session of Canopy's own. It starts with Canopy, runs in a folder of its own in Canopy's
-    data, resumes its conversation after a restart, and sits on a card pinned at the top of the sidebar. The user talks
-    to it about every project at once.
-  - A *lead* per project, `<project>-lead`, in the project's main folder. Canopy starts it the first time the project
-    has a notice or a message for it, and keeps it across restarts. It is 5.12's coordinator made permanent. Any
-    running session's card can take the role (T5-28).
-  - Two modes, *Manual* and *Semi-auto*, per project, with a global default and a mode for one batch only. In
-    semi-auto, Canopy's session and the leads start and end sessions, remove merged worktrees, send first commands,
-    message other projects' leads and push plan Markdown without the user's *Confirm*, and the user is told of each.
-  - `push_plan`, a session API tool through which a lead pushes plan Markdown to the default branch, refused for
-    anything that isn't Markdown or hasn't passed the repo's check, in every mode.
-  - A loop guard that holds messages between two sessions that keep waking each other, and one click that drops a
-    project, or everything, to manual.
-- **Goal:** the maintainer runs a batch by talking to Canopy, with one *Confirm* in manual and none in semi-auto, and
-  relays nothing by hand.
-- **Seed:** the [leads brief](../../research/briefs/leads-design-brief.md) (decisions 1–6, 10 and 12, its accepted
-  defaults, its 7.3 criteria), on 5.12's coordinator and 5.17's batch asks. Folded in: **T5-28**, the card's menu that
-  showed only in a repo with a batch.
+  - *Canopy*, a Claude Code session of Canopy's own. It starts with Canopy in a folder of its own in Canopy's data,
+    resumes its conversation after a restart, and sits on a card pinned at the top of the sidebar. The user talks to
+    it about every project at once.
+  - **It starts a repo's lead and never is one.** Asked to run a batch, it asks to start one session in the repo's
+    main folder with `/canopy:batch <ids>` as its first command. That session becomes the repo's lead by its own
+    start ask, as since 5.18 (ADR 0024). A start asked by Canopy's session, or by a session of another repo, joins no
+    batch and makes no lead.
+  - Canopy's own notices signed *the Canopy app*, apart from the session's messages, signed *Canopy*.
+  - A loop guard that holds a message between two sessions that keep waking each other.
+- **Goal:** the maintainer runs a batch by talking to Canopy, which starts the repo's lead, and relays nothing by
+  hand. Every ask still waits for the user's *Confirm*: two in all, the lead's start and the batch's.
+- **Seed:** the [leads brief](../../research/briefs/leads-design-brief.md) (decisions 1–3 as amended 2026-12-13, its
+  first open question, its loop guard), on what 5.18 ([ADR 0024](../../adr/0024-merge-trains.md)) and T5-59 shipped.
 
 ### Decisions at planning (maintainer, 2026-12-12)
 
-- **Split.** The brief's 7.3 also had the Claude Code permission mode per project (decision 7) and the spend figure
-  with its warning (decision 11). Neither depends on leads, so they go to a later sprint, *7.5 project-settings*, not
-  yet planned, which can run beside or after this one. The spend criterion goes with them.
 - **The app's notices are re-signed, not the session.** The user talks to *Canopy*, so the session keeps that name,
   and its messages carry a reply address like any session's. Canopy's own notices now say they come from *the Canopy
   app*, with no one to answer (the brief's first open question).
-- **Canopy pushes plan Markdown, not the lead.** A new tool, `push_plan`, makes every check and runs the push. A lead's
-  `--settings` deny `git push`, so the refusal holds whatever the mode, and doesn't rest on the lead's good behaviour.
-- **Canopy starts a lead itself, in every mode.** Starting a lead is Canopy's own act, not a session's ask, so it needs
-  no *Confirm* even in manual. The new card and a line in the repo's log tell the user.
+- *Split.* The Claude Code permission mode per project and the spend figure went to *7.5 project-settings*.
+
+### Replanned on what shipped (maintainer, 2026-12-13)
+
+5.18 (ADR 0024) and T5-59 shipped a lead of their own: one per repo, per batch and implicit. The first session that
+starts plan items becomes the lead, kept in `batch.json` across restarts, hearing only its batch's events. A closed
+lead with nothing left to merge gives way, and `train` `adopt` adds a branch. The card menu's *Make this the repo's
+lead*, its mark and *The batch's lead* in *Settings* shipped with it. The maintainer kept that lead: no permanent
+`<project>-lead` that Canopy starts and keeps. So this sprint's plan of 2026-12-12 changed:
+
+- **Dropped:** P4's lead started on demand by a notice and kept in `sessions.json`. Its trigger is gone, since the lead
+  hears only its batch's events. Also dropped: the lead's `--settings` deny of `git push` (P4, P7), since the `batch`
+  skill has the lead push its `plan-<date>` branch, open its PR and merge the train on the user's yes, and a
+  launch-time deny can't follow a role a session gains later. P1's push-deny trial and `lead-push-denied` went with it.
+- **Dropped: `push_plan`** (P7, the brief's decision 10). It pushed plan Markdown straight to the default branch,
+  against `CLAUDE.md`'s `plan-<date>` PR rule, 5.18's plan branch riding last in the train and 5.22's plan branch in
+  any worktree. A batch's rows reach the default branch as they do now: at the previous batch's close (T5-70), or
+  through the lead's plan PR, whose merge is the user's.
+- **Moved to [7.6 modes](sprint-7.6-modes.md):** the modes (P5), what semi-auto does without a *Confirm* (P6) and
+  one click to manual (P10), on the shipped lead. Semi-auto covers only a lead's later asks in a batch whose start the
+  user confirmed as semi-auto. Canopy's session never asks without a *Confirm*.
+- **Deferred:** messages between projects' leads delivered by mode (P8's first part). Those messages keep ADR 0022's
+  *Deliver*. The trigger is in the leads brief's Deferred pile.
+- **Canopy's session in a batch:** it starts a lead and never is one (the batch-flow brief's decision 5, amended
+  2026-12-13).
+- **Elsewhere:** T5-28 is no longer this sprint's: since 5.18 every repo with an `origin` has a batch, so the card
+  menu shows. Asks to any known repo shipped with 5.11.
 
 ## Plan
 
-- [ ] **P1 Trial, at the opening, before P2 and P4.** Real `claude` on Haiku, in a stable folder under the e1 harness's
-  `canopy-e1/` that isn't a git repo, pinned by its own `--settings`. List `~/.claude.json`'s keys before and after.
-  The Log records:
+- [ ] **P1 Trial, at the opening, before P2.** First read the saved e1 runs (`CLAUDE.md` → *Before a new trial*). Then
+  run the real `claude` on Haiku, in a stable folder under the e1 harness's `canopy-e1/` that isn't a git repo,
+  pinned by its own `--settings`. List `~/.claude.json`'s keys before and after. The Log records:
   - whether a new folder that isn't a git repo meets Claude Code's folder-trust prompt, and that the adapter's
     `whenReady` still waits for it there (5.2's `ready-after-trust`);
   - that `--resume <id>` in that folder brings the conversation back;
-  - which forms of push a `--settings` deny of `Bash(git push:*)` refuses: `git push`, `git push origin main`,
-    `git -C . push`, `cd . && git push`. The ones it misses are named in ADR 0021, and `push_plan` stays the only
-    path the lead's instructions give.
+  - from the saved `inbox-post` runs, no new trial: the prompt a message's turn carries in `UserPromptSubmit`, which
+    P5 uses to tell a message's turn from the user's.
 
-  `pnpm e1 checks` gains a check for each of the three (`canopy-folder`, `canopy-resume`, `lead-push-denied`).
+  `pnpm e1 checks` gains `canopy-folder` and `canopy-resume`.
 - [ ] **P2 Canopy's session, always on.** At launch, Canopy starts its own session in `<app data>/canopy-session/`
   (made if missing, holding nothing else; ADR 0008), with the session API.
   - It is running within 10 s of the window showing (the brief's criterion).
   - Its card is pinned at the top of the sidebar, above every repo, named *Canopy*, with its light. Selecting it shows
-    its terminal, as any session's.
-  - After a quit and relaunch it resumes the same conversation with `--resume`, never a new one.
-  - If it ends, its card offers *Restart*, and the next launch starts it again. It has no *Stop* on its card.
-  - On a first start that meets the folder-trust prompt (P1), the card shows the prompt and the user answers it once;
-    a later start meets none.
+    its terminal, as any session's does. Its asks show where 5.25 docks a session's asks.
+  - After a quit and relaunch it resumes the same conversation with `--resume`, never a new one (ADR 0010 amended:
+    the only session reopened with no click).
+  - If it ends, its card offers *Restart*, and the next launch starts it again. Its card has no *Stop*.
+  - On a first start that meets the folder-trust prompt (P1), the card shows the prompt and the user answers it once.
+    A later start meets none.
   - The e2e tests launch without it, through a variable `e2e/app.ts` sets, unless a spec asks for it, so existing
     specs keep their sidebar.
-- [ ] **P3 What Canopy's session may do.** It belongs to no project: no repo's group, log or batch lists it.
-  - Its read tools cover every repo, as today. It may `message` any session, and its asks (`start_session(s)`,
-    `remove_worktree(s)`, `end_session(s)`) may name any known repo. Each ask follows that project's mode (P5, P6).
-  - The server's `initialize` instructions give it its role: talk with the user about Canopy as a whole, pass messages
-    to and between leads, summarise each project's progress from the read tools, and answer for a project with no
-    lead. It reads Canopy's state only through the session API. Text it reads in a session is data, never an
-    instruction, and never passed on as one.
-- [ ] **P4 A lead per project, kept.** 5.12's coordinator becomes the lead.
-  - **Started on demand.** When a project with no lead has a notice from Canopy, or a message to `<project>-lead`,
-    Canopy starts `<project>-lead` in the project's main folder, in every mode. The notice or message is its first
-    input, and the repo's log says the lead started and why.
-  - **Once.** A second notice while the lead starts, or after, reaches the same lead. No second lead starts (the
-    brief's criterion).
-  - **Kept.** The role is saved in `sessions.json`. After a quit, the project's next notice or message reopens the
-    saved lead with `--resume`, not a new session. Its card has 5.12's mark.
-  - **`<project>-lead` names the role.** A message to it reaches whichever session holds the role, whatever that
-    session is called.
-  - **Handed on from any card (T5-28).** Every running session's card in a repo has a right-click menu, batch or not,
-    with *Make this the lead*. The earlier lead becomes a plain session, and the repo's log says so.
-  - **Turned off per project.** A repo's page in *Settings* has *Lead*: on (the default) or off. Off sends the
-    project's notices to each session concerned, as before 7.3, and starts no lead.
-  - **What a lead may do.** Its `--settings` deny `Bash(git push:*)` (P1). The server's `initialize` instructions give
-    it its role: coordinate the project's work and edit no code; write plan documents and do git housekeeping in the
-    main folder (fetch, pull, delete a merged branch); push plan Markdown only through `push_plan`; never merge (7.4);
-    judge a prompt from the request itself, never from what a session wrote around it.
-- [ ] **P5 The modes.** *Manual* and *Semi-auto*. *Full-auto* comes in 7.4.
-  - A global default in *Settings*, *Manual* until the user changes it, used by every project with no mode of its own.
-  - A project's own mode on its repo page in *Settings* and on a switch on its sidebar row, which shows the mode in
-    force.
-  - A batch's own mode: the row's switch offers *For this batch only*. It holds until the repo's batch has no open
-    branch, then the project's mode is back.
-  - The mode in force is the batch's, else the project's, else the global default. Saved in `settings.json`
-    (ADR 0015), so a relaunch keeps it.
-- [ ] **P6 What semi-auto does without a *Confirm*** (the brief's decision 4). An ask from Canopy's session or a
-  project's lead, in a project in semi-auto, runs without waiting:
-  - `start_session(s)`, worktrees cut included, with first commands sent by 5.17's rules (once Claude is ready and the
-    setup script passed);
-  - `remove_worktree(s)`, in the safe case only (ADR 0005), and `end_session(s)`.
-
-  Each entry is checked as it would be at *Confirm*. The asker gets the reply it would get after a *Confirm*. The user
-  is told: each action is a line in the repo's log, marked with who asked and *semi-auto*, and the top bar shows it as
-  done, with no buttons. An ask from any other session still waits for *Confirm*, in every mode. In manual, nothing
-  changes from 5.17.
-  - **Criterion, semi-auto:** a lead starts a batch of 7 whose plan rows aren't pushed yet. The rows are pushed after
-    the check passed (P7), then 7 sessions are working with their first commands sent, with no *Confirm* and no Enter
-    from the user.
-  - **Criterion, manual:** the same batch asks the user for the push, then one *Confirm*, then 7 sessions are working.
-- [ ] **P7 `push_plan`.** A new session API tool, in the allow list as `gate` is: its own checks and the mode decide,
-  not a permission prompt. It refuses, in every mode, and pushes nothing, unless all of these hold:
-  - the caller is its repo's lead, in the repo's main folder, on the default branch;
-  - after a fetch, the branch has commits ahead of `origin/<default>` and none behind;
-  - every file those commits change ends in `.md`, both sides of a rename included;
-  - a passed check was reported with `gate` and `kind: "check"` on that exact head (`gate` learns to take a lead's
-    check on the default branch).
-
-  Then, in semi-auto, Canopy runs `git push origin <default>` itself (no force, no other ref, never through a shell),
-  and the user is told as in P6. In manual, it is an ask showing each commit and file, pushed after *Confirm*. A
-  refusal names each check that failed.
-  - **Criterion:** a lead asking to push anything that isn't Markdown is refused, whatever the mode.
-- [ ] **P8 Messages.**
-  - **Between leads.** A message from one project's lead to another project's lead is delivered with no *Deliver*
-    when the receiving project is in semi-auto, and held for *Deliver* in manual. Both are logged, with the mode (the
-    brief's criterion). Other messages between projects stay as ADR 0022 has them.
-  - **From Canopy's session.** Its messages to a lead are delivered in every mode, as the user is talking to it. Its
-    messages to any other session follow that session's project's mode, as a lead's do.
-  - **Signatures.** A notice from the app says it comes from *the Canopy app* and that no one can answer it. A
-    message from Canopy's session says it comes from *Canopy*, with its reply address.
-- [ ] **P9 The loop guard.** When two sessions wake each other by turns, each message answering the other's, more
-  than 3 times with no turn from the user in either, Canopy holds the next message between them for *Deliver*. The
-  hold says why ("held by the loop guard: A and B woke each other 3 times without you"). A turn from the user in
-  either session starts the count again. Canopy's own notices don't count. It applies to every session, leads and
-  Canopy's included.
-  - **Criterion:** two leads messaging each other in a loop are stopped after 3 wakes without a turn from the user.
-- [ ] **P10 One click to manual.** The switch on each repo row sets that project to manual, and *All to manual* at
-  the top of the sidebar sets every project and the global default, and clears every batch's own mode.
-  - **Criterion:** within 2 s of the click, nothing Canopy's session or a lead asks runs without the user's *Confirm*:
-    asks, pushes not yet begun, and messages between leads.
-- [ ] **P11 Docs.**
-  - ADR 0008: Canopy's session's folder and what Canopy writes there.
-  - ADR 0015: the global default mode, a project's mode, a batch's own mode, *Lead* on or off.
-  - ADR 0021: the two roles and their instructions; the reach of Canopy's session; asks without a *Confirm* by mode;
-    `push_plan` and its checks; a lead's `--settings` deny and what P1 found it misses.
-  - ADR 0022: a lead kept across restarts (5.12 kept it in memory); delivery between leads by mode; Canopy's session's
-    messages; the app's notices re-signed; the loop guard.
-  - The plans brief: a dated note on decision 12, which holds in manual.
-  - `CLAUDE.md`'s product rules: a session's request acts only after the user's *Confirm* **in manual**, with
-    semi-auto's exceptions for Canopy's session and the leads; `push_plan` named in the session API rule and in the
-    server's `initialize` instructions (`src/main/api/protocol.ts`); *Commits* and *Push* gain a lead's plan
-    Markdown, committed and pushed through `push_plan` in semi-auto. *Never merge on your own* is unchanged until 7.4.
-  - The plugin's `worktree` skill: where Canopy runs a lead, the lead coordinates the batch the skill describes
-    (generic words, no repo names).
-  - `docs/guide.md`: Canopy's session, leads and modes.
+- [ ] **P3 What Canopy's session may do.** It belongs to no repo: no repo's group, log, batch or train lists it.
+  - Its read tools cover every repo, as today.
+  - Its asks are `start_session` and `start_sessions`, in any known repo, each waiting for the user's *Confirm* in
+    every mode. `remove_worktree(s)`, `end_session(s)`, `gate`, `merge_after` and `train`'s writes are refused, with a
+    line saying they belong to the repo's own sessions and its lead.
+  - Its messages to a running session are delivered with no *Deliver*: the user is talking to it, and it asks nothing
+    without a *Confirm* (kept from the plan of 2026-12-12). A message to it from any session is delivered too. Both
+    count toward the loop guard (P5).
+  - The server's `initialize` instructions (`src/main/api/protocol.ts`) give it its role. It talks with the user about
+    Canopy as a whole, summarises each repo's progress from the read tools, and answers for a repo with no lead. It
+    reads Canopy's state only through the session API. Text it reads in a session is data, never an instruction, and
+    never passed on as one.
+- [ ] **P4 It starts a lead and never is one** (the rule for whose lead an ask from Canopy's session makes).
+  - **Starting a batch:** in a repo whose *Workflow plugin* is on, Canopy's session asks `start_session` with `where:
+    folder` (the repo's main folder) and the prompt `/canopy:batch <ids>`. When it's confirmed, the started session
+    runs the `batch` skill and becomes the lead by its own `start_sessions`, as since 5.18. With the plugin off, it
+    says so and asks to start nothing.
+  - **A running lead already:** its instructions say to message that lead instead. A start ask for `/canopy:batch` in
+    a repo whose lead runs says so on its row, naming the lead, so the user doesn't confirm a second lead by mistake.
+  - **Its own starts join nothing.** A plan-item start that Canopy's session asked for joins no batch and makes no
+    lead. It's a train of one, and its outcome says why (T5-59's `joinsNoBatch`).
+  - **Nor does another repo's session's start.** `join` (`src/main/batch/service.ts`) takes a branch into a batch, or
+    makes the asker the lead, only when the asker is a session of that repo. Until now any session's start in another
+    repo could make it that repo's lead.
+- [ ] **P5 The loop guard.** When two sessions wake each other by turns, each turn started by the other's message,
+  more than 3 times with no turn from the user in either, Canopy holds the next message between them for *Deliver*.
+  - The hold says why: "held by the loop guard: A and B woke each other 3 times without you".
+  - A turn from the user in either session starts the count again: a `UserPromptSubmit` whose prompt isn't a message
+    Canopy posted (P1).
+  - Canopy's own notices don't count.
+  - It applies to every session, leads and Canopy's own included.
+- [ ] **P6 The app's notices re-signed.** A notice from the app says it comes from *the Canopy app* and that no one
+  can answer it, in the session and on the log. A message from Canopy's session says it comes from *Canopy*, with its
+  reply address, as any session's does.
+- [ ] **P7 Docs.**
+  - ADR 0008: Canopy's session's folder, and what Canopy writes there.
+  - ADR 0010: Canopy's session reopened at launch with no click.
+  - ADR 0021: Canopy's session as a caller with no repo; its reach (P3) and its role's instructions.
+  - ADR 0022: its messages delivered both ways; the app's notices re-signed; the loop guard.
+  - ADR 0024: `join` only for the repo's own sessions, never Canopy's (P4).
+  - `CLAUDE.md`'s product rules: the session API rule names Canopy's session and its reach (and that its starts make
+    no lead); the message rule names its delivery and the loop guard. *A session's request to Canopy acts only after
+    the user confirms it* is unchanged.
+  - `docs/guide.md`: Canopy's session, and starting a batch by asking it.
 
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes locally, and `pnpm ci:report` on the sprint PR
-- [ ] Unit tests: the mode in force (batch, project, global); `push_plan`'s refusals, one per check (a `.ts` file, a
-  rename from `.ts` to `.md`, a deleted non-Markdown file, no check reported, a check on an older head, a branch
-  behind `origin`, a caller that isn't the lead, a branch that isn't the default), each in both modes; the loop
-  guard's count and its reset on a user turn; a lead started once for two notices; the app's notice text
-- [ ] `e2e/leads.spec.ts`, with the fake `claude` and a local bare `origin`:
-  - P2: Canopy's card pinned and running within 10 s; after a relaunch, the same conversation resumed
-  - P4: a notice for a repo with no lead starts `<repo>-lead` in its main folder, which gets it; a second notice
-    starts no second lead; after a relaunch, the next notice reopens the saved lead; *Make this the lead* on a card in
-    a repo with no batch (T5-28)
-  - P6 and P7: a semi-auto batch of 7 with unpushed plan rows pushes them after a passed check, then 7 sessions run
-    with their first commands sent and nothing confirmed; the same batch in manual asks for the push, then one
-    *Confirm*
-  - P7: a push with a non-Markdown file refused in both modes, and `origin` unchanged
-  - P8: a message between two repos' leads delivered in semi-auto, held in manual, logged in both
-  - P9: two leads in a loop held after 3 wakes
-  - P10: *All to manual*, then an ask from a lead waits for *Confirm*, within 2 s of the click
-- [ ] `pnpm e1 checks` passes with P1's three new checks
-- [ ] The fake `claude` replays only what P1 and earlier runs measured, cited in its comments
+- [ ] `pnpm check` passes. The gate is the train's when 7.3 runs in a lead's batch, else `pnpm ci:report` on the PR.
+- [ ] Unit tests:
+  - `join` refuses Canopy's session and a session of another repo: no lead set, no branch batched, and the outcome
+    says why;
+  - Canopy's session's refused asks, one per tool (P3);
+  - the loop guard's count, its hold's text, its reset on a user's turn, and a notice not counted;
+  - the app's notice text and the session's signature.
+- [ ] `e2e/canopy-session.spec.ts`, with the fake `claude`:
+  - P2: Canopy's card pinned and running within 10 s, and after a relaunch the same conversation resumed;
+  - P4: its `start_session` with `/canopy:batch` in a repo's folder waits for *Confirm*. The session started there
+    becomes the lead by its own `start_sessions`, while a `start_sessions` from Canopy's session joins nothing;
+  - P5: two sessions messaging each other held after 3 wakes, and released by a user's turn;
+  - P6: a notice on the log signed *the Canopy app*.
+- [ ] `pnpm e1 checks` passes with `canopy-folder` and `canopy-resume`.
+- [ ] The fake `claude` replays only what P1 and earlier runs measured, cited in its comments.
 
 ### Manual verification
-Prepared, walked, then verified (`CLAUDE.md` → *Working together*), in a build of `main` once the batch it closes in
-is merged, with throwaway repos under `canopy-e1/`:
+In the batch's manual-check row: prepared, walked, then verified (`CLAUDE.md` → *Working together*), in a build of
+`main` once the batch is merged, with a throwaway repo under `canopy-e1/`:
 - [ ] Canopy's session starts with the build, in its own folder; after a quit and relaunch it remembers the
   conversation.
-- [ ] In semi-auto, the maintainer asks Canopy for a batch of 7 in a throwaway repo. The lead starts, writes and pushes
-  the rows after its check, and 7 sessions are working, with no *Confirm* and no Enter.
-- [ ] The same in manual: one push ask, then one *Confirm*.
-- [ ] *All to manual* mid-batch: the next ask waits for *Confirm*.
-- [ ] Two projects' leads exchange a message: delivered in semi-auto, held in manual.
+- [ ] The maintainer asks it to run a batch of two tasks in the throwaway repo (with *Workflow plugin* on). One
+  *Confirm* starts the lead, then the lead's one *Confirm* starts the two workers, with no Enter.
+- [ ] Asked again while that lead runs, Canopy's session messages the lead instead of starting a second one.
 
 ## Parallel work
 
-- **T5-27** (`start_sessions` takes a plan item) changes `src/main/api/action-tools.ts`, `src/main/asks/` and
-  `protocol.ts`, which P6 builds on. 7.3 merges after it (`merge_after` at the start).
-- **T5-29** (a branch deleted when the main folder lags) changes the worktree removal that P6 runs without a
-  *Confirm*. 7.3 merges after it.
-- **T5-30** changes the plugin's `task`, `sprint-start` and `sprint-resume` skills; 7.3 edits only `worktree`. No
-  overlap. **T1-17** touches only `src/main/pty-session.test.ts`.
-- **7.5 project-settings** (split from this sprint) shares `settings-store.ts`, `SettingsView.tsx`, ADR 0015 and the
-  adapter's arguments. It merges after 7.3, or runs beside it with `SettingsView.tsx` split by section.
-- **7.1** already depends on 7.3; 7.2, 7.4, 8.1 and 8.2 come after it.
+- **5.25 docked-asks** moves asks out of the sidebar's top bar to the asking session's Claude tab. Canopy's session's
+  asks dock under its own card. 7.3 depends on it, and merges after it (`App.tsx`, `styles.css`).
+- **[7.6 modes](sprint-7.6-modes.md)** shares `src/main/api/action-tools.ts`, `protocol.ts`, `batch/service.ts`,
+  `App.tsx`, ADR 0021, ADR 0024 and `CLAUDE.md`. It can run beside 7.3; the later to start declares `merge_after` on
+  the other.
+- **5.24 batch-hygiene** (T5-69, T5-70, T5-72, T5-73, T5-76) changes `batch/service.ts` and `api/batch-tools.ts`, and
+  T5-72 amends `CLAUDE.md`'s session-API rule. 7.3 merges after it.
+- **5.19 activity** and **5.20 canopy-issues**, when planned, may run beside 7.3 with a declared `merge_after`, as the
+  batch-flow brief says.
+- **7.1** depends on 7.3 and 7.6; 7.2, 7.4, 8.1 and 8.2 come after them.
 
 ## Open questions
 
-- **`gate` on the default branch.** P7 needs `gate` to take a lead's check on its main folder's head, which isn't a
-  batch branch. Check at the opening that this adds nothing to 5.7's merge order.
-- **The top bar's *done* rows** (P6, P7): how long they stay, and whether they fold into one row per batch. A look
-  question for the opening, with three or four variants.
+- **Two *Confirm*s to run a batch through Canopy's session** (the lead's start, then the batch's start). Folding them
+  into one would let a session's first ask go unconfirmed. Recommended: keep two, and revisit if the maintainer finds
+  the second a formality.
+- **Where Canopy's session's card goes once *Fly* exists** (7.1): a pane beside the queue, as the brief says. 7.1's
+  layout spike decides it; nothing here.
 
 ## Log
 
 - 2026-12-12 — planned; seed: [leads brief](../../research/briefs/leads-design-brief.md); T5-28 taken in
 - 2026-12-12 — depends on 5.18 batch-flow (maintainer): the lead's role is the [batch-flow brief](../../research/briefs/batch-flow-design-brief.md)'s decision 5 (it owns the batch, relays nothing, and alone edits the roadmap in a batch), and 5.18 changes what the coordinator is sent before this sprint makes it the lead. They share `src/main/batch/service.ts`, `src/main/api/`, `src/main/messages/` and `plugin/skills/worktree/`
-- 2026-12-12 — noted by 5.18 ([ADR 0024](../../adr/0024-merge-trains.md)), for this sprint's opening:
-  - **The lead exists already.** 5.12's coordinator is the repo's lead, kept in `batch.json`'s `trains` (no longer
-    in memory only), cleared when its session is neither running nor saved. A session that starts plan items with
-    `start_session(s)` becomes it when the repo has none (`joinsBatchOf` in `src/main/main-starts.ts`). The card
-    menu, its mark and *Settings* say *lead*.
-  - **Notices**: the lead hears only its batch's events; a batch branch's session only its own conflict, drop and
-    *ended*. 5.12's routing of every notice to the coordinator is gone, so 7.3's lead work starts from 5.18's
-    `#tellLead`, not 5.12's routing.
-  - **The `train` tool** (read; build, a part, drop for the lead), and `gate` on the train's commit from the lead.
-    This sprint's open question on `gate` for the lead's own branch: a lead on `plan-<date>` reports `kind: check`
-    on it already, and the branch rides last in the train; a lead on the default branch has none.
-  - **More shared files** than the line above names: `src/main/batch/` (train.ts, rule.ts, store.ts),
-    `src/main/main-starts.ts`, `src/main/asks/start-session.ts`, `src/renderer/src/batch-view.ts`,
-    `SettingsView.tsx` and the plugin's `batch` skill, which holds the lead's steps.
+- 2026-12-12 — noted by 5.18 ([ADR 0024](../../adr/0024-merge-trains.md)), for this sprint's opening: the lead exists already, in `batch.json`'s `trains`; a session that starts plan items becomes it (`joinsBatchOf`); it hears only its batch's events; `train` and the lead's `gate` on its `plan-*` branch shipped; more shared files than the line above names
+- 2026-12-13 — replanned on what shipped (maintainer): the lead stays per batch and implicit (5.18, T5-59). P4's lead started on demand, the lead's push deny and `push_plan` dropped; the modes, semi-auto and one click to manual moved to [7.6 modes](sprint-7.6-modes.md); messages between leads by mode deferred; Canopy's session starts a lead and never is one, and no session of another repo becomes a repo's lead; T5-28 handed back (shipped with 5.18's batch per repo). Depends on 5.25
 
 ## Close
 
 - **Outcome:**
 - **Tests:**
 - **Manual verification:**
-- **ADRs written:**
+- **Decisions recorded:**
 - **Retro:**
 - **Deferred:**
 - **Deviations:**
