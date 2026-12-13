@@ -11,6 +11,7 @@ import type { IpcMainInvokeEvent } from 'electron';
 
 import {
   CHANNELS,
+  type PlanOriginClash,
   type PlanPlace,
   type PlanPlacesResult,
   type PlanStartRequest,
@@ -21,9 +22,12 @@ import {
 import { keyedId } from '../../shared/plan';
 import { isPlanItemRef, isStartIn, type PlanItemRef } from '../../shared/start';
 import type { RepoStore } from '../repo-store';
+import { deleteOnOrigin, gitRun } from '../asks/remove-worktree'; // T5-82
+import { originClash, type OriginWorld } from '../origin-branch'; // T5-82
 import { readSetupText, setupFile, setupPathProblem } from '../setup-script';
 import {
   baseFor,
+  checkName,
   checkoutWorktree,
   createWorktree,
   listWorktrees,
@@ -119,6 +123,7 @@ export async function planPlaces(
     ref.kind === 'sprint' ? settings.plans.sprintsStartIn : settings.plans.tasksStartIn;
   // Even when the item's branch exists: a name typed over it is a new branch, cut from here (sprint 5.5).
   const base = await baseFor(found.repoPath, settings.worktrees.base);
+  const origin = found.branchExists ? undefined : await clashFor(found);
   return {
     kind: 'places',
     label: itemLabel(found.item),
@@ -128,6 +133,7 @@ export async function planPlaces(
     branchExists: found.branchExists,
     ...(found.stale === undefined ? {} : { staleFolder: basename(found.stale.path) }),
     ...(base === undefined ? {} : { base }),
+    ...(origin === undefined ? {} : { origin }),
     place: defaultPlace(found.existing !== undefined, appWide, repo?.startIn?.[kind]),
   };
 }
@@ -144,7 +150,9 @@ export function isPlanStartRequest(value: unknown): value is PlanStartRequest {
     PLACES.includes(v['place']) &&
     (v['name'] === undefined || (typeof v['name'] === 'string' && v['name'].length <= 200)) &&
     (v['baseCommit'] === undefined ||
-      (typeof v['baseCommit'] === 'string' && COMMIT.test(v['baseCommit'])))
+      (typeof v['baseCommit'] === 'string' && COMMIT.test(v['baseCommit']))) &&
+    (v['deleteOrigin'] === undefined || // T5-82
+      (typeof v['deleteOrigin'] === 'string' && COMMIT.test(v['deleteOrigin'])))
   );
 }
 
@@ -174,12 +182,18 @@ export async function preparePlanStart(
       // session* dialog's does (sprint 5.5, P5).
       const name = request.name ?? found.branch;
       const folder = name === found.branch ? found.folder : worktreeFolder(found.repoPath, name);
-      const created =
-        name === found.branch && found.branchExists
-          ? await checkoutWorktree(found.repoPath, name, folder)
-          : request.baseCommit === undefined
-            ? ({ kind: 'refused', reason: 'Bad request.' } as const)
-            : await createWorktree(found.repoPath, name, request.baseCommit, folder);
+      const checksOut = name === found.branch && found.branchExists;
+      // T5-82: a new branch whose name `origin` has, settled before anything is made, as a session's start does.
+      const branch =
+        checksOut || request.baseCommit === undefined
+          ? name
+          : await branchOnOrigin(found, name, folder, request.deleteOrigin);
+      if (typeof branch !== 'string') return branch;
+      const created = checksOut
+        ? await checkoutWorktree(found.repoPath, name, folder)
+        : request.baseCommit === undefined
+          ? ({ kind: 'refused', reason: 'Bad request.' } as const)
+          : await createWorktree(found.repoPath, branch, request.baseCommit, folder);
       if (created.kind === 'refused') return created;
       // Canopy made it for a session: it's added at once (sprint 2.4, P8), and runs the setup script (P9).
       await store.mark(found.repoPath, [created.path], 'added');
@@ -191,6 +205,64 @@ export async function preparePlanStart(
       };
     }
   }
+}
+
+// T5-82: *Start* from *Plans* on a branch name `origin` has, with the check a session's start makes (sprint 5.24, P10).
+
+/** `origin` as main's own git reads it, as last fetched: Canopy fetches nothing. */
+const ORIGIN: OriginWorld = {
+  checkName: (repo, name, folder) => checkName(repo, name, folder),
+  git: gitRun,
+};
+
+/** What the menu shows when `origin` has the item's new branch; nothing when its name or folder is taken anyway. */
+async function clashFor(found: Located): Promise<PlanOriginClash | undefined> {
+  if ((await checkName(found.repoPath, found.branch, found.folder)) !== undefined) return undefined;
+  const clash = await originClash(ORIGIN, found.repoPath, found.branch, found.folder);
+  if (clash === undefined) return undefined;
+  return {
+    commit: clash.copy.sha,
+    merged: clash.copy.merged,
+    fallback: clash.fallback,
+    line: clash.line,
+    ...(clash.tick === undefined ? {} : { tick: clash.tick }),
+  };
+}
+
+/**
+ * The branch a new worktree gets when `origin` may have `name`, read again now: `name` when it hasn't; for the item's
+ * own branch, `name` once the merged copy the menu showed (`deleteOrigin`, the lease) is deleted, else the next free
+ * name, as a session's start takes it. A typed name `origin` has is refused, naming a free one, as is a ticked delete
+ * that can't go ahead: either way nothing is made, so the user sees why in the menu before choosing again.
+ */
+async function branchOnOrigin(
+  found: Located,
+  name: string,
+  folder: string,
+  deleteOrigin: string | undefined,
+): Promise<string | { readonly kind: 'refused'; readonly reason: string }> {
+  const taken = await checkName(found.repoPath, name, folder);
+  if (taken !== undefined) return { kind: 'refused', reason: taken };
+  const clash = await originClash(ORIGIN, found.repoPath, name, folder);
+  if (clash === undefined) return name;
+  const at = clash.copy.sha.slice(0, 7);
+  if (name !== found.branch)
+    return {
+      kind: 'refused',
+      reason: `origin has ${name} already (at ${at}): type another name, such as ${clash.fallback}.`,
+    };
+  if (deleteOrigin === undefined) return clash.fallback;
+  if (!clash.copy.merged || clash.copy.sha !== deleteOrigin)
+    return {
+      kind: 'refused',
+      reason: `origin’s copy of ${name} changed since the menu showed it, so it is kept. ${clash.line}`,
+    };
+  const deleted = await deleteOnOrigin({ git: gitRun }, found.repoPath, name, deleteOrigin);
+  if (deleted === ' Its copy on origin is deleted.') return name;
+  return {
+    kind: 'refused',
+    reason: `${deleted.trim()} Nothing was made: untick it to start on ${clash.fallback}.`,
+  };
 }
 
 async function isFile(path: string): Promise<boolean> {
