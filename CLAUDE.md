@@ -129,7 +129,8 @@ file wins.
   extra arguments its adapter checked, and a repo's setup script, which the user turned on for that repo, once in
   each worktree Canopy makes (sprint 5.2), **only in the version the user trusted** (T5-63): a file that changed
   since runs nothing until the user, shown the change in the *Setup* tab, picks *Run once*, *Trust this version* or
-  *Skip*. **An ask's first command, which the user confirmed, is `claude`'s own prompt
+  *Skip*, or trusts it on the repo's settings page, which runs nothing there (sprint 5.26); one trust runs every
+  *Setup* tab of that repo waiting on the same text. **An ask's first command, which the user confirmed, is `claude`'s own prompt
   argument** (sprint 5.21): last, after a `--`, at its first launch only, never one bare word, and with a setup script
   only once it passed. Never through a shell; every value is checked in main before it's saved
   or used. **The first-run checks run only what ADR 0015 names** (sprint 4.3), while no repo is listed or on *Check

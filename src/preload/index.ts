@@ -11,6 +11,7 @@ import {
   CANOPY_SESSION_CHANNELS, // sprint 7.3
   LIGHT_CHANNELS,
   MESSAGE_CHANNELS,
+  SETUP_TRUST_CHANNELS, // sprint 5.26
   type CanopyApi,
 } from '../shared/api';
 
@@ -289,6 +290,15 @@ const api: CanopyApi = {
     ipcRenderer.invoke(FIRST_RUN_CHANNELS.checks) as ReturnType<CanopyApi['firstRunChecks']>,
   copyFirstRunFix: (id) =>
     ipcRenderer.invoke(FIRST_RUN_CHANNELS.copyFix, id) as ReturnType<CanopyApi['copyFirstRunFix']>,
+
+  // sprint 5.26: the setup script's trust from the repo's settings, and a trust answering other *Setup* tabs.
+  setupState: (repoPath) =>
+    ipcRenderer.invoke(SETUP_TRUST_CHANNELS.state, repoPath) as ReturnType<CanopyApi['setupState']>,
+  trustSetupScript: (repoPath, script, text) =>
+    ipcRenderer.invoke(SETUP_TRUST_CHANNELS.trust, repoPath, script, text) as ReturnType<
+      CanopyApi['trustSetupScript']
+    >,
+  onSetupAnswered: (listener) => subscribe(SETUP_TRUST_CHANNELS.answered, listener),
 
   // sprint 7.3: Canopy's own session.
   canopySession: () =>

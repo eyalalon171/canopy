@@ -645,6 +645,108 @@ test('a busy Start: Starting… on the row until the session shows, and a failur
 });
 
 /**
+ * T5-82: *Start* on an item whose new branch a bare `origin` already has, as last fetched, opens the menu with the
+ * check a session's start makes (sprint 5.24, P10). A merged copy has its tick: ticked, the window's request carries
+ * the copy's commit to main, which deletes it with its lease and starts on the plan's name. An unmerged copy has no
+ * tick, and the session starts on the next free name.
+ */
+test('Start on a branch name origin has: the menu says so, a merged copy’s tick deletes it, else the next free name (T5-82)', async () => {
+  const originRepo = join(work, 'origin-repo');
+  const origin = join(work, 'origin-repo.git');
+  git(work, 'init', '-q', '-b', 'main', originRepo);
+  cpSync(join(ROOT, 'src/main/plans/fixture/docs'), join(originRepo, 'docs'), { recursive: true });
+  git(originRepo, 'add', '-A');
+  git(originRepo, 'commit', '-q', '-m', 'plan');
+  git(work, 'init', '-q', '--bare', '-b', 'main', origin);
+  git(originRepo, 'remote', 'add', 'origin', origin);
+  git(originRepo, 'push', '-q', '-u', 'origin', 'main');
+  // T2-17's branch, merged, which an earlier cleanup deleted here but not on origin; T2-16's with a commit main lacks.
+  const merged = 'task-t2-17-drop-a-file-onto-claude';
+  const unmerged = 'task-t2-16-wrap-long-lines-in-files';
+  git(originRepo, 'push', '-q', 'origin', `main:refs/heads/${merged}`);
+  git(originRepo, 'switch', '-q', '-c', 'late');
+  writeFileSync(join(originRepo, 'late.md'), 'late\n');
+  git(originRepo, 'add', 'late.md');
+  git(originRepo, 'commit', '-q', '-m', 'late');
+  git(originRepo, 'push', '-q', 'origin', `late:refs/heads/${unmerged}`);
+  git(originRepo, 'switch', '-q', 'main');
+  git(originRepo, 'branch', '-q', '-D', 'late');
+  git(originRepo, 'fetch', '-q', 'origin');
+  const read = (cwd: string, ...args: string[]) =>
+    execFileSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe' }).trim();
+  const mergedAt = read(originRepo, 'rev-parse', '--short=7', `origin/${merged}`);
+  const unmergedAt = read(originRepo, 'rev-parse', '--short=7', `origin/${unmerged}`);
+  const onOrigin = (branch: string) => read(origin, 'branch', '--list', branch) !== '';
+  const data = join(workLink, 'origin-data');
+  mkdirSync(data);
+  writeFileSync(
+    join(data, 'repos.json'),
+    JSON.stringify({
+      version: 4,
+      repos: [
+        {
+          path: originRepo,
+          name: 'origin-repo',
+          worktrees: 'ask',
+          found: 'show',
+          added: [],
+          dismissed: [],
+          collapsed: false,
+          collapsedGroups: [],
+          plan: { kind: 'canopy', path: 'docs/roadmap.md' },
+        },
+      ],
+    }),
+  );
+  const { app, page } = await launchCanopy({
+    data,
+    pick: originRepo,
+    claudeConfigDir: join(work, 'origin-claude-config'),
+  });
+  try {
+    // Start on T2-17 opens the menu, where tasks would otherwise start in a new worktree at once.
+    await plansButton(page).click();
+    await task(page, 'T2-17').hover();
+    await task(page, 'T2-17').getByRole('button', { name: 'Start T2-17' }).click();
+    const menu = page.getByRole('dialog', { name: /^Start T2-17: / });
+    await expect(menu.getByLabel('Branch and worktree name')).toHaveValue(merged);
+    await expect(menu).toContainText(
+      `origin has ${merged} already, merged (at ${mergedAt}): ticked below, that copy is deleted and the session starts on ${merged}; unticked, on ${merged}-2.`,
+    );
+    const tick = menu.getByRole('checkbox', {
+      name: `Also delete its copy on origin with git push --delete (merged, at ${mergedAt})`,
+    });
+    await expect(tick).not.toBeChecked();
+    // A name typed over it is a new branch origin hasn't got: no line, no tick.
+    await menu.getByLabel('Branch and worktree name').fill('other-name');
+    await expect(menu.locator('.plan-start-origin')).toHaveCount(0);
+    await menu.getByLabel('Branch and worktree name').fill(merged);
+    await tick.check();
+    await menu.getByRole('button', { name: 'Create and start' }).click();
+    await expect(plans(page)).toBeHidden();
+    // Main deleted origin's copy, leased on the commit the menu showed, and started on the plan's own name.
+    expect(onOrigin(merged)).toBe(false);
+    expect(read(join(work, 'origin-repo-t2-17'), 'branch', '--show-current')).toBe(merged);
+
+    // T2-16: origin's copy has commits main lacks, so no tick, and the session starts on the next free name.
+    await plansButton(page).click();
+    await task(page, 'T2-16').hover();
+    await task(page, 'T2-16').getByRole('button', { name: 'Start T2-16' }).click();
+    const second = page.getByRole('dialog', { name: /^Start T2-16: / });
+    await expect(second).toContainText(
+      `origin has ${unmerged} already, with commits not merged (at ${unmergedAt}): the session starts on ${unmerged}-2.`,
+    );
+    await expect(second.getByRole('checkbox')).toHaveCount(0);
+    await second.getByRole('button', { name: 'Create and start' }).click();
+    await expect(plans(page)).toBeHidden();
+    expect(onOrigin(unmerged)).toBe(true);
+    expect(read(join(work, 'origin-repo-t2-16'), 'branch', '--show-current')).toBe(`${unmerged}-2`);
+  } finally {
+    await app.close();
+  }
+});
+
+/**
  * Start a plan (sprint 5.9): a repo with no plan has a tab with *Start a plan*. With its *Workflow plugin* off, the
  * click offers to turn it on first; then a session starts in the repo's own folder with `/canopy:plan-init` typed and
  * not sent. A roadmap written there (as the skill writes it, uncommitted) turns the tab into the offer to turn its

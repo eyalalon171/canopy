@@ -2,10 +2,14 @@
  * A repo's own choices for starting from the plan (sprint 5.2, P3 and P8), on its page in Settings: where its sprints
  * and tasks start when they differ from *General*'s, and its setup script. Main checks the script's path, and that
  * it names an executable file inside the repo, before it saves it.
+ *
+ * Sprint 5.26 (P2, P3): under the script, whether it's the version the user trusted, and when it changed since, the
+ * change and *Trust this version*, which runs nothing here.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
-import type { Repo, Settings } from '../../shared/api';
+import type { Repo, SetupState, Settings } from '../../shared/api';
+import { SetupDiff } from './SetupDiff'; // sprint 5.26
 import type { PlanItemRef, StartIn } from '../../shared/start';
 
 export const START_IN_CHOICES: readonly { value: StartIn; label: string }[] = [
@@ -145,6 +149,114 @@ export function SetupScriptField({
         <span className="settings-error" role="alert">
           {error}
         </span>
+      )}
+      {on && <SetupTrustField repo={repo} />}
+    </>
+  );
+}
+
+/**
+ * Sprint 5.26 (P2, P3): the setup script's trust, read when the page opens and when its script changes: trusted;
+ * changed since, or never trusted (turned on before Canopy kept a copy), with the change and *Trust this version*;
+ * or a file that can't be run or shown, with why. A trust runs nothing here, and answers the *Setup* tabs waiting on
+ * the same text.
+ */
+function SetupTrustField({ repo }: { readonly repo: Repo }) {
+  const script = repo.setupScript;
+  /** What main read, for the repo and script it was read for: a read for another shows nothing until its own. */
+  const key = `${repo.path}\0${script ?? ''}`;
+  const [read, setRead] = useState<{ readonly key: string; readonly state: SetupState }>();
+  const [note, setNote] = useState<string>();
+  const [error, setError] = useState<string>();
+  const [trusting, setTrusting] = useState(false);
+  const [lastKey, setLastKey] = useState(key);
+  if (key !== lastKey) {
+    setLastKey(key);
+    setNote(undefined);
+    setError(undefined);
+  }
+  const state = read?.key === key ? read.state : undefined;
+
+  useEffect(() => {
+    let current = true;
+    void window.canopy.setupState(repo.path).then((state) => {
+      if (current) setRead({ key, state });
+    });
+    return () => {
+      current = false;
+    };
+  }, [repo.path, key]);
+
+  if (state === undefined || state.kind === 'off') return null;
+
+  const trust = (shown: string, text: string) => {
+    setTrusting(true);
+    setError(undefined);
+    void window.canopy.trustSetupScript(repo.path, shown, text).then((result) => {
+      setTrusting(false);
+      if (result.kind === 'trusted') {
+        setRead({ key, state: { kind: 'trusted', script: shown } });
+        setNote(
+          result.answered === 0
+            ? undefined
+            : result.answered === 1
+              ? 'One waiting Setup tab runs it now.'
+              : `${String(result.answered)} waiting Setup tabs run it now.`,
+        );
+      } else if (result.kind === 'changed') {
+        setRead({ key, state: result.state });
+        setError('It changed again; here is the new change.');
+      } else setError(result.reason);
+    });
+  };
+
+  const status =
+    state.kind === 'trusted'
+      ? 'Trusted'
+      : state.kind === 'unreadable'
+        ? 'Can’t be checked'
+        : state.change.trusted === undefined
+          ? 'Not yet trusted'
+          : 'Changed since you trusted it';
+
+  return (
+    <>
+      <div className="settings-field">
+        <span className="settings-label">Version</span>
+        <span className={`setup-trust-status ${state.kind}`} data-testid="setup-trust-status">
+          {status}
+        </span>
+        {state.kind === 'unreadable' && <span className="settings-help">{state.reason}</span>}
+        {state.kind === 'changed' && (
+          <span className="settings-help">
+            {state.change.trusted === undefined
+              ? 'It was turned on before Canopy kept the version you trusted, so all of it shows as new.'
+              : 'New worktrees ask before they run it, until you trust this version.'}
+          </span>
+        )}
+        {note !== undefined && <span className="settings-help">{note}</span>}
+        {error !== undefined && (
+          <span className="settings-error" role="alert">
+            {error}
+          </span>
+        )}
+      </div>
+      {state.kind === 'changed' && (
+        <div className="setup-trust-change" role="region" aria-label="The setup script's change">
+          <div className="setup-trust-diff">
+            <SetupDiff group="setup-settings" change={state.change} />
+          </div>
+          <button
+            type="button"
+            disabled={trusting}
+            onClick={() => {
+              trust(state.change.script, state.change.current);
+            }}
+            title="Run this version in new worktrees without asking. It runs nothing now."
+          >
+            Trust this version
+          </button>
+        </div>
       )}
     </>
   );

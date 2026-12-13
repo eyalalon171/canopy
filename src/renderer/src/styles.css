@@ -3353,6 +3353,27 @@ button.plan-start-place:hover:not(:disabled) {
   margin-top: 4px;
 }
 
+/* T5-82: origin already has the item's new branch: what happens, and a merged copy's tick. */
+.plan-start-origin {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+  color: var(--warning);
+}
+
+.plan-start-new label.plan-start-origin-tick {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--text);
+}
+
+.plan-start-new .plan-start-origin-tick input {
+  width: auto;
+  margin: 2px 0 0;
+}
+
 /*
  * Messages between sessions (sprint 5.6; spike B, C, H1, H3, M3): a repo's log from its row's ✉ and from each
  * session's *Messages* tab, a held message's bar at the top of the sidebar, the cards' marks, the reopen question.
@@ -3852,6 +3873,28 @@ button.plan-start-place:hover:not(:disabled) {
 .setup-ask-buttons {
   display: flex;
   gap: 8px;
+}
+
+/* Sprint 5.26 (P2): the setup script's trust on the repo's settings page, and its change from the trusted version. */
+.setup-trust-status.changed,
+.setup-trust-status.unreadable {
+  color: var(--warning);
+}
+
+.setup-trust-change {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 4px 0 12px;
+  max-width: 900px;
+}
+
+.setup-trust-diff {
+  display: flex;
+  align-self: stretch;
+  height: 280px;
+  border: 1px solid var(--line-input);
 }
 
 /* sprint 4.3: the empty pane, and the first-run checks while no repo is listed (P2, P4). Over the pane, so it
