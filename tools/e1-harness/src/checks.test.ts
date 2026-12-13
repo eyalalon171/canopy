@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { AUTOCOMPACT_BUFFER_TOKENS } from '../../../src/main/agents/claude/statusline.ts';
+import { ghEnv } from '../../../src/main/first-run.ts';
+import { cliEnv } from '../../../src/main/issues/cli.ts';
 import {
   CHECKS,
   COMPACT_BUFFER_TOKENS,
@@ -15,6 +17,7 @@ import {
   replayLight,
   SCENARIOS,
   scoreChecks,
+  telemetryCommands,
   type MarkRecord,
   type ScenarioRecording,
 } from './checks.ts';
@@ -1318,5 +1321,102 @@ describe('prompt-argument', () => {
         ),
       ),
     ).toEqual(["skill-3: the plugin's skill runs with its arguments"]);
+  });
+});
+
+// T5-66: `gh`'s telemetry with Canopy's environment (fixture: the task's run on `gh` 2.106.1, 2026-12-13, signed out;
+// each payload cut to the commands the check reads).
+describe('gh-telemetry-off', () => {
+  const setMark = (f: Fixture, key: string, value: string): Fixture => ({
+    ...f,
+    marks: f.marks.map((m) => (m.key === key ? { ...m, value } : m)),
+  });
+  const run = (stderr: string, status = 4) => JSON.stringify({ status, stdout: '', stderr });
+  const PAYLOAD = `Telemetry payload:\n${JSON.stringify({ events: [{ dimensions: { command: 'gh issue list' } }] })}\n`;
+  const LOG_ONLY =
+    'with `GH_TELEMETRY=log` alone, `gh issue list` with Canopy’s arguments prints the event it would send, so `gh` still reads the variable';
+  const CANOPY =
+    'with Canopy’s environment (`cliEnv`) over `GH_TELEMETRY=log`, `gh issue list` with Canopy’s arguments prints no payload';
+
+  it('passes on the real run', () => {
+    expect(resultOf('gh-telemetry-off', recordingOf('gh-telemetry')).verdict).toBe('PASS');
+  });
+
+  it('fails when Canopy’s environment lets a payload through', () => {
+    expect(
+      failed(
+        'gh-telemetry-off',
+        recordingOf('gh-telemetry', (f) => setMark(f, 'canopyEnv', run(PAYLOAD))),
+      ),
+    ).toEqual([CANOPY]);
+    // `log` still on: Canopy's value didn't replace the user's.
+    expect(
+      failed(
+        'gh-telemetry-off',
+        recordingOf('gh-telemetry', (f) =>
+          setMark(f, 'canopyEnv', run('Telemetry payload: none\n')),
+        ),
+      ),
+    ).toEqual([CANOPY]);
+  });
+
+  it('fails when `gh` no longer reads `GH_TELEMETRY`, and can’t tell for Canopy’s run then', () => {
+    const result = resultOf(
+      'gh-telemetry-off',
+      recordingOf('gh-telemetry', (f) => setMark(f, 'logOnly', run('To get started…\n'))),
+    );
+    expect(result.assertions.filter((a) => a.verdict === 'FAIL').map((a) => a.what)).toEqual([
+      LOG_ONLY,
+    ]);
+    expect(result.assertions.find((a) => a.what === CANOPY)?.verdict).toBe('WARN');
+  });
+
+  it('fails when a run reached for the network', () => {
+    expect(
+      failed(
+        'gh-telemetry-off',
+        recordingOf('gh-telemetry', (f) =>
+          setMark(f, 'connections', JSON.stringify(['CONNECT api.github.com:443 HTTP/1.1'])),
+        ),
+      ),
+    ).toEqual([
+      'no run reached for the network (a local proxy that refuses everything saw no connection)',
+    ]);
+  });
+
+  it('an event for `gh --version`, or no `gh`, is a WARN', () => {
+    expect(
+      resultOf(
+        'gh-telemetry-off',
+        recordingOf('gh-telemetry', (f) => setMark(f, 'versionLog', run(PAYLOAD, 0))),
+      ).verdict,
+    ).toBe('WARN');
+    expect(
+      resultOf(
+        'gh-telemetry-off',
+        recordingOf('gh-telemetry', (f) => setMark(f, 'logOnly', 'missing')),
+      ).verdict,
+    ).toBe('WARN');
+  });
+
+  it('reads the payload after gh’s own messages, `none`, and one that doesn’t parse', () => {
+    expect(
+      telemetryCommands(`To get started with GitHub CLI, please run:  gh auth login\n${PAYLOAD}`),
+    ).toEqual(['gh issue list']);
+    expect(telemetryCommands('Telemetry payload: none\n')).toEqual([]);
+    expect(telemetryCommands('Telemetry payload:\n{ not json')).toEqual(['(unreadable payload)']);
+    expect(telemetryCommands('gh version 2.106.1\n')).toBeUndefined();
+  });
+
+  // The live check runs `cliEnv`; Node can't load `first-run.ts` (extensionless imports), so `ghEnv`, which the
+  // first-run check's `gh --version` runs with, is held to the same variables here.
+  it('`ghEnv` sets every `gh` variable `cliEnv` sets, to the same value', () => {
+    const user = { GH_TELEMETRY: 'log', GH_NO_UPDATE_NOTIFIER: '0', PATH: '/usr/bin' };
+    const cli = cliEnv(user);
+    const gh = ghEnv(user);
+    const ghKeys = Object.keys(cli).filter((k) => k.startsWith('GH_'));
+    expect(ghKeys).toContain('GH_TELEMETRY');
+    for (const key of ghKeys) expect(gh[key], key).toBe(cli[key]);
+    expect(gh['GH_TELEMETRY']).toBe('false');
   });
 });

@@ -5942,5 +5942,48 @@
       }
     ],
     "statuses": []
+  },
+  "gh-telemetry": {
+    "source": "2026-12-13T20-15-27.349Z-checks",
+    "marks": [
+      {
+        "scenario": "gh-telemetry",
+        "key": "startAt",
+        "value": 0.0
+      },
+      {
+        "scenario": "gh-telemetry",
+        "key": "canopyTelemetry",
+        "value": "false"
+      },
+      {
+        "scenario": "gh-telemetry",
+        "key": "logOnly",
+        "value": "{\"status\": 4, \"stdout\": \"\", \"stderr\": \"Telemetry payload:\\n{\\n  \\\"events\\\": [\\n    {\\n      \\\"dimensions\\\": {\\n        \\\"command\\\": \\\"gh issue list\\\"\\n      }\\n    }\\n  ]\\n}\\n\"}"
+      },
+      {
+        "scenario": "gh-telemetry",
+        "key": "canopyEnv",
+        "value": "{\"status\": 4, \"stdout\": \"\", \"stderr\": \"\"}"
+      },
+      {
+        "scenario": "gh-telemetry",
+        "key": "versionLog",
+        "value": "{\"status\": 0, \"stdout\": \"\", \"stderr\": \"Telemetry payload: none\\n\"}"
+      },
+      {
+        "scenario": "gh-telemetry",
+        "key": "connections",
+        "value": "[]"
+      },
+      {
+        "scenario": "gh-telemetry",
+        "key": "endAt",
+        "value": 2092.6
+      }
+    ],
+    "events": [],
+    "registry": [],
+    "statuses": []
   }
 }

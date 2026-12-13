@@ -80,6 +80,7 @@ check scores one scenario:
 | `trust-needs-you` | trust | in a new repo the folder-trust prompt shows, the adapter's own `showsTrustPrompt` finds its words in the output, and no hook and no registry entry come while it shows; *No, exit* ends the process with no hook, saying the folder isn't trusted; in a trusted folder the words don't show before `SessionStart`, and the entry and `SessionStart` come at the start (T1-18; no prompt sent; WARN when no trust prompt shows) | ADR 0003 |
 | `canopy-folder` | canopy | Canopy's own session's folder, which isn't a git repo (`canopy-e1/check-canopy`, stable): while a first start's folder-trust prompt shows the registry entry stays missing, so the adapter's ready signal waits; a later start meets no prompt and its entry appears (the stable folder is trusted on its first run; a fresh folder's prompt is `ready-after-trust`'s) | sprint 7.3, ADR 0008 |
 | `canopy-resume` | canopy | `--resume <id>` in that folder sends `SessionStart` with `source: resume` and the id, and the conversation recalls a word said before the quit (two short turns) | sprint 7.3, ADR 0010 |
+| `gh-telemetry-off` | gh-telemetry | `gh issue list` with Canopy's own arguments, runner and environment (`cliEnv`, `src/main/issues/cli.ts`), signed out: with `GH_TELEMETRY=log` alone it prints the event it would send, so `gh` still reads the variable; with `cliEnv` over that, it prints no payload; `gh --version`, the first-run check, records no event (WARN when it does: `ghEnv` turns it off, held to `cliEnv`'s variables by a unit test, as Node can't load `first-run.ts`); and no run reaches for the network. No `claude`, no login, no tokens; no `gh` is a WARN | T5-66, ADR 0020 |
 
 **What a check runs as shipped comes from a module with no imports** (maintainer, 2026-12-09, sprint 5.4 retro).
 Node runs the harness without a bundler, so it can't load the app's extensionless imports. The adapter's code that a
@@ -132,3 +133,6 @@ Claude Code 2.1.336 and are the first thing to check when a run fails on a newer
 - The issues scenario runs your own `gh` and `glab` with fixed arguments: it reads the public issues of `cli/cli` on
   github.com with your `gh` login, and of `gitlab-org/cli` on gitlab.com with no login. Its logged-out runs use an
   empty config folder of their own, and its offline runs an unreachable proxy.
+- The gh-telemetry scenario runs your own `gh` signed out, with an empty config folder and state folder of its own
+  (its device id goes there, not in yours) and no token from your environment, through a local proxy that refuses
+  everything, so nothing reaches the network; `GH_TELEMETRY=log` makes `gh` print its telemetry instead of sending it.

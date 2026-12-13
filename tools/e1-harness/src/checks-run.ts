@@ -17,7 +17,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { createServer, type Server, type Socket } from 'node:net';
+import { createServer, type AddressInfo, type Server, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,9 +39,12 @@ import { DENIED_TOOLS } from '../../../src/main/agents/claude/commands.ts';
 import { postToInbox } from '../../../src/main/agents/claude/inbox.ts';
 // T1-18: the adapter's reading of the folder-trust prompt, run on the real output. It has no imports.
 import { showsTrustPrompt, TRUST_TAIL } from '../../../src/main/agents/claude/trust.ts';
+// T5-66: Canopy's own environment, arguments and runner for `gh`, as shipped. Node's own modules and types only.
+import { cliEnv, listArgs, runCli } from '../../../src/main/issues/cli.ts';
 import {
   ARTIFACT_TITLE,
   CANOPY_WORD,
+  GITHUB,
   PROMPT_ARGUMENT_SKILLS,
   SETTINGS_ENV,
   SETTINGS_ENV_NAMES,
@@ -1417,6 +1420,8 @@ const DRIVES: Record<Scenario, Drive> = {
   },
   // Sprint 5.8: issues in Plans.
   issues: issuesDrive,
+  // T5-66: `gh`'s telemetry with Canopy's environment.
+  'gh-telemetry': ghTelemetryDrive,
   // Sprint 5.3: the workflow plugin.
   ...PLUGIN_DRIVES,
 
@@ -1894,6 +1899,84 @@ async function issuesDrive(d: Driver): Promise<void> {
     rmSync(empty, { recursive: true, force: true });
   }
   await Promise.resolve();
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// T5-66: gh's telemetry
+
+/** What the user's environment may hold that would sign `gh` in, point it at a host or a proxy, or turn telemetry off. */
+const GH_TELEMETRY_DROPPED: ReadonlySet<string> = new Set([
+  'GH_TOKEN',
+  'GITHUB_TOKEN',
+  'GH_ENTERPRISE_TOKEN',
+  'GITHUB_ENTERPRISE_TOKEN',
+  'GH_HOST',
+  'GH_CONFIG_DIR',
+  'XDG_STATE_HOME',
+  'DO_NOT_TRACK',
+  'NO_PROXY',
+  'no_proxy',
+  'ALL_PROXY',
+  'all_proxy',
+]);
+
+/**
+ * Whether `gh` records telemetry when Canopy runs it (T5-66; T5-56 found it on by default in 2.106.1). `gh issue
+ * list` with Canopy's own arguments, environment and runner, three ways, with `GH_TELEMETRY=log`, which prints the
+ * payload instead of sending it: on its own (the payload shows, so `gh` still reads the variable), under `cliEnv` (no
+ * payload: Canopy's `false` wins), and `gh --version`, the first-run check's form. `gh` is signed out: an empty config
+ * folder and no token, so `issue list` stops before the network (exit 4, trial 2026-12-13) and still records its
+ * event; its state folder, where it keeps a device id, is a temporary one too. Every run goes through a local proxy
+ * that refuses all it's sent and notes each connection, so nothing leaves the machine and the check says if one tried.
+ */
+async function ghTelemetryDrive(d: Driver): Promise<void> {
+  const folder = mkdtempSync(join(tmpdir(), 'canopy-e1-gh-telemetry-'));
+  const connections: string[] = [];
+  const proxy = createServer((socket) => {
+    socket.on('error', () => undefined);
+    socket.once('data', (data: Buffer) => {
+      connections.push(data.toString('latin1').split('\r\n')[0] ?? '');
+      socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
+    });
+  });
+  try {
+    await new Promise<void>((done) => proxy.listen(0, '127.0.0.1', done));
+    const url = `http://127.0.0.1:${String((proxy.address() as AddressInfo).port)}`;
+    const env: Record<string, string> = {};
+    for (const [key, value] of Object.entries(process.env))
+      if (value !== undefined && !GH_TELEMETRY_DROPPED.has(key)) env[key] = value;
+    Object.assign(env, {
+      GH_CONFIG_DIR: join(folder, 'config'),
+      XDG_STATE_HOME: join(folder, 'state'),
+      HTTPS_PROXY: url,
+      https_proxy: url,
+      HTTP_PROXY: url,
+      http_proxy: url,
+      GH_PROMPT_DISABLED: '1',
+      GH_TELEMETRY: 'log',
+    });
+    const canopy = cliEnv(env);
+    d.mark('canopyTelemetry', canopy['GH_TELEMETRY'] ?? 'unset');
+    const run = async (key: string, args: readonly string[], runEnv: NodeJS.ProcessEnv) => {
+      const r = await runCli('gh', args, { env: runEnv, timeoutMs: 30_000 });
+      d.mark(
+        key,
+        r.failed === 'missing'
+          ? 'missing'
+          : JSON.stringify({ status: r.code, stdout: r.stdout, stderr: r.stderr }),
+      );
+      d.log(`${key}: ${r.failed ?? `exit ${String(r.code)}`}`);
+    };
+    await run('logOnly', listArgs(GITHUB), env);
+    await run('canopyEnv', listArgs(GITHUB), canopy);
+    await run('versionLog', ['--version'], env);
+    // A sender that outlives its `gh` would connect after it exits.
+    await delay(2000);
+    d.mark('connections', JSON.stringify(connections));
+  } finally {
+    proxy.close();
+    rmSync(folder, { recursive: true, force: true });
+  }
 }
 
 /** The smallest auto-compact window Claude Code takes (docs, read 2026-12-08), so a compaction is cheap to reach. */
