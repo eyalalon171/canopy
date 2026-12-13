@@ -318,6 +318,20 @@ runs (hover for the script; click to watch it). When the script passes, the tab 
 can't start, the panel opens on the *Setup* tab, which shows its output and exit code, and the card shows *⚠ setup
 failed* until you close the tab.
 
+**Canopy runs only the version you trusted.** It keeps the script's text as it was when you turned it on. When the
+file holds anything else, say a change pulled from a contributor, the *Setup* tab runs nothing: it opens on the
+change from your version, in a diff, and the card shows *⚠ setup changed*. Pick *Run once* to run it in this
+worktree only, *Trust this version* to keep it as your version and run it, or *Skip* to run nothing there. A file
+that changes again while it's shown asks again, with the new change. One *Trust this version* also runs every other
+*Setup* tab of that repo waiting on the same text, such as the worktrees of one batch; *Run once* and *Skip* answer
+only their own tab.
+
+The repo's page in *Settings* shows the same, under *Setup script*: *Trusted*, or *Changed since you trusted it* with
+the change and *Trust this version*, so you can trust a change before any worktree asks. A trust there runs nothing,
+answers the *Setup* tabs waiting on that text, and is refused, showing the new change, when the file changed again
+since the page read it. A script turned on before Canopy kept your version shows *Not yet trusted*, all of it new; a
+file that can't be run or shown says why, with nothing to trust.
+
 Beyond those links, Canopy copies nothing; the script does what you write in it. For example:
 
 ```sh
@@ -594,7 +608,8 @@ Branches the lead didn't start keep the merge order above, one at a time.
   from creating a worktree and its branch (with links to the repo folder's ignored `.env*` files and
 `.claude/settings.local.json`), or checking out an existing branch in one, and removing a merged, clean
   worktree (and its branch, and its copy on `origin`, each if you tick it), each when you ask or confirm a session's
-  request. A [setup script](#the-setup-script) runs only if you turn it on for that repo. A
+  request. A [setup script](#the-setup-script) runs only if you turn it on for that repo, and only in the version
+  you trusted, in its *Setup* tab or on the repo's page in *Settings*. A
   [lead's train](#a-leads-batch-merged-as-a-train) is one commit Canopy keeps as `refs/canopy/train/main`: no branch,
   folder or checkout changes, and it's deleted when the lead goes.
 - **Destroy files.** *Files* asks before saving over a file that changed on disk, and deletes only to the Trash,
