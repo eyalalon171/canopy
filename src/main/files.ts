@@ -3,8 +3,9 @@
  * rename, move and delete. The first code that writes to the user's files: ADR 0014's rule, building on ADR 0013.
  *
  * The window names a session and a path relative to its folder, never a folder of its own. Each path is checked
- * (relative, no `.`, `..` or empty name, nothing under `.git`), and resolved: its folder must be inside the session's
- * folder, and a link is followed only to something inside it. Nothing is ever overwritten by accident: new, rename
+ * (relative, no `.`, `..` or empty name, no `.git` name whatever its case), and resolved: its folder must be inside
+ * the session's folder and not in its `.git`, and a link is followed only to something inside it and not in `.git`
+ * (T5-62). Nothing is ever overwritten by accident: new, rename
  * and move refuse a name that exists, and a save over a file that changed on disk since it was read asks the user
  * first. Delete moves to the system Trash, after main asks.
  */
@@ -26,6 +27,7 @@ import {
 } from '../shared/api';
 import { isBinary, isSafeRelativePath } from './changes';
 import { gitMaybeWithInput } from './git';
+import { isGitName, isInGitFolder, namesGit } from './git-folder';
 
 /** What main gives the file side: the session's folder, a question for the user, and the Trash. */
 export interface FilesHost {
@@ -37,9 +39,9 @@ export interface FilesHost {
   trash(fullPath: string): Promise<void>;
 }
 
-/** A path the window may name (ADR 0014): ADR 0013's rule, and nothing under `.git`. */
+/** A path the window may name (ADR 0014): ADR 0013's rule, and no `.git` name in it, whatever its case (T5-62). */
 export function isWorkspacePath(path: string): boolean {
-  return isSafeRelativePath(path) && !path.split('/').includes('.git');
+  return isSafeRelativePath(path) && !namesGit(path);
 }
 
 export function hashOf(bytes: Buffer): string {
@@ -111,6 +113,7 @@ export class FileWorkspace {
       throw new Refused('The folder it is in doesn’t exist.');
     }
     if (!isInside(root, parent)) throw new Refused('That path is outside the session’s folder.');
+    if (await isInGitFolder(root, parent)) throw new Refused('That path is in .git.');
     return join(parent, basename(path));
   }
 
@@ -118,6 +121,7 @@ export class FileWorkspace {
   async #resolve(root: string, path: string): Promise<string> {
     const real = await realpath(await this.#place(root, path));
     if (!isInside(root, real)) throw new Refused('That link points outside the session’s folder.');
+    if (await isInGitFolder(root, real)) throw new Refused('That link points into .git.');
     return real;
   }
 
@@ -146,7 +150,7 @@ export class FileWorkspace {
     }
     const entries: FolderEntry[] = [];
     for (const dirent of names) {
-      if (dirent.name === '.git') continue;
+      if (isGitName(dirent.name)) continue;
       if (!dirent.isSymbolicLink()) {
         entries.push({ name: dirent.name, kind: dirent.isDirectory() ? 'folder' : 'file' });
         continue;
@@ -155,10 +159,12 @@ export class FileWorkspace {
       try {
         const real = await realpath(full);
         const target = await lstat(real);
+        // A link into `.git` is never followed, as one outside the folder isn't (T5-62).
+        const followed = isInside(root, real) && !(await isInGitFolder(root, real));
         entries.push({
           name: dirent.name,
           kind: target.isDirectory() ? 'folder' : 'file',
-          link: isInside(root, real) ? 'inside' : 'outside',
+          link: followed ? 'inside' : 'outside',
         });
       } catch {
         entries.push({ name: dirent.name, kind: 'file', link: 'broken' });

@@ -23,6 +23,7 @@ describe('the roadmaps beyond the first (sprint 5.13, P2)', () => {
     expect(refused([{ path: '../other/roadmap.md', key: 'ops' }])).toBe(true);
     expect(refused([{ path: '/etc/roadmap.md', key: 'ops' }])).toBe(true);
     expect(refused([{ path: '.git/roadmap.md', key: 'ops' }])).toBe(true);
+    expect(refused([{ path: '.GIT/roadmap.md', key: 'ops' }])).toBe(true);
     expect(refused([{ path: 'ops/roadmap.md', key: 'Ops' }])).toBe(true);
     expect(refused([{ path: 'ops/roadmap.md', key: 't1' }])).toBe(true);
     expect(refused([{ path: 'ops/roadmap.md', key: '' }])).toBe(true);
@@ -76,6 +77,8 @@ describe('the roadmaps beyond the first (sprint 5.13, P2)', () => {
       'docs/../x',
       '.git',
       'x/.git',
+      '.GIT',
+      'x/.Git/y',
       'do*s',
       'do?s',
       'd[o]cs',

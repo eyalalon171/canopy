@@ -231,6 +231,20 @@ describe('reading plans on every open branch (real git)', () => {
     expect(await commitReader(repo, '--output=x')('one')).toMatchObject({ kind: 'refused' });
   });
 
+  it('refuses .git in another case, and a folder linked into it (T5-62)', async () => {
+    const { repo } = temp;
+    writeFileSync(join(repo, '.git', 'roadmap.md'), roadmap(T1));
+    symlinkSync('.git', join(repo, 'plans'));
+    const live = folderReader(repo);
+    expect(await live('plans/roadmap.md')).toEqual({ kind: 'refused', reason: 'it’s in .git' });
+    expect(await live('.GIT/roadmap.md')).toEqual({
+      kind: 'refused',
+      reason: 'that path isn’t allowed',
+    });
+    const head = sh(repo, 'rev-parse', 'HEAD');
+    expect(await commitReader(repo, head)('.GIT/roadmap.md')).toMatchObject({ kind: 'refused' });
+  });
+
   it('reads a file at a commit, and a folder through a linked parent only when it stays inside', async () => {
     const { repo, dir } = temp;
     writePlan(repo, T1);

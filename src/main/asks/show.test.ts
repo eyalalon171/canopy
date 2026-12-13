@@ -45,6 +45,19 @@ describe('show: its link, checked against the caller’s folder and repo', () =>
       );
   });
 
+  it('refuses .git in another case, and a link into it (T5-62)', async () => {
+    symlinkSync('.git', join(paths.repo, 'g'));
+    symlinkSync('.git/config', join(paths.repo, 'cfg'));
+    for (const file of ['.GIT/config', '.Git/HEAD'])
+      expect(await showLink(world, me(), { note: 'x', file })).toMatch(
+        /isn't a path inside your folder/,
+      );
+    for (const file of ['g/config', 'cfg'])
+      expect(await showLink(world, me(), { note: 'x', file })).toBe(
+        `${file} isn't a file in your folder.`,
+      );
+  });
+
   it('refuses a line that is not a line number', async () => {
     for (const line of [0, 1.5, '3'])
       expect(await showLink(world, me(), { note: 'x', file: 'one', line })).toBe(
