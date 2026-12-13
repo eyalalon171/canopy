@@ -101,6 +101,37 @@ async function findByPath<T>(
   return undefined;
 }
 
+/**
+ * The entries of `items` (sessions, by their folder) whose folder is `folder` on disk (T5-85): git spells a worktree by
+ * its real path, a session keeps the folder it was started in, which for a repo listed through a link isn't that.
+ */
+export async function inFolder<T extends { readonly folder: string }>(
+  items: readonly T[],
+  folder: string,
+): Promise<T[]> {
+  const real = realPaths();
+  const wanted = await real(folder);
+  const out: T[] = [];
+  for (const item of items) if ((await real(item.folder)) === wanted) out.push(item);
+  return out;
+}
+
+/** Forgets a removed worktree's marks, however each spells its folder (T5-85). */
+export async function forgetWorktree(
+  store: RepoStore,
+  repoPath: string,
+  folder: string,
+): Promise<boolean> {
+  const marks = store.marks(repoPath);
+  if (marks === undefined) return false;
+  const real = realPaths();
+  const wanted = await real(folder);
+  const marked: string[] = [folder];
+  for (const path of [...marks.added, ...marks.dismissed])
+    if (path !== folder && (await real(path)) === wanted) marked.push(path);
+  return store.unmark(repoPath, marked);
+}
+
 /** A listed repo whose folder is there, or undefined. */
 async function usableRepo(store: RepoStore, repoPath: string): Promise<Repo | undefined> {
   const repo = await store.get(repoPath);

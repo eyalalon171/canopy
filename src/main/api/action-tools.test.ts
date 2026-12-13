@@ -83,7 +83,9 @@ function setup() {
     worktreeFolder: (repoPath, name) => `${repoPath}-${name}`,
     listWorktrees: () => Promise.resolve(trees),
     sessionsIn: (folder) =>
-      sessions.filter((s) => s.folder === folder).map((s) => ({ id: s.id, name: s.name ?? '' })),
+      Promise.resolve(
+        sessions.filter((s) => s.folder === folder).map((s) => ({ id: s.id, name: s.name ?? '' })),
+      ),
     plan: () => Promise.resolve(PLAN),
     localBranches: () => Promise.resolve(['main']),
     createWorktree: (_repo, name, _base, folder) => {
@@ -102,7 +104,7 @@ function setup() {
     git: gitRun,
     linksInto,
     prMerged: () => Promise.resolve('off'),
-    running: () => [],
+    running: () => Promise.resolve([]),
     endSession: () => Promise.resolve(),
     forget: () => Promise.resolve(),
   };

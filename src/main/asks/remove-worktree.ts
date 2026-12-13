@@ -74,7 +74,7 @@ export interface RemoveWorld {
   /** Asks the user's `gh` or `glab`, only when the repo's *Issues* is on. */
   prMerged(repoPath: string, branch: string, head: string, base: string): Promise<PrMerged>;
   /** The sessions running in `folder`, by the names they're shown by. */
-  running(folder: string): readonly { readonly id: string; readonly name: string }[];
+  running(folder: string): Promise<readonly { readonly id: string; readonly name: string }[]>;
   /** Ends a session as the sidebar's *Stop* does, its shells with it. */
   endSession(sessionId: string): Promise<void>;
   /** The removed worktree's marks are forgotten, so the sidebar lists it no more. */
@@ -137,7 +137,7 @@ export async function checkRemove(
   const checked = await checkRemovable(world, repo.path, branch);
   if (typeof checked === 'string') return checked;
   const { folder } = checked;
-  const running = world.running(folder);
+  const running = await world.running(folder);
   const { remote } = checked;
   const choices: AskChoice[] = [
     {
@@ -178,7 +178,7 @@ export async function checkRemove(
     remove: async (on) => {
       // The sessions there end first, then the checks run again (T5-61): checked before, a session or its
       // background job could still write a file between the check and the removal. Refused, they stay ended.
-      const ended = world.running(folder);
+      const ended = await world.running(folder);
       for (const s of ended) await world.endSession(s.id);
       const stays =
         ended.length === 0

@@ -9,6 +9,8 @@ import {
   addFromFolder,
   checkWorktreeName,
   createWorktreeFor,
+  forgetWorktree,
+  inFolder,
   isCreateWorktreeRequest,
   markWorktree,
   repoWorktrees,
@@ -352,6 +354,25 @@ describe('a repo listed through a linked folder (T5-85)', () => {
     sh(repo, 'worktree', 'remove', join(dir, 'app-fix'));
     expect(await repoWorktrees(store, linked)).toEqual([]);
     expect(store.marks(linked)).toEqual({ added: [], dismissed: [] });
+  });
+
+  it('finds the sessions in a worktree, and forgets its mark, by git’s spelling of it (remove_worktree)', async () => {
+    const baseCommit = sh(repo, 'rev-parse', 'HEAD');
+    await createWorktreeFor(store, { repoPath: linked, name: 'fix', baseCommit });
+    const folder = join(dir, 'via', 'app-fix');
+    const sessions = [
+      { id: 's1', folder },
+      { id: 's2', folder: linked },
+      { id: 's3', folder: join(dir, 'app-fix') },
+    ];
+    // `remove_worktree` and `start_session` name the folder as `git worktree list` does.
+    const gits = join(dir, 'app-fix');
+    expect((await inFolder(sessions, gits)).map((s) => s.id)).toEqual(['s1', 's3']);
+    expect((await inFolder(sessions, folder)).map((s) => s.id)).toEqual(['s1', 's3']);
+    sh(repo, 'worktree', 'remove', gits);
+    expect(await forgetWorktree(store, linked, gits)).toBe(true);
+    expect(store.marks(linked)).toEqual({ added: [], dismissed: [] });
+    expect(await repoWorktrees(store, linked)).toEqual([]);
   });
 
   it('still refuses a folder that is no worktree of the repo', async () => {
