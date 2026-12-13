@@ -5,6 +5,9 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { ShellExit } from '../shared/api';
+import { API_SECRET_ENV, API_SOCKET_ENV } from './agents/claude/commands';
+import { claudeEnv } from './agents/claude/hooks';
+import { USER_STATUSLINE_ENV } from './agents/claude/statusline';
 import { foregroundGroups, shellCommand, shellEnv, Shells } from './shells';
 
 describe('shellEnv', () => {
@@ -28,6 +31,23 @@ describe('shellEnv', () => {
       TERM: 'xterm-256color',
       COLORTERM: 'truecolor',
     });
+  });
+
+  it("drops an enclosing Canopy session's API and status line, as claudeEnv does (T4-22)", () => {
+    const enclosing = {
+      PATH: '/bin',
+      [API_SOCKET_ENV]: '/outer/api.sock',
+      [API_SECRET_ENV]: 'c'.repeat(64),
+      [USER_STATUSLINE_ENV]: 'outer-line',
+    };
+    expect(shellEnv(enclosing)).toEqual({
+      PATH: '/bin',
+      TERM: 'xterm-256color',
+      COLORTERM: 'truecolor',
+    });
+    for (const key of [API_SOCKET_ENV, API_SECRET_ENV, USER_STATUSLINE_ENV]) {
+      expect(claudeEnv(enclosing, '/s', 'k1')).not.toHaveProperty(key);
+    }
   });
 });
 

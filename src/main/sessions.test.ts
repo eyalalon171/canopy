@@ -221,7 +221,7 @@ describe('Sessions', () => {
     const sessions = new Sessions(fakeAdapter(), sink, () => Promise.resolve(undefined));
     expect(await sessions.start({ cwd: '/', cols: 80, rows: 24 })).toEqual({
       kind: 'failed',
-      reason: "Couldn't find `sh` on your PATH. Is Fake Agent installed?",
+      reason: "Couldn't find sh on your PATH. Is Fake Agent installed?",
     });
   });
 

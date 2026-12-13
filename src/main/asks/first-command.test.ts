@@ -8,7 +8,7 @@ import {
 } from './first-command';
 
 function world() {
-  const typed: [string, string, boolean][] = [];
+  const typed: [string, string][] = [];
   const launched: [string, string | undefined][] = [];
   const ready = new Map<string, (ok: boolean) => void>();
   const gone = new Set<string>();
@@ -22,9 +22,9 @@ function world() {
       new Promise((resolve) => {
         ready.set(id, resolve);
       }),
-    typeInto: (id, text, send) => {
+    typeInto: (id, text) => {
       if (gone.has(id)) return Promise.resolve(false);
-      typed.push([id, text, send]);
+      typed.push([id, text]);
       return Promise.resolve(true);
     },
   };
@@ -69,8 +69,8 @@ describe('FirstCommands (sprint 5.17, P4; sprint 5.21)', () => {
     expect(await a).toEqual({ kind: 'setup-failed', exitCode: 1 });
     expect(await b).toEqual({ kind: 'setup-failed', exitCode: undefined });
     expect(t.typed).toEqual([
-      ['a', 'go a', false],
-      ['b', 'go b', false],
+      ['a', 'go a'],
+      ['b', 'go b'],
     ]);
   });
 
@@ -119,7 +119,7 @@ describe('FirstCommands: a skipped setup (T5-63)', () => {
     expect(t.launched).toEqual([['s', undefined]]);
     t.ready('s');
     expect(await outcome).toEqual({ kind: 'setup-skipped' });
-    expect(t.typed).toEqual([['s', 'go', false]]);
+    expect(t.typed).toEqual([['s', 'go']]);
     expect(
       firstCommandNotice({ kind: 'setup-skipped' }, { name: 'app-5.2', folder: '/repos/app-5.2' }),
     ).toBe(
