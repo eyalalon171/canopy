@@ -1,13 +1,13 @@
 ---
 sprint: "5.24"
 phase: 5
-title: Batch hygiene — adopt as an ask with a boundary, the lead named and told, quieter notices, a deleted branch leaves the train, a start that checks origin
-status: planned
+title: Batch hygiene — adopt as an ask with a boundary, the lead named and told, quieter notices, a deleted branch leaves the train, a start that checks origin, a car that merged main in
+status: in-progress
 planned: 2026-12-13
-opened:
+opened: 2026-12-13
 closed:
 branch: sprint-5.24-batch-hygiene
-base:
+base: origin/main
 depends_on: []
 touches:
   - src/main/batch/service.ts
@@ -48,12 +48,15 @@ issues: []
   repo's lead, and a new lead told so; no *session ended* notices when the lead's own ask ended the sessions, and
   *bring `main` in* only to a branch with commits of its own, once per train; a batch branch deleted with no session
   running drops out of the batch and its train; a start that names a branch `origin` already has offers to delete the
-  merged copy or takes the next free name; the `batch` skill with the fourth batch's lessons. CLAUDE.md's session-API
+  merged copy or takes the next free name; a train car that merged `origin/<default>` in merges with no *`main`
+  moved* notice; the `batch` skill with the fourth batch's lessons. CLAUDE.md's session-API
   and network rules, and ADRs 0005, 0021 and 0024, amended.
 - **Goal:** a lead's batch can only be widened by the user, every session knows who leads, and the notices and train
   around a lead's own steps say only what someone has to act on.
 - **Seed:** [T5-69, T5-70](../../roadmap.md) (the [fourth batch's retro](../../batches/2026-12-12-4.md), 2026-12-12)
-  and [T5-71, T5-72, T5-73, T5-76](../../roadmap.md) (T4-21's walk, 2026-12-13). The maintainer decided on 2026-12-13,
+  and [T5-71, T5-72, T5-73, T5-76](../../roadmap.md) (T4-21's walk, 2026-12-13), and
+  [T5-80](../../roadmap.md) (the [hardening batch's retro](../../batches/2026-12-13.md), folded in at the start by the
+  lead's boundary). The maintainer decided on 2026-12-13,
   at the planning: it lands before v0.5.0 (T4-16). A lead stays per batch and implicit, as 5.18 and T5-59 shipped it.
   `adopt` becomes an ask the user confirms, carrying a boundary and its place in the train. On *Confirm* Canopy sends
   the worker the boundary and the batch's rules, which amends CLAUDE.md's session-API rule and ADRs 0021 and 0024 in
@@ -141,6 +144,17 @@ issues: []
 - [ ] **P11** CLAUDE.md's *Nothing leaves the user's machine* rule and ADR 0005's T5-56 amendment name the start
   ask's delete tick beside `remove_worktree`'s, on its own tick, only for a copy merged as last fetched.
 
+### A car that merged `main` in (T5-80)
+
+- [ ] **P13** The merge watch (`#foreign` in `src/main/batch/service.ts`) counts a merge on `origin/<default>` as the
+  train's next car when its second parent is the car's head as built, **or a later head of that branch whose tree is
+  the train's tree for that car** (the train's first-parent commit for it, `git log --first-parent <train>`): the
+  case of a car that merged `origin/<default>` in so GitHub would merge it, after the gate. Such a train merges with
+  no *`main` moved … not by the train* notice, and the cars after it are matched as before; a merge whose tree
+  differs is still foreign. A unit test, against real git, replays the hardening batch's order (three cars, the
+  second merging `origin/<default>` in after the first merged, then all three merged): no *moved* notice, then
+  *merged as tested*. Run once with the fix out, it must send the notice.
+
 ### The `batch` skill (T5-70)
 
 - [ ] **P12** `plugin/skills/batch/SKILL.md` gains the fourth batch's lessons, each in words that hold for any repo:
@@ -189,7 +203,9 @@ issues: []
 - [ ] e2e, `e2e/coordinated-start.spec.ts`: a `start_sessions` row on a branch name whose merged copy the bare
   `origin` holds shows the tick. Ticked, `git ls-remote origin` no longer lists the copy, and the session's branch is
   the plan's name.
-- [ ] Each test of a fix (P6–P10) is run once with the fix taken out, and must fail (CLAUDE.md, sprint 2.12 retro).
+- [ ] Unit, `src/main/batch/service.test.ts`: a car that merged `origin/<default>` in, with the train's tree for it,
+  merges with no *moved* notice; one whose tree differs still sends it (P13).
+- [ ] Each test of a fix (P6–P10, P13) is run once with the fix taken out, and must fail (CLAUDE.md, sprint 2.12 retro).
 
 ### Manual verification
 
@@ -214,6 +230,29 @@ a data folder of its own.
 
 ## Parallel work
 
+- **In Session 2's batch, the second of 2026-12-13** (the lead's boundary, approved by the maintainer at the batch's
+  start):
+  - **Owned for the batch:** `src/main/batch/` (`service.ts` and `service.test.ts` included),
+    `src/main/api/batch-tools.ts`, `src/main/api/protocol.ts`, `src/main/asks/adopt.ts`,
+    `plugin/skills/batch/SKILL.md`, `CLAUDE.md`, and ADRs 0005 and 0024.
+  - **Shared with 5.25, which merges after 5.24** and gives the adopt ask and the origin tick their docked trim:
+    `src/shared/asks.ts`, `src/main/asks/start-session.ts` and its test, `src/main/api/action-tools.ts` and its test,
+    `src/main/asks/remove-worktree.ts`, `src/renderer/src/AskBar.tsx`, `e2e/batch.spec.ts`,
+    `e2e/coordinated-start.spec.ts`, ADR 0021 and `docs/guide.md`. 5.24's changes there stay small and in blocks of
+    their own, and add no layout to the asks. `e2e/fake-agent/mcp-call.ts`, which the boundary doesn't name, gets
+    only an added block if the adopt e2e needs one.
+  - **Files every branch adds to** (`src/shared/api.ts`, `src/preload/index.ts`, `src/main/index.ts`): 5.24's block
+    at the end, commented *5.24*.
+  - **T5-77 runs beside it** in `src/renderer/src/files-view.ts` only: no overlap.
+  - **Its e2e:** `pnpm e2e e2e/batch.spec.ts` and `pnpm e2e e2e/coordinated-start.spec.ts`, no full `pnpm e2e`. Every
+    heavy run goes through `lockf -k /tmp/canopy-batch-6.lock <command>`, one at a time, a check and what follows
+    chained with `&&`.
+  - **Ready** is `pnpm check`, the two specs, a push, and `gate` with `kind: check` on the pushed head. The roadmap
+    rows, Changelog lines, follow-ups and manual check go to the lead in the end message.
+  - **The skill's read** (P12) runs before *ready*, in a session started with `claude --plugin-dir <worktree>/plugin`;
+    the built-app checks go in the batch's manual-check row (T4-26), after the merge.
+  - **The shared type:** at the start (2026-12-13) no open branch but the lead's `plan-2026-12-13-3` was pushed, and it
+    builds no `Ask`. 5.25 meets the `adopt` kind when it merges after.
 - **Planned beside it, on 2026-12-13**, each on its own `plan-*` branch: 5.25 docked asks, 7.3 leads, 7.1 and 7.2
   fly, 8.1 and 8.2 projects. Planning edits no code, so the overlaps below are for when they run.
 - **5.25 docked-asks** moves every ask under the asking session's Claude tab, and edits `src/renderer/src/AskBar.tsx`
@@ -239,13 +278,17 @@ a data folder of its own.
 
 ## Open questions
 
-- **A *Start* from *Plans*** (the window's own start, not an ask) makes a worktree on the same name, and meets the
-  same clash. Give it P10's check too, or leave it to a task? Decide at the start. It reads the same `origin` ref.
+- ~~**A *Start* from *Plans*** (the window's own start, not an ask) makes a worktree on the same name, and meets the
+  same clash. Give it P10's check too, or leave it to a task?~~ **Settled 2026-12-13 (maintainer, at the start): a
+  task.** P10 changes only the asks; a follow-up row gives *Plans*' *Start* the check, sent to the lead.
 
 ## Log
 
 - 2026-12-13 — planned; seed: T5-69, T5-70, T5-71, T5-72, T5-73, T5-76 (the fourth batch's retro and T4-21's walk).
   The maintainer's decisions and four choices are under *Seed*.
+- 2026-12-13 — opened (planned 2026-12-13) in Session 2's batch, the second of 2026-12-13, on `origin/main` at
+  `24b7d10`; seed: the planned file, plus T5-80 folded in as P13 by the lead's boundary. The open question settled:
+  *Start* from *Plans* is left to a follow-up task (maintainer).
 
 ## Close
 
