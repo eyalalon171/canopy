@@ -1,5 +1,11 @@
 /** What the *Files* tab shows (sprint 2.3), apart from React: paths, tints, messages and the open file's state. */
-import type { ChangeLetter, ChangeList, FileText, UntitledText } from '../../shared/api';
+import type {
+  ChangeLetter,
+  ChangeList,
+  FileText,
+  FolderEntry,
+  UntitledText,
+} from '../../shared/api';
 
 import { reordered } from './tab-drag';
 
@@ -39,8 +45,29 @@ export function nameProblem(name: string): string | undefined {
   if (parts.some((part) => part === '' || part === '.' || part === '..')) {
     return 'A name can’t have an empty part, . or ..';
   }
-  if (parts.includes('.git')) return 'Nothing can go in .git.';
+  // Whatever its case, as main checks it (T5-62): macOS disks ignore case, so `.GIT/x` is `.git/x` there (T5-77).
+  if (parts.some((part) => part.toLowerCase() === '.git')) return 'Nothing can go in .git.';
   return undefined;
+}
+
+/** Whether a tree row is a link Files doesn't follow (ADR 0014): outside the folder, into `.git`, or to nothing. */
+export function unfollowed(link: FolderEntry['link']): boolean {
+  return link === 'outside' || link === 'git' || link === 'broken';
+}
+
+/** A tree row's tooltip: its path, or why a link isn't followed (T5-77: one into `.git` says so). */
+export function rowTitle(link: FolderEntry['link'], path: string): string {
+  switch (link) {
+    case 'outside':
+      return 'A link to outside the session’s folder: not followed';
+    case 'git':
+      return 'A link into .git: not followed';
+    case 'broken':
+      return 'A link to nothing';
+    case 'inside':
+    case undefined:
+      return path;
+  }
 }
 
 /**

@@ -35,10 +35,12 @@ import {
   parentOf,
   reloaded,
   renamedPath,
+  rowTitle,
   savedAs,
   shownFile,
   tabLabels,
   tabName,
+  unfollowed,
   withMovedTab,
   withNewUntitled,
   withOpened,
@@ -454,7 +456,7 @@ export function FilesPane({
       return <div key={entryPath}>{nameInput(depth)}</div>;
     }
     const folder = entry.kind === 'folder';
-    const outside = entry.link === 'outside' || entry.link === 'broken';
+    const outside = unfollowed(entry.link);
     const expanded = folder && files.open.includes(entryPath);
     const letter = tints.files.get(entryPath);
     const tinted = letter ?? (folder && tints.folders.has(entryPath) ? 'folder' : undefined);
@@ -470,13 +472,7 @@ export function FilesPane({
           {...(folder ? { 'aria-expanded': expanded } : {})}
           data-ignored={entry.ignored === true}
           data-tint={tinted}
-          title={
-            entry.link === 'outside'
-              ? 'A link to outside the session’s folder: not followed'
-              : entry.link === 'broken'
-                ? 'A link to nothing'
-                : entryPath
-          }
+          title={rowTitle(entry.link, entryPath)}
           draggable
           onDragStart={(event) => {
             event.dataTransfer.setData(DRAG_TYPE, entryPath);
