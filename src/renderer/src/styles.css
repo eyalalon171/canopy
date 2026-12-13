@@ -137,6 +137,11 @@
   --canopy-label: #8fd0a0;
   --message-code-bg: rgb(255 255 255 / 9%);
 
+  /* The modes (sprint 7.6; P1's look): semi-auto in amber, the start tick's band and the repo's chip; done lines' tick */
+  --mode-semi: #cca700;
+  --mode-band-bg: rgb(204 167 0 / 8%);
+  --mode-done: #89d185;
+
   /* The Plans view (sprint 5.1, P7): a branch's rows carry its colour, as the spike showed */
   --plan-branch: #c5a5f5;
   --plan-branch-bg: rgb(197 165 245 / 12%);
@@ -4031,4 +4036,121 @@ button.plan-start-place:hover:not(:disabled) {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------------------------------------------------------ */
+/* Sprint 7.6: the modes (P1's look, picked 2026-12-13). */
+
+/* The start ask's *Semi-auto for this batch* tick, in an amber band above Confirm (P3). */
+.mode-band {
+  margin: 8px 0;
+  padding: 6px 10px;
+  max-width: 680px;
+  border-left: 3px solid var(--mode-semi);
+  background: var(--mode-band-bg);
+}
+
+.mode-band-tick {
+  font-weight: 600;
+}
+
+.mode-band-lets {
+  margin: 2px 0 0;
+  padding-left: 22px;
+  color: var(--text-soft);
+  font-size: 12px;
+}
+
+.mode-band-still {
+  margin: 2px 0 0;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.mode-band:not(.on) .mode-band-lets,
+.mode-band:not(.on) .mode-band-still {
+  opacity: 0.6;
+}
+
+/* The repo's row: its batch's mode, a button that opens *Manual for this batch* (P5). */
+.repo-row .mode-chip {
+  flex: none;
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px solid var(--mode-semi);
+  border-radius: 8px;
+  background: none;
+  color: var(--mode-semi);
+  font-size: 10px;
+  line-height: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Sprint 1.7's compact look: one amber letter, so the repo's name keeps its room. */
+.repo-row .mode-chip.compact {
+  margin-left: 2px;
+  padding: 0 4px;
+  font-weight: 700;
+}
+
+/* *N batches semi-auto · All to manual*, under *Add repository…* while one is (P5). */
+.all-manual {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 2px;
+  color: var(--text-soft);
+  font-size: 12px;
+}
+
+.all-manual button {
+  padding: 1px 8px;
+  font-size: 11px;
+}
+
+/* The *done* lines a semi-auto batch's lead's asks left, in the CANOPY frame (P4). */
+.done-dock {
+  flex: none;
+  background: var(--canopy-frame-bg);
+  border-bottom: 2px solid var(--canopy-frame);
+}
+
+.done-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 2px 0;
+  font-size: 12px;
+}
+
+.done-ok {
+  color: var(--mode-done);
+}
+
+.done-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.done-when {
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.canopy-frame .done-messages {
+  margin-top: 2px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--info);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.all-manual.compact button {
+  width: 100%;
 }

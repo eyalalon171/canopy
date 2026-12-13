@@ -145,6 +145,10 @@
     pointer line at the sidebar's top. An ask's text is trimmed (one line per row, no absolute path, details behind a
     disclosure) and still names exactly what will happen; each first command shows whole, in a scroll box with its
     length (T5-64). Held messages and those queued on a reopen dock the same way, under the session they're for.
+    *Note, 2026-12-13 (sprint [7.6](../../sprints/phase-7/sprint-7.6-modes.md), ADR 0024 amended; maintainer):* this
+    holds in manual, and for every batch's start in any mode. A batch the user starts with *Semi-auto for this batch*
+    ticked lets its lead's cleanup, ends, restarts and adoptions in that batch run with no second *Confirm*, each
+    logged and shown *done*; a new item's start and the merge still ask.
 
 ## Accepted defaults (stated with veto; not vetoed)
 

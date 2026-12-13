@@ -111,7 +111,12 @@ export async function answerLine(
             'names its own `plan-*` branch (`own`), which rides last from any worktree, or asks the user to adopt ' +
             "an open branch into its batch (`adopt`, with a boundary and its place): that waits for the user's " +
             "Confirm as `start_session` does, and its outcome comes as a notice. `batch` names the repo's lead. " +
-            '`gate` `withdrawn` takes back a running report.',
+            '`gate` `withdrawn` takes back a running report. ' +
+            // Sprint 7.6 (P6): the batch's mode.
+            "A batch's mode is the user's, ticked at its start: in a semi-auto batch its lead's asks about its own " +
+            'batch (removing its merged worktrees, ending its sessions, starting a worker again in its worktree, ' +
+            "`adopt`) run with no Confirm, and answer with `ran`; a new item's start, the merge and any other " +
+            "session's ask still wait. `batch` and `train` name the mode.",
       });
     }
     case 'ping':

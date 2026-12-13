@@ -115,6 +115,16 @@ export function inBatch(branch: string | undefined): branch is string {
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
+/**
+ * Sprint 7.6 (P4): what a lead's ask is about, for whether its batch's semi-auto covers it: worktrees to remove and
+ * sessions to end by their branches' batch, workers started again in their worktrees, or a branch to adopt.
+ */
+export type SemiAutoScope =
+  | { readonly kind: 'remove'; readonly branches: readonly string[] }
+  | { readonly kind: 'end'; readonly sessionIds: readonly string[] }
+  | { readonly kind: 'restart'; readonly branches: readonly string[] }
+  | { readonly kind: 'adopt' };
+
 /** A branch as a notice names it (sprint 5.18, P7): its item, else its name; never a session's id. */
 function named(branch: string): string {
   return itemOf(branch) ?? `\`${branch}\``;
@@ -361,6 +371,117 @@ export class BatchService {
   /** A repo's train as of its last check (sprint 5.18); undefined when the repo has no lead's batch. */
   trainOf(repoPath: string): TrainView | undefined {
     return this.#trainViews.get(repoPath);
+  }
+
+  // Sprint 7.6: the batch's mode (P3, P4, P5). Set by the user's tick on its start ask, kept on its train, and gone
+  // with the batch: once none of its branches is left, its lead goes, or the user sets it to manual.
+
+  /** A repo's batch's mode (P3, P6): semi-auto only from the user's tick at its start. */
+  modeOf(repoPath: string): 'manual' | 'semi-auto' {
+    return this.#trains.get(repoPath)?.mode ?? 'manual';
+  }
+
+  /**
+   * Whether `caller`'s start in the repo starts a batch (P3), and so carries the *Semi-auto* tick: the start would make
+   * it the lead (no lead, or a closed one with nothing left to merge, as `join` takes over; T5-59), or it leads a batch
+   * with no branch left. A start that widens a running batch carries none: the batch keeps its mode.
+   */
+  startsBatch(repoPath: string, caller: string): boolean {
+    const lead = this.#trains.get(repoPath)?.lead;
+    if (lead === undefined) return true;
+    if (lead === caller) return !this.#hasBatch(repoPath);
+    return !this.#runs(lead) && this.#toMerge(repoPath) === 0;
+  }
+
+  /**
+   * The user ticked *Semi-auto for this batch* on `caller`'s confirmed start (P3): its batch is semi-auto, kept in
+   * `batch.json`, once the start made `caller` the lead and a branch joined. False otherwise, and nothing changes.
+   */
+  async setSemiAuto(repoPath: string, caller: string): Promise<boolean> {
+    const train = this.#trains.get(repoPath);
+    if (train?.lead !== caller || !this.#hasBatch(repoPath)) return false;
+    if (train.mode !== 'semi-auto') {
+      train.mode = 'semi-auto';
+      this.#save();
+      const name = this.world.members().find((m) => m.sessionId === caller)?.name;
+      this.world.note?.(
+        repoPath,
+        `This batch is semi-auto, as the user ticked at its start: ${name ?? 'its lead'}'s asks about it run with no Confirm.`,
+      );
+    }
+    await this.check(repoPath);
+    return true;
+  }
+
+  /**
+   * The user set a repo's batch to manual (P5): its lead's next asks wait for *Confirm*, and the lead hears it (P6).
+   * An ask already running finishes. False when the batch wasn't semi-auto.
+   */
+  async setManual(repoPath: string): Promise<boolean> {
+    const train = this.#trains.get(repoPath);
+    if (train?.mode === undefined) return false;
+    await this.#manual(
+      train,
+      'The user set your batch to manual: your asks wait for their Confirm again.',
+    );
+    this.world.note?.(
+      repoPath,
+      'The user set this batch to manual: its lead’s asks wait for Confirm.',
+    );
+    await this.check(repoPath);
+    return true;
+  }
+
+  /** *All to manual* (P5): every semi-auto batch. */
+  async allToManual(): Promise<void> {
+    for (const repoPath of [...this.#trains.keys()]) await this.setManual(repoPath);
+  }
+
+  /**
+   * Whether a semi-auto batch's lead's ask runs with no *Confirm* (P4): `caller` leads the repo's batch, runs, and the
+   * batch is semi-auto, and the ask is about the batch alone: its own branches' worktrees, its workers' sessions (never
+   * the lead's own), its workers started again in their worktrees, or `adopt`. Anything else waits for *Confirm*.
+   */
+  semiAutoCovers(caller: string, repoPath: string, scope: SemiAutoScope): boolean {
+    const train = this.#trains.get(repoPath);
+    if (train?.mode !== 'semi-auto' || train.lead !== caller || !this.#runs(caller)) return false;
+    const own = (branch: string | undefined): boolean =>
+      branch !== undefined &&
+      (branch === train.planBranch ||
+        this.#kept.get(key(repoPath, branch))?.batchedAt !== undefined);
+    switch (scope.kind) {
+      case 'adopt':
+        return true;
+      case 'remove':
+      case 'restart':
+        return scope.branches.length > 0 && scope.branches.every(own);
+      case 'end': {
+        const members = this.world.members();
+        return (
+          scope.sessionIds.length > 0 &&
+          scope.sessionIds.every((id) => {
+            const m = members.find((x) => x.sessionId === id);
+            return id !== caller && m?.repoPath === repoPath && own(m.branch);
+          })
+        );
+      }
+    }
+  }
+
+  /** Whether any branch is in the repo's lead's batch (P3). */
+  #hasBatch(repoPath: string): boolean {
+    for (const k of this.#kept.values())
+      if (k.repoPath === repoPath && k.batchedAt !== undefined) return true;
+    return false;
+  }
+
+  /** Drops a batch's semi-auto, and tells its lead `why` (P6). */
+  async #manual(train: Mutable<KeptTrain>, why: string): Promise<void> {
+    delete train.mode;
+    this.#save();
+    await this.world.notify(train.lead, why).catch((error: unknown) => {
+      console.error('Canopy: a notice to the lead failed:', error);
+    });
   }
 
   /**
@@ -755,6 +876,15 @@ export class BatchService {
     }
     if (await this.#notices(repoPath, base, verdicts, facts, sessions)) changedKept = true;
     if (changedKept) this.#save();
+    // Sprint 7.6 (P3): a semi-auto batch with no branch left is done, and its mode goes with it.
+    const ended = this.#trains.get(repoPath);
+    if (ended?.mode !== undefined && !this.#hasBatch(repoPath)) {
+      await this.#manual(
+        ended,
+        "Your batch is done, and its semi-auto with it: the next batch's start asks for its mode again.",
+      );
+      this.world.note?.(repoPath, 'This batch is done: its semi-auto ended with it.');
+    }
 
     const current = this.#trains.get(repoPath);
     const trainView = current === undefined ? undefined : this.#trainView(current, facts);
@@ -1105,6 +1235,7 @@ export class BatchService {
           }),
       ...(train.gate === undefined ? {} : { gate: train.gate }),
       reason,
+      ...(train.mode === undefined ? {} : { mode: train.mode }), // sprint 7.6
     };
   }
 

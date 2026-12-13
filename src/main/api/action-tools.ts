@@ -5,7 +5,22 @@
  * outcome reaches the caller as a notice from Canopy.
  */
 import { shownName } from '../../shared/label';
-import { actOnRows, type AskList, type AskSpec, type RowAction } from '../asks/list';
+import {
+  actOnRows,
+  ranBy, // sprint 7.6
+  type AskHow,
+  type AskList,
+  type AskSpec,
+  type RowAction,
+} from '../asks/list';
+import type { SemiAutoScope } from '../batch/service'; // sprint 7.6
+import { runSemiAuto } from './semi-auto'; // sprint 7.6
+import {
+  SEMI_AUTO_CHOICE,
+  SEMI_AUTO_LABEL,
+  SEMI_AUTO_LETS,
+  SEMI_AUTO_STILL,
+} from '../../shared/modes'; // sprint 7.6
 import type { MessageLink } from '../../shared/api';
 import {
   checkRemove,
@@ -50,6 +65,16 @@ export interface ActionModel {
   // Sprint 7.3 (P4): a start of `/canopy:batch` in a repo whose lead runs says so on its row.
   /** The name of the repo's lead when it runs now; undefined when it has none or it's closed. */
   runningLead?(repoPath: string): string | undefined;
+  // Sprint 7.6 (P3, P4): the batch's mode.
+  /** Whether `caller`'s semi-auto batch covers an ask about `scope`: it then runs with no *Confirm*. */
+  semiAuto?(caller: string, repoPath: string, scope: SemiAutoScope): boolean;
+  /**
+   * When `caller`'s start in its repo starts a batch, its *Semi-auto* tick's pre-set (the repo's mode, else the global
+   * default); undefined when the start widens a running batch, or starts none.
+   */
+  startMode?(caller: string, repoPath: string): { readonly preset: boolean } | undefined;
+  /** The user confirmed the start with the tick on: the batch `caller` now leads is semi-auto, if one started. */
+  setSemiAuto?(repoPath: string, caller: string): Promise<boolean>;
 }
 
 /** Sprint 5.24 (P7): ends a session for `caller`, and the line naming who waited on it when the lead asked. */
@@ -344,11 +369,43 @@ async function startSession(
   );
   if (typeof spec === 'string') return { kind: 'error', message: spec };
   const lead = leadLine(actions, repo, spec.prompt); // 7.3, P4
-  return ask(
-    actions,
-    me,
-    lead === undefined ? spec : { ...spec, details: [...spec.details, lead] },
-  );
+  const led = lead === undefined ? spec : { ...spec, details: [...spec.details, lead] };
+  // Sprint 7.6: a plan item's start in the caller's repo may start its batch (P3); a worker started again in its
+  // worktree may be the caller's semi-auto batch's own (P4).
+  const where = args['where'] ?? (args['item'] === undefined ? 'folder' : 'new_worktree');
+  const joins = args['item'] !== undefined && where === 'new_worktree' && repo.path === me.repoPath;
+  const restart =
+    where === 'worktree' && typeof args['branch'] === 'string' && repo.path === me.repoPath
+      ? ({ kind: 'restart', branches: [args['branch'].trim()] } as const)
+      : undefined;
+  return ask(actions, me, joins ? withModeTick(actions, me, led) : led, restart);
+}
+
+/**
+ * Sprint 7.6 (P3): a start that starts the caller's batch carries the *Semi-auto for this batch* tick, pre-set from the
+ * repo's mode, else the global default, in the amber band with what it lets the lead do. Confirmed with it on, the
+ * batch the caller now leads is semi-auto, and the outcome says so. A start that widens a running batch carries none.
+ */
+function withModeTick(actions: ActionModel, me: DirectoryEntry, spec: AskSpec): AskSpec {
+  const mode = actions.startMode?.(me.id, me.repoPath);
+  if (mode === undefined) return spec;
+  return {
+    ...spec,
+    choices: [
+      ...(spec.choices ?? []),
+      { id: SEMI_AUTO_CHOICE, label: SEMI_AUTO_LABEL, on: mode.preset },
+    ],
+    band: { choice: SEMI_AUTO_CHOICE, lets: SEMI_AUTO_LETS, still: SEMI_AUTO_STILL },
+    act: async (choices, how) => {
+      const outcome = await spec.act(choices, how);
+      if (!choices.has(SEMI_AUTO_CHOICE)) return outcome;
+      const semi = (await actions.setSemiAuto?.(me.repoPath, me.id)) === true;
+      const line = semi
+        ? "Your batch is semi-auto, by the user's tick: your asks about it (removing its merged worktrees with their branches, ending its sessions, starting a worker again, adopt) run with no Confirm, and each outcome comes as a notice. A new item's start and the merge still ask."
+        : 'The user ticked semi-auto, but no branch joined a batch you lead: it stays manual.';
+      return outcome === undefined ? line : `${outcome}\n${line}`;
+    },
+  };
 }
 
 // Sprint 7.3 (P3, P4): Canopy's own session belongs to no repo, starts a repo's lead and never is one.
@@ -397,11 +454,17 @@ async function callerAndRepo(
   return { me, repo, actions };
 }
 
-function ask(actions: ActionModel, me: DirectoryEntry, spec: AskSpec): ToolAnswer {
-  const added = actions.asks.add(
-    { sessionId: me.id, name: shownName(me), repoPath: me.repoPath },
-    spec,
-  );
+function ask(
+  actions: ActionModel,
+  me: DirectoryEntry,
+  spec: AskSpec,
+  scope?: SemiAutoScope, // sprint 7.6, P4
+): ToolAnswer {
+  const caller = { sessionId: me.id, name: shownName(me), repoPath: me.repoPath };
+  // Sprint 7.6 (P4): the caller's semi-auto batch covers it: it runs now, with no *Confirm*.
+  if (scope !== undefined && actions.semiAuto?.(me.id, me.repoPath, scope) === true)
+    return runSemiAuto(actions.asks, caller, spec);
+  const added = actions.asks.add(caller, spec);
   if (added.kind === 'refused') return { kind: 'error', message: added.reason };
   return { kind: 'ok', value: asked(spec) };
 }
@@ -415,7 +478,8 @@ async function removeWorktree(
   if (typeof found === 'string') return { kind: 'error', message: found };
   const spec = await removeAsk(found.actions.remove, found.repo, args['branch']);
   if (typeof spec === 'string') return { kind: 'error', message: spec };
-  return ask(found.actions, found.me, spec);
+  const branch = typeof args['branch'] === 'string' ? args['branch'].trim() : '';
+  return ask(found.actions, found.me, spec, { kind: 'remove', branches: [branch] }); // 7.6, P4
 }
 
 async function endSession(
@@ -430,19 +494,24 @@ async function endSession(
   if (typeof target === 'string') return { kind: 'error', message: target };
   const name = shownName(target);
   const self = target.id === me.id;
-  return ask(actions, me, {
-    kind: 'end_session',
-    title: self ? `End ${name}, the session asking` : `End ${name}`,
-    details: [`On ${target.branch ?? 'no branch'}, in ${shownFolder(target.folder)}`],
-    notes: ['Its shells end with it. Its conversation can be resumed later.'],
-    act: async () => {
-      if (!world.sessions().some((s) => s.id === target.id))
-        throw new Error(`${name} isn't running any more`);
-      const waiting = await endFor(actions, me.id, target.id); // sprint 5.24, P7
-      // A session that ended itself gets no notice: it would wait for its reopening.
-      return self ? undefined : `The user confirmed: ${name} is ended.${waiting}`;
+  return ask(
+    actions,
+    me,
+    {
+      kind: 'end_session',
+      title: self ? `End ${name}, the session asking` : `End ${name}`,
+      details: [`On ${target.branch ?? 'no branch'}, in ${shownFolder(target.folder)}`],
+      notes: ['Its shells end with it. Its conversation can be resumed later.'],
+      act: async (_on, how?: AskHow) => {
+        if (!world.sessions().some((s) => s.id === target.id))
+          throw new Error(`${name} isn't running any more`);
+        const waiting = await endFor(actions, me.id, target.id); // sprint 5.24, P7
+        // A session that ended itself gets no notice: it would wait for its reopening.
+        return self ? undefined : `${ranBy(how)}: ${name} is ended.${waiting}`;
+      },
     },
-  });
+    { kind: 'end', sessionIds: [target.id] }, // sprint 7.6, P4
+  );
 }
 
 /**
@@ -501,7 +570,11 @@ async function startSessions(
   const all = await world.repos();
   const problems: string[] = [];
   /** Each checked entry with its place in the batch, as the user and the caller number them. */
-  const entries: { readonly n: number; readonly entry: StartEntry }[] = [];
+  const entries: {
+    readonly n: number;
+    readonly entry: StartEntry;
+    readonly repoPath: string; // sprint 7.6
+  }[] = [];
   for (const [n, raw] of list.entries()) {
     const at = `Entry ${String(n + 1)}`;
     if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
@@ -540,6 +613,7 @@ async function startSessions(
       entries.push({
         n,
         entry: lead === undefined ? entry : { ...entry, details: [...entry.details, lead] },
+        repoPath: repo.path, // 7.6
       });
     }
   }
@@ -566,6 +640,12 @@ async function startSessions(
     }
   }
   if (problems.length > 0) return refused(problems);
+  // Sprint 7.6: a plan item in the caller's repo may start its batch (P3); workers started again in their worktrees
+  // may be its semi-auto batch's own (P4).
+  const joins = entries.some((e) => e.entry.joinsBatch === true && e.repoPath === me.repoPath);
+  const restarts = entries.every((e) => e.entry.where === 'worktree' && e.repoPath === me.repoPath)
+    ? ({ kind: 'restart', branches: entries.map((e) => e.entry.branch ?? '') } as const)
+    : undefined;
   const title = `Start ${String(entries.length)} session${entries.length === 1 ? '' : 's'}`;
   const rows: RowAction[] = entries.map(({ entry }, n) => ({
     row: {
@@ -581,7 +661,7 @@ async function startSessions(
     },
     act: async (choices) => `${await entry.start(choices.has(`${rowId(n)}-${DELETE_ORIGIN}`))}.`,
   }));
-  return ask(actions, me, {
+  const spec: AskSpec = {
     kind: 'start_sessions',
     title,
     details: ['Untick any you don’t want: nothing is made for it.'],
@@ -589,8 +669,9 @@ async function startSessions(
       'Each first command is its Claude’s own prompt at start, once its worktree’s setup script, if any, has passed.',
     ],
     rows: rows.map((r) => r.row),
-    act: (choices) => actOnRows(title, rows, choices),
-  });
+    act: (choices, how) => actOnRows(title, rows, choices, how),
+  };
+  return ask(actions, me, joins ? withModeTick(actions, me, spec) : spec, restarts);
 }
 
 /** `remove_worktrees` (sprint 5.17, P7a): each checked as `remove_worktree` checks one, or the batch is refused. */
@@ -631,14 +712,19 @@ async function removeWorktrees(
         entry.remove(new Set(entry.choices.filter((c) => choices.has(own(c.id))).map((c) => c.id))),
     };
   });
-  return ask(found.actions, found.me, {
-    kind: 'remove_worktrees',
-    title,
-    details: ['Untick any to keep it.'],
-    notes: REMOVE_NOTES,
-    rows: rows.map((r) => r.row),
-    act: (choices) => actOnRows(title, rows, choices),
-  });
+  return ask(
+    found.actions,
+    found.me,
+    {
+      kind: 'remove_worktrees',
+      title,
+      details: ['Untick any to keep it.'],
+      notes: REMOVE_NOTES,
+      rows: rows.map((r) => r.row),
+      act: (choices, how) => actOnRows(title, rows, choices, how),
+    },
+    { kind: 'remove', branches: entries.map((e) => e.branch) },
+  ); // sprint 7.6, P4
 }
 
 /** `end_sessions` (sprint 5.17, P7a): each found as `end_session` finds one, or the batch is refused; you end last. */
@@ -681,14 +767,19 @@ async function endSessions(
       },
     };
   });
-  return ask(actions, me, {
-    kind: 'end_sessions',
-    title,
-    details: ['Untick any to keep it running.'],
-    notes: ['Their shells end with them. Their conversations can be resumed later.'],
-    rows: rows.map((r) => r.row),
-    act: (choices) => actOnRows(title, rows, choices),
-  });
+  return ask(
+    actions,
+    me,
+    {
+      kind: 'end_sessions',
+      title,
+      details: ['Untick any to keep it running.'],
+      notes: ['Their shells end with them. Their conversations can be resumed later.'],
+      rows: rows.map((r) => r.row),
+      act: (choices, how) => actOnRows(title, rows, choices, how),
+    },
+    { kind: 'end', sessionIds: targets.map((t) => t.id) },
+  ); // sprint 7.6, P4
 }
 
 async function show(

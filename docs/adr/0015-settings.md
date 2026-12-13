@@ -222,7 +222,11 @@ Claude Code's own settings.
     repo is listed, `script` is its setup script, and the file, checked as before a run, still holds `text`; a file
     that changed since the page read it is refused with its state now. It then answers the waiting tabs as above.
   - **Still not covered:** the file is run by its path, as above (T5-78 stays open).
-
+- *Amended 2026-12-13 (sprint [7.6](../sprints/phase-7/sprint-7.6-modes.md)): a batch's mode.* *General* → *Batches* has *A batch's mode starts as*
+  (`modes.default`: *Manual*, the default, or *Semi-auto*), and each repo's page the same choice of its own with *Use
+  the default* (`modes.repos`, keyed by the repo's folder; a value that isn't a mode, or a relative key, is dropped on
+  read). Neither acts: each only pre-sets the *Semi-auto* tick on a batch's start ask ([ADR 0024](0024-merge-trains.md),
+  amended). *All to manual* sets the default and every repo's own mode to *Manual*. No version change.
 ## Alternatives considered
 
 - **Settings in `repos.json`, or one file for everything** — one loader, but a corrupt or newer file would then lose

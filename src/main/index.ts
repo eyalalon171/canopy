@@ -27,6 +27,7 @@ import {
   CONVERSATION_CHANNELS,
   LIGHT_CHANNELS,
   MAIN_START_CHANNELS, // sprint 5.11
+  MODE_CHANNELS, // sprint 7.6
   type MainStartRequest, // sprint 5.11
   type SessionRenamed, // sprint 5.11
   CANOPY_SESSION_CHANNELS, // sprint 7.3
@@ -159,6 +160,7 @@ import { registerBatch, type Batch } from './batch/ipc'; // sprint 5.7
 import type { BatchMember } from './batch/service'; // sprint 5.7
 import { gitExit, gitMaybe } from './git'; // sprint 5.7; gitExit, sprint 5.18
 import { registerAsks } from './asks/ipc'; // sprint 5.11
+import { presetMode } from '../shared/modes'; // sprint 7.6
 import { firstCommandMessage, FirstCommands } from './asks/first-command'; // sprint 5.17
 import type { AskList } from './asks/list'; // sprint 5.11
 import { MainStarts, type MainStart, type MainStartOutcome } from './main-starts'; // sprint 5.11
@@ -1665,6 +1667,12 @@ async function main(): Promise<void> {
             leadEnds: (caller, sessionId) => batch?.service.leadEnds(caller, sessionId),
             leadEndFailed: (sessionId) => batch?.service.leadEndFailed(sessionId),
             runningLead, // 7.3, P4
+            // 7.6, P3 and P4: the batch's mode.
+            semiAuto: (caller, repoPath, scope) =>
+              batch?.service.semiAutoCovers(caller, repoPath, scope) ?? false,
+            startMode: (caller, repoPath) => startMode(caller, repoPath),
+            setSemiAuto: async (repoPath, caller) =>
+              (await batch?.service.setSemiAuto(repoPath, caller)) ?? false,
           }, // 5.11
   });
   const api = sessionApi.agentContext();
@@ -1802,7 +1810,9 @@ async function main(): Promise<void> {
     notify: async (sessionId, text) => {
       await messages?.center.notify(sessionId, text);
     },
+    log: (repoPath, text) => messages?.center.tellUser(repoPath, text), // 7.6, P4
   });
+  registerModes(); // sprint 7.6
   // The workflow plugin (sprint 5.3): a repo's choice, for its sessions started or reopened from then on.
   ipcMain.handle(CHANNELS.setWorkflowPlugin, async (event, path: unknown, on: unknown) => {
     if (!fromOurWindow(event) || typeof path !== 'string' || typeof on !== 'boolean') return false;
@@ -2285,4 +2295,43 @@ async function startCanopySession(cols: number, rows: number): Promise<StartSess
     branch: undefined,
     name: CANOPY_SESSION_NAME,
   };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Sprint 7.6: the modes. A batch's start tick is pre-set from the repo's mode, else the global default (P3); the window
+// sets a repo's own mode (P2) and drops a batch, or everything, to manual (P5).
+
+/** A start's *Semi-auto* tick (P3): its pre-set when `caller`'s start in `repoPath` starts a batch, else undefined. */
+function startMode(caller: string, repoPath: string): { readonly preset: boolean } | undefined {
+  const service = batch?.service;
+  if (service === undefined || !service.startsBatch(repoPath, caller)) return undefined;
+  const mode = presetMode(
+    settings?.repoMode(repoPath),
+    settings?.settings.modes.default ?? 'manual',
+  );
+  return { preset: mode === 'semi-auto' };
+}
+
+function registerModes(): void {
+  ipcMain.handle(MODE_CHANNELS.setRepoMode, async (event, repoPath: unknown, mode: unknown) => {
+    if (!fromOurWindow(event) || typeof repoPath !== 'string' || settings === undefined)
+      return false;
+    // A listed repo's folder only, never one the window made up.
+    const listed = (await repos?.list())?.some((r) => r.path === repoPath) ?? false;
+    if (!listed || !(await settings.setRepoMode(repoPath, mode))) return false;
+    send(CHANNELS.settings, settings.settings);
+    return true;
+  });
+  ipcMain.handle(MODE_CHANNELS.setBatchManual, async (event, repoPath: unknown) => {
+    if (!fromOurWindow(event) || typeof repoPath !== 'string') return false;
+    return (await batch?.service.setManual(repoPath)) ?? false;
+  });
+  ipcMain.handle(MODE_CHANNELS.allToManual, async (event) => {
+    if (!fromOurWindow(event)) return;
+    // The batches first: an ask arriving from here on waits for *Confirm* (P5's 2 s).
+    await batch?.service.allToManual();
+    if (settings === undefined) return;
+    await settings.allToManual();
+    send(CHANNELS.settings, settings.settings);
+  });
 }

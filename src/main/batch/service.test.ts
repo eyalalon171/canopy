@@ -1753,3 +1753,133 @@ describe('BatchService join only for the repo’s own sessions (sprint 7.3, P4)'
     expect(branch(f, 'task-t1-2-b').batched).toBeUndefined();
   });
 });
+
+describe('BatchService modes (sprint 7.6)', () => {
+  /** Every session running, `s-main` named Session 4, and `s-new` on main, Session 5. */
+  function setUpModes(): Fixture {
+    const f = setUp();
+    f.members.forEach((m, i) => (f.members[i] = { ...m, running: true }));
+    f.members[2] = { ...f.members[2], name: 'Session 4' } as BatchMember;
+    f.members.push({
+      sessionId: 's-new',
+      repoPath: paths.repo,
+      branch: 'main',
+      running: true,
+      name: 'Session 5',
+    });
+    return f;
+  }
+  const remove = { kind: 'remove', branches: ['task-t1-1-a', 'task-t1-2-b'] } as const;
+
+  it('offers the tick to a start that makes a batch, not to one that widens a running batch (P3)', async () => {
+    const f = setUpModes();
+    expect(f.service.startsBatch(paths.repo, 's-main')).toBe(true);
+    await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
+    expect(f.service.startsBatch(paths.repo, 's-main')).toBe(false); // the lead, widening it
+    expect(f.service.startsBatch(paths.repo, 's-new')).toBe(false); // another session, joining nothing
+  });
+
+  it('is semi-auto only from the lead with a batch, kept in batch.json, and read by the window (P3, P6)', async () => {
+    const f = setUpModes();
+    expect(await f.service.setSemiAuto(paths.repo, 's-main')).toBe(false); // no batch yet
+    await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
+    expect(await f.service.setSemiAuto(paths.repo, 's-new')).toBe(false); // not the lead
+    expect(f.service.modeOf(paths.repo)).toBe('manual');
+    expect(await f.service.setSemiAuto(paths.repo, 's-main')).toBe(true);
+    expect(f.service.modeOf(paths.repo)).toBe('semi-auto');
+    expect(f.service.trainOf(paths.repo)?.mode).toBe('semi-auto');
+    expect(f.service.batchOf(paths.repo)?.train?.mode).toBe('semi-auto');
+
+    // A restart reads it back from what was saved.
+    const saved = new BatchService(
+      {
+        members: () => f.members,
+        plan: () => undefined,
+        git: gitMaybe,
+        now: () => f.now,
+        save: () => Promise.resolve(),
+        changed: () => undefined,
+        notify: () => Promise.resolve(),
+      },
+      [],
+      [{ repoPath: paths.repo, lead: 's-main', mode: 'semi-auto', told: [] }],
+    );
+    expect(saved.modeOf(paths.repo)).toBe('semi-auto');
+  });
+
+  it('covers the lead’s asks about its own batch only (P4)', async () => {
+    const f = setUpModes();
+    await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
+    expect(f.service.semiAutoCovers('s-main', paths.repo, { kind: 'adopt' })).toBe(false); // manual
+    await f.service.setSemiAuto(paths.repo, 's-main');
+    const covers = (caller: string, scope: Parameters<BatchService['semiAutoCovers']>[2]) =>
+      f.service.semiAutoCovers(caller, paths.repo, scope);
+
+    expect(covers('s-main', { kind: 'remove', branches: ['task-t1-1-a'] })).toBe(true);
+    expect(covers('s-main', remove)).toBe(false); // T1-2 isn't in the batch
+    expect(covers('s-main', { kind: 'restart', branches: ['task-t1-1-a'] })).toBe(true);
+    expect(covers('s-main', { kind: 'restart', branches: ['task-t1-2-b'] })).toBe(false);
+    expect(covers('s-main', { kind: 'end', sessionIds: ['s-a'] })).toBe(true);
+    expect(covers('s-main', { kind: 'end', sessionIds: ['s-a', 's-b'] })).toBe(false);
+    expect(covers('s-main', { kind: 'end', sessionIds: ['s-main'] })).toBe(false); // never the lead itself
+    expect(covers('s-main', { kind: 'adopt' })).toBe(true);
+    // Another session, Canopy's own included, waits whatever it asks.
+    expect(covers('s-new', { kind: 'remove', branches: ['task-t1-1-a'] })).toBe(false);
+    expect(covers('s-new', { kind: 'adopt' })).toBe(false);
+    // Another repo's batch is not this one.
+    expect(f.service.semiAutoCovers('s-main', '/elsewhere', { kind: 'adopt' })).toBe(false);
+    // A closed lead asks nothing.
+    f.members.forEach(
+      (m, i) => (f.members[i] = m.sessionId === 's-main' ? { ...m, running: false } : m),
+    );
+    expect(covers('s-main', { kind: 'adopt' })).toBe(false);
+  });
+
+  it('drops to manual on the user’s switch, at once, and tells the lead once (P5, P6)', async () => {
+    const f = setUpModes();
+    await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
+    await f.service.setSemiAuto(paths.repo, 's-main');
+    f.notices.length = 0;
+    const manual = f.service.setManual(paths.repo);
+    // At once: before the check that follows it finishes.
+    expect(f.service.semiAutoCovers('s-main', paths.repo, { kind: 'adopt' })).toBe(false);
+    expect(await manual).toBe(true);
+    expect(await f.service.setManual(paths.repo)).toBe(false);
+    expect(told(f, 's-main')).toEqual([
+      'The user set your batch to manual: your asks wait for their Confirm again.',
+    ]);
+    expect(f.service.trainOf(paths.repo)?.mode).toBeUndefined();
+  });
+
+  it('sets every batch to manual with All to manual (P5)', async () => {
+    const f = setUpModes();
+    await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
+    await f.service.setSemiAuto(paths.repo, 's-main');
+    await f.service.allToManual();
+    expect(f.service.modeOf(paths.repo)).toBe('manual');
+  });
+
+  it('ends with the batch: its last branch gone, or its lead gone (P3)', async () => {
+    const f = setUpModes();
+    await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
+    await f.service.setSemiAuto(paths.repo, 's-main');
+    f.notices.length = 0;
+    // The worker's session is removed with its worktree: its branch leaves the batch, and so does the mode.
+    f.members.splice(
+      f.members.findIndex((m) => m.sessionId === 's-a'),
+      1,
+    );
+    await f.service.check();
+    expect(f.service.modeOf(paths.repo)).toBe('manual');
+    expect(told(f, 's-main')).toEqual([
+      "Your batch is done, and its semi-auto with it: the next batch's start asks for its mode again.",
+    ]);
+    expect(f.service.startsBatch(paths.repo, 's-main')).toBe(true); // the next start asks again
+
+    // A lead that goes takes its batch's mode with it.
+    await f.service.join(paths.repo, 'task-t1-2-b', 's-main');
+    await f.service.setSemiAuto(paths.repo, 's-main');
+    expect(await f.service.setCoordinator(paths.repo, undefined)).toBe(true);
+    expect(f.service.modeOf(paths.repo)).toBe('manual');
+  });
+});

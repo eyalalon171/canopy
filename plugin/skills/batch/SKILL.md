@@ -66,6 +66,13 @@ hand.
      ask is the user's first *Confirm*: it shows every prompt and boundary, so each worker starts with no "go ahead?",
      and commits, pushes its own branch and opens its draft PR with no ask either. Merging, deleting a branch and
      removing a worktree still wait for the user.
+   - **The batch's mode is the user's**, ticked in that same ask: *Semi-auto for this batch*, pre-set from the repo's
+     mode in Canopy's settings, else its default. **Manual**: every ask of the lead's waits for the user's *Confirm*,
+     as below. **Semi-auto**: the lead's asks about its own batch run with no *Confirm* and answer with `ran`, their
+     outcome coming as a notice as before: removing its merged worktrees with their branches (step 7), ending its
+     workers' sessions, starting a worker again in its own worktree, and `adopt`. The batch's start, a new item's
+     start, the merge (step 6) and any other session's ask still wait. `batch` and `train` name the mode; the user
+     can set it back to manual at any time, and Canopy tells the lead. Never ask the user to tick it.
      A session started this way joins the lead's batch, and the asker becomes the repo's lead when it has none.
    - Read the ask's outcome (a notice from Canopy): each session's name, or why it didn't start. Then read `batch`
      and **check that each started branch is `batched`**: one that joined nothing (the outcome says why) is adopted
@@ -82,8 +89,8 @@ hand.
      batch, such as one whose start joined nothing. First run step 1 for it, as for a start: its row and its diff so
      far, its boundary, its order and its e2e, and its line in the manual-check row. Then send the ask with that
      `boundary` and, when it must merge right after one of the batch, `after`. It waits for the user's *Confirm*, like
-     a start; on *Confirm* Canopy sends its session the boundary and its rules for a worker, and tells the lead its
-     place. Tell each other worker whose boundary changes.
+     a start (in a semi-auto batch it runs with none); then Canopy sends its session the boundary and its rules for a
+     worker, and tells the lead its place. Tell each other worker whose boundary changes.
    - **The lead's own end ask** (`end_session` or `end_sessions`, for a restart, say): expect no *session ended*
      notices to the branches waiting on a session it ended; the ask's outcome names them instead. Any other ending
      still tells them.
@@ -118,8 +125,8 @@ hand.
    each, so Canopy sees it. Never merge without that yes. After the last, Canopy compares the default branch's tree
    with the train's: *merged as tested*, or the paths that differ, to look into before anything else.
 
-7. **Clean up.** One `remove_worktrees` ask, with each merged branch deleted (the user's third *Confirm*), which ends
-   the workers' sessions.
+7. **Clean up.** One `remove_worktrees` ask, with each merged branch deleted (the user's third *Confirm*; in a
+   semi-auto batch it runs with none), which ends the workers' sessions.
    - **First, the files only a worktree has.** List each worktree's ignored files beyond the rebuildable ones
      (installed dependencies, build output, caches) and links to the main folder: `git -C <wt> status --porcelain
      --ignored`, as `/canopy:worktree`'s removal does. Canopy refuses to remove a worktree that has a file the main

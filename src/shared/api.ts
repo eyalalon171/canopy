@@ -7,6 +7,7 @@ import type { KeyedPlanPath, PlanSource, RepoPlan } from './plan';
 import type { PlanItemRef, StartIn } from './start';
 import type { RepoBatch } from './batch'; // sprint 5.7
 import type { Ask } from './asks'; // sprint 5.11
+import type { DoneAsk, Mode, RepoMode } from './modes'; // sprint 7.6
 import type { FirstRunCheckId, FirstRunChecks } from './first-run'; // sprint 4.3
 
 /** Whether a second session on a repo gets a worktree: ask each time, always, or never (brief decision 4). */
@@ -1044,6 +1045,14 @@ export interface Settings {
     readonly sprintsStartIn: StartIn;
     readonly tasksStartIn: StartIn;
   };
+  /**
+   * Sprint 7.6, P2: the mode a batch's start tick is pre-set to, as a global default and each repo's own, by its folder
+   * (a repo not listed takes the default). Neither acts on its own.
+   */
+  readonly modes: {
+    readonly default: Mode;
+    readonly repos: Readonly<Record<string, Mode>>;
+  };
 }
 
 /** One setting, by its place in `Settings`, and the value it takes. */
@@ -1061,6 +1070,7 @@ export interface SettingValues {
   'agents.claude.args': string;
   'plans.sprintsStartIn': StartIn;
   'plans.tasksStartIn': StartIn;
+  'modes.default': Mode; // sprint 7.6, P2
 }
 
 export type SettingKey = keyof SettingValues;
@@ -1520,4 +1530,29 @@ export interface CanopyApi {
 export const CANOPY_SESSION_CHANNELS = {
   info: 'canopy-session:info',
   start: 'canopy-session:start',
+} as const;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// sprint 7.6: the modes. A batch's mode is the user's tick on its start ask; a semi-auto batch's lead's asks about its
+// own batch run with no *Confirm*, shown *done*. The window sets a repo's own mode and drops batches to manual.
+
+export interface CanopyApi {
+  /** Sets a repo's own mode (P2), by its folder; `default` follows the global default. Resolves false if refused. */
+  setRepoMode(repoPath: string, mode: RepoMode): Promise<boolean>;
+  /** Sets a repo's batch to manual (P5): its lead's next asks wait for *Confirm*. False when it has no semi-auto batch. */
+  setBatchManual(repoPath: string): Promise<boolean>;
+  /** *All to manual* (P5): every batch, every repo's own mode and the global default. */
+  allToManual(): Promise<void>;
+  /** The asks that ran with no *Confirm* in the last minute (P4), newest last. */
+  doneAsks(): Promise<readonly DoneAsk[]>;
+  onDoneAsks(listener: (done: readonly DoneAsk[]) => void): Unsubscribe;
+}
+
+/** sprint 7.6: the IPC channels of the modes. */
+export const MODE_CHANNELS = {
+  setRepoMode: 'modes:set-repo',
+  setBatchManual: 'modes:batch-manual',
+  allToManual: 'modes:all-manual',
+  done: 'modes:done',
+  doneChanged: 'modes:done-changed',
 } as const;

@@ -135,3 +135,52 @@ describe('SettingsStore', () => {
     expect(await readFile(file, 'utf8')).toBe(newer);
   });
 });
+
+describe('modes (sprint 7.6, P2)', () => {
+  it('starts manual, takes a mode as the default, and refuses anything else', () => {
+    expect(DEFAULT_SETTINGS.modes).toEqual({ default: 'manual', repos: {} });
+    expect(checkValue('modes.default', 'semi-auto')).toEqual({ ok: true, value: 'semi-auto' });
+    expect(checkValue('modes.default', 'full-auto')).toMatchObject({ ok: false });
+  });
+
+  it('reads each repo’s own mode from the file, dropping entries that aren’t one', () => {
+    const read = settingsFromFile({
+      modes: {
+        default: 'semi-auto',
+        repos: { '/w/app': 'semi-auto', '/w/site': 'manual', relative: 'manual', '/w/x': 'auto' },
+      },
+    });
+    expect(read.modes).toEqual({
+      default: 'semi-auto',
+      repos: { '/w/app': 'semi-auto', '/w/site': 'manual' },
+    });
+  });
+
+  it('saves a repo’s own mode, forgets it for the default, and keeps it across a relaunch', async () => {
+    const store = new SettingsStore(file, allow);
+    await store.load();
+    expect(store.repoMode('/w/app')).toBe('default');
+    expect(await store.setRepoMode('/w/app', 'semi-auto')).toBe(true);
+    expect(await store.setRepoMode('/w/app', 'auto')).toBe(false);
+    expect((await store.set('modes.default', 'semi-auto')).kind).toBe('saved');
+    expect(store.settings.modes.repos).toEqual({ '/w/app': 'semi-auto' }); // a default change keeps it
+    await store.flush();
+    const again = new SettingsStore(file, allow);
+    await again.load();
+    expect(again.settings.modes).toEqual({
+      default: 'semi-auto',
+      repos: { '/w/app': 'semi-auto' },
+    });
+    expect(await again.setRepoMode('/w/app', 'default')).toBe(true);
+    expect(again.repoMode('/w/app')).toBe('default');
+  });
+
+  it('All to manual sets the default and every repo’s own mode to manual', async () => {
+    const store = new SettingsStore(file, allow);
+    await store.load();
+    await store.set('modes.default', 'semi-auto');
+    await store.setRepoMode('/w/app', 'semi-auto');
+    await store.allToManual();
+    expect(store.settings.modes).toEqual({ default: 'manual', repos: { '/w/app': 'manual' } });
+  });
+});

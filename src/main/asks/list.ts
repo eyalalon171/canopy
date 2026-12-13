@@ -4,17 +4,33 @@
  * it. The tool that made the ask has already answered; the outcome reaches the caller as a notice from Canopy.
  *
  * Kept in memory only: an ask is dropped when its caller ends, and when Canopy quits.
+ *
+ * Sprint 7.6 (P4): an ask a semi-auto batch's lead makes about its own batch runs at once with no *Confirm* (`run`),
+ * with every row and choice on, as the user's tick at the batch's start said. Its caller is told as after a *Confirm*,
+ * and it is kept a minute as *done*, for the dock, and logged.
  */
 import type { Ask, AskChoice, AskKind, AskRow } from '../../shared/asks';
+import { DONE_KEEP_MS, DONE_SHOWN, type DoneAsk } from '../../shared/modes';
 
 /** At most this many asks wait from one session: a session can't bury the bar. */
 export const MAX_ASKS_PER_SESSION = 5;
 
+/** Sprint 7.6 (P4): how an ask came to run: the user's *Confirm*, or a semi-auto batch's lead's ask with none. */
+export type AskHow = 'confirmed' | 'semi-auto';
+
+/** How an outcome opens, by how its ask ran (P4): the caller reads which. */
+export function ranBy(how: AskHow = 'confirmed'): string {
+  return how === 'confirmed'
+    ? 'The user confirmed'
+    : "Ran with no Confirm (your batch is semi-auto, by the user's tick at its start)";
+}
+
 /**
- * What an ask does on *Confirm*, given the ids of the choices the user left on. It answers the notice the caller gets
- * ("Started …"), or undefined for none (e.g. the caller itself ended). A throw is told to the caller as a failure.
+ * What an ask does on *Confirm*, given the ids of the choices the user left on, and since 7.6 how it came to run. It
+ * answers the notice the caller gets ("Started …"), or undefined for none (e.g. the caller itself ended). A throw is
+ * told to the caller as a failure.
  */
-export type AskAction = (choices: ReadonlySet<string>) => Promise<string | undefined>;
+export type AskAction = (choices: ReadonlySet<string>, how?: AskHow) => Promise<string | undefined>;
 
 export interface AskSpec {
   readonly kind: AskKind;
@@ -29,6 +45,8 @@ export interface AskSpec {
   readonly rows?: readonly AskRow[];
   /** Sprint 5.24, P2: a long text shown under its label, folded when long. */
   readonly text?: Ask['text'];
+  /** Sprint 7.6, P3: the choice shown in the amber band, with what it lets the lead do. */
+  readonly band?: Ask['band'];
   readonly act: AskAction;
 }
 
@@ -39,6 +57,8 @@ export interface AskWorld {
   changed(asks: readonly Ask[]): void;
   /** A notice from Canopy to the caller, through the message log (sprint 5.6). */
   notify(sessionId: string, text: string): Promise<void>;
+  /** Sprint 7.6 (P4): an ask ran with no *Confirm*; the *done* list as it now stands, newest last. */
+  ran?(done: DoneAsk, all: readonly DoneAsk[]): void;
 }
 
 /** What `add` answers: the ask, or why it wasn't made. */
@@ -48,6 +68,8 @@ export type AddAnswer =
 
 export class AskList {
   readonly #asks = new Map<string, { readonly ask: Ask; readonly act: AskAction }>();
+  /** Sprint 7.6 (P4): the asks that ran with no *Confirm* in the last minute, newest last. */
+  #done: DoneAsk[] = [];
 
   constructor(private readonly world: AskWorld) {}
 
@@ -65,7 +87,14 @@ export class AskList {
         reason: `${String(waiting)} of your asks already wait for the user in Canopy; wait for their answer first.`,
       };
     }
-    const ask: Ask = {
+    const ask = this.#make(caller, spec);
+    this.#asks.set(ask.id, { ask, act: spec.act });
+    this.#changed();
+    return { kind: 'asked', ask };
+  }
+
+  #make(caller: Ask['caller'], spec: AskSpec): Ask {
+    return {
       id: this.world.newId(),
       kind: spec.kind,
       caller,
@@ -76,11 +105,50 @@ export class AskList {
       choices: spec.choices ?? [],
       rows: spec.rows ?? [],
       ...(spec.text === undefined ? {} : { text: spec.text }), // sprint 5.24, P2
+      ...(spec.band === undefined ? {} : { band: spec.band }), // sprint 7.6, P3
       at: this.world.now(),
     };
-    this.#asks.set(ask.id, { ask, act: spec.act });
-    this.#changed();
-    return { kind: 'asked', ask };
+  }
+
+  /**
+   * Sprint 7.6 (P4): an ask the caller's semi-auto batch covers, run now with no *Confirm*: every row and choice on, as
+   * the user's tick at the batch's start said, and nothing waits in the window. Its caller is told the outcome as after
+   * a *Confirm*, and it is kept a minute as *done*. Resolves once it ran.
+   */
+  async run(caller: Ask['caller'], spec: AskSpec): Promise<DoneAsk> {
+    const ask = this.#make(caller, spec);
+    const on = new Set([
+      ...ask.choices.map((c) => c.id),
+      ...ask.rows.flatMap((r) => [r.id, ...r.choices.map((c) => c.id)]),
+    ]);
+    let outcome: string | undefined;
+    try {
+      outcome = await spec.act(on, 'semi-auto');
+    } catch (error: unknown) {
+      outcome = `${ranBy('semi-auto')}: "${ask.title}" failed: ${error instanceof Error ? error.message : String(error)}`;
+    }
+    const done: DoneAsk = {
+      id: ask.id,
+      sessionId: caller.sessionId,
+      name: caller.name,
+      repoPath: caller.repoPath,
+      title: ask.title,
+      outcome: outcome ?? ask.title,
+      at: this.world.now(),
+    };
+    const now = done.at;
+    this.#done = [...this.#done.filter((d) => now - d.at < DONE_KEEP_MS), done].slice(
+      -DONE_SHOWN * 20,
+    );
+    this.world.ran?.(done, this.#done);
+    if (outcome !== undefined) await this.#tell(ask, outcome);
+    return done;
+  }
+
+  /** Sprint 7.6 (P4): the asks that ran with no *Confirm* in the last minute, newest last. */
+  done(): DoneAsk[] {
+    const now = this.world.now();
+    return this.#done.filter((d) => now - d.at < DONE_KEEP_MS);
   }
 
   /**
@@ -100,7 +168,7 @@ export class AskList {
     const choices = new Set(on.filter((c) => known.has(c)));
     let outcome: string | undefined;
     try {
-      outcome = await waiting.act(choices);
+      outcome = await waiting.act(choices, 'confirmed');
     } catch (error: unknown) {
       outcome = `The user confirmed "${ask.title}", but it failed: ${error instanceof Error ? error.message : String(error)}`;
     }
@@ -155,6 +223,7 @@ export async function actOnRows(
   title: string,
   rows: readonly RowAction[],
   choices: ReadonlySet<string>,
+  how?: AskHow, // sprint 7.6, P4
 ): Promise<string> {
   const lines: string[] = [];
   for (const [n, { row, act }] of rows.entries()) {
@@ -169,5 +238,5 @@ export async function actOnRows(
       lines.push(`${head}: failed: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
-  return `The user confirmed "${title}":\n${lines.join('\n')}`;
+  return `${ranBy(how)} "${title}":\n${lines.join('\n')}`;
 }

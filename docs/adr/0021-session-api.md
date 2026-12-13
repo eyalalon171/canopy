@@ -230,6 +230,12 @@ Measured on Claude Code 2.1.340 (sprint 5.4's P1 trial and its e1 checks, `sessi
     `start_session` in the repo's own folder with `/canopy:batch <ids>`, which a repo whose *Workflow plugin* is off
     refuses with no ask. A `/canopy:batch` start in a repo whose lead runs says so on its row, from any caller. A
     plan item it starts joins no batch, and the outcome says why.
+- *Amended 2026-12-13 (sprint [7.6](../sprints/phase-7/sprint-7.6-modes.md), [ADR 0024](0024-merge-trains.md) amended, maintainer):* **an ask runs with no
+  *Confirm* only for a semi-auto batch's running lead, about its own batch**, as ADR 0024 lists: removing its
+  batched branches' worktrees, ending sessions on them, restarting a worker in its worktree, and `adopt`. The user's
+  tick at the batch's confirmed start is that *Confirm*. The caller must be the repo's lead, by its secret; any other
+  caller's ask, and every start of a new item, waits as before, and none of these tools joins the allow list. Such
+  an ask's call answers `ran`, and its outcome notice begins *Ran with no Confirm*.
 
 ## Alternatives considered
 

@@ -9,6 +9,9 @@
  * keeps its lead and its train (`trains`). A Canopy from before 5.18 reads the file and drops them when it saves.
  *
  * Sprint 5.22: a train keeps the lead's named plan branch (`planBranch`), the same way.
+ *
+ * Sprint 7.6 (P3): a train keeps its batch's mode (`mode`), set by the user's tick on the batch's start ask, the same
+ * way: absent is manual. It goes with the batch.
  */
 import type { CheckRecord, GateRecord } from './rule';
 import type { TrainCar } from './train';
@@ -86,6 +89,11 @@ export interface KeptTrain {
    * worktree of the repo, with no session on it.
    */
   readonly planBranch?: string;
+  /**
+   * Sprint 7.6 (P3): the batch's mode, set by the user's tick on its start ask: semi-auto lets its lead's asks about
+   * the batch run with no *Confirm*. Absent is manual.
+   */
+  readonly mode?: 'semi-auto';
   /** The notices sent for it, by event key, so none goes twice. */
   readonly told: readonly string[];
 }
@@ -164,6 +172,7 @@ export function isKeptTrain(value: unknown): value is KeptTrain {
     (t['check'] === undefined || isCheck(t['check'])) &&
     (t['merged'] === undefined || typeof t['merged'] === 'boolean') &&
     optionalString(t['planBranch']) &&
+    (t['mode'] === undefined || t['mode'] === 'semi-auto') && // sprint 7.6
     strings(t['told'])
   );
 }

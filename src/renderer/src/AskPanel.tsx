@@ -8,6 +8,9 @@
  *
  * It takes one ask and its answer calls, and knows nothing about where it's mounted: docked under the asking session's
  * Claude tab now, on Fly's cards later (7.1).
+ *
+ * Sprint 7.6 (P3; P1's look): a batch's start carries *Semi-auto for this batch* in an amber band above *Confirm*, with
+ * what it lets the lead do with no *Confirm* and what it never covers.
  */
 import { useState } from 'react';
 
@@ -73,19 +76,23 @@ export function AskPanel({ ask, onConfirm, onDecline }: Props) {
           ))}
         </ol>
       )}
-      {ask.choices.map((choice) => (
-        <label key={choice.id} className="ask-choice">
-          <input
-            type="checkbox"
-            checked={on.has(choice.id)}
-            onChange={(event) => {
-              toggle(choice.id, event.target.checked);
-            }}
-          />{' '}
-          {choice.label}
-        </label>
-      ))}
+      {ask.choices
+        .filter((choice) => choice.id !== ask.band?.choice)
+        .map((choice) => (
+          <label key={choice.id} className="ask-choice">
+            <input
+              type="checkbox"
+              checked={on.has(choice.id)}
+              onChange={(event) => {
+                toggle(choice.id, event.target.checked);
+              }}
+            />{' '}
+            {choice.label}
+          </label>
+        ))}
       <Details lines={ask.notes} />
+      {/* Sprint 7.6, P3: the batch's mode, in its band. */}
+      {ask.band !== undefined && <ModeBand ask={ask} on={on} onToggle={toggle} />}
       <div className="ask-buttons">
         <button
           type="button"
@@ -157,6 +164,43 @@ function RowItem({
       ))}
       <Details lines={row.details} />
     </li>
+  );
+}
+
+/** Sprint 7.6 (P3): the band's tick, what it lets the asker do with no *Confirm*, and what it never covers. */
+function ModeBand({
+  ask,
+  on,
+  onToggle,
+}: {
+  readonly ask: Ask;
+  readonly on: ReadonlySet<string>;
+  readonly onToggle: (id: string, checked: boolean) => void;
+}) {
+  const band = ask.band;
+  const choice = ask.choices.find((c) => c.id === band?.choice);
+  if (band === undefined || choice === undefined) return null;
+  return (
+    <div className={on.has(choice.id) ? 'mode-band on' : 'mode-band'}>
+      <label className="mode-band-tick">
+        <input
+          type="checkbox"
+          checked={on.has(choice.id)}
+          onChange={(event) => {
+            onToggle(choice.id, event.target.checked);
+          }}
+        />{' '}
+        {choice.label}
+      </label>
+      <ul className="mode-band-lets">
+        {band.lets.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+      <p className="mode-band-still">
+        …with no Confirm, {ask.caller.name} asking. {band.still}
+      </p>
+    </div>
   );
 }
 

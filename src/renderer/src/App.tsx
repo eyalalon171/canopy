@@ -95,6 +95,7 @@ import {
   waitingMark,
 } from './batch-view'; // sprint 5.7, 5.12; chipClass, sprint 5.18
 import { useBatches } from './useBatches'; // sprint 5.7
+import { AllToManual, DoneDock, ModeChip, semiAutoRepos, useDoneAsks } from './ModeViews'; // sprint 7.6
 import { folderLabel, groupLight, hiddenWorktrees, rowLabel, worktreeRows } from './worktree-rows';
 import { SIDEBAR_MAX, SIDEBAR_MIN, useSidebarWidth } from './sidebar-width'; // sprint 1.7
 
@@ -772,6 +773,7 @@ export function App() {
   const messages = useMessages(selected?.id);
   const asks = useAsks(); // sprint 5.11
   const batches = useBatches(); // sprint 5.7
+  const doneAsks = useDoneAsks(); // sprint 7.6, P4
   /** The held messages the selected session's *Messages* tab shows (sprint 5.10). */
   const selectedHeld =
     selected?.id === undefined
@@ -1300,6 +1302,8 @@ export function App() {
           </button>
           {message !== undefined && <p className="message">{message}</p>}
           {notice !== undefined && <p className="notice">{notice}</p>}
+          {/* Sprint 7.6 (P5): only while a batch is semi-auto. */}
+          <AllToManual count={semiAutoRepos(batches).length} compact={compact} />
           {reopenable.length + goneOnes.length > 0 && (
             <div className="reopen-bar" role="region" aria-label="Sessions to reopen">
               <p>
@@ -1361,6 +1365,12 @@ export function App() {
                       {repo.missing === true && <GoneMark />}
                       {repo.name}
                     </span>
+                    {/* Sprint 7.6 (P5): the batch's mode, and its switch to manual. */}
+                    <ModeChip
+                      repoName={repo.name}
+                      batch={batches.get(repo.path)}
+                      compact={compact}
+                    />
                     {repo.missing === true && <span className="gone-chip">folder gone</span>}
                     {repo.collapsed && <GroupLight sessions={inRepo} />}
                     <button
@@ -1820,6 +1830,19 @@ export function App() {
           {selected !== undefined && selected.id !== undefined && dockInView(selected.id) && (
             <WaitingDock items={docked} answers={answers} closed={!isRunning(selected)} />
           )}
+          {/* Sprint 7.6 (P4): what the lead's semi-auto batch ran with no Confirm, a minute each. */}
+          {selected !== undefined && selected.id !== undefined && dockInView(selected.id) && (
+            <DoneDock
+              done={doneAsks}
+              sessionId={selected.id}
+              onMessages={(repoPath) => {
+                setSettingsOpen(false);
+                setUsageOpen(false);
+                setPlansOpen(false);
+                setMessagesRepo(repoPath);
+              }}
+            />
+          )}
           <div
             className="terminals"
             onFocus={() => {
@@ -2117,6 +2140,7 @@ export function App() {
               return session === undefined ? undefined : sessionLabel(session);
             }}
             onClearCoordinator={(repo) => void window.canopy.setCoordinator(repo.path, null)}
+            onRepoMode={(repo, mode) => void window.canopy.setRepoMode(repo.path, mode)} // 7.6
             onClose={() => {
               setSettingsOpen(false);
             }}

@@ -23,7 +23,8 @@ import { shownName } from '../../shared/label';
 import { adoptAsk, type AdoptModel } from '../asks/adopt';
 import type { AskList } from '../asks/list';
 import { itemOf } from '../batch/rule';
-import type { ReportResult } from '../batch/service';
+import type { ReportResult, SemiAutoScope } from '../batch/service';
+import { runSemiAuto } from './semi-auto'; // sprint 7.6
 import type { DirectoryEntry } from './directory';
 import type { ApiRepo, ToolAnswer, ToolDefinition } from './tools';
 
@@ -63,6 +64,9 @@ export interface BatchModel extends AdoptModel {
   >;
   /** Sprint 5.24 (P5): the repo's lead and the name it's shown by. */
   leadOf(repoPath: string): { id: string; name?: string } | undefined;
+  /** Sprint 7.6 (P4, P6): the batch's mode, and whether its semi-auto covers a lead's ask. */
+  modeOf?(repoPath: string): 'manual' | 'semi-auto';
+  semiAutoCovers?(caller: string, repoPath: string, scope: SemiAutoScope): boolean;
   trainReport(
     repoPath: string,
     caller: string,
@@ -294,6 +298,8 @@ async function readBatch(
               ...(lead.id === caller ? { you: true } : {}),
             },
           }),
+      // Sprint 7.6 (P6): the batch's mode, the user's tick on its start ask.
+      ...(lead === undefined ? {} : { mode: world.batch.modeOf?.(repo.path) ?? 'manual' }),
       base: batch.base,
       baseCommit: batch.baseSha,
       branches: batch.branches.map((b) => ({
@@ -445,7 +451,12 @@ async function train(
               repo: repo.name,
               note: 'No train: the repo has no lead, or its lead started no batch.',
             }
-          : { repo: repo.name, ...view, ...(view.lead === caller ? { you: 'lead' } : {}) },
+          : {
+              repo: repo.name,
+              ...view,
+              mode: view.mode ?? 'manual', // sprint 7.6, P6
+              ...(view.lead === caller ? { you: 'lead' } : {}),
+            },
     };
   }
   if (args['repo'] !== undefined) {
@@ -481,7 +492,11 @@ async function train(
         value: { branch: spec.already, note: 'In the batch already: nothing was asked.' },
       };
     }
-    const added = asks.add({ sessionId: caller, name, repoPath: me.repoPath }, spec);
+    const who = { sessionId: caller, name, repoPath: me.repoPath };
+    // Sprint 7.6 (P4): the lead's semi-auto batch covers its adoptions: it runs with no *Confirm*.
+    if (batch.semiAutoCovers?.(caller, me.repoPath, { kind: 'adopt' }) === true)
+      return runSemiAuto(asks, who, spec);
+    const added = asks.add(who, spec);
     if (added.kind === 'refused') return { kind: 'error', message: added.reason };
     return {
       kind: 'ok',
