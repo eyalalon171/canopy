@@ -3679,6 +3679,15 @@ button.plan-start-place:hover:not(:disabled) {
   padding: 0;
 }
 
+/*
+ * T5-81: hidden, it leaves the layout. `visibility: hidden` alone, as a terminal keeps its size, let Monaco's diff
+ * show through over another session's view, without its answers: some of Monaco's own elements set their visibility.
+ * Its diff editor lays itself out again when shown (`automaticLayout`).
+ */
+.session-terminal.setup-ask.hidden {
+  display: none;
+}
+
 .setup-ask-head {
   padding: 8px 12px;
 }
