@@ -203,32 +203,38 @@ file wins.
   error that way. End with `; echo $?`, or write the output to a file and read its end.
 - **`pnpm ci:local` before a CI run on GitHub** (maintainer, 2026-12-04, sprint 1.4): it runs CI's steps (`pnpm check
   && pnpm e2e`), and the end-to-end test uses CI's kind of scrollbars, so a local pass means CI should pass. Not before
-  `pnpm ci:report`, which runs it itself (maintainer, 2026-12-12, T5-27): T5-27's close ran the whole e2e suite twice
-  in ten minutes, once as the warning run and once as the gate. **The gate
+  `pnpm ci:report`, which runs the same itself (maintainer, 2026-12-12, T5-27): T5-27's close ran the whole e2e suite
+  twice in ten minutes, once as the warning run and once as the gate. **The gate
   for a sprint or task PR is `pnpm ci:report`** (maintainer, 2026-12-09, T4-8): on the PR's pushed head, with a clean
-  tree and one run at a time, it runs `pnpm ci:local` in a throwaway clone (its own install, a scrubbed environment,
-  `.nvmrc`'s Node) and `pnpm check` in a new Ubuntu 24.04 container (Docker, x64 emulated), and posts each exit code to
-  that commit as the `ci:local (macOS)` and `ci:local (Linux)` statuses. GitHub's runners don't run for a PR from a
-  branch of this repo: its free macOS runners are scarce (jobs dropped after 15 min with no runner). CI's Ubuntu job
-  runs on a contributor's PR (from a fork) when it is opened ready or marked ready, on a push to `main` and on demand;
-  its macOS job nightly on `main` when it moved since the last nightly run that passed (maintainer, 2026-12-09, T4-9),
-  on demand (`gh workflow run CI --ref <branch>`, whose `e2e` input picks where the end-to-end tests run: `macos`,
-  `linux` under xvfb, `both` or `none`), and on a PR labelled `macos-e2e` (a contributor's). **No push to a PR runs CI**
-  (maintainer, 2026-12-05). A sprint or task PR stays a draft until its close is committed (sprint 1.5 retro), and the
-  gate runs once, before the close (maintainer, 2026-12-12, T5-27): `pnpm check`, then the work pushed to the draft PR,
-  `pnpm ci:report` on that head, and only once it passes the close (the 🟢 row, the sprint file: Markdown) committed
-  on `pnpm check` alone, as below, and the PR marked ready. A push after that
-  needs `pnpm ci:report` again before the PR merges, **unless everything pushed since the last green run is Markdown
-  (`*.md`: no code, config, lockfile or test) and `pnpm check` passes** (maintainer, 2026-12-05, sprint 2.2 close). A
-  nightly macOS job that GitHub drops with no runner and no steps is not a test failure: the next night runs it again,
-  or run it on demand. (`pnpm ci` is pnpm's own clean install, not this.) **Before waiting on a PR's runs, check that it
-  merges cleanly** (`gh pr view <n> --json mergeable`; maintainer, 2026-12-06, sprint 4.1 retro): a PR with a conflict
-  starts no `pull_request` workflow, and nothing says so. **In a lead's batch the gate is the train's** (sprint 5.18):
-  the lead runs `pnpm ci:report --train` once on the train's commit, which posts to every branch's pushed head; a
-  worker runs `pnpm check` and its boundary's e2e specs, never `ci:report` or `ci:local` (`docs/workflow.md` →
-  *batch*). A branch outside a batch keeps its own gate.
+  tree and one run at a time, it runs `pnpm check` then `pnpm e2e` in a throwaway clone (its own install, a scrubbed
+  environment, `.nvmrc`'s Node) and `pnpm check` in a new Ubuntu 24.04 container (Docker, on this Mac's own CPU: arm64
+  natively on Apple silicon since sprint 4.4, `--linux-platform amd64` for GitHub's), and posts each exit code to that
+  commit as the `ci:local (macOS)` and `ci:local (Linux)` statuses, each naming the tree it checked. **Each test runs
+  once where it counts** (maintainer, 2026-12-13, sprint 4.4): the full e2e suite runs in the gate and in the release's
+  tag run, and nowhere else. GitHub's runners don't run for a PR from a branch of this repo. CI's Ubuntu job runs on a
+  contributor's PR (from a fork) when it is opened ready or marked ready, on demand, and on a push to `main`, where it
+  stops at once when a `ci:local (Linux)` success on a commit the push brought in names the pushed tree: a direct push
+  the gate never saw still runs `pnpm check`. Its macOS job runs only on a contributor's PR labelled `macos-e2e`; its
+  nightly and on-demand e2e runs went in sprint 4.4. **No push to a PR runs CI** (maintainer, 2026-12-05). A sprint or
+  task PR stays a draft until its close is committed (sprint 1.5 retro), and the gate runs once, before the close
+  (maintainer, 2026-12-12, T5-27): `pnpm check`, then the work pushed to the draft PR, `pnpm ci:report` on that head,
+  and only once it passes the close (the 🟢 row, the sprint file: Markdown) committed and pushed, `pnpm ci:report` run
+  on it once more, and the PR marked ready. **A Markdown-only change skips the full run on its own** (maintainer,
+  2026-12-05, sprint 2.2 close; automatic since sprint 4.4): when only `*.md` outside `src/`, `e2e/`, `tools/` and
+  `scripts/` changed since the last tree both statuses passed on (or since `origin/main` for a train, or a branch never
+  gated), `pnpm ci:report` runs `pnpm check` alone on the Mac, about a minute, and posts both statuses, saying so;
+  `--full` runs everything. So a push after the green run, the close included, gets `pnpm ci:report` again, and the
+  merge's push to `main` finds its tree. (`pnpm ci` is pnpm's own clean install, not this.) **Before waiting on a PR's
+  runs, check that it merges cleanly** (`gh pr view <n> --json mergeable`; maintainer, 2026-12-06, sprint 4.1 retro): a
+  PR with a conflict starts no `pull_request` workflow, and nothing says so. **In a lead's batch the gate is the
+  train's** (sprint 5.18): the lead runs `pnpm ci:report --train` once on the train's commit, which posts to every
+  branch's pushed head; a worker runs `pnpm check` and its boundary's e2e specs, never `ci:report` or `ci:local`
+  (`docs/workflow.md` → *batch*). A branch outside a batch keeps its own gate.
 - Tests: Vitest, next to the code (`*.test.ts`). `pnpm e2e` drives the built window with Playwright and a fake `claude`
-  (`e2e/`); CI runs it on macOS. **An e2e test of a hover or key-held effect asserts the effect itself in the DOM**
+  (`e2e/`), in the gate and the release's tag run. **No retries** (maintainer, 2026-12-13, sprint 4.4):
+  `playwright.config.ts` keeps `retries: 0`, and a test that fails while the code is right is a flake, not bad luck: it
+  gets a row and a fix (a wait for the state that lasts, or the race made certain), and the fix's test is run with the
+  fix out, as below. A pass on a retry would hide it, as T4-29's race hid on the Mac. **An e2e test of a hover or key-held effect asserts the effect itself in the DOM**
   (maintainer, 2026-12-07, sprint 2.9 retro), not only that the click works: 2.9's first link test passed while the ⌘
   underline never showed, which only the screenshot look caught. **A test of a fix is run once with the fix taken out,
   and must fail** (maintainer, 2026-12-09, sprint 2.12 retro): 2.12's first e2e test of the artifact watch passed
@@ -254,9 +260,12 @@ file wins.
 - `pnpm dev` runs the app with hot reload. The window is sandboxed (ADR 0007): anything it needs from the machine is
   added to `CanopyApi` in `src/shared/api.ts` and validated in main.
 - `pnpm dist` packages the app for this machine into `dist/` (ADR 0016); `pnpm e2e:packaged` runs the end-to-end
-  tests against that build. A pushed `v<version>` tag makes a draft release (`.github/workflows/release.yml`). A PR
-  that changes packaging runs both here, which covers the Apple silicon build; the same workflow's dry run, on
-  demand on `main` before each tag, covers the Intel build and the Linux AppImage (maintainer, 2026-12-09, T4-8). An
+  tests against that build. **A release is the tag's run alone** (maintainer, 2026-12-13, sprint 4.4): a pushed
+  `v<version>` tag runs `.github/workflows/release.yml`, which checks, builds the Apple silicon, Intel and Linux
+  builds, drives each with `pnpm e2e:packaged` and makes a draft release; there is no dry run before it, and no CI e2e
+  run either. When the tag's run fails, no draft is made: fix it on `main`, then `git tag -f v<version>` on the fix
+  and `git push -f origin v<version>`, which runs it again. A PR that changes packaging runs `pnpm dist` and
+  `pnpm e2e:packaged` here, which covers the Apple silicon build. An
   unpackaged run keeps its data in `canopy-dev`, a packaged one in `Canopy`. **A release build is checked as a
   stranger gets it** (maintainer, 2026-12-06, sprint 4.1 retro): downloaded in a browser, so it carries the quarantine
   flag, and opened from the Finder. `gh run download` sets no flag, and the e2e tests start the binary directly, so
