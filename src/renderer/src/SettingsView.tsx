@@ -18,6 +18,7 @@ import type {
 } from '../../shared/api';
 import type { KeyedPlanPath, PlanSource } from '../../shared/plan';
 import type { PlanItemRef, StartIn } from '../../shared/start';
+import type { Mode, RepoMode } from '../../shared/modes'; // sprint 7.6
 import { PlanSourceField } from './PlanSourceField';
 // The workflow plugin (sprint 5.3)
 import { IssuesField } from './IssuesField';
@@ -38,6 +39,12 @@ const WORKTREE_CHOICES: readonly { value: WorktreeChoice; label: string }[] = [
   { value: 'ask', label: 'Ask each time' },
   { value: 'always', label: 'A new worktree' },
   { value: 'never', label: "The repo's own folder" },
+];
+
+/** Sprint 7.6 (P2): the modes a batch's start tick is pre-set to. */
+const MODE_CHOICES: readonly { value: Mode; label: string }[] = [
+  { value: 'manual', label: 'Manual' },
+  { value: 'semi-auto', label: 'Semi-auto' },
 ];
 
 const FOUND_CHOICES: readonly { value: FoundWorktrees; label: string }[] = [
@@ -81,6 +88,8 @@ interface Props {
   readonly coordinator: (repo: Repo) => string | undefined;
   /** Sprint 5.12 (P3): its notices go to each session concerned again. */
   readonly onClearCoordinator: (repo: Repo) => void;
+  /** Sprint 7.6 (P2): the repo's own mode, or the default. */
+  readonly onRepoMode: (repo: Repo, mode: RepoMode) => void;
   readonly onClose: () => void;
 }
 
@@ -105,6 +114,7 @@ export function SettingsView({
   onRepoSetupScript,
   coordinator,
   onClearCoordinator,
+  onRepoMode,
   onClose,
 }: Props) {
   const [errors, setErrors] = useState<Errors>({});
@@ -203,6 +213,15 @@ export function SettingsView({
               label="Tasks start in"
               options={START_IN_CHOICES}
               help="The same for a task. Each repo can change both on its own page."
+            />
+            {/* Sprint 7.6 (P2): only the start tick's pre-set; each batch's start asks. */}
+            <h4>Batches</h4>
+            <SelectField
+              {...field}
+              k="modes.default"
+              label="A batch's mode starts as"
+              options={MODE_CHOICES}
+              help="What a batch's start ask pre-sets its Semi-auto tick to; you choose at each start. In a semi-auto batch its lead removes merged worktrees with their branches, ends its sessions, starts a worker again and adopts a branch with no Confirm. Each repo can change it on its own page."
             />
             <h4>Open in…</h4>
             <SelectField
@@ -359,6 +378,31 @@ export function SettingsView({
             <RepoStartInFields repo={repo} settings={settings} onChange={onRepoStartIn} />
             {/* Issues (sprint 5.8) */}
             <IssuesField repo={repo} onChange={onRepoIssues} />
+            {/* Sprint 7.6 (P2): the repo's own mode, the start tick's pre-set. */}
+            <div className="settings-field">
+              <label htmlFor="repo-mode">A batch&apos;s mode starts as</label>
+              <select
+                id="repo-mode"
+                value={settings.modes.repos[repo.path] ?? 'default'}
+                onChange={(event) => {
+                  onRepoMode(repo, event.target.value as RepoMode);
+                }}
+              >
+                <option value="default">
+                  Use the default (
+                  {MODE_CHOICES.find((c) => c.value === settings.modes.default)?.label})
+                </option>
+                {MODE_CHOICES.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+              <span className="settings-help">
+                What this repo&apos;s batch start pre-sets its Semi-auto tick to; you choose at each
+                start.
+              </span>
+            </div>
             {/* Sprint 5.12 (P3): where Canopy's notices go, picked from a session card's right-click menu. */}
             <div className="settings-field">
               <span className="settings-label">The batch&apos;s lead</span>

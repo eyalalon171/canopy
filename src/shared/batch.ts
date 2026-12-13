@@ -46,6 +46,8 @@ export interface TrainView {
   };
   /** One line saying why it's in this state. */
   readonly reason: string;
+  /** Sprint 7.6 (P3, P6): the batch's mode, the user's tick on its start ask; absent is manual. */
+  readonly mode?: 'semi-auto';
 }
 
 /** Something a branch waits on: an item or branch, and why. */

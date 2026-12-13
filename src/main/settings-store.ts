@@ -18,6 +18,7 @@ import type {
   WorktreeBaseRule,
 } from '../shared/api';
 import { isStartIn } from '../shared/start';
+import { isMode, isRepoMode, type Mode, type RepoMode } from '../shared/modes'; // sprint 7.6
 import { VersionedFile } from './json-file';
 import { isWorktreeChoice } from './repo-store';
 
@@ -35,6 +36,8 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   agents: { claude: { path: '', args: '' } },
   plans: { sprintsStartIn: 'worktree', tasksStartIn: 'worktree' },
+  // Sprint 7.6 (P2): manual until the user changes it; a repo with no mode of its own takes the default.
+  modes: { default: 'manual', repos: {} },
 };
 
 export const SETTING_KEYS: readonly SettingKey[] = [
@@ -51,6 +54,7 @@ export const SETTING_KEYS: readonly SettingKey[] = [
   'agents.claude.args',
   'plans.sprintsStartIn',
   'plans.tasksStartIn',
+  'modes.default', // sprint 7.6
 ];
 
 export function isSettingKey(value: unknown): value is SettingKey {
@@ -137,6 +141,9 @@ export function checkValue<K extends SettingKey>(key: K, value: unknown): Checke
       case 'plans.sprintsStartIn':
       case 'plans.tasksStartIn':
         return isStartIn(value) ? { ok: true, value } : { ok: false, reason: 'Unknown choice.' };
+      // Sprint 7.6, P2.
+      case 'modes.default':
+        return isMode(value) ? { ok: true, value } : { ok: false, reason: 'Unknown mode.' };
     }
     return { ok: false, reason: 'Unknown setting.' };
   })();
@@ -183,7 +190,22 @@ export function settingsFromFile(data: Readonly<Record<string, unknown>>): Setti
     const checked = checkValue(key, node);
     if (checked.ok) settings = withSetting(settings, key, checked.value);
   }
-  return settings;
+  return { ...settings, modes: { ...settings.modes, repos: repoModesFromFile(data) } };
+}
+
+/**
+ * Sprint 7.6 (P2): each repo's own mode, by its folder, as the file has them: an absolute folder and a mode each; any
+ * other entry is dropped, and the rest kept.
+ */
+function repoModesFromFile(data: Readonly<Record<string, unknown>>): Record<string, Mode> {
+  const modes = data['modes'];
+  if (typeof modes !== 'object' || modes === null) return {};
+  const repos = (modes as Record<string, unknown>)['repos'];
+  if (typeof repos !== 'object' || repos === null || Array.isArray(repos)) return {};
+  const kept: Record<string, Mode> = {};
+  for (const [path, mode] of Object.entries(repos as Record<string, unknown>))
+    if (path.startsWith('/') && isMode(mode)) kept[path] = mode;
+  return kept;
 }
 
 interface SettingsFile {
@@ -274,6 +296,39 @@ export class SettingsStore {
     this.#settings = withSetting(this.#settings, key, checked.value);
     await this.#file.write({ version: VERSION, ...this.#settings });
     return { kind: 'saved', settings: this.#settings };
+  }
+
+  // Sprint 7.6 (P2, P5): a repo's own mode, and *All to manual*.
+
+  /** A repo's own mode, by its folder: `default` when it follows the global default. */
+  repoMode(repoPath: string): RepoMode {
+    return this.#settings.modes.repos[repoPath] ?? 'default';
+  }
+
+  /**
+   * Sets a repo's own mode (P2); `default` forgets it. The folder is one main checked is a listed repo. False when the
+   * mode isn't one.
+   */
+  async setRepoMode(repoPath: string, mode: unknown): Promise<boolean> {
+    if (!isRepoMode(mode) || !repoPath.startsWith('/')) return false;
+    const others = Object.entries(this.#settings.modes.repos).filter(([path]) => path !== repoPath);
+    const repos: Record<string, Mode> = Object.fromEntries(
+      mode === 'default' ? others : [...others, [repoPath, mode]],
+    );
+    await this.#saveModes({ ...this.#settings.modes, repos });
+    return true;
+  }
+
+  /** *All to manual* (P5): the global default and every repo's own mode. */
+  async allToManual(): Promise<void> {
+    const repos: Record<string, Mode> = {};
+    for (const path of Object.keys(this.#settings.modes.repos)) repos[path] = 'manual';
+    await this.#saveModes({ default: 'manual', repos });
+  }
+
+  async #saveModes(modes: Settings['modes']): Promise<void> {
+    this.#settings = { ...this.#settings, modes };
+    await this.#file.write({ version: VERSION, ...this.#settings });
   }
 
   flush(): Promise<void> {

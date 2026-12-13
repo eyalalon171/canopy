@@ -6,7 +6,7 @@
  * message from Canopy: the lead's boundary verbatim, then Canopy's fixed rules for a worker in a batch, which stand in
  * for the start prompt the branch never had.
  */
-import type { AskSpec } from './list';
+import { ranBy, type AskHow, type AskSpec } from './list';
 import { PROMPT_MAX_BYTES } from './start-session';
 
 /** What the ask needs of the batch (`BatchService`). */
@@ -45,10 +45,23 @@ export const WORKER_RULES: readonly string[] = [
   "Ready means `gate` with `kind: check` on your pushed head, never the repo's full gate.",
 ];
 
-/** The one message the adopted branch's session gets (P3): the lead's boundary verbatim, then Canopy's rules. */
-export function handoverText(lead: string, item: string, boundary: string): string {
+/**
+ * The one message the adopted branch's session gets (P3): the lead's boundary verbatim, then Canopy's rules. Since 7.6
+ * (P4), an adoption in a semi-auto batch says it ran on the user's tick at the batch's start, which then covers the
+ * worker's commits as the *Confirm* does.
+ */
+export function handoverText(
+  lead: string,
+  item: string,
+  boundary: string,
+  how: AskHow = 'confirmed',
+): string {
+  const head =
+    how !== 'semi-auto'
+      ? `The user confirmed: ${lead} adopted ${item} into its batch, which merges as a train. The lead's boundary:`
+      : `${lead} adopted ${item} into its batch, which merges as a train, with no Confirm: the user made the batch semi-auto at its start, and that covers this adoption. The lead's boundary:`;
   return [
-    `The user confirmed: ${lead} adopted ${item} into its batch, which merges as a train. The lead's boundary:`,
+    head,
     '',
     boundary,
     '',
@@ -100,16 +113,16 @@ export async function adoptAsk(
       'Its worker will commit, push its own branch and open its draft PR with no ask, as the batch’s start allows.',
     ],
     text: { label: 'Boundary', body: boundary },
-    act: async () => {
+    act: async (_on, how) => {
       const done = await model.adopt(
         repoPath,
         caller.id,
         branch,
         checked.after,
-        handoverText(caller.name, item, boundary),
+        handoverText(caller.name, item, boundary, how), // sprint 7.6, P4
       );
       if (done.kind === 'error') throw new Error(done.message);
-      return `The user confirmed: ${item} is adopted into your batch, ${done.place}. Its session has your boundary and Canopy's rules.`;
+      return `${ranBy(how)}: ${item} is adopted into your batch, ${done.place}. Its session has your boundary and Canopy's rules.`;
     },
   };
 }

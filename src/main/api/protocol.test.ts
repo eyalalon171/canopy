@@ -186,6 +186,9 @@ describe('answerLine: MCP', () => {
     expect(instructions).toMatch(
       /asks the user to adopt[^.]*\(`adopt`[^)]*\): that waits for the user's Confirm/,
     );
+    // Sprint 7.6 (P6): a semi-auto batch's lead's asks run with no Confirm; a start, the merge and others' still wait.
+    expect(instructions).toContain('in a semi-auto batch its lead');
+    expect(instructions).toContain("the merge and any other session's ask still wait");
   });
 
   it('answers no notification, and pings', async () => {

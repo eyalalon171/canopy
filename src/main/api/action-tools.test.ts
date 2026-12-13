@@ -4,7 +4,13 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import type { Ask } from '../../shared/asks';
-import { AskList, MAX_ASKS_PER_SESSION } from '../asks/list';
+import { AskList, MAX_ASKS_PER_SESSION, ranBy } from '../asks/list';
+import {
+  SEMI_AUTO_CHOICE,
+  SEMI_AUTO_LABEL,
+  SEMI_AUTO_LETS,
+  SEMI_AUTO_STILL,
+} from '../../shared/modes'; // sprint 7.6
 import { shownFolder } from '../asks/shown-path';
 import { expectTrimmed } from '../asks/test-text';
 import { gitRun, linksInto, type RemoveWorld } from '../asks/remove-worktree';
@@ -558,5 +564,100 @@ describe("the lead's end asks (sprint 5.24, P7)", () => {
     await asks.confirm(only(asks).id, ['row-1']);
     expect(notices.at(-1)?.[1]).toBe('The user confirmed "End 1 session":\n1. two: two is ended.');
     expect(quiet).toEqual(['s1', 's2']);
+  });
+});
+
+describe('modes (sprint 7.6)', () => {
+  const items = { sessions: [{ item: 'T1-1', prompt: 'build it now' }] };
+
+  it('puts the Semi-auto tick on a start that makes a batch, pre-set, in its band (P3)', async () => {
+    const { call, asks, notices, world } = setup();
+    const actions = world.actions as ActionModel;
+    const set: string[] = [];
+    actions.startMode = (caller, repoPath) =>
+      caller === 'lead' && repoPath === paths.repo ? { preset: true } : undefined;
+    actions.setSemiAuto = (repoPath, caller) => {
+      set.push(`${repoPath} ${caller}`);
+      return Promise.resolve(true);
+    };
+    await call('start_sessions', items);
+    const ask = only(asks);
+    expect(ask.choices).toEqual([{ id: SEMI_AUTO_CHOICE, label: SEMI_AUTO_LABEL, on: true }]);
+    expect(ask.band).toEqual({
+      choice: SEMI_AUTO_CHOICE,
+      lets: SEMI_AUTO_LETS,
+      still: SEMI_AUTO_STILL,
+    });
+    await asks.confirm(ask.id, ['row-1', SEMI_AUTO_CHOICE]);
+    expect(set).toEqual([`${paths.repo} lead`]);
+    expect(notices.at(-1)?.[1]).toContain("Your batch is semi-auto, by the user's tick");
+  });
+
+  it('leaves the batch manual when the tick is off, and offers none when the start widens a batch (P3)', async () => {
+    const { call, asks, notices, world } = setup();
+    const actions = world.actions as ActionModel;
+    let starts = true;
+    const set: string[] = [];
+    actions.startMode = () => (starts ? { preset: false } : undefined);
+    actions.setSemiAuto = (repoPath) => {
+      set.push(repoPath);
+      return Promise.resolve(true);
+    };
+    await call('start_sessions', items);
+    const ask = only(asks);
+    expect(ask.choices[0]?.on).toBe(false);
+    await asks.confirm(ask.id, ['row-1']);
+    expect(set).toEqual([]);
+    expect(notices.at(-1)?.[1]).not.toContain('semi-auto');
+
+    starts = false;
+    await call('start_sessions', { sessions: [{ item: 'T1-2', prompt: 'build it now' }] });
+    expect(only(asks).band).toBeUndefined();
+    expect(only(asks).choices).toEqual([]);
+  });
+
+  it('runs an ask its semi-auto batch covers with no Confirm, and says so (P4)', async () => {
+    const { call, asks, notices, world, done } = setup();
+    const actions = world.actions as ActionModel;
+    const scopes: unknown[] = [];
+    actions.semiAuto = (caller, _repo, scope) => {
+      scopes.push(scope);
+      return caller === 'lead';
+    };
+    const answer = await call('end_sessions', { sessions: ['one', 'two'] });
+    expect(answer).toMatchObject({ kind: 'ok', value: { ran: 'with no Confirm: End 2 sessions' } });
+    expect(scopes).toEqual([{ kind: 'end', sessionIds: ['s1', 's2'] }]);
+    expect(asks.list()).toEqual([]);
+    await expect.poll(() => notices.length).toBe(1);
+    expect(done).toEqual(['end s1', 'end s2']);
+    expect(notices[0]?.[1]).toBe(
+      `${ranBy('semi-auto')} "End 2 sessions":\n1. one: one is ended.\n2. two: two is ended.`,
+    );
+    expect(asks.done().map((d) => d.title)).toEqual(['End 2 sessions']);
+  });
+
+  it('waits for Confirm when the batch doesn’t cover it, and names each ask’s scope (P4)', async () => {
+    const { call, asks, trees, world } = setup();
+    const actions = world.actions as ActionModel;
+    const scopes: unknown[] = [];
+    actions.semiAuto = (_caller, _repo, scope) => {
+      scopes.push(scope);
+      return false;
+    };
+    trees.push({ path: `${paths.repo}-one`, branch: 'task-one' } as Worktree);
+    await call('end_session', { session: 'one' });
+    await call('start_session', { where: 'worktree', branch: 'task-one', prompt: 'go on please' });
+    await call('start_sessions', {
+      sessions: [{ where: 'worktree', branch: 'task-one', prompt: 'go on please' }],
+    });
+    expect(asks.list()).toHaveLength(3);
+    expect(scopes).toEqual([
+      { kind: 'end', sessionIds: ['s1'] },
+      { kind: 'restart', branches: ['task-one'] },
+      { kind: 'restart', branches: ['task-one'] },
+    ]);
+    // A new plan item's start is never the batch's to run with no Confirm: it names no scope.
+    await call('start_sessions', items);
+    expect(scopes).toHaveLength(3);
   });
 });

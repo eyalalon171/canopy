@@ -28,7 +28,7 @@ import { basename, join } from 'node:path';
 
 import type { AskChoice } from '../../shared/asks';
 import { git, GitError } from '../git';
-import type { AskSpec } from './list';
+import { ranBy, type AskSpec } from './list';
 import { shownFolder } from './shown-path';
 import type { Worktree } from '../worktrees';
 
@@ -229,7 +229,7 @@ export async function removeAsk(
     details: entry.details,
     notes: [...entry.notes, ...REMOVE_NOTES],
     choices: entry.choices,
-    act: async (choices) => `The user confirmed: ${await entry.remove(choices)}`,
+    act: async (choices, how) => `${ranBy(how)}: ${await entry.remove(choices)}`, // 7.6, P4
   };
 }
 

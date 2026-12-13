@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { RepoBatch, TrainView } from '../../shared/batch';
 import { WORKER_RULES } from '../asks/adopt';
-import { AskList } from '../asks/list';
+import { AskList, ranBy } from '../asks/list';
 import { BATCH_TOOLS, callBatchTool, type BatchModel, type BatchToolsWorld } from './batch-tools';
 import type { DirectoryEntry } from './directory';
 import { TOOLS, type ToolAnswer } from './tools';
@@ -444,5 +444,46 @@ describe('the batch tools', () => {
 
   it('answers undefined for a tool that is not one of its own', () => {
     expect(callBatchTool(world().world, 'me', 'sessions', {})).toBeUndefined();
+  });
+});
+
+describe('train adopt in a semi-auto batch (sprint 7.6, P4)', () => {
+  it('adopts with no Confirm when the lead’s batch is semi-auto, and tells the worker so', async () => {
+    const { world: w, calls } = world();
+    const told: { to: string; text: string }[] = [];
+    const asks = new AskList({
+      now: () => 1,
+      newId: () => 'ask-1',
+      changed: () => undefined,
+      notify: (to, text) => {
+        told.push({ to, text });
+        return Promise.resolve();
+      },
+    });
+    const covered: unknown[] = [];
+    const batch: BatchModel = {
+      ...(w.batch as BatchModel),
+      modeOf: () => 'semi-auto',
+      semiAutoCovers: (...args) => {
+        covered.push(args);
+        return args[0] === 'lead';
+      },
+    };
+    const lead: BatchToolsWorld = { ...w, batch, asks };
+    expect(
+      await call(lead, 'lead', 'train', { action: 'adopt', branch: 'T2-30', boundary: 'b' }),
+    ).toMatchObject({ kind: 'ok', value: { ran: 'with no Confirm: Adopt T2-30 into its batch' } });
+    expect(covered).toEqual([['lead', '/w/canopy', { kind: 'adopt' }]]);
+    expect(asks.list()).toEqual([]);
+    await vi.waitFor(() => {
+      expect(told).toHaveLength(1);
+    });
+    const acted = calls.train.filter((c) => c[0] === 'adopt');
+    expect(acted).toHaveLength(1);
+    expect(String(acted[0]?.[5])).toContain('with no Confirm');
+    expect(told[0]?.text).toContain(ranBy('semi-auto'));
+    // The batch read names its mode.
+    const read = await call(lead, 'me', 'batch', {});
+    expect(JSON.stringify(read)).toContain('"mode":"semi-auto"');
   });
 });

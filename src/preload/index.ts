@@ -10,6 +10,7 @@ import {
   FIRST_RUN_CHANNELS, // sprint 4.3
   LIGHT_CHANNELS,
   MESSAGE_CHANNELS,
+  MODE_CHANNELS, // sprint 7.6
   type CanopyApi,
 } from '../shared/api';
 
@@ -288,6 +289,20 @@ const api: CanopyApi = {
     ipcRenderer.invoke(FIRST_RUN_CHANNELS.checks) as ReturnType<CanopyApi['firstRunChecks']>,
   copyFirstRunFix: (id) =>
     ipcRenderer.invoke(FIRST_RUN_CHANNELS.copyFix, id) as ReturnType<CanopyApi['copyFirstRunFix']>,
+
+  // sprint 7.6: the modes.
+  setRepoMode: (repoPath, mode) =>
+    ipcRenderer.invoke(MODE_CHANNELS.setRepoMode, repoPath, mode) as ReturnType<
+      CanopyApi['setRepoMode']
+    >,
+  setBatchManual: (repoPath) =>
+    ipcRenderer.invoke(MODE_CHANNELS.setBatchManual, repoPath) as ReturnType<
+      CanopyApi['setBatchManual']
+    >,
+  allToManual: () =>
+    ipcRenderer.invoke(MODE_CHANNELS.allToManual) as ReturnType<CanopyApi['allToManual']>,
+  doneAsks: () => ipcRenderer.invoke(MODE_CHANNELS.done) as ReturnType<CanopyApi['doneAsks']>,
+  onDoneAsks: (listener) => subscribe(MODE_CHANNELS.doneChanged, listener),
 };
 
 contextBridge.exposeInMainWorld('canopy', api);

@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Ask } from '../../shared/asks';
+import { DONE_KEEP_MS, type DoneAsk } from '../../shared/modes'; // sprint 7.6
 import {
   actOnRows,
   AskList,
   MAX_ASKS_PER_SESSION,
+  ranBy, // sprint 7.6
   type AskAction,
   type AskSpec,
   type RowAction,
@@ -80,7 +82,7 @@ describe('AskList', () => {
       }),
     );
     expect(await asks.confirm('a1', ['delete-branch', 'not-a-choice'])).toBe(true);
-    expect(act).toHaveBeenCalledWith(new Set(['delete-branch']));
+    expect(act).toHaveBeenCalledWith(new Set(['delete-branch']), 'confirmed');
     expect(asks.list()).toEqual([]);
     expect(w.lists.at(-1)).toEqual([]);
     expect(w.notices).toEqual([['s1', 'Removed the worktree.']]);
@@ -179,7 +181,7 @@ describe('a batch’s rows (sprint 5.17, P3)', () => {
     );
     expect(asks.list()[0]?.rows).toHaveLength(1);
     await asks.confirm('a1', ['row-1', 'row-1:delete-branch', 'row-9', 'nope']);
-    expect(act).toHaveBeenCalledWith(new Set(['row-1', 'row-1:delete-branch']));
+    expect(act).toHaveBeenCalledWith(new Set(['row-1', 'row-1:delete-branch']), 'confirmed');
   });
 
   it('counts as one of the five asks, whatever its rows', () => {
@@ -231,6 +233,85 @@ describe('a batch’s rows (sprint 5.17, P3)', () => {
         '3. A new worktree on c: failed: the branch is taken',
         '4. A new worktree on d: started.',
       ].join('\n'),
+    );
+  });
+});
+
+// Sprint 7.6 (P4): an ask a semi-auto batch covers runs with no *Confirm*.
+describe('run: an ask with no Confirm (sprint 7.6, P4)', () => {
+  it('runs at once with every row and choice on, keeps nothing waiting, and tells the caller', async () => {
+    const w = world();
+    const ran: DoneAsk[][] = [];
+    const asks = new AskList({ ...w.world, ran: (_d, all) => ran.push([...all]) });
+    const act = vi.fn<AskAction>(() => Promise.resolve('Ran: removed.'));
+    const done = await asks.run(
+      CALLER,
+      spec(act, {
+        kind: 'remove_worktrees',
+        title: 'Remove 2 worktrees',
+        choices: [{ id: 'c', label: 'C', on: false }],
+        rows: [
+          {
+            id: 'row-1',
+            title: 'a',
+            details: [],
+            choices: [{ id: 'row-1:x', label: 'x', on: false }],
+          },
+          { id: 'row-2', title: 'b', details: [], choices: [] },
+        ],
+      }),
+    );
+    expect(act).toHaveBeenCalledWith(new Set(['c', 'row-1', 'row-1:x', 'row-2']), 'semi-auto');
+    expect(asks.list()).toEqual([]);
+    expect(w.lists).toEqual([]);
+    expect(w.notices).toEqual([['s1', 'Ran: removed.']]);
+    expect(done).toMatchObject({
+      sessionId: 's1',
+      name: 'canopy-5.11',
+      repoPath: '/w/canopy',
+      title: 'Remove 2 worktrees',
+      outcome: 'Ran: removed.',
+    });
+    expect(ran).toEqual([[done]]);
+    expect(asks.done()).toEqual([done]);
+  });
+
+  it('tells the caller of a failure as a semi-auto run', async () => {
+    const w = world();
+    const asks = new AskList(w.world);
+    await asks.run(
+      CALLER,
+      spec(() => Promise.reject(new Error('dirty'))),
+    );
+    expect(w.notices[0]?.[1]).toBe(`${ranBy('semi-auto')}: "End canopy-5.14" failed: dirty`);
+  });
+
+  it('forgets a done ask after a minute', async () => {
+    let now = 1000;
+    const w = world();
+    const asks = new AskList({ ...w.world, now: () => now });
+    await asks.run(
+      CALLER,
+      spec(() => Promise.resolve('ok')),
+    );
+    now += DONE_KEEP_MS - 1;
+    expect(asks.done()).toHaveLength(1);
+    now += 1;
+    expect(asks.done()).toEqual([]);
+  });
+
+  it('heads a batch’s outcome by how it ran', async () => {
+    const rows: RowAction[] = [
+      {
+        row: { id: 'row-1', title: 'End x', details: [], choices: [] },
+        act: () => Promise.resolve('ended.'),
+      },
+    ];
+    expect(await actOnRows('End 1 session', rows, new Set(['row-1']), 'semi-auto')).toBe(
+      `${ranBy('semi-auto')} "End 1 session":\n1. End x: ended.`,
+    );
+    expect(await actOnRows('End 1 session', rows, new Set(['row-1']))).toBe(
+      'The user confirmed "End 1 session":\n1. End x: ended.',
     );
   });
 });

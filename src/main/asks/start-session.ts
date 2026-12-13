@@ -14,7 +14,7 @@
 import { basename } from 'node:path';
 
 import type { AskChoice } from '../../shared/asks';
-import type { AskSpec } from './list';
+import { ranBy, type AskSpec } from './list';
 import { deleteOnOrigin, type GitRun } from './remove-worktree';
 import { shownFolder } from './shown-path';
 import { nextFree, originClash } from '../origin-branch';
@@ -101,6 +101,8 @@ export interface StartEntry {
   readonly folder: string;
   /** Sprint 5.24 (P10): the tick that deletes a merged copy of the branch on `origin`, off unless ticked. */
   readonly originTick?: string;
+  /** Sprint 7.6 (P3): a plan item's new worktree, whose branch joins its asker's batch. */
+  readonly joinsBatch?: true;
   /**
    * Checks again, makes a new worktree, and starts the session: its outcome ("a session in /w/app: started as …"), or
    * a throw with why not. `deleteOrigin`: the user ticked `originTick` (P10).
@@ -241,6 +243,7 @@ export async function checkStart(
     folder,
     ...withPrompt,
     ...(clash?.tick === undefined ? {} : { originTick: clash.tick }),
+    ...(args.item === undefined ? {} : { joinsBatch: true as const }), // sprint 7.6, P3
     start: async (deleteOrigin?: boolean) => {
       let name = branch;
       let onOrigin = '';
@@ -347,7 +350,11 @@ export async function startAsk(
           ],
     ...(entry.prompt === undefined ? {} : { prompt: entry.prompt }),
     choices,
-    act: async (on) => `The user confirmed ${await entry.start(on.has(DELETE_ORIGIN))}.`,
+    // Sprint 7.6 (P4): a worker started again by a semi-auto batch's lead runs with no *Confirm*, and says so.
+    act: async (on, how) => {
+      const started = await entry.start(on.has(DELETE_ORIGIN));
+      return how === 'semi-auto' ? `${ranBy(how)}: ${started}.` : `The user confirmed ${started}.`;
+    },
   };
 }
 

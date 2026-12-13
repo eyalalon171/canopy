@@ -66,6 +66,15 @@ export interface Ask {
   readonly rows: readonly AskRow[];
   /** Sprint 5.24, P2: a long text shown in full under its label, folded as a first command is (an adopt's boundary). */
   readonly text?: { readonly label: string; readonly body: string };
+  /**
+   * Sprint 7.6, P3: one of `choices` shown in an amber band above *Confirm*, with what it lets the asker do and what it
+   * never covers: a batch's *Semi-auto for this batch* tick.
+   */
+  readonly band?: {
+    readonly choice: string;
+    readonly lets: readonly string[];
+    readonly still: string;
+  };
   /** When it was asked, in ms since the epoch. */
   readonly at: number;
 }
