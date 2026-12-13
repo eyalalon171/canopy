@@ -162,7 +162,8 @@ export async function preparePlanStart(
     case 'existing': {
       if (found.existing === undefined)
         return { kind: 'refused', reason: `No folder has ${found.branch} checked out.` };
-      if (found.existing.path === found.repoPath) return { kind: 'ready', folder: found.repoPath };
+      // The repo's own folder, by git's flag: git spells it by its real path, the list maybe through a link (T5-85).
+      if (found.existing.main) return { kind: 'ready', folder: found.repoPath };
       // A session in a worktree gives it a row in the sidebar (sprint 2.4, P8).
       await store.mark(found.repoPath, [found.existing.path], 'added');
       return { kind: 'ready', folder: found.existing.path, worktree: info(found.existing) };

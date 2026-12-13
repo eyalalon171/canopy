@@ -50,7 +50,7 @@ function world(overrides: Partial<RemoveWorld> = {}) {
       asked.push(branch);
       return Promise.resolve('off');
     },
-    running: () => [],
+    running: () => Promise.resolve([]),
     endSession: (id) => {
       ended.push(id);
       return Promise.resolve();
@@ -307,7 +307,9 @@ describe('sameIn', () => {
 describe('remove_worktree: the ask', () => {
   it('removes nothing until Confirm, then ends sessions there, removes it unforced and keeps the branch', async () => {
     const folder = worktree(true);
-    const { w, ended, forgotten } = world({ running: () => [{ id: 's9', name: 'app-t1' }] });
+    const { w, ended, forgotten } = world({
+      running: () => Promise.resolve([{ id: 's9', name: 'app-t1' }]),
+    });
     const spec = await removeAsk(w, { name: 'app', path: paths.repo }, BRANCH);
     if (typeof spec === 'string') throw new Error(spec);
     expect(spec.details.join('\n')).toContain(
@@ -395,7 +397,7 @@ describe('remove_worktree: the ask', () => {
     const folder = worktree(true);
     const order: string[] = [];
     const { w, forgotten } = world({
-      running: () => [{ id: 's9', name: 'app-t1' }],
+      running: () => Promise.resolve([{ id: 's9', name: 'app-t1' }]),
       git: (dir, args) => {
         order.push(`git ${args[0] ?? ''}`);
         return gitRun(dir, args);

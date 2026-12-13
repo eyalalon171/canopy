@@ -1,5 +1,5 @@
 /** The checks main makes for the window, against real git (`test-git.ts`) and a real repo store. */
-import { mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -9,6 +9,8 @@ import {
   addFromFolder,
   checkWorktreeName,
   createWorktreeFor,
+  forgetWorktree,
+  inFolder,
   isCreateWorktreeRequest,
   markWorktree,
   repoWorktrees,
@@ -303,6 +305,80 @@ describe('sessionFolder', () => {
     expect(await sessionFolder(store, repo, join(dir, 'app-gone'))).toEqual({
       kind: 'refused',
       reason: 'app-gone is gone.',
+    });
+  });
+});
+
+describe('a repo listed through a linked folder (T5-85)', () => {
+  // As macOS's `/var/folders/…`, a link to `/private/var/…`: git spells the repo's worktrees by their real paths.
+  let linked = '';
+  beforeEach(async () => {
+    symlinkSync(dir, join(dir, 'via'));
+    linked = join(dir, 'via', 'app');
+    await store.add({ path: linked, name: 'app' });
+  });
+
+  it('starts a session in a worktree made for it, and shows it once, added, as made', async () => {
+    const baseCommit = sh(repo, 'rev-parse', 'HEAD');
+    const made = await createWorktreeFor(store, { repoPath: linked, name: 'fix', baseCommit });
+    const folder = join(dir, 'via', 'app-fix');
+    expect(made).toMatchObject({ kind: 'created', worktree: { path: folder } });
+    expect(await sessionFolder(store, linked, folder)).toEqual({
+      kind: 'ok',
+      folder,
+      branch: 'fix',
+    });
+    // git's own spelling of it, and of the repo's own folder, as an existing worktree's start sends them.
+    expect(await sessionFolder(store, linked, join(dir, 'app-fix'))).toMatchObject({ kind: 'ok' });
+    expect(await sessionFolder(store, linked, repo)).toEqual({
+      kind: 'ok',
+      folder: linked,
+      branch: 'main',
+    });
+    expect(await repoWorktrees(store, linked)).toEqual([
+      { path: folder, name: 'app-fix', branch: 'fix', mark: 'added' },
+    ]);
+    expect(await setCollapsed(store, linked, true, folder)).toBe(true);
+  });
+
+  it('marks a worktree by either spelling once, and forgets a dismissed one git no longer lists', async () => {
+    await createWorktree(repo, 'fix', 'HEAD');
+    const folder = join(dir, 'via', 'app-fix');
+    expect(await markWorktree(store, linked, folder, 'dismissed')).toBe(true);
+    expect(await markWorktree(store, linked, join(dir, 'app-fix'), 'added')).toBe(true);
+    expect(store.marks(linked)).toEqual({ added: [folder], dismissed: [] });
+    expect(await markWorktree(store, linked, folder, 'dismissed')).toBe(true);
+    expect(await repoWorktrees(store, linked)).toEqual([
+      { path: folder, name: 'app-fix', branch: 'fix', mark: 'dismissed' },
+    ]);
+    sh(repo, 'worktree', 'remove', join(dir, 'app-fix'));
+    expect(await repoWorktrees(store, linked)).toEqual([]);
+    expect(store.marks(linked)).toEqual({ added: [], dismissed: [] });
+  });
+
+  it('finds the sessions in a worktree, and forgets its mark, by git’s spelling of it (remove_worktree)', async () => {
+    const baseCommit = sh(repo, 'rev-parse', 'HEAD');
+    await createWorktreeFor(store, { repoPath: linked, name: 'fix', baseCommit });
+    const folder = join(dir, 'via', 'app-fix');
+    const sessions = [
+      { id: 's1', folder },
+      { id: 's2', folder: linked },
+      { id: 's3', folder: join(dir, 'app-fix') },
+    ];
+    // `remove_worktree` and `start_session` name the folder as `git worktree list` does.
+    const gits = join(dir, 'app-fix');
+    expect((await inFolder(sessions, gits)).map((s) => s.id)).toEqual(['s1', 's3']);
+    expect((await inFolder(sessions, folder)).map((s) => s.id)).toEqual(['s1', 's3']);
+    sh(repo, 'worktree', 'remove', gits);
+    expect(await forgetWorktree(store, linked, gits)).toBe(true);
+    expect(store.marks(linked)).toEqual({ added: [], dismissed: [] });
+    expect(await repoWorktrees(store, linked)).toEqual([]);
+  });
+
+  it('still refuses a folder that is no worktree of the repo', async () => {
+    mkdirSync(join(dir, 'elsewhere'));
+    expect(await sessionFolder(store, linked, join(dir, 'via', 'elsewhere'))).toMatchObject({
+      kind: 'refused',
     });
   });
 });

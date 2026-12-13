@@ -95,6 +95,8 @@ import {
   addFromFolder,
   checkWorktreeName,
   createWorktreeFor,
+  forgetWorktree,
+  inFolder,
   isCreateWorktreeRequest,
   markWorktree,
   repoWorktrees,
@@ -2046,11 +2048,12 @@ const startWorld: StartWorld = {
   worktreeFolder,
   listWorktrees,
   // T5-32: the sessions running in a worktree, named in the confirm.
-  sessionsIn: (folder) =>
-    sessionApi.directory
-      .list()
-      .filter((s) => s.folder === folder)
-      .map((s) => ({ id: s.id, name: shownName(s) })),
+  // By real path (T5-85): `folder` is git's spelling, a session's the one it started in.
+  sessionsIn: async (folder) =>
+    (await inFolder(sessionApi.directory.list(), folder)).map((s) => ({
+      id: s.id,
+      name: shownName(s),
+    })),
   plan: async (repoPath, key) => plans?.repoPlan(repoPath, key), // T5-27
   localBranches, // T5-27
   createWorktree: (repoPath, name, baseCommit, folder) =>
@@ -2085,14 +2088,15 @@ const removeWorld: RemoveWorld = {
       platform: process.platform,
     });
   },
-  running: (folder) =>
-    sessionApi.directory
-      .list()
-      .filter((s) => s.folder === folder)
-      .map((s) => ({ id: s.id, name: shownName(s) })),
+  // By real path (T5-85), as `startWorld`'s `sessionsIn`: so are the marks it forgets.
+  running: async (folder) =>
+    (await inFolder(sessionApi.directory.list(), folder)).map((s) => ({
+      id: s.id,
+      name: shownName(s),
+    })),
   endSession,
   forget: async (repoPath, folder) => {
-    await repos?.unmark(repoPath, [folder]);
+    if (repos !== undefined) await forgetWorktree(repos, repoPath, folder);
   },
 };
 
