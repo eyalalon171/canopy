@@ -213,6 +213,10 @@ test('a plan opened before the saved repos load: an empty first answer, then the
     // The slow `git` ahead of the fake `claude`.
     bin: `${slowGit}${delimiter}${FAKE_AGENT}`,
     claudeConfigDir: join(work, 'slow-claude-config'),
+    // Started as from a terminal, so main keeps this PATH with the slow `git` first. Without TERM (CI's runners set
+    // none), main takes the login shell's PATH, whose `path_helper` puts the real `git` ahead, and the race never
+    // happens (T4-29).
+    env: { TERM: 'xterm-256color' },
   });
   try {
     await plansButton(page).click();
