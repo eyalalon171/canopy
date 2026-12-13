@@ -2,15 +2,16 @@
 sprint: "5.25"
 phase: 5
 title: Docked asks — what waits on you, under the session it's for
-status: planned
+status: in-progress
 planned: 2026-12-13
-opened:
+opened: 2026-12-13
 closed:
 branch: sprint-5.25-docked-asks
-base:
+base: origin/main
 depends_on: []
 touches:
   - src/shared/asks.ts
+  - src/main/asks/list.ts
   - src/main/asks/start-session.ts
   - src/main/asks/start-session.test.ts
   - src/main/asks/remove-worktree.ts
@@ -29,6 +30,7 @@ touches:
   - src/renderer/src/QueuedMessagesDialog.tsx
   - src/renderer/src/messages-view.ts
   - src/renderer/src/App.tsx
+  - src/renderer/src/ShellPane.tsx
   - src/renderer/src/styles.css
   - e2e/docked-asks.spec.ts
   - e2e/session-actions.spec.ts
@@ -145,6 +147,13 @@ issues: []
   - `session-actions`, `coordinated-start`, `batch`, `batch-coordination` and `messages` either select the asking
     session or click the pointer's *Show*;
   - `messages`' queued case answers in the dock, not the dialog.
+- [ ] **P13 A changed setup script's diff shows only in its own session's view** (T5-81, folded in at the start,
+  2026-12-13; T4-25's walk). Today the diff of T5-63's setup ask stays in the main pane after a switch to another
+  session, without its *Run once*, *Trust this version* and *Skip*, covering that session's view. The fix is in
+  `src/renderer/src/ShellPane.tsx` and what mounts it: the diff hides with its choices. An e2e test in
+  `docked-asks.spec.ts`: with a changed script, the *Setup* tab shows the diff and its three buttons; after a switch to
+  another session neither the diff nor the buttons are visible, and that session's own pane is; back in the first
+  session both show again. Run once with the fix taken out, failing.
 
 ## Testing
 
@@ -163,8 +172,11 @@ issues: []
   - *Confirm* starts the session; the pill and the dot go (P7).
   - A held message for a closed receiver docks under its closed note, and *Deliver* queues it (P9).
 - [ ] P10's queued case in `messages.spec.ts`, ticks and all.
+- [ ] P13's switch-and-back test in `docked-asks.spec.ts`.
 - [ ] Each fix's test run once with the fix taken out, failing (`CLAUDE.md` → *Toolchain*): the trim of P3 and the
-  scroll box of P4 at least.
+  scroll box of P4 at least, and P13's hide.
+- [ ] The full `pnpm e2e`, once, through the batch's lock: asks reach many specs, and this sprint is the batch's one
+  worker that runs it.
 
 ### Manual verification
 - [ ] Looked at in the built app, hidden, with the e2e fake `claude` and stubbed dialogs (`CLAUDE.md` → *Working
@@ -176,9 +188,38 @@ issues: []
   `canopy-e1/`, the maintainer has a lead ask `start_sessions` for two items with long first commands. The pointer
   shows while another session is selected. *Show* lands on the lead's Claude tab with the ask docked, each first
   command readable to its end and no path from the maintainer's machine shown. *Confirm* starts both, and the pill and
-  the dot go. A message from a session in another repo docks under its receiver with *Deliver*.
+  the dot go. A message from a session in another repo docks under its receiver with *Deliver*. 5.24's adopt ask and
+  the start row's origin tick dock too. **T5-81:** a changed setup script's diff shows only in its own session's view.
+  Both are in the batch's row, T4-26.
 
 ## Parallel work
+
+**In the second batch of 2026-12-13** (Session 2's, approved by the maintainer at its start), beside 5.24
+batch-hygiene and T5-77. Its boundary, as the start prompt gave it:
+
+- **Merges after 5.24**, declared with `merge_after` at the start (2026-12-13). 5.24 is brought in only when Canopy says
+  this train conflicts: its branch merged, keeping both sides.
+- **Owned here:** the renderer's asks and messages (`waiting.ts`, `WaitingPanel`, `AskPanel`, `CanopyFrame`,
+  `WaitingDock`, `WaitingPointer`, `HeldMessageBar`, `QueuedMessagesDialog`, `messages-view`), `App.tsx`,
+  `styles.css`, `ShellPane.tsx`, ADR 0022, the sessions brief, and `e2e/docked-asks.spec.ts`,
+  `session-actions.spec.ts`, `batch-coordination.spec.ts` and `messages.spec.ts`.
+- **Shared with 5.24**, which merges first and adds an `adopt` ask kind and a start row's origin tick:
+  `src/shared/asks.ts`, `src/main/asks/start-session.ts`, `src/main/api/action-tools.ts`,
+  `src/main/asks/remove-worktree.ts`, `AskBar.tsx`, `e2e/batch.spec.ts`, `e2e/coordinated-start.spec.ts`, ADR 0021 and
+  `docs/guide.md`. Once 5.24 is in, its adopt ask and tick get P3's trim and P4's prompt.
+- **Stays out of** `src/main/batch/` (5.24's).
+- **Files every branch adds to** (`src/shared/api.ts`, `src/preload/index.ts`, `src/main/index.ts`): this sprint's
+  block at the end, commented 5.25.
+- **e2e:** the named specs first, then the full `pnpm e2e` once (this sprint is the batch's one worker that runs it).
+  Every heavy run goes through `lockf -k /tmp/canopy-batch-6.lock`, one at a time.
+- **Ready** is `pnpm check`, the e2e, a push and `gate` `kind: check` on the pushed head; no roadmap row or Changelog
+  line here (the lead's).
+- **The grep of every open branch for code that builds an `Ask` or `AskSpec`** (2026-12-13, at the start): 5.24 and
+  T5-77 have no commits yet, so only `main`'s builders exist: `src/main/asks/list.ts` (`AskList.add` copies an
+  `AskSpec` into an `Ask`, so P4's `prompt` goes there too), `start-session.ts`, `remove-worktree.ts` and
+  `src/main/api/action-tools.ts` (the end asks); the window reads them in `AskBar.tsx` and `useAsks.ts`. Nothing in
+  `src/main/batch/` builds one. 5.24's planned `src/main/asks/adopt.ts` will, and its `touches` name `AskBar.tsx`,
+  which P2 removes: whichever side merges second moves its change into `AskPanel`.
 
 Planned beside 5.24, 7.1/7.2, 7.3 and 8.1/8.2 on 2026-12-13, each on its own `plan-2026-12-13-*` branch:
 
@@ -215,6 +256,8 @@ Planned beside 5.24, 7.1/7.2, 7.3 and 8.1/8.2 on 2026-12-13, each on its own `pl
   - an item for a closed session docks under its closed note;
   - the dock pushes the terminal down;
   - once 7.1 ships, Fly's button count replaces the pointer, which 7.1 removes (through the Fly planner).
+- 2026-12-13 — opened (planned 2026-12-13), in the second batch of 2026-12-13; T5-81 folded in as P13; `merge_after` 5.24
+  declared.
 
 ## Close
 
