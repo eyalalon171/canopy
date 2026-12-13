@@ -5725,5 +5725,222 @@
       }
     ],
     "statuses": []
+  },
+  "canopy": {
+    "marks": [
+      {
+        "scenario": "canopy",
+        "key": "startAt",
+        "value": 0.0
+      },
+      {
+        "scenario": "canopy",
+        "key": "idA",
+        "value": "55466138-73e9-413c-ab01-6149d700b01f"
+      },
+      {
+        "scenario": "canopy",
+        "key": "firstAt",
+        "value": 2.0
+      },
+      {
+        "scenario": "canopy",
+        "key": "pidA",
+        "value": 70062
+      },
+      {
+        "scenario": "canopy",
+        "key": "firstTrust",
+        "value": "prompt"
+      },
+      {
+        "scenario": "canopy",
+        "key": "firstHoldEndAt",
+        "value": 3561.4
+      },
+      {
+        "scenario": "canopy",
+        "key": "resumeAt",
+        "value": 8757.6
+      },
+      {
+        "scenario": "canopy",
+        "key": "pidB",
+        "value": 74793
+      },
+      {
+        "scenario": "canopy",
+        "key": "secondTrust",
+        "value": "no prompt"
+      },
+      {
+        "scenario": "canopy",
+        "key": "recalled",
+        "value": "PINECONE"
+      },
+      {
+        "scenario": "canopy",
+        "key": "endAt",
+        "value": 13375.8
+      }
+    ],
+    "events": [
+      {
+        "at": 4186.1,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "55466138-73e9-413c-ab01-6149d700b01f",
+          "source": "startup"
+        },
+        "tag": "canopy"
+      },
+      {
+        "at": 6337.6,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "55466138-73e9-413c-ab01-6149d700b01f"
+        },
+        "tag": "canopy"
+      },
+      {
+        "at": 7258.2,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "55466138-73e9-413c-ab01-6149d700b01f"
+        },
+        "tag": "canopy"
+      },
+      {
+        "at": 8105.0,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd",
+          "session_id": "55466138-73e9-413c-ab01-6149d700b01f",
+          "reason": "prompt_input_exit"
+        },
+        "tag": "canopy"
+      },
+      {
+        "at": 9237.0,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "55466138-73e9-413c-ab01-6149d700b01f",
+          "source": "resume"
+        },
+        "tag": "canopy"
+      },
+      {
+        "at": 11360.6,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "55466138-73e9-413c-ab01-6149d700b01f"
+        },
+        "tag": "canopy"
+      },
+      {
+        "at": 12029.6,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "55466138-73e9-413c-ab01-6149d700b01f"
+        },
+        "tag": "canopy"
+      },
+      {
+        "at": 12723.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd",
+          "session_id": "55466138-73e9-413c-ab01-6149d700b01f",
+          "reason": "prompt_input_exit"
+        },
+        "tag": "canopy"
+      }
+    ],
+    "registry": [
+      {
+        "at": 7.7,
+        "label": "canopy",
+        "sessionId": "A",
+        "pid": 70062,
+        "status": "missing"
+      },
+      {
+        "at": 4229.3,
+        "label": "canopy",
+        "sessionId": "A",
+        "pid": 70062,
+        "status": "idle"
+      },
+      {
+        "at": 6437.8,
+        "label": "canopy",
+        "sessionId": "A",
+        "pid": 70062,
+        "status": "busy"
+      },
+      {
+        "at": 7240.6,
+        "label": "canopy",
+        "sessionId": "A",
+        "pid": 70062,
+        "status": "idle"
+      },
+      {
+        "at": 7843.7,
+        "label": "canopy",
+        "sessionId": "A",
+        "pid": 70062,
+        "status": "missing"
+      },
+      {
+        "at": 8760.6,
+        "label": "canopy",
+        "sessionId": "B",
+        "pid": 74793,
+        "status": "missing"
+      },
+      {
+        "at": 9166.8,
+        "label": "canopy",
+        "sessionId": "B",
+        "pid": 74793,
+        "status": "unknown"
+      },
+      {
+        "at": 9365.5,
+        "label": "canopy",
+        "sessionId": "B",
+        "pid": 74793,
+        "status": "idle"
+      },
+      {
+        "at": 11371.5,
+        "label": "canopy",
+        "sessionId": "B",
+        "pid": 74793,
+        "status": "busy"
+      },
+      {
+        "at": 12175.4,
+        "label": "canopy",
+        "sessionId": "B",
+        "pid": 74793,
+        "status": "idle"
+      },
+      {
+        "at": 12577.2,
+        "label": "canopy",
+        "sessionId": "B",
+        "pid": 74793,
+        "status": "missing"
+      }
+    ],
+    "statuses": []
   }
 }

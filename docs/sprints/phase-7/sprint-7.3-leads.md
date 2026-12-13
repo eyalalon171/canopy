@@ -103,7 +103,7 @@ lead*, its mark and *The batch's lead* in *Settings* shipped with it. The mainta
 
 ## Plan
 
-- [ ] **P1 Trial, at the opening, before P2.** First read the saved e1 runs (`CLAUDE.md` → *Before a new trial*). Then
+- [x] **P1 Trial, at the opening, before P2.** First read the saved e1 runs (`CLAUDE.md` → *Before a new trial*). Then
   run the real `claude` on Haiku, in a stable folder under the e1 harness's `canopy-e1/` that isn't a git repo,
   pinned by its own `--settings`. List `~/.claude.json`'s keys before and after. The Log records:
   - whether a new folder that isn't a git repo meets Claude Code's folder-trust prompt, and that the adapter's
@@ -241,6 +241,19 @@ In the lead's batch of 2026-12-13 (*Session 3*, plan branch `plan-2026-12-13-5`)
 - 2026-12-12 — noted by 5.18 ([ADR 0024](../../adr/0024-merge-trains.md)), for this sprint's opening: the lead exists already, in `batch.json`'s `trains`; a session that starts plan items becomes it (`joinsBatchOf`); it hears only its batch's events; `train` and the lead's `gate` on its `plan-*` branch shipped; more shared files than the line above names
 - 2026-12-13 — replanned on what shipped (maintainer): the lead stays per batch and implicit (5.18, T5-59). P4's lead started on demand, the lead's push deny and `push_plan` dropped; the modes, semi-auto and one click to manual moved to [7.6 modes](sprint-7.6-modes.md); messages between leads by mode deferred; Canopy's session starts a lead and never is one, and no session of another repo becomes a repo's lead; T5-28 handed back (shipped with 5.18's batch per repo). Depends on 5.25
 - 2026-12-13 — opened (planned 2026-12-12) in the lead's batch of 2026-12-13; merges after 1.7 (declared), 7.6 after it
+- 2026-12-13 — P1 trial, Claude Code 2.1.346 on Haiku, as `pnpm e1 checks --only canopy` (the shipped form: the
+  scenario's own `--settings`, two short turns) in the stable folder `canopy-e1/check-canopy`, never a git repo. The
+  saved runs, read first: every `ready` run since 2026-12-08 met the folder-trust prompt in a new folder that isn't a
+  repo. Measured: the first start met the prompt, and the registry entry stayed missing through a 3 s hold, so the
+  adapter's `whenReady`, which waits for the entry, waits there too; answered once, the `--resume <id>` start in the
+  same folder met none, its entry came 0.4 s after the start (no `status` at first, then `idle`), `SessionStart` said
+  `source: resume` with the id, and the reply recalled the word said before the quit. `~/.claude.json`: no top-level
+  key changed; one `projects` entry added, the stable folder's, so a rerun adds nothing. From the saved `inbox-post`
+  runs (2026-12-09), no new trial: a message's turn carries a `UserPromptSubmit` whose `prompt` starts
+  `<cross-session-message from="canopy"`; a message posted mid-turn arrives as its own `UserPromptSubmit` inside that
+  turn, before its `Stop`. P5 counts a user's turn as a `UserPromptSubmit` without that wrapper, nor a subagent's hand-back's
+  `<agent-message` (5.14's saved `subagent-handback`) or a background task's `<task-notification>`. `canopy-folder` and
+  `canopy-resume` added to `pnpm e1 checks`, the fixture cut from this run
 
 ## Close
 

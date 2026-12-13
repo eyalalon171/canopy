@@ -603,6 +603,43 @@ describe('the checks fail, naming what differed', () => {
     expect(resultOf('trust-needs-you', rec).verdict).toBe('WARN');
   });
 
+  it('canopy-folder: an entry while the prompt shows, a later start that met it, no entry after (sprint 7.3)', () => {
+    const rec = recordingOf('canopy', (f) => ({
+      ...f,
+      marks: f.marks.map((m) => (m.key === 'secondTrust' ? { ...m, value: 'prompt' } : m)),
+      registry: f.registry
+        .filter((r) => r.sessionId !== 'B' || r.status === 'missing')
+        .map((r) => (r.sessionId === 'A' && r.status === 'missing' ? { ...r, status: 'idle' } : r)),
+    }));
+    expect(failed('canopy-folder', rec)).toEqual([
+      "while the first start's folder-trust prompt shows, its registry entry stays missing, so the ready signal waits",
+      'a later start in the same folder meets no folder-trust prompt',
+      "a later start's registry entry appears, the adapter's ready signal",
+    ]);
+  });
+
+  it('canopy-folder: a first start with no prompt, the folder trusted on an earlier run, passes', () => {
+    const rec = recordingOf('canopy', (f) => ({
+      ...f,
+      marks: f.marks.map((m) => (m.key === 'firstTrust' ? { ...m, value: 'no prompt' } : m)),
+    }));
+    expect(resultOf('canopy-folder', rec).verdict).toBe('PASS');
+  });
+
+  it('canopy-resume: a resume under a new id that forgot the word (sprint 7.3)', () => {
+    const rec = recordingOf('canopy', (f) => ({
+      ...f,
+      marks: f.marks.map((m) => (m.key === 'recalled' ? { ...m, value: 'I don’t know.' } : m)),
+      events: f.events.map((e) =>
+        e.payload.source === 'resume' ? { ...e, payload: { ...e.payload, source: 'startup' } } : e,
+      ),
+    }));
+    expect(failed('canopy-resume', rec)).toEqual([
+      '`--resume <id>` sends `SessionStart` with `source: resume` and that id',
+      'the resumed conversation recalls a word said before the quit',
+    ]);
+  });
+
   it('a scenario that stopped early fails the checks it never reached, with its error', () => {
     const rec = recordingOf('switch', (f) => ({
       ...f,
