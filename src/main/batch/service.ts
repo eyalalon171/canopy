@@ -542,7 +542,13 @@ export class BatchService {
     if (asker?.repoPath !== repoPath)
       return 'a session of another repo asked for it, and only a session of this repo leads its batch';
     let lead = this.#trains.get(repoPath)?.lead;
-    if (lead !== undefined && lead !== askedBy && !this.#runs(lead)) {
+    if (lead !== undefined && lead !== askedBy) {
+      const was = lead;
+      // T5-91: a lead that's gone altogether gives way with no line of its own: the asker's *now this repo's lead*
+      // says who leads, and a *lead is gone* in the same second read as news of a session that had left long before.
+      if (!this.world.members().some((m) => m.sessionId === was))
+        await this.#dropLead(repoPath, 'gone', false, false);
+      // T5-93: a check ends a lead whose batch is done, running or closed, before the asker is turned away.
       await this.check(repoPath);
       lead = this.#trains.get(repoPath)?.lead;
       if (
@@ -586,13 +592,15 @@ export class BatchService {
   }
 
   /**
-   * The lead ended for good or was cleared: its batch's branches are trains of one again, and the log says so. From
-   * inside a check, `recheck` is false: that check goes on, and waiting for another would wait on itself.
+   * The lead ended for good, was cleared, or its batch is done (T5-93): its batch's branches are trains of one again,
+   * and the log says so unless `note` is false (the caller says it). From inside a check, `recheck` is false: that
+   * check goes on, and waiting for another would wait on itself.
    */
   async #dropLead(
     repoPath: string,
-    why: 'gone' | 'cleared' | 'closed',
+    why: 'gone' | 'cleared' | 'closed' | 'done',
     recheck = true,
+    note = true,
   ): Promise<void> {
     const train = this.#trains.get(repoPath);
     if (train === undefined) return;
@@ -609,14 +617,20 @@ export class BatchService {
     if (run !== undefined && base !== undefined && base !== '')
       await dropTrainRef(run, repoPath, base);
     this.#save();
-    const name = this.world.members().find((m) => m.sessionId === train.lead)?.name;
+    if (note) this.#noteDrop(repoPath, train.lead, why);
+    if (recheck) await this.check(repoPath);
+  }
+
+  /** The log's line for a lead that's dropped (`#dropLead`); a batch that's done is said by its caller (T5-93). */
+  #noteDrop(repoPath: string, lead: string, why: 'gone' | 'cleared' | 'closed' | 'done'): void {
+    if (why === 'done') return;
+    const name = this.world.members().find((m) => m.sessionId === lead)?.name;
     if (why === 'closed') {
       // T5-59: the next asker takes over at once, and says so.
       this.world.note?.(
         repoPath,
         `${name ?? 'The lead'} is closed with nothing of its batch left to merge: it is no longer the lead.`,
       );
-      if (recheck) await this.check(repoPath);
       return;
     }
     const who =
@@ -626,7 +640,6 @@ export class BatchService {
           ? "The repo's lead was cleared"
           : `${name} is no longer the lead`;
     this.world.note?.(repoPath, `${who}: this repo's branches merge one at a time again.`);
-    if (recheck) await this.check(repoPath);
   }
 
   /**
@@ -725,6 +738,12 @@ export class BatchService {
           this.#send({ repoPath, base: '', baseSha: '', branches: [] });
         }
       }
+    }
+    // T5-93: a repo with a lead but no session on any of its batch's branches, nor a plan branch, has nothing of its
+    // batch left: the check of its branches never runs, so its lead would stay with *No batch* (T4-27).
+    for (const t of [...this.#trains.values()]) {
+      if (repos.has(t.repoPath) || (only !== undefined && only !== t.repoPath)) continue;
+      await this.#batchDone(t.repoPath, false);
     }
     for (const repoPath of repos) {
       if (only !== undefined && only !== repoPath) continue;
@@ -876,15 +895,9 @@ export class BatchService {
     }
     if (await this.#notices(repoPath, base, verdicts, facts, sessions)) changedKept = true;
     if (changedKept) this.#save();
-    // Sprint 7.6 (P3): a semi-auto batch with no branch left is done, and its mode goes with it.
-    const ended = this.#trains.get(repoPath);
-    if (ended?.mode !== undefined && !this.#hasBatch(repoPath)) {
-      await this.#manual(
-        ended,
-        "Your batch is done, and its semi-auto with it: the next batch's start asks for its mode again.",
-      );
-      this.world.note?.(repoPath, 'This batch is done: its semi-auto ended with it.');
-    }
+    // T5-93: a batched branch this check sees, with a session on it; a check of one repo forgets no kept branch.
+    const left = branches.some((b) => this.#kept.get(key(repoPath, b))?.batchedAt !== undefined);
+    await this.#batchDone(repoPath, left, branches, merged);
 
     const current = this.#trains.get(repoPath);
     const trainView = current === undefined ? undefined : this.#trainView(current, facts);
@@ -900,6 +913,58 @@ export class BatchService {
     };
     this.#batches.set(repoPath, batch);
     this.#send(batch);
+  }
+
+  /**
+   * A lead's batch is done once none of its branches is left and its own `plan-*` branch, if open, merged (T5-93; sprint
+   * 7.6, P3 for its mode): the lead stops being the repo's lead, and its semi-auto ends with it. The lead hears it while
+   * it runs, and the log says so; the next session to start plan items leads the next batch, and its start asks for the
+   * batch's mode again. Answers whether the lead went. A lead no branch ever joined (one picked in the window) stays.
+   */
+  async #batchDone(
+    repoPath: string,
+    left: boolean,
+    branches: readonly string[] = [],
+    merged: ReadonlyMap<string, boolean> = new Map(),
+  ): Promise<boolean> {
+    const train = this.#trains.get(repoPath);
+    if (train === undefined) return false;
+    if (left) {
+      if (train.joined !== true) {
+        train.joined = true;
+        this.#save();
+      }
+      return false;
+    }
+    // A store from before T5-93 has no `joined`: a train that merged, or a mode, says a batch was there.
+    if (train.joined !== true && train.merged !== true && train.mode === undefined) return false;
+    const members = this.world.members();
+    const ownOpen = branches.some(
+      (b) =>
+        isLeadBranch(b) &&
+        merged.get(b) !== true &&
+        (b === train.planBranch ||
+          members.some((m) => m.sessionId === train.lead && m.branch === b)),
+    );
+    if (ownOpen) return false;
+    const semi = train.mode !== undefined;
+    const name = members.find((m) => m.sessionId === train.lead)?.name;
+    await this.#dropLead(repoPath, 'done', false, false);
+    if (this.#runs(train.lead)) {
+      await this.world
+        .notify(
+          train.lead,
+          `Your batch is done${semi ? ', and its semi-auto with it' : ''}: you are no longer this repo's lead. The next session to start plan items leads the next batch.`,
+        )
+        .catch((error: unknown) => {
+          console.error('Canopy: a notice to the lead failed:', error);
+        });
+    }
+    this.world.note?.(
+      repoPath,
+      `This batch is done: ${name ?? 'its lead'} is no longer this repo's lead${semi ? ', and its semi-auto ended with it' : ''}.`,
+    );
+    return true;
   }
 
   /**

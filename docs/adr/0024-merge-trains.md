@@ -35,9 +35,9 @@ The sprint's opening trial (P1, git 2.54.0) measured what a train needs:
   the repo's lead when it has none. Each such branch **joins the lead's batch**, in the order the ask started them.
   A start asked by a session other than the lead joins nothing.
 - The user makes a running session the lead from its card's right-click menu, or clears it there or in *Settings*.
-- The lead stays while its session is running or saved (a closed lead with nothing left to merge gives way to the
-  next asker: T5-59, below). When it's gone or cleared, its batch's branches merge one at a time again, by ADR 0023,
-  and a line on the repo's log says so.
+- The lead stays while its session is running or saved, and until its batch is done (T5-93, below; a closed lead
+  with nothing left to merge gives way to the next asker: T5-59, below). When it's gone or cleared, its batch's
+  branches merge one at a time again, by ADR 0023, and a line on the repo's log says so.
 - The lead's own `plan-*` branch, which carries the batch's roadmap rows, rides in the train last.
 
 **Every branch outside the lead's batch follows ADR 0023 unchanged**: a train of one.
@@ -178,6 +178,20 @@ yes, and a *Confirm* for each ask its lead made between them: restarts, ends, an
   or on the user's *Manual for this batch* (a chip on the repo's row) or *All to manual* (every batch, every repo's
   mode and the default). The switch takes effect before its click returns, so an ask that arrives after it waits;
   one already running finishes. The lead hears one line each time; `batch` and `train` name the mode.
+
+*Amended 2026-12-13 (T5-93, T5-91; maintainer).* A batch's lead stayed the repo's lead once its batch was done, while
+`batch` said *No batch*: a second lead Canopy's session started then got no *Semi-auto* tick at its start, and its
+workers joined no batch (T4-27).
+
+- **The lead ends with its batch.** Once a branch has joined it (`joined` on its `trains` entry, an optional field:
+  the file stays version 1), the batch is done when none of its branches is left (each merged or not, its session
+  and branch gone) and the lead's own `plan-*` branch, if open, merged. The lead then stops being the repo's lead,
+  and its mode ends with it: the lead hears one line while it runs, and the repo's log says so. The next session of
+  the repo to start plan items leads the next batch, and its start carries the *Semi-auto* tick. A lead picked in the
+  window that no branch ever joined stays until it's cleared or goes, as before. A start by another session checks
+  the repo first, so a batch found done gives the asker the lead rather than turning it away.
+- **A new lead's takeover logs no *lead is gone***: when the lead had left altogether and the same start makes the
+  asker the lead, the log's only line is the new lead's.
 
 ## Alternatives considered
 
