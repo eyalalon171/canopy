@@ -2,10 +2,10 @@
 sprint: "7.6"
 phase: 7
 title: Modes — manual and semi-auto, chosen at a batch's confirmed start
-status: in-progress
+status: closed
 planned: 2026-12-13
 opened: 2026-12-13
-closed:
+closed: 2026-12-13
 branch: sprint-7.6-modes
 base: origin/main
 depends_on: ["5.24", "5.25"]
@@ -233,17 +233,43 @@ Planned neighbours, from planning:
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **Decisions recorded:**
+- **Outcome:** a batch has a mode, chosen at its confirmed start: the `start_sessions` ask that starts a batch carries
+  *Semi-auto for this batch* in an amber band above *Confirm*, pre-set from the repo's mode, else the global default
+  (*Settings*, *Manual* until changed). Ticked, the batch's `trains` entry keeps `mode: semi-auto`, and its running
+  lead's asks about its own batch run with no *Confirm*: removing its worktrees in ADR 0005's safe case with their
+  branches (here and on `origin` where offered), ending its sessions, restarting a worker in its worktree, and
+  `adopt`. Each answers `ran`, its outcome notice says *Ran with no Confirm*, it is logged in the repo's *Messages*
+  and shown as a *done* line under the lead (the last three, a minute each). A new item's start, the merge and every
+  other session's ask still wait. The repo row's amber chip opens *Manual for this batch*; *All to manual* sits under
+  *Add repository…* while a batch is semi-auto; both are built in 1.7's compact look too. The mode ends with the batch
+  or its lead; `batch` and `train` name it. Branch `sprint-7.6-modes`,
+  [PR #135](https://github.com/eyalalon171/canopy/pull/135).
+- **Tests:** on the closing head, with 7.3's ready head (and 1.7, 5.26, T5-82, T5-85) merged in: `pnpm check` (1,407
+  unit tests) and `e2e/modes.spec.ts`, `e2e/batch.spec.ts`, `e2e/coordinated-start.spec.ts` and
+  `e2e/session-actions.spec.ts` (12 tests) passed, through the batch's lock. The gate is the train's.
+- **Manual verification:** in the batch's manual-check row, on a build of `main` once the batch is merged (the Testing
+  section's three checks).
+- **Decisions recorded:** ADRs 0005, 0015, 0021 and 0024 amended; the plans brief's note on decision 12; `CLAUDE.md`'s
+  session API rule and *Never destroy user work*; `docs/workflow.md` → *batch*: this repo keeps *Manual* as its
+  default.
 - **Retro:**
-- **Deferred:**
+  - *Surprises:* the action and batch tools couldn't share the semi-auto runner by importing each other: `tools.ts`
+    spreads both, and the import made `BATCH_TOOLS` undefined at load, caught by the first unit run; it moved to
+    `api/semi-auto.ts`. The fake `claude` shows only a message's first line, so the mode's line in a start's outcome
+    is read from `messages.json`. 7.3's merge conflicted in ten shared files, all keep-both, as the trial named.
+- **Deferred:** follow-ups, sent to the lead: a removed worktree's group stays in the sidebar until the next refresh
+  after a semi-auto removal, as after a confirmed one; the *done* lines show only under the lead, so a semi-auto run
+  while another session is selected is seen in *Messages* alone.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: reshape
+    target: docs/sprints/phase-7/sprint-7.6-modes.md touches
+    change: added src/shared/modes.ts's window views in src/renderer/src/ModeViews.tsx, src/main/api/semi-auto.ts and
+      src/main/asks/adopt.ts; messages/center.ts, batch-view.ts, MessagesLog.tsx and e2e/app.ts needed no change
+    rationale: the log line goes through the center's existing tellUser, and the window's mode views are their own module
+  - action: add
+    target: 1.7's compact look
+    change: the chip is one amber letter and All to manual its button alone, named in their tooltips
+    rationale: the boundary asked for both looks; the full chip and line don't fit under 180 px
   ```
-- **Next hint:**
+- **Next hint:** 7.1 depends on 7.3 and 7.6.
