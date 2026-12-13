@@ -192,6 +192,9 @@ workers joined no batch (T4-27).
   the repo first, so a batch found done gives the asker the lead rather than turning it away.
 - **A new lead's takeover logs no *lead is gone***: when the lead had left altogether and the same start makes the
   asker the lead, the log's only line is the new lead's.
+- **The window knows a lead with no batch** (maintainer, widened the same day): a repo with a lead and no batch (one
+  taken before its first batch, or whose batch has no branch left) is sent to the window as a batch with no branches
+  and its `coordinator` alone, so the lead's card keeps its mark and its menu offers *No lead*.
 
 ## Alternatives considered
 

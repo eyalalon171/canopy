@@ -6,6 +6,7 @@ import {
   batchMenu,
   chipClass,
   chipText,
+  isCoordinator,
   trainLabel,
   waitingMark,
   withBatch,
@@ -42,6 +43,22 @@ describe('withBatch and batchBranch', () => {
     expect(batchBranch(map, '/w/app', 'main')).toBeUndefined();
     expect(batchBranch(map, '/w/app', undefined)).toBeUndefined();
     map = withBatch(map, { ...BATCH, branches: [] });
+    expect(map.size).toBe(0);
+  });
+
+  it('keeps a repo with a lead and no batch, so its card stays the lead’s, until the lead goes (T5-93)', () => {
+    const leadOnly: RepoBatch = {
+      repoPath: '/w/app',
+      base: '',
+      baseSha: '',
+      branches: [],
+      coordinator: 's-main',
+    };
+    let map: BatchMap = withBatch(new Map([['/w/app', BATCH]]), leadOnly);
+    expect(isCoordinator(map, '/w/app', 's-main')).toBe(true);
+    expect(isCoordinator(map, '/w/app', 's-b')).toBe(false);
+    expect(batchBranch(map, '/w/app', 'task-t1-2-b')).toBeUndefined();
+    map = withBatch(map, { repoPath: '/w/app', base: '', baseSha: '', branches: [] });
     expect(map.size).toBe(0);
   });
 });

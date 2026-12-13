@@ -2027,3 +2027,30 @@ describe('BatchService the lead ends with its batch (T5-93, T5-91)', () => {
     expect(f.notes).toEqual(["Session 5 is now this repo's lead: its batch's events go to it."]);
   });
 });
+
+// T5-93, widened (maintainer, 2026-12-13): a repo's lead reaches the window when the repo has no batch.
+describe('BatchService a lead with no batch, sent to the window (T5-93)', () => {
+  it('sends a lead whose batch has no branch left as a batch with no branches, and its clearing too', async () => {
+    const f = setUp();
+    f.members.forEach((m, i) => (f.members[i] = { ...m, running: true }));
+    await f.service.check();
+    // Picked in the window during a batch it never joined: it stays when the batch's branches go (T5-93).
+    expect(await f.service.setCoordinator(paths.repo, 's-main')).toBe(true);
+    f.members.splice(0, 2); // the two task sessions removed with their worktrees
+    await f.service.check();
+    const leadOnly = {
+      repoPath: paths.repo,
+      base: '',
+      baseSha: '',
+      branches: [],
+      coordinator: 's-main',
+    };
+    expect(f.service.coordinatorOf(paths.repo)).toBe('s-main');
+    expect(f.sent.at(-1)).toEqual(leadOnly);
+    expect(f.service.all()).toEqual([leadOnly]); // what a window that opens now loads
+
+    expect(await f.service.setCoordinator(paths.repo, undefined)).toBe(true);
+    expect(f.sent.at(-1)).toEqual({ repoPath: paths.repo, base: '', baseSha: '', branches: [] });
+    expect(f.service.all()).toEqual([]);
+  });
+});

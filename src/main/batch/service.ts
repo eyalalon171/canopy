@@ -192,9 +192,27 @@ export class BatchService {
     return this.#batches.get(repoPath);
   }
 
-  /** Every repo's batch, as of the last check. */
+  /**
+   * Every repo's batch, as of the last check, and each repo with a lead but no batch as one with no branches (T5-93):
+   * the window marks the lead's card and offers *No lead* by it.
+   */
   all(): RepoBatch[] {
-    return [...this.#batches.values()];
+    const leadOnly = [...this.#trains.keys()]
+      .filter((repoPath) => !this.#batches.has(repoPath))
+      .map((repoPath) => this.#noBatch(repoPath));
+    return [...this.#batches.values(), ...leadOnly];
+  }
+
+  /** A repo with no batch, as the window gets it: no branches, and its lead when it has one (T5-93). */
+  #noBatch(repoPath: string): RepoBatch {
+    const lead = this.#trains.get(repoPath)?.lead;
+    return {
+      repoPath,
+      base: '',
+      baseSha: '',
+      branches: [],
+      ...(lead === undefined ? {} : { coordinator: lead }),
+    };
   }
 
   /** What's kept for a branch, made when it's first needed. */
@@ -510,6 +528,7 @@ export class BatchService {
     if (train === undefined) this.#trains.set(repoPath, { repoPath, lead: sessionId, told: [] });
     else train.lead = sessionId;
     this.#save();
+    if (!this.#batches.has(repoPath)) this.#send(this.#noBatch(repoPath)); // T5-93: the window marks it
     this.world.note?.(
       repoPath,
       `${name ?? sessionId} is now this repo's lead: its batch's events go to it.`,
@@ -617,6 +636,7 @@ export class BatchService {
     if (run !== undefined && base !== undefined && base !== '')
       await dropTrainRef(run, repoPath, base);
     this.#save();
+    if (!this.#batches.has(repoPath)) this.#send(this.#noBatch(repoPath)); // T5-93: the window unmarks it
     if (note) this.#noteDrop(repoPath, train.lead, why);
     if (recheck) await this.check(repoPath);
   }
@@ -735,15 +755,17 @@ export class BatchService {
       for (const repoPath of [...this.#batches.keys()]) {
         if (!repos.has(repoPath)) {
           this.#batches.delete(repoPath);
-          this.#send({ repoPath, base: '', baseSha: '', branches: [] });
+          this.#send(this.#noBatch(repoPath));
         }
       }
     }
     // T5-93: a repo with a lead but no session on any of its batch's branches, nor a plan branch, has nothing of its
     // batch left: the check of its branches never runs, so its lead would stay with *No batch* (T4-27).
+    // A lead with no batch, picked before it or with its batch's branches gone, is sent to the window all the same.
     for (const t of [...this.#trains.values()]) {
       if (repos.has(t.repoPath) || (only !== undefined && only !== t.repoPath)) continue;
       await this.#batchDone(t.repoPath, false);
+      if (!this.#batches.has(t.repoPath)) this.#send(this.#noBatch(t.repoPath));
     }
     for (const repoPath of repos) {
       if (only !== undefined && only !== repoPath) continue;
@@ -763,8 +785,7 @@ export class BatchService {
     const base = await this.#base(repoPath);
     if (base === undefined) {
       // No `origin` to merge into: no batch.
-      if (this.#batches.delete(repoPath))
-        this.#send({ repoPath, base: '', baseSha: '', branches: [] });
+      if (this.#batches.delete(repoPath)) this.#send(this.#noBatch(repoPath));
       return;
     }
     const sessions = new Map<string, string[]>();

@@ -236,6 +236,104 @@ test('batch: a gate makes a branch clear, a hold stops it, and a merge tells the
   await app.close();
 });
 
+// T5-93, widened (maintainer, 2026-12-13): a repo's lead reaches the window when the repo has no batch, so its card keeps
+// the lead's mark and its menu offers *No lead*. Crosses main, the window and back (CLAUDE.md, 5.18).
+test('a lead whose batch has no branch left keeps its mark, and its card offers No lead (T5-93)', async () => {
+  test.setTimeout(120_000);
+  const repo = join(work, 'kept');
+  const origin = join(work, 'kept-origin.git');
+  git(work, 'init', '-q', '-b', 'main', repo);
+  commit(repo, 'README.md');
+  git(work, 'init', '-q', '--bare', '-b', 'main', origin);
+  git(repo, 'remote', 'add', 'origin', origin);
+  git(repo, 'push', '-q', '-u', 'origin', 'main');
+  git(repo, 'remote', 'set-head', 'origin', 'main');
+  const wtA = join(work, 'kept-a');
+  git(repo, 'worktree', 'add', '-q', '-b', 'task-t1-1-a', wtA, 'main');
+
+  const data = join(workLink, 'data-kept');
+  mkdirSync(data);
+  writeFileSync(
+    join(data, 'repos.json'),
+    JSON.stringify({
+      version: 4,
+      repos: [
+        {
+          path: repo,
+          name: 'kept',
+          worktrees: 'ask',
+          found: 'show',
+          added: [wtA],
+          dismissed: [],
+          collapsed: false,
+          collapsedGroups: [],
+          plan: { kind: 'none' },
+        },
+      ],
+    }),
+  );
+  const { app, page } = await launchCanopy({
+    data,
+    pick: repo,
+    claudeConfigDir: join(work, 'claude-config-kept'),
+  });
+  const problems: string[] = [];
+  page.on('pageerror', (error) => problems.push(error.message));
+  const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
+  const terminal = (key: string) =>
+    page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
+  const type = async (key: string, line: string) => {
+    await session(key).click();
+    await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
+    await page.keyboard.type(line);
+    await page.keyboard.press('Enter');
+  };
+  const chip = page.locator(`.worktree[data-worktree="${wtA}"] .worktree-row .batch-chip`);
+  const mark = session('s1').locator('.coordinator-mark');
+
+  // A session on main and one on a task branch: the batch shows once the task's gate puts its chip up.
+  await page.getByRole('button', { name: 'New session in kept' }).click();
+  const where = page.getByRole('dialog', { name: 'New session in kept' });
+  await where.getByRole('radio', { name: /repo's own folder/ }).check();
+  await where.getByRole('button', { name: 'Start' }).click();
+  await expect(terminal('s1')).toContainText('fake agent ready');
+  await page.getByRole('button', { name: 'Start a session in task-t1-1-a' }).click();
+  await expect(terminal('s2')).toContainText('fake agent ready');
+  const a = commit(wtA, 'a.ts');
+  git(wtA, 'push', '-q', 'origin', 'task-t1-1-a');
+  await type('s2', `api gate ${JSON.stringify({ result: 'passed', commit: a })}`);
+  await expect(chip).toHaveText('1 · clear');
+
+  // The session on main is made the lead from its card; it never joins the batch, so it stays when the batch goes.
+  await pickFromNextMenu(app, "Make this the repo's lead — its batch's events come here");
+  await session('s1').click({ button: 'right' });
+  await expect(mark).toBeVisible({ timeout: 20_000 });
+
+  // The task's session ends, and its worktree and branch go: the batch has no branch left.
+  await type('s2', '/exit');
+  git(repo, 'worktree', 'remove', wtA);
+  git(repo, 'branch', '-D', 'task-t1-1-a');
+  const kept = join(data, 'batch.json');
+  await expect
+    .poll(() => (existsSync(kept) ? readFileSync(kept, 'utf8') : 'task-t1-1-a'), {
+      timeout: 30_000,
+    })
+    .not.toContain('task-t1-1-a');
+  await expect(chip).toHaveCount(0);
+  // Still the lead's card, with its mark; and its menu offers No lead, which clears it.
+  await expect(mark).toBeVisible();
+  await pickFromNextMenu(app, 'No lead — branches merge one at a time');
+  await session('s1').click({ button: 'right' });
+  await expect(mark).toHaveCount(0);
+  const log = join(data, 'messages.json');
+  await expect
+    .poll(() => (existsSync(log) ? readFileSync(log, 'utf8') : ''), { timeout: 10_000 })
+    .toContain('is no longer the lead');
+
+  expect(problems).toEqual([]);
+  await app.close();
+});
+
 test('a lead on main: its plan branch in a worktree with no session rides last in the train, merged as tested (5.22)', async () => {
   test.setTimeout(180_000);
   // The plan parser's fixture roadmap, where T1-6 is open; a bare origin; the repo adds found worktrees at once.
