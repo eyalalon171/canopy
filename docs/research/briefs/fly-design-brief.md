@@ -11,6 +11,9 @@
   keys, and its order (see *Touchpoints*).
 - **Next step:** `/sprint-plan 7.1 fly-watch` with this brief as seed, after 5.7 and 5.11 (see *Roadmap
   implications*).
+  *Note, 2026-12-13:* both sprints are planned ([7.1](../../sprints/phase-7/sprint-7.1-fly-watch.md),
+  [7.2](../../sprints/phase-7/sprint-7.2-fly-answer.md)) and were amended on this date (the note under
+  *Pre-registered criteria*). 7.1 starts after 7.3, 5.25 and 5.19.
 
 ## Terrain (what is physically here)
 
@@ -21,6 +24,8 @@
   - Canopy owns every session's PTY, so it can type into any of them, as *Start* from *Plans* already does (5.2).
   - The session API (ADR 0021) and messages between sessions (ADR 0022): a per-repo log, held messages from another
     repo shown in a bar at the top of the sidebar with *Deliver* and *Decline*, queued messages asked on reopen.
+    *Note, 2026-12-13:* sprint 5.25 docks both, and 5.11's asks, under the waiting session's Claude tab, each in a
+    *CANOPY* frame, with a pointer at the sidebar's top.
   - Sprint 5.7 (planned) adds the merge order, its *clear* and *merged* notices and waiting marks; 5.11 (planned)
     adds a session's requests to Canopy, each confirmed in the window (plans brief, decision 12).
   - The phone brief (Phase 6, after Phase 5) plans the same reading and answering from a phone: cards built from
@@ -55,11 +60,22 @@
    own, always on, and a *lead* per project exist. In full-auto, a lead answers its own sessions' questions and the
    permission prompts whose effect stays in their worktree, after a shadow trial, escalating what it isn't sure of.
    Everything else still comes to the user, and the page holds the pane of Canopy's session.
+   *Note, 2026-12-13 (maintainer):* a lead stays per batch, as 5.18, 5.22 and T5-59 shipped it.
 2. **Fly's queue holds everything that needs the user** (maintainer), across every repo:
    - permission prompts, questions with their options and plan approvals (*needs you*);
    - turns that ended and wait for the next prompt, each with Claude's last reply;
    - Canopy's own asks: 5.11's confirms, a held message from another repo, queued messages on a session's reopen;
    - the merge order: a branch 5.7 says is *clear* to merge.
+
+   *Note, 2026-12-13 (maintainer; sprint 7.1 amended):*
+   - **No *clear* card.** Since 5.18 a batch merges as a train, on one yes the lead asks in its own terminal; that
+     ask reaches Fly as the lead's question card. The train's events and a branch outside a batch turning *clear* are
+     feed lines.
+   - **A turn started by a message makes no card.** A turn whose prompt is a message from Canopy or another session,
+     or a background task's notification, ends in the feed only. It still cards if it stops to ask. Otherwise a lead
+     would get a card for each of the notices T5-69 counted.
+   - **A session whose setup script failed** (5.17, 5.21) is a card, with *Open* to its *Setup* tab.
+   - **Claude's folder-trust prompt** shows *Idle* until T1-18, so Fly cards it only once T1-18 has merged.
 3. **Progress beside the queue** (maintainer):
    - each session's last reply, from `Stop`'s `last_assistant_message`;
    - one event feed across sessions: turns ended, tasks created and completed, messages, merges, gates passed, and
@@ -67,19 +83,42 @@
    - each session's plan item and its progress, as *Plans* reads them.
 
    A summary written by a model is deferred.
+
+   *Note, 2026-12-13 (maintainer):*
+   - **The per-turn records are 5.19's.** Sprint 5.19 activity (the [batch-flow brief](batch-flow-design-brief.md),
+     part C) builds them from hooks in the Claude adapter, with the session-API call log and a 30-day file. Fly's
+     feed and last replies read the same records, the whole reply kept in memory, and 5.19 goes before 7.1.
+   - **Claude's task tools are on by default.** `TaskCreated` and `TaskCompleted` fire only with
+     `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` (the trial of 2026-12-11). Canopy sets it for the sessions it starts, through
+     the adapter, and a setting switches to *use when present* (ADR 0015 amended by 7.1).
+   - **A plan's text is the hook's `plan`.** Canopy never reads `planFilePath` or `~/.claude/plans/`.
 4. **Answers are given in place.** How each kind of dialog is answered is decided by the 7.1 trial against the
    pre-registered rule below (maintainer): a hook's answer where it leaves the terminal usable, keys measured from the
    real `claude` where it doesn't, and no buttons, only *Open*, for a dialog Canopy doesn't recognise.
 5. **A turn that ended takes the next prompt from its card,** sent on Enter into the session's terminal, as if typed
    there (maintainer). It is the user's own action in the window, so it needs no confirm.
+   *Note, 2026-12-13 (maintainer):* how it's sent is decided by a trial at 7.2's opening. The machine's Enter lost its
+   race once, right after `claude` started (T5-50), and the send path was removed (T5-55). A card's prompt goes to a
+   session idle since its turn ended, which was never measured. The maintainer picks from the trial's counts: a send
+   confirmed by its `UserPromptSubmit` (one more Enter, then *typed, not sent* with *Open*), or typed unsent with the
+   Enter left to the user.
 6. **A permission card offers every choice the terminal offers,** "don't ask again" included, **and *Open*** to go
    to the session's terminal (maintainer).
+   *Note, 2026-12-13 (maintainer):* amended. A hook can't give the terminal's own choices (the trial of 2026-12-11), so
+   a card offers *Allow*, *Deny*, and each `permission_suggestions` rule as *don't ask again this session*, in the
+   session's scope. The terminal's project-wide rule stays behind *Open*. No card switches a session to auto mode,
+   which is 7.5's per-project mode.
 7. **Fly comes before the phone** (maintainer). Phase 6 then carries Fly's queue, cards and answers over the
    network; its own cards and typed keys are replaced by Fly's.
 8. **Two sprints, watch then answer** (maintainer), in **a new Phase 7 — Fly**, run ahead of Phase 6, with no
    renumbering (maintainer).
 9. **5.11 session-actions comes first** (maintainer). It keeps its confirms as a list main holds, shown in the
    sidebar's top bar as held messages are; Fly lists the same items later, and the bar stays.
+   *Note, 2026-12-13 (maintainer):* superseded. Sprint 5.25 docks asks, held messages and messages queued for a
+   reopen under the waiting session's Claude tab, each drawn by one component in a *CANOPY* frame, its full text in a
+   scroll box. Fly's cards for them mount that same component, with the same calls: one answering path, and never cut.
+   Once 7.1 ships, Fly's button count replaces 5.25's pointer at the sidebar's top; the docked panels and the *asks
+   you* pill stay.
 10. **The page is called *Fly*** (maintainer, 2026-12-10, after review; the working name was *Control*).
 11. **A card can wait: *Not yet*** (maintainer, 2026-12-10, after review). It moves the card to a *Later* fold
     without answering it, and the session's light stays as it is. The card comes back to the queue on its own when its
@@ -155,6 +194,19 @@ its results kept here for 7.1's restart and for 7.2):*
   - **What every session reads:** `~/.claude.json`'s top-level keys unchanged; its `projects` gained the trial
     folder once. The user's settings files untouched. Plan mode left three plan files in `~/.claude/plans/`.
 
+*Note, 2026-12-13 (maintainer; sprints 7.1 and 7.2 amended to match what shipped and was decided):*
+
+- **What changed in Canopy since this brief:** 5.18's train (a batch's merge is one yes the lead asks), with a lead
+  per batch, kept as shipped; 5.17's and 5.21's setup scripts and first commands; T5-55's removal of the machine's
+  Enter; 5.25's docked asks, planned beside this note.
+- **Decisions 2, 3, 5, 6 and 9** carry notes of this date: no *clear* card and none for a message-started turn; the
+  turn records are 5.19's and task tools are on by default; a card's prompt sent as 7.2's trial decides; a permission
+  card's choices; Canopy's items drawn by 5.25's component, and Fly's count in place of its pointer.
+- **Rule (b) held for every kind**, so 7.2 answers each by a hook's reply and types no keys. 7.1's P2 re-runs the
+  trial on the Claude Code then current, and a changed verdict comes here as a note.
+- **The answer's transport** is tried at 7.2's opening: the hook socket made two-way for one hook (ADR 0006), or the
+  session API's socket (ADR 0021), whose caller is the session its secret names.
+
 ## Deferred pile (each with a named trigger)
 
 | Item | Trigger |
@@ -183,6 +235,12 @@ its results kept here for 7.1's restart and for 7.2):*
 - **`pnpm e1 checks` (7.2):** a scenario for each answered kind, as the phone brief planned for 6.3.
 - **Sprint 5.11:** its confirms are a list main keeps with a stable shape (the session, what will happen, the
   choices), not a one-off dialog, so Fly can show them.
+- **Sprint 5.25 (2026-12-13):** its `WaitingPanel` takes an item and its answer calls, tied to no tab, so Fly's cards
+  mount it; 7.1 removes its `WaitingPointer`.
+- **Sprint 5.19 (2026-12-13):** its per-turn records keep the whole last reply in memory and clip only the copy on
+  disk, so Fly reads them.
+- **ADR 0015 (7.1, 2026-12-13):** Canopy sets `CLAUDE_CODE_ENABLE_TODO_TOOLS` for its sessions, unless the setting
+  says *use when present*.
 - **`CLAUDE.md`'s product rules** hold unchanged: Fly answers as the user, in the window.
 
 ## Roadmap implications
@@ -193,6 +251,11 @@ A new **Phase 7 — Fly**, ahead of Phase 6 in the Execution queue, after 5.7 an
 |---|---|
 | 7.1 fly-watch | The layout spike; the hook trial; the Fly page: the queue, with *Not yet* and its *Later* fold (prompts, questions and plan approvals with their options; turns ended with the last reply; Canopy's asks; *clear* branches), the feed, plan progress, *Open* on each card; the count on its button; ADR 0003 amended |
 | 7.2 fly-answer | Answers in place, each kind as the trial decided; all of a permission prompt's choices; prompts sent from a card; the race rule; the answering ADR, ADR 0006 amended if a hook answers; a `pnpm e1 checks` scenario per kind |
+
+*Note, 2026-12-13:* 7.1 now carries no *clear* cards, draws Canopy's items with 5.25's component, takes over 5.25's
+pointer with its count, cards a failed setup, reads 5.19's turn records, and turns Claude's task tools on by default
+(ADR 0015 amended). 7.2 answers every kind by a hook's reply, offers a permission prompt's session rules rather than
+every terminal choice, and opens with trials of a card's prompt and the answer's transport (ADR 0006 or 0021 amended).
 
 Phase 6's 6.3 phone-act shrinks to carrying 7.2's answers to the phone.
 
