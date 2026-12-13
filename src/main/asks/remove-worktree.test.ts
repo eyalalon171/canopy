@@ -79,6 +79,32 @@ describe('remove_worktree: its checks, in order', () => {
     expect(await checkRemovable(world().w, paths.repo, BRANCH)).toContain('(notes.txt)');
   });
 
+  it('refuses a tracked file’s edit hidden from git status by skip-worktree or assume-unchanged, naming it (T5-60)', async () => {
+    const folder = worktree(true);
+    sh(folder, 'update-index', '--skip-worktree', 'work');
+    writeFileSync(join(folder, 'work'), 'changed, unseen');
+    expect(sh(folder, 'status', '--porcelain', '--untracked-files=all')).toBe('');
+    expect(await checkRemovable(world().w, paths.repo, BRANCH)).toContain(
+      'marked skip-worktree or assume-unchanged (work): their edits would be lost',
+    );
+
+    sh(folder, 'update-index', '--no-skip-worktree', 'work');
+    sh(folder, 'checkout', '--', 'work');
+    commit(folder, 'two');
+    sh(paths.repo, 'update-ref', 'refs/remotes/origin/main', sh(folder, 'rev-parse', 'HEAD'));
+    sh(folder, 'update-index', '--assume-unchanged', 'two');
+    writeFileSync(join(folder, 'two'), 'changed, unseen');
+    expect(sh(folder, 'status', '--porcelain', '--untracked-files=all')).toBe('');
+    expect(await checkRemovable(world().w, paths.repo, BRANCH)).toContain('(two)');
+  });
+
+  it('takes a skip-worktree file a sparse checkout left off the disk (T5-60)', async () => {
+    const folder = worktree(true);
+    sh(folder, 'update-index', '--skip-worktree', 'work');
+    rmSync(join(folder, 'work'));
+    expect(await checkRemovable(world().w, paths.repo, BRANCH)).toMatchObject({ folder });
+  });
+
   it('refuses a branch not merged, saying the PR is not asked when Issues is off', async () => {
     worktree(false);
     const { w, asked } = world();
@@ -284,7 +310,9 @@ describe('remove_worktree: the ask', () => {
     const { w, ended, forgotten } = world({ running: () => [{ id: 's9', name: 'app-t1' }] });
     const spec = await removeAsk(w, { name: 'app', path: paths.repo }, BRANCH);
     if (typeof spec === 'string') throw new Error(spec);
-    expect(spec.details.join('\n')).toContain('Ends first: app-t1, running there.');
+    expect(spec.details.join('\n')).toContain(
+      'Ends first: app-t1, running there. The checks then run again, and if one fails the worktree is kept and it stays ended.',
+    );
     expect(spec.details.join('\n')).toContain('~/.claude/projects/');
     expect(spec.choices).toEqual([
       {
@@ -361,6 +389,35 @@ describe('remove_worktree: the ask', () => {
       `Its branch ${BRANCH} is kept: it is checked out in ${other}.`,
     );
     expect(sh(paths.repo, 'branch', '--list', '--format=%(refname:short)', BRANCH)).toBe(BRANCH);
+  });
+
+  it('ends the sessions there before it checks again, and refuses with the reason, the sessions staying ended (T5-61)', async () => {
+    const folder = worktree(true);
+    const order: string[] = [];
+    const { w, forgotten } = world({
+      running: () => [{ id: 's9', name: 'app-t1' }],
+      git: (dir, args) => {
+        order.push(`git ${args[0] ?? ''}`);
+        return gitRun(dir, args);
+      },
+      // The session's last write, as it ends: after the ask's check, before the removal's.
+      endSession: (id) => {
+        order.push(`end ${id}`);
+        writeFileSync(join(folder, 'late.txt'), 'written as the session ended');
+        return Promise.resolve();
+      },
+    });
+    const spec = await removeAsk(w, { name: 'app', path: paths.repo }, BRANCH);
+    if (typeof spec === 'string') throw new Error(spec);
+    order.length = 0;
+    const refused = spec.act(new Set());
+    await expect(refused).rejects.toThrow('(late.txt)');
+    await expect(refused).rejects.toThrow('app-t1 ended first, and stays ended.');
+    expect(order[0]).toBe('end s9');
+    expect(order.slice(1)).toContain('git status');
+    expect(order).not.toContain('git worktree');
+    expect(existsSync(join(folder, 'late.txt'))).toBe(true);
+    expect(forgotten).toEqual([]);
   });
 
   it('checks again on Confirm, and removes nothing when the worktree changed meanwhile', async () => {

@@ -449,12 +449,15 @@ Canopy, a decline too.
   the script fails, Claude starts with no prompt, the command is typed and not sent, and the asking session (or the
   repo's lead) hears so from Canopy. A first command of one bare word is refused, since `claude` could read it as a
   command of its own.
-- **remove_worktree:** only a worktree that's safe to remove: nothing uncommitted or untracked, its branch merged
+- **remove_worktree:** only a worktree that's safe to remove: nothing uncommitted or untracked (nor a tracked file's
+  edit hidden from `git status` with `git update-index --skip-worktree` or `--assume-unchanged`), its branch merged
   (its last commit in `origin/main`, or, with the repo's [*Issues*](#issues) on, a merged pull request at that commit,
   found with your `gh` or `glab`), and no ignored files beyond rebuildable ones such as `node_modules` or build output,
   or copies the main folder holds the same.
-  Anything else is refused with the reason, for you to deal with. On *Confirm*, Canopy checks again, ends the sessions
-  running there, and removes the worktree with `git worktree remove`, never forced. The branch is kept unless you tick
+  Anything else is refused with the reason, for you to deal with. On *Confirm*, Canopy ends the sessions running
+  there, checks again, and removes the worktree with `git worktree remove`, never forced. If the check finds
+  something new, such as a file a session wrote as it ended, the worktree is kept, with the reason, and the sessions
+  stay ended. The branch is kept unless you tick
   *Also delete the branch*, which deletes it only if its last commit is in `origin/main` and nothing moved it since
   the check; a branch merged by a squashed pull request is kept. Its copy on `origin` is kept too, unless you tick
   *Also delete its copy on origin*, offered when the last fetch left that copy at a merged commit: Canopy then runs
