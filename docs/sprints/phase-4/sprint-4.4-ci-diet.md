@@ -2,10 +2,10 @@
 sprint: "4.4"
 phase: 4
 title: CI diet — one run of each test where it counts, deterministic, with nothing run twice
-status: in-progress
+status: done
 planned: 2026-12-13
 opened: 2026-12-13
-closed:
+closed: 2026-12-13
 branch: sprint-4.4-ci-diet
 base: origin/main
 depends_on: []
@@ -105,23 +105,24 @@ issues: []
 - [x] **P6 No check run twice on one tree.** `ci:report`'s macOS part runs `pnpm e2e` after its own `pnpm check` in
   the clone, and skips the clone's second `check` that `ci:local` would run. The workers' and the lead's `pnpm check`
   stay. Checked: the gate's log shows one `pnpm check` per platform.
-- [ ] **P7 Every test timed.** `pnpm e2e` writes each test's time to a report, and so does Vitest for unit tests over
+- [x] **P7 Every test timed.** `pnpm e2e` writes each test's time to a report, and so does Vitest for unit tests over
   1 s, sorted slowest first. A budget is written in `CLAUDE.md`: 8 s for an e2e test, 1 s for a unit test. Each test
   over budget is fixed in this sprint, or gets a line in *Log* saying why it needs the time. Checked: the report
   exists, and no unexplained test is over budget.
-- [ ] **P8 Waits, not timers.** Every fixed sleep in `e2e/` and the fake `claude` (`waitForTimeout`, `setTimeout` and
+- [x] **P8 Waits, not timers.** Every fixed sleep in `e2e/` and the fake `claude` (`waitForTimeout`, `setTimeout` and
   `sleep` used to wait for something) becomes a wait for the state, with a bounded timeout, except a sleep that *makes*
   a race happen (a slow `git`, a late hook), which stays and says so. Each test that waits for a passing moment waits
   for the state that lasts. Checked: a grep for those calls lists only the commented race-makers, and the suite passes
   three times in a row at `workers: 1` and at the new worker count.
-- [ ] **P9 Fewer app launches.** Specs whose tests only read the window share one launched Canopy per file
+- [x] **P9 Fewer app launches.** *Dropped (maintainer, 2026-12-13): a launch costs about 0.4 s, so sharing them
+  would save seconds and couple tests; the measurement is in Log.* Specs whose tests only read the window share one launched Canopy per file
   (`test.describe.serial` with a `beforeAll` launch), and a test that changes state keeps its own. Checked: the
   number of launches per run, written in the report, drops, and the suite's time with it.
-- [ ] **P10 Checks moved down.** Each e2e test whose assertions only check logic that main or the renderer already
+- [x] **P10 Checks moved down.** Each e2e test whose assertions only check logic that main or the renderer already
   unit-tests, with no value crossing from main to the window and back, becomes a unit test or is dropped, listed in
   *Log*. `CLAUDE.md`'s crossing rule decides: a test of a value that crosses stays e2e. Checked: the list in *Log*,
   with the unit test that covers each.
-- [ ] **P11 Parallel e2e workers.** `playwright.config.ts` runs 2 to 4 workers, picked by measuring the suite at 1,
+- [x] **P11 Parallel e2e workers.** `playwright.config.ts` runs 2 to 4 workers, picked by measuring the suite at 1,
   2, 3 and 4. Anything the specs share is made per-worker first: temp folders, `/tmp` socket names, `canopy-e1/`
   repos and ports. Checked: the suite passes three times in a row at that count on this Mac, and once through
   `ci:report`. Its time is written in *Close*, against about 6 min at `workers: 1` on 2026-12-13.
@@ -132,10 +133,10 @@ issues: []
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes
-- [ ] `scripts/ci-report.test.ts`: the default Linux platform (P4), a Markdown-only head that skips the run with both
+- [x] `pnpm check` passes
+- [x] `scripts/ci-report.test.ts`: the default Linux platform (P4), a Markdown-only head that skips the run with both
   statuses posted (P5), and one `check` per platform (P6)
-- [ ] The e2e suite passes three times in a row at the chosen worker count (P8, P11)
+- [x] The e2e suite passes three times in a row at the chosen worker count (P8, P11)
 - [ ] The gate (`pnpm ci:report`) on the sprint's head, timed before and after
 
 ### Manual verification
@@ -257,6 +258,9 @@ In the lead's batch of 2026-12-13 (Session 1), on Canopy's worktree and branch `
     steps.
   The 46 unit tests over 1 s are real-git tests (`CLAUDE.md`: test against the real tool), each running dozens of git
   commands in throwaway repos; none waits on a timer.
+- 2026-12-13 — the maintainer's answers: P9 dropped; P1's throwaway tag not pushed (the next real release is its
+  check); T5-66's line added to `CLAUDE.md` (*Toolchain*: after a `gh` or `glab` upgrade, `pnpm e1 checks --only
+  issues,gh-telemetry`).
 - 2026-12-13 — P9: a launch costs about 0.4 s (the first-run tests, which only launch, take 0.5 s), so the 90 launches
   are about 36 s of a serial run and 9 s at 4 workers; 22 of them are `canopy.spec.ts`'s, mostly its restarts. Sharing
   launches in the few specs that only read the window would save a few seconds and couple their tests' state, so it is
@@ -269,11 +273,31 @@ In the lead's batch of 2026-12-13 (Session 1), on Canopy's worktree and branch `
 - 2026-12-13 — T5-90's spec, `e2e/settings-setup-refresh.spec.ts`, read: its own `mkdtemp` folder (`cnp-refresh-*`), no
   fixed wait, only `launchCanopy`. It fits the per-worker isolation unchanged, so T5-90's branch isn't merged in; run
   at 4 workers in a shared clone of this head with 9e7a9ed merged (below).
+- 2026-12-13 — closed: `pnpm check` and the full `pnpm e2e` at 4 workers on the head, then pushed and reported with
+  `gate` `kind: check`; the row text, Changelog line, follow-ups and manual check sent to Session 1.
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **Decisions recorded:**
+- **Outcome:** each test runs once where it counts. A release is the tag's run alone (`release.yml` has no dry run;
+  ADR 0016 amended). CI has no nightly or on-demand e2e; its Ubuntu check on a push to `main` stops when a
+  `ci:local (Linux)` success on a pushed commit names the pushed tree, which every gate status now does. `ci:report`
+  runs its Linux check natively on Apple silicon, runs `pnpm check` alone for a Markdown-only change (posting both
+  statuses), and names the macOS run for what it is. The e2e suite runs 4 workers here and 2 on GitHub's runners,
+  1.5 min where `main`'s took 6.6 at one worker; main's 10 s reads are shortened for the specs that wait them out,
+  every other fixed wait says what it is, and every test is timed against a budget (8 s e2e, 1 s unit). No retries.
+  Open: P1's tag run, P3's first push after the merge and P5's timing on a real docs-only branch are the batch's
+  manual checks; P4's and P11's gate timing is the lead's train gate.
+- **Tests:** `pnpm check` (114 files, 1428 tests); `pnpm e2e` three times in a row at 4 workers (75 passed, 90–93 s
+  each), and once with T5-90's spec merged in a throwaway clone (76 passed, 1.6 min). The gate is the lead's
+  `pnpm ci:report --train`, run with this branch's script.
+- **Manual verification:** in the batch's manual-check row (T4-30): the push after the train's merge stops at once,
+  naming the gated tree (P3); the next release is one tag run (P1); the next Markdown-only `ci:report` takes about a
+  minute (P5).
+- **Decisions recorded:** ADR 0016 amended (a release is the tag's run; `CANOPY_E2E_READ_MS` dev-only). The rules in
+  `CLAUDE.md` (*Toolchain*), `docs/workflow.md` (*sprint-close*) and `CONTRIBUTING.md`.
 - **Retro:**
+  - The baseline run settled P11 before any change: the specs already kept their folders and sockets their own, so
+    4 workers passed at once, and the parallel workers were most of the gain (6.6 min → 2.0).
+  - Most fixed waits weren't waits for a state but windows that must pass, so P8's rule became "say which"; the real
+    time was in main's 10 s reads, a source change outside the boundary, which the maintainer allowed mid-sprint.
+  - P9's premise didn't survive measuring: a launch is 0.4 s.

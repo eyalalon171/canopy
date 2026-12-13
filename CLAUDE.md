@@ -263,6 +263,8 @@ file wins.
   FAIL means a signal changed; read the run's report before changing the adapter. Add `--live-artifacts` to re-measure
   an artifact's watch (maintainer, 2026-12-09, sprint 2.12 retro): it publishes a private probe, *Canopy e1 probe*, on
   the signed-in account, to delete after.
+- **After a `gh` or `glab` upgrade, run `pnpm e1 checks --only issues,gh-telemetry`** (maintainer, 2026-12-13, T5-66):
+  it re-measures that the CLI reads a repo's issues as Canopy reads them and calls nothing of its own.
 - `pnpm dev` runs the app with hot reload. The window is sandboxed (ADR 0007): anything it needs from the machine is
   added to `CanopyApi` in `src/shared/api.ts` and validated in main.
 - `pnpm dist` packages the app for this machine into `dist/` (ADR 0016); `pnpm e2e:packaged` runs the end-to-end
