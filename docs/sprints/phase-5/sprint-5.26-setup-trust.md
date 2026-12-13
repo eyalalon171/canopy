@@ -2,12 +2,12 @@
 sprint: "5.26"
 phase: 5
 title: Setup trust — one trust answers every ask for the same text, and the change shown in the repo's settings
-status: planned
+status: in-progress
 planned: 2026-12-13
-opened:
+opened: 2026-12-13
 closed:
 branch: sprint-5.26-setup-trust
-base:
+base: main
 depends_on: []
 touches:
   - src/main/index.ts
@@ -110,16 +110,28 @@ In the batch's manual-check row, walked once the batch is on `main`, in one buil
 
 ## Parallel work
 
-- **In the batch of 2026-12-13 (the fourth of the day)**, beside T5-85, T5-82, 1.7, 7.3 and 7.6.
-- **7.6 modes** and **7.3 leads** add to `src/main/index.ts`, `src/shared/api.ts` and `src/preload/index.ts` too:
-  each keeps its own block, and the later to merge keeps both.
-- **T5-82** changes the start's checks in `src/main/index.ts`; 5.26 stays in the setup code there.
-- **7.6** changes `SettingsView.tsx`; 5.26 stays in `RepoStartFields.tsx`, the repo page's setup part.
-- `e2e/app.ts` is 7.3's in this batch: a change there asks the lead first.
+- **In the batch of 2026-12-13 (the fourth of the day)**, Session 3's, beside T5-85, T5-82, 1.7, 7.3 and 7.6. The
+  train's order: T5-85, T5-82, **5.26 third**, 1.7, 7.3, 7.6, the lead's `plan-2026-12-13-5` last.
+- **Boundary** (the lead's start prompt, approved by the maintainer at the batch's start): the sprint file as planned
+  (P1–P5). 5.26 owns the setup code (`setupAsks`, `answerSetup`, `checkAndRunSetup` in `src/main/index.ts`;
+  `src/main/setup-script.ts`; `repo-store.ts`'s trust), `src/renderer/src/ShellPane.tsx`'s *Setup* tab,
+  `src/renderer/src/RepoStartFields.tsx` and the new `e2e/setup-trust.spec.ts`.
+- **Shared files:** `src/main/index.ts`, `src/shared/api.ts` and `src/preload/index.ts` — 5.26 adds in a block of its
+  own, commented *5.26*; 7.6 and 7.3 add theirs, and the later to merge keeps both.
+- **Stays out of** `SettingsView.tsx` (7.6's) and `e2e/app.ts` (7.3's: a change there asks the lead first).
+  **T5-82** changes the start's checks in `src/main/index.ts`; 5.26 stays in the setup code there.
+- **Also touched by others:** ADR 0015, `CLAUDE.md` and `docs/guide.md` (7.6; 7.3 and 1.7 the last two),
+  `styles.css` (1.7, 7.3, 7.6): each edit kept to 5.26's own sentences and rules, so a merge keeps both.
+- **T5-78 stays open:** the script still runs by its path.
+- **Close:** `pnpm check`, then `e2e/setup-trust.spec.ts`, `e2e/coordinated-start.spec.ts` and
+  `e2e/docked-asks.spec.ts`, not the full suite; every heavy run through `lockf -k /tmp/canopy-batch-7.lock`. No
+  roadmap row or Changelog line on this branch: they go to the lead in the end message. The manual checks run in the
+  batch's row T4-27 after the merge.
 
 ## Log
 
 - 2026-12-13 — planned; seed: T5-84 (the second batch of 2026-12-13's retro), T5-79 (T5-63)
+- 2026-12-13 — opened (planned 2026-12-13), in Session 3's batch, third in its train
 
 ## Close
 
