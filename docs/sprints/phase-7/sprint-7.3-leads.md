@@ -2,12 +2,12 @@
 sprint: "7.3"
 phase: 7
 title: Leads — Canopy's own session, which starts a repo's lead and never is one
-status: planned
+status: in-progress
 planned: 2026-12-12
-opened:
+opened: 2026-12-13
 closed:
 branch: sprint-7.3-leads
-base:
+base: origin/main
 depends_on: ["5.18", "5.25"]
 touches:
   - src/main/canopy-session.ts
@@ -200,16 +200,31 @@ In the batch's manual-check row: prepared, walked, then verified (`CLAUDE.md` �
 
 ## Parallel work
 
-- **5.25 docked-asks** moves asks out of the sidebar's top bar to the asking session's Claude tab. Canopy's session's
-  asks dock under its own card. 7.3 depends on it, and merges after it (`App.tsx`, `styles.css`).
-- **[7.6 modes](sprint-7.6-modes.md)** shares `src/main/api/action-tools.ts`, `protocol.ts`, `batch/service.ts`,
-  `App.tsx`, ADR 0021, ADR 0024 and `CLAUDE.md`. It can run beside 7.3; the later to start declares `merge_after` on
-  the other.
-- **5.24 batch-hygiene** (T5-69, T5-70, T5-72, T5-73, T5-76) changes `batch/service.ts` and `api/batch-tools.ts`, and
-  T5-72 amends `CLAUDE.md`'s session-API rule. 7.3 merges after it.
-- **5.19 activity** and **5.20 canopy-issues**, when planned, may run beside 7.3 with a declared `merge_after`, as the
-  batch-flow brief says.
-- **7.1** depends on 7.3 and 7.6; 7.2, 7.4, 8.1 and 8.2 come after them.
+In the lead's batch of 2026-12-13 (*Session 3*, plan branch `plan-2026-12-13-5`), beside T5-85, T5-82, 5.26 setup-trust,
+1.7 sidebar-width and 7.6 modes. The boundary, from the start prompt:
+
+- **Scope:** this file as replanned 2026-12-13: P1's trial with the real `claude` on Haiku, in a stable folder under
+  `canopy-e1/` that isn't a git repo, pinned by its own `--settings`, `~/.claude.json`'s keys listed before and after,
+  the saved e1 runs read first; then P2–P7.
+- **Owned:** the files in `touches`, among them `e2e/app.ts` (the variable that keeps Canopy's session out of other
+  specs: every other branch asks this one before touching it), `src/main/api/protocol.ts`'s instructions, the e1
+  checks it adds, and ADRs 0008, 0010 and 0022.
+- **Shared:** `src/main/index.ts`, `src/shared/api.ts` and `src/preload/index.ts`, in a block of 7.3's own (with 5.26
+  and 7.6); `App.tsx` and `styles.css` with 1.7 and 7.6 (and `styles.css` with 5.26); `src/main/batch/service.ts`,
+  `api/action-tools.ts`, ADRs 0021 and 0024 and `CLAUDE.md` with 7.6 (`CLAUDE.md` with 5.26 too); ADR 0008 and
+  `docs/guide.md` with 1.7 (the guide with 5.26 and 7.6 too).
+- **Merge order:** after 1.7, declared with `merge_after` (`App.tsx`, `styles.css`). Before *ready*, 1.7's ready head
+  is merged in, keeping both sides, and the pinned card is built in both of 1.7's looks. 7.6 merges after 7.3, and
+  rewrites any of 7.3's tests its modes reshape.
+- **Checks:** every heavy run (`pnpm check`, `test`, `typecheck`, `lint`, `e2e`, `build`, `dist`, any vitest run, an
+  app launch) through `lockf -k /tmp/canopy-batch-7.lock <command>`, one at a time, no CPU burners; a timing failure
+  reproduced with a forced order, never load. No `pnpm ci:report` or `ci:local`. 7.3 changes how the app starts
+  sessions, a path every session takes, so its close runs the full `pnpm e2e` once, alone, through the lock, then
+  `pnpm check` and `e2e/canopy-session.spec.ts`.
+- **Close:** `pnpm check` and the specs, a push, `gate` with `kind: check` on the pushed head, and one end message to
+  *Session 3* with the Changelog line, follow-ups and manual check. No roadmap row or Changelog line on this branch.
+- **Commits, pushes and the draft PR** go ahead with no ask (the batch's *Confirm*).
+- **Later:** 7.1 depends on 7.3 and 7.6; 7.2, 7.4, 8.1 and 8.2 come after them.
 
 ## Open questions
 
@@ -225,6 +240,7 @@ In the batch's manual-check row: prepared, walked, then verified (`CLAUDE.md` �
 - 2026-12-12 — depends on 5.18 batch-flow (maintainer): the lead's role is the [batch-flow brief](../../research/briefs/batch-flow-design-brief.md)'s decision 5 (it owns the batch, relays nothing, and alone edits the roadmap in a batch), and 5.18 changes what the coordinator is sent before this sprint makes it the lead. They share `src/main/batch/service.ts`, `src/main/api/`, `src/main/messages/` and `plugin/skills/worktree/`
 - 2026-12-12 — noted by 5.18 ([ADR 0024](../../adr/0024-merge-trains.md)), for this sprint's opening: the lead exists already, in `batch.json`'s `trains`; a session that starts plan items becomes it (`joinsBatchOf`); it hears only its batch's events; `train` and the lead's `gate` on its `plan-*` branch shipped; more shared files than the line above names
 - 2026-12-13 — replanned on what shipped (maintainer): the lead stays per batch and implicit (5.18, T5-59). P4's lead started on demand, the lead's push deny and `push_plan` dropped; the modes, semi-auto and one click to manual moved to [7.6 modes](sprint-7.6-modes.md); messages between leads by mode deferred; Canopy's session starts a lead and never is one, and no session of another repo becomes a repo's lead; T5-28 handed back (shipped with 5.18's batch per repo). Depends on 5.25
+- 2026-12-13 — opened (planned 2026-12-12) in the lead's batch of 2026-12-13; merges after 1.7 (declared), 7.6 after it
 
 ## Close
 
