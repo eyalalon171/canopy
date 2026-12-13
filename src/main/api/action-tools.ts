@@ -47,6 +47,9 @@ export interface ActionModel {
   leadEnds?(caller: string, sessionId: string): readonly string[] | undefined;
   /** That end failed: the notices go as before. */
   leadEndFailed?(sessionId: string): void;
+  // Sprint 7.3 (P4): a start of `/canopy:batch` in a repo whose lead runs says so on its row.
+  /** The name of the repo's lead when it runs now; undefined when it has none or it's closed. */
+  runningLead?(repoPath: string): string | undefined;
 }
 
 /** Sprint 5.24 (P7): ends a session for `caller`, and the line naming who waited on it when the lead asked. */
@@ -327,9 +330,12 @@ async function startSession(
   const wanted = args['repo'];
   if (wanted !== undefined && typeof wanted !== 'string')
     return { kind: 'error', message: '`repo` is a name or folder.' };
+  if (me.canopy === true && wanted === undefined) return { kind: 'error', message: NAME_A_REPO }; // 7.3
   const repo = findRepo(all, wanted ?? me.repoPath);
   if (typeof repo === 'string') return { kind: 'error', message: repo };
   if (repo.missing === true) return { kind: 'error', message: `${repo.name}'s folder is gone.` };
+  const plugin = pluginProblem(me, repo, args['prompt']); // 7.3, P4
+  if (plugin !== undefined) return { kind: 'error', message: plugin };
   const spec = await startAsk(
     actions.start,
     repo,
@@ -337,7 +343,44 @@ async function startSession(
     caller,
   );
   if (typeof spec === 'string') return { kind: 'error', message: spec };
-  return ask(actions, me, spec);
+  const lead = leadLine(actions, repo, spec.prompt); // 7.3, P4
+  return ask(
+    actions,
+    me,
+    lead === undefined ? spec : { ...spec, details: [...spec.details, lead] },
+  );
+}
+
+// Sprint 7.3 (P3, P4): Canopy's own session belongs to no repo, starts a repo's lead and never is one.
+
+/** What Canopy's own session is told when its start names no repo. */
+const NAME_A_REPO =
+  "Canopy's own session belongs to no repo: name the repo to start in with `repo`, its name or folder.";
+
+/**
+ * Why Canopy's own session may not start `prompt` in `repo`, or undefined: a workflow command (`/canopy:…`) in a repo
+ * whose *Workflow plugin* is off wouldn't run there.
+ */
+function pluginProblem(me: DirectoryEntry, repo: ApiRepo, prompt: unknown): string | undefined {
+  if (me.canopy !== true || typeof prompt !== 'string') return undefined;
+  if (!prompt.trim().startsWith('/canopy:') || repo.workflow === true) return undefined;
+  return `${repo.name}'s Workflow plugin is off, so ${prompt.trim().split(/\s/)[0] ?? ''} wouldn't run there: nothing was asked. The user turns it on in Canopy's Settings.`;
+}
+
+/**
+ * The line a start of `/canopy:batch` in `repo` gets while the repo's lead runs, naming it (P4), so the user doesn't
+ * confirm a second lead by mistake; undefined otherwise.
+ */
+function leadLine(
+  actions: ActionModel,
+  repo: ApiRepo,
+  prompt: string | undefined,
+): string | undefined {
+  if (prompt === undefined || !/^\/canopy:batch(\s|$)/.test(prompt.trim())) return undefined;
+  const lead = actions.runningLead?.(repo.path);
+  return lead === undefined
+    ? undefined
+    : `${lead} leads ${repo.name}'s batch and runs now: this starts a second session for a batch, which leads nothing while ${lead} runs.`;
 }
 
 /** The caller's entry and repo, or why there's none. */
@@ -471,9 +514,18 @@ async function startSessions(
       problems.push(`${at}: \`repo\` is a name or folder.`);
       continue;
     }
+    if (me.canopy === true && wanted === undefined) {
+      problems.push(`${at}: ${NAME_A_REPO}`); // 7.3
+      continue;
+    }
     const repo = findRepo(all, wanted ?? me.repoPath);
     if (typeof repo === 'string' || repo.missing === true) {
       problems.push(`${at}: ${typeof repo === 'string' ? repo : `${repo.name}'s folder is gone.`}`);
+      continue;
+    }
+    const plugin = pluginProblem(me, repo, e['prompt']); // 7.3, P4
+    if (plugin !== undefined) {
+      problems.push(`${at}: ${plugin}`);
       continue;
     }
     const entry = await checkStart(
@@ -483,7 +535,13 @@ async function startSessions(
       caller,
     );
     if (typeof entry === 'string') problems.push(`${at}: ${entry}`);
-    else entries.push({ n, entry });
+    else {
+      const lead = leadLine(actions, repo, entry.prompt); // 7.3, P4
+      entries.push({
+        n,
+        entry: lead === undefined ? entry : { ...entry, details: [...entry.details, lead] },
+      });
+    }
   }
   // Two new worktrees can't share a branch or a folder: the second would fail at Confirm.
   const seen = new Map<string, number>();

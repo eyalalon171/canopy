@@ -1498,3 +1498,26 @@ export const SETUP_TRUST_CHANNELS = {
   trust: 'setup:trust',
   answered: 'setup:answered',
 } as const;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// sprint 7.3: Canopy's own session (P2), pinned at the top of the sidebar. It belongs to no repo.
+
+/** Whether this run has Canopy's session, and the folder it runs in (its card's `repoPath` and `folder`). */
+export type CanopySessionInfo =
+  { readonly on: true; readonly folder: string; readonly name: string } | { readonly on: false };
+
+export interface CanopyApi {
+  /** Whether Canopy's session runs in this launch, and where. */
+  canopySession(): Promise<CanopySessionInfo>;
+  /**
+   * Starts Canopy's session at the terminal's size: its kept conversation resumed, or a new one. When it already runs
+   * (a reloaded window), its id. Main picks the folder and the conversation; the window names neither.
+   */
+  startCanopySession(cols: number, rows: number): Promise<StartSessionResult>;
+}
+
+/** sprint 7.3: the IPC channels of Canopy's session. */
+export const CANOPY_SESSION_CHANNELS = {
+  info: 'canopy-session:info',
+  start: 'canopy-session:start',
+} as const;

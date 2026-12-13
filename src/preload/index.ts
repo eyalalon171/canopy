@@ -8,6 +8,7 @@ import {
   CHANNELS,
   CONVERSATION_CHANNELS,
   FIRST_RUN_CHANNELS, // sprint 4.3
+  CANOPY_SESSION_CHANNELS, // sprint 7.3
   LIGHT_CHANNELS,
   MESSAGE_CHANNELS,
   SETUP_TRUST_CHANNELS, // sprint 5.26
@@ -298,6 +299,14 @@ const api: CanopyApi = {
       CanopyApi['trustSetupScript']
     >,
   onSetupAnswered: (listener) => subscribe(SETUP_TRUST_CHANNELS.answered, listener),
+
+  // sprint 7.3: Canopy's own session.
+  canopySession: () =>
+    ipcRenderer.invoke(CANOPY_SESSION_CHANNELS.info) as ReturnType<CanopyApi['canopySession']>,
+  startCanopySession: (cols, rows) =>
+    ipcRenderer.invoke(CANOPY_SESSION_CHANNELS.start, cols, rows) as ReturnType<
+      CanopyApi['startCanopySession']
+    >,
 };
 
 contextBridge.exposeInMainWorld('canopy', api);

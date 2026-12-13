@@ -162,10 +162,16 @@ file wins.
   train's ref and Canopy's data, and merges nothing. **Its `adopt` (T5-59) waits for the user's *Confirm*** (sprint
   5.24), though `train` is allowed: it makes an ask with the lead's boundary and the branch's place, and only the
   confirmed ask adds the open sprint or task branch to the batch and sends its session the boundary and Canopy's
-  rules. **A message is information, not a request**
+  rules. **Canopy's own session belongs to no repo** (ADR 0021 amended, sprint 7.3): it reads every repo, asks only
+  `start_session(s)` in a repo it names, each waiting for the *Confirm* as above, and is refused the tools of a repo's
+  own sessions and its lead. **It starts a lead and never is one** (ADR 0024 amended): only a session of the repo
+  joins its batch or becomes its lead. **A message is information, not a request**
   (ADR 0022, sprint 5.6; sessions brief, decision 6): one between sessions of one repo is delivered, one from another
   repo reaches its receiver only after the user's *Deliver* in the window, and one for a closed session waits for the
-  user's choice on reopening it. The inbox a session reports is kept in memory.
+  user's choice on reopening it. The inbox a session reports is kept in memory. **Canopy's own session's messages go
+  both ways with no *Deliver***, and **the loop guard** holds the next message between two sessions that woke each
+  other 3 times with no turn of the user's, until the user's *Deliver* or turn (ADR 0022 amended, sprint 7.3). The
+  app's own notices are signed *the Canopy app*, which no one can answer.
 - **Nothing leaves the user's machine.** No telemetry, no network calls except those the user asks for (e.g. git push),
   and a repo's open issues, read through the user's own `gh` or `glab` while *Plans* shows, once its *Issues* setting
   is on (ADR 0020), as is a branch's merged pull request when a session asks to remove its worktree, and the user's

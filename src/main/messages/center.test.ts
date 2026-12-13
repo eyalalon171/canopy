@@ -371,7 +371,7 @@ describe('MessageCenter: the log', () => {
 });
 
 describe('MessageCenter.notify: a notice from Canopy (sprint 5.7, P4)', () => {
-  it('delivers to a running session as from Canopy, in its repo, and logs it', async () => {
+  it('delivers to a running session as from the Canopy app, in its repo, and logs it (7.3, P6)', async () => {
     const f = fake();
     const center = new MessageCenter(f.world);
     expect(await center.notify('peer', 'Clear to merge.')).toBe(true);
@@ -381,14 +381,14 @@ describe('MessageCenter.notify: a notice from Canopy (sprint 5.7, P4)', () => {
         inbox: '/tmp/cc-socks/2.sock',
         message: {
           id: 'm1',
-          from: { id: 'canopy', name: 'Canopy', repo: 'canopy' },
+          from: { id: 'canopy', name: 'the Canopy app', repo: 'canopy' },
           text: 'Clear to merge.',
           canopy: true,
         },
       },
     ]);
     expect(center.log()[0]).toMatchObject({
-      from: { sessionId: 'canopy', name: 'Canopy', repoPath: '/w/canopy' },
+      from: { sessionId: 'canopy', name: 'the Canopy app', repoPath: '/w/canopy' },
       to: { sessionId: 'peer' },
       status: 'delivered',
     });
@@ -445,5 +445,135 @@ describe('MessageCenter.show (sprint 5.11, P5)', () => {
       false,
     );
     expect(f.changes).toEqual([]);
+  });
+});
+
+// Sprint 7.3: Canopy's own session (P3, P6) and the loop guard (P5).
+const CANOPY: MessageSession = {
+  id: 'canopy-session',
+  name: 'Canopy',
+  repoPath: '/data/canopy-session',
+  canopy: true,
+};
+
+function withCanopy(): Fake {
+  const f = fake();
+  f.running.push(CANOPY);
+  f.inboxes.set('canopy-session', '/tmp/cc-socks/9.sock');
+  f.inboxes.set('me', '/tmp/cc-socks/1.sock');
+  return f;
+}
+
+describe("MessageCenter: Canopy's own session (sprint 7.3, P3, P6)", () => {
+  it('delivers its message to a session of any repo at once, signed Canopy with no repo', async () => {
+    const f = withCanopy();
+    const center = new MessageCenter(f.world);
+    const answer = await center.send('canopy-session', 'site-1.2', 'How far is 1.2?');
+    expect(answer).toMatchObject({ kind: 'ok', value: { status: 'delivered' } });
+    expect(f.posted).toEqual([
+      {
+        sessionId: 'away',
+        inbox: '/tmp/cc-socks/3.sock',
+        message: {
+          id: 'm1',
+          from: { id: 'canopy-session', name: 'Canopy', repo: 'canopy-session' },
+          text: 'How far is 1.2?',
+          fromCanopySession: true,
+        },
+      },
+    ]);
+  });
+
+  it("delivers a session's message to it at once, from any repo", async () => {
+    const f = withCanopy();
+    const center = new MessageCenter(f.world);
+    expect(await center.send('away', 'Canopy', '1.2 is ready.')).toMatchObject({
+      kind: 'ok',
+      value: { to: 'Canopy', status: 'delivered' },
+    });
+    expect(f.posted.map((p) => p.sessionId)).toEqual(['canopy-session']);
+    expect(f.posted[0]?.message.fromCanopySession).toBeUndefined();
+  });
+
+  it('still holds a message between two other repos', async () => {
+    const f = withCanopy();
+    const center = new MessageCenter(f.world);
+    expect(await center.send('me', 'site-1.2', 'hi')).toMatchObject({
+      value: { status: 'held' },
+    });
+  });
+});
+
+describe('MessageCenter: the loop guard (sprint 7.3, P5)', () => {
+  it('holds the next message once two sessions woke each other 3 times without the user, and says why', async () => {
+    const f = withCanopy();
+    const center = new MessageCenter(f.world);
+    await center.send('me', 'peer', 'one');
+    await center.send('peer', 'me', 'two');
+    await center.send('me', 'peer', 'three');
+    expect(f.posted).toHaveLength(3);
+    const answer = await center.send('peer', 'me', 'four');
+    expect(answer).toEqual({
+      kind: 'ok',
+      value: {
+        id: 'm4',
+        to: 'canopy-5.6',
+        status: 'held',
+        detail:
+          "It is held by the loop guard: Fix the flaky link test and canopy-5.6 woke each other 3 times without you: the message waits for the user's OK in Canopy's window.",
+      },
+    });
+    expect(f.posted).toHaveLength(3);
+    expect(center.log()[0]).toMatchObject({
+      status: 'held',
+      note: 'held by the loop guard: Fix the flaky link test and canopy-5.6 woke each other 3 times without you',
+    });
+    // Another pair counts on its own.
+    expect(await center.send('canopy-session', 'me', 'status?')).toMatchObject({
+      value: { status: 'delivered' },
+    });
+  });
+
+  it("starts again on a user's turn in either session, and on the user's Deliver", async () => {
+    const f = withCanopy();
+    const center = new MessageCenter(f.world);
+    for (const [from, to] of [
+      ['me', 'peer'],
+      ['peer', 'me'],
+      ['me', 'peer'],
+    ] as const)
+      await center.send(from, to, 'ping');
+    center.userTurn('peer');
+    expect(await center.send('peer', 'me', 'after the user')).toMatchObject({
+      value: { status: 'delivered' },
+    });
+    for (const [from, to] of [
+      ['me', 'peer'],
+      ['peer', 'me'],
+    ] as const)
+      await center.send(from, to, 'ping');
+    const held = await center.send('me', 'peer', 'held');
+    expect(held).toMatchObject({ value: { status: 'held' } });
+    const id = held.kind === 'ok' ? held.value.id : '';
+    expect(await center.deliverHeld(id)).toBe(true);
+    expect(center.log()[0]).toMatchObject({ id, status: 'delivered' });
+    expect(center.log()[0]?.note).toBeUndefined();
+    expect(await center.send('peer', 'me', 'counted again from 1')).toMatchObject({
+      value: { status: 'delivered' },
+    });
+  });
+
+  it("counts no notice from the app, and holds Canopy's own session's messages too", async () => {
+    const f = withCanopy();
+    const center = new MessageCenter(f.world);
+    for (let n = 0; n < 5; n++) await center.notify('me', `notice ${String(n)}`);
+    expect(await center.send('me', 'Canopy', 'one')).toMatchObject({
+      value: { status: 'delivered' },
+    });
+    await center.send('canopy-session', 'me', 'two');
+    await center.send('me', 'Canopy', 'three');
+    expect(await center.send('canopy-session', 'me', 'four')).toMatchObject({
+      value: { status: 'held' },
+    });
   });
 });

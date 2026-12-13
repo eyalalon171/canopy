@@ -303,6 +303,8 @@ export function App() {
   const worktrees = useRepoWorktrees(model.repos, model.focused);
   /** Sprint 4.3: the saved repos have been read, so an empty list means none, and the first-run checks may run. */
   const [reposLoaded, setReposLoaded] = useState(false);
+  // Sprint 7.3 (P2): Canopy's own session, when this launch has it: its card's *Restart* starts it again.
+  const [canopyInfo, setCanopyInfo] = useState<{ folder: string; name: string }>();
   /** Sprint 1.7: the sidebar's width, dragged by its border, and the compact look below 180 px. */
   const sidebar = useSidebarWidth(() => document.querySelector<HTMLElement>('main.pane'));
   const compact = sidebar.compact;
@@ -373,6 +375,12 @@ export function App() {
     void window.canopy.listSessions().then(({ sessions, warning }) => {
       dispatch({ type: 'savedLoaded', sessions });
       if (warning !== undefined) setMessage(warning);
+    });
+    // Sprint 7.3 (P2): Canopy's own session starts with the window, pinned at the top of the sidebar.
+    void window.canopy.canopySession().then((info) => {
+      if (!info.on) return;
+      setCanopyInfo({ folder: info.folder, name: info.name });
+      dispatch({ type: 'canopyRequested', folder: info.folder, name: info.name });
     });
     window.addEventListener('focus', onFocus);
     window.addEventListener('blur', onBlur);
@@ -938,10 +946,23 @@ export function App() {
     else if (chosen === 'not-coordinator') await window.canopy.setCoordinator(entry.repoPath, null);
   };
 
+  const canopyCard = model.sessions.find((s) => s.canopy === true); // sprint 7.3
+  const restartCanopy = () => {
+    if (canopyInfo !== undefined) dispatch({ type: 'canopyRequested', ...canopyInfo });
+  };
   // Sprint 1.7 (P2): the compact card's menu: its own actions (*Stop*, or *Reopen* and *Remove*), which would cut its
   // name on the card, the lead's items, its branch's place in the merge order, and what its worktree's heading offered
   // (a new session there, *Hide*), as the heading isn't shown.
   const compactMenu = async (entry: SessionEntry): Promise<void> => {
+    // Sprint 7.3 (P2): Canopy's own card has no *Stop*, and *Restart* once it ended.
+    if (entry.canopy === true) {
+      if (isRunning(entry) || canopyInfo === undefined) return;
+      const chosen = await window.canopy.popupMenu([
+        { id: 'restart', label: "Restart — resume Canopy's conversation" },
+      ]);
+      if (chosen === 'restart') restartCanopy();
+      return;
+    }
     const repo = model.repos.find((r) => r.path === entry.repoPath);
     if (repo === undefined) return;
     const inBatch = batchBranch(batches, entry.repoPath, entry.branch);
@@ -1109,8 +1130,23 @@ export function App() {
                 {queued} waiting
               </span>
             )}
-            {/* Sprint 1.7 (P2): in the compact look these are in the card's right-click menu. */}
-            {compact ? null : isRunning(entry) ? (
+            {entry.canopy === true ? (
+              // Sprint 7.3 (P2): no *Stop*; once it ended, *Restart*, which the next launch does on its own. In the
+              // compact look it's in the card's right-click menu, as 1.7 puts a card's actions.
+              !compact &&
+              !isRunning(entry) &&
+              canopyInfo !== undefined && (
+                <button
+                  type="button"
+                  className="session-action"
+                  title="Start Canopy's session again, resuming its conversation"
+                  onClick={restartCanopy}
+                >
+                  Restart
+                </button>
+              )
+            ) : /* Sprint 1.7 (P2): in the compact look these are in the card's right-click menu. */
+            compact ? null : isRunning(entry) ? (
               <button
                 type="button"
                 className="session-action"
@@ -1286,6 +1322,12 @@ export function App() {
             </div>
           )}
           <WaitingPointer count={outOfView.length} onShow={showOldestWaiting} />
+          {/* Sprint 7.3 (P2): Canopy's own session, above every repo. */}
+          {canopyCard !== undefined && (
+            <ul className="sessions canopy-pinned" aria-label="Canopy's own session">
+              {sessionRow(canopyCard, undefined)}
+            </ul>
+          )}
           <ul className="repos">
             {model.repos.map((repo) => {
               const busy = model.sessions.some((s) => s.repoPath === repo.path && isRunning(s));
@@ -1884,6 +1926,7 @@ export function App() {
                   planInit={entry.planInit}
                   ticket={entry.ticket}
                   number={entry.number}
+                  canopy={entry.canopy}
                   active={!covered && entry.key === model.selected && entry.tab === CLAUDE_TAB}
                   focused={!entry.panel.focus}
                   onStarted={(id, branch, setup, name, sendsAfterSetup) => {

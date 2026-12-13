@@ -6,7 +6,11 @@
  * The trust rule (sessions brief, decision 6):
  * - between sessions of one repo, a message goes at once;
  * - from another repo, it's held until the user delivers or declines it in the window;
- * - for a session that isn't running, it's queued, and the user chooses on reopening it (decision 11).
+ * - for a session that isn't running, it's queued, and the user chooses on reopening it (decision 11);
+ * - to and from Canopy's own session, it goes at once (sprint 7.3, P3): the user is talking to it, and it asks nothing
+ *   without a *Confirm*;
+ * - between two sessions that woke each other more than `LOOP_LIMIT` times with no turn from the user in either, it's
+ *   held for *Deliver* by the loop guard (sprint 7.3, P5), whatever the rules above say.
  *
  * A message never answers a prompt: Claude Code holds one that arrives while a permission prompt or a question waits,
  * and hands it over after the user answers (P1); `inbox-post` checks that after every upgrade. Canopy keeps no hold
@@ -21,6 +25,7 @@ import {
 } from '../../shared/api';
 import { shownName } from '../../shared/label';
 import type { AgentMessage } from '../agents';
+import { LoopGuard, loopNote } from './loop-guard';
 
 /** The most a message may carry, in UTF-8 bytes. */
 export const MESSAGE_MAX_BYTES = 8 * 1024;
@@ -35,6 +40,8 @@ export interface MessageSession {
   readonly number?: number;
   readonly repoPath: string;
   readonly branch?: string;
+  /** Canopy's own session (sprint 7.3): it belongs to no repo; its messages go at once, both ways. */
+  readonly canopy?: true;
 }
 
 /** What the rules read and do, from main. */
@@ -95,9 +102,15 @@ function party(session: MessageSession): MessageParty {
   };
 }
 
-/** Canopy itself, as a notice's sender (sprint 5.7, P4): in the receiver's repo, with no session to answer. */
+/** What the app's own notices are signed with (sprint 7.3, P6), apart from Canopy's session's *Canopy*. */
+export const APP_NAME = 'the Canopy app';
+
+/**
+ * The app itself, as a notice's sender (sprint 5.7, P4): in the receiver's repo, with no session to answer. Signed *the
+ * Canopy app* since sprint 7.3 (P6).
+ */
 function canopy(repoPath: string): MessageParty {
-  return { sessionId: CANOPY_SENDER, name: 'Canopy', repoPath };
+  return { sessionId: CANOPY_SENDER, name: APP_NAME, repoPath };
 }
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
@@ -107,6 +120,8 @@ export class MessageCenter {
   #entries: Mutable<MessageEntry>[];
   /** Messages being handed over now, so none goes twice. */
   readonly #posting = new Set<string>();
+  /** Sprint 7.3 (P5): two sessions waking each other with no turn from the user. */
+  readonly #guard = new LoopGuard();
 
   constructor(
     private readonly world: MessageWorld,
@@ -147,13 +162,26 @@ export class MessageCenter {
       return { kind: 'error', message: "That's this session: a message goes to another one." };
     }
     const receiverRunning = this.world.running().some((s) => s.id === found.id);
+    // Sprint 7.3: to or from Canopy's own session, no repo's rule applies (P3); the loop guard does (P5).
+    const otherRepo =
+      found.repoPath !== caller.repoPath && caller.canopy !== true && found.canopy !== true;
+    const looping = this.#guard.holds(caller.id, found.id);
     const entry: Mutable<MessageEntry> = {
       id: this.world.newId(),
       at: this.world.now(),
       from: party(caller),
       to: party(found),
       text,
-      status: found.repoPath !== caller.repoPath ? 'held' : receiverRunning ? 'pending' : 'queued',
+      status: otherRepo || looping ? 'held' : receiverRunning ? 'pending' : 'queued',
+      ...(looping
+        ? {
+            note: loopNote(
+              displayName(caller),
+              displayName(found),
+              this.#guard.wakes(caller.id, found.id),
+            ),
+          }
+        : {}),
     };
     this.#entries.push(entry);
     this.changed(entry);
@@ -264,7 +292,10 @@ export class MessageCenter {
     const detail = {
       delivered: `Delivered to ${to}.`,
       pending: `${to} can't take it yet (${entry.note ?? "its inbox isn't known yet"}): Canopy delivers it as soon as it can.`,
-      held: `${to} is in another repo: the message waits for the user's OK in Canopy's window.`,
+      held:
+        entry.note === undefined
+          ? `${to} is in another repo: the message waits for the user's OK in Canopy's window.`
+          : `It is ${entry.note}: the message waits for the user's OK in Canopy's window.`, // 7.3, P5
       queued: `${to} isn't running: the message is queued, and the user chooses whether to deliver it when they reopen ${to}.`,
       declined: `The user declined it.`,
     }[entry.status];
@@ -291,11 +322,15 @@ export class MessageCenter {
         },
         text: entry.text,
         ...(entry.from.sessionId === CANOPY_SENDER ? { canopy: true } : {}),
+        ...(this.isCanopySession(entry.from.sessionId) ? { fromCanopySession: true } : {}), // 7.3, P6
       });
       // Nothing else moves an entry while it's being handed over (`#posting`).
       entry.status = 'delivered';
       entry.settledAt = this.world.now();
       delete entry.note;
+      // Sprint 7.3 (P5): a session's message woke its receiver; the app's notices count for no pair.
+      if (entry.from.sessionId !== CANOPY_SENDER)
+        this.#guard.delivered(entry.from.sessionId, entry.to.sessionId);
       this.changed(entry);
     } catch (error) {
       this.note(
@@ -321,6 +356,19 @@ export class MessageCenter {
     for (const entry of waiting) await this.attempt(entry);
   }
 
+  /**
+   * A turn from the user in `sessionId` (sprint 7.3, P5): a prompt they sent, not one Claude Code submitted for a
+   * message, a subagent or a background task. Every pair with it starts its loop guard's count again.
+   */
+  userTurn(sessionId: string): void {
+    this.#guard.userTurn(sessionId);
+  }
+
+  /** Whether `sessionId` is Canopy's own session, running now (sprint 7.3). */
+  private isCanopySession(sessionId: string): boolean {
+    return this.world.running().some((s) => s.id === sessionId && s.canopy === true);
+  }
+
   /** A session ended: what was cleared for it and hasn't gone waits for its reopening, and the user's choice. */
   ended(sessionId: string): void {
     for (const entry of this.#entries) {
@@ -337,6 +385,9 @@ export class MessageCenter {
     const entry = this.#entries.find((e) => e.id === id);
     if (entry?.status !== 'held') return false;
     const running = this.world.running().some((s) => s.id === entry.to.sessionId);
+    // Sprint 7.3 (P5): the user's *Deliver* starts the pair's count again.
+    this.#guard.released(entry.from.sessionId, entry.to.sessionId);
+    delete entry.note;
     entry.status = running ? 'pending' : 'queued';
     this.changed(entry);
     if (running) await this.attempt(entry);

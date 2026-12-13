@@ -176,7 +176,7 @@ test('start_session: nothing until Confirm, nothing left by Decline, a session t
   // Decline: the ask goes, nothing is made, and the asking session is told.
   await asks.getByRole('button', { name: 'Decline' }).click();
   await expect(asks).toHaveCount(0);
-  await expect(terminal('s1')).toContainText('Message from @Canopy: The user declined');
+  await expect(terminal('s1')).toContainText('Message from @the-Canopy-app: The user declined');
   nothingMade();
   await expect(session('s2')).toHaveCount(0);
 
@@ -203,7 +203,7 @@ test('start_session: nothing until Confirm, nothing left by Decline, a session t
   await type('s1', 'api sessions');
   await expect(terminal('s1')).toContainText(`api: other repo=act-repo branch=${branch}`);
   await expect(terminal('s1')).toContainText(
-    'Message from @Canopy: The user confirmed a session in a new worktree',
+    'Message from @the-Canopy-app: The user confirmed a session in a new worktree',
   );
 
   await app.close();
@@ -251,7 +251,7 @@ test('remove_worktree refuses a dirty worktree, ends its sessions before checkin
   await asks.getByRole('button', { name: 'Confirm' }).click();
   await expect(session('s2')).toHaveAttribute('data-light', 'exited');
   await expect(terminal('s1')).toContainText(
-    'Message from @Canopy: The user confirmed: Session 2 is ended.',
+    'Message from @the-Canopy-app: The user confirmed: Session 2 is ended.',
   );
 
   // remove_worktree: work committed there, and a file left untracked: refused, with the reason, before any ask.
@@ -327,7 +327,7 @@ test('remove_worktree refuses a dirty worktree, ends its sessions before checkin
   await asks.getByRole('button', { name: 'Confirm' }).click();
   await expect(asks).toHaveCount(0);
   await expect(terminal('s1')).toContainText(
-    'Message from @Canopy: The user confirmed: the worktree',
+    'Message from @the-Canopy-app: The user confirmed: the worktree',
   );
   await expect(terminal('s1')).toContainText('Its copy on origin is deleted.');
   await expect.poll(() => existsSync(folder)).toBe(false);

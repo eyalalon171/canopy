@@ -120,6 +120,11 @@ export interface AgentMessage {
     readonly branch?: string;
   };
   readonly text: string;
+  /**
+   * Sent by Canopy's own session (sprint 7.3, P6): it belongs to no repo, so the receiver reads it as Canopy's, with
+   * its reply address, and no repo.
+   */
+  readonly fromCanopySession?: boolean;
   /** A notice from Canopy itself (sprint 5.7, P4): `from` names Canopy, and there's no session to answer. */
   readonly canopy?: boolean;
 }

@@ -492,6 +492,17 @@ describe('age of the light', () => {
     expect(cardDetail(entry, undefined, 1)).toEqual({ gone: false, branch: 'fix', age: 'now' });
   });
 
+  it("writes no branch on Canopy's own card, whose folder isn't a repo (sprint 7.3)", () => {
+    const model = apply(oneSession(), {
+      type: 'canopyRequested',
+      folder: '/data/canopy-session',
+      name: 'Canopy',
+    });
+    const entry = model.sessions.find((s) => s.canopy === true) ?? fail();
+    expect(cardDetail({ ...entry, detached: true }, undefined, 0)).toEqual({ gone: false });
+    expect(whereText({ ...entry, detached: true })).toBe('every repo');
+  });
+
   it('writes ages short', () => {
     expect([0, 59_999, 60_000, 3_599_999, 3_600_000, 86_400_000 * 3].map(ageText)).toEqual([
       'now',

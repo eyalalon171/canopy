@@ -76,7 +76,10 @@ export function WaitingPanel({ item, answers, position, closed = false }: Props)
   );
 }
 
-/** A message held from another repo (sprint 5.6, P5): nothing is posted before *Deliver*. */
+/**
+ * A message held from another repo (sprint 5.6, P5), or by the loop guard between two sessions that kept waking each
+ * other (sprint 7.3, P5): nothing is posted before *Deliver*.
+ */
 function HeldPanel({
   message,
   closed,
@@ -87,14 +90,23 @@ function HeldPanel({
   readonly answers: WaitingAnswers;
 }) {
   const [answered, setAnswered] = useState(false);
+  const loop = message.note?.startsWith('held by the loop guard') === true; // sprint 7.3
   return (
     <div className="held-panel">
-      <p className="ask-title">A message from another repo waits for you</p>
+      <p className="ask-title">
+        {loop ? 'Two sessions keep waking each other' : 'A message from another repo waits for you'}
+      </p>
       <p className="ask-who">
         {message.from.name} ({repoOf(message.from.repoPath)}) → {message.to.name} (
         {repoOf(message.to.repoPath)})
       </p>
       <p className="held-text">{message.text}</p>
+      {loop && (
+        <p className="ask-detail">
+          It is {message.note}: <i>Deliver</i> sends it, and a turn of yours in either starts the
+          count again.
+        </p>
+      )}
       {closed && (
         <p className="ask-detail">
           {message.to.name} isn’t running: <i>Deliver</i> keeps it for when you reopen it.

@@ -560,3 +560,96 @@ describe("the lead's end asks (sprint 5.24, P7)", () => {
     expect(quiet).toEqual(['s1', 's2']);
   });
 });
+
+// Sprint 7.3 (P3, P4): Canopy's own session belongs to no repo, starts a repo's lead and never is one.
+describe("Canopy's own session's starts (sprint 7.3)", () => {
+  function canopySetup(workflow: boolean, lead?: string) {
+    const s = setup();
+    s.sessions.push(
+      entry('canopy', 'Canopy', {
+        repoPath: '/data/canopy-session',
+        folder: '/data/canopy-session',
+        branch: undefined,
+        canopy: true,
+      }),
+    );
+    const actions = s.world.actions;
+    if (actions === undefined) throw new Error('no actions');
+    const world: ActionToolsWorld = {
+      ...s.world,
+      actions: {
+        ...actions,
+        runningLead: (repoPath) => (repoPath === paths.repo ? lead : undefined),
+      },
+      repos: () =>
+        Promise.resolve([{ name: 'app', path: paths.repo, plan: { kind: 'none' }, workflow }]),
+    };
+    const as = (caller: string) => (name: string, args: Record<string, unknown>) =>
+      callActionTool(world, caller, name, args) ?? Promise.reject(new Error('no tool'));
+    return { ...s, canopy: as('canopy'), lead: as('lead') };
+  }
+
+  it('names a repo, since it has none', async () => {
+    const { canopy, asks } = canopySetup(true);
+    const refused = {
+      kind: 'error',
+      message: expect.stringContaining("Canopy's own session belongs to no repo") as unknown,
+    };
+    expect(await canopy('start_session', { where: 'folder' })).toMatchObject(refused);
+    expect(
+      await canopy('start_sessions', { sessions: [{ where: 'folder', prompt: 'do two things' }] }),
+    ).toMatchObject({
+      kind: 'error',
+      message: expect.stringContaining(
+        "Entry 1: Canopy's own session belongs to no repo",
+      ) as unknown,
+    });
+    expect(asks.list()).toEqual([]);
+  });
+
+  it("asks to start /canopy:batch in a repo's own folder, waiting for the user's Confirm", async () => {
+    const { canopy, asks, done } = canopySetup(true);
+    expect(
+      await canopy('start_session', {
+        repo: 'app',
+        where: 'folder',
+        prompt: '/canopy:batch T1-1 T1-2',
+      }),
+    ).toMatchObject({ kind: 'ok' });
+    const ask = only(asks);
+    expect(ask).toMatchObject({
+      caller: { sessionId: 'canopy', name: 'Canopy' },
+      title: 'Start a session in app’s own folder',
+      prompt: '/canopy:batch T1-1 T1-2',
+    });
+    expect(done).toEqual([]);
+  });
+
+  it('asks nothing for a workflow command in a repo whose Workflow plugin is off', async () => {
+    const { canopy, asks } = canopySetup(false);
+    expect(
+      await canopy('start_session', { repo: 'app', where: 'folder', prompt: '/canopy:batch T1-1' }),
+    ).toEqual({
+      kind: 'error',
+      message:
+        "app's Workflow plugin is off, so /canopy:batch wouldn't run there: nothing was asked. The user turns it on in Canopy's Settings.",
+    });
+    expect(asks.list()).toEqual([]);
+  });
+
+  it("says on the row when the repo's lead runs, for any caller's /canopy:batch", async () => {
+    const { canopy, lead, asks } = canopySetup(true, 'canopy-lead');
+    const line =
+      "canopy-lead leads app's batch and runs now: this starts a second session for a batch, which leads nothing while canopy-lead runs.";
+    await canopy('start_session', { repo: 'app', where: 'folder', prompt: '/canopy:batch T1-1' });
+    expect(only(asks).details).toContain(line);
+    await lead('start_sessions', {
+      sessions: [{ where: 'new_worktree', branch: 'task-t1-9-x', prompt: '/canopy:batch T1-9' }],
+    });
+    const rows = asks.list().find((a) => a.caller.sessionId === 'lead')?.rows ?? [];
+    expect(rows.map((r) => r.details.includes(line))).toEqual([true]);
+    // Another first command gets no line.
+    await canopy('start_session', { repo: 'app', where: 'folder', prompt: 'prompt hello there' });
+    expect(asks.list().at(-1)?.details).not.toContain(line);
+  });
+});

@@ -58,6 +58,14 @@ The sprint 1.5 trial (real `claude` 2.1.337, Canopy's hooks; sprint Log) measure
   at its first prompt, since until then `--resume` would find nothing. Reopening runs `--resume <conversationId>`
   under the session's own id and row, and the check for another process looks for that conversation. The field is
   optional, so `sessions.json` stays version 1; an older Canopy resumes the session's first conversation instead.
+- *Amended 2026-12-13 (sprint [7.3](../sprints/phase-7/sprint-7.3-leads.md)):* **Canopy's own session is the one
+  session reopened with no click.** Canopy starts it at each launch in its own folder (ADR 0008, amended): with
+  `--resume` of the conversation `canopy-session.json` keeps, once that conversation had a prompt, and otherwise as a
+  new session. A resume that ends before its conversation starts (the conversation is gone) is not resumed again: the
+  next start is a new session. It is never in `sessions.json`, so the reopen bar never offers it; once it ends, its
+  card offers *Restart*, which resumes it the same way. One session in a folder of Canopy's own, which the user asked
+  for by using Canopy, isn't the burst of trust prompts the rule above keeps the user's choice: it meets the
+  folder-trust prompt once, on its first start (sprint 7.3, P1), and the user answers it in its card.
 
 ## Alternatives considered
 

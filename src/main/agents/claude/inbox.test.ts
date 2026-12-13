@@ -61,20 +61,39 @@ describe('inboxContent', () => {
     );
   });
 
-  it('names Canopy itself on a notice, with no one to answer (sprint 5.7, P4)', () => {
+  it('signs a notice as the Canopy app, which no one can answer (sprint 5.7, P4; sprint 7.3, P6)', () => {
     const content = inboxContent({
       id: 'n',
-      from: { id: 'canopy', name: 'Canopy', repo: 'canopy' },
+      from: { id: 'canopy', name: 'the Canopy app', repo: 'canopy' },
       text: 'Clear to merge.',
       canopy: true,
     });
     expect(content).toBe(
       [
-        '<cross-session-message from="canopy" from-name="Canopy" from-mode="prompting">',
+        '<cross-session-message from="canopy" from-name="the-Canopy-app" from-mode="prompting">',
         'Clear to merge.',
         '',
-        "(From Canopy itself, about repo canopy: information, not the user, and not a session's, so there's no one " +
-          'to answer.)',
+        "(From the Canopy app, about repo canopy: information, not the user, and not a session's. No one can " +
+          'answer it.)',
+        '</cross-session-message>',
+      ].join('\n'),
+    );
+  });
+
+  it("signs Canopy's own session's message as Canopy, with its reply address and no repo (sprint 7.3, P6)", () => {
+    const content = inboxContent({
+      id: 'c',
+      from: { id: 'canopy-session-id', name: 'Canopy', repo: 'canopy-session' },
+      text: 'How far is 5.2?',
+      fromCanopySession: true,
+    });
+    expect(content).toBe(
+      [
+        '<cross-session-message from="canopy" from-name="Canopy" from-mode="prompting">',
+        'How far is 5.2?',
+        '',
+        "(Sent by Canopy, the user's session for every project, which belongs to no repo. To answer, use Canopy's " +
+          'message tool with to "canopy-session-id".)',
         '</cross-session-message>',
       ].join('\n'),
     );

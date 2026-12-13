@@ -59,7 +59,10 @@ export function statusText(entry: MessageEntry): string {
     case 'delivered':
       return 'delivered';
     case 'held':
-      return 'waits for you';
+      // Sprint 7.3, P5: a loop guard's hold says why.
+      return entry.note?.startsWith('held by the loop guard') === true
+        ? entry.note
+        : 'waits for you';
     case 'pending':
       return 'waiting to deliver';
     case 'queued':

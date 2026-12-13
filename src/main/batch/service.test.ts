@@ -1710,3 +1710,46 @@ describe('BatchService a deleted branch leaves the batch (sprint 5.24, P9)', () 
     expectShortNotices(f);
   });
 });
+
+describe('BatchService join only for the repo’s own sessions (sprint 7.3, P4)', () => {
+  function setUpOthers(): Fixture {
+    const f = setUp();
+    f.members.forEach((m, i) => (f.members[i] = { ...m, running: true }));
+    f.members.push(
+      {
+        sessionId: 's-canopy',
+        repoPath: '/data/canopy-session',
+        running: true,
+        name: 'Canopy',
+        canopy: true,
+      },
+      { sessionId: 's-other', repoPath: '/w/other', branch: 'main', running: true, name: 'o-1' },
+    );
+    return f;
+  }
+
+  it("makes no lead and batches nothing for Canopy's own session, saying why", async () => {
+    const f = setUpOthers();
+    expect(await f.service.join(paths.repo, 'task-t1-1-a', 's-canopy')).toBe(
+      "Canopy's own session asked for it, and it starts a repo's lead but never is one",
+    );
+    expect(f.service.leadOf(paths.repo)).toBeUndefined();
+    expect(told(f, 's-canopy')).toEqual([]);
+    await f.service.check(paths.repo);
+    expect(branch(f, 'task-t1-1-a').batched).toBeUndefined();
+  });
+
+  it("makes no lead of another repo's session, and leaves the repo's own lead in place", async () => {
+    const f = setUpOthers();
+    expect(await f.service.join(paths.repo, 'task-t1-1-a', 's-other')).toBe(
+      'a session of another repo asked for it, and only a session of this repo leads its batch',
+    );
+    expect(f.service.leadOf(paths.repo)).toBeUndefined();
+    expect(await f.service.join(paths.repo, 'task-t1-1-a', 's-main')).toBeUndefined();
+    expect(await f.service.join(paths.repo, 'task-t1-2-b', 's-other')).toBe(
+      'a session of another repo asked for it, and only a session of this repo leads its batch',
+    );
+    expect(f.service.coordinatorOf(paths.repo)).toBe('s-main');
+    expect(branch(f, 'task-t1-2-b').batched).toBeUndefined();
+  });
+});

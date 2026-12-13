@@ -69,6 +69,12 @@ change once released. The files hold folder paths, which are personal, and must 
   folder, not in a file of these rules. It is the window's own look: a number of pixels, nothing personal, written and
   read by the window alone, and losing it loses only the width. A stored value that isn't a whole number from 150 to
   360 is read as the usual 240.
+- *Amended 2026-12-13 (sprint [7.3](../sprints/phase-7/sprint-7.3-leads.md)):* Canopy's own session (the Claude Code
+  session Canopy starts at launch) runs in a folder of its own inside the app data folder, `canopy-session/`, made
+  0700 when missing. Canopy writes nothing in it: it's the session's working folder, so Claude Code keeps its
+  conversation under it, and it holds nothing else of Canopy's. A new file follows these rules,
+  `canopy-session.json`: the session's id, the conversation it last switched to, and whether that conversation can be
+  resumed (it had a prompt). No path and no text. It is not in `sessions.json` or `usage.json`.
 
 ## Alternatives considered
 
