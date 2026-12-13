@@ -114,7 +114,8 @@ export function SetupScriptField({
           Runs in each new worktree Canopy makes, in a <em>Setup</em> tab beside Claude, with the
           repo&apos;s folder in <code>CANOPY_REPO_PATH</code>: install dependencies, link{' '}
           <code>.env</code> files. Run directly, not through a shell, so it needs{' '}
-          <code>chmod +x</code> and a <code>#!</code> line.
+          <code>chmod +x</code> and a <code>#!</code> line. Canopy keeps the version you turn on:
+          once the file changes, its next run shows you the change and waits for your choice.
         </span>
       </div>
       <div className="settings-field">

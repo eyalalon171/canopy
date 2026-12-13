@@ -79,6 +79,10 @@ export interface ShellTab {
   readonly ended?: number;
   /** A *Setup* tab: an ask's first command is sent once it passes (sprint 5.17, P6). */
   readonly sendsAfter?: true;
+  /** A *Setup* tab whose script changed since the user trusted it, waiting on their answer (T5-63). */
+  readonly asks?: true;
+  /** A *Setup* tab the user skipped: its script didn't run (T5-63). */
+  readonly skipped?: true;
 }
 
 /** A session's shells' panel (sprint 2.10, T2-15). */
@@ -246,6 +250,9 @@ export type Action =
   | { readonly type: 'shellOpened'; readonly shellKey: string; readonly id: string }
   | { readonly type: 'shellFailed'; readonly shellKey: string }
   | { readonly type: 'shellExited'; readonly id: string; readonly exitCode?: number }
+  /** A *Setup* tab asks before its changed script runs, or the user skipped it (T5-63). */
+  | { readonly type: 'setupAsks'; readonly shellKey: string }
+  | { readonly type: 'setupSkipped'; readonly shellKey: string }
   /** An ended *Setup* tab closed (sprint 5.2). */
   | { readonly type: 'shellDismissed'; readonly shellKey: string }
   /** A shell's tab dragged beside another of its session's, before it or after it (T2-21). */
@@ -538,6 +545,8 @@ export function limitParts(
 /** A shell tab's label: "Shell 2", or "Shell 2 · node" while a program runs in it (sprint 2.1, P3). */
 export function shellLabel(shell: ShellTab): string {
   if (shell.setup === true) {
+    if (shell.asks === true) return 'Setup · changed'; // T5-63
+    if (shell.skipped === true) return 'Setup · skipped';
     if (shell.ended !== undefined)
       return shell.ended === 0
         ? 'Setup · done'
@@ -601,15 +610,22 @@ function setupEnded(entry: SessionEntry, shell: ShellTab, exitCode: number): Ses
   };
 }
 
+/** What a session's *Setup* tab shows on its card (sprint 5.17, P6; `asks`, T5-63). */
+export interface SetupMark {
+  readonly kind: 'running' | 'failed' | 'asks';
+  readonly shell: ShellTab;
+}
+
 /** The card's setup mark's tooltip (sprint 5.17, P6): the script, and what waits on it. */
-export function setupMarkTitle(
-  mark: { readonly kind: 'running' | 'failed'; readonly shell: ShellTab },
-  script: string | undefined,
-): string {
+export function setupMarkTitle(mark: SetupMark, script: string | undefined): string {
   const name =
     script === undefined
       ? 'The setup script'
       : `The setup script, ${script.split('/').pop() ?? script},`;
+  if (mark.kind === 'asks')
+    return mark.shell.sendsAfter === true
+      ? `${name} changed since you trusted it: it runs only once you choose, and its first command waits. Click to see the change.`
+      : `${name} changed since you trusted it: it runs only once you choose. Click to see the change.`;
   if (mark.kind === 'running')
     return mark.shell.sendsAfter === true
       ? `${name} is running. Its first command is sent when setup finishes. Click to watch it.`
@@ -621,12 +637,14 @@ export function setupMarkTitle(
     : `${name} ${how}. Click to see it.`;
 }
 
-/** A session's *Setup* tab, while it runs or once it failed: what the card's mark shows (sprint 5.17, P6). */
-export function setupMark(
-  entry: SessionEntry,
-): { readonly kind: 'running' | 'failed'; readonly shell: ShellTab } | undefined {
+/**
+ * A session's *Setup* tab, while it asks (T5-63) or runs, or once it failed: what the card's mark shows (sprint 5.17,
+ * P6). A skipped one shows none: the user chose it.
+ */
+export function setupMark(entry: SessionEntry): SetupMark | undefined {
   const shell = entry.shells.find((sh) => sh.setup === true);
-  if (shell === undefined) return undefined;
+  if (shell === undefined || shell.skipped === true) return undefined;
+  if (shell.asks === true) return { kind: 'asks', shell };
   if (shell.ended === undefined) return { kind: 'running', shell };
   return shell.ended === 0 ? undefined : { kind: 'failed', shell };
 }
@@ -1104,7 +1122,9 @@ export function reduce(model: Model, action: Action): Model {
           : {
               ...owner,
               shells: owner.shells.map((sh) =>
-                sh.key === action.shellKey ? { ...sh, id: action.id } : sh,
+                sh.key === action.shellKey
+                  ? { ...withOptional(sh, 'asks', undefined), id: action.id }
+                  : sh,
               ),
             };
       return see({
@@ -1122,6 +1142,32 @@ export function reduce(model: Model, action: Action): Model {
         shell.setup === true
           ? setupEnded(owner, shell, action.exitCode ?? -1)
           : withoutShell(owner, shell.key);
+      return see({
+        ...model,
+        sessions: model.sessions.map((s) => (s === owner ? changed : s)),
+      });
+    }
+
+    // T5-63: a *Setup* tab that asks opens, as a failed one does, since nothing runs until the user answers; one
+    // skipped stays as it is, saying so.
+    case 'setupAsks':
+    case 'setupSkipped': {
+      const owner = ownerOfShell(model, action.shellKey);
+      if (owner === undefined) return model;
+      const asking = action.type === 'setupAsks';
+      const changed: SessionEntry = {
+        ...owner,
+        shells: owner.shells.map((sh) =>
+          sh.key === action.shellKey
+            ? asking
+              ? { ...sh, asks: true as const }
+              : { ...withOptional(sh, 'asks', undefined), skipped: true as const }
+            : sh,
+        ),
+        ...(asking
+          ? { panel: { ...owner.panel, shown: true, shell: action.shellKey, focus: false } }
+          : {}),
+      };
       return see({
         ...model,
         sessions: model.sessions.map((s) => (s === owner ? changed : s)),

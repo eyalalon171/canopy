@@ -63,17 +63,14 @@ test('start_sessions: one ask, ticked rows started, each first command sent once
   git(work, 'init', '-q', '-b', 'main', repo);
   mkdirSync(join(repo, '.canopy'));
   // A second of setup, long enough to see its mark; it fails on a branch named for it.
-  writeFileSync(
-    join(repo, '.canopy/setup.sh'),
-    [
-      '#!/bin/sh',
-      'sleep 1',
-      'case "$(git branch --show-current)" in *fail*) echo "setup broke"; exit 1 ;; esac',
-      'echo "setup done in $(basename "$PWD")"',
-      '',
-    ].join('\n'),
-    { mode: 0o755 },
-  );
+  const setupText = [
+    '#!/bin/sh',
+    'sleep 1',
+    'case "$(git branch --show-current)" in *fail*) echo "setup broke"; exit 1 ;; esac',
+    'echo "setup done in $(basename "$PWD")"',
+    '',
+  ].join('\n');
+  writeFileSync(join(repo, '.canopy/setup.sh'), setupText, { mode: 0o755 });
   git(repo, 'add', '-A');
   git(repo, 'commit', '-q', '-m', 'first');
   const data = join(workLink, 'data');
@@ -94,6 +91,7 @@ test('start_sessions: one ask, ticked rows started, each first command sent once
           collapsedGroups: [],
           plan: { kind: 'none' },
           setupScript: '.canopy/setup.sh',
+          setupTrusted: setupText, // T5-63: the version turned on, which runs with no ask
         },
       ],
     }),
@@ -206,6 +204,130 @@ test('start_sessions: one ask, ticked rows started, each first command sent once
     await expect(session('s4')).not.toHaveAttribute('data-light', 'working');
     // P4a: the asker is told, naming the session and its folder.
     await expect(terminal('s1')).toContainText('had its setup script fail with exit code 1');
+  } finally {
+    await app.close();
+  }
+});
+
+/**
+ * T5-63: a setup script whose file isn't the version the user turned on waits on an ask in its *Setup* tab, which shows
+ * the change: *Run once* runs it and asks again next time, *Trust this version* keeps it, and *Skip* runs nothing, the
+ * first command typed, not sent.
+ */
+test('a changed setup script asks, showing the change, before it runs (T5-63)', async () => {
+  const repo = join(work, 'changed-repo');
+  git(work, 'init', '-q', '-b', 'main', repo);
+  mkdirSync(join(repo, '.canopy'));
+  const script = join(repo, '.canopy/setup.sh');
+  const v1 = '#!/bin/sh\necho "setup v1"\n';
+  writeFileSync(script, v1, { mode: 0o755 });
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'first');
+  const data = join(workLink, 'data-changed');
+  mkdirSync(data);
+  const reposFile = join(data, 'repos.json');
+  writeFileSync(
+    reposFile,
+    JSON.stringify({
+      version: 4,
+      repos: [
+        {
+          path: repo,
+          name: 'changed-repo',
+          worktrees: 'ask',
+          found: 'show',
+          added: [],
+          dismissed: [],
+          collapsed: false,
+          collapsedGroups: [],
+          plan: { kind: 'none' },
+          setupScript: '.canopy/setup.sh',
+          setupTrusted: v1,
+        },
+      ],
+    }),
+  );
+  const trusted = () =>
+    (JSON.parse(readFileSync(reposFile, 'utf8')) as { repos: { setupTrusted?: string }[] }).repos[0]
+      ?.setupTrusted;
+  const { app, page } = await launchCanopy({
+    data,
+    pick: repo,
+    claudeConfigDir: join(work, 'claude-config-changed'),
+  });
+  const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
+  const terminal = (key: string) =>
+    page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
+  const type = async (key: string, line: string) => {
+    await session(key).click();
+    await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
+    await page.keyboard.type(line);
+    await page.keyboard.press('Enter');
+  };
+  const asks = page.getByRole('region', { name: 'A session asks you' });
+  const setupAsk = page.getByRole('region', { name: 'The setup script changed' });
+  const panel = page.locator('.shell-panel');
+  /** Starts a session in a new worktree on `branch` with `prompt`, from s1's ask, confirmed. */
+  const start = async (branch: string, prompt: string) => {
+    await type(
+      's1',
+      `api start_session ${JSON.stringify({ where: 'new_worktree', branch, prompt })}`,
+    );
+    await asks.getByRole('button', { name: 'Confirm' }).click();
+    await expect(asks).toHaveCount(0);
+  };
+
+  try {
+    await page.getByRole('button', { name: 'New session in changed-repo' }).click();
+    await expect(terminal('s1')).toContainText('fake agent ready');
+
+    // A pulled change: the next worktree's setup asks, showing it, and its Claude waits.
+    const v2 = '#!/bin/sh\necho "setup v2 from a pull"\n';
+    writeFileSync(script, v2);
+    await start('task-t1-1-once', 'prompt one');
+    await expect(session('s2').locator('.setup-mark.asks')).toHaveText('setup changed');
+    await expect(terminal('s2')).toContainText(
+      'starts with its first command once the setup script has passed',
+    );
+    await session('s2').locator('.setup-mark.asks').click();
+    await expect(panel).not.toHaveClass(/hidden/);
+    await expect(panel.getByRole('tab', { name: 'Setup · changed' })).toBeVisible();
+    await expect(setupAsk).toContainText('.canopy/setup.sh isn’t the version you turned on');
+    await expect(setupAsk.locator('.diff-view')).toHaveAttribute('data-loaded', 'true');
+    await expect(setupAsk.locator('.diff-view')).toContainText('setup v2 from a pull');
+    await page.waitForTimeout(500);
+    await expect(terminal('s2')).not.toContainText('fake agent ready');
+
+    // Run once: it runs, the first command goes, and the trusted version stays.
+    await setupAsk.getByRole('button', { name: 'Run once' }).click();
+    await expect(terminal('s2')).toContainText('prompt argument: prompt one', { timeout: 15_000 });
+    await expect(session('s2').locator('.setup-mark')).toHaveCount(0);
+    expect(trusted()).toBe(v1);
+
+    // The next one asks again; Trust this version keeps it.
+    await start('task-t1-2-trust', 'prompt two');
+    await session('s3').locator('.setup-mark.asks').click();
+    await setupAsk.getByRole('button', { name: 'Trust this version' }).click();
+    await expect(terminal('s3')).toContainText('prompt argument: prompt two', { timeout: 15_000 });
+    expect(trusted()).toBe(v2);
+
+    // The trusted version runs with no ask.
+    await start('task-t1-3-trusted', 'prompt three');
+    await expect(terminal('s4')).toContainText('prompt argument: prompt three', {
+      timeout: 15_000,
+    });
+
+    // Skip: nothing runs, the tab says so, and the first command is typed, not sent; the asker is told.
+    writeFileSync(script, '#!/bin/sh\necho "setup v3"\n');
+    await start('task-t1-4-skip', 'prompt four');
+    await session('s5').locator('.setup-mark.asks').click();
+    await setupAsk.getByRole('button', { name: 'Skip' }).click();
+    await expect(panel.getByRole('tab', { name: 'Setup · skipped' })).toBeVisible();
+    await expect(session('s5').locator('.setup-mark')).toHaveCount(0);
+    await expect(terminal('s5')).toContainText('> prompt four', { timeout: 15_000 });
+    await expect(terminal('s5')).not.toContainText('prompt argument:');
+    await expect(terminal('s1')).toContainText('had its setup script skipped by the user');
+    expect(trusted()).toBe(v2);
   } finally {
     await app.close();
   }

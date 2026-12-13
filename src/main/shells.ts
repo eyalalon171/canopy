@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { statSync } from 'node:fs';
 import { promisify } from 'node:util';
 
-import type { OpenShellResult, ShellExit } from '../shared/api';
+import type { ShellExit, ShellOpened } from '../shared/api';
 import { PtySession } from './pty-session';
 
 const run = promisify(execFile);
@@ -131,7 +131,7 @@ export class Shells {
     private readonly pollMs = 1000,
   ) {}
 
-  open(options: OpenShellOptions): OpenShellResult {
+  open(options: OpenShellOptions): ShellOpened {
     // node-pty doesn't refuse a folder that's gone: the shell starts and exits 1 at once.
     if (statSync(options.cwd, { throwIfNoEntry: false })?.isDirectory() !== true) {
       return { kind: 'failed', reason: `The folder ${options.cwd} is gone.` };

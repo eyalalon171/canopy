@@ -337,6 +337,60 @@ describe('RepoStore', () => {
     expect(repo).not.toHaveProperty('setupScript');
   });
 
+  it('keeps the setup script’s trusted text beside it, never shown to the window, and forgets it when off (T5-63)', async () => {
+    const store = new RepoStore(file);
+    await store.load();
+    await store.add({ path: app, name: 'app' });
+    await store.setSetupScript(app, '.canopy/setup.sh', '#!/bin/sh\necho one\n');
+    expect(store.setupTrusted(app, '.canopy/setup.sh')).toBe('#!/bin/sh\necho one\n');
+    expect(store.setupTrusted(app, 'other.sh')).toBeUndefined();
+    expect((await store.list())[0]).not.toHaveProperty('setupTrusted');
+    const again = new RepoStore(file);
+    await again.load();
+    expect(again.setupTrusted(app, '.canopy/setup.sh')).toBe('#!/bin/sh\necho one\n');
+
+    // Trusted again only while it's still the repo's script.
+    expect(await store.trustSetup(app, '.canopy/setup.sh', '#!/bin/sh\necho two\n')).toBe(true);
+    expect(await store.trustSetup(app, 'other.sh', 'x')).toBe(false);
+    expect(store.setupTrusted(app, '.canopy/setup.sh')).toBe('#!/bin/sh\necho two\n');
+
+    // A new path with no text, and off: the text goes.
+    await store.setSetupScript(app, 'other.sh');
+    expect(store.setupTrusted(app, 'other.sh')).toBeUndefined();
+    await store.setSetupScript(app, '.canopy/setup.sh', 'x');
+    await store.setSetupScript(app, undefined);
+    const saved = JSON.parse(readFileSync(file, 'utf8')) as { repos: object[] };
+    expect(saved.repos[0]).not.toHaveProperty('setupTrusted');
+  });
+
+  it('reads trusted text with no script, or with a NUL, as absent (T5-63)', async () => {
+    mkdirSync(join(dir, 'data'));
+    writeFileSync(
+      file,
+      JSON.stringify({
+        version: 4,
+        repos: [
+          { path: app, name: 'app', worktrees: 'ask', ...FRESH, setupTrusted: 'x' },
+          {
+            path: join(dir, 'b'),
+            name: 'b',
+            worktrees: 'ask',
+            ...FRESH,
+            setupScript: 's.sh',
+            setupTrusted: 'a\u0000b',
+          },
+        ],
+      }),
+    );
+    const store = new RepoStore(file);
+    await store.load();
+    expect(store.setupTrusted(join(dir, 'b'), 's.sh')).toBeUndefined();
+    await store.setWorkflow(app, true);
+    const saved = JSON.parse(readFileSync(file, 'utf8')) as { repos: object[] };
+    expect(saved.repos[0]).not.toHaveProperty('setupTrusted');
+    expect(saved.repos[1]).not.toHaveProperty('setupTrusted');
+  });
+
   it('reads a start-in choice or setup script that doesn’t check out as absent, keeping the repo', async () => {
     mkdirSync(join(dir, 'data'));
     writeFileSync(

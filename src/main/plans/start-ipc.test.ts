@@ -17,6 +17,7 @@ import {
   preparePlanStart,
   hasTaskCommand,
   promptFor,
+  saveSetupScript,
   type PlanStartHost,
 } from './start-ipc';
 
@@ -294,6 +295,34 @@ describe('requests and prompts', () => {
     expect(await promptFor(plugin, paths.repo, t)).toBe('/canopy:task start T1-10');
     expect(await promptFor(plugin, paths.repo, { kind: 'sprint', id: '5.2' })).toBe(
       '/canopy:sprint-start 5.2',
+    );
+  });
+});
+
+// T5-63
+describe('saveSetupScript', () => {
+  it('keeps the text of the version turned on, and forgets it when turned off', async () => {
+    mkdirSync(join(paths.repo, '.canopy'), { recursive: true });
+    writeFileSync(join(paths.repo, '.canopy/setup.sh'), '#!/bin/sh\necho one\n', { mode: 0o755 });
+    expect(await saveSetupScript(store, paths.repo, '.canopy/setup.sh')).toBeUndefined();
+    expect(store.setupTrusted(paths.repo, '.canopy/setup.sh')).toBe('#!/bin/sh\necho one\n');
+    expect(await saveSetupScript(store, paths.repo, undefined)).toBeUndefined();
+    expect(store.setupTrusted(paths.repo, '.canopy/setup.sh')).toBeUndefined();
+  });
+
+  it('refuses a script whose text can’t be kept, and checks the path first', async () => {
+    mkdirSync(join(paths.repo, '.canopy'), { recursive: true });
+    writeFileSync(join(paths.repo, '.canopy/setup'), Buffer.from([0x7f, 0x45, 0x00]), {
+      mode: 0o755,
+    });
+    expect(await saveSetupScript(store, paths.repo, '.canopy/setup')).toBe(
+      'Canopy keeps the script’s text to show you when it changes, and .canopy/setup can’t be kept: it isn’t text.',
+    );
+    expect((await store.get(paths.repo))?.setupScript).toBeUndefined();
+    expect(await saveSetupScript(store, paths.repo, '../x.sh')).toMatch(/inside the repo/);
+    expect(await saveSetupScript(store, paths.repo, 3)).toBe('Bad request.');
+    expect(await saveSetupScript(store, join(paths.dir, 'nope'), undefined)).toBe(
+      'That repo isn’t in the list.',
     );
   });
 });

@@ -31,6 +31,10 @@
  * An older Canopy reads the first plan alone and drops both on its next save. An entry that doesn't check out is
  * dropped as the file is read.
  *
+ * T5-63 adds the text of the setup script's version the user turned on or last trusted (`setupTrusted`, ADR 0015
+ * amended 2026-12-13), the same way, with no new version: kept only beside a `setupScript`. A script turned on before
+ * it has none, so its next run asks. An older Canopy drops it on its next save, and the next run asks again.
+ *
  * Sprint 5.14 (P4) added whether a worktree added to the sidebar gets a session (`newWorktreeSession`), written only
  * when off. Sprint 5.22 (P6) took it out, as no found worktree gets a session of its own: the key is ignored as the
  * file is read, whatever its value, and dropped on the next save.
@@ -43,7 +47,7 @@ import { withOptional } from '../shared/optional';
 import { isStartIn, withStartIn, type PlanItemRef, type StartIn } from '../shared/start';
 import { VersionedFile } from './json-file';
 import { isPlanSource, planFolderProblem, readMorePlans } from './plans/plan-source';
-import { isSetupPath } from './setup-script';
+import { isSetupPath, isSetupText } from './setup-script';
 
 const VERSION = 4;
 
@@ -84,6 +88,8 @@ interface SavedRepo {
   /** Sprint 5.2: where its sprints and tasks start, when not the app-wide choice; its setup script. */
   readonly startIn?: { readonly sprints?: StartIn; readonly tasks?: StartIn };
   readonly setupScript?: string;
+  /** T5-63: the text of the setup script's version the user turned on or last trusted; only beside `setupScript`. */
+  readonly setupTrusted?: string;
   /** Sprint 5.13: its roadmaps beyond the first, and where Canopy looks for roadmaps. */
   readonly morePlans?: readonly KeyedPlanPath[];
   readonly planSearch?: string;
@@ -153,7 +159,7 @@ function shown(r: SavedRepo): Omit<Repo, 'missing'> {
 /** Sprint 5.2's optional fields of a saved repo, each kept only when it checks out. */
 function optionalFields(
   r: Partial<SavedRepo>,
-): Pick<SavedRepo, 'startIn' | 'setupScript' | 'morePlans' | 'planSearch'> {
+): Pick<SavedRepo, 'startIn' | 'setupScript' | 'setupTrusted' | 'morePlans' | 'planSearch'> {
   const startIn = readStartIn(r.startIn);
   // Sprint 5.13
   const morePlans = readMorePlans(r.plan?.kind === 'canopy' ? r.plan.path : undefined, r.morePlans);
@@ -161,6 +167,10 @@ function optionalFields(
   return {
     ...(startIn === undefined ? {} : { startIn }),
     ...(isSetupPath(r.setupScript) ? { setupScript: r.setupScript } : {}),
+    // T5-63
+    ...(isSetupPath(r.setupScript) && isSetupText(r.setupTrusted)
+      ? { setupTrusted: r.setupTrusted }
+      : {}),
     ...(morePlans.length === 0 ? {} : { morePlans }),
     ...(typeof search === 'string' && planFolderProblem(search) === undefined
       ? { planSearch: search }
@@ -401,9 +411,33 @@ export class RepoStore {
     );
   }
 
-  /** Sets a repo's setup script, checked by the caller; undefined turns it off. */
-  setSetupScript(path: string, script: string | undefined): Promise<boolean> {
-    return this.change(path, (repo) => withOptional(repo, 'setupScript', script));
+  /**
+   * Sets a repo's setup script, checked by the caller, with the text of the version the user turned on (T5-63);
+   * undefined turns it off and forgets that text.
+   */
+  setSetupScript(path: string, script: string | undefined, trusted?: string): Promise<boolean> {
+    return this.change(path, (repo) =>
+      withOptional(
+        withOptional(repo, 'setupScript', script),
+        'setupTrusted',
+        script === undefined ? undefined : trusted,
+      ),
+    );
+  }
+
+  /**
+   * T5-63: the text of `script`'s version the user turned on or last trusted, when it's still the repo's setup script;
+   * undefined otherwise.
+   */
+  setupTrusted(path: string, script: string): string | undefined {
+    const repo = this.#repos.find((r) => r.path === path);
+    return repo?.setupScript === script ? repo.setupTrusted : undefined;
+  }
+
+  /** T5-63: trusts `text` as `script`'s version, when it's still the repo's setup script; false otherwise. */
+  async trustSetup(path: string, script: string, text: string): Promise<boolean> {
+    if (this.#repos.find((r) => r.path === path)?.setupScript !== script) return false;
+    return this.change(path, (repo) => ({ ...repo, setupTrusted: text }));
   }
 
   /** The worktree folders a repo's user added or dismissed; undefined when it isn't listed. */

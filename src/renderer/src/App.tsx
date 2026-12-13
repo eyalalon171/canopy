@@ -652,8 +652,9 @@ export function App() {
 
   /** Asks main to end a shell; it asks the user first if a command runs there. The tab goes when the shell ends. */
   const closeShell = (shell: ShellTab) => {
-    // An ended *Setup* tab (sprint 5.2) has no shell left in main: it just goes.
-    if (shell.ended !== undefined) dispatch({ type: 'shellDismissed', shellKey: shell.key });
+    // An ended or skipped (T5-63) *Setup* tab (sprint 5.2) has no shell left in main: it just goes.
+    if (shell.ended !== undefined || shell.skipped === true)
+      dispatch({ type: 'shellDismissed', shellKey: shell.key });
     else if (shell.id !== undefined) void window.canopy.closeShell(shell.id, shellName(shell));
   };
 
@@ -1023,7 +1024,11 @@ export function App() {
                 dispatch({ type: 'tab', key: entry.key, tab: setup.shell.key });
               }}
             >
-              {setup.kind === 'running' ? 'setting up' : 'setup failed'}
+              {setup.kind === 'running'
+                ? 'setting up'
+                : setup.kind === 'asks'
+                  ? 'setup changed' // T5-63
+                  : 'setup failed'}
             </button>
           )}
         </span>
@@ -1719,6 +1724,12 @@ export function App() {
                       onFailed={(reason) => {
                         setMessage(reason);
                         dispatch({ type: 'shellFailed', shellKey: shell.key });
+                      }}
+                      onAsks={() => {
+                        dispatch({ type: 'setupAsks', shellKey: shell.key }); // T5-63
+                      }}
+                      onSkipped={() => {
+                        dispatch({ type: 'setupSkipped', shellKey: shell.key });
                       }}
                       onOpenInFiles={(target) => {
                         openInFiles(entry.key, target);

@@ -82,6 +82,8 @@ const api: CanopyApi = {
   onExit: (listener) => subscribe(CHANNELS.exit, listener),
   openShell: (request) =>
     ipcRenderer.invoke(CHANNELS.openShell, request) as ReturnType<CanopyApi['openShell']>,
+  answerSetup: (request) =>
+    ipcRenderer.invoke(CHANNELS.answerSetup, request) as ReturnType<CanopyApi['answerSetup']>,
   writeShell: (shellId, data) => {
     ipcRenderer.send(CHANNELS.writeShell, shellId, data);
   },

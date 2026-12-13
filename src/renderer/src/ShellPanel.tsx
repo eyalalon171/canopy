@@ -119,7 +119,9 @@ export function ShellPanel({
                 className="tab-close"
                 aria-label={`Close ${shellName(shell)}`}
                 title={shell.setup === true ? 'Close the setup tab' : 'Close this shell'}
-                disabled={shell.id === undefined && shell.ended === undefined}
+                disabled={
+                  shell.id === undefined && shell.ended === undefined && shell.skipped !== true
+                }
                 onClick={() => {
                   onClose(shell);
                 }}

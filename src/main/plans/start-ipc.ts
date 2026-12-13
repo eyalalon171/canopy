@@ -21,7 +21,7 @@ import {
 import { keyedId } from '../../shared/plan';
 import { isPlanItemRef, isStartIn, type PlanItemRef } from '../../shared/start';
 import type { RepoStore } from '../repo-store';
-import { setupFile, setupPathProblem } from '../setup-script';
+import { readSetupText, setupFile, setupPathProblem } from '../setup-script';
 import {
   baseFor,
   checkoutWorktree,
@@ -238,6 +238,37 @@ export async function promptFor(
   });
 }
 
+/**
+ * Sets a repo's setup script from the window (sprint 5.2, P8), or with undefined turns it off; resolves why it was
+ * refused. T5-63: the text of the version turned on is kept with it, so a run of any other version asks first.
+ */
+export async function saveSetupScript(
+  store: RepoStore,
+  repoPath: string,
+  path: unknown,
+): Promise<string | undefined> {
+  const repo = await store.get(repoPath);
+  if (repo === undefined) return 'That repo isn’t in the list.';
+  let trusted: string | undefined;
+  if (path !== undefined) {
+    if (typeof path !== 'string') return 'Bad request.';
+    // Its type and form, then what only this machine can say (ADR 0015): an executable file inside the repo.
+    const problem = setupPathProblem(path);
+    if (problem !== undefined) return problem;
+    if (repo.missing === true) return 'The repo’s folder is gone.';
+    const file = await setupFile(repo.path, path);
+    if (file.kind === 'refused') return file.reason;
+    // T5-63: the version turned on is the one that runs; another asks first, showing the change from its text.
+    const text = await readSetupText(file.file);
+    if (text.kind === 'unshowable')
+      return `Canopy keeps the script’s text to show you when it changes, and ${path} can’t be kept: ${text.reason}.`;
+    trusted = text.text;
+  }
+  return (await store.setSetupScript(repo.path, path, trusted))
+    ? undefined
+    : 'That repo isn’t in the list.';
+}
+
 /** Registers the calls; main's `index.ts` calls `promptFor` when a session starts with an item. */
 export function registerPlanStart(host: PlanStartHost): void {
   host.handle(CHANNELS.planPlaces, async (event, repoPath, item): Promise<PlanPlacesResult> => {
@@ -266,19 +297,6 @@ export function registerPlanStart(host: PlanStartHost): void {
     const store = host.repos();
     if (!host.fromOurWindow(event) || store === undefined || typeof repoPath !== 'string')
       return 'Bad request.';
-    const repo = await store.get(repoPath);
-    if (repo === undefined) return 'That repo isn’t in the list.';
-    if (path !== undefined) {
-      if (typeof path !== 'string') return 'Bad request.';
-      // Its type and form, then what only this machine can say (ADR 0015): an executable file inside the repo.
-      const problem = setupPathProblem(path);
-      if (problem !== undefined) return problem;
-      if (repo.missing === true) return 'The repo’s folder is gone.';
-      const file = await setupFile(repo.path, path);
-      if (file.kind === 'refused') return file.reason;
-    }
-    return (await store.setSetupScript(repo.path, path))
-      ? undefined
-      : 'That repo isn’t in the list.';
+    return saveSetupScript(store, repoPath, path);
   });
 }
