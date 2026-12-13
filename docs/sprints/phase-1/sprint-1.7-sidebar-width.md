@@ -2,10 +2,10 @@
 sprint: "1.7"
 phase: 1
 title: Sidebar width — dragged narrower or wider, with a compact look below 180 px
-status: in-progress
+status: done
 planned: 2026-12-13
 opened: 2026-12-13
-closed:
+closed: 2026-12-13
 branch: sprint-1.7-sidebar-width
 base: origin/main
 depends_on: []
@@ -78,7 +78,7 @@ issues: []
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes. The gate is the train's in a lead's batch.
+- [x] `pnpm check` passes. The gate is the train's in a lead's batch.
 - [x] Unit tests (`sidebar-width.ts`): the width's clamp to 150–360; a stored value that's missing, not a number or
   out of range read as 240; compact below 180.
 - [x] `e2e/sidebar-width.spec.ts`, with the fake `claude`, asserting each look in the DOM (`CLAUDE.md` → *An e2e test
@@ -141,17 +141,41 @@ issues: []
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **Decisions recorded:**
-- **Retro:**
-- **Deferred:**
+- **Outcome:** the sidebar's right border drags it from 150 to 360 px, lit in the accent while hovered or dragged,
+  and the terminals refit once, when the drag ends; the width is kept in the window's `localStorage` across a
+  relaunch, and a double-click puts back 240. Below 180 px each card has two lines, the spike's F: its light, name and
+  dot marks (red asks you, purple PR, amber setup changed, each named in its tooltip), then its context % and its
+  branch's merge label with the heading chip's tooltip. Worktree headings go; their actions and the card's own
+  (*Stop*, or *Reopen* and ×) are in the card's right-click menu, with the branch's *Hold* and *Put ahead*. At every
+  width the *asks you* pill is a red dot after the name, a button to the ask (T5-83). P1, P2, P3 and P5; P4 is 7.3's
+  and 7.6's.
+- **Tests:** `pnpm check` passes (110 files, 1329 tests). `pnpm e2e e2e/sidebar-width.spec.ts e2e/docked-asks.spec.ts
+  e2e/batch.spec.ts`: 8 of 8 in 1.0 min, on the code's head. With the fix taken out: the pane's hold during the drag
+  (the terminal's drawn width moved mid-drag, 939 → 1010 px), and *Stop* back on the compact card (a name showed 3
+  characters at 150 px), each failed the new spec.
+- **Manual verification:** the built app in both looks before the close (the Log): 240, 200 mid-drag, 170 and
+  150, a switch to another session and back, a double-click to 240. The maintainer's check is in the batch's
+  manual-check row: drag the sidebar to its narrowest during a batch, read every session's light, name, % and label;
+  a relaunch keeps the width.
+- **Decisions recorded:** ADR 0008 noted (the width in the window's `localStorage`, not a file of its rules).
+- **Retro:** a look question has its first answer in the built app, not the spike: the spike's F showed no *Stop*,
+  and only the screenshot of a selected card at 150 px showed *Stop* would cut its name to *Ses…*, as the repo row's
+  hover brought in *Remove*. And a test that measures what text shows has to count the ellipsis: the first measure
+  passed with *Stop* on the card, as characters behind the ellipsis still sit inside the box. Run each check once
+  with its fix out, as `CLAUDE.md` says: both runs found it.
+- **Deferred:** none.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: changed
+    target: P2, the compact card's actions
+    change: Stop, Reopen and × go to the card's right-click menu, not the card; the repo row's Remove isn't shown
+      on hover in the compact look
+    rationale: on the card they cut a selected card's name below five characters at 150 px, and Remove pushed the
+      repo's name out
+  - action: added
+    target: P1
+    change: the border takes ← and → (10 px each) when focused
+    rationale: a separator the keyboard can reach; cheap with the same clamp and save
   ```
-- **Next hint:**
+- **Next hint:** 7.3 and 7.6 merge this branch's ready head and build the pinned *Canopy* card and the mode chip in
+  both looks; the compact card's menu (`compactMenu` in `App.tsx`) is where a card's new action goes below 180 px.
