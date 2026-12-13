@@ -127,6 +127,32 @@ the repo's lead: six of the new lead's seven starts joined nothing, and no outco
   as a start would, and its session is told, in one line, that it now merges in the train and reports ready with
   `gate`, `kind: check`. `adopt` writes only Canopy's data, so it stays in the allow list with the rest of `train`.
 
+*Amended 2026-12-13 (sprint [5.24](../sprints/phase-5/sprint-5.24-batch-hygiene.md), maintainer).* T4-21's walk found
+that `adopt` widened a batch the user had confirmed, with no word to the user and no boundary for its worker; and the
+batches' retros counted notices no one had to act on.
+
+- **`adopt` is an ask**, superseding T5-59's "writes only Canopy's data, so it stays in the allow list": `train` stays
+  allowed, but its `adopt` waits for the user's *Confirm*, as `start_session` does ([ADR 0021](0021-session-api.md),
+  amended). It takes `branch`, a `boundary` (required, the lead's text, at most 8 KiB) and an optional `after` (a
+  branch of the batch still to merge). The refusals come at the call; a branch already batched is answered with no
+  ask. The ask shows the branch and its session, the boundary in full, its place (*after T1-6*, or *last before the
+  lead's plan branch*), and that its worker commits, pushes and opens its draft PR with no ask. Declined, nothing
+  changes. Confirmed, the branch joins right after `after` (kept as its *merges after*, *the lead's adopt*), else
+  last, and its session gets **one message**: the boundary verbatim, then Canopy's fixed rules for a worker. It is
+  the one notice longer than 200 characters, since it stands in for a start prompt.
+- **`batch` names the lead** (`lead`: id, name, and `you` for the lead), and a session that becomes the lead, by a
+  start's join, by taking over from a closed lead, or in the window, is told so once.
+- **The lead's own end ask sends no *ended* notice**: the branches waiting on a session it ended hear nothing, and
+  its outcome names them. Any other end still tells them.
+- ***Bring `main` in* only to a branch with commits of its own**, and while a train merges, nothing per merge to the
+  branches outside it: once its last branch merged, each hears **one** notice naming the train.
+- **A branch whose ref is gone with no running session leaves the batch** and its train, with what was kept for it
+  and the *merges after* naming it; the lead is told once when it was batched and unmerged. A closed lead with
+  nothing left then gives way under T5-59's rule.
+- **The merge watch accepts a car that merged `origin/<default>` in** (T5-80): a merge on the default branch whose
+  second parent is a later head of the car's branch, with the train's tree for that car, is the train's, so no
+  *`main` moved … not by the train* notice follows.
+
 ## Alternatives considered
 
 - **Build the train in a worktree** (a checkout, `git merge` per branch). Rejected by P1: `merge-tree` and
