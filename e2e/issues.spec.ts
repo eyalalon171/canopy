@@ -287,6 +287,7 @@ test('a repo’s open issues in Plans: offered, listed as text, filtered, opened
     await expect(page.getByRole('region', { name: 'Plans' })).toBeHidden();
     const terminal = page.locator('.session-terminal[data-session-key="s1"] .xterm-rows');
     await expect(terminal).toContainText('> /canopy:task add #42', { timeout: 10_000 });
+    // A window that must pass (sprint 4.4, P8): typed, never sent; the fake would draw a new prompt after a line.
     await page.waitForTimeout(500);
     await expect(terminal).not.toContainText(/task add #42\s*>/);
   } finally {

@@ -152,7 +152,7 @@ test('messages: one repo delivered, another held for Deliver, a closed session a
   await expect(tabCount).toHaveCount(0);
   await session('s2').click();
   await expect(tabCount).toHaveText('1');
-  // Longer than a delivery takes (the fake's turn starts 80 ms after a post).
+  // A window that must pass (sprint 4.4, P8): longer than a delivery takes (the fake's turn starts 80 ms after a post).
   await page.waitForTimeout(1000);
   await expect(terminal('s2')).not.toContainText('cross-repo-hello');
   await held.getByRole('button', { name: 'Deliver' }).click();
@@ -197,6 +197,7 @@ test('messages: one repo delivered, another held for Deliver, a closed session a
   const reopenedKey = (await reopened.getAttribute('data-session-key')) ?? '';
   await expect(terminal(reopenedKey)).toContainText('fake agent resumed');
   await expect(terminal(reopenedKey)).toContainText('› Message from @Session-1: queued-first');
+  // A window that must pass (sprint 4.4, P8): longer than a delivery takes, and the declined one never comes.
   await page.waitForTimeout(1000);
   await expect(terminal(reopenedKey)).not.toContainText('queued-second');
   await page.getByRole('tab', { name: /Messages/ }).click();

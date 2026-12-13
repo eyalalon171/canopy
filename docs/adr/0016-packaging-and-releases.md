@@ -53,8 +53,11 @@ Planning 4.1, and its trials, found:
     fails unless `codesign --verify --deep --strict` passes.
   - Only then are the files and a `SHA256SUMS` uploaded to a **draft** GitHub Release. The maintainer reads the draft
     and publishes it by hand.
-  - Otherwise the workflow is a dry run: the files are kept as workflow artifacts and no release is made. It runs on
-    demand, and on a PR that changes packaging, when opened ready or marked ready, as CI does (never on a push).
+  - *Amended 2026-12-13 (maintainer, sprint 4.4):* **a release is the tag's run alone.** The workflow has no dry run:
+    a tag's run checks, builds and drives each build once, and when it fails no draft is made; the fix goes to
+    `main`, and the tag is moved to it (`git tag -f`, `git push -f` of the tag), which runs it again. Before, the
+    workflow was a dry run on any other start (on demand, and at first on a PR that changed packaging), and a dry run
+    on `main` came before each tag: v0.5.0's suite ran three times on one commit.
   - Only the upload job may write to the repository.
 - **Notices ship with the app** in `Resources/licenses/`:
   - Canopy's `LICENSE`;
@@ -69,7 +72,8 @@ Planning 4.1, and its trials, found:
   - `CANOPY_USER_DATA_DIR` wins in both.
 - **Test variables in a packaged build:**
   - `CANOPY_USER_DATA_DIR` and `CANOPY_HIDE_WINDOW` are honoured, so a build is checked as `out/` is.
-  - `CANOPY_START_DELAY_MS` stays dev-only.
+  - `CANOPY_START_DELAY_MS` stays dev-only, as does `CANOPY_E2E_READ_MS` (sprint 4.4), which shortens main's 10 s
+    reads for the specs that wait them out.
   - A packaged build never loads `ELECTRON_RENDERER_URL`.
 
   Whoever can set Canopy's environment can already run anything as the user, so honouring them opens nothing.

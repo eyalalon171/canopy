@@ -2,7 +2,7 @@
  * `pnpm ci:report` (T4-8): the gate for the maintainer's sprint and task PRs, in place of GitHub's runners. It runs the
  * checks on the pushed head of this branch, on this Mac and in a Linux container, and posts each result to that commit
  * as a status check (`CLAUDE.md` → *Toolchain*):
- * - `ci:local (macOS)`: `pnpm ci:local` (`pnpm check && pnpm e2e`), as CI's macOS job runs it;
+ * - `ci:local (macOS)`: `pnpm check` then `pnpm e2e`, `pnpm ci:local`'s two steps, each once (sprint 4.4, P6);
  * - `ci:local (Linux)`: `pnpm check` in a new Ubuntu 24.04 container (`scripts/ci-linux/Dockerfile`, Docker), as CI's
  *   Ubuntu job runs it; `--linux-e2e` adds `pnpm e2e` under xvfb, for a flake hunt.
  *
@@ -32,9 +32,15 @@
  * was built from, refuses when `origin`'s copy of a branch isn't that head any more, and posts each status to every
  * branch's head, its description naming the train. The tree it's run from needn't be clean: the run is on the train.
  *
- * `--only macos|linux` runs one of the two. `--linux-platform amd64|arm64` picks the container's CPU (default amd64,
- * GitHub's, emulated on Apple silicon). `--dry-run` checks the same things and prints what it would post, without a
- * run or a post; `--no-post` does everything but the post.
+ * Each status names the tree it checked (`tree <12 hex digits>`, sprint 4.4, P3): CI's run on a push to the default
+ * branch stops when a `ci:local (Linux)` success names the pushed tree. When only Markdown changed since the last tree
+ * both statuses passed on (or since `origin/<default>`, for a train or a branch never gated), macOS's install and
+ * `pnpm check` stand for both, and both statuses are posted from it, saying so (P5); `--full` runs everything.
+ *
+ * `--only macos|linux` runs one of the two. `--linux-platform amd64|arm64` picks the container's CPU (default this
+ * machine's: arm64 natively on Apple silicon since sprint 4.4, P4; amd64 is GitHub's, emulated there). `--dry-run`
+ * checks the same things and prints what it would post, without a run or a post; `--no-post` does everything but the
+ * post.
  */
 import { execFile, execFileSync, spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -138,22 +144,70 @@ export function formatDuration(ms: number): string {
     : `${String(minutes)}m${String(seconds % 60).padStart(2, '0')}s`;
 }
 
-/** GitHub keeps 140 characters of a status's description. `what` is the command that ran, e.g. `pnpm ci:local`. */
-export function describe(state: StatusState, what: string, detail: string): string {
+/** How many hex digits of the checked tree a status names: enough to tell trees apart, short enough to fit. */
+export const TREE_DIGITS = 12;
+
+/** How a status names the tree it checked, as `ci.yml`'s push check looks for it (sprint 4.4, P3). */
+export function treeMark(tree: string): string {
+  return `tree ${tree.slice(0, TREE_DIGITS)}`;
+}
+
+/**
+ * GitHub keeps 140 characters of a status's description. `what` is the command that ran, e.g. `pnpm check`. The tree
+ * comes before the detail, so a cut at 140 never takes it: CI's run on a push to `main` skips a tree the gate checked
+ * by finding it there (sprint 4.4, P3), and the next run here finds the last tree it passed (P5).
+ */
+export function describe(state: StatusState, what: string, detail: string, tree?: string): string {
+  const on = tree === undefined ? '' : `, ${treeMark(tree)}`;
   const text =
     state === 'pending'
-      ? `${what} running (${detail})`
+      ? `${what} running${on} (${detail})`
       : state === 'success'
-        ? `${what} passed (${detail})`
+        ? `${what} passed${on} (${detail})`
         : state === 'failure'
-          ? `${what} failed (${detail})`
+          ? `${what} failed${on} (${detail})`
           : `not reported: ${detail}`;
   return text.length <= 140 ? text : `${text.slice(0, 139)}…`;
+}
+
+/**
+ * Whether a change of these paths can skip the full run (sprint 4.4, P5): every one Markdown, and none under a folder
+ * whose tests read Markdown as their data (a plan's fixture in `src/`, a spec's repo in `e2e/`). `pnpm check` still
+ * runs, which reads the plugin's skills (`src/main/workflow-plugin.test.ts`).
+ */
+export function markdownOnly(paths: readonly string[]): boolean {
+  const data = ['src/', 'e2e/', 'tools/', 'scripts/'];
+  return (
+    paths.length > 0 &&
+    paths.every((p) => p.endsWith('.md') && !data.some((folder) => p.startsWith(folder)))
+  );
+}
+
+/** A status as `gh api repos/…/commits/<sha>/statuses` lists it, with only what is read. */
+export interface PostedStatus {
+  readonly context: string;
+  readonly state: string;
+  readonly description: string;
+}
+
+/** Whether both statuses passed on `tree` among a commit's statuses: the gate checked it whole. */
+export function passedOn(statuses: readonly PostedStatus[], tree: string): boolean {
+  const mark = treeMark(tree);
+  return ['darwin', 'linux'].every((platform) =>
+    statuses.some(
+      (s) =>
+        s.context === statusContext(platform as NodeJS.Platform) &&
+        s.state === 'success' &&
+        s.description.includes(mark),
+    ),
+  );
 }
 
 export interface Options {
   /** Run on the repo's train and post to each of its branches' heads (sprint 5.18, P3). */
   readonly train: boolean;
+  /** Run everything even when only Markdown changed since the last tree that passed (sprint 4.4, P5). */
+  readonly full: boolean;
   readonly dryRun: boolean;
   readonly noPost: boolean;
   readonly macos: boolean;
@@ -162,10 +216,18 @@ export interface Options {
   readonly linuxPlatform: 'amd64' | 'arm64';
 }
 
-/** The command line, or why it won't do. macOS runs only on a Mac. */
-export function parseArgs(argv: readonly string[], platform: NodeJS.Platform): Options | string {
+/**
+ * The command line, or why it won't do. macOS runs only on a Mac. The container's CPU is this machine's by default
+ * (sprint 4.4, P4): arm64 on Apple silicon runs natively, in under half the time amd64 took emulated (4m30s on
+ * 2026-12-13); x64 stays covered by the release's AppImage job on GitHub's runners.
+ */
+export function parseArgs(
+  argv: readonly string[],
+  platform: NodeJS.Platform,
+  arch: string,
+): Options | string {
   let only: string | undefined;
-  let linuxPlatform: string = 'amd64';
+  let linuxPlatform: string = arch === 'arm64' ? 'arm64' : 'amd64';
   const flags = new Set<string>();
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i] ?? '';
@@ -174,7 +236,7 @@ export function parseArgs(argv: readonly string[], platform: NodeJS.Platform): O
       if (value === undefined) return `${arg} needs a value`;
       if (arg === '--only') only = value;
       else linuxPlatform = value;
-    } else if (['--dry-run', '--no-post', '--linux-e2e', '--train'].includes(arg)) {
+    } else if (['--dry-run', '--no-post', '--linux-e2e', '--train', '--full'].includes(arg)) {
       flags.add(arg);
     } else {
       return `unknown argument ${arg}`;
@@ -190,6 +252,7 @@ export function parseArgs(argv: readonly string[], platform: NodeJS.Platform): O
   if (flags.has('--linux-e2e') && !linux) return '--linux-e2e needs the Linux run';
   return {
     train: flags.has('--train'),
+    full: flags.has('--full'),
     dryRun: flags.has('--dry-run'),
     noPost: flags.has('--dry-run') || flags.has('--no-post'),
     macos: only !== 'linux' && platform === 'darwin',
@@ -295,15 +358,19 @@ function readTree(): TreeState {
   };
 }
 
-/** The repo's train: its commit and branches, each branch's head on `origin` checked; or why it can't be gated. */
-function readTrain(): { commit: string; cars: TrainCar[] } | string {
+/** The default branch's name, from `origin/HEAD`; `main` when it isn't set. */
+function defaultBranch(): string {
   const head = spawnSync('git', ['symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD'], {
     encoding: 'utf8',
   }).stdout.trim();
-  const base = head.startsWith('refs/remotes/origin/')
+  return head.startsWith('refs/remotes/origin/')
     ? head.slice('refs/remotes/origin/'.length)
     : 'main';
-  const ref = trainRef(base);
+}
+
+/** The repo's train: its commit and branches, each branch's head on `origin` checked; or why it can't be gated. */
+function readTrain(): { commit: string; cars: TrainCar[] } | string {
+  const ref = trainRef(defaultBranch());
   const found = spawnSync('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], {
     encoding: 'utf8',
   });
@@ -323,6 +390,57 @@ function readTrain(): { commit: string; cars: TrainCar[] } | string {
   }
   const why = trainRefusal(cars, onOrigin);
   return why ?? { commit, cars };
+}
+
+/** How many of a branch's commits are read for the last tree that passed: a few seconds of `gh api` at most. */
+const STATUS_READS = 20;
+
+/** The statuses posted to a commit, or none when they can't be read (no GitHub origin, no `gh`). */
+function statusesOf(sha: string, onGitHub: boolean): PostedStatus[] {
+  if (!onGitHub) return [];
+  const read = spawnSync(
+    'gh',
+    ['api', `repos/{owner}/{repo}/commits/${sha}/statuses?per_page=100`],
+    { encoding: 'utf8' },
+  );
+  if (read.status !== 0) return [];
+  try {
+    return JSON.parse(read.stdout) as PostedStatus[];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The commit a Markdown-only run compares with (sprint 4.4, P5), when only Markdown changed since it: for a branch, its
+ * newest commit before the head whose tree both statuses passed on, or else where it left `origin/<default>`; for a
+ * train, `origin/<default>` itself. Undefined when anything else changed, and a full run is needed.
+ */
+function markdownSince(sha: string, train: boolean): string | undefined {
+  const main = `origin/${defaultBranch()}`;
+  let since: string | undefined;
+  if (train) {
+    since = git('rev-parse', main).trim();
+  } else {
+    const url = spawnSync('git', ['remote', 'get-url', 'origin'], { encoding: 'utf8' }).stdout;
+    const onGitHub = url.includes('github.com');
+    const commits = git(
+      'rev-list',
+      `--max-count=${String(STATUS_READS + 1)}`,
+      `${main}..${sha}`,
+      '--',
+    )
+      .split('\n')
+      .filter((c) => c !== '' && c !== sha);
+    since = commits.find((c) =>
+      passedOn(statusesOf(c, onGitHub), git('rev-parse', `${c}^{tree}`).trim()),
+    );
+    since ??= git('merge-base', main, sha).trim();
+  }
+  const changed = git('diff', '--name-only', since, sha, '--')
+    .split('\n')
+    .filter((p) => p !== '');
+  return markdownOnly(changed) ? since : undefined;
 }
 
 function isAlive(pid: number): boolean {
@@ -540,7 +658,7 @@ function runStep(
 const execFileAsync = promisify(execFile);
 
 async function main(): Promise<number> {
-  const options = parseArgs(process.argv.slice(2), process.platform);
+  const options = parseArgs(process.argv.slice(2), process.platform, process.arch);
   if (typeof options === 'string') {
     console.error(`ci:report: ${options}`);
     return 1;
@@ -558,6 +676,14 @@ async function main(): Promise<number> {
     return 1;
   }
   const sha = train?.commit ?? before.head;
+  /** The tree each status names (sprint 4.4, P3): CI's run on a push to the default branch skips it when it passed. */
+  const tree = git('rev-parse', `${sha}^{tree}`).trim();
+  // Sprint 4.4, P5: only Markdown changed since the last tree that passed, so macOS's `pnpm check` alone stands for
+  // both, and the e2e tests and the container are skipped.
+  const markdown =
+    options.full || options.linuxE2e || !options.macos
+      ? undefined
+      : markdownSince(sha, train !== undefined);
   /** The commits each status is posted to: the branch's head, or each train branch's. */
   const postTo = train === undefined ? [sha] : train.cars.map((c) => c.head);
   const named = train === undefined ? '' : `, train ${sha.slice(0, 7)}`;
@@ -574,12 +700,13 @@ async function main(): Promise<number> {
     }
     macTarget = {
       context: statusContext('darwin'),
-      what: 'pnpm ci:local',
+      // Sprint 4.4, P6: what the clone runs, `pnpm check` then `pnpm e2e`, not `pnpm ci:local`'s name for them.
+      what: markdown === undefined ? 'pnpm check and pnpm e2e' : 'pnpm check',
       where: `macOS ${process.arch}, Node ${nodeVersion}`,
     };
   }
   if (options.linux) {
-    if (spawnSync('docker', ['info'], { stdio: 'ignore' }).status !== 0) {
+    if (markdown === undefined && spawnSync('docker', ['info'], { stdio: 'ignore' }).status !== 0) {
       console.error(
         "ci:report: not running: Docker isn't running, and the Linux run needs it (or pass --only macos)",
       );
@@ -594,7 +721,7 @@ async function main(): Promise<number> {
   const targets = [macTarget, linuxTarget].filter((t): t is Target => t !== undefined);
 
   const post = async (target: Target, state: StatusState, detail: string): Promise<void> => {
-    const description = describe(state, target.what, `${detail}${named}`);
+    const description = describe(state, target.what, `${detail}${named}`, tree);
     for (const to of postTo) {
       console.log(
         `ci:report: ${options.noPost ? 'would post' : 'posting'} ${target.context} ${state} to ${to.slice(0, 7)}: ${description}`,
@@ -621,16 +748,25 @@ async function main(): Promise<number> {
       ? `ci:report: ${before.branch} at ${sha.slice(0, 7)}, reported as ${targets.map((t) => `"${t.context}"`).join(' and ')}`
       : `ci:report: the train ${sha.slice(0, 7)} (${train.cars.map((c) => c.branch).join(', ')}), reported as ${targets.map((t) => `"${t.context}"`).join(' and ')} on each branch's head`,
   );
+  const plan =
+    markdown === undefined
+      ? planOf(options)
+      : `only Markdown changed since ${markdown.slice(0, 7)}: macOS runs its install and pnpm check, posted as both statuses (--full runs everything)`;
+  const markdownNote = (detail: string): string =>
+    markdown === undefined ? detail : `Markdown only since ${markdown.slice(0, 7)}; ${detail}`;
   if (options.dryRun) {
     const held = lockHeld();
     if (held !== undefined) console.log(`ci:report: would not run now: ${held}`);
-    console.log(`ci:report: would run: ${planOf(options)}`);
+    console.log(`ci:report: would run: ${plan}`);
     if (options.macos) {
       console.log(
         `ci:report: macOS would run in a throwaway clone, with only: ${Object.keys(env).join(' ')}`,
       );
     }
-    for (const target of targets) await post(target, 'success', `<duration>, ${target.where}`);
+    const where = markdown === undefined ? undefined : macTarget?.where;
+    for (const target of targets) {
+      await post(target, 'success', markdownNote(`<duration>, ${where ?? target.where}`));
+    }
     return 0;
   }
 
@@ -646,12 +782,31 @@ async function main(): Promise<number> {
   }
   // Ctrl-C reaches the runs, which stop; this script stays to clean up and post the results.
   const ignore = (): void => undefined;
+  const started = Date.now();
   process.on('SIGINT', ignore).on('SIGTERM', ignore);
   try {
-    for (const target of targets) await post(target, 'pending', target.where);
-    console.log(`ci:report: ${planOf(options)}`);
+    for (const target of targets) await post(target, 'pending', markdownNote(target.where));
+    console.log(`ci:report: ${plan}`);
     const linux = linuxTarget;
     const mac = macTarget;
+    if (markdown !== undefined && mac !== undefined) {
+      const run = macRun(sha, env, mac.where);
+      let outcome: Outcome;
+      try {
+        outcome = (await run.prepare()) ?? {
+          state: 'success',
+          detail: `${formatDuration(Date.now() - started)}, ${mac.where}`,
+        };
+      } catch (error) {
+        outcome = { state: 'error', detail: `the run broke: ${String(error)}` };
+      } finally {
+        run.cleanup();
+      }
+      for (const target of targets) {
+        await post(target, outcome.state, markdownNote(outcome.detail));
+      }
+      return outcome.state === 'success' ? 0 : 1;
+    }
     return (await runOverlapped(
       {
         macos: mac === undefined ? undefined : macRun(sha, env, mac.where),

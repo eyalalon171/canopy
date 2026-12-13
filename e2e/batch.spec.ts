@@ -25,7 +25,7 @@ import { join } from 'node:path';
 
 import { expect, test, type ElectronApplication } from '@playwright/test';
 
-import { launchCanopy, ROOT } from './app';
+import { launchCanopy, PAST_TWO_READS_MS, ROOT, SHORT_READS } from './app';
 
 let workLink = '';
 let work = '';
@@ -129,6 +129,7 @@ test('batch: a gate makes a branch clear, a hold stops it, and a merge tells the
     data,
     pick: repo,
     claudeConfigDir: join(work, 'claude-config'),
+    env: SHORT_READS,
   });
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
@@ -276,6 +277,7 @@ test('a lead whose batch has no branch left keeps its mark, and its card offers 
     data,
     pick: repo,
     claudeConfigDir: join(work, 'claude-config-kept'),
+    env: SHORT_READS,
   });
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
@@ -373,6 +375,7 @@ test('a lead on main: its plan branch in a worktree with no session rides last i
     data,
     pick: repo,
     claudeConfigDir: join(work, 'claude-config-led'),
+    env: SHORT_READS,
   });
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
@@ -429,7 +432,8 @@ test('a lead on main: its plan branch in a worktree with no session rides last i
   await expect(page.getByRole('button', { name: `Start a session in ${plan}` })).toBeVisible({
     timeout: 15_000,
   });
-  await page.waitForTimeout(12_000);
+  // A window that must pass (sprint 4.4, P8): two of main's reads, shortened; the plan worktree still has no session.
+  await page.waitForTimeout(PAST_TWO_READS_MS);
   await expect(page.locator('.session')).toHaveCount(2);
 
   // Both in the train's order, the plan branch last (P2).
@@ -528,6 +532,7 @@ test('a lead adopts a branch started outside its batch, through an ask with its 
     data,
     pick: repo,
     claudeConfigDir: join(work, 'claude-config-adopt'),
+    env: SHORT_READS,
   });
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
@@ -646,6 +651,7 @@ test('a running card offers the lead in a repo with an origin and no batch (T5-2
     data,
     pick: repo,
     claudeConfigDir: join(work, 'claude-config-unled'),
+    env: SHORT_READS,
   });
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));

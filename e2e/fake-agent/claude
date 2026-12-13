@@ -4,6 +4,10 @@
 # the hook command in the --settings file, as Claude Code does — Canopy's real forwarder (ADR 0006) — so everything
 # from the socket to the light is exercised, without a Claude login.
 #
+# Every `sleep` here is a gap measured between the real one's events, or a race-maker that puts them in the order a
+# test is about (a late Stop, a compaction's SessionStart), never a wait for something (sprint 4.4, P8): what the
+# fake waits for, it polls (its inbox socket's listen).
+#
 # Resuming, as measured on Claude Code 2.1.337 (sprint 1.5 Log): a conversation exists once it has had a prompt
 # (kept here as a file per id under $CLAUDE_CONFIG_DIR/fake-conversations). `--resume <id>` keeps the id: it shows
 # the earlier prompts and sends SessionStart with source "resume". An id with no conversation prints

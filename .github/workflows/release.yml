@@ -2,15 +2,14 @@ name: Release
 
 # Builds Canopy for macOS (Apple silicon and Intel) and Linux (x64 AppImage), unsigned (ADR 0016), and drives each
 # build with the end-to-end tests and the fake claude before anything is uploaded.
-# - A pushed v* tag (the maintainer's) makes a draft GitHub Release with the files; the maintainer publishes it.
-# - Otherwise it's a dry run: the files are kept as workflow artifacts and no release is made. It runs on demand
-#   (`gh workflow run Release --ref <branch>`), and on `main` before each release tag. A PR no longer starts it (T4-8,
-#   2026-12-09): a PR that changes packaging runs `pnpm dist` and `pnpm e2e:packaged` on the maintainer's Mac,
-#   which covers the Apple silicon build; the Intel build and the Linux AppImage wait for the dry run before the tag.
+# A release is the tag's run alone (maintainer, 2026-12-13, sprint 4.4): a pushed v* tag (the maintainer's) checks,
+# builds, runs `pnpm e2e:packaged` once per OS and makes a draft GitHub Release with the files, which the maintainer
+# publishes. There is no dry run before the tag. When the run fails, no draft is made: fix it on `main`, move the tag
+# to the fix (`git tag -f v<version>` and `git push -f origin v<version>`), and the new push runs it again. Before
+# sprint 4.4 a dry run on `main` came first, and v0.5.0's suite ran three times on one commit.
 on:
   push:
     tags: ['v*']
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -40,7 +39,6 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - name: The tag names package.json's version
-        if: startsWith(github.ref, 'refs/tags/')
         run: |
           version="v$(node -p "require('./package.json').version")"
           if [ "$GITHUB_REF_NAME" != "$version" ]; then
@@ -49,12 +47,10 @@ jobs:
           fi
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
-      # electron-builder skips signing on a PR's build; the macOS app is only ad-hoc signed (no secret), and a dry run
-      # unsigned would differ from the release: an unsigned app from a download is "damaged" (sprint 4.1 Log).
+      # The macOS app is only ad-hoc signed (no secret), checked below: an unsigned app from a download is "damaged"
+      # (sprint 4.1 Log). `CSC_FOR_PULL_REQUEST` went with the PR builds (sprint 4.4): a tag's build is never one.
       - name: Build
         run: pnpm dist ${{ matrix.target }}
-        env:
-          CSC_FOR_PULL_REQUEST: 'true'
       - name: The app is signed (macOS)
         if: runner.os == 'macOS'
         run: |
@@ -87,7 +83,6 @@ jobs:
           retention-days: 14
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
     permissions:

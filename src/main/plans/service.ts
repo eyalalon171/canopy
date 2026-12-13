@@ -219,13 +219,16 @@ export class PlansService {
     this.#live ??= setInterval(() => void this.checkLive(), LIVE_CHECK_MS);
   }
 
-  /** The window gained or lost focus: read every repo now and every 10 s while it has focus. */
-  focus(focused: boolean): void {
+  /**
+   * The window gained or lost focus: read every repo now and every 10 s while it has focus (`everyMs`, shorter in the
+   * end-to-end test, sprint 4.4, P8).
+   */
+  focus(focused: boolean, everyMs = FOCUSED_READ_MS): void {
     if (this.#focused !== undefined) clearInterval(this.#focused);
     this.#focused = undefined;
     if (!focused) return;
     void this.refresh();
-    this.#focused = setInterval(() => void this.refresh(), FOCUSED_READ_MS);
+    this.#focused = setInterval(() => void this.refresh(), everyMs);
   }
 
   stop(): void {

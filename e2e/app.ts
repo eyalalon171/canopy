@@ -6,7 +6,7 @@
  * The fake `claude` shows only a message's first line, as Claude Code's own preview does: a test of a notice with
  * several lines reads the rest from `messages.json` in the app data (maintainer, 2026-12-11, sprint 5.17 retro).
  */
-import { delimiter, join, resolve } from 'node:path';
+import { delimiter, join, relative, resolve } from 'node:path';
 
 import {
   _electron as electron,
@@ -14,7 +14,10 @@ import {
   expect,
   type Locator,
   type Page,
+  test,
 } from '@playwright/test';
+
+import { recordLaunch } from './timings';
 
 export const ROOT = resolve(import.meta.dirname, '..');
 export const FAKE_AGENT = join(ROOT, 'e2e', 'fake-agent');
@@ -23,6 +26,15 @@ export const FAKE_AGENT = join(ROOT, 'e2e', 'fake-agent');
  * `dist/mac-arm64/Canopy.app/Contents/MacOS/Canopy` or `dist/linux-unpacked/canopy`. `pnpm e2e:packaged` sets it.
  */
 export const PACKAGED = process.env['CANOPY_E2E_APP'] ?? '';
+
+/**
+ * Main's 10 s reads, the batch check and the focused plan read, as a spec shortens them with `CANOPY_E2E_READ_MS`
+ * (sprint 4.4, P8). A test that shows a read starts nothing waits `PAST_TWO_READS_MS` for two of them, where it waited
+ * 12 s for one: a window that must pass, the one kind of fixed wait the specs keep besides a race-maker.
+ */
+export const E2E_READ_MS = 1_000;
+export const PAST_TWO_READS_MS = 2 * E2E_READ_MS + 500;
+export const SHORT_READS = { CANOPY_E2E_READ_MS: String(E2E_READ_MS) };
 
 export interface Run {
   readonly app: ElectronApplication;
@@ -70,6 +82,14 @@ export async function launchCanopy(options: LaunchOptions): Promise<Run> {
     )
       env[key] = value;
   }
+  // Sprint 4.4, P9: each launch counted in the timing report, by its spec file.
+  let spec = 'outside a test';
+  try {
+    spec = relative(ROOT, test.info().file);
+  } catch {
+    // The screenshot script launches outside a test.
+  }
+  recordLaunch(spec);
   const app = await electron.launch({
     ...(PACKAGED === '' ? { args: ['.'], cwd: ROOT } : { executablePath: PACKAGED }),
     env: {

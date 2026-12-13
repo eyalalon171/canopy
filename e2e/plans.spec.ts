@@ -320,7 +320,7 @@ test('starting sessions from the plan: a worktree on the item’s branch, its pr
     expect(execFileSync('git', ['-C', folder, 'branch', '--show-current']).toString().trim()).toBe(
       'sprint-1.3-notify',
     );
-    // Typed, never sent: the fake would draw a new prompt after a line.
+    // A window that must pass (sprint 4.4, P8): typed, never sent; the fake would draw a new prompt after a line.
     await page.waitForTimeout(500);
     await expect(terminal('s1')).not.toContainText(/sprint-start 1\.3\s*>/);
 
@@ -810,6 +810,7 @@ test('start a plan: a repo with none gets Start a plan, the plugin offered, the 
     await expect(plans(page)).toBeHidden();
     await expect(page.locator('.session[data-session-key="s1"]')).toHaveClass(/selected/);
     await expect(terminal).toContainText('> /canopy:plan-init', { timeout: 10_000 });
+    // A window that must pass (sprint 4.4, P8): typed, never sent; the fake would draw a new prompt after a line.
     await page.waitForTimeout(500);
     await expect(terminal).not.toContainText(/plan-init\s*>/);
     const saved = JSON.parse(readFileSync(join(data, 'repos.json'), 'utf8')) as {

@@ -22,7 +22,7 @@ import { join } from 'node:path';
 
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 
-import { launchCanopy, ROOT } from './app';
+import { launchCanopy, ROOT, SHORT_READS } from './app';
 
 let workLink = '';
 let work = '';
@@ -111,6 +111,7 @@ async function setUp(name: string) {
     data,
     pick: repo,
     claudeConfigDir: join(work, `claude-config-${name}`),
+    env: SHORT_READS,
   });
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));

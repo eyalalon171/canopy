@@ -16,7 +16,7 @@ import { join } from 'node:path';
 
 import { expect, test, type ElectronApplication } from '@playwright/test';
 
-import { launchCanopy } from './app';
+import { launchCanopy, SHORT_READS } from './app';
 
 let workLink = '';
 let work = '';
@@ -162,6 +162,7 @@ test('a lead’s batch: one start, warnings to the editor alone, a train built o
     data,
     pick: repo,
     claudeConfigDir: join(work, 'claude-config'),
+    env: SHORT_READS,
   });
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
@@ -249,6 +250,7 @@ test('a lead’s batch: one start, warnings to the editor alone, a train built o
   );
   // A line after the edits, then a second for their hooks to land: still the one notice, and none to the lead.
   await type('s2', 'where');
+  // A window that must pass (sprint 4.4, P8): the edits' hooks land, and no second notice comes.
   await page.waitForTimeout(1000);
   expect(await notices('s2', '`src/')).toBe(1);
   await session('s1').click();

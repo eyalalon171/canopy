@@ -204,6 +204,7 @@ test('start_sessions: one ask, ticked rows started, each first command sent once
     await expect(panel.getByRole('tab', { name: 'Setup · exit 1' })).toBeVisible();
     await expect(terminal('s4')).toContainText('> prompt never sent');
     await expect(terminal('s4')).not.toContainText('prompt argument:');
+    // A window that must pass (sprint 4.4, P8): no first command follows the failed setup.
     await page.waitForTimeout(500);
     await expect(session('s4')).not.toHaveAttribute('data-light', 'working');
     // P4a: the asker is told, naming the session and its folder.
@@ -299,6 +300,7 @@ test('a changed setup script asks, showing the change, before it runs (T5-63)', 
     await expect(setupAsk).toContainText('.canopy/setup.sh isn’t the version you turned on');
     await expect(setupAsk.locator('.diff-view')).toHaveAttribute('data-loaded', 'true');
     await expect(setupAsk.locator('.diff-view')).toContainText('setup v2 from a pull');
+    // A window that must pass (sprint 4.4, P8): nothing starts while the change waits.
     await page.waitForTimeout(500);
     await expect(terminal('s2')).not.toContainText('fake agent ready');
 

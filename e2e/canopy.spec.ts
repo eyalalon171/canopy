@@ -188,6 +188,7 @@ test('sessions, lights, switching, stop and quit, and repos and sessions kept ac
   await type(page, 's1', 'work');
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'working');
   await type(page, 's1', 'busy');
+  // A race-maker (sprint 4.4, P8): main's registry read sees busy before the interrupt's idle.
   await page.waitForTimeout(600);
   await type(page, 's1', 'interrupt');
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'seen', { timeout: 2_000 });
@@ -196,6 +197,7 @@ test('sessions, lights, switching, stop and quit, and repos and sessions kept ac
   await type(page, 's1', 'work');
   await type(page, 's1', 'ask');
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'needs_you');
+  // A race-maker (sprint 4.4, P8): main's registry read sees waiting before the Esc's idle.
   await page.waitForTimeout(600);
   await type(page, 's1', 'escape');
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'seen', { timeout: 2_000 });
@@ -205,6 +207,7 @@ test('sessions, lights, switching, stop and quit, and repos and sessions kept ac
   await type(page, 's1', 'work');
   await type(page, 's1', 'ask');
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'needs_you');
+  // A race-maker (sprint 4.4, P8): main's registry read sees waiting before the approval's busy.
   await page.waitForTimeout(600);
   await type(page, 's1', 'busy');
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'working', { timeout: 2_000 });
@@ -883,6 +886,7 @@ test('the window holds still at any size, where scrollbars take space', async ()
       },
       { width, height },
     );
+    // A window that must pass (sprint 4.4, P8): the resize lands and its layout settles before the frames are counted.
     await page.waitForTimeout(400);
     const frames = await page.evaluate<string[]>(DISTINCT_LAYOUTS_OVER_30_FRAMES);
     expect(frames, `${String(width)}×${String(height)}`).toHaveLength(1);

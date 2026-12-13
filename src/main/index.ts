@@ -197,6 +197,12 @@ if (hideWindow && process.platform === 'darwin') app.setActivationPolicy('access
 // it are tested (T2-7). Ignored when packaged.
 const startDelayMs = app.isPackaged ? 0 : Number(process.env['CANOPY_START_DELAY_MS'] ?? 0) || 0;
 
+// The end-to-end test shortens main's 10 s reads, the batch check and the focused plan read, so a test that shows a
+// read starts nothing waits for two of them, not for 12 s (sprint 4.4, P8). Ignored when packaged, as above.
+const e2eReadMs = app.isPackaged
+  ? undefined
+  : Number(process.env['CANOPY_E2E_READ_MS'] ?? 0) || undefined;
+
 // Opened from the Finder or the Dock, Canopy reads the PATH the user's terminal has while Electron starts (sprint 4.1,
 // P7). Everything started later (sessions, shells, the editor) inherits it.
 const loginPath = needsLoginShellPath(process.env)
@@ -1800,7 +1806,7 @@ async function main(): Promise<void> {
     note: (repoPath, text) => messages?.center.tellUser(repoPath, text), // 5.12, P3: the coordinator's mark
     run: gitExit, // 5.18, P2: the train is built from git objects
   });
-  batch.service.start();
+  batch.service.start(e2eReadMs);
   // 5.11: the asks sessions make, each waiting for the user's *Confirm*; the outcome goes as a notice from Canopy.
   asks = registerAsks({
     handle: (channel, listener) => {
@@ -1869,7 +1875,7 @@ async function main(): Promise<void> {
     window = undefined;
   });
   // Plans on branches no folder has checked out are read on focus and every 10 s while focused (sprint 5.1, P5).
-  window.on('focus', () => plans?.focus(true));
+  window.on('focus', () => plans?.focus(true, e2eReadMs));
   window.on('blur', () => plans?.focus(false));
   // Issues are read again on a regained focus while *Plans* shows (sprint 5.8, P4).
   window.on('focus', () => issues?.focus(true));

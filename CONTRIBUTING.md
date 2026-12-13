@@ -54,15 +54,17 @@ image before committing it.
 
 CI runs `pnpm check` on Ubuntu when a pull request from a fork is opened ready for review or marked ready (not for
 drafts), and on demand; pushes don't run it, so a maintainer re-runs it after you push changes to a ready pull request.
-GitHub's macOS runners are scarce, so the end-to-end test runs on macOS nightly on `main` when it changed, on demand,
-and on a pull request once a maintainer adds the `macos-e2e` label. Run `pnpm ci:local` before marking a pull request
-ready.
+GitHub's macOS runners are scarce, so the end-to-end test runs on macOS for a pull request once a maintainer adds the
+`macos-e2e` label. Run `pnpm ci:local` before marking a pull request ready. The suite runs with no retries: a test that
+fails while the code is right is a bug in the test, worth an issue.
 
 The maintainer's own pull requests, from branches of this repo, are checked on the maintainer's machine instead:
-`pnpm ci:report` runs `pnpm ci:local` in a throwaway clone with its own install and a scrubbed environment, and
-`pnpm check` in a new Ubuntu container (Docker), on the pushed head, and posts each result to that commit as the
-`ci:local (macOS)` and `ci:local (Linux)` statuses. Posting needs write access to the repo; `pnpm ci:report --no-post`
-runs the same and posts nothing.
+`pnpm ci:report` runs `pnpm check` and `pnpm e2e` in a throwaway clone with its own install and a scrubbed
+environment, and `pnpm check` in a new Ubuntu container (Docker), on the pushed head, and posts each result to that
+commit as the `ci:local (macOS)` and `ci:local (Linux)` statuses, naming the tree it checked. When only Markdown
+changed since the last tree that passed, it runs `pnpm check` alone and posts both. Posting needs write access to the
+repo; `pnpm ci:report --no-post` runs the same and posts nothing. A push to `main` whose tree the gate checked runs
+nothing on GitHub; any other push to `main` runs the Ubuntu check.
 
 The code: `src/main/` is Electron's main process (windows, sessions and their PTYs, extra shells, the hook socket,
 saved data), `src/preload/` the bridge that exposes `window.canopy`, `src/renderer/` the React UI, and `src/shared/`
