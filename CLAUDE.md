@@ -234,7 +234,13 @@ file wins.
   (`e2e/`), in the gate and the release's tag run. **No retries** (maintainer, 2026-12-13, sprint 4.4):
   `playwright.config.ts` keeps `retries: 0`, and a test that fails while the code is right is a flake, not bad luck: it
   gets a row and a fix (a wait for the state that lasts, or the race made certain), and the fix's test is run with the
-  fix out, as below. A pass on a retry would hide it, as T4-29's race hid on the Mac. **An e2e test of a hover or key-held effect asserts the effect itself in the DOM**
+  fix out, as below. A pass on a retry would hide it, as T4-29's race hid on the Mac. **Each test has a budget**
+  (maintainer, 2026-12-13, sprint 4.4): 8 s for an e2e test, 1 s for a unit test. `pnpm e2e` writes every test's time,
+  slowest first, and Canopy's launches per spec to `test-results/e2e-timings.txt`; `pnpm test:timings` lists the unit
+  tests over theirs. A test over budget is made faster, or its sprint says why it needs the time. The suite runs 4
+  workers here and 2 on GitHub's runners; a spec keeps its temporary folders, data folders and sockets its own. A fixed
+  wait in a spec is a window that must pass or a race-maker, and says which; anything else waits for the state, and
+  a spec that waits out main's 10 s reads shortens them (`SHORT_READS` in `e2e/app.ts`). **An e2e test of a hover or key-held effect asserts the effect itself in the DOM**
   (maintainer, 2026-12-07, sprint 2.9 retro), not only that the click works: 2.9's first link test passed while the ⌘
   underline never showed, which only the screenshot look caught. **A test of a fix is run once with the fix taken out,
   and must fail** (maintainer, 2026-12-09, sprint 2.12 retro): 2.12's first e2e test of the artifact watch passed

@@ -72,7 +72,8 @@ Planning 4.1, and its trials, found:
   - `CANOPY_USER_DATA_DIR` wins in both.
 - **Test variables in a packaged build:**
   - `CANOPY_USER_DATA_DIR` and `CANOPY_HIDE_WINDOW` are honoured, so a build is checked as `out/` is.
-  - `CANOPY_START_DELAY_MS` stays dev-only.
+  - `CANOPY_START_DELAY_MS` stays dev-only, as does `CANOPY_E2E_READ_MS` (sprint 4.4), which shortens main's 10 s
+    reads for the specs that wait them out.
   - A packaged build never loads `ELECTRON_RENDERER_URL`.
 
   Whoever can set Canopy's environment can already run anything as the user, so honouring them opens nothing.
