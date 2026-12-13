@@ -2,7 +2,8 @@
  * What the window may do with repos and their worktrees (sprint 1.4), checked in main: every call names a repo the
  * user added, and every folder a session starts in is that repo's own or one of its worktrees (ADR 0007).
  */
-import { basename } from 'node:path';
+import { realpath } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
 
 import type {
   CreateWorktreeRequest,
@@ -60,6 +61,77 @@ export async function addFromFolder(
   return note === undefined ? { kind: 'picked', repo } : { kind: 'picked', repo, note };
 }
 
+/**
+ * `path` as the disk has it, links followed (T5-85): git spells every worktree by its real path, so a repo listed
+ * through a linked folder (macOS's `/var` is a link to `/private/var`) has worktrees whose paths never equal the ones
+ * Canopy made or marked from the repo's own spelling. A path that's gone keeps its name under its nearest parent
+ * that's there, resolved, as git still spells a worktree removed by hand.
+ */
+export async function realPath(path: string): Promise<string> {
+  try {
+    return await realpath(path);
+  } catch {
+    const parent = dirname(path);
+    return parent === path ? path : join(await realPath(parent), basename(path));
+  }
+}
+
+/** `realPath`, remembered for one call's comparisons. */
+function realPaths(): (path: string) => Promise<string> {
+  const known = new Map<string, Promise<string>>();
+  return (path) => {
+    let real = known.get(path);
+    if (real === undefined) {
+      real = realPath(path);
+      known.set(path, real);
+    }
+    return real;
+  };
+}
+
+/** The first of `items` whose path is `path` on disk, comparing real paths (T5-85). */
+async function findByPath<T>(
+  items: readonly T[],
+  path: string,
+  pathOf: (item: T) => string,
+  real: (path: string) => Promise<string> = realPaths(),
+): Promise<T | undefined> {
+  const wanted = await real(path);
+  for (const item of items) if ((await real(pathOf(item))) === wanted) return item;
+  return undefined;
+}
+
+/**
+ * The entries of `items` (sessions, by their folder) whose folder is `folder` on disk (T5-85): git spells a worktree by
+ * its real path, a session keeps the folder it was started in, which for a repo listed through a link isn't that.
+ */
+export async function inFolder<T extends { readonly folder: string }>(
+  items: readonly T[],
+  folder: string,
+): Promise<T[]> {
+  const real = realPaths();
+  const wanted = await real(folder);
+  const out: T[] = [];
+  for (const item of items) if ((await real(item.folder)) === wanted) out.push(item);
+  return out;
+}
+
+/** Forgets a removed worktree's marks, however each spells its folder (T5-85). */
+export async function forgetWorktree(
+  store: RepoStore,
+  repoPath: string,
+  folder: string,
+): Promise<boolean> {
+  const marks = store.marks(repoPath);
+  if (marks === undefined) return false;
+  const real = realPaths();
+  const wanted = await real(folder);
+  const marked: string[] = [folder];
+  for (const path of [...marks.added, ...marks.dismissed])
+    if (path !== folder && (await real(path)) === wanted) marked.push(path);
+  return store.unmark(repoPath, marked);
+}
+
 /** A listed repo whose folder is there, or undefined. */
 async function usableRepo(store: RepoStore, repoPath: string): Promise<Repo | undefined> {
   const repo = await store.get(repoPath);
@@ -107,39 +179,52 @@ export async function repoWorktrees(
   const listed = (await listWorktrees(repo.path)).filter((w) => !w.main && !w.bare);
   let marks = store.marks(repo.path);
   if (marks === undefined) return undefined;
+  // Marks keep the spelling Canopy made or the window sent, git its real one: they match by real path (T5-85).
+  const real = realPaths();
+  const listedReal = new Set(await Promise.all(listed.map((w) => real(w.path))));
+  const notListed = async (paths: readonly string[]) => {
+    const out: string[] = [];
+    for (const path of paths) if (!listedReal.has(await real(path))) out.push(path);
+    return out;
+  };
   // A failed listing throws above, so an empty one really is git's: nothing is forgotten on a git error.
-  const forgotten = marks.dismissed.filter((path) => !listed.some((w) => w.path === path));
+  const forgotten = await notListed(marks.dismissed);
   if (forgotten.length > 0) {
     await store.unmark(repo.path, forgotten);
     marks = store.marks(repo.path) ?? marks;
   }
   if (repo.found === 'add') {
-    const known = new Set([...marks.added, ...marks.dismissed]);
-    const found = listed.filter((w) => !w.missing && !known.has(w.path)).map((w) => w.path);
+    const known = new Set(await Promise.all([...marks.added, ...marks.dismissed].map(real)));
+    const found: string[] = [];
+    for (const w of listed) if (!w.missing && !known.has(await real(w.path))) found.push(w.path);
     if (found.length > 0) {
       await store.mark(repo.path, found, 'added');
       marks = store.marks(repo.path) ?? marks;
     }
   }
   const { added, dismissed } = marks;
-  const markOf = (path: string): RepoWorktree['mark'] =>
-    added.includes(path) ? 'added' : dismissed.includes(path) ? 'dismissed' : 'new';
-  const inGit = listed.map((w): RepoWorktree => ({
-    path: w.path,
-    name: basename(w.path),
-    branch: w.branch,
-    ...(w.missing ? { missing: true as const } : {}),
-    mark: markOf(w.path),
-  }));
-  const notInGit = added
-    .filter((path) => !listed.some((w) => w.path === path))
-    .map((path): RepoWorktree => ({
+  const inGit: RepoWorktree[] = [];
+  for (const w of listed) {
+    const wasAdded = await findByPath(added, w.path, (p) => p, real);
+    const wasDismissed =
+      wasAdded === undefined ? await findByPath(dismissed, w.path, (p) => p, real) : undefined;
+    // A marked one keeps its mark's spelling, the folder its sessions were started in, so they show in its row.
+    const path = wasAdded ?? wasDismissed ?? w.path;
+    inGit.push({
       path,
       name: basename(path),
-      branch: undefined,
-      missing: true,
-      mark: 'added',
-    }));
+      branch: w.branch,
+      ...(w.missing ? { missing: true as const } : {}),
+      mark: wasAdded !== undefined ? 'added' : wasDismissed !== undefined ? 'dismissed' : 'new',
+    });
+  }
+  const notInGit = (await notListed(added)).map((path): RepoWorktree => ({
+    path,
+    name: basename(path),
+    branch: undefined,
+    missing: true,
+    mark: 'added',
+  }));
   return [...inGit, ...notInGit];
 }
 
@@ -157,11 +242,21 @@ export async function markWorktree(
   const repo = await usableRepo(store, repoPath);
   if (repo === undefined) return false;
   const listed = await listWorktrees(repo.path).catch(() => []);
-  const isWorktree = listed.some((w) => w.path === path && !w.main && !w.bare);
-  const wasAdded = store.marks(repo.path)?.added.includes(path) === true;
+  const real = realPaths();
+  const linked = listed.filter((w) => !w.main && !w.bare);
+  const isWorktree = (await findByPath(linked, path, (w) => w.path, real)) !== undefined;
+  const marks = store.marks(repo.path);
+  // The spelling the folder is marked by already, if any, so one folder never holds two marks (T5-85).
+  const marked = await findByPath(
+    [...(marks?.added ?? []), ...(marks?.dismissed ?? [])],
+    path,
+    (p) => p,
+    real,
+  );
+  const wasAdded = marked !== undefined && marks?.added.includes(marked) === true;
   if (!isWorktree && !(wasAdded && mark === 'dismissed')) return false;
-  if (!isWorktree) return store.unmark(repo.path, [path]);
-  return store.mark(repo.path, [path], mark);
+  if (!isWorktree) return store.unmark(repo.path, [marked ?? path]);
+  return store.mark(repo.path, [marked ?? path], mark);
 }
 
 /**
@@ -178,11 +273,11 @@ export async function setCollapsed(
   if (repo === undefined) return false;
   if (group !== undefined && collapsed && group !== repo.path) {
     const added = store.marks(repo.path)?.added.includes(group) === true;
-    const listed =
-      repo.missing !== true &&
-      (await listWorktrees(repo.path).catch(() => [])).some(
-        (w) => w.path === group && !w.main && !w.bare,
-      );
+    const linked =
+      repo.missing === true
+        ? []
+        : (await listWorktrees(repo.path).catch(() => [])).filter((w) => !w.main && !w.bare);
+    const listed = (await findByPath(linked, group, (w) => w.path)) !== undefined;
     if (!added && !listed) return false;
   }
   return store.setCollapsed(repo.path, collapsed, group);
@@ -232,7 +327,11 @@ export type SessionFolder =
   | { readonly kind: 'ok'; readonly folder: string; readonly branch: string | undefined }
   | { readonly kind: 'refused'; readonly reason: string };
 
-/** The folder a session may start in: the listed repo's own (the default) or one of its worktrees that's there. */
+/**
+ * The folder a session may start in: the listed repo's own (the default) or one of its worktrees that's there. A
+ * folder is matched by its real path (T5-85): the repo's own comes back as listed, a worktree as given, which is how
+ * the sidebar's row spells it.
+ */
 export async function sessionFolder(
   store: RepoStore,
   repoPath: string,
@@ -245,13 +344,17 @@ export async function sessionFolder(
       reason: `${basename(repoPath)} isn't in the list, or its folder is gone.`,
     };
   }
-  if (folder !== repo.path) {
+  // The repo's own folder however it's spelled, as its listing does (T5-85).
+  const own = folder === repo.path || (await realPath(folder)) === (await realPath(repo.path));
+  if (!own) {
     const worktrees = await listWorktrees(repo.path).catch(() => []);
-    const worktree = worktrees.find((w) => w.path === folder && !w.main && !w.bare);
+    const linked = worktrees.filter((w) => !w.main && !w.bare);
+    const worktree = await findByPath(linked, folder, (w) => w.path);
     if (worktree === undefined) {
       return { kind: 'refused', reason: `${basename(folder)} isn't a worktree of ${repo.name}.` };
     }
     if (worktree.missing) return { kind: 'refused', reason: `${basename(folder)} is gone.` };
   }
-  return { kind: 'ok', folder, branch: await currentBranch(folder) };
+  const place = own ? repo.path : folder;
+  return { kind: 'ok', folder: place, branch: await currentBranch(place) };
 }

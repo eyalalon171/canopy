@@ -1,5 +1,5 @@
 /** Main's calls to start from the plan (sprint 5.2), against real git and a real repo list. */
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -232,6 +232,22 @@ describe('preparePlanStart', () => {
       folder: join(paths.dir, 'wt'),
     });
     expect(made).toEqual([]);
+  });
+
+  it('starts in the repo’s own folder when it has the branch, for a repo listed through a link (T5-85)', async () => {
+    // git spells the repo's own folder by its real path, the list here through `via`, as macOS's `/var` is a link.
+    symlinkSync(paths.dir, join(paths.dir, 'via'));
+    const linked = join(paths.dir, 'via', 'app');
+    const viaStore = new RepoStore(join(paths.dir, 'data-via', 'repos.json'));
+    await viaStore.load();
+    await viaStore.add({ path: linked, name: 'app' });
+    const plans = { repoPlan: () => host.plans.repoPlan(paths.repo) } as unknown as PlansService;
+    const viaHost: PlanStartHost = { ...host, repos: () => viaStore, plans };
+    sh(paths.repo, 'switch', '-q', '-c', 'sprint-5.2-start-from-plan');
+    expect(
+      await preparePlanStart(viaHost, request({ repoPath: linked, place: 'existing' })),
+    ).toEqual({ kind: 'ready', folder: linked });
+    expect(viaStore.marks(linked)).toEqual({ added: [], dismissed: [] });
   });
 
   it('refuses an item not in the plan, leaving nothing behind', async () => {
