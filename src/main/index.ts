@@ -98,6 +98,7 @@ import { checkReopen, savedForWindow } from './reopen';
 import { isFoundWorktrees, isWorktreeChoice, RepoStore } from './repo-store';
 import {
   addFromFolder,
+  addWorktreeRow,
   checkWorktreeName,
   createWorktreeFor,
   forgetWorktree,
@@ -2128,6 +2129,9 @@ const startWorld: StartWorld = {
   madeWorktree: (path) => {
     madeWorktrees.add(path);
   },
+  // T5-92: added as *Start* adds it, in the spelling its row has.
+  addWorktree: async (repoPath, folder) =>
+    repos === undefined ? folder : addWorktreeRow(repos, repoPath, folder),
   startFromMain,
   checkPrompt: (prompt) => adapter.checkPrompt(prompt), // 5.21, P6a
   git: gitRun, // 5.24, P10: the new branch's name on origin, and the user's ticked delete

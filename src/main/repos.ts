@@ -132,6 +132,28 @@ export async function forgetWorktree(
   return store.unmark(repoPath, marked);
 }
 
+/**
+ * Adds a worktree a session starts in to the sidebar (sprint 2.4, P8), and answers the folder as its row spells it, for
+ * the session to start in (T5-92). A row matches its sessions by their folder's text, and the window can't resolve
+ * links: in a repo listed through a link, git's spelling of a worktree isn't the one Canopy made it by. A folder
+ * already marked, by either spelling, keeps its mark's spelling, so it holds one mark and its sessions one row.
+ */
+export async function addWorktreeRow(
+  store: RepoStore,
+  repoPath: string,
+  folder: string,
+): Promise<string> {
+  const marks = store.marks(repoPath);
+  const marked = await findByPath(
+    [...(marks?.added ?? []), ...(marks?.dismissed ?? [])],
+    folder,
+    (p) => p,
+  );
+  const row = marked ?? folder;
+  await store.mark(repoPath, [row], 'added');
+  return row;
+}
+
 /** A listed repo whose folder is there, or undefined. */
 async function usableRepo(store: RepoStore, repoPath: string): Promise<Repo | undefined> {
   const repo = await store.get(repoPath);

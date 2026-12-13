@@ -100,6 +100,7 @@ function setup() {
       return Promise.resolve({ kind: 'created', path: folder, branch: name });
     },
     madeWorktree: () => undefined,
+    addWorktree: (_repo, folder) => Promise.resolve(folder),
     startFromMain: (s: MainStart) => {
       done.push(`start in ${s.folder}${s.send === true ? `, sending "${s.prompt ?? ''}"` : ''}`);
       return Promise.resolve({ kind: 'started', sessionId: `id-${s.folder}`, name: 'new' });
