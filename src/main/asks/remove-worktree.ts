@@ -326,8 +326,8 @@ export async function checkRemovable(
  * showed: a copy someone pushed to since is kept, and git says so. The push drops `origin/<branch>` here too. The
  * outcome's sentence, without git's `To <url>` line, whose URL may carry a token.
  */
-async function deleteOnOrigin(
-  world: RemoveWorld,
+export async function deleteOnOrigin(
+  world: Pick<RemoveWorld, 'git'>, // exported for a start's tick (sprint 5.24, P10)
   repoPath: string,
   branch: string,
   sha: string,

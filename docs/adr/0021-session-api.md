@@ -195,6 +195,14 @@ Measured on Claude Code 2.1.340 (sprint 5.4's P1 trial and its e1 checks, `sessi
   dropping are refused to any session but the lead. `gate` from the lead, on the train's commit, reports the train's
   gate. A start for a plan item (`start_session` or `start_sessions`, an `item` in a new worktree) joins the
   asker's batch, making the asker the repo's lead when it has none.
+- *Amended 2026-12-13 (sprint [5.24](../sprints/phase-5/sprint-5.24-batch-hygiene.md), [ADR 0024](0024-merge-trains.md), maintainer):*
+  **`train` `adopt` is an ask.** `train` stays in the allow list, but its `adopt` action makes an ask of kind `adopt`
+  and answers at once, as `start_session` does; only the user's *Confirm* adds the branch to the batch and sends its
+  session the lead's boundary and Canopy's rules, and the outcome reaches the lead as a notice. An ask may carry a
+  long text under a label (the boundary), shown folded as a first command is.
+  **A start checks `origin`**: a new worktree's row whose branch `origin` has, as last fetched, names that in the
+  ask; a merged copy gets a tick, off, for the user's own leased `git push --delete`
+  ([ADR 0005](0005-worktree-removal-safety.md)'s T5-56 note), and otherwise the row starts on the next free name.
 - *Amended 2026-12-13 (sprint [5.25](../sprints/phase-5/sprint-5.25-docked-asks.md), the plans brief's decision 12
   noted, maintainer):* **an ask docks under its caller's Claude tab**, superseding 5.11's "a bar at the top of the
   sidebar". While the caller is selected on its Claude tab, the ask shows between the tab strip and the terminal,
@@ -205,7 +213,7 @@ Measured on Claude Code 2.1.340 (sprint 5.4's P1 trial and its e1 checks, `sessi
   its name and where it sits from the home folder (`canopy-t2-3, in ~/workspace`), every title is one line, and a
   row's details and the ask's own notes fold behind *Details*. The visible lines still name the branch, its base,
   the folder's name, the sessions and the prompt. **A first command shows whole**, never folded (T5-64), in a scroll
-  box eight lines high with its length; `Ask` gains `notes` and `start_session`'s `prompt`, which moves out of a
+  box eight lines high with its length, and so does an ask's long text under its label (an adopt's boundary, 5.24); `Ask` gains `notes` and `start_session`'s `prompt`, which moves out of a
   detail line. The outcome a session is told still names full paths, which it works with.
 
 ## Alternatives considered

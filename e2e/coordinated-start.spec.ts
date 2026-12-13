@@ -414,3 +414,78 @@ test('start_session with a plan item: its branch and folder named from the plan,
     await app.close();
   }
 });
+
+// Sprint 5.24 (P10): a row whose branch name a bare `origin` holds, merged, offers its own tick, off; ticked, the
+// user's own leased `git push --delete` drops that copy and the session starts on the plan's name.
+test('start_sessions on a branch name origin has, merged: the row’s tick deletes that copy (5.24)', async () => {
+  const repo = join(work, 'origin-repo');
+  const origin = join(work, 'origin-repo.git');
+  git(work, 'init', '-q', '-b', 'main', repo);
+  writeFileSync(join(repo, 'README.md'), 'origin\n');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'first');
+  git(work, 'init', '-q', '--bare', '-b', 'main', origin);
+  git(repo, 'remote', 'add', 'origin', origin);
+  git(repo, 'push', '-q', '-u', 'origin', 'main');
+  // The branch an earlier batch merged and its cleanup deleted here, but not on origin.
+  const branch = 'task-t1-4-d';
+  git(repo, 'push', '-q', 'origin', `main:refs/heads/${branch}`);
+  git(repo, 'fetch', '-q', 'origin');
+  const sha = git(repo, 'rev-parse', '--short=7', `origin/${branch}`).trim();
+
+  const data = join(workLink, 'data-origin');
+  mkdirSync(data);
+  writeFileSync(
+    join(data, 'repos.json'),
+    JSON.stringify({
+      version: 4,
+      repos: [
+        {
+          path: repo,
+          name: 'origin-repo',
+          worktrees: 'ask',
+          found: 'show',
+          added: [],
+          dismissed: [],
+          collapsed: false,
+          collapsedGroups: [],
+          plan: { kind: 'none' },
+        },
+      ],
+    }),
+  );
+  const { app, page } = await launchCanopy({
+    data,
+    pick: repo,
+    claudeConfigDir: join(work, 'claude-config-origin'),
+  });
+  const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
+  const terminal = (key: string) =>
+    page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
+  const asks = page.getByRole('region', { name: 'A session asks you' });
+  try {
+    await page.getByRole('button', { name: 'New session in origin-repo' }).click();
+    await expect(terminal('s1')).toContainText('fake agent ready');
+    await session('s1').click();
+    await page.locator('.session-terminal[data-session-key="s1"]').click();
+    await page.keyboard.type(
+      `api start_sessions ${JSON.stringify({ sessions: [{ where: 'new_worktree', branch, prompt: 'where am I' }] })}`,
+    );
+    await page.keyboard.press('Enter');
+
+    // The row names the clash, and its tick is off.
+    await expect(asks).toContainText(`origin has ${branch} already, merged (at ${sha})`);
+    const tick = asks.getByRole('checkbox', {
+      name: `Also delete its copy on origin with git push --delete (merged, at ${sha})`,
+    });
+    await expect(tick).not.toBeChecked();
+    await tick.check();
+    await asks.getByRole('button', { name: 'Confirm' }).click();
+    await expect(terminal('s2')).toContainText('cwd:', { timeout: 20_000 });
+
+    expect(git(repo, 'ls-remote', 'origin', `refs/heads/${branch}`).trim()).toBe('');
+    expect(git(`${repo}-t1-4`, 'branch', '--show-current').trim()).toBe(branch);
+  } finally {
+    await app.close();
+  }
+});

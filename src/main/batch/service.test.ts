@@ -774,7 +774,7 @@ describe('BatchService ownership warnings (sprint 5.12, P2)', () => {
     expect(await f.service.setCoordinator(paths.repo, 's-main')).toBe(true);
     await f.service.edited('s-1', join(paths.dir, 'wt-1', 'src/b.ts'));
     expect(told(f, 's-1')).toHaveLength(1);
-    expect(told(f, 's-main')).toEqual([]);
+    expect(told(f, 's-main')).toEqual([NEW_LEAD]); // sprint 5.24, P6: no copy of the warning
     f.plan = undefined;
     await f.service.edited('s-2', join(paths.dir, 'wt-2', 'src/a.ts'));
     expect(told(f, 's-2')).toEqual([]);
@@ -927,6 +927,7 @@ async function setUpTrain(): Promise<Fixture> {
   f.members.forEach((m, i) => (f.members[i] = { ...m, running: true }));
   await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
   await f.service.join(paths.repo, 'task-t1-2-b', 's-main');
+  f.notices.length = 0; // sprint 5.24, P6: the lead's *You are now this repo's lead*
   return f;
 }
 
@@ -992,28 +993,60 @@ describe('BatchService stale lead (T5-59)', () => {
     expect(branch(f, 'task-t1-2-b').batched).toBeUndefined();
   });
 
-  it("adopts an open branch into the lead's batch, for the lead alone, and tells its session", async () => {
+  it('checks an adopt at the call, then adopts on confirm, placed after the branch it names (sprint 5.24, P1, P3)', async () => {
     const f = setUpLeads();
+    addThird(f);
     await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
-    expect(await f.service.trainAdopt(paths.repo, 's-a', 'T1-2')).toMatchObject({ kind: 'error' });
-    expect(await f.service.trainAdopt(paths.repo, 's-main', 'main')).toMatchObject({
+    await f.service.join(paths.repo, 'task-t1-3-c', 's-main');
+    f.notices.length = 0;
+    // Each refusal comes at the call.
+    expect(await f.service.adoptCheck(paths.repo, 's-a', 'T1-2', undefined)).toMatchObject({
+      kind: 'error',
+      message: "Only this repo's lead adopts a branch into its batch.",
+    });
+    expect(await f.service.adoptCheck(paths.repo, 's-main', 'main', undefined)).toMatchObject({
       kind: 'error',
     });
-    expect(await f.service.trainAdopt(paths.repo, 's-main', 'T1-2')).toEqual({
+    expect(await f.service.adoptCheck(paths.repo, 's-main', 'T1-2', 'T9-9')).toMatchObject({
+      kind: 'error',
+      message: expect.stringContaining("isn't a branch of the batch still to merge") as unknown,
+    });
+    expect(await f.service.adoptCheck(paths.repo, 's-main', 'T1-1', undefined)).toEqual({
+      kind: 'already',
+      branch: 'task-t1-1-a',
+    });
+    expect(await f.service.adoptCheck(paths.repo, 's-main', 'T1-2', 'T1-1')).toEqual({
       kind: 'ok',
       branch: 'task-t1-2-b',
+      sessions: [{ id: 's-b' }],
+      after: 'task-t1-1-a',
+      place: 'after T1-1',
     });
-    expect(branch(f, 'task-t1-2-b')).toMatchObject({ batched: true });
-    expect(told(f, 's-b')).toEqual([
-      'Session 4 adopted your branch into its batch: it merges in the train. Report ready with `gate`, kind `check`, on your pushed head.',
+    // The check changes nothing, and tells no one.
+    expect(branch(f, 'task-t1-2-b').batched).toBeUndefined();
+    expect(f.notices).toEqual([]);
+
+    expect(
+      await f.service.adopt(paths.repo, 's-main', 'T1-2', 'T1-1', 'Boundary.\nRules.'),
+    ).toEqual({
+      kind: 'ok',
+      branch: 'task-t1-2-b',
+      place: 'after T1-1: 2 of 3 in the train',
+    });
+    expect(branch(f, 'task-t1-2-b')).toMatchObject({
+      batched: true,
+      after: [{ on: 'T1-1', why: "the lead's adopt" }],
+    });
+    expect(f.service.trainOf(paths.repo)?.cars).toEqual([
+      'task-t1-1-a',
+      'task-t1-2-b',
+      'task-t1-3-c',
     ]);
-    expect(await f.service.trainAdopt(paths.repo, 's-main', 'task-t1-2-b')).toEqual({
-      kind: 'ok',
-      branch: 'task-t1-2-b',
-      already: true,
+    // Its session gets the handover in full, newlines and all: the one notice over one line.
+    expect(told(f, 's-b')).toEqual(['Boundary.\nRules.']);
+    expect(await f.service.adopt(paths.repo, 's-main', 'T1-2', undefined, 'x')).toMatchObject({
+      kind: 'error',
     });
-    expect(told(f, 's-b')).toHaveLength(1);
-    expectShortNotices(f);
   });
 });
 
@@ -1405,5 +1438,275 @@ describe('BatchService withdrawn gates (sprint 5.22, P7)', () => {
     ).toEqual({ kind: 'ok', sha: commitSha });
     expect(f.service.trainOf(paths.repo)).toMatchObject({ state: 'built' });
     expect(f.service.trainOf(paths.repo)?.gate).toBeUndefined();
+  });
+});
+
+// T5-80 (sprint 5.24, P13): a car that merged `origin/<default>` in after the gate, so GitHub would merge it.
+/** A third task branch, T1-3, in its own worktree with a running session `s-c`. */
+function addThird(f: Fixture): void {
+  sh(paths.repo, 'worktree', 'add', '-q', '-b', 'task-t1-3-c', join(paths.dir, 'wt-c'), 'main');
+  f.members.push({ sessionId: 's-c', repoPath: paths.repo, branch: 'task-t1-3-c', running: true });
+}
+
+/** The train fixture with a third task branch, T1-3, in the lead's batch. */
+async function setUpThree(): Promise<Fixture> {
+  const f = await setUpTrain();
+  addThird(f);
+  await f.service.join(paths.repo, 'task-t1-3-c', 's-main');
+  return f;
+}
+
+describe('BatchService train, a car that merged main in (sprint 5.24, P13)', () => {
+  /** Gates a three-car train and merges its first car; answers the train's commit. */
+  async function gatedAndFirstMerged(f: Fixture): Promise<string> {
+    const a = pushFile(join(paths.dir, 'wt-a'), 'task-t1-1-a', 'a.ts', 'a\n');
+    const b = pushFile(join(paths.dir, 'wt-b'), 'task-t1-2-b', 'b.ts', 'b\n');
+    const c = pushFile(join(paths.dir, 'wt-c'), 'task-t1-3-c', 'c.ts', 'c\n');
+    await f.service.report(paths.repo, 'task-t1-1-a', 'check', 'passed', a);
+    await f.service.report(paths.repo, 'task-t1-2-b', 'check', 'passed', b);
+    await f.service.report(paths.repo, 'task-t1-3-c', 'check', 'passed', c);
+    const train = f.service.trainOf(paths.repo);
+    expect(train).toMatchObject({
+      state: 'built',
+      cars: ['task-t1-1-a', 'task-t1-2-b', 'task-t1-3-c'],
+    });
+    const commit = train?.commit ?? '';
+    await f.service.trainReport(paths.repo, 's-main', 'gate', 'passed', commit);
+    f.notices.length = 0;
+    mergeInOrder(['task-t1-1-a']);
+    await f.service.check();
+    return commit;
+  }
+
+  /** T1-2's worker merges `origin/main` in and pushes, as the hardening batch's T5-63 did. */
+  function mergeMainIntoB(): void {
+    const wtB = join(paths.dir, 'wt-b');
+    sh(wtB, 'fetch', '-q', 'origin');
+    sh(wtB, 'merge', '-q', '--no-ff', 'origin/main', '-m', 'Merge origin/main');
+    sh(wtB, 'push', '-q', 'origin', 'task-t1-2-b');
+    sh(paths.repo, 'fetch', '-q', 'origin');
+  }
+
+  it("merges with no *main moved* notice when the car's new head has the train's tree for it", async () => {
+    const f = await setUpThree();
+    const commit = await gatedAndFirstMerged(f);
+    mergeMainIntoB();
+    await f.service.check();
+    mergeInOrder(['task-t1-2-b']);
+    await f.service.check();
+    expect(f.service.trainOf(paths.repo)).toMatchObject({
+      state: 'merging',
+      reason: '2 of 3 merged',
+    });
+    mergeInOrder(['task-t1-3-c']);
+    await f.service.check();
+    await f.service.check();
+    expect(told(f, 's-main')).toEqual([
+      `Train merged as tested: \`origin/main\`'s tree is the train's (\`${commit.slice(0, 7)}\`).`,
+    ]);
+    expectShortNotices(f);
+  });
+
+  it("still names a car's merge as foreign when its new head brought something the train hadn't", async () => {
+    const f = await setUpThree();
+    await gatedAndFirstMerged(f);
+    pushFile(join(paths.dir, 'wt-b'), 'task-t1-2-b', 'late.ts', 'late\n');
+    mergeMainIntoB();
+    await f.service.check();
+    mergeInOrder(['task-t1-2-b']);
+    await f.service.check();
+    const base = sh(paths.repo, 'rev-parse', 'origin/main');
+    expect(told(f, 's-main')).toEqual([
+      `\`main\` moved to \`${base.slice(0, 7)}\` mid-merge, not by the train: the tree check will name what it brought.`,
+    ]);
+  });
+});
+
+const NEW_LEAD =
+  "You are now this repo's lead: its batch's events come to you, and `train` reads its train.";
+
+describe('BatchService who leads (sprint 5.24, P5, P6)', () => {
+  /** Every session running, `s-main` named Session 4, and `s-new` on main, Session 5. */
+  function setUpNamed(): Fixture {
+    const f = setUp();
+    f.members.forEach((m, i) => (f.members[i] = { ...m, running: true }));
+    f.members[2] = { ...f.members[2], name: 'Session 4' } as BatchMember;
+    f.members.push({
+      sessionId: 's-new',
+      repoPath: paths.repo,
+      branch: 'main',
+      running: true,
+      name: 'Session 5',
+    });
+    return f;
+  }
+
+  it('names the lead, and tells a session once that it leads, by a join and by the window', async () => {
+    const f = setUpNamed();
+    expect(f.service.leadOf(paths.repo)).toBeUndefined();
+    await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
+    await f.service.join(paths.repo, 'task-t1-2-b', 's-main');
+    expect(f.service.leadOf(paths.repo)).toEqual({ id: 's-main', name: 'Session 4' });
+    expect(told(f, 's-main')).toEqual([NEW_LEAD]);
+
+    // *Make this the repo's lead*, twice: told once.
+    expect(await f.service.setCoordinator(paths.repo, 's-new')).toBe(true);
+    expect(await f.service.setCoordinator(paths.repo, 's-new')).toBe(true);
+    expect(told(f, 's-new')).toEqual([NEW_LEAD]);
+    expect(f.service.leadOf(paths.repo)).toEqual({ id: 's-new', name: 'Session 5' });
+    expectShortNotices(f);
+  });
+
+  it("tells the session that takes over from a closed lead with nothing left to merge (T5-59's way in)", async () => {
+    const f = setUpNamed();
+    await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
+    pushFile(join(paths.dir, 'wt-a'), 'task-t1-1-a', 'a.ts', 'a\n');
+    await f.service.check(paths.repo);
+    mergeOnOrigin('task-t1-1-a');
+    await f.service.check(paths.repo);
+    f.members.forEach(
+      (m, i) => (f.members[i] = m.sessionId === 's-main' ? { ...m, running: false } : m),
+    );
+    expect(await f.service.join(paths.repo, 'task-t1-2-b', 's-new')).toBeUndefined();
+    expect(told(f, 's-new')).toEqual([NEW_LEAD]);
+  });
+});
+
+describe("BatchService the lead's own end ask (sprint 5.24, P7)", () => {
+  it('sends the waiters no *ended* notice and answers them to the lead, while a stop still tells them', async () => {
+    const f = await setUpTrain();
+    pushFile(join(paths.dir, 'wt-a'), 'task-t1-1-a', 'a.ts', 'a\n');
+    commit(join(paths.dir, 'wt-b'), 'b.ts');
+    await f.service.mergeAfter(paths.repo, 'task-t1-2-b', 'T1-1', 'uses its code');
+    f.notices.length = 0;
+
+    expect(f.service.leadEnds('s-b', 's-a')).toBeUndefined(); // not the lead
+    expect(f.service.leadEnds('s-main', 's-a')).toEqual(['T1-2']);
+    const stop = (running: boolean) => {
+      f.members.forEach((m, i) => (f.members[i] = m.sessionId === 's-a' ? { ...m, running } : m));
+    };
+    stop(false);
+    await f.service.ended('s-a');
+    expect(f.notices).toEqual([]);
+
+    // Reopened, then stopped by the user: the notice goes as before.
+    stop(true);
+    stop(false);
+    await f.service.ended('s-a');
+    expect(told(f, 's-b')).toEqual([
+      "T1-1's session ended with its branch unmerged; yours waits on it (uses its code). Tell the maintainer, who " +
+        'may reopen it or change the order.',
+    ]);
+  });
+});
+
+describe('BatchService bring main in (sprint 5.24, P8)', () => {
+  it('tells only a branch with commits of its own when main moves or a branch merges', async () => {
+    const f = setUp();
+    addThird(f);
+    commit(join(paths.dir, 'wt-a'), 'a.ts');
+    sh(join(paths.dir, 'wt-a'), 'push', '-q', '-u', 'origin', 'task-t1-1-a');
+    commit(join(paths.dir, 'wt-c'), 'c.ts');
+    // T1-2 has no commit of its own, as T4-19's branch had none.
+    await f.service.check();
+    f.notices.length = 0;
+
+    const moved = commitOnOrigin('roadmap.md');
+    await f.service.check();
+    expect(told(f, 's-c')).toEqual([
+      `\`main\` moved to \`${moved.slice(0, 7)}\` with no branch merged: bring \`main\` in before your gate.`,
+    ]);
+    mergeInOrder(['task-t1-1-a']);
+    await f.service.check();
+    expect(told(f, 's-c')).toHaveLength(2);
+    expect(told(f, 's-b')).toEqual([]);
+  });
+
+  it('sends a branch outside the train nothing per merge, and one notice once the train of three merged', async () => {
+    const f = await setUpThree();
+    sh(paths.repo, 'worktree', 'add', '-q', '-b', 'task-t1-4-d', join(paths.dir, 'wt-d'), 'main');
+    f.members.push({
+      sessionId: 's-d',
+      repoPath: paths.repo,
+      branch: 'task-t1-4-d',
+      running: true,
+    });
+    commit(join(paths.dir, 'wt-d'), 'd.ts');
+    const a = pushFile(join(paths.dir, 'wt-a'), 'task-t1-1-a', 'a.ts', 'a\n');
+    const b = pushFile(join(paths.dir, 'wt-b'), 'task-t1-2-b', 'b.ts', 'b\n');
+    const c = pushFile(join(paths.dir, 'wt-c'), 'task-t1-3-c', 'c.ts', 'c\n');
+    await f.service.report(paths.repo, 'task-t1-1-a', 'check', 'passed', a);
+    await f.service.report(paths.repo, 'task-t1-2-b', 'check', 'passed', b);
+    await f.service.report(paths.repo, 'task-t1-3-c', 'check', 'passed', c);
+    const commitSha = f.service.trainOf(paths.repo)?.commit ?? '';
+    await f.service.trainReport(paths.repo, 's-main', 'gate', 'passed', commitSha);
+    f.notices.length = 0;
+
+    for (const name of ['task-t1-1-a', 'task-t1-2-b']) {
+      mergeInOrder([name]);
+      await f.service.check();
+    }
+    expect(told(f, 's-d')).toEqual([]);
+    mergeInOrder(['task-t1-3-c']);
+    await f.service.check();
+    await f.service.check();
+    expect(told(f, 's-d')).toEqual([
+      'The train of 3 merged into `main`: bring `main` in before your gate.',
+    ]);
+    expectShortNotices(f);
+  });
+});
+
+describe('BatchService a deleted branch leaves the batch (sprint 5.24, P9)', () => {
+  it('drops a gone branch with only a saved session, tells the lead once, and lets a closed lead give way', async () => {
+    const f = await setUpTrain();
+    f.members.push({
+      sessionId: 's-new',
+      repoPath: paths.repo,
+      branch: 'main',
+      running: true,
+      name: 'Session 5',
+    });
+    addThird(f); // T1-3: outside the batch, waiting on T1-2
+    await f.service.mergeAfter(paths.repo, 'task-t1-3-c', 'T1-2', 'shares a file');
+    pushFile(join(paths.dir, 'wt-a'), 'task-t1-1-a', 'a.ts', 'a\n');
+    await f.service.check();
+    mergeOnOrigin('task-t1-1-a');
+    await f.service.check();
+    f.notices.length = 0;
+
+    // T1-2's worktree and branch are removed at a cleanup; its session is saved, not running.
+    sh(paths.repo, 'worktree', 'remove', join(paths.dir, 'wt-b'));
+    sh(paths.repo, 'branch', '-D', 'task-t1-2-b');
+    f.members.forEach(
+      (m, i) => (f.members[i] = m.sessionId === 's-b' ? { ...m, running: false } : m),
+    );
+    await f.service.check();
+    await f.service.check();
+    expect(f.service.batchOf(paths.repo)?.branches.map((b) => b.branch)).toEqual([
+      'task-t1-1-a',
+      'task-t1-3-c',
+    ]);
+    expect(f.service.trainOf(paths.repo)?.cars).toEqual([]);
+    expect(told(f, 's-main')).toEqual([
+      "T1-2's branch is gone with no session: it left the batch.",
+    ]);
+    expect(branch(f, 'task-t1-3-c').after).toEqual([]);
+
+    // Nothing of the batch is left to merge: the closed lead gives way to the next asker.
+    f.members.forEach(
+      (m, i) => (f.members[i] = m.sessionId === 's-main' ? { ...m, running: false } : m),
+    );
+    expect(await f.service.join(paths.repo, 'task-t1-3-c', 's-new')).toBeUndefined();
+    expect(f.service.coordinatorOf(paths.repo)).toBe('s-new');
+
+    // A branch whose ref is gone while its session runs stays, as today.
+    sh(paths.repo, 'update-ref', '-d', 'refs/heads/task-t1-3-c');
+    await f.service.check();
+    expect(branch(f, 'task-t1-3-c')).toMatchObject({
+      state: 'working',
+      reason: 'its branch is gone',
+    });
+    expectShortNotices(f);
   });
 });

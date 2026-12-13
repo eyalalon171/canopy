@@ -452,7 +452,10 @@ session wait their turn, *1 of N*. The asking session hears the outcome as a mes
   [setup script](#the-setup-script), Claude starts once the script has passed: until then its tab says it waits. If
   the script fails, Claude starts with no prompt, the command is typed and not sent, and the asking session (or the
   repo's lead) hears so from Canopy. A first command of one bare word is refused, since `claude` could read it as a
-  command of its own.
+  command of its own. When `origin` already has the new branch's name, as your last fetch left it, the request says
+  so. If that copy is merged, an *Also delete its copy on origin* box, off, lets your own `git push --delete` remove
+  it (only if no one pushed to it since), and the session starts on the plan's name. Otherwise the session starts on
+  the next free name, `<branch>-2`, which *Plans* still shows on its item.
 - **remove_worktree:** only a worktree that's safe to remove: nothing uncommitted or untracked (nor a tracked file's
   edit hidden from `git status` with `git update-index --skip-worktree` or `--assume-unchanged`), its branch merged
   (its last commit in `origin/main`, or, with the repo's [*Issues*](#issues) on, a merged pull request at that commit,
@@ -551,7 +554,10 @@ most one.
   *Make this the repo's lead*, and clear it from the same menu or under the repo in *Settings*. Its card shows
   *📣 Lead of this repo's batch*. Canopy keeps the lead while its session is running or saved, except that a closed
   lead with nothing of its batch left to merge gives way to the next session that starts plan items. A start that
-  joins no batch says why in its outcome, and the lead can add an open branch to its batch later (`train` `adopt`).
+  joins no batch says why in its outcome, and the lead can ask to add an open branch to its batch later (`train`
+  `adopt`). That waits for your *Confirm* like a start, and shows the branch, the boundary the lead wrote for it and
+  its place in the train; once you confirm, its session gets that boundary and Canopy's rules for a worker. A session
+  that becomes the lead is told so, and any session reads who leads from `batch`.
 - **The train:** once every branch of the batch is ready (its check passed on its pushed commit), Canopy merges
   them, in order, into one local commit of the latest `origin/main`, without touching any folder or branch. It keeps
   that commit as `refs/canopy/train/main` in your repo. The lead's own `plan-…` branch, with the batch's roadmap
@@ -568,7 +574,9 @@ most one.
   **Hold** the branch out of it.
 - **Notices** go to the session that must act: a branch's session hears only about its own conflict or drop, or a
   branch it waits on ending; the lead hears the batch's own events (the train built, its gate, and once its last
-  branch merged, the tree check). Each is one short line.
+  branch merged, the tree check). Each is one short line. Sessions the lead itself ended tell no one; a branch
+  outside the train hears once, after its last merge, that `main` moved, and only if it has commits of its own. A
+  branch deleted with no session running on it leaves the batch.
 
 Branches the lead didn't start keep the merge order above, one at a time.
 
@@ -580,7 +588,8 @@ Branches the lead didn't start keep the merge order above, one at a time.
 - **Send anything anywhere.** No telemetry, no network calls of its own, not even a `git fetch`. Only your own `gh`
   or `glab` reaches your repo's host, for a repo's [issues](#issues) once you turn them on, and to see whether a
   branch's pull request merged when a session asks to remove its worktree; and your own `git push --delete`, when
-  you tick the deletion of a removed worktree's branch on `origin`.
+  you tick the deletion of a removed worktree's branch on `origin`, or of a merged copy on `origin` of a branch a
+  session asks to start.
 - **Change your repo behind your back.** *Changes* only reads. The git that Canopy runs itself only reads, apart
   from creating a worktree and its branch (with links to the repo folder's ignored `.env*` files and
 `.claude/settings.local.json`), or checking out an existing branch in one, and removing a merged, clean

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import type { RepoBatch, TrainView } from '../../shared/batch';
+import { WORKER_RULES } from '../asks/adopt';
+import { AskList } from '../asks/list';
 import { BATCH_TOOLS, callBatchTool, type BatchModel, type BatchToolsWorld } from './batch-tools';
 import type { DirectoryEntry } from './directory';
 import { TOOLS, type ToolAnswer } from './tools';
@@ -76,9 +78,28 @@ function world(): { world: BatchToolsWorld; calls: Calls } {
       calls.train.push(['own', ...args]);
       return Promise.resolve({ kind: 'ok', branch: args[2] });
     },
-    trainAdopt: (...args) => {
+    // Sprint 5.24: the lead, and adopt as an ask.
+    leadOf: () => ({ id: 'lead', name: 'Session 1' }),
+    adoptCheck: (...args) => {
+      calls.train.push(['adoptCheck', ...args]);
+      if (args[2] === '5.7') return Promise.resolve({ kind: 'already', branch: args[2] });
+      if (args[2] === 'T9-9')
+        return Promise.resolve({ kind: 'error', message: 'T9-9 is no branch.' });
+      return Promise.resolve({
+        kind: 'ok',
+        branch: 'task-t2-30-api-light',
+        sessions: [{ id: 'peer', name: 'Session 3' }],
+        ...(args[3] === undefined ? {} : { after: 'sprint-5.7-merge-order' }),
+        place: args[3] === undefined ? "last before the lead's plan branch" : 'after 5.7',
+      });
+    },
+    adopt: (...args) => {
       calls.train.push(['adopt', ...args]);
-      return Promise.resolve({ kind: 'ok', branch: 'task-t2-30-api-light' });
+      return Promise.resolve({
+        kind: 'ok',
+        branch: 'task-t2-30-api-light',
+        place: 'after 5.7: 2 of 3 in the train',
+      });
     },
     batchOf: () => BATCH,
     check: () => Promise.resolve(),
@@ -138,6 +159,23 @@ describe('the batch tools', () => {
     expect(value.repo).toBe('canopy');
     expect(value.branches[0]?.sessions).toEqual([{ id: 'me', name: 'Session 1', you: true }]);
     expect(await call(w, 'me', 'batch', { repo: 'nowhere' })).toMatchObject({ kind: 'error' });
+  });
+
+  it("names the repo's lead, marking it for the lead itself (sprint 5.24, P5)", async () => {
+    const { world: w } = world();
+    expect(await call(w, 'me', 'batch', {})).toMatchObject({
+      value: { lead: { id: 'lead', name: 'Session 1' } },
+    });
+    expect(await call(w, 'lead', 'batch', {})).toMatchObject({
+      value: { lead: { id: 'lead', name: 'Session 1', you: true } },
+    });
+    const none: BatchToolsWorld = {
+      ...w,
+      batch: { ...(w.batch as BatchModel), leadOf: () => undefined },
+    };
+    const answer = await call(none, 'me', 'batch', {});
+    expect(answer).toMatchObject({ kind: 'ok' });
+    expect((answer as { value: object }).value).not.toHaveProperty('lead');
   });
 
   it("reports a gate for the caller's own branch only", async () => {
@@ -282,22 +320,114 @@ describe('the batch tools', () => {
     expect(calls.report).toHaveLength(1);
   });
 
-  it('adopts a branch into the batch for the lead alone, named by item or branch (T5-59)', async () => {
+  it('makes adopt an ask with its boundary and place, which acts only on Confirm (sprint 5.24, P1, P2)', async () => {
     const { world: w, calls } = world();
-    expect(await call(w, 'lead', 'train', { action: 'adopt', branch: 'T2-30' })).toMatchObject({
-      kind: 'ok',
-      value: { adopted: 'task-t2-30-api-light' },
+    const told: { to: string; text: string }[] = [];
+    const asks = new AskList({
+      now: () => 1,
+      newId: () => 'ask-1',
+      changed: () => undefined,
+      notify: (to, text) => {
+        told.push({ to, text });
+        return Promise.resolve();
+      },
     });
-    expect(await refusal(call(w, 'lead', 'train', { action: 'adopt' }))).toContain('`branch`');
-    expect(await refusal(call(w, 'me', 'train', { action: 'adopt', branch: 'T2-30' }))).toContain(
+    const lead: BatchToolsWorld = { ...w, asks };
+    const adopt = (caller: string, args: Record<string, unknown>) =>
+      call(lead, caller, 'train', { action: 'adopt', ...args });
+    // The refusals at the call, before any ask.
+    expect(await refusal(adopt('me', { branch: 'T2-30', boundary: 'b' }))).toContain(
       "Only this repo's lead",
     );
-    expect(
-      await refusal(call(w, 'lead', 'train', { action: 'adopt', branch: 'T2-30', repo: 'x' })),
-    ).toContain('own repo only');
-    expect(calls.train).toEqual([['adopt', '/w/canopy', 'lead', 'T2-30']]);
+    expect(await refusal(adopt('lead', { boundary: 'b' }))).toContain('`branch`');
+    expect(await refusal(adopt('lead', { branch: 'T2-30', boundary: '  ' }))).toContain(
+      '`boundary`',
+    );
+    expect(await refusal(adopt('lead', { branch: 'T2-30', boundary: 'x'.repeat(8193) }))).toContain(
+      '8 KiB',
+    );
+    expect(await refusal(adopt('lead', { branch: 'T9-9', boundary: 'b' }))).toBe(
+      'T9-9 is no branch.',
+    );
+    expect(await refusal(adopt('lead', { branch: 'T2-30', boundary: 'b', repo: 'x' }))).toContain(
+      'own repo only',
+    );
+    expect(await adopt('lead', { branch: '5.7', boundary: 'b' })).toEqual({
+      kind: 'ok',
+      value: { branch: '5.7', note: 'In the batch already: nothing was asked.' },
+    });
+    expect(asks.list()).toEqual([]);
+
+    const boundary = 'Own src/x.ts. Run pnpm e2e e2e/x.spec.ts under the lock.';
+    expect(await adopt('lead', { branch: 'T2-30', boundary, after: '5.7' })).toMatchObject({
+      kind: 'ok',
+      value: { waiting: "the user's OK in Canopy: Adopt T2-30 into its batch" },
+    });
+    expect(asks.list()).toEqual([
+      expect.objectContaining({
+        kind: 'adopt',
+        caller: { sessionId: 'lead', name: 'Session 1', repoPath: '/w/canopy' },
+        title: 'Adopt T2-30 into its batch',
+        details: [
+          'Branch task-t2-30-api-light, its session Session 3',
+          'Place in the train: after 5.7',
+        ],
+        notes: [
+          'Its worker will commit, push its own branch and open its draft PR with no ask, as the batch’s start allows.',
+        ],
+        text: { label: 'Boundary', body: boundary },
+      }),
+    ]);
+    // Nothing acted before Confirm.
+    expect(calls.train.filter((c) => c[0] === 'adopt')).toEqual([]);
+    // What the window shows has no absolute path (the caller's repo shows by its name).
+    const shown = asks.list()[0];
+    expect(JSON.stringify([shown?.title, shown?.details, shown?.notes, shown?.text])).not.toContain(
+      '/w/',
+    );
+
+    await asks.confirm('ask-1', []);
+    const acted = calls.train.filter((c) => c[0] === 'adopt');
+    expect(acted).toHaveLength(1);
+    expect(acted[0]?.slice(1, 5)).toEqual([
+      '/w/canopy',
+      'lead',
+      'task-t2-30-api-light',
+      'sprint-5.7-merge-order',
+    ]);
+    const handover = String(acted[0]?.[5]);
+    expect(handover).toContain(`The lead's boundary:\n\n${boundary}\n\n`);
+    for (const rule of WORKER_RULES) expect(handover).toContain(`- ${rule}`);
+    expect(told).toEqual([
+      {
+        to: 'lead',
+        text: "The user confirmed: T2-30 is adopted into your batch, after 5.7: 2 of 3 in the train. Its session has your boundary and Canopy's rules.",
+      },
+    ]);
     const train = BATCH_TOOLS.find((t) => t.name === 'train');
-    expect(JSON.stringify(train?.inputSchema)).toContain('adopt');
+    expect(JSON.stringify(train?.inputSchema)).toContain('boundary');
+  });
+
+  it('acts on nothing when the adopt ask is declined (sprint 5.24, P2)', async () => {
+    const { world: w, calls } = world();
+    const told: string[] = [];
+    const asks = new AskList({
+      now: () => 1,
+      newId: () => 'ask-1',
+      changed: () => undefined,
+      notify: (_to, text) => {
+        told.push(text);
+        return Promise.resolve();
+      },
+    });
+    await call({ ...w, asks }, 'lead', 'train', {
+      action: 'adopt',
+      branch: 'T2-30',
+      boundary: 'b',
+    });
+    await asks.decline('ask-1');
+    expect(calls.train.filter((c) => c[0] === 'adopt')).toEqual([]);
+    expect(told).toEqual(['The user declined "Adopt T2-30 into its batch". Nothing was done.']);
   });
 
   it('passes a withdrawn gate on to the branch or the train (5.22, P7)', async () => {

@@ -4,10 +4,19 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { MainStart, MainStartOutcome } from '../main-starts';
+import { commit, sh, useTempRepo } from '../test-git';
 import type { Worktree } from '../worktrees';
-import type { PlanMark, PlanSprint, PlanTask, RepoPlan } from '../../shared/plan';
+import {
+  branchItem,
+  type PlanMark,
+  type PlanSprint,
+  type PlanTask,
+  type RepoPlan,
+} from '../../shared/plan';
+import { gitRun } from './remove-worktree';
 import {
   checkStart,
+  DELETE_ORIGIN,
   PROMPT_MAX_BYTES,
   promptProblem,
   startAsk,
@@ -467,5 +476,111 @@ describe('start_session’s text, trimmed (sprint 5.25, P3)', () => {
     if (typeof made === 'string' || typeof there === 'string') throw new Error('refused');
     expect(made.title).toBe('A new worktree app-task-t2 on task-t2, from origin/main');
     expect(there.title).toBe('A session in app’s worktree on task-t1 (app-t1) · beside app-T1-1');
+  });
+});
+
+// Sprint 5.24 (P10): a new branch whose name `origin` already has, as last fetched, against real git.
+describe('a start on a name origin has (sprint 5.24, P10)', () => {
+  const paths = useTempRepo();
+  const planned = 'task-t1-1-add-line-1';
+
+  /** A bare `origin` with `main`, and `planned` on it at `at` (main's commit when merged), fetched. */
+  function originWith(at: 'merged' | 'unmerged'): string {
+    const { dir, repo } = paths;
+    sh(dir, 'init', '-q', '--bare', '-b', 'main', 'origin.git');
+    sh(repo, 'remote', 'add', 'origin', join(dir, 'origin.git'));
+    sh(repo, 'push', '-q', 'origin', 'main');
+    if (at === 'unmerged') {
+      sh(repo, 'switch', '-q', '-c', 'work');
+      commit(repo, 'late.ts');
+      sh(repo, 'push', '-q', 'origin', `work:refs/heads/${planned}`);
+      sh(repo, 'switch', '-q', 'main');
+    } else sh(repo, 'push', '-q', 'origin', `main:refs/heads/${planned}`);
+    sh(repo, 'fetch', '-q', 'origin');
+    return sh(repo, 'rev-parse', `origin/${planned}`);
+  }
+
+  /** The stub world on the real repo, with real git and the local branches as taken names. */
+  function realWorld() {
+    const made = world({
+      git: gitRun,
+      checkName: (repoPath, name) =>
+        Promise.resolve(
+          sh(repoPath, 'branch', '--list', name) === '' ? undefined : `${name} is taken`,
+        ),
+    });
+    return { ...made, repo: { name: 'app', path: paths.repo } };
+  }
+
+  const asked = async (w: StartWorld, repo: { name: string; path: string }) => {
+    const spec = await startAsk(
+      w,
+      repo,
+      { where: undefined, branch: undefined, item: 'T1-1', prompt: undefined },
+      'a',
+    );
+    if (typeof spec === 'string') throw new Error(spec);
+    return spec;
+  };
+  const onOrigin = (name: string) =>
+    sh(join(paths.dir, 'origin.git'), 'branch', '--list', name) !== '';
+
+  it('offers the tick for a merged copy, and deletes it and starts on the plan’s name when ticked', async () => {
+    const sha = originWith('merged');
+    const { w, created, repo } = realWorld();
+    const spec = await asked(w, repo);
+    expect(spec.choices).toEqual([
+      {
+        id: DELETE_ORIGIN,
+        label: `Also delete its copy on origin with git push --delete (merged, at ${sha.slice(0, 7)})`,
+        on: false,
+      },
+    ]);
+    expect(spec.details).toContain(
+      `origin has ${planned} already, merged (at ${sha.slice(0, 7)}): ticked below, that copy is deleted and the session starts on ${planned}; unticked, on ${planned}-2.`,
+    );
+    const outcome = await spec.act(new Set([DELETE_ORIGIN]));
+    expect(onOrigin(planned)).toBe(false);
+    expect(created.map((c) => c[1])).toEqual([planned]);
+    expect(outcome).toContain(
+      `on a new branch ${planned}, its merged copy on origin deleted, from`,
+    );
+  });
+
+  it('keeps a copy pushed to since the ask, and falls back to -2', async () => {
+    originWith('merged');
+    const { w, created, repo } = realWorld();
+    const spec = await asked(w, repo);
+    // Someone pushes to origin's copy after the ask; this clone hasn't fetched it.
+    sh(paths.dir, 'clone', '-q', join(paths.dir, 'origin.git'), 'other');
+    const other = join(paths.dir, 'other');
+    sh(other, 'switch', '-q', planned);
+    commit(other, 'theirs.ts');
+    sh(other, 'push', '-q', 'origin', planned);
+    const outcome = await spec.act(new Set([DELETE_ORIGIN]));
+    expect(onOrigin(planned)).toBe(true);
+    expect(created.map((c) => c[1])).toEqual([`${planned}-2`]);
+    expect(outcome).toContain(`in place of ${planned}, whose copy on origin is kept (`);
+  });
+
+  it('starts on -2 when the tick is left off, keeping the merged copy', async () => {
+    originWith('merged');
+    const first = realWorld();
+    await (await asked(first.w, first.repo)).act(new Set());
+    expect(first.created.map((c) => c[1])).toEqual([`${planned}-2`]);
+    expect(onOrigin(planned)).toBe(true);
+  });
+
+  it('offers no tick for an unmerged copy, and skips a -2 that origin has', async () => {
+    originWith('unmerged');
+    sh(paths.repo, 'push', '-q', 'origin', `main:refs/heads/${planned}-2`);
+    sh(paths.repo, 'fetch', '-q', 'origin');
+    const { w, created, repo } = realWorld();
+    const spec = await asked(w, repo);
+    expect(spec.choices).toEqual([]);
+    expect(spec.details).toContain(`New branch ${planned}-3, from origin/main (c0ffee1)`);
+    await spec.act(new Set());
+    expect(created.map((c) => c[1])).toEqual([`${planned}-3`]);
+    expect(branchItem(`${planned}-3`)).toEqual({ id: 'T1-1' });
   });
 });

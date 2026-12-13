@@ -182,6 +182,10 @@ describe('answerLine: MCP', () => {
       (n) => !['sessions', 'repos', 'plan'].includes(n),
     );
     expect(named.filter((n) => !instructions.includes(`\`${n}\``))).toEqual([]);
+    // Sprint 5.24 (P4): `train` `adopt` is an ask, though `train` is allowed.
+    expect(instructions).toMatch(
+      /asks the user to adopt[^.]*\(`adopt`[^)]*\): that waits for the user's Confirm/,
+    );
   });
 
   it('answers no notification, and pings', async () => {

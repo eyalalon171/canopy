@@ -10,7 +10,16 @@
  * the lead reporting its check with `branch`, and the tree check covers it. A *running* gate is withdrawn.
  */
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync, // 5.24
+  mkdirSync,
+  mkdtempSync,
+  readFileSync, // 5.24
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -368,6 +377,125 @@ test('a lead on main: its plan branch in a worktree with no session rides last i
   await expect(terminal('s1')).toContainText(
     "Message from @Canopy: Train merged as tested: `origin/main`'s tree is the train's",
     { timeout: 30_000 },
+  );
+
+  expect(problems).toEqual([]);
+  await app.close();
+});
+
+// Sprint 5.24 (P1 to P3, P6): the lead's `train` `adopt` is an ask the user confirms, with its boundary and place; on
+// Confirm the branch is batched and its worker gets the handover. Crosses main, the window and back (CLAUDE.md, 5.18).
+test('a lead adopts a branch started outside its batch, through an ask with its boundary and place (5.24)', async () => {
+  test.setTimeout(180_000);
+  const repo = join(work, 'adopt');
+  const origin = join(work, 'adopt-origin.git');
+  git(work, 'init', '-q', '-b', 'main', repo);
+  cpSync(join(ROOT, 'src/main/plans/fixture/docs'), join(repo, 'docs'), { recursive: true });
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'plan');
+  git(work, 'init', '-q', '--bare', '-b', 'main', origin);
+  git(repo, 'remote', 'add', 'origin', origin);
+  git(repo, 'push', '-q', '-u', 'origin', 'main');
+  git(repo, 'remote', 'set-head', 'origin', 'main');
+
+  const data = join(workLink, 'data-adopt');
+  mkdirSync(data);
+  writeFileSync(
+    join(data, 'repos.json'),
+    JSON.stringify({
+      version: 4,
+      repos: [
+        {
+          path: repo,
+          name: 'adopt',
+          worktrees: 'ask',
+          found: 'show',
+          added: [],
+          dismissed: [],
+          collapsed: false,
+          collapsedGroups: [],
+          plan: { kind: 'canopy', path: 'docs/roadmap.md' },
+        },
+      ],
+    }),
+  );
+  const { app, page } = await launchCanopy({
+    data,
+    pick: repo,
+    claudeConfigDir: join(work, 'claude-config-adopt'),
+  });
+  const problems: string[] = [];
+  page.on('pageerror', (error) => problems.push(error.message));
+  const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
+  const terminal = (key: string) =>
+    page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
+  const type = async (key: string, line: string) => {
+    await session(key).click();
+    await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
+    await page.keyboard.type(line);
+    await page.keyboard.press('Enter');
+  };
+  const api = (key: string, tool: string, args: unknown) =>
+    type(key, `api ${tool} ${JSON.stringify(args)}`);
+  const asks = page.getByRole('region', { name: 'A session asks you' });
+
+  // The lead starts T1-6 by its item, which joins its batch, and is told it leads (P6).
+  await page.getByRole('button', { name: 'New session in adopt' }).click();
+  await expect(terminal('s1')).toContainText('fake agent ready');
+  await api('s1', 'start_sessions', {
+    sessions: [{ item: 'T1-6', where: 'new_worktree', prompt: 'where am I' }],
+  });
+  await asks.getByRole('button', { name: 'Confirm' }).click();
+  await expect(terminal('s2')).toContainText('cwd:', { timeout: 20_000 });
+  await expect(terminal('s1')).toContainText("Message from @Canopy: You are now this repo's lead", {
+    timeout: 20_000,
+  });
+  const first = git(repo, 'for-each-ref', '--format=%(refname:short)', 'refs/heads/task-t1-6-*');
+
+  // T1-9 on a branch named by hand: a train of one.
+  const other = 'task-t1-9-other';
+  await api('s1', 'start_session', { where: 'new_worktree', branch: other, prompt: 'where am I' });
+  await asks.getByRole('button', { name: 'Confirm' }).click();
+  await expect(terminal('s3')).toContainText('cwd:', { timeout: 20_000 });
+  await expect(async () => {
+    await type('s1', 'api train');
+    await expect(terminal('s1')).toContainText(`api: train state=building commit=- cars=${first}`, {
+      timeout: 1000,
+    });
+  }).toPass({ timeout: 20_000 });
+
+  // The adopt waits as an ask, with the branch, its boundary and its place; nothing changed yet (P1, P2).
+  const boundary = 'Own src/x.ts only. Run pnpm e2e e2e/x.spec.ts under the lock.';
+  await api('s1', 'train', { action: 'adopt', branch: other, boundary, after: 'T1-6' });
+  await expect(terminal('s1')).toContainText(
+    "api: waiting for the user's OK in Canopy: Adopt T1-9 into its batch",
+  );
+  await expect(asks).toContainText('Adopt T1-9 into its batch');
+  await expect(asks).toContainText(`Branch ${other}, its session`);
+  // Whole, in the first command's box under its own label (sprint 5.25, P4).
+  await expect(asks.getByLabel('Boundary', { exact: true })).toHaveText(boundary);
+  await expect(asks).toContainText('Place in the train: after T1-6');
+  await expect(asks).toContainText('Its worker will commit, push its own branch');
+  await expect(terminal('s3')).not.toContainText('Message from @Canopy');
+
+  // Confirm: batched after T1-6; its worker gets the handover, the lead the outcome (P3).
+  await asks.getByRole('button', { name: 'Confirm' }).click();
+  await expect(terminal('s3')).toContainText('Message from @Canopy: The user confirmed: ', {
+    timeout: 20_000,
+  });
+  await expect(terminal('s1')).toContainText(
+    'Message from @Canopy: The user confirmed: T1-9 is adopted into your batch, after T1-6',
+    { timeout: 20_000 },
+  );
+  // The fake shows a message's first line, as Claude Code does; the log keeps it whole.
+  const log = join(data, 'messages.json');
+  await expect
+    .poll(() => (existsSync(log) ? readFileSync(log, 'utf8') : ''))
+    .toContain(JSON.stringify(boundary).slice(1, -1));
+  expect(readFileSync(log, 'utf8')).toContain('Commit no roadmap row or Changelog line');
+  await type('s1', 'api train');
+  await expect(terminal('s1')).toContainText(
+    `api: train state=building commit=- cars=${first},${other}`,
   );
 
   expect(problems).toEqual([]);

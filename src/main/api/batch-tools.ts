@@ -14,17 +14,21 @@
  * `gate`'s `withdrawn` takes back a *running* report on its commit (P7).
  *
  * T5-59: `train` `adopt`, the lead's too, adds an open sprint or task branch of its repo to its batch: one its ask
- * didn't start, or one that joined nothing. It writes only Canopy's data, and tells the branch's session.
+ * didn't start, or one that joined nothing. Since sprint 5.24 (P1) it makes an ask the user confirms, with the lead's
+ * boundary and the branch's place in the train (`asks/adopt.ts`): only the confirmed ask writes Canopy's data, and
+ * sends the branch's session the boundary and Canopy's rules. `batch` names the repo's lead (P5).
  */
 import type { RepoBatch, TrainView } from '../../shared/batch';
 import { shownName } from '../../shared/label';
+import { adoptAsk, type AdoptModel } from '../asks/adopt';
+import type { AskList } from '../asks/list';
 import { itemOf } from '../batch/rule';
 import type { ReportResult } from '../batch/service';
 import type { DirectoryEntry } from './directory';
 import type { ApiRepo, ToolAnswer, ToolDefinition } from './tools';
 
-/** What the tools need of the batch (`BatchService`). */
-export interface BatchModel {
+/** What the tools need of the batch (`BatchService`); sprint 5.24 (P1): the adopt ask's check and act. */
+export interface BatchModel extends AdoptModel {
   batchOf(repoPath: string): RepoBatch | undefined;
   check(repoPath: string): Promise<void>;
   report(
@@ -57,12 +61,8 @@ export interface BatchModel {
   ): Promise<
     { kind: 'ok'; branch: string; replaced?: string } | { kind: 'error'; message: string }
   >;
-  /** T5-59: the lead adds an open sprint or task branch of its repo to its batch. */
-  trainAdopt(
-    repoPath: string,
-    caller: string,
-    name: string,
-  ): Promise<{ kind: 'ok'; branch: string; already?: true } | { kind: 'error'; message: string }>;
+  /** Sprint 5.24 (P5): the repo's lead and the name it's shown by. */
+  leadOf(repoPath: string): { id: string; name?: string } | undefined;
   trainReport(
     repoPath: string,
     caller: string,
@@ -75,6 +75,8 @@ export interface BatchModel {
 /** What the tools read beside the batch. */
 export interface BatchToolsWorld {
   readonly batch: BatchModel | undefined;
+  /** Sprint 5.24 (P1): where `train` `adopt` puts its ask; undefined until the asks are loaded. */
+  readonly asks?: AskList | undefined;
   sessions(): readonly DirectoryEntry[];
   repos(): Promise<readonly ApiRepo[]>;
 }
@@ -157,8 +159,11 @@ export const BATCH_TOOLS: readonly ToolDefinition[] = [
       'gives its state, commit, branches and why. Only the lead: `build` builds it again, from the `branches` it ' +
       'names (items or branches, each ready) for a bisect, or the whole batch; `drop` takes a `branch` out, with a ' +
       "`reason` its session is told, and the branches waiting on it with it; `own` names the lead's `plan-*` " +
-      "`branch`, which then rides last from whichever worktree it's checked out in; `adopt` adds an open sprint or " +
-      'task `branch` of the repo, with a session, to the batch, and tells its session. None merges anything.',
+      "`branch`, which then rides last from whichever worktree it's checked out in; `adopt` asks the user to add an " +
+      'open sprint or task `branch` of the repo, with a session, to the batch: with the `boundary` you write for it ' +
+      "and an optional `after`, it waits for the user's Confirm in Canopy's window, answers at once, and the outcome " +
+      "comes later as a notice; on Confirm its session gets your boundary and Canopy's rules for a worker. None " +
+      'merges anything.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -174,6 +179,19 @@ export const BATCH_TOOLS: readonly ToolDefinition[] = [
           description:
             'For `drop`: the branch to take out, by item or branch. For `own`: your `plan-*` branch. For `adopt`: ' +
             'the branch to add to the batch, by item or branch.',
+        },
+        boundary: {
+          type: 'string',
+          description:
+            "For `adopt` (required): the branch's boundary, as a start prompt gives one: its scope, the files it owns " +
+            "and shares, the merge order, its e2e specs and the repo's rules for heavy runs. Sent verbatim to its " +
+            'session once the user confirms; at most 8 KiB.',
+        },
+        after: {
+          type: 'string',
+          description:
+            'For `adopt`: an item or branch of the batch it merges right after; it rides last, before your plan ' +
+            'branch, when left out.',
         },
         reason: { type: 'string', description: 'For `drop`: why, as its session is told.' },
         repo: {
@@ -259,10 +277,23 @@ async function readBatch(
     };
   }
   const names = new Map(world.sessions().map((s) => [s.id, shownName(s)]));
+  // Sprint 5.24 (P5): who leads, so a session needn't call `train` to know.
+  const lead = world.batch.leadOf(repo.path);
   return {
     kind: 'ok',
     value: {
       repo: repo.name,
+      ...(lead === undefined
+        ? {}
+        : {
+            lead: {
+              id: lead.id,
+              ...((names.get(lead.id) ?? lead.name) === undefined
+                ? {}
+                : { name: names.get(lead.id) ?? lead.name }),
+              ...(lead.id === caller ? { you: true } : {}),
+            },
+          }),
       base: batch.base,
       baseCommit: batch.baseSha,
       branches: batch.branches.map((b) => ({
@@ -432,18 +463,31 @@ async function train(
     };
   }
   if (action === 'adopt') {
-    // T5-59.
-    const branch = text(args['branch']);
-    if (branch === undefined)
-      return { kind: 'error', message: 'Name the branch to adopt: `branch`, by item or branch.' };
-    const answer = await batch.trainAdopt(me.repoPath, caller, branch);
-    if (answer.kind === 'error') return answer;
+    // T5-59; an ask since sprint 5.24 (P1).
+    const asks = world.asks;
+    if (asks === undefined) return { kind: 'error', message: "Canopy's asks aren't loaded." };
+    const name = shownName(me);
+    const spec = await adoptAsk(
+      batch,
+      me.repoPath,
+      { id: caller, name },
+      { branch: args['branch'], boundary: args['boundary'], after: args['after'] },
+      itemOf,
+    );
+    if (typeof spec === 'string') return { kind: 'error', message: spec };
+    if ('already' in spec) {
+      return {
+        kind: 'ok',
+        value: { branch: spec.already, note: 'In the batch already: nothing was asked.' },
+      };
+    }
+    const added = asks.add({ sessionId: caller, name, repoPath: me.repoPath }, spec);
+    if (added.kind === 'refused') return { kind: 'error', message: added.reason };
     return {
       kind: 'ok',
       value: {
-        adopted: answer.branch,
-        ...(answer.already === true ? { note: 'It was in the batch already.' } : {}),
-        train: batch.trainOf(me.repoPath),
+        waiting: `the user's OK in Canopy: ${spec.title}`,
+        next: 'Nothing happens unless the user confirms. The outcome comes later as a notice from Canopy.',
       },
     };
   }

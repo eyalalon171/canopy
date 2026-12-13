@@ -64,6 +64,8 @@ export function AskPanel({ ask, onConfirm, onDecline }: Props) {
         </p>
       ))}
       {ask.prompt !== undefined && <FirstCommand text={ask.prompt} />}
+      {/* Sprint 5.24, P2: a long text under its label (an adopt's boundary), whole as a first command is. */}
+      {ask.text !== undefined && <FirstCommand label={ask.text.label} text={ask.text.body} />}
       {ask.rows.length > 0 && (
         <ol className="ask-rows">
           {ask.rows.map((row) => (
@@ -175,19 +177,25 @@ function Details({ lines }: { readonly lines: readonly string[] }) {
 
 /**
  * A first command, whole (P4; T5-64): never folded, in a box of fixed height that scrolls, with its length beside it,
- * so *Confirm* can't go with most of it unseen.
+ * so *Confirm* can't go with most of it unseen. An ask's long text under another label (5.24's adopt boundary) too.
  */
-function FirstCommand({ text }: { readonly text: string }) {
+function FirstCommand({
+  text,
+  label = 'First command',
+}: {
+  readonly text: string;
+  readonly label?: string;
+}) {
   const length = text.length;
   return (
     <div className="first-command">
       <p className="first-command-head">
-        First command{' '}
+        {label}{' '}
         <span className="first-command-length">
           {length.toLocaleString('en-US')} character{length === 1 ? '' : 's'}
         </span>
       </p>
-      <pre className="first-command-text" tabIndex={0} aria-label="First command">
+      <pre className="first-command-text" tabIndex={0} aria-label={label}>
         {text}
       </pre>
     </div>
