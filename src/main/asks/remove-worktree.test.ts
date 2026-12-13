@@ -178,6 +178,17 @@ describe('remove_worktree: its checks, in order', () => {
     expect(await checkRemovable(world().w, paths.repo, BRANCH)).toMatchObject({ folder });
   });
 
+  it('takes a Python repo’s caches and virtualenv, each ignoring itself (T5-87)', async () => {
+    const folder = worktree(true);
+    // As uv, ruff, mypy and pytest write them: a `.gitignore` of `*` inside, none in the repo's own.
+    for (const cache of ['.venv', '.ruff_cache', '.mypy_cache', '.pytest_cache']) {
+      mkdirSync(join(folder, cache, 'sub'), { recursive: true });
+      writeFileSync(join(folder, cache, '.gitignore'), '*\n');
+      writeFileSync(join(folder, cache, 'sub', 'x'), '');
+    }
+    expect(await checkRemovable(world().w, paths.repo, BRANCH)).toMatchObject({ folder });
+  });
+
   it('refuses the repo’s own folder and a branch no worktree has', async () => {
     worktree(true);
     expect(await checkRemovable(world().w, paths.repo, 'main')).toContain('never removed');
@@ -534,9 +545,24 @@ describe('rebuildable', () => {
       'out/',
       '.DS_Store',
       'tsconfig.tsbuildinfo',
+      '.venv/',
+      '.venv/.gitignore',
+      'services/api/.venv/lib/',
+      '.ruff_cache/',
+      '.mypy_cache/',
+      '.pytest_cache/',
+      '.import_linter_cache/',
+      'src/pkg/__pycache__/',
+      'src/pkg/mod.pyc',
     ])
       expect(rebuildable(entry)).toBe(true);
-    for (const entry of ['.env', 'notes/', '.claude/settings.local.json'])
+    for (const entry of [
+      '.env',
+      'notes/',
+      '.claude/settings.local.json',
+      'notes/.gitignore',
+      'venv-notes/',
+    ])
       expect(rebuildable(entry)).toBe(false);
   });
 });

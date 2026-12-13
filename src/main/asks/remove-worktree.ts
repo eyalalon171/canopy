@@ -34,7 +34,9 @@ import type { Worktree } from '../worktrees';
 
 /**
  * What a worktree may hold, ignored, and still be removed: what a build or an install makes again. Matched against
- * each ignored entry's last part, so a nested `packages/x/node_modules/` counts too.
+ * each part of an ignored entry's path, so a nested `packages/x/node_modules/` counts too, and so does what git lists
+ * inside one: a folder that ignores itself with a `.gitignore` of `*` (a Python virtualenv, ruff's, mypy's and
+ * pytest's caches) is listed with its own entries, `.venv/.gitignore` among them (T5-87).
  */
 export const REBUILDABLE: readonly string[] = [
   'node_modules',
@@ -48,6 +50,10 @@ export const REBUILDABLE: readonly string[] = [
   'target',
   '__pycache__',
   '.pytest_cache',
+  '.venv',
+  '.ruff_cache',
+  '.mypy_cache',
+  '.import_linter_cache',
   'test-results',
   'playwright-report',
   '.DS_Store',
@@ -421,10 +427,12 @@ async function onDisk(path: string): Promise<boolean> {
   }
 }
 
-/** Whether an ignored entry is one a build or install makes again. */
+/** Whether an ignored entry is one a build or install makes again, or lies inside one. */
 export function rebuildable(entry: string): boolean {
-  const name = basename(entry.replace(/\/$/, ''));
-  return REBUILDABLE.includes(name) || REBUILDABLE_FILE.test(name);
+  const parts = entry.replace(/\/$/, '').split('/');
+  return (
+    parts.some((part) => REBUILDABLE.includes(part)) || REBUILDABLE_FILE.test(parts.at(-1) ?? '')
+  );
 }
 
 /** `git -C <folder> <args>`, its output or its message. */
