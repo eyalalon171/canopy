@@ -11,6 +11,7 @@ import {
   DELETE_REMOTE,
   gitRun,
   linksInto,
+  ORIGIN_GONE,
   pushSaid,
   rebuildable,
   removeAsk,
@@ -489,6 +490,33 @@ describe('remove_worktree: the branch’s copy on origin (T5-56)', () => {
     expect(outcome).toContain('stale info');
     expect(outcome).not.toContain(bare);
     expect(sh(bare, 'rev-parse', BRANCH)).toBe(moved);
+  });
+
+  it('words a copy origin’s host deleted already as gone, not kept (T5-88)', async () => {
+    const folder = worktree(true);
+    const head = sh(folder, 'rev-parse', 'HEAD');
+    const bare = onOrigin(folder);
+    const pushes: string[] = [];
+    const { w } = world({
+      git: (dir, args) => {
+        if (args[0] === 'push') pushes.push(args[1] ?? '');
+        return gitRun(dir, args);
+      },
+    });
+    const spec = await removeAsk(w, { name: 'app', path: paths.repo }, BRANCH);
+    if (typeof spec === 'string') throw new Error(spec);
+    // The host deletes the merged branch itself (GitLab's *delete source branch*); the last fetch still has it.
+    sh(bare, 'branch', '-q', '-D', BRANCH);
+    const outcome = await spec.act(new Set([DELETE_REMOTE]));
+    expect(outcome).toContain(ORIGIN_GONE.trim());
+    expect(outcome).not.toContain('kept: git push said');
+    expect(outcome).not.toContain('stale info');
+    // Leased on the commit the ask showed, then on no copy at all; the stale tracking ref goes with it.
+    expect(pushes).toEqual([
+      `--force-with-lease=refs/heads/${BRANCH}:${head}`,
+      `--force-with-lease=refs/heads/${BRANCH}:`,
+    ]);
+    expect(sh(paths.repo, 'branch', '--remotes', '--list', `origin/${BRANCH}`)).toBe('');
   });
 
   it('leaves a URL out of what a refused push said', () => {

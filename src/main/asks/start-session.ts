@@ -15,7 +15,7 @@ import { basename } from 'node:path';
 
 import type { AskChoice } from '../../shared/asks';
 import { ranBy, type AskSpec } from './list';
-import { deleteOnOrigin, type GitRun } from './remove-worktree';
+import { deleteOnOrigin, goneFromOrigin, type GitRun } from './remove-worktree';
 import { shownFolder } from './shown-path';
 import { nextFree, originClash } from '../origin-branch';
 import type { MainStart, MainStartOutcome } from '../main-starts';
@@ -264,7 +264,7 @@ export async function checkStart(
                 copy.sha,
               )
             : undefined;
-        if (deleted === ' Its copy on origin is deleted.')
+        if (deleted !== undefined && goneFromOrigin(deleted))
           onOrigin = ', its merged copy on origin deleted,';
         else {
           name = await nextFree(world, repo.path, branch, folder);
