@@ -159,13 +159,13 @@ export class FileWorkspace {
       try {
         const real = await realpath(full);
         const target = await lstat(real);
-        // A link into `.git` is never followed, as one outside the folder isn't (T5-62).
-        const followed = isInside(root, real) && !(await isInGitFolder(root, real));
-        entries.push({
-          name: dirent.name,
-          kind: target.isDirectory() ? 'folder' : 'file',
-          link: followed ? 'inside' : 'outside',
-        });
+        // A link into `.git` is never followed, as one outside the folder isn't (T5-62), and says so (T5-77).
+        const link = !isInside(root, real)
+          ? 'outside'
+          : (await isInGitFolder(root, real))
+            ? 'git'
+            : 'inside';
+        entries.push({ name: dirent.name, kind: target.isDirectory() ? 'folder' : 'file', link });
       } catch {
         entries.push({ name: dirent.name, kind: 'file', link: 'broken' });
       }

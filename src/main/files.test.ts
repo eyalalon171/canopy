@@ -209,8 +209,8 @@ describe('FileWorkspace', () => {
     const { files } = workspace();
 
     // Listed as a link that isn't followed, and never listed, read or written through.
-    expect(names(await files.list('s1', ''))).toContain('g/ → outside');
-    expect(names(await files.list('s1', 'src'))).toContain('cfg → outside');
+    expect(names(await files.list('s1', ''))).toContain('g/ → git');
+    expect(names(await files.list('s1', 'src'))).toContain('cfg → git');
     expect(await files.list('s1', 'g')).toEqual({ kind: 'none', reason: 'refused' });
     expect(await files.list('s1', 'g/hooks')).toEqual({ kind: 'none', reason: 'refused' });
     expect(await files.list('s1', '.GIT')).toEqual({ kind: 'none', reason: 'refused' });

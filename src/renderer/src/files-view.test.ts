@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ChangeList } from '../../shared/api';
+import type { ChangeList, FolderEntry } from '../../shared/api';
 import {
   afterRename,
   afterSavedUntitled,
@@ -16,10 +16,12 @@ import {
   parentOf,
   reloaded,
   renamedPath,
+  rowTitle,
   savedAs,
   shownFile,
   tabLabels,
   tabName,
+  unfollowed,
   untitledFile,
   untitledKey,
   untitledTexts,
@@ -52,6 +54,27 @@ describe('the Files tab', () => {
     expect(nameProblem('../up')).toBeDefined();
     expect(nameProblem('a//b')).toBeDefined();
     expect(nameProblem('.git/hooks/x')).toBeDefined();
+  });
+
+  it('says nothing can go in .git, whatever its case (T5-77)', () => {
+    for (const name of ['.git', '.git/hooks/x', '.GIT/x', 'docs/.Git/config', 'a/.gIT']) {
+      expect(nameProblem(name)).toBe('Nothing can go in .git.');
+    }
+    expect(nameProblem('.gitignore')).toBeUndefined();
+    expect(nameProblem('docs/.github/x.md')).toBeUndefined();
+  });
+
+  it('words a link into .git on its own, and follows neither it nor one outside (T5-77)', () => {
+    expect(rowTitle('git', 'g')).toBe('A link into .git: not followed');
+    expect(rowTitle('outside', 'o')).toBe('A link to outside the session’s folder: not followed');
+    expect(rowTitle('broken', 'b')).toBe('A link to nothing');
+    expect(rowTitle('inside', 'docs/i')).toBe('docs/i');
+    expect(rowTitle(undefined, 'docs/f.md')).toBe('docs/f.md');
+    expect(
+      ['git', 'outside', 'broken'].every((link) => unfollowed(link as FolderEntry['link'])),
+    ).toBe(true);
+    expect(unfollowed('inside')).toBe(false);
+    expect(unfollowed(undefined)).toBe(false);
   });
 
   it('tints changed files and the folders holding them', () => {

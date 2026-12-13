@@ -614,8 +614,11 @@ export interface CommitDiffRequest {
 export interface FolderEntry {
   readonly name: string;
   readonly kind: 'file' | 'folder';
-  /** A link: what it points to is `kind`; `outside` when that is outside the session's folder (never followed). */
-  readonly link?: 'inside' | 'outside' | 'broken';
+  /**
+   * A link: what it points to is `kind`; `outside` when that is outside the session's folder, `git` when it is in its
+   * `.git` (T5-77): neither is followed.
+   */
+  readonly link?: 'inside' | 'outside' | 'git' | 'broken';
   /** git ignores it: shown dimmed. */
   readonly ignored?: true;
 }
