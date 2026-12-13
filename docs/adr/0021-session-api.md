@@ -195,6 +195,18 @@ Measured on Claude Code 2.1.340 (sprint 5.4's P1 trial and its e1 checks, `sessi
   dropping are refused to any session but the lead. `gate` from the lead, on the train's commit, reports the train's
   gate. A start for a plan item (`start_session` or `start_sessions`, an `item` in a new worktree) joins the
   asker's batch, making the asker the repo's lead when it has none.
+- *Amended 2026-12-13 (sprint [5.25](../sprints/phase-5/sprint-5.25-docked-asks.md), the plans brief's decision 12
+  noted, maintainer):* **an ask docks under its caller's Claude tab**, superseding 5.11's "a bar at the top of the
+  sidebar". While the caller is selected on its Claude tab, the ask shows between the tab strip and the terminal,
+  which it pushes down, in a *CANOPY* frame: the window's own element and font, outside the terminal, so text a
+  session prints can't pass for it. The caller's card shows *asks you* and its Claude tab a dot; while its dock is
+  out of view (another session, another tab, or *Plans*, *Usage* or *Settings* over it), one line at the sidebar's
+  top, *N asks waiting · Show*, goes to the oldest. **An ask's text names no absolute path**: main builds a folder as
+  its name and where it sits from the home folder (`canopy-t2-3, in ~/workspace`), every title is one line, and a
+  row's details and the ask's own notes fold behind *Details*. The visible lines still name the branch, its base,
+  the folder's name, the sessions and the prompt. **A first command shows whole**, never folded (T5-64), in a scroll
+  box eight lines high with its length; `Ask` gains `notes` and `start_session`'s `prompt`, which moves out of a
+  detail line. The outcome a session is told still names full paths, which it works with.
 
 ## Alternatives considered
 
