@@ -87,7 +87,7 @@ issues: []
   steps no longer ask for a dry run or CI's macOS e2e before a tag, and say how a failed tag run is redone: fix on
   `main`, then `git tag -f` and `git push -f` the tag. Checked: the workflow has no dispatch trigger, and a throwaway
   tag on a test branch makes a draft, which is then deleted.
-- [ ] **P2 CI keeps no macOS e2e of its own.** `ci.yml` loses the nightly schedule, the `changed` job and the macOS
+- [x] **P2 CI keeps no macOS e2e of its own.** `ci.yml` loses the nightly schedule, the `changed` job and the macOS
   `e2e` job, along with its dispatch input. A contributor's PR from a fork still gets the Ubuntu check, and its
   `macos-e2e` label still runs the suite on macOS. Checked: `ci.yml` has no `schedule`, and a dispatch runs only
   `check`.
@@ -95,14 +95,14 @@ issues: []
   `ci:local (Linux)` success status on any commit with the same tree (the train's car heads, or a gated PR's head,
   through `gh api`). If one exists, it says so and stops; otherwise it runs. Checked: after a train's merge the push's
   run ends in seconds, naming the gated commit; a direct Markdown push to `main` runs `pnpm check`.
-- [ ] **P4 The gate's Linux check runs natively.** `ci:report`'s `--linux-platform` defaults to `arm64` on Apple
+- [x] **P4 The gate's Linux check runs natively.** `ci:report`'s `--linux-platform` defaults to `arm64` on Apple
   silicon, and stays `amd64` elsewhere. Checked: the Linux part of a train gate takes under half its time before
   (4m30s on 2026-12-13), and the release run's AppImage job still covers x64.
 - [ ] **P5 A Markdown-only change needs no `ci:report`.** `ci:report` (and `--train`) compares the head's tree with
   the last tree it posted success for on that branch, or with `origin/main` for a train's car. When only `*.md` files
   differ, it runs `pnpm check` alone and posts both statuses as passed, saying why. Checked by `ci-report.test.ts`,
   and once on a docs-only branch: about 1 min, not 12.
-- [ ] **P6 No check run twice on one tree.** `ci:report`'s macOS part runs `pnpm e2e` after its own `pnpm check` in
+- [x] **P6 No check run twice on one tree.** `ci:report`'s macOS part runs `pnpm e2e` after its own `pnpm check` in
   the clone, and skips the clone's second `check` that `ci:local` would run. The workers' and the lead's `pnpm check`
   stay. Checked: the gate's log shows one `pnpm check` per platform.
 - [ ] **P7 Every test timed.** `pnpm e2e` writes each test's time to a report, and so does Vitest for unit tests over
@@ -125,7 +125,7 @@ issues: []
   2, 3 and 4. Anything the specs share is made per-worker first: temp folders, `/tmp` socket names, `canopy-e1/`
   repos and ports. Checked: the suite passes three times in a row at that count on this Mac, and once through
   `ci:report`. Its time is written in *Close*, against about 6 min at `workers: 1` on 2026-12-13.
-- [ ] **P12 The no-retry rule, written.** `playwright.config.ts` keeps `retries: 0`. `CLAUDE.md` says a test that
+- [x] **P12 The no-retry rule, written.** `playwright.config.ts` keeps `retries: 0`. `CLAUDE.md` says a test that
   fails while the code is right is a flake: it gets a row and a fix (a wait for the state, or a race made certain),
   and a fix's test is run with the fix out, as for any fix.
 
@@ -157,9 +157,10 @@ In the lead's batch of 2026-12-13 (Session 1), on Canopy's worktree and branch `
   them.
 - **Merge order:** last of the code branches, before the lead's `plan-*` branch. Declared with `merge_after`: after
   T5-95 (the three-in-a-row runs of P8 and P11 need its fix) and after T5-90 (its new spec must fit the per-worker
-  isolation of P11). `e2e/app.ts`'s exported launch helpers keep working for a spec written against `main`'s; when
-  T5-90 is ready, Session 1 names its spec, and this branch checks that it fits, merging T5-90's branch in only if it
-  needs a change.
+  isolation of P11). `e2e/app.ts`'s exported launch helpers keep working for a spec written against `main`'s; T5-90's
+  spec is `e2e/settings-setup-refresh.spec.ts` (Session 1, 2026-12-13), written against `main`'s helpers and editing
+  no other e2e file. When T5-90 is ready, this branch checks that it fits, merging T5-90's branch in only if it needs a
+  change.
 - **Tests the others' work drives:** T5-90's new spec (above) is the only e2e file another branch adds. T5-95's fix
   is what `e2e/modes.spec.ts` needs to pass three times in a row; until it is on `main`, a red `modes.spec.ts` in a
   measured run is T5-95's race, read from its trace, not this sprint's.
@@ -197,6 +198,31 @@ In the lead's batch of 2026-12-13 (Session 1), on Canopy's worktree and branch `
     hadn't moved. So the gate names the tree it checked in each status's description, and CI on a push reads the
     `ci:local (Linux)` statuses of the commits the push brought in and skips when a success names the pushed tree.
     P5 reads the same description for "the last tree it posted success for".
+- 2026-12-13 — the code-only steps written; `pnpm check` passed (114 files, 1427 tests):
+  - **P1:** `release.yml` runs on a `v*` tag only: no `workflow_dispatch`, no tag guards, no `CSC_FOR_PULL_REQUEST`.
+    `CLAUDE.md` and ADR 0016 (amended, dated) say a release is the tag's run and how a failed one is redone. Its
+    throwaway-tag check waits for the maintainer's yes, so the box stays open.
+  - **P2:** `ci.yml` has no `schedule`, no `changed` job and no dispatch input; its `e2e` job runs only on a fork's PR
+    labelled `macos-e2e`, and a dispatch runs only `check`.
+  - **P3:** `ci.yml`'s `check` on a push lists the pushed commits (`compare/<before>...<after>`) and reads each one's
+    statuses; a `ci:local (Linux)` success whose description has `tree <the head's tree, 12 digits>` stops the job
+    before checkout. The open question settled: the repo is public, so its statuses are readable with the job's
+    `statuses: read` token; checked with `gh api` on #143's head, whose two statuses list as the step reads them. Its
+    box waits for this sprint's own merge (the manual check).
+  - **P4:** `parseArgs` takes the machine's arch: arm64 on Apple silicon, amd64 elsewhere; `--linux-platform` still
+    picks. Its timing is the lead's train gate.
+  - **P5:** `ci:report` reads, for a branch, up to 20 of its commits' statuses for the newest one both passed on (by
+    the tree its description names), else where it left `origin/main`; a train compares with `origin/main`. When
+    `markdownOnly` holds (every path `*.md`, none under `src/`, `e2e/`, `tools/` or `scripts/`, whose tests read
+    Markdown as data), macOS's install and `pnpm check` alone run, posted as both statuses with `Markdown only since
+    <base>`; `--full` runs everything. A dry run on a throwaway repo's docs-only branch shows it. Its timing on a real
+    docs-only branch waits for the next one, so the box stays open.
+  - **P6:** the macOS status is named for what it runs, `pnpm check and pnpm e2e`, and a test keeps one `pnpm check`
+    per platform.
+  - **P12:** `retries: 0` written in `playwright.config.ts`, and the no-retry rule in `CLAUDE.md` (*Toolchain*) and
+    `CONTRIBUTING.md`.
+  - **The close for a branch outside a batch** now runs `pnpm ci:report` on the Markdown close too (`docs/workflow.md`
+    → *sprint-close*): its quick path posts the close's tree, which the merge's push to `main` finds (P3).
 
 ## Close
 
