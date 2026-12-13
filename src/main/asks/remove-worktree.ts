@@ -330,10 +330,26 @@ export async function checkRemovable(
   return { folder, head: tree.head, merged, base: base.name, inBase, copies, remote };
 }
 
+/** `deleteOnOrigin`'s outcomes when origin no longer has the copy: deleted by the push, or gone before it (T5-88). */
+export const ORIGIN_DELETED = ' Its copy on origin is deleted.';
+export const ORIGIN_GONE =
+  ' Its copy on origin was gone already: origin’s host had deleted it, as a merge that deletes its source branch does.';
+
+/** Whether `deleteOnOrigin`'s outcome leaves origin without the copy, deleted now or before. */
+export function goneFromOrigin(outcome: string): boolean {
+  return outcome === ORIGIN_DELETED || outcome === ORIGIN_GONE;
+}
+
 /**
  * Deletes the branch's copy on `origin` with the user's own `git push --delete` (T5-56), leased on the commit the ask
  * showed: a copy someone pushed to since is kept, and git says so. The push drops `origin/<branch>` here too. The
  * outcome's sentence, without git's `To <url>` line, whose URL may carry a token.
+ *
+ * A host that deletes a merged branch itself (GitLab's *delete source branch*) leaves no copy, which the lease reads
+ * as `! [rejected] (stale info)`, as it does a copy pushed to since (T5-88). On that answer only, the push runs once
+ * more, leased on no copy at all (`<ref>:` with nothing after it): git lets it through only while origin has no such
+ * branch, so it deletes nothing that's there, and it drops the stale `origin/<branch>` here. Let through, the copy was
+ * gone already; refused, someone pushed to it, and it is kept as before.
  */
 export async function deleteOnOrigin(
   world: Pick<RemoveWorld, 'git'>, // exported for a start's tick (sprint 5.24, P10)
@@ -342,15 +358,21 @@ export async function deleteOnOrigin(
   sha: string,
 ): Promise<string> {
   const ref = `refs/heads/${branch}`;
-  const pushed = await world.git(repoPath, [
-    'push',
-    `--force-with-lease=${ref}:${sha}`,
-    '--delete',
-    'origin',
-    ref,
-  ]);
-  if (pushed.ok) return ' Its copy on origin is deleted.';
+  const push = (lease: string) =>
+    world.git(repoPath, ['push', `--force-with-lease=${ref}:${lease}`, '--delete', 'origin', ref]);
+  const pushed = await push(sha);
+  if (pushed.ok) return ORIGIN_DELETED;
+  if (staleLease(pushed.error) && (await push('')).ok) return ORIGIN_GONE;
   return ` Its copy on origin is kept: git push said ${pushSaid(pushed.error)}`;
+}
+
+/** Whether a refused push's only rejection is its lease's: `! [rejected] … (stale info)`. */
+function staleLease(error: string): boolean {
+  const rejected = error
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l.startsWith('!'));
+  return rejected.length === 1 && rejected[0]?.endsWith('(stale info)') === true;
 }
 
 /**

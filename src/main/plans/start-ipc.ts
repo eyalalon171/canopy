@@ -22,7 +22,7 @@ import {
 import { keyedId } from '../../shared/plan';
 import { isPlanItemRef, isStartIn, type PlanItemRef } from '../../shared/start';
 import type { RepoStore } from '../repo-store';
-import { deleteOnOrigin, gitRun } from '../asks/remove-worktree'; // T5-82
+import { deleteOnOrigin, gitRun, goneFromOrigin } from '../asks/remove-worktree'; // T5-82, T5-88
 import { originClash, type OriginWorld } from '../origin-branch'; // T5-82
 import { readSetupText, setupFile, setupPathProblem } from '../setup-script';
 import {
@@ -259,7 +259,7 @@ async function branchOnOrigin(
       reason: `origin’s copy of ${name} changed since the menu showed it, so it is kept. ${clash.line}`,
     };
   const deleted = await deleteOnOrigin({ git: gitRun }, found.repoPath, name, deleteOrigin);
-  if (deleted === ' Its copy on origin is deleted.') return name;
+  if (goneFromOrigin(deleted)) return name;
   return {
     kind: 'refused',
     reason: `${deleted.trim()} Nothing was made: untick it to start on ${clash.fallback}.`,

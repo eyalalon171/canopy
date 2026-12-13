@@ -53,6 +53,11 @@ network calls allows; nothing else in removal leaves the machine.
 that copy with the same leased `git push --delete` before the worktree is made. Unticked, a copy that isn't merged, or
 a delete git refuses, and the session starts on the next free name (`<branch>-2`, …) instead; nothing else in a start
 leaves the machine.
+*Note, 2026-12-13 (T5-88):* a host that deletes a merged branch itself (GitLab's *delete source branch*) leaves no copy
+for the push, and its lease answers `! [rejected] (stale info)`, as it does for a copy someone pushed to. On that
+answer only, the same `git push --delete` runs once more, leased on no copy (`--force-with-lease=<ref>:`), which git
+lets through only while `origin` has no such branch: it deletes nothing that is there. Let through, the outcome says
+the copy was gone already (and a start takes the branch's own name); refused, it is kept as before.
 
 *Note, 2026-12-13 (T5-60, T5-61):* step 1's *nothing uncommitted* also covers the edits `git status` doesn't see: a
 tracked file on disk marked `--skip-worktree` or `--assume-unchanged` (`git ls-files -v` tags it `S` or in lower

@@ -351,6 +351,18 @@ describe('a start from the plan on a name origin has (T5-82)', () => {
     expect(onOrigin(planned)).toBe(true);
   });
 
+  it('ticked, starts on the plan’s name when origin’s host had deleted the copy already (T5-88)', async () => {
+    originWith('merged');
+    const ticked = await fromMenu(true);
+    // The host deletes the merged branch itself; this clone's last fetch still has it.
+    sh(origin(), 'branch', '-q', '-D', planned);
+    expect(await preparePlanStart(host, ticked)).toMatchObject({
+      kind: 'ready',
+      worktree: { name: 'app-5.2', branch: planned },
+    });
+    expect(onOrigin(planned)).toBe(false);
+  });
+
   it('refuses a ticked delete whose lease fails, making nothing and keeping the copy', async () => {
     originWith('merged');
     const ticked = await fromMenu(true);
