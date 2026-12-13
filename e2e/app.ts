@@ -6,7 +6,7 @@
  * The fake `claude` shows only a message's first line, as Claude Code's own preview does: a test of a notice with
  * several lines reads the rest from `messages.json` in the app data (maintainer, 2026-12-11, sprint 5.17 retro).
  */
-import { delimiter, join, resolve } from 'node:path';
+import { delimiter, join, relative, resolve } from 'node:path';
 
 import {
   _electron as electron,
@@ -14,7 +14,10 @@ import {
   expect,
   type Locator,
   type Page,
+  test,
 } from '@playwright/test';
+
+import { recordLaunch } from './timings';
 
 export const ROOT = resolve(import.meta.dirname, '..');
 export const FAKE_AGENT = join(ROOT, 'e2e', 'fake-agent');
@@ -70,6 +73,14 @@ export async function launchCanopy(options: LaunchOptions): Promise<Run> {
     )
       env[key] = value;
   }
+  // Sprint 4.4, P9: each launch counted in the timing report, by its spec file.
+  let spec = 'outside a test';
+  try {
+    spec = relative(ROOT, test.info().file);
+  } catch {
+    // The screenshot script launches outside a test.
+  }
+  recordLaunch(spec);
   const app = await electron.launch({
     ...(PACKAGED === '' ? { args: ['.'], cwd: ROOT } : { executablePath: PACKAGED }),
     env: {
