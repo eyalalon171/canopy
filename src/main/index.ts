@@ -63,6 +63,8 @@ import {
   type StartSessionRequest,
   type StartSessionResult,
   type WorktreeOptions,
+  SETUP_TRUST_CHANNELS, // sprint 5.26
+  type SetupAnswered, // sprint 5.26
 } from '../shared/api';
 import { userDataFolder } from './app-data';
 import { defaultAdapter } from './agents';
@@ -136,6 +138,8 @@ import {
   type PlanStartHost,
 } from './plans/start-ipc';
 import { REPO_PATH_VARIABLE, checkSetup } from './setup-script';
+// Sprint 5.26: one trust answers every ask for its text; the trust from the repo's settings.
+import { registerSetupTrust, SetupAsks } from './setup-trust';
 import { withOptional } from '../shared/optional';
 import { keyedId } from '../shared/plan';
 import { isPlanItemRef } from '../shared/start';
@@ -633,12 +637,9 @@ const madeWorktrees = new Set<string>();
 const pendingSetup = new Map<string, { readonly repoPath: string; readonly script: string }>();
 /**
  * T5-63: sessions whose *Setup* tab asks, its script's file not the version the user turned on, with the text shown
- * (absent when it couldn't be): an answer runs that text only.
+ * (absent when it couldn't be): an answer runs that text only. Sprint 5.26, P1: a trust takes each that showed its text.
  */
-const setupAsks = new Map<
-  string,
-  { readonly repoPath: string; readonly script: string; readonly shown?: string }
->();
+const setupAsks = new SetupAsks();
 let planStart: PlanStartHost | undefined;
 
 /**
@@ -978,8 +979,12 @@ async function checkAndRunSetup(
       change: withOptional(check.change, 'trusted', stored),
     };
   }
-  if (answer?.trust === true && answer.shown !== undefined)
-    await repos?.trustSetup(setup.repoPath, setup.script, answer.shown);
+  if (
+    answer?.trust === true &&
+    answer.shown !== undefined &&
+    (await repos?.trustSetup(setup.repoPath, setup.script, answer.shown)) === true
+  )
+    answerTrusted(setup.repoPath, setup.script, answer.shown); // sprint 5.26, P1
   const opened = shells.open({
     sessionId: request.sessionId,
     cwd: folder,
@@ -995,6 +1000,26 @@ async function checkAndRunSetup(
   if (opened.kind === 'opened') setupShells.set(opened.shellId, request.sessionId);
   else firstCommands.setupEnded(request.sessionId, undefined);
   return opened;
+}
+
+/**
+ * Sprint 5.26, P1: a trust of `text`, in a *Setup* tab or the repo's settings, answers each other tab of that repo's
+ * `script` waiting on the same text. Each runs as a check after the trust would: the same text runs, and a file that
+ * changed again since it was shown asks again with the new change. Main sends each result as an answer's, and the tab
+ * sizes the script's terminal once it opens. Gives how many it answered.
+ */
+function answerTrusted(repoPath: string, script: string, text: string): number {
+  const answered = setupAsks.takeShown(repoPath, script, text);
+  for (const sessionId of answered) {
+    const folder = folders.get(sessionId);
+    if (folder === undefined) continue;
+    void checkAndRunSetup({ sessionId, cols: 80, rows: 24 }, folder, { repoPath, script }).then(
+      (result) => {
+        send(SETUP_TRUST_CHANNELS.answered, { sessionId, result } satisfies SetupAnswered);
+      },
+    );
+  }
+  return answered.length;
 }
 
 /** The user's answer to a *Setup* tab's ask (T5-63). */
@@ -1537,6 +1562,16 @@ function registerIpc(): void {
     } catch {
       return false;
     }
+  });
+
+  // Sprint 5.26: the repo's settings read and trust its setup script (P2–P4); a trust answers waiting tabs (P1).
+  registerSetupTrust({
+    handle: (channel, listener) => {
+      ipcMain.handle(channel, listener);
+    },
+    fromOurWindow,
+    repos: () => repos,
+    answerTrusted,
   });
 
   // First-run checks (sprint 4.3, P3): fixed commands, never through a shell, with Claude Code's variables removed.

@@ -1449,3 +1449,52 @@ export interface PlanOriginClash {
   /** A merged copy's tick, off until the user ticks it. */
   readonly tick?: string;
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// sprint 5.26: the setup script's trust from the repo's settings (P2–P4), and one trust answering each waiting ask for
+// the same text (P1).
+
+/**
+ * A repo's setup script as its settings page shows it (sprint 5.26, P2), read when the page opens: turned off; the
+ * version the user turned on or last trusted; changed since, with the change as the *Setup* tab shows it (`trusted`
+ * absent when Canopy kept no copy, before T5-63); or a file that can't be run or shown, with why.
+ */
+export type SetupState =
+  | { readonly kind: 'off' }
+  | { readonly kind: 'trusted'; readonly script: string }
+  | { readonly kind: 'changed'; readonly change: SetupChange & { readonly current: string } }
+  | { readonly kind: 'unreadable'; readonly script: string; readonly reason: string };
+
+/**
+ * A trust from the repo's settings (P3): kept, with how many waiting *Setup* tabs it answered; refused, the file
+ * changed since the page read it, with its state now; or refused for another reason.
+ */
+export type SetupTrustResult =
+  | { readonly kind: 'trusted'; readonly answered: number }
+  | { readonly kind: 'changed'; readonly state: SetupState }
+  | { readonly kind: 'refused'; readonly reason: string };
+
+/** A *Setup* tab another tab's trust answered (P1): main checked and ran it, and sends the result an answer gets. */
+export interface SetupAnswered {
+  readonly sessionId: string;
+  readonly result: OpenShellResult;
+}
+
+export interface CanopyApi {
+  /** The repo's setup script, read now: for a listed repo only, its path from the repo's own settings (P4). */
+  setupState(repoPath: string): Promise<SetupState>;
+  /**
+   * Trusts `text` as the repo's setup script `script` (P3), runs nothing, and answers each *Setup* tab waiting on that
+   * text. Refused unless the repo is listed, `script` is its setup script, and the file still holds `text`.
+   */
+  trustSetupScript(repoPath: string, script: string, text: string): Promise<SetupTrustResult>;
+  /** A *Setup* tab answered by a trust given elsewhere (P1). */
+  onSetupAnswered(listener: (answered: SetupAnswered) => void): Unsubscribe;
+}
+
+/** sprint 5.26: the IPC channels of the setup script's trust. */
+export const SETUP_TRUST_CHANNELS = {
+  state: 'setup:state',
+  trust: 'setup:trust',
+  answered: 'setup:answered',
+} as const;

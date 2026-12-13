@@ -3728,6 +3728,28 @@ button.plan-start-place:hover:not(:disabled) {
   gap: 8px;
 }
 
+/* Sprint 5.26 (P2): the setup script's trust on the repo's settings page, and its change from the trusted version. */
+.setup-trust-status.changed,
+.setup-trust-status.unreadable {
+  color: var(--warning);
+}
+
+.setup-trust-change {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 4px 0 12px;
+  max-width: 900px;
+}
+
+.setup-trust-diff {
+  display: flex;
+  align-self: stretch;
+  height: 280px;
+  border: 1px solid var(--line-input);
+}
+
 /* sprint 4.3: the empty pane, and the first-run checks while no repo is listed (P2, P4). Over the pane, so it
    centres whatever the stacked terminals below it take; above them, which come later and would take its clicks, and
    below Settings, Plans and Usage (5). */
