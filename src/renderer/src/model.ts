@@ -340,6 +340,8 @@ export function agoText(ms: number): string {
 
 /** Where a session runs: its branch (or "detached"), and the worktree's folder when it isn't the repo's own. */
 export function whereText(entry: SessionEntry): string {
+  // Sprint 7.3: Canopy's own session runs in no repo.
+  if (entry.canopy === true) return 'every repo';
   const parts: string[] = [];
   if (entry.branch !== undefined) parts.push(entry.branch);
   else if (entry.detached) parts.push('detached');
@@ -379,7 +381,9 @@ export function cardDetail(
   titleBranch: string | undefined,
   now: number,
 ): CardDetail {
-  const branch = entry.branch ?? (entry.detached ? 'detached' : undefined);
+  // Sprint 7.3: Canopy's own session's folder isn't a repo, so it has no branch, detached or not.
+  const branch =
+    entry.canopy === true ? undefined : (entry.branch ?? (entry.detached ? 'detached' : undefined));
   return {
     gone: entry.gone,
     ...(branch === undefined || branch === titleBranch ? {} : { branch }),
