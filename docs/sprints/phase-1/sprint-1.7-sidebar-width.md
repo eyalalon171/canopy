@@ -96,7 +96,7 @@ issues: []
 
 ## Parallel work
 
-- **In the batch of 2026-12-13 (the fourth of the day)**, led by Session 3, beside T5-85, T5-82, 5.26, 7.3 and 7.6.
+- **In the batch of 2026-12-13 (the third of the day)**, led by Session 3, beside T5-85, T5-82, 5.26, 7.3 and 7.6.
   Fourth in the train, after T5-85, T5-82 and 5.26, before 7.3 and 7.6. Canopy keeps the train's order, so this
   branch declares no `merge_after`.
 - **Owns:** the sidebar's cards and headings in `src/renderer/src/App.tsx`, their rules in

@@ -95,6 +95,12 @@ hand.
      notices to the branches waiting on a session it ended; the ask's outcome names them instead. Any other ending
      still tells them.
    - Keep each worker's end message: its Changelog line, its follow-ups and its manual check.
+   - **At each *ready*, trial-merge the ready branches in train order** (`git merge-tree --write-tree`, nothing
+     written) and send the later branch of any conflict its fix at once: most are two blocks added at the same place,
+     to keep both. The train then builds with no stop. A change a trial can't see (a shared type or method whose
+     meaning changed) is found by grepping the other branches for its callers.
+   - **A worker's notes for a branch that merges after it go to that branch's session** with `message`, not to the
+     lead, who relays nothing.
    - Read the batch with `batch` and `train` (`action: read`) when asked where things stand; a notice already says
      what changed.
 

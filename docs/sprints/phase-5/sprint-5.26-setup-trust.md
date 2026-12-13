@@ -109,7 +109,7 @@ In the batch's manual-check row, walked once the batch is on `main`, in one buil
 
 ## Parallel work
 
-- **In the batch of 2026-12-13 (the fourth of the day)**, Session 3's, beside T5-85, T5-82, 1.7, 7.3 and 7.6. The
+- **In the batch of 2026-12-13 (the third of the day)**, Session 3's, beside T5-85, T5-82, 1.7, 7.3 and 7.6. The
   train's order: T5-85, T5-82, **5.26 third**, 1.7, 7.3, 7.6, the lead's `plan-2026-12-13-5` last.
 - **Boundary** (the lead's start prompt, approved by the maintainer at the batch's start): the sprint file as planned
   (P1–P5). 5.26 owns the setup code (`setupAsks`, `answerSetup`, `checkAndRunSetup` in `src/main/index.ts`;

@@ -172,7 +172,7 @@ In the batch's manual-check row, prepared, walked, then verified in a build of `
 
 ## Parallel work
 
-In the batch of 2026-12-13 (fourth), led by Session 3, beside T5-85, T5-82, 5.26, 1.7 and 7.3. The boundary, from the
+In the batch of 2026-12-13 (third), led by Session 3, beside T5-85, T5-82, 5.26, 1.7 and 7.3. The boundary, from the
 start prompt the user approved at the batch's start:
 
 - **Scope:** this file as planned: P1's look spike at the opening (three or four variants each, then one question to
@@ -216,7 +216,7 @@ Planned neighbours, from planning:
 
 - 2026-12-13 — planned; seed: [leads brief](../../research/briefs/leads-design-brief.md) (decisions 4 and 6 as
   amended 2026-12-13), split from [7.3](sprint-7.3-leads.md)'s plan of 2026-12-12 (P5, P6, P10) on the shipped lead
-- 2026-12-13 — opened (planned 2026-12-13) in the batch of 2026-12-13 (fourth), led by Session 3; 5.24 and 5.25 on
+- 2026-12-13 — opened (planned 2026-12-13) in the batch of 2026-12-13 (third), led by Session 3; 5.24 and 5.25 on
   `main`; merges after 7.3
 - 2026-12-13 — P1: the look spike, four variants each, drawn on the built window's own HTML and styles (the fake
   `claude`, hidden), as screenshots; the maintainer picked the amber band, the chip with its menu, and the last three
