@@ -68,6 +68,10 @@ A lesson from a retro goes in the skill when it holds for any repo, and here whe
   is run again alone (`pnpm ci:report --train --only linux`) once the machine is less loaded (T4-14), once: every
   real-git test file has 30 s since T4-14, and the first train with it passed its Linux half on the first run (3 min,
   2026-12-12; T4-18), so a second timeout is a failure, reported with a task row.
+- **A branch that merged another train branch in is checked for GitHub's `mergeable` once the branches before it
+  merged** (the hardening batch's retro, 2026-12-13): it can have two merge bases with `main` by then, which `git
+  merge-tree` resolves and GitHub's merge refuses (#122). Its worker then merges `origin/main` in, and the merge goes
+  ahead only when that commit's tree is the train's for that car (`git log --first-parent <train>`), with no regate.
 - **The batch's manual checks are one row**, written by the lead at the start, walked once the whole batch is on
   `main`, in one build of it (`CLAUDE.md` → *Working together*).
 - **A sprint in a batch that changes skills checks before its merge only what needs the sprint open and the branch's
