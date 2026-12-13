@@ -202,6 +202,8 @@ Claude Code's own settings.
       (5.21 above), and the asker or the repo's lead is told.
   - **An answer runs only the text it was shown:** main reads the file again and, when it changed while shown, asks
     again with the new change. A file that couldn't be shown runs on *Run once* as it is, which the ask says.
+  - **The machine check refuses a script that resolves into `.git`** too (from T5-62, [ADR 0014](0014-what-canopy-may-write.md)
+    amended): a committed link such as `setup.sh -> .git/hooks/x` names no `.git` in its path.
   - **Not covered:** the file is read, then run by its path, so a write between the two runs unseen. The threat is a
     change pulled into the repo, not a process of the user's racing Canopy; nothing else on the machine runs as
     another user (T4-19).
