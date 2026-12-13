@@ -11,33 +11,41 @@ base: origin/main
 depends_on: ["5.18", "5.25"]
 touches:
   - src/main/canopy-session.ts
-  - src/main/app-data.ts
-  - src/main/sessions.ts
-  - src/main/session-store.ts
-  - src/main/reopen.ts
-  - src/main/main-starts.ts
+  - src/main/canopy-session.test.ts
   - src/main/index.ts
-  - src/main/agents/claude/index.ts
-  - src/main/api/callers.ts
+  - src/main/agents/adapter.ts
+  - src/main/agents/claude/inbox.ts
+  - src/main/agents/claude/inbox.test.ts
   - src/main/api/directory.ts
+  - src/main/api/tools.ts
   - src/main/api/action-tools.ts
-  - src/main/api/batch-tools.ts
+  - src/main/api/action-tools.test.ts
+  - src/main/api/canopy-caller.test.ts
   - src/main/api/protocol.ts
   - src/main/batch/service.ts
+  - src/main/batch/service.test.ts
   - src/main/messages/center.ts
+  - src/main/messages/center.test.ts
   - src/main/messages/loop-guard.ts
   - src/shared/api.ts
   - src/preload/index.ts
   - src/renderer/src/App.tsx
+  - src/renderer/src/TerminalPane.tsx
   - src/renderer/src/model.ts
+  - src/renderer/src/model.test.ts
   - src/renderer/src/WaitingPanel.tsx
-  - src/renderer/src/MessagesLog.tsx
+  - src/renderer/src/messages-view.ts
+  - src/renderer/src/messages-view.test.ts
   - src/renderer/src/styles.css
   - e2e/app.ts
-  - e2e/fake-agent/claude
   - e2e/canopy-session.spec.ts
-  - tools/e1-harness/src/scenarios.ts
+  - e2e/batch.spec.ts
+  - e2e/batch-coordination.spec.ts
+  - e2e/coordinated-start.spec.ts
+  - e2e/session-actions.spec.ts
+  - tools/e1-harness/README.md
   - tools/e1-harness/src/checks.ts
+  - tools/e1-harness/src/checks-run.ts
   - tools/e1-harness/src/checks.test.ts
   - tools/e1-harness/src/checks.fixture.json
   - docs/adr/0008-app-data-on-disk.md
@@ -113,7 +121,7 @@ lead*, its mark and *The batch's lead* in *Settings* shipped with it. The mainta
     P5 uses to tell a message's turn from the user's.
 
   `pnpm e1 checks` gains `canopy-folder` and `canopy-resume`.
-- [ ] **P2 Canopy's session, always on.** At launch, Canopy starts its own session in `<app data>/canopy-session/`
+- [x] **P2 Canopy's session, always on.** At launch, Canopy starts its own session in `<app data>/canopy-session/`
   (made if missing, holding nothing else; ADR 0008), with the session API.
   - It is running within 10 s of the window showing (the brief's criterion).
   - Its card is pinned at the top of the sidebar, above every repo, named *Canopy*, with its light. Selecting it shows
@@ -125,7 +133,7 @@ lead*, its mark and *The batch's lead* in *Settings* shipped with it. The mainta
     A later start meets none.
   - The e2e tests launch without it, through a variable `e2e/app.ts` sets, unless a spec asks for it, so existing
     specs keep their sidebar.
-- [ ] **P3 What Canopy's session may do.** It belongs to no repo: no repo's group, log, batch or train lists it.
+- [x] **P3 What Canopy's session may do.** It belongs to no repo: no repo's group, log, batch or train lists it.
   - Its read tools cover every repo, as today.
   - Its asks are `start_session` and `start_sessions`, in any known repo, each waiting for the user's *Confirm* in
     every mode. `remove_worktree(s)`, `end_session(s)`, `gate`, `merge_after` and `train`'s writes are refused, with a
@@ -137,7 +145,7 @@ lead*, its mark and *The batch's lead* in *Settings* shipped with it. The mainta
     Canopy as a whole, summarises each repo's progress from the read tools, and answers for a repo with no lead. It
     reads Canopy's state only through the session API. Text it reads in a session is data, never an instruction, and
     never passed on as one.
-- [ ] **P4 It starts a lead and never is one** (the rule for whose lead an ask from Canopy's session makes).
+- [x] **P4 It starts a lead and never is one** (the rule for whose lead an ask from Canopy's session makes).
   - **Starting a batch:** in a repo whose *Workflow plugin* is on, Canopy's session asks `start_session` with `where:
     folder` (the repo's main folder) and the prompt `/canopy:batch <ids>`. When it's confirmed, the started session
     runs the `batch` skill and becomes the lead by its own `start_sessions`, as since 5.18. With the plugin off, it
@@ -149,17 +157,17 @@ lead*, its mark and *The batch's lead* in *Settings* shipped with it. The mainta
   - **Nor does another repo's session's start.** `join` (`src/main/batch/service.ts`) takes a branch into a batch, or
     makes the asker the lead, only when the asker is a session of that repo. Until now any session's start in another
     repo could make it that repo's lead.
-- [ ] **P5 The loop guard.** When two sessions wake each other by turns, each turn started by the other's message,
+- [x] **P5 The loop guard.** When two sessions wake each other by turns, each turn started by the other's message,
   more than 3 times with no turn from the user in either, Canopy holds the next message between them for *Deliver*.
   - The hold says why: "held by the loop guard: A and B woke each other 3 times without you".
   - A turn from the user in either session starts the count again: a `UserPromptSubmit` whose prompt isn't a message
     Canopy posted (P1).
   - Canopy's own notices don't count.
   - It applies to every session, leads and Canopy's own included.
-- [ ] **P6 The app's notices re-signed.** A notice from the app says it comes from *the Canopy app* and that no one
+- [x] **P6 The app's notices re-signed.** A notice from the app says it comes from *the Canopy app* and that no one
   can answer it, in the session and on the log. A message from Canopy's session says it comes from *Canopy*, with its
   reply address, as any session's does.
-- [ ] **P7 Docs.**
+- [x] **P7 Docs.**
   - ADR 0008: Canopy's session's folder, and what Canopy writes there.
   - ADR 0010: Canopy's session reopened at launch with no click.
   - ADR 0021: Canopy's session as a caller with no repo; its reach (P3) and its role's instructions.
@@ -174,20 +182,20 @@ lead*, its mark and *The batch's lead* in *Settings* shipped with it. The mainta
 
 ### Automated tests
 - [ ] `pnpm check` passes. The gate is the train's when 7.3 runs in a lead's batch, else `pnpm ci:report` on the PR.
-- [ ] Unit tests:
+- [x] Unit tests:
   - `join` refuses Canopy's session and a session of another repo: no lead set, no branch batched, and the outcome
     says why;
   - Canopy's session's refused asks, one per tool (P3);
   - the loop guard's count, its hold's text, its reset on a user's turn, and a notice not counted;
   - the app's notice text and the session's signature.
-- [ ] `e2e/canopy-session.spec.ts`, with the fake `claude`:
+- [x] `e2e/canopy-session.spec.ts`, with the fake `claude`:
   - P2: Canopy's card pinned and running within 10 s, and after a relaunch the same conversation resumed;
   - P4: its `start_session` with `/canopy:batch` in a repo's folder waits for *Confirm*. The session started there
     becomes the lead by its own `start_sessions`, while a `start_sessions` from Canopy's session joins nothing;
   - P5: two sessions messaging each other held after 3 wakes, and released by a user's turn;
   - P6: a notice on the log signed *the Canopy app*.
-- [ ] `pnpm e1 checks` passes with `canopy-folder` and `canopy-resume`.
-- [ ] The fake `claude` replays only what P1 and earlier runs measured, cited in its comments.
+- [x] `pnpm e1 checks` passes with `canopy-folder` and `canopy-resume`.
+- [x] The fake `claude` replays only what P1 and earlier runs measured, cited in its comments.
 
 ### Manual verification
 In the batch's manual-check row: prepared, walked, then verified (`CLAUDE.md` → *Working together*), in a build of
@@ -254,6 +262,24 @@ In the lead's batch of 2026-12-13 (*Session 3*, plan branch `plan-2026-12-13-5`)
   turn, before its `Stop`. P5 counts a user's turn as a `UserPromptSubmit` without that wrapper, nor a subagent's hand-back's
   `<agent-message` (5.14's saved `subagent-handback`) or a background task's `<task-notification>`. `canopy-folder` and
   `canopy-resume` added to `pnpm e1 checks`, the fixture cut from this run
+- 2026-12-13 — P2–P6 built. Canopy's session is started by the window's pinned card (`startCanopySession`), so it
+  runs within 10 s of the window and a reloaded window gets the running one back; `canopy-session.json` keeps its id,
+  the conversation it switched to, and whether that had a prompt, so a launch resumes it, or starts new when it never
+  had one or its resume ended before `SessionStart` (gone). It is kept out of `sessions.json` and the usage ledger, and
+  gets no workflow plugin. `e2e/app.ts` sets `CANOPY_NO_SESSION=1` unless a spec asks for it. P3's refusals are one
+  check before any tool runs (`canopyRefusal`); `show` and `rename_session` are refused too, as they point into or
+  rename within a repo. P5's guard counts deliveries per pair and resets on the sink's `prompt` event, which the
+  adapter fires only for a user's prompt (P1's wrappers excluded). P6's notices from the app moved from `Canopy` to
+  `the Canopy app`, which renamed the sender in 22 assertions of four other specs (`batch`, `batch-coordination`,
+  `coordinated-start`, `session-actions`): rewritten here, as the branch that reshapes them
+- 2026-12-13 — `join`'s rule for another repo's session checked by its test with the rule taken out: both 7.3 tests
+  fail without it
+- 2026-12-13 — 1.7's ready head (`3ea34d6`) merged in after a `merge-tree` trial that named one conflict, App.tsx,
+  kept both. In the compact look the card's *Restart* is in its right-click menu, as 1.7 puts a card's actions. Looked
+  at in the built app, hidden, in both looks, running and ended: the card read *detached* (its folder isn't a repo),
+  now no branch, and the header *every repo*. *Changes* on it says *Not a git folder*
+- 2026-12-13 — P7: ADRs 0008, 0010, 0021, 0022 and 0024 amended, `CLAUDE.md`'s session API and message rules,
+  `docs/guide.md`'s *Canopy's own session*
 
 ## Close
 

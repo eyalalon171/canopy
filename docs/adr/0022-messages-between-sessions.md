@@ -124,6 +124,20 @@ The sprint's opening trial (P1, real `claude` 2.1.340) measured the inbox by rel
   messages queued for a reopened session dock under it, a tick each, superseding 5.6's dialog: nothing reaches Claude
   before the answer, and the answer is the same call. The repo row's held count and the log's *Deliver* stay. The
   card's *asks you*, the tab's dot and the sidebar's one pointer line count these as they count asks.
+- *Amended 2026-12-13 (sprint [7.3](../sprints/phase-7/sprint-7.3-leads.md)):*
+  - **Canopy's own session's messages go both ways with no *Deliver*:** from it to a running session of any repo,
+    and to it from any session. The user is talking to it, and it asks for nothing without a *Confirm* ([ADR
+    0021](0021-session-api.md), amended). Its message ends with its reply address, as any session's does, and says it
+    comes from *Canopy*, the user's session for every project, which belongs to no repo.
+  - **The app's notices are signed *the Canopy app***, superseding 5.7's *Canopy*, so they can't be taken for
+    Canopy's session: in the session (`Message from @the-Canopy-app`) and on the log, with the line that they're
+    information, not the user, and that no one can answer them.
+  - **The loop guard.** Once two sessions have woken each other 3 times, each turn started by the other's message,
+    with no turn of the user's in either, the next message between them is held for *Deliver*, saying why: "held by
+    the loop guard: A and B woke each other 3 times without you". A turn of the user's in either (a
+    `UserPromptSubmit` whose prompt isn't a message, a notice or an agent's report, sprint 7.3's P1) starts the count
+    again, as does the user's *Deliver*. The app's notices don't count. It applies to every session, leads and
+    Canopy's own included. The count is kept in memory: a restart starts it again.
 
 ## Alternatives considered
 
