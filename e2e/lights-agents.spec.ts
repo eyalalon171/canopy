@@ -66,15 +66,18 @@ test("a background agent's light: background through its own hooks and after its
   await type(page, 's1', 'agent');
   await expectCardLabel(session(page, 's1'), 'start a background agent');
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'background');
+  // A window that must pass (sprint 4.4, P8): the agent's own hooks never make it working.
   await page.waitForTimeout(600);
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'background');
 
   // Its permission prompt needs you; approving it goes back to background, as the turn is over.
   await type(page, 's1', 'agentask');
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'needs_you');
+  // A race-maker (sprint 4.4, P8): main's registry read sees the prompt before the approval.
   await page.waitForTimeout(600);
   await type(page, 's1', 'agentok');
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'background');
+  // A window that must pass (sprint 4.4, P8): approved, it stays background.
   await page.waitForTimeout(600);
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'background');
 
@@ -129,7 +132,8 @@ test('a finished turn stays green once seen: a green ring, until /clear makes it
   // The session never prompted is still grey.
   await expect(session(page, 's2')).toHaveAttribute('data-light', 'idle');
 
-  // `/compact` keeps the conversation: working, then seen again.
+  // `/compact` keeps the conversation: working, then seen again. A race-maker (sprint 4.4, P8): the turn's end is
+  // read before the compaction starts.
   await page.waitForTimeout(Math.max(0, stopSent + 300 - Date.now()));
   await type(page, 's1', 'compact');
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'working');

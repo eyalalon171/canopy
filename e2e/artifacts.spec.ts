@@ -84,6 +84,7 @@ test("an artifact's badge opens main's address, and its watch leaves the light a
 
   // Only the watch is left after the turn: the turn ended (seen, sprint 2.14), never background (P4).
   await expect(card).toHaveAttribute('data-light', 'seen');
+  // A window that must pass (sprint 4.4, P8): the watch never turns the light background.
   await page.waitForTimeout(600);
   await expect(card).toHaveAttribute('data-light', 'seen');
 

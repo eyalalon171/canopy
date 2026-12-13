@@ -228,6 +228,7 @@ test('the repo’s settings show the change and trust it, running nothing there 
     await expect(status).toHaveText('Trusted');
     await expect(change).toHaveCount(0);
     expect(trusted()).toBe(version(3));
+    // A window that must pass (sprint 4.4, P8): the trust runs nothing in the waiting tab.
     await page.waitForTimeout(500);
     expect(ran('settings-repo-t1-1')).toBe(false);
     await closeSettings();

@@ -578,6 +578,7 @@ test('tabs: file and shell tabs reorder by dragging, and a dragged tab types not
   const shell3 = shellTerminal(page, 's1-shell3');
   await expect(shell3.locator('.xterm-rows')).not.toBeEmpty();
   const typedNothing = async () => {
+    // A window that must pass (sprint 4.4, P8): a drop that types would have typed by now.
     await page.waitForTimeout(500);
     await expect(shell3.locator('.xterm-rows')).not.toContainText(/two\.md|shell/);
     await expect(shellTab('Shell 3')).toHaveAttribute('aria-selected', 'true');

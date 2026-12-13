@@ -250,6 +250,7 @@ test('a lead’s batch: one start, warnings to the editor alone, a train built o
   );
   // A line after the edits, then a second for their hooks to land: still the one notice, and none to the lead.
   await type('s2', 'where');
+  // A window that must pass (sprint 4.4, P8): the edits' hooks land, and no second notice comes.
   await page.waitForTimeout(1000);
   expect(await notices('s2', '`src/')).toBe(1);
   await session('s1').click();

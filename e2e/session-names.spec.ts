@@ -123,13 +123,15 @@ test('a worktree added at once gets a row and no session; one started from its r
 
     // A read before it, so the next one sees it as new (5.14's sessions came only from a second read).
     await refocus(page);
+    // A race-maker (sprint 4.4, P8): the window's read after the focus ends before the worktree is made.
     await page.waitForTimeout(1_000);
     // A worktree made now, on T1-6's branch: added at once at the window's next read, with no session.
     const t16 = join(work, 'names-t1-6');
     git(repo, 'worktree', 'add', '-q', '-b', 'task-t1-6-esc-early', t16);
     await refocus(page);
     await expect(page.getByText('task-t1-6-esc-early').first()).toBeVisible({ timeout: 15_000 });
-    // Past two of main's reads (shortened, sprint 4.4), in either of which 5.14's would have started one.
+    // A window that must pass (sprint 4.4, P8): two of main's reads, shortened, in either of which 5.14's would have
+    // started one.
     await page.waitForTimeout(PAST_TWO_READS_MS);
     await expect(cards).toHaveCount(1);
     await expect(own).toHaveClass(/selected/);
@@ -224,7 +226,7 @@ test("a found worktree's Add gives it a row and no session; one started there is
     // The user's Add: a row, and no session.
     const start = page.getByRole('button', { name: 'Start a session in fix/scroll' });
     await expect(start).toBeVisible();
-    // Past two of main's reads (shortened, sprint 4.4): still no session.
+    // A window that must pass (sprint 4.4, P8): two of main's reads, shortened; still no session.
     await page.waitForTimeout(PAST_TWO_READS_MS);
     await expect(page.locator('.session')).toHaveCount(0);
     // A session started from the row: selected, named `<repo>-<branch>` with `/` made `-`, and nothing typed.

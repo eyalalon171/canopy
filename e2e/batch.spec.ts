@@ -432,7 +432,7 @@ test('a lead on main: its plan branch in a worktree with no session rides last i
   await expect(page.getByRole('button', { name: `Start a session in ${plan}` })).toBeVisible({
     timeout: 15_000,
   });
-  // Past two of main's reads (shortened, sprint 4.4): the plan worktree still has no session.
+  // A window that must pass (sprint 4.4, P8): two of main's reads, shortened; the plan worktree still has no session.
   await page.waitForTimeout(PAST_TWO_READS_MS);
   await expect(page.locator('.session')).toHaveCount(2);
 

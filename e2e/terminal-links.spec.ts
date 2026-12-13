@@ -247,6 +247,7 @@ test('links and drops: paths open in Files or the editor, URLs in the browser, o
   await clickRow(page, row(shell, 'web page'), true);
   await expect.poll(opened).toEqual(['https://example.com/docs?q=1', 'https://example.com/osc']);
   await clickRow(page, row(shell, 'a script'), true);
+  // A window that must pass (sprint 4.4, P8): a click that opens would have opened by now.
   await page.waitForTimeout(500);
   expect(await opened()).toEqual(['https://example.com/docs?q=1', 'https://example.com/osc']);
 

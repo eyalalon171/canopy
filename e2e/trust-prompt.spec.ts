@@ -56,7 +56,7 @@ async function atTrustPrompt(name: string): Promise<Page> {
 test('needs you while the folder-trust prompt shows, idle once the folder is trusted (T1-18)', async () => {
   const page = await atTrustPrompt('yes');
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'needs_you');
-  // It stays so: nothing else comes while the prompt waits.
+  // A window that must pass (sprint 4.4, P8): it stays so, as nothing else comes while the prompt waits.
   await page.waitForTimeout(600);
   await expect(session(page, 's1')).toHaveAttribute('data-light', 'needs_you');
 
