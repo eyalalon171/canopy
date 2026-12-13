@@ -1155,10 +1155,7 @@ export function App() {
                 <span className="session-gone">folder gone</span>
               ) : (
                 parts?.contextPercent !== undefined && (
-                  <span
-                    className="usage-percent"
-                    title={contextTitle(parts)}
-                  >
+                  <span className="usage-percent" title={contextTitle(parts)}>
                     {Math.round(parts.contextPercent)}%
                   </span>
                 )

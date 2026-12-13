@@ -88,7 +88,7 @@ async function menuOf(app: ElectronApplication, target: Locator): Promise<string
   await app.evaluate(({ Menu }) => {
     const proto = Menu.prototype;
     const own = Object.getOwnPropertyDescriptor(proto, 'popup');
-    const g = globalThis as unknown as { __menu?: string[] };
+    const g = globalThis as unknown as { __menu?: string[] | undefined };
     g.__menu = undefined;
     proto.popup = function (this: Electron.Menu, options?: Electron.PopupOptions) {
       if (own === undefined) Reflect.deleteProperty(proto, 'popup');
@@ -100,10 +100,14 @@ async function menuOf(app: ElectronApplication, target: Locator): Promise<string
   await target.click({ button: 'right' });
   await expect
     .poll(() =>
-      app.evaluate(() => (globalThis as unknown as { __menu?: string[] }).__menu !== undefined),
+      app.evaluate(
+        () => (globalThis as unknown as { __menu?: string[] | undefined }).__menu !== undefined,
+      ),
     )
     .toBe(true);
-  return app.evaluate(() => (globalThis as unknown as { __menu?: string[] }).__menu ?? []);
+  return app.evaluate(
+    () => (globalThis as unknown as { __menu?: string[] | undefined }).__menu ?? [],
+  );
 }
 
 function helpers(page: Page) {
@@ -327,10 +331,18 @@ test('the sidebar drags from 150 to 360 px, keeps its width, and takes the compa
 test('a stored width that does not check out is read as 240', async () => {
   const data = join(workLink, 'data-bad');
   mkdirSync(data);
-  const first = await launchCanopy({ data, pick: work });
+  const first = await launchCanopy({
+    data,
+    pick: work,
+    claudeConfigDir: join(work, 'claude-config-bad'),
+  });
   await first.page.evaluate(`localStorage.setItem('canopy.sidebarWidth', '9000')`);
   await first.app.close();
-  const { app, page } = await launchCanopy({ data, pick: work });
+  const { app, page } = await launchCanopy({
+    data,
+    pick: work,
+    claudeConfigDir: join(work, 'claude-config-bad'),
+  });
   try {
     await expect(page.locator('aside.sidebar')).toHaveAttribute('data-width', '240');
   } finally {
