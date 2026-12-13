@@ -2,10 +2,10 @@
 sprint: "7.3"
 phase: 7
 title: Leads — Canopy's own session, which starts a repo's lead and never is one
-status: in-progress
+status: closed
 planned: 2026-12-12
 opened: 2026-12-13
-closed:
+closed: 2026-12-13
 branch: sprint-7.3-leads
 base: origin/main
 depends_on: ["5.18", "5.25"]
@@ -181,7 +181,7 @@ lead*, its mark and *The batch's lead* in *Settings* shipped with it. The mainta
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes. The gate is the train's when 7.3 runs in a lead's batch, else `pnpm ci:report` on the PR.
+- [x] `pnpm check` passes. The gate is the train's when 7.3 runs in a lead's batch, else `pnpm ci:report` on the PR.
 - [x] Unit tests:
   - `join` refuses Canopy's session and a session of another repo: no lead set, no branch batched, and the outcome
     says why;
@@ -283,17 +283,37 @@ In the lead's batch of 2026-12-13 (*Session 3*, plan branch `plan-2026-12-13-5`)
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **Decisions recorded:**
+- **Outcome:** Canopy has a Claude Code session of its own, *Canopy*: started with the window in
+  `<app data>/canopy-session/`, on a card pinned above every repo, resumed after a relaunch with no click, *Restart*
+  once ended (in its right-click menu in 1.7's compact look). It belongs to no repo: it reads every repo, asks
+  `start_session(s)` in a repo it names, and is refused the tools of a repo's own sessions and lead. It starts a lead
+  and never is one: `join` makes a lead or batches a branch only for a session of that repo. The loop guard holds the
+  next message between two sessions that woke each other 3 times without the user. The app's notices are signed
+  *the Canopy app*. Branch `sprint-7.3-leads`, [PR #130](https://github.com/eyalalon171/canopy/pull/130).
+- **Tests:** the full `pnpm e2e` once, alone, through the batch's lock: 67 passed (before two last commits, one
+  Prettier's wrapping and one CSS variable). Then `pnpm check` (1,364 unit tests) and
+  `e2e/canopy-session.spec.ts` (3 tests) passed on the closing head. `pnpm e1 checks --only canopy` passed live on
+  Claude Code 2.1.346 (P1). The gate is the train's.
+- **Manual verification:** in the batch's manual-check row, on a build of `main` once the batch is merged (the
+  Testing section's three checks).
+- **Decisions recorded:** ADRs 0008, 0010, 0021, 0022 and 0024 amended; `CLAUDE.md`'s session API and message rules.
 - **Retro:**
-- **Deferred:**
+  - *Surprises:* the app's notices re-signed renamed the sender in 22 assertions of four other specs, which a grep
+    found before the full run. `pnpm check` caught a fallback colour in the pinned card's style that typecheck, lint
+    and the specs passed. The card read *detached*, seen only in the built app's screenshots.
+- **Deferred:** follow-ups, sent to the lead: Canopy's session's spend in *Usage* (7.5); its *Changes* tab, which says
+  *Not a git folder*, hidden for it.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: reshape
+    target: docs/sprints/phase-7/sprint-7.3-leads.md touches
+    change: the files the branch changed; the planned app-data, sessions, session-store, reopen, main-starts, the
+      Claude adapter's index, api/callers, api/batch-tools, MessagesLog and the fake claude needed no change, and
+      api/tools, the inbox, TerminalPane, messages-view and four other specs did
+    rationale: Canopy's session starts from its card through one call of its own rather than the saved sessions' path
+  - action: add
+    target: show, rename_session
+    change: refused to Canopy's session with the P3 tools
+    rationale: a link into a repo's files and a name within its group belong to a repo's sessions
   ```
-- **Next hint:**
+- **Next hint:** 7.6 modes merges after this; 7.1 depends on 7.3 and 7.6.
