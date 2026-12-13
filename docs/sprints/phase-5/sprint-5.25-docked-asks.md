@@ -188,9 +188,10 @@ Planned beside 5.24, 7.1/7.2, 7.3 and 8.1/8.2 on 2026-12-13, each on its own `pl
   `WaitingPanel`, docking Canopy's session's asks under its pinned card's Claude tab, and its "done" lines move from the
   top bar to the dock. Its `touches` should name `AskPanel.tsx`/`WaitingPanel.tsx` in place of `AskBar.tsx` and
   `HeldMessageBar.tsx`.
-- **7.1 fly-watch** mounts `WaitingPanel` (or `AskPanel`) on Fly's cards, so it depends on 5.25. Its planner was
-  told the names in P1–P2 on 2026-12-13. What the pointer becomes once Fly ships is theirs to settle (*Open
-  questions*).
+- **7.1 fly-watch** mounts `WaitingPanel` on Fly's cards, with the same `WaitingAnswers`, and `waitingItems` feeds
+  Fly's Canopy items, so it depends on 5.25. Its planner was told the names in P1–P2 on 2026-12-13. **The pointer is
+  5.25's until 7.1** (maintainer, 2026-12-13): once Fly ships, its button's count replaces it, one count in one place,
+  and 7.1's Plan removes `WaitingPointer`. The docked panels and the *asks you* pill stay. 5.25 builds P8 as planned.
 - **5.24 batch-hygiene** adds an `adopt` ask kind (T5-72). `AskKind` and the builders in `src/main/api/action-tools.ts`
   change on both. Whichever merges second gives the other's asks P3's trim (one-line titles, no absolute path) and P4's
   `prompt`. The panel renders any kind from `title`, `details`, `rows` and `choices`, so an `adopt` ask needs no UI of
@@ -202,8 +203,6 @@ Planned beside 5.24, 7.1/7.2, 7.3 and 8.1/8.2 on 2026-12-13, each on its own `pl
 
 ## Open questions
 
-- What the sidebar's pointer becomes once Fly ships (7.1). The Fly planner asked the maintainer on 2026-12-13, and the
-  answer goes here.
 - The dock's 8-line box and half-pane cap are first guesses, to settle in the built app's look (P5, P4).
 
 ## Log
@@ -214,7 +213,8 @@ Planned beside 5.24, 7.1/7.2, 7.3 and 8.1/8.2 on 2026-12-13, each on its own `pl
   - one component for the dock and Fly's cards;
   - held messages dock under their receiver, and queued messages under the reopened session;
   - an item for a closed session docks under its closed note;
-  - the dock pushes the terminal down.
+  - the dock pushes the terminal down;
+  - once 7.1 ships, Fly's button count replaces the pointer, which 7.1 removes (through the Fly planner).
 
 ## Close
 
