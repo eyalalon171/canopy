@@ -60,9 +60,14 @@ export async function originCopy(
   return { sha, merged: false };
 }
 
+/** How many names after `branch` `nextFree` tries, `-2` to `-101`, before it gives up (T5-82). */
+export const NEXT_FREE_TRIES = 100;
+
 /**
  * The next free name after `branch`: `<branch>-2`, then `-3` …, free here and on `origin` as last fetched. `folder` is
- * the new worktree's, which the caller has checked is free: it is the same for every name.
+ * the new worktree's, the same for every name. Throws, with git's or the folder's reason, when no name can be free
+ * (T5-82): at once when two names in a row are refused for the same reason, which then names neither (the folder is
+ * taken, say), and otherwise after `NEXT_FREE_TRIES` names. Before T5-82 a taken folder looped forever.
  */
 export async function nextFree(
   world: OriginWorld,
@@ -70,12 +75,22 @@ export async function nextFree(
   branch: string,
   folder: string,
 ): Promise<string> {
-  for (let n = 2; ; n++) {
+  let last: string | undefined;
+  for (let n = 2; n < 2 + NEXT_FREE_TRIES; n++) {
     const name = `${branch}-${String(n)}`;
-    if ((await world.checkName(repoPath, name, folder)) !== undefined) continue;
+    const refused = await world.checkName(repoPath, name, folder);
+    if (refused !== undefined) {
+      if (refused === last) throw new Error(`No name after ${branch} can be used: ${refused}`);
+      last = refused;
+      continue;
+    }
+    last = undefined;
     if ((await commitOf(world, repoPath, `refs/remotes/origin/${name}`)) !== undefined) continue;
     return name;
   }
+  throw new Error(
+    `No name after ${branch} is free: ${branch}-2 to ${branch}-${String(1 + NEXT_FREE_TRIES)} are all taken, here or on origin.`,
+  );
 }
 
 /** What a start shows when `origin` has its branch: the line, and for a merged copy the tick's label. */
