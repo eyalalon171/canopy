@@ -121,7 +121,7 @@ export class Sessions {
     if (executable === undefined) {
       return {
         kind: 'failed',
-        reason: `Couldn't find \`${this.adapter.command}\` on your PATH. Is ${this.adapter.name} installed?`,
+        reason: `Couldn't find ${this.adapter.command} on your PATH. Is ${this.adapter.name} installed?`,
       };
     }
     const sessionId = options.resumeId ?? randomUUID();

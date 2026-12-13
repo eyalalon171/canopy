@@ -20,8 +20,8 @@ export interface FirstCommandWorld {
   launch(sessionId: string, prompt?: string): boolean;
   /** True once the session takes input, false when it ends first. */
   whenReady(sessionId: string): Promise<boolean>;
-  /** Types `text`, and with `send` submits it: false when the session ended first. */
-  typeInto(sessionId: string, text: string, send: boolean): Promise<boolean>;
+  /** Types `text` without submitting it: false when the session ended first. */
+  typeInto(sessionId: string, text: string): Promise<boolean>;
 }
 
 /** How a setup script ended: its exit code, undefined when it couldn't start, or `ended` with its session. */
@@ -71,7 +71,7 @@ export class FirstCommands {
       return this.world.launch(sessionId, prompt) ? { kind: 'sent' } : { kind: 'ended' };
     if (!this.world.launch(sessionId) || !(await this.world.whenReady(sessionId)))
       return { kind: 'ended' };
-    const typed = await this.world.typeInto(sessionId, prompt, false);
+    const typed = await this.world.typeInto(sessionId, prompt);
     return typed ? { kind: 'setup-failed', exitCode: end } : { kind: 'ended' };
   }
 

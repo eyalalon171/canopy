@@ -59,9 +59,21 @@ function fromVsCodeTerminal(key: string): boolean {
 }
 
 /**
+ * What an enclosing Canopy session hands down when Canopy is started inside one (T4-22): the session API's socket and
+ * secret, and the user's status line, by the names the Claude adapter gives them. `claudeEnv` drops the same keys, so
+ * a shell never calls the outer Canopy under the outer session's name.
+ */
+const ENCLOSING_CANOPY_SESSION = new Set([
+  'CANOPY_API_SOCKET',
+  'CANOPY_API_SECRET',
+  'CANOPY_USER_STATUSLINE',
+]);
+
+/**
  * A shell's environment: Canopy's own, minus what would tie the shell to another program: an enclosing Claude Code
- * session (Canopy started from one) or a VS Code terminal (Canopy started from one), as `claude` gets since sprint
- * 1.5. A `claude` run in the shell is then a plain session, not linked to an editor.
+ * session (Canopy started from one), an enclosing Canopy session's API (T4-22) or a VS Code terminal (Canopy started
+ * from one), as `claude` gets since sprint 1.5. A `claude` run in the shell is then a plain session, not linked to an
+ * editor.
  */
 export function shellEnv(
   base: Readonly<Record<string, string | undefined>>,
@@ -70,6 +82,7 @@ export function shellEnv(
   for (const [key, value] of Object.entries(base)) {
     if (value === undefined) continue;
     if (key === 'CLAUDECODE' || key.startsWith('CLAUDE_CODE_') || fromVsCodeTerminal(key)) continue;
+    if (ENCLOSING_CANOPY_SESSION.has(key)) continue;
     env[key] = value;
   }
   env['TERM'] = 'xterm-256color';

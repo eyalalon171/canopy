@@ -16,9 +16,6 @@ import { commit, sh, useTempRepo } from './test-git';
 import { checkoutWorktree, createWorktree } from './worktrees';
 import { checkNewWorktree, linkLocalFiles, localFiles } from './worktree-local-files';
 
-// Real git under an emulated container can pass vitest's 5 s default (T4-14).
-const GIT = { timeout: 30_000 };
-
 const paths = useTempRepo();
 
 /**
@@ -41,34 +38,30 @@ function isLinkTo(path: string, target: string): boolean {
 }
 
 describe('a new worktree’s local files (T5-45)', () => {
-  it(
-    'links the local settings and each .env* the repo ignores, by absolute path',
-    GIT,
-    async () => {
-      setUp(['.claude/settings.local.json', '.env*'], {
-        '.claude/settings.local.json': '{"permissions":{}}',
-        '.env': 'A=1',
-        '.env.local': 'B=2',
-      });
-      const result = await createWorktree(paths.repo, 'feat', 'HEAD');
-      const folder = join(paths.dir, 'app-feat');
-      expect(result).toEqual({ kind: 'created', path: folder, branch: 'feat' });
-      for (const file of ['.claude/settings.local.json', '.env', '.env.local'])
-        expect(isLinkTo(join(folder, file), join(paths.repo, file)), file).toBe(true);
-      // One source of truth: the worktree reads the repo folder's file.
-      expect(readFileSync(join(folder, '.env'), 'utf8')).toBe('A=1');
-      expect(sh(folder, 'status', '--porcelain')).toBe('');
-    },
-  );
+  it('links the local settings and each .env* the repo ignores, by absolute path', async () => {
+    setUp(['.claude/settings.local.json', '.env*'], {
+      '.claude/settings.local.json': '{"permissions":{}}',
+      '.env': 'A=1',
+      '.env.local': 'B=2',
+    });
+    const result = await createWorktree(paths.repo, 'feat', 'HEAD');
+    const folder = join(paths.dir, 'app-feat');
+    expect(result).toEqual({ kind: 'created', path: folder, branch: 'feat' });
+    for (const file of ['.claude/settings.local.json', '.env', '.env.local'])
+      expect(isLinkTo(join(folder, file), join(paths.repo, file)), file).toBe(true);
+    // One source of truth: the worktree reads the repo folder's file.
+    expect(readFileSync(join(folder, '.env'), 'utf8')).toBe('A=1');
+    expect(sh(folder, 'status', '--porcelain')).toBe('');
+  });
 
-  it('links under an ignored .claude/ folder pattern too', GIT, async () => {
+  it('links under an ignored .claude/ folder pattern too', async () => {
     setUp(['.claude/', '.env'], { '.claude/settings.local.json': '{}' });
     expect(await createWorktree(paths.repo, 'feat', 'HEAD')).toMatchObject({ kind: 'created' });
     const link = join(paths.dir, 'app-feat', '.claude/settings.local.json');
     expect(isLinkTo(link, join(paths.repo, '.claude/settings.local.json'))).toBe(true);
   });
 
-  it('leaves out a file the repo does not ignore, so the tree stays clean', GIT, async () => {
+  it('leaves out a file the repo does not ignore, so the tree stays clean', async () => {
     setUp(['.env'], { '.env': 'A=1', '.env.local': 'B=2', '.claude/settings.local.json': '{}' });
     expect(await createWorktree(paths.repo, 'feat', 'HEAD')).toMatchObject({ kind: 'created' });
     const folder = join(paths.dir, 'app-feat');
@@ -77,28 +70,24 @@ describe('a new worktree’s local files (T5-45)', () => {
     expect(() => lstatSync(join(folder, '.claude'))).toThrow();
   });
 
-  it(
-    'never replaces a tracked file: a committed .env.example stays the branch’s',
-    GIT,
-    async () => {
-      setUp(['.env'], { '.env': 'A=1' });
-      commit(paths.repo, '.env.example');
-      writeFileSync(join(paths.repo, '.env.example'), 'changed in the repo folder');
-      expect(await createWorktree(paths.repo, 'feat', 'HEAD')).toMatchObject({ kind: 'created' });
-      const example = join(paths.dir, 'app-feat', '.env.example');
-      expect(lstatSync(example).isFile()).toBe(true);
-      expect(readFileSync(example, 'utf8')).toBe('.env.example');
-    },
-  );
+  it('never replaces a tracked file: a committed .env.example stays the branch’s', async () => {
+    setUp(['.env'], { '.env': 'A=1' });
+    commit(paths.repo, '.env.example');
+    writeFileSync(join(paths.repo, '.env.example'), 'changed in the repo folder');
+    expect(await createWorktree(paths.repo, 'feat', 'HEAD')).toMatchObject({ kind: 'created' });
+    const example = join(paths.dir, 'app-feat', '.env.example');
+    expect(lstatSync(example).isFile()).toBe(true);
+    expect(readFileSync(example, 'utf8')).toBe('.env.example');
+  });
 
-  it('links only regular files, never a link or a folder of the repo’s', GIT, async () => {
+  it('links only regular files, never a link or a folder of the repo’s', async () => {
     setUp(['.env*'], { '.env': 'A=1' });
     mkdirSync(join(paths.repo, '.env.d'));
     symlinkSync('/somewhere/else', join(paths.repo, '.env.elsewhere'));
     expect(await localFiles(paths.repo)).toEqual(['.env']);
   });
 
-  it('leaves a .claude that is not a folder alone', GIT, async () => {
+  it('leaves a .claude that is not a folder alone', async () => {
     setUp(['.claude*', '.claude/'], { '.claude/settings.local.json': '{}' });
     sh(paths.repo, 'branch', 'side');
     const folder = join(paths.dir, 'app-side');
@@ -108,7 +97,7 @@ describe('a new worktree’s local files (T5-45)', () => {
     expect(readFileSync(join(folder, '.claude'), 'utf8')).toBe('a file');
   });
 
-  it('links into a worktree that checks out an existing branch', GIT, async () => {
+  it('links into a worktree that checks out an existing branch', async () => {
     setUp(['.env'], { '.env': 'A=1' });
     sh(paths.repo, 'branch', 'task-t1-2-x');
     const result = await checkoutWorktree(paths.repo, 'task-t1-2-x');
@@ -119,24 +108,20 @@ describe('a new worktree’s local files (T5-45)', () => {
 });
 
 describe('checking a new worktree (T5-45)', () => {
-  it(
-    'refuses a worktree a post-checkout hook left dirty, naming the folder and what it found',
-    GIT,
-    async () => {
-      const hooks = join(paths.repo, '.git', 'hooks');
-      writeFileSync(join(hooks, 'post-checkout'), '#!/bin/sh\necho x > stray.txt\n', {
-        mode: 0o755,
-      });
-      const result = await createWorktree(paths.repo, 'feat', 'HEAD');
-      const folder = join(paths.dir, 'app-feat');
-      expect(result).toEqual({
-        kind: 'refused',
-        reason: `The worktree ${folder} was made, but it isn’t clean: stray.txt: nothing was started in it.`,
-      });
-    },
-  );
+  it('refuses a worktree a post-checkout hook left dirty, naming the folder and what it found', async () => {
+    const hooks = join(paths.repo, '.git', 'hooks');
+    writeFileSync(join(hooks, 'post-checkout'), '#!/bin/sh\necho x > stray.txt\n', {
+      mode: 0o755,
+    });
+    const result = await createWorktree(paths.repo, 'feat', 'HEAD');
+    const folder = join(paths.dir, 'app-feat');
+    expect(result).toEqual({
+      kind: 'refused',
+      reason: `The worktree ${folder} was made, but it isn’t clean: stray.txt: nothing was started in it.`,
+    });
+  });
 
-  it('refuses a worktree on another branch than the one asked for', GIT, async () => {
+  it('refuses a worktree on another branch than the one asked for', async () => {
     sh(paths.repo, 'branch', 'other');
     const folder = join(paths.dir, 'app-other');
     sh(paths.repo, 'worktree', 'add', '-q', folder, 'other');
