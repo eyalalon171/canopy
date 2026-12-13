@@ -461,6 +461,10 @@ a sprint here.
 
 ## Changelog
 
+### 2026-12-13 — the fourth batch's retro, decided
+- reshape: a walk's steps that change what later ones rely on come last in their part, and a step's result is read only after it ran (`CLAUDE.md`, maintainer)
+- reshape: this repo's batches start with *Semi-auto* ticked (`docs/workflow.md`, maintainer; 7.6's open question)
+
 ### 2026-12-13 — the fourth batch's manual checks and retro
 - reshape: T4-28 🟢, the fourth batch of 2026-12-13's manual checks: all 18 steps passed on a walk page
 - add: the batch's [retro](batches/2026-12-13-4.md): the first batch inside 15 min from the last *ready* to the last merge
