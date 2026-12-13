@@ -63,6 +63,12 @@ session or its background job could still write a file between the check and `gi
 delete it unasked. A check that fails then refuses with its reason, and the sessions stay ended: the ask named them,
 and the user confirmed ending them.
 
+*Note, 2026-12-13 (sprint [7.6](../sprints/phase-7/sprint-7.6-modes.md), [ADR 0024](0024-merge-trains.md), amended):* in a semi-auto batch the lead's
+`remove_worktree(s)` of its batch's branches runs the same safe case with no *Confirm*, every tick on: the merged
+branch deleted, and its merged copy on `origin` too where the ask would offer it. The user's tick at the batch's start
+is the explicit yes, named there as removing its merged worktrees and deleting their branches here and on `origin`.
+Anything outside the safe case is refused as before.
+
 ## Alternatives considered
 
 - **`git worktree remove --force` after a merge check** — loses ignored and untracked files.

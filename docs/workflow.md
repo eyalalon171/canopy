@@ -74,6 +74,10 @@ A lesson from a retro goes in the skill when it holds for any repo, and here whe
   merged** (the hardening batch's retro, 2026-12-13): it can have two merge bases with `main` by then, which `git
   merge-tree` resolves and GitHub's merge refuses (#122). Its worker then merges `origin/main` in, and the merge goes
   ahead only when that commit's tree is the train's for that car (`git log --first-parent <train>`), with no regate.
+- **A batch's mode is the maintainer's tick at its start** (sprint 7.6, 2026-12-13): this repo keeps Canopy's default,
+  *Manual*, and the lead never asks for *Semi-auto* nor treats its absence as a question. In a semi-auto batch the
+  lead's cleanup (`remove_worktrees` with the merged branches) runs with no *Confirm*, so step 7's check of the files
+  only a worktree has comes first all the same; the merge still waits for the maintainer's yes.
 - **The batch's manual checks are one row**, written by the lead at the start, walked once the whole batch is on
   `main`, in one build of it (`CLAUDE.md` → *Working together*).
 - **A sprint in a batch that changes skills checks before its merge only what needs the sprint open and the branch's

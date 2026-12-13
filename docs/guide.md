@@ -22,6 +22,7 @@ first session to a first batch.
   - [Messages between sessions](#messages-between-sessions)
   - [The merge order](#the-merge-order)
   - [A lead's batch, merged as a train](#a-leads-batch-merged-as-a-train)
+  - [Manual or semi-auto](#manual-or-semi-auto)
 - [What Canopy never does](#what-canopy-never-does)
 - [Troubleshooting](#troubleshooting)
 
@@ -579,6 +580,26 @@ most one.
   branch deleted with no session running on it leaves the batch.
 
 Branches the lead didn't start keep the merge order above, one at a time.
+
+### Manual or semi-auto
+
+Each batch has a mode, which you choose when you confirm its start. The ask that starts a batch has *Semi-auto for this
+batch* in an amber band above *Confirm*, listing what it lets the lead do:
+
+- **Manual** (the tick off): every request the lead makes waits for your *Confirm*, as above.
+- **Semi-auto** (the tick on): the lead's requests about its own batch run with no *Confirm*: removing its merged
+  worktrees, with their branches deleted here and on `origin`; ending the batch's sessions; starting a worker again in
+  its own worktree; and adding an open branch to the batch. A new item's start, the merge and any other session's
+  request still wait for you.
+
+Each one that ran shows as a *done* line, with no buttons, where the lead's requests dock (the last three, each for a
+minute), and as a line in the repo's *Messages*, marked *Semi-auto, no Confirm*. While a batch is semi-auto its repo
+row has an amber `semi-auto` chip: click it for *Manual for this batch*. *N batches semi-auto · All to manual*, under
+*Add repository…*, sets every batch, every repo's own mode and the default to manual at once; a request that arrives
+after the click waits. The mode ends with its batch, or when its lead goes, and the next start asks again.
+
+The tick starts from the repo's own mode, set on its page in *Settings*, else from *General* → *Batches* (*Manual*
+until you change it). Neither does anything on its own.
 
 ## What Canopy never does
 

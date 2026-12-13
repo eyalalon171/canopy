@@ -153,6 +153,27 @@ batches' retros counted notices no one had to act on.
   second parent is a later head of the car's branch, with the train's tree for that car, is the train's, so no
   *`main` moved … not by the train* notice follows.
 
+*Amended 2026-12-13 (sprint [7.6](../sprints/phase-7/sprint-7.6-modes.md), maintainer).* A batch of seven cost the user a *Confirm* at its start, the merge's
+yes, and a *Confirm* for each ask its lead made between them: restarts, ends, an adoption, the cleanup.
+
+- **A batch has a mode, chosen at its confirmed start**: the `start_sessions` ask that starts a batch (the lead's
+  first, or a start that makes its asker the lead) carries *Semi-auto for this batch*, pre-set from the repo's mode,
+  else the global default ([ADR 0015](0015-settings.md), amended). Confirmed with the tick on, the batch's `trains`
+  entry in `batch.json` keeps `mode: semi-auto` (an optional field: the file stays version 1); absent is manual.
+- **In a semi-auto batch, its lead's asks about its own batch run with no *Confirm***, each checked as at *Confirm*
+  and refused the same way: `remove_worktree(s)` of the batch's branches (ADR 0005's safe case only, with each branch
+  deleted here and on `origin` as the ask's ticks would), `end_session(s)` of sessions on the batch's branches (never
+  the lead's own), `start_session(s)` in a batch branch's existing worktree, and `train` `adopt`. The lead must be
+  running; the branches are its batched ones and its own `plan-*` branch. The call answers `ran` at once, and the
+  outcome comes as a notice. **Never covered:** the batch's start, any new item's start, the merge, any ask about
+  another repo, and any other session's ask.
+- **The user sees each one twice**: a line in the repo's *Messages* log, *Semi-auto, no Confirm:* with who asked, and
+  a *done* line with no buttons where the lead's asks dock, the last three, each kept a minute.
+- **The mode ends with the batch**: once no batched branch is left, when its lead goes (T5-59's takeover included),
+  or on the user's *Manual for this batch* (a chip on the repo's row) or *All to manual* (every batch, every repo's
+  mode and the default). The switch takes effect before its click returns, so an ask that arrives after it waits;
+  one already running finishes. The lead hears one line each time; `batch` and `train` name the mode.
+
 ## Alternatives considered
 
 - **Build the train in a worktree** (a checkout, `git merge` per branch). Rejected by P1: `merge-tree` and

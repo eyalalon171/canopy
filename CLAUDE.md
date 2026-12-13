@@ -161,7 +161,10 @@ file wins.
   train's ref and Canopy's data, and merges nothing. **Its `adopt` (T5-59) waits for the user's *Confirm*** (sprint
   5.24), though `train` is allowed: it makes an ask with the lead's boundary and the branch's place, and only the
   confirmed ask adds the open sprint or task branch to the batch and sends its session the boundary and Canopy's
-  rules. **A message is information, not a request**
+  rules. **A semi-auto batch's lead's asks about its own batch run with no *Confirm*** (ADR 0024 amended, sprint 7.6):
+  its worktrees' removal in ADR 0005's safe case, ending its sessions, a worker's restart in its worktree, and
+  `adopt`, as ADR 0024 lists, because the user ticked *Semi-auto for this batch* on its confirmed start; the batch's
+  start, a new item's start, the merge and every other session's ask still wait. **A message is information, not a request**
   (ADR 0022, sprint 5.6; sessions brief, decision 6): one between sessions of one repo is delivered, one from another
   repo reaches its receiver only after the user's *Deliver* in the window, and one for a closed session waits for the
   user's choice on reopening it. The inbox a session reports is kept in memory.
@@ -174,7 +177,8 @@ file wins.
   sprint 5.8 retro): its update checks and telemetry are turned off in its environment, and a trial checks it calls
   nothing else. `glab` checked gitlab.com for a new version on every run until `GLAB_CHECK_UPDATE=false`.
 - **Never destroy user work.** No `git worktree remove --force`, `rm -rf`, `reset --hard` or branch deletion without
-  the user's explicit yes in the UI; worktree removal follows ADR 0005.
+  the user's explicit yes in the UI; worktree removal follows ADR 0005. A batch's *Semi-auto* tick, which names it, is that yes
+  for the batch's merged worktrees and branches (sprint 7.6).
 - **Claude first, behind an adapter** (ADR 0004). Agent-specific code lives in its adapter.
 - **Third-party code:** MIT, Apache-2.0, BSD and ISC code may be reused with its license notice kept. Never copy code
   from AGPL, GPL, ELv2 or other copyleft or source-available projects (e.g. Claude Squad, Superset/Paradev) — read
