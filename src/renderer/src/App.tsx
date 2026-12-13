@@ -75,13 +75,15 @@ import { useGitHistory } from './useGitHistory';
 import { useFolders } from './useFolders';
 import { useRepoWorktrees } from './useRepoWorktrees';
 // Sprint 5.6: messages between sessions.
-import { HeldMessageBar } from './HeldMessageBar';
-import { AskBar } from './AskBar'; // sprint 5.11
 import { FirstRunPane } from './FirstRunChecks'; // sprint 4.3
 import { useAsks } from './useAsks'; // sprint 5.11
+// Sprint 5.25: what waits on the user, docked under its session's Claude tab, and the sidebar's pointer to it.
+import { waitingFor, waitingItems, waitingSession } from './waiting';
+import { WaitingDock } from './WaitingDock';
+import type { WaitingAnswers } from './WaitingPanel';
+import { WaitingPointer } from './WaitingPointer';
 import { MessagesLog } from './MessagesLog';
-import { heldCount, heldMessages, queuedFor, repoLog, sessionLog } from './messages-view';
-import { QueuedMessagesDialog } from './QueuedMessagesDialog';
+import { heldCount, queuedFor, repoLog, sessionLog } from './messages-view';
 import { useMessages } from './useMessages';
 import {
   batchBranch,
@@ -842,10 +844,45 @@ export function App() {
   const limits = limitParts(model.limits, now);
   const selectedRepo = model.repos.find((r) => r.path === selected?.repoPath);
   const reopenable = openAtClose(model);
-  // Sprint 5.6 (P6): a reopened session with messages queued for it asks which to deliver, one session at a time.
-  const asking = model.sessions.find(
-    (s) => isRunning(s) && s.id !== undefined && queuedFor(messages.log, s.id).length > 0,
+  // Sprint 5.25 (P1): everything that waits on the user, each under the session it's for. A reopened session's queued
+  // messages are among them (P10), in place of 5.6's dialog.
+  const waiting = waitingItems(
+    asks,
+    messages.log,
+    model.sessions.map((s) => ({ id: s.id, running: isRunning(s) })),
   );
+  /** Whether a session's dock is in view: it's selected, on its Claude tab, and nothing covers the workspace (P8). */
+  const dockInView = (sessionId: string) =>
+    !covered && selected?.id === sessionId && selected.tab === CLAUDE_TAB;
+  const docked = selected?.id === undefined ? [] : waitingFor(waiting, selected.id);
+  const outOfView = waiting.filter((item) => !dockInView(waitingSession(item)));
+  const answers: WaitingAnswers = {
+    confirmAsk: (id, on) => void window.canopy.confirmAsk(id, on),
+    declineAsk: (id) => void window.canopy.declineAsk(id),
+    deliver: (id) => void window.canopy.deliverMessage(id),
+    declineMessage: (id) => void window.canopy.declineMessage(id),
+    answerQueued: (sessionId, ids) => void window.canopy.answerQueued(sessionId, ids),
+  };
+  /**
+   * Opens a session the way a click on its card does (CLAUDE.md: *A new way into an existing view*): the covering view
+   * closes and it's selected. The pointer's *Show* (P8) also unfolds its rows and opens its Claude tab.
+   */
+  const showSession = (entry: SessionEntry) => {
+    setSettingsOpen(false);
+    setUsageOpen(false);
+    setPlansOpen(false);
+    setMessagesRepo(undefined);
+    dispatch({ type: 'select', key: entry.key });
+  };
+  const showOldestWaiting = () => {
+    const first = outOfView[0];
+    if (first === undefined) return;
+    const entry = model.sessions.find((s) => s.id === waitingSession(first));
+    if (entry === undefined) return;
+    expandFor(entry.repoPath, entry.folder);
+    showSession(entry);
+    dispatch({ type: 'tab', key: entry.key, tab: CLAUDE_TAB });
+  };
   const goneOnes = goneAtClose(model);
 
   /**
@@ -883,9 +920,11 @@ export function App() {
     const pr = isRunning(entry) ? entry.usage?.pullRequest : undefined;
     const artifact = isRunning(entry) ? entry.artifact : undefined;
     // Sprint 5.6 (P6, P8): what waits for a closed session, and what a running one got since it was last selected.
-    const waiting =
+    const queued =
       entry.id !== undefined && !isRunning(entry) ? queuedFor(messages.log, entry.id).length : 0;
     const fresh = entry.id === undefined ? 0 : messages.unseen(entry.id);
+    // Sprint 5.25 (P7): something waits on the user's answer under this session.
+    const asksYou = waitingFor(waiting, entry.id).length > 0;
     // Sprint 5.7 (P6): what its branch waits on in the merge order; the light is unchanged.
     const inBatch = batchBranch(batches, entry.repoPath, entry.branch);
     const mark =
@@ -918,11 +957,7 @@ export function App() {
           aria-label={label}
           title={`${label} · ${lightTitle(light)}${labelLine(entry)}\n${sessionDetail(entry, now)}`}
           onClick={() => {
-            setSettingsOpen(false);
-            setUsageOpen(false);
-            setPlansOpen(false);
-            setMessagesRepo(undefined);
-            dispatch({ type: 'select', key: entry.key });
+            showSession(entry);
           }}
         />
         <Light light={light} />
@@ -935,12 +970,20 @@ export function App() {
             {artifact !== undefined && entry.id !== undefined && (
               <ArtifactBadge sessionId={entry.id} artifact={artifact} />
             )}
-            {waiting > 0 && (
+            {asksYou && (
+              <span
+                className="asks-pill"
+                title="Something waits for your answer, docked under its Claude tab"
+              >
+                asks you
+              </span>
+            )}
+            {queued > 0 && (
               <span
                 className="messages-waiting"
                 title="Messages sent while it was closed: you choose which to deliver when you reopen it"
               >
-                {waiting} waiting
+                {queued} waiting
               </span>
             )}
             {isRunning(entry) ? (
@@ -1070,16 +1113,7 @@ export function App() {
               </button>
             </div>
           )}
-          <AskBar
-            asks={asks}
-            onConfirm={(id, on) => void window.canopy.confirmAsk(id, on)}
-            onDecline={(id) => void window.canopy.declineAsk(id)}
-          />
-          <HeldMessageBar
-            held={heldMessages(messages.log)}
-            onDeliver={(id) => void window.canopy.deliverMessage(id)}
-            onDecline={(id) => void window.canopy.declineMessage(id)}
-          />
+          <WaitingPointer count={outOfView.length} onShow={showOldestWaiting} />
           <ul className="repos">
             {model.repos.map((repo) => {
               const busy = model.sessions.some((s) => s.repoPath === repo.path && isRunning(s));
@@ -1449,7 +1483,8 @@ export function App() {
             <button
               type="button"
               role="tab"
-              className="tab"
+              // Sprint 5.25 (P6): open into the dock below it while one shows, like a folder's tab.
+              className={docked.length > 0 && dockInView(selected.id ?? '') ? 'tab docked' : 'tab'}
               aria-selected={selected.tab === CLAUDE_TAB}
               onClick={() => {
                 dispatch({ type: 'tab', key: selected.key, tab: CLAUDE_TAB });
@@ -1460,6 +1495,15 @@ export function App() {
             >
               <Light light={lightOf(selected)} />
               Claude
+              {/* Sprint 5.25 (P7): something waits under this tab, shown on any of its tabs. */}
+              {docked.length > 0 && (
+                <span
+                  className="tab-dot"
+                  role="img"
+                  aria-label="asks you"
+                  title="Something waits for your answer here"
+                />
+              )}
             </button>
             <button
               type="button"
@@ -1542,6 +1586,10 @@ export function App() {
           </div>
         )}
         <div className="session-body">
+          {/* Sprint 5.25 (P5): between the tabs and the terminal, which it pushes down; only on the Claude tab. */}
+          {selected !== undefined && selected.id !== undefined && dockInView(selected.id) && (
+            <WaitingDock items={docked} answers={answers} closed={!isRunning(selected)} />
+          )}
           <div
             className="terminals"
             onFocus={() => {
@@ -1855,16 +1903,6 @@ export function App() {
           }}
           onCancel={() => {
             setDialog(undefined);
-          }}
-        />
-      )}
-      {asking !== undefined && asking.id !== undefined && (
-        <QueuedMessagesDialog
-          key={asking.id}
-          sessionName={sessionLabel(asking)}
-          queued={queuedFor(messages.log, asking.id)}
-          onAnswer={(deliver) => {
-            if (asking.id !== undefined) void window.canopy.answerQueued(asking.id, deliver);
           }}
         />
       )}
