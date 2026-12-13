@@ -21,7 +21,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 
 import { launchCanopy, ROOT } from './app';
 
@@ -101,6 +101,25 @@ function messageLog(data: string): LoggedMessage[] {
   return (JSON.parse(readFileSync(file, 'utf8')) as { messages: LoggedMessage[] }).messages;
 }
 
+/**
+ * A right-click menu's item, picked as the user would: native menus can't be clicked from Playwright, so the next menu
+ * that opens clicks `label` itself (as `e2e/batch.spec.ts` does).
+ */
+async function pickFromNextMenu(app: ElectronApplication, label: string): Promise<void> {
+  await app.evaluate(({ Menu }, wanted) => {
+    const proto = Menu.prototype;
+    const own = Object.getOwnPropertyDescriptor(proto, 'popup');
+    proto.popup = function (this: Electron.Menu, options?: Electron.PopupOptions) {
+      if (own === undefined) Reflect.deleteProperty(proto, 'popup');
+      else Object.defineProperty(proto, 'popup', own);
+      const item = this.items.find((i) => i.label === wanted);
+      if (item === undefined) throw new Error(`no menu item ${wanted}`);
+      (item.click as () => void)();
+      options?.callback?.();
+    };
+  }, label);
+}
+
 function driver(page: Page) {
   const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
   const terminal = (key: string) =>
@@ -136,7 +155,7 @@ test.afterAll(() => {
 });
 
 test("Canopy's session: pinned, running within 10 s, resumed after a relaunch, restarted once ended (P2)", async () => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   const repo = join(work, 'plain');
   git(work, 'init', '-q', '-b', 'main', repo);
   const data = join(workLink, 'data-pinned');
@@ -196,8 +215,30 @@ test("Canopy's session: pinned, running within 10 s, resumed after a relaunch, r
     await expect(d.canopyCard).toHaveClass(/selected/);
     await expect(d.terminal(again)).toContainText(`fake agent resumed (session ${conversation})`);
     await expect(d.canopyCard.getByRole('button', { name: 'Restart' })).toHaveCount(0);
+    // Sprint 1.7's compact look, kept for the next launch.
+    await second.page.evaluate(`localStorage.setItem('canopy.sidebarWidth', '160')`);
   } finally {
     await second.app.close();
+  }
+
+  // The compact look (sprint 1.7): pinned the same, and Restart in the card's right-click menu, not on the card.
+  const third = await launchCanopy({ data, pick: repo, claudeConfigDir, canopySession: true });
+  try {
+    const d = driver(third.page);
+    await expect(third.page.locator('.sidebar')).toHaveClass(/compact/);
+    await expect(d.canopyCard).toBeVisible({ timeout: 10_000 });
+    const key = await d.canopyKey();
+    await d.session(key).click();
+    await expect(d.terminal(key)).toContainText(`fake agent resumed (session ${conversation})`);
+    await d.type(key, '/exit');
+    await expect(d.canopyCard).toHaveAttribute('data-light', 'exited');
+    await expect(d.canopyCard.getByRole('button', { name: 'Restart' })).toHaveCount(0);
+    await pickFromNextMenu(third.app, "Restart — resume Canopy's conversation");
+    await d.canopyCard.click({ button: 'right' });
+    await expect(d.canopyCard).not.toHaveAttribute('data-session-key', key);
+    await expect(d.canopyCard).toHaveAttribute('data-light', 'idle', { timeout: 10_000 });
+  } finally {
+    await third.app.close();
   }
 });
 
