@@ -2,12 +2,12 @@
 sprint: "1.7"
 phase: 1
 title: Sidebar width — dragged narrower or wider, with a compact look below 180 px
-status: planned
+status: in-progress
 planned: 2026-12-13
-opened:
+opened: 2026-12-13
 closed:
 branch: sprint-1.7-sidebar-width
-base:
+base: origin/main
 depends_on: []
 touches:
   - src/renderer/src/App.tsx
@@ -60,6 +60,8 @@ issues: []
     session ended) keeps a slim row with its name, and a gone one its *folder gone* row. The heading's actions (a new
     session in the worktree, *Hide*) move to the card's right-click menu.
   - The repo's heading keeps its name and chips. Its ✉ and + show on hover. *Add repository…* reads *+ Add*.
+  - A running card's *Stop* shows on hover, over the end of line one, as the heading's ✉ and + do (the spike's F has
+    none; decided at the opening), and a closed card's *Reopen* and × the same way.
   - At 150 px, every card's name shows at least its first five characters before the ellipsis, and the label shows
     whole or shortened with an ellipsis, never past the sidebar's edge.
   - Dragging back past 180 px brings the full look back.
@@ -93,21 +95,34 @@ issues: []
 
 ## Parallel work
 
-- **In the batch of 2026-12-13 (the fourth of the day)**, beside T5-85, T5-82, 5.26, 7.3 and 7.6.
+- **In the batch of 2026-12-13 (the fourth of the day)**, led by Session 3, beside T5-85, T5-82, 5.26, 7.3 and 7.6.
+  Fourth in the train, after T5-85, T5-82 and 5.26, before 7.3 and 7.6. Canopy keeps the train's order, so this
+  branch declares no `merge_after`.
+- **Owns:** the sidebar's cards and headings in `src/renderer/src/App.tsx`, their rules in
+  `src/renderer/src/styles.css`, `src/renderer/src/sidebar-width.ts` with its test, and `e2e/sidebar-width.spec.ts`;
+  ADR 0008's note and `docs/guide.md`'s sidebar part.
 - **7.3 leads** pins *Canopy*'s card at the top of the sidebar, and **7.6 modes** adds a mode chip to the repo's row
-  and *All to manual* at the sidebar's top. Both edit `App.tsx` and `styles.css`, and both merge after 1.7 (P4).
+  and *All to manual* at the sidebar's top. Both edit `App.tsx` and `styles.css`, and both merge after 1.7 (P4), so
+  this branch keeps its changes to the sidebar's own parts, and they build their pieces in both looks.
 - **5.25's** docked asks and the sidebar's pointer line stay as they are; only the card's pill changes (P3).
-- `e2e/app.ts` is 7.3's in this batch: a change there asks the lead first.
+- **Stays out of `e2e/app.ts`** (7.3's in this batch): a change there asks Session 3 first.
+- **Other work's tests this reshapes:** `e2e/docked-asks.spec.ts` (the *asks you* pill, now a dot) and
+  `e2e/batch.spec.ts` (the worktree row's chip): this branch runs and updates them, as it merges first.
+- **Runs:** every heavy run through `lockf -k /tmp/canopy-batch-7.lock <command>`, one at a time. The close is
+  `pnpm check`, then `e2e/sidebar-width.spec.ts`, `e2e/docked-asks.spec.ts` and `e2e/batch.spec.ts`, a push, and
+  `gate` with `kind: check` on the pushed head; never `pnpm ci:report` or `ci:local`. No roadmap row or Changelog line
+  on this branch: they go to Session 3 in the end message.
 
 ## Open questions
 
-- **The widest width** (360 px here): wider helps long names, and takes room from the terminal. Asked at the
-  opening if the worker sees a reason to change it.
+- None. *The widest width* stays 360 px: the opening found no reason to change it.
 
 ## Log
 
 - 2026-12-13 — planned; seed: T1-19 and T5-83, from the lead's spike of 2026-12-13 (eight looks in two rounds;
   F picked)
+- 2026-12-13 — opened (planned 2026-12-13), in Session 3's batch; a running card's *Stop* on hover in the compact
+  look (P2)
 
 ## Close
 
