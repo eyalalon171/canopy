@@ -15,7 +15,13 @@ import {
   type RemoveWorld,
 } from '../asks/remove-worktree';
 import { nameProblem, showLink, type ShowWorld } from '../asks/show';
-import { checkStart, startAsk, type StartEntry, type StartWorld } from '../asks/start-session';
+import {
+  checkStart,
+  DELETE_ORIGIN, // sprint 5.24, P10
+  startAsk,
+  type StartEntry,
+  type StartWorld,
+} from '../asks/start-session';
 import { takenNames, type DirectoryEntry } from './directory';
 import { findRepo, type ApiRepo, type ToolAnswer, type ToolDefinition } from './tools';
 
@@ -510,9 +516,13 @@ async function startSessions(
       title: entry.title,
       details: entry.details,
       ...(entry.prompt === undefined ? {} : { prompt: entry.prompt }),
-      choices: [],
+      // Sprint 5.24 (P10): a merged copy on `origin` gets the row's own tick, off.
+      choices:
+        entry.originTick === undefined
+          ? []
+          : [{ id: `${rowId(n)}-${DELETE_ORIGIN}`, label: entry.originTick, on: false }],
     },
-    act: async () => `${await entry.start()}.`,
+    act: async (choices) => `${await entry.start(choices.has(`${rowId(n)}-${DELETE_ORIGIN}`))}.`,
   }));
   return ask(actions, me, {
     kind: 'start_sessions',

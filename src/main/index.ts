@@ -2060,6 +2060,7 @@ const startWorld: StartWorld = {
   },
   startFromMain,
   checkPrompt: (prompt) => adapter.checkPrompt(prompt), // 5.21, P6a
+  git: gitRun, // 5.24, P10: the new branch's name on origin, and the user's ticked delete
 };
 
 /** Ends a session as the sidebar's *Stop* does, with no dialog: the user confirmed the ask (P4, P3). */
