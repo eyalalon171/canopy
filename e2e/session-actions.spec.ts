@@ -1,6 +1,6 @@
 /**
- * What sessions ask Canopy to do (sprint 5.11; ADR 0021, amended): a tool that acts makes an ask, which waits in the
- * sidebar's top bar for the user's *Confirm*, and answers at once. Nothing happens before *Confirm*: a declined
+ * What sessions ask Canopy to do (sprint 5.11; ADR 0021, amended): a tool that acts makes an ask, which waits under the
+ * asking session's Claude tab (sprint 5.25) for the user's *Confirm*, and answers at once. Nothing happens before *Confirm*: a declined
  * `start_session` leaves no worktree, branch or session behind (the plans brief's criterion), and a confirmed one makes
  * the worktree and starts a session there, its first command sent once it's ready (sprint 5.17, P4). Batches of starts
  * are in `coordinated-start.spec.ts`. The outcome reaches the asking session as
@@ -19,7 +19,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
@@ -153,7 +153,7 @@ test('start_session: nothing until Confirm, nothing left by Decline, a session t
   await expect(terminal('s1')).toContainText('api error: The prompt is one word');
   await expect(asks).toHaveCount(0);
 
-  // An ask waits in the top bar, saying exactly what will happen; the tool has answered, and nothing exists yet.
+  // An ask waits under the asking session's Claude tab (sprint 5.25), saying exactly what will happen; the tool has answered, and nothing exists yet.
   // The fake takes `prompt <text>` as a turn, labelled with the text.
   const ask = JSON.stringify({
     where: 'new_worktree',
@@ -166,10 +166,10 @@ test('start_session: nothing until Confirm, nothing left by Decline, a session t
   );
   await expect(asks).toContainText('Start a session in a new worktree of act-repo');
   await expect(asks).toContainText(`New branch ${branch}, from main`);
-  await expect(asks).toContainText(`Folder: ${folder}`);
-  await expect(asks).toContainText(
-    'Its first command, which Claude starts with once any setup script has passed: prompt fix the asked thing',
-  );
+  // Sprint 5.25: the folder by its name, never its path (P3); the first command whole, in its own box (P4).
+  await expect(asks).toContainText(`Folder: ${basename(folder)}, in`);
+  await expect(asks).not.toContainText(folder);
+  await expect(asks.locator('.first-command-text')).toHaveText('prompt fix the asked thing');
   nothingMade();
   await expect(session('s2')).toHaveCount(0);
 

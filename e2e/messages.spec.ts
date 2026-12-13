@@ -132,9 +132,16 @@ test('messages: one repo delivered, another held for Deliver, a closed session a
   await expect(session('s2')).toHaveAttribute('data-light', 'seen');
   await expect(session('s2').locator('.messages-new')).toHaveCount(0);
 
-  // Another repo: held, shown in the sidebar's bar and counted on both repos' rows; nothing reaches the receiver.
+  // Another repo: held, docked under its receiver (sprint 5.25, P9) and counted on both repos' rows; nothing reaches
+  // the receiver. The sender is selected, so the pointer shows the way.
   await send('s3', 'receiver-a', 'cross-repo-hello');
   await expect(terminal('s3')).toContainText('api: message to=Session 2 status=held');
+  await expect(held).toHaveCount(0);
+  await page
+    .getByRole('status', { name: 'Asks waiting' })
+    .getByRole('button', { name: 'Show' })
+    .click();
+  await expect(page.locator('.session.selected')).toHaveAttribute('data-session-key', 's2');
   await expect(held).toContainText('Session 1 (repo-b) → Session 2 (repo-a)');
   await expect(held).toContainText('cross-repo-hello');
   await expect(page.locator(`.repo[data-repo="${repoA}"] .repo-messages-held`)).toHaveText('1');
@@ -179,8 +186,9 @@ test('messages: one repo delivered, another held for Deliver, a closed session a
   await expect(session('s2').locator('.messages-waiting')).toHaveText('2 waiting');
   await session('s2').click();
   await session('s2').getByRole('button', { name: 'Reopen' }).click();
-  const ask = page.getByRole('dialog', { name: '2 messages wait for Session 2' });
-  await expect(ask).toBeVisible();
+  // Docked under the reopened session (sprint 5.25, P10), in place of 5.6's dialog.
+  const ask = page.getByRole('region', { name: 'Messages wait for you' });
+  await expect(ask).toContainText('2 messages wait for Session 2');
   await ask.getByRole('checkbox', { name: /queued-second/ }).uncheck();
   await ask.getByRole('button', { name: 'Deliver 1' }).click();
   await expect(ask).toHaveCount(0);

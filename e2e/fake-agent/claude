@@ -89,6 +89,8 @@
 #   <text> ESC CR  Shift+Enter: prints "new line after: <text>" and runs nothing, as Claude Code starts a new line
 #   api <tool> [<arguments JSON>]  calls a tool of the MCP server `--mcp-config` names (Canopy's session API, sprint
 #             5.4) with mcp-call.ts, and prints its answer as `api: …` lines
+#   apifile <tool> <file>  the same, its arguments read from a file: a terminal's line holds at most 1,024 bytes, so an
+#             8 KiB first command can't be typed (sprint 5.25, P4). A test's own way in, not something Claude does
 #
 # A first prompt (sprint 5.21, P1): `-- <prompt>`, last, as Canopy passes an ask's first command. Shown at start as
 # "prompt argument: <prompt>", then run as the first line typed would be, with nothing typed: the registry goes busy
@@ -405,6 +407,11 @@ process.stdout.write("allowed: "+((s.permissions&&s.permissions.allow)||[]).join
       [ -n "$args" ] || args='{}'
       if [ -z "$mcp" ]; then echo "api error: no --mcp-config"
       else node "$(dirname "$0")/mcp-call.ts" "$mcp" "$tool" "$args"
+      fi ;;
+    apifile\ *)
+      set -- ${line#apifile }
+      if [ -z "$mcp" ]; then echo "api error: no --mcp-config"
+      else node "$(dirname "$0")/mcp-call.ts" "$mcp" "$1" "$(cat "$2")"
       fi ;;
     usage\ *) set -- ${line#usage }; statusline_usage "$1" "$2" ;;
     pr\ *)
