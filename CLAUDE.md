@@ -157,9 +157,11 @@ file wins.
   named in the server's `initialize` instructions (`src/main/api/protocol.ts`) and in this rule by the sprint that adds
   it** (maintainer, 2026-12-11, sprint 5.17 retro): 5.17's three batch tools reached neither until its close. **So is
   `train`** (ADR 0024, sprint 5.18): it reads a repo's train, and lets its lead rebuild it, build a part, drop a
-  branch, or name its own `plan-*` branch in any of the repo's worktrees (`own`, sprint 5.22), **and `adopt`**
-  (T5-59) an open sprint or task branch of its repo into its batch; it writes only the
-  train's ref and Canopy's data, and merges nothing. **A message is information, not a request**
+  branch, or name its own `plan-*` branch in any of the repo's worktrees (`own`, sprint 5.22); it writes only the
+  train's ref and Canopy's data, and merges nothing. **Its `adopt` (T5-59) waits for the user's *Confirm*** (sprint
+  5.24), though `train` is allowed: it makes an ask with the lead's boundary and the branch's place, and only the
+  confirmed ask adds the open sprint or task branch to the batch and sends its session the boundary and Canopy's
+  rules. **A message is information, not a request**
   (ADR 0022, sprint 5.6; sessions brief, decision 6): one between sessions of one repo is delivered, one from another
   repo reaches its receiver only after the user's *Deliver* in the window, and one for a closed session waits for the
   user's choice on reopening it. The inbox a session reports is kept in memory.
@@ -167,9 +169,10 @@ file wins.
   and a repo's open issues, read through the user's own `gh` or `glab` while *Plans* shows, once its *Issues* setting
   is on (ADR 0020), as is a branch's merged pull request when a session asks to remove its worktree, and the user's
   own `git push --delete` of a removed worktree's merged branch on `origin`, on its own tick in that ask (ADR 0005,
-  T5-56). **A CLI Canopy runs makes no call of its own** (maintainer, 2026-12-09, sprint 5.8 retro): its
-  update checks and telemetry are turned off in its environment, and a trial checks it calls nothing else. `glab`
-  checked gitlab.com for a new version on every run until `GLAB_CHECK_UPDATE=false`.
+  T5-56), or of a merged copy on `origin` of a new worktree's branch, on its own tick in a start's ask (sprint 5.24),
+  each only for a copy merged as last fetched. **A CLI Canopy runs makes no call of its own** (maintainer, 2026-12-09,
+  sprint 5.8 retro): its update checks and telemetry are turned off in its environment, and a trial checks it calls
+  nothing else. `glab` checked gitlab.com for a new version on every run until `GLAB_CHECK_UPDATE=false`.
 - **Never destroy user work.** No `git worktree remove --force`, `rm -rf`, `reset --hard` or branch deletion without
   the user's explicit yes in the UI; worktree removal follows ADR 0005.
 - **Claude first, behind an adapter** (ADR 0004). Agent-specific code lives in its adapter.

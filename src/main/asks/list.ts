@@ -23,6 +23,8 @@ export interface AskSpec {
   readonly choices?: readonly AskChoice[];
   /** A batch's rows (sprint 5.17, P3): each ticked unless the user unticks it, and its id among the choices then. */
   readonly rows?: readonly AskRow[];
+  /** Sprint 5.24, P2: a long text shown under its label, folded when long. */
+  readonly text?: Ask['text'];
   readonly act: AskAction;
 }
 
@@ -67,6 +69,7 @@ export class AskList {
       details: spec.details,
       choices: spec.choices ?? [],
       rows: spec.rows ?? [],
+      ...(spec.text === undefined ? {} : { text: spec.text }), // sprint 5.24, P2
       at: this.world.now(),
     };
     this.#asks.set(ask.id, { ask, act: spec.act });

@@ -48,6 +48,11 @@ that commit (`--force-with-lease`), so a copy someone pushed to since is kept. A
 gets no tick, and the ask says it is kept. GitHub's *Automatically delete head branches* was the other way: a repo
 setting the user turns on, which Canopy neither reads nor needs. The push is the user's ask, as `CLAUDE.md`'s rule on
 network calls allows; nothing else in removal leaves the machine.
+*Since sprint 5.24 (T5-71)* the same tick, off, is offered by a start: a new worktree's `start_session` or
+`start_sessions` row whose branch `origin` already has, as last fetched and merged into `origin/<default>`, may delete
+that copy with the same leased `git push --delete` before the worktree is made. Unticked, a copy that isn't merged, or
+a delete git refuses, and the session starts on the next free name (`<branch>-2`, …) instead; nothing else in a start
+leaves the machine.
 
 *Note, 2026-12-13 (T5-60, T5-61):* step 1's *nothing uncommitted* also covers the edits `git status` doesn't see: a
 tracked file on disk marked `--skip-worktree` or `--assume-unchanged` (`git ls-files -v` tags it `S` or in lower

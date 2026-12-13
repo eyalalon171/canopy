@@ -12,7 +12,7 @@ import { commit, sh, useTempRepo } from '../test-git';
 import { listWorktrees, type Worktree } from '../worktrees';
 // `tools` first, as main loads them: it spreads `ACTION_TOOLS`, and `action-tools` imports from it.
 import './tools';
-import { callActionTool, MAX_BATCH, type ActionToolsWorld } from './action-tools';
+import { callActionTool, MAX_BATCH, type ActionModel, type ActionToolsWorld } from './action-tools';
 import type { DirectoryEntry } from './directory';
 import type { RepoPlan } from '../../shared/plan';
 
@@ -136,7 +136,7 @@ function setup() {
   };
   const call = (name: string, args: Record<string, unknown>) =>
     callActionTool(world, 'lead', name, args) ?? Promise.reject(new Error('no tool'));
-  return { call, asks, done, notices, taken, sessions, trees };
+  return { call, asks, done, notices, taken, sessions, trees, world };
 }
 
 const only = (asks: AskList): Ask => {
@@ -486,5 +486,32 @@ describe('end_sessions (sprint 5.17, P7a)', () => {
     await asks.decline(only(asks).id);
     await call('end_sessions', { sessions: ['fix the scroll'] });
     expect(only(asks).rows.map((r) => r.title)).toEqual(['Session 3']);
+  });
+});
+
+// Sprint 5.24 (P7): an end the repo's lead asked for names the branches waiting on it, which hear nothing.
+describe("the lead's end asks (sprint 5.24, P7)", () => {
+  it('names the waiters in the outcome, and lets the notices go again when the end fails', async () => {
+    const { call, asks, notices, world } = setup();
+    const actions = world.actions as ActionModel;
+    const quiet: string[] = [];
+    actions.leadEnds = (caller, id) => {
+      if (caller !== 'lead') return undefined;
+      quiet.push(id);
+      return id === 's1' ? ['T5-2', 'T5-3'] : [];
+    };
+    actions.leadEndFailed = (id) => {
+      quiet.splice(quiet.indexOf(id), 1);
+    };
+    await call('end_session', { session: 'one' });
+    await asks.confirm(only(asks).id, []);
+    expect(notices.at(-1)).toEqual([
+      'lead',
+      'The user confirmed: one is ended. T5-2, T5-3 wait on its branch, told nothing.',
+    ]);
+    await call('end_sessions', { sessions: ['two'] });
+    await asks.confirm(only(asks).id, ['row-1']);
+    expect(notices.at(-1)?.[1]).toBe('The user confirmed "End 1 session":\n1. two: two is ended.');
+    expect(quiet).toEqual(['s1', 's2']);
   });
 });

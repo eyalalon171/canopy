@@ -11,7 +11,9 @@ export type AskKind =
   // Sprint 5.17, P2 and P7a: a batch in one ask, one row each.
   | 'start_sessions'
   | 'remove_worktrees'
-  | 'end_sessions';
+  | 'end_sessions'
+  // Sprint 5.24, P1: the lead's `train` `adopt`.
+  | 'adopt';
 
 /** A choice the user sets before confirming, e.g. *Also delete the branch*: off unless `on`. */
 export interface AskChoice {
@@ -51,6 +53,8 @@ export interface Ask {
   readonly choices: readonly AskChoice[];
   /** A batch's entries, each with its tick (sprint 5.17, P3); none for an ask of one. */
   readonly rows: readonly AskRow[];
+  /** Sprint 5.24, P2: a long text shown in full under its label, folded as a first command is (an adopt's boundary). */
+  readonly text?: { readonly label: string; readonly body: string };
   /** When it was asked, in ms since the epoch. */
   readonly at: number;
 }

@@ -86,9 +86,10 @@ export async function answerLine(
           'offers the user a link to a file, a diff or a plan row; `rename_session` sets your own name. ' +
           "`batch` reads a repo's merge order; `gate` and `merge_after` report facts about your own branch. A " +
           "lead's batch merges as a train: `train` reads it, and its lead builds it again, drops a branch from it, " +
-          'names its own `plan-*` branch (`own`), which rides last from any worktree, or adopts an open branch ' +
-          'into its batch (`adopt`). `gate` `withdrawn` takes ' +
-          'back a running report.',
+          'names its own `plan-*` branch (`own`), which rides last from any worktree, or asks the user to adopt ' +
+          "an open branch into its batch (`adopt`, with a boundary and its place): that waits for the user's " +
+          "Confirm as `start_session` does, and its outcome comes as a notice. `batch` names the repo's lead. " +
+          '`gate` `withdrawn` takes back a running report.',
       });
     }
     case 'ping':

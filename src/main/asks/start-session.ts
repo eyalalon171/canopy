@@ -11,7 +11,9 @@
  * runs (sprint 5.14). Several sessions in one folder are allowed, so the ask isn't refused: its confirm names each
  * session running there, so the user sees that confirming starts another beside it.
  */
+import type { AskChoice } from '../../shared/asks';
 import type { AskSpec } from './list';
+import { deleteOnOrigin, type GitRun } from './remove-worktree';
 import type { MainStart, MainStartOutcome } from '../main-starts';
 import { branchFolderName, findItem, itemBranch, itemFolderName, itemLabel } from '../plans/start';
 import type { Base, CreateResult, Worktree } from '../worktrees';
@@ -54,6 +56,12 @@ export interface StartWorld {
   startFromMain(start: MainStart): Promise<MainStartOutcome>;
   /** The agent's own refusal of a first prompt at launch (sprint 5.21, P6a), or undefined when it takes it. */
   checkPrompt(prompt: string): string | undefined;
+  /**
+   * Sprint 5.24 (P10): `git -C <folder> <args>`, to read a new branch's name on `origin` as last fetched (Canopy
+   * fetches nothing) and to run the user's own leased `git push --delete` of a merged copy the user ticked. Without
+   * it, a start doesn't look at `origin`.
+   */
+  git?(folder: string, args: readonly string[]): Promise<GitRun>;
 }
 
 /** A session running in a folder, as the confirm names it. */
@@ -84,11 +92,74 @@ export interface StartEntry {
   /** A new worktree's branch, or the existing worktree's: two rows of a batch can't share one. */
   readonly branch?: string;
   readonly folder: string;
+  /** Sprint 5.24 (P10): the tick that deletes a merged copy of the branch on `origin`, off unless ticked. */
+  readonly originTick?: string;
   /**
    * Checks again, makes a new worktree, and starts the session: its outcome ("a session in /w/app: started as …"), or
-   * a throw with why not.
+   * a throw with why not. `deleteOrigin`: the user ticked `originTick` (P10).
    */
-  start(): Promise<string>;
+  start(deleteOrigin?: boolean): Promise<string>;
+}
+
+// Sprint 5.24 (P10): a new branch whose name `origin` already has.
+
+/** The id of a start's tick that deletes a merged copy on `origin` (P10); a batch's row prefixes it with its own. */
+export const DELETE_ORIGIN = 'delete-origin';
+
+/** A commit as git names it, or undefined. */
+async function commitOf(
+  world: StartWorld,
+  repoPath: string,
+  ref: string,
+): Promise<string | undefined> {
+  const out = await world.git?.(repoPath, [
+    'rev-parse',
+    '--verify',
+    '--quiet',
+    '--end-of-options',
+    `${ref}^{commit}`,
+  ]);
+  const sha = out?.ok === true ? out.out.trim() : '';
+  return sha === '' ? undefined : sha;
+}
+
+/**
+ * The copy of `branch` the last fetch left on `origin`, and whether it is merged: in `origin/<default>`
+ * (`origin/HEAD`, else `origin/main`, else `origin/master`). Undefined when there is none, or no `git` to ask.
+ */
+async function originCopy(
+  world: StartWorld,
+  repoPath: string,
+  branch: string,
+): Promise<{ readonly sha: string; readonly merged: boolean } | undefined> {
+  const sha = await commitOf(world, repoPath, `refs/remotes/origin/${branch}`);
+  if (sha === undefined) return undefined;
+  for (const ref of [
+    'refs/remotes/origin/HEAD',
+    'refs/remotes/origin/main',
+    'refs/remotes/origin/master',
+  ]) {
+    const base = await commitOf(world, repoPath, ref);
+    if (base === undefined) continue;
+    const merged = await world.git?.(repoPath, ['merge-base', '--is-ancestor', sha, base]);
+    return { sha, merged: merged?.ok === true };
+  }
+  return { sha, merged: false };
+}
+
+/** The next free name after `branch`: `<branch>-2`, then `-3` …, free here and on `origin` as last fetched. */
+async function nextFree(
+  world: StartWorld,
+  repoPath: string,
+  branch: string,
+  folder: string,
+): Promise<string> {
+  for (let n = 2; ; n++) {
+    const name = `${branch}-${String(n)}`;
+    if ((await world.checkName(repoPath, name, folder)) !== undefined) continue;
+    if ((await commitOf(world, repoPath, `refs/remotes/origin/${name}`)) !== undefined) continue;
+    return name;
+  }
 }
 
 function text(value: unknown): string | undefined {
@@ -199,29 +270,76 @@ export async function checkStart(
       : `${label}: ${taken} If a worktree has ${branch} checked out, start there: \`where: worktree\`, \`branch: ${branch}\`.`;
   const base = await world.defaultBase(repo.path);
   if (base === undefined) return `${repo.name} has no commits to start a branch from.`;
+  // Sprint 5.24 (P10): a name `origin` already has, merged (a tick to delete it) or not (the next free name).
+  const copy = await originCopy(world, repo.path, branch);
+  const fallback =
+    copy === undefined ? undefined : await nextFree(world, repo.path, branch, folder);
+  const shown = copy !== undefined && !copy.merged && fallback !== undefined ? fallback : branch;
+  const clash =
+    copy === undefined || fallback === undefined
+      ? []
+      : copy.merged
+        ? [
+            `origin has ${branch} already, merged (at ${copy.sha.slice(0, 7)}): ticked below, that copy is deleted and the session starts on ${branch}; unticked, on ${fallback}.`,
+          ]
+        : [
+            `origin has ${branch} already, with commits not merged (at ${copy.sha.slice(0, 7)}): the session starts on ${fallback}.`,
+          ];
   return {
     where,
-    title: `A new worktree of ${repo.name} on ${branch}`,
+    title: `A new worktree of ${repo.name} on ${shown}`,
     askTitle: `Start a session in a new worktree of ${repo.name}`,
     details: [
       ...(label === undefined ? [] : [`For ${label}`]),
-      `New branch ${branch}, from ${base.label} (${base.short})`,
+      `New branch ${shown}, from ${base.label} (${base.short})`,
+      ...clash,
       `Folder: ${folder}`,
     ],
-    branch,
+    branch: shown,
     folder,
     ...withPrompt,
-    start: async () => {
-      const created = await world.createWorktree(repo.path, branch, base.commit, folder);
+    ...(copy?.merged === true
+      ? {
+          originTick: `Also delete its copy on origin with git push --delete (merged, at ${copy.sha.slice(0, 7)})`,
+        }
+      : {}),
+    start: async (deleteOrigin?: boolean) => {
+      let name = branch;
+      let onOrigin = '';
+      if (copy !== undefined && world.git !== undefined) {
+        // The copy the ask showed: the lease is on its commit, so one pushed to since is kept (T5-56's delete).
+        const deleted =
+          copy.merged && deleteOrigin === true
+            ? await deleteOnOrigin(
+                { git: (f, a) => world.git?.(f, a) ?? gitMissing },
+                repo.path,
+                branch,
+                copy.sha,
+              )
+            : undefined;
+        if (deleted === ' Its copy on origin is deleted.')
+          onOrigin = ', its merged copy on origin deleted,';
+        else {
+          name = await nextFree(world, repo.path, branch, folder);
+          onOrigin =
+            deleted === undefined
+              ? ` in place of ${branch}, which origin has,`
+              : ` in place of ${branch}, whose copy on origin is kept (${deleted.trim()}),`;
+        }
+      }
+      const created = await world.createWorktree(repo.path, name, base.commit, folder);
       if (created.kind === 'refused') throw new Error(created.reason);
       world.madeWorktree(created.path);
       const outcome = await world.startFromMain(main(created.path));
       if (outcome.kind === 'failed')
         throw new Error(`the worktree ${created.path} was made, but ${outcome.reason}`);
-      return `a session in a new worktree, ${created.path}, on a new branch ${branch} from ${base.label} (${base.short}): ${startedLine(outcome, prompt)}`;
+      return `a session in a new worktree, ${created.path}, on a new branch ${name}${onOrigin} from ${base.label} (${base.short}): ${startedLine(outcome, prompt)}`;
     },
   };
 }
+
+/** `git` when a start's world has none (P10): never run, as a start without it reads no `origin`. */
+const gitMissing: Promise<GitRun> = Promise.resolve({ ok: false, error: 'git is not available' });
 
 /**
  * A new worktree's branch and the name of its folder after `<repo>-`, or why there are none. Named by `branch`: a plan
@@ -273,6 +391,11 @@ export async function startAsk(
 ): Promise<AskSpec | string> {
   const entry = await checkStart(world, repo, args, askedBy);
   if (typeof entry === 'string') return entry;
+  // Sprint 5.24 (P10): a merged copy on `origin` gets its tick, off.
+  const choices: AskChoice[] =
+    entry.originTick === undefined
+      ? []
+      : [{ id: DELETE_ORIGIN, label: entry.originTick, on: false }];
   return {
     kind: 'start_session',
     title: entry.askTitle,
@@ -282,7 +405,8 @@ export async function startAsk(
         ? 'No first command.'
         : `Its first command, which Claude starts with once any setup script has passed: ${entry.prompt}`,
     ],
-    act: async () => `The user confirmed ${await entry.start()}.`,
+    choices,
+    act: async (on) => `The user confirmed ${await entry.start(on.has(DELETE_ORIGIN))}.`,
   };
 }
 

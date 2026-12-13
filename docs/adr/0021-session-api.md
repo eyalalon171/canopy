@@ -195,6 +195,14 @@ Measured on Claude Code 2.1.340 (sprint 5.4's P1 trial and its e1 checks, `sessi
   dropping are refused to any session but the lead. `gate` from the lead, on the train's commit, reports the train's
   gate. A start for a plan item (`start_session` or `start_sessions`, an `item` in a new worktree) joins the
   asker's batch, making the asker the repo's lead when it has none.
+- *Amended 2026-12-13 (sprint [5.24](../sprints/phase-5/sprint-5.24-batch-hygiene.md), [ADR 0024](0024-merge-trains.md), maintainer):*
+  **`train` `adopt` is an ask.** `train` stays in the allow list, but its `adopt` action makes an ask of kind `adopt`
+  and answers at once, as `start_session` does; only the user's *Confirm* adds the branch to the batch and sends its
+  session the lead's boundary and Canopy's rules, and the outcome reaches the lead as a notice. An ask may carry a
+  long text under a label (the boundary), shown folded as a first command is.
+  **A start checks `origin`**: a new worktree's row whose branch `origin` has, as last fetched, names that in the
+  ask; a merged copy gets a tick, off, for the user's own leased `git push --delete`
+  ([ADR 0005](0005-worktree-removal-safety.md)'s T5-56 note), and otherwise the row starts on the next free name.
 
 ## Alternatives considered
 

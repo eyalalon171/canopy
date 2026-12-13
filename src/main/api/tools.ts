@@ -363,7 +363,12 @@ export async function callTool(
     default:
       return (
         callBatchTool(
-          { batch: model.batch?.(), sessions: () => model.sessions(), repos: () => model.repos() },
+          {
+            batch: model.batch?.(),
+            asks: model.actions?.()?.asks, // sprint 5.24, P1: `train` `adopt`'s ask
+            sessions: () => model.sessions(),
+            repos: () => model.repos(),
+          },
           caller,
           name,
           args,

@@ -79,6 +79,7 @@ function AskCard({
           {line}
         </p>
       ))}
+      {ask.text !== undefined && <Folded label={ask.text.label} text={ask.text.body} />}
       {ask.rows.length > 0 && (
         <ol className="ask-rows">
           {ask.rows.map((row) => (
@@ -154,7 +155,7 @@ function RowItem({
           {line}
         </p>
       ))}
-      {row.prompt !== undefined && <FirstCommand text={row.prompt} />}
+      {row.prompt !== undefined && <Folded label="First command" text={row.prompt} />}
       {row.choices.map((choice) => (
         <label key={choice.id} className="ask-choice">
           <input
@@ -172,15 +173,22 @@ function RowItem({
   );
 }
 
-/** A row's first command, in full: a long one shows its start and unfolds to the rest. */
-function FirstCommand({ text }: { readonly text: string }) {
+/**
+ * A row's first command, or since sprint 5.24 (P2) an adopt's boundary, in full under its label: a long one shows its
+ * start and unfolds to the rest.
+ */
+function Folded({ label, text }: { readonly label: string; readonly text: string }) {
   if (text.length <= FOLD_CHARS)
-    return <p className="ask-detail ask-prompt">First command: {text}</p>;
+    return (
+      <p className="ask-detail ask-prompt">
+        {label}: {text}
+      </p>
+    );
   return (
     // Folded, the summary shows its start; unfolded, the whole text replaces it rather than repeating it.
     <details className="ask-detail ask-prompt">
       <summary>
-        First command: <span className="ask-prompt-start">{text.slice(0, FOLD_CHARS)}…</span>
+        {label}: <span className="ask-prompt-start">{text.slice(0, FOLD_CHARS)}…</span>
       </summary>
       {text}
     </details>

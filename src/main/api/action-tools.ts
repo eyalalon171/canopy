@@ -15,7 +15,13 @@ import {
   type RemoveWorld,
 } from '../asks/remove-worktree';
 import { nameProblem, showLink, type ShowWorld } from '../asks/show';
-import { checkStart, startAsk, type StartEntry, type StartWorld } from '../asks/start-session';
+import {
+  checkStart,
+  DELETE_ORIGIN, // sprint 5.24, P10
+  startAsk,
+  type StartEntry,
+  type StartWorld,
+} from '../asks/start-session';
 import { takenNames, type DirectoryEntry } from './directory';
 import { findRepo, type ApiRepo, type ToolAnswer, type ToolDefinition } from './tools';
 
@@ -32,6 +38,28 @@ export interface ActionModel {
   offer(sessionId: string, text: string, link: MessageLink): boolean;
   /** Names a running session: the sidebar, the `sessions` tool, messages and `sessions.json`. */
   rename(sessionId: string, name: string): Promise<void>;
+  // Sprint 5.24 (P7): an end the repo's lead asked for.
+  /**
+   * `caller` is about to end `sessionId`: when it's the repo's lead, the branches waiting on that session's branch get
+   * no *ended* notice, and this answers them (by item or branch) for the outcome; undefined otherwise.
+   */
+  leadEnds?(caller: string, sessionId: string): readonly string[] | undefined;
+  /** That end failed: the notices go as before. */
+  leadEndFailed?(sessionId: string): void;
+}
+
+/** Sprint 5.24 (P7): ends a session for `caller`, and the line naming who waited on it when the lead asked. */
+async function endFor(actions: ActionModel, caller: string, sessionId: string): Promise<string> {
+  const waiters = actions.leadEnds?.(caller, sessionId);
+  try {
+    await actions.endSession(sessionId);
+  } catch (error: unknown) {
+    if (waiters !== undefined) actions.leadEndFailed?.(sessionId);
+    throw error;
+  }
+  return waiters === undefined || waiters.length === 0
+    ? ''
+    : ` ${waiters.join(', ')} ${waiters.length === 1 ? 'waits' : 'wait'} on its branch, told nothing.`;
 }
 
 export interface ActionToolsWorld {
@@ -368,9 +396,9 @@ async function endSession(
     act: async () => {
       if (!world.sessions().some((s) => s.id === target.id))
         throw new Error(`${name} isn't running any more`);
-      await actions.endSession(target.id);
+      const waiting = await endFor(actions, me.id, target.id); // sprint 5.24, P7
       // A session that ended itself gets no notice: it would wait for its reopening.
-      return self ? undefined : `The user confirmed: ${name} is ended.`;
+      return self ? undefined : `The user confirmed: ${name} is ended.${waiting}`;
     },
   });
 }
@@ -488,9 +516,13 @@ async function startSessions(
       title: entry.title,
       details: entry.details,
       ...(entry.prompt === undefined ? {} : { prompt: entry.prompt }),
-      choices: [],
+      // Sprint 5.24 (P10): a merged copy on `origin` gets the row's own tick, off.
+      choices:
+        entry.originTick === undefined
+          ? []
+          : [{ id: `${rowId(n)}-${DELETE_ORIGIN}`, label: entry.originTick, on: false }],
     },
-    act: async () => `${await entry.start()}.`,
+    act: async (choices) => `${await entry.start(choices.has(`${rowId(n)}-${DELETE_ORIGIN}`))}.`,
   }));
   return ask(actions, me, {
     kind: 'start_sessions',
@@ -587,8 +619,7 @@ async function endSessions(
       act: async () => {
         if (!world.sessions().some((s) => s.id === target.id))
           throw new Error(`${name} isn't running any more`);
-        await actions.endSession(target.id);
-        return `${name} is ended.`;
+        return `${name} is ended.${await endFor(actions, me.id, target.id)}`; // sprint 5.24, P7
       },
     };
   });
