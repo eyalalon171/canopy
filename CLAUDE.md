@@ -126,7 +126,9 @@ file wins.
 - **Settings run only what ADR 0015 names** (maintainer, 2026-12-06, sprint 2.4 retro): the chosen editor, when the
   user clicks *Open in…* or ⌘-clicks a file outside the session's folder in a terminal (ADR 0019), `claude` with
   extra arguments its adapter checked, and a repo's setup script, which the user turned on for that repo, once in
-  each worktree Canopy makes (sprint 5.2). **An ask's first command, which the user confirmed, is `claude`'s own prompt
+  each worktree Canopy makes (sprint 5.2), **only in the version the user trusted** (T5-63): a file that changed
+  since runs nothing until the user, shown the change in the *Setup* tab, picks *Run once*, *Trust this version* or
+  *Skip*. **An ask's first command, which the user confirmed, is `claude`'s own prompt
   argument** (sprint 5.21): last, after a `--`, at its first launch only, never one bare word, and with a setup script
   only once it passed. Never through a shell; every value is checked in main before it's saved
   or used. **The first-run checks run only what ADR 0015 names** (sprint 4.3), while no repo is listed or on *Check
