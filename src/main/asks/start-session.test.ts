@@ -79,6 +79,7 @@ function plan(key?: string): RepoPlan {
 function world(overrides: Partial<StartWorld> = {}) {
   const started: MainStart[] = [];
   const made: string[] = [];
+  const added: string[] = [];
   const created: [string, string, string, string][] = [];
   const checked: [string, string][] = [];
   const w: StartWorld = {
@@ -108,6 +109,10 @@ function world(overrides: Partial<StartWorld> = {}) {
     madeWorktree: (path) => {
       made.push(path);
     },
+    addWorktree: (_repo, folder) => {
+      added.push(folder);
+      return Promise.resolve(folder);
+    },
     startFromMain: (start) => {
       started.push(start);
       return Promise.resolve<MainStartOutcome>({
@@ -119,7 +124,7 @@ function world(overrides: Partial<StartWorld> = {}) {
     checkPrompt: (prompt) => (prompt === 'update' ? 'one word' : undefined),
     ...overrides,
   };
-  return { w, started, made, created, checked };
+  return { w, started, made, added, created, checked };
 }
 
 async function ask(w: StartWorld, args: Record<string, unknown>) {
@@ -200,6 +205,25 @@ describe('start_session', () => {
       { repoPath: '/w/app', folder: '/w/app' },
       { repoPath: '/w/app', folder: '/w/app-t1' },
     ]);
+  });
+
+  it('adds the worktree it starts in, and starts the session in the folder as the sidebar’s row spells it (T5-92)', async () => {
+    // A repo listed through a link: git spells its worktrees by their real path, the row by the one Canopy made.
+    const rows = new Map([
+      ['/w/app-task-t2', '/link/app-task-t2'],
+      ['/w/app-t1', '/link/app-t1'],
+    ]);
+    const { w, started, made, added } = world({
+      addWorktree: (_repo, folder) => {
+        added.push(folder);
+        return Promise.resolve(rows.get(folder) ?? folder);
+      },
+    });
+    await (await ask(w, { where: 'new_worktree', branch: 'task-t2' })).act(new Set());
+    await (await ask(w, { where: 'worktree', branch: 'task-t1' })).act(new Set());
+    expect(added).toEqual(['/w/app-task-t2', '/w/app-t1']);
+    expect(made).toEqual(['/link/app-task-t2']);
+    expect(started.map((s) => s.folder)).toEqual(['/link/app-task-t2', '/link/app-t1']);
   });
 
   it('names the sessions already running in the worktree, and still starts one beside them on Confirm (T5-32)', async () => {

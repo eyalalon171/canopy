@@ -77,7 +77,10 @@ export interface RemoveWorld {
   running(folder: string): Promise<readonly { readonly id: string; readonly name: string }[]>;
   /** Ends a session as the sidebar's *Stop* does, its shells with it. */
   endSession(sessionId: string): Promise<void>;
-  /** The removed worktree's marks are forgotten, so the sidebar lists it no more. */
+  /**
+   * The removed worktree's marks are forgotten, and its ended sessions with their cards (T5-89), so the sidebar lists
+   * it no more.
+   */
   forget(repoPath: string, folder: string): Promise<void>;
 }
 

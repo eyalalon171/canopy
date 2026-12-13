@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { RepoStore } from './repo-store';
 import {
   addFromFolder,
+  addWorktreeRow,
   checkWorktreeName,
   createWorktreeFor,
   forgetWorktree,
@@ -373,6 +374,23 @@ describe('a repo listed through a linked folder (T5-85)', () => {
     expect(await forgetWorktree(store, linked, gits)).toBe(true);
     expect(store.marks(linked)).toEqual({ added: [], dismissed: [] });
     expect(await repoWorktrees(store, linked)).toEqual([]);
+  });
+
+  it('adds a worktree a session starts in by the spelling its row has, so it shows once (T5-92)', async () => {
+    // start_session makes a worktree by the listed spelling, and names an existing one by git's.
+    await createWorktree(repo, 'fix', 'HEAD');
+    const folder = join(dir, 'via', 'app-fix');
+    const gits = join(dir, 'app-fix');
+    expect(await addWorktreeRow(store, linked, folder)).toBe(folder);
+    expect(await addWorktreeRow(store, linked, gits)).toBe(folder);
+    expect(store.marks(linked)).toEqual({ added: [folder], dismissed: [] });
+    expect(await repoWorktrees(store, linked)).toEqual([
+      { path: folder, name: 'app-fix', branch: 'fix', mark: 'added' },
+    ]);
+    // A dismissed one is added again, in its mark's spelling.
+    expect(await markWorktree(store, linked, folder, 'dismissed')).toBe(true);
+    expect(await addWorktreeRow(store, linked, gits)).toBe(folder);
+    expect(store.marks(linked)).toEqual({ added: [folder], dismissed: [] });
   });
 
   it('still refuses a folder that is no worktree of the repo', async () => {

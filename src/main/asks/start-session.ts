@@ -56,6 +56,11 @@ export interface StartWorld {
   ): Promise<CreateResult>;
   /** Canopy made this worktree for a session: its setup script runs, as for *Start* (sprint 5.2, P9). */
   madeWorktree(path: string): void;
+  /**
+   * T5-92: the worktree a session starts in, added to the sidebar as *Start* adds it, and its folder as the sidebar's
+   * row spells it, so the session shows in that row: git's spelling and Canopy's differ in a repo listed through a link.
+   */
+  addWorktree(repoPath: string, folder: string): Promise<string>;
   /** Asks the window to start the session (P2), and answers how that went (5.17, P3). */
   startFromMain(start: MainStart): Promise<MainStartOutcome>;
   /** The agent's own refusal of a first prompt at launch (sprint 5.21, P6a), or undefined when it takes it. */
@@ -209,7 +214,8 @@ export async function checkStart(
         const still = await findWorktree(world, repo.path, branch);
         if (typeof still === 'string' || still.folder !== folder)
           throw new Error(`the worktree on ${branch} is no longer at ${folder}`);
-        return `a session in ${folder}, on ${branch}: ${startedLine(await world.startFromMain(main(folder)), prompt)}`;
+        const row = await world.addWorktree(repo.path, folder); // T5-92
+        return `a session in ${folder}, on ${branch}: ${startedLine(await world.startFromMain(main(row)), prompt)}`;
       },
     };
   }
@@ -270,8 +276,10 @@ export async function checkStart(
       }
       const created = await world.createWorktree(repo.path, name, base.commit, folder);
       if (created.kind === 'refused') throw new Error(created.reason);
-      world.madeWorktree(created.path);
-      const outcome = await world.startFromMain(main(created.path));
+      // Added at once, as *Start* adds the worktree it makes, and the session started in its row's folder (T5-92).
+      const row = await world.addWorktree(repo.path, created.path);
+      world.madeWorktree(row);
+      const outcome = await world.startFromMain(main(row));
       if (outcome.kind === 'failed')
         throw new Error(`the worktree ${created.path} was made, but ${outcome.reason}`);
       return `a session in a new worktree, ${created.path}, on a new branch ${name}${onOrigin} from ${base.label} (${base.short}): ${startedLine(outcome, prompt)}`;
