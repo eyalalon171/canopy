@@ -10,10 +10,13 @@ import type { BatchBranch, RepoBatch, TrainView } from '../../shared/batch';
 /** Each repo's batch, by its path. */
 export type BatchMap = ReadonlyMap<string, RepoBatch>;
 
-/** The map with a repo's batch as main sent it; a batch with no branches leaves it. */
+/**
+ * The map with a repo's batch as main sent it; a batch with no branches leaves it, unless it names the repo's lead
+ * (T5-93: a lead taken before its batch, or with none of its branches left, keeps its mark and its *No lead*).
+ */
 export function withBatch(current: BatchMap, batch: RepoBatch): BatchMap {
   const next = new Map(current);
-  if (batch.branches.length === 0) next.delete(batch.repoPath);
+  if (batch.branches.length === 0 && batch.coordinator === undefined) next.delete(batch.repoPath);
   else next.set(batch.repoPath, batch);
   return next;
 }

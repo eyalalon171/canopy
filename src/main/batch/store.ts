@@ -12,6 +12,9 @@
  *
  * Sprint 7.6 (P3): a train keeps its batch's mode (`mode`), set by the user's tick on the batch's start ask, the same
  * way: absent is manual. It goes with the batch.
+ *
+ * T5-93: a train keeps whether a branch ever joined its batch (`joined`), the same way: once none is left, the batch is
+ * done and its lead goes with it.
  */
 import type { CheckRecord, GateRecord } from './rule';
 import type { TrainCar } from './train';
@@ -94,6 +97,11 @@ export interface KeptTrain {
    * the batch run with no *Confirm*. Absent is manual.
    */
   readonly mode?: 'semi-auto';
+  /**
+   * T5-93: a branch joined the lead's batch since it became the lead. Once none of its branches is left (and its own
+   * `plan-*` merged), the batch is done and the lead stops being the repo's lead.
+   */
+  readonly joined?: boolean;
   /** The notices sent for it, by event key, so none goes twice. */
   readonly told: readonly string[];
 }
@@ -173,6 +181,7 @@ export function isKeptTrain(value: unknown): value is KeptTrain {
     (t['merged'] === undefined || typeof t['merged'] === 'boolean') &&
     optionalString(t['planBranch']) &&
     (t['mode'] === undefined || t['mode'] === 'semi-auto') && // sprint 7.6
+    (t['joined'] === undefined || typeof t['joined'] === 'boolean') && // T5-93
     strings(t['told'])
   );
 }

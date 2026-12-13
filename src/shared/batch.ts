@@ -93,7 +93,8 @@ export interface RepoBatch {
   readonly baseSha: string;
   /**
    * The session Canopy's notices for this repo go to, picked in the window (sprint 5.12, P3); absent when each session
-   * concerned gets them. Kept in memory only.
+   * concerned gets them. Kept in memory only. T5-93: a repo with a lead and no batch is sent with no branches and
+   * this alone, so the window marks the lead's card and offers *No lead*.
    */
   readonly coordinator?: string;
   readonly branches: readonly BatchBranch[];

@@ -1864,7 +1864,8 @@ describe('BatchService modes (sprint 7.6)', () => {
     await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
     await f.service.setSemiAuto(paths.repo, 's-main');
     f.notices.length = 0;
-    // The worker's session is removed with its worktree: its branch leaves the batch, and so does the mode.
+    // The worker's session is removed with its worktree: its branch leaves the batch, and so does the mode, with the
+    // lead (T5-93).
     f.members.splice(
       f.members.findIndex((m) => m.sessionId === 's-a'),
       1,
@@ -1872,8 +1873,11 @@ describe('BatchService modes (sprint 7.6)', () => {
     await f.service.check();
     expect(f.service.modeOf(paths.repo)).toBe('manual');
     expect(told(f, 's-main')).toEqual([
-      "Your batch is done, and its semi-auto with it: the next batch's start asks for its mode again.",
+      "Your batch is done, and its semi-auto with it: you are no longer this repo's lead. The next session to start plan items leads the next batch.",
     ]);
+    expect(f.notes.at(-1)).toBe(
+      "This batch is done: Session 4 is no longer this repo's lead, and its semi-auto ended with it.",
+    );
     expect(f.service.startsBatch(paths.repo, 's-main')).toBe(true); // the next start asks again
 
     // A lead that goes takes its batch's mode with it.
@@ -1881,5 +1885,172 @@ describe('BatchService modes (sprint 7.6)', () => {
     await f.service.setSemiAuto(paths.repo, 's-main');
     expect(await f.service.setCoordinator(paths.repo, undefined)).toBe(true);
     expect(f.service.modeOf(paths.repo)).toBe('manual');
+  });
+});
+
+// T5-93: the lead ends with its batch (maintainer, 2026-12-13); T5-91: a new lead's takeover logs no stale *lead is gone*.
+describe('BatchService the lead ends with its batch (T5-93, T5-91)', () => {
+  /** Every session running, `s-main` named Session 4, and `s-new` on main, Session 5. */
+  function setUpEnds(): Fixture {
+    const f = setUp();
+    f.members.forEach((m, i) => (f.members[i] = { ...m, running: true }));
+    f.members[2] = { ...f.members[2], name: 'Session 4' } as BatchMember;
+    f.members.push({
+      sessionId: 's-new',
+      repoPath: paths.repo,
+      branch: 'main',
+      running: true,
+      name: 'Session 5',
+    });
+    return f;
+  }
+
+  const removeSession = (f: Fixture, id: string) => {
+    f.members.splice(
+      f.members.findIndex((m) => m.sessionId === id),
+      1,
+    );
+  };
+
+  const DONE =
+    "Your batch is done: you are no longer this repo's lead. The next session to start plan items leads the next batch.";
+
+  it('stops being the lead once its batch is merged and its branches gone, and the next asker leads', async () => {
+    const f = setUpEnds();
+    await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
+    await f.service.join(paths.repo, 'task-t1-2-b', 's-main');
+    pushFile(join(paths.dir, 'wt-a'), 'task-t1-1-a', 'a.ts', 'a\n');
+    await f.service.check();
+    mergeOnOrigin('task-t1-1-a');
+    await f.service.check();
+    f.notices.length = 0;
+
+    // Merged, with its worktree and session still there: still the batch, and still its lead.
+    expect(branch(f, 'task-t1-1-a').state).toBe('merged');
+    expect(f.service.coordinatorOf(paths.repo)).toBe('s-main');
+    // One branch gone with its session: the other is left.
+    removeSession(f, 's-b');
+    await f.service.check();
+    expect(f.service.coordinatorOf(paths.repo)).toBe('s-main');
+    expect(told(f, 's-main')).toEqual([]);
+
+    // The last one gone: the batch is done, and so is its lead, though its session still runs.
+    removeSession(f, 's-a');
+    await f.service.check();
+    expect(f.service.coordinatorOf(paths.repo)).toBeUndefined();
+    expect(f.service.leadOf(paths.repo)).toBeUndefined();
+    expect(told(f, 's-main')).toEqual([DONE]);
+    expect(f.notes.at(-1)).toBe("This batch is done: Session 4 is no longer this repo's lead.");
+    await f.service.check();
+    expect(told(f, 's-main')).toEqual([DONE]); // once
+
+    // Another session's start starts the next batch, with its mode's tick, and it leads it.
+    expect(f.service.startsBatch(paths.repo, 's-new')).toBe(true);
+    addThird(f);
+    expect(await f.service.join(paths.repo, 'task-t1-3-c', 's-new')).toBeUndefined();
+    expect(f.service.coordinatorOf(paths.repo)).toBe('s-new');
+    expect(branch(f, 'task-t1-3-c').batched).toBe(true);
+    expectShortNotices(f);
+  });
+
+  it('ends a lead whose batch is done at the next start, beside a branch outside it', async () => {
+    const f = setUpEnds();
+    addThird(f); // T1-3: started by hand, outside the batch
+    await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
+    removeSession(f, 's-a');
+    // No check ran since: the start's own finds the batch done, rather than turning the asker away.
+    expect(await f.service.join(paths.repo, 'task-t1-2-b', 's-new')).toBeUndefined();
+    expect(f.service.coordinatorOf(paths.repo)).toBe('s-new');
+    expect(f.notes.slice(-2)).toEqual([
+      "This batch is done: Session 4 is no longer this repo's lead.",
+      "Session 5 is now this repo's lead: its batch's events go to it.",
+    ]);
+    expect(branch(f, 'task-t1-3-c').batched).toBeUndefined();
+  });
+
+  it('keeps the lead while its own plan branch is open, and a lead no branch ever joined', async () => {
+    const f = setUpEnds();
+    await f.service.check();
+    expect(await f.service.setCoordinator(paths.repo, 's-main')).toBe(true);
+    await f.service.check();
+    expect(f.service.coordinatorOf(paths.repo)).toBe('s-main'); // picked in the window, nothing joined
+
+    await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
+    const plan = 'plan-2026-12-13';
+    const wtPlan = join(paths.dir, `wt-${plan}`);
+    sh(paths.repo, 'worktree', 'add', '-q', '-b', plan, wtPlan, 'main');
+    await f.service.trainOwn(paths.repo, 's-main', plan);
+    pushFile(wtPlan, plan, 'roadmap.md', 'rows\n');
+    removeSession(f, 's-a');
+    removeSession(f, 's-b');
+    await f.service.check();
+    expect(f.service.coordinatorOf(paths.repo)).toBe('s-main'); // its plan branch is still to merge
+
+    mergeOnOrigin(plan);
+    await f.service.check();
+    expect(f.service.coordinatorOf(paths.repo)).toBeUndefined();
+  });
+
+  it('reads a batch.json from before T5-93: a train that merged is a batch that was there', async () => {
+    const f = setUpEnds();
+    removeSession(f, 's-a');
+    removeSession(f, 's-b');
+    const make = (merged: boolean) =>
+      new BatchService(
+        {
+          members: () => f.members,
+          plan: () => undefined,
+          git: gitMaybe,
+          now: () => f.now,
+          save: () => Promise.resolve(),
+          changed: () => undefined,
+          notify: () => Promise.resolve(),
+        },
+        [],
+        [{ repoPath: paths.repo, lead: 's-main', ...(merged ? { merged: true } : {}), told: [] }],
+      );
+    const old = make(true);
+    await old.check();
+    expect(old.coordinatorOf(paths.repo)).toBeUndefined();
+    const picked = make(false);
+    await picked.check();
+    expect(picked.coordinatorOf(paths.repo)).toBe('s-main');
+  });
+
+  it('logs no *lead is gone* when a new lead takes over from one that left (T5-91)', async () => {
+    const f = setUpEnds();
+    await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
+    removeSession(f, 's-main'); // closed, then removed: neither running nor saved
+    f.notes.length = 0;
+    expect(await f.service.join(paths.repo, 'task-t1-2-b', 's-new')).toBeUndefined();
+    expect(f.service.coordinatorOf(paths.repo)).toBe('s-new');
+    expect(f.notes).toEqual(["Session 5 is now this repo's lead: its batch's events go to it."]);
+  });
+});
+
+// T5-93, widened (maintainer, 2026-12-13): a repo's lead reaches the window when the repo has no batch.
+describe('BatchService a lead with no batch, sent to the window (T5-93)', () => {
+  it('sends a lead whose batch has no branch left as a batch with no branches, and its clearing too', async () => {
+    const f = setUp();
+    f.members.forEach((m, i) => (f.members[i] = { ...m, running: true }));
+    await f.service.check();
+    // Picked in the window during a batch it never joined: it stays when the batch's branches go (T5-93).
+    expect(await f.service.setCoordinator(paths.repo, 's-main')).toBe(true);
+    f.members.splice(0, 2); // the two task sessions removed with their worktrees
+    await f.service.check();
+    const leadOnly = {
+      repoPath: paths.repo,
+      base: '',
+      baseSha: '',
+      branches: [],
+      coordinator: 's-main',
+    };
+    expect(f.service.coordinatorOf(paths.repo)).toBe('s-main');
+    expect(f.sent.at(-1)).toEqual(leadOnly);
+    expect(f.service.all()).toEqual([leadOnly]); // what a window that opens now loads
+
+    expect(await f.service.setCoordinator(paths.repo, undefined)).toBe(true);
+    expect(f.sent.at(-1)).toEqual({ repoPath: paths.repo, base: '', baseSha: '', branches: [] });
+    expect(f.service.all()).toEqual([]);
   });
 });
