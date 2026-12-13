@@ -6,7 +6,7 @@
  * Sprint 5.26 (P2, P3): under the script, whether it's the version the user trusted, and when it changed since, the
  * change and *Trust this version*, which runs nothing here.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import type { Repo, SetupState, Settings } from '../../shared/api';
 import { SetupDiff } from './SetupDiff'; // sprint 5.26
@@ -156,10 +156,10 @@ export function SetupScriptField({
 }
 
 /**
- * Sprint 5.26 (P2, P3): the setup script's trust, read when the page opens and when its script changes: trusted;
- * changed since, or never trusted (turned on before Canopy kept a copy), with the change and *Trust this version*;
- * or a file that can't be run or shown, with why. A trust runs nothing here, and answers the *Setup* tabs waiting on
- * the same text.
+ * Sprint 5.26 (P2, P3): the setup script's trust, read when the page opens, when its script changes, and (T5-90) when
+ * the window regains focus or a trust elsewhere answers a *Setup* tab: trusted; changed since, or never trusted (turned
+ * on before Canopy kept a copy), with the change and *Trust this version*; or a file that can't be run or shown, with
+ * why. A trust runs nothing here, and answers the *Setup* tabs waiting on the same text.
  */
 function SetupTrustField({ repo }: { readonly repo: Repo }) {
   const script = repo.setupScript;
@@ -176,14 +176,37 @@ function SetupTrustField({ repo }: { readonly repo: Repo }) {
     setError(undefined);
   }
   const state = read?.key === key ? read.state : undefined;
+  /**
+   * T5-90: each read takes the next number, and so does a trust's answer; a read's answer is kept only while it is
+   * the newest, so a read that started before a newer read or a trust's answer can't put back what it saw.
+   */
+  const latest = useRef(0);
+  /** A state equal to the one shown keeps it, so a read again doesn't reload the diff. */
+  const keep = useEffectEvent((state: SetupState) => {
+    setRead((shown) =>
+      shown?.key === key && JSON.stringify(shown.state) === JSON.stringify(state)
+        ? shown
+        : { key, state },
+    );
+  });
 
+  // Read when the page opens and when its script changes; read again (T5-90) when the window comes back, where the
+  // file may have changed on disk (an editor, a pull), and when a trust given elsewhere answered a *Setup* tab.
   useEffect(() => {
     let current = true;
-    void window.canopy.setupState(repo.path).then((state) => {
-      if (current) setRead({ key, state });
-    });
+    const readNow = () => {
+      const number = ++latest.current;
+      void window.canopy.setupState(repo.path).then((state) => {
+        if (current && number === latest.current) keep(state);
+      });
+    };
+    readNow();
+    window.addEventListener('focus', readNow);
+    const offAnswered = window.canopy.onSetupAnswered(readNow);
     return () => {
       current = false;
+      window.removeEventListener('focus', readNow);
+      offAnswered();
     };
   }, [repo.path, key]);
 
@@ -194,6 +217,8 @@ function SetupTrustField({ repo }: { readonly repo: Repo }) {
     setError(undefined);
     void window.canopy.trustSetupScript(repo.path, shown, text).then((result) => {
       setTrusting(false);
+      // T5-90: the trust's answer is the newest; a read still on its way may have read before it.
+      latest.current++;
       if (result.kind === 'trusted') {
         setRead({ key, state: { kind: 'trusted', script: shown } });
         setNote(
