@@ -280,6 +280,8 @@ export function App() {
   const worktrees = useRepoWorktrees(model.repos, model.focused);
   /** Sprint 4.3: the saved repos have been read, so an empty list means none, and the first-run checks may run. */
   const [reposLoaded, setReposLoaded] = useState(false);
+  // Sprint 7.3 (P2): Canopy's own session, when this launch has it: its card's *Restart* starts it again.
+  const [canopyInfo, setCanopyInfo] = useState<{ folder: string; name: string }>();
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -347,6 +349,12 @@ export function App() {
     void window.canopy.listSessions().then(({ sessions, warning }) => {
       dispatch({ type: 'savedLoaded', sessions });
       if (warning !== undefined) setMessage(warning);
+    });
+    // Sprint 7.3 (P2): Canopy's own session starts with the window, pinned at the top of the sidebar.
+    void window.canopy.canopySession().then((info) => {
+      if (!info.on) return;
+      setCanopyInfo({ folder: info.folder, name: info.name });
+      dispatch({ type: 'canopyRequested', folder: info.folder, name: info.name });
     });
     window.addEventListener('focus', onFocus);
     window.addEventListener('blur', onBlur);
@@ -912,6 +920,7 @@ export function App() {
     else if (chosen === 'not-coordinator') await window.canopy.setCoordinator(entry.repoPath, null);
   };
 
+  const canopyCard = model.sessions.find((s) => s.canopy === true); // sprint 7.3
   const sessionRow = (entry: SessionEntry, titleBranch: string | undefined) => {
     const light = lightOf(entry);
     const label = sessionLabel(entry);
@@ -986,7 +995,22 @@ export function App() {
                 {queued} waiting
               </span>
             )}
-            {isRunning(entry) ? (
+            {entry.canopy === true ? (
+              // Sprint 7.3 (P2): no *Stop*; once it ended, *Restart*, which the next launch does on its own.
+              !isRunning(entry) &&
+              canopyInfo !== undefined && (
+                <button
+                  type="button"
+                  className="session-action"
+                  title="Start Canopy's session again, resuming its conversation"
+                  onClick={() => {
+                    dispatch({ type: 'canopyRequested', ...canopyInfo });
+                  }}
+                >
+                  Restart
+                </button>
+              )
+            ) : isRunning(entry) ? (
               <button
                 type="button"
                 className="session-action"
@@ -1114,6 +1138,12 @@ export function App() {
             </div>
           )}
           <WaitingPointer count={outOfView.length} onShow={showOldestWaiting} />
+          {/* Sprint 7.3 (P2): Canopy's own session, above every repo. */}
+          {canopyCard !== undefined && (
+            <ul className="sessions canopy-pinned" aria-label="Canopy's own session">
+              {sessionRow(canopyCard, undefined)}
+            </ul>
+          )}
           <ul className="repos">
             {model.repos.map((repo) => {
               const busy = model.sessions.some((s) => s.repoPath === repo.path && isRunning(s));
@@ -1696,6 +1726,7 @@ export function App() {
                   planInit={entry.planInit}
                   ticket={entry.ticket}
                   number={entry.number}
+                  canopy={entry.canopy}
                   active={!covered && entry.key === model.selected && entry.tab === CLAUDE_TAB}
                   focused={!entry.panel.focus}
                   onStarted={(id, branch, setup, name, sendsAfterSetup) => {

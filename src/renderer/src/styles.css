@@ -388,6 +388,20 @@ body,
   margin-top: 12px;
 }
 
+/* Sprint 7.3 (P2): Canopy's own session, pinned above every repo on a band of its own, with no repo's tint. */
+.canopy-pinned {
+  margin-top: 12px;
+  padding: 4px 6px;
+  border-left: 2px solid var(--accent, #6aa2ff);
+  border-radius: 0 8px 8px 0;
+  background: var(--bg-selected-session);
+  background: color-mix(in srgb, var(--bg-selected-session) 45%, transparent);
+}
+
+.canopy-pinned .session-label {
+  font-weight: 600;
+}
+
 /* Each repo on a faint tint of its own, with a stripe of it; repo-tint.ts sets both from its path (sprint 2.6, P4). */
 .repo {
   margin-bottom: 8px;

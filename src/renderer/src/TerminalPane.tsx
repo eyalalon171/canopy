@@ -37,6 +37,8 @@ interface Props {
   readonly ticket?: string | undefined;
   /** Its *Session N* (sprint 5.10, P1): main names it so until it has a label. */
   readonly number: number;
+  /** Canopy's own session (sprint 7.3, P2): main picks its folder and conversation. */
+  readonly canopy?: true | undefined;
   /** Shown: the selected session's, under its tab or in its panel. */
   readonly active: boolean;
   /**
@@ -81,11 +83,14 @@ function startOnce(
   number: number,
   cols: number,
   rows: number,
+  canopy: true | undefined,
 ) {
   let start = starts.get(key);
   if (start === undefined) {
     start =
-      resumeId === undefined
+      canopy === true
+        ? window.canopy.startCanopySession(cols, rows) // sprint 7.3
+        : resumeId === undefined
         ? window.canopy.startSession({
             repoPath,
             folder,
@@ -113,6 +118,7 @@ export function TerminalPane({
   planInit,
   ticket,
   number,
+  canopy,
   active,
   focused,
   onStarted,
@@ -195,6 +201,7 @@ export function TerminalPane({
       number,
       term.cols,
       term.rows,
+      canopy,
     ).then((result) => {
       if (disposed) return;
       if (result.kind === 'failed') {
@@ -232,7 +239,7 @@ export function TerminalPane({
       links.dispose();
       term.dispose();
     };
-  }, [sessionKey, repoPath, folder, resumeId, item, issue, planInit, ticket, number]);
+  }, [sessionKey, repoPath, folder, resumeId, item, issue, planInit, ticket, number, canopy]);
 
   useEffect(() => {
     if (active && focused) terminal.current?.focus();

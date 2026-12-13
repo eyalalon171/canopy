@@ -40,6 +40,11 @@ export interface LaunchOptions {
   readonly claudeConfigDir: string | undefined;
   /** Scrollbars that take layout space, as on CI's Mac (the end-to-end test's default). */
   readonly classicScrollbars?: boolean;
+  /**
+   * Canopy's own session (sprint 7.3, P2), which starts with the window: off unless a spec asks for it, so every other
+   * spec keeps its sidebar and its sessions. Other branches ask sprint 7.3's before touching this.
+   */
+  readonly canopySession?: boolean;
   readonly env?: Record<string, string>;
 }
 
@@ -78,6 +83,8 @@ export async function launchCanopy(options: LaunchOptions): Promise<Run> {
       SHELL: '/bin/sh',
       // Hidden, so a run never takes the screen or the keyboard; CANOPY_E2E_SHOW=1 shows it, to watch a test.
       CANOPY_HIDE_WINDOW: env['CANOPY_E2E_SHOW'] === '1' ? '' : '1',
+      // Sprint 7.3: Canopy's own session only for a spec that asks for it (`main/canopy-session.ts`).
+      CANOPY_NO_SESSION: options.canopySession === true ? '' : '1',
       ...options.env,
     },
   });
