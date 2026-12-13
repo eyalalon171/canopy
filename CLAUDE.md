@@ -302,7 +302,14 @@ file wins.
   maintainer runs them and says when they're done. Claude then checks each step against what it left behind (the
   repos' git state, Canopy's session API, its `messages.json` log, a session's transcript) and reports pass or fail
   per step, with what it read. The maintainer's own notes come last. T5-22's merge step first never ran, because its
-  steps left out a commit, and only the log showed it. **In a batch, the manual checks wait until the whole batch is on
+  steps left out a commit, and only the log showed it. **Claude reads every session's transcript, the prompts and
+  the answers, when it checks or debugs Canopy** (maintainer, 2026-12-13, T4-21): the session ids are in the data
+  folder's `sessions.json`, and each transcript is `~/.claude/projects/<its folder, each / and . as ->/<id>.jsonl`.
+  It shows what each session was sent (a first command, Canopy's notices, another session's messages), what it
+  answered and ran, and any question still waiting for the maintainer, which neither git nor `messages.json` holds.
+  Read-only, and never quoted into a commit: transcripts carry local paths and private text. (Canopy itself still
+  reads only what an ADR names; this is Claude checking it.) T4-21's walk first reported a stuck batch to the
+  maintainer as a choice for them to make, while the lead's transcript showed it had already asked them. **In a batch, the manual checks wait until the whole batch is on
   `main`** (maintainer, 2026-12-11): they run together in one build of `main`, before the next batch starts if that
   batch builds on what they check. A failure becomes a task. **They are one row per batch** (sprint 5.18), written by
   the lead at the batch's start and listing each item's check, in place of a deferred-check row per close.

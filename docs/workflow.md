@@ -56,6 +56,9 @@ A lesson from a retro goes in the skill when it holds for any repo, and here whe
   changed.
 - **A check and what follows it are chained with `&&`, never `;`** (the fourth batch's retro; `CLAUDE.md` → *read a
   check's exit code*): the lead's `pnpm check …; git commit … && git push` pushed a commit whose check had failed.
+- **When Canopy looks wrong in a batch, the lead reads the transcripts of the sessions involved** (maintainer,
+  2026-12-13, T4-21; `CLAUDE.md` → *A manual check*), beside git, `gh` and Canopy's log: what each worker was sent,
+  what it answered, and what it is waiting on, before asking it or the maintainer.
 - **The lead's batch branch is `plan-<date>`** (`CLAUDE.md` → *Branches*), in a worktree of its own: the main checkout
   is what the maintainer's `pnpm dev` serves, and Claude switches its branch only after asking. The lead stays in the
   main checkout on `main` and names the branch to Canopy with `train` `own` (sprint 5.22, 2026-12-12), so it rides
