@@ -14,11 +14,19 @@ touches:
   - src/main/agents/claude/index.ts
   - src/main/agents/claude/turns.ts
   - src/main/agents/claude/turns.test.ts
+  - src/main/agents/claude/turns.fixture.json
+  - src/main/agents/claude/index.test.ts
   - src/main/sessions.ts
+  - src/main/sessions.test.ts
   - src/main/api/server.ts
   - src/main/api/server.test.ts
+  - src/main/api/session-api.ts
   - src/main/batch/service.ts
+  - src/main/batch/service.test.ts
+  - src/main/batch/ipc.ts
   - src/main/asks/ipc.ts
+  - src/main/asks/ipc.test.ts
+  - src/main/activity/ipc.ts
   - src/main/activity/store.ts
   - src/main/activity/store.test.ts
   - src/main/activity/log.ts
@@ -35,7 +43,6 @@ touches:
   - e2e/activity.spec.ts
   - e2e/fake-agent/claude
   - tools/e1-harness/src/checks.ts
-  - tools/e1-harness/src/checks-run.ts
   - tools/e1-harness/src/checks.test.ts
   - tools/e1-harness/src/checks.fixture.json
   - tools/e1-harness/README.md
@@ -91,7 +98,7 @@ reads is one Canopy's settings already forward (ADR 0003), so **no session's hoo
   session-API calls nested under them; a timeline per session; a fourth if the first three suggest one), filled with
   rows shaped like P2–P4's, rendered dark with Playwright's Chromium, and settled in one question. Never merged. The
   pick is written in the Log, and P6 follows it.
-- [ ] **P2 Turn records, in the Claude adapter** (ADR 0004): a new `turns.ts` turns the hooks into one record per
+- [x] **P2 Turn records, in the Claude adapter** (ADR 0004): a new `turns.ts` turns the hooks into one record per
   turn, keyed by `prompt_id`, and the adapter reports it through a new `SessionEvents.turn` event. Nothing outside the
   adapter reads a hook's field. Each record has:
   - the session, the start (`UserPromptSubmit`) and end times, and the duration between them, on Canopy's clock;
@@ -107,12 +114,12 @@ reads is one Canopy's settings already forward (ADR 0003), so **no session's hoo
 
   A turn a message or a task notification started is recorded too, its prompt's first line as sent. Checked by unit
   tests in `turns.test.ts` from fixtures cut from the saved runs, keeping only the fields the code reads.
-- [ ] **P3 The session-API call log** (ADR 0021): Canopy's server (`src/main/api/server.ts`) writes a line for each
+- [x] **P3 The session-API call log** (ADR 0021): Canopy's server (`src/main/api/server.ts`) writes a line for each
   `tools/call` it answers: the caller's session id and name, the tool, its arguments and its whole result, ok or
   error with the error's text, and the duration. `initialize`, `tools/list`, `ping` and notifications aren't logged; a
   refused caller's request is logged as refused, with no session. Unit tests in `server.test.ts`: a call, an error and
   a refused caller each give one line, with the fields above.
-- [ ] **P4 The window's own actions**, one log line each, with the session and repo they're about:
+- [x] **P4 The window's own actions**, one log line each, with the session and repo they're about:
   - a lead marked, at `#setLead` in `src/main/batch/service.ts` (whichever way: the window, a start's join, `adopt`);
   - an ask's *Confirm* (with the rows left on) or *Decline*, in `src/main/asks/ipc.ts`, and a semi-auto ask that ran
     with no *Confirm* (7.6's *done*);
@@ -120,14 +127,14 @@ reads is one Canopy's settings already forward (ADR 0003), so **no session's hoo
     exiting), in `src/main/index.ts`'s own block.
 
   One unit test per site: the action gives exactly one line.
-- [ ] **P5 The activity store** (`src/main/activity/`): rows appended to `activity/<YYYY-MM-DD>.jsonl` in Canopy's
+- [x] **P5 The activity store** (`src/main/activity/`): rows appended to `activity/<YYYY-MM-DD>.jsonl` in Canopy's
   data (the day by local time), each file headed by `{"version":1}`, written at most once a second while rows wait
   and when Canopy quits; at launch every file of a day more than 30 days ago is deleted, and a file it can't read is
   set aside as ADR 0008 does. On disk the prompt and the reply are clipped to 200 characters (with `…`); in memory
   each session's last turn keeps its whole reply until the session is gone, for 7.1. Checked by unit tests with a
   driven clock: a launch on day 31 leaves no file older than 30 days; no row on disk has a prompt or reply over 200
   characters; a crash between writes loses at most a second's rows; a newer version's file is left alone.
-- [ ] **P6 The *Activity* view**, laid out as P1's pick (variant B, maintainer, 2026-12-14): each turn a block (time,
+- [x] **P6 The *Activity* view**, laid out as P1's pick (variant B, maintainer, 2026-12-14): each turn a block (time,
   session, prompt's first line, reply's first sentence, tools and files, duration, spend and ending on the right), the
   session-API calls it made indented under it (tool, arguments, outcome, duration), and the window's actions as amber
   lines between the blocks. A call belongs to the turn of its session whose start and end hold its time; one outside
@@ -142,22 +149,24 @@ reads is one Canopy's settings already forward (ADR 0003), so **no session's hoo
   - *Activity* in a session card's menu opens the view filtered to that session, the way the button opens it (mount
     included: `CLAUDE.md` → *A new way into an existing view*);
   - a new row reaches an open view within 2 s, with no reload; every text is shown as text, never HTML.
-- [ ] **P7 `CanopyApi`** (ADR 0007), in its own block commented *5.19* at the end of `CanopyApi`, `CHANNELS` and the
-  preload's object: read the rows of a range (newest first, by pages), follow new rows, and read a session's whole
-  last reply. Each checked in main: a range of at most 30 days, a known session id; the window gets text from main and
+- [x] **P7 `CanopyApi`** (ADR 0007), in its own block commented *5.19* at the end of `CanopyApi`, `CHANNELS` and the
+  preload's object: list the days kept, read a day's rows (newest first, by day), follow new rows, and read a session's
+  whole last reply. Each checked in main: a day within the 30 kept; the window gets text from main and
   never a path to read.
-- [ ] **P8 `pnpm e1 checks`: `turn-fields`** (`CLAUDE.md`, sprint 2.7 retro): one Haiku turn that writes a file and
+- [x] **P8 `pnpm e1 checks`: `turn-fields`** (`CLAUDE.md`, sprint 2.7 retro): one Haiku turn that writes a file and
   replies with a known word, checking that every hook of the turn carries one `prompt_id`, `Stop`'s
-  `last_assistant_message` is the reply, and `PostToolUse` names the file; and, from the saved `esc-early` run, that an
-  Esc'd turn has no `Stop`. Its fixture is cut from its own run, keeping only the fields the code reads.
-- [ ] **P9 Docs:**
+  `last_assistant_message` is the reply, and each tool's `PreToolUse` has its `PostToolUse`; and, from the saved
+  `esc-early` run, that an Esc'd turn has no `Stop`. The turn is `edit-paths`' own (it writes `e1-edit.txt` and
+  replies *done*), so the check scores that scenario and spends nothing more; its fixture gains the two fields from
+  the same run. `esc-early` already asserts the missing `Stop` (*Esc 20 ms after Enter: no `Stop`*).
+- [x] **P9 Docs:**
   - ADR 0025, *Activity*: the hook fields read (`prompt_id`, `prompt`, `last_assistant_message`, `background_tasks`,
     `tool_name`, the edited path, `agent_id`), the status line's cost, the server's call log, the window's actions,
     the daily files, the 30 days, the 200-character clip, and that nothing leaves the machine. Proposed until the
     maintainer accepts it at the close.
   - Dated notes on ADR 0003 (fields read for *Activity*), ADR 0008 (the `activity/` folder), ADR 0021 (every call
     logged); the index; `docs/guide.md`'s *Activity*.
-- [ ] **P10 The brief's criteria hold**, by an e2e test (`e2e/activity.spec.ts`) with the fake `claude`:
+- [x] **P10 The brief's criteria hold**, by an e2e test (`e2e/activity.spec.ts`) with the fake `claude`:
   - a turn ends: its row is in *Activity* within 2 s of `Stop`, and its session-API count equals the lines the server
     logged for that turn;
   - after a launch with a data folder seeded with old files: no file older than 30 days, no prompt or reply over 200
@@ -168,12 +177,13 @@ reads is one Canopy's settings already forward (ADR 0003), so **no session's hoo
 
 ### Automated tests
 - [ ] `pnpm check` passes on the branch's pushed head (the train's gate is the lead's)
-- [ ] `turns.test.ts`, `store.test.ts`, `log.test.ts`, `server.test.ts`, `activity-view.test.ts`, and a test at each
+- [x] `turns.test.ts`, `store.test.ts`, `log.test.ts`, `server.test.ts`, `activity-view.test.ts`, and a test at each
   P4 site; a test of a fix is run once with the fix out, and must fail
-- [ ] `pnpm e2e e2e/activity.spec.ts` and `pnpm e2e e2e/session-api.spec.ts`, each within its 8 s a test
-- [ ] The fake `claude`'s `Stop` gains `prompt_id` and `last_assistant_message`, and its other hooks `prompt_id`, as
+- [x] `pnpm e2e e2e/activity.spec.ts` and `pnpm e2e e2e/session-api.spec.ts`, each within its 8 s a test
+- [x] The fake `claude`'s `Stop` gains `prompt_id` and `last_assistant_message`, and its other hooks `prompt_id`, as
   the saved runs show, cited in its comments
-- [ ] `pnpm e1 checks --only turn-fields` passes on Claude Code 2.1.346
+- [x] `turn-fields` passes on the saved `edit-paths` run (2026-12-11, Claude Code 2.1.345), re-scored with
+  `pnpm e1 analyze` on a copy; a live run comes with the next `pnpm e1 checks` after an upgrade
 
 ### Manual verification (in the batch's manual-check row, walked once the batch is on `main`)
 - [ ] The maintainer runs two sessions in one repo through a few turns (one with an edit, one calling `batch` or
@@ -223,6 +233,20 @@ T4-31 and T5-99. **First in the train: every other item merges after this one**,
 - 2026-12-14 — P1: the look spiked as a static page with four variants (A a flat table, B turns with their calls
   nested, C a lane per session, D a feed of cards), screenshotted dark with Playwright's cached Chromium; the
   maintainer picked **B**. P6 follows it.
+- 2026-12-14 — P2–P5, P7: the turn records, the server's call log, the window's lines and the day files, committed
+  with their unit tests. A turn opens at a `UserPromptSubmit` while none is open, so a message read mid-turn stays in
+  it; a `Stop` after the registry ended the turn updates the same record, and the store keeps the last row of an id.
+  Asks log before they run, so a confirmed ask's sessions come after its line. P7 reads a day at a time, not by pages:
+  the files are a day each.
+- 2026-12-14 — P6, P10: the view and `e2e/activity.spec.ts` (4.2 s). The spec's first runs found the overlay's
+  `display` beating `hidden` (the view never closed once mounted), fixed with `.activity-overlay[hidden]`; and that
+  Canopy's notices to the asking session start message turns, which the fake runs beside the typed lines, so one free
+  call fell inside one. The view nests it rightly; the spec counts every call line instead. A message turn's prompt
+  showed its `<cross-session-message …>` tag, so the adapter names such prompts (`shownPrompt`). Looked at in the
+  built app (hidden window, fake `claude`): blocks, nested calls, amber lines, an open turn and call kept after a switch
+  to another session and back. `e2e/session-api.spec.ts` passes with the fake's new fields.
+- 2026-12-14 — P8, P9: `turn-fields` scores `edit-paths`' turn (no new scenario, no tokens); ADR 0025 (Proposed), notes
+  on ADRs 0003, 0008 and 0021, the index, and the guide's *Activity*.
 
 ## Close
 

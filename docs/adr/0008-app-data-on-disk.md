@@ -75,6 +75,12 @@ change once released. The files hold folder paths, which are personal, and must 
   conversation under it, and it holds nothing else of Canopy's. A new file follows these rules,
   `canopy-session.json`: the session's id, the conversation it last switched to, and whether that conversation can be
   resumed (it had a prompt). No path and no text. It is not in `sessions.json` or `usage.json`.
+- *Amended 2026-12-14 (sprint [5.19](../sprints/phase-5/sprint-5.19-activity.md), [ADR 0025](0025-activity.md)):* a
+  new folder, `activity/` (0700), holds one append-only file a day, `<YYYY-MM-DD>.jsonl` (0600): a `{"version":1}`
+  line, then a JSON row a line. The first kind of file here that is appended to, not rewritten: a row written again
+  with the same `id` replaces the earlier one when read, and a line that doesn't parse is skipped. A file without the
+  version line is set aside as `.corrupt-<time>`; a newer version is left alone. Day files older than 30 days are
+  deleted at launch and at a new day's first write.
 
 ## Alternatives considered
 

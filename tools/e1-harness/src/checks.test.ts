@@ -1292,10 +1292,13 @@ describe('turn-fields', () => {
             )
             .map((e) => {
               if (e.payload.tool_name !== 'Edit' && e.payload.hook_event_name !== 'Stop') return e;
-              const payload: Record<string, unknown> = { ...e.payload };
-              delete payload['prompt_id'];
-              delete payload['last_assistant_message'];
-              return { ...e, payload: payload as typeof e.payload };
+              const payload: typeof e.payload & {
+                prompt_id?: string;
+                last_assistant_message?: string;
+              } = { ...e.payload };
+              delete payload.prompt_id;
+              delete payload.last_assistant_message;
+              return { ...e, payload };
             }),
         })),
       ),
