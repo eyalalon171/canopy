@@ -137,8 +137,9 @@ hand.
      halves**: `train` `build` with the first half of its branches, gate it, and go on halving until the failing
      branch is found; then drop it. A branch that waits on a dropped one drops with it. The rest merge.
 
-6. **Merge.** Once the train passed, ask the user **once** to merge its PRs, naming them in the train's order. On the
-   yes, merge each PR in that order with the repo's merge style for its kind, and `git fetch origin` straight after
+6. **Merge.** Once the train passed, ask the user **once** to merge its PRs, naming them in the train's order. Ask it
+   with the question tool (`AskUserQuestion` in Claude Code), not in a reply's text: it then waits in the session's
+   dialog, where Canopy's Fly page shows it as a question with its options. On the yes, merge each PR in that order with the repo's merge style for its kind, and `git fetch origin` straight after
    each, so Canopy sees it. Never merge without that yes. After the last, Canopy compares the default branch's tree
    with the train's: *merged as tested*, or the paths that differ, to look into before anything else.
 
