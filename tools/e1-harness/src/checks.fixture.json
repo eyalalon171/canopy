@@ -5997,6 +5997,59 @@
     "registry": [],
     "statuses": []
   },
+  "tools-changed": {
+    "source": "2026-12-14T12-59-29.085Z-checks",
+    "marks": [
+      {
+        "scenario": "tools-changed",
+        "key": "reply1",
+        "value": "alpha"
+      },
+      {
+        "scenario": "tools-changed",
+        "key": "relisted",
+        "value": "yes"
+      },
+      {
+        "scenario": "tools-changed",
+        "key": "reply2",
+        "value": "alpha"
+      },
+      {
+        "scenario": "tools-changed",
+        "key": "recordedLive",
+        "value": "alpha"
+      },
+      {
+        "scenario": "tools-changed",
+        "key": "reply3",
+        "value": "alpha"
+      },
+      {
+        "scenario": "tools-changed",
+        "key": "recordedResumed",
+        "value": "alpha"
+      },
+      {
+        "scenario": "tools-changed",
+        "key": "hellos",
+        "value": "ok, ok"
+      },
+      {
+        "scenario": "tools-changed",
+        "key": "methods1",
+        "value": "server/discover, initialize, notifications/initialized, tools/list, tools/list"
+      },
+      {
+        "scenario": "tools-changed",
+        "key": "methods2",
+        "value": "server/discover, initialize, notifications/initialized, tools/list"
+      }
+    ],
+    "events": [],
+    "registry": [],
+    "statuses": []
+  },
   "permission-mode": {
     "source": "2026-12-14T13-19-04.642Z-checks",
     "marks": [
