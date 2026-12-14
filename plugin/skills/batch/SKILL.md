@@ -60,7 +60,10 @@ hand.
      (`git worktree add -b plan-<date> <folder> origin/<default>`), so the lead's own folder stays where it is; or in
      the folder the lead runs in, when it's free to switch (ask first if it's the repo's main folder). **The lead's
      plan branches share that one worktree**: once the earlier one merged, `git switch -c plan-<date>-2
-     origin/<default>` there, and leave the merged branch's deletion to the cleanup. **Name it to
+     origin/<default>` there, and leave the merged branch's deletion to the cleanup. **The name is one no pull
+     request has had** (`gh pr list --state all --head plan-<date>-<n>`, or the host's own; else the default
+     branch's merge commits): a merged branch is deleted, so an open-branch check misses it, and a reused name makes
+     *merged when its PR is* find two PRs. **Name it to
      Canopy** with `train` (`action: own`, `branch: plan-<date>`) once the lead's first `start_sessions` made it the
      repo's lead (in its own folder, the branch counts with no name given). Mark each item's row 🟡, add the
      manual-check row, commit, push, and open a draft PR. Canopy counts the lead's `plan-*` branch in the train,
@@ -105,7 +108,9 @@ hand.
    - Keep each worker's end message: its Changelog line, its follow-ups and its manual check.
    - **At each *ready*, trial-merge the ready branches in train order** (`git merge-tree --write-tree`, nothing
      written) and send the later branch of any conflict its fix at once: most are two blocks added at the same place,
-     to keep both. The train then builds with no stop. A change a trial can't see (a shared type or method whose
+     to keep both. The train then builds with no stop. **Chain the trial as the train merges:** each step a commit
+     of the merged tree with both parents (`git commit-tree <tree> -p <previous step> -p <branch>`), never one; with
+     one, git doesn't see an earlier branch a later one already merged in, and names conflicts the train won't meet. A change a trial can't see (a shared type or method whose
      meaning changed) is found by grepping the other branches for its callers.
    - **A worker's notes for a branch that merges after it go to that branch's session** with `message`, not to the
      lead, who relays nothing.
