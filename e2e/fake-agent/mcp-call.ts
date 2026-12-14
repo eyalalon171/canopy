@@ -8,7 +8,8 @@
  * `api: plan repo=… sprints=…` for a plan, `api: repo …` per repo, `api: message to=… status=…` for a message (sprint
  * 5.6), `api: gate branch=… state=…` for a gate and `api: batch <branch>=<state> …` for a batch (sprint 5.7),
  * `api: waiting for …` for an action tool's ask (sprint 5.11), `api: train state=… commit=… cars=…` for a train
- * (sprint 5.18), or `api error: …`.
+ * (sprint 5.18), or `api error: …`. A session line ends with ` lead`, and a batch's with `lead=<name>`, for the
+ * repo's lead (T5-100).
  *
  * Usage: node mcp-call.ts <config JSON> <tool> [arguments JSON]
  */
@@ -39,6 +40,8 @@ interface Session {
   readonly id?: string;
   /** Its label as the sidebar shows it, *Session N* before its first prompt (sprint 5.10). */
   readonly label?: string;
+  /** The repo's lead (T5-100). */
+  readonly lead?: true;
 }
 
 const [config = '{}', tool = '', args = '{}'] = process.argv.slice(2);
@@ -98,6 +101,8 @@ function show(message: Response): void {
     branch?: string;
     state?: string;
     branches?: { branch: string; state: string }[];
+    // T5-100: the repo's lead, named with no branch too.
+    lead?: { name?: string; id: string };
     // Sprint 5.11: an action tool's answer, its ask waiting in the window.
     waiting?: string;
     // Sprint 5.18: the `train` tool's answer.
@@ -109,7 +114,7 @@ function show(message: Response): void {
       console.log(
         `api: ${s.you === true ? 'you' : 'other'} repo=${s.repo} branch=${s.branch ?? '-'} ` +
           `light=${s.light} name=${s.name ?? '-'} item=${itemOf(s.item)} id=${s.id ?? '-'} ` +
-          `label=${JSON.stringify(s.label ?? '-')}`,
+          `label=${JSON.stringify(s.label ?? '-')}${s.lead === true ? ' lead' : ''}`,
       );
     }
   } else if (value.waiting !== undefined) {
@@ -135,7 +140,10 @@ function show(message: Response): void {
     );
   } else if (value.branches !== undefined) {
     // After the plan's check: a plan has branches too.
-    console.log(`api: batch ${value.branches.map((b) => `${b.branch}=${b.state}`).join(' ')}`);
+    const lead = value.lead === undefined ? [] : [`lead=${value.lead.name ?? value.lead.id}`];
+    console.log(
+      `api: batch ${[...value.branches.map((b) => `${b.branch}=${b.state}`), ...lead].join(' ')}`,
+    );
   } else {
     console.log(`api: ${text}`);
   }

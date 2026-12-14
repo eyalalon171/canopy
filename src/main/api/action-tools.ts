@@ -62,7 +62,7 @@ export interface ActionModel {
   leadEnds?(caller: string, sessionId: string): readonly string[] | undefined;
   /** That end failed: the notices go as before. */
   leadEndFailed?(sessionId: string): void;
-  // Sprint 7.3 (P4): a start of `/canopy:batch` in a repo whose lead runs says so on its row.
+  // Sprint 7.3 (P4): a start of `/canopy:batch` in a repo whose lead runs said so on its row; refused since T5-100.
   /** The name of the repo's lead when it runs now; undefined when it has none or it's closed. */
   runningLead?(repoPath: string): string | undefined;
   // Sprint 7.6 (P3, P4): the batch's mode.
@@ -361,6 +361,8 @@ async function startSession(
   if (repo.missing === true) return { kind: 'error', message: `${repo.name}'s folder is gone.` };
   const plugin = pluginProblem(me, repo, args['prompt']); // 7.3, P4
   if (plugin !== undefined) return { kind: 'error', message: plugin };
+  const second = secondLead(actions, repo, args['prompt']); // T5-100
+  if (second !== undefined) return { kind: 'error', message: `Nothing was asked: ${second}` };
   const spec = await startAsk(
     actions.start,
     repo,
@@ -368,8 +370,6 @@ async function startSession(
     caller,
   );
   if (typeof spec === 'string') return { kind: 'error', message: spec };
-  const lead = leadLine(actions, repo, spec.prompt); // 7.3, P4
-  const led = lead === undefined ? spec : { ...spec, details: [...spec.details, lead] };
   // Sprint 7.6: a plan item's start in the caller's repo may start its batch (P3); a worker started again in its
   // worktree may be the caller's semi-auto batch's own (P4).
   const where = args['where'] ?? (args['item'] === undefined ? 'folder' : 'new_worktree');
@@ -378,7 +378,7 @@ async function startSession(
     where === 'worktree' && typeof args['branch'] === 'string' && repo.path === me.repoPath
       ? ({ kind: 'restart', branches: [args['branch'].trim()] } as const)
       : undefined;
-  return ask(actions, me, joins ? withModeTick(actions, me, led) : led, restart);
+  return ask(actions, me, joins ? withModeTick(actions, me, spec) : spec, restart);
 }
 
 /**
@@ -425,19 +425,16 @@ function pluginProblem(me: DirectoryEntry, repo: ApiRepo, prompt: unknown): stri
 }
 
 /**
- * The line a start of `/canopy:batch` in `repo` gets while the repo's lead runs, naming it (P4), so the user doesn't
- * confirm a second lead by mistake; undefined otherwise.
+ * Why a start of `/canopy:batch` in `repo` is refused while the repo's lead runs (T5-100), naming it; undefined
+ * otherwise. A second session for a batch leads nothing while the lead runs (`join`), so the start is never asked: 7.3
+ * put a line on its row, which a `start_sessions` row folds away, and the maintainer chose a refusal (2026-12-14).
  */
-function leadLine(
-  actions: ActionModel,
-  repo: ApiRepo,
-  prompt: string | undefined,
-): string | undefined {
-  if (prompt === undefined || !/^\/canopy:batch(\s|$)/.test(prompt.trim())) return undefined;
+function secondLead(actions: ActionModel, repo: ApiRepo, prompt: unknown): string | undefined {
+  if (typeof prompt !== 'string' || !/^\/canopy:batch(\s|$)/.test(prompt.trim())) return undefined;
   const lead = actions.runningLead?.(repo.path);
   return lead === undefined
     ? undefined
-    : `${lead} leads ${repo.name}'s batch and runs now: this starts a second session for a batch, which leads nothing while ${lead} runs.`;
+    : `${lead} leads ${repo.name}'s batch and runs now, and a second session for a batch would lead nothing while it runs. Message ${lead} instead, or ask the user, who can end it or pick *No lead* on its card first.`;
 }
 
 /** The caller's entry and repo, or why there's none. */
@@ -601,6 +598,11 @@ async function startSessions(
       problems.push(`${at}: ${plugin}`);
       continue;
     }
+    const second = secondLead(actions, repo, e['prompt']); // T5-100
+    if (second !== undefined) {
+      problems.push(`${at}: ${second}`);
+      continue;
+    }
     const entry = await checkStart(
       actions.start,
       repo,
@@ -608,14 +610,7 @@ async function startSessions(
       caller,
     );
     if (typeof entry === 'string') problems.push(`${at}: ${entry}`);
-    else {
-      const lead = leadLine(actions, repo, entry.prompt); // 7.3, P4
-      entries.push({
-        n,
-        entry: lead === undefined ? entry : { ...entry, details: [...entry.details, lead] },
-        repoPath: repo.path, // 7.6
-      });
-    }
+    else entries.push({ n, entry, repoPath: repo.path }); // 7.6: its repo
   }
   // Two new worktrees can't share a branch or a folder: the second would fail at Confirm.
   const seen = new Map<string, number>();

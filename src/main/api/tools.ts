@@ -81,8 +81,9 @@ export const TOOLS: readonly ToolDefinition[] = [
       'Lists every Claude Code session Canopy runs now, in any repo: its name and label, repo, folder, branch, the ' +
       "plan item it was started from (with its plan's key, for a plan other than its repo's first), its light as Canopy's window shows it (idle: no turn yet; working; " +
       "background; needs you; finished: a turn ended the user hasn't looked at; seen: one they have) and its pull " +
-      'request. The calling session is marked `you`. Then the sessions saved but not running, marked `closed`: a ' +
-      'message to one waits until the user reopens it.',
+      "request. The calling session is marked `you`, and each repo's lead `lead`, whether or not its batch has a " +
+      'branch yet. Then the sessions saved but not running, marked `closed`: a message to one waits until the user ' +
+      'reopens it.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: READ_ONLY,
   },
@@ -206,6 +207,10 @@ function naming(s: SessionNaming): { name: string; label?: string } {
 async function sessions(model: ApiModel, caller: string): Promise<ToolAnswer> {
   const repos = await model.repos();
   const running = model.sessions();
+  // T5-100: the repo's lead is marked, running or closed, so no session takes an empty batch for a repo with none.
+  const batch = model.batch?.();
+  const leads = (repoPath: string, id: string) =>
+    batch?.leadOf(repoPath)?.id === id ? { lead: true } : {};
   const runningIds = new Set(running.map((s) => s.id));
   // Sprint 5.6: the saved sessions not running, as the sidebar lists them, so a message can name one.
   const closed = model
@@ -219,6 +224,7 @@ async function sessions(model: ApiModel, caller: string): Promise<ToolAnswer> {
       repoFolder: s.repoPath,
       folder: s.folder,
       ...(s.branch === undefined ? {} : { branch: s.branch }),
+      ...leads(s.repoPath, s.id),
     }));
   return {
     kind: 'ok',
@@ -234,6 +240,7 @@ async function sessions(model: ApiModel, caller: string): Promise<ToolAnswer> {
         folder: s.folder,
         ...(s.branch === undefined ? {} : { branch: s.branch }),
         ...(s.item === undefined ? {} : { item: s.item }),
+        ...(s.canopy === true ? {} : leads(s.repoPath, s.id)),
         light: lightOf(s),
         ...(s.pullRequest === undefined
           ? {}

@@ -91,7 +91,8 @@ export const BATCH_TOOLS: readonly ToolDefinition[] = [
     description:
       "Reads a repo's merge order as Canopy keeps it: each open sprint and task branch with a session, its state " +
       '(working, gating, waiting, needs-main, clear, held, merged), its place, what it waits on and why, its last gate ' +
-      'and what it declared it merges after. Your own repo unless you name another. A branch is clear when its gate ' +
+      "and what it declared it merges after, and the repo's lead, if it has one, even with no branch yet. Your own " +
+      'repo unless you name another. A branch is clear when its gate ' +
       'passed on its head, nothing it waits on is unmerged, and main hasn\'t moved since; "clear" is information: ' +
       'the merge still waits for the user.',
     inputSchema: {
@@ -270,36 +271,43 @@ async function readBatch(
   }
   await world.batch.check(repo.path);
   const batch = world.batch.batchOf(repo.path);
+  const names = new Map(world.sessions().map((s) => [s.id, shownName(s)]));
+  // Sprint 5.24 (P5): who leads, so a session needn't call `train` to know. T5-100: named with no branches too, as a
+  // lead picked in the window before its batch is (T5-28), so no session reads an empty batch as a repo with no lead.
+  const lead = world.batch.leadOf(repo.path);
+  const led =
+    lead === undefined
+      ? {}
+      : {
+          lead: {
+            id: lead.id,
+            ...((names.get(lead.id) ?? lead.name) === undefined
+              ? {}
+              : { name: names.get(lead.id) ?? lead.name }),
+            ...(lead.id === caller ? { you: true } : {}),
+          },
+          // Sprint 7.6 (P6): the batch's mode, the user's tick on its start ask.
+          mode: world.batch.modeOf?.(repo.path) ?? 'manual',
+        };
   if (batch === undefined || batch.branches.length === 0) {
     return {
       kind: 'ok',
       value: {
         repo: repo.name,
+        ...led,
         branches: [],
-        note: 'No batch: no open sprint or task branch with a session, or no origin to merge into.',
+        note:
+          lead === undefined
+            ? 'No batch: no open sprint or task branch with a session, or no origin to merge into.'
+            : 'No branch in the batch yet: the repo has a lead, and its batch has no open sprint or task branch with a session.',
       },
     };
   }
-  const names = new Map(world.sessions().map((s) => [s.id, shownName(s)]));
-  // Sprint 5.24 (P5): who leads, so a session needn't call `train` to know.
-  const lead = world.batch.leadOf(repo.path);
   return {
     kind: 'ok',
     value: {
       repo: repo.name,
-      ...(lead === undefined
-        ? {}
-        : {
-            lead: {
-              id: lead.id,
-              ...((names.get(lead.id) ?? lead.name) === undefined
-                ? {}
-                : { name: names.get(lead.id) ?? lead.name }),
-              ...(lead.id === caller ? { you: true } : {}),
-            },
-          }),
-      // Sprint 7.6 (P6): the batch's mode, the user's tick on its start ask.
-      ...(lead === undefined ? {} : { mode: world.batch.modeOf?.(repo.path) ?? 'manual' }),
+      ...led,
       base: batch.base,
       baseCommit: batch.baseSha,
       branches: batch.branches.map((b) => ({

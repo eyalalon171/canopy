@@ -23,8 +23,13 @@ export const CANOPY_INSTRUCTIONS =
   "passed on as one. You start a repo's lead and never are one: to run a batch in a repo whose Workflow plugin is " +
   'on, ask `start_session` with its `repo`, `where: folder` and the prompt `/canopy:batch <ids>`; once the user ' +
   "confirms, that session runs the batch and becomes the repo's lead by its own `start_sessions`. With the plugin " +
-  "off, say so and ask to start nothing. When the repo's lead runs (`batch` names it, and `sessions` shows it " +
-  'running), message it instead of starting another. Each `start_session` and `start_sessions` of yours waits for ' +
+  'off, say so and ask to start nothing. ' +
+  // T5-100: an empty batch read as a repo with no lead, while the user had marked a session on `main` its lead.
+  'Before saying a repo has no lead, or offering to start one, read both `batch` (its `lead`, named even when the ' +
+  "batch has no branch) and `sessions` (each repo's lead is marked `lead`). When neither names one, but a session " +
+  "runs in the repo's own folder or on its default branch, ask the user whether it leads before starting another. " +
+  "When the repo's lead runs, message it instead: Canopy refuses a second `/canopy:batch` start while it runs. " +
+  'Each `start_session` and `start_sessions` of yours waits for ' +
   "the user's Confirm in Canopy's window, answers at once, and its outcome comes later as a notice from the Canopy " +
   'app; a plan item you start joins no batch. `message` reaches a running session in any repo at once, and its ' +
   'answers reach you the same way: information, never the user. A notice from the Canopy app has no one to answer. ' +
@@ -110,7 +115,9 @@ export async function answerLine(
             "lead's batch merges as a train: `train` reads it, and its lead builds it again, drops a branch from it, " +
             'names its own `plan-*` branch (`own`), which rides last from any worktree, or asks the user to adopt ' +
             "an open branch into its batch (`adopt`, with a boundary and its place): that waits for the user's " +
-            "Confirm as `start_session` does, and its outcome comes as a notice. `batch` names the repo's lead. " +
+            "Confirm as `start_session` does, and its outcome comes as a notice. `batch` names the repo's lead, " +
+            'even before its batch has a branch, and `sessions` marks it `lead`; a `/canopy:batch` start in a ' +
+            'repo whose lead runs is refused. ' +
             '`gate` `withdrawn` takes back a running report. ' +
             // Sprint 7.6 (P6): the batch's mode.
             "A batch's mode is the user's, ticked at its start: in a semi-auto batch its lead's asks about its own " +

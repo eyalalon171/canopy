@@ -51,6 +51,11 @@ hand.
      branch, in one build of it. It replaces a deferred-check row per close.
 
 2. **Start.**
+   - **First, check that no other session leads the repo.** Read `batch` (its `lead`, named even when the batch has
+     no branch yet) and `sessions` (the lead is marked `lead`). When a session other than this one is the repo's lead,
+     running or closed, **stop**: tell the user its name, folder and branch, and that a second lead leads nothing
+     while it runs. Start nothing until the user decides: to run the batch from that lead, or to end it or pick
+     *No lead* on its card in Canopy's window first.
    - Cut the batch branch from the default branch as `origin` has it: `plan-<date>`, in a worktree of its own
      (`git worktree add -b plan-<date> <folder> origin/<default>`), so the lead's own folder stays where it is; or in
      the folder the lead runs in, when it's free to switch (ask first if it's the repo's main folder). **The lead's

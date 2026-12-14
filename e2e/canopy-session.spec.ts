@@ -296,14 +296,15 @@ test("Canopy's session starts a repo's lead and never is one; the app's notices 
       );
     }).toPass({ timeout: 10_000 });
 
-    // Asked again while that lead runs, the row names it.
+    // Asked again while that lead runs, it's refused, naming the lead, and nothing waits in the window (T5-100).
     await d.api(canopy, 'start_session', {
       repo: 'app',
       where: 'folder',
       prompt: '/canopy:batch T1-9',
     });
-    await expect(d.asks).toContainText("leads app's batch and runs now");
-    await d.asks.getByRole('button', { name: 'Decline' }).click();
+    await expect(d.terminal(canopy)).toContainText('api error: Nothing was asked: ');
+    await expect(d.terminal(canopy)).toContainText("leads app's batch and runs now");
+    await expect(d.asks).toHaveCount(0);
 
     // A plan item Canopy's own session starts joins no batch, and its outcome says why.
     await d.api(canopy, 'start_sessions', {
