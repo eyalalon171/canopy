@@ -3,7 +3,8 @@
  * pre-set from the repo's mode, else the default (P2, P3). Ticked, the batch is semi-auto in `batch.json`, its repo row
  * shows the chip, and its lead's asks about its own batch run with no *Confirm*: shown *done* where its asks dock and
  * logged in the repo's *Messages* (P4). Another session's ask still waits. *Manual for this batch* and *All to manual*
- * make the next ask wait (P5). The built app, its own app data and the fake `claude`; the tick crosses from the window
+ * make the next ask wait (P5). One that ran while another session is selected points from the sidebar's top (T7-3).
+ * The built app, its own app data and the fake `claude`; the tick crosses from the window
  * to main and back (CLAUDE.md, sprint 5.18 retro).
  */
 import { execFileSync } from 'node:child_process';
@@ -304,6 +305,56 @@ test('the default pre-sets the tick, and All to manual sets everything to manual
     await expect(done).toHaveCount(0);
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await expect(page.getByLabel("A batch's mode starts as")).toHaveValue('manual');
+    expect(problems).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a done line that ran out of view points from the sidebar’s top, and Show opens it (T7-3)', async () => {
+  test.setTimeout(180_000);
+  const { app, page, problems, terminal, type, session, asks, tick, done } = await setUp('away');
+  const doneLine = page.getByRole('status', { name: 'Ran in semi-auto' });
+
+  try {
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.getByLabel("A batch's mode starts as").selectOption('semi-auto');
+    await page.getByRole('button', { name: 'Close Settings' }).click();
+    await page.getByRole('button', { name: 'New session in away' }).click();
+    await expect(terminal('s1')).toContainText('fake agent ready');
+    await type(
+      's1',
+      `api start_sessions ${JSON.stringify({ sessions: [{ item: 'T1-6', where: 'new_worktree', prompt: 'where am I' }] })}`,
+    );
+    await expect(tick).toBeChecked();
+    await asks.getByRole('button', { name: /^Confirm/ }).click();
+    await expect(terminal('s2')).toContainText('cwd:', { timeout: 20_000 });
+    await type('s1', 'api sessions');
+    await expect(terminal('s1')).toContainText('name=', { timeout: 10_000 });
+    const six = await nameOf(page, 's1', 'T1-6');
+
+    // The lead's end runs 1.5 s later, once the worker is selected: its dock is out of view, so one line points to it.
+    await type('s1', `apilater end_sessions ${JSON.stringify({ sessions: [six] })}`);
+    await session('s2').click();
+    await expect(doneLine).toContainText('End 1 session', {
+      timeout: 20_000,
+    });
+    await expect(done).toHaveCount(0);
+    await expect(doneLine).toHaveAttribute(
+      'title',
+      /^Ran with no Confirm in Session 1’s semi-auto batch/,
+    );
+
+    // Show opens the lead's Claude tab, with the line in its dock; the pointer goes.
+    await doneLine.getByRole('button', { name: 'Show' }).click();
+    await expect(session('s1')).toHaveClass(/selected/);
+    await expect(done).toContainText('End 1 session');
+    await expect(doneLine).toHaveCount(0);
+
+    // Read in the dock, it doesn't point again while its minute lasts.
+    await session('s2').click();
+    await expect(session('s2')).toHaveClass(/selected/);
+    await expect(doneLine).toHaveCount(0);
     expect(problems).toEqual([]);
   } finally {
     await app.close();

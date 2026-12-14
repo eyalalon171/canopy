@@ -93,6 +93,8 @@
 #   <text> ESC CR  Shift+Enter: prints "new line after: <text>" and runs nothing, as Claude Code starts a new line
 #   api <tool> [<arguments JSON>]  calls a tool of the MCP server `--mcp-config` names (Canopy's session API, sprint
 #             5.4) with mcp-call.ts, and prints its answer as `api: …` lines
+#   apilater <tool> [<arguments JSON>]  the same, 1.5 s from now, as `later` (so the test can look away first: T7-3's
+#             semi-auto run while another session is selected). A test's own way in, a race-maker of the order
 #   apifile <tool> <file>  the same, its arguments read from a file: a terminal's line holds at most 1,024 bytes, so an
 #             8 KiB first command can't be typed (sprint 5.25, P4). A test's own way in, not something Claude does
 #
@@ -411,6 +413,15 @@ process.stdout.write("allowed: "+((s.permissions&&s.permissions.allow)||[]).join
       [ -n "$args" ] || args='{}'
       if [ -z "$mcp" ]; then echo "api error: no --mcp-config"
       else node "$(dirname "$0")/mcp-call.ts" "$mcp" "$tool" "$args"
+      fi ;;
+    apilater\ *)
+      rest="${line#apilater }"
+      tool="${rest%% *}"
+      args="${rest#"$tool"}"
+      args="${args# }"
+      [ -n "$args" ] || args='{}'
+      if [ -z "$mcp" ]; then echo "api error: no --mcp-config"
+      else (sleep 1.5; node "$(dirname "$0")/mcp-call.ts" "$mcp" "$tool" "$args") &
       fi ;;
     apifile\ *)
       set -- ${line#apifile }

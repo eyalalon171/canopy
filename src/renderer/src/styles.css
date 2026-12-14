@@ -3808,6 +3808,22 @@ button.plan-start-place:hover:not(:disabled) {
   text-decoration: underline;
 }
 
+/* T7-3: a semi-auto lead's done line out of view, in the pointer's look; a long ask title ends in an ellipsis. */
+.done-pointer .done-ok {
+  margin-right: 4px;
+}
+
+.done-pointer .waiting-pointer-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.done-pointer .waiting-pointer-show {
+  flex-shrink: 0;
+}
+
 /* A session's setup script out of sight (sprint 5.17, P6): a line of its own, as the marks above; a click shows it. */
 .setup-mark {
   min-width: 0;
