@@ -86,7 +86,7 @@ reads is one Canopy's settings already forward (ADR 0003), so **no session's hoo
 
 ## Plan
 
-- [ ] **P1 The look, spiked** (`CLAUDE.md` → *Spike before deciding*): a static HTML page in the scratchpad with a
+- [x] **P1 The look, spiked** (`CLAUDE.md` → *Spike before deciding*): a static HTML page in the scratchpad with a
   switcher for three or four variants of the *Activity* view (one flat table with a kind filter; turns with their
   session-API calls nested under them; a timeline per session; a fourth if the first three suggest one), filled with
   rows shaped like P2–P4's, rendered dark with Playwright's Chromium, and settled in one question. Never merged. The
@@ -127,14 +127,18 @@ reads is one Canopy's settings already forward (ADR 0003), so **no session's hoo
   each session's last turn keeps its whole reply until the session is gone, for 7.1. Checked by unit tests with a
   driven clock: a launch on day 31 leaves no file older than 30 days; no row on disk has a prompt or reply over 200
   characters; a crash between writes loses at most a second's rows; a newer version's file is left alone.
-- [ ] **P6 The *Activity* view**, laid out as P1's pick:
+- [ ] **P6 The *Activity* view**, laid out as P1's pick (variant B, maintainer, 2026-12-14): each turn a block (time,
+  session, prompt's first line, reply's first sentence, tools and files, duration, spend and ending on the right), the
+  session-API calls it made indented under it (tool, arguments, outcome, duration), and the window's actions as amber
+  lines between the blocks. A call belongs to the turn of its session whose start and end hold its time; one outside
+  any turn is a line of its own.
   - an *Activity* button beside *Usage* and *Plans*, opening the view over the session pane as they do, one at a time,
     and keeping its filters and scroll when closed and opened again, or after a switch to another session and back;
   - every row of the last 30 days across Canopy, newest first: turns, session-API calls and window actions, with
     filters by repo (Canopy's own session as *Canopy*), session and kind;
-  - a turn row shows its time, session, prompt's first line, reply's first sentence, tools with counts, files,
-    duration, spend and ending; opened, the whole reply for a session's last turn, the clipped one otherwise;
-  - a session-API call row shows its tool, caller, outcome and duration; opened, its arguments and result as text;
+  - a turn's block, opened, shows the whole reply for a session's last turn, the clipped one otherwise, and its files
+    in full;
+  - a call's line, opened, shows its arguments and result as text;
   - *Activity* in a session card's menu opens the view filtered to that session, the way the button opens it (mount
     included: `CLAUDE.md` → *A new way into an existing view*);
   - a new row reaches an open view within 2 s, with no reload; every text is shown as text, never HTML.
@@ -216,6 +220,9 @@ T4-31 and T5-99. **First in the train: every other item merges after this one**,
 - 2026-12-14 — opened; seed: the batch-flow brief, (C), and the roadmap row; in canopy lead's batch of 2026-12-14.
   Design questions settled with the maintainer (*Decisions at planning*); the saved e1 runs read for `prompt_id` and
   `Stop`'s fields.
+- 2026-12-14 — P1: the look spiked as a static page with four variants (A a flat table, B turns with their calls
+  nested, C a lane per session, D a feed of cards), screenshotted dark with Playwright's cached Chromium; the
+  maintainer picked **B**. P6 follows it.
 
 ## Close
 
