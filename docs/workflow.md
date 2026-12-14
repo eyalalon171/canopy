@@ -24,6 +24,10 @@ A lesson from a retro goes in the skill when it holds for any repo, and here whe
     named, and the merge had a code conflict). **The e2e fake `claude` too** (`e2e/fake-agent/`; maintainer,
     2026-12-14, the batch of 2026-12-14's retro): 5.19 and T7-3 each added a command after `api` there, and T7-3
     redid its close to keep both.
+  - **The e1 harness's check lists** (maintainer, 2026-12-14, the second batch of 2026-12-14's retro):
+    `tools/e1-harness/src/checks.ts`, `checks-run.ts`, `checks.test.ts` and `checks.fixture.json` get one owner in a
+    batch, or an order the boundaries name. T5-96, 7.5 and 7.1 each appended a check at the end of all four, "a block
+    of its own", and the same place still conflicted twice.
 - **A UI change is looked at in the built app** before it is called done or handed over (`CLAUDE.md` → *Working
   together*), by a task's `close` and a sprint's alike (moved here from *worktree*, sprint 5.23).
 - **Canopy is dark only, so a plan asks for dark screenshots only** (maintainer, 2026-12-13, T2-35): 5.25's plan asked
