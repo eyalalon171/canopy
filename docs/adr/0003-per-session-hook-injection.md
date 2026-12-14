@@ -230,6 +230,13 @@ Canopy derives each session's state from three signals:
   (7.1's P2 trial, and `pnpm e1 checks`' `fly-permission`, `fly-question`, `fly-tasks` and `fly-message-turn`): a
   dialog's `PreToolUse` comes 0–10 ms before its `PermissionRequest`, and both task hooks fire inside the task tool's
   own `PreToolUse` and `PostToolUse`.
+- *Amended 2026-12-14 (sprint [7.7](../sprints/phase-7/sprint-7.7-fly-inbox.md)): **what the user answered, and the
+  whole prompt.*** For *Fly*'s detail the adapter also reads `AskUserQuestion`'s `PostToolUse` `tool_response.answers`,
+  an object keyed by each question's text with the picked answer as a string, and nothing else of the response (not
+  its `questions` nor `annotations`); and `UserPromptSubmit`'s whole `prompt`, which it already received, is kept in
+  main's memory up to 64 KiB for *You asked*, while *Activity* still writes its first line. Neither is written to
+  disk, and both go with the session. No new hook and no change to `--settings`. Measured on 2.1.347 (the e1 checks
+  run of 2026-12-14, and `pnpm e1 checks`' `fly-answers`).
 
 The mapping from signals to states lives in the Claude Code adapter ([ADR 0004](0004-agent-adapter-boundary.md)).
 Its reference implementation and the measurements are in `tools/e1-harness/`; re-scoring the E1 run with this exact

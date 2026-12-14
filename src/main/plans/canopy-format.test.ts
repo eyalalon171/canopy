@@ -97,6 +97,19 @@ describe('this repo’s plan', () => {
     expect(closed?.progress?.done).toBe(closed?.progress?.total);
     const open = read.plan.sprints.find((s) => s.id === '5.1');
     expect(open?.progress).toMatchObject({ done: 1, total: 8 });
+    expect(open?.progress?.steps?.map((s) => s.done)).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
+    expect(open?.progress?.steps?.[0]?.text).toMatch(
+      /^\*\*P1\*\* \*\*Placement, from a spike\.\*\*/,
+    );
     expect(open?.progress?.lastLog).toMatch(/^2026-12-07 — \*\*P1 placement/);
   });
 });
@@ -329,13 +342,29 @@ describe('a sprint file', () => {
     );
     expect(read).toEqual({
       branch: 'feature/nine',
-      progress: { done: 2, total: 3, lastLog: '2026-12-02 — second, carried on - a sub-point' },
+      progress: {
+        done: 2,
+        total: 3,
+        lastLog: '2026-12-02 — second, carried on - a sub-point',
+        // 7.7, P4: each box's first line and its tick, in order; a code block's and Testing's left out.
+        steps: [
+          { text: '**P1** one', done: true },
+          { text: 'nested', done: false },
+          { text: '**P2** two', done: true },
+        ],
+      },
     });
   });
 
   it('reads a file without front matter or Log', () => {
     expect(parseSprintFile('# Sprint\n## Plan\n- [ ] one\n')).toEqual({
-      progress: { done: 0, total: 1 },
+      progress: { done: 0, total: 1, steps: [{ text: 'one', done: false }] },
+    });
+  });
+
+  it('gives no steps for a Plan with no boxes (7.7)', () => {
+    expect(parseSprintFile('## Plan\nNothing yet.\n## Log\n- 2026-12-14 — planned\n')).toEqual({
+      progress: { done: 0, total: 0, lastLog: '2026-12-14 — planned' },
     });
   });
 

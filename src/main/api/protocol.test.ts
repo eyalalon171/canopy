@@ -443,6 +443,40 @@ describe('the read tools', () => {
       expect(answer['sprints']).toEqual(PLAN.sprints);
       expect(answer).not.toHaveProperty('changelog');
     }
+    // 7.7, P4: a sprint's steps are Fly's rail's; the tool leaves them out, and keeps the rest of its progress.
+    const withSteps = PLAN.sprints.map((s) => ({
+      ...s,
+      row: {
+        ...s.row,
+        progress: {
+          done: 1,
+          total: 2,
+          steps: [
+            { text: 'P1', done: true },
+            { text: 'P2', done: false },
+          ],
+        },
+      },
+    }));
+    const stepped: ApiModel = {
+      ...model,
+      plan: () => Promise.resolve({ ...PLAN, sprints: withSteps }),
+    };
+    const response = await answerLine(
+      JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'plan', arguments: { repo: 'canopy' } },
+      }),
+      'me',
+      stepped,
+    );
+    const result = (response as { result: { content: { text: string }[] } }).result;
+    const answer = JSON.parse(result.content[0]?.text ?? '') as {
+      sprints: { row: { progress: unknown } }[];
+    };
+    expect(answer.sprints[0]?.row.progress).toEqual({ done: 1, total: 2 });
     expect(JSON.parse((await call('plan', { repo: '/a/twin' })).text)).toEqual({
       repo: 'twin',
       missing: 'docs/roadmap.md',

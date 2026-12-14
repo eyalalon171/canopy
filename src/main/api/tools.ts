@@ -8,7 +8,7 @@
  */
 import type { SessionState } from '../../shared/api';
 import { type SessionNaming, shownName } from '../../shared/label';
-import type { KeyedPlanPath, PlanSource, RepoPlan } from '../../shared/plan';
+import type { KeyedPlanPath, PlanSource, PlanSprint, RepoPlan } from '../../shared/plan';
 import type { DirectoryEntry } from './directory';
 import { BATCH_TOOLS, callBatchTool, type BatchModel } from './batch-tools'; // sprint 5.7
 import { ACTION_TOOLS, callActionTool, type ActionModel } from './action-tools'; // sprint 5.11
@@ -347,12 +347,24 @@ async function plan(model: ApiModel, args: Readonly<Record<string, unknown>>): P
       base,
       branches,
       phases,
-      sprints,
+      sprints: sprints.map(withoutSteps), // 7.7, P4
       tasks,
       deferred,
       problems,
     },
   };
+}
+
+/**
+ * Sprint 7.7 (P4): a sprint row without its *Plan* steps, which *Fly*'s rail reads: the `plan` tool's answer stays the
+ * size it was, where every step of every sprint file would add up.
+ */
+function withoutSteps<S extends { readonly row: PlanSprint }>(sprint: S): S {
+  const progress = sprint.row.progress;
+  if (progress?.steps === undefined) return sprint;
+  const rest: { -readonly [K in keyof typeof progress]: (typeof progress)[K] } = { ...progress };
+  delete rest.steps;
+  return { ...sprint, row: { ...sprint.row, progress: rest } };
 }
 
 // Sprint 7.3 (P3): what Canopy's own session may not do. It belongs to no repo: these act on, or report for, a repo's own

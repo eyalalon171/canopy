@@ -1,9 +1,11 @@
 /**
- * Fly (sprint 7.1): one page of everything that waits on the user. Claude's dialogs and the user's ended turns are
- * cards, read from the hooks main forwards (P3, P4); *Not yet* folds one into *Later* until its session does anything
- * new (P5); the feed has every session's turns, tasks, messages and answers (P6); the count on Fly's button is the
- * queue's (P8). Canopy's own session sits in the drawer, and the page keeps its filter across a switch. The built app,
- * its own app data and the fake `claude`, which replays the hooks P2's trial measured on 2.1.346.
+ * Fly (sprint 7.1; sprint 7.7, the Fly inbox brief): one page for acting on what waits on the user. Claude's dialogs and
+ * the user's ended turns are rows of the inbox, read from the hooks main forwards (7.1's P3, P4), grouped by repo with
+ * what blocks first (7.7's P1); the selected one shows large in the detail, with what started its turn (P2, P12) and
+ * its Markdown as elements (P3), beside the context rail (P4). *Not yet* folds one into *Later* until its session does
+ * anything new (7.1's P5); the ticker has the latest lines that matter (P6); the overview shows when nothing waits
+ * (P5); Canopy's session is a drawer (P7); every action has a key (P8); the sidebar folds to a rail of lights (P9). The
+ * built app, its own app data and the fake `claude`, which replays the hooks measured on 2.1.346 and 2.1.347.
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -14,15 +16,10 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { launchCanopy } from './app';
 
-/** The window's own `getComputedStyle`, as a spec's types (no DOM library) see it. */
-interface Styled {
-  getComputedStyle(element: unknown): { readonly lineHeight: string };
-}
-
-/** A clamped element's heights, as a spec's types see it. */
-interface Clamped {
-  readonly clientHeight: number;
-  readonly scrollHeight: number;
+/** An element's widths, as a spec's types (no DOM library) see it. */
+interface Wide {
+  readonly clientWidth: number;
+  readonly scrollWidth: number;
 }
 
 let workLink = '';
@@ -87,14 +84,24 @@ function helpers(page: Page) {
     await page.keyboard.type(line);
     await page.keyboard.press('Enter');
   };
-  const flyButton = page.getByRole('button', { name: /^Fly:/ });
-  const flyCount = page.getByTestId('fly-count');
+  // The full sidebar's button; while Fly shows, the rail's (P9).
+  const flyButton = page.locator('.sidebar .fly-button');
+  const flyCount = page.locator('.sidebar').getByTestId('fly-count');
   const fly = page.getByRole('region', { name: 'Fly' });
-  /** A card of the queue, by the session name on its first line. */
-  const card = (name: string) =>
-    fly.locator('.fly-card', { has: page.locator('.fly-card-meta b', { hasText: name }) });
+  /** A row of the inbox, by its session's name. */
+  const row = (name: string) =>
+    fly.locator('.fly-row', { has: page.locator('.fly-row-name', { hasText: name }) });
+  /** The selected item, large (P2). */
+  const detail = fly.getByRole('region', { name: 'Selected' });
+  const ticker = fly.locator('.fly-ticker');
+  /** Selects a session's row and gives its detail. */
+  const pick = async (name: string) => {
+    await row(name).click();
+    await expect(row(name)).toHaveAttribute('aria-pressed', 'true');
+    return detail;
+  };
   const closeFly = () => fly.getByRole('button', { name: 'Close Fly' }).click();
-  return { session, terminal, type, flyButton, flyCount, fly, card, closeFly };
+  return { session, terminal, type, flyButton, flyCount, fly, row, detail, ticker, pick, closeFly };
 }
 
 test.beforeAll(() => {
@@ -106,7 +113,7 @@ test.afterAll(() => {
   rmSync(work, { recursive: true, force: true });
 });
 
-test('Fly cards an ended turn and a permission prompt, folds one in Later, and a message brings it back', async () => {
+test('the inbox puts what blocks first; keys select, fold and open; a message brings a folded item back', async () => {
   const repo = makeRepo('fly-repo');
   const data = dataWith('data-queue', [repoEntry(repo, 'fly-repo')]);
   const { app, page } = await launchCanopy({
@@ -114,7 +121,7 @@ test('Fly cards an ended turn and a permission prompt, folds one in Later, and a
     pick: repo,
     claudeConfigDir: join(work, 'claude-config-queue'),
   });
-  const { session, terminal, type, flyButton, flyCount, fly, card } = helpers(page);
+  const { session, terminal, type, flyButton, flyCount, fly, row, detail, ticker } = helpers(page);
   try {
     await page.getByRole('button', { name: 'New session in fly-repo' }).click();
     await expect(terminal('s1')).toContainText('fake agent ready');
@@ -122,76 +129,78 @@ test('Fly cards an ended turn and a permission prompt, folds one in Later, and a
     await expect(terminal('s2')).toContainText('fake agent ready');
     await expect(flyCount).toHaveCount(0);
 
-    // The user's turn ends while another session is selected (`later`: Stop 1.5 s on): a card, counted.
+    // The user's turn ends while another session is selected (`later`: Stop 1.5 s on), then a permission prompt.
     await type('s1', 'work');
     await type('s1', 'later');
     await session('s2').click();
     await expect(session('s1')).toHaveAttribute('data-light', 'finished');
-    await expect(flyCount).toHaveText('1');
-    // A permission prompt in a turn, with its suggestions (P2's payload): counted too.
     await type('s2', 'work');
     await type('s2', 'flyask');
     await expect(session('s2')).toHaveAttribute('data-light', 'needs_you');
     await expect(flyCount).toHaveText('2');
 
-    // The page: each card shows the whole request, and the reply in full; Fly takes no focus.
+    // P1: under the repo, the prompt that blocks before the older turn that ended; the first row selected (P2).
     await flyButton.click();
     await expect(fly).toBeVisible();
-    const ended = card('Session 1');
-    await expect(ended).toContainText('turn ended');
-    await expect(ended).toContainText('Done: the fake task is finished. Nothing else changed.');
-    const asked = card('Session 2');
-    await expect(asked).toContainText('permission');
-    await expect(asked.locator('.fly-code')).toContainText('"command": "touch b3.txt"');
-    await expect(asked).toContainText('Allow Bash(touch:*) (session)');
-    await expect(asked).toContainText('Switch this session to acceptEdits (session)');
-    await expect(fly.getByRole('region', { name: 'Sessions' })).toContainText(
-      'Done: the fake task is finished.',
+    await expect(fly.locator('.fly-repo-head')).toContainText(['fly-repo']);
+    await expect(fly.locator('.fly-row .fly-pill')).toHaveText(['Permission', 'Turn ended']);
+    await expect(row('Session 2')).toHaveAttribute('aria-pressed', 'true');
+    await expect(row('Session 2').locator('.fly-row-summary')).toContainText('Bash:');
+    // The detail: the whole request, its suggestions, and what started its turn (P12).
+    await expect(detail.locator('.fly-code')).toContainText('"command": "touch b3.txt"');
+    await expect(detail).toContainText('Allow Bash(touch:*) (session)');
+    await expect(detail).toContainText('Switch this session to acceptEdits (session)');
+    await expect(detail.getByRole('region', { name: 'What started it' })).toContainText(
+      'You askedwork on the fake task',
     );
-    await expect(page.locator('.fly-view:focus, .fly-view :focus')).toHaveCount(0);
 
-    // *Not yet*: to *Later*, out of the count, the session's light as it was (P5).
-    await ended.getByRole('button', { name: 'Not yet' }).click();
-    await expect(flyCount).toHaveText('1');
-    await expect(fly.locator('.fly-sub')).toHaveText('1 waits on you · 1 later');
-    await fly.getByRole('button', { name: /Later/ }).click();
-    await expect(ended.getByRole('button', { name: 'Back to the queue' })).toBeVisible();
+    // P8: `j` selects the next row; selecting marks nothing seen.
+    await page.keyboard.press('j');
+    await expect(row('Session 1')).toHaveAttribute('aria-pressed', 'true');
+    await expect(detail).toContainText('Done: the fake task is finished. Nothing else changed.');
     await expect(session('s1')).toHaveAttribute('data-light', 'finished');
 
-    // *Open* goes to the session's terminal and closes Fly; answered there, its card leaves with its light.
-    await asked.getByRole('button', { name: 'Open', exact: true }).click();
-    await expect(page.locator('.session.selected')).toHaveAttribute('data-session-key', 's2');
+    // `l` is *Not yet*: to *Later*, out of the count; the row before is selected, at the list's end (C3).
+    await page.keyboard.press('l');
+    await expect(flyCount).toHaveText('1');
+    await expect(fly.getByTestId('fly-waiting')).toHaveText('1 waits on you · 1 later');
+    await expect(row('Session 2')).toHaveAttribute('aria-pressed', 'true');
+    await fly.getByRole('button', { name: /Later/ }).click();
+    await row('Session 1').click();
+    await expect(detail.getByRole('button', { name: 'Back to the queue' })).toBeVisible();
+    await expect(session('s1')).toHaveAttribute('data-light', 'finished');
+
+    // `o` opens the selected item's session and closes Fly; answered there, its item leaves.
+    await row('Session 2').click();
+    await page.keyboard.press('o');
     await expect(fly).toBeHidden();
+    await expect(page.locator('.session.selected')).toHaveAttribute('data-session-key', 's2');
     await type('s2', 'allow');
     await expect(session('s2')).toHaveAttribute('data-light', 'working');
     await expect(flyCount).toHaveCount(0);
 
-    // A message to the folded session wakes it: its card is back, and its turn, a message's, makes no card of its own
-    // but puts its reply on the user's card, as the session's light is that turn's (T7-13).
+    // A message to the folded session wakes it: its item is back, with its turn's reply (T7-13).
     await type('s2', `api message ${JSON.stringify({ to: 'Session 1', text: 'please merge' })}`);
     await expect(terminal('s2')).toContainText('status=delivered');
     await expect(flyCount).toHaveText('1');
     await flyButton.click();
-    await expect(card('Session 1')).toHaveCount(1);
-    await expect(card('Session 1')).toContainText('Done with the message: please merge');
-    await expect(card('Session 1')).not.toContainText('Done: the fake task is finished.');
-    await expect(fly.locator('.fly-sub')).toHaveText('1 waits on you');
-    // The feed: the message, and the turn it started marked with its sender.
-    const feed = fly.getByRole('region', { name: 'Feed' });
-    await expect(feed.locator('.fly-line', { hasText: '→ Session 1: please merge' })).toHaveCount(
+    await expect(row('Session 1')).toHaveCount(1);
+    await expect(detail).toContainText('Done with the message: please merge');
+    await expect(fly.getByTestId('fly-waiting')).toHaveText('1 waits on you');
+    // The ticker: the message between sessions, and the turn it started marked with its sender (P6).
+    await expect(ticker.locator('.fly-line', { hasText: '→ Session 1: please merge' })).toHaveCount(
       1,
     );
     await expect(
-      feed.locator('.fly-line', { hasText: 'a message from Session 2' }).first(),
+      ticker.locator('.fly-line', { hasText: 'a message from Session 2' }).first(),
     ).toContainText('Session 1');
-    // T7-8: the sender as Canopy names it, not its wrapper's plain characters.
-    await expect(feed).not.toContainText('Session-2');
+    await expect(ticker).not.toContainText('Session-2'); // T7-8
   } finally {
     await app.close();
   }
 });
 
-test('a question, a plan and a cut request show whole on their cards; tasks reach the feed', async () => {
+test('a question, a plan and a cut request show whole in the detail, with what was asked and answered; tasks stay out of the ticker', async () => {
   const repo = makeRepo('fly-dialogs');
   const data = dataWith('data-dialogs', [repoEntry(repo, 'fly-dialogs')]);
   const { app, page } = await launchCanopy({
@@ -199,51 +208,58 @@ test('a question, a plan and a cut request show whole on their cards; tasks reac
     pick: repo,
     claudeConfigDir: join(work, 'claude-config-dialogs'),
   });
-  const { terminal, type, flyButton, fly, card, closeFly } = helpers(page);
+  const { terminal, type, flyButton, fly, detail, ticker, closeFly } = helpers(page);
   try {
     await page.getByRole('button', { name: 'New session in fly-dialogs' }).click();
     await expect(terminal('s1')).toContainText('fake agent ready');
 
+    await type('s1', 'prompt pick a colour for the header');
     await type('s1', 'flyquestion');
     await flyButton.click();
-    const question = card('Session 1');
-    await expect(question).toContainText('question');
-    await expect(question).toContainText('Colour');
-    await expect(question).toContainText('Which colour?');
-    await expect(question.locator('.fly-options li')).toHaveText([
+    await expect(detail.locator('.fly-pill')).toHaveText('Question');
+    await expect(detail).toContainText('Colour');
+    await expect(detail).toContainText('Which colour?');
+    await expect(detail.locator('.fly-options li')).toHaveText([
       '○ Red · Choose red',
       '○ Blue · Choose blue',
     ]);
+    const started = detail.getByRole('region', { name: 'What started it' });
+    await expect(started.locator('.fly-asked')).toHaveText('pick a colour for the header');
     await closeFly();
-    await type('s1', 'allow');
 
-    // A plan's text from its payload; the file it names is never shown (ADR 0003).
+    // P12: the user picks Red (AskUserQuestion's PostToolUse, as measured), then a plan in the same turn: its detail
+    // says what was asked and answered, across main and the window. A plan's text as elements; its file never shown.
+    await type('s1', 'flyanswer');
     await type('s1', 'flyplan');
     await flyButton.click();
-    await expect(card('Session 1')).toContainText('plan approval');
-    await expect(card('Session 1').locator('.fly-plan')).toHaveText(
-      '# Plan\n\nCreate d.txt containing hi.',
-    );
+    await expect(detail.locator('.fly-pill')).toHaveText('Plan');
+    await expect(started.locator('.fly-asked')).toHaveText('pick a colour for the header');
+    await expect(started.locator('.fly-answered')).toHaveText([
+      'You answered: Which colour? → Red',
+    ]);
+    await expect(detail.locator('.fly-plan h3')).toHaveText('Plan');
+    await expect(detail.locator('.fly-plan p')).toHaveText('Create d.txt containing hi.');
+    await expect(detail.locator('.fly-plan')).not.toContainText('#');
     await expect(fly).not.toContainText('never-read');
     await closeFly();
     await type('s1', 'allow');
 
-    // Over 64 KiB: cut, and the card says so.
+    // Over 64 KiB: cut, and the detail says so.
     await type('s1', 'flybig');
     await flyButton.click();
-    await expect(card('Session 1')).toContainText('Cut at 64 KiB');
-    const shown = await card('Session 1').locator('.fly-code').textContent();
+    await expect(detail).toContainText('Cut at 64 KiB');
+    const shown = await detail.locator('.fly-code').textContent();
     expect(shown?.length).toBeLessThanOrEqual(64 * 1024);
     await closeFly();
     await type('s1', 'allow');
 
-    // P10: the task tools are on for Canopy's sessions by default; each task is a feed line.
+    // 7.1's P10: the task tools are on by default; a task line is bookkeeping, never in the ticker (P6, C4).
     await type('s1', 'flytasks');
     await expect(terminal('s1')).toContainText('task tools: 1');
+    await type('s1', 'done');
     await flyButton.click();
-    const feed = fly.getByRole('region', { name: 'Feed' });
-    await expect(feed.locator('.fly-line-text').first()).toHaveText('Task done: Say hi');
-    await expect(feed.locator('.fly-line', { hasText: 'Task: Say hi' })).toHaveCount(1);
+    await expect(ticker.locator('.fly-line', { hasText: 'Turn ended' })).toHaveCount(1);
+    await expect(ticker).not.toContainText('Task');
   } finally {
     await app.close();
   }
@@ -280,7 +296,7 @@ test("the task tools' setting reaches the next session, and the user's own value
   }
 });
 
-test("Canopy's session sits in the drawer; a Canopy item is answered on its card; the filter stays across a switch", async () => {
+test("Canopy's session is a drawer on c; a Canopy item is answered in the detail; the filter stays across a switch", async () => {
   const repoA = makeRepo('fly-a');
   const repoB = makeRepo('fly-b');
   const data = dataWith('data-drawer', [repoEntry(repoA, 'fly-a'), repoEntry(repoB, 'fly-b')]);
@@ -289,8 +305,10 @@ test("Canopy's session sits in the drawer; a Canopy item is answered on its card
     pick: repoA,
     claudeConfigDir: join(work, 'claude-config-drawer'),
     canopySession: true,
+    // Canopy's session's reply, in Markdown, for the drawer (P3).
+    env: { CANOPY_FAKE_REPLY: JSON.stringify('## Status\n\nAll **done**: `ok`.').slice(1, -1) },
   });
-  const { session, terminal, type, flyButton, flyCount, fly, card } = helpers(page);
+  const { session, terminal, type, flyButton, flyCount, fly, row, detail, ticker } = helpers(page);
   const canopyCard = page.locator('.canopy-pinned .session');
   try {
     await expect(canopyCard).toHaveCount(1, { timeout: 10_000 });
@@ -298,7 +316,7 @@ test("Canopy's session sits in the drawer; a Canopy item is answered on its card
     await expect(canopyCard).toHaveAttribute('data-light', 'idle', { timeout: 10_000 });
     await type(canopy, 'work');
     await type(canopy, 'done');
-    // Looked at as it ended, so it makes no card (P4).
+    // Looked at as it ended, so it makes no item (7.1's P4).
     await expect(canopyCard).toHaveAttribute('data-light', 'seen');
 
     await page.getByRole('button', { name: 'New session in fly-a' }).click();
@@ -308,46 +326,54 @@ test("Canopy's session sits in the drawer; a Canopy item is answered on its card
     const b = (await page.locator('.session.selected').getAttribute('data-session-key')) ?? '';
     await expect(terminal(b)).toContainText('fake agent ready');
 
-    // A message from another repo waits for the user's Deliver: a Canopy item, on the receiver's card. Both repos'
-    // sessions are *Session 1*, so the receiver is named by its id, as `sessions` lists it.
+    // A message from another repo waits for the user's Deliver: a Canopy item of the receiver's. Both repos' sessions
+    // are *Session 1*, so the receiver is named by its id, as `sessions` lists it.
     await type(a, 'api sessions');
     await expect(terminal(a)).toContainText(/api: you .*? id=[0-9a-f-]{36}/);
     const receiverId =
       /api: you [^\n]*? id=([0-9a-f-]{36})/.exec((await terminal(a).textContent()) ?? '')?.[1] ??
       '';
-    const receiver = 'Session 1';
     await type(b, `api message ${JSON.stringify({ to: receiverId, text: 'cross-repo' })}`);
     await expect(terminal(b)).toContainText('status=held');
     await expect(flyCount).toHaveText('1');
 
     await flyButton.click();
-    const drawer = fly.getByRole('region', { name: "Canopy's session" });
-    await expect(drawer).toContainText('Done: the fake task is finished.');
-    const held = card(receiver);
-    await expect(held.getByRole('region', { name: 'A message waits for you' })).toContainText(
+    await expect(row('Session 1').locator('.fly-pill')).toHaveText('Message');
+    await expect(detail.getByRole('region', { name: 'A message waits for you' })).toContainText(
       'cross-repo',
     );
-    // T7-7: both are *Session 1*: the card names its repo and worktree, and the feed's line its sender's.
-    await expect(held.locator('.fly-card-place')).toHaveText('fly-a › main');
+    // T7-7: both are *Session 1*: the detail names its repo and worktree, and the ticker's line its sender's.
+    await expect(detail.locator('.fly-detail-where')).toContainText('fly-a › main');
     await expect(
-      fly
-        .getByRole('region', { name: 'Feed' })
+      ticker
         .locator('.fly-line', { hasText: '→ Session 1: cross-repo' })
         .locator('.fly-line-place'),
     ).toHaveText('fly-b › main');
 
-    // The drawer folds to its title line, and opens again (P8, layout C).
-    await drawer.getByRole('button', { name: 'Hide' }).click();
-    await expect(drawer.locator('.fly-drawer-body')).toHaveCount(0);
-    await expect(drawer).toContainText('Canopy’s session');
-    await expect(drawer.getByRole('button', { name: 'Show' })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
+    // P7: the drawer is closed by default; `c` opens it, its reply as elements; Esc closes it, then Fly.
+    const drawer = fly.getByRole('complementary', { name: "Canopy's session" });
+    await expect(drawer).toHaveCount(0);
+    await page.keyboard.press('c');
+    await expect(drawer.locator('h3')).toHaveText('Status');
+    await expect(drawer.locator('strong')).toHaveText('done');
+    await expect(drawer.locator('code')).toHaveText('ok');
+    expect((await drawer.textContent()) ?? '').not.toMatch(/##|\*\*|`/);
+    await page.keyboard.press('Escape');
+    await expect(drawer).toHaveCount(0);
+    await expect(fly).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(fly).toBeHidden();
+    await flyButton.click();
+    await fly.getByRole('button', { name: /Canopy’s session/ }).click();
+    await expect(drawer).toBeVisible();
 
-    // The filter and the fold: fly-b's view shows no card of fly-a's, and both stay across Usage, Plans and a session.
+    // The filter narrows the inbox: fly-b has nothing waiting, so its overview shows; it stays across Usage, Plans
+    // and a session, as the drawer does.
     await fly.getByLabel('Show the repo').selectOption(repoB);
-    await expect(held).toHaveCount(0);
+    await expect(row('Session 1')).toHaveCount(0);
+    await expect(
+      fly.getByRole('region', { name: 'Overview' }).locator('.fly-repo-head'),
+    ).toHaveText([/^fly-b/]);
     await page.getByRole('button', { name: 'Usage', exact: true }).click();
     await expect(fly).toBeHidden();
     await flyButton.click();
@@ -356,16 +382,16 @@ test("Canopy's session sits in the drawer; a Canopy item is answered on its card
     await session(b).click();
     await flyButton.click();
     await expect(fly.getByLabel('Show the repo')).toHaveValue(repoB);
-    await expect(held).toHaveCount(0);
-    await expect(drawer.locator('.fly-drawer-body')).toHaveCount(0);
-    await drawer.getByRole('button', { name: 'Show' }).click();
-    await expect(drawer).toContainText('Done: the fake task is finished.');
+    await expect(row('Session 1')).toHaveCount(0);
+    await expect(drawer).toBeVisible();
     await fly.getByLabel('Show the repo').selectOption('');
 
-    // Answered on its card, through 5.25's call: it leaves, and the count with it.
-    await held.getByRole('button', { name: 'Deliver' }).click();
-    await expect(held).toHaveCount(0);
+    // Answered in the detail, through 5.25's call: it leaves, and the count with it; the overview shows.
+    await row('Session 1').click();
+    await detail.getByRole('button', { name: 'Deliver' }).click();
+    await expect(row('Session 1')).toHaveCount(0);
     await expect(flyCount).toHaveCount(0);
+    await expect(fly.getByRole('region', { name: 'Overview' })).toBeVisible();
 
     // The drawer's Open goes to Canopy's session.
     await drawer.getByRole('button', { name: 'Open' }).click();
@@ -375,7 +401,7 @@ test("Canopy's session sits in the drawer; a Canopy item is answered on its card
   }
 });
 
-test('a trust prompt is a card with Open only; an ask is confirmed on its card, whole, and the feed says so', async () => {
+test('a trust prompt has Open only; an ask is confirmed in the detail, whole, and the ticker says so', async () => {
   const repo = makeRepo('fly-ask');
   const data = dataWith('data-ask', [repoEntry(repo, 'fly-ask')]);
   const { app, page } = await launchCanopy({
@@ -384,26 +410,30 @@ test('a trust prompt is a card with Open only; an ask is confirmed on its card, 
     claudeConfigDir: join(work, 'claude-config-ask'),
     env: { CANOPY_FAKE_CLAUDE_TRUST: 'ask' },
   });
-  const { session, terminal, type, flyButton, flyCount, fly, card, closeFly } = helpers(page);
+  const { session, terminal, type, flyButton, flyCount, detail, ticker, closeFly } = helpers(page);
   try {
-    // T1-18's folder-trust prompt: a *needs you* no hook describes, so a card of no known kind, with Open only.
+    // T1-18's folder-trust prompt: a *needs you* no hook describes, of no known kind, with Open only; no turn was
+    // seen to open, so nothing says what started it (P12).
     await page.getByRole('button', { name: 'New session in fly-ask' }).click();
     await expect(terminal('s1')).toContainText('Yes, I trust this folder');
     await expect(session('s1')).toHaveAttribute('data-light', 'needs_you');
     await expect(flyCount).toHaveText('1');
     await flyButton.click();
-    const trust = card('Session 1');
-    await expect(trust).toContainText('needs you');
-    await expect(trust).toContainText('It waits on you in its terminal.');
-    await expect(trust.getByRole('button')).toHaveText(['Open', 'Not yet']);
-    await trust.getByRole('button', { name: 'Open', exact: true }).click();
+    await expect(detail.locator('.fly-pill')).toHaveText('Needs you');
+    await expect(detail).toContainText('It waits on you in its terminal.');
+    await expect(detail.getByRole('region', { name: 'What started it' })).toHaveCount(0);
+    const buttons = detail.locator('.fly-card-actions').getByRole('button');
+    await expect(buttons).toHaveCount(2);
+    await expect(buttons.nth(0)).toHaveAccessibleName('Open');
+    await expect(buttons.nth(1)).toHaveAccessibleName('Not yet');
+    await buttons.nth(0).click();
     await page.locator('.session-terminal[data-session-key="s1"]').click();
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
     await expect(terminal('s1')).toContainText('fake agent ready');
     await expect(flyCount).toHaveCount(0);
 
-    // An ask with an 8 KiB first command, the most a start takes: shown whole on its card, never cut (P4).
+    // An ask with an 8 KiB first command, the most a start takes: shown whole, never cut (7.1's P4).
     const tail = ' TAIL-0123456789-END';
     const words = 'read the plan and ';
     const long = `${words.repeat(Math.ceil(8192 / words.length)).slice(0, 8192 - tail.length)}${tail}`;
@@ -413,23 +443,22 @@ test('a trust prompt is a card with Open only; an ask is confirmed on its card, 
     await expect(terminal('s1')).toContainText("api: waiting for the user's OK in Canopy");
     await expect(flyCount).toHaveText('1');
     await flyButton.click();
-    const ask = card('Session 1').getByRole('region', { name: 'A session asks you' });
+    await expect(detail.locator('.fly-pill')).toHaveText('Canopy asks');
+    const ask = detail.getByRole('region', { name: 'A session asks you' });
     await expect(ask).toContainText(tail.trim());
-    await expect(card('Session 1')).not.toContainText('Cut at 64 KiB');
+    await expect(detail).not.toContainText('Cut at 64 KiB');
 
-    // *Confirm* on the card: the session starts, the dock under the asker drops it, and the feed has the line.
+    // *Confirm* in the detail: the session starts, and the ticker has the user's answer and the asker's turn.
     await ask.getByRole('button', { name: 'Confirm' }).click();
     await expect(flyCount).toHaveCount(0);
     await expect(page.locator('.session')).toHaveCount(2, { timeout: 15_000 });
+    await expect(ticker.locator('.fly-line', { hasText: 'by you' })).toHaveCount(1);
+    // T7-8: the confirmed ask's notice wakes the asker; its turn's line names the app. The notice itself is Canopy's
+    // to a session, never in the ticker (P6).
     await expect(
-      fly.getByRole('region', { name: 'Feed' }).locator('.fly-line', { hasText: 'by you' }),
+      ticker.locator('.fly-line', { hasText: 'a message from the Canopy app' }),
     ).toHaveCount(1);
-    // T7-8: the confirmed ask's notice wakes the asker; its turn's line names the app as every line does.
-    await expect(
-      fly
-        .getByRole('region', { name: 'Feed' })
-        .locator('.fly-line', { hasText: 'a message from the Canopy app' }),
-    ).toHaveCount(1);
+    await expect(ticker.locator('.fly-line', { hasText: '→ Session 1' })).toHaveCount(0);
     await closeFly();
     await session('s1').click();
     await expect(page.getByRole('region', { name: 'A session asks you' })).toHaveCount(0);
@@ -438,25 +467,22 @@ test('a trust prompt is a card with Open only; an ask is confirmed on its card, 
   }
 });
 
-test('each card and line names its repo and worktree; a last reply is plain, whole lines; Mark seen (T7-7, T7-8, T7-10)', async () => {
+test('the detail names its repo and worktree and shows a reply as elements, whole; Mark seen on s; the overview tile (T7-7, T7-11, T7-10)', async () => {
   const repoX = makeRepo('fly-x');
   const repoY = makeRepo('fly-y');
   const data = dataWith('data-place', [repoEntry(repoX, 'fly-x'), repoEntry(repoY, 'fly-y')]);
-  // A Markdown reply of seven lines once its marks and blank lines go: the *Sessions* column shows three.
-  const reply = [
-    '## Summary',
-    '',
-    'The **login form** posts to `/auth/login`.',
-    '',
-    ...['one', 'two', 'three', 'four', 'five'].map((n) => `- item ${n}`),
-  ].join('\n');
+  // A Markdown reply of 40 lines and more (C2), with a heading, bold, code and a list (P3, T7-11).
+  const items = Array.from({ length: 40 }, (_, n) => `- item ${String(n + 1)}`);
+  const reply = ['## Summary', '', 'The **login form** posts to `/auth/login`.', '', ...items].join(
+    '\n',
+  );
   const { app, page } = await launchCanopy({
     data,
     pick: repoX,
     claudeConfigDir: join(work, 'claude-config-place'),
     env: { CANOPY_FAKE_REPLY: JSON.stringify(reply).slice(1, -1) },
   });
-  const { session, terminal, type, flyButton, flyCount, fly, closeFly } = helpers(page);
+  const { session, terminal, type, flyButton, flyCount, fly, row, detail, ticker } = helpers(page);
   try {
     await page.getByRole('button', { name: 'New session in fly-x' }).click();
     const x = (await page.locator('.session.selected').getAttribute('data-session-key')) ?? '';
@@ -473,54 +499,50 @@ test('each card and line names its repo and worktree; a last reply is plain, who
     await expect(flyCount).toHaveText('1');
 
     await flyButton.click();
-    const ended = fly.locator('.fly-card', { hasText: 'turn ended' });
-    await expect(ended.locator('.fly-card-place')).toHaveText('fly-x › main');
-    await expect(ended).toHaveAttribute('aria-label', 'Session 1, fly-x › main: turn ended');
-    const line = fly
-      .getByRole('region', { name: 'Feed' })
-      .locator('.fly-line', { hasText: 'Turn ended' })
-      .first();
+    const item = detail.locator('.fly-detail-item');
+    await expect(item).toHaveAttribute('aria-label', 'Session 1, fly-x › main: Turn ended');
+    await expect(row('Session 1').locator('.fly-row-summary')).toHaveText('Summary');
+    const line = ticker.locator('.fly-line', { hasText: 'Turn ended' }).first();
     await expect(line.locator('.fly-line-name')).toHaveText('Session 1');
     await expect(line.locator('.fly-line-place')).toHaveText('fly-x › main');
 
-    // The last reply: its words, and three whole lines of them (T7-8).
-    const last = fly.getByRole('region', { name: 'Sessions' }).locator('.fly-last-reply');
-    await expect(last).toHaveText(
-      [
-        'Summary',
-        'The login form posts to /auth/login.',
-        ...['one', 'two', 'three', 'four', 'five'].map((n) => `• item ${n}`),
-      ].join('\n'),
-    );
-    const box = await last.evaluate((el: Clamped) => ({
-      shown: el.clientHeight,
-      whole: el.scrollHeight,
-      line: parseFloat((globalThis as unknown as Styled).getComputedStyle(el).lineHeight),
-    }));
-    expect(box.whole).toBeGreaterThan(box.shown);
-    expect(Math.abs(box.shown - 3 * box.line)).toBeLessThan(1);
+    // P3: the reply as elements, never raw: a heading, bold, code and every item of its list (C2: whole, scrolling).
+    const md = detail.locator('.fly-reply');
+    await expect(md.locator('h3')).toHaveText('Summary');
+    await expect(md.locator('strong')).toHaveText('login form');
+    await expect(md.locator('code')).toHaveText('/auth/login');
+    await expect(md.locator('li')).toHaveCount(40);
+    await expect(md.locator('li').last()).toHaveText('item 40');
+    const text = (await md.textContent()) ?? '';
+    expect(text).not.toMatch(/##|\*\*|`/);
+    await md.locator('li').last().scrollIntoViewIfNeeded();
+    await expect(md.locator('li').last()).toBeInViewport();
 
-    // *Mark seen* is on a *turn ended* card only: the card goes, the light turns Seen as a look would (T7-10).
-    await expect(ended.getByRole('button')).toHaveText(['Open', 'Mark seen', 'Not yet']);
-    await ended.getByRole('button', { name: 'Mark seen' }).click();
-    await expect(ended).toHaveCount(0);
+    // P4: the rail says the session is on no plan item and in no batch, and what it reported.
+    const rail = fly.getByRole('complementary', { name: 'Context' });
+    await expect(rail).toContainText('On no plan item.');
+    await expect(rail).toContainText('In no batch.');
+
+    // *Mark seen* on `s`: the item goes, the light turns Seen as a look would (T7-10); with nothing left, the
+    // overview shows, its tile with the reply's last line.
+    await expect(detail.getByRole('button', { name: 'Mark seen' })).toBeVisible();
+    await page.keyboard.press('s');
+    await expect(row('Session 1')).toHaveCount(0);
     await expect(flyCount).toHaveCount(0);
     await expect(session(x)).toHaveAttribute('data-light', 'seen');
-    await expect(page.locator('.session.selected')).toHaveAttribute('data-session-key', y);
-
-    // A later turn's end, unseen, brings a new card.
-    await closeFly();
-    await type(x, 'work');
-    await type(x, 'later');
-    await session(y).click();
-    await expect(session(x)).toHaveAttribute('data-light', 'finished');
-    await expect(flyCount).toHaveText('1');
+    const overview = fly.getByRole('region', { name: 'Overview' });
+    const tile = overview.locator(`.fly-tile[data-session-key="${x}"]`);
+    await expect(tile.locator('.fly-last-reply')).toHaveText('• item 40');
+    // A tile's click opens its session, as *Open* does.
+    await tile.locator('.fly-last-reply').click();
+    await expect(fly).toBeHidden();
+    await expect(page.locator('.session.selected')).toHaveAttribute('data-session-key', x);
   } finally {
     await app.close();
   }
 });
 
-test("a turn-ended card's Open and Mark seen drop it while a message's turn works (T7-13)", async () => {
+test("a turn-ended item's Open and Mark seen drop it while a message's turn works (T7-13)", async () => {
   const repo = makeRepo('fly-working');
   const data = dataWith('data-working', [repoEntry(repo, 'fly-working')]);
   const { app, page } = await launchCanopy({
@@ -528,7 +550,7 @@ test("a turn-ended card's Open and Mark seen drop it while a message's turn work
     pick: repo,
     claudeConfigDir: join(work, 'claude-config-working'),
   });
-  const { session, terminal, type, flyButton, flyCount, fly, card } = helpers(page);
+  const { session, terminal, type, flyButton, flyCount, fly, row, detail } = helpers(page);
   /** Session 1's user turn ends unseen (`later`: Stop 1.5 s on), then a message's turn there works until released. */
   const endedThenWorking = async (release: string) => {
     await type('s1', 'work');
@@ -545,30 +567,107 @@ test("a turn-ended card's Open and Mark seen drop it while a message's turn work
     await page.getByRole('button', { name: 'New session in fly-working' }).click();
     await expect(terminal('s2')).toContainText('fake agent ready');
 
-    // *Open* while it works: the card goes at once, though the light has no *seen* to report until it rests.
+    // *Open* while it works: the item goes at once, though the light has no *seen* to report until it rests.
     const first = join(work, 'release-open');
     await endedThenWorking(first);
     await flyButton.click();
-    await card('Session 1').getByRole('button', { name: 'Open', exact: true }).click();
+    await detail.getByRole('button', { name: 'Open', exact: true }).click();
     await expect(page.locator('.session.selected')).toHaveAttribute('data-session-key', 's1');
     await session('s2').click();
     await expect(flyCount).toHaveCount(0);
-    // The message's turn ends unseen: no card comes back, as none waited.
+    // The message's turn ends unseen: no item comes back, as none waited.
     writeFileSync(first, '');
     await expect(session('s1')).toHaveAttribute('data-light', 'finished');
     await expect(flyCount).toHaveCount(0);
 
-    // *Mark seen* while it works: the card goes, and the session goes on working.
+    // *Mark seen* while it works: the item goes, and the session goes on working.
     const second = join(work, 'release-mark');
     await endedThenWorking(second);
     await flyButton.click();
-    await card('Session 1').getByRole('button', { name: 'Mark seen' }).click();
-    await expect(card('Session 1')).toHaveCount(0);
+    await detail.getByRole('button', { name: 'Mark seen' }).click();
+    await expect(row('Session 1')).toHaveCount(0);
     await expect(flyCount).toHaveCount(0);
     await expect(session('s1')).toHaveAttribute('data-light', 'working');
     writeFileSync(second, '');
     await expect(session('s1')).toHaveAttribute('data-light', 'finished');
-    await expect(fly.locator('.fly-card')).toHaveCount(0);
+    await expect(fly.locator('.fly-row')).toHaveCount(0);
+  } finally {
+    await app.close();
+  }
+});
+
+test('ten sessions and five waiting fit a 1280 px window; v and i switch views; the rail opens a session with the sidebar back (C1, P9)', async () => {
+  const repoP = makeRepo('fly-p');
+  const repoQ = makeRepo('fly-q');
+  const data = dataWith('data-scale', [repoEntry(repoP, 'fly-p'), repoEntry(repoQ, 'fly-q')]);
+  const { app, page } = await launchCanopy({
+    data,
+    pick: repoP,
+    claudeConfigDir: join(work, 'claude-config-scale'),
+  });
+  const { session, terminal, type, flyButton, flyCount, fly } = helpers(page);
+  try {
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0]?.setSize(1280, 800);
+    });
+    const keys: string[] = [];
+    for (const name of ['fly-p', 'fly-q'].flatMap((r) => [r, r, r, r, r])) {
+      await page.getByRole('button', { name: `New session in ${name}` }).click();
+      const key = (await page.locator('.session.selected').getAttribute('data-session-key')) ?? '';
+      keys.push(key);
+    }
+    for (const key of keys) await expect(terminal(key)).toContainText('fake agent ready');
+    // Five permission prompts, across both repos.
+    for (const key of [keys[0], keys[2], keys[4], keys[6], keys[8]]) {
+      await type(key ?? '', 'flyask');
+    }
+    await expect(flyCount).toHaveText('5');
+    // The sidebar's saved width, as it comes back.
+    const width = await page.locator('.sidebar').getAttribute('data-width');
+
+    await flyButton.click();
+    await expect(fly.locator('.fly-row')).toHaveCount(5);
+    // C1: no sideways scroll, in the page or the list; every row reachable.
+    const wide = await page.evaluate(() => {
+      const doc = (globalThis as unknown as { document: { documentElement: Wide } }).document;
+      return { scroll: doc.documentElement.scrollWidth, client: doc.documentElement.clientWidth };
+    });
+    expect(wide.scroll).toBeLessThanOrEqual(wide.client);
+    const list = await fly
+      .locator('.fly-inbox')
+      .evaluate((el: Wide) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+    expect(list.scroll).toBeLessThanOrEqual(list.client);
+    for (let i = 0; i < 5; i += 1) {
+      const r = fly.locator('.fly-row').nth(i);
+      await r.scrollIntoViewIfNeeded();
+      await expect(r).toBeInViewport();
+    }
+    // Grouped by repo, in the sidebar's order.
+    await expect(fly.locator('.fly-inbox .fly-repo-head')).toHaveText([/^fly-p/, /^fly-q/]);
+
+    // P5: `v` shows the overview while things wait, with every running session's tile; `i` goes back.
+    await page.keyboard.press('v');
+    await expect(fly.getByRole('region', { name: 'Overview' }).locator('.fly-tile')).toHaveCount(
+      10,
+    );
+    await page.keyboard.press('i');
+    await expect(fly.locator('.fly-row')).toHaveCount(5);
+
+    // P9: the sidebar is a rail of lights while Fly shows; a light opens its session, the full sidebar back.
+    const rail = page.getByRole('complementary', { name: 'Sessions' });
+    await expect(rail.locator('.rail-light')).toHaveCount(10);
+    await expect(page.locator('.sidebar')).toBeHidden();
+    await expect(rail.locator('.sidebar-border')).toHaveCount(0);
+    await rail.locator(`.rail-light[data-session-key="${keys[3] ?? ''}"]`).click();
+    await expect(fly).toBeHidden();
+    await expect(rail).toHaveCount(0);
+    await expect(page.locator('.sidebar')).toBeVisible();
+    await expect(page.locator('.sidebar')).toHaveAttribute('data-width', width ?? '');
+    await expect(page.locator('.session.selected')).toHaveAttribute(
+      'data-session-key',
+      keys[3] ?? '',
+    );
+    await expect(session(keys[3] ?? '')).toBeVisible();
   } finally {
     await app.close();
   }

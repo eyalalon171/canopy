@@ -48,6 +48,7 @@ import {
 import type { PlanItemRef } from '../../shared/start';
 import { IssueRefs, IssuesSection } from './IssuesSection';
 import { Light, lightTitle } from './Light';
+import { Inline } from './markdown'; // sprint 7.7: shared with Fly's replies
 import { PlanStartMenu } from './PlanStartMenu';
 import {
   canStartSprint,
@@ -56,7 +57,6 @@ import {
   CHANGE_SIGN,
   CHANGE_WORD,
   hasBranch,
-  inlinePieces,
   isRow,
   itemRef,
   MARK_NAME,
@@ -1000,25 +1000,6 @@ function ProgressBar({ done, total }: { readonly done: number; readonly total: n
 }
 
 /** A cell's inline Markdown, as plain React text: nothing is parsed as HTML. */
-function Inline({ text }: { readonly text: string }): ReactNode {
-  return (
-    <>
-      {inlinePieces(text).map((piece, i) => {
-        switch (piece.kind) {
-          case 'code':
-            return <code key={i}>{piece.text}</code>;
-          case 'strong':
-            return <strong key={i}>{piece.text}</strong>;
-          case 'em':
-            return <em key={i}>{piece.text}</em>;
-          default:
-            return <span key={i}>{piece.text}</span>;
-        }
-      })}
-    </>
-  );
-}
-
 // Sprint 5.9: a tab with no plan to show.
 
 interface NoPlanBodyProps {

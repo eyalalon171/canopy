@@ -87,8 +87,12 @@ function helpers(page: Page) {
   const fly = page.getByRole('region', { name: 'Fly' });
   const openFromFly = async (name: string) => {
     await page.getByRole('button', { name: /^Fly:/ }).click();
+    // Sprint 7.7: the session's row in Fly's inbox, then *Open* in its detail.
     await fly
-      .locator('.fly-card', { has: page.locator('b', { hasText: name }) })
+      .locator('.fly-row', { has: page.locator('.fly-row-name', { hasText: name }) })
+      .click();
+    await fly
+      .getByRole('region', { name: 'Selected' })
       .getByRole('button', { name: 'Open', exact: true })
       .click();
   };

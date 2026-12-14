@@ -1,5 +1,5 @@
 {
-  "_source": "sprint 7.1, P2: Claude Code 2.1.346 on Haiku, 2026-12-14; only the fields Fly reads, paths scrubbed",
+  "_source": "sprint 7.1, P2: Claude Code 2.1.346 on Haiku, 2026-12-14; only the fields Fly reads, paths scrubbed; questionAnswers: sprint 7.7, P12, the e1 checks run of 2026-12-14 on 2.1.347",
   "permission": {
     "hook_event_name": "PermissionRequest",
     "tool_name": "Bash",
@@ -85,5 +85,14 @@
     "task_id": "1",
     "task_subject": "Say hi",
     "task_description": "Say hi to the user."
+  },
+  "questionAnswers": {
+    "hook_event_name": "PostToolUse",
+    "tool_name": "AskUserQuestion",
+    "tool_response": {
+      "answers": {
+        "Which colour?": "Red"
+      }
+    }
   }
 }

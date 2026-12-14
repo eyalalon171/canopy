@@ -1,12 +1,14 @@
 /**
- * Fly (sprint 7.1, P8): one page of everything that waits on the user, laid out as P1's pick C. The queue of cards, the
- * sessions with their plan progress and last replies, and the feed are three columns. Canopy's own session sits in a
- * drawer under them. Over the session pane as *Activity* is, and kept mounted once opened, so its scroll, filter and
- * open fold stay across a switch. It never takes focus. Every text is shown as text.
+ * Fly (sprint 7.1, P8; sprint 7.7, the Fly inbox brief): one page for acting on what waits on the user. An inbox of
+ * what waits, grouped by repo, a large detail of the selected item and a context rail with its plan item, batch and
+ * train; the overview of every session when nothing waits, or on `v`; a one-line ticker of the feed; Canopy's session
+ * in a drawer. Over the session pane as *Activity* is, and kept mounted once opened, so its selection, filter and open
+ * fold stay across a switch. Keyboard first (P8), while focus isn't in a text field. Every text is shown as text, a
+ * reply's Markdown built as elements (P3), never as HTML.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
-import type { FlyCard, FlyLine, FlySnapshot } from '../../shared/fly';
+import type { FlyCard, FlyLine, FlySnapshot, FlyTurnStart } from '../../shared/fly';
 import type { RepoBatch } from '../../shared/batch';
 import { DONE_KEEP_MS, type DoneAsk } from '../../shared/modes';
 import type { RepoPlan } from '../../shared/plan';
@@ -14,23 +16,36 @@ import { Light } from './Light';
 import { AllToManual, ModeChip, semiAutoRepos } from './ModeViews';
 import { SpendMark } from './SpendMark';
 import type { SpendMark as Spend } from '../../shared/project-settings';
-import { lightOf, sessionLabel, isRunning, type SessionEntry } from './model';
+import { lightOf, sessionLabel, isRunning, usageParts, type SessionEntry } from './model';
 import {
   age,
-  cardKind,
+  blocks,
   EMPTY_FLY,
   withLine,
   withQueue,
-  feedFor,
+  flyItemAtOf,
   flyItemSession,
   flyQueue,
+  inboxGroups,
+  lastLine,
+  nextSelection,
+  overviewRepos,
+  pillOf,
   placeText,
-  plainText,
   progressOf,
+  railBatch,
+  railItem,
   sessionWhere,
+  startedBy,
+  startOf,
+  stepSelection,
   suggestionLines,
+  summaryOf,
+  tickerLines,
   type FlyItem,
 } from './fly-view';
+import { Inline, Markdown } from './markdown';
+import { ArtifactBadge, ContextBar, PullRequestBadge } from './session-badges';
 import { WaitingPanel, type WaitingAnswers } from './WaitingPanel';
 import { doneOutOfView, withSeen, type Waiting, type WaitingSession } from './waiting';
 
@@ -55,6 +70,8 @@ interface Props {
   readonly onOpenSetup: (sessionId: string) => void;
   /** T7-10: a *turn ended* card's *Mark seen*: the session's turn counts as looked at, as a look at it does. */
   readonly onMarkSeen: (sessionId: string) => void;
+  /** Sprint 7.7 (P6): the ticker's *Activity →*, as *Activity*'s own button opens it. */
+  readonly onOpenActivity: () => void;
   readonly onClose: () => void;
 }
 
@@ -144,7 +161,7 @@ function useNow(hidden: boolean): number {
   return now;
 }
 
-function time(at: number): string {
+export function time(at: number): string {
   const d = new Date(at);
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
@@ -154,7 +171,7 @@ function ClaudeCardBody({ card }: { readonly card: FlyCard }) {
     return card.reply === undefined || card.reply === '' ? (
       <p className="fly-note">Its turn ended with no reply.</p>
     ) : (
-      <div className="fly-reply">{card.reply}</div>
+      <Markdown className="fly-reply" text={card.reply} />
     );
   }
   if (card.kind === 'setup-failed') {
@@ -220,110 +237,190 @@ function ClaudeCardBody({ card }: { readonly card: FlyCard }) {
       return (
         <>
           <div className="fly-card-title">A plan to approve</div>
-          <pre className="fly-code fly-plan">{dialog.plan}</pre>
+          <Markdown className="fly-plan" text={dialog.plan} />
           {cut}
         </>
       );
   }
 }
 
-interface CardProps {
+/** What a key is for, on its button (P8). */
+function Key({ k }: { readonly k: string }) {
+  return (
+    <kbd className="fly-key" aria-hidden="true">
+      {k}
+    </kbd>
+  );
+}
+
+/** Whether a key went to a text field (or a select), where Fly's keys don't apply (P8). */
+function inTextField(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
+
+/** An item's kind as its pill's colour. */
+function pillClass(item: FlyItem): string {
+  if (item.kind === 'canopy') return 'canopy';
+  if (item.card.kind === 'turn-ended') return 'ended';
+  if (item.card.kind === 'setup-failed') return 'setup';
+  return 'needs';
+}
+
+interface RowProps {
   readonly item: FlyItem;
   readonly session: SessionEntry | undefined;
-  /** `repo › worktree` (T7-7), as the sidebar groups the session; empty for Canopy's own. */
+  readonly selected: boolean;
+  readonly now: number;
+  readonly onSelect: () => void;
+}
+
+/** One row of the inbox (P1): the light, the session's name, its branch, the kind's pill, a summary and its age. */
+function InboxRow({ item, session, selected, now, onSelect }: RowProps) {
+  const name = session === undefined ? 'A session' : sessionLabel(session);
+  const where = session === undefined ? undefined : sessionWhere(session);
+  const pill = pillOf(item);
+  const summary = summaryOf(item);
+  return (
+    <button
+      type="button"
+      className={selected ? 'fly-row selected' : 'fly-row'}
+      aria-pressed={selected}
+      aria-label={`${name}: ${pill}`}
+      data-fly-row={item.id}
+      onClick={onSelect}
+    >
+      <span className="fly-row-top">
+        {session !== undefined && <Light light={lightOf(session)} />}
+        <b className="fly-row-name">{name}</b>
+        {where !== undefined && <span className="fly-branch">{where}</span>}
+        <span className="fly-row-age">{age(flyItemAtOf(item), now)}</span>
+      </span>
+      <span className="fly-row-bottom">
+        <span className={`fly-pill fly-pill-${pillClass(item)}`}>{pill}</span>
+        <span className="fly-row-summary" title={summary}>
+          {summary}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+/**
+ * What started the item's turn (P12), above it: *You asked* with the user's whole prompt, or *From <sender>*, then each
+ * question the user answered in it, the latest last. Nothing when Canopy didn't see the turn open.
+ */
+function Started({ start }: { readonly start: FlyTurnStart | undefined }) {
+  if (start === undefined) return null;
+  const by = startedBy(start);
+  return (
+    <section className="fly-started" aria-label="What started it">
+      {by === undefined ? (
+        start.prompt !== undefined &&
+        start.prompt !== '' && (
+          <>
+            <div className="fly-started-label">You asked</div>
+            <div className="fly-asked">{start.prompt}</div>
+            {start.cut === true && (
+              <p className="fly-note fly-cut">
+                Cut at 64 KiB: Open shows it whole in its terminal.
+              </p>
+            )}
+          </>
+        )
+      ) : (
+        <div className="fly-started-label">From {by}</div>
+      )}
+      {start.answers.map((a, n) => (
+        <div key={n} className="fly-answered">
+          You answered: <span className="fly-answered-q">{a.question}</span> →{' '}
+          <b className="fly-answered-a">{a.answer}</b>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+interface DetailProps {
+  readonly item: FlyItem;
+  /** What started its turn (P12), when Canopy saw it open. */
+  readonly start: FlyTurnStart | undefined;
+  readonly session: SessionEntry | undefined;
+  /** `repo › worktree` (T7-7); empty for Canopy's own. */
   readonly place: string;
   readonly now: number;
   readonly answers: WaitingAnswers;
   readonly folded: boolean;
-  readonly onOpen: (sessionId: string) => void;
-  readonly onOpenSetup: (sessionId: string) => void;
-  readonly onMarkSeen: (sessionId: string) => void;
+  readonly onOpen: () => void;
+  readonly onMarkSeen: () => void;
+  readonly onNotYet: () => void;
 }
 
-function FlyCardView({
+/** The selected item, large (P2): its session, kind, place and age, then its whole reply or dialog, then its actions. */
+function Detail({
   item,
+  start,
   session,
   place,
   now,
   answers,
   folded,
   onOpen,
-  onOpenSetup,
   onMarkSeen,
-}: CardProps) {
-  const sessionId = flyItemSession(item);
+  onNotYet,
+}: DetailProps) {
   const name = session === undefined ? 'A session' : sessionLabel(session);
-  const kind =
-    item.kind === 'claude'
-      ? cardKind(item.card)
-      : item.item.kind === 'ask'
-        ? 'asks you'
-        : item.item.kind === 'held'
-          ? 'message'
-          : 'messages';
-  const kindClass =
-    item.kind === 'canopy'
-      ? 'canopy'
-      : item.card.kind === 'turn-ended'
-        ? 'ended'
-        : item.card.kind === 'setup-failed'
-          ? 'setup'
-          : 'needs';
-  const at = item.kind === 'claude' ? item.card.at : undefined;
+  const pill = pillOf(item);
   const setup = item.kind === 'claude' && item.card.kind === 'setup-failed';
   const ended = item.kind === 'claude' && item.card.kind === 'turn-ended';
   return (
     <article
-      className={`fly-card fly-card-${kindClass}`}
-      aria-label={place === '' ? `${name}: ${kind}` : `${name}, ${place}: ${kind}`}
+      className={`fly-detail-item fly-card-${pillClass(item)}`}
+      aria-label={place === '' ? `${name}: ${pill}` : `${name}, ${place}: ${pill}`}
       data-fly-card={item.id}
     >
-      {/* T7-7: two repos each have a *Session 1*: the card says where, as the sidebar's repo and worktree titles. */}
-      {place !== '' && (
-        <div className="fly-card-place" title={place}>
-          {place}
+      <header className="fly-detail-head">
+        <div className="fly-detail-title">
+          {session !== undefined && <Light light={lightOf(session)} />}
+          <b>{name}</b>
+          <span className={`fly-pill fly-pill-${pillClass(item)}`}>{pill}</span>
         </div>
-      )}
-      <div className="fly-card-meta">
-        {session !== undefined && <Light light={lightOf(session)} />}
-        <b>{name}</b>
-        {at !== undefined && <span>· {age(at, now)}</span>}
-        <span className="fly-card-kind">{kind}</span>
+        <div className="fly-detail-where">
+          {place !== '' && <span title={place}>{place}</span>}
+          <span>{age(flyItemAtOf(item), now)}</span>
+        </div>
+      </header>
+      <div className="fly-detail-body">
+        <Started start={start} />
+        {item.kind === 'claude' ? (
+          <ClaudeCardBody card={item.card} />
+        ) : (
+          <WaitingPanel
+            item={item.item}
+            answers={answers}
+            closed={session === undefined || !isRunning(session)}
+          />
+        )}
       </div>
-      {item.kind === 'claude' ? (
-        <ClaudeCardBody card={item.card} />
-      ) : (
-        <WaitingPanel
-          item={item.item}
-          answers={answers}
-          closed={session === undefined || !isRunning(session)}
-        />
-      )}
-      <div className="fly-card-actions">
+      <footer className="fly-card-actions">
         <button
           type="button"
           className={item.kind === 'claude' ? 'primary' : undefined}
           disabled={session === undefined}
-          onClick={() => {
-            // T7-13: the card goes in main, as the window's *seen* light comes only once the session rests.
-            if (ended) void window.canopy.flySeen(item.id);
-            if (setup) onOpenSetup(sessionId);
-            else onOpen(sessionId);
-          }}
+          onClick={onOpen}
         >
-          {setup ? 'Open Setup' : 'Open'}
+          {setup ? 'Open Setup' : 'Open'} <Key k="o" />
         </button>
         {ended && (
           <button
             type="button"
-            title="Its turn counts as looked at: the card goes, and the session's light turns Seen"
+            title="Its turn counts as looked at: the item goes, and the session's light turns Seen"
             disabled={session === undefined}
-            onClick={() => {
-              void window.canopy.flySeen(item.id); // T7-13: whatever the session does now
-              onMarkSeen(sessionId);
-            }}
+            onClick={onMarkSeen}
           >
-            Mark seen
+            Mark seen <Key k="s" />
           </button>
         )}
         {folded ? (
@@ -334,36 +431,305 @@ function FlyCardView({
           <button
             type="button"
             title="Later: it comes back by itself when its session does anything new"
-            onClick={() => void window.canopy.flyNotYet(item.id)}
+            onClick={onNotYet}
           >
-            Not yet
+            Not yet <Key k="l" />
           </button>
         )}
-      </div>
+      </footer>
     </article>
   );
 }
 
-function FeedLine({
+const TRAIN_WORD: Readonly<Record<string, string>> = {
+  building: 'building',
+  conflict: 'conflict',
+  built: 'built',
+  gating: 'gating',
+  passed: 'passed',
+  failed: 'failed',
+  merging: 'merging',
+  merged: 'merged',
+};
+
+interface RailProps {
+  readonly session: SessionEntry | undefined;
+  readonly plans: readonly RepoPlan[];
+  readonly batch: RepoBatch | undefined;
+  readonly asking: ReadonlySet<string>;
+  readonly nameOf: (sessionId: string) => string | undefined;
+}
+
+/**
+ * The context rail (P4): the selected session's plan item with its steps, its batch with each branch's state, the lead,
+ * the mode and the train's state, then its PR, context and spend. A session in no batch, or on no plan item, says so.
+ */
+function Rail({ session, plans, batch, asking, nameOf }: RailProps) {
+  if (session === undefined || session.canopy === true) {
+    return (
+      <aside className="fly-rail" aria-label="Context">
+        <p className="fly-note">
+          {session === undefined
+            ? 'This session isn’t running.'
+            : 'Canopy’s own session belongs to no repo: no plan item or batch.'}
+        </p>
+      </aside>
+    );
+  }
+  const item = railItem(session, plans);
+  const inBatch = railBatch(session, batch, asking, nameOf);
+  const parts = usageParts(session.usage);
+  const pr = session.usage?.pullRequest;
+  return (
+    <aside className="fly-rail" aria-label="Context">
+      <section className="fly-rail-part" aria-label="Plan item">
+        <h4>Plan item</h4>
+        {item === undefined ? (
+          <p className="fly-note">On no plan item.</p>
+        ) : item.kind === 'sprint' ? (
+          <>
+            <div className="fly-rail-item">
+              <b>{item.label}</b>
+              {item.total > 0 && (
+                <span className="fly-rail-count">
+                  {item.done}/{item.total}
+                </span>
+              )}
+            </div>
+            {item.title !== undefined && (
+              <div className="fly-rail-title">
+                <Inline text={item.title} />
+              </div>
+            )}
+            {item.total > 0 && (
+              <span className="fly-bar" aria-hidden="true">
+                <i style={{ width: `${String(Math.round((100 * item.done) / item.total))}%` }} />
+              </span>
+            )}
+            {item.steps.length > 0 && (
+              <ul className="fly-steps" aria-label="Steps">
+                {item.steps.map((step, n) => (
+                  <li key={n} className={step.done ? 'done' : undefined}>
+                    <span className="fly-step-box" aria-label={step.done ? 'done' : 'to do'}>
+                      {step.done ? '☑' : '☐'}
+                    </span>
+                    <span className="fly-step-text">
+                      <Inline text={step.text} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <>
+            <div className="fly-rail-item">
+              <b>{item.label}</b>
+            </div>
+            <div className="fly-rail-title">
+              <Inline text={item.text} />
+            </div>
+            {item.next !== '' && (
+              <div className="fly-rail-next">
+                Next: <Inline text={item.next} />
+              </div>
+            )}
+          </>
+        )}
+      </section>
+      <section className="fly-rail-part" aria-label="Batch">
+        <h4>Batch</h4>
+        {inBatch === undefined ? (
+          <p className="fly-note">In no batch.</p>
+        ) : (
+          <>
+            <ul className="fly-rail-branches">
+              {inBatch.branches.map((b) => (
+                <li key={b.branch} className={b.own ? 'own' : undefined}>
+                  <span className="fly-rail-branch" title={b.branch}>
+                    {b.item ?? b.branch}
+                  </span>
+                  <span className={`fly-state fly-state-${b.tone}`}>{b.state}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="fly-rail-line">
+              Lead: {inBatch.lead ?? 'none'} · {inBatch.mode}
+            </div>
+            {inBatch.train !== undefined && (
+              <div className="fly-rail-line" title={inBatch.train.reason}>
+                Train: {TRAIN_WORD[inBatch.train.state] ?? inBatch.train.state}
+                <span className="fly-rail-reason"> · {inBatch.train.reason}</span>
+              </div>
+            )}
+          </>
+        )}
+      </section>
+      <section className="fly-rail-part" aria-label="Session">
+        <h4>Session</h4>
+        <div className="fly-rail-marks">
+          {pr !== undefined && session.id !== undefined && (
+            <PullRequestBadge sessionId={session.id} pr={pr} />
+          )}
+          {parts?.contextPercent !== undefined && (
+            <span className="fly-rail-context">
+              <ContextBar parts={parts} />
+            </span>
+          )}
+          {parts?.cost !== undefined && <span className="fly-rail-cost">{parts.cost}</span>}
+          {pr === undefined && parts === undefined && (
+            <span className="fly-note">Nothing reported yet.</span>
+          )}
+        </div>
+      </section>
+    </aside>
+  );
+}
+
+interface OverviewProps {
+  readonly repos: readonly Repo[];
+  readonly running: readonly SessionEntry[];
+  readonly plans: readonly RepoPlan[];
+  readonly batches: ReadonlyMap<string, RepoBatch>;
+  readonly spendMarks: ReadonlyMap<string, Spend>;
+  readonly replies: Readonly<Record<string, string>>;
+  readonly onOpen: (sessionId: string) => void;
+}
+
+/**
+ * The overview (P5): every running session as a tile, under its repo, whose heading carries its batch's branches as
+ * small bars and the train's state. A tile's click opens its session as *Open* does.
+ */
+function Overview({ repos, running, plans, batches, spendMarks, replies, onOpen }: OverviewProps) {
+  const view = overviewRepos(repos, running, batches);
+  return (
+    <section className="fly-overview" aria-label="Overview">
+      {view.length === 0 && <p className="fly-empty">No session runs.</p>}
+      {view.map(({ repo, sessions, bars, train }) => (
+        <div key={repo.path} className="fly-repo">
+          <div className="fly-repo-head">
+            {repo.name}
+            <SpendMark repoName={repo.name} mark={spendMarks.get(repo.path)} />
+            <ModeChip repoName={repo.name} batch={batches.get(repo.path)} />
+            {bars.length > 0 && (
+              <span className="fly-bars" aria-label={`${repo.name}'s batch`}>
+                {bars.map((b) => (
+                  <i key={b.branch} className={`fly-state-${b.tone}`} title={b.label} />
+                ))}
+              </span>
+            )}
+            {train !== undefined && (
+              <span className="fly-train" title={train.reason}>
+                train {TRAIN_WORD[train.state] ?? train.state}
+              </span>
+            )}
+          </div>
+          <div className="fly-tiles">
+            {sessions.map((s) => {
+              const progress = progressOf(s, plans);
+              const line = lastLine(s.id === undefined ? undefined : replies[s.id]);
+              const parts = usageParts(s.usage);
+              const pr = s.usage?.pullRequest;
+              return (
+                <article
+                  key={s.key}
+                  className="fly-tile"
+                  aria-label={sessionLabel(s)}
+                  data-session-key={s.key}
+                  onClick={(event) => {
+                    if ((event.target as HTMLElement).closest('button') !== null) return;
+                    if (s.id !== undefined) onOpen(s.id);
+                  }}
+                >
+                  <div className="fly-session-top">
+                    <Light light={lightOf(s)} />
+                    <button
+                      type="button"
+                      className="fly-tile-name"
+                      title="Open this session"
+                      onClick={() => {
+                        if (s.id !== undefined) onOpen(s.id);
+                      }}
+                    >
+                      {sessionLabel(s)}
+                    </button>
+                    {s.branch !== undefined && <span className="fly-branch">{s.branch}</span>}
+                  </div>
+                  {progress !== undefined && (
+                    <span className="fly-progress">
+                      {progress.label}
+                      {progress.progress !== undefined && progress.progress.total > 0 && (
+                        <>
+                          <span className="fly-bar" aria-hidden="true">
+                            <i
+                              style={{
+                                width: `${String(
+                                  Math.round(
+                                    (100 * progress.progress.done) / progress.progress.total,
+                                  ),
+                                )}%`,
+                              }}
+                            />
+                          </span>
+                          {progress.progress.done}/{progress.progress.total}
+                        </>
+                      )}
+                      {progress.text !== undefined && (
+                        <span className="fly-progress-text">{progress.text}</span>
+                      )}
+                    </span>
+                  )}
+                  {line !== '' && (
+                    <span className="fly-last-reply" title={line}>
+                      {line}
+                    </span>
+                  )}
+                  {(parts?.contextPercent !== undefined ||
+                    pr !== undefined ||
+                    s.artifact !== undefined) && (
+                    <div className="fly-tile-marks">
+                      {parts?.contextPercent !== undefined && (
+                        <span className="fly-tile-context">
+                          <ContextBar parts={parts} />
+                        </span>
+                      )}
+                      {pr !== undefined && s.id !== undefined && (
+                        <PullRequestBadge sessionId={s.id} pr={pr} />
+                      )}
+                      {s.artifact !== undefined && s.id !== undefined && (
+                        <ArtifactBadge sessionId={s.id} artifact={s.artifact} />
+                      )}
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** One line of the ticker (P6): its time, its session and place, and what happened. */
+function TickerLine({
   line,
   repoName,
 }: {
   readonly line: FlyLine;
   readonly repoName: string | undefined;
 }) {
-  // T7-7: two repos' sessions can share a name, and one repo's two worktrees: the line says where, under the name.
+  // T7-7: two repos' sessions can share a name, and one repo's two worktrees: the line says where.
   const place = placeText(repoName, line.where);
   return (
     <li className={`fly-line fly-line-${line.kind}`}>
       <time dateTime={new Date(line.at).toISOString()}>{time(line.at)}</time>
-      <span className="fly-line-who">
-        <span className="fly-line-name">{line.sessionName ?? ''}</span>
-        {place !== '' && (
-          <span className="fly-line-place" title={place}>
-            {place}
-          </span>
-        )}
-      </span>
+      <span className="fly-line-name">{line.sessionName ?? ''}</span>
+      {place !== '' && (
+        <span className="fly-line-place" title={place}>
+          {place}
+        </span>
+      )}
       <span className="fly-line-text">
         {line.by === 'lead' && (
           <span className="done-ok" aria-hidden="true">
@@ -382,6 +748,8 @@ function FeedLine({
   );
 }
 
+type FlyMode = 'inbox' | 'overview';
+
 export function FlyView({
   fly,
   waiting,
@@ -394,65 +762,182 @@ export function FlyView({
   onOpen,
   onOpenSetup,
   onMarkSeen,
+  onOpenActivity,
   onClose,
 }: Props) {
   const [repoFilter, setRepoFilter] = useState<string>();
   const [laterOpen, setLaterOpen] = useState(false);
-  // Layout C's drawer folds to its title line, kept while the page is mounted (P8).
-  const [drawerOpen, setDrawerOpen] = useState(true);
+  // P7: Canopy's session's drawer, closed by default.
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  // P5: the overview, on `v` while things wait; it shows by itself when nothing does.
+  const [mode, setMode] = useState<FlyMode>('inbox');
   const plans = usePlans(hidden);
   const now = useNow(hidden);
   const { queue, later } = flyQueue(fly.cards, waiting, fly.later);
   const byId = new Map(sessions.filter((s) => s.id !== undefined).map((s) => [s.id, s]));
+  const sessionOf = (item: FlyItem) => byId.get(flyItemSession(item));
   const repoName = (path: string | undefined) => repos.find((r) => r.path === path)?.name;
   const inRepo = (item: FlyItem) =>
-    repoFilter === undefined || byId.get(flyItemSession(item))?.repoPath === repoFilter;
-  const card = (item: FlyItem, folded: boolean) => {
-    const session = byId.get(flyItemSession(item));
-    return (
-      <FlyCardView
-        key={item.id}
-        item={item}
-        session={session}
-        place={
-          session === undefined || session.canopy === true
-            ? ''
-            : placeText(repoName(session.repoPath), sessionWhere(session))
-        }
-        now={now}
-        answers={answers}
-        folded={folded}
-        onOpen={onOpen}
-        onOpenSetup={onOpenSetup}
-        onMarkSeen={onMarkSeen}
-      />
-    );
-  };
+    repoFilter === undefined || sessionOf(item)?.repoPath === repoFilter;
   const shownQueue = queue.filter(inRepo);
   const shownLater = later.filter(inRepo);
+  const groups = inboxGroups(shownQueue, (id) => byId.get(id), repos);
+  const laterIds = new Set(shownLater.map((i) => i.id));
+  // The rows in the order they show: the queue's groups, then *Later*'s while its fold is open.
+  const rows = [...groups.flatMap((g) => g.items), ...(laterOpen ? shownLater : [])];
+  const order = rows.map((i) => i.id);
+
+  // P2: the selection follows the list: the same row while it's there, else the next, else the one before.
+  const [selection, setSelection] = useState<{
+    readonly id: string | undefined;
+    readonly order: readonly string[];
+  }>({ id: undefined, order: [] });
+  const selectedId = nextSelection(selection.order, selection.id, order);
+  if (selectedId !== selection.id || selection.order.join('\n') !== order.join('\n'))
+    setSelection({ id: selectedId, order });
+  const select = (id: string | undefined) => {
+    setSelection({ id, order });
+  };
+  // The first row is selected each time Fly opens.
+  const [wasHidden, setWasHidden] = useState(hidden);
+  if (wasHidden !== hidden) {
+    setWasHidden(hidden);
+    if (!hidden) setSelection({ id: order[0], order });
+  }
+  const selected = rows.find((i) => i.id === selectedId);
+
+  const overview = mode === 'overview' || shownQueue.length === 0;
   const canopy = sessions.find((s) => s.canopy === true && isRunning(s));
   const running = sessions.filter((s) => s.canopy !== true && isRunning(s));
-  const shownRepos = repos.filter(
-    (r) =>
-      (repoFilter === undefined || r.path === repoFilter) &&
-      running.some((s) => s.repoPath === r.path),
-  );
+  const shownRunning =
+    repoFilter === undefined ? running : running.filter((s) => s.repoPath === repoFilter);
   const canopyReply = canopy?.id === undefined ? undefined : fly.replies[canopy.id];
+  const asking = new Set(shownQueue.filter(blocks).map((i) => flyItemSession(i)));
+  const nameOf = (id: string) => {
+    const s = byId.get(id);
+    return s === undefined ? undefined : sessionLabel(s);
+  };
+
+  const openItem = (item: FlyItem) => {
+    const session = sessionOf(item);
+    if (session?.id === undefined) return;
+    // T7-13: a turn's card goes in main, as the window's *seen* light comes only once the session rests.
+    if (item.kind === 'claude' && item.card.kind === 'turn-ended')
+      void window.canopy.flySeen(item.id);
+    if (item.kind === 'claude' && item.card.kind === 'setup-failed') onOpenSetup(session.id);
+    else onOpen(session.id);
+  };
+  const markSeen = (item: FlyItem) => {
+    const session = sessionOf(item);
+    if (session?.id === undefined || item.kind !== 'claude' || item.card.kind !== 'turn-ended')
+      return;
+    void window.canopy.flySeen(item.id); // T7-13: whatever the session does now
+    onMarkSeen(session.id);
+  };
+  const notYet = (item: FlyItem) => {
+    if (laterIds.has(item.id)) return;
+    void window.canopy.flyNotYet(item.id);
+  };
+
+  // P8: the selected row scrolls into view.
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (hidden || selectedId === undefined) return;
+    listRef.current
+      ?.querySelector(`[data-fly-row="${CSS.escape(selectedId)}"]`)
+      ?.scrollIntoView({ block: 'nearest' });
+  }, [hidden, selectedId, overview]);
+
+  // P8: Fly's keys, while it shows and focus isn't in a text field.
+  const onKey = useEffectEvent((event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.key === 'Escape') {
+      if (inTextField(event.target)) return;
+      event.preventDefault();
+      if (drawerOpen) setDrawerOpen(false);
+      else onClose();
+      return;
+    }
+    if (inTextField(event.target)) return;
+    const inbox = !overview;
+    switch (event.key) {
+      case 'j':
+      case 'ArrowDown':
+        if (!inbox) return;
+        select(stepSelection(order, selectedId, 1));
+        break;
+      case 'k':
+      case 'ArrowUp':
+        if (!inbox) return;
+        select(stepSelection(order, selectedId, -1));
+        break;
+      case 'o':
+        if (!inbox || selected === undefined) return;
+        openItem(selected);
+        break;
+      case 's':
+        if (!inbox || selected === undefined) return;
+        markSeen(selected);
+        break;
+      case 'l':
+        if (!inbox || selected === undefined) return;
+        notYet(selected);
+        break;
+      case 'v':
+        setMode('overview');
+        break;
+      case 'i':
+        setMode('inbox');
+        break;
+      case 'c':
+        if (canopy?.id === undefined) return;
+        setDrawerOpen(!drawerOpen);
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+  });
+  useEffect(() => {
+    if (hidden) return;
+    const listener = (event: KeyboardEvent) => {
+      onKey(event);
+    };
+    document.addEventListener('keydown', listener);
+    return () => {
+      document.removeEventListener('keydown', listener);
+    };
+  }, [hidden]);
+
+  const selectedSession = selected === undefined ? undefined : sessionOf(selected);
+  const ticker = tickerLines(fly.feed, repoFilter);
   return (
-    <div
-      className="settings-overlay fly-view"
-      role="region"
-      aria-label="Fly"
-      hidden={hidden}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && !event.defaultPrevented) onClose();
-      }}
-    >
+    <div className="settings-overlay fly-view" role="region" aria-label="Fly" hidden={hidden}>
       <header className="fly-head">
         <h2>Fly</h2>
-        <span className="fly-sub">
+        <span className="fly-sub" data-testid="fly-waiting">
           {shownQueue.length} {shownQueue.length === 1 ? 'waits' : 'wait'} on you
           {shownLater.length > 0 ? ` · ${String(shownLater.length)} later` : ''}
+        </span>
+        <span className="fly-switch" role="group" aria-label="View">
+          <button
+            type="button"
+            aria-pressed={!overview}
+            onClick={() => {
+              setMode('inbox');
+            }}
+          >
+            Inbox <Key k="i" />
+          </button>
+          <button
+            type="button"
+            aria-pressed={overview}
+            onClick={() => {
+              setMode('overview');
+            }}
+          >
+            Overview <Key k="v" />
+          </button>
         </span>
         <label className="fly-filter">
           <span className="visually-hidden">Repo</span>
@@ -472,149 +957,201 @@ export function FlyView({
           </select>
         </label>
         <AllToManual count={semiAutoRepos(batches).length} />
+        <button
+          type="button"
+          className="fly-drawer-toggle"
+          aria-pressed={drawerOpen}
+          disabled={canopy?.id === undefined}
+          title={canopy?.id === undefined ? 'Canopy’s session isn’t running' : undefined}
+          onClick={() => {
+            setDrawerOpen(!drawerOpen);
+          }}
+        >
+          Canopy’s session <Key k="c" />
+        </button>
         <button type="button" className="fly-close" aria-label="Close Fly" onClick={onClose}>
           ×
         </button>
       </header>
-      <div className="fly-cols">
-        <section className="fly-col fly-queue" aria-label="Waiting on you">
-          <h3 className="fly-col-head">
-            Waiting on you <span className="fly-col-count">{shownQueue.length}</span>
-          </h3>
-          <div className="fly-scroll">
-            {shownQueue.length === 0 && <p className="fly-empty">Nothing waits on you.</p>}
-            {shownQueue.map((item) => card(item, false))}
-            {shownLater.length > 0 && (
-              <div className="fly-later">
-                <button
-                  type="button"
-                  className="fly-later-toggle"
-                  aria-expanded={laterOpen}
-                  onClick={() => {
-                    setLaterOpen(!laterOpen);
-                  }}
-                >
-                  <span aria-hidden="true">{laterOpen ? '▾' : '▸'}</span> Later{' '}
-                  <span className="fly-col-count">{shownLater.length}</span>
-                </button>
-                {laterOpen && shownLater.map((item) => card(item, true))}
-              </div>
+      <div className="fly-body">
+        {overview ? (
+          <>
+            {shownQueue.length === 0 && (
+              <p className="fly-all-clear">
+                Nothing waits on you.
+                {shownLater.length > 0 && (
+                  <>
+                    {' '}
+                    <button
+                      type="button"
+                      className="fly-link"
+                      onClick={() => {
+                        setMode('inbox');
+                        setLaterOpen(true);
+                      }}
+                    >
+                      {shownLater.length} later
+                    </button>
+                  </>
+                )}
+              </p>
             )}
-          </div>
-        </section>
-        <section className="fly-col fly-sessions" aria-label="Sessions">
-          <h3 className="fly-col-head">Sessions</h3>
-          <div className="fly-scroll">
-            {shownRepos.length === 0 && <p className="fly-empty">No session runs.</p>}
-            {shownRepos.map((repo) => (
-              <div key={repo.path} className="fly-repo">
-                <div className="fly-repo-head">
-                  {repo.name}
-                  <SpendMark repoName={repo.name} mark={spendMarks.get(repo.path)} />
-                  <ModeChip repoName={repo.name} batch={batches.get(repo.path)} />
+            <Overview
+              repos={repos}
+              running={shownRunning}
+              plans={plans}
+              batches={batches}
+              spendMarks={spendMarks}
+              replies={fly.replies}
+              onOpen={onOpen}
+            />
+          </>
+        ) : (
+          <>
+            <section className="fly-inbox" aria-label="Waiting on you" ref={listRef}>
+              {groups.map((group) => (
+                <div key={group.repoPath ?? group.name} className="fly-group">
+                  <h3 className="fly-repo-head">
+                    {group.name}
+                    {group.repoPath !== undefined && (
+                      <>
+                        <SpendMark repoName={group.name} mark={spendMarks.get(group.repoPath)} />
+                        <ModeChip repoName={group.name} batch={batches.get(group.repoPath)} />
+                      </>
+                    )}
+                    <span className="fly-col-count">{group.items.length}</span>
+                  </h3>
+                  {group.items.map((item) => (
+                    <InboxRow
+                      key={item.id}
+                      item={item}
+                      session={sessionOf(item)}
+                      selected={item.id === selectedId}
+                      now={now}
+                      onSelect={() => {
+                        select(item.id);
+                      }}
+                    />
+                  ))}
                 </div>
-                {running
-                  .filter((s) => s.repoPath === repo.path)
-                  .map((s) => {
-                    const progress = progressOf(s, plans);
-                    // T7-8: the reply's words, its Markdown's marks dropped; the style clamps it at a whole line.
-                    const reply = s.id === undefined ? undefined : fly.replies[s.id];
-                    const shown = reply === undefined ? '' : plainText(reply);
-                    return (
-                      <button
-                        type="button"
-                        key={s.key}
-                        className="fly-session"
-                        title="Open this session"
-                        onClick={() => {
-                          if (s.id !== undefined) onOpen(s.id);
+              ))}
+              {shownLater.length > 0 && (
+                <div className="fly-later">
+                  <button
+                    type="button"
+                    className="fly-later-toggle"
+                    aria-expanded={laterOpen}
+                    onClick={() => {
+                      setLaterOpen(!laterOpen);
+                    }}
+                  >
+                    <span aria-hidden="true">{laterOpen ? '▾' : '▸'}</span> Later{' '}
+                    <span className="fly-col-count">{shownLater.length}</span>
+                  </button>
+                  {laterOpen &&
+                    shownLater.map((item) => (
+                      <InboxRow
+                        key={item.id}
+                        item={item}
+                        session={sessionOf(item)}
+                        selected={item.id === selectedId}
+                        now={now}
+                        onSelect={() => {
+                          select(item.id);
                         }}
-                      >
-                        <span className="fly-session-top">
-                          <Light light={lightOf(s)} />
-                          <span className="fly-session-name">{sessionLabel(s)}</span>
-                          {s.branch !== undefined && <span className="fly-branch">{s.branch}</span>}
-                        </span>
-                        {progress !== undefined && (
-                          <span className="fly-progress">
-                            {progress.label}
-                            {progress.progress !== undefined && progress.progress.total > 0 && (
-                              <>
-                                <span className="fly-bar" aria-hidden="true">
-                                  <i
-                                    style={{
-                                      width: `${String(
-                                        Math.round(
-                                          (100 * progress.progress.done) / progress.progress.total,
-                                        ),
-                                      )}%`,
-                                    }}
-                                  />
-                                </span>
-                                {progress.progress.done}/{progress.progress.total}
-                              </>
-                            )}
-                            {progress.text !== undefined && (
-                              <span className="fly-progress-text">{progress.text}</span>
-                            )}
-                          </span>
-                        )}
-                        {shown !== '' && <span className="fly-last-reply">{shown}</span>}
-                      </button>
-                    );
-                  })}
-              </div>
-            ))}
-          </div>
-        </section>
-        <section className="fly-col fly-feed" aria-label="Feed">
-          <h3 className="fly-col-head">Feed</h3>
-          <ol className="fly-scroll fly-lines">
-            {feedFor(fly.feed, repoFilter).map((line) => (
-              <FeedLine key={line.id} line={line} repoName={repoName(line.repoPath)} />
-            ))}
-          </ol>
-        </section>
-      </div>
-      {canopy?.id !== undefined && (
-        <section
-          className={drawerOpen ? 'fly-drawer' : 'fly-drawer folded'}
-          aria-label="Canopy's session"
-        >
-          <div className="fly-drawer-head">
-            <Light light={lightOf(canopy)} />
-            <b>Canopy’s session</b>
-            <span className="fly-sub">· every repo</span>
-            <button
-              type="button"
-              className="fly-drawer-open"
-              onClick={() => {
-                if (canopy.id !== undefined) onOpen(canopy.id);
-              }}
-            >
-              Open
-            </button>
-            <button
-              type="button"
-              aria-expanded={drawerOpen}
-              onClick={() => {
-                setDrawerOpen(!drawerOpen);
-              }}
-            >
-              {drawerOpen ? 'Hide' : 'Show'}
-            </button>
-          </div>
-          {drawerOpen && (
+                      />
+                    ))}
+                </div>
+              )}
+            </section>
+            <section className="fly-detail" aria-label="Selected">
+              {selected === undefined ? (
+                <p className="fly-empty">Select a row.</p>
+              ) : (
+                <Detail
+                  key={selected.id}
+                  item={selected}
+                  start={startOf(selected, fly.starts)}
+                  session={selectedSession}
+                  place={
+                    selectedSession === undefined || selectedSession.canopy === true
+                      ? ''
+                      : placeText(repoName(selectedSession.repoPath), sessionWhere(selectedSession))
+                  }
+                  now={now}
+                  answers={answers}
+                  folded={laterIds.has(selected.id)}
+                  onOpen={() => {
+                    openItem(selected);
+                  }}
+                  onMarkSeen={() => {
+                    markSeen(selected);
+                  }}
+                  onNotYet={() => {
+                    notYet(selected);
+                  }}
+                />
+              )}
+            </section>
+            {selected !== undefined && (
+              <Rail
+                session={selectedSession}
+                plans={plans}
+                batch={
+                  selectedSession === undefined ? undefined : batches.get(selectedSession.repoPath)
+                }
+                asking={asking}
+                nameOf={nameOf}
+              />
+            )}
+          </>
+        )}
+        {drawerOpen && canopy?.id !== undefined && (
+          <aside className="fly-drawer" aria-label="Canopy's session">
+            <div className="fly-drawer-head">
+              <Light light={lightOf(canopy)} />
+              <b>Canopy’s session</b>
+              <span className="fly-sub">· every repo</span>
+              <button
+                type="button"
+                className="fly-drawer-open"
+                onClick={() => {
+                  if (canopy.id !== undefined) onOpen(canopy.id);
+                }}
+              >
+                Open
+              </button>
+              <button
+                type="button"
+                aria-label="Close Canopy’s session"
+                onClick={() => {
+                  setDrawerOpen(false);
+                }}
+              >
+                ×
+              </button>
+            </div>
             <div className="fly-drawer-body">
               {canopyReply === undefined || canopyReply === '' ? (
                 <span className="fly-note">No reply yet. Open it to type to Canopy.</span>
               ) : (
-                canopyReply
+                <Markdown text={canopyReply} />
               )}
             </div>
-          )}
-        </section>
-      )}
+          </aside>
+        )}
+      </div>
+      <footer className="fly-ticker" aria-label="Ticker">
+        <ol className="fly-lines">
+          {ticker.length === 0 && <li className="fly-note">Nothing new.</li>}
+          {ticker.map((line) => (
+            <TickerLine key={line.id} line={line} repoName={repoName(line.repoPath)} />
+          ))}
+        </ol>
+        <button type="button" className="fly-link fly-activity" onClick={onOpenActivity}>
+          Activity →
+        </button>
+      </footer>
     </div>
   );
 }

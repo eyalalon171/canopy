@@ -7,9 +7,18 @@
 import { randomUUID } from 'node:crypto';
 import { basename } from 'node:path';
 
-import type { TurnRecord } from '../../shared/activity';
+import type { TurnRecord, WindowAction } from '../../shared/activity';
 import { CANOPY_SENDER, USER_RECEIVER, type MessageEntry } from '../../shared/api';
-import { FLY_FEED_MAX, type FlyBy, type FlyLine } from '../../shared/fly';
+import {
+  FLY_ANSWERS_MAX,
+  FLY_FEED_MAX,
+  FLY_STARTS_MAX,
+  type FlyAnswer,
+  type FlyBy,
+  type FlyLine,
+  type FlyTurnOpened,
+  type FlyTurnStart,
+} from '../../shared/fly';
 import { APP_NAME } from '../messages/center';
 
 /** What main knows of a session when a line is made. */
@@ -83,6 +92,8 @@ export class FlyFeed {
   /** Newest first. */
   #lines: FlyLine[] = [];
   readonly #replies = new Map<string, string>();
+  /** Sprint 7.7 (P12): each session's latest turns as they opened, with the answers given in them; memory only. */
+  readonly #starts = new Map<string, FlyTurnStart[]>();
   /** Turns already given a line: a record updated later (its spend) makes none again. */
   readonly #turns = new Set<string>();
   /** The names messages were sent under, by their plain form (T7-8), newest last. */
@@ -177,6 +188,8 @@ export class FlyFeed {
       ...(entry.from.repoPath === '' ? {} : { repoPath: entry.from.repoPath }),
       ...(where === undefined ? {} : { where }),
       text,
+      from: app ? 'app' : 'session', // 7.7, P6
+      to: toUser ? 'user' : 'session',
     });
   }
 
@@ -185,6 +198,7 @@ export class FlyFeed {
     text: string,
     about: { readonly sessionId?: string; readonly repoPath?: string },
     by?: FlyBy,
+    action?: WindowAction,
   ): void {
     const session = this.#about(about.sessionId);
     this.#add({
@@ -197,6 +211,7 @@ export class FlyFeed {
         : { repoPath: about.repoPath }),
       text,
       ...(by === undefined ? {} : { by }),
+      ...(action === undefined ? {} : { action }), // 7.7, P6
     });
   }
 
@@ -208,8 +223,30 @@ export class FlyFeed {
     return Object.fromEntries(this.#replies);
   }
 
-  /** The session is gone: its whole reply with it. */
+  /** Sprint 7.7 (P12): a turn opened; the session's oldest kept start goes past `FLY_STARTS_MAX`. */
+  turnStart(sessionId: string, opened: FlyTurnOpened): void {
+    const list = [...(this.#starts.get(sessionId) ?? []), { ...opened, answers: [] }];
+    this.#starts.set(sessionId, list.slice(-FLY_STARTS_MAX));
+  }
+
+  /** Sprint 7.7 (P12): questions answered in the session's open turn, the latest last; none when no turn was seen. */
+  answers(sessionId: string, answers: readonly FlyAnswer[]): void {
+    const list = this.#starts.get(sessionId);
+    const last = list?.at(-1);
+    if (list === undefined || last === undefined) return;
+    list[list.length - 1] = {
+      ...last,
+      answers: [...last.answers, ...answers].slice(-FLY_ANSWERS_MAX),
+    };
+  }
+
+  starts(): Readonly<Record<string, readonly FlyTurnStart[]>> {
+    return Object.fromEntries(this.#starts);
+  }
+
+  /** The session is gone: its whole reply with it, and what started its turns (P12). */
   forget(sessionId: string): void {
     this.#replies.delete(sessionId);
+    this.#starts.delete(sessionId);
   }
 }

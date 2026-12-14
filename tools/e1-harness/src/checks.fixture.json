@@ -6338,6 +6338,11 @@
               "Which colour?": "Red"
             },
             "annotations": {}
+          },
+          "tool_response": {
+            "answers": {
+              "Which colour?": "Red"
+            }
           }
         },
         "tag": "fly-dialogs"

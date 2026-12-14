@@ -100,6 +100,10 @@
 #   flyask, flyquestion, flyplan  a permission prompt (Bash, with its suggestions), a question (AskUserQuestion), a
 #             plan approval (ExitPlanMode): PreToolUse, then PermissionRequest with the tool's input, as measured on
 #             2.1.346 (sprint 7.1, P2); the registry waiting. `allow` or `escape` ends it as `ask`'s
+#   flyanswer the user picks Red on `flyquestion`'s question: registry busy, then AskUserQuestion's PostToolUse with
+#             `tool_response.answers` keyed by the question's text, {"Which colour?":"Red"}, as the e1 checks run of
+#             2026-12-14 measured on 2.1.347 (sprint 7.7, P12; `pnpm e1 checks`' `fly-answers`); the response's
+#             `questions` and `annotations`, which Canopy never reads, left out
 #   flybig    a Write prompt whose input is over 64 KiB, for Fly's cut card (sprint 7.1, P4)
 #   flytasks  a task made and finished: TaskCreated and TaskCompleted inside the task tools' own calls (P2 (e)), and
 #             prints `task tools: <CLAUDE_CODE_ENABLE_TODO_TOOLS>`
@@ -480,6 +484,9 @@ process.stdout.write("allowed: "+((s.permissions&&s.permissions.allow)||[]).join
       q='"tool_input":{"questions":[{"question":"Which colour?","header":"Colour","options":[{"label":"Red","description":"Choose red"},{"label":"Blue","description":"Choose blue"}],"multiSelect":false}]}'
       hook PreToolUse ",\"tool_name\":\"AskUserQuestion\",$q"
       hook PermissionRequest ",\"tool_name\":\"AskUserQuestion\",$q" ;;
+    flyanswer)
+      status busy
+      hook PostToolUse ',"tool_name":"AskUserQuestion","tool_response":{"answers":{"Which colour?":"Red"}}' ;;
     flyplan)
       # The payload names the plan's file too, which Canopy never reads (ADR 0003): a made-up path here.
       status waiting

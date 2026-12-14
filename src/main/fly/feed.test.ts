@@ -95,6 +95,8 @@ describe('FlyFeed (sprint 7.1, P6)', () => {
       sessionName: 'the Canopy app',
       repoPath: '/w/repo',
       text: '→ worker: Your ask was confirmed.',
+      from: 'app', // 7.7, P6
+      to: 'session',
     });
   });
 
@@ -109,6 +111,23 @@ describe('FlyFeed (sprint 7.1, P6)', () => {
       status: 'delivered',
     });
     expect(f.lines().map((l) => l.text)).toEqual(['The train was built: 3 branches.']);
+    expect(f.lines()[0]).toMatchObject({ from: 'app', to: 'user' }); // 7.7, P6
+  });
+
+  it('marks a message between sessions by its sender and receiver, and a window line by its action (7.7, P6)', () => {
+    const { f } = feed();
+    f.message({
+      id: 'm3',
+      at: 8,
+      from: { sessionId: 's2', name: 'lead', repoPath: '/w/repo' },
+      to: { sessionId: 's1', name: 'worker', repoPath: '/w/repo' },
+      text: 'Rebase on main.',
+      status: 'delivered',
+    });
+    expect(f.lines()[0]).toMatchObject({ kind: 'message', from: 'session', to: 'session' });
+    f.window('Lead set: lead', { repoPath: '/w/repo' }, undefined, 'lead');
+    expect(f.lines()[0]).toMatchObject({ kind: 'window', action: 'lead' });
+    expect(f.lines()[0]).not.toHaveProperty('by');
   });
 
   it("names the worktree a line's session runs in, as the sidebar titles it: its branch, else its folder (T7-7)", () => {
@@ -178,5 +197,26 @@ describe('FlyFeed (sprint 7.1, P6)', () => {
     expect(f.lines()[0]?.sender).toBe('Session 2');
     f.turn('s1', turn('t2', { from: 'message', sender: 'Session-9' }));
     expect(f.lines()[0]?.sender).toBe('Session-9');
+  });
+});
+
+// Sprint 7.7 (P12): what started a session's turns and the answers in them, in memory, dropped with the session.
+describe('FlyFeed: what started a turn (sprint 7.7, P12)', () => {
+  it('keeps the latest three turns, the answers on the open one, and forgets them with the session', () => {
+    const f = new FlyFeed({ added: () => undefined, session: () => undefined });
+    f.answers('s1', [{ question: 'Q?', answer: 'A' }]); // no turn seen: nothing to put them on
+    expect(f.starts()).toEqual({});
+    for (const id of ['t1', 't2', 't3', 't4'])
+      f.turnStart('s1', { turnId: id, from: 'user', prompt: id });
+    f.answers('s1', [{ question: 'Which colour?', answer: 'Red' }]);
+    f.answers('s1', [{ question: 'Which size?', answer: 'Big' }]);
+    expect(f.starts()['s1']?.map((s) => s.turnId)).toEqual(['t2', 't3', 't4']);
+    expect(f.starts()['s1']?.at(-1)?.answers).toEqual([
+      { question: 'Which colour?', answer: 'Red' },
+      { question: 'Which size?', answer: 'Big' },
+    ]);
+    expect(f.starts()['s1']?.[0]?.answers).toEqual([]);
+    f.forget('s1');
+    expect(f.starts()).toEqual({});
   });
 });

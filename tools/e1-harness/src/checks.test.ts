@@ -1558,6 +1558,21 @@ describe("the checks of Fly's signals fail, naming what differed", () => {
     ]);
   });
 
+  it('fly-answers: answers that became a list (sprint 7.7, P12)', () => {
+    const rec = recordingOf('fly-dialogs', (f) => ({
+      ...f,
+      events: f.events.map((e) =>
+        e.payload.tool_name === 'AskUserQuestion' && e.payload.hook_event_name === 'PostToolUse'
+          ? { ...e, payload: { ...e.payload, tool_response: { answers: ['Red'] } } }
+          : e,
+      ),
+    }));
+    expect(failed('fly-answers', rec)).toEqual([
+      'its `PostToolUse` carries `tool_response.answers`, an object of strings keyed by question',
+      'the adapter reads the asked question with the option picked',
+    ]);
+  });
+
   it('fly-tasks: no TaskCompleted, as without the variable', () => {
     const rec = recordingOf('fly-dialogs', (f) => without(f, 'TaskCompleted'));
     expect(failed('fly-tasks', rec)).toEqual([
