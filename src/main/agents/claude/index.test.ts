@@ -118,6 +118,16 @@ describe('Claude adapter', () => {
     hook('PreToolUse', { tool_name: 'Bash', tool_input: { command: 'ls' } });
     hook('PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'ls' } });
     expect(flies).toEqual([
+      // 7.7, P12: the turn as it opened, for Fly's *You asked*.
+      {
+        event: {
+          type: 'turn-start',
+          turnId: expect.any(String) as string,
+          from: 'user',
+          prompt: 'Run it',
+        },
+        state: undefined,
+      },
       {
         event: {
           type: 'dialog',
@@ -130,9 +140,15 @@ describe('Claude adapter', () => {
     hook('PostToolUse', { tool_name: 'Bash' });
     hook('TaskCreated', { task_id: '1', task_subject: 'Say hi' });
     hook('TaskCompleted', { task_id: '1', task_subject: 'Say hi' });
-    expect(flies.slice(1).map((f) => f.event)).toEqual([
+    // 7.7, P12: a question's answers, from its PostToolUse.
+    hook('PostToolUse', {
+      tool_name: 'AskUserQuestion',
+      tool_response: { answers: { 'Which colour?': 'Red' } },
+    });
+    expect(flies.slice(2).map((f) => f.event)).toEqual([
       { type: 'task', done: false, subject: 'Say hi' },
       { type: 'task', done: true, subject: 'Say hi' },
+      { type: 'answers', answers: [{ question: 'Which colour?', answer: 'Red' }] },
     ]);
   });
 

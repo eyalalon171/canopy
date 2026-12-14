@@ -109,6 +109,10 @@ class ClaudeWatcher implements SessionWatcher {
       this.events.turn(record);
     });
     this.turns.conversation = conversation;
+    // Sprint 7.7 (P12): what started each turn, for Fly's detail.
+    this.turns.started = (opened) => {
+      this.events.fly({ type: 'turn-start', ...opened });
+    };
   }
 
   hook(payload: Readonly<Record<string, unknown>>): void {

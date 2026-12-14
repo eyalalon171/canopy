@@ -38,6 +38,7 @@ export function registerFly(deps: FlyIpcDeps): Fly {
     cards: queue.cards(),
     later: queue.later(),
     replies: feed.replies(),
+    starts: feed.starts(), // 7.7, P12
   });
   const changed = () => {
     if (timer !== undefined) return;

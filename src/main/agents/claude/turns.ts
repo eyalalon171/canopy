@@ -14,8 +14,10 @@ import {
   firstLine,
   type ToolCount,
   type TurnEnding,
+  type TurnFrom,
   type TurnRecord,
 } from '../../../shared/activity';
+import { FLY_PROMPT_MAX, type FlyTurnOpened } from '../../../shared/fly'; // sprint 7.7, P12
 import { API_SERVER_NAME } from './commands';
 import { editedPath } from './edits';
 import { turnFrom } from './fly'; // sprint 7.1
@@ -74,6 +76,22 @@ export function shownPrompt(prompt: string): string {
   return firstLine(prompt);
 }
 
+/** A turn as it opened, for Fly (P12): the user's prompt whole up to `FLY_PROMPT_MAX`, or who else started it. */
+export function opened(
+  turnId: string,
+  prompt: string,
+  from: { readonly from: TurnFrom; readonly sender?: string },
+): FlyTurnOpened {
+  if (from.from !== 'user') return { turnId, ...from };
+  const cut = prompt.length > FLY_PROMPT_MAX;
+  return {
+    turnId,
+    from: 'user',
+    prompt: cut ? prompt.slice(0, FLY_PROMPT_MAX) : prompt,
+    ...(cut ? { cut: true as const } : {}),
+  };
+}
+
 function tally(map: Map<string, Tally>, name: string): Tally {
   let entry = map.get(name);
   if (entry === undefined) {
@@ -105,6 +123,11 @@ export class TurnTracker {
   #ended: Ended | undefined;
   /** The last cost the status line reported, per conversation. */
   readonly #costs = new Map<string, number>();
+  /**
+   * Sprint 7.7 (P12): told each turn as it opens, with the user's whole prompt, for Fly's *You asked*. Kept in main's
+   * memory only: the record keeps the first line, as *Activity* writes it.
+   */
+  started: ((opened: FlyTurnOpened) => void) | undefined;
 
   constructor(
     private readonly report: (record: TurnRecord) => void,
@@ -196,7 +219,7 @@ export class TurnTracker {
 
   #start(event: TurnHook): void {
     this.#ended = undefined;
-    this.#open = {
+    const open: Open = {
       id: this.newId(),
       promptId: event.prompt_id,
       startedAt: this.now(),
@@ -207,6 +230,10 @@ export class TurnTracker {
       tools: new Map(),
       files: new Set(),
     };
+    this.#open = open;
+    this.started?.(
+      opened(open.id, typeof event.prompt === 'string' ? event.prompt : '', open.from),
+    );
   }
 
   #spend(open: Open): number | undefined {

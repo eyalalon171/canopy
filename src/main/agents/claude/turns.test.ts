@@ -6,6 +6,7 @@ import type { TurnRecord } from '../../../shared/activity';
 import type { HookPayload } from './state';
 import { turnFrom } from './fly'; // sprint 7.1
 import { shownPrompt, TurnTracker } from './turns';
+import { FLY_PROMPT_MAX, type FlyTurnOpened } from '../../../shared/fly'; // 7.7
 
 /** One turn's hooks from the e1 run of 2026-12-09 (2.1.340), only the fields the tracker reads kept. */
 const fixture = JSON.parse(
@@ -202,5 +203,34 @@ describe('shownPrompt', () => {
     expect(
       shownPrompt('<agent-message from="a01">\n[Subagent hand-back] ok\n</agent-message>'),
     ).toBe("A subagent's report");
+  });
+});
+
+// Sprint 7.7 (P12): each turn as it opens, for Fly's *You asked*; the record keeps its first line, as before.
+describe('TurnTracker.started (sprint 7.7, P12)', () => {
+  it("tells each turn as it opens: the user's whole prompt, or who else started it; a joining prompt isn't one", () => {
+    const t = tracker();
+    const opened: FlyTurnOpened[] = [];
+    t.turns.started = (o) => opened.push(o);
+    t.hook('UserPromptSubmit', { prompt: 'Fix the form.\nIt posts twice.' });
+    t.hook('UserPromptSubmit', { prompt: '<cross-session-message from-name="lead">\njoin' });
+    t.hook('Stop');
+    t.hook('UserPromptSubmit', {
+      prompt: '<cross-session-message from="canopy" from-name="lead">\nmerge',
+    });
+    expect(opened).toEqual([
+      { turnId: 't1', from: 'user', prompt: 'Fix the form.\nIt posts twice.' },
+      { turnId: 't2', from: 'message', sender: 'lead' },
+    ]);
+    expect(t.records[0]?.prompt).toBe('Fix the form.');
+  });
+
+  it('cuts a prompt past FLY_PROMPT_MAX and says so', () => {
+    const t = tracker();
+    const opened: FlyTurnOpened[] = [];
+    t.turns.started = (o) => opened.push(o);
+    t.hook('UserPromptSubmit', { prompt: 'x'.repeat(FLY_PROMPT_MAX + 5) });
+    expect(opened[0]?.prompt).toHaveLength(FLY_PROMPT_MAX);
+    expect(opened[0]?.cut).toBe(true);
   });
 });

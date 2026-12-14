@@ -528,7 +528,20 @@ const sessions = new Sessions(
     // 7.1, P3: a dialog the session waits on, or a task it made or finished.
     fly: (sessionId, event) => {
       if (event.type === 'dialog') fly?.queue.dialog(sessionId, event.dialog);
-      else {
+      else if (event.type === 'turn-start') {
+        // 7.7, P12: what started the turn, for Fly's detail; memory only.
+        fly?.feed.turnStart(sessionId, {
+          turnId: event.turnId,
+          from: event.from,
+          ...(event.sender === undefined ? {} : { sender: event.sender }),
+          ...(event.prompt === undefined ? {} : { prompt: event.prompt }),
+          ...(event.cut === undefined ? {} : { cut: event.cut }),
+        });
+        fly?.changed();
+      } else if (event.type === 'answers') {
+        fly?.feed.answers(sessionId, event.answers); // 7.7, P12
+        fly?.changed();
+      } else {
         fly?.feed.task(sessionId, event.done, event.subject);
         fly?.queue.activity(sessionId);
       }
@@ -2604,6 +2617,7 @@ function windowAction(
       ...(repoPath === undefined ? {} : { repoPath }),
     },
     flyBy(action),
+    action, // 7.7, P6: the ticker reads it
   );
 }
 

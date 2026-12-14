@@ -6,6 +6,8 @@
  * shown as text, never as HTML (ADR 0007).
  */
 
+import type { TurnFrom, WindowAction } from './activity';
+
 /** The longest text of a Claude dialog's card, in characters, before it is cut and offers *Open* (P4). */
 export const FLY_DIALOG_MAX = 64 * 1024;
 
@@ -46,7 +48,40 @@ export type FlyDialog =
  */
 export type FlyEvent =
   | { readonly type: 'dialog'; readonly dialog: FlyDialog }
-  | { readonly type: 'task'; readonly done: boolean; readonly subject: string };
+  | { readonly type: 'task'; readonly done: boolean; readonly subject: string }
+  // Sprint 7.7 (P12): a turn opened, and the questions the user answered in it.
+  | ({ readonly type: 'turn-start' } & FlyTurnOpened)
+  | { readonly type: 'answers'; readonly answers: readonly FlyAnswer[] };
+
+/** The longest prompt Fly keeps for *You asked* (P12), as long as a dialog's text. */
+export const FLY_PROMPT_MAX = FLY_DIALOG_MAX;
+
+/** How many answers Fly keeps for one turn (P12), the latest. */
+export const FLY_ANSWERS_MAX = 20;
+
+/** A question the user answered in a turn (P12), as the agent's tool reported it. */
+export interface FlyAnswer {
+  readonly question: string;
+  readonly answer: string;
+}
+
+/** A turn as it opened (sprint 7.7, P12): the turn's id, who started it, and the user's whole prompt. */
+export interface FlyTurnOpened {
+  /** The id its record carries (`TurnRecord.id`): a *turn ended* card's id ends with it. */
+  readonly turnId: string;
+  readonly from: TurnFrom;
+  /** For a message: its sender as the receiver shows it. */
+  readonly sender?: string;
+  /** The user's prompt, whole up to `FLY_PROMPT_MAX`; only when `from` is `user`. */
+  readonly prompt?: string;
+  readonly cut?: true;
+}
+
+/** What started a turn and what the user answered in it (P12), kept in main's memory only. */
+export interface FlyTurnStart extends FlyTurnOpened {
+  /** Oldest first, at most `FLY_ANSWERS_MAX`. */
+  readonly answers: readonly FlyAnswer[];
+}
 
 /** What a Claude card is about (P4); Canopy's own items are drawn by 5.25's `WaitingPanel` and aren't among them. */
 export type FlyCardKind = 'needs-you' | 'turn-ended' | 'setup-failed';
@@ -91,6 +126,14 @@ export interface FlyLine {
   readonly by?: FlyBy;
   /** For a turn started by a message: its sender, as Canopy names it (*the Canopy app* for a notice, T7-8). */
   readonly sender?: string;
+  /**
+   * Sprint 7.7 (P6): a message's sender and receiver by kind, for *Fly*'s ticker, which reads them, never the text:
+   * from the Canopy app or a session, to the user or a session.
+   */
+  readonly from?: 'app' | 'session';
+  readonly to?: 'user' | 'session';
+  /** Sprint 7.7 (P6): which of the window's own actions a `window` line records, as *Activity* keeps it. */
+  readonly action?: WindowAction;
 }
 
 /** Fly as main sends it: its cards oldest first, what's in *Later* by card id, the feed newest first, last replies. */
@@ -101,7 +144,15 @@ export interface FlySnapshot {
   readonly feed: readonly FlyLine[];
   /** Each running session's last reply, whole, by session id. */
   readonly replies: Readonly<Record<string, string>>;
+  /**
+   * Sprint 7.7 (P12): each running session's latest turns as they opened, oldest first, at most `FLY_STARTS_MAX`, by
+   * session id; a session whose turn Canopy didn't see open has none.
+   */
+  readonly starts: Readonly<Record<string, readonly FlyTurnStart[]>>;
 }
+
+/** How many of a session's turns Fly keeps what started (P12): the open one and the ones a card may still show. */
+export const FLY_STARTS_MAX = 3;
 
 /** The ids the window may send for *Not yet* and *pick*: a card's, or a Canopy item's key. Checked again in main. */
 export function isFlyCardId(value: unknown): value is string {

@@ -9,11 +9,20 @@
  *   (`CLAUDE.md`: Claude Code's own files only as an ADR names);
  * - `TaskCreated` and `TaskCompleted` (only with `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`) carry `task_id`, `task_subject`
  *   and `task_description`.
+ * - `AskUserQuestion`'s `PostToolUse` carries `tool_response.answers`, an object keyed by each question's text with
+ *   the answer as a string (`{"Which colour?": "Red"}`), beside `questions` and `annotations` (sprint 7.7, P12;
+ *   measured in the e1 run of 2026-12-14 on 2.1.347, `pnpm e1 checks`' `fly-answers`). Only `answers` is read.
  * The payload is untrusted JSON: every field's shape is checked, and a dialog whose shape isn't known is left out, so
  * its card is an unknown kind with *Open* only.
  */
 import type { TurnFrom } from '../../../shared/activity';
-import type { FlyDialog, FlyEvent, FlyQuestion } from '../../../shared/fly';
+import {
+  FLY_ANSWERS_MAX,
+  type FlyAnswer,
+  type FlyDialog,
+  type FlyEvent,
+  type FlyQuestion,
+} from '../../../shared/fly';
 
 const QUESTION_TOOL = 'AskUserQuestion';
 const PLAN_TOOL = 'ExitPlanMode';
@@ -75,9 +84,29 @@ export function flyDialog(hook: Readonly<Record<string, unknown>>): FlyDialog | 
   };
 }
 
+/**
+ * The questions the user answered (sprint 7.7, P12), from `AskUserQuestion`'s `PostToolUse`: `tool_response.answers`
+ * and nothing else of the response, each a question's text and a string answer. Undefined when there are none or the
+ * shape isn't known.
+ */
+export function questionAnswers(hook: Readonly<Record<string, unknown>>): FlyAnswer[] | undefined {
+  if (hook['hook_event_name'] !== 'PostToolUse' || hook['tool_name'] !== QUESTION_TOOL)
+    return undefined;
+  const response = hook['tool_response'];
+  const answers = isRecord(response) ? response['answers'] : undefined;
+  if (!isRecord(answers)) return undefined;
+  const out: FlyAnswer[] = [];
+  for (const [question, answer] of Object.entries(answers)) {
+    if (typeof answer === 'string') out.push({ question, answer });
+  }
+  return out.length === 0 ? undefined : out.slice(-FLY_ANSWERS_MAX);
+}
+
 /** The Fly event a hook carries, if any. */
 export function flyEvent(hook: Readonly<Record<string, unknown>>): FlyEvent | undefined {
   const event = hook['hook_event_name'];
+  const answers = questionAnswers(hook); // 7.7, P12
+  if (answers !== undefined) return { type: 'answers', answers };
   if (event === 'TaskCreated' || event === 'TaskCompleted') {
     const subject = hook['task_subject'];
     return typeof subject === 'string' && subject !== ''

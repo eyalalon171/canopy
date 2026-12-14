@@ -2199,6 +2199,43 @@ export const CHECKS: readonly Check[] = [
     },
   },
   {
+    name: 'fly-answers',
+    scenario: 'fly-dialogs',
+    source: 'sprint 7.7 (P12)',
+    why: "Fly's detail shows what the user answered in a turn, read from `AskUserQuestion`'s `PostToolUse` `tool_response.answers`, an object keyed by each question's text.",
+    score: (rec) => {
+      const turn = hooks(rec, num(rec, 'questionAt'), num(rec, 'questionStopAt') + 1);
+      const post = turn.find(
+        (h) =>
+          h.payload.hook_event_name === 'PostToolUse' && h.payload.tool_name === 'AskUserQuestion',
+      );
+      const payload = post === undefined ? undefined : payloadOf(post);
+      const response = payload?.['tool_response'];
+      const answers =
+        typeof response === 'object' && response !== null
+          ? (response as Record<string, unknown>)['answers']
+          : undefined;
+      const event = payload === undefined ? undefined : flyEvent(payload);
+      return [
+        ok(
+          'its `PostToolUse` carries `tool_response.answers`, an object of strings keyed by question',
+          typeof answers === 'object' &&
+            answers !== null &&
+            !Array.isArray(answers) &&
+            Object.values(answers).length > 0 &&
+            Object.values(answers).every((v) => typeof v === 'string'),
+          post === undefined ? 'no PostToolUse' : JSON.stringify(answers ?? null).slice(0, 160),
+        ),
+        ok(
+          'the adapter reads the asked question with the option picked',
+          event?.type === 'answers' &&
+            event.answers.some((a) => a.question === 'Which colour?' && a.answer.length > 0),
+          JSON.stringify(event ?? null).slice(0, 160),
+        ),
+      ];
+    },
+  },
+  {
     name: 'fly-tasks',
     scenario: 'fly-dialogs',
     source: 'sprint 7.1 (P2 (e), P3, P10, P12), ADR 0003',
