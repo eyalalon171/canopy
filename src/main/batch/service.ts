@@ -767,24 +767,22 @@ export class BatchService {
       repos.add(repoPath);
       for (const b of branches) live.add(key(repoPath, b));
     }
-    if (only === undefined) {
-      // Branches no session is on any more leave the batch, with what was kept for them.
-      for (const t of this.#trains.values())
-        if (t.planBranch !== undefined) live.add(key(t.repoPath, t.planBranch));
-      let dropped = false;
-      for (const k of [...this.#kept.keys()]) {
-        if (!live.has(k)) {
-          this.#kept.delete(k);
-          dropped = true;
-        }
-      }
-      if (dropped) this.#save();
-      for (const repoPath of [...this.#batches.keys()]) {
-        if (!repos.has(repoPath)) {
-          this.#batches.delete(repoPath);
-          this.#send(this.#noBatch(repoPath));
-        }
-      }
+    // Branches no session is on any more, nor a worktree (T5-95), leave the batch, with what was kept for them. T5-106:
+    // a check of one repo drops its own too, as the `batch` and `train` reads and the end of a worktree's removal run
+    // one: a lead's read right after its last worktree went listed that branch, with no lead, until the next check.
+    for (const t of this.#trains.values())
+      if (t.planBranch !== undefined) live.add(key(t.repoPath, t.planBranch));
+    let dropped = false;
+    for (const [k, kept] of [...this.#kept]) {
+      if (live.has(k) || (only !== undefined && kept.repoPath !== only)) continue;
+      this.#kept.delete(k);
+      dropped = true;
+    }
+    if (dropped) this.#save();
+    for (const repoPath of [...this.#batches.keys()]) {
+      if (repos.has(repoPath) || (only !== undefined && repoPath !== only)) continue;
+      this.#batches.delete(repoPath);
+      this.#send(this.#noBatch(repoPath));
     }
     // T5-93: a repo with a lead but no session on any of its batch's branches, nor a plan branch, has nothing of its
     // batch left: the check of its branches never runs, so its lead would stay with *No batch* (T4-27).

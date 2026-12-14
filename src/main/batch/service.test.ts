@@ -2057,6 +2057,30 @@ describe('BatchService the lead ends with its batch (T5-93, T5-91)', () => {
     expectShortNotices(f);
   });
 
+  it('drops a branch whose last worktree went at a check of its repo alone, not the next check of all (T5-106)', async () => {
+    const f = setUpEnds();
+    await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
+    removeWorker(f, 's-b');
+    // The lead ended its worker: its worktree is still there, so it stays in the batch (T5-95).
+    removeSession(f, 's-a');
+    await f.service.check();
+    expect(branch(f, 'task-t1-1-a').batched).toBe(true);
+    f.notices.length = 0;
+
+    sh(paths.repo, 'worktree', 'remove', join(paths.dir, 'wt-a'));
+    // A check of another repo leaves this one's for its own.
+    await f.service.check('/elsewhere');
+    expect(f.service.batchOf(paths.repo)?.branches.map((b) => b.branch)).toEqual(['task-t1-1-a']);
+    // The removal's end, or the lead's `batch` read, checks this repo alone: the branch goes with the batch and its lead.
+    await f.service.check(paths.repo);
+    expect(f.service.batchOf(paths.repo)).toBeUndefined();
+    expect(f.service.all().filter((b) => b.repoPath === paths.repo)).toEqual([]);
+    expect(f.sent.at(-1)).toEqual({ repoPath: paths.repo, base: '', baseSha: '', branches: [] });
+    expect(f.saved.at(-1)?.some((k) => k.branch === 'task-t1-1-a')).toBe(false);
+    expect(f.service.coordinatorOf(paths.repo)).toBeUndefined();
+    expect(told(f, 's-main')).toEqual([DONE]);
+  });
+
   it('ends a lead whose batch is done at the next start, beside a branch outside it', async () => {
     const f = setUpEnds();
     addThird(f); // T1-3: started by hand, outside the batch
