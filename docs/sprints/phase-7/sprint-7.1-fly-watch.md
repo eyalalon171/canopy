@@ -42,6 +42,7 @@ touches:
   - tools/e1-harness/src/hooks-config.ts
   - tools/e1-harness/src/checks.ts
   - tools/e1-harness/src/checks-run.ts
+  - tools/e1-harness/src/scenarios.ts
   - tools/e1-harness/src/checks.test.ts
   - tools/e1-harness/src/checks.fixture.json
   - plugin/skills/batch/SKILL.md
@@ -132,7 +133,7 @@ issues: []
   Rendered to screenshots with Playwright's Chromium (`CLAUDE.md`, *Spike before deciding*). Canopy's cards are drawn
   as 5.25's `WaitingPanel` draws them. The maintainer picks one before any window code is written. The spike stays in
   the scratchpad and is never merged. *Picked 2026-12-14: C, the bottom drawer (Decisions at the opening).*
-- [ ] **P2 Hook trial, at the opening, before P3:** one session in a stable folder under the e1 harness's
+- [x] **P2 Hook trial, at the opening, before P3:** one session in a stable folder under the e1 harness's
   `canopy-e1/`, real `claude`, pinned by its own `--settings` and environment (`CLAUDE.md`: a trial never writes what
   every session reads). List `~/.claude.json`'s keys before and after. It re-runs the Fly brief's measurements of
   2026-12-11 on the Claude Code then current (2.1.346 on 2026-12-13), and each result goes in the Log against the
@@ -226,6 +227,9 @@ issues: []
   `TaskCompleted` with the variable set; `AskUserQuestion`'s `PermissionRequest` fields; `PermissionRequest`'s tool,
   input and `permission_suggestions`; `ExitPlanMode`'s `plan`; `UserPromptSubmit`'s wrapper for a message-started
   turn), with fixtures cut from P2's run that keep only the fields the code reads. 5.19 checks `Stop`'s fields.
+  The harness's question pattern (`SCREEN.question` in `scenarios.ts`) also matches 2.1.346's lowercase footer
+  ("↑/↓ to navigate · enter to select · esc to cancel", P2's Log line): both `pnpm e1 run`'s question round and a
+  `pnpm e1 checks` scenario wait on it.
 - [ ] **P13 Docs:**
   - ADR 0003 amended: `TaskCreated` and `TaskCompleted` are passed, and the payload fields P3 reads.
   - ADR 0015 amended, and `CLAUDE.md`'s settings rule: Canopy sets `CLAUDE_CODE_ENABLE_TODO_TOOLS` for its sessions,
@@ -298,6 +302,9 @@ merged. The boundary, from the start prompt:
 
   This sprint keeps both sides in each.
 - **T5-104** rewords *Activity*'s window actions, which the feed shows: read its branch before building P6's lines.
+  The lead (2026-12-14): T5-104 (#169) renames the batch world's `leadMarked` to `leadChanged`, which carries the
+  Activity line's text, and passes an ask's `how` through to main's `endSession`. A feed that follows lead changes or
+  why a session ended builds on `origin/task-t5-104-a-session-a-semi-auto`'s names, not `main`'s.
 - **Files every branch adds to** (`src/shared/api.ts`, `src/preload/index.ts`, `src/main/index.ts`): a block of its
   own, commented *7.1*.
 - **E2E:** this sprint is the batch's only worker that runs the whole `pnpm e2e`, at the opening and once before its
@@ -372,6 +379,36 @@ docked-asks, the 7.3 replan, and 8.1 and 8.2.
   - **P2 (f):** read from the saved `inbox-post` run of 2026-12-09, with no new tokens. A turn's `UserPromptSubmit`
     `prompt` is the message in Canopy's wrapper, `<cross-session-message from="canopy" from-name="…"
     from-mode="…">`, unchanged. P12's `pnpm e1 checks` at the close re-measures it on the Claude Code then current.
+- 2026-12-14 — **P2, the hook trial**, on Claude Code 2.1.346 with Haiku. One session at a time ran in a PTY no one
+  saw, in a stable folder under `canopy-e1/`, each pinned by its own `--settings`. It ran about 9 short turns, the
+  question run twice. Against the Fly brief's rule for decision 4:
+  - **(a) unchanged.** A `PermissionRequest` hook waited 20 s. The terminal drew the dialog about 1 s after the
+    request. Enter typed there 6 s later ran the command, and the hook's *deny* at 20 s was ignored. Rule (b) holds.
+  - **(b) unchanged, with one new finding for 7.2.** *allow* and *deny* each applied at once. *allow* with the
+    request's own `permission_suggestions` applied them in the session's scope only, and no settings file changed. For
+    `touch`, though, the suggestions were an `addDirectories` (session) and a **`setMode` to `acceptEdits`**
+    (session). Applying them all moved the session to `acceptEdits`, so the next `touch` ran with no request. This
+    goes in the Fly brief as a dated note.
+  - **(c) unchanged.** `PermissionRequest` fires for `AskUserQuestion`, with its questions, headers, options with
+    descriptions, and `multiSelect`. The terminal showed the question while the hook waited, in a screen taken 4.5 s
+    into an 8 s wait. *allow* with `updatedInput.answers` gave Claude the chosen label (*Blue*). **The question's
+    footer changed** to "↑/↓ to navigate · enter to select · esc to cancel" (*enter* in lower case). Canopy reads no
+    screen text for a question, but the e1 harness's `SCREEN.question` does, so it goes into P12. The first run of
+    (c) missed the screen on that pattern.
+  - **(d) unchanged.** `ExitPlanMode`'s `PreToolUse` and `PermissionRequest` carry `plan` (Markdown). The terminal
+    showed the approval while the hook waited. *allow* with the input as given approved it, and the mode went from
+    `plan` to `default`. Claude Code wrote the plan with its own `Write` under `~/.claude/plans/` (one more file there),
+    which Canopy never reads.
+  - **(e) unchanged.** `Stop` carries `prompt_id`, `permission_mode`, `model`, `last_assistant_message` and
+    `background_tasks`, as 5.19's `turn-fields` checks, and also `effort`, `context_window` and `session_crons`.
+    `TaskCreated` and `TaskCompleted` fire only with `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`, each with `task_id`,
+    `task_subject`, `task_description` and the turn's `prompt_id`. The variable gives the session `TaskCreate`,
+    `TaskGet`, `TaskList` and `TaskUpdate`, deferred behind ToolSearch. Its status line JSON keeps the same fields,
+    and its first screen differs only by its random tip.
+  - **What every session reads:** `~/.claude.json`'s top-level keys unchanged. Its `projects` gained this trial's folder
+    once, plus one entry that isn't a folder this trial used; the re-run of (c) added none. The user's and the folder's
+    settings files were unchanged. This trial used a new folder, not the 2026-12-11 one, so that folder's trust was
+    accepted once more. A re-run adds nothing.
 
 ## Close
 

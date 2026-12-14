@@ -207,6 +207,20 @@ its results kept here for 7.1's restart and for 7.2):*
 - **The answer's transport** is tried at 7.2's opening: the hook socket made two-way for one hook (ADR 0006), or the
   session API's socket (ADR 0021), whose caller is the session its secret names.
 
+*Note, 2026-12-14 (sprint 7.1, P2: the trial re-run on Claude Code 2.1.346, Haiku, one pinned session at a time):*
+
+- **Rule (b) still holds for every kind**: a permission prompt, a question and a plan approval each show in the
+  terminal while a `PermissionRequest` hook waits, and an answer typed there wins over the hook's later reply. Each
+  hook answer applied as on 2.1.345. The details are in [7.1's Log](../../sprints/phase-7/sprint-7.1-fly-watch.md).
+- **For 7.2: a suggestion can change the session's mode.** A `PermissionRequest`'s `permission_suggestions` aren't
+  only rules. For a `touch`, they were an `addDirectories` and a `setMode` to `acceptEdits`, both in the session's
+  scope. *allow* with all of them moved the session to `acceptEdits`, and its next file command ran unasked.
+  Decision 6's note offers each suggestion as *don't ask again this session* and switches no session's mode. So 7.2
+  offers a `setMode` suggestion as what it is (*accept edits for this session*), or leaves it behind *Open*. It never
+  applies one inside a plain *don't ask again*.
+- **A question's footer** now reads "↑/↓ to navigate · enter to select · esc to cancel". Canopy reads no screen text
+  for a question; the e1 harness's pattern follows it in 7.1's P12.
+
 ## Deferred pile (each with a named trigger)
 
 | Item | Trigger |
