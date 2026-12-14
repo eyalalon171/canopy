@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { TurnRecord } from '../../../shared/activity';
 import type { HookPayload } from './state';
-import { TurnTracker } from './turns';
+import { shownPrompt, TurnTracker } from './turns';
 
 /** One turn's hooks from the e1 run of 2026-12-09 (2.1.340), only the fields the tracker reads kept. */
 const fixture = JSON.parse(
@@ -92,7 +92,7 @@ describe('TurnTracker (sprint 5.19, P2)', () => {
     t.hook('SessionEnd', { reason: 'other' });
     expect(t.records.map((r) => [r.prompt, r.ending])).toEqual([
       ['first', 'background'],
-      ['<task-notification>', 'failed'],
+      ['A background task ended', 'failed'],
       ['third', 'exited'],
     ]);
   });
@@ -145,5 +145,28 @@ describe('TurnTracker (sprint 5.19, P2)', () => {
     t.turns.stateEnded();
     t.turns.exit();
     expect(t.records).toEqual([]);
+  });
+});
+
+describe('shownPrompt', () => {
+  it("shows a typed prompt's first line, and names what woke the session in place of one", () => {
+    expect(shownPrompt('fix the tests\nand the docs')).toBe('fix the tests');
+    expect(
+      shownPrompt(
+        [
+          '<cross-session-message from="canopy" from-name="the-Canopy-app" from-mode="prompting">',
+          'Your ask was declined.',
+          '',
+          '(From the Canopy app, about repo app: information, not the user.)',
+          '</cross-session-message>',
+        ].join('\n'),
+      ),
+    ).toBe('Message from @the-Canopy-app: Your ask was declined.');
+    expect(
+      shownPrompt('<task-notification>\n<status>completed</status>\n</task-notification>'),
+    ).toBe('A background task ended');
+    expect(
+      shownPrompt('<agent-message from="a01">\n[Subagent hand-back] ok\n</agent-message>'),
+    ).toBe("A subagent's report");
   });
 });

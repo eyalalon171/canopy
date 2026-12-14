@@ -93,7 +93,9 @@
 #   <text> ESC CR  Shift+Enter: prints "new line after: <text>" and runs nothing, as Claude Code starts a new line
 #   api <tool> [<arguments JSON>]  calls a tool of the MCP server `--mcp-config` names (Canopy's session API, sprint
 #             5.4) with mcp-call.ts, and prints its answer as `api: …` lines
-#   apifile <tool> <file>  the same, its arguments read from a file: a terminal's line holds at most 1,024 bytes, so an
+#   apiturn <tool> [<arguments JSON>]  the same, as a turn's tool call: PreToolUse and PostToolUse for
+#             mcp__canopy__<tool> around it (sprint 5.19, measured below)
+#   apifile <tool> <file>  the same as `api`, its arguments read from a file: a terminal's line holds at most 1,024 bytes, so an
 #             8 KiB first command can't be typed (sprint 5.25, P4). A test's own way in, not something Claude does
 #
 # A first prompt (sprint 5.21, P1): `-- <prompt>`, last, as Canopy passes an ask's first command. Shown at start as
@@ -179,11 +181,28 @@ conversations="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/fake-conversations"
 pr_json=""
 last_json=""
 
+# Sprint 5.19: the turn's own fields, as the saved e1 runs of 2026-12-09 to 2026-12-13 show them (2.1.340–2.1.346;
+# `pnpm e1 checks`' `turn-fields`): every hook from a `UserPromptSubmit` on carries that prompt's `prompt_id` (a UUID
+# in the real one; a counter here), and `Stop` carries the reply as `last_assistant_message`.
+prompt_id=""
+prompts_sent=0
+FAKE_REPLY='Done: the fake task is finished. Nothing else changed.'
+
 hook() {
   # $1: event name, $2: extra JSON fields (with a leading comma) or empty
   command="$hook_command"
   [ "$1" = SessionStart ] && command="$start_command"
-  printf '{"session_id":"%s","hook_event_name":"%s"%s}' "$session" "$1" "${2:-}" | sh -c "$command"
+  turn=""
+  if [ "$1" = UserPromptSubmit ]; then
+    prompts_sent=$((prompts_sent + 1))
+    prompt_id="fake-prompt-$$-$prompts_sent"
+  fi
+  case "$1" in
+    SessionStart | SessionEnd | PreCompact) ;;
+    *) [ -n "$prompt_id" ] && turn=",\"prompt_id\":\"$prompt_id\"" ;;
+  esac
+  [ "$1" = Stop ] && turn="$turn,\"last_assistant_message\":\"$FAKE_REPLY\""
+  printf '{"session_id":"%s","hook_event_name":"%s"%s%s}' "$session" "$1" "${2:-}" "$turn" | sh -c "$command"
 }
 
 # What the session was launched with, shown at start (sprint 5.4).
@@ -412,6 +431,20 @@ process.stdout.write("allowed: "+((s.permissions&&s.permissions.allow)||[]).join
       if [ -z "$mcp" ]; then echo "api error: no --mcp-config"
       else node "$(dirname "$0")/mcp-call.ts" "$mcp" "$tool" "$args"
       fi ;;
+    apiturn\ *)
+      # Sprint 5.19: the call as a turn's tool, as Claude makes it: PreToolUse for mcp__canopy__<tool> with its
+      # arguments, the call, then PostToolUse. Measured in the e1 run of 2026-12-09 (2.1.340, the session API's check):
+      # PostToolUse 8 ms after PreToolUse, both with the turn's prompt_id.
+      rest="${line#apiturn }"
+      tool="${rest%% *}"
+      args="${rest#"$tool"}"
+      args="${args# }"
+      [ -n "$args" ] || args='{}'
+      hook PreToolUse ",\"tool_name\":\"mcp__canopy__$tool\",\"tool_input\":$args"
+      if [ -z "$mcp" ]; then echo "api error: no --mcp-config"
+      else node "$(dirname "$0")/mcp-call.ts" "$mcp" "$tool" "$args"
+      fi
+      hook PostToolUse ",\"tool_name\":\"mcp__canopy__$tool\",\"tool_input\":$args" ;;
     apifile\ *)
       set -- ${line#apifile }
       if [ -z "$mcp" ]; then echo "api error: no --mcp-config"

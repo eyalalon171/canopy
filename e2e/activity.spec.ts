@@ -1,0 +1,308 @@
+/**
+ * *Activity* (sprint 5.19, P10; ADR 0025): every turn, every session-API call and the window's own actions, kept a
+ * file a day in the data folder's `activity/`. A turn shows within 2 s of its Stop with the calls it made under it;
+ * every call the server answered is one row; each action the window takes (a session started or ended, a lead marked,
+ * an ask confirmed or declined) is one line; a day older than 30 is gone at launch, and a long prompt is kept to 200
+ * characters. The built app, its own app data and the fake `claude`.
+ */
+import { execFileSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { expect, test, type ElectronApplication } from '@playwright/test';
+
+import { launchCanopy } from './app';
+
+let workLink = '';
+let work = '';
+
+/** git with no user or system config, so the user's hooks or settings can't change a run. */
+function git(cwd: string, ...args: string[]): void {
+  const config = join(work, 'gitconfig');
+  writeFileSync(config, '');
+  execFileSync('git', args, {
+    cwd,
+    stdio: 'pipe',
+    env: {
+      ...process.env,
+      GIT_CONFIG_GLOBAL: config,
+      GIT_CONFIG_NOSYSTEM: '1',
+      GIT_AUTHOR_NAME: 'Test',
+      GIT_AUTHOR_EMAIL: 'test@example.com',
+      GIT_COMMITTER_NAME: 'Test',
+      GIT_COMMITTER_EMAIL: 'test@example.com',
+    },
+  });
+}
+
+/** The next native menu Canopy pops up picks the item with this label, as a click on it would (batch.spec.ts). */
+async function pickFromNextMenu(app: ElectronApplication, label: string): Promise<void> {
+  await app.evaluate(({ Menu }, wanted) => {
+    const proto = Menu.prototype;
+    const own = Object.getOwnPropertyDescriptor(proto, 'popup');
+    proto.popup = function (this: Electron.Menu, options?: Electron.PopupOptions) {
+      if (own === undefined) Reflect.deleteProperty(proto, 'popup');
+      else Object.defineProperty(proto, 'popup', own);
+      const item = this.items.find((i) => i.label === wanted);
+      if (item === undefined) throw new Error(`no menu item ${wanted}`);
+      (item.click as () => void)();
+      options?.callback?.();
+    };
+  }, label);
+}
+
+/** A day as the store names its file: the local date. */
+function dayOf(at: number): string {
+  const d = new Date(at);
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${String(d.getFullYear())}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+
+/** A day file's rows, its header left out; none while it isn't written. */
+function rowsIn(file: string): Record<string, unknown>[] {
+  if (!existsSync(file)) return [];
+  return readFileSync(file, 'utf8')
+    .split('\n')
+    .filter((line) => line.trim() !== '')
+    .map((line) => JSON.parse(line) as Record<string, unknown>)
+    .filter((row) => 'kind' in row);
+}
+
+test.beforeAll(() => {
+  // The real path: macOS's temporary folder is reached through a link, and git reports real paths. App data goes
+  // under the link, so the sockets' paths stay short.
+  workLink = mkdtempSync(join(tmpdir(), 'cnp-act-'));
+  work = realpathSync(workLink);
+});
+
+test.afterAll(() => {
+  rmSync(work, { recursive: true, force: true });
+});
+
+test('activity: a turn with its calls within 2 s of Stop, one row per call and per window action, 30 days kept', async () => {
+  test.setTimeout(60_000);
+  const repo = join(work, 'act-repo');
+  git(work, 'init', '-q', '-b', 'main', repo);
+  writeFileSync(join(repo, 'a.ts'), 'export {};\n');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'first');
+  // An `origin` on disk: a repo with one offers its sessions the lead's mark (batch-view.ts, `cardMenu`).
+  const origin = join(work, 'origin.git');
+  git(work, 'init', '-q', '--bare', '-b', 'main', origin);
+  git(repo, 'remote', 'add', 'origin', origin);
+  git(repo, 'push', '-q', '-u', 'origin', 'main');
+  git(repo, 'remote', 'set-head', 'origin', 'main');
+  const data = join(workLink, 'data');
+  mkdirSync(join(data, 'activity'), { recursive: true });
+  writeFileSync(
+    join(data, 'repos.json'),
+    JSON.stringify({
+      version: 4,
+      repos: [
+        {
+          path: repo,
+          name: 'act-repo',
+          worktrees: 'ask',
+          found: 'show',
+          added: [],
+          dismissed: [],
+          collapsed: false,
+          collapsedGroups: [],
+          plan: { kind: 'none' },
+        },
+      ],
+    }),
+  );
+  // Two days from before: one 40 days back, past the 30 kept, and yesterday's, with a turn.
+  const now = Date.now();
+  const old = dayOf(now - 40 * 86_400_000);
+  const yesterday = dayOf(now - 86_400_000);
+  const header = JSON.stringify({ version: 1 });
+  const turnRow = (id: string, at: number, prompt: string) =>
+    JSON.stringify({
+      kind: 'turn',
+      id,
+      at,
+      repoPath: repo,
+      sessionName: 'Earlier session',
+      startedAt: at - 5_000,
+      endedAt: at,
+      prompt,
+      tools: [],
+      calls: [],
+      files: [],
+      ending: 'done',
+    });
+  writeFileSync(
+    join(data, 'activity', `${old}.jsonl`),
+    `${header}\n${turnRow('old-1', now - 40 * 86_400_000, 'a turn from long ago')}\n`,
+  );
+  writeFileSync(
+    join(data, 'activity', `${yesterday}.jsonl`),
+    `${header}\n${turnRow('y-1', now - 86_400_000, 'a turn from yesterday')}\n`,
+  );
+  const today = join(data, 'activity', `${dayOf(now)}.jsonl`);
+
+  const { app, page } = await launchCanopy({
+    data,
+    pick: repo,
+    claudeConfigDir: join(work, 'claude-config'),
+  });
+  const problems: string[] = [];
+  page.on('pageerror', (error) => problems.push(error.message));
+  const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
+  const terminal = (key: string) =>
+    page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
+  const type = async (key: string, line: string) => {
+    await session(key).click();
+    await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
+    await page.keyboard.type(line);
+    await page.keyboard.press('Enter');
+  };
+  const activity = page.getByRole('region', { name: 'Activity' });
+  const activityButton = page.getByRole('button', { name: 'Activity', exact: true });
+  const asks = page.getByRole('region', { name: 'A session asks you' });
+
+  // The day past 30 is gone at launch; yesterday's stays.
+  expect(existsSync(join(data, 'activity', `${old}.jsonl`))).toBe(false);
+  expect(existsSync(join(data, 'activity', `${yesterday}.jsonl`))).toBe(true);
+
+  // A session in the repo's folder: one *started* line.
+  await page.getByRole('button', { name: 'New session in act-repo' }).click();
+  await expect(terminal('s1')).toContainText('fake agent ready');
+
+  // A turn: a long prompt, two session-API calls made as its tools, an edit; a third call with no turn around it.
+  const long = `fix the tests ${'and more '.repeat(30)}`.trim();
+  await type('s1', 'busy');
+  await type('s1', `prompt ${long}`);
+  await expect(session('s1')).toHaveAttribute('data-light', 'working');
+  await type('s1', 'apiturn sessions');
+  await expect(terminal('s1')).toContainText('api: you repo=act-repo');
+  await type('s1', 'apiturn repos');
+  await expect(terminal('s1')).toContainText('api: repo act-repo');
+  await type('s1', 'edit a.ts');
+
+  // Opened once, so it listens; the turn ends while it is hidden and shows within 2 s of the Stop.
+  await activityButton.click();
+  await expect(activity).toBeVisible();
+  await activityButton.click();
+  await expect(activity).toBeHidden();
+  await type('s1', 'done');
+  const stopped = Date.now();
+  await activityButton.click();
+  const turn = activity.locator('.activity-turn').filter({ hasText: 'fix the tests' });
+  await expect(turn).toBeVisible({ timeout: 2_000 });
+  expect(Date.now() - stopped).toBeLessThan(2_500);
+  await expect(turn).toHaveAttribute('data-ending', 'done');
+  await expect(turn.locator('.activity-reply')).toHaveText('Done: the fake task is finished.');
+  await expect(turn.locator('.activity-files')).toHaveText('a.ts');
+  await expect(turn.locator('.activity-tag')).toHaveText(['Edit ×1']);
+  // Its calls under it in the order it made them, each with its outcome.
+  await expect(turn.locator('.activity-calls .activity-tool')).toHaveText(['sessions', 'repos']);
+  await expect(turn.locator('.activity-calls .activity-outcome')).toHaveText(['→ ok', '→ ok']);
+  // Opened, a call shows its arguments and the server's answer.
+  await turn.locator('.activity-call[data-call="sessions"]').click();
+  await expect(turn.locator('.activity-detail pre').first()).toHaveText('{}');
+  await expect(turn.locator('.activity-detail')).toContainText('Result');
+  await activityButton.click();
+
+  // A call with no turn, and one the server answers with an error.
+  await type('s1', 'api repos');
+  await expect(terminal('s1')).toContainText('api: repo act-repo');
+  await type('s1', 'api plan {"repo":"nowhere"}');
+  await expect(terminal('s1')).toContainText("api error: Canopy doesn't know a repo named nowhere");
+
+  // Window actions: s1 marked the repo's lead from its card.
+  await pickFromNextMenu(app, "Make this the repo's lead — its batch's events come here");
+  await session('s1').click({ button: 'right' });
+  await expect(session('s1').locator('.coordinator-mark')).toBeVisible({ timeout: 20_000 });
+  // An ask declined, then one confirmed, which starts s2; s2 ends.
+  const ask = JSON.stringify({ where: 'folder', prompt: 'where am I now' });
+  await type('s1', `api start_session ${ask}`);
+  await expect(asks).toContainText('Start a session');
+  await asks.getByRole('button', { name: 'Decline' }).click();
+  await expect(asks).toHaveCount(0);
+  await type('s1', `api start_session ${ask}`);
+  await expect(asks).toContainText('Start a session');
+  await asks.getByRole('button', { name: 'Confirm' }).click();
+  await expect(terminal('s2')).toContainText('fake agent ready', { timeout: 20_000 });
+  await type('s2', '/exit');
+  await expect(session('s2')).toHaveAttribute('data-light', 'exited');
+
+  // The day's file: every call the server answered is one row, the turn's prompt kept to 200 characters, and one line
+  // per window action.
+  await expect
+    .poll(() => rowsIn(today).filter((r) => r['kind'] === 'window').length, { timeout: 5_000 })
+    .toBe(6);
+  const rows = rowsIn(today);
+  const calls = rows.filter((r) => r['kind'] === 'call');
+  expect(calls.map((c) => [c['tool'], c['outcome']])).toEqual([
+    ['sessions', 'ok'],
+    ['repos', 'ok'],
+    ['repos', 'ok'],
+    ['plan', 'error'],
+    ['start_session', 'ok'],
+    ['start_session', 'ok'],
+  ]);
+  const turns = rows.filter((r) => r['kind'] === 'turn');
+  const prompt = String(turns[0]?.['prompt']);
+  expect(prompt).toHaveLength(200);
+  expect(prompt.endsWith('…')).toBe(true);
+  expect(turns[0]?.['calls']).toEqual([
+    { name: 'sessions', count: 1 },
+    { name: 'repos', count: 1 },
+  ]);
+  const windowTexts = rows
+    .filter((r) => r['kind'] === 'window')
+    .map((r) => [r['action'], r['text']]);
+  expect(windowTexts).toEqual([
+    ['started', 'Session started'],
+    ['lead', "Session 1 marked this repo's lead"],
+    ['decline', 'Decline: Start a session in act-repo’s own folder, asked by Session 1'],
+    ['confirm', 'Confirm: Start a session in act-repo’s own folder, asked by Session 1'],
+    ['started', 'Session started from a confirmed ask'],
+    ['ended', 'Session ended: its process ended'],
+  ]);
+
+  // The view: the window's lines in amber, and every call once, under the turn it fell in or on its own: Canopy's
+  // notices (the decline's outcome, the lead's mark) wake s1 as message turns, which the fake runs beside the typed
+  // `api` lines. Then the kinds filter, and yesterday read on asking.
+  await activityButton.click();
+  await expect(activity.locator('.activity-window')).toHaveCount(6);
+  await expect(activity.locator('.activity-call')).toHaveCount(6);
+  await expect(
+    activity
+      .locator('.activity-turn-head')
+      .filter({ hasText: 'Message from @the-Canopy-app:' })
+      .first(),
+  ).toBeVisible();
+  await activity.getByRole('button', { name: 'Calls' }).click();
+  await expect(activity.locator('.activity-call')).toHaveCount(0);
+  await activity.getByRole('button', { name: 'Calls' }).click();
+  await expect(activity.getByText('a turn from yesterday')).toHaveCount(0);
+  await activity.getByRole('button', { name: `Earlier: ${yesterday}` }).click();
+  await expect(activity.getByText('a turn from yesterday')).toBeVisible();
+  await expect(activity.getByText('a turn from long ago')).toHaveCount(0);
+  await activityButton.click();
+
+  // From a session's card, filtered to it: s2 made no turn and no call, only its start and end.
+  await pickFromNextMenu(app, 'Activity — its turns and calls');
+  await session('s2').click({ button: 'right' });
+  await expect(activity).toBeVisible();
+  await expect(activity.locator('.activity-turn')).toHaveCount(0);
+  await expect(activity.locator('.activity-window')).toHaveText([
+    /Session ended: its process ended/,
+    /Session started from a confirmed ask/,
+  ]);
+
+  expect(problems).toEqual([]);
+});

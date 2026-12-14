@@ -53,6 +53,24 @@ interface Ended {
   record: TurnRecord;
 }
 
+/**
+ * A turn's prompt as *Activity* shows it: the line the user typed, or what woke the session in place of one. Claude
+ * Code submits these itself (`state.ts`, `MACHINE_PROMPTS`): another session's message or a notice from Canopy in its
+ * `<cross-session-message>` wrapper, whose first line inside is the text and whose `from-name` the receiver shows
+ * (`inbox.ts`); a background task's end; a subagent's report.
+ */
+export function shownPrompt(prompt: string): string {
+  const start = prompt.trimStart();
+  if (start.startsWith('<cross-session-message')) {
+    const from = /from-name="([^"]*)"/.exec(start)?.[1] ?? 'session';
+    const text = firstLine(start.slice(start.indexOf('>') + 1));
+    return `Message from @${from}: ${text}`;
+  }
+  if (start.startsWith('<task-notification>')) return 'A background task ended';
+  if (start.startsWith('<agent-message')) return "A subagent's report";
+  return firstLine(prompt);
+}
+
 function tally(map: Map<string, Tally>, name: string): Tally {
   let entry = map.get(name);
   if (entry === undefined) {
@@ -179,7 +197,7 @@ export class TurnTracker {
       id: this.newId(),
       promptId: event.prompt_id,
       startedAt: this.now(),
-      prompt: typeof event.prompt === 'string' ? firstLine(event.prompt) : '',
+      prompt: typeof event.prompt === 'string' ? shownPrompt(event.prompt) : '',
       conversation: this.conversation,
       costAtStart: this.#costs.get(this.conversation),
       tools: new Map(),
