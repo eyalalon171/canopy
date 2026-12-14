@@ -2,18 +2,20 @@
 sprint: "7.1"
 phase: 7
 title: Fly — one page that shows everything waiting on the user
-status: planned
+status: in-progress
 planned: 2026-12-10
-opened:
+opened: 2026-12-14
 closed:
 branch: sprint-7.1-fly-watch
-base:
+base: origin/main (9ea6989)
 depends_on: ["7.3", "5.25", "5.19"]
 touches:
   - src/main/fly/queue.ts
   - src/main/fly/feed.ts
   - src/main/fly/ipc.ts
   - src/main/agents/claude/hooks.ts
+  - src/main/agents/claude/turns.ts
+  - src/shared/activity.ts
   - src/main/agents/claude/index.ts
   - src/main/agents/claude/args.ts
   - src/main/agents/adapter.ts
@@ -29,11 +31,19 @@ touches:
   - src/renderer/src/fly-view.ts
   - src/renderer/src/SettingsView.tsx
   - src/renderer/src/WaitingPointer.tsx
+  - src/renderer/src/waiting.ts
+  - src/renderer/src/styles.css
   - e2e/fake-agent/claude
+  - e2e/app.ts
   - e2e/fly.spec.ts
+  - e2e/docked-asks.spec.ts
+  - e2e/modes.spec.ts
+  - e2e/messages.spec.ts
   - tools/e1-harness/src/hooks-config.ts
   - tools/e1-harness/src/checks.ts
   - tools/e1-harness/src/checks-run.ts
+  - tools/e1-harness/src/checks.test.ts
+  - tools/e1-harness/src/checks.fixture.json
   - plugin/skills/batch/SKILL.md
   - docs/adr/0003-per-session-hook-injection.md
   - docs/adr/0013-what-the-window-may-read.md
@@ -100,13 +110,28 @@ issues: []
   - **P2**'s verdicts on Claude Code 2.1.345 are in the Fly brief. The restart re-runs them on the Claude Code then
     current and records what changed.
 
+### Decisions at the opening (maintainer, 2026-12-14)
+
+- **The layout is variant C of the spike:** the three columns (queue | sessions | feed), each scrolling on its own,
+  with Canopy's session in a drawer across the page's bottom, under all three. The drawer can be resized and hidden
+  down to its title line, and has *Open*. The *semi-auto* chip stays on each repo's header in the sessions column, and
+  *N batches semi-auto · All to manual* goes in the page's header, as 7.6 ships them.
+- **A semi-auto *done* line goes in the feed, with a ✓ on Fly's button.** Removing `WaitingPointer.tsx` also removes
+  T7-3's `DonePointer`. Its line becomes a feed line: 5.19's window action `ran`, marked *by the lead*. For the minute
+  the dock keeps the line (`DONE_KEEP_MS`), and until it was seen in the dock or in Fly, Fly's button shows a green
+  *✓ N* beside its count, using T7-3's `doneOutOfView` and `withSeen`. The line never counts as waiting: Fly's count is
+  the queue's cards alone.
+- **A subagent's report makes no card either** (judgement at the opening, from 5.19's `shownPrompt`): Claude Code
+  submits `<agent-message>` itself, as it does a message or a task notification, so a turn it starts ends in the feed
+  only, unless it stops to ask.
+
 ## Plan
 
-- [ ] **P1 Layout spike, at the opening:** a static HTML page with three or four variants of layout B, with the queue,
+- [x] **P1 Layout spike, at the opening:** a static HTML page with three or four variants of layout B, with the queue,
   the feed, the last replies, plan progress, the pane of Canopy's session and 7.3's mode switch, each with a switcher.
   Rendered to screenshots with Playwright's Chromium (`CLAUDE.md`, *Spike before deciding*). Canopy's cards are drawn
   as 5.25's `WaitingPanel` draws them. The maintainer picks one before any window code is written. The spike stays in
-  the scratchpad and is never merged.
+  the scratchpad and is never merged. *Picked 2026-12-14: C, the bottom drawer (Decisions at the opening).*
 - [ ] **P2 Hook trial, at the opening, before P3:** one session in a stable folder under the e1 harness's
   `canopy-e1/`, real `claude`, pinned by its own `--settings` and environment (`CLAUDE.md`: a trial never writes what
   every session reads). List `~/.claude.json`'s keys before and after. It re-runs the Fly brief's measurements of
@@ -129,8 +154,9 @@ issues: []
   `TaskCompleted`, still async forwarders that change no light. The adapter turns hooks into Fly's events, and nothing
   outside it reads a hook's field. 5.19's turn records already carry the prompt, the whole last reply, tools and how
   the turn ended; 7.1 adds:
-  - a turn's start: *the user*, *a message* (with its sender) or *a task notification*, from `UserPromptSubmit`'s
-    `prompt`;
+  - a turn's start: *the user*, *a message* (with its sender), *a task notification* or *a subagent's report*, from
+    `UserPromptSubmit`'s `prompt`. 5.19's `shownPrompt` (`turns.ts`) already tells the wrappers apart for the prompt's
+    text, and the record gains the kind beside it (`src/shared/activity.ts`);
   - `AskUserQuestion`'s `PermissionRequest` (else its `PreToolUse`) becomes a question card's questions, headers,
     options with their descriptions, and `multiSelect`;
   - `PermissionRequest` becomes a permission card's tool, its whole input and its `permission_suggestions`;
@@ -164,12 +190,20 @@ issues: []
   then 7.2's), marked with who gave it: the user, a lead or Canopy's session. It shows every repo, with a filter by
   repo, and keeps the last 1,000 lines in memory; what lasts is 5.19's *Activity*. Each session's last reply, whole, is
   kept in memory until the session is gone.
+  *Read against 5.19's code at the opening:* `ActivityLog` (`src/main/activity/log.ts`) already emits each turn,
+  session-API call and window action as a row (`confirm`, `decline`, `ran` for a semi-auto lead's run, `started`,
+  `ended`, `lead`), and keeps each session's last reply whole (`reply(sessionId, turnId)`). Fly's feed takes those rows
+  as they are emitted and adds its own (tasks, messages, the train's events). Its last replies read `reply`. A semi-auto
+  *done* line is the `ran` row (*Decisions at the opening*). T5-104 rewords the window actions' text, so the feed
+  shows that text as main sends it and builds none of its own.
 - [ ] **P7 Plan progress:** each session's plan item and its progress, as *Plans* reads them (`PlanProgress`), for
   sessions on a plan item's branch. A session with no item shows its branch only.
 - [ ] **P8 The page:**
   - The *Fly* button sits beside *Plans*, *Usage* and *Activity*. Its count equals the cards in the queue, *Later* left
     out, after every change. Fly never takes focus.
-  - 5.25's `WaitingPointer` is removed: Fly's count is the one count of what waits (maintainer, 2026-12-13).
+  - 5.25's `WaitingPointer` is removed: Fly's count is the one count of what waits (maintainer, 2026-12-13). T7-3's
+    `DonePointer` goes with it, and its line becomes the feed's `ran` line and a *✓ N* on Fly's button for its minute
+    (*Decisions at the opening*).
   - The page is laid out as P1's pick.
   - *Open* on any card goes to its session: its terminal, or for a Canopy item its docked panel, the two shown
     together.
@@ -232,6 +266,12 @@ issues: []
   - *Open* on a card shows that session's terminal, and on a Canopy item its docked panel, with Fly's card gone
     from view only as the page switches;
   - the page keeps its place across a session switch and a visit to *Plans*
+  - a semi-auto lead's *done* line that ran out of view is a `ran` line in the feed, and Fly's button shows *✓ 1*
+    beside an unchanged count, gone once seen in the dock (T7-3's step in `e2e/modes.spec.ts`, rewritten here)
+  - Canopy's session's drawer under the three columns, hidden to its title line and shown again
+- [ ] In a batch (`docs/workflow.md` → *batch*): typecheck, lint, `prettier --check` and `vitest related --run` on the
+  changed files, `e2e/fly.spec.ts` and `e2e/docked-asks.spec.ts`, and one full `pnpm e2e` before *ready*, under the
+  batch's lock. The whole `pnpm check` runs once, in the train's gate
 - [ ] `pnpm e1 checks` passes with P12's new checks, on the Claude Code installed at the close
 
 ### Manual verification
@@ -245,7 +285,31 @@ issues: []
 
 ## Parallel work
 
-This sprint starts after 7.3, 5.25 and 5.19 merge. Planned beside it on 2026-12-13: 5.24 batch-hygiene, 5.25
+**At the opening (2026-12-14): the second batch of 2026-12-14, Session 1's**, approved by the maintainer at its start
+(semi-auto). It runs beside 7.5 project-settings, T5-104, T5-106, T4-33 and T5-96. 7.3, 5.25, 5.19 and T1-18 are all
+merged. The boundary, from the start prompt:
+
+- **This sprint owns `e2e/fake-agent/` and `e2e/app.ts` for the batch.** Any other branch's change there comes
+  through Session 1. It also owns every file in `touches` that no other branch names.
+- **It merges last of the workers**, declared with `merge_after`:
+  - after **7.5**, which shares `src/main/settings-store.ts`, `src/renderer/src/SettingsView.tsx`,
+    `src/main/agents/claude/args.ts` and the adapter, ADR 0015, `docs/guide.md` and `CLAUDE.md`;
+  - after **T5-96**, which shares `tools/e1-harness/src/checks.ts` and `checks-run.ts`.
+
+  This sprint keeps both sides in each.
+- **T5-104** rewords *Activity*'s window actions, which the feed shows: read its branch before building P6's lines.
+- **Files every branch adds to** (`src/shared/api.ts`, `src/preload/index.ts`, `src/main/index.ts`): a block of its
+  own, commented *7.1*.
+- **E2E:** this sprint is the batch's only worker that runs the whole `pnpm e2e`, at the opening and once before its
+  *ready*, both under the lock. Otherwise it runs `e2e/fly.spec.ts` and `e2e/docked-asks.spec.ts`, and the specs whose
+  pointer steps it rewrites (`e2e/modes.spec.ts`, `e2e/messages.spec.ts`).
+- **Every heavy run** (typecheck, lint, vitest, e2e, build, an app launch) goes through
+  `lockf -k /tmp/canopy-batch-2026-12-14-2.lock <command>`, one at a time.
+- **Close:** typecheck, lint, `prettier --check` and `vitest related --run` on the changed files, its specs, a push,
+  then `gate` `kind: check` on the pushed head. It edits no roadmap row: its row's text, a Changelog line, follow-ups
+  and its manual check go to Session 1 in its end message.
+
+*As planned (2026-12-13):* this sprint starts after 7.3, 5.25 and 5.19 merge. Planned beside it on 2026-12-13: 5.24 batch-hygiene, 5.25
 docked-asks, the 7.3 replan, and 8.1 and 8.2.
 
 - **5.25 docked-asks** (a dependency): Fly mounts its `WaitingPanel` and `WaitingAnswers`
@@ -288,6 +352,26 @@ docked-asks, the 7.3 replan, and 8.1 and 8.2.
   Fly's count replaces 5.25's pointer; no card for a message-started turn; no *clear* card (5.18's train), the merge
   ask a lead's question card; *setup failed* cards; task tools on by default with *use when present*; a plan card from
   the payload's `plan` only; depends on 7.3, 5.25 and 5.19, which builds the turn records (maintainer)
+- 2026-12-14 — opened (planned 2026-12-10), in the second batch of 2026-12-14, on `origin/main` at 9ea6989. 7.3, 5.25,
+  5.19 and T1-18 are merged. Merge order declared with `merge_after`: after 7.5 and after T5-96 (*Parallel work*).
+  - **Re-read against what shipped:** ADR 0025's turn record and `turns.ts` carry the prompt as shown, the whole
+    reply, the tools, the calls, the files, the spend and the ending, but not who started the turn. P3 adds that kind
+    beside `shownPrompt`, which already reads the wrappers. `ActivityLog` emits every row Fly's feed needs except
+    tasks, messages and the train's, and keeps each session's whole last reply (P6's note). T1-18 makes the
+    folder-trust prompt a *needs you* (`trust: true` in `state.ts`), which P4 cards as an unknown kind with *Open*.
+    P2 (e)'s `Stop` fields are re-measured by 5.19's `turn-fields` check, so the trial reads only the task hooks
+    there.
+  - **T7-3's `DonePointer`** (#159) goes with `WaitingPointer.tsx`. Its line is carried into **Fly's feed** (the `ran`
+    row) **and a *✓ N* on Fly's button** for its minute, never into the count (maintainer, *Decisions at the
+    opening*).
+  - **Full `pnpm e2e` at the opening:** 79 passed in 91 s at 4 workers, exit 0. 8 tests were over the 8 s budget, all
+    in other sprints' specs (batch-coordination, batch, canopy, plans, messages, coordinated-start, session-api), none
+    of them this sprint's.
+  - **P1:** a static spike of four variants of layout B, each with Canopy's session's pane and 7.6's mode chip and
+    *All to manual*, rendered dark with Playwright's cached Chromium. The maintainer picked **C, the bottom drawer**.
+  - **P2 (f):** read from the saved `inbox-post` run of 2026-12-09, with no new tokens. A turn's `UserPromptSubmit`
+    `prompt` is the message in Canopy's wrapper, `<cross-session-message from="canopy" from-name="…"
+    from-mode="…">`, unchanged. P12's `pnpm e1 checks` at the close re-measures it on the Claude Code then current.
 
 ## Close
 
