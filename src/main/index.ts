@@ -2278,6 +2278,10 @@ const removeWorld: RemoveWorld = {
   forget: async (repoPath, folder) => {
     if (repos !== undefined) await forgetWorktree(repos, repoPath, folder);
     await forgetRemovedWorktree(repoPath, folder); // T5-89
+    // T5-106: the removed worktree's branch leaves its batch now, and a batch whose last worktree it was ends now,
+    // not at the next 10 s check. Not awaited: the removal's outcome doesn't wait on the batch's git reads. A failed
+    // check is logged by the service.
+    batch?.service.check(repoPath).catch(() => undefined);
   },
 };
 
