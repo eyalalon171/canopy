@@ -560,7 +560,9 @@ function ProjectFields({ repo, settings }: { readonly repo: Repo; readonly setti
           onBlur={() => void saveFigure()}
           onKeyDown={(event) => {
             if (event.key === 'Enter') void saveFigure();
-            if (event.key === 'Escape') {
+            // An Esc that undoes a draft doesn't also close Settings, as the other fields' own.
+            if (event.key === 'Escape' && draft !== undefined) {
+              event.preventDefault();
               setDraft(undefined);
               setError(undefined);
             }

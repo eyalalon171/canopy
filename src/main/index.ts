@@ -2493,12 +2493,16 @@ function watchSpend(sessionId: string): void {
   if (figure === undefined) return;
   const spent = usageStore?.ledger.passedFigure(repoPath, figure, Date.now());
   if (spent === undefined) return;
-  windowAction(
-    'spend',
-    `Spend today ${dollars(spent)} passed this project's figure, ${dollars(figure)}`,
-    undefined,
-    repoPath,
-  );
+  void (async () => {
+    const name =
+      (await repos?.list())?.find((r) => r.path === repoPath)?.name ?? basename(repoPath);
+    windowAction(
+      'spend',
+      `${name} spent ${dollars(spent)} today, past its figure of ${dollars(figure)}`,
+      undefined,
+      repoPath,
+    );
+  })();
 }
 
 /** `$12.34`, as *Usage* shows a cost. */

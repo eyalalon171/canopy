@@ -136,7 +136,7 @@ test('a repo’s permission mode reaches its sessions, and its spend figure pass
     await type('s1', 'usage 10 0.5');
     await page.getByRole('button', { name: 'Activity', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Activity' })).toContainText(
-      "Spend · Spend today $0.50 passed this project's figure, $0.25",
+      'Spend · ps-repo spent $0.50 today, past its figure of $0.25',
     );
     await expect.poll(() => spendRows(data).length, { timeout: 5_000 }).toBe(1);
     expect(spendRows(data)[0]?.['repoPath']).toBe(repo);
