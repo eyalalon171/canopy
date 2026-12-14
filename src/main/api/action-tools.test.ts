@@ -644,20 +644,28 @@ describe("Canopy's own session's starts (sprint 7.3)", () => {
     expect(asks.list()).toEqual([]);
   });
 
-  it("says on the row when the repo's lead runs, for any caller's /canopy:batch", async () => {
+  it("refuses a /canopy:batch start while the repo's lead runs, for any caller, and asks nothing (T5-100)", async () => {
     const { canopy, lead, asks } = canopySetup(true, 'canopy-lead');
-    const line =
-      "canopy-lead leads app's batch and runs now: this starts a second session for a batch, which leads nothing while canopy-lead runs.";
-    await canopy('start_session', { repo: 'app', where: 'folder', prompt: '/canopy:batch T1-1' });
-    expect(only(asks).details).toContain(line);
-    await lead('start_sessions', {
-      sessions: [{ where: 'new_worktree', branch: 'task-t1-9-x', prompt: '/canopy:batch T1-9' }],
+    const why =
+      "canopy-lead leads app's batch and runs now, and a second session for a batch would lead nothing while it runs. Message canopy-lead instead, or ask the user, who can end it or pick *No lead* on its card first.";
+    expect(
+      await canopy('start_session', { repo: 'app', where: 'folder', prompt: '/canopy:batch T1-1' }),
+    ).toEqual({ kind: 'error', message: `Nothing was asked: ${why}` });
+    expect(
+      await lead('start_sessions', {
+        sessions: [
+          { where: 'new_worktree', branch: 'task-t1-8-x', prompt: 'build it now' },
+          { where: 'new_worktree', branch: 'task-t1-9-x', prompt: '/canopy:batch T1-9' },
+        ],
+      }),
+    ).toEqual({
+      kind: 'error',
+      message: `Nothing was asked; fix these and ask again:\nEntry 2: ${why}`,
     });
-    const rows = asks.list().find((a) => a.caller.sessionId === 'lead')?.rows ?? [];
-    expect(rows.map((r) => r.details.includes(line))).toEqual([true]);
-    // Another first command gets no line.
+    expect(asks.list()).toEqual([]);
+    // Another first command is asked as before.
     await canopy('start_session', { repo: 'app', where: 'folder', prompt: 'prompt hello there' });
-    expect(asks.list().at(-1)?.details).not.toContain(line);
+    expect(only(asks).details.join(' ')).not.toContain('canopy-lead');
   });
 });
 
