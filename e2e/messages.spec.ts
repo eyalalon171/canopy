@@ -13,7 +13,7 @@ import { join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
-import { expectCardLabel, launchCanopy } from './app';
+import { expectCardLabel, launchCanopy, soon, windowFrom } from './app';
 
 let workLink = '';
 let work = '';
@@ -110,112 +110,116 @@ test('messages: one repo delivered, another held for Deliver, a closed session a
 
   // Two sessions in repo-a's folder and one in repo-b's, each labelled.
   await page.getByRole('button', { name: 'New session in repo-a' }).click();
-  await expect(terminal('s1')).toContainText('fake agent ready');
+  await soon(terminal('s1')).toContainText('fake agent ready');
   await labelled('s1', 'sender-a');
   await page.getByRole('button', { name: 'New session in repo-a' }).click();
-  await expect(terminal('s2')).toContainText('fake agent ready');
+  await soon(terminal('s2')).toContainText('fake agent ready');
   await labelled('s2', 'receiver-a');
   await page.getByRole('button', { name: 'New session in repo-b' }).click();
-  await expect(terminal('s3')).toContainText('fake agent ready');
+  await soon(terminal('s3')).toContainText('fake agent ready');
   await labelled('s3', 'sender-b');
 
   // One repo: delivered at once, a turn in the receiver that doesn't relabel it, and a mark on its card until seen.
   // Sent to its label, it answers with the name each session goes by: Session N (T5-23).
   await send('s1', 'receiver-a', 'same-repo-hello');
-  await expect(terminal('s1')).toContainText('api: message to=Session 2 status=delivered');
-  await expect(session('s2').locator('.messages-new')).toHaveText('✉ 1 new');
-  await expect(session('s2').locator('.session-label')).toHaveText('Session 2');
+  await soon(terminal('s1')).toContainText('api: message to=Session 2 status=delivered');
+  await soon(session('s2').locator('.messages-new')).toHaveText('✉ 1 new');
+  await soon(session('s2').locator('.session-label')).toHaveText('Session 2');
   await expectCardLabel(session('s2'), 'receiver-a');
   await session('s2').click();
-  await expect(terminal('s2')).toContainText('› Message from @Session-1: same-repo-hello');
+  await soon(terminal('s2')).toContainText('› Message from @Session-1: same-repo-hello');
   // The message's turn ends as a typed one does.
-  await expect(session('s2')).toHaveAttribute('data-light', 'seen');
-  await expect(session('s2').locator('.messages-new')).toHaveCount(0);
+  await soon(session('s2')).toHaveAttribute('data-light', 'seen');
+  await soon(session('s2').locator('.messages-new')).toHaveCount(0);
 
   // Another repo: held, docked under its receiver (sprint 5.25, P9) and counted on both repos' rows; nothing reaches
   // the receiver. The sender is selected, so Fly's card shows the way (sprint 7.1, P8).
   await send('s3', 'receiver-a', 'cross-repo-hello');
-  await expect(terminal('s3')).toContainText('api: message to=Session 2 status=held');
-  await expect(held).toHaveCount(0);
+  await soon(terminal('s3')).toContainText('api: message to=Session 2 status=held');
+  const heldAt = Date.now();
+  await soon(held).toHaveCount(0);
   await page.getByRole('button', { name: /^Fly:/ }).click();
   await page
     .getByRole('region', { name: 'Fly' })
     .locator('.fly-card', { has: page.locator('b', { hasText: 'Session 2' }) })
     .getByRole('button', { name: 'Open', exact: true })
     .click();
-  await expect(page.locator('.session.selected')).toHaveAttribute('data-session-key', 's2');
-  await expect(held).toContainText('Session 1 (repo-b) → Session 2 (repo-a)');
-  await expect(held).toContainText('cross-repo-hello');
-  await expect(page.locator(`.repo[data-repo="${repoA}"] .repo-messages-held`)).toHaveText('1');
-  await expect(page.locator(`.repo[data-repo="${repoB}"] .repo-messages-held`)).toHaveText('1');
+  await soon(page.locator('.session.selected')).toHaveAttribute('data-session-key', 's2');
+  await soon(held).toContainText('Session 1 (repo-b) → Session 2 (repo-a)');
+  await soon(held).toContainText('cross-repo-hello');
+  await soon(page.locator(`.repo[data-repo="${repoA}"] .repo-messages-held`)).toHaveText('1');
+  await soon(page.locator(`.repo[data-repo="${repoB}"] .repo-messages-held`)).toHaveText('1');
   // A session's *Messages* tab counts only its own held messages (sprint 5.10): s1's none, s2's one.
   const tabCount = page.getByRole('tab', { name: /Messages/ }).locator('.tab-count');
   await session('s1').click();
-  await expect(tabCount).toHaveCount(0);
+  await soon(tabCount).toHaveCount(0);
   await session('s2').click();
-  await expect(tabCount).toHaveText('1');
-  // A window that must pass (sprint 4.4, P8): longer than a delivery takes (the fake's turn starts 80 ms after a post).
-  await page.waitForTimeout(1000);
-  await expect(terminal('s2')).not.toContainText('cross-repo-hello');
+  await soon(tabCount).toHaveText('1');
+  // A window that must pass (sprint 4.4, P8), from the hold: longer than a delivery takes (the fake's turn starts 80 ms
+  // after a post).
+  await windowFrom(page, heldAt, 1000);
+  await soon(terminal('s2')).not.toContainText('cross-repo-hello');
   await held.getByRole('button', { name: 'Deliver' }).click();
-  await expect(terminal('s2')).toContainText('› Message from @Session-1: cross-repo-hello');
-  await expect(held).toHaveCount(0);
-  await expect(page.locator('.repo-messages-held')).toHaveCount(0);
+  await soon(terminal('s2')).toContainText('› Message from @Session-1: cross-repo-hello');
+  await soon(held).toHaveCount(0);
+  await soon(page.locator('.repo-messages-held')).toHaveCount(0);
 
   // repo-a's log, from its row: both messages, oldest first as a chat (sprint 5.10), delivered.
   await page.getByRole('button', { name: 'Messages in repo-a' }).click();
   const log = page.getByRole('region', { name: 'Repo messages' });
-  await expect(log.locator('.message-row')).toHaveCount(2);
-  await expect(log.locator('.message-row').nth(0)).toContainText('same-repo-hello');
-  await expect(log.locator('.message-row').nth(1)).toContainText('cross-repo-hello');
-  await expect(log.locator('.message-row').nth(1)).toHaveAttribute('data-status', 'delivered');
+  await soon(log.locator('.message-row')).toHaveCount(2);
+  await soon(log.locator('.message-row').nth(0)).toContainText('same-repo-hello');
+  await soon(log.locator('.message-row').nth(1)).toContainText('cross-repo-hello');
+  await soon(log.locator('.message-row').nth(1)).toHaveAttribute('data-status', 'delivered');
   await log.getByRole('button', { name: 'Close messages' }).click();
   // A session's *Messages* tab shows only its own (sprint 5.10): s1 sent one of the two.
   await session('s1').click();
   await page.getByRole('tab', { name: /Messages/ }).click();
-  await expect(page.locator('.messages-pane .message-row')).toHaveCount(1);
-  await expect(page.locator('.messages-pane .message-row')).toContainText('same-repo-hello');
+  await soon(page.locator('.messages-pane .message-row')).toHaveCount(1);
+  await soon(page.locator('.messages-pane .message-row')).toContainText('same-repo-hello');
   await page.getByRole('tab', { name: /Claude/ }).click();
 
   // A closed session: messages wait, its card says how many, and reopening it asks which to deliver.
   // Its actions show on the selected card.
   await session('s2').click();
   await session('s2').getByRole('button', { name: 'Stop' }).click();
-  await expect(session('s2').getByRole('button', { name: 'Reopen' })).toBeVisible();
+  await soon(session('s2').getByRole('button', { name: 'Reopen' })).toBeVisible();
   await send('s1', 'receiver-a', 'queued-first');
-  await expect(terminal('s1')).toContainText('api: message to=Session 2 status=queued');
+  await soon(terminal('s1')).toContainText('api: message to=Session 2 status=queued');
   await send('s1', 'receiver-a', 'queued-second');
-  await expect(session('s2').locator('.messages-waiting')).toHaveText('2 waiting');
+  await soon(session('s2').locator('.messages-waiting')).toHaveText('2 waiting');
   await session('s2').click();
   await session('s2').getByRole('button', { name: 'Reopen' }).click();
   // Docked under the reopened session (sprint 5.25, P10), in place of 5.6's dialog.
   const ask = page.getByRole('region', { name: 'Messages wait for you' });
-  await expect(ask).toContainText('2 messages wait for Session 2');
+  await soon(ask).toContainText('2 messages wait for Session 2');
   await ask.getByRole('checkbox', { name: /queued-second/ }).uncheck();
   await ask.getByRole('button', { name: 'Deliver 1' }).click();
-  await expect(ask).toHaveCount(0);
+  const deliveredAt = Date.now();
+  await soon(ask).toHaveCount(0);
   // The reopened session gets a new key; it's the selected one.
   const reopened = page.locator('.session.selected');
   const reopenedKey = (await reopened.getAttribute('data-session-key')) ?? '';
-  await expect(terminal(reopenedKey)).toContainText('fake agent resumed');
-  await expect(terminal(reopenedKey)).toContainText('› Message from @Session-1: queued-first');
-  // A window that must pass (sprint 4.4, P8): longer than a delivery takes, and the declined one never comes.
-  await page.waitForTimeout(1000);
-  await expect(terminal(reopenedKey)).not.toContainText('queued-second');
+  await soon(terminal(reopenedKey)).toContainText('fake agent resumed');
+  await soon(terminal(reopenedKey)).toContainText('› Message from @Session-1: queued-first');
+  // A window that must pass (sprint 4.4, P8), from the Deliver: longer than a delivery takes, and the declined one
+  // never comes.
+  await windowFrom(page, deliveredAt, 1000);
+  await soon(terminal(reopenedKey)).not.toContainText('queued-second');
   await page.getByRole('tab', { name: /Messages/ }).click();
-  await expect(page.locator('.messages-pane .message-row[data-status="declined"]')).toContainText(
+  await soon(page.locator('.messages-pane .message-row[data-status="declined"]')).toContainText(
     'queued-second',
   );
 
   // A message never labels its receiver: a session with no prompt yet, sent to by its id, keeps its number.
   await page.getByRole('button', { name: 'New session in repo-b' }).click();
   const inRepoB = page.locator(`.repo[data-repo="${repoB}"] .session`);
-  await expect(inRepoB).toHaveCount(2);
+  await soon(inRepoB).toHaveCount(2);
   const fresh = inRepoB.last();
   const freshKey = (await fresh.getAttribute('data-session-key')) ?? '';
-  await expect(terminal(freshKey)).toContainText('fake agent ready');
+  await soon(terminal(freshKey)).toContainText('fake agent ready');
   await type(freshKey, 'api sessions');
-  await expect(terminal(freshKey)).toContainText(/api: you .*? id=[0-9a-f-]{36}/);
+  await soon(terminal(freshKey)).toContainText(/api: you .*? id=[0-9a-f-]{36}/);
   const own = /api: you [^\n]*? id=([0-9a-f-]{36})/.exec(
     (await terminal(freshKey).textContent()) ?? '',
   );
@@ -223,12 +227,12 @@ test('messages: one repo delivered, another held for Deliver, a closed session a
   const freshLabel = (await fresh.locator('.session-label').textContent()) ?? '';
   expect(freshLabel).toMatch(/^Session \d+$/);
   await send('s3', own?.[1] ?? '', 'no-label-hello');
-  await expect(terminal('s3')).toContainText('status=delivered');
+  await soon(terminal('s3')).toContainText('status=delivered');
   await fresh.click();
-  await expect(terminal(freshKey)).toContainText('› Message from @Session-1: no-label-hello');
-  await expect(fresh).toHaveAttribute('data-light', 'seen');
-  await expect(fresh.locator('.session-label')).toHaveText(freshLabel);
-  await expect(fresh.locator('.session-select')).not.toHaveAttribute('title', /no-label-hello/);
+  await soon(terminal(freshKey)).toContainText('› Message from @Session-1: no-label-hello');
+  await soon(fresh).toHaveAttribute('data-light', 'seen');
+  await soon(fresh.locator('.session-label')).toHaveText(freshLabel);
+  await soon(fresh.locator('.session-select')).not.toHaveAttribute('title', /no-label-hello/);
 
   const closed = app.waitForEvent('close');
   await app.evaluate(({ app: electronApp }) => {

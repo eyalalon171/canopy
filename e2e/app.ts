@@ -43,6 +43,77 @@ export const SHORT_READS = { CANOPY_E2E_READ_MS: String(E2E_READ_MS) };
 export const E2E_CHANGES_MS = 500;
 export const SHORT_CHANGES = { CANOPY_E2E_CHANGES_MS: String(E2E_CHANGES_MS) };
 
+/**
+ * A window that must pass (sprint 4.4, P8), counted from `since` (a `Date.now()` taken when what it waits out began):
+ * the steps a test takes meanwhile count toward it, so it waits only what is left (T4-35).
+ */
+export async function windowFrom(page: Page, since: number, ms: number): Promise<void> {
+  await page.waitForTimeout(Math.max(0, since + ms - Date.now()));
+}
+
+/**
+ * Playwright's locator assertions look again every 500 ms once their first 270 ms have passed, and every 100 ms only
+ * when their timeout is under 2.5 s (playwright-core 1.66, `retryWithProgressAndBackoff`): a session API answer that
+ * takes main 300 ms is seen at 770 ms (T4-35). `soon(locator)` takes the same matchers as `expect(locator)` and runs
+ * each with a 2 s timeout, again until its own (5 s unless given), so a test of many short answers sees each within
+ * 100 ms and still waits as long. The last try's error is the one thrown.
+ */
+const SOON_TRY_MS = 2_000;
+export function soon(target: Locator): ReturnType<typeof expect<Locator>> {
+  return retrying(
+    () => expect(target) as unknown as Matchers,
+    () => expect(target).not as unknown as Matchers,
+  );
+}
+
+/** Matchers looked up by name. */
+type Matchers = Record<string, unknown>;
+
+/** The matchers of `make()`, each run as `soon` says; `.not` the same over `makeNot()`. */
+function retrying(
+  make: () => Matchers,
+  makeNot?: () => Matchers,
+): ReturnType<typeof expect<Locator>> {
+  return new Proxy(
+    {},
+    {
+      get: (_, name: string) => {
+        if (name === 'not' && makeNot !== undefined) return retrying(makeNot);
+        // Not a promise itself.
+        if (name === 'then') return undefined;
+        return async (...args: unknown[]): Promise<void> => {
+          // A matcher's options are its last argument when it is a plain object (`{ timeout }`); otherwise it has none.
+          const last = args.at(-1);
+          const given =
+            typeof last === 'object' &&
+            last !== null &&
+            !Array.isArray(last) &&
+            !(last instanceof RegExp)
+              ? (last as { timeout?: number })
+              : undefined;
+          const rest = given === undefined ? args : args.slice(0, -1);
+          const deadline = Date.now() + (given?.timeout ?? 5_000);
+          for (;;) {
+            const timeout = Math.max(1, Math.min(SOON_TRY_MS, deadline - Date.now()));
+            const matchers = make();
+            const matcher = matchers[name];
+            if (typeof matcher !== 'function') throw new Error(`soon() has no matcher ${name}`);
+            try {
+              await (matcher as (...a: unknown[]) => Promise<void>).call(matchers, ...rest, {
+                ...given,
+                timeout,
+              });
+              return;
+            } catch (error) {
+              if (Date.now() >= deadline) throw error;
+            }
+          }
+        };
+      },
+    },
+  ) as ReturnType<typeof expect<Locator>>;
+}
+
 export interface Run {
   readonly app: ElectronApplication;
   readonly page: Page;

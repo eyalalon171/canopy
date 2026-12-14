@@ -20,7 +20,7 @@ import { join } from 'node:path';
 
 import { expect, test, type ElectronApplication } from '@playwright/test';
 
-import { launchCanopy } from './app';
+import { launchCanopy, soon } from './app';
 
 let workLink = '';
 let work = '';
@@ -178,65 +178,65 @@ test('activity: a turn with its calls within 2 s of Stop, one row per call and p
 
   // A session in the repo's folder: one *started* line.
   await page.getByRole('button', { name: 'New session in act-repo' }).click();
-  await expect(terminal('s1')).toContainText('fake agent ready');
+  await soon(terminal('s1')).toContainText('fake agent ready');
 
   // A turn: a long prompt, two session-API calls made as its tools, an edit; a third call with no turn around it.
   const long = `fix the tests ${'and more '.repeat(30)}`.trim();
   await type('s1', 'busy');
   await type('s1', `prompt ${long}`);
-  await expect(session('s1')).toHaveAttribute('data-light', 'working');
+  await soon(session('s1')).toHaveAttribute('data-light', 'working');
   await type('s1', 'apiturn sessions');
-  await expect(terminal('s1')).toContainText('api: you repo=act-repo');
+  await soon(terminal('s1')).toContainText('api: you repo=act-repo');
   await type('s1', 'apiturn repos');
-  await expect(terminal('s1')).toContainText('api: repo act-repo');
+  await soon(terminal('s1')).toContainText('api: repo act-repo');
   await type('s1', 'edit a.ts');
 
   // Opened once, so it listens; the turn ends while it is hidden and shows within 2 s of the Stop.
   await activityButton.click();
-  await expect(activity).toBeVisible();
+  await soon(activity).toBeVisible();
   await activityButton.click();
-  await expect(activity).toBeHidden();
+  await soon(activity).toBeHidden();
   await type('s1', 'done');
   const stopped = Date.now();
   await activityButton.click();
   const turn = activity.locator('.activity-turn').filter({ hasText: 'fix the tests' });
-  await expect(turn).toBeVisible({ timeout: 2_000 });
+  await soon(turn).toBeVisible({ timeout: 2_000 });
   expect(Date.now() - stopped).toBeLessThan(2_500);
-  await expect(turn).toHaveAttribute('data-ending', 'done');
-  await expect(turn.locator('.activity-reply')).toHaveText('Done: the fake task is finished.');
-  await expect(turn.locator('.activity-files')).toHaveText('a.ts');
-  await expect(turn.locator('.activity-tag')).toHaveText(['Edit ×1']);
+  await soon(turn).toHaveAttribute('data-ending', 'done');
+  await soon(turn.locator('.activity-reply')).toHaveText('Done: the fake task is finished.');
+  await soon(turn.locator('.activity-files')).toHaveText('a.ts');
+  await soon(turn.locator('.activity-tag')).toHaveText(['Edit ×1']);
   // Its calls under it in the order it made them, each with its outcome.
-  await expect(turn.locator('.activity-calls .activity-tool')).toHaveText(['sessions', 'repos']);
-  await expect(turn.locator('.activity-calls .activity-outcome')).toHaveText(['→ ok', '→ ok']);
+  await soon(turn.locator('.activity-calls .activity-tool')).toHaveText(['sessions', 'repos']);
+  await soon(turn.locator('.activity-calls .activity-outcome')).toHaveText(['→ ok', '→ ok']);
   // Opened, a call shows its arguments and the server's answer.
   await turn.locator('.activity-call[data-call="sessions"]').click();
-  await expect(turn.locator('.activity-detail pre').first()).toHaveText('{}');
-  await expect(turn.locator('.activity-detail')).toContainText('Result');
+  await soon(turn.locator('.activity-detail pre').first()).toHaveText('{}');
+  await soon(turn.locator('.activity-detail')).toContainText('Result');
   await activityButton.click();
 
   // A call with no turn, and one the server answers with an error.
   await type('s1', 'api repos');
-  await expect(terminal('s1')).toContainText('api: repo act-repo');
+  await soon(terminal('s1')).toContainText('api: repo act-repo');
   await type('s1', 'api plan {"repo":"nowhere"}');
-  await expect(terminal('s1')).toContainText("api error: Canopy doesn't know a repo named nowhere");
+  await soon(terminal('s1')).toContainText("api error: Canopy doesn't know a repo named nowhere");
 
   // Window actions: s1 marked the repo's lead from its card.
   await pickFromNextMenu(app, "Make this the repo's lead — its batch's events come here");
   await session('s1').click({ button: 'right' });
-  await expect(session('s1').locator('.coordinator-mark')).toBeVisible({ timeout: 20_000 });
+  await soon(session('s1').locator('.coordinator-mark')).toBeVisible({ timeout: 20_000 });
   // An ask declined, then one confirmed, which starts s2; s2 ends.
   const ask = JSON.stringify({ where: 'folder', prompt: 'where am I now' });
   await type('s1', `api start_session ${ask}`);
-  await expect(asks).toContainText('Start a session');
+  await soon(asks).toContainText('Start a session');
   await asks.getByRole('button', { name: 'Decline' }).click();
-  await expect(asks).toHaveCount(0);
+  await soon(asks).toHaveCount(0);
   await type('s1', `api start_session ${ask}`);
-  await expect(asks).toContainText('Start a session');
+  await soon(asks).toContainText('Start a session');
   await asks.getByRole('button', { name: 'Confirm' }).click();
-  await expect(terminal('s2')).toContainText('fake agent ready', { timeout: 20_000 });
+  await soon(terminal('s2')).toContainText('fake agent ready', { timeout: 20_000 });
   await type('s2', '/exit');
-  await expect(session('s2')).toHaveAttribute('data-light', 'exited');
+  await soon(session('s2')).toHaveAttribute('data-light', 'exited');
 
   // The day's file: every call the server answered is one row, the turn's prompt kept to 200 characters, and one line
   // per window action.
@@ -277,29 +277,29 @@ test('activity: a turn with its calls within 2 s of Stop, one row per call and p
   // notices (the decline's outcome, the lead's mark) wake s1 as message turns, which the fake runs beside the typed
   // `api` lines. Then the kinds filter, and yesterday read on asking.
   await activityButton.click();
-  await expect(activity.locator('.activity-window')).toHaveCount(6);
-  await expect(activity.locator('.activity-call')).toHaveCount(6);
-  await expect(
+  await soon(activity.locator('.activity-window')).toHaveCount(6);
+  await soon(activity.locator('.activity-call')).toHaveCount(6);
+  await soon(
     activity
       .locator('.activity-turn-head')
       .filter({ hasText: 'Message from @the-Canopy-app:' })
       .first(),
   ).toBeVisible();
   await activity.getByRole('button', { name: 'Calls' }).click();
-  await expect(activity.locator('.activity-call')).toHaveCount(0);
+  await soon(activity.locator('.activity-call')).toHaveCount(0);
   await activity.getByRole('button', { name: 'Calls' }).click();
-  await expect(activity.getByText('a turn from yesterday')).toHaveCount(0);
+  await soon(activity.getByText('a turn from yesterday')).toHaveCount(0);
   await activity.getByRole('button', { name: `Earlier: ${yesterday}` }).click();
-  await expect(activity.getByText('a turn from yesterday')).toBeVisible();
-  await expect(activity.getByText('a turn from long ago')).toHaveCount(0);
+  await soon(activity.getByText('a turn from yesterday')).toBeVisible();
+  await soon(activity.getByText('a turn from long ago')).toHaveCount(0);
   await activityButton.click();
 
   // From a session's card, filtered to it: s2 made no turn and no call, only its start and end.
   await pickFromNextMenu(app, 'Activity — its turns and calls');
   await session('s2').click({ button: 'right' });
-  await expect(activity).toBeVisible();
-  await expect(activity.locator('.activity-turn')).toHaveCount(0);
-  await expect(activity.locator('.activity-window')).toHaveText([
+  await soon(activity).toBeVisible();
+  await soon(activity.locator('.activity-turn')).toHaveCount(0);
+  await soon(activity.locator('.activity-window')).toHaveText([
     /Session ended: its process ended/,
     /Session started from a confirmed ask/,
   ]);
