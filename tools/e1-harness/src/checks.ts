@@ -13,6 +13,8 @@ import { publishedArtifact } from '../../../src/main/agents/claude/artifacts.ts'
 import { conversationStart } from '../../../src/main/agents/claude/conversation.ts';
 // Sprint 5.12: the path an edit names, as the adapter reads it for the ownership warning. A type import only.
 import { editedPath } from '../../../src/main/agents/claude/edits.ts';
+// Sprint 7.1: Fly's reading of a dialog, a task and a turn's start, as the adapter reads them. Type imports only.
+import { flyDialog, flyEvent, turnFrom } from '../../../src/main/agents/claude/fly.ts';
 import type { ReceivedEvent, ReceivedStatus } from './listener.ts';
 import type { RegistryRecord } from './registry.ts';
 import {
@@ -83,6 +85,8 @@ export const SCENARIOS = [
   'canopy',
   // T5-66: whether `gh`, run with Canopy's environment, records telemetry. No `claude`, no login, no tokens.
   'gh-telemetry',
+  // Sprint 7.1: what Fly's cards and feed read, from a permission prompt, a question and the task tools' hooks.
+  'fly-dialogs',
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -2048,6 +2052,125 @@ export const CHECKS: readonly Check[] = [
       ];
     },
   },
+  // Sprint 7.1 (P12): what Fly's cards and feed read, with the adapter's own reading (`fly.ts`, types only).
+  {
+    name: 'fly-permission',
+    scenario: 'fly-dialogs',
+    source: 'sprint 7.1 (P2, P3, P12), ADR 0003',
+    why: "Fly's permission card shows the tool, its whole input and Claude's suggestions, read from `PermissionRequest`.",
+    score: (rec) => {
+      const turn = hooks(rec, num(rec, 'bashAt'), num(rec, 'bashStopAt') + 1);
+      const request = turn.find(
+        (e) => e.payload.hook_event_name === 'PermissionRequest' && e.payload.tool_name === 'Bash',
+      );
+      const pre = turn.find(
+        (e) => e.payload.hook_event_name === 'PreToolUse' && e.payload.tool_name === 'Bash',
+      );
+      const dialog = request === undefined ? undefined : flyDialog(payloadOf(request));
+      const suggestions =
+        request === undefined ? undefined : payloadOf(request)['permission_suggestions'];
+      return [
+        {
+          what: "the `touch` asks: a `PermissionRequest` for Bash (none when the user's own settings allow it)",
+          verdict: request === undefined ? 'WARN' : 'PASS',
+          measured: request === undefined ? 'no PermissionRequest' : 'asked',
+        },
+        ok(
+          "the adapter reads it as a permission card with the command in its input, as its `PreToolUse`'s",
+          request === undefined ||
+            (dialog?.kind === 'permission' &&
+              dialog.tool === 'Bash' &&
+              dialog.input.includes('touch e1-fly.txt') &&
+              pre !== undefined &&
+              toolCall(pre.payload) === toolCall(request.payload)),
+          dialog === undefined ? 'no dialog' : JSON.stringify(dialog).slice(0, 120),
+        ),
+        {
+          what: 'it carries `permission_suggestions`, an array, which the card words',
+          verdict: request === undefined ? 'WARN' : Array.isArray(suggestions) ? 'PASS' : 'FAIL',
+          measured: JSON.stringify(suggestions ?? null).slice(0, 160),
+        },
+      ];
+    },
+  },
+  {
+    name: 'fly-question',
+    scenario: 'fly-dialogs',
+    source: 'sprint 7.1 (P2, P3, P12)',
+    why: "Fly's question card shows every question, header and option, read from `AskUserQuestion`'s `PermissionRequest`.",
+    score: (rec) => {
+      const turn = hooks(rec, num(rec, 'questionAt'), num(rec, 'questionStopAt') + 1);
+      const read = (event: string) => {
+        const e = turn.find(
+          (h) => h.payload.hook_event_name === event && h.payload.tool_name === 'AskUserQuestion',
+        );
+        return e === undefined ? undefined : flyDialog(payloadOf(e));
+      };
+      const request = read('PermissionRequest');
+      const pre = read('PreToolUse');
+      const q = request?.kind === 'question' ? request.questions[0] : undefined;
+      return [
+        ok(
+          'the adapter reads the `PermissionRequest` as a question with its header, options and descriptions',
+          q !== undefined &&
+            q.question.length > 0 &&
+            q.options.length >= 2 &&
+            q.options.every((o) => o.label.length > 0) &&
+            typeof q.multiSelect === 'boolean',
+          request === undefined ? 'no question read' : JSON.stringify(request).slice(0, 160),
+        ),
+        ok(
+          'its `PreToolUse` carries the same questions',
+          pre !== undefined && JSON.stringify(pre) === JSON.stringify(request),
+          pre === undefined ? 'no PreToolUse read' : 'read',
+        ),
+        ok(
+          "the question shows on screen while the hook is out (2.1.346's lower-case footer)",
+          str(rec, 'questionShown') === 'yes',
+          str(rec, 'questionShown'),
+        ),
+      ];
+    },
+  },
+  {
+    name: 'fly-tasks',
+    scenario: 'fly-dialogs',
+    source: 'sprint 7.1 (P2 (e), P3, P10, P12), ADR 0003',
+    why: "Fly's feed lists each task Claude makes and finishes, from `TaskCreated` and `TaskCompleted`, sent only with CLAUDE_CODE_ENABLE_TODO_TOOLS=1.",
+    score: (rec) => {
+      const turn = hooks(rec, num(rec, 'tasksAt'), num(rec, 'tasksStopAt') + 1);
+      const events = turn.flatMap((e) => {
+        const event = flyEvent(payloadOf(e));
+        return event?.type === 'task' ? [event] : [];
+      });
+      return [
+        ok(
+          'with the variable set, a task made and then done reach the adapter, each with its subject',
+          events.length >= 2 &&
+            events[0]?.done === false &&
+            events.some((e) => e.done && e.subject === events[0]?.subject),
+          JSON.stringify(events),
+        ),
+      ];
+    },
+  },
+  {
+    name: 'fly-message-turn',
+    scenario: 'inbox-post',
+    source: 'sprint 7.1 (P2 (f), P3, P12)',
+    why: "A turn a message started makes no *turn ended* card and is marked with its sender in Fly's feed.",
+    score: (rec) => {
+      const idle = promptWith(rec, 'INBOX-IDLE', num(rec, 'idlePostAt'));
+      const from = turnFrom(idle?.payload.prompt ?? '');
+      return [
+        ok(
+          "the adapter reads the posted turn's prompt as a message from its sender",
+          from.from === 'message' && from.sender === 'canopy-e1-sender',
+          idle === undefined ? 'no prompt' : JSON.stringify(from),
+        ),
+      ];
+    },
+  },
 ];
 
 /** The word `canopy` asks its session to remember before a quit, and to recall after `--resume` (sprint 7.3). */
@@ -2076,6 +2199,11 @@ export const PROMPT_ARGUMENT_SKILLS = ['skill-1', 'skill-2', 'skill-3'] as const
 const INBOX_IDLE_MS = 5000;
 
 /** The `UserPromptSubmit` a post's word arrived in, if any. */
+/** A hook's payload as the adapter's readers take it. */
+function payloadOf(event: ReceivedEvent): Readonly<Record<string, unknown>> {
+  return event.payload as unknown as Readonly<Record<string, unknown>>;
+}
+
 function promptWith(rec: ScenarioRecording, word: string, from = 0): ReceivedEvent | undefined {
   return hooks(
     rec,

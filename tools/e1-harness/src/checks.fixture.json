@@ -5996,5 +5996,391 @@
     "events": [],
     "registry": [],
     "statuses": []
+  },
+  "fly-dialogs": {
+    "source": "2026-12-14T13-50-52.500Z-checks",
+    "marks": [
+      {
+        "scenario": "fly-dialogs",
+        "key": "startAt",
+        "value": 0
+      },
+      {
+        "scenario": "fly-dialogs",
+        "key": "id",
+        "value": "f530b636-1ef0-4def-bab2-4649b928c164"
+      },
+      {
+        "scenario": "fly-dialogs",
+        "key": "bashAt",
+        "value": 2236.7
+      },
+      {
+        "scenario": "fly-dialogs",
+        "key": "bashStopAt",
+        "value": 5007.9
+      },
+      {
+        "scenario": "fly-dialogs",
+        "key": "questionShown",
+        "value": "yes"
+      },
+      {
+        "scenario": "fly-dialogs",
+        "key": "questionAt",
+        "value": 5019.4
+      },
+      {
+        "scenario": "fly-dialogs",
+        "key": "questionStopAt",
+        "value": 7386.4
+      },
+      {
+        "scenario": "fly-dialogs",
+        "key": "tasksAt",
+        "value": 7395.6
+      },
+      {
+        "scenario": "fly-dialogs",
+        "key": "tasksStopAt",
+        "value": 11173.8
+      },
+      {
+        "scenario": "fly-dialogs",
+        "key": "endAt",
+        "value": 13759.4
+      }
+    ],
+    "events": [
+      {
+        "at": 316,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "f530b636-1ef0-4def-bab2-4649b928c164",
+          "source": "startup"
+        },
+        "tag": "fly-dialogs"
+      },
+      {
+        "at": 2480.5,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "f530b636-1ef0-4def-bab2-4649b928c164",
+          "prompt": "Use the Bash tool to run exactly: touch e1-fly.txt. Reply with just the word done."
+        },
+        "tag": "fly-dialogs"
+      },
+      {
+        "at": 3686.5,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "f530b636-1ef0-4def-bab2-4649b928c164",
+          "tool_name": "Bash",
+          "tool_input": {
+            "command": "touch e1-fly.txt",
+            "description": "Create empty file e1-fly.txt in the current directory"
+          }
+        },
+        "tag": "fly-dialogs"
+      },
+      {
+        "at": 3693,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PermissionRequest",
+          "session_id": "f530b636-1ef0-4def-bab2-4649b928c164",
+          "tool_name": "Bash",
+          "tool_input": {
+            "command": "touch e1-fly.txt",
+            "description": "Create empty file e1-fly.txt in the current directory"
+          },
+          "permission_suggestions": [
+            {
+              "type": "addDirectories",
+              "directories": ["/w/check-fly-dialogs"],
+              "destination": "session"
+            },
+            {
+              "type": "setMode",
+              "mode": "acceptEdits",
+              "destination": "session"
+            }
+          ]
+        },
+        "tag": "fly-dialogs"
+      },
+      {
+        "at": 4384.6,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "f530b636-1ef0-4def-bab2-4649b928c164",
+          "tool_name": "Bash",
+          "tool_input": {
+            "command": "touch e1-fly.txt",
+            "description": "Create empty file e1-fly.txt in the current directory"
+          }
+        },
+        "tag": "fly-dialogs"
+      },
+      {
+        "at": 5007.9,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "f530b636-1ef0-4def-bab2-4649b928c164"
+        },
+        "tag": "fly-dialogs"
+      },
+      {
+        "at": 5260.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "f530b636-1ef0-4def-bab2-4649b928c164",
+          "prompt": "Use the AskUserQuestion tool to ask me one question, \"Which colour?\", with the header \"Colour\" and two options, Red and Blue, each with a short description. Then reply with just my answer."
+        },
+        "tag": "fly-dialogs"
+      },
+      {
+        "at": 6130.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PermissionRequest",
+          "session_id": "f530b636-1ef0-4def-bab2-4649b928c164",
+          "tool_name": "AskUserQuestion",
+          "tool_input": {
+            "questions": [
+              {
+                "question": "Which colour?",
+                "header": "Colour",
+                "options": [
+                  {
+                    "label": "Red",
+                    "description": "A warm, bold red."
+                  },
+                  {
+                    "label": "Blue",
+                    "description": "A cool, calm blue."
+                  }
+                ],
+                "multiSelect": false
+              }
+            ]
+          }
+        },
+        "tag": "fly-dialogs"
+      },
+      {
+        "at": 6130.5,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "f530b636-1ef0-4def-bab2-4649b928c164",
+          "tool_name": "AskUserQuestion",
+          "tool_input": {
+            "questions": [
+              {
+                "question": "Which colour?",
+                "header": "Colour",
+                "options": [
+                  {
+                    "label": "Red",
+                    "description": "A warm, bold red."
+                  },
+                  {
+                    "label": "Blue",
+                    "description": "A cool, calm blue."
+                  }
+                ],
+                "multiSelect": false
+              }
+            ]
+          }
+        },
+        "tag": "fly-dialogs"
+      },
+      {
+        "at": 6706.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "f530b636-1ef0-4def-bab2-4649b928c164",
+          "tool_name": "AskUserQuestion",
+          "tool_input": {
+            "questions": [
+              {
+                "question": "Which colour?",
+                "header": "Colour",
+                "options": [
+                  {
+                    "label": "Red",
+                    "description": "A warm, bold red."
+                  },
+                  {
+                    "label": "Blue",
+                    "description": "A cool, calm blue."
+                  }
+                ],
+                "multiSelect": false
+              }
+            ],
+            "answers": {
+              "Which colour?": "Red"
+            },
+            "annotations": {}
+          }
+        },
+        "tag": "fly-dialogs"
+      },
+      {
+        "at": 7386.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "f530b636-1ef0-4def-bab2-4649b928c164"
+        },
+        "tag": "fly-dialogs"
+      },
+      {
+        "at": 7618.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "f530b636-1ef0-4def-bab2-4649b928c164",
+          "prompt": "Use your task tools: create one task with the subject \"Say hi\", then mark it completed. Use no other tools. Reply with just the word done."
+        },
+        "tag": "fly-dialogs"
+      },
+      {
+        "at": 8659.3,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "f530b636-1ef0-4def-bab2-4649b928c164",
+          "tool_name": "ToolSearch",
+          "tool_input": {
+            "query": "select:TaskCreate,TaskUpdate",
+            "max_results": 5
+          }
+        },
+        "tag": "fly-dialogs"
+      },
+      {
+        "at": 8659.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "f530b636-1ef0-4def-bab2-4649b928c164",
+          "tool_name": "ToolSearch",
+          "tool_input": {
+            "query": "select:TaskCreate,TaskUpdate",
+            "max_results": 5
+          }
+        },
+        "tag": "fly-dialogs"
+      },
+      {
+        "at": 9641.8,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "f530b636-1ef0-4def-bab2-4649b928c164",
+          "tool_name": "TaskCreate",
+          "tool_input": {
+            "subject": "Say hi",
+            "description": "Say hi"
+          }
+        },
+        "tag": "fly-dialogs"
+      },
+      {
+        "at": 9645.1,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "TaskCreated",
+          "session_id": "f530b636-1ef0-4def-bab2-4649b928c164",
+          "task_id": "1",
+          "task_subject": "Say hi"
+        },
+        "tag": "fly-dialogs"
+      },
+      {
+        "at": 9647.5,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "f530b636-1ef0-4def-bab2-4649b928c164",
+          "tool_name": "TaskCreate",
+          "tool_input": {
+            "subject": "Say hi",
+            "description": "Say hi"
+          }
+        },
+        "tag": "fly-dialogs"
+      },
+      {
+        "at": 10393.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "f530b636-1ef0-4def-bab2-4649b928c164",
+          "tool_name": "TaskUpdate",
+          "tool_input": {
+            "taskId": "1",
+            "status": "completed"
+          }
+        },
+        "tag": "fly-dialogs"
+      },
+      {
+        "at": 10401.6,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "TaskCompleted",
+          "session_id": "f530b636-1ef0-4def-bab2-4649b928c164",
+          "task_id": "1",
+          "task_subject": "Say hi"
+        },
+        "tag": "fly-dialogs"
+      },
+      {
+        "at": 10536.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "f530b636-1ef0-4def-bab2-4649b928c164",
+          "tool_name": "TaskUpdate",
+          "tool_input": {
+            "taskId": "1",
+            "status": "completed"
+          }
+        },
+        "tag": "fly-dialogs"
+      },
+      {
+        "at": 11173.8,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "f530b636-1ef0-4def-bab2-4649b928c164"
+        },
+        "tag": "fly-dialogs"
+      },
+      {
+        "at": 13429.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd",
+          "session_id": "f530b636-1ef0-4def-bab2-4649b928c164"
+        },
+        "tag": "fly-dialogs"
+      }
+    ],
+    "registry": [],
+    "statuses": []
   }
 }

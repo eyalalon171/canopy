@@ -26,7 +26,8 @@ const MATCHER_EVENTS = [
 ] as const;
 
 /** Events without matcher support. */
-const PLAIN_EVENTS = ['UserPromptSubmit', 'Stop'] as const;
+// Sprint 7.1: Claude's task list, for Fly's feed; fired only with CLAUDE_CODE_ENABLE_TODO_TOOLS=1.
+const PLAIN_EVENTS = ['UserPromptSubmit', 'Stop', 'TaskCreated', 'TaskCompleted'] as const;
 
 export const OBSERVED_EVENTS: readonly string[] = [...MATCHER_EVENTS, ...PLAIN_EVENTS];
 

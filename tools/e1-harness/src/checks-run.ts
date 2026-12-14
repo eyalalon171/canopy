@@ -441,7 +441,10 @@ const PLUGIN_DRIVES: Record<'plugin-loads' | 'plugin-survives', Drive> = {
 
 /** The folder both 5.4 scenarios run in, beside the scenario's own: trusted once, so a rerun adds nothing. */
 function sessionApiFolder(d: Driver): string {
-  return join(dirname(d.cwd), 'check-session-api');
+  // Made here too (sprint 7.1): `--only inbox-post` runs without `session-api`, which made it, and found none.
+  const folder = join(dirname(d.cwd), 'check-session-api');
+  mkdirSync(folder, { recursive: true });
+  return folder;
 }
 
 /** A Unix socket in a short folder of its own (a socket's path takes at most 103 bytes), and its cleanup. */
@@ -1693,6 +1696,57 @@ const DRIVES: Record<Scenario, Drive> = {
     const reply = (stop.payload as unknown as Record<string, unknown>)['last_assistant_message'];
     d.mark('recalled', typeof reply === 'string' ? reply.trim().slice(0, 200) : 'no reply');
     await d.exit(b);
+  },
+
+  /**
+   * Sprint 7.1 (P12): what Fly reads, as P2's trial measured it on 2.1.346. A permission prompt (a `touch`, approved),
+   * a question (`AskUserQuestion`, its first option picked once the screen shows it), and the task tools with
+   * CLAUDE_CODE_ENABLE_TODO_TOOLS=1 set for this session alone. In its own folder, trusted on its first run as every
+   * scenario's is: in `check-background`'s, 2.1.346 ran the `touch` with no prompt. A plan approval isn't driven:
+   * Claude Code saves each plan under the user's `~/.claude/plans/` (P2 (d)).
+   */
+  async 'fly-dialogs'(d) {
+    const folder = d.cwd;
+    rmSync(join(folder, 'e1-fly.txt'), { force: true });
+    d.extraEnv = { CLAUDE_CODE_ENABLE_TODO_TOOLS: '1' };
+    const id = randomUUID();
+    d.mark('id', id);
+    const launchedAt = now();
+    // `default`, as `inbox-post`'s: the user's own default mode may run the `touch` with no prompt.
+    const session = d.launch(['--session-id', id, '--permission-mode', 'default'], 'A', {}, folder);
+    await d.ready(session, launchedAt, id);
+
+    const bash = await d.turn(
+      session,
+      'Use the Bash tool to run exactly: touch e1-fly.txt. Reply with just the word done.',
+    );
+    d.mark('bashAt', bash.typedAt);
+    d.mark('bashStopAt', bash.stop.at);
+
+    const askedAt = now();
+    await session.type(
+      'Use the AskUserQuestion tool to ask me one question, "Which colour?", with the header "Colour" and two options, Red and Blue, each with a short description. Then reply with just my answer.',
+    );
+    await d.hook(
+      (p) => p.hook_event_name === 'PermissionRequest' && p.tool_name === 'AskUserQuestion',
+      askedAt,
+    );
+    await session.waitForScreen((s) => SCREEN.question.test(s), DIALOG_TIMEOUT);
+    d.mark('questionShown', 'yes');
+    await delay(500);
+    session.press('\r');
+    const asked = await d.hook((p) => p.hook_event_name === 'Stop', askedAt);
+    d.mark('questionAt', askedAt);
+    d.mark('questionStopAt', asked.at);
+
+    const tasks = await d.turn(
+      session,
+      'Use your task tools: create one task with the subject "Say hi", then mark it completed. Use no other tools. Reply with just the word done.',
+    );
+    d.mark('tasksAt', tasks.typedAt);
+    d.mark('tasksStopAt', tasks.stop.at);
+    await delay(1500);
+    await d.exit(session);
   },
 };
 
