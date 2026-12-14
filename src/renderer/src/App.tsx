@@ -101,6 +101,7 @@ import {
 } from './batch-view'; // sprint 5.7, 5.12; chipClass, sprint 5.18
 import { useBatches } from './useBatches'; // sprint 5.7
 import { AllToManual, DoneDock, ModeChip, semiAutoRepos, useDoneAsks } from './ModeViews'; // sprint 7.6
+import { SpendMark, useSpendMarks } from './SpendMark'; // T7-4
 import { folderLabel, groupLight, hiddenWorktrees, rowLabel, worktreeRows } from './worktree-rows';
 import { SIDEBAR_MAX, SIDEBAR_MIN, useSidebarWidth } from './sidebar-width'; // sprint 1.7
 
@@ -851,6 +852,7 @@ export function App() {
   const messages = useMessages(selected?.id);
   const asks = useAsks(); // sprint 5.11
   const batches = useBatches(); // sprint 5.7
+  const spendMarks = useSpendMarks(); // T7-4
   const doneAsks = useDoneAsks(); // sprint 7.6, P4
   /** The held messages the selected session's *Messages* tab shows (sprint 5.10). */
   const selectedHeld =
@@ -1479,6 +1481,8 @@ export function App() {
                       {repo.missing === true && <GoneMark />}
                       {repo.name}
                     </span>
+                    {/* T7-4: past its spend figure today. */}
+                    <SpendMark repoName={repo.name} mark={spendMarks.get(repo.path)} />
                     {/* Sprint 7.6 (P5): the batch's mode, and its switch to manual. */}
                     <ModeChip
                       repoName={repo.name}
@@ -2283,6 +2287,7 @@ export function App() {
             sessions={model.sessions}
             repos={model.repos}
             batches={batches}
+            spendMarks={spendMarks}
             hidden={!flyOpen}
             onOpen={showDockOf}
             onOpenSetup={showSetupOf}

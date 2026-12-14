@@ -29,6 +29,7 @@ import {
   MAIN_START_CHANNELS, // sprint 5.11
   MODE_CHANNELS, // sprint 7.6
   PROJECT_CHANNELS, // sprint 7.5
+  SPEND_CHANNELS, // T7-4
   type MainStartRequest, // sprint 5.11
   type SessionRenamed, // sprint 5.11
   WORKTREE_REMOVED_CHANNEL, // T5-89
@@ -167,6 +168,7 @@ import { gitExit, gitMaybe } from './git'; // sprint 5.7; gitExit, sprint 5.18
 import { registerAsks } from './asks/ipc'; // sprint 5.11
 import { presetMode } from '../shared/modes'; // sprint 7.6
 import type { SetSpendFigureResult } from '../shared/project-settings'; // sprint 7.5
+import { spendPastText, type SpendMark } from '../shared/project-settings'; // T7-4
 import { firstCommandMessage, FirstCommands } from './asks/first-command'; // sprint 5.17
 import { endCause, type AskHow, type AskList } from './asks/list'; // sprint 5.11; T5-104
 import { MainStarts, type MainStart, type MainStartOutcome } from './main-starts'; // sprint 5.11
@@ -1901,6 +1903,7 @@ async function main(): Promise<void> {
   });
   powerMonitor.on('resume', () => {
     usageStore?.ledger.resume(Date.now());
+    refreshSpendMarks(); // T7-4: a day may have turned while asleep
   });
 
   startupStep = 'opening the window';
@@ -1962,6 +1965,7 @@ async function main(): Promise<void> {
   });
   registerModes(); // sprint 7.6
   registerProjects(); // sprint 7.5
+  registerSpendMarks(); // T7-4
   // The workflow plugin (sprint 5.3): a repo's choice, for its sessions started or reopened from then on.
   ipcMain.handle(CHANNELS.setWorkflowPlugin, async (event, path: unknown, on: unknown) => {
     if (!fromOurWindow(event) || typeof path !== 'string' || typeof on !== 'boolean') return false;
@@ -2622,23 +2626,14 @@ function watchSpend(sessionId: string): void {
   if (repoPath === undefined || canopySession?.store.is(sessionId) === true) return;
   const figure = settings?.spendFigure(repoPath);
   if (figure === undefined) return;
+  refreshSpendMarks(); // T7-4
   const spent = usageStore?.ledger.passedFigure(repoPath, figure, Date.now());
   if (spent === undefined) return;
   void (async () => {
     const name =
       (await repos?.list())?.find((r) => r.path === repoPath)?.name ?? basename(repoPath);
-    windowAction(
-      'spend',
-      `${name} spent ${dollars(spent)} today, past its figure of ${dollars(figure)}`,
-      undefined,
-      repoPath,
-    );
+    windowAction('spend', spendPastText(name, spent, figure), undefined, repoPath);
   })();
-}
-
-/** `$12.34`, as *Usage* shows a cost. */
-function dollars(usd: number): string {
-  return `$${usd.toFixed(2)}`;
 }
 
 function registerProjects(): void {
@@ -2664,7 +2659,52 @@ function registerProjects(): void {
       const reason = await settings.setSpendFigure(repoPath, figure);
       if (reason !== undefined) return { kind: 'refused', reason };
       send(CHANNELS.settings, settings.settings);
+      refreshSpendMarks(); // T7-4
       return { kind: 'saved' };
     },
   );
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// T7-4: a repo past its spend figure today is marked where the user looks, the sidebar and *Fly*, from the check
+// *Activity*'s row comes from (`UsageLedger.overFigure`). The list is worked out again after a cost report, a figure
+// saved, a wake from sleep and at local midnight, and sent only when it changed.
+
+let spendMarks: readonly SpendMark[] = [];
+
+/** The repos past their figure now: each repo with a figure whose spend today is more than it. */
+function spendMarksNow(): readonly SpendMark[] {
+  const ledger = usageStore?.ledger;
+  const figures = settings?.settings.projects.spendFigures;
+  if (ledger === undefined || figures === undefined) return [];
+  const now = Date.now();
+  const marks: SpendMark[] = [];
+  for (const [repoPath, figureUsd] of Object.entries(figures)) {
+    const spentUsd = ledger.overFigure(repoPath, figureUsd, now);
+    if (spentUsd !== undefined) marks.push({ repoPath, spentUsd, figureUsd });
+  }
+  return marks;
+}
+
+function refreshSpendMarks(): void {
+  const next = spendMarksNow();
+  if (JSON.stringify(next) === JSON.stringify(spendMarks)) return;
+  spendMarks = next;
+  send(SPEND_CHANNELS.changed, next);
+}
+
+/** At the next local midnight (and a second after, past the turn), the marks again: a new day has no spend. */
+function scheduleSpendDay(): void {
+  const next = new Date();
+  next.setHours(24, 0, 1, 0);
+  setTimeout(() => {
+    refreshSpendMarks();
+    scheduleSpendDay();
+  }, next.getTime() - Date.now()).unref();
+}
+
+function registerSpendMarks(): void {
+  spendMarks = spendMarksNow();
+  ipcMain.handle(SPEND_CHANNELS.read, (event) => (fromOurWindow(event) ? spendMarks : []));
+  scheduleSpendDay();
 }

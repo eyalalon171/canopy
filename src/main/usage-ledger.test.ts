@@ -387,6 +387,19 @@ describe('the spend figure (sprint 7.5, P6)', () => {
     expect(l.passedFigure(REPO, 5, at(8, 9))).toBeCloseTo(6);
   });
 
+  it('says the spend while it is past the figure, every time, and not the next day (T7-4)', () => {
+    const { l } = ledger();
+    l.started('s1', REPO, at(7, 9));
+    l.cost('s1', 'c1', 0, at(7, 9));
+    l.cost('s1', 'c1', 5, at(7, 9, 1));
+    expect(l.overFigure(REPO, 5, at(7, 9, 1))).toBeUndefined(); // reaching it isn't passing it
+    l.cost('s1', 'c1', 6, at(7, 9, 2));
+    expect(l.passedFigure(REPO, 5, at(7, 9, 2))).toBeCloseTo(6);
+    expect(l.overFigure(REPO, 5, at(7, 9, 3))).toBeCloseTo(6); // still past, though told already
+    expect(l.overFigure(REPO, 10, at(7, 9, 3))).toBeUndefined(); // a raised figure
+    expect(l.overFigure(REPO, 5, at(8, 0, 1))).toBeUndefined(); // a new day
+  });
+
   it('keeps the day it told across a relaunch, in usage.json', () => {
     const { l } = ledger();
     l.started('s1', REPO, at(7, 9));

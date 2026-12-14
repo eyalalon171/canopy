@@ -11,6 +11,7 @@ import type { DoneAsk, Mode, RepoMode } from './modes'; // sprint 7.6
 import type { FirstRunCheckId, FirstRunChecks } from './first-run'; // sprint 4.3
 import type { ActivityRow } from './activity'; // sprint 5.19
 import type { PermissionMode, RepoPermissionMode, SetSpendFigureResult } from './project-settings'; // sprint 7.5
+import type { SpendMark } from './project-settings'; // T7-4
 import type { FlyLine, FlySnapshot } from './fly'; // sprint 7.1
 
 /** Whether a second session on a repo gets a worktree: ask each time, always, or never (brief decision 4). */
@@ -1674,4 +1675,20 @@ export const FLY_CHANNELS = {
   line: 'fly:line',
   notYet: 'fly:not-yet',
   pick: 'fly:pick',
+} as const;
+
+// T7-4: a repo past its spend figure today, marked in the sidebar and *Fly* from main's check (the one *Activity*'s
+// spend row comes from). Main sends the list, never a path to read.
+
+export interface CanopyApi {
+  /** The repos past their spend figure today, as main holds them now. */
+  spendMarks(): Promise<readonly SpendMark[]>;
+  /** Each change of that list: the whole of it, sent again at local midnight. */
+  onSpendMarks(listener: (marks: readonly SpendMark[]) => void): Unsubscribe;
+}
+
+/** T7-4: the IPC channels of the spend marks. */
+export const SPEND_CHANNELS = {
+  read: 'spend:read',
+  changed: 'spend:changed',
 } as const;

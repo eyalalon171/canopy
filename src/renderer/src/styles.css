@@ -4070,6 +4070,15 @@ button.plan-start-place:hover:not(:disabled) {
   font-weight: 700;
 }
 
+/* T7-4: past its spend figure today, after the repo's name in the sidebar and Fly; the sentence is its tooltip. */
+.spend-mark {
+  flex: none;
+  color: var(--warning);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: default;
+}
+
 /* *N batches semi-auto · All to manual*, under *Add repository…* while one is (P5). */
 .all-manual {
   display: flex;

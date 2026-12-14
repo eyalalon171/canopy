@@ -17,6 +17,7 @@ import {
   PROJECT_CHANNELS, // sprint 7.5
   FLY_CHANNELS, // sprint 7.1
   WORKTREE_REMOVED_CHANNEL, // T5-89
+  SPEND_CHANNELS, // T7-4
   type CanopyApi,
 } from '../shared/api';
 import { changesPollFromArgv } from '../shared/changes-poll'; // T4-31
@@ -362,6 +363,10 @@ const api: CanopyApi = {
   flyNotYet: (id) =>
     ipcRenderer.invoke(FLY_CHANNELS.notYet, id) as ReturnType<CanopyApi['flyNotYet']>,
   flyPick: (id) => ipcRenderer.invoke(FLY_CHANNELS.pick, id) as ReturnType<CanopyApi['flyPick']>,
+
+  // T7-4: the spend marks.
+  spendMarks: () => ipcRenderer.invoke(SPEND_CHANNELS.read) as ReturnType<CanopyApi['spendMarks']>,
+  onSpendMarks: (listener) => subscribe(SPEND_CHANNELS.changed, listener),
 };
 
 contextBridge.exposeInMainWorld('canopy', api);

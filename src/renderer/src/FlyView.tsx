@@ -12,6 +12,8 @@ import { DONE_KEEP_MS, type DoneAsk } from '../../shared/modes';
 import type { RepoPlan } from '../../shared/plan';
 import { Light } from './Light';
 import { AllToManual, ModeChip, semiAutoRepos } from './ModeViews';
+import { SpendMark } from './SpendMark';
+import type { SpendMark as Spend } from '../../shared/project-settings';
 import { lightOf, sessionLabel, isRunning, type SessionEntry } from './model';
 import {
   age,
@@ -44,6 +46,8 @@ interface Props {
   readonly sessions: readonly SessionEntry[];
   readonly repos: readonly Repo[];
   readonly batches: ReadonlyMap<string, RepoBatch>;
+  /** T7-4: the repos past their spend figure today, by folder. */
+  readonly spendMarks: ReadonlyMap<string, Spend>;
   readonly hidden: boolean;
   /** Goes to the session: its Claude tab, where its dialog or its dock is, the two shown together. */
   readonly onOpen: (sessionId: string) => void;
@@ -382,6 +386,7 @@ export function FlyView({
   sessions,
   repos,
   batches,
+  spendMarks,
   hidden,
   onOpen,
   onOpenSetup,
@@ -502,6 +507,7 @@ export function FlyView({
               <div key={repo.path} className="fly-repo">
                 <div className="fly-repo-head">
                   {repo.name}
+                  <SpendMark repoName={repo.name} mark={spendMarks.get(repo.path)} />
                   <ModeChip repoName={repo.name} batch={batches.get(repo.path)} />
                 </div>
                 {running

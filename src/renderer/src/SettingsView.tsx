@@ -500,13 +500,20 @@ function ProjectFields({ repo, settings }: { readonly repo: Repo; readonly setti
   const figure = settings.projects.spendFigures[repo.path];
   const saved = figure === undefined ? '' : String(figure);
   // What's typed and not yet saved; undefined shows the saved figure.
-  const [draft, setDraft] = useState<string | undefined>();
+  const [draft, setDraftState] = useState<string | undefined>();
+  // The draft as last set, read when a save ends (T7-9).
+  const draftRef = useRef<string | undefined>(undefined);
+  const setDraft = (next: string | undefined) => {
+    draftRef.current = next;
+    setDraftState(next);
+  };
   const [error, setError] = useState<string | undefined>();
   // P3: a `--permission-mode` in the extra arguments comes before the repo's, so the repo's wins.
   const argsMode = /(^|\s)--permission-mode(=|\s|$)/.test(settings.agents.claude.args);
   const saveFigure = async () => {
-    if (draft === undefined) return;
-    const text = draft.trim().replace(/^\$/, '');
+    const typed = draft;
+    if (typed === undefined) return;
+    const text = typed.trim().replace(/^\$/, '');
     if (text === saved) {
       setDraft(undefined);
       setError(undefined);
@@ -516,12 +523,11 @@ function ProjectFields({ repo, settings }: { readonly repo: Repo; readonly setti
       repo.path,
       text === '' ? null : Number(text),
     );
-    if (result.kind === 'refused') {
-      setError(result.reason);
-      return;
-    }
-    setDraft(undefined);
-    setError(undefined);
+    // A save's end clears the draft and sets the error only while the field still holds the text it saved (T7-9): an
+    // edit typed while it was on the way stays a draft, so Esc still undoes it.
+    if (draftRef.current !== typed) return;
+    setError(result.kind === 'refused' ? result.reason : undefined);
+    if (result.kind === 'saved') setDraft(undefined);
   };
   return (
     <>

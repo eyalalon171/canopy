@@ -64,3 +64,24 @@ export function checkSpendFigure(value: unknown): CheckedSpendFigure {
 /** What setting a repo's spend figure gives the window: refused with why, or saved. */
 export type SetSpendFigureResult =
   { readonly kind: 'saved' } | { readonly kind: 'refused'; readonly reason: string };
+
+/**
+ * T7-4: a repo whose spend today is past its figure, as main's check found it (`UsageLedger.overFigure`, the check
+ * *Activity*'s row comes from). The window marks the repo in the sidebar and *Fly* while it is in the list; main sends
+ * the whole list again on each change, and at local midnight.
+ */
+export interface SpendMark {
+  readonly repoPath: string;
+  readonly spentUsd: number;
+  readonly figureUsd: number;
+}
+
+/** `$12.34`, as *Usage* shows a cost. */
+export function dollars(usd: number): string {
+  return `$${usd.toFixed(2)}`;
+}
+
+/** The sentence *Activity*'s spend row and the repo's mark say (7.5, P6; T7-4). */
+export function spendPastText(repoName: string, spentUsd: number, figureUsd: number): string {
+  return `${repoName} spent ${dollars(spentUsd)} today, past its figure of ${dollars(figureUsd)}`;
+}

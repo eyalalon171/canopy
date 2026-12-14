@@ -1,6 +1,7 @@
 /**
  * Project settings (sprint 7.5): a repo's *Permission mode*, which every session Canopy starts in it gets as
- * `--permission-mode` (P1, P2), and its *Spend figure a day*, whose passing *Activity* logs once (P5, P6). Set in the
+ * `--permission-mode` (P1, P2), and its *Spend figure a day*, whose passing *Activity* logs once (P5, P6) and the
+ * sidebar and *Fly* mark while it holds (T7-4); an edit typed while a save is on the way is kept (T7-9). Set in the
  * window and read in main, so tested across both (`CLAUDE.md` → *A value that crosses*). The built app, its own app
  * data and the fake `claude`, which shows any flag it doesn't know as `extra args:`.
  */
@@ -17,7 +18,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { expect, test } from '@playwright/test';
+import { expect, test, type ElectronApplication } from '@playwright/test';
 
 import { launchCanopy } from './app';
 
@@ -53,7 +54,46 @@ function spendRows(data: string): Record<string, unknown>[] {
     .filter((r) => r['kind'] === 'window' && r['action'] === 'spend');
 }
 
-test('a repo’s permission mode reaches its sessions, and its spend figure passed is logged once (P1, P2, P5, P6)', async () => {
+/**
+ * T7-9: holds main's answer to the window's next spend figure save until `release`, so a test can type while it is on
+ * the way. It wraps the handler main registered (Electron keeps them in `ipcMain`'s own map) and puts it back after.
+ */
+async function holdFigureSave(app: ElectronApplication) {
+  await app.evaluate(({ ipcMain }, channel) => {
+    type Handler = (...args: unknown[]) => unknown;
+    const own = ipcMain as unknown as { _invokeHandlers: Map<string, Handler> };
+    const real = own._invokeHandlers.get(channel);
+    if (real === undefined) throw new Error(`no handler for ${channel}`);
+    const g = globalThis as { __figureRelease?: () => void; __figureDone?: boolean };
+    const gate = new Promise<void>((resolve) => {
+      g.__figureRelease = resolve;
+    });
+    g.__figureDone = false;
+    ipcMain.removeHandler(channel);
+    ipcMain.handle(channel, async (...args: unknown[]) => {
+      await gate;
+      try {
+        return await real(...args);
+      } finally {
+        ipcMain.removeHandler(channel);
+        ipcMain.handle(channel, real);
+        g.__figureDone = true;
+      }
+    });
+  }, 'projects:set-spend-figure');
+  return {
+    release: async () => {
+      await app.evaluate(() => {
+        (globalThis as { __figureRelease?: () => void }).__figureRelease?.();
+      });
+      await expect
+        .poll(() => app.evaluate(() => (globalThis as { __figureDone?: boolean }).__figureDone))
+        .toBe(true);
+    },
+  };
+}
+
+test('a repo’s permission mode reaches its sessions, and its spend figure passed is logged once and marked (P1, P2, P5, P6, T7-4, T7-9)', async () => {
   test.setTimeout(60_000);
   const repo = join(work, 'ps-repo');
   execFileSync('git', ['init', '-q', '-b', 'main', repo]);
@@ -145,6 +185,47 @@ test('a repo’s permission mode reaches its sessions, and its spend figure pass
     await type('s1', 'usage 12 0.8');
     await expect(session('s1').locator('.usage-percent')).toHaveText('12%');
     expect(spendRows(data)).toHaveLength(1);
+
+    // T7-4: past its figure, the repo is marked in the sidebar and in Fly, with today's spend as main last worked it
+    // out; from main's own check, so across main and the window.
+    const past = 'ps-repo spent $0.80 today, past its figure of $0.25';
+    const repoRow = page.locator(`.repo[data-repo="${repo}"] .repo-row`);
+    await expect(repoRow.getByRole('img', { name: past })).toHaveText('$');
+    await page.getByRole('button', { name: /^Fly:/ }).click();
+    const fly = page.getByRole('region', { name: 'Fly' });
+    await expect(fly.locator('.fly-repo-head').getByRole('img', { name: past })).toBeVisible();
+    await fly.getByRole('button', { name: 'Close Fly' }).click();
+
+    // T7-9: an edit typed while the figure's save is on the way stays a draft once the save ends, so Esc undoes it
+    // and Settings stays open.
+    await openRepoSettings();
+    const held = await holdFigureSave(app);
+    await figure.fill('1');
+    await figure.press('Enter');
+    await figure.pressSequentially('0');
+    await expect(figure).toHaveValue('10');
+    await held.release();
+    // The save's answer reaches the window ahead of a later call's (one channel, in order), and a window that must
+    // pass for React to draw what it set.
+    // (The e2e project has no DOM types, so `window.canopy` is reached as a global.)
+    await page.evaluate(() =>
+      (globalThis as unknown as { canopy: { spendMarks(): Promise<unknown> } }).canopy.spendMarks(),
+    );
+    await page.waitForTimeout(200);
+    await expect(figure).toHaveValue('10');
+    await figure.press('Escape');
+    await expect(figure).toHaveValue('1');
+    await expect(figure).toBeVisible();
+    expect(
+      (
+        JSON.parse(readFileSync(join(data, 'settings.json'), 'utf8')) as {
+          projects: { spendFigures: Record<string, number> };
+        }
+      ).projects.spendFigures,
+    ).toEqual({ [repo]: 1 });
+    await page.getByRole('button', { name: 'Close Settings' }).click();
+    // T7-4: a figure raised past today's spend takes the mark away.
+    await expect(repoRow.getByRole('img', { name: /spent/ })).toHaveCount(0);
 
     // P1, P2: back to Your default, a new session gets no flag.
     await openRepoSettings();
