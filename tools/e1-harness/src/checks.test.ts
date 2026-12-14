@@ -1272,6 +1272,44 @@ describe('edit-paths', () => {
   });
 });
 
+// Sprint 5.19: what a turn's record reads, scored on `edit-paths`' turn (its fixture: the run of 2026-12-11, Claude
+// Code 2.1.345, with the turn's `prompt_id`, the same on every hook, and `Stop`'s reply).
+describe('turn-fields', () => {
+  it('passes on the run: one prompt_id on every hook of the turn, the reply on Stop, each tool ended', () => {
+    expect(resultOf('turn-fields', recordingOf('edit-paths')).verdict).toBe('PASS');
+  });
+
+  it('fails when a hook has no prompt_id, Stop has no reply, or a tool has no PostToolUse', () => {
+    expect(
+      failed(
+        'turn-fields',
+        recordingOf('edit-paths', (f) => ({
+          ...f,
+          events: f.events
+            .filter(
+              (e) =>
+                !(e.payload.hook_event_name === 'PostToolUse' && e.payload.tool_name === 'Read'),
+            )
+            .map((e) => {
+              if (e.payload.tool_name !== 'Edit' && e.payload.hook_event_name !== 'Stop') return e;
+              const payload: typeof e.payload & {
+                prompt_id?: string;
+                last_assistant_message?: string;
+              } = { ...e.payload };
+              delete payload.prompt_id;
+              delete payload.last_assistant_message;
+              return { ...e, payload };
+            }),
+        })),
+      ),
+    ).toEqual([
+      'every hook from `UserPromptSubmit` to `Stop` carries one `prompt_id`',
+      "`Stop`'s `last_assistant_message` is the reply (the word done)",
+      "each tool's `PreToolUse` has its `PostToolUse` in the turn (the record's tool counts)",
+    ]);
+  });
+});
+
 // Sprint 5.21: the first command as `claude`'s own prompt argument (fixture: the sprint's run on Claude Code 2.1.346,
 // Haiku, 2026-12-12).
 describe('prompt-argument', () => {

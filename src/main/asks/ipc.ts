@@ -23,6 +23,25 @@ export interface AskDeps {
   readonly notify: (sessionId: string, text: string) => Promise<void>;
   /** Sprint 7.6 (P4): a line from Canopy to the user on a repo's log, posted to no session. */
   readonly log?: (repoPath: string, text: string) => void;
+  /** Sprint 5.19 (P4): an ask confirmed, declined, or run with no *Confirm*, for *Activity*. */
+  readonly answered?: (answer: AskAnswer) => void;
+}
+
+/** An ask's answer, for *Activity* (sprint 5.19, P4). */
+export interface AskAnswer {
+  readonly action: 'confirm' | 'decline' | 'ran';
+  readonly sessionId: string;
+  readonly repoPath: string;
+  readonly text: string;
+}
+
+/** Sprint 5.19 (P4): *Activity*'s line for a confirmed or declined ask: its title, who asked, the rows left on. */
+export function answerText(ask: Ask, action: 'confirm' | 'decline', on: readonly string[]): string {
+  const rows =
+    action === 'confirm' && ask.rows.length > 0
+      ? ` (${String(ask.rows.filter((r) => on.includes(r.id)).length)} of ${String(ask.rows.length)} rows on)`
+      : '';
+  return `${action === 'confirm' ? 'Confirm' : 'Decline'}: ${ask.title}${rows}, asked by ${ask.caller.name}`;
 }
 
 /** Sprint 7.6 (P4): the log's line for an ask that ran with no *Confirm*: marked semi-auto, with who asked. */
@@ -46,17 +65,37 @@ export function registerAsks(deps: AskDeps): AskList {
     // Sprint 7.6 (P4): an ask that ran with no *Confirm* is logged, and the window's *done* lines follow.
     ran: (done: DoneAsk, all: readonly DoneAsk[]) => {
       deps.log?.(done.repoPath, doneLine(done));
+      deps.answered?.({
+        action: 'ran',
+        sessionId: done.sessionId,
+        repoPath: done.repoPath,
+        text: doneLine(done),
+      }); // 5.19
       deps.send(MODE_CHANNELS.doneChanged, all);
     },
   });
 
+  const answered = (ask: Ask, action: 'confirm' | 'decline', on: readonly string[]): void => {
+    deps.answered?.({
+      action,
+      sessionId: ask.caller.sessionId,
+      repoPath: ask.caller.repoPath,
+      text: answerText(ask, action, on),
+    });
+  };
+
   deps.handle(ASK_CHANNELS.list, (event): Ask[] => (deps.fromOurWindow(event) ? asks.list() : []));
   deps.handle(ASK_CHANNELS.confirm, async (event, id: unknown, on: unknown) => {
     if (!deps.fromOurWindow(event) || typeof id !== 'string' || !isStringList(on)) return false;
+    // 5.19: logged before it runs, so the sessions it starts come after it in *Activity*.
+    const ask = asks.list().find((a) => a.id === id);
+    if (ask !== undefined) answered(ask, 'confirm', on);
     return asks.confirm(id, on);
   });
   deps.handle(ASK_CHANNELS.decline, async (event, id: unknown) => {
     if (!deps.fromOurWindow(event) || typeof id !== 'string') return false;
+    const ask = asks.list().find((a) => a.id === id); // 5.19
+    if (ask !== undefined) answered(ask, 'decline', []);
     return asks.decline(id);
   });
 

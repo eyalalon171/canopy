@@ -236,6 +236,10 @@ Measured on Claude Code 2.1.340 (sprint 5.4's P1 trial and its e1 checks, `sessi
   tick at the batch's confirmed start is that *Confirm*. The caller must be the repo's lead, by its secret; any other
   caller's ask, and every start of a new item, waits as before, and none of these tools joins the allow list. Such
   an ask's call answers `ran`, and its outcome notice begins *Ran with no Confirm*.
+- *Noted 2026-12-14 (sprint [5.19](../sprints/phase-5/sprint-5.19-activity.md), [ADR 0025](0025-activity.md)):*
+  the server logs every `tools/call` it answers to *Activity*: the caller, the tool, its arguments, its result,
+  *ok*, *error* or *refused*, and how long it took. The log is the user's: no tool returns it, and the tools and the
+  allow list are unchanged.
 
 ## Alternatives considered
 

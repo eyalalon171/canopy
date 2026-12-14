@@ -102,6 +102,7 @@ function recorder() {
       link: (id: string, l: SessionLink, url: string) => log.links.push([id, l, url]),
       conversationStart: (id: string, s: ConversationStart) => log.starts.push([id, s]),
       edit: () => undefined,
+      turn: () => undefined,
       exit: (e: SessionExit) => log.exits.push(e),
     },
   };

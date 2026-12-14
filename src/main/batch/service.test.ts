@@ -22,6 +22,8 @@ interface Fixture {
   readonly notices: { to: string; text: string }[];
   /** Lines to the user on the repo's log (sprint 5.12, P3). */
   readonly notes: string[];
+  /** Sprint 5.19 (P4): each lead marked, for *Activity*. */
+  readonly leads: [string, string, string | undefined][];
   plan: RepoPlan | undefined;
   /** The repo's keyed plans, by key (sprint 5.13). */
   keyed: Record<string, RepoPlan>;
@@ -46,6 +48,7 @@ function setUp(kept: readonly KeptBranch[] = []): Fixture {
     saved: [],
     notices: [],
     notes: [],
+    leads: [],
     plan: undefined,
     keyed: {},
     now: 1000,
@@ -68,6 +71,7 @@ function setUp(kept: readonly KeptBranch[] = []): Fixture {
       },
       realpath: (path) => realpath(path).catch(() => undefined),
       note: (_repo, text) => fixture.notes.push(text),
+      leadMarked: (repo, sessionId, name) => fixture.leads.push([repo, sessionId, name]), // 5.19
       run: gitExit, // sprint 5.18
     },
     kept,
@@ -797,6 +801,10 @@ describe('BatchService lead (sprint 5.18; 5.12 coordinator)', () => {
     expect(f.service.coordinatorOf(paths.repo)).toBe('s-main');
     expect(f.notes).toEqual(["app is now this repo's lead: its batch's events go to it."]);
     expect(told(f, 's-main')).toEqual([NEW_LEAD]);
+    // Sprint 5.19, P4: one *Activity* line for the mark; marking it again changes nothing and logs nothing.
+    expect(f.leads).toEqual([[paths.repo, 's-main', 'app']]);
+    expect(await f.service.setCoordinator(paths.repo, 's-main')).toBe(true);
+    expect(f.leads).toHaveLength(1);
     expect(await f.service.setCoordinator(paths.repo, undefined)).toBe(true);
     expect(f.service.coordinatorOf(paths.repo)).toBeUndefined();
 

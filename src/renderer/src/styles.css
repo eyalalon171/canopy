@@ -155,6 +155,10 @@
   --plan-done: #89d185;
   --plan-on-hold: #cca700;
   --plan-dropped: #555;
+
+  /* Activity (sprint 5.19, P1's look B): a turn's calls in the accent's tint, the window's lines in amber */
+  --activity-call-bg: rgb(55 148 255 / 12%);
+  --activity-window-bg: rgb(204 167 0 / 6%);
 }
 
 * {
@@ -4169,4 +4173,261 @@ button.plan-start-place:hover:not(:disabled) {
 
 .all-manual.compact button {
   width: 100%;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------
+ * Sprint 5.19: *Activity* (P1's look B): each turn a block, its calls indented under it, the window's lines in amber. */
+
+/* Kept mounted once opened: `hidden` has to beat the overlay's own display. */
+.activity-overlay[hidden] {
+  display: none;
+}
+
+.activity-body {
+  max-width: 1100px;
+}
+
+.activity-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.activity-filters select {
+  padding: 3px 6px;
+  border: 1px solid var(--line-input);
+  border-radius: 4px;
+  background: var(--bg-input);
+  color: var(--text-bright);
+  font-size: 12px;
+}
+
+.activity-kinds {
+  display: flex;
+  gap: 4px;
+}
+
+.activity-kind {
+  padding: 3px 8px;
+  border: none;
+  border-radius: 4px;
+  background: var(--button);
+  color: var(--button-text);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.activity-kind.on {
+  background: var(--button-primary);
+  color: var(--text-strong);
+}
+
+.activity-count,
+.activity-empty {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.activity-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.activity-turn {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.activity-turn-head,
+.activity-call {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.activity-turn-head:hover .activity-prompt,
+.activity-call:hover .activity-tool {
+  text-decoration: underline;
+}
+
+.activity-time {
+  flex: none;
+  width: 40px;
+  color: var(--text-dim);
+}
+
+.activity-session {
+  flex: none;
+  width: 120px;
+  overflow: hidden;
+  color: var(--text-soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activity-prompt {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-bright);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activity-meta {
+  flex: none;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.activity-ending.done,
+.activity-ending.background {
+  color: var(--light-finished);
+}
+
+.activity-ending.failed,
+.activity-ending.stopped,
+.activity-ending.exited {
+  color: var(--error);
+}
+
+.activity-reply,
+.activity-tools,
+.activity-calls,
+.activity-turn > .activity-detail {
+  margin-left: 180px;
+}
+
+.activity-reply {
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--text-dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activity-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.activity-tag {
+  padding: 0 5px;
+  border-radius: 3px;
+  background: var(--bg-selected);
+  color: var(--text-soft);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.activity-files {
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
+.activity-calls {
+  margin-top: 4px;
+  margin-bottom: 0;
+  padding: 0 0 0 10px;
+  border-left: 2px solid var(--line-strong);
+  list-style: none;
+}
+
+.activity-calls li {
+  padding: 2px 0;
+}
+
+.activity-tool {
+  flex: none;
+  color: var(--info);
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px;
+}
+
+.activity-args {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-dim);
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activity-outcome {
+  flex: none;
+  color: var(--light-finished);
+  font-size: 12px;
+}
+
+.activity-outcome.error,
+.activity-outcome.refused {
+  color: var(--error);
+}
+
+.activity-took {
+  flex: none;
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
+.activity-call-line {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--activity-call-bg);
+}
+
+.activity-window {
+  display: flex;
+  gap: 10px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--activity-window-bg);
+  color: var(--warning);
+}
+
+.activity-detail h4 {
+  margin: 8px 0 2px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.activity-detail pre {
+  max-height: 320px;
+  margin: 0;
+  padding: 8px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 11.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.activity-earlier {
+  margin-top: 10px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 4px;
+  background: var(--button);
+  color: var(--button-text);
+  cursor: pointer;
 }

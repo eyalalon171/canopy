@@ -426,6 +426,26 @@ last 7, 30 or 90 days, or everything recorded:
 It's kept in `usage.json` in Canopy's app data folder, on your machine only. Deleting the file (with Canopy quit)
 starts it afresh.
 
+## Activity
+
+**Activity**, below *Usage* in the sidebar, lists what happened in every session, newest first, a day at a time:
+
+- **Each turn** is a block: when it started, the session, your prompt's first line, the first sentence of Claude's
+  reply, the tools it used and the files it edited, how long it took, what it cost and how it ended (*done*, *done,
+  still running in the background*, *failed*, *stopped* by Esc, or *exited*). A turn started by a message shows it
+  as *Message from @<name>*. Click a turn to see its reply and every file it edited.
+- **The calls it made to Canopy** sit under it: the tool, its arguments, whether Canopy answered or refused it, and
+  how long it took. Click one to see its arguments and Canopy's whole answer.
+- **What the window did** shows in amber between them: a session started or ended, a lead marked, an ask you
+  confirmed or declined, or one a semi-auto lead ran with no *Confirm*.
+
+Filter by repo (or Canopy's own session), by session, and by kind. *Earlier* adds the day before. A session card's
+menu has *Activity — its turns and calls*, which opens the view filtered to that session.
+
+It's kept in `activity/` in Canopy's app data folder, a file a day, on your machine only, for 30 days. Prompts and
+replies are kept to 200 characters; a session's last reply is kept whole until Canopy quits. Nothing in it is sent
+anywhere, and sessions can't read it.
+
 ## Open in your editor
 
 *Open in…* in the pane's header opens the session's folder in your editor: VS Code, Cursor, Zed, or a command you

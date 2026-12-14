@@ -5312,7 +5312,8 @@
         "at": 2463.7,
         "transport": "command",
         "payload": {
-          "hook_event_name": "UserPromptSubmit"
+          "hook_event_name": "UserPromptSubmit",
+          "prompt_id": "prompt-1"
         },
         "tag": "edit-paths"
       },
@@ -5324,7 +5325,8 @@
           "tool_name": "Write",
           "tool_input": {
             "file_path": "/private/tmp/canopy-e1/check-background/e1-edit.txt"
-          }
+          },
+          "prompt_id": "prompt-1"
         },
         "tag": "edit-paths"
       },
@@ -5336,7 +5338,8 @@
           "tool_name": "Write",
           "tool_input": {
             "file_path": "/private/tmp/canopy-e1/check-background/e1-edit.txt"
-          }
+          },
+          "prompt_id": "prompt-1"
         },
         "tag": "edit-paths"
       },
@@ -5348,7 +5351,8 @@
           "tool_name": "Edit",
           "tool_input": {
             "file_path": "/private/tmp/canopy-e1/check-background/e1-edit.txt"
-          }
+          },
+          "prompt_id": "prompt-1"
         },
         "tag": "edit-paths"
       },
@@ -5360,7 +5364,8 @@
           "tool_name": "Edit",
           "tool_input": {
             "file_path": "/private/tmp/canopy-e1/check-background/e1-edit.txt"
-          }
+          },
+          "prompt_id": "prompt-1"
         },
         "tag": "edit-paths"
       },
@@ -5372,7 +5377,8 @@
           "tool_name": "Read",
           "tool_input": {
             "file_path": "/private/tmp/canopy-e1/check-background/e1-edit.ipynb"
-          }
+          },
+          "prompt_id": "prompt-1"
         },
         "tag": "edit-paths"
       },
@@ -5384,7 +5390,8 @@
           "tool_name": "Read",
           "tool_input": {
             "file_path": "/private/tmp/canopy-e1/check-background/e1-edit.ipynb"
-          }
+          },
+          "prompt_id": "prompt-1"
         },
         "tag": "edit-paths"
       },
@@ -5396,7 +5403,8 @@
           "tool_name": "NotebookEdit",
           "tool_input": {
             "notebook_path": "/private/tmp/canopy-e1/check-background/e1-edit.ipynb"
-          }
+          },
+          "prompt_id": "prompt-1"
         },
         "tag": "edit-paths"
       },
@@ -5408,7 +5416,8 @@
           "tool_name": "NotebookEdit",
           "tool_input": {
             "notebook_path": "/private/tmp/canopy-e1/check-background/e1-edit.ipynb"
-          }
+          },
+          "prompt_id": "prompt-1"
         },
         "tag": "edit-paths"
       },
@@ -5416,7 +5425,9 @@
         "at": 10529.6,
         "transport": "command",
         "payload": {
-          "hook_event_name": "Stop"
+          "hook_event_name": "Stop",
+          "prompt_id": "prompt-1",
+          "last_assistant_message": "done"
         },
         "tag": "edit-paths"
       }
