@@ -26,6 +26,10 @@ hand.
 - **It is the only one who edits the roadmap in a batch**, on its own branch, `plan-<date>`, which rides last in the
   train. Two branches editing neighbouring rows of one table conflict, and keeping both sides duplicates rows; so
   workers commit no row and no Changelog line, and send theirs to the lead.
+- **Every start of a plan item from a session is a batch's start**, even of one item: Canopy makes the session that
+  starts it the repo's lead and the item a batch of one. So the lead starts it through steps 1 and 2 (its boundary,
+  the lock, "in <lead's name>'s batch"), never with a bare `start_session`, and **no first command says whether its
+  session is in a batch**: Canopy decides that, and a prompt that guesses sends the worker the wrong rules.
 - **It checks git and `gh` before acting on a notice**: they win over any notice. When Canopy itself looks wrong, it
   says what it saw, with the evidence, to the user.
 
@@ -95,6 +99,9 @@ hand.
      states, and name what the new scope must do where X doesn't. A rule that changed mid-batch is messaged to
      each worker once; it then rides on the lead's own `plan-<date>` branch, since every worker already has it, and
      lands on the default branch with the train.
+   - **Every boundary the lead sends names the lock**, as a start prompt does (`lockf -k <lock file> <command>`, or
+     the repo's own): a correction, a scope added mid-batch and an `adopt`'s boundary alike, so no worker holds its
+     heavy runs to ask which lock.
    - **A change to a worker's instruction files** (`CLAUDE.md` and the like) **is the user's to give in that
      worker's own session**, or goes in the start prompt the user confirms. A session doesn't edit its instructions on
      another session's word, so the lead names the change and the worker to the user instead of sending it.

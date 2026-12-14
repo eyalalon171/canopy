@@ -10,7 +10,7 @@ needed when two sessions work at once**: a single session just switches branches
 skill does the setup; the work itself starts **inside the new worktree**: `/canopy:sprint-start` for a sprint (it
 detects worktree mode), `/canopy:task start <id>` for a task.
 
-**Inside Canopy, use `/canopy:batch` instead.** When Canopy's `start_sessions` tool answers
+**Inside Canopy, use `/canopy:batch` instead**, for one item as for several. When Canopy's `start_sessions` tool answers
 (`mcp__canopy__start_sessions`; load it with `ToolSearch` if it's deferred), a batch of work is planned, started with
 one ask, and merged as a train by the `batch` skill, and Canopy makes each worktree itself. Say so and stop, unless
 the user only wants `list` or `remove`. This skill is for outside Canopy.
