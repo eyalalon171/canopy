@@ -1458,3 +1458,28 @@ describe('gh-telemetry-off', () => {
     expect(gh['GH_TELEMETRY']).toBe('false');
   });
 });
+
+// T5-96: a session's tool list once the session API's tools change (fixture: the task's trial on Claude Code
+// 2.1.346, Haiku, 2026-12-14; marks only).
+describe('tools-changed (T5-96)', () => {
+  /** The fixture with mark `key` set to `value`. */
+  const withMark = (key: string, value: string) =>
+    recordingOf('tools-changed', (f) => ({
+      ...f,
+      marks: f.marks.map((m) => (m.key === key ? { ...m, value } : m)),
+    }));
+
+  it('fails when a new ToolSearch after `list_changed` gives the new schema: list_changed would then be the fix', () => {
+    expect(failed('tools-changed', withMark('reply2', 'bravo'))).toEqual([
+      'after it, a new ToolSearch still gives the first schema (`alpha`), and records none',
+    ]);
+    expect(failed('tools-changed', withMark('recordedLive', 'alpha;bravo'))).toHaveLength(1);
+  });
+
+  it('fails when a resume gives the new schema, or when `list_changed` starts no new list', () => {
+    expect(failed('tools-changed', withMark('reply3', 'charlie'))).toHaveLength(1);
+    expect(failed('tools-changed', withMark('relisted', 'no'))).toEqual([
+      'on `notifications/tools/list_changed` Claude Code lists the tools again',
+    ]);
+  });
+});

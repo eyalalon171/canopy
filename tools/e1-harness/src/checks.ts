@@ -83,6 +83,8 @@ export const SCENARIOS = [
   'canopy',
   // T5-66: whether `gh`, run with Canopy's environment, records telemetry. No `claude`, no login, no tokens.
   'gh-telemetry',
+  // T5-96: a session's tool list once the session API's tools change, live and across a resume.
+  'tools-changed',
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -114,6 +116,12 @@ export const SETTINGS_ENV_NAMES = [
   'E1_ENV_PROJECT_ONLY',
   'E1_ENV_LOCAL_ONLY',
 ] as const;
+
+/**
+ * T5-96: the `tools-changed` probe tool's one parameter at each step: as first loaded, after
+ * `notifications/tools/list_changed`, after the resume.
+ */
+export const PROBE_PARAMS = ['alpha', 'bravo', 'charlie'] as const;
 
 /** The `artifact` scenario's probe's title, so a leftover is easy to find and delete (sprint 2.12). */
 export const ARTIFACT_TITLE = 'Canopy e1 probe';
@@ -2044,6 +2052,51 @@ export const CHECKS: readonly Check[] = [
           'the resumed conversation recalls a word said before the quit',
           recalled.toUpperCase().includes(CANOPY_WORD),
           recalled.slice(0, 80),
+        ),
+      ];
+    },
+  },
+
+  // T5-96: a session's tool list once the session API's tools change, live and across a resume.
+  {
+    name: 'tools-changed',
+    scenario: 'tools-changed',
+    source: 'T5-96 (its trial on 2.1.346), T5-86',
+    why: "A session started before Canopy's tools changed calls them from its first copy of their schemas, so a refusal names the tool's parameters now (`protocol.ts`); were the copy refreshed, `notifications/tools/list_changed` would be the fix instead.",
+    score: (rec) => {
+      const [first, live, resumed] = ['reply1', 'reply2', 'reply3'].map((k) =>
+        str(rec, k).toLowerCase(),
+      );
+      const methods1 = str(rec, 'methods1');
+      const methods2 = str(rec, 'methods2');
+      const recordedLive = str(rec, 'recordedLive');
+      const recordedResumed = str(rec, 'recordedResumed');
+      return [
+        ok(
+          "both starts' bridges name the session; each connection initializes and lists the tools",
+          str(rec, 'hellos') === 'ok, ok' &&
+            [methods1, methods2].every((m) => /initialize/.test(m) && /tools\/list/.test(m)),
+          `${str(rec, 'hellos')}; first: ${methods1}; resumed: ${methods2}`,
+        ),
+        ok(
+          `the session loads the probe as first listed (\`${PROBE_PARAMS[0]}\`)`,
+          first?.includes(PROBE_PARAMS[0]) === true,
+          first ?? '',
+        ),
+        ok(
+          'on `notifications/tools/list_changed` Claude Code lists the tools again',
+          str(rec, 'relisted') === 'yes' && (methods1.match(/tools\/list/g)?.length ?? 0) >= 2,
+          `relisted: ${str(rec, 'relisted')}; ${methods1}`,
+        ),
+        ok(
+          `after it, a new ToolSearch still gives the first schema (\`${PROBE_PARAMS[0]}\`), and records none`,
+          live?.includes(PROBE_PARAMS[0]) === true && recordedLive === PROBE_PARAMS[0],
+          `reply: ${live ?? ''}; recorded: ${recordedLive}`,
+        ),
+        ok(
+          `after a \`--resume\` on new tools, still the first schema (\`${PROBE_PARAMS[0]}\`), and none recorded`,
+          resumed?.includes(PROBE_PARAMS[0]) === true && recordedResumed === PROBE_PARAMS[0],
+          `reply: ${resumed ?? ''}; recorded: ${recordedResumed}`,
         ),
       ];
     },

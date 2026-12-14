@@ -4,10 +4,13 @@ import type { RepoPlan } from '../../shared/plan';
 import type { DirectoryEntry } from './directory';
 import {
   answerLine,
+  askedFor,
   INVALID_PARAMS,
   INVALID_REQUEST,
   METHOD_NOT_FOUND,
+  parametersHint,
   PARSE_ERROR,
+  unknownArguments,
   type JsonRpcResponse,
 } from './protocol';
 import type { BatchModel } from './batch-tools';
@@ -485,5 +488,77 @@ describe('message (sprint 5.6)', () => {
     expect(sent).toEqual([{ caller: 'me', to: 'canopy-5.3', text: 'T5-5 merged' }]);
     expect(answer.isError).toBeUndefined();
     expect(JSON.parse(answer.text)).toMatchObject({ status: 'delivered', to: 'canopy-5.3' });
+  });
+});
+
+// T5-96: a session keeps the schema it first loaded of each tool (the task's trial on Claude Code 2.1.346), so a
+// session started before Canopy's tools changed calls them as they were.
+describe("a call made from an old copy of a tool's schema (T5-96)", () => {
+  const train = TOOLS.find((t) => t.name === 'train');
+  if (train === undefined) throw new Error('no train tool');
+
+  it("refuses an argument the tool doesn't take, before it runs, with its parameters now", async () => {
+    sent.length = 0;
+    const answer = await call('message', { to: 'canopy-5.3', text: 'hi', body: 'hi' });
+    expect(sent).toEqual([]);
+    expect(answer).toEqual({
+      text:
+        "`message` doesn't take `body`. `message`'s parameters now: `to`, `text`; required: `to`, `text`. A copy " +
+        "of its schema loaded earlier in a conversation stays as it was, even through ToolSearch, once Canopy's " +
+        'tools change: call it with these.',
+      isError: true,
+    });
+  });
+
+  it("adds the parameters, each enum's values with it, to a refusal that asks for one the call didn't send", async () => {
+    const answer = await call('plan', {});
+    expect(answer.isError).toBe(true);
+    expect(answer.text).toMatch(
+      /^Name a repo: `repo`, its name or folder\. `plan`'s parameters now: `repo`, `key`/,
+    );
+    expect(parametersHint(train)).toMatch(
+      /^`train`'s parameters now: `action` \(read, build, drop, own, adopt\), `branches`, `branch`, `boundary`,/,
+    );
+  });
+
+  it("T5-86's case: `adopt` refused for its `boundary`, which the caller's copy didn't name, names every parameter", async () => {
+    const lead: ApiModel = {
+      ...model,
+      batch: () => ({ coordinatorOf: () => 'me' }) as unknown as BatchModel,
+      actions: () => ({ asks: {} }) as unknown as ReturnType<NonNullable<ApiModel['actions']>>,
+    };
+    const response = await answerLine(
+      JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'train', arguments: { action: 'adopt', branch: '5.7', reason: 'Owns x' } },
+      }),
+      'me',
+      lead,
+    );
+    const text = (response as { result: { content: { text: string }[] } }).result.content[0]?.text;
+    expect(text).toMatch(
+      /^Write the branch's boundary: `boundary`,.* `train`'s parameters now: .*`boundary`/,
+    );
+  });
+
+  it('adds nothing to a refusal that asks for no parameter, or for one the call sent', async () => {
+    expect(askedFor(train, { action: 'drop' }, "Canopy's batch isn't running.")).toEqual([]);
+    expect(askedFor(train, { action: 'drop', branch: 'x' }, '`branch` x is no branch.')).toEqual(
+      [],
+    );
+    expect(askedFor(train, { action: 'adopt', branch: 'x' }, 'Write `boundary`.')).toEqual([
+      'boundary',
+    ]);
+    const answer = await call('plan', { repo: 'nope' });
+    expect(answer.text).toBe(
+      "Canopy doesn't know a repo named nope. The repos tool lists the ones it knows.",
+    );
+  });
+
+  it("names unknown arguments only, and passes a call that sends none, a tool's whole schema", () => {
+    expect(unknownArguments(train, { action: 'adopt', reason: 'r', why: 'w' })).toEqual(['why']);
+    expect(unknownArguments(train, {})).toEqual([]);
   });
 });
