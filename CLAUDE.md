@@ -228,8 +228,9 @@ file wins.
   runs, check that it merges cleanly** (`gh pr view <n> --json mergeable`; maintainer, 2026-12-06, sprint 4.1 retro): a
   PR with a conflict starts no `pull_request` workflow, and nothing says so. **In a lead's batch the gate is the
   train's** (sprint 5.18): the lead runs `pnpm ci:report --train` once on the train's commit, which posts to every
-  branch's pushed head; a worker runs `pnpm check` and its boundary's e2e specs, never `ci:report` or `ci:local`
-  (`docs/workflow.md` → *batch*). A branch outside a batch keeps its own gate.
+  branch's pushed head; a worker runs the typecheck, lint, a format check and `vitest related` on its changed files,
+  and its boundary's e2e specs, never the whole `pnpm check`, `ci:report` or `ci:local` (`docs/workflow.md` →
+  *batch*; maintainer, 2026-12-14). A branch outside a batch keeps its own gate.
 - Tests: Vitest, next to the code (`*.test.ts`). `pnpm e2e` drives the built window with Playwright and a fake `claude`
   (`e2e/`), in the gate and the release's tag run. **No retries** (maintainer, 2026-12-13, sprint 4.4):
   `playwright.config.ts` keeps `retries: 0`, and a test that fails while the code is right is a flake, not bad luck: it

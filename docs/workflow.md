@@ -21,7 +21,9 @@ A lesson from a retro goes in the skill when it holds for any repo, and here whe
     there.
   - **Shared files to give an owner** in the boundary: `e2e/` and its helpers (`e2e/app.ts`), and `src/shared/api.ts`
     (maintainer, 2026-12-06, sprint 4.2 retro: 4.1 and 4.2 both edited the e2e launch code, which neither split
-    named, and the merge had a code conflict).
+    named, and the merge had a code conflict). **The e2e fake `claude` too** (`e2e/fake-agent/`; maintainer,
+    2026-12-14, the batch of 2026-12-14's retro): 5.19 and T7-3 each added a command after `api` there, and T7-3
+    redid its close to keep both.
 - **A UI change is looked at in the built app** before it is called done or handed over (`CLAUDE.md` → *Working
   together*), by a task's `close` and a sprint's alike (moved here from *worktree*, sprint 5.23).
 - **Canopy is dark only, so a plan asks for dark screenshots only** (maintainer, 2026-12-13, T2-35): 5.25's plan asked
@@ -35,9 +37,15 @@ A lesson from a retro goes in the skill when it holds for any repo, and here whe
   the train. It runs on the train's commit as the plain `ci:report` runs on a branch's head, and posts both statuses
   to every train branch's pushed head, naming the train; the lead reports it with `gate` on the train's commit. It
   refuses when a branch's head on `origin` moved since the build. One run at a time, behind the same lock.
-- **A worker never runs `pnpm ci:report` or `pnpm ci:local`**: its close is `pnpm check`, then the e2e specs its
-  boundary names (`pnpm e2e e2e/<name>.spec.ts`, no `--`: `CLAUDE.md` → *Toolchain*), a push, and `gate` with `kind:
-  check` on the pushed head.
+- **A worker never runs `pnpm ci:report` or `pnpm ci:local`**: its close is `pnpm typecheck`, `pnpm lint`,
+  `pnpm exec prettier --check` on the files it changed and `pnpm exec vitest related --run` on them (maintainer,
+  2026-12-14, the batch of 2026-12-14's retro), then the e2e specs its boundary names (`pnpm e2e e2e/<name>.spec.ts`,
+  no `--`: `CLAUDE.md` → *Toolchain*), a push, and `gate` with `kind: check` on the pushed head. The whole
+  `pnpm check` runs once, in the train's gate. In that batch six workers ran it about a dozen times between them,
+  1.5 to 3 min each, and four at once queued about 14 min for the lock.
+- **A Markdown-only commit after a worker's passed check** (its sprint file's close, an ADR's status) **runs
+  `pnpm exec prettier --check` on the changed files alone** before its `gate` kind check (the same retro): 5.19's
+  ADR close ran a second whole `pnpm check` for it.
 - **The lead decides in each boundary whether a worker runs the full `pnpm e2e`** (maintainer, 2026-12-12, the third
   batch): only for a change on a path every session takes (how a session starts, what a light means, found
   worktrees), and then one worker at a time, which the boundary says; otherwise the named specs alone, as the train's
