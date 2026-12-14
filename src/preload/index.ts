@@ -14,6 +14,7 @@ import {
   SETUP_TRUST_CHANNELS, // sprint 5.26
   MODE_CHANNELS, // sprint 7.6
   ACTIVITY_CHANNELS, // sprint 5.19
+  PROJECT_CHANNELS, // sprint 7.5
   WORKTREE_REMOVED_CHANNEL, // T5-89
   type CanopyApi,
 } from '../shared/api';
@@ -342,6 +343,16 @@ const api: CanopyApi = {
   turnReply: (sessionId, turnId) =>
     ipcRenderer.invoke(ACTIVITY_CHANNELS.reply, sessionId, turnId) as ReturnType<
       CanopyApi['turnReply']
+    >,
+
+  // sprint 7.5: project settings.
+  setRepoPermissionMode: (repoPath, mode) =>
+    ipcRenderer.invoke(PROJECT_CHANNELS.setPermissionMode, repoPath, mode) as ReturnType<
+      CanopyApi['setRepoPermissionMode']
+    >,
+  setRepoSpendFigure: (repoPath, figure) =>
+    ipcRenderer.invoke(PROJECT_CHANNELS.setSpendFigure, repoPath, figure) as ReturnType<
+      CanopyApi['setRepoSpendFigure']
     >,
 };
 

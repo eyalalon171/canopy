@@ -28,6 +28,7 @@ import {
   LIGHT_CHANNELS,
   MAIN_START_CHANNELS, // sprint 5.11
   MODE_CHANNELS, // sprint 7.6
+  PROJECT_CHANNELS, // sprint 7.5
   type MainStartRequest, // sprint 5.11
   type SessionRenamed, // sprint 5.11
   WORKTREE_REMOVED_CHANNEL, // T5-89
@@ -165,6 +166,7 @@ import type { BatchMember } from './batch/service'; // sprint 5.7
 import { gitExit, gitMaybe } from './git'; // sprint 5.7; gitExit, sprint 5.18
 import { registerAsks } from './asks/ipc'; // sprint 5.11
 import { presetMode } from '../shared/modes'; // sprint 7.6
+import type { SetSpendFigureResult } from '../shared/project-settings'; // sprint 7.5
 import { firstCommandMessage, FirstCommands } from './asks/first-command'; // sprint 5.17
 import type { AskList } from './asks/list'; // sprint 5.11
 import { MainStarts, type MainStart, type MainStartOutcome } from './main-starts'; // sprint 5.11
@@ -471,6 +473,7 @@ const sessions = new Sessions(
       send(CHANNELS.usage, { sessionId, usage });
       if (usage.costUsd !== undefined && usage.conversationId !== undefined) {
         usageStore?.ledger.cost(sessionId, usage.conversationId, usage.costUsd, Date.now());
+        watchSpend(sessionId); // 7.5, P6
       }
       if (limits !== undefined) send(CHANNELS.limits, limits);
     },
@@ -820,6 +823,7 @@ async function startSessionAt(request: StartSessionRequest): Promise<StartSessio
     cols: request.cols,
     rows: request.rows,
     workflow: repos.workflow(request.repoPath),
+    ...permissionModeFor(request.repoPath), // 7.5, P2
     ...(name === undefined ? {} : { name }),
     ...(holds
       ? { hold: true as const }
@@ -941,6 +945,7 @@ async function reopenSession(request: ReopenSessionRequest): Promise<StartSessio
     rows: request.rows,
     resumeId: check.session.id,
     workflow: repos.workflow(check.session.repoPath),
+    ...permissionModeFor(check.session.repoPath), // 7.5, P2
     ...(name === undefined ? {} : { name }), // 5.4
     ...(check.session.conversationId === undefined
       ? {}
@@ -1889,6 +1894,7 @@ async function main(): Promise<void> {
     },
   });
   registerModes(); // sprint 7.6
+  registerProjects(); // sprint 7.5
   // The workflow plugin (sprint 5.3): a repo's choice, for its sessions started or reopened from then on.
   ipcMain.handle(CHANNELS.setWorkflowPlugin, async (event, path: unknown, on: unknown) => {
     if (!fromOurWindow(event) || typeof path !== 'string' || typeof on !== 'boolean') return false;
@@ -2390,6 +2396,7 @@ async function startCanopySession(cols: number, rows: number): Promise<StartSess
   if (started.kind !== 'started') return started;
   if (quitting) return endStartedLate(started.sessionId);
   await store.started(started.sessionId, next.kind === 'resume').catch(keptFailed);
+  usageStore?.ledger.started(started.sessionId, folder, Date.now(), true); // 7.5, P7: a line of its own
   running.set(started.sessionId, { repoPath: folder, folder, branch: undefined });
   sessionApi.directory.started(started.sessionId, {
     repoPath: folder,
@@ -2463,4 +2470,66 @@ function windowAction(
     ...(sessionId === undefined ? {} : { sessionId }),
     ...(repoPath === undefined ? {} : { repoPath }),
   });
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Sprint 7.5: project settings. The permission mode a repo's sessions start in (P1, P2), and its spend figure (P5); the
+// window sets each by a listed repo's folder, never one it made up.
+
+/** The permission mode a session started or reopened in `repoPath` gets (P2): none for the user's own default. */
+function permissionModeFor(repoPath: string): { permissionMode?: string } {
+  const mode = settings?.permissionMode(repoPath);
+  return mode === undefined || mode === 'default' ? {} : { permissionMode: mode };
+}
+
+/**
+ * P6: after a cost report, whether the session's repo just passed its spend figure today; if so, one row in
+ * *Activity*. Nothing else changes: no mode, no session, no setting.
+ */
+function watchSpend(sessionId: string): void {
+  const repoPath = running.get(sessionId)?.repoPath;
+  if (repoPath === undefined || canopySession?.store.is(sessionId) === true) return;
+  const figure = settings?.spendFigure(repoPath);
+  if (figure === undefined) return;
+  const spent = usageStore?.ledger.passedFigure(repoPath, figure, Date.now());
+  if (spent === undefined) return;
+  windowAction(
+    'spend',
+    `Spend today ${dollars(spent)} passed this project's figure, ${dollars(figure)}`,
+    undefined,
+    repoPath,
+  );
+}
+
+/** `$12.34`, as *Usage* shows a cost. */
+function dollars(usd: number): string {
+  return `$${usd.toFixed(2)}`;
+}
+
+function registerProjects(): void {
+  const listed = async (repoPath: string) =>
+    (await repos?.list())?.some((r) => r.path === repoPath) ?? false;
+  ipcMain.handle(
+    PROJECT_CHANNELS.setPermissionMode,
+    async (event, repoPath: unknown, mode: unknown) => {
+      if (!fromOurWindow(event) || typeof repoPath !== 'string' || settings === undefined)
+        return false;
+      if (!(await listed(repoPath)) || !(await settings.setPermissionMode(repoPath, mode)))
+        return false;
+      send(CHANNELS.settings, settings.settings);
+      return true;
+    },
+  );
+  ipcMain.handle(
+    PROJECT_CHANNELS.setSpendFigure,
+    async (event, repoPath: unknown, figure: unknown): Promise<SetSpendFigureResult> => {
+      if (!fromOurWindow(event) || typeof repoPath !== 'string' || settings === undefined)
+        return { kind: 'refused', reason: 'Settings are unavailable.' };
+      if (!(await listed(repoPath))) return { kind: 'refused', reason: 'Unknown repo.' };
+      const reason = await settings.setSpendFigure(repoPath, figure);
+      if (reason !== undefined) return { kind: 'refused', reason };
+      send(CHANNELS.settings, settings.settings);
+      return { kind: 'saved' };
+    },
+  );
 }

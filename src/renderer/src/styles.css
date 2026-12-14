@@ -4431,3 +4431,9 @@ button.plan-start-place:hover:not(:disabled) {
   color: var(--button-text);
   cursor: pointer;
 }
+
+/* Sprint 7.5 (P7, T7-1): Canopy's own session in *Usage*, a line apart from the repos above it. */
+.usage-table tr.usage-canopy td {
+  border-top: 1px solid var(--line);
+  color: var(--text-muted);
+}

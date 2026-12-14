@@ -63,6 +63,11 @@ export interface LaunchOptions {
    * passed it. Only for a new conversation, never with `resume` (P5).
    */
   readonly prompt?: string;
+  /**
+   * The permission mode its repo's sessions start in (sprint 7.5, P2), as Settings keep it. The adapter checks it
+   * against its agent's own modes and passes only one it knows, after the user's extra arguments so it wins.
+   */
+  readonly permissionMode?: string;
 }
 
 /** What a session's watcher reports. */

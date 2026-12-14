@@ -13,6 +13,12 @@
  * - one Canopy never saw starts from its first report, so spend from before Canopy isn't counted. A new
  *   conversation's first reports are 0 (sprint 2.1 trial), so nothing of its own is lost.
  *
+ * **Canopy's own session** (sprint 7.5, P7; T7-1) belongs to no repo: its record is marked `canopy`, and the summary
+ * shows it as a total of its own, in the days' totals but in no repo's and in no spend figure's sum.
+ *
+ * **A spend figure** (sprint 7.5, P6) is compared with a repo's spend today, its sessions' since local midnight; the
+ * day a repo passed which figure is kept, so it's told once a day, and again only once a raised figure is passed.
+ *
  * **Time** is the time a running session spends in each light, from the agent's states, on the local day it falls in
  * (split at midnight). Main can't tell *finished* from *idle*, so both count as *idle*. An exited session adds
  * nothing, nor does a machine asleep (`pause`).
@@ -36,6 +42,8 @@ export type DayUsage = { costUsd: number } & Record<UsageLight, number>;
 
 export interface SessionRecord {
   repoPath: string;
+  /** Canopy's own session (sprint 7.5, P7): `repoPath` is its folder, and it counts toward no repo. */
+  canopy?: true;
   label?: string;
   /** By local day, `YYYY-MM-DD`. */
   days: Record<string, DayUsage>;
@@ -53,6 +61,8 @@ export interface UsageFile {
   version: number;
   sessions: Record<string, SessionRecord>;
   conversations: Record<string, ConversationRecord>;
+  /** Sprint 7.5 (P6): the last day each repo passed its spend figure, and that figure. Absent: none yet. */
+  spendPassed?: Record<string, { day: string; figureUsd: number }>;
 }
 
 /** A conversation not reported for this long is forgotten; resumed after that, it starts from its first report. */
@@ -77,6 +87,7 @@ function isSessionRecord(value: unknown): value is SessionRecord {
     isObject(value) &&
     typeof value['repoPath'] === 'string' &&
     (value['label'] === undefined || typeof value['label'] === 'string') &&
+    (value['canopy'] === undefined || value['canopy'] === true) &&
     isObject(value['days']) &&
     Object.entries(value['days']).every(([day, usage]) => DAY_KEY.test(day) && isDayUsage(usage))
   );
@@ -96,7 +107,12 @@ export function isUsageFile(value: unknown): value is UsageFile {
     isObject(value['sessions']) &&
     Object.values(value['sessions']).every(isSessionRecord) &&
     isObject(value['conversations']) &&
-    Object.values(value['conversations']).every(isConversationRecord)
+    Object.values(value['conversations']).every(isConversationRecord) &&
+    (value['spendPassed'] === undefined ||
+      (isObject(value['spendPassed']) &&
+        Object.values(value['spendPassed']).every(
+          (p) => isObject(p) && typeof p['day'] === 'string' && isAmount(p['figureUsd']),
+        )))
   );
 }
 
@@ -160,10 +176,14 @@ export class UsageLedger {
     return this.#dirty;
   }
 
-  /** A session started or was reopened, in `repoPath`. Its time counts from now, as *idle* until a state comes. */
-  started(sessionId: string, repoPath: string, now: number): void {
+  /**
+   * A session started or was reopened, in `repoPath`. Its time counts from now, as *idle* until a state comes. Canopy's
+   * own session (sprint 7.5, P7) is started with `canopy`, its folder as `repoPath`.
+   */
+  started(sessionId: string, repoPath: string, now: number, canopy?: true): void {
     const record = this.data.sessions[sessionId];
-    if (record === undefined) this.data.sessions[sessionId] = { repoPath, days: {} };
+    if (record === undefined)
+      this.data.sessions[sessionId] = { repoPath, ...(canopy ? { canopy } : {}), days: {} };
     else record.repoPath = repoPath;
     this.#live.set(sessionId, { light: 'idle', since: now });
     this.#dirty = true;
@@ -199,6 +219,32 @@ export class UsageLedger {
     live.lastCost = costUsd;
     this.data.conversations[conversationId] = { costUsd, at: now };
     this.#dirty = true;
+  }
+
+  /** A repo's spend today (sprint 7.5, P6): its sessions' since local midnight, never Canopy's own. */
+  spentToday(repoPath: string, now: number): number {
+    const day = dayOf(now);
+    let spent = 0;
+    for (const record of Object.values(this.data.sessions))
+      if (record.repoPath === repoPath && record.canopy !== true)
+        spent += record.days[day]?.costUsd ?? 0;
+    return spent;
+  }
+
+  /**
+   * Whether `repoPath`'s spend today just passed `figureUsd` (sprint 7.5, P6): its spend, once a day, the first time
+   * it's more than the figure; again that day only when the figure was raised since and is passed again. Undefined
+   * otherwise.
+   */
+  passedFigure(repoPath: string, figureUsd: number, now: number): number | undefined {
+    const spent = this.spentToday(repoPath, now);
+    if (spent <= figureUsd) return undefined;
+    const day = dayOf(now);
+    const last = this.data.spendPassed?.[repoPath];
+    if (last !== undefined && last.day === day && last.figureUsd >= figureUsd) return undefined;
+    this.data.spendPassed = { ...this.data.spendPassed, [repoPath]: { day, figureUsd } };
+    this.#dirty = true;
+    return spent;
   }
 
   /** The session ended: its time is counted up to now, and nothing more. */
@@ -297,6 +343,8 @@ export function summarize(data: UsageFile, range: UsageRange, today: string): Us
 
   const repos = new Map<string, { costUsd: number; time: Record<UsageLight, number> }>();
   const sessions: UsageSessionTotal[] = [];
+  // Sprint 7.5 (P7): Canopy's own session, a total of its own.
+  let canopy: { costUsd: number; time: Record<UsageLight, number> } | undefined;
   for (const [sessionId, record] of Object.entries(data.sessions)) {
     const time = noTime();
     let costUsd = 0;
@@ -316,6 +364,12 @@ export function summarize(data: UsageFile, range: UsageRange, today: string): Us
       if (lastDay === undefined || day > lastDay) lastDay = day;
     }
     if (firstDay === undefined || lastDay === undefined) continue;
+    if (record.canopy === true) {
+      canopy ??= { costUsd: 0, time: noTime() };
+      canopy.costUsd += costUsd;
+      for (const l of USAGE_LIGHTS) canopy.time[l] += time[l];
+      continue;
+    }
     sessions.push({
       sessionId,
       repoPath: record.repoPath,
@@ -337,5 +391,6 @@ export function summarize(data: UsageFile, range: UsageRange, today: string): Us
       .map(([repoPath, total]): UsageRepoTotal => ({ repoPath, ...total }))
       .sort(byWeight),
     sessions: sessions.sort(byWeight),
+    ...(canopy === undefined ? {} : { canopy }),
   };
 }
