@@ -83,6 +83,8 @@ export const SCENARIOS = [
   'canopy',
   // T5-66: whether `gh`, run with Canopy's environment, records telemetry. No `claude`, no login, no tokens.
   'gh-telemetry',
+  // Sprint 7.5: the permission mode a repo's sessions start in, read from the footer. No prompt, no tokens.
+  'permission-mode',
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -2048,6 +2050,14 @@ export const CHECKS: readonly Check[] = [
       ];
     },
   },
+  // Sprint 7.5 (P2, P4): the permission mode a repo's sessions start in, passed with `--permission-mode`.
+  {
+    name: 'permission-mode',
+    scenario: 'permission-mode',
+    source: 'sprint 7.5 (P2, P4), `src/main/agents/claude/args.ts`, ADR 0015',
+    why: "A repo's sessions start in its permission mode, passed after the user's extra arguments: each offered mode must start in that mode, the last of two flags must win, an unknown one must not start, and nothing may be saved to `~/.claude.json`.",
+    score: scorePermissionMode,
+  },
 ];
 
 /** The word `canopy` asks its session to remember before a quit, and to recall after `--resume` (sprint 7.3). */
@@ -2393,4 +2403,52 @@ export function renderChecks(results: readonly CheckResult[], header: string): s
     lines.push('');
   }
   return lines.join('\n');
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Sprint 7.5 (P4): the permission mode, from the footer each launch showed.
+
+/** What each launch's footer says, as Claude Code 2.1.346 shows it (the sprint's opening trial). */
+export const PERMISSION_MODE_FOOTERS: Readonly<Record<string, RegExp>> = {
+  manual: /manual mode on/,
+  acceptEdits: /accept edits on/,
+  auto: /auto mode on/,
+  // Given twice, `auto` then `acceptEdits`: the last wins, as Canopy's place after the extra arguments relies on.
+  twice: /accept edits on/,
+};
+
+function scorePermissionMode(rec: ScenarioRecording): Assertion[] {
+  const out: Assertion[] = Object.entries(PERMISSION_MODE_FOOTERS).map(([label, footer]) => {
+    const seen = str(rec, `footer:${label}`);
+    return ok(
+      label === 'twice'
+        ? '`--permission-mode auto --permission-mode acceptEdits` starts in the last one'
+        : `\`--permission-mode ${label}\` starts in that mode`,
+      footer.test(seen),
+      `footer "${seen}"`,
+    );
+  });
+  out.push({
+    what: "with no flag, the session starts in the user's own default (shown, not checked)",
+    verdict: 'PASS',
+    measured: `footer "${str(rec, 'footer:none')}"`,
+  });
+  const exit = num(rec, 'bogusExit');
+  out.push(
+    ok(
+      'an unknown mode makes `claude` exit with an error, so Canopy passes only one it checked',
+      exit !== 0 && /invalid/.test(str(rec, 'bogusScreen')),
+      `exit ${String(exit)}: ${str(rec, 'bogusScreen').slice(0, 160)}`,
+    ),
+  );
+  const added = JSON.parse(str(rec, 'keysAdded')) as string[];
+  const count = num(rec, 'keyCount');
+  out.push(
+    ok(
+      'no launch added a key to `~/.claude.json`',
+      count > 0 && added.length === 0,
+      added.length === 0 ? `${String(count)} keys, none added` : `added: ${added.join(', ')}`,
+    ),
+  );
+  return out;
 }

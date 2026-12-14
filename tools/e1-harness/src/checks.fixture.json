@@ -5996,5 +5996,58 @@
     "events": [],
     "registry": [],
     "statuses": []
+  },
+  "permission-mode": {
+    "source": "2026-12-14T13-19-04.642Z-checks",
+    "marks": [
+      {
+        "scenario": "permission-mode",
+        "key": "footer:none",
+        "value": "⏵⏵ auto mode on (shift+tab to cycle) · ← for agents                                               ◐ medium · /effort"
+      },
+      {
+        "scenario": "permission-mode",
+        "key": "footer:manual",
+        "value": "⏸ manual mode on · ← for agents                                                                   ◐ medium · /effort"
+      },
+      {
+        "scenario": "permission-mode",
+        "key": "footer:acceptEdits",
+        "value": "⏵⏵ accept edits on (shift+tab to cycle) · ← for agents                                            ◐ medium · /effort"
+      },
+      {
+        "scenario": "permission-mode",
+        "key": "footer:auto",
+        "value": "⏵⏵ auto mode on (shift+tab to cycle) · ← for agents                                               ◐ medium · /effort"
+      },
+      {
+        "scenario": "permission-mode",
+        "key": "footer:twice",
+        "value": "⏵⏵ accept edits on (shift+tab to cycle) · ← for agents                                            ◐ medium · /effort"
+      },
+      {
+        "scenario": "permission-mode",
+        "key": "bogusExit",
+        "value": 1
+      },
+      {
+        "scenario": "permission-mode",
+        "key": "bogusScreen",
+        "value": "error: option '--permission-mode <mode>' argument 'bogus' is invalid. Allowed choices are acceptEdits, auto, bypassPermi ssions, manual, dontAsk, plan."
+      },
+      {
+        "scenario": "permission-mode",
+        "key": "keysAdded",
+        "value": "[]"
+      },
+      {
+        "scenario": "permission-mode",
+        "key": "keyCount",
+        "value": 90
+      }
+    ],
+    "events": [],
+    "registry": [],
+    "statuses": []
   }
 }

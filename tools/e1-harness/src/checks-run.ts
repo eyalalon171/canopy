@@ -18,7 +18,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createServer, type AddressInfo, type Server, type Socket } from 'node:net';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -1434,6 +1434,9 @@ const DRIVES: Record<Scenario, Drive> = {
   // Sprint 5.6: messages posted to a session's inbox.
   ...INBOX_DRIVES,
 
+  // Sprint 7.5: the permission mode a repo's sessions start in.
+  'permission-mode': permissionModeDrive,
+
   /**
    * Which `env` a session runs with when its launch environment and the folder's two settings files set the same
    * keys (T2-26 trial on 2.1.340). Its status line, run at start, first writes what it got; no prompt, no tokens.
@@ -2026,4 +2029,66 @@ export async function runScenarios(
 /** Appends one JSON line. */
 export function appendJsonl(path: string, value: unknown): void {
   appendFileSync(path, `${JSON.stringify(value)}\n`);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Sprint 7.5 (P4): the permission mode a repo's sessions start in, passed with `--permission-mode`. Each offered mode,
+// the flag given twice, and an unknown one; the footer read from the screen, nothing typed, no tokens.
+
+/** Each launch the `permission-mode` check reads: its label, and the flags after Canopy's own. */
+export const PERMISSION_MODE_LAUNCHES: readonly (readonly [string, readonly string[]])[] = [
+  ['none', []],
+  ['manual', ['--permission-mode', 'manual']],
+  ['acceptEdits', ['--permission-mode', 'acceptEdits']],
+  ['auto', ['--permission-mode', 'auto']],
+  ['twice', ['--permission-mode', 'auto', '--permission-mode', 'acceptEdits']],
+];
+
+/** `~/.claude.json`'s top-level keys, or none when it can't be read. */
+function claudeJsonKeys(): string[] {
+  const dir = process.env['CLAUDE_CONFIG_DIR'];
+  const file = dir === undefined ? join(homedir(), '.claude.json') : join(dir, '.claude.json');
+  try {
+    return Object.keys(JSON.parse(readFileSync(file, 'utf8')) as object).sort();
+  } catch {
+    return [];
+  }
+}
+
+async function permissionModeDrive(d: Driver): Promise<void> {
+  // Only the keys a launch added are recorded, never the user's whole list: a fixture is cut from this run.
+  const before = claudeJsonKeys();
+  for (const [label, flags] of PERMISSION_MODE_LAUNCHES) {
+    const id = randomUUID();
+    const session = d.launch(['--session-id', id, ...flags], label);
+    try {
+      await waitReady(session, (m) => {
+        d.log(m);
+      });
+      // The footer is the screen's last line that names a mode, or says how to see the shortcuts.
+      const footer = session
+        .screen()
+        .split('\n')
+        .filter((l) => / on\b|for shortcuts/.test(l))
+        .at(-1);
+      d.mark(`footer:${label}`, footer?.trim() ?? '');
+    } catch {
+      d.mark(`footer:${label}`, 'not ready');
+    }
+    session.kill('SIGTERM');
+    await session.waitForExit(10_000).catch(() => {
+      session.kill('SIGKILL');
+    });
+    await delay(500);
+  }
+  // An unknown mode: `claude` exits at once with an error, so Canopy never passes one.
+  const bogus = d.launch(['--session-id', randomUUID(), '--permission-mode', 'bogus'], 'bogus');
+  await bogus.waitForExit(15_000).catch(() => {
+    bogus.kill('SIGKILL');
+  });
+  d.mark('bogusExit', bogus.exitCode ?? -1);
+  d.mark('bogusScreen', bogus.screen().replace(/\s+/g, ' ').trim());
+  const after = claudeJsonKeys();
+  d.mark('keysAdded', JSON.stringify(after.filter((k) => !before.includes(k))));
+  d.mark('keyCount', after.length);
 }
