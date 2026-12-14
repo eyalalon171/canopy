@@ -13,7 +13,7 @@ import { join } from 'node:path';
 
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 
-import { launchCanopy, ROOT } from './app';
+import { launchCanopy, ROOT, soon } from './app';
 
 let workLink = '';
 let work = '';
@@ -104,50 +104,48 @@ test('the session API: each session reads the others through the server Canopy p
   await page.getByRole('button', { name: 'Plans', exact: true }).click();
   await plans.locator('tr[data-sprint="1.3"]').hover();
   await plans.locator('tr[data-sprint="1.3"]').getByRole('button', { name: 'Start 1.3' }).click();
-  await expect(session('s1')).toHaveAttribute('data-light', 'idle');
-  await expect(terminal(page, 's1')).toContainText('name: api-repo-1.3');
-  await expect(terminal(page, 's1')).toContainText('mcp: canopy');
+  await soon(session('s1')).toHaveAttribute('data-light', 'idle');
+  await soon(terminal(page, 's1')).toContainText('name: api-repo-1.3');
+  await soon(terminal(page, 's1')).toContainText('mcp: canopy');
   // Its typed prompt is sent as an unknown line, so the fake draws a fresh prompt; then a turn that keeps going. Enter
   // waits for the prompt Canopy types once Claude is ready, and `work` for the fake's next `> `: on CI's slower Mac,
   // Enter once came before the prompt, and the line the fake read was never `work`.
-  await expect(terminal(page, 's1')).toContainText('> /sprint-start 1.3', { timeout: 10_000 });
+  await soon(terminal(page, 's1')).toContainText('> /sprint-start 1.3', { timeout: 10_000 });
   await page.locator('.session-terminal[data-session-key="s1"]').click();
   await page.keyboard.press('Enter');
-  await expect(terminal(page, 's1')).toContainText(/sprint-start 1\.3\s*>/);
+  await soon(terminal(page, 's1')).toContainText(/sprint-start 1\.3\s*>/);
   await type(page, 's1', 'work');
-  await expect(session('s1')).toHaveAttribute('data-light', 'working');
+  await soon(session('s1')).toHaveAttribute('data-light', 'working');
 
   // A session the user starts by hand, in the repo's folder: the API, and no name of Canopy's.
   await page.getByRole('button', { name: 'New session' }).click();
   const where = page.getByRole('dialog', { name: 'New session in api-repo' });
   await where.getByRole('radio', { name: /repo's own folder/ }).check();
   await where.getByRole('button', { name: 'Start' }).click();
-  await expect(session('s2')).toHaveAttribute('data-light', 'idle');
-  await expect(terminal(page, 's2')).toContainText('mcp: canopy');
-  await expect(terminal(page, 's2')).not.toContainText('name:');
+  await soon(session('s2')).toHaveAttribute('data-light', 'idle');
+  await soon(terminal(page, 's2')).toContainText('mcp: canopy');
+  await soon(terminal(page, 's2')).not.toContainText('name:');
 
   // It asks Canopy which sessions run: itself, marked, and the sprint's, with its branch, name, item and light.
   await type(page, 's2', 'api sessions');
-  await expect(terminal(page, 's2')).toContainText(
+  await soon(terminal(page, 's2')).toContainText(
     'api: other repo=api-repo branch=sprint-1.3-notify light=working name=api-repo-1.3 item=1.3',
   );
-  await expect(terminal(page, 's2')).toContainText(
+  await soon(terminal(page, 's2')).toContainText(
     'api: you repo=api-repo branch=main light=idle name=Session 2 item=-',
   );
   // The sprint's session sees the same, marked the other way.
   await type(page, 's1', 'api sessions');
-  await expect(terminal(page, 's1')).toContainText(
-    'api: you repo=api-repo branch=sprint-1.3-notify',
-  );
-  await expect(terminal(page, 's1')).toContainText('api: other repo=api-repo branch=main');
+  await soon(terminal(page, 's1')).toContainText('api: you repo=api-repo branch=sprint-1.3-notify');
+  await soon(terminal(page, 's1')).toContainText('api: other repo=api-repo branch=main');
 
   // The repos it knows, and a repo's plan by name.
   await type(page, 's2', 'api repos');
-  await expect(terminal(page, 's2')).toContainText('api: repo api-repo plan=canopy');
+  await soon(terminal(page, 's2')).toContainText('api: repo api-repo plan=canopy');
   await type(page, 's2', 'api plan {"repo":"api-repo"}');
-  await expect(terminal(page, 's2')).toContainText(/api: plan repo=api-repo sprints=\d+ base=main/);
+  await soon(terminal(page, 's2')).toContainText(/api: plan repo=api-repo sprints=\d+ base=main/);
   await type(page, 's2', 'api plan {"repo":"nowhere"}');
-  await expect(terminal(page, 's2')).toContainText(
+  await soon(terminal(page, 's2')).toContainText(
     "api error: Canopy doesn't know a repo named nowhere",
   );
 
@@ -155,15 +153,15 @@ test('the session API: each session reads the others through the server Canopy p
   // does, and *seen* once the user looks at it.
   await type(page, 's1', 'later');
   await session('s2').locator('.session-select').click();
-  await expect(session('s1')).toHaveAttribute('data-light', 'finished');
+  await soon(session('s1')).toHaveAttribute('data-light', 'finished');
   await type(page, 's2', 'api sessions');
-  await expect(terminal(page, 's2')).toContainText(
+  await soon(terminal(page, 's2')).toContainText(
     'api: other repo=api-repo branch=sprint-1.3-notify light=finished',
   );
   await session('s1').locator('.session-select').click();
-  await expect(session('s1')).toHaveAttribute('data-light', 'seen');
+  await soon(session('s1')).toHaveAttribute('data-light', 'seen');
   await type(page, 's2', 'api sessions');
-  await expect(terminal(page, 's2')).toContainText(
+  await soon(terminal(page, 's2')).toContainText(
     'api: other repo=api-repo branch=sprint-1.3-notify light=seen',
   );
 
@@ -174,14 +172,14 @@ test('the session API: each session reads the others through the server Canopy p
   mkdirSync(conversations, { recursive: true });
   writeFileSync(join(conversations, older), 'an older task\n');
   await type(page, 's1', 'clear');
-  await expect(session('s1')).toHaveAttribute('data-light', 'idle');
+  await soon(session('s1')).toHaveAttribute('data-light', 'idle');
   await type(page, 's2', 'api sessions');
-  await expect(terminal(page, 's2')).toContainText(
+  await soon(terminal(page, 's2')).toContainText(
     'api: other repo=api-repo branch=sprint-1.3-notify light=idle',
   );
   await type(page, 's1', `resume ${older}`);
-  await expect(terminal(page, 's1')).toContainText('earlier: an older task');
-  await expect(session('s1')).toHaveAttribute('data-light', 'seen');
+  await soon(terminal(page, 's1')).toContainText('earlier: an older task');
+  await soon(session('s1')).toHaveAttribute('data-light', 'seen');
   // The terminal keeps the earlier answers: the newest `api: other` line is the one to read.
   const lastLight = async () =>
     ((await terminal(page, 's2').textContent()) ?? '')
@@ -197,7 +195,7 @@ test('the session API: each session reads the others through the server Canopy p
   const reopened = second.page.locator('.session-terminal .xterm-rows', {
     hasText: 'name: api-repo-1.3',
   });
-  await expect(reopened).toContainText('fake agent resumed');
-  await expect(reopened).toContainText('mcp: canopy');
+  await soon(reopened).toContainText('fake agent resumed');
+  await soon(reopened).toContainText('mcp: canopy');
   await quit(second.app);
 });

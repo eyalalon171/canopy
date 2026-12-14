@@ -22,7 +22,7 @@ import { basename, join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
-import { launchCanopy } from './app';
+import { launchCanopy, soon, windowFrom } from './app';
 
 let workLink = '';
 let work = '';
@@ -279,47 +279,48 @@ test('a changed setup script asks, showing the change, before it runs (T5-63)', 
       `api start_session ${JSON.stringify({ where: 'new_worktree', branch, prompt })}`,
     );
     await asks.getByRole('button', { name: 'Confirm' }).click();
-    await expect(asks).toHaveCount(0);
+    await soon(asks).toHaveCount(0);
   };
 
   try {
     await page.getByRole('button', { name: 'New session in changed-repo' }).click();
-    await expect(terminal('s1')).toContainText('fake agent ready');
+    await soon(terminal('s1')).toContainText('fake agent ready');
 
     // A pulled change: the next worktree's setup asks, showing it, and its Claude waits.
     const v2 = '#!/bin/sh\necho "setup v2 from a pull"\n';
     writeFileSync(script, v2);
     await start('task-t1-1-once', 'prompt one');
-    await expect(session('s2').locator('.setup-mark.asks')).toHaveText('setup changed');
-    await expect(terminal('s2')).toContainText(
+    await soon(session('s2').locator('.setup-mark.asks')).toHaveText('setup changed');
+    const askedAt = Date.now();
+    await soon(terminal('s2')).toContainText(
       'starts with its first command once the setup script has passed',
     );
     await session('s2').locator('.setup-mark.asks').click();
-    await expect(panel).not.toHaveClass(/hidden/);
-    await expect(panel.getByRole('tab', { name: 'Setup · changed' })).toBeVisible();
-    await expect(setupAsk).toContainText('.canopy/setup.sh isn’t the version you turned on');
-    await expect(setupAsk.locator('.diff-view')).toHaveAttribute('data-loaded', 'true');
-    await expect(setupAsk.locator('.diff-view')).toContainText('setup v2 from a pull');
-    // A window that must pass (sprint 4.4, P8): nothing starts while the change waits.
-    await page.waitForTimeout(500);
-    await expect(terminal('s2')).not.toContainText('fake agent ready');
+    await soon(panel).not.toHaveClass(/hidden/);
+    await soon(panel.getByRole('tab', { name: 'Setup · changed' })).toBeVisible();
+    await soon(setupAsk).toContainText('.canopy/setup.sh isn’t the version you turned on');
+    await soon(setupAsk.locator('.diff-view')).toHaveAttribute('data-loaded', 'true');
+    await soon(setupAsk.locator('.diff-view')).toContainText('setup v2 from a pull');
+    // A window that must pass (sprint 4.4, P8), from the ask: nothing starts while the change waits.
+    await windowFrom(page, askedAt, 500);
+    await soon(terminal('s2')).not.toContainText('fake agent ready');
 
     // Run once: it runs, the first command goes, and the trusted version stays.
     await setupAsk.getByRole('button', { name: 'Run once' }).click();
-    await expect(terminal('s2')).toContainText('prompt argument: prompt one', { timeout: 15_000 });
-    await expect(session('s2').locator('.setup-mark')).toHaveCount(0);
+    await soon(terminal('s2')).toContainText('prompt argument: prompt one', { timeout: 15_000 });
+    await soon(session('s2').locator('.setup-mark')).toHaveCount(0);
     expect(trusted()).toBe(v1);
 
     // The next one asks again; Trust this version keeps it.
     await start('task-t1-2-trust', 'prompt two');
     await session('s3').locator('.setup-mark.asks').click();
     await setupAsk.getByRole('button', { name: 'Trust this version' }).click();
-    await expect(terminal('s3')).toContainText('prompt argument: prompt two', { timeout: 15_000 });
+    await soon(terminal('s3')).toContainText('prompt argument: prompt two', { timeout: 15_000 });
     expect(trusted()).toBe(v2);
 
     // The trusted version runs with no ask.
     await start('task-t1-3-trusted', 'prompt three');
-    await expect(terminal('s4')).toContainText('prompt argument: prompt three', {
+    await soon(terminal('s4')).toContainText('prompt argument: prompt three', {
       timeout: 15_000,
     });
 
@@ -328,11 +329,11 @@ test('a changed setup script asks, showing the change, before it runs (T5-63)', 
     await start('task-t1-4-skip', 'prompt four');
     await session('s5').locator('.setup-mark.asks').click();
     await setupAsk.getByRole('button', { name: 'Skip' }).click();
-    await expect(panel.getByRole('tab', { name: 'Setup · skipped' })).toBeVisible();
-    await expect(session('s5').locator('.setup-mark')).toHaveCount(0);
-    await expect(terminal('s5')).toContainText('> prompt four', { timeout: 15_000 });
-    await expect(terminal('s5')).not.toContainText('prompt argument:');
-    await expect(terminal('s1')).toContainText('had its setup script skipped by the user');
+    await soon(panel.getByRole('tab', { name: 'Setup · skipped' })).toBeVisible();
+    await soon(session('s5').locator('.setup-mark')).toHaveCount(0);
+    await soon(terminal('s5')).toContainText('> prompt four', { timeout: 15_000 });
+    await soon(terminal('s5')).not.toContainText('prompt argument:');
+    await soon(terminal('s1')).toContainText('had its setup script skipped by the user');
     expect(trusted()).toBe(v2);
   } finally {
     await app.close();

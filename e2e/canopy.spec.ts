@@ -32,6 +32,7 @@ import {
   PACKAGED,
   type Run,
   SHORT_CHANGES,
+  soon,
 } from './app';
 
 /**
@@ -125,145 +126,145 @@ test('sessions, lights, switching, stop and quit, and repos and sessions kept ac
   const { app, page } = first;
 
   await page.getByRole('button', { name: 'Add repository…' }).click();
-  await expect(page.locator('.repo-name')).toHaveText(['demo-repo']);
+  await soon(page.locator('.repo-name')).toHaveText(['demo-repo']);
 
   // Two sessions in the same folder: the second asks where to run (sprint 1.4), and, started in the repo's own
   // folder anyway, says it shares it. This repo has no commits, so a new worktree isn't offered.
   await page.getByRole('button', { name: 'New session' }).click();
   // Keys typed straight after starting, before the session's id is known, are held and sent (T2-7, #12).
-  await expect(terminal(page, 's1').locator('textarea')).toBeFocused();
+  await soon(terminal(page, 's1').locator('textarea')).toBeFocused();
   // A packaged build ignores the delay (dev-only), so there the session may have started already; its keys still
   // have to arrive.
-  if (PACKAGED === '') await expect(session(page, 's1')).not.toHaveAttribute('data-light', 'idle');
+  if (PACKAGED === '') await soon(session(page, 's1')).not.toHaveAttribute('data-light', 'idle');
   await page.keyboard.type('where');
   await page.keyboard.press('Enter');
-  await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
-  await expect(terminal(page, 's1').locator('.xterm-rows')).toContainText('fake agent ready');
-  await expect(terminal(page, 's1').locator('.xterm-rows')).toContainText('cwd: ');
+  await soon(session(page, 's1')).toHaveAttribute('data-light', 'idle');
+  await soon(terminal(page, 's1').locator('.xterm-rows')).toContainText('fake agent ready');
+  await soon(terminal(page, 's1').locator('.xterm-rows')).toContainText('cwd: ');
   // Shift+Enter sends ESC CR, a new line in Claude's prompt, not a submit (T2-8).
   await page.keyboard.type('first line');
   await page.keyboard.press('Shift+Enter');
-  await expect(terminal(page, 's1').locator('.xterm-rows')).toContainText(
+  await soon(terminal(page, 's1').locator('.xterm-rows')).toContainText(
     'new line after: first line',
   );
   await page.getByRole('button', { name: 'New session' }).click();
   const where = page.getByRole('dialog', { name: 'New session in demo-repo' });
-  await expect(where.getByRole('radio', { name: /New worktree/ })).toBeDisabled();
-  await expect(where.getByText('A session is already running there')).toBeVisible();
+  await soon(where.getByRole('radio', { name: /New worktree/ })).toBeDisabled();
+  await soon(where.getByText('A session is already running there')).toBeVisible();
   await where.getByRole('radio', { name: /repo's own folder/ }).check();
   await where.getByRole('button', { name: 'Start' }).click();
-  await expect(where).toBeHidden();
-  await expect(session(page, 's2')).toHaveAttribute('data-light', 'idle');
-  await expect(page.locator('.pane-header .note')).toContainText(
+  await soon(where).toBeHidden();
+  await soon(session(page, 's2')).toHaveAttribute('data-light', 'idle');
+  await soon(page.locator('.pane-header .note')).toContainText(
     'Another session is running in this folder',
   );
 
   // Lights follow the hooks: working → needs you → working → finished (unseen) → idle (seen).
   await session(page, 's1').locator('.session-select').click();
   // The first session, already in the folder, gets the note too once a second joins (T5-34).
-  await expect(page.locator('.pane-header .note')).toContainText(
+  await soon(page.locator('.pane-header .note')).toContainText(
     'Another session is running in this folder',
   );
   await type(page, 's1', 'work');
-  await expect(session(page, 's1')).toHaveAttribute('data-light', 'working');
+  await soon(session(page, 's1')).toHaveAttribute('data-light', 'working');
   await expectCardLabel(session(page, 's1'), 'work on the fake task');
   await type(page, 's1', 'ask');
-  await expect(session(page, 's1')).toHaveAttribute('data-light', 'needs_you');
+  await soon(session(page, 's1')).toHaveAttribute('data-light', 'needs_you');
   // The light down the row's edge and on a pill in the header follow it (sprint 2.8, P2, P3).
-  await expect(session(page, 's1').locator('.light-edge')).toHaveClass(/light-edge-needs_you/);
-  await expect(page.locator('.pane-header .light-pill')).toHaveText('Needs you');
+  await soon(session(page, 's1').locator('.light-edge')).toHaveClass(/light-edge-needs_you/);
+  await soon(page.locator('.pane-header .light-pill')).toHaveText('Needs you');
   await type(page, 's1', 'allow');
-  await expect(session(page, 's1')).toHaveAttribute('data-light', 'working');
+  await soon(session(page, 's1')).toHaveAttribute('data-light', 'working');
   await type(page, 's1', 'later');
   await session(page, 's2').locator('.session-select').click();
-  await expect(session(page, 's1')).toHaveAttribute('data-light', 'finished');
+  await soon(session(page, 's1')).toHaveAttribute('data-light', 'finished');
   // Each light's tooltip says what it means, and the ? lists them all; Esc closes it (sprint 2.6, P5, T2-5).
-  await expect(session(page, 's1').locator('.light')).toHaveAttribute(
+  await soon(session(page, 's1').locator('.light')).toHaveAttribute(
     'title',
     "Finished: the turn ended and you haven't looked at it yet.",
   );
   await page.getByRole('button', { name: 'What the lights mean' }).click();
   const legend = page.getByRole('region', { name: 'What the lights mean' });
-  await expect(legend.locator('li')).toHaveCount(9);
-  await expect(legend).toContainText('Needs you — Waiting for your answer');
+  await soon(legend.locator('li')).toHaveCount(9);
+  await soon(legend).toContainText('Needs you — Waiting for your answer');
   await page.keyboard.press('Escape');
-  await expect(legend).toBeHidden();
+  await soon(legend).toBeHidden();
   await session(page, 's1').locator('.session-select').click();
-  await expect(session(page, 's1')).toHaveAttribute('data-light', 'seen');
+  await soon(session(page, 's1')).toHaveAttribute('data-light', 'seen');
 
   // An interrupt fires no hook: the registry going busy → idle ends the turn (ADR 0003).
   await type(page, 's1', 'work');
-  await expect(session(page, 's1')).toHaveAttribute('data-light', 'working');
+  await soon(session(page, 's1')).toHaveAttribute('data-light', 'working');
   await type(page, 's1', 'busy');
   // A race-maker (sprint 4.4, P8): main's registry read sees busy before the interrupt's idle.
   await page.waitForTimeout(600);
   await type(page, 's1', 'interrupt');
-  await expect(session(page, 's1')).toHaveAttribute('data-light', 'seen', { timeout: 2_000 });
+  await soon(session(page, 's1')).toHaveAttribute('data-light', 'seen', { timeout: 2_000 });
 
   // Esc on a permission prompt fires no hook: the registry going waiting → idle ends it.
   await type(page, 's1', 'work');
   await type(page, 's1', 'ask');
-  await expect(session(page, 's1')).toHaveAttribute('data-light', 'needs_you');
+  await soon(session(page, 's1')).toHaveAttribute('data-light', 'needs_you');
   // A race-maker (sprint 4.4, P8): main's registry read sees waiting before the Esc's idle.
   await page.waitForTimeout(600);
   await type(page, 's1', 'escape');
-  await expect(session(page, 's1')).toHaveAttribute('data-light', 'seen', { timeout: 2_000 });
+  await soon(session(page, 's1')).toHaveAttribute('data-light', 'seen', { timeout: 2_000 });
 
   // Approving a slow tool fires no hook until it ends; the registry going waiting → busy turns the light working
   // (measured on 2.1.337, sprint 2.4 Log, T1-8).
   await type(page, 's1', 'work');
   await type(page, 's1', 'ask');
-  await expect(session(page, 's1')).toHaveAttribute('data-light', 'needs_you');
+  await soon(session(page, 's1')).toHaveAttribute('data-light', 'needs_you');
   // A race-maker (sprint 4.4, P8): main's registry read sees waiting before the approval's busy.
   await page.waitForTimeout(600);
   await type(page, 's1', 'busy');
-  await expect(session(page, 's1')).toHaveAttribute('data-light', 'working', { timeout: 2_000 });
+  await soon(session(page, 's1')).toHaveAttribute('data-light', 'working', { timeout: 2_000 });
   await type(page, 's1', 'allow');
   await type(page, 's1', 'done');
-  await expect(session(page, 's1')).toHaveAttribute('data-light', 'seen');
+  await soon(session(page, 's1')).toHaveAttribute('data-light', 'seen');
 
   // Background work after the turn: its own light; the wake-up prompt isn't the user's, so the label stays.
   await type(page, 's1', 'work');
   await type(page, 's1', 'bg');
-  await expect(session(page, 's1')).toHaveAttribute('data-light', 'background');
+  await soon(session(page, 's1')).toHaveAttribute('data-light', 'background');
   await type(page, 's1', 'bgdone');
-  await expect(session(page, 's1')).toHaveAttribute('data-light', 'seen');
+  await soon(session(page, 's1')).toHaveAttribute('data-light', 'seen');
   await expectCardLabel(session(page, 's1'), 'work on the fake task');
 
   // Scrollback survives a switch: 300 lines, switch away and back, scroll to the top.
   await type(page, 's1', 'scroll');
-  await expect(terminal(page, 's1').locator('.xterm-rows')).toContainText('line 300');
+  await soon(terminal(page, 's1').locator('.xterm-rows')).toContainText('line 300');
   await session(page, 's2').locator('.session-select').click();
-  await expect(terminal(page, 's1')).toHaveClass(/hidden/);
+  await soon(terminal(page, 's1')).toHaveClass(/hidden/);
   await session(page, 's1').locator('.session-select').click();
-  await expect(terminal(page, 's1').locator('.xterm-rows')).toContainText('line 300');
+  await soon(terminal(page, 's1').locator('.xterm-rows')).toContainText('line 300');
   await terminal(page, 's1').hover();
   // xterm scrolls a few lines per wheel event: scroll up until the first line shows.
   const rows = terminal(page, 's1').locator('.xterm-rows');
   for (let i = 0; i < 200 && !((await rows.textContent()) ?? '').includes('line 001'); i++) {
     await page.mouse.wheel(0, -1_000);
   }
-  await expect(rows).toContainText('line 001');
+  await soon(rows).toContainText('line 001');
 
   // Stop asks first; the session ends and says so.
   await answerNext(app, 0);
   await session(page, 's1').getByRole('button', { name: 'Stop' }).click();
-  await expect(session(page, 's1')).toHaveAttribute('data-light', 'exited');
-  await expect(page.locator('.pane-header .exited')).toHaveText('stopped');
+  await soon(session(page, 's1')).toHaveAttribute('data-light', 'exited');
+  await soon(page.locator('.pane-header .exited')).toHaveText('stopped');
   expect(await asked(app)).toEqual(['End this session?']);
   await session(page, 's1').getByRole('button', { name: 'Remove' }).click();
-  await expect(session(page, 's1')).toHaveCount(0);
+  await soon(session(page, 's1')).toHaveCount(0);
 
   // Quitting while a session is working asks first: Cancel keeps Canopy open, Quit ends it.
   await type(page, 's2', 'work');
-  await expect(session(page, 's2')).toHaveAttribute('data-light', 'working');
+  await soon(session(page, 's2')).toHaveAttribute('data-light', 'working');
   await answerNext(app, 1);
   await app.evaluate(({ app: electronApp }) => {
     electronApp.quit();
   });
   await expect.poll(() => asked(app)).toHaveLength(2);
   expect((await asked(app))[1]).toBe('1 session is still running. Quit and end it?');
-  await expect(session(page, 's2')).toHaveAttribute('data-light', 'working');
+  await soon(session(page, 's2')).toHaveAttribute('data-light', 'working');
   await answerNext(app, 0);
   const closed = app.waitForEvent('close');
   await app.evaluate(({ app: electronApp }) => {
@@ -309,34 +310,34 @@ test('sessions, lights, switching, stop and quit, and repos and sessions kept ac
     ],
   });
   const second = await launch();
-  await expect(second.page.locator('.repo-name')).toHaveText(['demo-repo']);
+  await soon(second.page.locator('.repo-name')).toHaveText(['demo-repo']);
 
   // The session left open comes back closed, with its label, and the bar offers it (sprint 1.5, P3).
   const back = second.page.locator('.session');
-  await expect(back).toHaveCount(1);
-  await expect(back).toHaveAttribute('data-light', 'closed');
+  await soon(back).toHaveCount(1);
+  await soon(back).toHaveAttribute('data-light', 'closed');
   // It keeps its number across the restart (T5-23).
-  await expect(back.locator('.session-label')).toHaveText('Session 2');
+  await soon(back.locator('.session-label')).toHaveText('Session 2');
   await expectCardLabel(back, 'work on the fake task');
   const bar = second.page.getByRole('region', { name: 'Sessions to reopen' });
-  await expect(bar).toContainText('1 session was open when Canopy closed.');
+  await soon(bar).toContainText('1 session was open when Canopy closed.');
   await back.locator('.session-select').click();
-  await expect(second.page.locator('.closed-note p')).toHaveText(
+  await soon(second.page.locator('.closed-note p')).toHaveText(
     'This session was open when Canopy closed.',
   );
-  await expect(second.page.locator('.session-terminal')).toHaveCount(0);
+  await soon(second.page.locator('.session-terminal')).toHaveCount(0);
 
   // Dismiss keeps the row, and the bar stays gone after another restart; Remove forgets the session.
   await bar.getByRole('button', { name: 'Dismiss' }).click();
-  await expect(bar).toBeHidden();
+  await soon(bar).toBeHidden();
   await second.app.close();
   const third = await launch();
-  await expect(third.page.locator('.session')).toHaveAttribute('data-light', 'closed');
-  await expect(third.page.getByRole('region', { name: 'Sessions to reopen' })).toBeHidden();
+  await soon(third.page.locator('.session')).toHaveAttribute('data-light', 'closed');
+  await soon(third.page.getByRole('region', { name: 'Sessions to reopen' })).toBeHidden();
   await third.page.locator('.session .session-select').click();
-  await expect(third.page.locator('.closed-note p')).toHaveText("This session isn't running.");
+  await soon(third.page.locator('.closed-note p')).toHaveText("This session isn't running.");
   await third.page.locator('.session').getByRole('button', { name: 'Remove' }).click();
-  await expect(third.page.locator('.session')).toHaveCount(0);
+  await soon(third.page.locator('.session')).toHaveCount(0);
   await expect
     .poll(() => JSON.parse(readFileSync(join(work, 'data', 'sessions.json'), 'utf8')) as unknown)
     .toEqual({ version: 1, sessions: [] });

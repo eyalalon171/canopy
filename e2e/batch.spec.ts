@@ -25,7 +25,7 @@ import { join } from 'node:path';
 
 import { expect, test, type ElectronApplication } from '@playwright/test';
 
-import { launchCanopy, PAST_TWO_READS_MS, ROOT, SHORT_READS } from './app';
+import { launchCanopy, PAST_TWO_READS_MS, ROOT, SHORT_READS, soon, windowFrom } from './app';
 
 let workLink = '';
 let work = '';
@@ -154,30 +154,30 @@ test('batch: a gate makes a branch clear, a hold stops it, and a merge tells the
 
   // A session in each worktree.
   await page.getByRole('button', { name: 'Start a session in task-t1-1-a' }).click();
-  await expect(terminal('s1')).toContainText('fake agent ready');
+  await soon(terminal('s1')).toContainText('fake agent ready');
   await page.getByRole('button', { name: 'Start a session in task-t1-2-b' }).click();
-  await expect(terminal('s2')).toContainText('fake agent ready');
+  await soon(terminal('s2')).toContainText('fake agent ready');
   // A reply gives B's card its context bar, its % and its age.
   await type('s2', 'work');
   await type('s2', 'done');
-  await expect(session('s2').locator('.usage-percent')).toHaveText('10%');
-  await expect(session('s2').locator('.session-age')).toBeVisible();
+  await soon(session('s2').locator('.usage-percent')).toHaveText('10%');
+  await soon(session('s2').locator('.session-age')).toBeVisible();
 
   // Work on both branches; neither has a chip while it's being worked on.
   const a = commit(wtA, 'a.ts');
   git(wtA, 'push', '-q', 'origin', 'task-t1-1-a');
   const b = commit(wtB, 'b.ts');
-  await expect(chip(wtA)).toHaveCount(0);
+  await soon(chip(wtA)).toHaveCount(0);
 
   // A's gate: clear, first in the order, and told so once, as a message from Canopy.
   await gate('s1', a);
-  await expect(terminal('s1')).toContainText('api: gate branch=task-t1-1-a state=clear');
-  await expect(chip(wtA)).toHaveText('1 · clear');
-  await expect(terminal('s1')).toContainText('Message from @the-Canopy-app: Clear to merge');
+  await soon(terminal('s1')).toContainText('api: gate branch=task-t1-1-a state=clear');
+  await soon(chip(wtA)).toHaveText('1 · clear');
+  await soon(terminal('s1')).toContainText('Message from @the-Canopy-app: Clear to merge');
   // B's gate: ready too, but it waits its turn behind A's; its card says so, its chip beside it.
   await gate('s2', b);
-  await expect(chip(wtB)).toHaveText('2 · waits');
-  await expect(session('s2').locator('.batch-mark')).toHaveText('waits on T1-1 to merge');
+  await soon(chip(wtB)).toHaveText('2 · waits');
+  await soon(session('s2').locator('.batch-mark')).toHaveText('waits on T1-1 to merge');
   // T5-17: the mark has a line of its own, so the context bar's % and age stay inside the card.
   const inCard = async (key: string, part: string) => {
     const card = await session(key).boundingBox();
@@ -186,27 +186,27 @@ test('batch: a gate makes a branch clear, a hold stops it, and a merge tells the
   };
   expect(await inCard('s2', '.usage-percent')).toBe(true);
   expect(await inCard('s2', '.session-age')).toBe(true);
-  await expect(chip(wtB)).toBeVisible();
-  await expect(session('s2')).toBeVisible();
+  await soon(chip(wtB)).toBeVisible();
+  await soon(session('s2')).toBeVisible();
   expect(await clears('s2')).toBe(0);
 
   // Hold A from its title row's menu: no clear; B is clear now and told.
   await pickFromNextMenu(app, 'Hold — no clear until released');
   await row(wtA).locator('.worktree-row').click({ button: 'right' });
-  await expect(chip(wtA)).toHaveText('held');
-  await expect(chip(wtB)).toHaveText('1 · clear');
-  await expect(terminal('s2')).toContainText('Message from @the-Canopy-app: Clear to merge');
+  await soon(chip(wtA)).toHaveText('held');
+  await soon(chip(wtB)).toHaveText('1 · clear');
+  await soon(terminal('s2')).toContainText('Message from @the-Canopy-app: Clear to merge');
   // Release lets A through, behind B, which keeps the turn it was told it has; Put ahead makes A first again, and
   // A isn't told clear again: nothing about its branch changed, and it was told once on this head (T5-18).
   await pickFromNextMenu(app, 'Release');
   await row(wtA).locator('.worktree-row').click({ button: 'right' });
-  await expect(chip(wtA)).toHaveText('2 · waits');
+  await soon(chip(wtA)).toHaveText('2 · waits');
   await pickFromNextMenu(app, 'Put ahead — clear first once ready');
   await row(wtA).locator('.worktree-row').click({ button: 'right' });
-  await expect(chip(wtA)).toHaveText('1 · clear');
-  await expect(chip(wtB)).toHaveText('2 · waits');
+  await soon(chip(wtA)).toHaveText('1 · clear');
+  await soon(chip(wtB)).toHaveText('2 · waits');
   await session('s1').click();
-  await expect(terminal('s1')).toContainText('Message from @the-Canopy-app: Clear to merge');
+  await soon(terminal('s1')).toContainText('Message from @the-Canopy-app: Clear to merge');
   expect(await clears('s1')).toBe(1);
 
   // A merges on origin, as GitHub's button does, and the repo fetches, as the close steps do after the merge.
@@ -219,16 +219,16 @@ test('batch: a gate makes a branch clear, a hold stops it, and a merge tells the
   // The brief's criterion: B is told within 60 s of the fetch, and its card shows it needs main.
   await session('s2').click();
   // Sprint 5.18 (P7): one short line, named by item.
-  await expect(terminal('s2')).toContainText(
+  await soon(terminal('s2')).toContainText(
     'Message from @the-Canopy-app: T1-1 merged into `main`',
     {
       timeout: 60_000,
     },
   );
   expect(Date.now() - fetched).toBeLessThan(60_000);
-  await expect(chip(wtA)).toHaveText('merged');
-  await expect(chip(wtB)).toHaveText('1 · needs main');
-  await expect(session('s2').locator('.batch-mark')).toHaveText('needs main');
+  await soon(chip(wtA)).toHaveText('merged');
+  await soon(chip(wtB)).toHaveText('1 · needs main');
+  await soon(session('s2').locator('.batch-mark')).toHaveText('needs main');
   // Long after the put-ahead, A was still told clear only once on its head.
   await session('s1').click();
   expect(await clears('s1')).toBe(1);
@@ -398,17 +398,19 @@ test('a lead on main: its plan branch in a worktree with no session rides last i
 
   // The lead, in the repo's own folder on main, starts T1-6 in a worktree of its own and becomes the repo's lead.
   await page.getByRole('button', { name: 'New session in led' }).click();
-  await expect(terminal('s1')).toContainText('fake agent ready');
+  await soon(terminal('s1')).toContainText('fake agent ready');
   await api('s1', 'start_sessions', {
     // More than one word: 5.21 refuses a bare word as a first command (P6a).
     sessions: [{ item: 'T1-6', where: 'new_worktree', prompt: 'where am I' }],
   });
+  // The ask, seen within 100 ms: a click's own wait for its button looks every 500 ms.
+  await soon(terminal('s1')).toContainText("api: waiting for the user's OK in Canopy");
   await page
     .getByRole('region', { name: 'A session asks you' })
     .getByRole('button', { name: 'Confirm' })
     .click();
-  await expect(terminal('s2')).toContainText('cwd:', { timeout: 20_000 });
-  await expect(session('s1').locator('.coordinator-mark')).toHaveText("Lead of this repo's batch", {
+  await soon(terminal('s2')).toContainText('cwd:', { timeout: 20_000 });
+  await soon(session('s1').locator('.coordinator-mark')).toHaveText("Lead of this repo's batch", {
     timeout: 20_000,
   });
   const worker = git(repo, 'for-each-ref', '--format=%(refname:short)', 'refs/heads/task-t1-6-*');
@@ -420,7 +422,7 @@ test('a lead on main: its plan branch in a worktree with no session rides last i
   const wtPlan = join(work, 'led-plan');
   git(repo, 'worktree', 'add', '-q', '-b', plan, wtPlan, 'origin/main');
   await api('s1', 'train', { action: 'own', branch: plan });
-  await expect(terminal('s1')).toContainText(`"plan": "${plan}"`);
+  await soon(terminal('s1')).toContainText(`"plan": "${plan}"`);
   expect(git(repo, 'branch', '--show-current')).toBe('main');
 
   // The plan worktree is found and added at once, with a row and no session of its own (P5).
@@ -429,17 +431,15 @@ test('a lead on main: its plan branch in a worktree with no session rides last i
       (globalThis as unknown as EventTarget).dispatchEvent(new Event(n));
     }, name);
   }
-  await expect(page.getByRole('button', { name: `Start a session in ${plan}` })).toBeVisible({
+  await soon(page.getByRole('button', { name: `Start a session in ${plan}` })).toBeVisible({
     timeout: 15_000,
   });
-  // A window that must pass (sprint 4.4, P8): two of main's reads, shortened; the plan worktree still has no session.
-  await page.waitForTimeout(PAST_TWO_READS_MS);
-  await expect(page.locator('.session')).toHaveCount(2);
+  const foundAt = Date.now();
 
   // Both in the train's order, the plan branch last (P2).
   await expect(async () => {
     await type('s1', 'api train');
-    await expect(terminal('s1')).toContainText(
+    await soon(terminal('s1')).toContainText(
       `api: train state=building commit=- cars=${worker},${plan}`,
       { timeout: 1000 },
     );
@@ -449,12 +449,12 @@ test('a lead on main: its plan branch in a worktree with no session rides last i
   const w = commit(wtWorker, 'w.ts');
   git(wtWorker, 'push', '-q', '-u', 'origin', worker);
   await api('s2', 'gate', { kind: 'check', result: 'passed', commit: w });
-  await expect(terminal('s2')).toContainText(`api: gate branch=${worker} state=ready`);
+  await soon(terminal('s2')).toContainText(`api: gate branch=${worker} state=ready`);
   const p = commit(wtPlan, 'rows.md');
   git(wtPlan, 'push', '-q', '-u', 'origin', plan);
   await api('s1', 'gate', { kind: 'check', result: 'passed', commit: p, branch: plan });
-  await expect(terminal('s1')).toContainText(`api: gate branch=${plan} state=`);
-  await expect(terminal('s1')).toContainText(
+  await soon(terminal('s1')).toContainText(`api: gate branch=${plan} state=`);
+  await soon(terminal('s1')).toContainText(
     'Message from @the-Canopy-app: All 2 ready; train built: `',
     {
       timeout: 30_000,
@@ -462,17 +462,21 @@ test('a lead on main: its plan branch in a worktree with no session rides last i
   );
   const train = git(repo, 'rev-parse', 'refs/canopy/train/main');
   await type('s1', 'api train');
-  await expect(terminal('s1')).toContainText(
+  await soon(terminal('s1')).toContainText(
     `api: train state=built commit=${train.slice(0, 7)} cars=${worker},${plan}`,
   );
 
   // A running gate on the train's commit, withdrawn: back to built (P7). Then the gate that passes.
   await api('s1', 'gate', { result: 'running', commit: train });
-  await expect(terminal('s1')).toContainText('api: gate branch= state=gating');
+  await soon(terminal('s1')).toContainText('api: gate branch= state=gating');
   await api('s1', 'gate', { result: 'withdrawn', commit: train });
-  await expect(terminal('s1')).toContainText('api: gate branch= state=built');
+  await soon(terminal('s1')).toContainText('api: gate branch= state=built');
   await api('s1', 'gate', { result: 'passed', commit: train });
-  await expect(terminal('s1')).toContainText('api: gate branch= state=passed');
+  await soon(terminal('s1')).toContainText('api: gate branch= state=passed');
+  // A window that must pass (sprint 4.4, P8), from the find, which the steps since start nothing in: two of main's
+  // reads, shortened, and the plan worktree still has no session.
+  await windowFrom(page, foundAt, PAST_TWO_READS_MS);
+  await soon(page.locator('.session')).toHaveCount(2);
 
   // The merges in the train's order, the plan branch last, with a fetch after each: merged as tested (P3).
   const gh = join(work, 'led-gh');
@@ -483,7 +487,7 @@ test('a lead on main: its plan branch in a worktree with no session rides last i
     git(gh, 'push', '-q', 'origin', 'main');
     git(repo, 'fetch', '-q', 'origin');
   }
-  await expect(terminal('s1')).toContainText(
+  await soon(terminal('s1')).toContainText(
     "Message from @the-Canopy-app: Train merged as tested: `origin/main`'s tree is the train's",
     { timeout: 30_000 },
   );
