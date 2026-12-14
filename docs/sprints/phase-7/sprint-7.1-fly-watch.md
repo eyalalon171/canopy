@@ -2,10 +2,10 @@
 sprint: "7.1"
 phase: 7
 title: Fly — one page that shows everything waiting on the user
-status: in-progress
+status: closed
 planned: 2026-12-10
 opened: 2026-12-14
-closed:
+closed: 2026-12-14
 branch: sprint-7.1-fly-watch
 base: origin/main (9ea6989)
 depends_on: ["7.3", "5.25", "5.19"]
@@ -43,6 +43,11 @@ touches:
   - tools/e1-harness/src/checks.ts
   - tools/e1-harness/src/checks-run.ts
   - tools/e1-harness/src/scenarios.ts
+  - tools/e1-harness/src/checks.test.ts
+  - tools/e1-harness/src/checks.fixture.json
+  - src/main/agents/claude/fly.ts
+  - e2e/canopy.spec.ts
+  - plugin/skills/batch/SKILL.md
   - tools/e1-harness/src/checks.test.ts
   - tools/e1-harness/src/checks.fixture.json
   - plugin/skills/batch/SKILL.md
@@ -151,7 +156,7 @@ issues: []
     saved `inbox-post` run first (`CLAUDE.md`: before a new trial, read the saved runs).
 
   A changed verdict is written into the Fly brief as a dated note for 7.2. An unchanged one is a line in the Log.
-- [ ] **P3 What the hooks carry, read in the Claude adapter** (ADR 0004). Canopy's settings gain `TaskCreated` and
+- [x] **P3 What the hooks carry, read in the Claude adapter** (ADR 0004). Canopy's settings gain `TaskCreated` and
   `TaskCompleted`, still async forwarders that change no light. The adapter turns hooks into Fly's events, and nothing
   outside it reads a hook's field. 5.19's turn records already carry the prompt, the whole last reply, tools and how
   the turn ended; 7.1 adds:
@@ -166,7 +171,7 @@ issues: []
   - `TaskCreated` and `TaskCompleted` become feed lines with the task's subject.
 
   A *needs you* the adapter can't match to one of these is an unknown kind, and its card has *Open* only.
-- [ ] **P4 Fly's queue, kept in main** (`src/main/fly/`). Every card has an id, its session, its repo, its kind, its
+- [x] **P4 Fly's queue, kept in main** (`src/main/fly/`). Every card has an id, its session, its repo, its kind, its
   text and its time. The kinds come from the brief's decision 2, as amended:
   - *needs you*: permission prompt, question, plan approval, unknown;
   - *turn ended*, with the last reply, for a turn the user started (*Decisions at planning*);
@@ -181,11 +186,11 @@ issues: []
   card leaves when its list drops it, answered from Fly, from the dock or by the session's end. Each card shows the
   full request before any choice: the tool and its whole input, every question and option. A Claude dialog's text over
   64 KiB is cut, and the card says so and offers *Open*. A Canopy item's text is never cut.
-- [ ] **P5 *Not yet* and the *Later* fold** (brief, decision 11). *Not yet* moves a card to *Later* without answering
+- [x] **P5 *Not yet* and the *Later* fold** (brief, decision 11). *Not yet* moves a card to *Later* without answering
   it, and its session's light and dock stay as they are. The card comes back to the queue by itself when its session
   does anything new (a new question, a turn ends, a message arrives), or when the user opens the fold and picks it.
   *Later* is kept in main by card id, for Canopy's items too.
-- [ ] **P6 The feed and the last replies.** One feed across sessions, of 5.19's turn records and Fly's own lines:
+- [x] **P6 The feed and the last replies.** One feed across sessions, of 5.19's turn records and Fly's own lines:
   turns ended (a message-started one marked with its sender), tasks created and completed, messages (5.6's log), the
   train's events and a *clear* branch outside a batch (5.7, 5.18), and every answer given from Fly or the dock (P8's,
   then 7.2's), marked with who gave it: the user, a lead or Canopy's session. It shows every repo, with a filter by
@@ -197,9 +202,9 @@ issues: []
   as they are emitted and adds its own (tasks, messages, the train's events). Its last replies read `reply`. A semi-auto
   *done* line is the `ran` row (*Decisions at the opening*). T5-104 rewords the window actions' text, so the feed
   shows that text as main sends it and builds none of its own.
-- [ ] **P7 Plan progress:** each session's plan item and its progress, as *Plans* reads them (`PlanProgress`), for
+- [x] **P7 Plan progress:** each session's plan item and its progress, as *Plans* reads them (`PlanProgress`), for
   sessions on a plan item's branch. A session with no item shows its branch only.
-- [ ] **P8 The page:**
+- [x] **P8 The page:**
   - The *Fly* button sits beside *Plans*, *Usage* and *Activity*. Its count equals the cards in the queue, *Later* left
     out, after every change. Fly never takes focus.
   - 5.25's `WaitingPointer` is removed: Fly's count is the one count of what waits (maintainer, 2026-12-13). T7-3's
@@ -211,26 +216,26 @@ issues: []
   - Canopy's items are answered on their cards through `WaitingPanel`, and each answer is a line in the feed.
   - Switching sessions, opening *Plans*, *Usage*, *Activity* or *Settings* and coming back keeps the page's scroll,
     filter and open fold.
-- [ ] **P9 `CanopyApi`** (ADR 0007): calls to read Fly's queue and feed and to follow their changes, plus *Not yet*
+- [x] **P9 `CanopyApi`** (ADR 0007): calls to read Fly's queue and feed and to follow their changes, plus *Not yet*
   and *pick from Later*. Canopy's items are answered through 5.25's calls, unchanged. The window gets each card's text
   and each last reply from main, as it gets the light. It never gets a path to read or a command to run. Every text is
   shown as text, never as HTML.
-- [ ] **P10 Claude's task tools** (*Decisions at planning*): `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` in the environment of
+- [x] **P10 Claude's task tools** (*Decisions at planning*): `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` in the environment of
   each session Canopy starts, set by the Claude adapter, unless Settings says *use when present*. Then Canopy leaves
   the variable as the user's environment has it. A value the user set is never overwritten. Saved in `settings.json`,
   checked in main (ADR 0015).
-- [ ] **P11 The batch skill's merge ask is a question card** (*Decisions at planning*): Fly cards the train's merge
+- [x] **P11 The batch skill's merge ask is a question card** (*Decisions at planning*): Fly cards the train's merge
   only if the lead asks it as a question. `plugin/skills/batch/SKILL.md`'s step 6 says the yes is asked with the
   repo's question tool (`AskUserQuestion` in Claude Code), and so in a session's dialog, not in a reply's text. If the
   skill already says so at the opening, this item is a line in the Log.
-- [ ] **P12 `pnpm e1 checks`** (`CLAUDE.md`, sprint 2.7 retro): a check for each signal 7.1 reads (`TaskCreated` and
+- [x] **P12 `pnpm e1 checks`** (`CLAUDE.md`, sprint 2.7 retro): a check for each signal 7.1 reads (`TaskCreated` and
   `TaskCompleted` with the variable set; `AskUserQuestion`'s `PermissionRequest` fields; `PermissionRequest`'s tool,
   input and `permission_suggestions`; `ExitPlanMode`'s `plan`; `UserPromptSubmit`'s wrapper for a message-started
   turn), with fixtures cut from P2's run that keep only the fields the code reads. 5.19 checks `Stop`'s fields.
   The harness's question pattern (`SCREEN.question` in `scenarios.ts`) also matches 2.1.346's lowercase footer
   ("↑/↓ to navigate · enter to select · esc to cancel", P2's Log line): both `pnpm e1 run`'s question round and a
   `pnpm e1 checks` scenario wait on it.
-- [ ] **P13 Docs:**
+- [x] **P13 Docs:**
   - ADR 0003 amended: `TaskCreated` and `TaskCompleted` are passed, and the payload fields P3 reads.
   - ADR 0015 amended, and `CLAUDE.md`'s settings rule: Canopy sets `CLAUDE_CODE_ENABLE_TODO_TOOLS` for its sessions,
     and the setting that stops it.
@@ -244,16 +249,16 @@ issues: []
 
 ### Automated tests
 - [ ] `pnpm check` passes locally, and the PR's gate (`pnpm ci:report`, or the train's in a batch)
-- [ ] Unit: the adapter's hook → event mapping for each kind, an unknown kind included, from P2's fixtures; a turn's
+- [x] Unit: the adapter's hook → event mapping for each kind, an unknown kind included, from P2's fixtures; a turn's
   start (user, message, task notification) from `UserPromptSubmit`; a plan card's text from `plan`, with
   `planFilePath` never read
-- [ ] Unit: the queue's rules: each kind's leave rule, a message-started turn making no card while the user's earlier
+- [x] Unit: the queue's rules: each kind's leave rule, a message-started turn making no card while the user's earlier
   card stays, *Not yet* and its return on new activity, the count leaving *Later* out, the 64 KiB cut on a Claude
   dialog and none on a Canopy item; the feed's cap and its filter by repo
-- [ ] Unit: `buildHookSettings` passes `TaskCreated` and `TaskCompleted` as async forwarders, and `tools/e1-harness`'s
+- [x] Unit: `buildHookSettings` passes `TaskCreated` and `TaskCompleted` as async forwarders, and `tools/e1-harness`'s
   hooks config the same; the adapter's environment sets the variable by default, not under *use when present*, and
   never over the user's own value
-- [ ] e2e (`e2e/fly.spec.ts`, the fake `claude` replaying P2's measured sequences in their measured order):
+- [x] e2e (`e2e/fly.spec.ts`, the fake `claude` replaying P2's measured sequences in their measured order):
   - **(brief)** a session turns *needs you* (a permission prompt, then a question), and its card is in Fly within
     2 s with the request's text and options; an unknown kind shows *Open* only;
   - **(brief)** a turn ends, and its card shows the last reply within 2 s;
@@ -273,10 +278,10 @@ issues: []
   - a semi-auto lead's *done* line that ran out of view is a `ran` line in the feed, and Fly's button shows *✓ 1*
     beside an unchanged count, gone once seen in the dock (T7-3's step in `e2e/modes.spec.ts`, rewritten here)
   - Canopy's session's drawer under the three columns, hidden to its title line and shown again
-- [ ] In a batch (`docs/workflow.md` → *batch*): typecheck, lint, `prettier --check` and `vitest related --run` on the
+- [x] In a batch (`docs/workflow.md` → *batch*): typecheck, lint, `prettier --check` and `vitest related --run` on the
   changed files, `e2e/fly.spec.ts` and `e2e/docked-asks.spec.ts`, and one full `pnpm e2e` before *ready*, under the
   batch's lock. The whole `pnpm check` runs once, in the train's gate
-- [ ] `pnpm e1 checks` passes with P12's new checks, on the Claude Code installed at the close
+- [x] `pnpm e1 checks` passes with P12's new checks, on the Claude Code installed at the close
 
 ### Manual verification
 - [ ] **(brief)** A real session turns *needs you* in the built app with `CANOPY_USER_DATA_DIR` set to a temporary
@@ -410,19 +415,94 @@ docked-asks, the 7.3 replan, and 8.1 and 8.2.
     settings files were unchanged. This trial used a new folder, not the 2026-12-11 one, so that folder's trust was
     accepted once more. A re-run adds nothing.
 
+- 2026-12-14 — **P3–P13 built** (maintainer's go-ahead after P1 and P2).
+  - **P3:** the adapter's `fly.ts` reads a dialog (`flyDialog`: a permission prompt's tool, whole input and
+    suggestions; a question's questions, from `PermissionRequest`, else its `PreToolUse`; a plan's `plan`) and a task
+    (`flyEvent`). The tests come from a fixture cut from P2's run, which keeps only those fields. `turnFrom` reads who
+    started a turn from the same wrappers as `shownPrompt`. The turn record gains `from` and `sender`
+    (`src/shared/activity.ts`), both optional, so 5.19's saved days still read. A *needs you* with no dialog read,
+    T1-18's trust prompt among them, is a card of no known kind with *Open* and *Not yet*.
+  - **P4, P5:** `FlyQueue` (`src/main/fly/queue.ts`) keeps the Claude cards and *Later*. A turn's card is made only
+    for a turn the user started that ended *done*, *in the background* or *stopped*. **The seen-time rule:** no card
+    is made for a turn whose record ended before the window last showed the session *seen*. The e2e drawer test first
+    counted 2. A debug print showed the test's own race: it clicked away before the Canopy session's `Stop` reached the
+    window. The test now waits for *seen*. The rule stays, as a late record would make the same stray card. With the
+    rule taken out, its two unit tests fail.
+  - **P6:** `FlyFeed` (`src/main/fly/feed.ts`) takes turns from the session sink's `turn` and window actions from
+    main's `windowAction`, the text `ActivityLog` writes, unchanged: T5-104's rewording reaches it as it is. Tasks
+    come from the adapter's events, and messages from 5.6's log. **The train's events** (*clear*, conflicts, merged)
+    are Canopy's notices to its sessions, so they reach the feed as message lines. An ask's answer was shown three
+    times (the window's line, Canopy's note to the user, the notice to the asker); main now leaves out the two
+    notices of an answer whose window line the feed has (`flyAnswerNotices`). The answers by you or a lead are marked.
+  - **P7:** a session's progress is read in the window from the plans *Plans* already gets: its sprint by branch or
+    item, with the branch's own copy of the row first, and its task by item or by its `task-t<p>-<n>` branch.
+  - **P8:** layout C. The *Fly* button sits above *Plans*, with its count and T7-3's ✓. **T7-3's `DonePointer` went
+    with `WaitingPointer.tsx`**, as decided at the opening. A semi-auto lead's run out of view is a `ran` line in the
+    feed (*by the lead*) and a ✓ N on Fly's button, gone once Fly or the lead's dock shows it; the count is unchanged.
+    `e2e/modes.spec.ts`'s T7-3 test checks it. Fly's *Open* takes the place of the pointer's *Show* in
+    `e2e/docked-asks.spec.ts` and `e2e/messages.spec.ts`. The drawer folds to its title line.
+  - **P9:** `fly()`, `onFlyQueue`, `onFlyLine`, `flyNotYet` and `flyPick`, each checked in main (`fromOurWindow`, and
+    `isFlyCardId` for an id).
+  - **P10:** *Claude* → *Task tools*, *On for Canopy's sessions* (default) or *Use when present*, read at each launch.
+    A value in the user's own environment is passed through, `0` included (`e2e/fly.spec.ts`, test 3).
+  - **P11:** the batch skill's step 6 asks the merge's yes with the question tool, so it waits in the session's
+    dialog and Fly cards it as a question.
+  - **P12:** `pnpm e1 checks` gains the `fly-dialogs` scenario and the checks `fly-permission`, `fly-question`,
+    `fly-tasks` and `fly-message-turn` (on `inbox-post`'s run), each reading with the adapter's own `fly.ts`. All pass
+    on 2.1.346. A plan approval isn't driven, as Claude Code saves each plan under the user's `~/.claude/plans/`; its
+    `plan` is tested from P2's fixture. The scenario runs in a folder of its own with `--permission-mode default`. In
+    `check-background`'s folder, and in the user's default mode, the `touch` ran with no prompt. The harness's
+    `sessionApiFolder` now makes its folder: `--only inbox-post` failed without `session-api` before it.
+    `~/.claude.json`'s top-level keys were unchanged; its `projects` gained the new stable folder once.
+  - **P13:** ADR 0003 and ADR 0015 amended, a note on ADR 0013, the design brief amended, a note on the phone brief,
+    `CLAUDE.md`'s settings rule, and `docs/guide.md` (*Fly*, *Task tools*, and the asks' and *done* lines' way back).
+  - **Tests:** typecheck, lint, `prettier --check` and `vitest related --run` (51 files, 784 tests) on the changed
+    files, exit 0. `e2e/fly.spec.ts` passed, 5 tests, the slowest 4.6 s. The full `pnpm e2e` before *ready*: 83 of
+    84 passed. The failure was `canopy.spec.ts`'s settings test, whose saved `agents` now carry `taskTools`; it was
+    updated, and its spec passes (15). As at the opening, 7 tests were over the 8 s budget, all in other sprints'
+    specs.
+  - **Trial merges:** `origin/main` and T5-104 merge with no conflict. 7.5 (with T5-96's blocks) and T5-96 conflict
+    only where both add a block at the same place: ADR 0015's amendments, `adapter.ts`'s `LaunchOptions`,
+    `sessions.ts`'s launch, `preload`, `api.ts`, `styles.css`'s end, and the e1 files' scenario lists, checks and
+    fixtures. Each is keep-both, theirs first.
+
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **Decisions recorded:**
-- **Retro:**
-- **Deferred:**
+- **Outcome:** *Fly*, a page over the session pane, in layout C. Its queue holds what waits on the user, oldest
+  first: each Claude dialog in full, a turn the user started that ended, a failed setup, and Canopy's asks and held
+  or queued messages through 5.25's `WaitingPanel`. Beside it are every session with its light, mode, branch,
+  progress and last reply, and a feed. Canopy's session sits in a drawer, and the count is on Fly's button.
+  `WaitingPointer` and T7-3's `DonePointer` are gone, and a semi-auto *done* out of view is a feed line and a ✓.
+  Claude's task tools are on for Canopy's sessions, and their tasks reach the feed.
+- **Tests:** unit tests for the adapter's reading, the queue, the feed, the window's merge of the queue, the setting
+  and the hooks; `e2e/fly.spec.ts` (5); the rewritten steps in `docked-asks`, `messages` and `modes`; four new
+  `pnpm e1 checks`, all passing on 2.1.346. The whole `pnpm check` runs once, in the train's gate.
+- **Manual verification:** deferred to the batch's manual-check row, which the lead writes (`docs/workflow.md` →
+  *batch*). The steps went to Session 1 in the end message.
+- **Decisions recorded:** ADR 0003 amended (the task hooks and the fields Fly reads), ADR 0015 amended (*Task
+  tools*), ADR 0013 noted (Fly's text comes from main, never from disk), the design brief amended, the phone brief
+  noted, `CLAUDE.md`'s settings rule.
+- **Retro:** at the batch's retro.
+- **Deferred:** answering a Claude card in place, typing in the drawer, and offering a suggestion as what it is (P2's
+  `setMode`): all sprint 7.2's.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: changed
+    target: P4, Canopy's items in main's queue
+    change: the window puts Canopy's items in the queue from 5.25's `waitingItems`, beside main's cards; main keeps only their *Later* ids, and drops one no longer waiting (`canopyItem`)
+    rationale: the window already holds those lists and draws them with `WaitingPanel`; a second copy in main would only follow them
+  - action: changed
+    target: P6, the feed's source
+    change: turns from the session sink and window actions from `windowAction`, not `ActivityLog`'s rows; the same text
+    rationale: the rows are written where those calls are made, so the feed gets them first, with no reading back
+  - action: changed
+    target: e2e, an ask's first command over 64 KiB
+    change: tested with an 8 KiB command shown whole
+    rationale: a start's first command is at most 8 KiB (`PROMPT_MAX_BYTES`), so a Canopy item never reaches the cut
+  - action: dropped
+    target: P12, a plan approval in `pnpm e1 checks`
+    change: its `plan` is tested from P2's fixture only
+    rationale: driving one saves a plan under the user's `~/.claude/plans/`, which a trial must not write
   ```
-- **Next hint:**
+- **Next hint:** 7.2 answers Fly's Claude cards by a hook's reply (the Fly brief, rule (b)), and offers P2's `setMode`
+  suggestion as what it is.
