@@ -97,6 +97,12 @@
 #             mcp__canopy__<tool> around it (sprint 5.19, measured below)
 #   apilater <tool> [<arguments JSON>]  the same as `api`, 1.5 s from now, as `later` (so the test can look away first:
 #             T7-3's semi-auto run while another session is selected). A test's own way in, a race-maker of the order
+#   flyask, flyquestion, flyplan  a permission prompt (Bash, with its suggestions), a question (AskUserQuestion), a
+#             plan approval (ExitPlanMode): PreToolUse, then PermissionRequest with the tool's input, as measured on
+#             2.1.346 (sprint 7.1, P2); the registry waiting. `allow` or `escape` ends it as `ask`'s
+#   flybig    a Write prompt whose input is over 64 KiB, for Fly's cut card (sprint 7.1, P4)
+#   flytasks  a task made and finished: TaskCreated and TaskCompleted inside the task tools' own calls (P2 (e)), and
+#             prints `task tools: <CLAUDE_CODE_ENABLE_TODO_TOOLS>`
 #   apifile <tool> <file>  the same as `api`, its arguments read from a file: a terminal's line holds at most 1,024 bytes, so an
 #             8 KiB first command can't be typed (sprint 5.25, P4). A test's own way in, not something Claude does
 #
@@ -461,6 +467,38 @@ process.stdout.write("allowed: "+((s.permissions&&s.permissions.allow)||[]).join
       if [ -z "$mcp" ]; then echo "api error: no --mcp-config"
       else node "$(dirname "$0")/mcp-call.ts" "$mcp" "$1" "$(cat "$2")"
       fi ;;
+    # Sprint 7.1: Fly's dialogs and tasks, in the order P2's trial measured on 2.1.346 (sprint 7.1 Log): a dialog's
+    # PreToolUse, then its PermissionRequest 0 to 10 ms later, the registry waiting with it; each payload's fields cut
+    # to what Fly reads (src/main/agents/claude/fly.fixture.json).
+    flyask)
+      status waiting
+      hook PreToolUse ',"tool_name":"Bash","tool_input":{"command":"touch b3.txt","description":"Create empty file b3.txt"}'
+      hook PermissionRequest ',"tool_name":"Bash","tool_input":{"command":"touch b3.txt","description":"Create empty file b3.txt"},"permission_suggestions":[{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"touch:*"}],"behavior":"allow","destination":"session"},{"type":"setMode","mode":"acceptEdits","destination":"session"}]' ;;
+    flyquestion)
+      status waiting
+      q='"tool_input":{"questions":[{"question":"Which colour?","header":"Colour","options":[{"label":"Red","description":"Choose red"},{"label":"Blue","description":"Choose blue"}],"multiSelect":false}]}'
+      hook PreToolUse ",\"tool_name\":\"AskUserQuestion\",$q"
+      hook PermissionRequest ",\"tool_name\":\"AskUserQuestion\",$q" ;;
+    flyplan)
+      # The payload names the plan's file too, which Canopy never reads (ADR 0003): a made-up path here.
+      status waiting
+      hook PreToolUse ',"tool_name":"ExitPlanMode","tool_input":{}'
+      hook PermissionRequest ',"tool_name":"ExitPlanMode","tool_input":{"plan":"# Plan\n\nCreate d.txt containing hi.","planFilePath":"/fake/plans/never-read.md"}' ;;
+    flybig)
+      # A Write over 64 KiB: Fly cuts its card (P4). Built by node, as a terminal line can't carry it.
+      status waiting
+      big=$(node -e 'process.stdout.write("x".repeat(70000))')
+      hook PermissionRequest ",\"tool_name\":\"Write\",\"tool_input\":{\"file_path\":\"big.txt\",\"content\":\"$big\"}" ;;
+    flytasks)
+      # TaskCreated between TaskCreate's PreToolUse and PostToolUse, TaskCompleted within TaskUpdate's, as measured
+      # with CLAUDE_CODE_ENABLE_TODO_TOOLS=1 (P2 (e)); it prints whether the variable reached it.
+      echo "task tools: ${CLAUDE_CODE_ENABLE_TODO_TOOLS:-unset}"
+      hook PreToolUse ',"tool_name":"TaskCreate"'
+      hook TaskCreated ',"task_id":"1","task_subject":"Say hi","task_description":"Reply with hi"'
+      hook PostToolUse ',"tool_name":"TaskCreate"'
+      hook PreToolUse ',"tool_name":"TaskUpdate"'
+      hook TaskCompleted ',"task_id":"1","task_subject":"Say hi","task_description":"Reply with hi"'
+      hook PostToolUse ',"tool_name":"TaskUpdate"' ;;
     usage\ *) set -- ${line#usage }; statusline_usage "$1" "$2" ;;
     pr\ *)
       set -- ${line#pr }

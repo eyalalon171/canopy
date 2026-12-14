@@ -3784,50 +3784,6 @@ button.plan-start-place:hover:not(:disabled) {
   background: var(--light-needs-you);
 }
 
-/* P8: one line at the sidebar's top while something waits out of view. */
-.waiting-pointer {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin: 8px 0;
-  padding: 5px 8px;
-  border-left: 3px solid var(--canopy-frame);
-  border-radius: 3px;
-  background: var(--canopy-frame-bg);
-  color: var(--text-bright);
-  font-size: 12px;
-}
-
-.waiting-pointer-show {
-  padding: 0 4px;
-  border: none;
-  background: transparent;
-  color: var(--canopy-label);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.waiting-pointer-show:hover {
-  text-decoration: underline;
-}
-
-/* T7-3: a semi-auto lead's done line out of view, in the pointer's look; a long ask title ends in an ellipsis. */
-.done-pointer .done-ok {
-  margin-right: 4px;
-}
-
-.done-pointer .waiting-pointer-text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.done-pointer .waiting-pointer-show {
-  flex-shrink: 0;
-}
-
 /* A session's setup script out of sight (sprint 5.17, P6): a line of its own, as the marks above; a click shows it. */
 .setup-mark {
   min-width: 0;
@@ -4430,4 +4386,475 @@ button.plan-start-place:hover:not(:disabled) {
   background: var(--button);
   color: var(--button-text);
   cursor: pointer;
+}
+
+/* Sprint 7.1: Fly, laid out as P1's pick C: three columns, Canopy's session in a drawer under them. */
+.fly-view {
+  flex-direction: column;
+  min-width: 0;
+}
+
+.fly-view[hidden] {
+  display: none;
+}
+
+.fly-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-panel);
+  flex: none;
+}
+
+.fly-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-heading);
+}
+
+.fly-sub {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.fly-filter {
+  margin-left: auto;
+}
+
+.fly-head .all-manual {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-soft);
+  font-size: 12px;
+}
+
+.fly-close {
+  background: none;
+  border: none;
+  color: var(--text-soft);
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.fly-close:hover {
+  color: var(--text-strong);
+}
+
+.fly-cols {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.fly-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-right: 1px solid var(--line);
+}
+
+.fly-col:last-child {
+  border-right: none;
+}
+
+.fly-queue {
+  width: 38%;
+}
+
+.fly-sessions {
+  width: 30%;
+}
+
+.fly-feed {
+  width: 32%;
+}
+
+.fly-col-head {
+  margin: 0;
+  padding: 6px 12px;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fly-col-count {
+  color: var(--text-bright);
+}
+
+.fly-scroll {
+  flex: 1;
+  overflow: auto;
+  padding: 8px 10px;
+  margin: 0;
+}
+
+.fly-empty,
+.fly-note {
+  color: var(--text-muted);
+  font-size: 12.5px;
+  margin: 4px 0;
+}
+
+.fly-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--light-needs-you);
+  border-radius: 4px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+}
+
+.fly-card-ended {
+  border-left-color: var(--light-finished);
+}
+
+.fly-card-setup {
+  border-left-color: var(--warning);
+}
+
+.fly-card-canopy {
+  border-left-color: var(--canopy-frame);
+  padding: 8px 0 8px;
+}
+
+.fly-card-canopy > .fly-card-meta,
+.fly-card-canopy > .fly-card-actions {
+  padding: 0 10px;
+}
+
+.fly-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--text-dim);
+  margin-bottom: 4px;
+}
+
+.fly-card-meta b {
+  color: var(--text-bright);
+  font-weight: 600;
+}
+
+.fly-card-kind {
+  margin-left: auto;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--error);
+}
+
+.fly-card-ended .fly-card-kind {
+  color: var(--light-finished);
+}
+
+.fly-card-setup .fly-card-kind {
+  color: var(--warning);
+}
+
+.fly-card-canopy .fly-card-kind {
+  color: var(--canopy-frame);
+}
+
+.fly-card-title {
+  color: var(--text-heading);
+  font-weight: 600;
+  margin: 2px 0 4px;
+  white-space: pre-wrap;
+}
+
+.fly-code {
+  font:
+    12px/1.45 ui-monospace,
+    Menlo,
+    monospace;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 5px 7px;
+  margin: 4px 0;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 260px;
+  overflow: auto;
+}
+
+.fly-plan {
+  max-height: 360px;
+}
+
+.fly-cut {
+  color: var(--warning);
+}
+
+.fly-offers {
+  font-size: 12px;
+  color: var(--text-soft);
+}
+
+.fly-offers ul,
+.fly-options {
+  margin: 3px 0;
+  padding-left: 18px;
+}
+
+.fly-options {
+  list-style: none;
+  padding-left: 2px;
+}
+
+.fly-question + .fly-question {
+  margin-top: 8px;
+}
+
+.fly-question-header {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.fly-option-description {
+  color: var(--text-muted);
+}
+
+.fly-reply,
+.fly-drawer-body {
+  color: var(--text-soft);
+  font-size: 12.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 200px;
+  overflow: auto;
+}
+
+.fly-card-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.fly-card-actions .primary {
+  background: var(--button-primary);
+  color: var(--text-strong);
+}
+
+.fly-card-actions .primary:hover {
+  background: var(--button-primary-hover);
+}
+
+.fly-later {
+  border: 1px dashed var(--line-strong);
+  border-radius: 4px;
+  padding: 4px 8px;
+}
+
+.fly-later-toggle {
+  background: none;
+  border: none;
+  color: var(--text-soft);
+  padding: 2px 0;
+  cursor: pointer;
+}
+
+.fly-later .fly-card {
+  margin-top: 6px;
+}
+
+.fly-repo {
+  margin-bottom: 10px;
+}
+
+.fly-repo-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--text-bright);
+  padding: 3px 2px;
+}
+
+.fly-session {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  width: 100%;
+  text-align: left;
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 6px 9px;
+  margin: 5px 0;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.fly-session:hover {
+  background: var(--bg-hover);
+}
+
+.fly-session-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.fly-session-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fly-branch {
+  color: var(--text-muted);
+  font-size: 11.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fly-progress {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  color: var(--text-soft);
+}
+
+.fly-progress-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fly-bar {
+  flex: 1;
+  height: 4px;
+  background: var(--line-strong);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.fly-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.fly-last-reply {
+  font-size: 12px;
+  color: var(--text-soft);
+  border-left: 2px solid var(--line-strong);
+  padding-left: 7px;
+  max-height: 3.9em;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.fly-lines {
+  list-style: none;
+}
+
+.fly-line {
+  display: flex;
+  gap: 7px;
+  padding: 3px 0;
+  font-size: 12.5px;
+  border-bottom: 1px solid var(--line);
+}
+
+.fly-line time {
+  flex: none;
+  width: 38px;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.fly-line-who {
+  flex: none;
+  max-width: 40%;
+  color: var(--text-bright);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fly-line-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fly-by {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.fly-drawer {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  height: 150px;
+  border-top: 2px solid var(--canopy-frame);
+  background: var(--bg);
+}
+
+.fly-drawer-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-panel);
+  color: var(--text-bright);
+}
+
+.fly-drawer-head .fly-drawer-open {
+  margin-left: auto;
+}
+
+.fly-drawer.folded {
+  height: auto;
+}
+
+.fly-drawer-body {
+  flex: 1;
+  max-height: none;
+  padding: 6px 10px;
+}
+
+.fly-badges {
+  margin-left: auto;
+  display: flex;
+  gap: 4px;
+}
+
+.fly-count {
+  background: var(--light-needs-you);
+  color: var(--text-strong);
+  border-radius: 9px;
+  padding: 0 7px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.fly-done-chip {
+  border-radius: 9px;
+  padding: 0 6px;
+  font-size: 11px;
+  color: var(--light-finished);
+  border: 1px solid var(--light-finished);
 }

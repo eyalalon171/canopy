@@ -1440,7 +1440,10 @@ test('settings: a view over the pane, saved as changed, refused with a reason, a
   expect(saved['version']).toBe(1);
   expect(saved['terminal']).toMatchObject({ fontSize: 16 });
   expect(saved['editor']).toEqual({ choice: 'custom', command: '/usr/bin/true' });
-  expect(saved['agents']).toEqual({ claude: { path: '', args: '--model sonnet' } });
+  // Sprint 7.1 (P10): the task tools' choice is saved beside them, on by default.
+  expect(saved['agents']).toEqual({
+    claude: { path: '', args: '--model sonnet', taskTools: 'on' },
+  });
 });
 
 test('opened from the Finder: sessions and shells get the PATH of the user’s login shell, not launchd’s', async () => {
