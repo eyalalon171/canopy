@@ -115,6 +115,7 @@ import {
 import { SessionStore } from './session-store';
 import { Sessions, type AgentLaunchSettings } from './sessions';
 import { DEFAULT_SETTINGS, SettingsStore, type MachineCheck } from './settings-store';
+import { CHANGES_POLL_ARG, checkedPollMs } from '../shared/changes-poll'; // T4-31
 import { namedIssues, type Issue } from '../shared/issues';
 import { isSessionNumber, labelFromPrompt, shownName } from '../shared/label';
 import { quitQuestion, withUnsaved } from './quit';
@@ -205,6 +206,12 @@ const startDelayMs = app.isPackaged ? 0 : Number(process.env['CANOPY_START_DELAY
 const e2eReadMs = app.isPackaged
   ? undefined
   : Number(process.env['CANOPY_E2E_READ_MS'] ?? 0) || undefined;
+
+// T4-31: the end-to-end test shortens the window's 3 s changes read the same way, so a test that waits for several git
+// changes waits a fraction of 3 s for each. Checked here and again in the preload; ignored when packaged, as above.
+const e2eChangesPollMs = app.isPackaged
+  ? undefined
+  : checkedPollMs(process.env['CANOPY_E2E_CHANGES_MS']);
 
 // Opened from the Finder or the Dock, Canopy reads the PATH the user's terminal has while Electron starts (sprint 4.1,
 // P7). Everything started later (sessions, shells, the editor) inherits it.
@@ -627,6 +634,9 @@ function createWindow(): BrowserWindow {
       sandbox: true,
       nodeIntegration: false,
       webSecurity: true,
+      // T4-31: the test's changes read, as one argument the preload reads back; none outside a test.
+      additionalArguments:
+        e2eChangesPollMs === undefined ? [] : [`${CHANGES_POLL_ARG}${String(e2eChangesPollMs)}`],
     },
   });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));

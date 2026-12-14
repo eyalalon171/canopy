@@ -35,6 +35,13 @@ export const PACKAGED = process.env['CANOPY_E2E_APP'] ?? '';
 export const E2E_READ_MS = 1_000;
 export const PAST_TWO_READS_MS = 2 * E2E_READ_MS + 500;
 export const SHORT_READS = { CANOPY_E2E_READ_MS: String(E2E_READ_MS) };
+/**
+ * The window's 3 s read of a shown session's changes, history and file tree, as a spec shortens it with
+ * `CANOPY_E2E_CHANGES_MS` (T4-31): a test that waits for several git changes, each seen at the next read, waits
+ * half a second for each, not 3 s.
+ */
+export const E2E_CHANGES_MS = 500;
+export const SHORT_CHANGES = { CANOPY_E2E_CHANGES_MS: String(E2E_CHANGES_MS) };
 
 export interface Run {
   readonly app: ElectronApplication;

@@ -25,7 +25,14 @@ import { join } from 'node:path';
 
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 
-import { expectCardLabel, FAKE_AGENT, launchCanopy, PACKAGED, type Run } from './app';
+import {
+  expectCardLabel,
+  FAKE_AGENT,
+  launchCanopy,
+  PACKAGED,
+  type Run,
+  SHORT_CHANGES,
+} from './app';
 
 /**
  * Keys as each platform's users press them (sprint 4.1, where the tests first ran on Linux): ⌘ on macOS; Ctrl, or the
@@ -1174,7 +1181,8 @@ test('history: the push status on the tab and in the pane, and the graph with a 
   git(historyRepo, 'push', '-q', '-u', 'origin', 'main');
   git(historyRepo, 'remote', 'set-head', 'origin', 'main');
 
-  const { app, page } = await launch(join(work, 'data-history'), historyRepo);
+  // Four git changes, each seen at the window's next changes read: half a second each, not 3 s (T4-31).
+  const { app, page } = await launch(join(work, 'data-history'), historyRepo, SHORT_CHANGES);
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
   page.on('console', (message) => {

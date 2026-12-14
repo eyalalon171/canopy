@@ -6,7 +6,6 @@
 import { useEffect, useState } from 'react';
 
 import type { FolderListing, SessionState } from '../../shared/api';
-import { CHANGES_POLL_MS } from './useChangeList';
 
 export function useFolders(
   sessionId: string | undefined,
@@ -42,7 +41,7 @@ export function useFolders(
         });
     };
     readNow();
-    const timer = setInterval(readNow, CHANGES_POLL_MS);
+    const timer = setInterval(readNow, window.canopy.changesPollMs());
     return () => {
       live = false;
       clearInterval(timer);
