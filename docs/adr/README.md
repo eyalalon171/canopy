@@ -50,4 +50,4 @@ Not for: choices a later refactor can undo cheaply, style, or anything the code 
 | [0022](0022-messages-between-sessions.md) | Messages between sessions, through Canopy | Accepted |
 | [0023](0023-merge-order.md) | A batch's merge order, kept by Canopy | Accepted |
 | [0024](0024-merge-trains.md) | A lead's batch merges as a train | Accepted |
-| [0025](0025-activity.md) | Activity: every turn, session-API call and window action, kept on this machine | Proposed |
+| [0025](0025-activity.md) | Activity: every turn, session-API call and window action, kept on this machine | Accepted |

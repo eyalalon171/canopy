@@ -1,6 +1,6 @@
 # 0025 — Activity: every turn, session-API call and window action, kept on this machine
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-14, maintainer)
 - **Date:** 2026-12-14
 - **Sprint / PR:** [5.19](../sprints/phase-5/sprint-5.19-activity.md)
 

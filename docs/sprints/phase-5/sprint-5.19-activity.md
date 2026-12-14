@@ -2,10 +2,10 @@
 sprint: "5.19"
 phase: 5
 title: Activity — every turn, every session-API call and the window's own actions, in one table
-status: in-progress
+status: closed
 planned:
 opened: 2026-12-14
-closed:
+closed: 2026-12-14
 branch: sprint-5.19-activity
 base: main
 depends_on: ["5.18", "7.3"]
@@ -163,7 +163,7 @@ reads is one Canopy's settings already forward (ADR 0003), so **no session's hoo
   - ADR 0025, *Activity*: the hook fields read (`prompt_id`, `prompt`, `last_assistant_message`, `background_tasks`,
     `tool_name`, the edited path, `agent_id`), the status line's cost, the server's call log, the window's actions,
     the daily files, the 30 days, the 200-character clip, and that nothing leaves the machine. Proposed until the
-    maintainer accepts it at the close.
+    maintainer accepts it at the close (accepted 2026-12-14).
   - Dated notes on ADR 0003 (fields read for *Activity*), ADR 0008 (the `activity/` folder), ADR 0021 (every call
     logged); the index; `docs/guide.md`'s *Activity*.
 - [x] **P10 The brief's criteria hold**, by an e2e test (`e2e/activity.spec.ts`) with the fake `claude`:
@@ -176,7 +176,7 @@ reads is one Canopy's settings already forward (ADR 0003), so **no session's hoo
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes on the branch's pushed head (the train's gate is the lead's)
+- [x] `pnpm check` passes on the branch's pushed head (the train's gate is the lead's)
 - [x] `turns.test.ts`, `store.test.ts`, `log.test.ts`, `server.test.ts`, `activity-view.test.ts`, and a test at each
   P4 site; a test of a fix is run once with the fix out, and must fail
 - [x] `pnpm e2e e2e/activity.spec.ts` and `pnpm e2e e2e/session-api.spec.ts`, each within its 8 s a test
@@ -247,20 +247,54 @@ T4-31 and T5-99. **First in the train: every other item merges after this one**,
   to another session and back. `e2e/session-api.spec.ts` passes with the fake's new fields.
 - 2026-12-14 — P8, P9: `turn-fields` scores `edit-paths`' turn (no new scenario, no tokens); ADR 0025 (Proposed), notes
   on ADRs 0003, 0008 and 0021, the index, and the guide's *Activity*.
+- 2026-12-14 — closed: the maintainer accepted ADR 0025 (through the lead); `pnpm check` and the two specs passed on
+  71be694, reported as `gate` `kind: check`; the roadmap rows, Changelog line, follow-ups and manual check sent to
+  canopy lead.
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **Decisions recorded:**
+- **Outcome:** *Activity* ([ADR 0025](../../adr/0025-activity.md), PR #162). The Claude adapter builds a record per
+  turn from the hooks each session already sends (`turns.ts`): the prompt's first line (a message or notification
+  named for what it is), the reply, the tools with counts, the session-API calls, the files edited, the spend and how
+  it ended. Canopy's server logs every call it answers, with arguments, result, outcome and duration, and the window
+  logs its own actions: a lead marked, an ask confirmed, declined or run semi-auto, a session started or ended. Rows
+  go to one JSONL file a day in `activity/`, kept 30 days, prompts and replies clipped to 200 characters. The view
+  (look B) shows turns as blocks with their calls nested under them and the window's lines in amber, filtered by repo,
+  session and kind, a day at a time, live. It opens from the sidebar or, filtered, from a session card's menu. No hook
+  and no `--settings` changed.
+- **Tests:** `pnpm check` passes (1,469 tests, on 71be694). `e2e/activity.spec.ts` (4.2 s) and
+  `e2e/session-api.spec.ts` (7.5 s) pass. The full e2e wasn't run, since the hooks and `--settings` every session starts
+  with are unchanged. The new spec failed before its fix (the overlay never hid once mounted). `turn-fields` passes on
+  the saved `edit-paths` run of 2026-12-11. In a batch, the train's gate is the lead's.
+- **Manual verification:** the built app looked at with the fake `claude`: blocks, nested calls, amber lines, an open
+  turn and call kept after a switch to another session and back. The maintainer's walk (turns with an edit, a call and
+  an Esc; a lead; an ask confirmed and one declined; a session ended; the card's filter; a restart) is in the batch of
+  2026-12-14's manual-check row, sent to the lead.
+- **ADRs written:** [0025](../../adr/0025-activity.md), new, accepted 2026-12-14; dated notes in 0003, 0008 and 0021.
 - **Retro:**
-- **Deferred:**
+  - **Surprises** (from the Log): a view kept mounted under `hidden` needs its own `[hidden]` rule when its class sets
+    `display`, as *Plans*' does; only the e2e test found it. Canopy's notices start turns in the session that asked,
+    so a call can belong to a message turn. A turn's raw prompt can be Claude Code's own wrapper. P8's planned turn
+    already existed as `edit-paths`', so the check costs no tokens.
+  - **Durable:** none new. The look in the built app, the e2e test of the new way into the view, and reading the
+    saved runs before a trial were each already in `CLAUDE.md`, and each paid off here.
+- **Deferred:** clipping a call's stored result (trigger: `activity/` passes 50 MB, or the maintainer asks); search
+  and export in *Activity* (the maintainer asks); a live `turn-fields` run with the next `pnpm e1 checks` after an
+  upgrade. All three were sent to the lead as rows.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: reshape
+    target: 5.19 activity
+    change: 🟢 (#162)
+    rationale: every Plan item done, pnpm check and the two specs passed, ADR 0025 accepted
+  - action: reshape
+    target: P8 turn-fields
+    change: scores edit-paths' turn instead of a new scenario
+    rationale: the same turn (a file written, the reply "done"), so no extra tokens
+  - action: reshape
+    target: P7 CanopyApi
+    change: a day at a time, not pages
+    rationale: the files are a day each
   ```
-- **Next hint:**
+- **Next hint:** 7.1 can read a session's whole last reply with `turnReply`, and later items can add a row kind to
+  `ActivityRow` with one `ActivityLog` method.
