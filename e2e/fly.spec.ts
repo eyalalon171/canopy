@@ -14,6 +14,17 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { launchCanopy } from './app';
 
+/** The window's own `getComputedStyle`, as a spec's types (no DOM library) see it. */
+interface Styled {
+  getComputedStyle(element: unknown): { readonly lineHeight: string };
+}
+
+/** A clamped element's heights, as a spec's types see it. */
+interface Clamped {
+  readonly clientHeight: number;
+  readonly scrollHeight: number;
+}
+
 let workLink = '';
 let work = '';
 
@@ -168,8 +179,10 @@ test('Fly cards an ended turn and a permission prompt, folds one in Later, and a
       1,
     );
     await expect(
-      feed.locator('.fly-line', { hasText: 'a message from Session-2' }).first(),
+      feed.locator('.fly-line', { hasText: 'a message from Session 2' }).first(),
     ).toContainText('Session 1');
+    // T7-8: the sender as Canopy names it, not its wrapper's plain characters.
+    await expect(feed).not.toContainText('Session-2');
   } finally {
     await app.close();
   }
@@ -311,6 +324,14 @@ test("Canopy's session sits in the drawer; a Canopy item is answered on its card
     await expect(held.getByRole('region', { name: 'A message waits for you' })).toContainText(
       'cross-repo',
     );
+    // T7-7: both are *Session 1*: the card names its repo and worktree, and the feed's line its sender's.
+    await expect(held.locator('.fly-card-place')).toHaveText('fly-a › main');
+    await expect(
+      fly
+        .getByRole('region', { name: 'Feed' })
+        .locator('.fly-line', { hasText: '→ Session 1: cross-repo' })
+        .locator('.fly-line-place'),
+    ).toHaveText('fly-b › main');
 
     // The drawer folds to its title line, and opens again (P8, layout C).
     await drawer.getByRole('button', { name: 'Hide' }).click();
@@ -400,9 +421,97 @@ test('a trust prompt is a card with Open only; an ask is confirmed on its card, 
     await expect(
       fly.getByRole('region', { name: 'Feed' }).locator('.fly-line', { hasText: 'by you' }),
     ).toHaveCount(1);
+    // T7-8: the confirmed ask's notice wakes the asker; its turn's line names the app as every line does.
+    await expect(
+      fly
+        .getByRole('region', { name: 'Feed' })
+        .locator('.fly-line', { hasText: 'a message from the Canopy app' }),
+    ).toHaveCount(1);
     await closeFly();
     await session('s1').click();
     await expect(page.getByRole('region', { name: 'A session asks you' })).toHaveCount(0);
+  } finally {
+    await app.close();
+  }
+});
+
+test('each card and line names its repo and worktree; a last reply is plain, whole lines; Mark seen (T7-7, T7-8, T7-10)', async () => {
+  const repoX = makeRepo('fly-x');
+  const repoY = makeRepo('fly-y');
+  const data = dataWith('data-place', [repoEntry(repoX, 'fly-x'), repoEntry(repoY, 'fly-y')]);
+  // A Markdown reply of seven lines once its marks and blank lines go: the *Sessions* column shows three.
+  const reply = [
+    '## Summary',
+    '',
+    'The **login form** posts to `/auth/login`.',
+    '',
+    ...['one', 'two', 'three', 'four', 'five'].map((n) => `- item ${n}`),
+  ].join('\n');
+  const { app, page } = await launchCanopy({
+    data,
+    pick: repoX,
+    claudeConfigDir: join(work, 'claude-config-place'),
+    env: { CANOPY_FAKE_REPLY: JSON.stringify(reply).slice(1, -1) },
+  });
+  const { session, terminal, type, flyButton, flyCount, fly, closeFly } = helpers(page);
+  try {
+    await page.getByRole('button', { name: 'New session in fly-x' }).click();
+    const x = (await page.locator('.session.selected').getAttribute('data-session-key')) ?? '';
+    await expect(terminal(x)).toContainText('fake agent ready');
+    await page.getByRole('button', { name: 'New session in fly-y' }).click();
+    const y = (await page.locator('.session.selected').getAttribute('data-session-key')) ?? '';
+    await expect(terminal(y)).toContainText('fake agent ready');
+
+    // fly-x's *Session 1* ends a turn unseen (`later`: Stop 1.5 s on), while fly-y's *Session 1* is selected.
+    await type(x, 'work');
+    await type(x, 'later');
+    await session(y).click();
+    await expect(session(x)).toHaveAttribute('data-light', 'finished');
+    await expect(flyCount).toHaveText('1');
+
+    await flyButton.click();
+    const ended = fly.locator('.fly-card', { hasText: 'turn ended' });
+    await expect(ended.locator('.fly-card-place')).toHaveText('fly-x › main');
+    await expect(ended).toHaveAttribute('aria-label', 'Session 1, fly-x › main: turn ended');
+    const line = fly
+      .getByRole('region', { name: 'Feed' })
+      .locator('.fly-line', { hasText: 'Turn ended' })
+      .first();
+    await expect(line.locator('.fly-line-name')).toHaveText('Session 1');
+    await expect(line.locator('.fly-line-place')).toHaveText('fly-x › main');
+
+    // The last reply: its words, and three whole lines of them (T7-8).
+    const last = fly.getByRole('region', { name: 'Sessions' }).locator('.fly-last-reply');
+    await expect(last).toHaveText(
+      [
+        'Summary',
+        'The login form posts to /auth/login.',
+        ...['one', 'two', 'three', 'four', 'five'].map((n) => `• item ${n}`),
+      ].join('\n'),
+    );
+    const box = await last.evaluate((el: Clamped) => ({
+      shown: el.clientHeight,
+      whole: el.scrollHeight,
+      line: parseFloat((globalThis as unknown as Styled).getComputedStyle(el).lineHeight),
+    }));
+    expect(box.whole).toBeGreaterThan(box.shown);
+    expect(Math.abs(box.shown - 3 * box.line)).toBeLessThan(1);
+
+    // *Mark seen* is on a *turn ended* card only: the card goes, the light turns Seen as a look would (T7-10).
+    await expect(ended.getByRole('button')).toHaveText(['Open', 'Mark seen', 'Not yet']);
+    await ended.getByRole('button', { name: 'Mark seen' }).click();
+    await expect(ended).toHaveCount(0);
+    await expect(flyCount).toHaveCount(0);
+    await expect(session(x)).toHaveAttribute('data-light', 'seen');
+    await expect(page.locator('.session.selected')).toHaveAttribute('data-session-key', y);
+
+    // A later turn's end, unseen, brings a new card.
+    await closeFly();
+    await type(x, 'work');
+    await type(x, 'later');
+    await session(y).click();
+    await expect(session(x)).toHaveAttribute('data-light', 'finished');
+    await expect(flyCount).toHaveText('1');
   } finally {
     await app.close();
   }

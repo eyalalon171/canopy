@@ -2286,6 +2286,9 @@ export function App() {
             hidden={!flyOpen}
             onOpen={showDockOf}
             onOpenSetup={showSetupOf}
+            onMarkSeen={(id) => {
+              dispatch({ type: 'markSeen', id });
+            }}
             onClose={() => {
               setFlyOpen(false);
             }}

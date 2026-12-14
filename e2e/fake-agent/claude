@@ -194,7 +194,8 @@ last_json=""
 # in the real one; a counter here), and `Stop` carries the reply as `last_assistant_message`.
 prompt_id=""
 prompts_sent=0
-FAKE_REPLY='Done: the fake task is finished. Nothing else changed.'
+# T7-8: a spec may give its own reply, already escaped for a JSON string (a Markdown one, say).
+FAKE_REPLY="${CANOPY_FAKE_REPLY:-Done: the fake task is finished. Nothing else changed.}"
 
 hook() {
   # $1: event name, $2: extra JSON fields (with a leading comma) or empty

@@ -125,6 +125,26 @@ describe('lights', () => {
     expect(lightOfKey(model, 's1')).toBe('finished');
   });
 
+  it("Fly's Mark seen turns a finished turn seen, as a look does, and a later turn's end finishes again (T7-10)", () => {
+    let model = apply(
+      oneSession(),
+      { type: 'sessionRequested', repoPath: OTHER.path },
+      { type: 'state', id: 'id1', state: 'turn_ended' },
+    );
+    expect(lightOfKey(model, 's1')).toBe('finished');
+    const before = apply(model, { type: 'markSeen', id: 'nobody' });
+    expect(before).toBe(model);
+    model = apply(model, { type: 'markSeen', id: 'id1' });
+    expect(lightOfKey(model, 's1')).toBe('seen');
+    expect(apply(model, { type: 'markSeen', id: 'id1' })).toBe(model);
+    model = apply(
+      model,
+      { type: 'state', id: 'id1', state: 'working' },
+      { type: 'state', id: 'id1', state: 'turn_ended' },
+    );
+    expect(lightOfKey(model, 's1')).toBe('finished');
+  });
+
   it('a turn that ends while the user is looking goes straight to seen', () => {
     const model = apply(oneSession(), { type: 'state', id: 'id1', state: 'turn_ended' });
     expect(lightOfKey(model, 's1')).toBe('seen');
