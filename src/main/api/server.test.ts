@@ -14,7 +14,15 @@ import {
 } from '../agents/claude/hooks';
 import { ApiCallers } from './callers';
 import { SessionDirectory } from './directory';
-import { listenForApi, NOT_A_SESSION, parseHello, type ApiServer } from './server';
+import {
+  callOutcome,
+  listenForApi,
+  NOT_A_SESSION,
+  parseHello,
+  toolCallOf,
+  type ApiServer,
+  type LoggedCall,
+} from './server';
 
 describe('parseHello', () => {
   it('takes a session id and a 64-hex secret, and nothing else', () => {
@@ -39,7 +47,11 @@ describe('listenForApi', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  /** Sprint 5.19 (P3): what the server logged. */
+  let logged: LoggedCall[] = [];
+
   async function start() {
+    logged = [];
     // Short base path: Unix socket paths are limited to ~104 bytes.
     dir = mkdtempSync(join(tmpdir(), 'cnp-'));
     const directory = new SessionDirectory();
@@ -56,6 +68,7 @@ describe('listenForApi', () => {
         message: () => Promise.resolve({ kind: 'error', message: 'none' }),
       },
       verify: (id, s) => directory.has(id) && callers.verify(id, s),
+      logCall: (entry) => logged.push(entry),
     });
     return { socketPath: server.socketPath, secret, callers, directory };
   }
@@ -116,6 +129,61 @@ describe('listenForApi', () => {
       ['s1', true, 'main'],
       ['s2', false, 'feature'],
     ]);
+  });
+
+  // Sprint 5.19, P3: every tool call answered is logged once, with its caller, arguments and whole result.
+  it('logs each tool call it answers, a failing one and a refused caller’s, and nothing else', async () => {
+    const { socketPath, secret } = await start();
+    const b = bridge(socketPath, 's1', secret);
+    b.send({ jsonrpc: '2.0', id: 0, method: 'initialize', params: {} });
+    b.send({ jsonrpc: '2.0', method: 'notifications/initialized' });
+    b.send({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
+    b.send({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'sessions' } });
+    b.send({
+      jsonrpc: '2.0',
+      id: 3,
+      method: 'tools/call',
+      params: { name: 'message', arguments: { to: 's2', text: 'hi' } },
+    });
+    await expect.poll(() => b.lines().length).toBe(4);
+    const refused = bridge(socketPath, 's2', secret);
+    refused.send({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'repos' } });
+    await expect.poll(() => logged.length).toBe(3);
+    const [sessions, message, other] = logged;
+    expect(sessions).toMatchObject({ sessionId: 's1', tool: 'sessions', args: {}, outcome: 'ok' });
+    expect((sessions?.result as { sessions: { id: string }[] }).sessions.map((s) => s.id)).toEqual([
+      's1',
+      's2',
+    ]);
+    expect(message).toMatchObject({
+      sessionId: 's1',
+      tool: 'message',
+      args: { to: 's2', text: 'hi' },
+      outcome: 'error',
+      error: 'none',
+    });
+    expect(other).toMatchObject({ tool: 'repos', outcome: 'refused' });
+    expect(other?.sessionId).toBeUndefined();
+    for (const entry of logged) expect(entry.ms).toBeGreaterThanOrEqual(0);
+  });
+
+  it('reads a tool call from a line, and an outcome from its answer', () => {
+    expect(
+      toolCallOf('{"method":"tools/call","params":{"name":"batch","arguments":{"repo":"a"}}}'),
+    ).toEqual({ tool: 'batch', args: { repo: 'a' } });
+    expect(toolCallOf('{"method":"tools/list"}')).toBeUndefined();
+    expect(toolCallOf('{oops')).toBeUndefined();
+    expect(callOutcome(undefined)).toEqual({ outcome: 'error', error: 'No answer.' });
+    expect(
+      callOutcome({ jsonrpc: '2.0', id: 1, error: { code: -32602, message: 'Name a tool.' } }),
+    ).toEqual({ outcome: 'error', error: 'Name a tool.' });
+    expect(
+      callOutcome({
+        jsonrpc: '2.0',
+        id: 1,
+        result: { content: [{ type: 'text', text: 'plain' }] },
+      }),
+    ).toEqual({ outcome: 'ok', result: 'plain' });
   });
 
   it('refuses a caller with a wrong secret, or another session’s id, and runs no tool', async () => {

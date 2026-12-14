@@ -213,6 +213,11 @@ Canopy derives each session's state from three signals:
     Words that change between versions are the reason screen reading was rejected; here the failure is safe. Reworded,
     nothing matches and the light stays *idle*, as before, and `trust-needs-you` fails on the next run after an
     upgrade.
+- *Noted 2026-12-14 (sprint [5.19](../sprints/phase-5/sprint-5.19-activity.md), [ADR 0025](0025-activity.md)):* the
+  adapter also builds a record per turn for *Activity*, from hooks it already gets: `prompt_id`, `prompt`,
+  `last_assistant_message`, `background_tasks`, each `PreToolUse`'s `tool_name`, `agent_id` and edited path, and
+  `PostToolUseFailure`. No new hook and no change to `--settings`. The state rule is unchanged; a turn it ends with no
+  hook (an Esc) is recorded as *stopped*.
 
 The mapping from signals to states lives in the Claude Code adapter ([ADR 0004](0004-agent-adapter-boundary.md)).
 Its reference implementation and the measurements are in `tools/e1-harness/`; re-scoring the E1 run with this exact

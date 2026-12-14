@@ -66,6 +66,7 @@ import { ShellPane } from './ShellPane';
 import { ShellPanel } from './ShellPanel';
 import { UsageBar } from './UsageBar';
 import { UsageView } from './UsageView';
+import { ActivityView, type ActivityFocus } from './ActivityView'; // sprint 5.19
 import { PlansView, type PlansFocus } from './PlansView';
 import { withOptional } from '../../shared/optional';
 import { withStartIn, type PlanItemRef, type StartIn } from '../../shared/start';
@@ -223,6 +224,8 @@ function GoneMark() {
 
 /** How often the rows' ages are redrawn. */
 const AGE_TICK_MS = 30_000;
+/** Sprint 5.19 (P6): a session card's menu item that opens *Activity* filtered to it. */
+const ACTIVITY_ITEM = { id: 'activity', label: 'Activity — its turns and calls' } as const;
 
 function exitText(entry: SessionEntry): string | undefined {
   if (entry.exit === undefined) return undefined;
@@ -282,11 +285,16 @@ export function App() {
   /** The Plans view, over the session pane as Usage is (sprint 5.1, P7); kept mounted once opened, so it keeps its place. */
   const [plansOpen, setPlansOpen] = useState(false);
   const [plansMounted, setPlansMounted] = useState(false);
+  /** Sprint 5.19 (P6): *Activity*, over the session pane as Usage is; kept mounted once opened, as Plans is. */
+  const [activityOpen, setActivityOpen] = useState(false);
+  const [activityMounted, setActivityMounted] = useState(false);
+  const [activityFocus, setActivityFocus] = useState<ActivityFocus>();
   /** A repo's message log, over the session pane as Plans is, opened from its row (sprint 5.6, P7). */
   const [messagesRepo, setMessagesRepo] = useState<string>();
   // Another view opened over it hides the repo's log until that view closes.
-  const messagesShown = messagesRepo !== undefined && !settingsOpen && !usageOpen && !plansOpen;
-  const covered = settingsOpen || usageOpen || plansOpen || messagesShown;
+  const messagesShown =
+    messagesRepo !== undefined && !settingsOpen && !usageOpen && !plansOpen && !activityOpen;
+  const covered = settingsOpen || usageOpen || plansOpen || activityOpen || messagesShown;
   const messagesOf = (path: string) => messagesShown && messagesRepo === path;
   const [settingsPage, setSettingsPage] = useState<SettingsPage>('general');
   /** Hide whitespace-only changes in diffs (maintainer, 2026-12-05): the default, until Canopy quits. */
@@ -696,9 +704,23 @@ export function App() {
     else if (shell.id !== undefined) void window.canopy.closeShell(shell.id, shellName(shell));
   };
 
+  /**
+   * Sprint 5.19 (P6): opens *Activity* (or closes it), mounting it as its button does; from a session's menu, filtered
+   * to that session (CLAUDE.md: *A new way into an existing view*).
+   */
+  const openActivity = (on: boolean, sessionId?: string) => {
+    setSettingsOpen(false);
+    setUsageOpen(false);
+    setPlansOpen(false);
+    if (sessionId !== undefined) setActivityFocus((f) => ({ sessionId, at: (f?.at ?? 0) + 1 }));
+    setActivityMounted(true);
+    setActivityOpen(on);
+  };
+
   const openSettings = (page?: SettingsPage) => {
     if (page !== undefined) setSettingsPage(page);
     setUsageOpen(false);
+    setActivityOpen(false); // 5.19
     setPlansOpen(false);
     setSettingsOpen(true);
     // What was found on this machine may have changed since (an editor installed): ask again each time.
@@ -824,6 +846,7 @@ export function App() {
       return () => {
         setSettingsOpen(false);
         setUsageOpen(false);
+        setActivityOpen(false); // 5.19
         setMessagesRepo(undefined);
         setPlansFocus({ repoPath: entry.from.repoPath, item: link.item, at: Date.now() });
         setPlansMounted(true);
@@ -835,6 +858,7 @@ export function App() {
     return () => {
       setSettingsOpen(false);
       setUsageOpen(false);
+      setActivityOpen(false); // 5.19
       setPlansOpen(false);
       setMessagesRepo(undefined);
       dispatch({ type: 'select', key: target.key });
@@ -913,6 +937,7 @@ export function App() {
   const showSession = (entry: SessionEntry) => {
     setSettingsOpen(false);
     setUsageOpen(false);
+    setActivityOpen(false); // 5.19
     setPlansOpen(false);
     setMessagesRepo(undefined);
     dispatch({ type: 'select', key: entry.key });
@@ -958,10 +983,11 @@ export function App() {
       isRunning(entry),
       hasOrigin(entry.repoPath),
     );
-    if (items === undefined || entry.id === undefined) return;
-    const chosen = await window.canopy.popupMenu(items);
+    if (entry.id === undefined) return;
+    const chosen = await window.canopy.popupMenu([...(items ?? []), ACTIVITY_ITEM]); // 5.19
     if (chosen === 'coordinator') await window.canopy.setCoordinator(entry.repoPath, entry.id);
     else if (chosen === 'not-coordinator') await window.canopy.setCoordinator(entry.repoPath, null);
+    else if (chosen === 'activity') openActivity(true, entry.id); // 5.19
   };
 
   const canopyCard = model.sessions.find((s) => s.canopy === true); // sprint 7.3
@@ -1003,6 +1029,7 @@ export function App() {
         : [
             { id: 'hide', label: 'Hide this worktree — remove its sessions first', enabled: false },
           ]),
+      ...(entry.id === undefined ? [] : [ACTIVITY_ITEM]), // 5.19
     ]);
     if (chosen === 'stop') {
       await stop(entry);
@@ -1027,6 +1054,8 @@ export function App() {
           chosen === 'ahead',
         );
       }
+    } else if (chosen === 'activity' && entry.id !== undefined) {
+      openActivity(true, entry.id); // 5.19
     } else if (chosen === 'new-session') {
       setMessage(undefined);
       setNotice(undefined);
@@ -1064,6 +1093,7 @@ export function App() {
     const setupScript = model.repos.find((r) => r.path === entry.repoPath)?.setupScript;
     const hasMenu =
       compact ||
+      entry.id !== undefined || // 5.19: *Activity*
       cardMenu(batches, entry.repoPath, entry.id, isRunning(entry), hasOrigin(entry.repoPath)) !==
         undefined;
     const openSetup = (event: { stopPropagation: () => void }) => {
@@ -1413,6 +1443,7 @@ export function App() {
                       onClick={() => {
                         setSettingsOpen(false);
                         setUsageOpen(false);
+                        setActivityOpen(false); // 5.19
                         setPlansOpen(false);
                         setMessagesRepo(messagesOf(repo.path) ? undefined : repo.path);
                       }}
@@ -1623,6 +1654,7 @@ export function App() {
           onClick={() => {
             setSettingsOpen(false);
             setUsageOpen(false);
+            setActivityOpen(false); // 5.19
             setPlansMounted(true);
             setPlansOpen(!plansOpen);
           }}
@@ -1637,10 +1669,25 @@ export function App() {
           onClick={() => {
             setSettingsOpen(false);
             setPlansOpen(false);
+            setActivityOpen(false); // 5.19
             setUsageOpen(!usageOpen);
           }}
         >
           <span aria-hidden="true">▦</span> Usage
+        </button>
+        {/* Sprint 5.19 (P6): *Activity*, beside *Usage* and *Plans*. */}
+        <button
+          type="button"
+          className={
+            activityOpen ? 'settings-button activity-button on' : 'settings-button activity-button'
+          }
+          aria-pressed={activityOpen}
+          title="Every turn, session-API call and window action, kept 30 days"
+          onClick={() => {
+            openActivity(!activityOpen);
+          }}
+        >
+          <span aria-hidden="true">◷</span> Activity
         </button>
         <button
           type="button"
@@ -1856,6 +1903,7 @@ export function App() {
               onMessages={(repoPath) => {
                 setSettingsOpen(false);
                 setUsageOpen(false);
+                setActivityOpen(false); // 5.19
                 setPlansOpen(false);
                 setMessagesRepo(repoPath);
               }}
@@ -2126,11 +2174,22 @@ export function App() {
             </div>
           </div>
         )}
+        {activityMounted && (
+          <ActivityView
+            repos={model.repos}
+            hidden={!activityOpen}
+            focus={activityFocus}
+            onClose={() => {
+              setActivityOpen(false);
+            }}
+          />
+        )}
         {usageOpen && (
           <UsageView
             repos={model.repos}
             onClose={() => {
               setUsageOpen(false);
+              setActivityOpen(false); // 5.19
             }}
           />
         )}

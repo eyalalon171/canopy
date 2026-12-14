@@ -25,6 +25,56 @@ export interface ApiServerHost {
   readonly model: ApiModel;
   /** Whether `secret` is running session `sessionId`'s. */
   readonly verify: (sessionId: string, secret: string) => boolean;
+  /** Sprint 5.19 (P3): each tool call answered, for *Activity*. */
+  readonly logCall?: (entry: LoggedCall) => void;
+}
+
+/** A tool call as the server answered it (sprint 5.19, P3; ADR 0025). */
+export interface LoggedCall {
+  /** The caller; undefined for a refused one. */
+  readonly sessionId?: string;
+  readonly tool: string;
+  readonly args: unknown;
+  /** The tool's answer, whole (maintainer, 2026-12-14): its JSON, or its text when it isn't JSON. */
+  readonly result?: unknown;
+  readonly outcome: 'ok' | 'error' | 'refused';
+  readonly error?: string;
+  readonly at: number;
+  readonly ms: number;
+}
+
+/** A line's tool call, when it is one: `tools/call` with a tool's name. */
+export function toolCallOf(line: string): { tool: string; args: unknown } | undefined {
+  try {
+    const message = JSON.parse(line) as unknown;
+    if (typeof message !== 'object' || message === null) return undefined;
+    const { method, params } = message as { method?: unknown; params?: unknown };
+    if (method !== 'tools/call' || typeof params !== 'object' || params === null) return undefined;
+    const { name, arguments: args } = params as { name?: unknown; arguments?: unknown };
+    return typeof name === 'string' ? { tool: name, args: args ?? {} } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** What a tool call's response says, for the log: its result, or the error it gave. */
+export function callOutcome(
+  response: JsonRpcResponse | undefined,
+): Pick<LoggedCall, 'result' | 'outcome' | 'error'> {
+  if (response === undefined) return { outcome: 'error', error: 'No answer.' };
+  if ('error' in response) {
+    return { outcome: 'error', error: response.error.message };
+  }
+  const result = (response as { result?: unknown }).result as
+    { content?: { text?: unknown }[]; isError?: unknown } | undefined;
+  const text = result?.content?.[0]?.text;
+  if (typeof text !== 'string') return { outcome: 'ok', result };
+  if (result?.isError === true) return { outcome: 'error', error: text };
+  try {
+    return { outcome: 'ok', result: JSON.parse(text) as unknown };
+  } catch {
+    return { outcome: 'ok', result: text };
+  }
 }
 
 export interface ApiServer {
@@ -90,14 +140,35 @@ export async function listenForApi(socketPath: string, host: ApiServerHost): Pro
         return;
       }
       if (line.trim() === '') return;
+      const call = host.logCall === undefined ? undefined : toolCallOf(line); // 5.19
+      const at = Date.now();
       if (caller === undefined || !host.verify(caller.sessionId, caller.secret)) {
         const id = requestId(line);
         if (id !== undefined) {
           send(errorResponse(id, NOT_A_SESSION, "Canopy doesn't know this session."));
         }
+        if (call !== undefined) {
+          host.logCall?.({
+            ...call,
+            outcome: 'refused',
+            error: "Canopy doesn't know this session.",
+            at,
+            ms: 0,
+          });
+        }
         return;
       }
-      send(await answerLine(line, caller.sessionId, host.model));
+      const response = await answerLine(line, caller.sessionId, host.model);
+      send(response);
+      if (call !== undefined) {
+        host.logCall?.({
+          sessionId: caller.sessionId,
+          ...call,
+          ...callOutcome(response),
+          at,
+          ms: Date.now() - at,
+        });
+      }
     };
 
     socket.setEncoding('utf8');

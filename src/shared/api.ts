@@ -9,6 +9,7 @@ import type { RepoBatch } from './batch'; // sprint 5.7
 import type { Ask } from './asks'; // sprint 5.11
 import type { DoneAsk, Mode, RepoMode } from './modes'; // sprint 7.6
 import type { FirstRunCheckId, FirstRunChecks } from './first-run'; // sprint 4.3
+import type { ActivityRow } from './activity'; // sprint 5.19
 
 /** Whether a second session on a repo gets a worktree: ask each time, always, or never (brief decision 4). */
 export type WorktreeChoice = 'ask' | 'always' | 'never';
@@ -1576,4 +1577,27 @@ export const MODE_CHANNELS = {
   allToManual: 'modes:all-manual',
   done: 'modes:done',
   doneChanged: 'modes:done-changed',
+} as const;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// sprint 5.19: *Activity* (ADR 0025), every turn, session-API call and action of the window's own, kept 30 days, a file
+// a day. The window names a day and a turn, never a file.
+
+export interface CanopyApi {
+  /** The days with activity, newest first, within the 30 kept. */
+  activityDays(): Promise<readonly string[]>;
+  /** A day's rows (`YYYY-MM-DD`, one of `activityDays`), newest first; none for a day past keeping. */
+  activityRows(day: string): Promise<readonly ActivityRow[]>;
+  /** Each new row, and a turn's row again when it changes (same id), as main makes it. */
+  onActivity(listener: (row: ActivityRow) => void): Unsubscribe;
+  /** A turn's whole reply, while it is its session's last turn; undefined otherwise. */
+  turnReply(sessionId: string, turnId: string): Promise<string | undefined>;
+}
+
+/** sprint 5.19: the IPC channels of *Activity*. */
+export const ACTIVITY_CHANNELS = {
+  days: 'activity:days',
+  rows: 'activity:rows',
+  row: 'activity:row',
+  reply: 'activity:reply',
 } as const;

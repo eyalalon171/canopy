@@ -8,7 +8,7 @@ import type { PlanItemRef } from '../../shared/start';
 import { itemOf } from '../batch/rule';
 import { ApiCallers } from './callers';
 import { SessionDirectory } from './directory';
-import { listenForApi, type ApiServer } from './server';
+import { listenForApi, type ApiServer, type LoggedCall } from './server';
 import { allowedTools, type ApiModel } from './tools';
 
 /**
@@ -37,6 +37,8 @@ export class SessionApi {
   readonly directory = new SessionDirectory();
   readonly callers = new ApiCallers();
   #server: ApiServer | undefined;
+  /** Sprint 5.19 (P3): each tool call the server answered, for *Activity*. */
+  onCall: ((entry: LoggedCall) => void) | undefined;
 
   /** Opens the socket. `model` reads the repos and plans; the sessions come from the directory. */
   async listen(socketPath: string, model: Omit<ApiModel, 'sessions'>): Promise<void> {
@@ -44,6 +46,7 @@ export class SessionApi {
       model: { ...model, sessions: () => this.directory.list() },
       verify: (sessionId, secret) =>
         this.directory.has(sessionId) && this.callers.verify(sessionId, secret),
+      logCall: (entry) => this.onCall?.(entry), // 5.19
     });
   }
 

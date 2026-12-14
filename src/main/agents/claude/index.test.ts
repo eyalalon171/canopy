@@ -13,6 +13,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { TurnRecord } from '../../../shared/activity';
 import type { ConversationStart, PlanLimits, SessionLink, SessionUsage } from '../../../shared/api';
 import type { AgentAdapter, AgentState, SessionWatcher } from '../adapter';
 import { createClaudeAdapter } from '.';
@@ -51,6 +52,7 @@ describe('Claude adapter', () => {
   let links: [SessionLink, string][] = [];
   let starts: ConversationStart[] = [];
   let edits: string[] = [];
+  let turns: TurnRecord[] = [];
 
   beforeEach(async () => {
     dir = mkdtempSync(join(tmpdir(), 'canopy-adapter-'));
@@ -64,6 +66,7 @@ describe('Claude adapter', () => {
     links = [];
     starts = [];
     edits = [];
+    turns = [];
     watcher = adapter.watch(SESSION, PID, {
       state: (s) => states.push(s),
       prompt: (t) => prompts.push(t),
@@ -73,6 +76,7 @@ describe('Claude adapter', () => {
       link: (l, url) => links.push([l, url]),
       conversationStart: (s) => starts.push(s),
       edit: (path) => edits.push(path),
+      turn: (record) => turns.push(record),
     });
   });
 
@@ -273,6 +277,7 @@ describe('Claude adapter', () => {
       link: () => undefined,
       conversationStart: () => undefined,
       edit: () => undefined,
+      turn: () => undefined,
     });
     const report = (body: Record<string, unknown>) => {
       own.hook({ canopy_session: id, canopy_status: { session_id: id, ...body } });
@@ -325,6 +330,7 @@ describe('Claude adapter', () => {
       link: () => undefined,
       conversationStart: () => undefined,
       edit: () => undefined,
+      turn: () => undefined,
     });
     own.hook({
       canopy_session: id,
@@ -592,6 +598,50 @@ describe('Claude adapter', () => {
     watcher?.whenReady(() => (ready += 1));
     await new Promise((r) => setTimeout(r, 250));
     expect(ready).toBe(0);
+  });
+
+  // Sprint 5.19, P2: a turn's record, its spend from the status line's cost, its end from `Stop` or the state.
+  it("reports a turn at its Stop, with its reply, tools, files and spend from the status line's cost", () => {
+    watcher?.hook({ ...statusReport(SESSION, { cost: { total_cost_usd: 0.1 } }) });
+    hook('UserPromptSubmit', { prompt: 'Fix it\nplease', prompt_id: 'p1' });
+    hook('PreToolUse', {
+      tool_name: 'Edit',
+      tool_input: { file_path: '/repo/a.ts' },
+      prompt_id: 'p1',
+    });
+    hook('PreToolUse', { tool_name: 'mcp__canopy__batch', tool_input: {}, prompt_id: 'p1' });
+    watcher?.hook({ ...statusReport(SESSION, { cost: { total_cost_usd: 0.25 } }) });
+    hook('Stop', { last_assistant_message: 'Fixed.', prompt_id: 'p1' });
+    expect(turns).toHaveLength(1);
+    expect(turns[0]).toMatchObject({
+      prompt: 'Fix it',
+      reply: 'Fixed.',
+      tools: [{ name: 'Edit', count: 1 }],
+      calls: [{ name: 'batch', count: 1 }],
+      files: ['/repo/a.ts'],
+      spendUsd: 0.15,
+      ending: 'done',
+    });
+    // A report after the Stop, before the next prompt, updates the spend under the same id.
+    watcher?.hook({ ...statusReport(SESSION, { cost: { total_cost_usd: 0.3 } }) });
+    expect(turns).toHaveLength(2);
+    expect(turns[1]).toMatchObject({ id: turns[0]?.id, spendUsd: 0.2 });
+  });
+
+  it('records a turn the registry ended with no Stop as stopped, and one ended by the exit as exited', async () => {
+    registry('idle');
+    hook('UserPromptSubmit', { prompt: 'go', prompt_id: 'p1' });
+    await new Promise((r) => setTimeout(r, 50));
+    registry('busy');
+    await new Promise((r) => setTimeout(r, 50));
+    registry('idle');
+    await expect.poll(() => turns.map((t) => t.ending)).toEqual(['stopped']);
+    hook('UserPromptSubmit', { prompt: 'again', prompt_id: 'p2' });
+    watcher?.exit();
+    expect(turns.map((t) => [t.prompt, t.ending])).toEqual([
+      ['go', 'stopped'],
+      ['again', 'exited'],
+    ]);
   });
 
   it('ends a working turn when the registry changes to idle (an interrupt: no hook)', async () => {

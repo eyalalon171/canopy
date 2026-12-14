@@ -14,6 +14,7 @@ import { claudeFirstRun } from './first-run';
 import { editedPath } from './edits';
 import { postToInbox } from './inbox';
 import { showsTrustPrompt, TRUST_TAIL } from './trust';
+import { TurnTracker } from './turns';
 import { typePrompt } from './typing';
 import {
   apiMcpConfig,
@@ -87,6 +88,8 @@ class ClaudeWatcher implements SessionWatcher {
   private trustTail: string | undefined = '';
   /** The session sent a report or ended (T1-18): a registry read made for the trust prompt before then says nothing. */
   private started = false;
+  /** Its turns, for *Activity* (sprint 5.19, P2). */
+  private readonly turns: TurnTracker;
 
   constructor(
     /** The conversation it holds now (Claude Code's `session_id`). */
@@ -100,7 +103,12 @@ class ClaudeWatcher implements SessionWatcher {
     private readonly settingsPath: string | undefined,
     /** Where the session compacts, if its settings or Canopy's environment override it (sprint 2.11, P9; T2-26). */
     private readonly override: number | undefined,
-  ) {}
+  ) {
+    this.turns = new TurnTracker((record) => {
+      this.events.turn(record);
+    });
+    this.turns.conversation = conversation;
+  }
 
   hook(payload: Readonly<Record<string, unknown>>): void {
     // Any report means the session started: the trust prompt was answered, or never shown (T1-18).
@@ -139,6 +147,12 @@ class ClaudeWatcher implements SessionWatcher {
       }
       this.events.prompt(hook.prompt);
     }
+    // Sprint 5.19 (P2): a new, empty conversation has cost nothing yet; then the turn's own hooks, before the state
+    // rule, so a `Stop` ends the turn as the agent's before the state does.
+    if (hook.hook_event_name === 'SessionStart' && conversationStart(hook.source) === 'new') {
+      this.turns.newConversation(hook.session_id);
+    }
+    this.turns.hook(hook);
     // An edit about to happen (sprint 5.12, P2), for the ownership warning.
     const edited = editedPath(hook);
     if (edited !== undefined) this.events.edit(edited);
@@ -160,6 +174,7 @@ class ClaudeWatcher implements SessionWatcher {
   private report(status: NonNullable<ReturnType<typeof statusOf>>): void {
     const { usage, limits, pullRequestUrl } = usageFrom(status.status, this.override);
     if (usage.compactPercent !== undefined) this.compactPercent = usage.compactPercent;
+    if (usage.costUsd !== undefined) this.turns.cost(status.sessionId, usage.costUsd); // 5.19
     const point =
       usage.compactPercent === undefined &&
       usage.contextPercent !== undefined &&
@@ -180,6 +195,7 @@ class ClaudeWatcher implements SessionWatcher {
    */
   private switchTo(conversation: string, source: string | undefined): void {
     this.conversation = conversation;
+    this.turns.conversation = conversation; // 5.19
     // The registry now carries the new id: its next read is a fresh baseline.
     this.lastStatus = undefined;
     this.unsavedConversation = source !== 'resume';
@@ -193,6 +209,7 @@ class ClaudeWatcher implements SessionWatcher {
     this.trustTail = undefined;
     this.started = true;
     this.stopReady();
+    this.turns.exit(); // 5.19
     this.apply({ source: 'exit' });
   }
 
@@ -255,6 +272,8 @@ class ClaudeWatcher implements SessionWatcher {
     this.rule = rule;
     const next = rule.light;
     if (next === previous) return;
+    // Sprint 5.19 (P2): a turn the state ended with no `Stop` (an Esc); one `Stop` ended is closed already.
+    if (next === 'turn_ended' || next === 'idle') this.turns.stateEnded();
     // The registry only matters while it can end the state (ADR 0003): poll then, and only then. The baseline is
     // kept across working ↔ background ↔ needs you, so the change that ends one isn't mistaken for a baseline.
     if (next === 'working' || next === 'background' || next === 'needs_you') this.startPolling();

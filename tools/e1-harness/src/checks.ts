@@ -1796,6 +1796,52 @@ export const CHECKS: readonly Check[] = [
       ];
     },
   },
+  // Sprint 5.19: what a turn's record reads, from the same turn as `edit-paths`.
+  {
+    name: 'turn-fields',
+    scenario: 'edit-paths',
+    source: 'sprint 5.19 (P2, P8), ADR 0025',
+    why: "*Activity*'s turn records come from the hooks alone: one `prompt_id` per turn, and the reply on `Stop`.",
+    score: (rec) => {
+      const turn = hooks(rec, num(rec, 'typedAt'), num(rec, 'stopAt') + 1);
+      const field = (e: ReceivedEvent | undefined, key: string): unknown =>
+        e === undefined ? undefined : (e.payload as unknown as Record<string, unknown>)[key];
+      const prompt = turn.find((e) => e.payload.hook_event_name === 'UserPromptSubmit');
+      const stop = turn.find((e) => e.payload.hook_event_name === 'Stop');
+      const inTurn = turn.filter((e) => prompt !== undefined && e.at >= prompt.at);
+      const ids = [...new Set(inTurn.map((e) => field(e, 'prompt_id')))];
+      const reply = field(stop, 'last_assistant_message');
+      const tools = (event: string) =>
+        turn
+          .filter((e) => e.payload.hook_event_name === event)
+          .map((e) => String(e.payload.tool_name))
+          .sort()
+          .join(', ');
+      return [
+        ok(
+          'every hook from `UserPromptSubmit` to `Stop` carries one `prompt_id`',
+          prompt !== undefined &&
+            stop !== undefined &&
+            ids.length === 1 &&
+            typeof ids[0] === 'string' &&
+            ids[0] !== '',
+          `${String(inTurn.length)} hooks, ${String(ids.length)} id(s)${
+            ids.includes(undefined) ? ', one with none' : ''
+          }`,
+        ),
+        ok(
+          "`Stop`'s `last_assistant_message` is the reply (the word done)",
+          typeof reply === 'string' && reply.trim().toLowerCase().replace(/\.$/, '') === 'done',
+          stop === undefined ? 'no Stop' : JSON.stringify(reply ?? null),
+        ),
+        ok(
+          "each tool's `PreToolUse` has its `PostToolUse` in the turn (the record's tool counts)",
+          tools('PreToolUse') !== '' && tools('PreToolUse') === tools('PostToolUse'),
+          tools('PreToolUse'),
+        ),
+      ];
+    },
+  },
   // Sprint 5.14: a subagent's report, as a prompt Claude Code submits itself.
   {
     name: 'subagent-handback',

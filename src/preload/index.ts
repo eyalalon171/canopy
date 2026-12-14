@@ -13,6 +13,7 @@ import {
   MESSAGE_CHANNELS,
   SETUP_TRUST_CHANNELS, // sprint 5.26
   MODE_CHANNELS, // sprint 7.6
+  ACTIVITY_CHANNELS, // sprint 5.19
   WORKTREE_REMOVED_CHANNEL, // T5-89
   type CanopyApi,
 } from '../shared/api';
@@ -324,6 +325,17 @@ const api: CanopyApi = {
     ipcRenderer.invoke(MODE_CHANNELS.allToManual) as ReturnType<CanopyApi['allToManual']>,
   doneAsks: () => ipcRenderer.invoke(MODE_CHANNELS.done) as ReturnType<CanopyApi['doneAsks']>,
   onDoneAsks: (listener) => subscribe(MODE_CHANNELS.doneChanged, listener),
+
+  // sprint 5.19: *Activity*.
+  activityDays: () =>
+    ipcRenderer.invoke(ACTIVITY_CHANNELS.days) as ReturnType<CanopyApi['activityDays']>,
+  activityRows: (day) =>
+    ipcRenderer.invoke(ACTIVITY_CHANNELS.rows, day) as ReturnType<CanopyApi['activityRows']>,
+  onActivity: (listener) => subscribe(ACTIVITY_CHANNELS.row, listener),
+  turnReply: (sessionId, turnId) =>
+    ipcRenderer.invoke(ACTIVITY_CHANNELS.reply, sessionId, turnId) as ReturnType<
+      CanopyApi['turnReply']
+    >,
 };
 
 contextBridge.exposeInMainWorld('canopy', api);

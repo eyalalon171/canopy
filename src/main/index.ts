@@ -173,6 +173,9 @@ import type { ShowWorld } from './asks/show'; // sprint 5.11
 import { readPrMerged } from './issues/merged'; // sprint 5.11
 import { firstRunChecks, registerFirstRun } from './first-run'; // sprint 4.3
 import { originRemote } from './issues/remote'; // sprint 5.11
+// sprint 5.19: *Activity*.
+import { registerActivity, type Activity } from './activity/ipc';
+import type { WindowAction } from '../shared/activity';
 // sprint 7.3: Canopy's own session.
 import {
   CANOPY_SESSION_NAME,
@@ -223,6 +226,10 @@ let issues: IssuesService | undefined;
 let saved: SessionStore | undefined;
 /** Spend and session time over time (sprint 2.8, ADR 0017); loaded before the window opens. */
 let usageStore: UsageStore | undefined;
+/** Every turn, session-API call and action of the window's own, kept 30 days (sprint 5.19, ADR 0025). */
+let activity: Activity | undefined;
+/** Sprint 5.19 (P4): why a session is ending, when the window or an ask ended it, for its *Activity* line. */
+const endedBy = new Map<string, string>();
 
 /** Saving a session is best effort: a failed write never stops the session itself. */
 function remember(write: Promise<void> | undefined): void {
@@ -483,6 +490,10 @@ const sessions = new Sessions(
     edit: (sessionId, path) => {
       void batch?.service.edited(sessionId, path);
     },
+    // 5.19, P2: a turn's record, for *Activity*.
+    turn: (sessionId, record) => {
+      activity?.log.turn(sessionId, record);
+    },
     prompt: (sessionId, text) => {
       send(CHANNELS.prompt, { sessionId, text });
       sessionApi.directory.prompt(sessionId, text); // 5.4
@@ -493,6 +504,10 @@ const sessions = new Sessions(
       if (label !== undefined) usageStore?.ledger.labelled(sessionId, label);
     },
     exit: (exit) => {
+      // 5.19, P4: logged while the session API still knows its name.
+      const by = endedBy.get(exit.sessionId) ?? 'its process ended';
+      endedBy.delete(exit.sessionId);
+      windowAction('ended', `Session ended: ${by}`, exit.sessionId);
       running.delete(exit.sessionId);
       pullRequests.ended(exit.sessionId);
       sessionApi.ended(exit.sessionId); // 5.4
@@ -820,6 +835,11 @@ async function startSessionAt(request: StartSessionRequest): Promise<StartSessio
     ...(name === undefined ? {} : { name }),
     number: request.number, // 5.10
   });
+  windowAction(
+    'started',
+    fromMain === undefined ? 'Session started' : 'Session started from a confirmed ask',
+    started.sessionId,
+  ); // 5.19
   folders.set(started.sessionId, place.folder);
   remember(
     saved?.started({
@@ -933,6 +953,7 @@ async function reopenSession(request: ReopenSessionRequest): Promise<StartSessio
     ...(name === undefined ? {} : { name }),
     number: request.number, // 5.10
   });
+  windowAction('started', 'Session reopened', started.sessionId); // 5.19
   folders.set(started.sessionId, check.folder);
   remember(
     saved.started({
@@ -1346,7 +1367,9 @@ function registerIpc(): void {
   });
   ipcMain.handle(CHANNELS.stopSession, async (event, sessionId: unknown) => {
     if (!fromOurWindow(event) || typeof sessionId !== 'string') return false;
-    return confirmStop(sessionId);
+    const stopped = await confirmStop(sessionId);
+    if (stopped) endedBy.set(sessionId, "the user's Stop"); // 5.19
+    return stopped;
   });
   ipcMain.handle(CHANNELS.listSessions, async (event): Promise<SavedSessionList> => {
     if (!fromOurWindow(event) || saved === undefined) return { sessions: [] };
@@ -1768,6 +1791,36 @@ async function main(): Promise<void> {
       console.error('Canopy: could not load usage.json:', error);
     },
   );
+  // sprint 5.19: *Activity*, loaded before any session starts; the session API's calls logged into it.
+  await registerActivity({
+    dir: join(app.getPath('userData'), 'activity'),
+    handle: (channel, listener) => {
+      ipcMain.handle(channel, listener);
+    },
+    fromOurWindow,
+    send,
+    session: (sessionId) => {
+      const entry = sessionApi.directory.list().find((s) => s.id === sessionId);
+      return entry === undefined
+        ? undefined
+        : {
+            name: shownName(entry),
+            repoPath: entry.repoPath,
+            folder: entry.folder,
+            ...(entry.canopy === true ? { canopy: true } : {}),
+          };
+    },
+  }).then(
+    (loaded) => {
+      activity = loaded;
+      sessionApi.onCall = (entry) => {
+        loaded.log.call(entry);
+      };
+    },
+    (error: unknown) => {
+      console.error('Canopy: could not load Activity:', error);
+    },
+  );
   // Time asleep isn't session time.
   powerMonitor.on('suspend', () => {
     usageStore?.ledger.pause(Date.now());
@@ -1804,6 +1857,9 @@ async function main(): Promise<void> {
     },
     realpath: (path) => realpath(path).catch(() => undefined), // 5.12: an edit's folder as the disk has it
     note: (repoPath, text) => messages?.center.tellUser(repoPath, text), // 5.12, P3: the coordinator's mark
+    leadMarked: (repoPath, sessionId, name) => {
+      windowAction('lead', `${name ?? 'A session'} marked this repo's lead`, sessionId, repoPath); // 5.19, P4
+    },
     run: gitExit, // 5.18, P2: the train is built from git objects
   });
   batch.service.start(e2eReadMs);
@@ -1818,6 +1874,9 @@ async function main(): Promise<void> {
       await messages?.center.notify(sessionId, text);
     },
     log: (repoPath, text) => messages?.center.tellUser(repoPath, text), // 7.6, P4
+    answered: (answer) => {
+      windowAction(answer.action, answer.text, answer.sessionId, answer.repoPath); // 5.19, P4
+    },
   });
   registerModes(); // sprint 7.6
   // The workflow plugin (sprint 5.3): a repo's choice, for its sessions started or reopened from then on.
@@ -1927,6 +1986,7 @@ function requestQuit(): void {
       await saved?.flush();
       await untitled?.flush().catch(() => undefined); // T2-33
       await usageStore?.close().catch(() => undefined);
+      await activity?.store.close().catch(() => undefined); // 5.19
       await messages?.flush().catch(() => undefined); // 5.6
       batch?.service.stop(); // 5.7
       await batch?.flush().catch(() => undefined);
@@ -2145,12 +2205,14 @@ const startWorld: StartWorld = {
 
 /** Ends a session as the sidebar's *Stop* does, with no dialog: the user confirmed the ask (P4, P3). */
 async function endSession(sessionId: string): Promise<void> {
+  endedBy.set(sessionId, 'a confirmed ask'); // 5.19
   await Promise.all([sessions.stop(sessionId), shells.endSession(sessionId)]);
 }
 
 /** Forgets an ended session, as removing its row does: its saved entry, untitled tabs, shells and what's read for it. */
 async function forgetEnded(sessionId: string): Promise<void> {
   await saved?.forget(sessionId);
+  activity?.log.forget(sessionId); // 5.19: its whole last reply
   untitled?.forget(sessionId); // T2-33
   // Removing a row ends its shells (sprint 2.1, P5).
   await shells.endSession(sessionId);
@@ -2326,6 +2388,11 @@ async function startCanopySession(cols: number, rows: number): Promise<StartSess
     name: CANOPY_SESSION_NAME,
     canopy: true,
   });
+  windowAction(
+    'started',
+    next.kind === 'resume' ? 'Session reopened' : 'Session started',
+    started.sessionId,
+  ); // 5.19
   folders.set(started.sessionId, folder);
   return {
     kind: 'started',
@@ -2372,5 +2439,18 @@ function registerModes(): void {
     if (settings === undefined) return;
     await settings.allToManual();
     send(CHANNELS.settings, settings.settings);
+  });
+}
+
+/** Sprint 5.19 (P4): one of the window's own actions, a line in *Activity*. */
+function windowAction(
+  action: WindowAction,
+  text: string,
+  sessionId?: string,
+  repoPath?: string,
+): void {
+  activity?.log.window(action, text, {
+    ...(sessionId === undefined ? {} : { sessionId }),
+    ...(repoPath === undefined ? {} : { repoPath }),
   });
 }

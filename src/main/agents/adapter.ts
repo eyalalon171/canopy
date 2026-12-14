@@ -1,3 +1,4 @@
+import type { TurnRecord } from '../../shared/activity';
 import type { ConversationStart, PlanLimits, SessionLink, SessionUsage } from '../../shared/api';
 import type { FirstRunFix } from '../../shared/first-run';
 
@@ -103,6 +104,11 @@ export interface SessionEvents {
    * can't tell never calls it.
    */
   edit(path: string): void;
+  /**
+   * A turn ended (sprint 5.19, P2; ADR 0025), for *Activity*: reported again under its id when something about it is
+   * learned later, such as its spend. An adapter that can't tell never calls it.
+   */
+  turn(record: TurnRecord): void;
 }
 
 /** A message from one session to another (sprint 5.6, ADR 0022), as Canopy hands it to the receiver's adapter. */
