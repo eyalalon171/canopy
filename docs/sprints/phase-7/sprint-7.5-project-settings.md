@@ -92,13 +92,14 @@ in my face"), nowhere else.
 - [ ] **P7** Canopy's own session's spend and time are recorded in `usage.json` under a record marked as Canopy's,
   and *Usage* shows them as a line of their own, *Canopy*, apart from every repo and outside every repo's total and
   spend figure. A resumed Canopy session keeps counting on the same line.
-- [ ] **P8** What relies on Canopy's session's constant id is written in the Log before anything changes: the kept
+- [x] **P8** What relies on Canopy's session's constant id is written in the Log before anything changes: the kept
   `id` in `canopy-session.json` (`CanopySessionStore`), the session list and `sessions.json`, the session API's
   directory, messages and the loop guard, batch and lead records, the usage ledger (P7), and the status line's
   routing (the watcher matches a report's `session_id` to the conversation it holds). The finding says why its card
   shows no context % today, and whether the fix needs any change to how the id is kept.
-- [ ] **P9** Canopy's card shows its context % within one status line report, on a new launch, on a resumed one, and
-  after `/clear` in it, as any session's card does.
+- [ ] **P9** Canopy's card shows its context % within one status line report, on a new launch and on a resumed one,
+  as any session's card does. Reshaped by P8 (2026-12-14): it already does, so no change to how the id is kept; an
+  e2e test keeps it so.
 
 **Docs**
 
@@ -183,6 +184,30 @@ In Session 1's batch (2026-12-14, the second), approved by the maintainer at its
   by its `session_id` against the conversation it holds (`ClaudeWatcher.hook`), and Canopy's session is launched with
   the kept conversation (`--resume`) under its constant Canopy id; Canopy's session is never passed to
   `ledger.started`, so the ledger ignores its costs (T7-1's cause).
+- 2026-12-14 — P8 done: what relies on Canopy's session's constant id (its Canopy id; the conversation it holds may
+  differ, kept as `conversationId`):
+  - `CanopySessionStore`: `next()` resumes the kept conversation under the kept `id`; `is`, `runningId`, `prompted`,
+    `conversation` and `exited` act only for that id. This is the design (ADR 0010, amended in 7.3).
+  - `Sessions`: the id is Canopy's key for the running session (`resumeId`), and the watcher is given the
+    conversation to follow, so a resume under the same id is how a restart keeps one card.
+  - The window's card: `canopyRequested` makes the card, and its `id` comes from the start, so events reach it by that
+    id (the `usage` action included).
+  - Session API and messages: the directory knows it as `canopy: true` by its id; a message to it names it by `Canopy`
+    or the id, and messages waiting for it, and `messages.json`'s thread, stay on one id across launches. The loop
+    guard's counts are in memory, per launch. Nothing in batches or leads stores it: it is never a lead.
+  - `sessions.json`: it isn't saved there (its start doesn't call `saved.started`), so the reopen list never shows it.
+  - The usage ledger: never told it started, so its costs and time are dropped (T7-1). P7 records it under the same id
+    across launches, which a constant id makes one line.
+  - The status line: routed by the conversation the watcher holds (`ClaudeWatcher.hook` compares `session_id` with it),
+    not by Canopy's id, so a constant id doesn't stop the context % reaching the card.
+- 2026-12-14 — #153: no fault found. A new test (`canopy-session.spec.ts`, the fake typing `usage 42 0.5`, then `usage
+  17 0.6` after a relaunch's resume) passes on `main`'s code, and the saved e1 runs show the real `claude` reporting
+  context at once on a `--resume` (the 2026-12-10 `resume` run: 4% 0.4 s after the relaunch, no prompt) and in a
+  folder that isn't a repo (7.3's `canopy` run). The maintainer's Canopy, read-only: `canopy-session.json`'s
+  `conversationId` is the one its `claude` runs `--resume` with, and the maintainer confirms its card shows a % now.
+  The likely sighting is right after a `/clear` in it (its transcripts show one at 14:31 that day): a new conversation
+  reports no context until its first turn, on every card, as measured in sprint 2.1. So P9 needs no code change; the
+  test stays, and the PR closes #153 with this finding.
 
 ## Close
 
