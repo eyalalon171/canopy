@@ -3,7 +3,16 @@ import { describe, expect, it } from 'vitest';
 import type { MessageEntry, MessageStatus } from '../../shared/api';
 import type { Ask } from '../../shared/asks';
 import { withEntry, type MessageMap } from './messages-view';
-import { waitingFor, waitingItems, waitingKey, waitingSession, type Waiting } from './waiting';
+import type { DoneAsk } from '../../shared/modes';
+import {
+  doneOutOfView,
+  waitingFor,
+  waitingItems,
+  waitingKey,
+  waitingSession,
+  withSeen,
+  type Waiting,
+} from './waiting';
 
 function message(id: string, at: number, status: MessageStatus, to: string): MessageEntry {
   return {
@@ -96,5 +105,50 @@ describe('what waits (sprint 5.25, P1)', () => {
     expect(keys(waitingFor(items, 'lead'))).toEqual(['ask:a1', 'held:h1']);
     expect(waitingFor(items, 'open')).toEqual([]);
     expect(waitingFor(items, undefined)).toEqual([]);
+  });
+});
+
+// T7-3: a semi-auto lead's done lines point from the sidebar while its dock is out of view.
+function done(id: string, at: number, sessionId = 'lead'): DoneAsk {
+  return {
+    id,
+    sessionId,
+    name: sessionId,
+    repoPath: '/canopy',
+    title: `End ${id}`,
+    outcome: 'ok',
+    at,
+  };
+}
+
+describe('doneOutOfView (T7-3)', () => {
+  const none = new Set<string>();
+  const outOfView = () => false;
+
+  it('names the lines of the last minute whose dock is out of view, newest first', () => {
+    const lines = [done('a', 1000), done('b', 30_000), done('old', 0)];
+    expect(doneOutOfView(lines, SESSIONS, 60_500, outOfView, none).map((d) => d.id)).toEqual([
+      'b',
+      'a',
+    ]);
+  });
+
+  it('names none while the lead’s dock is in view, and none for a session not in the list', () => {
+    const lines = [done('a', 1000), done('gone', 1000, 'ended')];
+    expect(doneOutOfView(lines, SESSIONS, 2000, (id) => id === 'lead', none)).toEqual([]);
+  });
+
+  it('names no line already read in the dock', () => {
+    expect(doneOutOfView([done('a', 1000)], SESSIONS, 2000, outOfView, new Set(['a']))).toEqual([]);
+  });
+});
+
+describe('withSeen (T7-3)', () => {
+  it('adds the lines in view, drops the ones main no longer sends, and keeps the same set when nothing changed', () => {
+    const lines = [done('a', 1000), done('b', 1000, 'open')];
+    const seen = withSeen(new Set(['gone']), lines, (id) => id === 'lead');
+    expect([...seen]).toEqual(['a']);
+    expect(withSeen(seen, lines, (id) => id === 'lead')).toBe(seen);
+    expect(withSeen(seen, lines, () => false)).toBe(seen);
   });
 });

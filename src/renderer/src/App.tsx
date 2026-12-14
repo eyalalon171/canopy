@@ -85,7 +85,7 @@ import { useAsks } from './useAsks'; // sprint 5.11
 import { waitingFor, waitingItems, waitingSession } from './waiting';
 import { WaitingDock } from './WaitingDock';
 import type { WaitingAnswers } from './WaitingPanel';
-import { WaitingPointer } from './WaitingPointer';
+import { DonePointer, WaitingPointer } from './WaitingPointer'; // T7-3: DonePointer
 import { MessagesLog } from './MessagesLog';
 import { heldCount, queuedFor, repoLog, sessionLog } from './messages-view';
 import { useMessages } from './useMessages';
@@ -969,14 +969,17 @@ export function App() {
     setMessagesRepo(undefined);
     dispatch({ type: 'select', key: entry.key });
   };
-  const showOldestWaiting = () => {
-    const first = outOfView[0];
-    if (first === undefined) return;
-    const entry = model.sessions.find((s) => s.id === waitingSession(first));
+  /** The pointers' *Show*: a session's rows unfolded, it selected, on its Claude tab (P8; T7-3 for a done line). */
+  const showDockOf = (sessionId: string) => {
+    const entry = model.sessions.find((s) => s.id === sessionId);
     if (entry === undefined) return;
     expandFor(entry.repoPath, entry.folder);
     showSession(entry);
     dispatch({ type: 'tab', key: entry.key, tab: CLAUDE_TAB });
+  };
+  const showOldestWaiting = () => {
+    const first = outOfView[0];
+    if (first !== undefined) showDockOf(waitingSession(first));
   };
   const goneOnes = goneAtClose(model);
 
@@ -1401,6 +1404,13 @@ export function App() {
             </div>
           )}
           <WaitingPointer count={outOfView.length} onShow={showOldestWaiting} />
+          {/* T7-3: a semi-auto lead's done line that ran out of view, a minute each, as the dock keeps it. */}
+          <DonePointer
+            done={doneAsks}
+            sessions={model.sessions.map((s) => ({ id: s.id, running: isRunning(s) }))}
+            inView={dockInView}
+            onShow={showDockOf}
+          />
           {/* Sprint 7.3 (P2): Canopy's own session, above every repo. */}
           {canopyCard !== undefined && (
             <ul className="sessions canopy-pinned" aria-label="Canopy's own session">

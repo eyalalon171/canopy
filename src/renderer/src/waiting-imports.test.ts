@@ -16,6 +16,7 @@ const ALLOWED = new Set([
   './messages-view',
   '../../shared/api',
   '../../shared/asks',
+  '../../shared/modes', // T7-3: the done lines' type and how long they last
 ]);
 
 function localImports(file: string): string[] {
