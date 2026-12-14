@@ -91,6 +91,8 @@ export const SCENARIOS = [
   'permission-mode',
   // Sprint 7.1: what Fly's cards and feed read, from a permission prompt, a question and the task tools' hooks.
   'fly-dialogs',
+  // T7-6: a plan approval, its plan file saved in the session's folder by `plansDirectory` in its own `--settings`.
+  'fly-plan',
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -2214,6 +2216,53 @@ export const CHECKS: readonly Check[] = [
             events[0]?.done === false &&
             events.some((e) => e.done && e.subject === events[0]?.subject),
           JSON.stringify(events),
+        ),
+      ];
+    },
+  },
+  {
+    name: 'fly-plan',
+    scenario: 'fly-plan',
+    source: 'sprint 7.1 (P2 (d)), T7-6, ADR 0003',
+    why: "Fly's plan card shows the plan from `ExitPlanMode`'s `PermissionRequest`; the check's own plan file stays in its folder, never the user's `~/.claude/plans/`.",
+    score: (rec) => {
+      const turn = hooks(rec, num(rec, 'planAt'), num(rec, 'planStopAt') + 1);
+      // Fly reads a plan from its `PermissionRequest` alone; its `PreToolUse` carries the same input.
+      const event = turn.find(
+        (h) =>
+          h.payload.hook_event_name === 'PermissionRequest' &&
+          h.payload.tool_name === 'ExitPlanMode',
+      );
+      const request = event === undefined ? undefined : flyDialog(payloadOf(event));
+      const stop = turn.filter((e) => e.payload.hook_event_name === 'Stop').at(-1);
+      const mode = stop === undefined ? undefined : payloadOf(stop)['permission_mode'];
+      const userPlans = num(rec, 'userPlansAdded');
+      const keys = JSON.parse(str(rec, 'keysAdded')) as string[];
+      return [
+        ok(
+          'the adapter reads the `PermissionRequest` as a plan card with its text',
+          request?.kind === 'plan' && request.plan.trim().length > 0,
+          request === undefined ? 'no plan read' : JSON.stringify(request).slice(0, 160),
+        ),
+        ok(
+          'the approval shows on screen while the hook is out (2.1.346\'s "Would you like to proceed?")',
+          str(rec, 'planShown') === 'yes',
+          str(rec, 'planShown'),
+        ),
+        ok(
+          "the plan file is saved in the session's folder, as its `--settings`' `plansDirectory` names",
+          str(rec, 'planFile') === 'in the folder' && num(rec, 'folderPlans') >= 1,
+          `${str(rec, 'planFile')}, ${String(num(rec, 'folderPlans'))} file(s) there`,
+        ),
+        ok(
+          "nothing is saved to the user's `~/.claude/plans/` or as a new key of `~/.claude.json`",
+          userPlans === 0 && keys.length === 0,
+          `${String(userPlans)} plan file(s) added; keys added: ${keys.length === 0 ? 'none' : keys.join(', ')}`,
+        ),
+        ok(
+          'approving on its first choice ends plan mode: the turn ends in another mode',
+          typeof mode === 'string' && mode !== 'plan',
+          `Stop's permission_mode ${JSON.stringify(mode ?? null)}`,
         ),
       ];
     },

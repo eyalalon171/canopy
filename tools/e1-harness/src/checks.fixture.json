@@ -6488,5 +6488,174 @@
     ],
     "registry": [],
     "statuses": []
+  },
+  "fly-plan": {
+    "source": "2026-12-14T19-18-46.375Z-checks",
+    "marks": [
+      {
+        "scenario": "fly-plan",
+        "key": "startAt",
+        "value": 0.0
+      },
+      {
+        "scenario": "fly-plan",
+        "key": "id",
+        "value": "a28ba3da-6008-42fe-8ba5-a8b1acc4d8df"
+      },
+      {
+        "scenario": "fly-plan",
+        "key": "planAt",
+        "value": 2232.3
+      },
+      {
+        "scenario": "fly-plan",
+        "key": "planShown",
+        "value": "yes"
+      },
+      {
+        "scenario": "fly-plan",
+        "key": "planStopAt",
+        "value": 7937.3
+      },
+      {
+        "scenario": "fly-plan",
+        "key": "planFile",
+        "value": "in the folder"
+      },
+      {
+        "scenario": "fly-plan",
+        "key": "folderPlans",
+        "value": 1
+      },
+      {
+        "scenario": "fly-plan",
+        "key": "userPlansAdded",
+        "value": 0
+      },
+      {
+        "scenario": "fly-plan",
+        "key": "keysAdded",
+        "value": "[]"
+      },
+      {
+        "scenario": "fly-plan",
+        "key": "endAt",
+        "value": 10452.5
+      }
+    ],
+    "events": [
+      {
+        "at": 313.0,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "a28ba3da-6008-42fe-8ba5-a8b1acc4d8df"
+        },
+        "tag": "fly-plan"
+      },
+      {
+        "at": 2483.8,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "a28ba3da-6008-42fe-8ba5-a8b1acc4d8df"
+        },
+        "tag": "fly-plan"
+      },
+      {
+        "at": 4939.3,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "a28ba3da-6008-42fe-8ba5-a8b1acc4d8df",
+          "tool_name": "Write"
+        },
+        "tag": "fly-plan"
+      },
+      {
+        "at": 4950.3,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "a28ba3da-6008-42fe-8ba5-a8b1acc4d8df",
+          "tool_name": "Write"
+        },
+        "tag": "fly-plan"
+      },
+      {
+        "at": 5114.2,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "a28ba3da-6008-42fe-8ba5-a8b1acc4d8df",
+          "tool_name": "ToolSearch"
+        },
+        "tag": "fly-plan"
+      },
+      {
+        "at": 5114.3,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "a28ba3da-6008-42fe-8ba5-a8b1acc4d8df",
+          "tool_name": "ToolSearch"
+        },
+        "tag": "fly-plan"
+      },
+      {
+        "at": 6425.9,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PermissionRequest",
+          "session_id": "a28ba3da-6008-42fe-8ba5-a8b1acc4d8df",
+          "tool_name": "ExitPlanMode",
+          "tool_input": {
+            "plan": "**Context:** The user asked for a trivial reply.\n\n**Plan:** Reply with the single word \"done\".\n"
+          }
+        },
+        "tag": "fly-plan"
+      },
+      {
+        "at": 6426.0,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "a28ba3da-6008-42fe-8ba5-a8b1acc4d8df",
+          "tool_name": "ExitPlanMode"
+        },
+        "tag": "fly-plan"
+      },
+      {
+        "at": 7024.8,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "a28ba3da-6008-42fe-8ba5-a8b1acc4d8df",
+          "tool_name": "ExitPlanMode"
+        },
+        "tag": "fly-plan"
+      },
+      {
+        "at": 7937.3,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "a28ba3da-6008-42fe-8ba5-a8b1acc4d8df",
+          "permission_mode": "auto"
+        },
+        "tag": "fly-plan"
+      },
+      {
+        "at": 10177.5,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd",
+          "session_id": "a28ba3da-6008-42fe-8ba5-a8b1acc4d8df"
+        },
+        "tag": "fly-plan"
+      }
+    ],
+    "registry": [],
+    "statuses": []
   }
 }
