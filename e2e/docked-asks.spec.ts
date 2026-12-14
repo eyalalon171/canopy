@@ -1,7 +1,8 @@
 /**
  * Docked asks (sprint 5.25): what waits on the user's answer docks under the Claude tab of the session it's for, in a
  * *CANOPY* frame outside the terminal, which it pushes down (P5, P6). The session's card shows *asks you*, a red dot
- * since sprint 1.7 (T5-83), and its Claude tab a dot (P7); while its dock is out of view, one pointer line at the sidebar's top goes to it (P8). An ask's
+ * since sprint 1.7 (T5-83), and its Claude tab a dot (P7); Fly's count on its button counts it, and its card on Fly's
+ * page opens the dock (sprint 7.1, P8, in place of 5.25's pointer). An ask's
  * text names no absolute path (P3), and each first command shows whole in a scroll box with its length (P4). A held
  * message for a closed session docks under it, and *Deliver* there queues it (P9). A changed setup script's diff shows
  * only in its own session's view (T5-81). The built app, its own app data and the fake `claude`.
@@ -81,9 +82,18 @@ function helpers(page: Page) {
     await page.keyboard.type(line);
     await page.keyboard.press('Enter');
   };
-  const pointer = page.getByRole('status', { name: 'Asks waiting' });
+  // Sprint 7.1 (P8): Fly's count, and its card's *Open*, in place of 5.25's pointer and its *Show*.
+  const flyCount = page.getByTestId('fly-count');
+  const fly = page.getByRole('region', { name: 'Fly' });
+  const openFromFly = async (name: string) => {
+    await page.getByRole('button', { name: /^Fly:/ }).click();
+    await fly
+      .locator('.fly-card', { has: page.locator('b', { hasText: name }) })
+      .getByRole('button', { name: 'Open', exact: true })
+      .click();
+  };
   const claudeTab = page.getByRole('tab', { name: /Claude/ });
-  return { session, pane, terminal, type, pointer, claudeTab };
+  return { session, pane, terminal, type, flyCount, fly, openFromFly, claudeTab };
 }
 
 /** A `/`-rooted path at the start of a word; `~/w` and `origin/main` aren't. */
@@ -100,7 +110,7 @@ test.afterAll(() => {
   rmSync(work, { recursive: true, force: true });
 });
 
-test('an ask docks under the session that asked: pointer, Show, frame, whole first commands, ticks kept, Confirm', async () => {
+test('an ask docks under the session that asked: Fly’s count, Open, frame, whole first commands, ticks kept, Confirm', async () => {
   const repo = makeRepo('dock-repo');
   const data = dataWith('data-ask', [repoEntry(repo, 'dock-repo')]);
   const { app, page } = await launchCanopy({
@@ -108,7 +118,7 @@ test('an ask docks under the session that asked: pointer, Show, frame, whole fir
     pick: repo,
     claudeConfigDir: join(work, 'claude-config-ask'),
   });
-  const { session, pane, terminal, type, pointer, claudeTab } = helpers(page);
+  const { session, pane, terminal, type, flyCount, fly, openFromFly, claudeTab } = helpers(page);
   const asks = page.getByRole('region', { name: 'A session asks you' });
   const rows = () => terminal('s1').locator(':scope > div').count();
 
@@ -138,19 +148,20 @@ test('an ask docks under the session that asked: pointer, Show, frame, whole fir
     await expect(terminal('s1')).toContainText("api: waiting for the user's OK in Canopy");
     await expect(asks).toBeVisible();
 
-    // Another session selected: the ask's dock is out of view, so the pointer shows; its card keeps the dot (P7, P8).
+    // Another session selected: the ask's dock is out of view; Fly counts it, and its card keeps the dot (P7, P8).
     await session('s2').click();
     await expect(asks).toHaveCount(0);
-    await expect(pointer).toContainText('1 ask waiting');
+    await expect(flyCount).toHaveText('1');
     await expect(session('s1').locator('.asks-dot')).toHaveAccessibleName('Asks you');
     await expect(session('s2').locator('.asks-dot')).toHaveCount(0);
-    await pointer.getByRole('button', { name: 'Show' }).click();
+    await openFromFly('Session 1');
     await expect(page.locator('.session.selected')).toHaveAttribute('data-session-key', 's1');
     await expect(claudeTab).toHaveAttribute('aria-selected', 'true');
-    // The card with its dot and the dock with the ask show together; the pointer goes.
+    // The card with its dot and the dock with the ask show together; Fly's page closes, its count stays (7.1, P8).
     await expect(session('s1').locator('.asks-dot')).toBeVisible();
     await expect(asks).toBeVisible();
-    await expect(pointer).toHaveCount(0);
+    await expect(fly).toBeHidden();
+    await expect(flyCount).toHaveText('1');
     await expect(asks).toContainText('Start 3 sessions');
     await expect(asks.locator('.canopy-frame-label')).toHaveText('Canopy');
 
@@ -215,11 +226,11 @@ test('an ask docks under the session that asked: pointer, Show, frame, whole fir
     await expect(asks.getByRole('checkbox', { name: /task-a/ })).toBeChecked();
     await expect(asks.getByRole('button', { name: 'Confirm 2 of 3' })).toBeVisible();
 
-    // P5, P7: *Files* hides the dock; the Claude tab's dot stays, and the pointer shows the way back.
+    // P5, P7: *Files* hides the dock; the Claude tab's dot stays, and Fly still counts it.
     await page.getByRole('tab', { name: /Files/ }).click();
     await expect(asks).toHaveCount(0);
     await expect(claudeTab.locator('.tab-dot')).toBeVisible();
-    await expect(pointer).toContainText('1 ask waiting');
+    await expect(flyCount).toHaveText('1');
     await claudeTab.click();
     await expect(asks).toBeVisible();
 
@@ -250,7 +261,7 @@ test('a held message for a closed session docks under it, and Deliver keeps it f
     pick: repoA,
     claudeConfigDir: join(work, 'claude-config-held'),
   });
-  const { session, terminal, type, pointer } = helpers(page);
+  const { session, terminal, type, flyCount, openFromFly } = helpers(page);
   const held = page.getByRole('region', { name: 'A message waits for you' });
 
   try {
@@ -270,11 +281,11 @@ test('a held message for a closed session docks under it, and Deliver keeps it f
     );
     await expect(terminal('s2')).toContainText('status=held');
     await expect(held).toHaveCount(0);
-    await expect(pointer).toContainText('1 ask waiting');
+    await expect(flyCount).toHaveText('1');
     await expect(session('s1').locator('.asks-dot')).toHaveAccessibleName('Asks you');
 
-    // *Show* selects the session that isn't running; the message docks in its view, over its ended terminal.
-    await pointer.getByRole('button', { name: 'Show' }).click();
+    // Fly's *Open* selects the session that isn't running; the message docks in its view, over its ended terminal.
+    await openFromFly('Session 1');
     await expect(page.locator('.session.selected')).toHaveAttribute('data-session-key', 's1');
     await expect(held).toContainText('held-for-closed');
     await expect(held).toContainText('Session 1 (held-b) → Session 1 (held-a)');
@@ -286,7 +297,7 @@ test('a held message for a closed session docks under it, and Deliver keeps it f
     await expect(held).toHaveCount(0);
     await expect(session('s1').locator('.messages-waiting')).toHaveText('1 waiting');
     await expect(session('s1').locator('.asks-dot')).toHaveCount(0, { timeout: 1000 });
-    await expect(pointer).toHaveCount(0);
+    await expect(flyCount).toHaveCount(0);
 
     // Reopened, its queued message docks under it (P10), and nothing reaches Claude before the answer.
     await session('s1').getByRole('button', { name: 'Reopen' }).click();

@@ -339,10 +339,12 @@ test('the default pre-sets the tick, and All to manual sets everything to manual
   }
 });
 
-test('a done line that ran out of view points from the sidebar’s top, and Show opens it (T7-3)', async () => {
+// Sprint 7.1 (P8): T7-3's pointer line is now the *✓ N* on Fly's button, and the line itself the feed's.
+test('a done line that ran out of view is a ✓ on Fly’s button, read in Fly’s feed (T7-3, 7.1)', async () => {
   test.setTimeout(180_000);
   const { app, page, problems, terminal, type, session, asks, tick, done } = await setUp('away');
-  const doneLine = page.getByRole('status', { name: 'Ran in semi-auto' });
+  const doneChip = page.getByTestId('fly-done');
+  const fly = page.getByRole('region', { name: 'Fly' });
 
   try {
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
@@ -361,28 +363,26 @@ test('a done line that ran out of view points from the sidebar’s top, and Show
     await expect(terminal('s1')).toContainText('name=', { timeout: 10_000 });
     const six = await nameOf(page, 's1', 'T1-6');
 
-    // The lead's end runs 1.5 s later, once the worker is selected: its dock is out of view, so one line points to it.
+    // The lead's end runs 1.5 s later, once the worker is selected: its dock is out of view, so Fly's button says so.
     await type('s1', `apilater end_sessions ${JSON.stringify({ sessions: [six] })}`);
     await session('s2').click();
-    await expect(doneLine).toContainText('End 1 session', {
-      timeout: 20_000,
-    });
-    await expect(done).toHaveCount(0);
-    await expect(doneLine).toHaveAttribute(
-      'title',
-      /^Ran with no Confirm in Session 1’s semi-auto batch/,
+    await expect(doneChip).toHaveText('✓ 1', { timeout: 20_000 });
+    await expect(page.getByRole('button', { name: /^Fly:/ })).toHaveAccessibleName(
+      /1 done in semi-auto/,
     );
+    await expect(done).toHaveCount(0);
 
-    // Show opens the lead's Claude tab, with the line in its dock; the pointer goes.
-    await doneLine.getByRole('button', { name: 'Show' }).click();
-    await expect(session('s1')).toHaveClass(/selected/);
-    await expect(done).toContainText('End 1 session');
-    await expect(doneLine).toHaveCount(0);
+    // Fly's feed has the line, marked as the lead's; read there, the ✓ goes.
+    await page.getByRole('button', { name: /^Fly:/ }).click();
+    const line = fly.locator('.fly-line', { hasText: 'End 1 session' });
+    await expect(line).toHaveCount(1);
+    await expect(line).toContainText('by the lead');
+    await expect(doneChip).toHaveCount(0);
 
-    // Read in the dock, it doesn't point again while its minute lasts.
+    // Back on a session, it doesn't come back while its minute lasts.
     await session('s2').click();
-    await expect(session('s2')).toHaveClass(/selected/);
-    await expect(doneLine).toHaveCount(0);
+    await expect(fly).toBeHidden();
+    await expect(doneChip).toHaveCount(0);
     expect(problems).toEqual([]);
   } finally {
     await app.close();

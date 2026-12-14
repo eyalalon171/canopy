@@ -39,6 +39,12 @@
    *2026-12-09 (maintainer, sprint 2.14):* a finished turn has three lights. It is *finished* (a solid bright green)
    until the user looks at it in *Claude*, then *seen* (a green ring); *idle* (a grey ring) is left for a
    conversation with no turn yet, a new session's or one after `/clear`.
+   *Amended 2026-12-14 (sprint 7.1, [Fly brief](fly-design-brief.md)):* **Fly**, a page that drives every session.
+   One queue holds what waits on the user, oldest first: each session's permission prompt, question or plan with its
+   whole text, a turn the user started that ended, a setup script that failed, and Canopy's own asks and messages.
+   Beside it are every session with its light, branch and progress, and a feed of what happened. The button's count
+   is the queue's, which takes over from the pointer to the oldest waiting session. Answering a card in place is
+   sprint 7.2's; until then a card opens its session.
 4. **Worktrees only when two sessions share a repo.** The first session on a repo runs in the repo's own folder.
    A second one makes Canopy offer a worktree: a sibling folder `<repo>-<slug>` on a new branch. A per-repo setting
    can force *always* or *never*. An optional per-repo setup script (e.g. `.canopy/setup.sh`) installs dependencies,

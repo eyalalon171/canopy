@@ -187,6 +187,17 @@ import {
   canopySessionOn,
   makeCanopySessionFolder,
 } from './canopy-session';
+// sprint 7.1: Fly.
+import { registerFly, type Fly } from './fly/ipc';
+import type { FlyBy } from '../shared/fly';
+import {
+  ASK_CHANNELS,
+  CANOPY_SENDER,
+  MESSAGE_CHANNELS,
+  type MessageEntry,
+  type RestingLight,
+} from '../shared/api';
+import type { Ask } from '../shared/asks';
 
 // Development runs keep their data in `canopy-dev`, and tests and checks in a folder of their own, packaged or not
 // (sprint 1.2, P10; sprint 4.1, ADR 0016).
@@ -237,6 +248,8 @@ let saved: SessionStore | undefined;
 let usageStore: UsageStore | undefined;
 /** Every turn, session-API call and action of the window's own, kept 30 days (sprint 5.19, ADR 0025). */
 let activity: Activity | undefined;
+/** Fly's queue, feed and last replies, in memory (sprint 7.1); registered before any session starts. */
+let fly: Fly | undefined;
 /** Sprint 5.19 (P4): why a session is ending, when the window or an ask ended it, for its *Activity* line. */
 const endedBy = new Map<string, string>();
 
@@ -437,10 +450,11 @@ const shells = new Shells({
     if (setupOf !== undefined) {
       setupShells.delete(exit.shellId);
       const { signal } = exit;
-      firstCommands.setupEnded(
-        setupOf,
-        signal !== undefined && signal !== 0 ? 128 + signal : exit.exitCode,
-      );
+      const code = signal !== undefined && signal !== 0 ? 128 + signal : exit.exitCode;
+      firstCommands.setupEnded(setupOf, code);
+      if (code === 0)
+        fly?.queue.setupPassed(setupOf); // 7.1, P4
+      else fly?.queue.setupFailed(setupOf);
     }
   },
   program: (shellId, program) => {
@@ -466,6 +480,7 @@ const sessions = new Sessions(
       sessionApi.directory.state(sessionId, state); // 5.4
       usageStore?.ledger.state(sessionId, state, Date.now());
       if (state === 'turn_ended') remember(turnEnded(sessionId));
+      fly?.queue.state(sessionId, state); // 7.1, P4
     },
     usage: (sessionId, usage, limits, pullRequestUrl) => {
       pullRequests.record(sessionId, pullRequestUrl);
@@ -503,6 +518,18 @@ const sessions = new Sessions(
     // 5.19, P2: a turn's record, for *Activity*.
     turn: (sessionId, record) => {
       activity?.log.turn(sessionId, record);
+      // 7.1, P4 and P6: a card for the user's ended turn, a feed line, the session's last reply.
+      fly?.feed.turn(sessionId, record);
+      fly?.queue.turn(sessionId, record);
+      fly?.changed();
+    },
+    // 7.1, P3: a dialog the session waits on, or a task it made or finished.
+    fly: (sessionId, event) => {
+      if (event.type === 'dialog') fly?.queue.dialog(sessionId, event.dialog);
+      else {
+        fly?.feed.task(sessionId, event.done, event.subject);
+        fly?.queue.activity(sessionId);
+      }
     },
     prompt: (sessionId, text) => {
       send(CHANNELS.prompt, { sessionId, text });
@@ -510,6 +537,7 @@ const sessions = new Sessions(
       remember(saved?.prompted(sessionId, text, Date.now()));
       void canopySession?.store.prompted(sessionId).catch(keptFailed); // 7.3
       messages?.center.userTurn(sessionId); // 7.3, P5: the loop guard counts again
+      fly?.queue.prompt(sessionId); // 7.1, P4: the user's turn answers its *turn ended* card
       const label = labelFromPrompt(text);
       if (label !== undefined) usageStore?.ledger.labelled(sessionId, label);
     },
@@ -525,6 +553,8 @@ const sessions = new Sessions(
       void batch?.service.ended(exit.sessionId); // 5.7
       asks?.ended(exit.sessionId); // 5.11
       firstCommands.sessionEnded(exit.sessionId); // 5.17
+      fly?.queue.ended(exit.sessionId); // 7.1
+      fly?.feed.forget(exit.sessionId);
       setupAsks.delete(exit.sessionId); // T5-63
       sessionLinks.ended(exit.sessionId);
       usageStore?.ledger.ended(exit.sessionId, Date.now());
@@ -588,6 +618,7 @@ function agentLaunchSettings(): AgentLaunchSettings {
   return {
     ...(agent.path === '' ? {} : { executable: agent.path }),
     ...(extraArgs.length === 0 ? {} : { extraArgs }),
+    ...(agent.taskTools === 'when-present' ? {} : { taskTools: true }), // 7.1, P10
   };
 }
 
@@ -1027,6 +1058,7 @@ async function checkAndRunSetup(
       check.change.current === undefined);
   if (check.kind === 'refused') {
     firstCommands.setupEnded(request.sessionId, undefined); // 5.17, P4: typed, not sent
+    fly?.queue.setupFailed(request.sessionId); // 7.1, P4
     return { kind: 'failed', reason: `Setup script: ${check.reason}` };
   }
   if (!runs) {
@@ -1060,7 +1092,10 @@ async function checkAndRunSetup(
   });
   // 5.17, P4: its end decides the first command; one that didn't start keeps it typed.
   if (opened.kind === 'opened') setupShells.set(opened.shellId, request.sessionId);
-  else firstCommands.setupEnded(request.sessionId, undefined);
+  else {
+    firstCommands.setupEnded(request.sessionId, undefined);
+    fly?.queue.setupFailed(request.sessionId); // 7.1, P4
+  }
   return opened;
 }
 
@@ -1791,7 +1826,9 @@ async function main(): Promise<void> {
     (event, sessionId: unknown, state: unknown, light: unknown): boolean => {
       if (!fromOurWindow(event) || typeof sessionId !== 'string') return false;
       if (typeof state !== 'string' || typeof light !== 'string') return false;
-      return sessionApi.directory.windowLight(sessionId, state, light);
+      const fits = sessionApi.directory.windowLight(sessionId, state, light);
+      if (fits) fly?.queue.windowLight(sessionId, light as RestingLight); // 7.1, P4: *seen* answers the card
+      return fits;
     },
   );
 
@@ -1806,6 +1843,25 @@ async function main(): Promise<void> {
       console.error('Canopy: could not load usage.json:', error);
     },
   );
+  // sprint 7.1: Fly, before any session starts; Canopy's own items are checked against the asks and the log.
+  fly = registerFly({
+    handle: (channel, listener) => {
+      ipcMain.handle(channel, listener);
+    },
+    fromOurWindow,
+    send,
+    session: (sessionId) => {
+      const entry = sessionApi.directory.list().find((s) => s.id === sessionId);
+      return entry === undefined
+        ? undefined
+        : {
+            name: shownName(entry),
+            repoPath: entry.repoPath,
+            ...(entry.canopy === true ? { canopy: true } : {}),
+          };
+    },
+    canopyItem: flyCanopyItem,
+  });
   // sprint 5.19: *Activity*, loaded before any session starts; the session API's calls logged into it.
   await registerActivity({
     dir: join(app.getPath('userData'), 'activity'),
@@ -1884,11 +1940,19 @@ async function main(): Promise<void> {
       ipcMain.handle(channel, listener);
     },
     fromOurWindow,
-    send,
+    // 7.1, P5: a new ask brings its caller's cards back from *Later*.
+    send: (channel, ...args) => {
+      send(channel, ...args);
+      if (channel === ASK_CHANNELS.changed) flyAsks(args[0] as readonly Ask[]);
+    },
     notify: async (sessionId, text) => {
+      flyAnswerNotices.add(text); // 7.1
       await messages?.center.notify(sessionId, text);
     },
-    log: (repoPath, text) => messages?.center.tellUser(repoPath, text), // 7.6, P4
+    log: (repoPath, text) => {
+      flyAnswerNotices.add(text); // 7.1
+      messages?.center.tellUser(repoPath, text); // 7.6, P4
+    },
     answered: (answer) => {
       windowAction(answer.action, answer.text, answer.sessionId, answer.repoPath); // 5.19, P4
     },
@@ -2094,13 +2158,55 @@ async function sendMessage(caller: string, to: unknown, text: unknown): Promise<
   return messages.center.send(caller, to, text);
 }
 
+/**
+ * Sprint 7.1 (P5): the session a Canopy item waits on, by the key 5.25's list gives it, or undefined when it no longer
+ * waits: an ask, a message held for the user's *Deliver*, a reopened session's queued messages.
+ */
+function flyCanopyItem(key: string): string | undefined {
+  const [kind, id] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
+  if (kind === 'ask') return asks?.list().find((a) => a.id === id)?.caller.sessionId;
+  const log = messages?.center.log() ?? [];
+  if (kind === 'held') return log.find((e) => e.id === id && e.status === 'held')?.to.sessionId;
+  if (kind === 'queued')
+    return log.some((e) => e.status === 'queued' && e.to.sessionId === id) ? id : undefined;
+  return undefined;
+}
+
+/**
+ * Sprint 7.1 (P6): the app's notices of an ask's answer, to its caller and in the repo's log. The feed has the answer
+ * as its window line (*Activity*'s), so each notice is left out of it once.
+ */
+const flyAnswerNotices = new Set<string>();
+
+/** Sprint 7.1 (P5, P6): a message added or changed, for Fly: its line once, and its receiver's cards back. */
+const flyMessagesSeen = new Set<string>();
+function flyMessage(entry: MessageEntry): void {
+  if (flyMessagesSeen.has(entry.id)) return;
+  flyMessagesSeen.add(entry.id);
+  if (flyMessagesSeen.size > 10_000) flyMessagesSeen.clear();
+  const answer = entry.from.sessionId === CANOPY_SENDER && flyAnswerNotices.delete(entry.text);
+  if (!answer) fly?.feed.message(entry);
+  fly?.queue.activity(entry.to.sessionId);
+}
+
+/** The asks Fly has heard of (sprint 7.1, P5), so only a new one brings its caller's cards back. */
+let flyAsksSeen: ReadonlySet<string> = new Set();
+function flyAsks(list: readonly Ask[]): void {
+  for (const ask of list) if (!flyAsksSeen.has(ask.id)) fly?.queue.activity(ask.caller.sessionId);
+  flyAsksSeen = new Set(list.map((a) => a.id));
+}
+
 function messageDeps(): MessageDeps {
   return {
     handle: (channel, listener) => {
       ipcMain.handle(channel, listener);
     },
     fromOurWindow,
-    send,
+    // 7.1: Fly hears each entry the window does.
+    send: (channel, ...args) => {
+      send(channel, ...args);
+      if (channel === MESSAGE_CHANNELS.changed) flyMessage(args[0] as MessageEntry);
+    },
     file: join(app.getPath('userData'), 'messages.json'),
     running: () =>
       sessionApi.directory.list().map((s) => ({
@@ -2467,6 +2573,12 @@ function registerModes(): void {
 }
 
 /** Sprint 5.19 (P4): one of the window's own actions, a line in *Activity*. */
+/** Sprint 7.1 (P6): who gave an answer the feed shows: the user's *Confirm* or *Decline*, a semi-auto lead's run. */
+function flyBy(action: WindowAction): FlyBy | undefined {
+  if (action === 'confirm' || action === 'decline') return 'you';
+  return action === 'ran' ? 'lead' : undefined;
+}
+
 function windowAction(
   action: WindowAction,
   text: string,
@@ -2477,6 +2589,15 @@ function windowAction(
     ...(sessionId === undefined ? {} : { sessionId }),
     ...(repoPath === undefined ? {} : { repoPath }),
   });
+  // 7.1, P6: the feed shows it as *Activity* words it; a confirm or decline marked with who gave it.
+  fly?.feed.window(
+    text,
+    {
+      ...(sessionId === undefined ? {} : { sessionId }),
+      ...(repoPath === undefined ? {} : { repoPath }),
+    },
+    flyBy(action),
+  );
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

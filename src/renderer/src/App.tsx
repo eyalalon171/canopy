@@ -82,10 +82,11 @@ import { useRepoWorktrees } from './useRepoWorktrees';
 import { FirstRunPane } from './FirstRunChecks'; // sprint 4.3
 import { useAsks } from './useAsks'; // sprint 5.11
 // Sprint 5.25: what waits on the user, docked under its session's Claude tab, and the sidebar's pointer to it.
-import { waitingFor, waitingItems, waitingSession } from './waiting';
+import { waitingFor, waitingItems } from './waiting';
 import { WaitingDock } from './WaitingDock';
 import type { WaitingAnswers } from './WaitingPanel';
-import { DonePointer, WaitingPointer } from './WaitingPointer'; // T7-3: DonePointer
+import { FlyView, useDoneChip, useFly } from './FlyView'; // sprint 7.1, in place of 5.25's and T7-3's pointers
+import { flyQueue } from './fly-view'; // sprint 7.1
 import { MessagesLog } from './MessagesLog';
 import { heldCount, queuedFor, repoLog, sessionLog } from './messages-view';
 import { useMessages } from './useMessages';
@@ -291,12 +292,21 @@ export function App() {
   const [activityOpen, setActivityOpen] = useState(false);
   const [activityMounted, setActivityMounted] = useState(false);
   const [activityFocus, setActivityFocus] = useState<ActivityFocus>();
+  /** Sprint 7.1 (P8): Fly, over the session pane as *Activity* is; kept mounted once opened, so it keeps its place. */
+  const [flyOpen, setFlyOpen] = useState(false);
+  const [flyMounted, setFlyMounted] = useState(false);
   /** A repo's message log, over the session pane as Plans is, opened from its row (sprint 5.6, P7). */
   const [messagesRepo, setMessagesRepo] = useState<string>();
   // Another view opened over it hides the repo's log until that view closes.
   const messagesShown =
-    messagesRepo !== undefined && !settingsOpen && !usageOpen && !plansOpen && !activityOpen;
-  const covered = settingsOpen || usageOpen || plansOpen || activityOpen || messagesShown;
+    messagesRepo !== undefined &&
+    !settingsOpen &&
+    !usageOpen &&
+    !plansOpen &&
+    !activityOpen &&
+    !flyOpen; // 7.1
+  const covered =
+    settingsOpen || usageOpen || plansOpen || activityOpen || flyOpen || messagesShown;
   const messagesOf = (path: string) => messagesShown && messagesRepo === path;
   const [settingsPage, setSettingsPage] = useState<SettingsPage>('general');
   /** Hide whitespace-only changes in diffs (maintainer, 2026-12-05): the default, until Canopy quits. */
@@ -714,15 +724,27 @@ export function App() {
     setSettingsOpen(false);
     setUsageOpen(false);
     setPlansOpen(false);
+    setFlyOpen(false); // 7.1
     if (sessionId !== undefined) setActivityFocus((f) => ({ sessionId, at: (f?.at ?? 0) + 1 }));
     setActivityMounted(true);
     setActivityOpen(on);
+  };
+
+  /** Sprint 7.1 (P8): opens Fly (or closes it), mounting it as *Activity*'s button does. */
+  const openFly = (on: boolean) => {
+    setSettingsOpen(false);
+    setUsageOpen(false);
+    setPlansOpen(false);
+    setActivityOpen(false);
+    setFlyMounted(true);
+    setFlyOpen(on);
   };
 
   const openSettings = (page?: SettingsPage) => {
     if (page !== undefined) setSettingsPage(page);
     setUsageOpen(false);
     setActivityOpen(false); // 5.19
+    setFlyOpen(false); // 7.1
     setPlansOpen(false);
     setSettingsOpen(true);
     // What was found on this machine may have changed since (an editor installed): ask again each time.
@@ -874,6 +896,7 @@ export function App() {
         setSettingsOpen(false);
         setUsageOpen(false);
         setActivityOpen(false); // 5.19
+        setFlyOpen(false); // 7.1
         setMessagesRepo(undefined);
         setPlansFocus({ repoPath: entry.from.repoPath, item: link.item, at: Date.now() });
         setPlansMounted(true);
@@ -886,6 +909,7 @@ export function App() {
       setSettingsOpen(false);
       setUsageOpen(false);
       setActivityOpen(false); // 5.19
+      setFlyOpen(false); // 7.1
       setPlansOpen(false);
       setMessagesRepo(undefined);
       dispatch({ type: 'select', key: target.key });
@@ -949,7 +973,15 @@ export function App() {
   const dockInView = (sessionId: string) =>
     !covered && selected?.id === sessionId && selected.tab === CLAUDE_TAB;
   const docked = selected?.id === undefined ? [] : waitingFor(waiting, selected.id);
-  const outOfView = waiting.filter((item) => !dockInView(waitingSession(item)));
+  // Sprint 7.1 (P8): Fly's count is the one count of what waits, in place of 5.25's pointer: every card in its queue,
+  // *Later* left out. T7-3's *done* lines out of view are the *✓ N* beside it, Fly's page counting as in view.
+  const fly = useFly();
+  const flyCount = flyQueue(fly.cards, waiting, fly.later).queue.length;
+  const doneChip = useDoneChip(
+    doneAsks,
+    model.sessions.map((s) => ({ id: s.id, running: isRunning(s) })),
+    (sessionId) => flyOpen || dockInView(sessionId),
+  );
   const answers: WaitingAnswers = {
     confirmAsk: (id, on) => void window.canopy.confirmAsk(id, on),
     declineAsk: (id) => void window.canopy.declineAsk(id),
@@ -965,6 +997,7 @@ export function App() {
     setSettingsOpen(false);
     setUsageOpen(false);
     setActivityOpen(false); // 5.19
+    setFlyOpen(false); // 7.1
     setPlansOpen(false);
     setMessagesRepo(undefined);
     dispatch({ type: 'select', key: entry.key });
@@ -977,9 +1010,13 @@ export function App() {
     showSession(entry);
     dispatch({ type: 'tab', key: entry.key, tab: CLAUDE_TAB });
   };
-  const showOldestWaiting = () => {
-    const first = outOfView[0];
-    if (first !== undefined) showDockOf(waitingSession(first));
+  /** Sprint 7.1 (P4): a *setup failed* card's *Open*, as the card's setup mark opens its *Setup* tab. */
+  const showSetupOf = (sessionId: string) => {
+    const entry = model.sessions.find((s) => s.id === sessionId);
+    if (entry === undefined) return;
+    const setup = setupMark(entry);
+    showDockOf(sessionId);
+    if (setup !== undefined) dispatch({ type: 'tab', key: entry.key, tab: setup.shell.key });
   };
   const goneOnes = goneAtClose(model);
 
@@ -1403,14 +1440,6 @@ export function App() {
               </button>
             </div>
           )}
-          <WaitingPointer count={outOfView.length} onShow={showOldestWaiting} />
-          {/* T7-3: a semi-auto lead's done line that ran out of view, a minute each, as the dock keeps it. */}
-          <DonePointer
-            done={doneAsks}
-            sessions={model.sessions.map((s) => ({ id: s.id, running: isRunning(s) }))}
-            inView={dockInView}
-            onShow={showDockOf}
-          />
           {/* Sprint 7.3 (P2): Canopy's own session, above every repo. */}
           {canopyCard !== undefined && (
             <ul className="sessions canopy-pinned" aria-label="Canopy's own session">
@@ -1481,6 +1510,7 @@ export function App() {
                         setSettingsOpen(false);
                         setUsageOpen(false);
                         setActivityOpen(false); // 5.19
+                        setFlyOpen(false); // 7.1
                         setPlansOpen(false);
                         setMessagesRepo(messagesOf(repo.path) ? undefined : repo.path);
                       }}
@@ -1683,6 +1713,33 @@ export function App() {
             })}
           </ul>
         </div>
+        {/* Sprint 7.1 (P8): Fly, with the count of what waits on the user and a semi-auto lead's done lines. */}
+        <button
+          type="button"
+          className={flyOpen ? 'settings-button fly-button on' : 'settings-button fly-button'}
+          aria-pressed={flyOpen}
+          aria-label={`Fly: ${String(flyCount)} waiting${doneChip > 0 ? `, ${String(doneChip)} done in semi-auto` : ''}`}
+          title="Everything waiting on you, every session's progress, and what just happened"
+          onClick={() => {
+            openFly(!flyOpen);
+          }}
+        >
+          <span aria-hidden="true">✈</span> Fly
+          {(flyCount > 0 || doneChip > 0) && (
+            <span className="fly-badges" aria-hidden="true">
+              {doneChip > 0 && (
+                <span className="fly-done-chip" data-testid="fly-done">
+                  ✓ {doneChip}
+                </span>
+              )}
+              {flyCount > 0 && (
+                <span className="fly-count" data-testid="fly-count">
+                  {flyCount}
+                </span>
+              )}
+            </span>
+          )}
+        </button>
         <button
           type="button"
           className={plansOpen ? 'settings-button plans-button on' : 'settings-button plans-button'}
@@ -1692,6 +1749,7 @@ export function App() {
             setSettingsOpen(false);
             setUsageOpen(false);
             setActivityOpen(false); // 5.19
+            setFlyOpen(false); // 7.1
             setPlansMounted(true);
             setPlansOpen(!plansOpen);
           }}
@@ -1707,6 +1765,7 @@ export function App() {
             setSettingsOpen(false);
             setPlansOpen(false);
             setActivityOpen(false); // 5.19
+            setFlyOpen(false); // 7.1
             setUsageOpen(!usageOpen);
           }}
         >
@@ -1945,6 +2004,7 @@ export function App() {
                 setSettingsOpen(false);
                 setUsageOpen(false);
                 setActivityOpen(false); // 5.19
+                setFlyOpen(false); // 7.1
                 setPlansOpen(false);
                 setMessagesRepo(repoPath);
               }}
@@ -2215,6 +2275,22 @@ export function App() {
             </div>
           </div>
         )}
+        {flyMounted && (
+          <FlyView
+            fly={fly}
+            waiting={waiting}
+            answers={answers}
+            sessions={model.sessions}
+            repos={model.repos}
+            batches={batches}
+            hidden={!flyOpen}
+            onOpen={showDockOf}
+            onOpenSetup={showSetupOf}
+            onClose={() => {
+              setFlyOpen(false);
+            }}
+          />
+        )}
         {activityMounted && (
           <ActivityView
             repos={model.repos}
@@ -2231,6 +2307,7 @@ export function App() {
             onClose={() => {
               setUsageOpen(false);
               setActivityOpen(false); // 5.19
+              setFlyOpen(false); // 7.1
             }}
           />
         )}

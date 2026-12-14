@@ -1,6 +1,7 @@
 import type { TurnRecord } from '../../shared/activity';
 import type { ConversationStart, PlanLimits, SessionLink, SessionUsage } from '../../shared/api';
 import type { FirstRunFix } from '../../shared/first-run';
+import type { FlyEvent } from '../../shared/fly'; // sprint 7.1
 
 /**
  * The boundary between Canopy and a coding agent (ADR 0004). Everything agent-specific — the command, its
@@ -68,6 +69,11 @@ export interface LaunchOptions {
    * against its agent's own modes and passes only one it knows, after the user's extra arguments so it wins.
    */
   readonly permissionMode?: string;
+  /**
+   * Turn on the agent's task tools (sprint 7.1, P10), for Fly's feed: never over a value the user's environment set.
+   * An adapter whose agent has none ignores it.
+   */
+  readonly taskTools?: boolean;
 }
 
 /** What a session's watcher reports. */
@@ -114,6 +120,12 @@ export interface SessionEvents {
    * learned later, such as its spend. An adapter that can't tell never calls it.
    */
   turn(record: TurnRecord): void;
+  /**
+   * What Fly shows beyond the state (sprint 7.1, P3): the dialog a *needs you* waits on, reported before the state that
+   * shows it, and the agent's tasks as they're made and done. An adapter that can't tell never calls it, and its
+   * *needs you* cards are an unknown kind with *Open* only.
+   */
+  fly(event: FlyEvent): void;
 }
 
 /** A message from one session to another (sprint 5.6, ADR 0022), as Canopy hands it to the receiver's adapter. */

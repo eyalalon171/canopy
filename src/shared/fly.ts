@@ -1,0 +1,108 @@
+/**
+ * Fly (sprint 7.1; the Fly brief): one page that shows everything waiting on the user, across every repo, beside each
+ * session's last reply, one feed of what happened and each session's plan progress. Main keeps the queue of Claude's
+ * cards, the *Later* fold and the feed (`src/main/fly/`); the window shows them, and lists Canopy's own items (asks,
+ * held and queued messages) from the same list 5.25's dock reads. Every text here is the agent's or main's own words,
+ * shown as text, never as HTML (ADR 0007).
+ */
+
+/** The longest text of a Claude dialog's card, in characters, before it is cut and offers *Open* (P4). */
+export const FLY_DIALOG_MAX = 64 * 1024;
+
+/** How many feed lines main keeps in memory (P6; the sprint's open question: revisit if a line is missed). */
+export const FLY_FEED_MAX = 1000;
+
+/** One question of an `AskUserQuestion`-style dialog, as the agent asked it. */
+export interface FlyQuestion {
+  readonly question: string;
+  readonly header?: string;
+  readonly options: readonly { readonly label: string; readonly description?: string }[];
+  readonly multiSelect: boolean;
+}
+
+/**
+ * A dialog of the agent's own that waits on the user (P3), as its adapter read it from the agent's hooks. Canopy only
+ * shows it in 7.1; 7.2 answers it.
+ */
+export type FlyDialog =
+  | {
+      readonly kind: 'permission';
+      /** The tool and its whole input, as the agent sent them (`input` is JSON text). */
+      readonly tool: string;
+      readonly input: string;
+      /** The agent's own "don't ask again" suggestions, as JSON text, when it gave any. */
+      readonly suggestions?: string;
+    }
+  | { readonly kind: 'question'; readonly questions: readonly FlyQuestion[] }
+  | {
+      readonly kind: 'plan';
+      /** The plan's text (Markdown), from the hook's payload: never a file the agent wrote. */
+      readonly plan: string;
+    };
+
+/**
+ * An event an adapter reports for Fly (`SessionEvents.fly`), beside the state it already reports. Nothing outside the
+ * adapter reads a hook's field (ADR 0004).
+ */
+export type FlyEvent =
+  | { readonly type: 'dialog'; readonly dialog: FlyDialog }
+  | { readonly type: 'task'; readonly done: boolean; readonly subject: string };
+
+/** What a Claude card is about (P4); Canopy's own items are drawn by 5.25's `WaitingPanel` and aren't among them. */
+export type FlyCardKind = 'needs-you' | 'turn-ended' | 'setup-failed';
+
+/** A card of main's queue. */
+export interface FlyCard {
+  /** Main's id for it: `needs:<session>:<n>`, `ended:<session>:<turn>`, `setup:<session>`. */
+  readonly id: string;
+  readonly sessionId: string;
+  readonly kind: FlyCardKind;
+  /** When it began to wait, in ms since the epoch. */
+  readonly at: number;
+  /** A *needs you*'s dialog, when the adapter knew it; absent for an unknown kind, which has *Open* only. */
+  readonly dialog?: FlyDialog;
+  /** A *turn ended*'s whole last reply, when the agent gave one. */
+  readonly reply?: string;
+  /** The dialog's text was over `FLY_DIALOG_MAX` and was cut: the card says so and offers *Open*. */
+  readonly cut?: true;
+}
+
+/** Who gave an answer a feed line records (P6): the user's *Confirm* or *Decline*, or a semi-auto lead's run. */
+export type FlyBy = 'you' | 'lead';
+
+/** One line of the feed (P6). */
+export interface FlyLine {
+  readonly id: string;
+  readonly at: number;
+  readonly kind: 'turn' | 'task' | 'message' | 'window';
+  readonly sessionId?: string;
+  /** The session's name as the sidebar showed it then. */
+  readonly sessionName?: string;
+  /** Its repo's folder; none for Canopy's own session. */
+  readonly repoPath?: string;
+  /** What happened, in one line, as main wrote it. */
+  readonly text: string;
+  /** For an answer: who gave it. */
+  readonly by?: FlyBy;
+  /** For a turn started by a message: its sender. */
+  readonly sender?: string;
+}
+
+/** Fly as main sends it: its cards oldest first, what's in *Later* by card id, the feed newest first, last replies. */
+export interface FlySnapshot {
+  readonly cards: readonly FlyCard[];
+  /** Card ids in *Later*, Canopy's own items' keys (`ask:<id>`, `held:<id>`, `queued:<session>`) among them. */
+  readonly later: readonly string[];
+  readonly feed: readonly FlyLine[];
+  /** Each running session's last reply, whole, by session id. */
+  readonly replies: Readonly<Record<string, string>>;
+}
+
+/** The ids the window may send for *Not yet* and *pick*: a card's, or a Canopy item's key. Checked again in main. */
+export function isFlyCardId(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length <= 300 &&
+    /^(needs|ended|setup|ask|held|queued):[A-Za-z0-9:_-]+$/.test(value)
+  );
+}

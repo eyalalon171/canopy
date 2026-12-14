@@ -133,13 +133,15 @@ test('messages: one repo delivered, another held for Deliver, a closed session a
   await expect(session('s2').locator('.messages-new')).toHaveCount(0);
 
   // Another repo: held, docked under its receiver (sprint 5.25, P9) and counted on both repos' rows; nothing reaches
-  // the receiver. The sender is selected, so the pointer shows the way.
+  // the receiver. The sender is selected, so Fly's card shows the way (sprint 7.1, P8).
   await send('s3', 'receiver-a', 'cross-repo-hello');
   await expect(terminal('s3')).toContainText('api: message to=Session 2 status=held');
   await expect(held).toHaveCount(0);
+  await page.getByRole('button', { name: /^Fly:/ }).click();
   await page
-    .getByRole('status', { name: 'Asks waiting' })
-    .getByRole('button', { name: 'Show' })
+    .getByRole('region', { name: 'Fly' })
+    .locator('.fly-card', { has: page.locator('b', { hasText: 'Session 2' }) })
+    .getByRole('button', { name: 'Open', exact: true })
     .click();
   await expect(page.locator('.session.selected')).toHaveAttribute('data-session-key', 's2');
   await expect(held).toContainText('Session 1 (repo-b) → Session 2 (repo-a)');

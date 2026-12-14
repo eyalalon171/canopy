@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { TurnRecord } from '../../../shared/activity';
+import type { FlyEvent } from '../../../shared/fly'; // 7.1
 import type { ConversationStart, PlanLimits, SessionLink, SessionUsage } from '../../../shared/api';
 import type { AgentAdapter, AgentState, SessionWatcher } from '../adapter';
 import { createClaudeAdapter } from '.';
@@ -53,6 +54,8 @@ describe('Claude adapter', () => {
   let starts: ConversationStart[] = [];
   let edits: string[] = [];
   let turns: TurnRecord[] = [];
+  /** Sprint 7.1: each Fly event, with the last state reported before it. */
+  let flies: { event: FlyEvent; state: AgentState | undefined }[] = [];
 
   beforeEach(async () => {
     dir = mkdtempSync(join(tmpdir(), 'canopy-adapter-'));
@@ -67,6 +70,7 @@ describe('Claude adapter', () => {
     starts = [];
     edits = [];
     turns = [];
+    flies = [];
     watcher = adapter.watch(SESSION, PID, {
       state: (s) => states.push(s),
       prompt: (t) => prompts.push(t),
@@ -77,6 +81,7 @@ describe('Claude adapter', () => {
       conversationStart: (s) => starts.push(s),
       edit: (path) => edits.push(path),
       turn: (record) => turns.push(record),
+      fly: (event) => flies.push({ event, state: states.at(-1) }), // 7.1
     });
   });
 
@@ -105,6 +110,30 @@ describe('Claude adapter', () => {
   const statusReport = (conversation: string, body: Record<string, unknown>) => ({
     canopy_session: SESSION,
     canopy_status: { session_id: conversation, ...body },
+  });
+
+  // Sprint 7.1, P3: a dialog reaches Fly before the state that shows it, so the card has it; tasks as they come.
+  it("reports a permission prompt's dialog before its needs you, and a task made and done", () => {
+    hook('UserPromptSubmit', { prompt: 'Run it' });
+    hook('PreToolUse', { tool_name: 'Bash', tool_input: { command: 'ls' } });
+    hook('PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'ls' } });
+    expect(flies).toEqual([
+      {
+        event: {
+          type: 'dialog',
+          dialog: { kind: 'permission', tool: 'Bash', input: '{\n  "command": "ls"\n}' },
+        },
+        state: 'working',
+      },
+    ]);
+    expect(states.at(-1)).toBe('needs_you');
+    hook('PostToolUse', { tool_name: 'Bash' });
+    hook('TaskCreated', { task_id: '1', task_subject: 'Say hi' });
+    hook('TaskCompleted', { task_id: '1', task_subject: 'Say hi' });
+    expect(flies.slice(1).map((f) => f.event)).toEqual([
+      { type: 'task', done: false, subject: 'Say hi' },
+      { type: 'task', done: true, subject: 'Say hi' },
+    ]);
   });
 
   // Sprint 5.12, P2: an edit's path at its PreToolUse, for the ownership warning; a read's is not an edit.
@@ -303,6 +332,7 @@ describe('Claude adapter', () => {
       conversationStart: () => undefined,
       edit: () => undefined,
       turn: () => undefined,
+      fly: () => undefined,
     });
     const report = (body: Record<string, unknown>) => {
       own.hook({ canopy_session: id, canopy_status: { session_id: id, ...body } });
@@ -356,6 +386,7 @@ describe('Claude adapter', () => {
       conversationStart: () => undefined,
       edit: () => undefined,
       turn: () => undefined,
+      fly: () => undefined,
     });
     own.hook({
       canopy_session: id,

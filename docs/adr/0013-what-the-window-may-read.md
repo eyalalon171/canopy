@@ -78,6 +78,12 @@ The window names **a session, never a folder or an absolute path**, and main dec
     focus and every 10 s while the window has it. Nothing is fetched.
   - Tested against real git and real links in temporary repos (`src/main/plans/read.test.ts`).
 
+- *Noted 2026-12-14 (sprint [7.1](../sprints/phase-7/sprint-7.1-fly-watch.md)):* *Fly*'s cards and feed are text main
+  sends from hook payloads it already gets ([ADR 0003](0003-per-session-hook-injection.md), amended) and from its own
+  turn records, asks and messages: no file is read for them, nor any path the window names. The window names a card
+  only by an id main gave it (`isFlyCardId`, checked again in main). A dialog's text is cut to 64 KB, a feed to 1,000
+  lines, and every text is shown as text.
+
 ## Alternatives considered
 
 - **A general `readFile(path)` checked against allowed roots** — simpler to call, but every check lives in one

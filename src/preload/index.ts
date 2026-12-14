@@ -15,6 +15,7 @@ import {
   MODE_CHANNELS, // sprint 7.6
   ACTIVITY_CHANNELS, // sprint 5.19
   PROJECT_CHANNELS, // sprint 7.5
+  FLY_CHANNELS, // sprint 7.1
   WORKTREE_REMOVED_CHANNEL, // T5-89
   type CanopyApi,
 } from '../shared/api';
@@ -354,6 +355,13 @@ const api: CanopyApi = {
     ipcRenderer.invoke(PROJECT_CHANNELS.setSpendFigure, repoPath, figure) as ReturnType<
       CanopyApi['setRepoSpendFigure']
     >,
+  // sprint 7.1: Fly.
+  fly: () => ipcRenderer.invoke(FLY_CHANNELS.read) as ReturnType<CanopyApi['fly']>,
+  onFlyQueue: (listener) => subscribe(FLY_CHANNELS.queue, listener),
+  onFlyLine: (listener) => subscribe(FLY_CHANNELS.line, listener),
+  flyNotYet: (id) =>
+    ipcRenderer.invoke(FLY_CHANNELS.notYet, id) as ReturnType<CanopyApi['flyNotYet']>,
+  flyPick: (id) => ipcRenderer.invoke(FLY_CHANNELS.pick, id) as ReturnType<CanopyApi['flyPick']>,
 };
 
 contextBridge.exposeInMainWorld('canopy', api);

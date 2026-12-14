@@ -18,6 +18,7 @@ import {
 } from '../../../shared/activity';
 import { API_SERVER_NAME } from './commands';
 import { editedPath } from './edits';
+import { turnFrom } from './fly'; // sprint 7.1
 import { hasBackgroundWork, type HookPayload } from './state';
 
 /** The fields a turn reads beyond the state rule's. */
@@ -40,6 +41,8 @@ interface Open {
   readonly promptId: string | undefined;
   readonly startedAt: number;
   readonly prompt: string;
+  /** Who started it (sprint 7.1). */
+  readonly from: ReturnType<typeof turnFrom>;
   readonly conversation: string;
   /** The conversation's cost when the turn opened; undefined when unknown. */
   readonly costAtStart: number | undefined;
@@ -198,6 +201,7 @@ export class TurnTracker {
       promptId: event.prompt_id,
       startedAt: this.now(),
       prompt: typeof event.prompt === 'string' ? shownPrompt(event.prompt) : '',
+      from: turnFrom(typeof event.prompt === 'string' ? event.prompt : ''),
       conversation: this.conversation,
       costAtStart: this.#costs.get(this.conversation),
       tools: new Map(),
@@ -227,6 +231,7 @@ export class TurnTracker {
       files: [...open.files],
       ...(spend === undefined ? {} : { spendUsd: spend }),
       ending,
+      ...open.from, // 7.1
     };
     this.#ended = { open, record };
     this.report(record);

@@ -301,6 +301,17 @@ export function SettingsView({
               placeholder="e.g. --model sonnet"
               help="Added to every session. Flags that would stop Canopy following a session are refused."
             />
+            {/* Sprint 7.1 (P10; ADR 0015 amended): Claude's task list, which Fly's feed shows. */}
+            <SelectField
+              {...field}
+              k="agents.claude.taskTools"
+              label="Task tools"
+              options={[
+                { value: 'on', label: 'On for Canopy’s sessions' },
+                { value: 'when-present', label: 'Use when present' },
+              ]}
+              help="On sets CLAUDE_CODE_ENABLE_TODO_TOOLS=1 for each session Canopy starts, so Fly’s feed shows each task Claude makes and finishes. Use when present leaves it as your environment has it. A value you set yourself is always kept."
+            />
           </>
         )}
         {repo !== undefined && (

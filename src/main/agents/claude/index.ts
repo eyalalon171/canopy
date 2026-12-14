@@ -12,6 +12,7 @@ import { publishedArtifact } from './artifacts';
 import { conversationStart } from './conversation';
 import { claudeFirstRun } from './first-run';
 import { editedPath } from './edits';
+import { flyEvent } from './fly'; // sprint 7.1
 import { postToInbox } from './inbox';
 import { showsTrustPrompt, TRUST_TAIL } from './trust';
 import { TurnTracker } from './turns';
@@ -161,6 +162,9 @@ class ClaudeWatcher implements SessionWatcher {
     if (artifact !== undefined) {
       this.events.link({ kind: 'artifact', title: artifact.title }, artifact.url);
     }
+    // Sprint 7.1 (P3): a dialog before the state that shows it, so Fly's card has it; a task as it's made or done.
+    const fly = flyEvent(hook as unknown as Readonly<Record<string, unknown>>);
+    if (fly !== undefined) this.events.fly(fly);
     this.lastHookAt = Date.now();
     this.apply({ source: 'hook', payload: hook });
     // T2-29: the conversation it now holds, new or resumed, for the window's light; on every start but `/compact`'s,
@@ -403,6 +407,7 @@ export function createClaudeAdapter(options: ClaudeAdapterOptions = {}): AgentAd
           withApi === undefined || secret === undefined
             ? undefined
             : { socketPath: withApi.socketPath, secret },
+          launchOptions.taskTools === true, // 7.1, P10
         ),
       };
     },

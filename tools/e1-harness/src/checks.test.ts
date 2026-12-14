@@ -1521,3 +1521,67 @@ describe('permission-mode (sprint 7.5)', () => {
     ]);
   });
 });
+
+// Sprint 7.1 (P12): what Fly reads, cut from the run of 2026-12-14 on 2.1.346.
+describe("the checks of Fly's signals fail, naming what differed", () => {
+  const without = (f: Fixture, event: string) => ({
+    ...f,
+    events: f.events.filter((e) => e.payload.hook_event_name !== event),
+  });
+
+  it('fly-permission: a PermissionRequest with no suggestions', () => {
+    const rec = recordingOf('fly-dialogs', (f) => ({
+      ...f,
+      events: f.events.map((e) => {
+        const payload = { ...e.payload } as unknown as Record<string, unknown>;
+        delete payload['permission_suggestions'];
+        return { ...e, payload: payload as unknown as typeof e.payload };
+      }),
+    }));
+    expect(failed('fly-permission', rec)).toEqual([
+      'it carries `permission_suggestions`, an array, which the card words',
+    ]);
+  });
+
+  it('fly-question: a question whose options lost their labels, and no PreToolUse', () => {
+    const rec = recordingOf('fly-dialogs', (f) => ({
+      ...without(f, 'PreToolUse'),
+      events: without(f, 'PreToolUse').events.map((e) =>
+        e.payload.tool_name === 'AskUserQuestion'
+          ? { ...e, payload: { ...e.payload, tool_input: { questions: [{ text: 'Which?' }] } } }
+          : e,
+      ),
+    }));
+    expect(failed('fly-question', rec)).toEqual([
+      'the adapter reads the `PermissionRequest` as a question with its header, options and descriptions',
+      'its `PreToolUse` carries the same questions',
+    ]);
+  });
+
+  it('fly-tasks: no TaskCompleted, as without the variable', () => {
+    const rec = recordingOf('fly-dialogs', (f) => without(f, 'TaskCompleted'));
+    expect(failed('fly-tasks', rec)).toEqual([
+      'with the variable set, a task made and then done reach the adapter, each with its subject',
+    ]);
+  });
+
+  it('fly-message-turn: a posted turn whose wrapper names no sender', () => {
+    const rec = recordingOf('inbox-post', (f) => ({
+      ...f,
+      events: f.events.map((e) =>
+        (e.payload.prompt ?? '').includes('INBOX-IDLE')
+          ? {
+              ...e,
+              payload: {
+                ...e.payload,
+                prompt: (e.payload.prompt ?? '').replace(/ from-name="[^"]*"/, ''),
+              },
+            }
+          : e,
+      ),
+    }));
+    expect(failed('fly-message-turn', rec)).toEqual([
+      "the adapter reads the posted turn's prompt as a message from its sender",
+    ]);
+  });
+});

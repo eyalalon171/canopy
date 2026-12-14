@@ -117,6 +117,11 @@
 - **The last reply comes from a hook,** as this brief's default says: `Stop`'s `last_assistant_message`, kept by
   5.19's per-turn records.
 
+*Note, 2026-12-14 (sprint 7.1, shipped):* the note above holds as built. Fly's queue draws Canopy's asks, held
+messages and queued messages with 5.25's `WaitingPanel`, and a session's card from the hooks' payloads. Its snapshot
+(`fly()`, ADR 0013 noted) is what 6.3 carries. A semi-auto lead's *done* line, which 7.6 drew on its own out of
+view, is a line in the feed and a ✓ on Fly's button.
+
 ## Accepted defaults (stated with veto at 6.1's opening; not yet vetoed)
 
 - **The server lives in main**, apart from `CanopyApi`.

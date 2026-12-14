@@ -249,6 +249,13 @@ Claude Code's own settings.
     It changes nothing about any session: when the repo's spend today passes it, *Activity* logs one row ([ADR
     0017](0017-usage-over-time.md), amended), and no mode, session or setting changes (the leads brief's decision 11:
     watched, not capped).
+- *Amended 2026-12-14 (sprint [7.1](../sprints/phase-7/sprint-7.1-fly-watch.md)): Claude's task tools.* Canopy's
+  sessions run with `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` in their environment, so Claude keeps a task list whose hooks
+  *Fly*'s feed reads ([ADR 0003](0003-per-session-hook-injection.md), amended). *Claude* → *Task tools*
+  (`agents.claude.taskTools`) is *On for Canopy's sessions*, the default, or *Use when present*, which sets nothing.
+  Either way a value the user's own environment already has is passed through unchanged, `0` included. Read at each
+  launch, so it reaches sessions started after the change. No version change.
+
 ## Alternatives considered
 
 - **Settings in `repos.json`, or one file for everything** — one loader, but a corrupt or newer file would then lose
