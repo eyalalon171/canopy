@@ -218,6 +218,18 @@ Canopy derives each session's state from three signals:
   `last_assistant_message`, `background_tasks`, each `PreToolUse`'s `tool_name`, `agent_id` and edited path, and
   `PostToolUseFailure`. No new hook and no change to `--settings`. The state rule is unchanged; a turn it ends with no
   hook (an Esc) is recorded as *stopped*.
+- *Amended 2026-12-14 (sprint [7.1](../sprints/phase-7/sprint-7.1-fly-watch.md)): **what *Fly* reads, and two task
+  hooks.*** Each session's `--settings` also passes `TaskCreated` and `TaskCompleted` (async, no matcher), whose
+  `task_subject` *Fly*'s feed shows as a task made or done. Claude Code fires them only when its task tools are on,
+  which Canopy turns on with `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` ([ADR 0015](0015-settings.md), amended). For a card the
+  adapter reads, from hooks it already gets: `PermissionRequest`'s `tool_name`, `tool_input` and
+  `permission_suggestions`; `AskUserQuestion`'s `questions` (each one's `question`, `header`, `multiSelect`, and its
+  options' `label` and `description`); `ExitPlanMode`'s `plan`, never its `planFilePath` nor any file under
+  `~/.claude/plans/`; and `UserPromptSubmit`'s wrapper, which says who started a turn (the user, a message with its
+  sender's `from-name`, a background task, a subagent's report). The state rule is unchanged. Measured on 2.1.346
+  (7.1's P2 trial, and `pnpm e1 checks`' `fly-permission`, `fly-question`, `fly-tasks` and `fly-message-turn`): a
+  dialog's `PreToolUse` comes 0–10 ms before its `PermissionRequest`, and both task hooks fire inside the task tool's
+  own `PreToolUse` and `PostToolUse`.
 
 The mapping from signals to states lives in the Claude Code adapter ([ADR 0004](0004-agent-adapter-boundary.md)).
 Its reference implementation and the measurements are in `tools/e1-harness/`; re-scoring the E1 run with this exact

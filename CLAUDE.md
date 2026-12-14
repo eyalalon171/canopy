@@ -133,7 +133,9 @@ file wins.
   *Setup* tab of that repo waiting on the same text. **An ask's first command, which the user confirmed, is `claude`'s own prompt
   argument** (sprint 5.21): last, after a `--`, at its first launch only, never one bare word, and with a setup script
   only once it passed. Never through a shell; every value is checked in main before it's saved
-  or used. **The first-run checks run only what ADR 0015 names** (sprint 4.3), while no repo is listed or on *Check
+  or used. **Canopy's sessions get `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`** (sprint 7.1), for the task hooks *Fly* reads,
+  unless *Claude* → *Task tools* is *Use when present*; a value in the user's own environment always passes unchanged.
+  **The first-run checks run only what ADR 0015 names** (sprint 4.3), while no repo is listed or on *Check
   again*: `claude --version` and `claude auth status --json` (its `loggedIn` only), `git --version` of a git that
   isn't macOS's `/usr/bin/git` shim, `xcode-select -p` and its folder's own git, and `gh --version` with its update
   check and telemetry off; nothing is installed, and a fix is text the user copies. **Reading a repo's issues runs only what ADR 0020 names** (sprint 5.8): the user's own `gh` or `glab`,
