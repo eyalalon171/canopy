@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { checkClaudeArgs, checkClaudePrompt } from './args';
+import { checkClaudeArgs, checkClaudePermissionMode, checkClaudePrompt } from './args';
 
 describe('checkClaudeArgs', () => {
   it('allows flags that leave Canopy able to follow the session', () => {
@@ -62,5 +62,14 @@ describe('checkClaudePrompt (sprint 5.21, P6a)', () => {
       '"quoted" $HOME `ticks`',
     ])
       expect(checkClaudePrompt(prompt)).toBeUndefined();
+  });
+});
+
+describe('checkClaudePermissionMode (sprint 7.5, P2)', () => {
+  it('passes the offered modes and refuses any other, which would make claude exit', () => {
+    for (const mode of ['manual', 'acceptEdits', 'auto'])
+      expect(checkClaudePermissionMode(mode)).toBeUndefined();
+    for (const mode of ['plan', 'dontAsk', 'bypassPermissions', 'default', 'bogus', ''])
+      expect(checkClaudePermissionMode(mode)).toMatch(/isn't a permission mode/);
   });
 });

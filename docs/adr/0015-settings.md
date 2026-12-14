@@ -227,12 +227,35 @@ Claude Code's own settings.
   the default* (`modes.repos`, keyed by the repo's folder; a value that isn't a mode, or a relative key, is dropped on
   read). Neither acts: each only pre-sets the *Semi-auto* tick on a batch's start ask ([ADR 0024](0024-merge-trains.md),
   amended). *All to manual* sets the default and every repo's own mode to *Manual*. No version change.
+- *Amended 2026-12-14 (sprint [7.5](../sprints/phase-7/sprint-7.5-project-settings.md), the leads brief's decisions 7
+  and 11): a repo's permission mode and spend figure.* Each repo's page has *Sessions* → *Permission mode* and *Spend
+  figure a day*, kept in `settings.json` under `projects` (`permissionModes` and `spendFigures`, keyed by the repo's
+  folder; a value that isn't one, or a relative key, is dropped on read). No version change.
+  - **Permission mode:** *Your default* (none kept), *Manual*, *Accept edits* or *Auto* (`manual`, `acceptEdits`,
+    `auto`; maintainer, 2026-12-14). `plan`, `dontAsk` and `bypassPermissions` aren't offered: the user's extra
+    arguments can still pass them, as before.
+  - **What it may do:** start every session Canopy starts or reopens in that repo, its worktrees and its lead
+    included, with `--permission-mode <mode>`; *Your default* passes no flag. Canopy's own session belongs to no repo
+    and never gets one. A change applies to sessions started or reopened after it, as the extra arguments do.
+  - **Checked twice:** main takes only a listed repo's folder and one of the four values; the Claude adapter passes
+    only a mode `claude` takes (`checkClaudePermissionMode`) and drops any other, since an unknown one makes `claude`
+    exit at once (the sprint's opening trial on 2.1.346).
+  - **Where it goes:** after the user's extra arguments and before a first prompt's `--`, so it wins over a
+    `--permission-mode` in the extra arguments: given twice, the last one wins (the same trial; `pnpm e1 checks`'
+    `permission-mode` re-measures it). The repo's page says so when the extra arguments name one.
+  - **Not a Claude Code setting:** nothing is copied into the user's or the repo's settings, and the trial found
+    nothing saved to `~/.claude.json` by any mode.
+  - **Spend figure:** a positive number of dollars a day, up to 10,000, with at most two decimals; empty for none.
+    It changes nothing about any session: when the repo's spend today passes it, *Activity* logs one row ([ADR
+    0017](0017-usage-over-time.md), amended), and no mode, session or setting changes (the leads brief's decision 11:
+    watched, not capped).
 - *Amended 2026-12-14 (sprint [7.1](../sprints/phase-7/sprint-7.1-fly-watch.md)): Claude's task tools.* Canopy's
   sessions run with `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` in their environment, so Claude keeps a task list whose hooks
   *Fly*'s feed reads ([ADR 0003](0003-per-session-hook-injection.md), amended). *Claude* → *Task tools*
   (`agents.claude.taskTools`) is *On for Canopy's sessions*, the default, or *Use when present*, which sets nothing.
   Either way a value the user's own environment already has is passed through unchanged, `0` included. Read at each
   launch, so it reaches sessions started after the change. No version change.
+
 ## Alternatives considered
 
 - **Settings in `repos.json`, or one file for everything** — one loader, but a corrupt or newer file would then lose

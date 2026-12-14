@@ -4,7 +4,7 @@
  * through it; this answers each message. Only what the read tools need: `initialize`, `ping`, `tools/list` and
  * `tools/call`. Notifications get no answer.
  */
-import { callTool, TOOLS, type ApiModel } from './tools';
+import { callTool, canopyRefusal, TOOLS, type ApiModel, type ToolDefinition } from './tools';
 
 /** The MCP revision answered when a client asks for one Canopy doesn't name. */
 const PROTOCOL_VERSION = '2025-06-18';
@@ -62,6 +62,72 @@ function isId(value: unknown): value is Id {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// T5-96: a session keeps the first schema it loaded of each tool for the rest of its conversation, even through a
+// new `ToolSearch`, after a live `notifications/tools/list_changed` and after a `--resume` (the task's trial on Claude
+// Code 2.1.346, `pnpm e1 checks --only tools-changed`). So a session started before Canopy's tools changed calls them
+// as they were, and neither Claude Code nor this server checked its arguments against the schema: refused for
+// `adopt`'s new `boundary`, T5-86's lead put it in `reason`, the field its copy had. A call naming an argument its
+// tool doesn't take is refused, and a refusal that asks for a parameter the call didn't send carries the tool's
+// parameters as they are now. `notifications/tools/list_changed` would change nothing the model sees, and a session
+// never reconnects: Canopy ends its sessions when it quits, and reopens them with `--resume`.
+
+/** A tool's parameters as its schema names them, and which are required. */
+function parametersOf(tool: ToolDefinition): {
+  readonly names: readonly string[];
+  readonly required: readonly string[];
+  readonly properties: Readonly<Record<string, unknown>>;
+} {
+  const properties = isRecord(tool.inputSchema['properties']) ? tool.inputSchema['properties'] : {};
+  const required = Array.isArray(tool.inputSchema['required'])
+    ? tool.inputSchema['required'].filter((r): r is string => typeof r === 'string')
+    : [];
+  return { names: Object.keys(properties), required, properties };
+}
+
+const quoted = (names: readonly string[]): string => names.map((n) => `\`${n}\``).join(', ');
+
+/** The tool's parameters now, each enum's values with it, and why a loaded copy may differ. */
+export function parametersHint(tool: ToolDefinition): string {
+  const { names, required, properties } = parametersOf(tool);
+  const each = names.map((name) => {
+    const property = properties[name];
+    const values = isRecord(property) && Array.isArray(property['enum']) ? property['enum'] : [];
+    return values.length === 0 ? `\`${name}\`` : `\`${name}\` (${values.map(String).join(', ')})`;
+  });
+  return (
+    `\`${tool.name}\`'s parameters now: ${each.length === 0 ? 'none' : each.join(', ')}` +
+    `${required.length === 0 ? '' : `; required: ${quoted(required)}`}. A copy of its schema loaded earlier in a ` +
+    "conversation stays as it was, even through ToolSearch, once Canopy's tools change: call it with these."
+  );
+}
+
+/** The arguments a call names that its tool doesn't take. */
+export function unknownArguments(
+  tool: ToolDefinition,
+  args: Readonly<Record<string, unknown>>,
+): readonly string[] {
+  const { names } = parametersOf(tool);
+  return Object.keys(args).filter((name) => !names.includes(name));
+}
+
+/**
+ * The parameters a refusal asks for that the call didn't send: each required one left out, and each the refusal's
+ * text names in backticks (`` `boundary` ``), as every tool's refusals name them. A refusal for anything else (no
+ * batch running, a branch not the caller's) asks for none, and gets no hint.
+ */
+export function askedFor(
+  tool: ToolDefinition,
+  args: Readonly<Record<string, unknown>>,
+  refusal: string,
+): readonly string[] {
+  const { names, required } = parametersOf(tool);
+  return names.filter(
+    (name) =>
+      args[name] === undefined && (required.includes(name) || refusal.includes(`\`${name}\``)),
+  );
 }
 
 /**
@@ -134,13 +200,38 @@ export async function answerLine(
       const name = params['name'];
       if (typeof name !== 'string') return errorResponse(id, INVALID_PARAMS, 'Name a tool.');
       const args = isRecord(params['arguments']) ? params['arguments'] : {};
-      const answer = await callTool(model, caller, name, args).catch(
+      // T5-96: an argument the tool doesn't take is refused before the tool runs, with its parameters now. Canopy's
+      // own session refused a repo's tool (`callTool`) gets that refusal alone: its arguments don't matter.
+      const forRole =
+        model.sessions().some((s) => s.id === caller && s.canopy === true) &&
+        canopyRefusal(name, args) !== undefined;
+      const tool = forRole ? undefined : TOOLS.find((t) => t.name === name);
+      const unknown = tool === undefined ? [] : unknownArguments(tool, args);
+      if (tool !== undefined && unknown.length > 0) {
+        return result({
+          content: [
+            {
+              type: 'text',
+              text: `\`${name}\` doesn't take ${quoted(unknown)}. ${parametersHint(tool)}`,
+            },
+          ],
+          isError: true,
+        });
+      }
+      const answered = await callTool(model, caller, name, args).catch(
         (error: unknown) =>
           ({
             kind: 'error',
             message: `Canopy couldn't answer: ${error instanceof Error ? error.message : String(error)}`,
           }) as const,
       );
+      // T5-96: a refusal that asks for a parameter the call didn't send names the tool's parameters now.
+      const answer =
+        answered.kind === 'error' &&
+        tool !== undefined &&
+        askedFor(tool, args, answered.message).length > 0
+          ? { ...answered, message: `${answered.message} ${parametersHint(tool)}` }
+          : answered;
       return result(
         answer.kind === 'ok'
           ? { content: [{ type: 'text', text: JSON.stringify(answer.value, null, 1) }] }

@@ -85,6 +85,10 @@ export const SCENARIOS = [
   'canopy',
   // T5-66: whether `gh`, run with Canopy's environment, records telemetry. No `claude`, no login, no tokens.
   'gh-telemetry',
+  // T5-96: a session's tool list once the session API's tools change, live and across a resume.
+  'tools-changed',
+  // Sprint 7.5: the permission mode a repo's sessions start in, read from the footer. No prompt, no tokens.
+  'permission-mode',
   // Sprint 7.1: what Fly's cards and feed read, from a permission prompt, a question and the task tools' hooks.
   'fly-dialogs',
 ] as const;
@@ -118,6 +122,12 @@ export const SETTINGS_ENV_NAMES = [
   'E1_ENV_PROJECT_ONLY',
   'E1_ENV_LOCAL_ONLY',
 ] as const;
+
+/**
+ * T5-96: the `tools-changed` probe tool's one parameter at each step: as first loaded, after
+ * `notifications/tools/list_changed`, after the resume.
+ */
+export const PROBE_PARAMS = ['alpha', 'bravo', 'charlie'] as const;
 
 /** The `artifact` scenario's probe's title, so a leftover is easy to find and delete (sprint 2.12). */
 export const ARTIFACT_TITLE = 'Canopy e1 probe';
@@ -2052,6 +2062,60 @@ export const CHECKS: readonly Check[] = [
       ];
     },
   },
+
+  // T5-96: a session's tool list once the session API's tools change, live and across a resume.
+  {
+    name: 'tools-changed',
+    scenario: 'tools-changed',
+    source: 'T5-96 (its trial on 2.1.346), T5-86',
+    why: "A session started before Canopy's tools changed calls them from its first copy of their schemas, so a refusal names the tool's parameters now (`protocol.ts`); were the copy refreshed, `notifications/tools/list_changed` would be the fix instead.",
+    score: (rec) => {
+      const [first, live, resumed] = ['reply1', 'reply2', 'reply3'].map((k) =>
+        str(rec, k).toLowerCase(),
+      );
+      const methods1 = str(rec, 'methods1');
+      const methods2 = str(rec, 'methods2');
+      const recordedLive = str(rec, 'recordedLive');
+      const recordedResumed = str(rec, 'recordedResumed');
+      return [
+        ok(
+          "both starts' bridges name the session; each connection initializes and lists the tools",
+          str(rec, 'hellos') === 'ok, ok' &&
+            [methods1, methods2].every((m) => /initialize/.test(m) && /tools\/list/.test(m)),
+          `${str(rec, 'hellos')}; first: ${methods1}; resumed: ${methods2}`,
+        ),
+        ok(
+          `the session loads the probe as first listed (\`${PROBE_PARAMS[0]}\`)`,
+          first?.includes(PROBE_PARAMS[0]) === true,
+          first ?? '',
+        ),
+        ok(
+          'on `notifications/tools/list_changed` Claude Code lists the tools again',
+          str(rec, 'relisted') === 'yes' && (methods1.match(/tools\/list/g)?.length ?? 0) >= 2,
+          `relisted: ${str(rec, 'relisted')}; ${methods1}`,
+        ),
+        ok(
+          `after it, a new ToolSearch still gives the first schema (\`${PROBE_PARAMS[0]}\`), and records none`,
+          live?.includes(PROBE_PARAMS[0]) === true && recordedLive === PROBE_PARAMS[0],
+          `reply: ${live ?? ''}; recorded: ${recordedLive}`,
+        ),
+        ok(
+          `after a \`--resume\` on new tools, still the first schema (\`${PROBE_PARAMS[0]}\`), and none recorded`,
+          resumed?.includes(PROBE_PARAMS[0]) === true && recordedResumed === PROBE_PARAMS[0],
+          `reply: ${resumed ?? ''}; recorded: ${recordedResumed}`,
+        ),
+      ];
+    },
+  },
+
+  // Sprint 7.5 (P2, P4): the permission mode a repo's sessions start in, passed with `--permission-mode`.
+  {
+    name: 'permission-mode',
+    scenario: 'permission-mode',
+    source: 'sprint 7.5 (P2, P4), `src/main/agents/claude/args.ts`, ADR 0015',
+    why: "A repo's sessions start in its permission mode, passed after the user's extra arguments: each offered mode must start in that mode, the last of two flags must win, an unknown one must not start, and nothing may be saved to `~/.claude.json`.",
+    score: scorePermissionMode,
+  },
   // Sprint 7.1 (P12): what Fly's cards and feed read, with the adapter's own reading (`fly.ts`, types only).
   {
     name: 'fly-permission',
@@ -2198,12 +2262,12 @@ export const PROMPT_ARGUMENT_SKILLS = ['skill-1', 'skill-2', 'skill-3'] as const
 /** The probe's words (`inbox-post` in checks-run.ts), and how long an idle session may take (sessions brief). */
 const INBOX_IDLE_MS = 5000;
 
-/** The `UserPromptSubmit` a post's word arrived in, if any. */
 /** A hook's payload as the adapter's readers take it. */
 function payloadOf(event: ReceivedEvent): Readonly<Record<string, unknown>> {
   return event.payload as unknown as Readonly<Record<string, unknown>>;
 }
 
+/** The `UserPromptSubmit` a post's word arrived in, if any. */
 function promptWith(rec: ScenarioRecording, word: string, from = 0): ReceivedEvent | undefined {
   return hooks(
     rec,
@@ -2521,4 +2585,52 @@ export function renderChecks(results: readonly CheckResult[], header: string): s
     lines.push('');
   }
   return lines.join('\n');
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Sprint 7.5 (P4): the permission mode, from the footer each launch showed.
+
+/** What each launch's footer says, as Claude Code 2.1.346 shows it (the sprint's opening trial). */
+export const PERMISSION_MODE_FOOTERS: Readonly<Record<string, RegExp>> = {
+  manual: /manual mode on/,
+  acceptEdits: /accept edits on/,
+  auto: /auto mode on/,
+  // Given twice, `auto` then `acceptEdits`: the last wins, as Canopy's place after the extra arguments relies on.
+  twice: /accept edits on/,
+};
+
+function scorePermissionMode(rec: ScenarioRecording): Assertion[] {
+  const out: Assertion[] = Object.entries(PERMISSION_MODE_FOOTERS).map(([label, footer]) => {
+    const seen = str(rec, `footer:${label}`);
+    return ok(
+      label === 'twice'
+        ? '`--permission-mode auto --permission-mode acceptEdits` starts in the last one'
+        : `\`--permission-mode ${label}\` starts in that mode`,
+      footer.test(seen),
+      `footer "${seen}"`,
+    );
+  });
+  out.push({
+    what: "with no flag, the session starts in the user's own default (shown, not checked)",
+    verdict: 'PASS',
+    measured: `footer "${str(rec, 'footer:none')}"`,
+  });
+  const exit = num(rec, 'bogusExit');
+  out.push(
+    ok(
+      'an unknown mode makes `claude` exit with an error, so Canopy passes only one it checked',
+      exit !== 0 && /invalid/.test(str(rec, 'bogusScreen')),
+      `exit ${String(exit)}: ${str(rec, 'bogusScreen').slice(0, 160)}`,
+    ),
+  );
+  const added = JSON.parse(str(rec, 'keysAdded')) as string[];
+  const count = num(rec, 'keyCount');
+  out.push(
+    ok(
+      'no launch added a key to `~/.claude.json`',
+      count > 0 && added.length === 0,
+      added.length === 0 ? `${String(count)} keys, none added` : `added: ${added.join(', ')}`,
+    ),
+  );
+  return out;
 }

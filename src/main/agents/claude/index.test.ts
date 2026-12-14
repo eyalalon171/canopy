@@ -234,6 +234,31 @@ describe('Claude adapter', () => {
     ]);
   });
 
+  it('passes only a permission mode claude takes, after the extra arguments (sprint 7.5, P2, P3)', () => {
+    const settings = join(dir, `claude-${SESSION}.json`);
+    expect(
+      adapter.launch(SESSION, {}, { extraArgs: ['--model', 'opus'], permissionMode: 'acceptEdits' })
+        .args,
+    ).toEqual([
+      '--settings',
+      settings,
+      '--session-id',
+      SESSION,
+      '--model',
+      'opus',
+      '--permission-mode',
+      'acceptEdits',
+    ]);
+    // A mode Canopy doesn't offer, or an unknown one, is never passed: `claude` would exit on the latter.
+    for (const permissionMode of ['bypassPermissions', 'bogus'])
+      expect(adapter.launch(SESSION, {}, { permissionMode }).args).toEqual([
+        '--settings',
+        settings,
+        '--session-id',
+        SESSION,
+      ]);
+  });
+
   it("passes on the user's own status line, with its padding and refresh, for the session's folder", () => {
     const folder = join(dir, 'repo');
     const config = join(dir, 'config');

@@ -86,6 +86,8 @@ export interface StartOptions {
   readonly prompt?: string;
   /** Hold it: the agent starts only at `launch` (sprint 5.21, P2), with the prompt `launch` gives, if any. */
   readonly hold?: true;
+  /** The permission mode its repo's sessions start in (sprint 7.5, P2); none passes the user's own default. */
+  readonly permissionMode?: string;
 }
 
 /** A held session (sprint 5.21, P2): what its launch needs, and who waits for it to launch or end. */
@@ -199,6 +201,7 @@ export class Sessions {
       ...(options.name === undefined ? {} : { name: options.name }),
       // 5.21 (P1, P5): the first prompt belongs to a new conversation's launch only.
       ...(prompt === undefined || options.resumeId !== undefined ? {} : { prompt }),
+      ...(options.permissionMode === undefined ? {} : { permissionMode: options.permissionMode }), // 7.5
       // 7.1 (P10): read at the launch itself, a held session's included.
       ...(this.launchSettings().taskTools === true ? { taskTools: true } : {}),
     });

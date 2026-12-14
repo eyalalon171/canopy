@@ -1459,6 +1459,69 @@ describe('gh-telemetry-off', () => {
   });
 });
 
+// T5-96: a session's tool list once the session API's tools change (fixture: the task's trial on Claude Code
+// 2.1.346, Haiku, 2026-12-14; marks only).
+describe('tools-changed (T5-96)', () => {
+  /** The fixture with mark `key` set to `value`. */
+  const withMark = (key: string, value: string) =>
+    recordingOf('tools-changed', (f) => ({
+      ...f,
+      marks: f.marks.map((m) => (m.key === key ? { ...m, value } : m)),
+    }));
+
+  it('fails when a new ToolSearch after `list_changed` gives the new schema: list_changed would then be the fix', () => {
+    expect(failed('tools-changed', withMark('reply2', 'bravo'))).toEqual([
+      'after it, a new ToolSearch still gives the first schema (`alpha`), and records none',
+    ]);
+    expect(failed('tools-changed', withMark('recordedLive', 'alpha;bravo'))).toHaveLength(1);
+  });
+
+  it('fails when a resume gives the new schema, or when `list_changed` starts no new list', () => {
+    expect(failed('tools-changed', withMark('reply3', 'charlie'))).toHaveLength(1);
+    expect(failed('tools-changed', withMark('relisted', 'no'))).toEqual([
+      'on `notifications/tools/list_changed` Claude Code lists the tools again',
+    ]);
+  });
+});
+
+// Sprint 7.5 (P4): the permission mode (fixture: the sprint's run on Claude Code 2.1.346, 2026-12-14; no prompt).
+describe('permission-mode (sprint 7.5)', () => {
+  const setMark = (key: string, value: string | number) => (f: Fixture) => ({
+    ...f,
+    marks: f.marks.map((m) => (m.key === key ? { ...m, value } : m)),
+  });
+
+  it('passes on the real run: each mode in its footer, the last flag winning, an unknown one refused', () => {
+    expect(failed('permission-mode', recordingOf('permission-mode'))).toEqual([]);
+  });
+
+  it('fails when a mode starts in another, when the first of two flags wins, or when a key was added', () => {
+    expect(
+      failed(
+        'permission-mode',
+        recordingOf('permission-mode', setMark('footer:acceptEdits', '⏸ manual mode on')),
+      ),
+    ).toEqual(['`--permission-mode acceptEdits` starts in that mode']);
+    expect(
+      failed(
+        'permission-mode',
+        recordingOf('permission-mode', setMark('footer:twice', '⏵⏵ auto mode on')),
+      ),
+    ).toEqual(['`--permission-mode auto --permission-mode acceptEdits` starts in the last one']);
+    expect(
+      failed(
+        'permission-mode',
+        recordingOf('permission-mode', setMark('keysAdded', '["autoModeOptIn"]')),
+      ),
+    ).toEqual(['no launch added a key to `~/.claude.json`']);
+    expect(
+      failed('permission-mode', recordingOf('permission-mode', setMark('bogusExit', 0))),
+    ).toEqual([
+      'an unknown mode makes `claude` exit with an error, so Canopy passes only one it checked',
+    ]);
+  });
+});
+
 // Sprint 7.1 (P12): what Fly reads, cut from the run of 2026-12-14 on 2.1.346.
 describe("the checks of Fly's signals fail, naming what differed", () => {
   const without = (f: Fixture, event: string) => ({

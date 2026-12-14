@@ -424,3 +424,39 @@ test("Canopy's session: no Changes tab, and Files only once its folder holds som
     await app.close();
   }
 });
+
+test("Canopy's session: its card shows its context %, new and resumed (#153, sprint 7.5 P9)", async () => {
+  test.setTimeout(120_000);
+  const repo = join(work, 'plain-context');
+  git(work, 'init', '-q', '-b', 'main', repo);
+  const data = join(workLink, 'data-context');
+  reposFile(data, repo, 'plain-context', false);
+  const claudeConfigDir = join(work, 'claude-config-context');
+  const percent = (d: ReturnType<typeof driver>) => d.canopyCard.locator('.usage-percent');
+
+  const first = await launchCanopy({ data, pick: repo, claudeConfigDir, canopySession: true });
+  try {
+    const d = driver(first.page);
+    const key = await d.canopyKey();
+    await d.session(key).click();
+    await expect(d.terminal(key)).toContainText('fake agent ready');
+    await d.type(key, 'prompt hello from the user');
+    await d.type(key, 'usage 42 0.5');
+    await expect(percent(d)).toHaveText('42%');
+  } finally {
+    await first.app.close();
+  }
+
+  // Resumed at the next launch: the resumed conversation's status line carries its context.
+  const second = await launchCanopy({ data, pick: repo, claudeConfigDir, canopySession: true });
+  try {
+    const d = driver(second.page);
+    const key = await d.canopyKey();
+    await d.session(key).click();
+    await expect(d.terminal(key)).toContainText('fake agent resumed');
+    await d.type(key, 'usage 17 0.6');
+    await expect(percent(d)).toHaveText('17%');
+  } finally {
+    await second.app.close();
+  }
+});

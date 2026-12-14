@@ -99,7 +99,9 @@ export function UsageView({ repos, onClose }: Props) {
   };
 
   const repoName = (path: string) => repos.find((r) => r.path === path)?.name ?? folderName(path);
-  const empty = summary !== undefined && summary.sessions.length === 0;
+  // Sprint 7.5 (P7): Canopy's own session alone is something to show.
+  const empty =
+    summary !== undefined && summary.sessions.length === 0 && summary.canopy === undefined;
 
   return (
     <div
@@ -226,6 +228,29 @@ function UsageContent({
                   </td>
                 </tr>
               ))}
+              {/* Sprint 7.5 (P7, T7-1): Canopy's own session, a line of its own: it belongs to no repo. */}
+              {summary.canopy !== undefined && (
+                <tr className="usage-canopy">
+                  <td title="Canopy's own session: it belongs to no repo, so it's in no repo's total or spend figure">
+                    Canopy
+                  </td>
+                  <td className="n">{formatUsd(summary.canopy.costUsd)}</td>
+                  <td className="n">{formatDuration(totalOf(summary.canopy.time))}</td>
+                  <ActiveCells time={summary.canopy.time} />
+                  <td>
+                    <Split
+                      time={summary.canopy.time}
+                      card={{
+                        heading: 'Canopy',
+                        costUsd: summary.canopy.costUsd,
+                        time: summary.canopy.time,
+                      }}
+                      show={show}
+                      hide={hide}
+                    />
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </section>

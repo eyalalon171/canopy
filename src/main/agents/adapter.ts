@@ -65,6 +65,11 @@ export interface LaunchOptions {
    */
   readonly prompt?: string;
   /**
+   * The permission mode its repo's sessions start in (sprint 7.5, P2), as Settings keep it. The adapter checks it
+   * against its agent's own modes and passes only one it knows, after the user's extra arguments so it wins.
+   */
+  readonly permissionMode?: string;
+  /**
    * Turn on the agent's task tools (sprint 7.1, P10), for Fly's feed: never over a value the user's environment set.
    * An adapter whose agent has none ignores it.
    */

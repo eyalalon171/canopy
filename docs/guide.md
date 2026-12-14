@@ -422,6 +422,8 @@ last 7, 30 or 90 days, or everything recorded:
 - **Session time** is how long each session spent in each light while Canopy ran: working, in the background,
   needing you, and idle (finished or seen). Time while Canopy is closed or the machine sleeps isn't counted.
 - Totals **per repo** and **per session** follow the charts. Hover over a day's bar for its numbers.
+- **Canopy**, under the repos, is [Canopy's own session](#canopys-own-session): it belongs to no repo, so it's a line
+  of its own, counted in each day's total but in no repo's, and in no repo's spend figure.
 
 It's kept in `usage.json` in Canopy's app data folder, on your machine only. Deleting the file (with Canopy quit)
 starts it afresh.
@@ -438,6 +440,9 @@ starts it afresh.
   how long it took. Click one to see its arguments and Canopy's whole answer.
 - **What the window did** shows in amber between them: a session started or ended, a lead marked, an ask you
   confirmed or declined, or one a semi-auto lead ran with no *Confirm*.
+- **A spend figure passed** shows the same way, as *Spend*: the first time a day that a repo's spend today passes the
+  figure on its page in *Settings*, and again that day only if you raise the figure and it's passed again. Nothing
+  else happens: no session stops and no mode changes.
 
 Filter by repo (or Canopy's own session), by session, and by kind. *Earlier* adds the day before. A session card's
 menu has *Activity — its turns and calls*, which opens the view filtered to that session.
@@ -496,6 +501,12 @@ give, chosen in *Settings → General*.
   [setup script](#the-setup-script), its [plan source](#plans), whether its sessions load the
   [workflow plugin](#the-workflow-plugin), whether *Plans* shows its [issues](#issues), and where its sprints and
   tasks start, if not as in *General*.
+  - **Sessions → Permission mode**: the Claude Code permission mode the repo's sessions start or reopen in, passed as
+    `--permission-mode`: *Your default* (none passed, so your own Claude Code default), *Manual*, *Accept edits* or
+    *Auto*. It wins over a `--permission-mode` in *Claude*'s extra arguments, and applies to sessions started or
+    reopened from then on. Canopy's own session belongs to no repo and starts in your default.
+  - **Sessions → Spend figure a day**: dollars a day. When the repo's spend today passes it, *Activity* logs it once
+    ([Activity](#activity)); nothing else changes. Empty for none.
 
 Settings never change your Claude Code settings.
 

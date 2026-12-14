@@ -18,7 +18,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createServer, type AddressInfo, type Server, type Socket } from 'node:net';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -45,6 +45,7 @@ import {
   ARTIFACT_TITLE,
   CANOPY_WORD,
   GITHUB,
+  PROBE_PARAMS,
   PROMPT_ARGUMENT_SKILLS,
   SETTINGS_ENV,
   SETTINGS_ENV_NAMES,
@@ -896,6 +897,196 @@ const INBOX_DRIVES: Record<'inbox-post', Drive> = {
   },
 };
 
+// ---------------------------------------------------------------------------------------------------------------
+// T5-96: a session's tool list once the session API's tools change, live (`notifications/tools/list_changed`) and
+// across a resume, as Canopy's restart resumes its sessions (the task's trial on 2.1.346, its PR).
+
+/**
+ * A stand-in for Canopy's API socket whose one tool, `probe`, takes the parameter `param` names at each `tools/list`.
+ * It declares `tools.listChanged`, which Canopy doesn't (the notification changes nothing the model sees), and
+ * `notify` sends the notification on every open connection. Records each connection's methods, never the secret.
+ */
+async function changingStandIn(expectedHello: string): Promise<{
+  path: string;
+  close: () => void;
+  connections: { hello: string; methods: string[] }[];
+  setParam: (param: string) => void;
+  notify: () => void;
+}> {
+  let param: string = PROBE_PARAMS[0];
+  const connections: { hello: string; methods: string[] }[] = [];
+  const open = new Set<Socket>();
+  const answer = (socket: Socket, id: unknown, result: unknown) => {
+    socket.write(`${JSON.stringify({ jsonrpc: '2.0', id, result })}\n`);
+  };
+  const listening = await listenOn('api.sock', (socket) => {
+    const connection = { hello: '', methods: [] as string[] };
+    connections.push(connection);
+    open.add(socket);
+    socket.on('close', () => open.delete(socket));
+    let first = true;
+    lines(socket, (line) => {
+      if (first) {
+        first = false;
+        connection.hello =
+          line === expectedHello ? 'ok' : `other (${String(line.length)} characters)`;
+        return;
+      }
+      let message: { id?: unknown; method?: string; params?: Record<string, unknown> };
+      try {
+        message = JSON.parse(line) as typeof message;
+      } catch {
+        connection.methods.push('unparsed');
+        return;
+      }
+      const method = message.method ?? '';
+      connection.methods.push(
+        method === 'tools/call' ? `tools/call ${String(message.params?.['name'])}` : method,
+      );
+      if (method === 'initialize') {
+        answer(socket, message.id, {
+          protocolVersion: message.params?.['protocolVersion'] ?? '2025-06-18',
+          capabilities: { tools: { listChanged: true } },
+          serverInfo: { name: 'canopy', version: '1' },
+        });
+      } else if (method === 'tools/list') {
+        answer(socket, message.id, {
+          tools: [
+            {
+              name: 'probe',
+              description: 'A probe for a trial: never call it.',
+              inputSchema: {
+                type: 'object',
+                properties: { [param]: { type: 'string', description: 'A value.' } },
+                required: [param],
+                additionalProperties: false,
+              },
+              annotations: { readOnlyHint: true, openWorldHint: false },
+            },
+          ],
+        });
+      } else if (message.id !== undefined) {
+        socket.write(
+          `${JSON.stringify({ jsonrpc: '2.0', id: message.id, error: { code: -32601, message: 'unknown method' } })}\n`,
+        );
+      }
+    });
+  });
+  return {
+    ...listening,
+    connections,
+    setParam: (next) => {
+      param = next;
+    },
+    notify: () => {
+      for (const socket of open) {
+        socket.write(
+          `${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' })}\n`,
+        );
+      }
+    },
+  };
+}
+
+/**
+ * The probe's schemas Claude Code recorded in the transcript for the model (`deferred_tools_record`), each as its
+ * parameter names, `;` between records; `none` when it recorded none. Read-only, and only these names are kept.
+ */
+function recordedProbeSchemas(transcript: unknown): string {
+  if (typeof transcript !== 'string' || !existsSync(transcript)) return 'no transcript';
+  const found: string[] = [];
+  for (const line of readFileSync(transcript, 'utf8').split('\n')) {
+    if (!line.includes('deferred_tools_record') || !line.includes('mcp__canopy__probe')) continue;
+    try {
+      const entry = JSON.parse(line) as {
+        attachment?: { type?: string; entries?: { name?: string; input_schema?: unknown }[] };
+      };
+      if (entry.attachment?.type !== 'deferred_tools_record') continue;
+      for (const tool of entry.attachment.entries ?? []) {
+        if (tool.name !== 'mcp__canopy__probe') continue;
+        const schema = tool.input_schema as { properties?: Record<string, unknown> } | undefined;
+        found.push(Object.keys(schema?.properties ?? {}).join(','));
+      }
+    } catch {
+      found.push('unparsed');
+    }
+  }
+  return found.length === 0 ? 'none' : found.join(';');
+}
+
+/** A hook's transcript path, read only by the trial (never marked: it names a local folder). */
+function transcriptOf(event: ReceivedEvent): unknown {
+  return (event.payload as unknown as Record<string, unknown>)['transcript_path'];
+}
+
+/** The reply of a turn, from its `Stop`. */
+function replyOf(stop: ReceivedEvent): string {
+  const reply = (stop.payload as unknown as Record<string, unknown>)['last_assistant_message'];
+  return typeof reply === 'string' ? reply.trim().slice(0, 200) : 'no reply';
+}
+
+const PROBE_QUESTION =
+  'Load the probe tool of the canopy MCP server with ToolSearch, and do not call it. Reply with just the name of ' +
+  'its one input parameter, as its schema gives it now.';
+
+const TOOLS_CHANGED_DRIVES: Record<'tools-changed', Drive> = {
+  /**
+   * The session API's tools change under a session (T5-96). A session loads the probe (`alpha`); the stand-in then
+   * offers `bravo` and sends `notifications/tools/list_changed`, and the session is asked again; it quits, the
+   * stand-in offers `charlie`, and `--resume` asks a third time, as a session Canopy reopens after an upgrade. Each
+   * step marks what the server was sent, the reply, and the schemas the transcript recorded. Three short turns.
+   */
+  async 'tools-changed'(d) {
+    const canopyId = randomUUID();
+    const secret = randomBytes(32).toString('hex');
+    const api = await changingStandIn(`${canopyId} ${secret}`);
+    try {
+      d.extraEnv = {
+        [API_SOCKET_ENV]: api.path,
+        [API_SECRET_ENV]: secret,
+        [SESSION_ENV]: canopyId,
+      };
+      const id = randomUUID();
+      d.mark('id', id);
+      const args = ['--permission-mode', 'default', '--mcp-config', apiMcpConfig()];
+      const firstAt = now();
+      const a = d.launch([...args, '--session-id', id], 'A', { rows: 60 });
+      await d.ready(a, firstAt, id);
+      const loaded = await d.turn(a, PROBE_QUESTION);
+      d.mark('reply1', replyOf(loaded.stop));
+
+      api.setParam(PROBE_PARAMS[1]);
+      const listsBefore = api.connections[0]?.methods.filter((m) => m === 'tools/list').length;
+      const notifiedAt = now();
+      d.mark('notifiedAt', notifiedAt);
+      api.notify();
+      const deadline = now() + 5000;
+      const lists = () => api.connections[0]?.methods.filter((m) => m === 'tools/list').length;
+      while (lists() === listsBefore && now() < deadline) await delay(100);
+      d.mark('relisted', lists() === listsBefore ? 'no' : 'yes');
+      const live = await d.turn(a, PROBE_QUESTION);
+      d.mark('reply2', replyOf(live.stop));
+      d.mark('recordedLive', recordedProbeSchemas(transcriptOf(live.stop)));
+      await d.exit(a);
+
+      api.setParam(PROBE_PARAMS[2]);
+      const resumeAt = now();
+      const b = d.launch([...args, '--resume', id], 'B', { rows: 60 });
+      await d.ready(b, resumeAt, id);
+      const resumed = await d.turn(b, PROBE_QUESTION);
+      d.mark('reply3', replyOf(resumed.stop));
+      d.mark('recordedResumed', recordedProbeSchemas(transcriptOf(resumed.stop)));
+      await d.exit(b);
+
+      d.mark('hellos', api.connections.map((c) => c.hello).join(', ') || 'none');
+      d.mark('methods1', api.connections[0]?.methods.join(', ') ?? 'none');
+      d.mark('methods2', api.connections[1]?.methods.join(', ') ?? 'none');
+    } finally {
+      api.close();
+    }
+  },
+};
+
 const DRIVES: Record<Scenario, Drive> = {
   /**
    * `--resume`: keeps the id; a second one runs too; an unknown id exits 1 (sprint 1.5 trial); the second one's
@@ -1436,6 +1627,12 @@ const DRIVES: Record<Scenario, Drive> = {
 
   // Sprint 5.6: messages posted to a session's inbox.
   ...INBOX_DRIVES,
+
+  // T5-96: a session's tool list once the session API's tools change.
+  ...TOOLS_CHANGED_DRIVES,
+
+  // Sprint 7.5: the permission mode a repo's sessions start in.
+  'permission-mode': permissionModeDrive,
 
   /**
    * Which `env` a session runs with when its launch environment and the folder's two settings files set the same
@@ -2080,4 +2277,66 @@ export async function runScenarios(
 /** Appends one JSON line. */
 export function appendJsonl(path: string, value: unknown): void {
   appendFileSync(path, `${JSON.stringify(value)}\n`);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Sprint 7.5 (P4): the permission mode a repo's sessions start in, passed with `--permission-mode`. Each offered mode,
+// the flag given twice, and an unknown one; the footer read from the screen, nothing typed, no tokens.
+
+/** Each launch the `permission-mode` check reads: its label, and the flags after Canopy's own. */
+export const PERMISSION_MODE_LAUNCHES: readonly (readonly [string, readonly string[]])[] = [
+  ['none', []],
+  ['manual', ['--permission-mode', 'manual']],
+  ['acceptEdits', ['--permission-mode', 'acceptEdits']],
+  ['auto', ['--permission-mode', 'auto']],
+  ['twice', ['--permission-mode', 'auto', '--permission-mode', 'acceptEdits']],
+];
+
+/** `~/.claude.json`'s top-level keys, or none when it can't be read. */
+function claudeJsonKeys(): string[] {
+  const dir = process.env['CLAUDE_CONFIG_DIR'];
+  const file = dir === undefined ? join(homedir(), '.claude.json') : join(dir, '.claude.json');
+  try {
+    return Object.keys(JSON.parse(readFileSync(file, 'utf8')) as object).sort();
+  } catch {
+    return [];
+  }
+}
+
+async function permissionModeDrive(d: Driver): Promise<void> {
+  // Only the keys a launch added are recorded, never the user's whole list: a fixture is cut from this run.
+  const before = claudeJsonKeys();
+  for (const [label, flags] of PERMISSION_MODE_LAUNCHES) {
+    const id = randomUUID();
+    const session = d.launch(['--session-id', id, ...flags], label);
+    try {
+      await waitReady(session, (m) => {
+        d.log(m);
+      });
+      // The footer is the screen's last line that names a mode, or says how to see the shortcuts.
+      const footer = session
+        .screen()
+        .split('\n')
+        .filter((l) => / on\b|for shortcuts/.test(l))
+        .at(-1);
+      d.mark(`footer:${label}`, footer?.trim() ?? '');
+    } catch {
+      d.mark(`footer:${label}`, 'not ready');
+    }
+    session.kill('SIGTERM');
+    await session.waitForExit(10_000).catch(() => {
+      session.kill('SIGKILL');
+    });
+    await delay(500);
+  }
+  // An unknown mode: `claude` exits at once with an error, so Canopy never passes one.
+  const bogus = d.launch(['--session-id', randomUUID(), '--permission-mode', 'bogus'], 'bogus');
+  await bogus.waitForExit(15_000).catch(() => {
+    bogus.kill('SIGKILL');
+  });
+  d.mark('bogusExit', bogus.exitCode ?? -1);
+  d.mark('bogusScreen', bogus.screen().replace(/\s+/g, ' ').trim());
+  const after = claudeJsonKeys();
+  d.mark('keysAdded', JSON.stringify(after.filter((k) => !before.includes(k))));
+  d.mark('keyCount', after.length);
 }

@@ -65,6 +65,21 @@ export function checkClaudeArgs(args: readonly string[]): string | undefined {
 }
 
 /**
+ * The permission modes a repo's sessions may start in (sprint 7.5, P2), as `claude --permission-mode` takes them: from
+ * `claude --help` on 2.1.346 and the sprint's opening trial, where each showed its own footer. `plan`, `dontAsk` and
+ * `bypassPermissions` aren't offered (maintainer, 2026-12-14).
+ */
+const PERMISSION_MODES: ReadonlySet<string> = new Set(['manual', 'acceptEdits', 'auto']);
+
+/**
+ * Why `mode` can't be passed as `--permission-mode`, or undefined when it can (sprint 7.5, P2). An unknown mode makes
+ * `claude` exit at once (the opening trial: `error: option '--permission-mode <mode>' argument … is invalid`).
+ */
+export function checkClaudePermissionMode(mode: string): string | undefined {
+  return PERMISSION_MODES.has(mode) ? undefined : `${mode} isn't a permission mode Canopy passes.`;
+}
+
+/**
  * Why `prompt` can't be `claude`'s first prompt, or undefined when it can (sprint 5.21, P6a). One bare word, of a
  * command's shape, is refused: `claude` reads its first argument as a command of its own when it names one, even after
  * a `--` (the sprint's opening trial on 2.1.346: `claude -- doctor` ran `claude doctor`), so a prompt such as `update`

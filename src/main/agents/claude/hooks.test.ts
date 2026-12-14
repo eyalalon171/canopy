@@ -112,6 +112,40 @@ describe('claudeArgs', () => {
     ]);
   });
 
+  it("passes the repo's permission mode after the user's arguments, so it wins, and before a first prompt (sprint 7.5, P2, P3)", () => {
+    expect(
+      claudeArgs(
+        '/s.json',
+        'abc',
+        undefined,
+        ['--permission-mode', 'auto'],
+        undefined,
+        {},
+        'hello there',
+        'acceptEdits',
+      ),
+    ).toEqual([
+      '--settings',
+      '/s.json',
+      '--session-id',
+      'abc',
+      '--permission-mode',
+      'auto',
+      '--permission-mode',
+      'acceptEdits',
+      '--',
+      'hello there',
+    ]);
+    expect(claudeArgs('/s.json', 'abc', 'def', [], undefined, {}, undefined, 'manual')).toEqual([
+      '--settings',
+      '/s.json',
+      '--resume',
+      'def',
+      '--permission-mode',
+      'manual',
+    ]);
+  });
+
   it("loads Canopy's workflow plugin beside the settings, before the user's arguments (sprint 5.3)", () => {
     expect(claudeArgs('/s.json', 'abc', undefined, ['--model', 'haiku'], '/app/plugin')).toEqual([
       '--settings',

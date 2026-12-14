@@ -14,6 +14,7 @@ import {
   SETUP_TRUST_CHANNELS, // sprint 5.26
   MODE_CHANNELS, // sprint 7.6
   ACTIVITY_CHANNELS, // sprint 5.19
+  PROJECT_CHANNELS, // sprint 7.5
   FLY_CHANNELS, // sprint 7.1
   WORKTREE_REMOVED_CHANNEL, // T5-89
   type CanopyApi,
@@ -345,6 +346,15 @@ const api: CanopyApi = {
       CanopyApi['turnReply']
     >,
 
+  // sprint 7.5: project settings.
+  setRepoPermissionMode: (repoPath, mode) =>
+    ipcRenderer.invoke(PROJECT_CHANNELS.setPermissionMode, repoPath, mode) as ReturnType<
+      CanopyApi['setRepoPermissionMode']
+    >,
+  setRepoSpendFigure: (repoPath, figure) =>
+    ipcRenderer.invoke(PROJECT_CHANNELS.setSpendFigure, repoPath, figure) as ReturnType<
+      CanopyApi['setRepoSpendFigure']
+    >,
   // sprint 7.1: Fly.
   fly: () => ipcRenderer.invoke(FLY_CHANNELS.read) as ReturnType<CanopyApi['fly']>,
   onFlyQueue: (listener) => subscribe(FLY_CHANNELS.queue, listener),

@@ -424,7 +424,8 @@ function WindowLine({ row }: { row: WindowRow }) {
     <li className="activity-window" data-action={row.action}>
       <span className="activity-time">{clockTime(row.at)}</span>
       <span>
-        Window · {row.text}
+        {/* Sprint 7.5 (P6): a spend figure passed is Canopy's own line, not the window's. */}
+        {row.action === 'spend' ? 'Spend' : 'Window'} · {row.text}
         {row.sessionName === undefined || row.text.includes(row.sessionName)
           ? ''
           : ` (${row.sessionName})`}

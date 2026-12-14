@@ -96,7 +96,7 @@ export interface CallRow extends RowBase {
 }
 
 /** What the window did. */
-export type WindowAction = 'lead' | 'confirm' | 'decline' | 'ran' | 'started' | 'ended';
+export type WindowAction = 'lead' | 'confirm' | 'decline' | 'ran' | 'started' | 'ended' | 'spend'; // sprint 7.5, P6: a repo's spend today passed its figure (Canopy's, not the window's)
 
 /** A row for one of the window's own actions. */
 export interface WindowRow extends RowBase {

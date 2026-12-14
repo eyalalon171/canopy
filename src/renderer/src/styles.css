@@ -4388,6 +4388,12 @@ button.plan-start-place:hover:not(:disabled) {
   cursor: pointer;
 }
 
+/* Sprint 7.5 (P7, T7-1): Canopy's own session in *Usage*, a line apart from the repos above it. */
+.usage-table tr.usage-canopy td {
+  border-top: 1px solid var(--line);
+  color: var(--text-muted);
+}
+
 /* Sprint 7.1: Fly, laid out as P1's pick C: three columns, Canopy's session in a drawer under them. */
 .fly-view {
   flex-direction: column;

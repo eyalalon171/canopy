@@ -126,7 +126,9 @@ file wins.
   without asking, and delete only to the Trash after main asks.
 - **Settings run only what ADR 0015 names** (maintainer, 2026-12-06, sprint 2.4 retro): the chosen editor, when the
   user clicks *Open in…* or ⌘-clicks a file outside the session's folder in a terminal (ADR 0019), `claude` with
-  extra arguments its adapter checked, and a repo's setup script, which the user turned on for that repo, once in
+  extra arguments its adapter checked and **a repo's permission mode** (sprint 7.5: `--permission-mode`, only
+  `manual`, `acceptEdits` or `auto`, checked in main and by the adapter, after the extra arguments; never written to
+  Claude Code's settings), and a repo's setup script, which the user turned on for that repo, once in
   each worktree Canopy makes (sprint 5.2), **only in the version the user trusted** (T5-63): a file that changed
   since runs nothing until the user, shown the change in the *Setup* tab, picks *Run once*, *Trust this version* or
   *Skip*, or trusts it on the repo's settings page, which runs nothing there (sprint 5.26); one trust runs every
