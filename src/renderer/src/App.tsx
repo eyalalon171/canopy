@@ -5,10 +5,7 @@ import type {
   MainStartRequest,
   MenuCommand,
   Repo,
-  ReviewState,
   MessageEntry,
-  SessionLink,
-  SessionPullRequest,
   Settings,
   SettingsInfo,
   WorktreeChoice,
@@ -66,6 +63,13 @@ import { SettingsView, type SettingsPage } from './SettingsView';
 import { ShellPane } from './ShellPane';
 import { ShellPanel } from './ShellPanel';
 import { UsageBar } from './UsageBar';
+import {
+  ArtifactBadge,
+  ContextBar,
+  contextTitle,
+  PullRequestBadge,
+  PullRequestDot,
+} from './session-badges'; // sprint 7.7: shared with Fly
 import { UsageView } from './UsageView';
 import { ActivityView, type ActivityFocus } from './ActivityView'; // sprint 5.19
 import { PlansView, type PlansFocus } from './PlansView';
@@ -110,28 +114,9 @@ function reduceNow(model: Model, action: Action): Model {
   return stamp(model, reduce(model, action), Date.now());
 }
 
-/** What a context bar means (sprint 2.1, P10; sprint 2.11, P10: the tick). */
-function contextTitle(parts: UsageParts): string {
-  const of = "How full the context is, as a % of Claude Code's auto-compact window.";
-  return parts.compactPercent === undefined
-    ? of
-    : `${of} The session compacts on its own at about the tick (${String(Math.round(parts.compactPercent))}%).`;
-}
-
 /** What the header's usage line means (sprint 2.1, P10). */
 function usageTitle(parts: UsageParts): string {
   return `${contextTitle(parts)} The cost is an estimate at list price: not what a subscription bills.`;
-}
-
-/** A session's context bar with its tick and its % (sprint 2.11, P10). */
-function ContextBar({ parts }: { parts: UsageParts }) {
-  if (parts.contextPercent === undefined) return null;
-  return (
-    <>
-      <UsageBar percent={parts.contextPercent} label="Context used" point={parts.compactPercent} />
-      <span className="usage-percent">{Math.round(parts.contextPercent)}%</span>
-    </>
-  );
 }
 
 /** The header's usage: a context bar with its %, then the cost (sprint 2.1, P10); the cost is only here (2.11). */
@@ -150,71 +135,11 @@ function SessionUsageLine({ parts, className }: { parts: UsageParts; className: 
   );
 }
 
-const REVIEW_TEXT: Record<ReviewState, string> = {
-  draft: 'draft',
-  pending: 'review pending',
-  approved: 'approved',
-  changes_requested: 'changes requested',
-};
-
-/**
- * A session's open pull request, on its card's first line (sprint 2.11, P7; spike: an outline pill, a dot in the
- * review state's colour). A click asks main to open it: the window never holds its address.
- */
-function PullRequestBadge({ sessionId, pr }: { sessionId: string; pr: SessionPullRequest }) {
-  const name = `${pr.kind === 'mr' ? 'Merge request !' : 'Pull request #'}${String(pr.number)}`;
-  const state = pr.reviewState === undefined ? '' : `, ${REVIEW_TEXT[pr.reviewState]}`;
-  return (
-    <button
-      type="button"
-      className="pr-badge"
-      data-review={pr.reviewState ?? 'unknown'}
-      aria-label={`${name}${state}: open in the browser`}
-      title={`${name}${state}. Click to open it in the browser.`}
-      onClick={() => void window.canopy.openPullRequest(sessionId)}
-    >
-      {pr.kind === 'mr' ? '!' : '#'}
-      {pr.number}
-    </button>
-  );
-}
-
-/** Sprint 1.7 (P2): the compact card's PR mark, a purple dot named in its tooltip; a click opens it, as the badge's. */
-function PullRequestDot({ sessionId, pr }: { sessionId: string; pr: SessionPullRequest }) {
-  const name = `${pr.kind === 'mr' ? 'Merge request !' : 'Pull request #'}${String(pr.number)}`;
-  const state = pr.reviewState === undefined ? '' : `, ${REVIEW_TEXT[pr.reviewState]}`;
-  return (
-    <button
-      type="button"
-      className="mark-dot pr-dot"
-      aria-label={`${name}${state}: open in the browser`}
-      title={`${name}${state}. Click to open it in the browser.`}
-      onClick={() => void window.canopy.openPullRequest(sessionId)}
-    />
-  );
-}
-
 /** A branch's merge chip's tooltip: why it's in its state, and what its right-click offers (sprint 5.7, 5.18). */
 function chipTitle(b: BatchBranch): string {
   return b.batched === true
     ? `${b.reason}\nRight-click for the train and Hold`
     : `${b.reason}\nRight-click for Hold and Put ahead`;
-}
-
-/**
- * The latest artifact a session published, on its card's first line beside the PR badge (sprint 2.12, P3): a page mark
- * (styles.css), its title in the tooltip. A click asks main to open it: the window never holds its address.
- */
-function ArtifactBadge({ sessionId, artifact }: { sessionId: string; artifact: SessionLink }) {
-  return (
-    <button
-      type="button"
-      className="artifact-badge"
-      aria-label={`Artifact ${artifact.title}: open in the browser`}
-      title={`Artifact: ${artifact.title}. Click to open it in the browser.`}
-      onClick={() => void window.canopy.openSessionLink(sessionId, artifact.kind)}
-    />
-  );
 }
 
 /** The ⚠ before a repo or worktree title whose folder is gone (sprint 2.11, P5). */
@@ -1383,12 +1308,162 @@ export function App() {
     );
   };
 
+  /** Sprint 7.1 (P8): Fly's button, with the count of what waits on the user; sprint 7.7 (P9): on the rail too. */
+  const flyButton = (rail: boolean) => (
+    <>
+      {/* Sprint 7.1 (P8): Fly, with the count of what waits on the user and a semi-auto lead's done lines. */}
+      <button
+        type="button"
+        className={flyOpen ? 'settings-button fly-button on' : 'settings-button fly-button'}
+        aria-pressed={flyOpen}
+        aria-label={`Fly: ${String(flyCount)} waiting${doneChip > 0 ? `, ${String(doneChip)} done in semi-auto` : ''}`}
+        title="Everything waiting on you, every session's progress, and what just happened"
+        onClick={() => {
+          openFly(!flyOpen);
+        }}
+      >
+        <span aria-hidden="true">✈</span>{' '}
+        <span className={rail ? 'visually-hidden' : undefined}>Fly</span>
+        {(flyCount > 0 || doneChip > 0) && (
+          <span className="fly-badges" aria-hidden="true">
+            {doneChip > 0 && (
+              <span className="fly-done-chip" data-testid="fly-done">
+                ✓ {doneChip}
+              </span>
+            )}
+            {flyCount > 0 && (
+              <span className="fly-count" data-testid="fly-count">
+                {flyCount}
+              </span>
+            )}
+          </span>
+        )}
+      </button>
+    </>
+  );
+  /** The sidebar's foot: *Plans*, *Usage*, *Activity* and *Settings*; sprint 7.7 (P9): icons on the rail. */
+  const footButtons = (rail: boolean) => (
+    <>
+      <button
+        type="button"
+        className={plansOpen ? 'settings-button plans-button on' : 'settings-button plans-button'}
+        aria-pressed={plansOpen}
+        title="Each repo's plan, across its open branches"
+        onClick={() => {
+          setSettingsOpen(false);
+          setUsageOpen(false);
+          setActivityOpen(false); // 5.19
+          setFlyOpen(false); // 7.1
+          setPlansMounted(true);
+          setPlansOpen(!plansOpen);
+        }}
+      >
+        <span aria-hidden="true">☰</span>{' '}
+        <span className={rail ? 'visually-hidden' : undefined}>Plans</span>
+      </button>
+      <button
+        type="button"
+        className={usageOpen ? 'settings-button usage-button on' : 'settings-button usage-button'}
+        aria-pressed={usageOpen}
+        title="Spend and session time over time"
+        onClick={() => {
+          setSettingsOpen(false);
+          setPlansOpen(false);
+          setActivityOpen(false); // 5.19
+          setFlyOpen(false); // 7.1
+          setUsageOpen(!usageOpen);
+        }}
+      >
+        <span aria-hidden="true">▦</span>{' '}
+        <span className={rail ? 'visually-hidden' : undefined}>Usage</span>
+      </button>
+      {/* Sprint 5.19 (P6): *Activity*, beside *Usage* and *Plans*. */}
+      <button
+        type="button"
+        className={
+          activityOpen ? 'settings-button activity-button on' : 'settings-button activity-button'
+        }
+        aria-pressed={activityOpen}
+        title="Every turn, session-API call and window action, kept 30 days"
+        onClick={() => {
+          openActivity(!activityOpen);
+        }}
+      >
+        <span aria-hidden="true">◷</span>{' '}
+        <span className={rail ? 'visually-hidden' : undefined}>Activity</span>
+      </button>
+      <button
+        type="button"
+        className={settingsOpen ? 'settings-button on' : 'settings-button'}
+        aria-pressed={settingsOpen}
+        title="Settings (⌘,)"
+        onClick={() => {
+          if (settingsOpen) setSettingsOpen(false);
+          else openSettings();
+        }}
+      >
+        <span aria-hidden="true">⚙</span>{' '}
+        <span className={rail ? 'visually-hidden' : undefined}>Settings</span>
+      </button>
+    </>
+  );
+  const navButtons = (rail: boolean) => (
+    <>
+      {flyButton(rail)}
+      {footButtons(rail)}
+    </>
+  );
+
   return (
     <div className={sidebar.dragging ? 'app resizing' : 'app'}>
+      {/* Sprint 7.7 (P9): while Fly shows, the sidebar folds to a rail of lights; kept mounted, at its saved width. */}
+      {flyOpen && (
+        <aside className="sidebar-rail" aria-label="Sessions">
+          {flyButton(true)}
+          <div className="rail-list">
+            {model.repos.map((repo) => {
+              const lit = model.sessions.filter(
+                (s) => s.repoPath === repo.path && s.canopy !== true && !s.closed,
+              );
+              if (lit.length === 0) return null;
+              return (
+                <div key={repo.path} className="rail-repo" style={repoTintStyle(repo.path)}>
+                  <span className="rail-repo-name" title={repo.name}>
+                    {repo.name.slice(0, 4)}
+                  </span>
+                  {lit.map((s) => {
+                    const light = lightOf(s);
+                    const label = sessionLabel(s);
+                    return (
+                      <button
+                        key={s.key}
+                        type="button"
+                        className="rail-light"
+                        data-session-key={s.key}
+                        aria-label={`${label}, ${repo.name}: ${lightTitle(light)}`}
+                        title={`${label} · ${repo.name}\n${lightTitle(light)}`}
+                        onClick={() => {
+                          // As Fly's *Open* does: the session shows, Fly closes and the sidebar comes back.
+                          if (s.id !== undefined) showDockOf(s.id);
+                          else showSession(s);
+                        }}
+                      >
+                        <span className={`light light-${light}`} aria-hidden="true" />
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
+          <div className="rail-foot">{footButtons(true)}</div>
+        </aside>
+      )}
       <aside
         className={compact ? 'sidebar compact' : 'sidebar'}
         style={{ width: sidebar.width }}
         data-width={sidebar.width}
+        hidden={flyOpen}
       >
         {/* Sprint 1.7 (P1): the right border drags the sidebar from 150 to 360 px; a double-click puts back 240. */}
         <div
@@ -1717,90 +1792,7 @@ export function App() {
             })}
           </ul>
         </div>
-        {/* Sprint 7.1 (P8): Fly, with the count of what waits on the user and a semi-auto lead's done lines. */}
-        <button
-          type="button"
-          className={flyOpen ? 'settings-button fly-button on' : 'settings-button fly-button'}
-          aria-pressed={flyOpen}
-          aria-label={`Fly: ${String(flyCount)} waiting${doneChip > 0 ? `, ${String(doneChip)} done in semi-auto` : ''}`}
-          title="Everything waiting on you, every session's progress, and what just happened"
-          onClick={() => {
-            openFly(!flyOpen);
-          }}
-        >
-          <span aria-hidden="true">✈</span> Fly
-          {(flyCount > 0 || doneChip > 0) && (
-            <span className="fly-badges" aria-hidden="true">
-              {doneChip > 0 && (
-                <span className="fly-done-chip" data-testid="fly-done">
-                  ✓ {doneChip}
-                </span>
-              )}
-              {flyCount > 0 && (
-                <span className="fly-count" data-testid="fly-count">
-                  {flyCount}
-                </span>
-              )}
-            </span>
-          )}
-        </button>
-        <button
-          type="button"
-          className={plansOpen ? 'settings-button plans-button on' : 'settings-button plans-button'}
-          aria-pressed={plansOpen}
-          title="Each repo's plan, across its open branches"
-          onClick={() => {
-            setSettingsOpen(false);
-            setUsageOpen(false);
-            setActivityOpen(false); // 5.19
-            setFlyOpen(false); // 7.1
-            setPlansMounted(true);
-            setPlansOpen(!plansOpen);
-          }}
-        >
-          <span aria-hidden="true">☰</span> Plans
-        </button>
-        <button
-          type="button"
-          className={usageOpen ? 'settings-button usage-button on' : 'settings-button usage-button'}
-          aria-pressed={usageOpen}
-          title="Spend and session time over time"
-          onClick={() => {
-            setSettingsOpen(false);
-            setPlansOpen(false);
-            setActivityOpen(false); // 5.19
-            setFlyOpen(false); // 7.1
-            setUsageOpen(!usageOpen);
-          }}
-        >
-          <span aria-hidden="true">▦</span> Usage
-        </button>
-        {/* Sprint 5.19 (P6): *Activity*, beside *Usage* and *Plans*. */}
-        <button
-          type="button"
-          className={
-            activityOpen ? 'settings-button activity-button on' : 'settings-button activity-button'
-          }
-          aria-pressed={activityOpen}
-          title="Every turn, session-API call and window action, kept 30 days"
-          onClick={() => {
-            openActivity(!activityOpen);
-          }}
-        >
-          <span aria-hidden="true">◷</span> Activity
-        </button>
-        <button
-          type="button"
-          className={settingsOpen ? 'settings-button on' : 'settings-button'}
-          aria-pressed={settingsOpen}
-          title="Settings (⌘,)"
-          onClick={() => {
-            if (settingsOpen) setSettingsOpen(false);
-            else openSettings();
-          }}
-        >
-          <span aria-hidden="true">⚙</span> Settings
-        </button>
+        {navButtons(false)}
         {limits.length > 0 && (
           <footer
             className="plan-usage"
@@ -2293,6 +2285,9 @@ export function App() {
             onOpenSetup={showSetupOf}
             onMarkSeen={(id) => {
               dispatch({ type: 'markSeen', id });
+            }}
+            onOpenActivity={() => {
+              openActivity(true); // 7.7, P6: as Activity's own button does
             }}
             onClose={() => {
               setFlyOpen(false);

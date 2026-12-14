@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Ask } from '../../shared/asks';
-import type { FlyCard, FlyLine } from '../../shared/fly';
+import type { FlyCard, FlyLine, FlyTurnStart } from '../../shared/fly';
 import type { PlanSprint, PlanTask, RepoPlan } from '../../shared/plan';
 import {
   age,
@@ -9,13 +9,30 @@ import {
   EMPTY_FLY,
   feedFor,
   flyQueue,
+  inboxGroups,
+  inTicker,
+  lastLine,
+  markdownBlocks,
+  nextSelection,
+  overviewRepos,
+  pillOf,
   placeText,
   plainText,
   progressOf,
+  railBatch,
+  railItem,
   sessionWhere,
+  startedBy,
+  startOf,
+  stepSelection,
   suggestionLines,
+  inputLine,
+  summaryOf,
+  tickerLines,
   withLine,
+  type FlyItem,
 } from './fly-view';
+import type { RepoBatch } from '../../shared/batch';
 import type { SessionEntry } from './model';
 import type { Waiting } from './waiting';
 
@@ -203,5 +220,390 @@ describe("a session's place and its reply's words (T7-7, T7-8)", () => {
       ].join('\n'),
     );
     expect(plainText('\n\n')).toBe('');
+  });
+});
+
+describe('the inbox (sprint 7.7, P1)', () => {
+  const claude = (
+    id: string,
+    sessionId: string,
+    at: number,
+    extra: Partial<FlyCard> = {},
+  ): FlyItem => ({
+    kind: 'claude',
+    id,
+    card: { id, sessionId, kind: 'needs-you', at, ...extra },
+  });
+  const sessions: Record<string, { repoPath: string; canopy?: boolean }> = {
+    a1: { repoPath: '/w/a' },
+    a2: { repoPath: '/w/a' },
+    b1: { repoPath: '/w/b' },
+    c: { repoPath: '/w/canopy-home', canopy: true },
+  };
+  const repos = [
+    { path: '/w/b', name: 'bee' },
+    { path: '/w/a', name: 'ay' },
+  ];
+
+  it("groups by repo in the sidebar's order, Canopy's own first; blocking before a turn that ended, oldest first", () => {
+    const items = [
+      claude('ended:a1:t', 'a1', 1, { kind: 'turn-ended', reply: 'Done.' }),
+      claude('needs:a2:1', 'a2', 5, { dialog: { kind: 'plan', plan: '# Plan' } }),
+      claude('needs:a1:1', 'a1', 3, { dialog: { kind: 'permission', tool: 'Bash', input: '{}' } }),
+      claude('ended:b1:t', 'b1', 2, { kind: 'turn-ended' }),
+      { kind: 'canopy', id: 'ask:q', item: ask('q', 4) } as FlyItem,
+      claude('needs:c:1', 'c', 9),
+      claude('needs:zz:1', 'zz', 0),
+    ];
+    const groups = inboxGroups(items, (id) => sessions[id], repos);
+    expect(groups.map((g) => g.name)).toEqual(['Canopy’s session', 'bee', 'ay', 'Other']);
+    expect(groups.map((g) => g.items.map((i) => i.id))).toEqual([
+      ['needs:c:1'],
+      ['ended:b1:t'],
+      ['needs:a1:1', 'needs:a2:1', 'ended:a1:t'],
+      // s2 (the ask's caller) and zz aren't known.
+      ['needs:zz:1', 'ask:q'],
+    ]);
+    expect(groups[1]?.repoPath).toBe('/w/b');
+  });
+
+  it('gives each kind its pill and a one-line summary', () => {
+    expect(
+      pillOf(
+        claude('x', 'a1', 0, {
+          dialog: { kind: 'permission', tool: 'Bash', input: '{\n "c": 1\n}' },
+        }),
+      ),
+    ).toBe('Permission');
+    expect(pillOf(claude('x', 'a1', 0, { kind: 'turn-ended' }))).toBe('Turn ended');
+    expect(pillOf({ kind: 'canopy', id: 'ask:q', item: ask('q', 4) })).toBe('Canopy asks');
+    expect(
+      summaryOf(
+        claude('x', 'a1', 0, { kind: 'turn-ended', reply: '## Done\n\nThe **form** posts.' }),
+      ),
+    ).toBe('Done');
+    expect(
+      summaryOf(
+        claude('x', 'a1', 0, {
+          dialog: { kind: 'permission', tool: 'Bash', input: '{\n "c": 1\n}' },
+        }),
+      ),
+    ).toBe('Bash: { "c": 1 }');
+    expect(summaryOf(claude('x', 'a1', 0, { kind: 'turn-ended' }))).toBe(
+      'Its turn ended with no reply.',
+    );
+  });
+});
+
+describe('the selection (sprint 7.7, P2, P8)', () => {
+  it('keeps the selected row; when it leaves, the next, or the one before at the end, else the first', () => {
+    expect(nextSelection(['a', 'b', 'c'], 'b', ['a', 'b', 'c'])).toBe('b');
+    expect(nextSelection(['a', 'b', 'c'], 'b', ['a', 'c'])).toBe('c');
+    expect(nextSelection(['a', 'b', 'c'], 'c', ['a', 'b'])).toBe('b');
+    expect(nextSelection(['a', 'b', 'c'], 'b', ['a', 'c', 'd'])).toBe('c');
+    expect(nextSelection(['a'], 'a', ['x'])).toBe('x');
+    expect(nextSelection([], undefined, ['x', 'y'])).toBe('x');
+    expect(nextSelection(['a'], 'a', [])).toBeUndefined();
+  });
+
+  it('steps by one, held at the ends', () => {
+    expect(stepSelection(['a', 'b'], 'a', 1)).toBe('b');
+    expect(stepSelection(['a', 'b'], 'b', 1)).toBe('b');
+    expect(stepSelection(['a', 'b'], 'a', -1)).toBe('a');
+    expect(stepSelection(['a', 'b'], undefined, 1)).toBe('a');
+    expect(stepSelection([], undefined, 1)).toBeUndefined();
+  });
+});
+
+describe('the ticker (sprint 7.7, P6; C4)', () => {
+  const l = (id: string, extra: Partial<FlyLine>): FlyLine => ({
+    id,
+    at: 1,
+    kind: 'turn',
+    text: id,
+    ...extra,
+  });
+
+  it('passes turns, messages between sessions, notes to the user and the user’s answers, by sender and kind', () => {
+    expect(inTicker(l('turn', {}))).toBe(true);
+    expect(inTicker(l('between', { kind: 'message', from: 'session', to: 'session' }))).toBe(true);
+    expect(inTicker(l('train', { kind: 'message', from: 'app', to: 'user' }))).toBe(true);
+    expect(inTicker(l('yes', { kind: 'window', action: 'confirm', by: 'you' }))).toBe(true);
+    expect(inTicker(l('no', { kind: 'window', action: 'decline', by: 'you' }))).toBe(true);
+    // A semi-auto lead's run, in the user's place: T7-3's ✓ on Fly's button points to it.
+    expect(inTicker(l('ran', { kind: 'window', action: 'ran', by: 'lead' }))).toBe(true);
+  });
+
+  it("leaves out Canopy's notices to a session, task lines and the window's other actions, whatever their text", () => {
+    // The same words as a line that passes: the rule never reads the text.
+    expect(inTicker(l('Turn ended', { kind: 'message', from: 'app', to: 'session' }))).toBe(false);
+    expect(inTicker(l('Task: x', { kind: 'task' }))).toBe(false);
+    for (const action of ['lead', 'started', 'ended', 'spend'] as const)
+      expect(inTicker(l(action, { kind: 'window', action }))).toBe(false);
+  });
+
+  it('keeps the newest few for the repo filter', () => {
+    const feed = [
+      l('t3', { repoPath: '/w/a' }),
+      l('task', { kind: 'task', repoPath: '/w/a' }),
+      l('t2', { repoPath: '/w/b' }),
+      l('t1', { repoPath: '/w/a' }),
+      l('t0', { repoPath: '/w/a' }),
+    ];
+    expect(tickerLines(feed, undefined).map((x) => x.id)).toEqual(['t3', 't2', 't1']);
+    expect(tickerLines(feed, '/w/a', 2).map((x) => x.id)).toEqual(['t3', 't1']);
+  });
+});
+
+describe('the context rail and the overview (sprint 7.7, P4, P5)', () => {
+  const batch: RepoBatch = {
+    repoPath: '/w/a',
+    base: 'main',
+    baseSha: 'abc',
+    branches: [
+      {
+        branch: 'sprint-7.7-x',
+        item: '7.7',
+        state: 'ready',
+        waitsOn: [],
+        reason: '',
+        sessionIds: ['w1'],
+        after: [],
+        held: false,
+        ahead: false,
+        batched: true,
+      },
+      {
+        branch: 'task-t7-1-y',
+        item: 'T7-1',
+        state: 'working',
+        waitsOn: [],
+        reason: '',
+        sessionIds: ['w2'],
+        after: [],
+        held: false,
+        ahead: false,
+        batched: true,
+      },
+    ],
+    train: {
+      state: 'building',
+      lead: 'lead',
+      plan: 'plan-2026-12-14',
+      cars: [],
+      reason: 'T7-1 isn’t ready',
+      mode: 'semi-auto',
+    },
+  };
+  const names: Record<string, string> = { lead: 'canopy-lead' };
+
+  it("lists the batch's branches with their states, one that asks as *asks you*, the plan branch *rides last*", () => {
+    const rail = railBatch(
+      { id: 'w1', repoPath: '/w/a', branch: 'sprint-7.7-x' },
+      batch,
+      new Set(['w2']),
+      (id) => names[id],
+    );
+    expect(rail).toEqual({
+      branches: [
+        { branch: 'sprint-7.7-x', item: '7.7', state: 'ready', tone: 'ready', own: true },
+        { branch: 'task-t7-1-y', item: 'T7-1', state: 'asks you', tone: 'asks', own: false },
+        { branch: 'plan-2026-12-14', state: 'rides last', tone: 'last', own: false },
+      ],
+      lead: 'canopy-lead',
+      mode: 'semi-auto',
+      train: { state: 'building', reason: 'T7-1 isn’t ready' },
+    });
+    // The lead's own session is in it; a session on another branch isn't.
+    expect(
+      railBatch(
+        { id: 'lead', repoPath: '/w/a', branch: 'main' },
+        batch,
+        new Set(),
+        () => undefined,
+      ),
+    ).toBeDefined();
+    expect(
+      railBatch({ id: 'x', repoPath: '/w/a', branch: 'other' }, batch, new Set(), () => undefined),
+    ).toBeUndefined();
+    expect(
+      railBatch(
+        { id: 'x', repoPath: '/w/a', branch: 'other' },
+        undefined,
+        new Set(),
+        () => undefined,
+      ),
+    ).toBeUndefined();
+  });
+
+  it("gives a sprint's steps as its file has them, and a task's row text and next step", () => {
+    const plans = [
+      {
+        kind: 'plan',
+        repo: '/w/a',
+        sprints: [
+          {
+            row: {
+              id: '7.7',
+              slug: 'fly-inbox',
+              notes: 'The inbox',
+              status: { mark: 'in-progress' },
+              branch: 'sprint-7.7-x',
+              progress: {
+                done: 1,
+                total: 2,
+                steps: [
+                  { text: '**P1** one', done: true },
+                  { text: 'P2', done: false },
+                ],
+              },
+            },
+            branches: [],
+          },
+        ],
+        tasks: [
+          {
+            row: { id: 'T7-1', text: 'Fix it', next: 'Read the log', status: { mark: 'planned' } },
+            branches: [],
+          },
+        ],
+      },
+    ] as unknown as RepoPlan[];
+    expect(railItem({ repoPath: '/w/a', branch: 'sprint-7.7-x' }, plans)).toEqual({
+      kind: 'sprint',
+      label: '7.7 fly-inbox',
+      title: 'The inbox',
+      status: { mark: 'in-progress' },
+      done: 1,
+      total: 2,
+      steps: [
+        { text: '**P1** one', done: true },
+        { text: 'P2', done: false },
+      ],
+    });
+    expect(railItem({ repoPath: '/w/a', branch: 'task-t7-1-y' }, plans)).toEqual({
+      kind: 'task',
+      label: 'T7-1',
+      status: { mark: 'planned' },
+      text: 'Fix it',
+      next: 'Read the log',
+    });
+    expect(railItem({ repoPath: '/w/a', branch: 'main' }, plans)).toBeUndefined();
+  });
+
+  it("builds the overview's repos from the running sessions, in the sidebar's order, with the batch's bars", () => {
+    const repos = [
+      { path: '/w/b', name: 'bee' },
+      { path: '/w/a', name: 'ay' },
+      { path: '/w/c', name: 'sea' },
+    ];
+    const running = [
+      { repoPath: '/w/a', id: 'w1' },
+      { repoPath: '/w/b', id: 'b1' },
+      { repoPath: '/w/a', id: 'w2' },
+    ];
+    const view = overviewRepos(repos, running, new Map([['/w/a', batch]]));
+    expect(view.map((r) => [r.repo.name, r.sessions.map((s) => s.id)])).toEqual([
+      ['bee', ['b1']],
+      ['ay', ['w1', 'w2']],
+    ]);
+    expect(view[1]?.bars).toEqual([
+      { branch: 'sprint-7.7-x', tone: 'ready', label: '7.7: ready' },
+      { branch: 'task-t7-1-y', tone: 'working', label: 'T7-1: working' },
+    ]);
+    expect(view[1]?.train).toEqual({ state: 'building', reason: 'T7-1 isn’t ready' });
+    expect(view[0]?.train).toBeUndefined();
+    expect(lastLine('## Done\n\nAll **green**.\n')).toBe('All green.');
+  });
+});
+
+describe('a reply as blocks (sprint 7.7, P3, T7-11)', () => {
+  it('reads headings, paragraphs, lists, code, quotes, tables and rules, leaving inline marks for the renderer', () => {
+    const reply = [
+      '## Done',
+      'The **form** posts',
+      'to `/auth/login`.',
+      '',
+      '- one *item*',
+      '  carried on',
+      '  - [x] a nested one',
+      '1. first',
+      '> quoted',
+      '```ts',
+      'const x = 1;',
+      '',
+      '```',
+      '---',
+      '| File | Why |',
+      '|---|:--:|',
+      '| `a.ts` | the \\| form |',
+    ].join('\n');
+    expect(markdownBlocks(reply)).toEqual([
+      { kind: 'heading', level: 2, text: 'Done' },
+      { kind: 'paragraph', text: 'The **form** posts\nto `/auth/login`.' },
+      { kind: 'list', ordered: false, items: ['one *item* carried on', '☑ a nested one'] },
+      { kind: 'list', ordered: true, items: ['first'] },
+      { kind: 'quote', text: 'quoted' },
+      { kind: 'code', text: 'const x = 1;\n' },
+      { kind: 'rule' },
+      {
+        kind: 'table',
+        rows: [
+          ['File', 'Why'],
+          ['`a.ts`', 'the | form'],
+        ],
+      },
+    ]);
+    expect(markdownBlocks('')).toEqual([]);
+  });
+});
+
+describe('what started it (sprint 7.7, P12)', () => {
+  const starts = {
+    s1: [
+      { turnId: 't1', from: 'user' as const, prompt: 'Fix the form.', answers: [] },
+      {
+        turnId: 't2',
+        from: 'message' as const,
+        sender: 'lead',
+        answers: [{ question: 'Q?', answer: 'A' }],
+      },
+    ],
+  };
+
+  it("finds a turn-ended item's own turn, any other item's latest, and none it didn't see", () => {
+    const ended: FlyItem = {
+      kind: 'claude',
+      id: 'ended:s1:t1',
+      card: { id: 'ended:s1:t1', sessionId: 's1', kind: 'turn-ended', at: 1 },
+    };
+    const needs: FlyItem = { kind: 'claude', id: 'needs:s1:1', card: card('needs:s1:1', 2) };
+    expect(startOf(ended, starts)?.prompt).toBe('Fix the form.');
+    expect(startOf(needs, starts)?.turnId).toBe('t2');
+    const unseen: FlyItem = {
+      kind: 'claude',
+      id: 'ended:s1:t0',
+      card: { id: 'ended:s1:t0', sessionId: 's1', kind: 'turn-ended', at: 0 },
+    };
+    expect(startOf(unseen, starts)).toBeUndefined();
+    expect(startOf({ ...needs, card: { ...needs.card, sessionId: 'zz' } }, starts)).toBeUndefined();
+  });
+
+  it('words who else started a turn', () => {
+    expect(startedBy(starts.s1[0] as FlyTurnStart)).toBeUndefined();
+    expect(startedBy(starts.s1[1] as FlyTurnStart)).toBe('lead');
+    expect(startedBy({ turnId: 'x', from: 'task', answers: [] })).toBe('a background task');
+  });
+});
+
+describe('inputLine', () => {
+  it("shows what the call does: a command, then a file, else the input's JSON on one line", () => {
+    expect(inputLine('{"command":"touch b3.txt","description":"Create b3.txt"}')).toBe(
+      'touch b3.txt',
+    );
+    expect(inputLine('{"file_path":"src/a.ts","content":"x"}')).toBe('src/a.ts');
+    expect(inputLine('{\n  "query": "fly"\n}')).toBe('{ "query": "fly" }');
+    // Cut past 64 KiB, it is no JSON: its text.
+    expect(inputLine('{"command":"echo')).toBe('{"command":"echo');
   });
 });
