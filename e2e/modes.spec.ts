@@ -372,15 +372,15 @@ test('a done line that ran out of view is a ✓ on Fly’s button, read in Fly�
     );
     await expect(done).toHaveCount(0);
 
-    // Fly's feed has the line, marked as the lead's; read there, the ✓ goes.
+    // Fly's ticker has the line, marked as the lead's (sprint 7.7, P6); read there, the ✓ goes.
     await page.getByRole('button', { name: /^Fly:/ }).click();
-    const line = fly.locator('.fly-line', { hasText: 'End 1 session' });
+    const line = fly.locator('.fly-ticker .fly-line', { hasText: 'End 1 session' });
     await expect(line).toHaveCount(1);
     await expect(line).toContainText('by the lead');
     await expect(doneChip).toHaveCount(0);
 
-    // Back on a session, it doesn't come back while its minute lasts.
-    await session('s2').click();
+    // Back on a session (its light on the sidebar's rail, sprint 7.7's P9), it doesn't come back while its minute lasts.
+    await page.locator('.rail-light[data-session-key="s2"]').click();
     await expect(fly).toBeHidden();
     await expect(doneChip).toHaveCount(0);
     expect(problems).toEqual([]);

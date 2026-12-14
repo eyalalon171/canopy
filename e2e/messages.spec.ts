@@ -139,9 +139,13 @@ test('messages: one repo delivered, another held for Deliver, a closed session a
   const heldAt = Date.now();
   await soon(held).toHaveCount(0);
   await page.getByRole('button', { name: /^Fly:/ }).click();
-  await page
-    .getByRole('region', { name: 'Fly' })
-    .locator('.fly-card', { has: page.locator('b', { hasText: 'Session 2' }) })
+  // Sprint 7.7: the receiver's row in Fly's inbox, then *Open* in its detail.
+  const fly = page.getByRole('region', { name: 'Fly' });
+  await fly
+    .locator('.fly-row', { has: page.locator('.fly-row-name', { hasText: 'Session 2' }) })
+    .click();
+  await fly
+    .getByRole('region', { name: 'Selected' })
     .getByRole('button', { name: 'Open', exact: true })
     .click();
   await soon(page.locator('.session.selected')).toHaveAttribute('data-session-key', 's2');
