@@ -479,6 +479,10 @@ a sprint here.
 
 ## Changelog
 
+### 2026-12-14 — the batch of 2026-12-14's retro
+- add: the batch's [retro](batches/2026-12-14.md), with each session's time and heavy runs from its transcript: 8m17s from the last *ready* to the last merge, one gate; about 50 min waiting on two answers, about 46 min of heavy runs, 14 of them queued for the lock
+- reshape: a worker's close in a batch runs the typecheck, lint, a format check and `vitest related` on its changed files, not the whole `pnpm check`, which the train's gate runs; a Markdown-only commit after its check runs only a format check; boundaries name an owner for the e2e fake `claude` (`docs/workflow.md`, `CLAUDE.md`, maintainer)
+
 ### 2026-12-14 — the batch of 2026-12-14
 - reshape: the batch of 2026-12-14, sprint 5.19 beside T5-100, T7-2, T7-3, T4-31 and T5-99 (a train of six and the lead's plan branch), semi-auto (maintainer)
 - done: sprint 5.19 activity 🟢, every turn (prompt, reply, tools, files, spend, ending, from the hooks alone), every session-API call (arguments and result) and the window's own actions (a lead marked, an ask confirmed or declined, a session started or ended) in one *Activity* view, a JSONL file a day kept 30 days, opened from the sidebar or a session's card; ADR 0025, accepted (maintainer); `pnpm e1 checks` gains `turn-fields` (#162)
