@@ -139,3 +139,42 @@ test('usage: active and working time per session, and a card of each light on ho
 
   await app.close();
 });
+
+test("usage: Canopy's own session's spend is a line of its own, in no repo's total (sprint 7.5, P7; T7-1)", async () => {
+  const data = join(work, 'd-canopy');
+  mkdirSync(data);
+  const { app, page } = await launchCanopy({
+    data,
+    pick: work,
+    claudeConfigDir: join(work, 'claude-canopy'),
+    canopySession: true,
+  });
+  try {
+    const canopyCard = page.locator('.canopy-pinned .session');
+    await expect(canopyCard).toHaveCount(1, { timeout: 10_000 });
+    const key = (await canopyCard.getAttribute('data-session-key')) ?? '';
+    const terminal = page.locator(`.session-terminal[data-session-key="${key}"]`);
+    await canopyCard.click();
+    await expect(terminal.locator('.xterm-rows')).toContainText('fake agent ready');
+    for (const line of ['prompt how are the projects doing', 'usage 10 0.5']) {
+      await terminal.click();
+      await page.keyboard.type(line);
+      await page.keyboard.press('Enter');
+    }
+    await expect(canopyCard.locator('.usage-percent')).toHaveText('10%');
+
+    await page.getByRole('button', { name: 'Usage', exact: true }).click();
+    const view = page.getByRole('region', { name: 'Usage' });
+    const perRepo = view.getByRole('region', { name: 'Per repo' });
+    const line = perRepo.locator('tr.usage-canopy');
+    await expect(line.locator('td').first()).toHaveText('Canopy');
+    await expect(line.locator('td.n').first()).toHaveText('$0.50');
+    // Its folder is no repo: no repo row for it, and it isn't listed among the sessions.
+    await expect(perRepo.locator('tbody tr')).toHaveCount(1);
+    await expect(view.getByRole('region', { name: 'Per session' }).locator('tbody tr')).toHaveCount(
+      0,
+    );
+  } finally {
+    await app.close();
+  }
+});

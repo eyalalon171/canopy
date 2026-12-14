@@ -19,6 +19,7 @@ import type {
 import type { KeyedPlanPath, PlanSource } from '../../shared/plan';
 import type { PlanItemRef, StartIn } from '../../shared/start';
 import type { Mode, RepoMode } from '../../shared/modes'; // sprint 7.6
+import { PERMISSION_MODE_CHOICES, type RepoPermissionMode } from '../../shared/project-settings'; // sprint 7.5
 import { PlanSourceField } from './PlanSourceField';
 // The workflow plugin (sprint 5.3)
 import { IssuesField } from './IssuesField';
@@ -427,6 +428,7 @@ export function SettingsView({
                 <em>Make this the repo&apos;s lead</em>. When it ends, there is none.
               </span>
             </div>
+            <ProjectFields repo={repo} settings={settings} />
           </>
         )}
       </div>
@@ -476,6 +478,103 @@ function valueOf<K extends SettingKey>(settings: Settings, key: K): SettingValue
 
 function fieldId(key: SettingKey): string {
   return `setting-${key.replaceAll('.', '-')}`;
+}
+
+/**
+ * Sprint 7.5 (P1, P3, P5): the permission mode a repo's sessions start in, and its spend figure a day. Each is saved as
+ * it's made, through its own call; main checks it and the settings come back changed.
+ */
+function ProjectFields({ repo, settings }: { readonly repo: Repo; readonly settings: Settings }) {
+  const mode: RepoPermissionMode = settings.projects.permissionModes[repo.path] ?? 'default';
+  const figure = settings.projects.spendFigures[repo.path];
+  const saved = figure === undefined ? '' : String(figure);
+  // What's typed and not yet saved; undefined shows the saved figure.
+  const [draft, setDraft] = useState<string | undefined>();
+  const [error, setError] = useState<string | undefined>();
+  // P3: a `--permission-mode` in the extra arguments comes before the repo's, so the repo's wins.
+  const argsMode = /(^|\s)--permission-mode(=|\s|$)/.test(settings.agents.claude.args);
+  const saveFigure = async () => {
+    if (draft === undefined) return;
+    const text = draft.trim().replace(/^\$/, '');
+    if (text === saved) {
+      setDraft(undefined);
+      setError(undefined);
+      return;
+    }
+    const result = await window.canopy.setRepoSpendFigure(
+      repo.path,
+      text === '' ? null : Number(text),
+    );
+    if (result.kind === 'refused') {
+      setError(result.reason);
+      return;
+    }
+    setDraft(undefined);
+    setError(undefined);
+  };
+  return (
+    <>
+      <h4>Sessions</h4>
+      <div className="settings-field">
+        <label htmlFor="repo-permission-mode">Permission mode</label>
+        <select
+          id="repo-permission-mode"
+          value={mode}
+          onChange={(event) => {
+            void window.canopy.setRepoPermissionMode(
+              repo.path,
+              event.target.value as RepoPermissionMode,
+            );
+          }}
+        >
+          {PERMISSION_MODE_CHOICES.map((c) => (
+            <option key={c.value} value={c.value}>
+              {c.label}
+            </option>
+          ))}
+        </select>
+        <span className="settings-help">
+          The Claude Code permission mode this repo&apos;s sessions start or reopen in, passed with{' '}
+          <code>--permission-mode</code>. <em>Your default</em> passes none, so they start in your
+          own Claude Code default. Your Claude Code settings are never changed.
+          {argsMode && mode !== 'default' && (
+            <>
+              {' '}
+              Your extra arguments in <em>Claude</em> name a permission mode too: this one wins.
+            </>
+          )}
+        </span>
+      </div>
+      <div className="settings-field">
+        <label htmlFor="repo-spend-figure">Spend figure a day</label>
+        <input
+          id="repo-spend-figure"
+          className={error === undefined ? 'num' : 'num bad'}
+          inputMode="decimal"
+          placeholder="None"
+          value={draft ?? saved}
+          aria-invalid={error === undefined ? undefined : true}
+          onChange={(event) => {
+            setDraft(event.target.value);
+          }}
+          onBlur={() => void saveFigure()}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') void saveFigure();
+            // An Esc that undoes a draft doesn't also close Settings, as the other fields' own.
+            if (event.key === 'Escape' && draft !== undefined) {
+              event.preventDefault();
+              setDraft(undefined);
+              setError(undefined);
+            }
+          }}
+        />
+        <Notes
+          error={error}
+          help="In dollars. When this repo's spend today passes it, Activity logs it once; nothing else changes. Empty for none."
+        />
+      </div>
+    </>
+  );
 }
 
 function Notes({

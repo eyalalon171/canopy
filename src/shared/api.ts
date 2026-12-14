@@ -10,6 +10,7 @@ import type { Ask } from './asks'; // sprint 5.11
 import type { DoneAsk, Mode, RepoMode } from './modes'; // sprint 7.6
 import type { FirstRunCheckId, FirstRunChecks } from './first-run'; // sprint 4.3
 import type { ActivityRow } from './activity'; // sprint 5.19
+import type { PermissionMode, RepoPermissionMode, SetSpendFigureResult } from './project-settings'; // sprint 7.5
 
 /** Whether a second session on a repo gets a worktree: ask each time, always, or never (brief decision 4). */
 export type WorktreeChoice = 'ask' | 'always' | 'never';
@@ -368,6 +369,8 @@ export interface UsageSummary {
   /** Repos and sessions with anything in the range, the costliest first. */
   readonly repos: readonly UsageRepoTotal[];
   readonly sessions: readonly UsageSessionTotal[];
+  /** Canopy's own session (sprint 7.5, P7), apart from every repo: absent when it has nothing in the range. */
+  readonly canopy?: UsageTotal;
   /** Why nothing is recorded or saved (the file was set aside, or is from a newer Canopy). */
   readonly warning?: string;
 }
@@ -1056,6 +1059,14 @@ export interface Settings {
     readonly default: Mode;
     readonly repos: Readonly<Record<string, Mode>>;
   };
+  /**
+   * Sprint 7.5 (P1, P5): each repo's own settings, by its folder. The permission mode its sessions start in (a repo not
+   * listed starts them in the user's own default), and its spend figure a day in dollars (none when not listed).
+   */
+  readonly projects: {
+    readonly permissionModes: Readonly<Record<string, PermissionMode>>;
+    readonly spendFigures: Readonly<Record<string, number>>;
+  };
 }
 
 /** One setting, by its place in `Settings`, and the value it takes. */
@@ -1608,4 +1619,21 @@ export const ACTIVITY_CHANNELS = {
   rows: 'activity:rows',
   row: 'activity:row',
   reply: 'activity:reply',
+} as const;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// sprint 7.5: project settings. A repo's permission mode for the sessions it starts, and its spend figure a day, set
+// on its settings page; both checked in main, by a listed repo's folder.
+
+export interface CanopyApi {
+  /** Sets the permission mode a repo's sessions start in (P1); `default` passes none. Resolves false if refused. */
+  setRepoPermissionMode(repoPath: string, mode: RepoPermissionMode): Promise<boolean>;
+  /** Sets a repo's spend figure a day, in dollars (P5); `null` clears it. */
+  setRepoSpendFigure(repoPath: string, figure: number | null): Promise<SetSpendFigureResult>;
+}
+
+/** sprint 7.5: the IPC channels of project settings. */
+export const PROJECT_CHANNELS = {
+  setPermissionMode: 'projects:set-permission-mode',
+  setSpendFigure: 'projects:set-spend-figure',
 } as const;

@@ -1483,3 +1483,41 @@ describe('tools-changed (T5-96)', () => {
     ]);
   });
 });
+
+// Sprint 7.5 (P4): the permission mode (fixture: the sprint's run on Claude Code 2.1.346, 2026-12-14; no prompt).
+describe('permission-mode (sprint 7.5)', () => {
+  const setMark = (key: string, value: string | number) => (f: Fixture) => ({
+    ...f,
+    marks: f.marks.map((m) => (m.key === key ? { ...m, value } : m)),
+  });
+
+  it('passes on the real run: each mode in its footer, the last flag winning, an unknown one refused', () => {
+    expect(failed('permission-mode', recordingOf('permission-mode'))).toEqual([]);
+  });
+
+  it('fails when a mode starts in another, when the first of two flags wins, or when a key was added', () => {
+    expect(
+      failed(
+        'permission-mode',
+        recordingOf('permission-mode', setMark('footer:acceptEdits', '⏸ manual mode on')),
+      ),
+    ).toEqual(['`--permission-mode acceptEdits` starts in that mode']);
+    expect(
+      failed(
+        'permission-mode',
+        recordingOf('permission-mode', setMark('footer:twice', '⏵⏵ auto mode on')),
+      ),
+    ).toEqual(['`--permission-mode auto --permission-mode acceptEdits` starts in the last one']);
+    expect(
+      failed(
+        'permission-mode',
+        recordingOf('permission-mode', setMark('keysAdded', '["autoModeOptIn"]')),
+      ),
+    ).toEqual(['no launch added a key to `~/.claude.json`']);
+    expect(
+      failed('permission-mode', recordingOf('permission-mode', setMark('bogusExit', 0))),
+    ).toEqual([
+      'an unknown mode makes `claude` exit with an error, so Canopy passes only one it checked',
+    ]);
+  });
+});

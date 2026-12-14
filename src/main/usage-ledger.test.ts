@@ -307,3 +307,95 @@ describe('days and the file shape', () => {
     ).toBe(false);
   });
 });
+
+describe("Canopy's own session (sprint 7.5, P7; T7-1)", () => {
+  it('is recorded under its own mark, and summed apart from every repo, in the days only', () => {
+    const { l, data } = ledger();
+    l.started('canopy', '/data/canopy-session', at(6, 10), true);
+    l.cost('canopy', 'c1', 0, at(6, 10));
+    l.cost('canopy', 'c1', 0.75, at(6, 10, 5));
+    l.state('canopy', 'working', at(6, 10));
+    l.state('canopy', 'turn_ended', at(6, 10, 10));
+    l.started('s1', REPO, at(6, 10));
+    l.cost('s1', 'c2', 0, at(6, 10));
+    l.cost('s1', 'c2', 2, at(6, 10, 5));
+    l.settle(at(6, 10, 10));
+    expect(data.sessions['canopy']?.canopy).toBe(true);
+    expect(isUsageFile(l.taken(at(6, 10, 10)))).toBe(true);
+    const s = summarize(data, 7, '2026-12-06');
+    expect(s.canopy?.costUsd).toBeCloseTo(0.75);
+    expect(s.canopy?.time.working).toBe(10 * MIN);
+    expect(s.repos.map((r) => r.repoPath)).toEqual([REPO]);
+    expect(s.repos[0]?.costUsd).toBeCloseTo(2);
+    expect(s.sessions.map((x) => x.sessionId)).toEqual(['s1']);
+    expect(s.days.find((d) => d.day === '2026-12-06')?.costUsd).toBeCloseTo(2.75);
+  });
+
+  it('keeps counting on the same line when it is resumed under the same id', () => {
+    const { l, data } = ledger();
+    l.started('canopy', '/data/canopy-session', at(6, 10), true);
+    l.cost('canopy', 'c1', 0, at(6, 10));
+    l.cost('canopy', 'c1', 1, at(6, 10, 5));
+    l.ended('canopy', at(6, 11));
+    l.started('canopy', '/data/canopy-session', at(7, 9), true);
+    l.cost('canopy', 'c1', 1, at(7, 9)); // the resumed conversation's own total: nothing new
+    l.cost('canopy', 'c1', 1.5, at(7, 9, 5));
+    expect(Object.keys(data.sessions)).toEqual(['canopy']);
+    expect(summarize(data, 7, '2026-12-07').canopy?.costUsd).toBeCloseTo(1.5);
+  });
+
+  it('a summary with nothing of it has no Canopy total', () => {
+    expect(summarize(emptyUsage(), 7, '2026-12-07').canopy).toBeUndefined();
+  });
+});
+
+describe('the spend figure (sprint 7.5, P6)', () => {
+  it("sums a repo's spend today, its sessions' only, never Canopy's own", () => {
+    const { l } = ledger();
+    l.started('s1', REPO, at(6, 23), undefined);
+    l.cost('s1', 'c1', 0, at(6, 23));
+    l.cost('s1', 'c1', 3, at(6, 23, 30)); // yesterday
+    l.cost('s1', 'c1', 4, at(7, 0, 10));
+    l.started('s2', REPO, at(7, 9));
+    l.cost('s2', 'c2', 0, at(7, 9));
+    l.cost('s2', 'c2', 2, at(7, 9, 5));
+    l.started('other', '/repos/other', at(7, 9));
+    l.cost('other', 'c3', 0, at(7, 9));
+    l.cost('other', 'c3', 9, at(7, 9, 5));
+    l.started('canopy', REPO, at(7, 9), true);
+    l.cost('canopy', 'c4', 0, at(7, 9));
+    l.cost('canopy', 'c4', 9, at(7, 9, 5));
+    expect(l.spentToday(REPO, at(7, 10))).toBeCloseTo(3);
+  });
+
+  it('tells once a day when it passes the figure, and again only after a raised figure is passed', () => {
+    const { l } = ledger();
+    l.started('s1', REPO, at(7, 9));
+    l.cost('s1', 'c1', 0, at(7, 9));
+    l.cost('s1', 'c1', 5, at(7, 9, 1));
+    expect(l.passedFigure(REPO, 5, at(7, 9, 1))).toBeUndefined(); // reaching it isn't passing it
+    l.cost('s1', 'c1', 5.01, at(7, 9, 2));
+    expect(l.passedFigure(REPO, 5, at(7, 9, 2))).toBeCloseTo(5.01);
+    l.cost('s1', 'c1', 8, at(7, 9, 3));
+    expect(l.passedFigure(REPO, 5, at(7, 9, 3))).toBeUndefined(); // once a day
+    expect(l.passedFigure(REPO, 4, at(7, 9, 3))).toBeUndefined(); // a lowered figure: told already
+    expect(l.passedFigure(REPO, 10, at(7, 9, 3))).toBeUndefined(); // raised, not passed yet
+    l.cost('s1', 'c1', 11, at(7, 9, 4));
+    expect(l.passedFigure(REPO, 10, at(7, 9, 4))).toBeCloseTo(11); // raised and passed: again
+    // The next day starts over.
+    l.cost('s1', 'c1', 17, at(8, 9));
+    expect(l.passedFigure(REPO, 5, at(8, 9))).toBeCloseTo(6);
+  });
+
+  it('keeps the day it told across a relaunch, in usage.json', () => {
+    const { l } = ledger();
+    l.started('s1', REPO, at(7, 9));
+    l.cost('s1', 'c1', 0, at(7, 9));
+    l.cost('s1', 'c1', 6, at(7, 9, 1));
+    expect(l.passedFigure(REPO, 5, at(7, 9, 1))).toBeCloseTo(6);
+    const saved = JSON.parse(JSON.stringify(l.taken(at(7, 9, 2)))) as unknown;
+    expect(isUsageFile(saved)).toBe(true);
+    const again = new UsageLedger(saved as UsageFile);
+    expect(again.passedFigure(REPO, 5, at(7, 12))).toBeUndefined();
+  });
+});

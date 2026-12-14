@@ -112,6 +112,11 @@ export function claudeArgs(
    * opening trial on 2.1.346). Never with a resume (P5).
    */
   prompt?: string,
+  /**
+   * The repo's permission mode (sprint 7.5, P2, P3), already passed by `checkClaudePermissionMode`: after the user's
+   * extra arguments, so it wins over a `--permission-mode` there (the opening trial: given twice, the last wins).
+   */
+  permissionMode?: string,
 ): string[] {
   // `--mcp-config` takes several values: a flag of Canopy's always follows it, so nothing after it is read as one.
   const mcp = api.mcpConfig === undefined ? [] : ['--mcp-config', api.mcpConfig];
@@ -122,7 +127,8 @@ export function claudeArgs(
   const plugin = pluginDir === undefined ? [] : ['--plugin-dir', pluginDir];
   const name = api.name === undefined ? [] : ['-n', api.name];
   const first = prompt === undefined || resumeConversation !== undefined ? [] : ['--', prompt];
-  return [...own, ...plugin, ...name, ...extraArgs, ...first];
+  const mode = permissionMode === undefined ? [] : ['--permission-mode', permissionMode];
+  return [...own, ...plugin, ...name, ...extraArgs, ...mode, ...first];
 }
 
 /** Variables of VS Code's own terminal, inherited when Canopy is started from one. */

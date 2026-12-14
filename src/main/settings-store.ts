@@ -19,6 +19,13 @@ import type {
 } from '../shared/api';
 import { isStartIn } from '../shared/start';
 import { isMode, isRepoMode, type Mode, type RepoMode } from '../shared/modes'; // sprint 7.6
+import {
+  checkSpendFigure,
+  isPermissionMode,
+  isRepoPermissionMode,
+  type PermissionMode,
+  type RepoPermissionMode,
+} from '../shared/project-settings'; // sprint 7.5
 import { VersionedFile } from './json-file';
 import { isWorktreeChoice } from './repo-store';
 
@@ -38,6 +45,8 @@ export const DEFAULT_SETTINGS: Settings = {
   plans: { sprintsStartIn: 'worktree', tasksStartIn: 'worktree' },
   // Sprint 7.6 (P2): manual until the user changes it; a repo with no mode of its own takes the default.
   modes: { default: 'manual', repos: {} },
+  // Sprint 7.5 (P1, P5): no repo has a permission mode or a spend figure of its own until the user sets one.
+  projects: { permissionModes: {}, spendFigures: {} },
 };
 
 export const SETTING_KEYS: readonly SettingKey[] = [
@@ -190,7 +199,37 @@ export function settingsFromFile(data: Readonly<Record<string, unknown>>): Setti
     const checked = checkValue(key, node);
     if (checked.ok) settings = withSetting(settings, key, checked.value);
   }
-  return { ...settings, modes: { ...settings.modes, repos: repoModesFromFile(data) } };
+  return {
+    ...settings,
+    modes: { ...settings.modes, repos: repoModesFromFile(data) },
+    projects: projectsFromFile(data), // sprint 7.5
+  };
+}
+
+/**
+ * Sprint 7.5 (P1, P5): each repo's permission mode and spend figure, by its folder, as the file has them. An entry that
+ * isn't an absolute folder with a known mode, or a figure `checkSpendFigure` takes, is dropped (the repo then has
+ * none), and the rest are kept.
+ */
+function projectsFromFile(data: Readonly<Record<string, unknown>>): Settings['projects'] {
+  const projects = data['projects'];
+  const field = (name: string): Record<string, unknown> => {
+    if (typeof projects !== 'object' || projects === null) return {};
+    const value = (projects as Record<string, unknown>)[name];
+    return typeof value === 'object' && value !== null && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {};
+  };
+  const permissionModes: Record<string, PermissionMode> = {};
+  for (const [path, mode] of Object.entries(field('permissionModes')))
+    if (path.startsWith('/') && isPermissionMode(mode)) permissionModes[path] = mode;
+  const spendFigures: Record<string, number> = {};
+  for (const [path, figure] of Object.entries(field('spendFigures'))) {
+    const checked = checkSpendFigure(figure);
+    if (path.startsWith('/') && checked.ok && checked.value !== undefined)
+      spendFigures[path] = checked.value;
+  }
+  return { permissionModes, spendFigures };
 }
 
 /**
@@ -206,6 +245,11 @@ function repoModesFromFile(data: Readonly<Record<string, unknown>>): Record<stri
   for (const [path, mode] of Object.entries(repos as Record<string, unknown>))
     if (path.startsWith('/') && isMode(mode)) kept[path] = mode;
   return kept;
+}
+
+/** `record` without `key` (sprint 7.5). */
+function without<T>(record: Readonly<Record<string, T>>, key: string): Record<string, T> {
+  return Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
 }
 
 interface SettingsFile {
@@ -328,6 +372,47 @@ export class SettingsStore {
 
   async #saveModes(modes: Settings['modes']): Promise<void> {
     this.#settings = { ...this.#settings, modes };
+    await this.#file.write({ version: VERSION, ...this.#settings });
+  }
+
+  // Sprint 7.5 (P1, P5): a repo's permission mode and spend figure.
+
+  /** The permission mode a repo's sessions start in, by its folder: `default` when it passes none. */
+  permissionMode(repoPath: string): RepoPermissionMode {
+    return this.#settings.projects.permissionModes[repoPath] ?? 'default';
+  }
+
+  /** A repo's spend figure a day, in dollars, by its folder; undefined when it has none. */
+  spendFigure(repoPath: string): number | undefined {
+    return this.#settings.projects.spendFigures[repoPath];
+  }
+
+  /**
+   * Sets the permission mode a repo's sessions start in (P1); `default` forgets it. The folder is one main checked is a
+   * listed repo. False when the mode isn't one.
+   */
+  async setPermissionMode(repoPath: string, mode: unknown): Promise<boolean> {
+    if (!isRepoPermissionMode(mode) || !repoPath.startsWith('/')) return false;
+    const others = without(this.#settings.projects.permissionModes, repoPath);
+    const permissionModes = mode === 'default' ? others : { ...others, [repoPath]: mode };
+    await this.#saveProjects({ ...this.#settings.projects, permissionModes });
+    return true;
+  }
+
+  /** Sets a repo's spend figure (P5); `null` clears it. The reason when the figure is refused. */
+  async setSpendFigure(repoPath: string, figure: unknown): Promise<string | undefined> {
+    if (!repoPath.startsWith('/')) return 'Unknown repo.';
+    const checked = checkSpendFigure(figure);
+    if (!checked.ok) return checked.reason;
+    const others = without(this.#settings.projects.spendFigures, repoPath);
+    const spendFigures =
+      checked.value === undefined ? others : { ...others, [repoPath]: checked.value };
+    await this.#saveProjects({ ...this.#settings.projects, spendFigures });
+    return undefined;
+  }
+
+  async #saveProjects(projects: Settings['projects']): Promise<void> {
+    this.#settings = { ...this.#settings, projects };
     await this.#file.write({ version: VERSION, ...this.#settings });
   }
 

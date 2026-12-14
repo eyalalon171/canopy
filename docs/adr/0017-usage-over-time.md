@@ -47,6 +47,16 @@ has looked at a finished turn (*finished* or *idle*; *seen* since sprint 2.14) i
 - *Amended 2026-12-09 (sprint [2.14](../sprints/phase-2/sprint-2.14-seen-light.md), maintainer):* a seen turn is now
   the window's *seen* light, a green ring, and *idle* is left for a conversation with no turn yet. Main's states
   don't change, so *Usage* still counts `turn_ended` and `idle` as one, *idle*: *finished*, *seen* and *idle* alike.
+- *Amended 2026-12-14 (sprint [7.5](../sprints/phase-7/sprint-7.5-project-settings.md); T7-1):* **Canopy's own
+  session is counted**, as its own line. Its record is marked `canopy` (its folder in Canopy's data as `repoPath`),
+  kept under its one Canopy id across launches, so a resume keeps counting on the same line. The summary gives it as
+  a total of its own (`canopy`): in the days' totals, and in no repo's total, no session row and no spend figure,
+  since it belongs to no repo. *Usage* shows it as *Canopy* under the repos.
+- *Amended 2026-12-14 (sprint 7.5, P6):* **a repo's spend today** (its sessions' since local midnight, never
+  Canopy's own) is compared with the repo's spend figure ([ADR 0015](0015-settings.md), amended) after each cost
+  report. The first time it's more than the figure, *Activity* gets one row in that repo, and `usage.json` keeps the
+  day and the figure (`spendPassed`, by the repo's folder), so it's told once a day, a relaunch included, and again
+  that day only when a raised figure is passed. An older Canopy ignores both new fields. No version change.
 
 ## Alternatives considered
 

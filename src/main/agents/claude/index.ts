@@ -7,7 +7,7 @@ import { chmod, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { AgentAdapter, AgentContext, SessionEvents, SessionWatcher } from '../adapter';
-import { checkClaudeArgs, checkClaudePrompt } from './args';
+import { checkClaudeArgs, checkClaudePermissionMode, checkClaudePrompt } from './args';
 import { publishedArtifact } from './artifacts';
 import { conversationStart } from './conversation';
 import { claudeFirstRun } from './first-run';
@@ -389,6 +389,11 @@ export function createClaudeAdapter(options: ClaudeAdapterOptions = {}): AgentAd
             ...(launchOptions.name === undefined ? {} : { name: launchOptions.name }),
           },
           launchOptions.prompt, // 5.21
+          // 7.5, P2: only a mode `claude` takes; another is never passed.
+          launchOptions.permissionMode !== undefined &&
+            checkClaudePermissionMode(launchOptions.permissionMode) === undefined
+            ? launchOptions.permissionMode
+            : undefined,
         ),
         env: claudeEnv(
           baseEnv,

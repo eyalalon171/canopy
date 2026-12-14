@@ -184,3 +184,62 @@ describe('modes (sprint 7.6, P2)', () => {
     expect(store.settings.modes).toEqual({ default: 'manual', repos: { '/w/app': 'manual' } });
   });
 });
+
+describe('project settings (sprint 7.5, P1, P5)', () => {
+  it('reads each repo’s permission mode and spend figure from the file, dropping entries that aren’t one', () => {
+    const read = settingsFromFile({
+      projects: {
+        permissionModes: {
+          '/w/app': 'acceptEdits',
+          '/w/site': 'manual',
+          relative: 'auto',
+          '/w/plan': 'plan',
+          '/w/bypass': 'bypassPermissions',
+        },
+        spendFigures: { '/w/app': 12.5, '/w/site': -1, '/w/x': 'ten', '/w/y': 0.001, rel: 5 },
+      },
+    });
+    expect(read.projects).toEqual({
+      permissionModes: { '/w/app': 'acceptEdits', '/w/site': 'manual' },
+      spendFigures: { '/w/app': 12.5 },
+    });
+    expect(settingsFromFile({ projects: 'nonsense' }).projects).toEqual({
+      permissionModes: {},
+      spendFigures: {},
+    });
+  });
+
+  it('saves a repo’s permission mode, forgets it for Your default, and keeps it across a relaunch', async () => {
+    const store = new SettingsStore(file, allow);
+    await store.load();
+    expect(store.permissionMode('/w/app')).toBe('default');
+    expect(await store.setPermissionMode('/w/app', 'auto')).toBe(true);
+    expect(await store.setPermissionMode('/w/app', 'bypassPermissions')).toBe(false);
+    expect(await store.setPermissionMode('relative', 'auto')).toBe(false);
+    await store.flush();
+    const again = new SettingsStore(file, allow);
+    await again.load();
+    expect(again.permissionMode('/w/app')).toBe('auto');
+    expect(await again.setPermissionMode('/w/app', 'default')).toBe(true);
+    expect(again.settings.projects.permissionModes).toEqual({});
+  });
+
+  it('checks a spend figure: positive, at most $10,000 and two decimals; null clears it', async () => {
+    const store = new SettingsStore(file, allow);
+    await store.load();
+    expect(await store.setSpendFigure('/w/app', 0)).toMatch(/more than \$0/);
+    expect(await store.setSpendFigure('/w/app', 10_000.01)).toMatch(/at most \$10,000/);
+    expect(await store.setSpendFigure('/w/app', 1.234)).toMatch(/two decimals/);
+    expect(await store.setSpendFigure('/w/app', Number.NaN)).toMatch(/number of dollars/);
+    expect(await store.setSpendFigure('/w/app', '5')).toMatch(/number of dollars/);
+    expect(store.spendFigure('/w/app')).toBeUndefined();
+    expect(await store.setSpendFigure('/w/app', 7.5)).toBeUndefined();
+    expect(store.spendFigure('/w/app')).toBe(7.5);
+    await store.flush();
+    const again = new SettingsStore(file, allow);
+    await again.load();
+    expect(again.spendFigure('/w/app')).toBe(7.5);
+    expect(await again.setSpendFigure('/w/app', null)).toBeUndefined();
+    expect(again.spendFigure('/w/app')).toBeUndefined();
+  });
+});
