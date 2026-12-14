@@ -8,7 +8,7 @@ opened:
 closed:
 branch: sprint-7.2-fly-answer
 base:
-depends_on: ["7.1"]
+depends_on: ["7.1", "7.7"]
 touches:
   - src/main/fly/queue.ts
   - src/main/fly/answers.ts
@@ -221,6 +221,9 @@ This sprint starts after 7.1 merges.
   trial), no measured keys; permission cards with Allow, Deny and session rules, never auto mode; a card's prompt and
   the answer's transport decided by trials at the opening (T5-50, T5-55); Canopy's items left to 7.1 and 5.25
   (maintainer)
+- 2026-12-14 — after 7.7 fly-inbox (the [Fly inbox brief](../../research/briefs/fly-inbox-design-brief.md)): its
+  answers go into 7.7's detail pane, each with its key, not into a card; the Plan is checked against that brief at the
+  opening
 
 ## Close
 
