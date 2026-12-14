@@ -2,14 +2,19 @@
 sprint: "7.7"
 phase: 7
 title: Fly inbox — what waits, large, and the rest out of the way
-status: planned
+status: in-progress
 planned: 2026-12-14
-opened:
+opened: 2026-12-14
 closed:
 branch: sprint-7.7-fly-inbox
-base:
+base: main
 depends_on: ["7.1"]
 touches:
+  - src/shared/plan.ts              # PlanProgress.steps, optional (P4)
+  - src/main/plans/canopy-format.ts
+  - src/main/plans/canopy-format.test.ts
+  - src/main/api/tools.ts           # the plan tool leaves steps out (P4)
+  - src/main/api/tools.test.ts
   - src/renderer/src/FlyView.tsx
   - src/renderer/src/fly-view.ts
   - src/renderer/src/fly-view.test.ts
@@ -61,14 +66,23 @@ issues: []
   *rides last*; the lead; the mode) and the train's state, then the session's PR, context % and spend today. A session
   in no batch, or with no plan item, says so in a line. Read from what the window holds (`plans`, `batches`, the
   sessions' usage and PR); any gap found is a named `CanopyApi` call, checked in main, recorded in the Log.
+  **A sprint's steps are its `## Plan` checkboxes** (maintainer, 2026-12-14, at the opening): Canopy's plan reader
+  (`canopy-format.ts`), which today only counts them, also returns each checkbox's text (its first line) and whether
+  it is ticked, as an optional `steps` on `PlanProgress` (`src/shared/plan.ts`), unit-tested on the fixture; the rail
+  lists them, ticked ones marked. The field is new and optional, so no other reader changes. The session API's `plan`
+  tool leaves `steps` out, so its answer stays the size it is (a repo with a hundred sprint files would add every
+  step's text). A task has no file: its rail shows its row's *Task* text and *Next step*.
 - [ ] **P5 — The overview.** Every running session as a tile, grouped by repo: its light, name, branch, plan item and
   progress, last line, and its context bar with %, PR badge and artifact badge, each only when it has one. Each repo's
   heading carries its batch's branches as small bars and the train's state. It shows in place of the inbox when
   nothing waits, and on `v` (or its button) while things wait; `i` (or its button) goes back. A tile's click opens its
   session as *Open* does.
-- [ ] **P6 — The ticker.** One line at *Fly*'s foot with the latest few feed lines that matter (a turn ended, a branch
-  ready, a gate, a merge, a message), none of Canopy's bookkeeping (a lead set or moved, a mode note, a plan branch
-  named), and *Activity →*, which opens *Activity* as its own button does.
+- [ ] **P6 — The ticker.** One line at *Fly*'s foot with the latest few feed lines that matter, and *Activity →*, which
+  opens *Activity* as its own button does. **Its rule is by sender and kind, never by a line's text** (maintainer,
+  2026-12-14, at the opening): it shows turns that ended, messages between sessions, Canopy's notes to the user (the
+  train's events: a branch ready, a gate, a merge) and the user's own answers; it leaves out Canopy's notices to a
+  session (a lead set or moved, a mode note, a plan branch named) and task lines. The rule is one function in
+  `fly-view.ts`, unit-tested per kind.
 - [ ] **P7 — Canopy's drawer.** Canopy's session moves from its pane to a drawer over the page's right side, closed by
   default, opened by a header button or `c`, closed by the same or Esc. Its asks still reach the inbox like any
   session's.
@@ -89,10 +103,15 @@ issues: []
 ## Testing
 
 ### Automated tests
-- [ ] `pnpm check` passes, and the gate (`pnpm ci:report`, or the train's in a batch)
+- [ ] The worker's close (`docs/workflow.md` → *batch*): `pnpm typecheck`, `pnpm lint`, `pnpm exec prettier --check`
+  and `pnpm exec vitest related --run` on the changed files, through the batch's lock; the whole `pnpm check` runs
+  once, in the train's gate
 - [ ] Unit (`fly-view.test.ts`): the inbox's order (repo, then blocking, then oldest), the selection after an item
-  leaves, the ticker's filter (C4: none of the bookkeeping kinds pass), the rail's and the overview's rows built from
-  sessions, plans and batches
+  leaves, the ticker's filter by sender and kind (C4: none of Canopy's notices to a session nor task lines pass), the
+  rail's and the overview's rows built from sessions, plans and batches
+- [ ] Unit (`canopy-format.test.ts`): a sprint file's `steps`, each checkbox's first line and its tick, in order, with
+  a fenced block's boxes and the *Testing* section's left out; (`tools.test.ts`) the `plan` tool's sprints carry no
+  `steps`
 - [ ] e2e `fly.spec.ts`, rewritten for the layout: each kind's row and detail; *Open*, *Mark seen* and *Not yet* by
   click and by key, with the next row selected (C3); a 40-line reply shown whole in the detail (C2); the overview
   when the queue empties and on `v`; the drawer on `c`; the rail's light opens its session with the sidebar back at
@@ -103,9 +122,14 @@ issues: []
   the fix out, and it fails
 - [ ] `docked-asks`, `modes`, `project-settings`, `messages` and `sidebar-width` specs pass, changed only where they
   read *Fly*'s old cards or columns
-- [ ] Each e2e test under 8 s
+- [ ] Each spec run alone, without `--` (`pnpm e2e e2e/fly.spec.ts`, then the five above), each test under 8 s
+- [ ] The built app looked at (`CANOPY_HIDE_WINDOW=1`, a temporary `CANOPY_USER_DATA_DIR`, no
+  `ELECTRON_RENDERER_URL`), switching to another session and back
 
 ### Manual verification
+
+In the batch's manual-check row, which the lead writes, walked once the batch is on `main`:
+
 - [ ] In a `pnpm dist` build with real sessions in two repos: answer a prompt and clear two *turn ended* items by
   keys alone, and see the next row selected each time
 - [ ] With nothing waiting, *Fly* shows the overview; a tile's context %, PR and artifact match its sidebar card
@@ -116,19 +140,23 @@ issues: []
 
 ## Parallel work
 
-None planned. 7.2 fly-answer waits for this sprint: its answers go into P2's detail pane. A branch that changes *Fly*'s
-cards or `FlyView.tsx` meanwhile conflicts with all of P1–P8.
-
-## Open questions
-
-- **The steps in the rail (P4):** *Plans* reads a sprint file's Plan items; a task row has none. Show done of total
-  only, or a task's *next* text? Decide at the start from what `RepoPlan` holds.
-- **The ticker's events (P6):** which feed kinds count as bookkeeping is a list in `fly-view.ts`; check it against a
-  real batch's *Activity* at the start.
+- **In canopy-lead's batch** (semi-auto), its only branch, place 1; the lead's `plan-<date>` branch rides last and
+  holds this sprint's roadmap rows and Changelog line, which this branch's end message sends. No `merge_after`.
+- **Owns** everything in `touches`: `src/shared/plan.ts`, `src/main/plans/canopy-format.ts` and its test, the
+  session API's `tools.ts` and its test, the window's files listed, `e2e/` and its helpers and the fake `claude` if
+  needed, `tools/screenshots/`, `docs/guide.md` and the Fly brief's note.
+- **Close as a worker:** the checks under *Automated tests*, the push, `gate` with `kind: check` on the pushed head,
+  and a *ready* message to the lead, who builds and gates the train. Heavy runs go through the lock the lead names.
+- 7.2 fly-answer waits for this sprint: its answers go into P2's detail pane. A branch that changes *Fly*'s cards or
+  `FlyView.tsx` meanwhile conflicts with all of P1–P8.
 
 ## Log
 
 - 2026-12-14 — planned; seed: [the Fly inbox brief](../../research/briefs/fly-inbox-design-brief.md), T7-11 folded in.
+- 2026-12-14 — opened (planned 2026-12-14), in canopy-lead's semi-auto batch as its only branch. The Plan kept as
+  planned (maintainer); its two open questions settled into P4 (a sprint's steps from the plan reader, a task's row
+  text) and P6 (the ticker by sender and kind). Added to `touches`: the plan reader, `PlanProgress` and the session
+  API's `plan` tool, which leaves the new `steps` out.
 
 ## Close
 
