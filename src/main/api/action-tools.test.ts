@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import type { Ask } from '../../shared/asks';
-import { AskList, MAX_ASKS_PER_SESSION, ranBy } from '../asks/list';
+import { AskList, MAX_ASKS_PER_SESSION, ranBy, type AskHow } from '../asks/list';
 import {
   SEMI_AUTO_CHOICE,
   SEMI_AUTO_LABEL,
@@ -66,6 +66,8 @@ const entry = (id: string, name: string, extra: Partial<DirectoryEntry> = {}): D
 function setup() {
   const done: string[] = [];
   const notices: [string, string][] = [];
+  /** T5-104: each session ended, with how its ask ran, by the end tools and by a removal. */
+  const hows: [string, AskHow | undefined][] = [];
   const sessions: DirectoryEntry[] = [
     entry('lead', 'lead', { folder: paths.repo, branch: 'main' }),
     entry('s1', 'one'),
@@ -111,8 +113,14 @@ function setup() {
     git: gitRun,
     linksInto,
     prMerged: () => Promise.resolve('off'),
-    running: () => Promise.resolve([]),
-    endSession: () => Promise.resolve(),
+    running: (folder) =>
+      Promise.resolve(
+        sessions.filter((s) => s.folder === folder).map((s) => ({ id: s.id, name: s.name ?? '' })),
+      ),
+    endSession: (id, how) => {
+      hows.push([id, how]);
+      return Promise.resolve();
+    },
     forget: () => Promise.resolve(),
   };
   let asked = 0;
@@ -130,8 +138,9 @@ function setup() {
       asks,
       start,
       remove,
-      endSession: (id) => {
+      endSession: (id, how) => {
         done.push(`end ${id}`);
+        hows.push([id, how]);
         sessions.splice(
           sessions.findIndex((s) => s.id === id),
           1,
@@ -147,7 +156,7 @@ function setup() {
   };
   const call = (name: string, args: Record<string, unknown>) =>
     callActionTool(world, 'lead', name, args) ?? Promise.reject(new Error('no tool'));
-  return { call, asks, done, notices, taken, sessions, trees, world };
+  return { call, asks, done, notices, hows, taken, sessions, trees, world };
 }
 
 const only = (asks: AskList): Ask => {
@@ -544,7 +553,7 @@ describe('every ask’s text, trimmed (sprint 5.25, P3)', () => {
 // Sprint 5.24 (P7): an end the repo's lead asked for names the branches waiting on it, which hear nothing.
 describe("the lead's end asks (sprint 5.24, P7)", () => {
   it('names the waiters in the outcome, and lets the notices go again when the end fails', async () => {
-    const { call, asks, notices, world } = setup();
+    const { call, asks, notices, hows, world } = setup();
     const actions = world.actions as ActionModel;
     const quiet: string[] = [];
     actions.leadEnds = (caller, id) => {
@@ -565,6 +574,11 @@ describe("the lead's end asks (sprint 5.24, P7)", () => {
     await asks.confirm(only(asks).id, ['row-1']);
     expect(notices.at(-1)?.[1]).toBe('The user confirmed "End 1 session":\n1. two: two is ended.');
     expect(quiet).toEqual(['s1', 's2']);
+    // T5-104: main hears each end was confirmed, for its *Activity* line.
+    expect(hows).toEqual([
+      ['s1', 'confirmed'],
+      ['s2', 'confirmed'],
+    ]);
   });
 });
 
@@ -719,7 +733,7 @@ describe('modes (sprint 7.6)', () => {
   });
 
   it('runs an ask its semi-auto batch covers with no Confirm, and says so (P4)', async () => {
-    const { call, asks, notices, world, done } = setup();
+    const { call, asks, notices, hows, world, done } = setup();
     const actions = world.actions as ActionModel;
     const scopes: unknown[] = [];
     actions.semiAuto = (caller, _repo, scope) => {
@@ -732,10 +746,34 @@ describe('modes (sprint 7.6)', () => {
     expect(asks.list()).toEqual([]);
     await expect.poll(() => notices.length).toBe(1);
     expect(done).toEqual(['end s1', 'end s2']);
+    // T5-104: main hears no Confirm happened, so *Activity* names the semi-auto lead's ask.
+    expect(hows).toEqual([
+      ['s1', 'semi-auto'],
+      ['s2', 'semi-auto'],
+    ]);
     expect(notices[0]?.[1]).toBe(
       `${ranBy('semi-auto')} "End 2 sessions":\n1. one: one is ended.\n2. two: two is ended.`,
     );
     expect(asks.done().map((d) => d.title)).toEqual(['End 2 sessions']);
+  });
+
+  it('tells main a session it ended ran with no Confirm, by `end_session` and by a removal (T5-104)', async () => {
+    const folder = worktree('task-t1-9-z');
+    sh(paths.repo, 'merge', '-q', '--no-edit', sh(folder, 'rev-parse', 'HEAD'));
+    sh(paths.repo, 'update-ref', 'refs/remotes/origin/main', sh(paths.repo, 'rev-parse', 'main'));
+    writeFileSync(join(paths.repo, '.gitignore'), '');
+    const { call, notices, hows, sessions, world } = setup();
+    (world.actions as ActionModel).semiAuto = (caller) => caller === 'lead';
+    await call('end_session', { session: 'one' });
+    await expect.poll(() => notices.length).toBe(1);
+    sessions.push(entry('s9', 'nine', { folder, branch: 'task-t1-9-z' }));
+    await call('remove_worktrees', { branches: ['task-t1-9-z'] });
+    await expect.poll(() => notices.length).toBe(2);
+    expect(existsSync(folder)).toBe(false);
+    expect(hows).toEqual([
+      ['s1', 'semi-auto'],
+      ['s9', 'semi-auto'],
+    ]);
   });
 
   it('waits for Confirm when the batch doesn’t cover it, and names each ask’s scope (P4)', async () => {

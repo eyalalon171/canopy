@@ -28,7 +28,7 @@ import { basename, join } from 'node:path';
 
 import type { AskChoice } from '../../shared/asks';
 import { git, GitError } from '../git';
-import { ranBy, type AskSpec } from './list';
+import { ranBy, type AskHow, type AskSpec } from './list';
 import { shownFolder } from './shown-path';
 import type { Worktree } from '../worktrees';
 
@@ -81,8 +81,8 @@ export interface RemoveWorld {
   prMerged(repoPath: string, branch: string, head: string, base: string): Promise<PrMerged>;
   /** The sessions running in `folder`, by the names they're shown by. */
   running(folder: string): Promise<readonly { readonly id: string; readonly name: string }[]>;
-  /** Ends a session as the sidebar's *Stop* does, its shells with it. */
-  endSession(sessionId: string): Promise<void>;
+  /** Ends a session as the sidebar's *Stop* does, its shells with it; `how` its ask ran, for *Activity* (T5-104). */
+  endSession(sessionId: string, how?: AskHow): Promise<void>;
   /**
    * The removed worktree's marks are forgotten, and its ended sessions with their cards (T5-89), so the sidebar lists
    * it no more.
@@ -130,9 +130,9 @@ export interface RemoveEntry {
   readonly choices: readonly AskChoice[];
   /**
    * Ends the sessions there, checks again, removes it and, by the ids of the choices left on, its branch and its copy
-   * on `origin`: the outcome.
+   * on `origin`: the outcome. `how` its ask ran goes to each session it ends (T5-104).
    */
-  remove(on: ReadonlySet<string>): Promise<string>;
+  remove(on: ReadonlySet<string>, how?: AskHow): Promise<string>;
 }
 
 /** A removal, checked; or why the worktree can't be removed. */
@@ -184,11 +184,11 @@ export async function checkRemove(
             'Its copy on origin has commits that aren’t merged, as the last fetch left it: it is kept.',
           ]),
     ],
-    remove: async (on) => {
+    remove: async (on, how) => {
       // The sessions there end first, then the checks run again (T5-61): checked before, a session or its
       // background job could still write a file between the check and the removal. Refused, they stay ended.
       const ended = await world.running(folder);
-      for (const s of ended) await world.endSession(s.id);
+      for (const s of ended) await world.endSession(s.id, how); // T5-104: how, for its line
       const stays =
         ended.length === 0
           ? ''
@@ -238,7 +238,7 @@ export async function removeAsk(
     details: entry.details,
     notes: [...entry.notes, ...REMOVE_NOTES],
     choices: entry.choices,
-    act: async (choices, how) => `${ranBy(how)}: ${await entry.remove(choices)}`, // 7.6, P4
+    act: async (choices, how) => `${ranBy(how)}: ${await entry.remove(choices, how)}`, // 7.6, P4; T5-104
   };
 }
 

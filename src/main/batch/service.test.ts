@@ -8,7 +8,7 @@ import type { RepoBatch } from '../../shared/batch';
 import type { RepoPlan } from '../../shared/plan';
 import { gitExit, gitMaybe } from '../git';
 import { commit, sh, useTempRepo } from '../test-git';
-import { BatchService, type BatchMember } from './service';
+import { BatchService, leadLine, type BatchMember } from './service';
 import type { KeptBranch } from './store';
 
 const paths = useTempRepo();
@@ -22,8 +22,8 @@ interface Fixture {
   readonly notices: { to: string; text: string }[];
   /** Lines to the user on the repo's log (sprint 5.12, P3). */
   readonly notes: string[];
-  /** Sprint 5.19 (P4): each lead marked, for *Activity*. */
-  readonly leads: [string, string, string | undefined][];
+  /** Sprint 5.19 (P4): each lead's change, for *Activity*: its repo, session and line (T5-103, T5-105). */
+  readonly leads: [string, string, string][];
   plan: RepoPlan | undefined;
   /** The repo's keyed plans, by key (sprint 5.13). */
   keyed: Record<string, RepoPlan>;
@@ -71,7 +71,7 @@ function setUp(kept: readonly KeptBranch[] = []): Fixture {
       },
       realpath: (path) => realpath(path).catch(() => undefined),
       note: (_repo, text) => fixture.notes.push(text),
-      leadMarked: (repo, sessionId, name) => fixture.leads.push([repo, sessionId, name]), // 5.19
+      leadChanged: (repo, sessionId, text) => fixture.leads.push([repo, sessionId, text]), // 5.19
       run: gitExit, // sprint 5.18
     },
     kept,
@@ -802,11 +802,17 @@ describe('BatchService lead (sprint 5.18; 5.12 coordinator)', () => {
     expect(f.notes).toEqual(["app is now this repo's lead: its batch's events go to it."]);
     expect(told(f, 's-main')).toEqual([NEW_LEAD]);
     // Sprint 5.19, P4: one *Activity* line for the mark; marking it again changes nothing and logs nothing.
-    expect(f.leads).toEqual([[paths.repo, 's-main', 'app']]);
+    expect(f.leads).toEqual([[paths.repo, 's-main', "app marked this repo's lead"]]);
     expect(await f.service.setCoordinator(paths.repo, 's-main')).toBe(true);
     expect(f.leads).toHaveLength(1);
+    // T5-103: *No lead* is a line too, naming the button; with no lead left, a second logs nothing.
     expect(await f.service.setCoordinator(paths.repo, undefined)).toBe(true);
     expect(f.service.coordinatorOf(paths.repo)).toBeUndefined();
+    expect(f.leads.slice(1)).toEqual([
+      [paths.repo, 's-main', "No lead: app is no longer this repo's lead"],
+    ]);
+    expect(await f.service.setCoordinator(paths.repo, undefined)).toBe(true);
+    expect(f.leads).toHaveLength(2);
 
     // No `origin` to merge into: no lead, as no batch.
     sh(paths.repo, 'remote', 'remove', 'origin');
@@ -1586,6 +1592,11 @@ describe('BatchService who leads (sprint 5.24, P5, P6)', () => {
     expect(await f.service.setCoordinator(paths.repo, 's-new')).toBe(true);
     expect(told(f, 's-new')).toEqual([NEW_LEAD]);
     expect(f.service.leadOf(paths.repo)).toEqual({ id: 's-new', name: 'Session 5' });
+    // T5-105: *Activity* says "marked" only for the card's menu; the join's lead came by its own start ask.
+    expect(f.leads).toEqual([
+      [paths.repo, 's-main', "Session 4 became this repo's lead by its own start ask"],
+      [paths.repo, 's-new', "Session 5 marked this repo's lead"],
+    ]);
     expectShortNotices(f);
   });
 
@@ -1601,6 +1612,19 @@ describe('BatchService who leads (sprint 5.24, P5, P6)', () => {
     );
     expect(await f.service.join(paths.repo, 'task-t1-2-b', 's-new')).toBeUndefined();
     expect(told(f, 's-new')).toEqual([NEW_LEAD]);
+  });
+});
+
+describe("a lead's change in *Activity* (T5-103, T5-105)", () => {
+  it('says marked for the menu, the start ask for a join, and names *No lead*', () => {
+    expect(leadLine('marked', 'Session 1')).toBe("Session 1 marked this repo's lead");
+    expect(leadLine('start', 'Session 1')).toBe(
+      "Session 1 became this repo's lead by its own start ask",
+    );
+    expect(leadLine('cleared', 'Session 1')).toBe(
+      "No lead: Session 1 is no longer this repo's lead",
+    );
+    expect(leadLine('marked', undefined)).toBe("A session marked this repo's lead");
   });
 });
 
