@@ -30,6 +30,8 @@ export interface BatchDeps {
   readonly realpath: (path: string) => Promise<string | undefined>;
   /** A line from Canopy to the user on a repo's log (sprint 5.12, P3). */
   readonly note: (repoPath: string, text: string) => void;
+  /** Sprint 5.19 (P4): a session became a repo's lead, for *Activity*. */
+  readonly leadMarked?: (repoPath: string, sessionId: string, name: string | undefined) => void;
   /** Git with its exit code (`gitExit`), which building a train needs (sprint 5.18, P2). */
   readonly run: GitRun;
 }
@@ -64,6 +66,7 @@ export async function registerBatch(deps: BatchDeps): Promise<Batch> {
       notify: deps.notify,
       realpath: deps.realpath,
       note: deps.note,
+      ...(deps.leadMarked === undefined ? {} : { leadMarked: deps.leadMarked }), // 5.19
       run: deps.run, // 5.18, P2
     },
     kept.branches,

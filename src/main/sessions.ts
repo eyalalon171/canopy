@@ -14,6 +14,7 @@ import type {
   SessionState,
   SessionUsage,
 } from '../shared/api';
+import type { TurnRecord } from '../shared/activity';
 import type { AgentAdapter, SessionWatcher } from './agents';
 import { PtySession } from './pty-session';
 
@@ -39,6 +40,8 @@ export interface SessionSink {
   conversationStart(sessionId: string, start: ConversationStart): void;
   /** The session is about to edit a file, by its absolute path (sprint 5.12, P2). */
   edit(sessionId: string, path: string): void;
+  /** A turn's record, for *Activity* (sprint 5.19, P2): again under its id when it changes. */
+  turn(sessionId: string, record: TurnRecord): void;
   exit(exit: SessionExit): void;
 }
 
@@ -249,6 +252,9 @@ export class Sessions {
           },
           edit: (path) => {
             this.sink.edit(sessionId, path);
+          },
+          turn: (record) => {
+            this.sink.turn(sessionId, record); // 5.19
           },
         },
         options.resumeId === undefined ? undefined : (options.conversationId ?? options.resumeId),

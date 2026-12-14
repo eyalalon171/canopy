@@ -1,0 +1,33 @@
+[
+  {
+    "hook_event_name": "UserPromptSubmit",
+    "prompt_id": "f3176dca-97c5-432f-a501-7c5282a38421",
+    "prompt": "Use the Bash tool to run: touch e1-1.txt",
+    "session_id": "conversation-1"
+  },
+  {
+    "hook_event_name": "PreToolUse",
+    "prompt_id": "f3176dca-97c5-432f-a501-7c5282a38421",
+    "tool_name": "Bash",
+    "session_id": "conversation-1"
+  },
+  {
+    "hook_event_name": "PermissionRequest",
+    "prompt_id": "f3176dca-97c5-432f-a501-7c5282a38421",
+    "tool_name": "Bash",
+    "session_id": "conversation-1"
+  },
+  {
+    "hook_event_name": "PostToolUse",
+    "prompt_id": "f3176dca-97c5-432f-a501-7c5282a38421",
+    "tool_name": "Bash",
+    "session_id": "conversation-1"
+  },
+  {
+    "hook_event_name": "Stop",
+    "prompt_id": "f3176dca-97c5-432f-a501-7c5282a38421",
+    "last_assistant_message": "I ran `touch e1-1.txt`, and it completed with no output. The file `e1-1.txt` was created in the current working directory.",
+    "background_tasks": [],
+    "session_id": "conversation-1"
+  }
+]

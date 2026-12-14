@@ -1,0 +1,221 @@
+/**
+ * A record per turn (sprint 5.19, P2; ADR 0025), built from the hooks every session already sends (ADR 0003) and the
+ * status line's cost (ADR 0011). No transcript is read and no model runs.
+ *
+ * Measured in the e1 runs of 2026-12-09 to 2026-12-13 (Claude Code 2.1.340–2.1.346; `pnpm e1 checks`' `turn-fields`
+ * after an upgrade): every hook of a turn carries the same `prompt_id`; `Stop` carries the reply as
+ * `last_assistant_message`, beside `background_tasks`; an Esc fires no hook, and the state rule ends that turn from the
+ * registry (`state.ts`). A turn opens at a `UserPromptSubmit` while none is open, and everything until its end counts
+ * to it: a message joining a running turn submits a prompt of its own, which doesn't start another.
+ */
+import { randomUUID } from 'node:crypto';
+
+import {
+  firstLine,
+  type ToolCount,
+  type TurnEnding,
+  type TurnRecord,
+} from '../../../shared/activity';
+import { API_SERVER_NAME } from './commands';
+import { editedPath } from './edits';
+import { hasBackgroundWork, type HookPayload } from './state';
+
+/** The fields a turn reads beyond the state rule's. */
+interface TurnHook extends HookPayload {
+  readonly prompt_id?: string;
+  readonly last_assistant_message?: string;
+}
+
+/** The session API's tools, as Claude Code names them: `mcp__canopy__<tool>`. */
+const API_PREFIX = `mcp__${API_SERVER_NAME}__`;
+
+interface Tally {
+  count: number;
+  failed: number;
+  inAgents: number;
+}
+
+interface Open {
+  readonly id: string;
+  readonly promptId: string | undefined;
+  readonly startedAt: number;
+  readonly prompt: string;
+  readonly conversation: string;
+  /** The conversation's cost when the turn opened; undefined when unknown. */
+  readonly costAtStart: number | undefined;
+  readonly tools: Map<string, Tally>;
+  readonly files: Set<string>;
+}
+
+/** A turn that ended, kept until the next opens: a later cost report or `Stop` updates it. */
+interface Ended {
+  readonly open: Open;
+  record: TurnRecord;
+}
+
+function tally(map: Map<string, Tally>, name: string): Tally {
+  let entry = map.get(name);
+  if (entry === undefined) {
+    entry = { count: 0, failed: 0, inAgents: 0 };
+    map.set(name, entry);
+  }
+  return entry;
+}
+
+function counts(map: Map<string, Tally>, api: boolean): ToolCount[] {
+  const out: ToolCount[] = [];
+  for (const [name, t] of map) {
+    if (name.startsWith(API_PREFIX) !== api) continue;
+    out.push({
+      name: api ? name.slice(API_PREFIX.length) : name,
+      count: t.count,
+      ...(t.failed > 0 ? { failed: t.failed } : {}),
+      ...(t.inAgents > 0 ? { inAgents: t.inAgents } : {}),
+    });
+  }
+  return out;
+}
+
+/** Follows one session's turns. `report` gets each record, and again under its id when it changes. */
+export class TurnTracker {
+  /** The conversation the next turn is in, set by the watcher as it follows switches. */
+  conversation = '';
+  #open: Open | undefined;
+  #ended: Ended | undefined;
+  /** The last cost the status line reported, per conversation. */
+  readonly #costs = new Map<string, number>();
+
+  constructor(
+    private readonly report: (record: TurnRecord) => void,
+    private readonly now: () => number = Date.now,
+    private readonly newId: () => string = randomUUID,
+  ) {}
+
+  /** A hook of the conversation the session holds now. */
+  hook(hook: HookPayload): void {
+    const event = hook as TurnHook;
+    switch (event.hook_event_name) {
+      case 'UserPromptSubmit':
+        if (this.#open === undefined) this.#start(event);
+        return;
+      case 'PreToolUse': {
+        const open = this.#open;
+        if (open === undefined || event.tool_name === undefined) return;
+        const entry = tally(open.tools, event.tool_name);
+        entry.count += 1;
+        if (event.agent_id !== undefined) entry.inAgents += 1;
+        const path = editedPath(event);
+        if (path !== undefined) open.files.add(path);
+        return;
+      }
+      case 'PostToolUseFailure':
+        if (this.#open !== undefined && event.tool_name !== undefined) {
+          tally(this.#open.tools, event.tool_name).failed += 1;
+        }
+        return;
+      case 'Stop': {
+        const reply =
+          typeof event.last_assistant_message === 'string'
+            ? event.last_assistant_message
+            : undefined;
+        const ending: TurnEnding = hasBackgroundWork(event) ? 'background' : 'done';
+        if (this.#open !== undefined) {
+          this.#end(ending, reply);
+          return;
+        }
+        // The state rule ended it a moment before (the registry can lead `Stop` by tens of milliseconds): the agent's
+        // word and its reply update that record.
+        const ended = this.#ended;
+        if (
+          ended !== undefined &&
+          ended.record.ending === 'stopped' &&
+          event.prompt_id !== undefined &&
+          event.prompt_id === ended.open.promptId
+        ) {
+          this.#update(ended, { ending, ...(reply === undefined ? {} : { reply }) });
+        }
+        return;
+      }
+      case 'StopFailure':
+        if (this.#open !== undefined) this.#end('failed', undefined);
+        return;
+      case 'SessionEnd':
+        if (event.reason !== 'resume' && event.reason !== 'clear') this.exit();
+        return;
+      default:
+        return;
+    }
+  }
+
+  /** The session switched to a new, empty conversation (`/clear`, a new launch): it has cost nothing yet. */
+  newConversation(conversation: string): void {
+    this.#costs.set(conversation, 0);
+  }
+
+  /** The status line's cost for `conversation` (ADR 0011). An ended turn's spend follows it until the next opens. */
+  cost(conversation: string, costUsd: number): void {
+    this.#costs.set(conversation, costUsd);
+    const ended = this.#ended;
+    if (ended === undefined || ended.open.conversation !== conversation) return;
+    const spend = this.#spend(ended.open);
+    if (spend !== undefined && spend !== ended.record.spendUsd) {
+      this.#update(ended, { spendUsd: spend });
+    }
+  }
+
+  /** The state rule ended the turn with no word from the agent (an Esc). */
+  stateEnded(): void {
+    if (this.#open !== undefined) this.#end('stopped', undefined);
+  }
+
+  /** The process ended. */
+  exit(): void {
+    if (this.#open !== undefined) this.#end('exited', undefined);
+  }
+
+  #start(event: TurnHook): void {
+    this.#ended = undefined;
+    this.#open = {
+      id: this.newId(),
+      promptId: event.prompt_id,
+      startedAt: this.now(),
+      prompt: typeof event.prompt === 'string' ? firstLine(event.prompt) : '',
+      conversation: this.conversation,
+      costAtStart: this.#costs.get(this.conversation),
+      tools: new Map(),
+      files: new Set(),
+    };
+  }
+
+  #spend(open: Open): number | undefined {
+    const now = this.#costs.get(open.conversation);
+    if (now === undefined || open.costAtStart === undefined) return undefined;
+    return Math.max(0, Math.round((now - open.costAtStart) * 1e6) / 1e6);
+  }
+
+  #end(ending: TurnEnding, reply: string | undefined): void {
+    const open = this.#open;
+    if (open === undefined) return;
+    this.#open = undefined;
+    const spend = this.#spend(open);
+    const record: TurnRecord = {
+      id: open.id,
+      startedAt: open.startedAt,
+      endedAt: this.now(),
+      prompt: open.prompt,
+      ...(reply === undefined ? {} : { reply }),
+      tools: counts(open.tools, false),
+      calls: counts(open.tools, true),
+      files: [...open.files],
+      ...(spend === undefined ? {} : { spendUsd: spend }),
+      ending,
+    };
+    this.#ended = { open, record };
+    this.report(record);
+  }
+
+  #update(ended: Ended, change: Partial<TurnRecord>): void {
+    ended.record = { ...ended.record, ...change };
+    this.report(ended.record);
+  }
+}

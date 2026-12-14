@@ -84,6 +84,8 @@ export interface BatchWorld {
   note?(repoPath: string, text: string): void;
   /** Git with its exit code and extra variables (`gitExit`), which building a train needs (sprint 5.18, P2). */
   run?: GitRun;
+  /** Sprint 5.19 (P4): a session became a repo's lead, for *Activity*. */
+  leadMarked?(repoPath: string, sessionId: string, name: string | undefined): void;
 }
 
 /** The longest a notice may be (sprint 5.18, P7). */
@@ -545,6 +547,7 @@ export class BatchService {
     if (train === undefined) this.#trains.set(repoPath, { repoPath, lead: sessionId, told: [] });
     else train.lead = sessionId;
     this.#save();
+    this.world.leadMarked?.(repoPath, sessionId, name); // 5.19, P4
     if (!this.#batches.has(repoPath)) this.#send(this.#noBatch(repoPath)); // T5-93: the window marks it
     this.world.note?.(
       repoPath,
