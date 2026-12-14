@@ -1895,6 +1895,39 @@ describe('BatchService modes (sprint 7.6)', () => {
     expect(f.saved.at(-1)?.some((k) => k.branch === 'task-t1-1-a')).toBe(false);
   });
 
+  it('keeps a merged worker’s branch in the batch once its session ended, while its worktree is there (T5-99)', async () => {
+    const f = setUpModes();
+    await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
+    await f.service.setSemiAuto(paths.repo, 's-main');
+    pushFile(join(paths.dir, 'wt-a'), 'task-t1-1-a', 'a.ts', 'a\n');
+    await f.service.check();
+    mergeOnOrigin('task-t1-1-a');
+    await f.service.check();
+    expect(branch(f, 'task-t1-1-a').state).toBe('merged');
+    const covers = () =>
+      f.service.semiAutoCovers('s-main', paths.repo, {
+        kind: 'remove',
+        branches: ['task-t1-1-a'],
+      });
+    // The lead ends its merged worker, and a check runs before it removes the worktree: no Confirm.
+    f.members.splice(
+      f.members.findIndex((m) => m.sessionId === 's-a'),
+      1,
+    );
+    await f.service.check();
+    expect(covers()).toBe(true);
+    expect(branch(f, 'task-t1-1-a').state).toBe('merged');
+    expect(f.service.modeOf(paths.repo)).toBe('semi-auto');
+    expect(f.service.coordinatorOf(paths.repo)).toBe('s-main');
+
+    // Once its worktree is removed, it leaves the batch, and the batch is done.
+    sh(paths.repo, 'worktree', 'remove', join(paths.dir, 'wt-a'));
+    await f.service.check();
+    expect(covers()).toBe(false);
+    expect(f.service.modeOf(paths.repo)).toBe('manual');
+    expect(f.saved.at(-1)?.some((k) => k.branch === 'task-t1-1-a')).toBe(false);
+  });
+
   it('drops to manual on the user’s switch, at once, and tells the lead once (P5, P6)', async () => {
     const f = setUpModes();
     await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
@@ -2000,9 +2033,13 @@ describe('BatchService the lead ends with its batch (T5-93, T5-91)', () => {
     expect(f.service.coordinatorOf(paths.repo)).toBe('s-main');
     expect(told(f, 's-main')).toEqual([]);
 
-    // The last one's session gone: merged, it leaves the batch with its worktree still there (T5-95), the batch is
-    // done, and so is its lead, though its session still runs.
+    // The last one's session gone, its worktree still there: merged, it stays in the batch until the worktree's removal
+    // (T5-99), and then the batch is done, and so is its lead, though its session still runs.
     removeSession(f, 's-a');
+    await f.service.check();
+    expect(f.service.coordinatorOf(paths.repo)).toBe('s-main');
+    expect(told(f, 's-main')).toEqual([]);
+    sh(paths.repo, 'worktree', 'remove', join(paths.dir, 'wt-a'));
     await f.service.check();
     expect(f.service.coordinatorOf(paths.repo)).toBeUndefined();
     expect(f.service.leadOf(paths.repo)).toBeUndefined();
