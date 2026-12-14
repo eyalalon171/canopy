@@ -14,6 +14,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -1899,8 +1900,7 @@ const DRIVES: Record<Scenario, Drive> = {
    * Sprint 7.1 (P12): what Fly reads, as P2's trial measured it on 2.1.346. A permission prompt (a `touch`, approved),
    * a question (`AskUserQuestion`, its first option picked once the screen shows it), and the task tools with
    * CLAUDE_CODE_ENABLE_TODO_TOOLS=1 set for this session alone. In its own folder, trusted on its first run as every
-   * scenario's is: in `check-background`'s, 2.1.346 ran the `touch` with no prompt. A plan approval isn't driven:
-   * Claude Code saves each plan under the user's `~/.claude/plans/` (P2 (d)).
+   * scenario's is: in `check-background`'s, 2.1.346 ran the `touch` with no prompt. A plan approval is `fly-plan`'s.
    */
   async 'fly-dialogs'(d) {
     const folder = d.cwd;
@@ -1945,7 +1945,91 @@ const DRIVES: Record<Scenario, Drive> = {
     await delay(1500);
     await d.exit(session);
   },
+
+  /**
+   * T7-6: a plan approval (`ExitPlanMode`), approved on its first choice, as Fly's plan card reads it. Claude Code
+   * saves each plan under the user's `~/.claude/plans/` unless `plansDirectory` names a folder inside the project, so
+   * this session's own `--settings` names `e1-plans` (no settings file every session reads). It runs in
+   * `fly-dialogs`' folder, trusted already: a new one would add a folder-trust entry to `~/.claude.json`. Marks
+   * whether the plan file landed there and nowhere of the user's: how many files `~/.claude/plans/` gained (a count,
+   * never their names) and the keys `~/.claude.json` gained.
+   */
+  async 'fly-plan'(d) {
+    const folder = join(dirname(d.cwd), 'check-fly-dialogs');
+    const plans = join(folder, PLANS_DIRECTORY);
+    rmSync(plans, { recursive: true, force: true });
+    d.writeSettings({}, (settings) => {
+      settings['plansDirectory'] = PLANS_DIRECTORY;
+    });
+    const userPlans = join(homedir(), '.claude', 'plans');
+    const userPlansBefore = filesIn(userPlans);
+    const keysBefore = claudeJsonKeys();
+    const id = randomUUID();
+    d.mark('id', id);
+    const launchedAt = now();
+    const session = d.launch(['--session-id', id, '--permission-mode', 'plan'], 'A', {}, folder);
+    await d.ready(session, launchedAt, id);
+
+    const planAt = now();
+    await session.type(
+      'Make a one-line plan to reply with the word done, and ask me to approve it. Use no tools but the plan file and ExitPlanMode.',
+    );
+    const request = await d.hook(
+      (p) => p.hook_event_name === 'PermissionRequest' && p.tool_name === 'ExitPlanMode',
+      planAt,
+    );
+    d.mark('planAt', planAt);
+    // The approval shows while the hook is out; its first choice ("Yes, and use auto mode" on 2.1.346) approves.
+    await session.waitForScreen((s) => PLAN_APPROVAL.test(s), DIALOG_TIMEOUT);
+    d.mark('planShown', 'yes');
+    await delay(500);
+    session.press('\r');
+    const stop = await d.hook((p) => p.hook_event_name === 'Stop', request.at);
+    d.mark('planStopAt', stop.at);
+    const path = (request.payload as unknown as Record<string, unknown>)['tool_input'];
+    const planFilePath = isRecordValue(path) ? path['planFilePath'] : undefined;
+    d.mark(
+      'planFile',
+      typeof planFilePath !== 'string'
+        ? 'none'
+        : dirname(realpathOrSelf(planFilePath)) === realpathOrSelf(plans)
+          ? 'in the folder'
+          : 'elsewhere',
+    );
+    d.mark('folderPlans', filesIn(plans).length);
+    await delay(1500);
+    await d.exit(session);
+    d.mark('userPlansAdded', filesIn(userPlans).filter((f) => !userPlansBefore.includes(f)).length);
+    const keysAfter = claudeJsonKeys();
+    d.mark('keysAdded', JSON.stringify(keysAfter.filter((k) => !keysBefore.includes(k))));
+  },
 };
+
+/** The folder `fly-plan`'s session saves its plan in, inside its own folder (T7-6). */
+const PLANS_DIRECTORY = 'e1-plans';
+/** A plan approval's question on 2.1.346 (T7-6's trial), above its three choices. */
+const PLAN_APPROVAL = /Would you like to proceed\?/;
+
+/** A folder's file names, or none when it doesn't exist. */
+function filesIn(dir: string): string[] {
+  try {
+    return readdirSync(dir);
+  } catch {
+    return [];
+  }
+}
+
+function realpathOrSelf(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
+}
+
+function isRecordValue(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
 /**
  * Launches `claude` with `text` as its prompt argument after `extra` and a `--`, types nothing, and marks whether one

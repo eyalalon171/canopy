@@ -1585,3 +1585,42 @@ describe("the checks of Fly's signals fail, naming what differed", () => {
     ]);
   });
 });
+
+// T7-6: a plan approval, cut from its trial of 2026-12-14 on 2.1.346 (Haiku; the plan file in the session's folder).
+describe('fly-plan (T7-6)', () => {
+  const setMark = (key: string, value: string | number) => (f: Fixture) => ({
+    ...f,
+    marks: f.marks.map((m) => (m.key === key ? { ...m, value } : m)),
+  });
+
+  it('passes on the real run', () => {
+    expect(failed('fly-plan', recordingOf('fly-plan'))).toEqual([]);
+  });
+
+  it("fails when the plan is saved to the user's own folder, as with no `plansDirectory`", () => {
+    const rec = recordingOf('fly-plan', (f) =>
+      setMark('folderPlans', 0)(setMark('planFile', 'elsewhere')(setMark('userPlansAdded', 1)(f))),
+    );
+    expect(failed('fly-plan', rec)).toEqual([
+      "the plan file is saved in the session's folder, as its `--settings`' `plansDirectory` names",
+      "nothing is saved to the user's `~/.claude/plans/` or as a new key of `~/.claude.json`",
+    ]);
+  });
+
+  it('fails on a plan with no text, or a turn that ends still in plan mode', () => {
+    const rec = recordingOf('fly-plan', (f) => ({
+      ...f,
+      events: f.events.map((e) =>
+        e.payload.hook_event_name === 'PermissionRequest'
+          ? { ...e, payload: { ...e.payload, tool_input: {} } }
+          : e.payload.hook_event_name === 'Stop'
+            ? { ...e, payload: { ...e.payload, permission_mode: 'plan' } }
+            : e,
+      ),
+    }));
+    expect(failed('fly-plan', rec)).toEqual([
+      'the adapter reads the `PermissionRequest` as a plan card with its text',
+      'approving on its first choice ends plan mode: the turn ends in another mode',
+    ]);
+  });
+});
