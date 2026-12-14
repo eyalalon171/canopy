@@ -37,6 +37,7 @@ import {
   setupMarkTitle,
   runningIn,
   sharesFolder,
+  shownTabs,
   limitParts,
   cardDetail,
   sessionDetail,
@@ -75,6 +76,7 @@ import { tabDropHandlers, type FilesTarget } from './terminal-linker';
 import { useChangeList } from './useChangeList';
 import { useGitHistory } from './useGitHistory';
 import { useFolders } from './useFolders';
+import { useFolderHasFiles } from './useFolderHasFiles'; // T7-2
 import { useRepoWorktrees } from './useRepoWorktrees';
 // Sprint 5.6: messages between sessions.
 import { FirstRunPane } from './FirstRunChecks'; // sprint 4.3
@@ -727,6 +729,14 @@ export function App() {
     void window.canopy.settingsInfo().then(setSettingsInfo);
   };
 
+  // T7-2: whether Canopy's own session's folder holds anything, while it's selected (its *Files* tab).
+  const canopySelected = model.sessions.find((s) => s.key === model.selected && s.canopy === true);
+  const canopyHasFiles = useFolderHasFiles(
+    canopySelected?.id,
+    canopySelected?.state,
+    canopySelected !== undefined,
+  );
+
   /** A menu command: *Settings…* (sprint 2.4), or a *Session* one (sprint 2.1, P7) for the selected session. */
   const onMenu = useEffectEvent((command: MenuCommand) => {
     if (command.kind === 'settings') {
@@ -751,10 +761,18 @@ export function App() {
         togglePanel(entry);
         return;
       case 'tabAt':
-        dispatch({ type: 'tabAt', index: command.index });
+        dispatch({
+          type: 'tabAt',
+          index: command.index,
+          tabs: shownTabs(entry, canopyHasFiles === true),
+        }); // T7-2
         return;
       case 'tabStep':
-        dispatch({ type: 'tabStep', delta: command.delta });
+        dispatch({
+          type: 'tabStep',
+          delta: command.delta,
+          tabs: shownTabs(entry, canopyHasFiles === true),
+        });
         return;
     }
   });
@@ -799,6 +817,15 @@ export function App() {
   };
 
   const selected = model.sessions.find((s) => s.key === model.selected);
+  // T7-2: Canopy's own session's folder is no repo: no *Changes*, and *Files* only once its folder holds something.
+  const selectedTabs = selected === undefined ? [] : shownTabs(selected, canopyHasFiles === true);
+  // A hidden tab reached another way (a diff link, a folder emptied) shows *Claude* (state adjusted while rendering).
+  if (
+    selected?.canopy === true &&
+    (selected.tab === CHANGES_TAB || (selected.tab === FILES_TAB && canopyHasFiles === false))
+  ) {
+    dispatch({ type: 'tab', key: selected.key, tab: CLAUDE_TAB });
+  }
   const messages = useMessages(selected?.id);
   const asks = useAsks(); // sprint 5.11
   const batches = useBatches(); // sprint 5.7
@@ -1810,45 +1837,49 @@ export function App() {
                 />
               )}
             </button>
-            <button
-              type="button"
-              role="tab"
-              className="tab"
-              aria-selected={selected.tab === CHANGES_TAB}
-              title="What this session changed and isn't committed yet"
-              onClick={() => {
-                dispatch({ type: 'tab', key: selected.key, tab: CHANGES_TAB });
-              }}
-            >
-              Changes
-              {changed !== undefined && changed > 0 && (
-                <>
-                  {' '}
-                  <span className="tab-count">{changed.toLocaleString()}</span>
-                </>
-              )}
-              {pushed !== undefined && (
-                <>
-                  {' '}
-                  <span className="tab-push" title={pushTitle(git.status)}>
-                    {pushed}
-                  </span>
-                </>
-              )}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              className="tab"
-              aria-selected={selected.tab === FILES_TAB}
-              title="The session's folder: browse and lightly edit its files"
-              onClick={() => {
-                dispatch({ type: 'tab', key: selected.key, tab: FILES_TAB });
-              }}
-            >
-              Files
-              {anyDirty(selectedFiles) && <span className="unsaved-dot" aria-label="unsaved" />}
-            </button>
+            {selectedTabs.includes(CHANGES_TAB) && (
+              <button
+                type="button"
+                role="tab"
+                className="tab"
+                aria-selected={selected.tab === CHANGES_TAB}
+                title="What this session changed and isn't committed yet"
+                onClick={() => {
+                  dispatch({ type: 'tab', key: selected.key, tab: CHANGES_TAB });
+                }}
+              >
+                Changes
+                {changed !== undefined && changed > 0 && (
+                  <>
+                    {' '}
+                    <span className="tab-count">{changed.toLocaleString()}</span>
+                  </>
+                )}
+                {pushed !== undefined && (
+                  <>
+                    {' '}
+                    <span className="tab-push" title={pushTitle(git.status)}>
+                      {pushed}
+                    </span>
+                  </>
+                )}
+              </button>
+            )}
+            {selectedTabs.includes(FILES_TAB) && (
+              <button
+                type="button"
+                role="tab"
+                className="tab"
+                aria-selected={selected.tab === FILES_TAB}
+                title="The session's folder: browse and lightly edit its files"
+                onClick={() => {
+                  dispatch({ type: 'tab', key: selected.key, tab: FILES_TAB });
+                }}
+              >
+                Files
+                {anyDirty(selectedFiles) && <span className="unsaved-dot" aria-label="unsaved" />}
+              </button>
+            )}
             <button
               type="button"
               role="tab"

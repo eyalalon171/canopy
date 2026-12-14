@@ -28,6 +28,7 @@ import {
   runningIn,
   sessionDetail,
   sharesFolder,
+  shownTabs,
   sessionLabel,
   stamp,
   usageLevel,
@@ -1013,6 +1014,23 @@ describe('tabs and shells', () => {
     expect(entryOf(model).tab).toBe(CLAUDE_TAB);
     model = apply(model, { type: 'tabStep', delta: -1 });
     expect(entryOf(model).tab).toBe(FILES_TAB);
+  });
+
+  it("shows Canopy's own session no Changes, and Files only once its folder holds something (T7-2)", () => {
+    expect(shownTabs({}, false)).toEqual([CLAUDE_TAB, CHANGES_TAB, FILES_TAB]);
+    expect(shownTabs({ canopy: true }, false)).toEqual([CLAUDE_TAB]);
+    expect(shownTabs({ canopy: true }, true)).toEqual([CLAUDE_TAB, FILES_TAB]);
+  });
+
+  it('moves by position and by step through the tabs a session shows (T7-2)', () => {
+    const tabs = [CLAUDE_TAB, FILES_TAB];
+    let model = apply(oneSession(), { type: 'tabAt', index: 1, tabs });
+    expect(entryOf(model).tab).toBe(FILES_TAB);
+    expect(apply(model, { type: 'tabAt', index: 2, tabs })).toBe(model);
+    model = apply(model, { type: 'tabStep', delta: 1, tabs });
+    expect(entryOf(model).tab).toBe(CLAUDE_TAB);
+    model = apply(model, { type: 'tabStep', delta: 1, tabs: [CLAUDE_TAB] });
+    expect(entryOf(model).tab).toBe(CLAUDE_TAB);
   });
 
   it('drops a shell that failed to start', () => {

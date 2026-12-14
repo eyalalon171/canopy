@@ -260,11 +260,12 @@ export type Action =
   | { readonly type: 'panel'; readonly key: string; readonly shown: boolean }
   | { readonly type: 'panelFocus'; readonly key: string; readonly focus: boolean }
   | { readonly type: 'panelHeight'; readonly key: string; readonly height: number }
-  | { readonly type: 'tabAt'; readonly index: number }
+  /** `tabs`: the ones the session shows (`shownTabs`, T7-2); `TOP_TABS` when left out. */
+  | { readonly type: 'tabAt'; readonly index: number; readonly tabs?: readonly string[] }
   | { readonly type: 'usage'; readonly id: string; readonly usage: SessionUsage }
   | { readonly type: 'link'; readonly id: string; readonly link: SessionLink }
   | { readonly type: 'limits'; readonly limits: PlanLimits }
-  | { readonly type: 'tabStep'; readonly delta: 1 | -1 }
+  | { readonly type: 'tabStep'; readonly delta: 1 | -1; readonly tabs?: readonly string[] }
   | { readonly type: 'shellRequested'; readonly key: string }
   | { readonly type: 'shellOpened'; readonly shellKey: string; readonly id: string }
   | { readonly type: 'shellFailed'; readonly shellKey: string }
@@ -697,6 +698,18 @@ function withoutShell(entry: SessionEntry, shellKey: string): SessionEntry {
 
 /** The top tabs in order (⌘1…⌘3, Ctrl+Tab); the shells are in the panel (sprint 2.10). */
 export const TOP_TABS: readonly string[] = [CLAUDE_TAB, CHANGES_TAB, FILES_TAB];
+
+/**
+ * The top tabs a session shows (T7-2). Canopy's own session's folder is no repo, so it has no *Changes*, and *Files*
+ * only once its folder holds something: Canopy writes nothing there.
+ */
+export function shownTabs(
+  entry: Pick<SessionEntry, 'canopy'>,
+  folderHasFiles: boolean,
+): readonly string[] {
+  if (entry.canopy !== true) return TOP_TABS;
+  return folderHasFiles ? [CLAUDE_TAB, FILES_TAB] : [CLAUDE_TAB];
+}
 
 /** The shell the panel shows, if it shows one. */
 export function panelShell(entry: SessionEntry): ShellTab | undefined {
@@ -1142,7 +1155,7 @@ export function reduce(model: Model, action: Action): Model {
       // the shells left the top tabs in sprint 2.10).
       const entry = model.sessions.find((s) => s.key === model.selected);
       if (entry === undefined) return model;
-      const tabs = TOP_TABS;
+      const tabs = action.tabs ?? TOP_TABS;
       const tab =
         action.type === 'tabAt'
           ? tabs[action.index]
