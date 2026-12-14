@@ -13,6 +13,7 @@ import type {
   PlanPhase,
   PlanProblem,
   PlanProgress,
+  PlanStep,
   PlanSprint,
   PlanStatus,
   PlanTask,
@@ -516,6 +517,7 @@ export function parseSprintFile(text: string): SprintFileRead {
   let fence: string | undefined;
   let done = 0;
   let total = 0;
+  const steps: PlanStep[] = []; // 7.7, P4
   let lastLog: string | undefined;
   let inLogItem = false;
   for (const line of all.slice(start)) {
@@ -536,10 +538,11 @@ export function parseSprintFile(text: string): SprintFileRead {
       continue;
     }
     if (section === 'plan') {
-      const box = /^\s*[-*+]\s+\[([ xX])\]/.exec(line);
+      const box = /^\s*[-*+]\s+\[([ xX])\]\s*(.*)$/.exec(line);
       if (box) {
         total += 1;
         if (box[1] !== ' ') done += 1;
+        steps.push({ text: (box[2] ?? '').trim(), done: box[1] !== ' ' });
       }
     } else if (section === 'log') {
       const item = /^[-*+]\s+(.*)$/.exec(line);
@@ -558,7 +561,12 @@ export function parseSprintFile(text: string): SprintFileRead {
   const touched = [...new Set(touches)];
   return {
     ...(branch === undefined ? {} : { branch }),
-    progress: { done, total, ...(lastLog === undefined ? {} : { lastLog }) },
+    progress: {
+      done,
+      total,
+      ...(lastLog === undefined ? {} : { lastLog }),
+      ...(steps.length > 0 ? { steps } : {}),
+    },
     ...(unique.length > 0 ? { issues: unique } : {}),
     ...(depends.length > 0 ? { dependsOn: depends } : {}),
     ...(touched.length > 0 ? { touches: touched } : {}),

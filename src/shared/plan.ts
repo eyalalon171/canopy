@@ -30,6 +30,17 @@ export interface PlanProgress {
   readonly total: number;
   /** The sprint file's last *Log* entry, or undefined when it has none. */
   readonly lastLog?: string;
+  /**
+   * Sprint 7.7 (P4): each *Plan* checkbox in order, its first line's text and whether it is ticked, for *Fly*'s
+   * context rail; absent when the file has none. The session API's `plan` tool leaves it out.
+   */
+  readonly steps?: readonly PlanStep[];
+}
+
+/** One checkbox of a sprint file's *Plan* (sprint 7.7): its first line, the box left out, and its tick. */
+export interface PlanStep {
+  readonly text: string;
+  readonly done: boolean;
 }
 
 export interface PlanSprint {
