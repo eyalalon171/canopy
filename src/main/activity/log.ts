@@ -104,6 +104,9 @@ export class ActivityLog {
       calls: record.calls,
       ...(record.spendUsd === undefined ? {} : { spendUsd: record.spendUsd }),
       ending: record.ending,
+      // T5-110: who started it, so a message's or a task's turn reads apart from the user's.
+      ...(record.from === undefined ? {} : { from: record.from }),
+      ...(record.sender === undefined ? {} : { sender: record.sender }),
       kind: 'turn',
       id: record.id,
       at: record.startedAt,
