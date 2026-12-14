@@ -68,6 +68,22 @@ describe('ActivityLog (sprint 5.19)', () => {
     expect(sent).toEqual(added);
   });
 
+  // T5-110: the rows read for T7-13 couldn't tell the user's turns from a message's or a task's.
+  it("carries who started a turn, and a message's sender, on disk and to the window", () => {
+    const { activity, added, sent } = log();
+    activity.turn('s1', record({ id: 't1', from: 'message', sender: 'Session 2' }));
+    activity.turn('s1', record({ id: 't2', from: 'task' }));
+    activity.turn('s1', record({ id: 't3' }));
+    expect(
+      added.map((r) => [r.id, 'from' in r ? r.from : '-', 'sender' in r ? r.sender : '-']),
+    ).toEqual([
+      ['t1', 'message', 'Session 2'],
+      ['t2', 'task', '-'],
+      ['t3', '-', '-'],
+    ]);
+    expect(sent).toEqual(added);
+  });
+
   it('clips prompt and reply to 200 characters, and keeps the whole last reply of each session only', () => {
     const { activity, added } = log();
     const long = 'y'.repeat(500);

@@ -6,9 +6,10 @@
  *
  * Each card's leave rule (P4, the sprint's *Decisions at planning*):
  * - *needs you*: when its session's light leaves *needs you*, whoever answered;
- * - *turn ended*: when the window shows the turn looked at (*seen*), when the user starts a turn, or at the session's
- *   end. A turn started by a message, a task's end or a subagent's report makes none, and leaves the user's card as it
- *   is;
+ * - *turn ended*: when the window shows the turn looked at (*seen*), on the card's own *Open* or *Mark seen* whatever
+ *   the session does now (T7-13), when the user starts a turn, or at the session's end. A turn started by a message, a
+ *   task's end or a subagent's report makes none; one that ends while the user's card waits puts its reply and time on
+ *   that card (T7-13), as the session's light is that turn's;
  * - *setup failed*: when the user starts a turn, its setup passes, or the session ends.
  * A card in *Later* comes back by itself when its session does anything new (a new question, a turn ends, a message
  * or an ask), or when the user picks it.
@@ -168,12 +169,18 @@ export class FlyQueue {
   turn(sessionId: string, record: TurnRecord): void {
     const back = this.#back(sessionId);
     const fromUser = record.from === undefined || record.from === 'user';
-    if (!fromUser || !ENDED.has(record.ending)) {
+    const old = this.#of(sessionId, 'turn-ended');
+    // A message's, a task's or a subagent's turn makes no card, and puts its reply on the user's card when one waits.
+    if (!ENDED.has(record.ending) || (!fromUser && old === undefined)) {
       if (back) this.deps.changed();
       return;
     }
     const id = `ended:${sessionId}:${record.id}`;
-    const old = this.#of(sessionId, 'turn-ended');
+    // A record of a turn older than the card's, late or updated (a later cost), leaves the newer reply on it (T7-13).
+    if (old !== undefined && old.id !== id && record.endedAt < old.at) {
+      if (back) this.deps.changed();
+      return;
+    }
     if (old !== undefined && old.id !== id) this.#drop(old);
     // A turn already looked at, its record late or updated (a later cost), makes no card.
     if (old === undefined && record.endedAt <= (this.#seenAt.get(sessionId) ?? -Infinity)) {
@@ -198,6 +205,20 @@ export class FlyQueue {
     if (card === undefined) return;
     this.#drop(card);
     this.deps.changed();
+  }
+
+  /**
+   * A *turn ended* card's *Open* or *Mark seen* (T7-13): the card goes, and its turn counts as looked at, whatever the
+   * session does now. The window's *seen* comes only at rest, which a session working on a message's turn isn't. False
+   * when no *turn ended* card has the id.
+   */
+  seen(id: string): boolean {
+    const card = this.#cards.get(id);
+    if (card?.kind !== 'turn-ended') return false;
+    this.#seenAt.set(card.sessionId, this.#now());
+    this.#drop(card);
+    this.deps.changed();
+    return true;
   }
 
   /** The session's setup script failed or couldn't start (5.17): its first command waits, typed and unsent. */

@@ -1,10 +1,11 @@
 /**
  * Fly and the window (sprint 7.1, P9; ADR 0007): the window reads the queue, the feed and the last replies, follows
- * their changes, and sends *Not yet* and *pick* by a card's id, checked here. It names no path and runs nothing.
+ * their changes, and sends *Not yet*, *pick* and a turn-ended card's *Open* or *Mark seen* (T7-13) by a card's id,
+ * checked here. It names no path and runs nothing.
  */
 import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron';
 
-import { FLY_CHANNELS } from '../../shared/api';
+import { FLY_CHANNELS, FLY_SEEN_CHANNELS } from '../../shared/api';
 import { isFlyCardId, type FlySnapshot } from '../../shared/fly';
 import { FlyFeed, type FeedSession } from './feed';
 import { FlyQueue } from './queue';
@@ -60,6 +61,10 @@ export function registerFly(deps: FlyIpcDeps): Fly {
   );
   deps.handle(FLY_CHANNELS.pick, (event, id: unknown) =>
     deps.fromOurWindow(event) && isFlyCardId(id) ? queue.pick(id) : false,
+  );
+  // T7-13: a turn-ended card's *Open* and *Mark seen*, by the card's id; the queue refuses any other kind.
+  deps.handle(FLY_SEEN_CHANNELS.seen, (event, id: unknown) =>
+    deps.fromOurWindow(event) && isFlyCardId(id) ? queue.seen(id) : false,
   );
   return { queue, feed, changed };
 }

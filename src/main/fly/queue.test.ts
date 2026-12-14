@@ -79,13 +79,79 @@ describe('FlyQueue (sprint 7.1, P4)', () => {
     expect(q.cards().map((c) => c.id)).toEqual(['ended:s1:t6', 'ended:s2:t7']);
   });
 
-  it("leaves a user's card when a message wakes the session, and drops it on the user's own turn", () => {
+  it("keeps the user's card when a message wakes the session, and drops it on the user's own turn", () => {
     const { q } = queue();
     q.turn('s1', turn('t1'));
-    q.turn('s1', turn('t2', { from: 'message', sender: 'lead' }));
-    expect(q.cards().map((c) => c.id)).toEqual(['ended:s1:t1']);
+    q.turn('s1', turn('t2', { from: 'message', sender: 'lead', endedAt: 5 }));
+    expect(q.cards()).toHaveLength(1);
     q.prompt('s1');
     expect(q.cards()).toEqual([]);
+  });
+
+  // T7-13: canopy-T4-35's card from 21:14 kept its reply through a task's turn from 21:15 to 21:37.
+  it("puts the reply and time of a message's, task's or subagent's turn on the user's waiting card", () => {
+    const { q, sends } = queue();
+    q.turn('s1', turn('t1', { endedAt: 10 }));
+    for (const [n, from] of (['message', 'task', 'subagent'] as const).entries()) {
+      const id = `t${String(n + 2)}`;
+      const before = sends();
+      q.turn('s1', turn(id, { from, endedAt: 20 + n, reply: `Reply of ${from}.` }));
+      expect(q.cards()).toEqual([
+        {
+          id: `ended:s1:${id}`,
+          sessionId: 's1',
+          kind: 'turn-ended',
+          at: 20 + n,
+          reply: `Reply of ${from}.`,
+        },
+      ]);
+      expect(sends()).toBe(before + 1);
+    }
+    // One with no reply leaves none of the older one's.
+    const noReply: TurnRecord = { ...turn('t5', { from: 'task', endedAt: 30 }) };
+    delete (noReply as { reply?: unknown }).reply;
+    q.turn('s1', noReply);
+    expect(q.cards()[0]).not.toHaveProperty('reply');
+    // A late update of an older turn leaves the newer reply.
+    q.turn('s1', turn('t1', { endedAt: 10, spendUsd: 0.3 }));
+    q.turn('s1', turn('t4', { from: 'subagent', endedAt: 22, spendUsd: 0.1 }));
+    expect(q.cards().map((c) => c.id)).toEqual(['ended:s1:t5']);
+  });
+
+  it("makes no card for a message's turn when none waits, nor once the user's was seen", () => {
+    const { q } = queue();
+    q.turn('s1', turn('t1', { from: 'message', sender: 'lead' }));
+    expect(q.cards()).toEqual([]);
+    q.turn('s1', turn('t2', { endedAt: 5 }));
+    q.windowLight('s1', 'seen');
+    q.turn('s1', turn('t3', { from: 'task', endedAt: 5_000 }));
+    expect(q.cards()).toEqual([]);
+  });
+
+  // T7-13: the window reports *seen* only at rest, so *Open* on a working session left its card.
+  it("drops a turn-ended card by its own Open or Mark seen while the session works, and the turn's late record makes none", () => {
+    const { q, sends } = queue();
+    q.turn('s1', turn('t1'));
+    q.state('s1', 'working');
+    const before = sends();
+    expect(q.seen('ended:s1:t1')).toBe(true);
+    expect(q.cards()).toEqual([]);
+    expect(sends()).toBe(before + 1);
+    expect(q.seen('ended:s1:t1')).toBe(false);
+    // Its record again, with its cost: no card.
+    q.turn('s1', turn('t1', { spendUsd: 0.2 }));
+    // The message's turn the session was working on ends after: none waits, so none.
+    q.turn('s1', turn('t2', { from: 'message', endedAt: 5_000 }));
+    expect(q.cards()).toEqual([]);
+  });
+
+  it('refuses Mark seen on any card but a turn-ended one', () => {
+    const { q } = queue();
+    q.state('s1', 'needs_you');
+    q.setupFailed('s2');
+    for (const card of q.cards()) expect(q.seen(card.id)).toBe(false);
+    expect(q.seen('ended:s3:t1')).toBe(false);
+    expect(q.cards()).toHaveLength(2);
   });
 
   it("drops the card once seen, and a late update of the same turn doesn't make it again", () => {

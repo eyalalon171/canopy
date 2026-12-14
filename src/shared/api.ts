@@ -1692,3 +1692,16 @@ export const SPEND_CHANNELS = {
   read: 'spend:read',
   changed: 'spend:changed',
 } as const;
+
+// T7-13: a *turn ended* card's *Open* and *Mark seen* drop it in main whatever its session does now: the window's
+// *seen* light, which drops it too, comes only at rest. The window names the card, never a session to mark.
+
+export interface CanopyApi {
+  /** A *turn ended* card's *Open* or *Mark seen*: it goes, its turn looked at. Resolves false when no such card waits. */
+  flySeen(id: string): Promise<boolean>;
+}
+
+/** T7-13: the IPC channel of a card's *Open* and *Mark seen*. */
+export const FLY_SEEN_CHANNELS = {
+  seen: 'fly:seen',
+} as const;
