@@ -50,7 +50,6 @@ import {
   type FileTabs,
   type OpenFile,
 } from './files-view';
-import { CHANGES_POLL_MS } from './useChangeList';
 import { stripDropHandlers, tabDragHandlers } from './tab-drag';
 import { FILE_PATH_DRAG_TYPE, type FilesTarget } from './terminal-linker';
 
@@ -178,8 +177,8 @@ export function FilesPane({
     onFiles((state) => withTab(state, target, (tab) => afterReread(tab, text)));
   });
 
-  // The shown file, read again with the tree (P4), and when its tab shows (2.10, P9): reloaded in place, or a bar
-  // when it has unsaved edits.
+  // The shown file, read again with the tree (P4), at its interval (T4-33), and when its tab shows (2.10, P9):
+  // reloaded in place, or a bar when it has unsaved edits.
   useEffect(() => {
     if (diskPath === undefined) return;
     let live = true;
@@ -189,7 +188,7 @@ export function FilesPane({
       });
     };
     readNow();
-    const timer = setInterval(readNow, CHANGES_POLL_MS);
+    const timer = setInterval(readNow, window.canopy.changesPollMs());
     return () => {
       live = false;
       clearInterval(timer);

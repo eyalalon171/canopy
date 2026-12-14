@@ -1270,7 +1270,8 @@ test('files: a tree of the session’s folder, edits saved with ⌘S, and new, r
   git(filesRepo, 'commit', '-q', '-m', 'first');
   const real = realpathSync(filesRepo);
 
-  const { app, page } = await launch(join(work, 'data-files'), filesRepo);
+  // The open file's reread on a change on disk, at the window's changes read: half a second, not 3 s (T4-33).
+  const { app, page } = await launch(join(work, 'data-files'), filesRepo, SHORT_CHANGES);
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
   page.on('console', (message) => {
@@ -1307,14 +1308,17 @@ test('files: a tree of the session’s folder, edits saved with ⌘S, and new, r
   expect(readFileSync(join(filesRepo, 'src', 'app.ts'), 'utf8')).toBe('const a = 1;\nconst b = 2;');
   await expect(tabs.nth(1)).toHaveText('Changes 1');
 
-  // Changed on disk with no edits: reloaded in place. With edits: a bar, and Reload takes the disk's version.
+  // Changed on disk with no edits: reloaded in place. With edits: a bar, and Reload takes the disk's version. Each
+  // is seen within 2 s, at the short interval: the second change comes straight after a read saw the first, so a
+  // 3 s interval always misses it (T4-33).
+  const reread = { timeout: 2_000 };
   writeFileSync(join(filesRepo, 'src', 'app.ts'), 'const c = 3;\n');
-  await expect(editor.locator('.view-lines')).toContainText(/const\s+c\s+=\s+3;/);
+  await expect(editor.locator('.view-lines')).toContainText(/const\s+c\s+=\s+3;/, reread);
   await editor.locator('.view-lines').click();
   await page.keyboard.type('// mine ');
   writeFileSync(join(filesRepo, 'src', 'app.ts'), 'const d = 4;\n');
   const bar = page.locator('.file-bar');
-  await expect(bar).toContainText('Changed on disk.');
+  await expect(bar).toContainText('Changed on disk.', reread);
   await expect(editor.locator('.view-lines')).toContainText('// mine');
   await bar.getByRole('button', { name: 'Reload' }).click();
   await expect(editor.locator('.view-lines')).toContainText(/const\s+d\s+=\s+4;/);
