@@ -46,8 +46,8 @@ export interface ActionModel {
   readonly asks: AskList;
   readonly start: StartWorld;
   readonly remove: RemoveWorld;
-  /** Ends a running session as the sidebar's *Stop* does, its shells with it (P4). */
-  endSession(sessionId: string): Promise<void>;
+  /** Ends a running session as the sidebar's *Stop* does, its shells with it (P4); `how` its ask ran (T5-104). */
+  endSession(sessionId: string, how?: AskHow): Promise<void>;
   /** What `show` checks its link with (P5). */
   readonly show: ShowWorld;
   /** Adds the link to the caller's *Messages* tab; false when it isn't running. */
@@ -78,10 +78,15 @@ export interface ActionModel {
 }
 
 /** Sprint 5.24 (P7): ends a session for `caller`, and the line naming who waited on it when the lead asked. */
-async function endFor(actions: ActionModel, caller: string, sessionId: string): Promise<string> {
+async function endFor(
+  actions: ActionModel,
+  caller: string,
+  sessionId: string,
+  how?: AskHow, // T5-104: for its *Activity* line
+): Promise<string> {
   const waiters = actions.leadEnds?.(caller, sessionId);
   try {
-    await actions.endSession(sessionId);
+    await actions.endSession(sessionId, how);
   } catch (error: unknown) {
     if (waiters !== undefined) actions.leadEndFailed?.(sessionId);
     throw error;
@@ -502,7 +507,7 @@ async function endSession(
       act: async (_on, how?: AskHow) => {
         if (!world.sessions().some((s) => s.id === target.id))
           throw new Error(`${name} isn't running any more`);
-        const waiting = await endFor(actions, me.id, target.id); // sprint 5.24, P7
+        const waiting = await endFor(actions, me.id, target.id, how); // sprint 5.24, P7; T5-104
         // A session that ended itself gets no notice: it would wait for its reopening.
         return self ? undefined : `${ranBy(how)}: ${name} is ended.${waiting}`;
       },
@@ -703,8 +708,11 @@ async function removeWorktrees(
         details: [...entry.details, ...entry.notes],
         choices: entry.choices.map((c) => ({ ...c, id: own(c.id) })),
       },
-      act: (choices) =>
-        entry.remove(new Set(entry.choices.filter((c) => choices.has(own(c.id))).map((c) => c.id))),
+      act: (choices, how) =>
+        entry.remove(
+          new Set(entry.choices.filter((c) => choices.has(own(c.id))).map((c) => c.id)),
+          how, // T5-104
+        ),
     };
   });
   return ask(
@@ -755,10 +763,10 @@ async function endSessions(
         details: [`On ${target.branch ?? 'no branch'}, in ${shownFolder(target.folder)}`],
         choices: [],
       },
-      act: async () => {
+      act: async (_on, how) => {
         if (!world.sessions().some((s) => s.id === target.id))
           throw new Error(`${name} isn't running any more`);
-        return `${name} is ended.${await endFor(actions, me.id, target.id)}`; // sprint 5.24, P7
+        return `${name} is ended.${await endFor(actions, me.id, target.id, how)}`; // sprint 5.24, P7; T5-104
       },
     };
   });

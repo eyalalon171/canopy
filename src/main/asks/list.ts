@@ -25,6 +25,11 @@ export function ranBy(how: AskHow = 'confirmed'): string {
     : "Ran with no Confirm (your batch is semi-auto, by the user's tick at its start)";
 }
 
+/** T5-104: what ended a session an ask ended, for its *Activity* line ("Session ended: …"), by how the ask ran. */
+export function endCause(how: AskHow = 'confirmed'): string {
+  return how === 'confirmed' ? 'a confirmed ask' : "a semi-auto lead's ask";
+}
+
 /**
  * What an ask does on *Confirm*, given the ids of the choices the user left on, and since 7.6 how it came to run. It
  * answers the notice the caller gets ("Started …"), or undefined for none (e.g. the caller itself ended). A throw is
@@ -211,8 +216,8 @@ export class AskList {
 /** A row of a batch's ask with what it does on *Confirm* (sprint 5.17, P3). */
 export interface RowAction {
   readonly row: AskRow;
-  /** Runs the row, given the choices left on: its outcome, or a throw with why it failed. */
-  readonly act: (choices: ReadonlySet<string>) => Promise<string>;
+  /** Runs the row, given the choices left on and how its ask ran (T5-104): its outcome, or a throw with why it failed. */
+  readonly act: (choices: ReadonlySet<string>, how?: AskHow) => Promise<string>;
 }
 
 /**
@@ -233,7 +238,7 @@ export async function actOnRows(
       continue;
     }
     try {
-      lines.push(`${head}: ${await act(choices)}`);
+      lines.push(`${head}: ${await act(choices, how)}`);
     } catch (error: unknown) {
       lines.push(`${head}: failed: ${error instanceof Error ? error.message : String(error)}`);
     }

@@ -5,6 +5,7 @@ import { DONE_KEEP_MS, type DoneAsk } from '../../shared/modes'; // sprint 7.6
 import {
   actOnRows,
   AskList,
+  endCause, // T5-104
   MAX_ASKS_PER_SESSION,
   ranBy, // sprint 7.6
   type AskAction,
@@ -313,5 +314,24 @@ describe('run: an ask with no Confirm (sprint 7.6, P4)', () => {
     expect(await actOnRows('End 1 session', rows, new Set(['row-1']))).toBe(
       'The user confirmed "End 1 session":\n1. End x: ended.',
     );
+  });
+
+  it('passes how it ran to each row, and names an end by it (T5-104)', async () => {
+    const heard: unknown[] = [];
+    const rows: RowAction[] = [
+      {
+        row: { id: 'row-1', title: 'End x', details: [], choices: [] },
+        act: (_on, how) => {
+          heard.push(how);
+          return Promise.resolve('ended.');
+        },
+      },
+    ];
+    await actOnRows('End 1 session', rows, new Set(['row-1']), 'semi-auto');
+    await actOnRows('End 1 session', rows, new Set(['row-1']), 'confirmed');
+    expect(heard).toEqual(['semi-auto', 'confirmed']);
+    expect(endCause('semi-auto')).toBe("a semi-auto lead's ask");
+    expect(endCause('confirmed')).toBe('a confirmed ask');
+    expect(endCause()).toBe('a confirmed ask');
   });
 });

@@ -84,8 +84,25 @@ export interface BatchWorld {
   note?(repoPath: string, text: string): void;
   /** Git with its exit code and extra variables (`gitExit`), which building a train needs (sprint 5.18, P2). */
   run?: GitRun;
-  /** Sprint 5.19 (P4): a session became a repo's lead, for *Activity*. */
-  leadMarked?(repoPath: string, sessionId: string, name: string | undefined): void;
+  /**
+   * Sprint 5.19 (P4): a session became a repo's lead, or stopped being it by the window's *No lead* (T5-103), for
+   * *Activity*: `text` its line, as `leadLine` words it.
+   */
+  leadChanged?(repoPath: string, sessionId: string, text: string): void;
+}
+
+/** How a repo's lead changed, for its *Activity* line: the card's menu, the session's own start ask, or *No lead*. */
+export type LeadChange = 'marked' | 'start' | 'cleared';
+
+/**
+ * A lead's change as *Activity* says it: "marked" only for the card's menu, the user's click (T5-105); a session that
+ * led by its own start ask says so; *No lead* names the button, as a *Confirm* line does (T5-103).
+ */
+export function leadLine(how: LeadChange, name: string | undefined): string {
+  const who = name ?? 'A session';
+  if (how === 'marked') return `${who} marked this repo's lead`;
+  if (how === 'start') return `${who} became this repo's lead by its own start ask`;
+  return `No lead: ${who} is no longer this repo's lead`;
 }
 
 /** The longest a notice may be (sprint 5.18, P7). */
@@ -527,7 +544,12 @@ export class BatchService {
    */
   async setCoordinator(repoPath: string, sessionId: string | undefined): Promise<boolean> {
     if (sessionId === undefined) {
-      if (this.#trains.has(repoPath)) await this.#dropLead(repoPath, 'cleared');
+      const lead = this.#trains.get(repoPath)?.lead;
+      if (lead === undefined) return true;
+      // T5-103: *No lead* is a window action too, beside the mark.
+      const name = this.world.members().find((m) => m.sessionId === lead)?.name;
+      this.world.leadChanged?.(repoPath, lead, leadLine('cleared', name));
+      await this.#dropLead(repoPath, 'cleared');
       return true;
     }
     const member = this.world
@@ -536,18 +558,23 @@ export class BatchService {
     if (member === undefined) return false;
     if (!this.#batches.has(repoPath) && (await this.#base(repoPath)) === undefined) return false;
     if (this.#trains.get(repoPath)?.lead === sessionId) return true;
-    await this.#setLead(repoPath, sessionId, member.name);
+    await this.#setLead(repoPath, sessionId, member.name, 'marked');
     await this.check(repoPath);
     return true;
   }
 
-  async #setLead(repoPath: string, sessionId: string, name: string | undefined): Promise<void> {
+  async #setLead(
+    repoPath: string,
+    sessionId: string,
+    name: string | undefined,
+    how: Exclude<LeadChange, 'cleared'>, // T5-105: the card's menu, or its own start ask
+  ): Promise<void> {
     const train = this.#trains.get(repoPath);
     if (train?.lead === sessionId) return;
     if (train === undefined) this.#trains.set(repoPath, { repoPath, lead: sessionId, told: [] });
     else train.lead = sessionId;
     this.#save();
-    this.world.leadMarked?.(repoPath, sessionId, name); // 5.19, P4
+    this.world.leadChanged?.(repoPath, sessionId, leadLine(how, name)); // 5.19, P4; T5-105
     if (!this.#batches.has(repoPath)) this.#send(this.#noBatch(repoPath)); // T5-93: the window marks it
     this.world.note?.(
       repoPath,
@@ -601,7 +628,7 @@ export class BatchService {
       }
     }
     if (lead === undefined) {
-      await this.#setLead(repoPath, askedBy, asker.name);
+      await this.#setLead(repoPath, askedBy, asker.name, 'start'); // T5-105
     } else if (lead !== askedBy) {
       const name =
         this.world.members().find((m) => m.sessionId === lead)?.name ?? 'another session';

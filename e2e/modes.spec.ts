@@ -64,6 +64,24 @@ async function pickFromNextMenu(app: ElectronApplication, label: string): Promis
   }, label);
 }
 
+/** T5-104, T5-105: the window's lines in today's *Activity* file, by the local day as main names it. */
+function windowLines(data: string): string[] {
+  const d = new Date();
+  const two = (n: number) => String(n).padStart(2, '0');
+  const file = join(
+    data,
+    'activity',
+    `${String(d.getFullYear())}-${two(d.getMonth() + 1)}-${two(d.getDate())}.jsonl`,
+  );
+  if (!existsSync(file)) return [];
+  return readFileSync(file, 'utf8')
+    .split('\n')
+    .filter((line) => line.trim() !== '')
+    .map((line) => JSON.parse(line) as Record<string, unknown>)
+    .filter((row) => row['kind'] === 'window')
+    .map((row) => String(row['text']));
+}
+
 test.beforeAll(() => {
   // The real path: macOS's temporary folder is reached through a link, and git reports real paths. App data goes
   // under the link, so the sockets' paths stay short.
@@ -241,6 +259,16 @@ test('a semi-auto batch: one Confirm to start, its lead’s ends and cleanup wit
       .poll(() => git(repo, 'branch', '--list', nineBranch), { timeout: 20_000 })
       .toBe('');
     await expect(asks).toHaveCount(0);
+
+    // *Activity* says how each came about (T5-104, T5-105): the lead by its own start ask, not the card's "marked",
+    // and the worker's end by the semi-auto lead's ask, not "a confirmed ask", which never happened.
+    await expect
+      .poll(() => windowLines(data), { timeout: 10_000 })
+      .toContain("Session ended: a semi-auto lead's ask");
+    const lines = windowLines(data);
+    expect(lines).toContain("Session 1 became this repo's lead by its own start ask");
+    expect(lines.filter((l) => l.includes("marked this repo's lead"))).toEqual([]);
+    expect(lines).not.toContain('Session ended: a confirmed ask');
 
     // Manual for this batch: the next ask waits at once (P5).
     await pickFromNextMenu(app, 'Manual for this batch');

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { commit, sh, useTempRepo } from '../test-git';
 import { listWorktrees } from '../worktrees';
+import { ranBy, type AskHow } from './list';
 import {
   checkRemovable,
   DELETE_BRANCH,
@@ -41,6 +42,8 @@ function worktree(merged: boolean): string {
 
 function world(overrides: Partial<RemoveWorld> = {}) {
   const ended: string[] = [];
+  /** T5-104: how the ask ran, as each end heard it. */
+  const hows: (AskHow | undefined)[] = [];
   const forgotten: string[] = [];
   const asked: string[] = [];
   const w: RemoveWorld = {
@@ -52,8 +55,9 @@ function world(overrides: Partial<RemoveWorld> = {}) {
       return Promise.resolve('off');
     },
     running: () => Promise.resolve([]),
-    endSession: (id) => {
+    endSession: (id, how) => {
       ended.push(id);
+      hows.push(how);
       return Promise.resolve();
     },
     forget: (_repo, folder) => {
@@ -62,7 +66,7 @@ function world(overrides: Partial<RemoveWorld> = {}) {
     },
     ...overrides,
   };
-  return { w, ended, forgotten, asked };
+  return { w, ended, hows, forgotten, asked };
 }
 
 describe('remove_worktree: its checks, in order', () => {
@@ -319,7 +323,7 @@ describe('sameIn', () => {
 describe('remove_worktree: the ask', () => {
   it('removes nothing until Confirm, then ends sessions there, removes it unforced and keeps the branch', async () => {
     const folder = worktree(true);
-    const { w, ended, forgotten } = world({
+    const { w, ended, hows, forgotten } = world({
       running: () => Promise.resolve([{ id: 's9', name: 'app-t1' }]),
     });
     const spec = await removeAsk(w, { name: 'app', path: paths.repo }, BRANCH);
@@ -339,6 +343,7 @@ describe('remove_worktree: the ask', () => {
     const outcome = await spec.act(new Set());
     expect(existsSync(folder)).toBe(false);
     expect(ended).toEqual(['s9']);
+    expect(hows).toEqual([undefined]); // T5-104: no how given, none passed on
     expect(forgotten).toEqual([folder]);
     expect(sh(paths.repo, 'branch', '--list', '--format=%(refname:short)', BRANCH)).toBe(BRANCH);
     expect(outcome).toContain(`Its branch ${BRANCH} is kept.`);
@@ -403,6 +408,20 @@ describe('remove_worktree: the ask', () => {
       `Its branch ${BRANCH} is kept: it is checked out in ${other}.`,
     );
     expect(sh(paths.repo, 'branch', '--list', '--format=%(refname:short)', BRANCH)).toBe(BRANCH);
+  });
+
+  it("passes a semi-auto lead's run on to each session it ends, for its *Activity* line (T5-104)", async () => {
+    const folder = worktree(true);
+    const { w, ended, hows } = world({
+      running: () => Promise.resolve([{ id: 's9', name: 'app-t1' }]),
+    });
+    const spec = await removeAsk(w, { name: 'app', path: paths.repo }, BRANCH);
+    if (typeof spec === 'string') throw new Error(spec);
+    const outcome = await spec.act(new Set(), 'semi-auto');
+    expect(outcome?.startsWith(`${ranBy('semi-auto')}: `)).toBe(true);
+    expect(existsSync(folder)).toBe(false);
+    expect(ended).toEqual(['s9']);
+    expect(hows).toEqual(['semi-auto']);
   });
 
   it('ends the sessions there before it checks again, and refuses with the reason, the sessions staying ended (T5-61)', async () => {

@@ -166,7 +166,7 @@ import { gitExit, gitMaybe } from './git'; // sprint 5.7; gitExit, sprint 5.18
 import { registerAsks } from './asks/ipc'; // sprint 5.11
 import { presetMode } from '../shared/modes'; // sprint 7.6
 import { firstCommandMessage, FirstCommands } from './asks/first-command'; // sprint 5.17
-import type { AskList } from './asks/list'; // sprint 5.11
+import { endCause, type AskHow, type AskList } from './asks/list'; // sprint 5.11; T5-104
 import { MainStarts, type MainStart, type MainStartOutcome } from './main-starts'; // sprint 5.11
 import type { StartWorld } from './asks/start-session'; // sprint 5.11
 import { gitRun, linksInto, type RemoveWorld } from './asks/remove-worktree'; // sprint 5.11
@@ -1867,8 +1867,8 @@ async function main(): Promise<void> {
     },
     realpath: (path) => realpath(path).catch(() => undefined), // 5.12: an edit's folder as the disk has it
     note: (repoPath, text) => messages?.center.tellUser(repoPath, text), // 5.12, P3: the coordinator's mark
-    leadMarked: (repoPath, sessionId, name) => {
-      windowAction('lead', `${name ?? 'A session'} marked this repo's lead`, sessionId, repoPath); // 5.19, P4
+    leadChanged: (repoPath, sessionId, text) => {
+      windowAction('lead', text, sessionId, repoPath); // 5.19, P4; its words by how (T5-103, T5-105)
     },
     run: gitExit, // 5.18, P2: the train is built from git objects
   });
@@ -2213,9 +2213,12 @@ const startWorld: StartWorld = {
   git: gitRun, // 5.24, P10: the new branch's name on origin, and the user's ticked delete
 };
 
-/** Ends a session as the sidebar's *Stop* does, with no dialog: the user confirmed the ask (P4, P3). */
-async function endSession(sessionId: string): Promise<void> {
-  endedBy.set(sessionId, 'a confirmed ask'); // 5.19
+/**
+ * Ends a session as the sidebar's *Stop* does, with no dialog: the user confirmed the ask, or a semi-auto lead's ran
+ * with none (P4, P3; T5-104).
+ */
+async function endSession(sessionId: string, how?: AskHow): Promise<void> {
+  endedBy.set(sessionId, endCause(how)); // 5.19; T5-104: a semi-auto lead's ask had no Confirm
   await Promise.all([sessions.stop(sessionId), shells.endSession(sessionId)]);
 }
 
