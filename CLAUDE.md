@@ -342,7 +342,7 @@ file wins.
   page** (maintainer, 2026-12-13, T4-27): when the session has the artifacts tools, Claude publishes them as a private
   artifact, each step with *Pass*, *Fail*, *Skip*, a note and screenshots, kept in the page's own database, and the
   maintainer's notes last. It is made from the last walk's page with only its steps and setup changed, and Claude
-  reads the results there (the screenshots too) rather than from the chat. The page stays out of the repo. **A step
+  reads the results there (the screenshots too) rather than from the chat. The page stays out of the repo. **A walk page shared to another account gives it *Editor*** (maintainer, 2026-12-14, T4-34): a Viewer's marks are never saved, and T4-34's first steps were lost that way. **Its steps name what the window shows**: the full sidebar's own buttons (*Stop*, *Reopen*), not a menu only the compact sidebar has, and a step that wants a *turn ended* card selects another session first, since a turn that ends on screen is seen. **A step
   that changes what later steps rely on (a batch's end, a new lead) comes last in its part**, and **a step's result is
   read only from what it left behind after it ran** (maintainer, 2026-12-13, the fourth batch's retro): T4-27's walk
   asked for a second batch once the first was done, which left a stray lead and the maintainer asking where the walk
