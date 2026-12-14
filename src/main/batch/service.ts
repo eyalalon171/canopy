@@ -105,6 +105,19 @@ export function leadLine(how: LeadChange, name: string | undefined): string {
   return `No lead: ${who} is no longer this repo's lead`;
 }
 
+/**
+ * What a session is told when its lead changes (sprint 5.24, P6; T5-108): the card's menu says the user made it the lead,
+ * as a session that marks itself would otherwise take the mark for a fault of Canopy's (T4-34); its own start ask keeps
+ * the plain line; *No lead* tells the old lead it leads nothing now.
+ */
+export function leadNotice(how: LeadChange): string {
+  if (how === 'marked')
+    return "You are now this repo's lead, as the user picked in Canopy's window: its batch's events come to you, and `train` reads its train.";
+  if (how === 'start')
+    return "You are now this repo's lead: its batch's events come to you, and `train` reads its train.";
+  return "The user picked No lead in Canopy's window: you are no longer this repo's lead, and lead nothing now.";
+}
+
 /** The longest a notice may be (sprint 5.18, P7). */
 export const NOTICE_MAX = 200;
 
@@ -550,6 +563,10 @@ export class BatchService {
       const name = this.world.members().find((m) => m.sessionId === lead)?.name;
       this.world.leadChanged?.(repoPath, lead, leadLine('cleared', name));
       await this.#dropLead(repoPath, 'cleared');
+      // T5-108: the old lead is told, running or closed (queued for it), so it doesn't go on leading.
+      await this.world.notify(lead, leadNotice('cleared')).catch((error: unknown) => {
+        console.error('Canopy: a notice to the old lead failed:', error);
+      });
       return true;
     }
     const member = this.world
@@ -580,15 +597,10 @@ export class BatchService {
       repoPath,
       `${name ?? sessionId} is now this repo's lead: its batch's events go to it.`,
     );
-    // Sprint 5.24 (P6): the session is told too, whichever way it became the lead.
-    await this.world
-      .notify(
-        sessionId,
-        "You are now this repo's lead: its batch's events come to you, and `train` reads its train.",
-      )
-      .catch((error: unknown) => {
-        console.error('Canopy: a notice to the new lead failed:', error);
-      });
+    // Sprint 5.24 (P6): the session is told too, whichever way it became the lead; T5-108: and how.
+    await this.world.notify(sessionId, leadNotice(how)).catch((error: unknown) => {
+      console.error('Canopy: a notice to the new lead failed:', error);
+    });
   }
 
   /**

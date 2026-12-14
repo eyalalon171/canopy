@@ -2,13 +2,13 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { RepoBatch } from '../../shared/batch';
 import type { RepoPlan } from '../../shared/plan';
 import { gitExit, gitMaybe } from '../git';
 import { commit, sh, useTempRepo } from '../test-git';
-import { BatchService, leadLine, type BatchMember } from './service';
+import { BatchService, leadLine, leadNotice, type BatchMember } from './service';
 import type { KeptBranch } from './store';
 
 const paths = useTempRepo();
@@ -28,6 +28,8 @@ interface Fixture {
   /** The repo's keyed plans, by key (sprint 5.13). */
   keyed: Record<string, RepoPlan>;
   now: number;
+  /** T5-108: every notice is refused, as by a message log that fails. */
+  failNotices?: boolean;
 }
 
 /** The repo with a bare `origin` holding `main`, and worktrees on two task branches cut from it. */
@@ -66,6 +68,7 @@ function setUp(kept: readonly KeptBranch[] = []): Fixture {
       },
       changed: (batch) => fixture.sent.push(batch),
       notify: (to, text) => {
+        if (fixture.failNotices === true) return Promise.reject(new Error('no such session'));
         fixture.notices.push({ to, text });
         return Promise.resolve();
       },
@@ -778,7 +781,7 @@ describe('BatchService ownership warnings (sprint 5.12, P2)', () => {
     expect(await f.service.setCoordinator(paths.repo, 's-main')).toBe(true);
     await f.service.edited('s-1', join(paths.dir, 'wt-1', 'src/b.ts'));
     expect(told(f, 's-1')).toHaveLength(1);
-    expect(told(f, 's-main')).toEqual([NEW_LEAD]); // sprint 5.24, P6: no copy of the warning
+    expect(told(f, 's-main')).toEqual([MARKED_LEAD]); // sprint 5.24, P6: no copy of the warning
     f.plan = undefined;
     await f.service.edited('s-2', join(paths.dir, 'wt-2', 'src/a.ts'));
     expect(told(f, 's-2')).toEqual([]);
@@ -800,7 +803,7 @@ describe('BatchService lead (sprint 5.18; 5.12 coordinator)', () => {
     expect(await f.service.setCoordinator(paths.repo, 's-main')).toBe(true);
     expect(f.service.coordinatorOf(paths.repo)).toBe('s-main');
     expect(f.notes).toEqual(["app is now this repo's lead: its batch's events go to it."]);
-    expect(told(f, 's-main')).toEqual([NEW_LEAD]);
+    expect(told(f, 's-main')).toEqual([MARKED_LEAD]); // T5-108: the user made it the lead
     // Sprint 5.19, P4: one *Activity* line for the mark; marking it again changes nothing and logs nothing.
     expect(f.leads).toEqual([[paths.repo, 's-main', "app marked this repo's lead"]]);
     expect(await f.service.setCoordinator(paths.repo, 's-main')).toBe(true);
@@ -811,8 +814,10 @@ describe('BatchService lead (sprint 5.18; 5.12 coordinator)', () => {
     expect(f.leads.slice(1)).toEqual([
       [paths.repo, 's-main', "No lead: app is no longer this repo's lead"],
     ]);
+    expect(told(f, 's-main')).toEqual([MARKED_LEAD, CLEARED_LEAD]); // T5-108: and the old lead hears it
     expect(await f.service.setCoordinator(paths.repo, undefined)).toBe(true);
     expect(f.leads).toHaveLength(2);
+    expect(told(f, 's-main')).toHaveLength(2);
 
     // No `origin` to merge into: no lead, as no batch.
     sh(paths.repo, 'remote', 'remove', 'origin');
@@ -1562,6 +1567,51 @@ describe('BatchService train, a car that merged main in (sprint 5.24, P13)', () 
 
 const NEW_LEAD =
   "You are now this repo's lead: its batch's events come to you, and `train` reads its train.";
+/** T5-108: the card's menu says the user made the session the lead; *No lead* tells the old lead. */
+const MARKED_LEAD =
+  "You are now this repo's lead, as the user picked in Canopy's window: its batch's events come to you, and `train` reads its train.";
+const CLEARED_LEAD =
+  "The user picked No lead in Canopy's window: you are no longer this repo's lead, and lead nothing now.";
+
+describe("a lead's notices name the user (T5-108)", () => {
+  it('words each change: the menu names the user, a start ask keeps its line, *No lead* says it leads nothing', () => {
+    expect(leadNotice('marked')).toBe(MARKED_LEAD);
+    expect(leadNotice('start')).toBe(NEW_LEAD);
+    expect(leadNotice('cleared')).toBe(CLEARED_LEAD);
+    for (const how of ['marked', 'start', 'cleared'] as const)
+      expect(leadNotice(how).length).toBeLessThanOrEqual(200);
+  });
+
+  it('tells a closed lead of *No lead*, queued for it', async () => {
+    const f = setUp();
+    f.members.forEach((m, i) => (f.members[i] = { ...m, running: true }));
+    await f.service.check();
+    expect(await f.service.setCoordinator(paths.repo, 's-main')).toBe(true);
+    f.members.forEach(
+      (m, i) => (f.members[i] = m.sessionId === 's-main' ? { ...m, running: false } : m),
+    );
+    expect(await f.service.setCoordinator(paths.repo, undefined)).toBe(true);
+    expect(told(f, 's-main')).toEqual([MARKED_LEAD, CLEARED_LEAD]);
+    expect(f.service.coordinatorOf(paths.repo)).toBeUndefined();
+  });
+
+  it('marks and clears the lead when its notices fail, and throws nothing', async () => {
+    const f = setUp();
+    f.members.forEach((m, i) => (f.members[i] = { ...m, running: true }));
+    await f.service.check();
+    f.failNotices = true;
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      expect(await f.service.setCoordinator(paths.repo, 's-main')).toBe(true);
+      expect(f.service.coordinatorOf(paths.repo)).toBe('s-main');
+      expect(await f.service.setCoordinator(paths.repo, undefined)).toBe(true);
+      expect(f.service.coordinatorOf(paths.repo)).toBeUndefined();
+      expect(logged).toHaveBeenCalledTimes(2);
+    } finally {
+      logged.mockRestore();
+    }
+  });
+});
 
 describe('BatchService who leads (sprint 5.24, P5, P6)', () => {
   /** Every session running, `s-main` named Session 4, and `s-new` on main, Session 5. */
@@ -1590,7 +1640,7 @@ describe('BatchService who leads (sprint 5.24, P5, P6)', () => {
     // *Make this the repo's lead*, twice: told once.
     expect(await f.service.setCoordinator(paths.repo, 's-new')).toBe(true);
     expect(await f.service.setCoordinator(paths.repo, 's-new')).toBe(true);
-    expect(told(f, 's-new')).toEqual([NEW_LEAD]);
+    expect(told(f, 's-new')).toEqual([MARKED_LEAD]);
     expect(f.service.leadOf(paths.repo)).toEqual({ id: 's-new', name: 'Session 5' });
     // T5-105: *Activity* says "marked" only for the card's menu; the join's lead came by its own start ask.
     expect(f.leads).toEqual([
