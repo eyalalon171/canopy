@@ -90,7 +90,9 @@ hand.
    - Answer what a worker raises. A choice inside a task is the user's, asked by the worker. One across branches (a
      file another owns, a conflict, a dependency) is the lead's (order, boundaries, who rides the train), and the
      user's only if the batch's scope changes. **A scope added mid-batch is messaged to its worker in the same step
-     as its row**, so the worker never learns it from the plan later. A rule that changed mid-batch is messaged to
+     as its row**, so the worker never learns it from the plan later. **Before sending it, read the code it leans
+     on**, as for a boundary: a scope written "as X does" inherits X's limits, so check where X acts and in which
+     states, and name what the new scope must do where X doesn't. A rule that changed mid-batch is messaged to
      each worker once; it then rides on the lead's own `plan-<date>` branch, since every worker already has it, and
      lands on the default branch with the train.
    - **A change to a worker's instruction files** (`CLAUDE.md` and the like) **is the user's to give in that

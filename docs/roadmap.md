@@ -504,7 +504,8 @@ a sprint here.
 ## Changelog
 
 ### 2026-12-14 — the third batch of 2026-12-14's retro
-- add: `docs/batches/2026-12-14-3.md`, the third batch's retro: 11m11s from the last *ready* to the last merge, one gate, 2.6 messages an item; two proposals open
+- add: `docs/batches/2026-12-14-3.md`, the third batch's retro: 11m11s from the last *ready* to the last merge, one gate, 2.6 messages an item
+- decided: a worker's close on `tools/` names its test files (`docs/workflow.md` → *batch*, until T4-37); a mid-batch scope's code is read before it's sent (`plugin/skills/batch/SKILL.md`, step 3)
 - reshape: T4-38, two more tests at the budget's edge in the train's gate
 
 ### 2026-12-14 — T7-13 planned
