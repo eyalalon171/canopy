@@ -232,13 +232,22 @@ export class UsageLedger {
   }
 
   /**
+   * `repoPath`'s spend today when it is past `figureUsd`, else undefined (T7-4): the check `passedFigure` logs once,
+   * and the repo's mark shows for as long as it holds.
+   */
+  overFigure(repoPath: string, figureUsd: number, now: number): number | undefined {
+    const spent = this.spentToday(repoPath, now);
+    return spent > figureUsd ? spent : undefined;
+  }
+
+  /**
    * Whether `repoPath`'s spend today just passed `figureUsd` (sprint 7.5, P6): its spend, once a day, the first time
    * it's more than the figure; again that day only when the figure was raised since and is passed again. Undefined
    * otherwise.
    */
   passedFigure(repoPath: string, figureUsd: number, now: number): number | undefined {
-    const spent = this.spentToday(repoPath, now);
-    if (spent <= figureUsd) return undefined;
+    const spent = this.overFigure(repoPath, figureUsd, now);
+    if (spent === undefined) return undefined;
     const day = dayOf(now);
     const last = this.data.spendPassed?.[repoPath];
     if (last !== undefined && last.day === day && last.figureUsd >= figureUsd) return undefined;
