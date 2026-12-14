@@ -9,10 +9,14 @@ import {
   EMPTY_FLY,
   feedFor,
   flyQueue,
+  placeText,
+  plainText,
   progressOf,
+  sessionWhere,
   suggestionLines,
   withLine,
 } from './fly-view';
+import type { SessionEntry } from './model';
 import type { Waiting } from './waiting';
 
 const card = (id: string, at: number, extra: Partial<FlyCard> = {}): FlyCard => ({
@@ -146,5 +150,58 @@ describe('a card’s words', () => {
     expect(age(0, 40_000)).toBe('40 s');
     expect(age(0, 180_000)).toBe('3 min');
     expect(age(0, 7_200_000)).toBe('2 h');
+  });
+});
+
+describe("a session's place and its reply's words (T7-7, T7-8)", () => {
+  const entry = (extra: Partial<SessionEntry>) =>
+    ({
+      repoPath: '/w/app',
+      folder: '/w/app',
+      branch: undefined,
+      detached: false,
+      ...extra,
+    }) as SessionEntry;
+
+  it('names the worktree as the sidebar titles it: its branch, detached, else its folder', () => {
+    expect(sessionWhere(entry({ branch: 'main' }))).toBe('main');
+    expect(sessionWhere(entry({ detached: true }))).toBe('detached');
+    expect(sessionWhere(entry({ folder: '/w/app-t1-2' }))).toBe('app-t1-2');
+    expect(sessionWhere(entry({ canopy: true, branch: 'main' }))).toBeUndefined();
+    expect(placeText('app', 'main')).toBe('app › main');
+    expect(placeText(undefined, 'main')).toBe('main');
+    expect(placeText('app', undefined)).toBe('app');
+  });
+
+  it("drops a reply's Markdown marks and blank lines, keeping its words", () => {
+    const reply = [
+      '## Done',
+      '',
+      'The **form** posts to `/auth/login`; see [the docs](https://example.com).',
+      '',
+      '- one *item*',
+      '  * [x] a nested one',
+      '> quoted',
+      '```ts',
+      'const x = 1;',
+      '```',
+      '---',
+      '| File | Why |',
+      '|---|:--:|',
+      '| `a.ts` | the form |',
+    ].join('\n');
+    expect(plainText(reply)).toBe(
+      [
+        'Done',
+        'The form posts to /auth/login; see the docs.',
+        '• one item',
+        '  • a nested one',
+        'quoted',
+        'const x = 1;',
+        'File · Why',
+        'a.ts · the form',
+      ].join('\n'),
+    );
+    expect(plainText('\n\n')).toBe('');
   });
 });

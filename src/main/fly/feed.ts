@@ -5,17 +5,46 @@
  * it. Each running session's last reply is kept whole until the session is gone.
  */
 import { randomUUID } from 'node:crypto';
+import { basename } from 'node:path';
 
 import type { TurnRecord } from '../../shared/activity';
 import { CANOPY_SENDER, USER_RECEIVER, type MessageEntry } from '../../shared/api';
 import { FLY_FEED_MAX, type FlyBy, type FlyLine } from '../../shared/fly';
+import { APP_NAME } from '../messages/center';
 
 /** What main knows of a session when a line is made. */
 export interface FeedSession {
   readonly name?: string;
   readonly repoPath?: string;
+  /** Where it runs (T7-7): the repo's own folder or one of its worktrees, and the branch checked out there. */
+  readonly folder?: string;
+  readonly branch?: string;
   /** Canopy's own session (sprint 7.3): it belongs to no repo. */
   readonly canopy?: boolean;
+}
+
+/** The session's worktree as the sidebar titles it (T7-7): its branch, else its folder's name. */
+function whereOf(session: FeedSession): string | undefined {
+  if (session.canopy === true) return undefined;
+  if (session.branch !== undefined) return session.branch;
+  return session.folder === undefined ? undefined : basename(session.folder);
+}
+
+/** A name in the plain characters an agent's message wrapper allows (`inbox.ts`): *Session 2* arrives as *Session-2*. */
+function plainName(name: string): string {
+  return name.replace(/[^A-Za-z0-9._-]+/g, '-').slice(0, 80);
+}
+
+/** How many senders' names the feed remembers to show a turn's sender as Canopy names it. */
+const SENDERS_MAX = 200;
+
+/**
+ * A message's sender as Canopy names it (T7-8): a turn's sender is the name its wrapper carried, in plain characters,
+ * so a session's name is shown as the log named it (`known`, by plain name), and the app's notices as *the Canopy app*.
+ */
+export function senderName(sender: string, known?: ReadonlyMap<string, string>): string {
+  if (sender === plainName(APP_NAME)) return APP_NAME;
+  return known?.get(sender) ?? sender;
 }
 
 export interface FlyFeedDeps {
@@ -56,6 +85,8 @@ export class FlyFeed {
   readonly #replies = new Map<string, string>();
   /** Turns already given a line: a record updated later (its spend) makes none again. */
   readonly #turns = new Set<string>();
+  /** The names messages were sent under, by their plain form (T7-8), newest last. */
+  readonly #senders = new Map<string, string>();
   readonly #now: () => number;
   readonly #newId: () => string;
   readonly #max: number;
@@ -66,13 +97,17 @@ export class FlyFeed {
     this.#max = deps.max ?? FLY_FEED_MAX;
   }
 
-  #about(sessionId: string | undefined): Pick<FlyLine, 'sessionId' | 'sessionName' | 'repoPath'> {
+  #about(
+    sessionId: string | undefined,
+  ): Pick<FlyLine, 'sessionId' | 'sessionName' | 'repoPath' | 'where'> {
     if (sessionId === undefined) return {};
     const s = this.deps.session(sessionId);
+    const where = s === undefined ? undefined : whereOf(s);
     return {
       sessionId,
       ...(s?.name === undefined ? {} : { sessionName: s.name }),
       ...(s?.repoPath === undefined || s.canopy === true ? {} : { repoPath: s.repoPath }),
+      ...(where === undefined ? {} : { where }),
     };
   }
 
@@ -98,7 +133,7 @@ export class FlyFeed {
       ...this.#about(sessionId),
       text: turnText(record),
       ...(record.from === 'message' && record.sender !== undefined
-        ? { sender: record.sender }
+        ? { sender: senderName(record.sender, this.#senders) }
         : {}),
     });
   }
@@ -123,14 +158,24 @@ export class FlyFeed {
     const first = entry.text.split('\n', 1)[0] ?? '';
     const toUser = entry.to.sessionId === USER_RECEIVER;
     const text = toUser ? first : `→ ${entry.to.name}: ${first}`;
-    // The sender as the log names it: a notice from the Canopy app has no session of its own.
+    // The sender as the log names it: a notice from the Canopy app has no session of its own, nor a worktree.
+    const app = entry.from.sessionId === CANOPY_SENDER;
+    const plain = plainName(entry.from.name);
+    this.#senders.delete(plain);
+    this.#senders.set(plain, entry.from.name);
+    if (this.#senders.size > SENDERS_MAX) {
+      const oldest = this.#senders.keys().next().value;
+      if (oldest !== undefined) this.#senders.delete(oldest);
+    }
+    const where = app ? undefined : (entry.from.branch ?? this.#about(entry.from.sessionId).where);
     this.#add({
       id: this.#newId(),
       at: entry.at,
       kind: 'message',
-      ...(entry.from.sessionId === CANOPY_SENDER ? {} : { sessionId: entry.from.sessionId }),
+      ...(app ? {} : { sessionId: entry.from.sessionId }),
       sessionName: entry.from.name,
       ...(entry.from.repoPath === '' ? {} : { repoPath: entry.from.repoPath }),
+      ...(where === undefined ? {} : { where }),
       text,
     });
   }

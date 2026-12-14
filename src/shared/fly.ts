@@ -80,11 +80,16 @@ export interface FlyLine {
   readonly sessionName?: string;
   /** Its repo's folder; none for Canopy's own session. */
   readonly repoPath?: string;
+  /**
+   * Where in its repo it ran then, as the sidebar titles its worktree (T7-7): its branch, else its folder's name. Two
+   * repos' sessions can share a name, and one repo's in two worktrees too.
+   */
+  readonly where?: string;
   /** What happened, in one line, as main wrote it. */
   readonly text: string;
   /** For an answer: who gave it. */
   readonly by?: FlyBy;
-  /** For a turn started by a message: its sender. */
+  /** For a turn started by a message: its sender, as Canopy names it (*the Canopy app* for a notice, T7-8). */
   readonly sender?: string;
 }
 

@@ -1857,6 +1857,9 @@ async function main(): Promise<void> {
         : {
             name: shownName(entry),
             repoPath: entry.repoPath,
+            // T7-7: a feed line names its worktree, as the sidebar titles it.
+            folder: entry.folder,
+            ...(entry.branch === undefined ? {} : { branch: entry.branch }),
             ...(entry.canopy === true ? { canopy: true } : {}),
           };
     },

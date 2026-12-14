@@ -282,7 +282,9 @@ export type Action =
       readonly to: string;
       readonly after: boolean;
     }
-  | { readonly type: 'shellProgram'; readonly id: string; readonly program: string | undefined };
+  | { readonly type: 'shellProgram'; readonly id: string; readonly program: string | undefined }
+  /** T7-10: Fly's *Mark seen* on a *turn ended* card: the session's ended turn counts as looked at. */
+  | { readonly type: 'markSeen'; readonly id: string };
 
 export { labelFromPrompt };
 
@@ -1300,6 +1302,14 @@ export function reduce(model: Model, action: Action): Model {
       return {
         ...model,
         sessions: model.sessions.map((s) => (s.openAtClose ? { ...s, openAtClose: false } : s)),
+      };
+
+    case 'markSeen':
+      // T7-10: as a look at it does (`see`): the light turns *seen*, which main hears and drops the card for.
+      if (!model.sessions.some((s) => s.id === action.id && s.unseen)) return model;
+      return {
+        ...model,
+        sessions: model.sessions.map((s) => (s.id === action.id ? { ...s, unseen: false } : s)),
       };
   }
 }

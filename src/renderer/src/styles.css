@@ -4538,6 +4538,20 @@ button.plan-start-place:hover:not(:disabled) {
   padding: 0 10px;
 }
 
+/* T7-7: the card's repo and worktree, as the sidebar's titles over its sessions. */
+.fly-card-place {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin: -2px 0 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fly-card-canopy > .fly-card-place {
+  padding: 0 10px;
+}
+
 .fly-card-meta {
   display: flex;
   align-items: center;
@@ -4765,7 +4779,12 @@ button.plan-start-place:hover:not(:disabled) {
   color: var(--text-soft);
   border-left: 2px solid var(--line-strong);
   padding-left: 7px;
-  max-height: 3.9em;
+  /* T7-8: three whole lines, the last ending in an ellipsis when there's more, never one cut through. */
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
   overflow: hidden;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -4792,11 +4811,27 @@ button.plan-start-place:hover:not(:disabled) {
 
 .fly-line-who {
   flex: none;
-  max-width: 40%;
-  color: var(--text-bright);
+  display: flex;
+  flex-direction: column;
+  width: 34%;
+  min-width: 0;
+}
+
+.fly-line-name,
+.fly-line-place {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.fly-line-name {
+  color: var(--text-bright);
+}
+
+/* T7-7: the line's repo and worktree, under the session's name. */
+.fly-line-place {
+  font-size: 11px;
+  color: var(--text-muted);
 }
 
 .fly-line-text {

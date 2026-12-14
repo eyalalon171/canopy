@@ -22,7 +22,10 @@ import {
   feedFor,
   flyItemSession,
   flyQueue,
+  placeText,
+  plainText,
   progressOf,
+  sessionWhere,
   suggestionLines,
   type FlyItem,
 } from './fly-view';
@@ -46,6 +49,8 @@ interface Props {
   readonly onOpen: (sessionId: string) => void;
   /** Goes to the session's *Setup* tab. */
   readonly onOpenSetup: (sessionId: string) => void;
+  /** T7-10: a *turn ended* card's *Mark seen*: the session's turn counts as looked at, as a look at it does. */
+  readonly onMarkSeen: (sessionId: string) => void;
   readonly onClose: () => void;
 }
 
@@ -221,23 +226,26 @@ function ClaudeCardBody({ card }: { readonly card: FlyCard }) {
 interface CardProps {
   readonly item: FlyItem;
   readonly session: SessionEntry | undefined;
-  readonly repoName: string | undefined;
+  /** `repo › worktree` (T7-7), as the sidebar groups the session; empty for Canopy's own. */
+  readonly place: string;
   readonly now: number;
   readonly answers: WaitingAnswers;
   readonly folded: boolean;
   readonly onOpen: (sessionId: string) => void;
   readonly onOpenSetup: (sessionId: string) => void;
+  readonly onMarkSeen: (sessionId: string) => void;
 }
 
 function FlyCardView({
   item,
   session,
-  repoName,
+  place,
   now,
   answers,
   folded,
   onOpen,
   onOpenSetup,
+  onMarkSeen,
 }: CardProps) {
   const sessionId = flyItemSession(item);
   const name = session === undefined ? 'A session' : sessionLabel(session);
@@ -259,16 +267,22 @@ function FlyCardView({
           : 'needs';
   const at = item.kind === 'claude' ? item.card.at : undefined;
   const setup = item.kind === 'claude' && item.card.kind === 'setup-failed';
+  const ended = item.kind === 'claude' && item.card.kind === 'turn-ended';
   return (
     <article
       className={`fly-card fly-card-${kindClass}`}
-      aria-label={`${name}: ${kind}`}
+      aria-label={place === '' ? `${name}: ${kind}` : `${name}, ${place}: ${kind}`}
       data-fly-card={item.id}
     >
+      {/* T7-7: two repos each have a *Session 1*: the card says where, as the sidebar's repo and worktree titles. */}
+      {place !== '' && (
+        <div className="fly-card-place" title={place}>
+          {place}
+        </div>
+      )}
       <div className="fly-card-meta">
         {session !== undefined && <Light light={lightOf(session)} />}
         <b>{name}</b>
-        {repoName !== undefined && <span>{repoName}</span>}
         {at !== undefined && <span>· {age(at, now)}</span>}
         <span className="fly-card-kind">{kind}</span>
       </div>
@@ -293,6 +307,18 @@ function FlyCardView({
         >
           {setup ? 'Open Setup' : 'Open'}
         </button>
+        {ended && (
+          <button
+            type="button"
+            title="Its turn counts as looked at: the card goes, and the session's light turns Seen"
+            disabled={session === undefined}
+            onClick={() => {
+              onMarkSeen(sessionId);
+            }}
+          >
+            Mark seen
+          </button>
+        )}
         {folded ? (
           <button type="button" onClick={() => void window.canopy.flyPick(item.id)}>
             Back to the queue
@@ -318,12 +344,18 @@ function FeedLine({
   readonly line: FlyLine;
   readonly repoName: string | undefined;
 }) {
+  // T7-7: two repos' sessions can share a name, and one repo's two worktrees: the line says where, under the name.
+  const place = placeText(repoName, line.where);
   return (
     <li className={`fly-line fly-line-${line.kind}`}>
       <time dateTime={new Date(line.at).toISOString()}>{time(line.at)}</time>
-      {/* Two repos' sessions can share a name: the repo's is in the tooltip. */}
-      <span className="fly-line-who" title={repoName}>
-        {line.sessionName ?? ''}
+      <span className="fly-line-who">
+        <span className="fly-line-name">{line.sessionName ?? ''}</span>
+        {place !== '' && (
+          <span className="fly-line-place" title={place}>
+            {place}
+          </span>
+        )}
       </span>
       <span className="fly-line-text">
         {line.by === 'lead' && (
@@ -353,6 +385,7 @@ export function FlyView({
   hidden,
   onOpen,
   onOpenSetup,
+  onMarkSeen,
   onClose,
 }: Props) {
   const [repoFilter, setRepoFilter] = useState<string>();
@@ -373,12 +406,17 @@ export function FlyView({
         key={item.id}
         item={item}
         session={session}
-        repoName={session?.canopy === true ? undefined : repoName(session?.repoPath)}
+        place={
+          session === undefined || session.canopy === true
+            ? ''
+            : placeText(repoName(session.repoPath), sessionWhere(session))
+        }
         now={now}
         answers={answers}
         folded={folded}
         onOpen={onOpen}
         onOpenSetup={onOpenSetup}
+        onMarkSeen={onMarkSeen}
       />
     );
   };
@@ -470,7 +508,9 @@ export function FlyView({
                   .filter((s) => s.repoPath === repo.path)
                   .map((s) => {
                     const progress = progressOf(s, plans);
+                    // T7-8: the reply's words, its Markdown's marks dropped; the style clamps it at a whole line.
                     const reply = s.id === undefined ? undefined : fly.replies[s.id];
+                    const shown = reply === undefined ? '' : plainText(reply);
                     return (
                       <button
                         type="button"
@@ -510,9 +550,7 @@ export function FlyView({
                             )}
                           </span>
                         )}
-                        {reply !== undefined && reply !== '' && (
-                          <span className="fly-last-reply">{reply}</span>
-                        )}
+                        {shown !== '' && <span className="fly-last-reply">{shown}</span>}
                       </button>
                     );
                   })}

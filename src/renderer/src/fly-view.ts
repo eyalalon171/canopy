@@ -5,6 +5,8 @@
 import { FLY_FEED_MAX, type FlyCard, type FlyLine, type FlySnapshot } from '../../shared/fly';
 import type { PlanProgress, PlanStatus, RepoPlan } from '../../shared/plan';
 import type { PlanItemRef } from '../../shared/start';
+import { folderName, type SessionEntry } from './model';
+import { inlinePieces } from './plans-view';
 import { waitingAt, waitingKey, waitingSession, type Waiting } from './waiting';
 
 /** One card of the queue: one of Claude's (main's), or one of Canopy's items, drawn as 5.25's dock draws it. */
@@ -192,4 +194,52 @@ export function cardKind(card: FlyCard): string {
     case undefined:
       return 'needs you';
   }
+}
+
+/**
+ * Where a session runs, as the sidebar titles its worktree (T7-7): its branch, *detached*, else its folder's name.
+ * Canopy's own session runs in no repo, and has none.
+ */
+export function sessionWhere(entry: SessionEntry): string | undefined {
+  if (entry.canopy === true) return undefined;
+  return entry.branch ?? (entry.detached ? 'detached' : folderName(entry.folder));
+}
+
+/** A card's or a feed line's place (T7-7): `repo › worktree`, as the sidebar groups its sessions. */
+export function placeText(repo: string | undefined, where: string | undefined): string {
+  return [repo, where].filter((p) => p !== undefined && p !== '').join(' › ');
+}
+
+/**
+ * A reply's Markdown as plain text (T7-8), for the *Sessions* column's few lines: inline marks (`code`, **bold**,
+ * *em*, links) keep their text, headings and quotes lose their marks, a list item gets a bullet, a table's row its
+ * cells, and fences, rules and blank lines go, so the lines shown are the reply's words.
+ */
+export function plainText(markdown: string): string {
+  const lines: string[] = [];
+  for (const raw of markdown.split('\n')) {
+    let line = raw.trimEnd();
+    if (/^\s*(```|~~~)/.test(line)) continue;
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) continue;
+    if (/^\s*\|?(\s*:?-+:?\s*\|)+\s*:?-*:?\s*\|?\s*$/.test(line)) continue;
+    line = line
+      .replace(/^\s*#{1,6}\s+/, '')
+      .replace(/^\s*(>\s?)+/, '')
+      .replace(/^(\s*)[-*+]\s+(\[[ xX]\]\s+)?/, '$1• ');
+    if (/^\s*\|.*\|\s*$/.test(line)) {
+      line = line
+        .trim()
+        .slice(1, -1)
+        .split('|')
+        .map((cell) => cell.trim())
+        .join(' · ');
+    }
+    if (line.trim() === '') continue;
+    lines.push(
+      inlinePieces(line)
+        .map((p) => p.text)
+        .join(''),
+    );
+  }
+  return lines.join('\n');
 }

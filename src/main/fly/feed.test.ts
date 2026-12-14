@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { TurnRecord } from '../../shared/activity';
 import type { MessageEntry } from '../../shared/api';
 import type { FlyLine } from '../../shared/fly';
-import { FlyFeed, turnText } from './feed';
+import { FlyFeed, senderName, turnText } from './feed';
 
 function turn(id: string, extra: Partial<TurnRecord> = {}): TurnRecord {
   return {
@@ -109,5 +109,74 @@ describe('FlyFeed (sprint 7.1, P6)', () => {
       status: 'delivered',
     });
     expect(f.lines().map((l) => l.text)).toEqual(['The train was built: 3 branches.']);
+  });
+
+  it("names the worktree a line's session runs in, as the sidebar titles it: its branch, else its folder (T7-7)", () => {
+    const added: FlyLine[] = [];
+    const sessions: Record<string, object> = {
+      a: { name: 'Session 1', repoPath: '/w/app', folder: '/w/app', branch: 'main' },
+      b: { name: 'Session 1', repoPath: '/w/api', folder: '/w/api-t1-2' },
+      c: {
+        name: 'Canopy',
+        repoPath: '/data/canopy-session',
+        folder: '/data/canopy-session',
+        canopy: true,
+      },
+    };
+    const f = new FlyFeed({
+      added: (line) => added.push(line),
+      session: (id) => sessions[id],
+      now: () => 5,
+      newId: () => 'l',
+    });
+    f.task('a', false, 'one');
+    f.window('Confirmed: start', { sessionId: 'b' });
+    f.task('c', false, 'two');
+    f.message({
+      id: 'm1',
+      at: 9,
+      from: { sessionId: 'a', name: 'Session 1', repoPath: '/w/app', branch: 'task-t1-3-x' },
+      to: { sessionId: 'b', name: 'Session 1', repoPath: '/w/api' },
+      text: 'hi',
+      status: 'delivered',
+    });
+    f.message({
+      id: 'm2',
+      at: 9,
+      from: { sessionId: 'canopy', name: 'the Canopy app', repoPath: '/w/app' },
+      to: { sessionId: 'a', name: 'Session 1', repoPath: '/w/app' },
+      text: 'notice',
+      status: 'delivered',
+    });
+    expect(added.map((l) => l.where)).toEqual([
+      'main',
+      'api-t1-2',
+      undefined,
+      'task-t1-3-x',
+      undefined,
+    ]);
+  });
+
+  it("shows a turn woken by the app's notice as the Canopy app's, not its wrapper's plain name (T7-8)", () => {
+    const { f } = feed();
+    f.turn('s1', turn('t1', { from: 'message', sender: 'the-Canopy-app' }));
+    expect(f.lines()[0]?.sender).toBe('the Canopy app');
+    expect(senderName('canopy-lead')).toBe('canopy-lead');
+  });
+
+  it("shows a turn's sender as the log named it: a message's sender, its name's spaces kept (T7-8)", () => {
+    const { f } = feed();
+    f.message({
+      id: 'm1',
+      at: 3,
+      from: { sessionId: 's2', name: 'Session 2', repoPath: '/w/repo' },
+      to: { sessionId: 's1', name: 'Session 1', repoPath: '/w/repo' },
+      text: 'please merge',
+      status: 'delivered',
+    });
+    f.turn('s1', turn('t1', { from: 'message', sender: 'Session-2' }));
+    expect(f.lines()[0]?.sender).toBe('Session 2');
+    f.turn('s1', turn('t2', { from: 'message', sender: 'Session-9' }));
+    expect(f.lines()[0]?.sender).toBe('Session-9');
   });
 });
