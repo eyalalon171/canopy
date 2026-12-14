@@ -757,7 +757,7 @@ export class BatchService {
     const repos = new Set(members.map((m) => m.repoPath));
     // Sprint 5.22 (P2): a lead's named plan branch is in its batch with no session on it, the lead's folder anywhere.
     for (const t of this.#trains.values()) if (t.planBranch !== undefined) repos.add(t.repoPath);
-    // T5-95: so is a branch of the batch with no session on it, while its worktree is there and it hasn't merged.
+    // T5-95: so is a branch of the batch with no session on it, while its worktree is there, merged or not (T5-99).
     const live = new Set(members.map((m) => key(m.repoPath, m.branch ?? '')));
     const idle = await this.#idleBatched(live);
     for (const [repoPath, branches] of idle) {
@@ -803,15 +803,16 @@ export class BatchService {
 
   /**
    * T5-95: the branches of each repo's lead's batch that no session is on any more, still checked out in one of its
-   * worktrees and not merged. They stay in the batch until they merge or their worktree is removed, as they did while a
-   * session was saved there: a semi-auto lead that ended a worker's session removes its worktree with no *Confirm*,
-   * whether or not a check ran in between, and a batch isn't done while one of its worktrees is still to remove.
+   * worktrees. They stay in the batch until their worktree is removed, as they did while a session was saved there: a
+   * semi-auto lead that ended a worker's session removes its worktree with no *Confirm*, whether or not a check ran in
+   * between, and a batch isn't done while one of its worktrees is still to remove. T5-99: a merged branch too, the
+   * usual case, since a lead ends its workers once their train merged.
    */
   async #idleBatched(live: ReadonlySet<string>): Promise<Map<string, string[]>> {
     const candidates = new Map<string, string[]>();
     for (const [k, kept] of this.#kept) {
       if (live.has(k) || kept.batchedAt === undefined || !inBatch(kept.branch)) continue;
-      if (!this.#trains.has(kept.repoPath) || this.#wasMerged(kept.repoPath, kept.branch)) continue;
+      if (!this.#trains.has(kept.repoPath)) continue;
       candidates.set(kept.repoPath, [...(candidates.get(kept.repoPath) ?? []), kept.branch]);
     }
     const idle = new Map<string, string[]>();
