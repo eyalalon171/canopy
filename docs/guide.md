@@ -453,26 +453,54 @@ anywhere, and sessions can't read it.
 
 ## Fly
 
-**Fly**, above *Plans* in the sidebar, is one page for every session. Its count is everything that
-waits on you; a ✓ beside it counts what a [semi-auto](#manual-or-semi-auto) lead did while you looked elsewhere.
+**Fly**, above *Plans* in the sidebar, is one page for acting on what waits on you. Its count is everything that
+waits; a ✓ beside it counts what a [semi-auto](#manual-or-semi-auto) lead did while you looked elsewhere. While Fly
+shows, the sidebar folds to a narrow rail of lights, one per session, grouped by repo: click a light to go to that
+session, with the sidebar back at its width.
 
-- **Waiting on you**, oldest first, one card each: a permission prompt with the tool, its whole input and what Claude
+![Fly: three items waiting, under their repos; the selected permission prompt large, with what started it; its session's context on the right, and the ticker along the bottom](images/fly.png)
+
+- **Waiting on you**, on the left: one row per item, under its repo, with its kind (*Permission*, *Question*, *Plan*,
+  *Turn ended*, *Setup failed*, *Canopy asks*, *Message*), the session's name and one line of what it is. In each repo
+  what blocks a session comes first, then the turns that ended, oldest first. Canopy's own session's items come before
+  every repo's.
+- **The selected item**, large in the middle: a permission prompt with the tool, its whole input and what Claude
   suggests allowing; a question with every option; a plan to approve, in full; a turn you started that ended (*done*,
   *running in the background* or *stopped*), with Claude's whole reply; a [setup script](#the-setup-script) that failed;
-  and Canopy's own [requests](#requests-you-confirm) and held [messages](#messages-between-sessions), answered in the
-  card as under the session. A text over 64 KB is cut, saying so. *Open* takes you to the session's *Claude* tab (or
-  *Setup*), where you answer a prompt, as before; answering one in the card comes later. *Not yet* moves a card to
-  **Later**, folded under the queue, and *Back to the queue* returns it; a card in *Later* comes back on its own when
-  its session does something new: it needs you again, a turn ends, or it makes a task. A turn's card goes once you look
-  at the session; a turn a message, a background task or a subagent started makes none.
-- **Sessions**, by repo: each one's light, mode, branch, its sprint's or task's progress from the plan, and its last
-  reply's first line.
-- **Feed**, newest first: each turn's end, the tasks Claude makes and finishes, messages between sessions and to you,
-  and what you or a lead did in the window. It's kept in memory, the last 1,000 lines, until Canopy quits.
-- **Canopy's session**, in the drawer at the bottom: [Canopy's own session](#canopys-own-session)'s light and last
-  reply, and *Open*.
+  and Canopy's own [requests](#requests-you-confirm) and held [messages](#messages-between-sessions), answered there as
+  under the session. Claude's Markdown shows as headings, lists, code and tables, never as raw marks. Above it, **What
+  started it**: what you asked, or who sent the message that started the turn, and the questions you answered in it.
+  A text over 64 KB is cut, saying so.
+- **The rail**, on the right: the selected session's plan item (a sprint's steps, ticked as its file has them, or a
+  task's text and next step), its batch (each branch's state, its lead, its mode and its train) and the session's
+  light, mode, branch and last line.
+- **The ticker**, along the bottom: the latest lines that matter (turns that ended, messages between sessions,
+  Canopy's notes to you and what you or a semi-auto lead did in the window), and *Activity →* for the rest.
+- **The overview**, when nothing waits on you or you press `v`: every session by repo, with its light, its
+  plan item's progress, its last reply's last line and its context and pull request badges, and each repo's mode, spend
+  and train. Click a session to go to it.
+- **Canopy's session**, a drawer on the right that opens on *Canopy's session* or `c`:
+  [Canopy's own session](#canopys-own-session)'s last reply and *Open*.
 
-*Show the repo* narrows the queue, the sessions and the feed to one repo; Canopy's own lines show under every repo.
+*Open* takes you to the session's *Claude* tab (or *Setup*), where you answer a prompt. *Mark seen*, on a turn that
+ended, drops it as a look at the session would. *Not yet* moves an item to **Later**, folded under the queue, and
+*Back to the queue* returns it; an item in *Later* comes back on its own when its session does something new: it
+needs you again, a turn ends, or it makes a task. A turn's item goes once you look at the session; a turn a message, a
+background task or a subagent started makes none. Selecting an item marks nothing seen.
+
+Every action has a key, shown beside it, and none works while you type in a text field:
+
+| Key | Does |
+|---|---|
+| `j` / `k` or ↓ / ↑ | the next or previous item |
+| `o` | *Open* |
+| `s` | *Mark seen* |
+| `l` | *Not yet* |
+| `v` / `i` | the overview / the inbox |
+| `c` | Canopy's session |
+| Esc | closes Canopy's session, then Fly |
+
+*Show the repo* narrows the inbox, the overview and the ticker to one repo; Canopy's own lines show under every repo.
 Esc or *Close Fly* goes back to the session you were in.
 
 ## Open in your editor
@@ -494,7 +522,7 @@ give, chosen in *Settings → General*.
   session are refused with the reason: for example `--bare`, which skips Canopy's hooks, or `--resume`, which Canopy
   passes itself.
   - **Task tools**: *On for Canopy's sessions* (the default) starts them with `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`, so
-    Claude keeps a task list and [Fly](#fly)'s feed shows each task it makes and finishes. *Use when present* sets
+    Claude keeps a task list, and a new task brings a [Fly](#fly) item back from *Later*. *Use when present* sets
     nothing. Either way a value already in your own environment is passed through as it is, `0` included.
 - **A page per repo**: where its second session runs, whether worktrees made outside Canopy are shown greyed,
   added at once, or not shown, its
@@ -709,7 +737,7 @@ batch* in an amber band above *Confirm*, listing what it lets the lead do:
 
 Each one that ran shows as a *done* line, with no buttons, where the lead's requests dock (the last three, each for a
 minute), and as a line in the repo's *Messages*, marked *Semi-auto, no Confirm*. One that ran while you were looking
-elsewhere puts a ✓ and its count on [Fly](#fly)'s button, until you open Fly or the session; Fly's feed lists it,
+elsewhere puts a ✓ and its count on [Fly](#fly)'s button, until you open Fly or the session; Fly's ticker lists it,
 *by the lead*. While a batch is semi-auto its repo
 row has an amber `semi-auto` chip: click it for *Manual for this batch*. *N batches semi-auto · All to manual*, under
 *Add repository…*, sets every batch, every repo's own mode and the default to manual at once; a request that arrives

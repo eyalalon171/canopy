@@ -84,6 +84,12 @@
 
    A summary written by a model is deferred.
 
+   *Amended 2026-12-14, sprint 7.7 (maintainer):* the [Fly inbox brief](fly-inbox-design-brief.md) replaces the three
+   columns. The same progress shows around the selected item instead: its plan item and its batch in the rail beside
+   it, every session's last reply in the overview when nothing waits, and the feed as a ticker of the latest lines that
+   matter (turns that ended, messages between sessions, Canopy's notes to the user and the user's own answers; task
+   lines and Canopy's notices to a session stay out of it). The feed itself is still kept, and *Activity* has it whole.
+
    *Note, 2026-12-13 (maintainer):*
    - **The per-turn records are 5.19's.** Sprint 5.19 activity (the [batch-flow brief](batch-flow-design-brief.md),
      part C) builds them from hooks in the Claude adapter, with the session-API call log and a 30-day file. Fly's
@@ -171,6 +177,9 @@ its results kept here for 7.1's restart and for 7.2):*
   (plan progress and last reply) | feed**, each scrolling on its own, with the *Later* fold under the queue and the
   repo filter over the feed. A last reply shows as Markdown built as elements, never as HTML: any HTML in it shows as
   text. The restart's spike adds the pane of Canopy's session and a mode switch.
+  *Amended 2026-12-14, sprint 7.7:* the [Fly inbox brief](fly-inbox-design-brief.md) replaces this layout with an
+  inbox, the selected item large, a context rail, an overview when the queue is empty and a ticker; Canopy's session is
+  a drawer closed by default.
 - **P2, the hook trial** (Claude Code 2.1.345 on Haiku, one session pinned by its own `--settings` in a stable folder
   under `canopy-e1/`). Rule (b) holds for every kind tried:
   - **A permission prompt:** a `PermissionRequest` hook waited 20 s while the terminal showed the dialog; Enter

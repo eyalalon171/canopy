@@ -280,7 +280,8 @@ test('screenshots of the window', async () => {
     await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
     await type(page, 's1', 'prompt Add a --units flag to src/cli.ts');
     await type(page, 's1', 'usage 11 0.04');
-    await type(page, 's1', 'ask');
+    // With its tool's input and suggestions, as Fly shows them (sprint 7.7).
+    await type(page, 's1', 'flyask');
     await expect(session(page, 's1')).toHaveAttribute('data-light', 'needs_you');
 
     // A second session, in a new worktree, working on a three-day forecast.
@@ -388,6 +389,15 @@ test('screenshots of the window', async () => {
     await files.getByRole('treeitem', { name: /^table\.ts/ }).click();
     await expect(page.getByRole('tablist', { name: 'Open files' }).getByRole('tab')).toHaveCount(2);
     await shot(page, 'files');
+
+    // Fly (sprint 7.7): the inbox, the waiting prompt large with what started it, its rail and the ticker.
+    await page.getByRole('button', { name: /^Fly:/ }).click();
+    const fly = page.getByRole('region', { name: 'Fly' });
+    // weather-cli's prompt, and notes-app's two ended turns: the search fix's and the one left in the background.
+    await expect(fly.locator('.fly-row')).toHaveCount(3);
+    await expect(fly.getByRole('region', { name: 'What started it' })).toBeVisible();
+    await shot(page, 'fly');
+    await fly.getByRole('button', { name: 'Close Fly' }).click();
 
     // Usage: a month of the demo's history, and today's sessions (sprint 2.8, P9).
     await page.getByRole('button', { name: 'Usage', exact: true }).click();
