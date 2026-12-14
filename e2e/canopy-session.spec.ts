@@ -389,3 +389,37 @@ test('the loop guard holds a message between two sessions that woke each other 3
     await app.close();
   }
 });
+
+// T7-2: Canopy's own session's folder is no repo, so its tabs leave out *Changes*, and *Files* while it's empty.
+test("Canopy's session: no Changes tab, and Files only once its folder holds something (T7-2)", async () => {
+  const repo = join(work, 'plain-tabs');
+  git(work, 'init', '-q', '-b', 'main', repo);
+  const data = join(workLink, 'data-tabs');
+  reposFile(data, repo, 'plain-tabs', false);
+  const claudeConfigDir = join(work, 'claude-config-tabs');
+
+  const { app, page } = await launchCanopy({
+    data,
+    pick: repo,
+    claudeConfigDir,
+    canopySession: true,
+  });
+  try {
+    const d = driver(page);
+    const key = await d.canopyKey();
+    await d.session(key).click();
+    await expect(d.terminal(key)).toContainText('fake agent ready');
+    const tabs = page.getByRole('tablist', { name: 'Session tabs' }).getByRole('tab');
+    await expect(tabs).toHaveText(['Claude', 'Messages']);
+
+    // Its Claude writes a file there; the turn's end reads the folder again.
+    writeFileSync(join(data, 'canopy-session', 'notes.md'), 'a note\n');
+    await d.type(key, 'prompt write a note');
+    await d.type(key, 'done');
+    await expect(tabs).toHaveText(['Claude', 'Files', 'Messages']);
+    await tabs.filter({ hasText: 'Files' }).click();
+    await expect(page.locator('.tree-name', { hasText: 'notes.md' })).toBeVisible();
+  } finally {
+    await app.close();
+  }
+});
