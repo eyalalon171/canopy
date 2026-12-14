@@ -28,7 +28,8 @@ const MATCHER_EVENTS = [
   // `/compact` (sprint 2.7): a compacting session shows *working*.
   'PreCompact',
 ] as const;
-const PLAIN_EVENTS = ['UserPromptSubmit', 'Stop'] as const;
+// Sprint 7.1 (P3): Claude's task list, for Fly's feed. Async forwarders like the rest: they change no light.
+const PLAIN_EVENTS = ['UserPromptSubmit', 'Stop', 'TaskCreated', 'TaskCompleted'] as const;
 
 export const OBSERVED_EVENTS: readonly string[] = [...MATCHER_EVENTS, ...PLAIN_EVENTS];
 
@@ -150,10 +151,17 @@ export function claudeEnv(
   userStatusLine?: string,
   /** The session API's socket and this session's secret (sprint 5.4). */
   api?: { readonly socketPath: string; readonly secret: string },
+  /** Sprint 7.1 (P10): turn on Claude's task tools, unless the user's environment already sets them. */
+  taskTools = false,
 ): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(base)) {
     if (value === undefined) continue;
+    // Sprint 7.1 (P10): the user's own choice of task tools is theirs, kept whatever Canopy's setting says.
+    if (key === TASK_TOOLS_ENV) {
+      env[key] = value;
+      continue;
+    }
     if (key === 'CLAUDECODE' || key.startsWith('CLAUDE_CODE_') || fromVsCodeTerminal(key)) continue;
     // Never one inherited from an enclosing Canopy session: only the user's own, found for this session. Nor an
     // enclosing session's API, which would let this one call it under the other's name.
@@ -170,5 +178,13 @@ export function claudeEnv(
   env['CLAUDE_CODE_AUTO_CONNECT_IDE'] = 'false';
   env[SOCKET_ENV] = socketPath;
   env[SESSION_ENV] = sessionId;
+  if (taskTools && env[TASK_TOOLS_ENV] === undefined) env[TASK_TOOLS_ENV] = '1'; // 7.1
   return env;
 }
+
+/**
+ * Claude Code's switch for its task tools (sprint 7.1, P2 on 2.1.346): with it `1`, a session has `TaskCreate`,
+ * `TaskGet`, `TaskList` and `TaskUpdate` (behind ToolSearch), and the `TaskCreated` and `TaskCompleted` hooks fire;
+ * its first screen and status line are the same. Without it, neither.
+ */
+export const TASK_TOOLS_ENV = 'CLAUDE_CODE_ENABLE_TODO_TOOLS';

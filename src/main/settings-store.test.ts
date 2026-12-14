@@ -39,6 +39,22 @@ describe('checkValue', () => {
     expect(checkValue('terminal.editorWrap', true)).toEqual({ ok: true, value: true });
   });
 
+  // Sprint 7.1 (P10): Claude's task tools, on by default.
+  it("checks the task tools' choice, on by default", () => {
+    expect(DEFAULT_SETTINGS.agents.claude.taskTools).toBe('on');
+    expect(checkValue('agents.claude.taskTools', 'when-present')).toEqual({
+      ok: true,
+      value: 'when-present',
+    });
+    expect(checkValue('agents.claude.taskTools', 'off')).toEqual({
+      ok: false,
+      reason: 'Unknown choice.',
+    });
+    expect(settingsFromFile({ agents: { claude: { args: '-x' } } }).agents.claude.taskTools).toBe(
+      'on',
+    );
+  });
+
   it('refuses the wrong type, a value out of range, and control characters', () => {
     expect(checkValue('terminal.fontSize', '14')).toMatchObject({ ok: false });
     expect(checkValue('terminal.fontSize', 7)).toEqual({

@@ -10,6 +10,7 @@ import type { Ask } from './asks'; // sprint 5.11
 import type { DoneAsk, Mode, RepoMode } from './modes'; // sprint 7.6
 import type { FirstRunCheckId, FirstRunChecks } from './first-run'; // sprint 4.3
 import type { ActivityRow } from './activity'; // sprint 5.19
+import type { FlyLine, FlySnapshot } from './fly'; // sprint 7.1
 
 /** Whether a second session on a repo gets a worktree: ask each time, always, or never (brief decision 4). */
 export type WorktreeChoice = 'ask' | 'always' | 'never';
@@ -1041,6 +1042,8 @@ export interface Settings {
       readonly path: string;
       /** Extra arguments for every session started or reopened, as typed. */
       readonly args: string;
+      /** Sprint 7.1 (P10): Claude's task tools turned on for every session Canopy starts, or left as found. */
+      readonly taskTools: TaskTools;
     };
   };
   /** Where *Plans*' *Start* puts a sprint's or a task's session (sprint 5.2, P3); a repo may choose otherwise. */
@@ -1071,12 +1074,21 @@ export interface SettingValues {
   'terminal.editorWrap': boolean;
   'agents.claude.path': string;
   'agents.claude.args': string;
+  'agents.claude.taskTools': TaskTools; // sprint 7.1, P10
   'plans.sprintsStartIn': StartIn;
   'plans.tasksStartIn': StartIn;
   'modes.default': Mode; // sprint 7.6, P2
 }
 
 export type SettingKey = keyof SettingValues;
+
+/**
+ * Sprint 7.1 (P10; ADR 0015 amended): `on`, Canopy turns on Claude's task tools in each session it starts, unless the
+ * user's environment already sets them; `when-present`, Canopy sets nothing, and only a session whose environment or
+ * settings turn them on has them. Fly's feed shows the tasks of a session that has them.
+ */
+export type TaskTools = 'on' | 'when-present';
+export const TASK_TOOLS: readonly TaskTools[] = ['on', 'when-present'];
 
 export type SetSettingResult =
   | { readonly kind: 'saved'; readonly settings: Settings }
@@ -1608,4 +1620,31 @@ export const ACTIVITY_CHANNELS = {
   rows: 'activity:rows',
   row: 'activity:row',
   reply: 'activity:reply',
+} as const;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// sprint 7.1: Fly (P9; ADR 0007), the page of everything waiting on the user. Main keeps Claude's cards, the *Later*
+// fold, the feed and each session's last reply, and sends their text as it sends a light: never a path to read or a
+// command to run. Canopy's own items are answered through 5.25's calls, unchanged.
+
+export interface CanopyApi {
+  /** Fly as main holds it now: the cards, *Later*, the feed (newest first) and each running session's last reply. */
+  fly(): Promise<FlySnapshot>;
+  /** Each change of the cards, *Later* or the last replies: the whole of them, the feed left out. */
+  onFlyQueue(listener: (queue: Omit<FlySnapshot, 'feed'>) => void): Unsubscribe;
+  /** Each new feed line. */
+  onFlyLine(listener: (line: FlyLine) => void): Unsubscribe;
+  /** *Not yet* (P5): a card, or a Canopy item by its key, to *Later*. Resolves false when nothing has the id. */
+  flyNotYet(id: string): Promise<boolean>;
+  /** Picks a card from *Later* back into the queue. Resolves false when it isn't there. */
+  flyPick(id: string): Promise<boolean>;
+}
+
+/** sprint 7.1: the IPC channels of Fly. */
+export const FLY_CHANNELS = {
+  read: 'fly:read',
+  queue: 'fly:queue',
+  line: 'fly:line',
+  notYet: 'fly:not-yet',
+  pick: 'fly:pick',
 } as const;

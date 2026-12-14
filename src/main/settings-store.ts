@@ -15,8 +15,10 @@ import type {
   SettingKey,
   Settings,
   SettingValues,
+  TaskTools,
   WorktreeBaseRule,
 } from '../shared/api';
+import { TASK_TOOLS } from '../shared/api'; // sprint 7.1
 import { isStartIn } from '../shared/start';
 import { isMode, isRepoMode, type Mode, type RepoMode } from '../shared/modes'; // sprint 7.6
 import { VersionedFile } from './json-file';
@@ -34,7 +36,7 @@ export const DEFAULT_SETTINGS: Settings = {
     editorFontSize: 12,
     editorWrap: false,
   },
-  agents: { claude: { path: '', args: '' } },
+  agents: { claude: { path: '', args: '', taskTools: 'on' } }, // taskTools: sprint 7.1, P10
   plans: { sprintsStartIn: 'worktree', tasksStartIn: 'worktree' },
   // Sprint 7.6 (P2): manual until the user changes it; a repo with no mode of its own takes the default.
   modes: { default: 'manual', repos: {} },
@@ -52,6 +54,7 @@ export const SETTING_KEYS: readonly SettingKey[] = [
   'terminal.editorWrap',
   'agents.claude.path',
   'agents.claude.args',
+  'agents.claude.taskTools', // sprint 7.1
   'plans.sprintsStartIn',
   'plans.tasksStartIn',
   'modes.default', // sprint 7.6
@@ -137,6 +140,11 @@ export function checkValue<K extends SettingKey>(key: K, value: unknown): Checke
         return text(value, 'path', true);
       case 'agents.claude.args':
         return text(value, 'arguments', true);
+      // Sprint 7.1, P10.
+      case 'agents.claude.taskTools':
+        return (TASK_TOOLS as readonly unknown[]).includes(value)
+          ? { ok: true, value: value as TaskTools }
+          : { ok: false, reason: 'Unknown choice.' };
       // Sprint 5.2, P3.
       case 'plans.sprintsStartIn':
       case 'plans.tasksStartIn':

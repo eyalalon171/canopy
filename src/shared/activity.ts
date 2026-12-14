@@ -49,7 +49,18 @@ export interface TurnRecord {
   /** What it cost, at list price, when the agent reports a cost. */
   readonly spendUsd?: number;
   readonly ending: TurnEnding;
+  /** Who started it (sprint 7.1, P3): absent in rows from before 7.1. */
+  readonly from?: TurnFrom;
+  /** A message's sender as the receiver shows it, when `from` is `message`. */
+  readonly sender?: string;
 }
+
+/**
+ * Who started a turn (sprint 7.1, P3): the user's prompt, or one the agent submitted itself, for another session's
+ * message or Canopy's notice, a background task's end, or a subagent's report. Only the user's turn ends in a *turn
+ * ended* card on Fly; the others end in its feed (sprint 7.1, *Decisions at planning*).
+ */
+export type TurnFrom = 'user' | 'message' | 'task' | 'subagent';
 
 /** What every row carries: when, and the session and repo it is about, when it is about one. */
 interface RowBase {

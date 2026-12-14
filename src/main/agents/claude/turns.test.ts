@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { TurnRecord } from '../../../shared/activity';
 import type { HookPayload } from './state';
+import { turnFrom } from './fly'; // sprint 7.1
 import { shownPrompt, TurnTracker } from './turns';
 
 /** One turn's hooks from the e1 run of 2026-12-09 (2.1.340), only the fields the tracker reads kept. */
@@ -54,6 +55,7 @@ describe('TurnTracker (sprint 5.19, P2)', () => {
         calls: [],
         files: [],
         ending: 'done',
+        from: 'user', // 7.1
       },
     ]);
   });
@@ -145,6 +147,38 @@ describe('TurnTracker (sprint 5.19, P2)', () => {
     t.turns.stateEnded();
     t.turns.exit();
     expect(t.records).toEqual([]);
+  });
+});
+
+// Sprint 7.1 (P3): who started a turn, from the wrappers `shownPrompt` reads; e1's `inbox-post` measured the message's.
+describe('turnFrom (sprint 7.1, P3)', () => {
+  it('tells the user from a message with its sender, a task notification and a subagent report', () => {
+    expect(turnFrom('fix the tests')).toEqual({ from: 'user' });
+    expect(
+      turnFrom(
+        '<cross-session-message from="canopy" from-name="canopy-e1-sender" from-mode="prompting">\nA.',
+      ),
+    ).toEqual({ from: 'message', sender: 'canopy-e1-sender' });
+    expect(turnFrom('<task-notification>\n<status>completed</status>')).toEqual({ from: 'task' });
+    expect(turnFrom('<agent-message from="a01">\n[Subagent hand-back] ok')).toEqual({
+      from: 'subagent',
+    });
+  });
+
+  it("carries it on the turn's record", () => {
+    const records: TurnRecord[] = [];
+    const t = new TurnTracker(
+      (r) => records.push(r),
+      () => 1,
+      () => 't',
+    );
+    t.hook({
+      hook_event_name: 'UserPromptSubmit',
+      session_id: 's',
+      prompt: '<cross-session-message from="canopy" from-name="lead">\nmerge',
+    });
+    t.hook({ hook_event_name: 'Stop', session_id: 's' });
+    expect(records[0]).toMatchObject({ from: 'message', sender: 'lead' });
   });
 });
 

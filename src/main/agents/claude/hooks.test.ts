@@ -14,6 +14,7 @@ import {
   SESSION_ENV,
   SESSION_START_COMMAND,
   SOCKET_ENV,
+  TASK_TOOLS_ENV,
 } from './hooks';
 
 describe('buildHookSettings', () => {
@@ -48,6 +49,15 @@ describe('buildHookSettings', () => {
     expect(FORWARD_COMMAND).toContain(`"$${SESSION_ENV}"`);
     const json = JSON.stringify(settings);
     expect(json).not.toMatch(/decision|permissionDecision|"http"/);
+  });
+
+  // Sprint 7.1 (P3): Claude's task list, for Fly's feed, forwarded as every other hook is: async, so it changes no light.
+  it('forwards TaskCreated and TaskCompleted as async hooks with no matcher (sprint 7.1)', () => {
+    for (const event of ['TaskCreated', 'TaskCompleted']) {
+      expect(settings.hooks[event]).toEqual([
+        { hooks: [{ type: 'command', command: FORWARD_COMMAND, async: true }] },
+      ]);
+    }
   });
 
   it('matches every tool for events that take a matcher', () => {
@@ -199,6 +209,26 @@ describe('claudeEnv', () => {
       [SOCKET_ENV]: '/run/h.sock',
       [SESSION_ENV]: 'k1',
     });
+  });
+
+  // Sprint 7.1 (P10; ADR 0015 amended): on by default, nothing under *use when present*, never over the user's value.
+  it("turns Claude's task tools on when asked, and keeps the user's own value either way (sprint 7.1)", () => {
+    expect(claudeEnv({ PATH: '/bin' }, '/s', 'k', undefined, undefined, true)[TASK_TOOLS_ENV]).toBe(
+      '1',
+    );
+    expect(claudeEnv({ PATH: '/bin' }, '/s', 'k')).not.toHaveProperty(TASK_TOOLS_ENV);
+    for (const taskTools of [true, false]) {
+      const env = claudeEnv(
+        { PATH: '/bin', [TASK_TOOLS_ENV]: '0', CLAUDE_CODE_ENTRYPOINT: 'cli' },
+        '/s',
+        'k',
+        undefined,
+        undefined,
+        taskTools,
+      );
+      expect(env[TASK_TOOLS_ENV]).toBe('0');
+      expect(env).not.toHaveProperty('CLAUDE_CODE_ENTRYPOINT');
+    }
   });
 
   it("doesn't link a session to an editor: no VS Code terminal variables, IDE auto-connect off", () => {

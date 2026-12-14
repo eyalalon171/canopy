@@ -15,6 +15,7 @@ import type {
   SessionUsage,
 } from '../shared/api';
 import type { TurnRecord } from '../shared/activity';
+import type { FlyEvent } from '../shared/fly'; // sprint 7.1
 import type { AgentAdapter, SessionWatcher } from './agents';
 import { PtySession } from './pty-session';
 
@@ -42,6 +43,8 @@ export interface SessionSink {
   edit(sessionId: string, path: string): void;
   /** A turn's record, for *Activity* (sprint 5.19, P2): again under its id when it changes. */
   turn(sessionId: string, record: TurnRecord): void;
+  /** What Fly shows beyond the state (sprint 7.1, P3): a dialog that waits, a task made or done. */
+  fly(sessionId: string, event: FlyEvent): void;
   exit(exit: SessionExit): void;
 }
 
@@ -102,6 +105,8 @@ export interface AgentLaunchSettings {
   readonly executable?: string;
   /** Extra arguments, already split and checked by the adapter. */
   readonly extraArgs?: readonly string[];
+  /** Sprint 7.1 (P10): turn on the agent's task tools, unless the user's environment already sets them. */
+  readonly taskTools?: boolean;
 }
 
 export class Sessions {
@@ -194,6 +199,8 @@ export class Sessions {
       ...(options.name === undefined ? {} : { name: options.name }),
       // 5.21 (P1, P5): the first prompt belongs to a new conversation's launch only.
       ...(prompt === undefined || options.resumeId !== undefined ? {} : { prompt }),
+      // 7.1 (P10): read at the launch itself, a held session's included.
+      ...(this.launchSettings().taskTools === true ? { taskTools: true } : {}),
     });
     let pty: PtySession;
     try {
@@ -255,6 +262,9 @@ export class Sessions {
           },
           turn: (record) => {
             this.sink.turn(sessionId, record); // 5.19
+          },
+          fly: (event) => {
+            this.sink.fly(sessionId, event); // 7.1
           },
         },
         options.resumeId === undefined ? undefined : (options.conversationId ?? options.resumeId),

@@ -103,6 +103,7 @@ function recorder() {
       conversationStart: (id: string, s: ConversationStart) => log.starts.push([id, s]),
       edit: () => undefined,
       turn: () => undefined,
+      fly: () => undefined,
       exit: (e: SessionExit) => log.exits.push(e),
     },
   };
