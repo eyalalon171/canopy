@@ -166,12 +166,15 @@ test('Fly cards an ended turn and a permission prompt, folds one in Later, and a
     await expect(session('s2')).toHaveAttribute('data-light', 'working');
     await expect(flyCount).toHaveCount(0);
 
-    // A message to the folded session wakes it: its card is back, and its turn, a message's, makes no card of its own.
+    // A message to the folded session wakes it: its card is back, and its turn, a message's, makes no card of its own
+    // but puts its reply on the user's card, as the session's light is that turn's (T7-13).
     await type('s2', `api message ${JSON.stringify({ to: 'Session 1', text: 'please merge' })}`);
     await expect(terminal('s2')).toContainText('status=delivered');
     await expect(flyCount).toHaveText('1');
     await flyButton.click();
     await expect(card('Session 1')).toHaveCount(1);
+    await expect(card('Session 1')).toContainText('Done with the message: please merge');
+    await expect(card('Session 1')).not.toContainText('Done: the fake task is finished.');
     await expect(fly.locator('.fly-sub')).toHaveText('1 waits on you');
     // The feed: the message, and the turn it started marked with its sender.
     const feed = fly.getByRole('region', { name: 'Feed' });
@@ -512,6 +515,60 @@ test('each card and line names its repo and worktree; a last reply is plain, who
     await session(y).click();
     await expect(session(x)).toHaveAttribute('data-light', 'finished');
     await expect(flyCount).toHaveText('1');
+  } finally {
+    await app.close();
+  }
+});
+
+test("a turn-ended card's Open and Mark seen drop it while a message's turn works (T7-13)", async () => {
+  const repo = makeRepo('fly-working');
+  const data = dataWith('data-working', [repoEntry(repo, 'fly-working')]);
+  const { app, page } = await launchCanopy({
+    data,
+    pick: repo,
+    claudeConfigDir: join(work, 'claude-config-working'),
+  });
+  const { session, terminal, type, flyButton, flyCount, fly, card } = helpers(page);
+  /** Session 1's user turn ends unseen (`later`: Stop 1.5 s on), then a message's turn there works until released. */
+  const endedThenWorking = async (release: string) => {
+    await type('s1', 'work');
+    await type('s1', 'later');
+    await session('s2').click();
+    await expect(session('s1')).toHaveAttribute('data-light', 'finished');
+    await expect(flyCount).toHaveText('1');
+    await type('s2', `api message ${JSON.stringify({ to: 'Session 1', text: `hold ${release}` })}`);
+    await expect(session('s1')).toHaveAttribute('data-light', 'working');
+  };
+  try {
+    await page.getByRole('button', { name: 'New session in fly-working' }).click();
+    await expect(terminal('s1')).toContainText('fake agent ready');
+    await page.getByRole('button', { name: 'New session in fly-working' }).click();
+    await expect(terminal('s2')).toContainText('fake agent ready');
+
+    // *Open* while it works: the card goes at once, though the light has no *seen* to report until it rests.
+    const first = join(work, 'release-open');
+    await endedThenWorking(first);
+    await flyButton.click();
+    await card('Session 1').getByRole('button', { name: 'Open', exact: true }).click();
+    await expect(page.locator('.session.selected')).toHaveAttribute('data-session-key', 's1');
+    await session('s2').click();
+    await expect(flyCount).toHaveCount(0);
+    // The message's turn ends unseen: no card comes back, as none waited.
+    writeFileSync(first, '');
+    await expect(session('s1')).toHaveAttribute('data-light', 'finished');
+    await expect(flyCount).toHaveCount(0);
+
+    // *Mark seen* while it works: the card goes, and the session goes on working.
+    const second = join(work, 'release-mark');
+    await endedThenWorking(second);
+    await flyButton.click();
+    await card('Session 1').getByRole('button', { name: 'Mark seen' }).click();
+    await expect(card('Session 1')).toHaveCount(0);
+    await expect(flyCount).toHaveCount(0);
+    await expect(session('s1')).toHaveAttribute('data-light', 'working');
+    writeFileSync(second, '');
+    await expect(session('s1')).toHaveAttribute('data-light', 'finished');
+    await expect(fly.locator('.fly-card')).toHaveCount(0);
   } finally {
     await app.close();
   }

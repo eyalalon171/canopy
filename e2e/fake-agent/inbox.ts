@@ -9,10 +9,15 @@
  * prompt (T5-11), and `idle` again before `Stop`, as `bgdone` replays. A busy session and a waiting prompt hold the
  * message in Claude Code itself; Canopy keeps no hold of its own, so this fake doesn't replay those.
  *
+ * Its hooks carry the turn's fields as a typed prompt's do (sprint 5.19, `pnpm e1 checks`' `turn-fields`): each one
+ * from the `UserPromptSubmit` on carries that prompt's `prompt_id`, and `Stop` the reply as `last_assistant_message`,
+ * here `Done with the message: <its first line>`. A message whose text is `hold <path>` keeps its turn working until
+ * that file exists (T7-13): a spec's way to act while a message's turn runs, as a real one's 3.9 s allow.
+ *
  * Usage: node inbox.ts <socket> <session id> <claude's pid> <registry folder> <hook command>
  */
 import { spawn } from 'node:child_process';
-import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { dirname } from 'node:path';
 
@@ -56,6 +61,14 @@ function preview(content: string): string {
 }
 
 let turns = Promise.resolve();
+let prompts = 0;
+
+/** `hold <path>`: the turn stays working until the spec writes that file (T7-13). */
+async function held(text: string): Promise<void> {
+  const path = /^hold (\/\S+)$/.exec(text)?.[1];
+  if (path === undefined) return;
+  while (!existsSync(path)) await sleep(50);
+}
 
 async function turn(line: string): Promise<void> {
   let post: { from?: string; message?: { content?: string } };
@@ -74,10 +87,16 @@ async function turn(line: string): Promise<void> {
   if (replyTo !== undefined) process.stdout.write(`  reply-to: ${replyTo}\r\n`);
   await sleep(80);
   status('busy');
-  await hook('UserPromptSubmit', { prompt: content });
+  prompts += 1;
+  const promptId = `fake-message-${pid}-${String(prompts)}`;
+  await hook('UserPromptSubmit', { prompt: content, prompt_id: promptId });
   await sleep(300);
+  await held(preview(content));
   status('idle');
-  await hook('Stop');
+  await hook('Stop', {
+    prompt_id: promptId,
+    last_assistant_message: `Done with the message: ${preview(content)}`,
+  });
   process.stdout.write('> ');
 }
 

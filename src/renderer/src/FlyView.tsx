@@ -305,6 +305,8 @@ function FlyCardView({
           className={item.kind === 'claude' ? 'primary' : undefined}
           disabled={session === undefined}
           onClick={() => {
+            // T7-13: the card goes in main, as the window's *seen* light comes only once the session rests.
+            if (ended) void window.canopy.flySeen(item.id);
             if (setup) onOpenSetup(sessionId);
             else onOpen(sessionId);
           }}
@@ -317,6 +319,7 @@ function FlyCardView({
             title="Its turn counts as looked at: the card goes, and the session's light turns Seen"
             disabled={session === undefined}
             onClick={() => {
+              void window.canopy.flySeen(item.id); // T7-13: whatever the session does now
               onMarkSeen(sessionId);
             }}
           >

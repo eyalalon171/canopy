@@ -1305,7 +1305,8 @@ export function reduce(model: Model, action: Action): Model {
       };
 
     case 'markSeen':
-      // T7-10: as a look at it does (`see`): the light turns *seen*, which main hears and drops the card for.
+      // T7-10: as a look at it does (`see`): the light turns *seen*. The card itself goes by its own call (T7-13), as a
+      // working session's light has no *seen* to report.
       if (!model.sessions.some((s) => s.id === action.id && s.unseen)) return model;
       return {
         ...model,
