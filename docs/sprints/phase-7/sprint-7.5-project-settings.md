@@ -2,10 +2,10 @@
 sprint: "7.5"
 phase: 7
 title: Project settings — the permission mode sessions start in, and a spend figure
-status: in-progress
+status: closed
 planned:
 opened: 2026-12-14
-closed:
+closed: 2026-12-14
 branch: sprint-7.5-project-settings
 base: origin/main
 depends_on: []
@@ -15,17 +15,17 @@ touches:
   - src/renderer/src/SettingsView.tsx
   - src/main/usage-ledger.ts
   - src/main/usage-ledger.test.ts
-  - src/main/usage-store.ts
-  - src/main/usage-store.test.ts
-  - src/main/canopy-session.ts
-  - src/main/canopy-session.test.ts
   - src/main/agents/claude/args.ts
   - src/main/agents/claude/args.test.ts
   - src/main/agents/claude/index.ts
   - src/main/agents/claude/index.test.ts
   - src/main/agents/adapter.ts
+  - src/main/agents/claude/hooks.ts
+  - src/main/agents/claude/hooks.test.ts
+  - src/main/sessions.ts
   - src/main/index.ts
   - src/shared/api.ts
+  - src/shared/project-settings.ts
   - src/shared/activity.ts
   - src/preload/index.ts
   - src/renderer/src/UsageView.tsx
@@ -37,6 +37,7 @@ touches:
   - tools/e1-harness/src/checks.ts
   - tools/e1-harness/src/checks-run.ts
   - tools/e1-harness/src/checks.test.ts
+  - tools/e1-harness/src/checks.fixture.json
   - docs/adr/0015-settings.md
   - docs/adr/0017-usage-over-time.md
   - docs/guide.md
@@ -64,32 +65,33 @@ in my face"), nowhere else.
 
 **Permission mode** (decision 7)
 
-- [ ] **P1** A repo's settings page has *Permission mode*, a choice of *Your default* (no flag), *Manual*, *Accept
+- [x] **P1** A repo's settings page has *Permission mode*, a choice of *Your default* (no flag), *Manual*, *Accept
   edits* and *Auto*, *Your default* until changed. Kept in `settings.json` per repo path, as 7.6's repo modes are
   (ADR 0015); a value that isn't one of the four (a hand edit) reads as *Your default*, and the rest are kept.
-- [ ] **P2** Every session Canopy starts or reopens in that repo, worktrees and its lead included, is launched with
+- [x] **P2** Every session Canopy starts or reopens in that repo, worktrees and its lead included, is launched with
   `--permission-mode <mode>` for any choice but *Your default*, which passes no flag. Canopy's own session (no repo)
   never gets one. A change applies to sessions started or reopened after it, as extra arguments do. The value is
   checked in main before it's saved and again by the adapter before it's passed (`checkPermissionMode`, beside
   `checkClaudeArgs` in `args.ts`); nothing is written to the user's settings or `~/.claude.json`.
-- [ ] **P3** The project's flag goes after the user's extra arguments, so it wins over a `--permission-mode` there
+- [x] **P3** The project's flag goes after the user's extra arguments, so it wins over a `--permission-mode` there
   (the opening trial: the last one wins). The repo's page says so under the field when the extra arguments carry one.
-- [ ] **P4** A `pnpm e1 checks` check, `permission-mode`, launches the real `claude` with each offered mode, reads the
+- [x] **P4** A `pnpm e1 checks` check, `permission-mode`, launches the real `claude` with each offered mode, reads the
   footer it shows (no prompt sent, no tokens), checks that a repeated flag's last value wins, and lists
-  `~/.claude.json`'s keys before and after: a key added or one beyond the every-launch ones is a FAIL.
+  `~/.claude.json`'s keys before and after: a key added is a FAIL (it records only their count and any added name,
+  never the account's own keys).
 
 **Spend figure** (decision 11)
 
-- [ ] **P5** A repo's settings page has *Spend figure*, a dollar amount a day, empty (none) until set: a positive
+- [x] **P5** A repo's settings page has *Spend figure*, a dollar amount a day, empty (none) until set: a positive
   number up to 10,000 with at most two decimals, checked in main; a refused value shows its reason by the field.
-- [ ] **P6** Within one usage update of a repo's spend today (its sessions' spend since local midnight, as *Usage*
-  counts it) passing its figure, *Activity* gets one row in that repo: "Spend today $X passed this project's figure,
+- [x] **P6** Within one usage update of a repo's spend today (its sessions' spend since local midnight, as *Usage*
+  counts it) passing its figure, *Activity* gets one row in that repo: "<repo> spent $X today, past its figure of
   $Y". Once per repo per day; a figure raised past today's spend and passed again warns again. No mode, no session and
   no setting changes.
 
 **Canopy's own session** (T7-1, #153)
 
-- [ ] **P7** Canopy's own session's spend and time are recorded in `usage.json` under a record marked as Canopy's,
+- [x] **P7** Canopy's own session's spend and time are recorded in `usage.json` under a record marked as Canopy's,
   and *Usage* shows them as a line of their own, *Canopy*, apart from every repo and outside every repo's total and
   spend figure. A resumed Canopy session keeps counting on the same line.
 - [x] **P8** What relies on Canopy's session's constant id is written in the Log before anything changes: the kept
@@ -97,13 +99,13 @@ in my face"), nowhere else.
   directory, messages and the loop guard, batch and lead records, the usage ledger (P7), and the status line's
   routing (the watcher matches a report's `session_id` to the conversation it holds). The finding says why its card
   shows no context % today, and whether the fix needs any change to how the id is kept.
-- [ ] **P9** Canopy's card shows its context % within one status line report, on a new launch and on a resumed one,
+- [x] **P9** Canopy's card shows its context % within one status line report, on a new launch and on a resumed one,
   as any session's card does. Reshaped by P8 (2026-12-14): it already does, so no change to how the id is kept; an
   e2e test keeps it so.
 
 **Docs**
 
-- [ ] **P10** ADR 0015 amended (the permission mode per repo, the adapter's check and its place after the extra
+- [x] **P10** ADR 0015 amended (the permission mode per repo, the adapter's check and its place after the extra
   arguments; the spend figure), ADR 0017 amended (Canopy's session's line; the figure's daily sum), `docs/guide.md`'s
   settings and usage parts, and `CLAUDE.md`'s *Settings run only what ADR 0015 names* naming the permission mode.
 
@@ -111,31 +113,31 @@ in my face"), nowhere else.
 
 ### Automated tests
 
-- [ ] Unit: `settings-store.test.ts` (P1, P5: each value's check, a hand-edited value read as its default);
+- [x] Unit: `settings-store.test.ts` (P1, P5: each value's check, a hand-edited value read as its default);
   `args.test.ts` (P2: `checkPermissionMode`); the Claude adapter's launch args (P2, P3: the flag after the extra
   arguments, none for *Your default* or Canopy's session); `usage-ledger.test.ts` (P6: the day's sum crossing the
   figure, once a day, again after a raise; P7: Canopy's record apart from every repo's total);
-  `canopy-session.test.ts` (P9, as P8 finds); `checks.test.ts` (P4's verdicts).
-- [ ] E2E (`e2e/project-settings.spec.ts`, new): a repo's *Permission mode* set to *Accept edits* in Settings, and a
+  `canopy-session.test.ts` (P9, as P8 finds: none needed, P9 being an e2e test); `checks.test.ts` (P4's verdicts).
+- [x] E2E (`e2e/project-settings.spec.ts`, new): a repo's *Permission mode* set to *Accept edits* in Settings, and a
   session started there shows `--permission-mode acceptEdits` among the fake `claude`'s extras; *Your default* shows
   none. A spend figure passed by the fake's cost logs one *Activity* row (P1, P2, P5, P6). These cross main and the
   window, so they are tested across them (`CLAUDE.md` → *A value that crosses*).
-- [ ] E2E: `e2e/usage.spec.ts` (P7: the *Canopy* line), `e2e/canopy-session.spec.ts` (P9: the context % on its
+- [x] E2E: `e2e/usage.spec.ts` (P7: the *Canopy* line), `e2e/canopy-session.spec.ts` (P9: the context % on its
   card). Each fix's test run once with the fix out, and failing.
-- [ ] `pnpm e1 checks --only permission-mode` passes on Claude Code 2.1.346 (P4).
-- [ ] The close, as the batch's worker: `pnpm typecheck`, `pnpm lint`, `prettier --check` and `vitest related --run`
+- [x] `pnpm e1 checks --only permission-mode` passes on Claude Code 2.1.346 (P4).
+- [x] The close, as the batch's worker: `pnpm typecheck`, `pnpm lint`, `prettier --check` and `vitest related --run`
   on the changed files, the three specs above, through the batch's lock.
 
 ### Manual verification
 
-- [ ] In the batch's manual-check row, on a build of `main`: set a test repo's *Permission mode* to *Accept edits*,
+- [ ] (Deferred to the batch's manual-check row, on a build of `main`.) In the batch's manual-check row, on a build of `main`: set a test repo's *Permission mode* to *Accept edits*,
   start a session there, and its footer says "accept edits on"; set it back to *Your default*, reopen it, and the
   footer shows your own default. Set a spend figure of $0.01, send one prompt, and *Activity* shows the warning once.
   *Usage* shows a *Canopy* line once Canopy's session has answered something, and its card shows its context %.
 
 ### Look
 
-- [ ] The repo's settings page with both fields, the *Activity* warning row and *Usage*'s *Canopy* line, in the built
+- [x] The repo's settings page with both fields, the *Activity* warning row and *Usage*'s *Canopy* line, in the built
   app (`CANOPY_HIDE_WINDOW=1`, a temporary `CANOPY_USER_DATA_DIR`, without `ELECTRON_RENDERER_URL`), dark
   screenshots, switching to another session and back.
 
@@ -209,19 +211,60 @@ In Session 1's batch (2026-12-14, the second), approved by the maintainer at its
   reports no context until its first turn, on every card, as measured in sprint 2.1. So P9 needs no code change; the
   test stays, and the PR closes #153 with this finding.
 
+- 2026-12-14 — P1–P7 built. The mode is kept in `settings.json` under `projects.permissionModes` and the figure under
+  `projects.spendFigures`, per repo path (ADR 0015 amended); `claudeArgs` puts `--permission-mode` after the extra
+  arguments and before the first command's `--`; the adapter passes only `manual`, `acceptEdits` or `auto`. Canopy's
+  session is now given to `ledger.started` marked `canopy`, which is T7-1's fix: `e2e/usage.spec.ts`'s new test, run
+  with that line out, failed (no *Canopy* row), and passes with it. The ledger keeps the last figure passed per repo
+  and day (`spendPassed` in `usage.json`, ADR 0017 amended), so a restart doesn't warn twice.
+- 2026-12-14 — P4: `pnpm e1 checks --only permission-mode` PASS on Claude Code 2.1.346, twice. The first run's drive
+  recorded every `~/.claude.json` key name, which carry the account's own; it now records only their count and any
+  name added, and the fixture was cut from the second run with only the marks the check reads.
+- 2026-12-14 — the look, in the hidden built app with a temporary data folder: the repo page's *Sessions* fields, a
+  refused figure's reason, the *Activity* row and *Usage*'s *Canopy* line, switching to Canopy's session and back.
+  It found two things, both fixed: Esc in the figure field closed Settings as well as undoing the draft (now it only
+  undoes, as the other fields' Esc), and the *Activity* row didn't name its repo ("Spend today $3.10 passed this
+  project's figure"); it now reads "weather-app spent $3.10 today, past its figure of $2.50", as P6 planned.
+
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **Decisions recorded:**
+- **Outcome:** a repo's settings page has a *Sessions* part. *Permission mode* (*Your default*, *Manual*, *Accept
+  edits*, *Auto*) starts and reopens that repo's sessions with `--permission-mode <mode>`, after the extra arguments so
+  it wins, checked in main and by the adapter, never written to Claude Code's settings; *Your default* passes none,
+  and Canopy's own session never gets one. *Spend figure a day*, a dollar amount, puts one row in *Activity* when the
+  repo's spend today passes it ("<repo> spent $X today, past its figure of $Y"), once a day and again after a raise;
+  nothing else changes. Canopy's own session's spend and time are a *Canopy* line of their own in *Usage*, in no
+  repo's total or figure (T7-1). Canopy's card shows its context %, new and resumed (#153): no fault found, kept by an
+  e2e test. `pnpm e1 checks` gains `permission-mode`. Branch `sprint-7.5-project-settings`.
+- **Tests:** through the batch's lock, on the changed files: `pnpm typecheck`, `pnpm lint`, `prettier --check`,
+  `vitest related --run` (47 files, 754 tests), and `e2e/project-settings.spec.ts`, `e2e/usage.spec.ts` and
+  `e2e/canopy-session.spec.ts` (8 tests, 14 s). T7-1's test failed with its fix out. `pnpm e1 checks --only
+  permission-mode` PASS. The gate is the train's.
+- **Manual verification:** in the batch's manual-check row, on a build of `main` once the batch is merged (the Testing
+  section's check).
+- **Decisions recorded:** ADR 0015 amended (the permission mode and spend figure per repo); ADR 0017 amended (Canopy's
+  line; the figure's daily comparison and `spendPassed`); `CLAUDE.md`'s *Settings run only what ADR 0015 names*;
+  `docs/guide.md`'s settings, usage and activity parts.
 - **Retro:**
-- **Deferred:**
+  - *Surprises:* #153 had no fault to fix: P8's reading and a test that passes on `main` showed the card already gets
+    its %, and the likely sighting was a `/clear`. T7-1 was one missing call. The first e1 run's drive wrote every
+    `~/.claude.json` key name into its run, which carry the account's own; caught before the fixture was cut.
+  - *The look found two bugs the specs didn't:* Esc in the figure field also closed Settings, and the *Activity* row
+    didn't name its repo.
+- **Deferred:** follow-ups, sent to the lead: the spend warning shows only in *Activity*, by the maintainer's choice;
+  a card or the repo row could show it later. 7.1's fly-watch could read the figure. `plan` and `dontAsk` modes, not
+  offered, could be added once someone asks.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: reshape
+    target: docs/sprints/phase-7/sprint-7.5-project-settings.md touches
+    change: added src/shared/project-settings.ts, src/main/sessions.ts, src/main/agents/claude/hooks.ts and its test,
+      and checks.fixture.json; dropped usage-store.ts and canopy-session.ts with their tests, which needed no change
+    rationale: the launch args are built in hooks.ts and the start options pass through sessions.ts; the ledger, not
+      its store, holds the new record
+  - action: reshape
+    target: P9
+    change: no change to how Canopy's session's id is kept; an e2e test keeps its context % on its card
+    rationale: P8 found it already shows
   ```
-- **Next hint:**
+- **Next hint:** none beyond the batch's own order (7.1 next, keeping both in the shared files).
