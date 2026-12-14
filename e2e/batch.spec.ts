@@ -669,6 +669,16 @@ test('a running card offers the lead in a repo with an origin and no batch (T5-2
     },
   );
 
+  // T5-100: the lead picked in the window reaches the session API with no branch in its batch, in `batch` and
+  // `sessions` both: Canopy's own session read an empty batch as a repo with no lead.
+  await page.locator('.session-terminal[data-session-key="s1"]').click(); // the menu took the focus
+  await page.keyboard.type('api batch');
+  await page.keyboard.press('Enter');
+  await expect(terminal).toContainText(/api: batch lead=\S+/);
+  await page.keyboard.type('api sessions');
+  await page.keyboard.press('Enter');
+  await expect(terminal).toContainText(/api: you repo=unled branch=main .* lead/);
+
   expect(problems).toEqual([]);
   await app.close();
 });

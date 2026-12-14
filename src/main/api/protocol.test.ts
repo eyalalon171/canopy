@@ -10,6 +10,7 @@ import {
   PARSE_ERROR,
   type JsonRpcResponse,
 } from './protocol';
+import type { BatchModel } from './batch-tools';
 import { callTool, TOOLS, type ApiModel, type ApiRepo } from './tools';
 
 const SESSIONS: DirectoryEntry[] = [
@@ -353,6 +354,40 @@ describe('the read tools', () => {
       ['looked', 'seen'],
       ['asking', 'needs you'],
     ]);
+  });
+
+  it("sessions: each repo's lead marked `lead`, running or closed, with no batch branch needed (T5-100)", async () => {
+    const at = (id: string, repoPath: string): DirectoryEntry => ({
+      id,
+      repoPath,
+      folder: repoPath,
+      branch: 'main',
+      state: 'idle',
+      startedAt: 1,
+    });
+    const leads: Record<string, string> = { '/w/site': 'lead', '/w/two': 'gone' };
+    const batch = { leadOf: (repoPath: string) => ({ id: leads[repoPath] ?? '-' }) };
+    const answer = await callTool(
+      {
+        ...model,
+        sessions: () => [at('lead', '/w/site'), at('worker', '/w/site')],
+        closed: () => [{ id: 'gone', label: 'closed lead', repoPath: '/w/two', folder: '/w/two' }],
+        batch: () => batch as unknown as BatchModel,
+      },
+      'worker',
+      'sessions',
+      {},
+    );
+    if (answer.kind !== 'ok') throw new Error('refused');
+    const value = answer.value as {
+      sessions: { id: string; lead?: true }[];
+      closed: { id: string; lead?: true }[];
+    };
+    expect(value.sessions.map((s) => [s.id, s.lead])).toEqual([
+      ['lead', true],
+      ['worker', undefined],
+    ]);
+    expect(value.closed.map((s) => [s.id, s.lead])).toEqual([['gone', true]]);
   });
 
   it('repos: each known repo, and whether its plan is read', async () => {

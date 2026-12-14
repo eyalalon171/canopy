@@ -178,6 +178,35 @@ describe('the batch tools', () => {
     expect((answer as { value: object }).value).not.toHaveProperty('lead');
   });
 
+  it('names the lead of a repo whose batch has no branch yet, with its mode (T5-100)', async () => {
+    const { world: w } = world();
+    const empty: BatchToolsWorld = {
+      ...w,
+      batch: { ...(w.batch as BatchModel), batchOf: () => undefined, modeOf: () => 'semi-auto' },
+    };
+    expect(await call(empty, 'me', 'batch', {})).toEqual({
+      kind: 'ok',
+      value: {
+        repo: 'canopy',
+        lead: { id: 'lead', name: 'Session 1' },
+        mode: 'semi-auto',
+        branches: [],
+        note: 'No branch in the batch yet: the repo has a lead, and its batch has no open sprint or task branch with a session.',
+      },
+    });
+    // With no lead either, the note says there's no batch, and no lead or mode is named.
+    const none: BatchToolsWorld = {
+      ...empty,
+      batch: { ...(empty.batch as BatchModel), leadOf: () => undefined },
+    };
+    const answer = await call(none, 'me', 'batch', {});
+    expect((answer as { value: object }).value).not.toHaveProperty('lead');
+    expect((answer as { value: object }).value).not.toHaveProperty('mode');
+    expect(answer).toMatchObject({
+      value: { note: expect.stringMatching(/^No batch:/) as unknown },
+    });
+  });
+
   it("reports a gate for the caller's own branch only", async () => {
     const { world: w, calls } = world();
     expect(await call(w, 'me', 'gate', { result: 'passed', commit: 'abc1234' })).toMatchObject({
