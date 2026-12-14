@@ -16,6 +16,10 @@ import {
   WORKTREE_REMOVED_CHANNEL, // T5-89
   type CanopyApi,
 } from '../shared/api';
+import { changesPollFromArgv } from '../shared/changes-poll'; // T4-31
+
+/** T4-31: read once; `process.argv` is one of the few `process` fields a sandboxed preload has. */
+const changesPollMs = changesPollFromArgv(process.argv);
 
 /** Main sends exactly the arguments each listener type declares (main/index.ts). */
 function subscribe(channel: string, listener: (...args: never[]) => void) {
@@ -293,6 +297,9 @@ const api: CanopyApi = {
     ipcRenderer.invoke(FIRST_RUN_CHANNELS.checks) as ReturnType<CanopyApi['firstRunChecks']>,
   copyFirstRunFix: (id) =>
     ipcRenderer.invoke(FIRST_RUN_CHANNELS.copyFix, id) as ReturnType<CanopyApi['copyFirstRunFix']>,
+
+  // T4-31: the window's changes read, from the one argument main added (checked again here).
+  changesPollMs: () => changesPollMs,
 
   // sprint 5.26: the setup script's trust from the repo's settings, and a trust answering other *Setup* tabs.
   setupState: (repoPath) =>

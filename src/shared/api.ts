@@ -1466,6 +1466,14 @@ export const FIRST_RUN_CHANNELS = {
 } as const;
 
 // ---------------------------------------------------------------------------------------------------------------------
+// T4-31: the window's changes read, 3 s unless the end-to-end test shortens it (`shared/changes-poll.ts`).
+
+export interface CanopyApi {
+  /** How often a shown session's changes, history and file tree are read, in ms: 3 s outside a test. No IPC. */
+  changesPollMs(): number;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // T5-82: *Start* from *Plans* on a branch name `origin` has, as a session's start checks it (sprint 5.24, P10).
 
 /** The item's new branch on `origin`, as last fetched: what the menu shows before anything is made. */

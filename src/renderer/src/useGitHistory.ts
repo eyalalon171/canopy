@@ -6,7 +6,6 @@
 import { useEffect, useState } from 'react';
 
 import type { History, PushStatus, SessionState } from '../../shared/api';
-import { CHANGES_POLL_MS } from './useChangeList';
 
 export function useGitHistory(
   sessionId: string | undefined,
@@ -50,7 +49,7 @@ export function useGitHistory(
       }
     };
     readNow();
-    const timer = shown ? setInterval(readNow, CHANGES_POLL_MS) : undefined;
+    const timer = shown ? setInterval(readNow, window.canopy.changesPollMs()) : undefined;
     return () => {
       live = false;
       if (timer !== undefined) clearInterval(timer);
