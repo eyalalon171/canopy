@@ -16,13 +16,16 @@ import { flyEvent } from './fly'; // sprint 7.1
 import { postToInbox } from './inbox';
 import { showsTrustPrompt, TRUST_TAIL } from './trust';
 import { TurnTracker } from './turns';
-import { typePrompt } from './typing';
+import { sendPrompt, typePrompt } from './typing';
+import { answerRequest, requestKey } from './answers'; // sprint 7.2
 import {
   apiMcpConfig,
   buildHookSettings,
   claudeArgs,
   claudeEnv,
+  ENVELOPE_ANSWER_KEY,
   ENVELOPE_INBOX_KEY,
+  ENVELOPE_SECRET_KEY,
   ENVELOPE_SESSION_KEY,
 } from './hooks';
 import { findLiveSession, readRegistryStatus, registryDir } from './registry';
@@ -167,8 +170,13 @@ class ClaudeWatcher implements SessionWatcher {
       this.events.link({ kind: 'artifact', title: artifact.title }, artifact.url);
     }
     // Sprint 7.1 (P3): a dialog before the state that shows it, so Fly's card has it; a task as it's made or done.
-    const fly = flyEvent(hook as unknown as Readonly<Record<string, unknown>>);
-    if (fly !== undefined) this.events.fly(fly);
+    const raw = hook as unknown as Readonly<Record<string, unknown>>;
+    const fly = flyEvent(raw);
+    if (fly?.type === 'dialog') {
+      // 7.2 (P8): the exact request it shows, keyed as the answering hook's.
+      const request = requestKey(raw);
+      this.events.fly(request === undefined ? fly : { ...fly, request });
+    } else if (fly !== undefined) this.events.fly(fly);
     this.lastHookAt = Date.now();
     this.apply({ source: 'hook', payload: hook });
     // T2-29: the conversation it now holds, new or resumed, for the window's light; on every start but `/compact`'s,
@@ -433,6 +441,27 @@ export function createClaudeAdapter(options: ClaudeAdapterOptions = {}): AgentAd
     sessionOf(payload) {
       const session = payload[ENVELOPE_SESSION_KEY];
       return typeof session === 'string' && session !== '' ? session : undefined;
+    },
+
+    // Sprint 7.2 (P3): the answering hook's report, with the session's API secret.
+    answering(payload) {
+      const secret = payload[ENVELOPE_SECRET_KEY];
+      return payload[ENVELOPE_ANSWER_KEY] === 1 && typeof secret === 'string'
+        ? { secret }
+        : undefined;
+    },
+
+    // Sprint 7.2 (P2): what Fly may answer it with.
+    answerRequest(payload) {
+      const hook = payload['hook'];
+      return typeof hook === 'object' && hook !== null && !Array.isArray(hook)
+        ? answerRequest(hook as Readonly<Record<string, unknown>>)
+        : undefined;
+    },
+
+    // Sprint 7.2 (P7): the user's prompt from a Fly card, sent and confirmed (P1 (a)).
+    sendInput(write, text, submitted) {
+      return sendPrompt(write, text, submitted);
     },
 
     watch(sessionId, pid, events, conversationId = sessionId) {

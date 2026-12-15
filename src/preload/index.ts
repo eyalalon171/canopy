@@ -19,6 +19,7 @@ import {
   WORKTREE_REMOVED_CHANNEL, // T5-89
   SPEND_CHANNELS, // T7-4
   FLY_SEEN_CHANNELS, // T7-13
+  FLY_ANSWER_CHANNELS, // sprint 7.2
   type CanopyApi,
 } from '../shared/api';
 import { changesPollFromArgv } from '../shared/changes-poll'; // T4-31
@@ -372,6 +373,16 @@ const api: CanopyApi = {
   // T7-13: a turn-ended card's Open and Mark seen.
   flySeen: (id) =>
     ipcRenderer.invoke(FLY_SEEN_CHANNELS.seen, id) as ReturnType<CanopyApi['flySeen']>,
+
+  // Sprint 7.2: Fly's answers and a card's prompt, each checked in main.
+  flyAnswer: (cardId, request, choice) =>
+    ipcRenderer.invoke(FLY_ANSWER_CHANNELS.answer, cardId, request, choice) as ReturnType<
+      CanopyApi['flyAnswer']
+    >,
+  flySendPrompt: (cardId, text) =>
+    ipcRenderer.invoke(FLY_ANSWER_CHANNELS.send, cardId, text) as ReturnType<
+      CanopyApi['flySendPrompt']
+    >,
 };
 
 contextBridge.exposeInMainWorld('canopy', api);

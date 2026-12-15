@@ -1,0 +1,87 @@
+{
+  "_source": "sprint 7.2, P1: Claude Code 2.1.347 on Haiku, 2026-12-15; the requests the answering hook got, only the fields it reads, paths scrubbed. The permission's suggestions are 7.1 P2's (2.1.346) with the fake's addRules beside them",
+  "permission": {
+    "hook_event_name": "PermissionRequest",
+    "tool_name": "Bash",
+    "tool_input": { "command": "touch b1.txt", "description": "Create empty file b1.txt" },
+    "permission_suggestions": [
+      {
+        "type": "addRules",
+        "rules": [{ "toolName": "Bash", "ruleContent": "touch:*" }],
+        "behavior": "allow",
+        "destination": "session"
+      },
+      { "type": "addDirectories", "directories": ["/w/project"], "destination": "session" },
+      { "type": "setMode", "mode": "acceptEdits", "destination": "session" }
+    ]
+  },
+  "question": {
+    "hook_event_name": "PermissionRequest",
+    "tool_name": "AskUserQuestion",
+    "tool_input": {
+      "questions": [
+        {
+          "question": "Which colour?",
+          "header": "Colour",
+          "options": [
+            { "label": "Red", "description": "Choose red" },
+            { "label": "Blue", "description": "Choose blue" }
+          ],
+          "multiSelect": false
+        }
+      ]
+    }
+  },
+  "multiSelect": {
+    "hook_event_name": "PermissionRequest",
+    "tool_name": "AskUserQuestion",
+    "tool_input": {
+      "questions": [
+        {
+          "question": "Which colours?",
+          "header": "Colours",
+          "options": [
+            { "label": "Red", "description": "Choose red" },
+            { "label": "Green", "description": "Choose green" },
+            { "label": "Blue", "description": "Choose blue" }
+          ],
+          "multiSelect": true
+        }
+      ]
+    }
+  },
+  "twoQuestions": {
+    "hook_event_name": "PermissionRequest",
+    "tool_name": "AskUserQuestion",
+    "tool_input": {
+      "questions": [
+        {
+          "question": "Which colour?",
+          "header": "Colour",
+          "options": [
+            { "label": "Red", "description": "Choose red" },
+            { "label": "Blue", "description": "Choose blue" }
+          ],
+          "multiSelect": false
+        },
+        {
+          "question": "Which size?",
+          "header": "Size",
+          "options": [
+            { "label": "Small", "description": "Choose small" },
+            { "label": "Large", "description": "Choose large" }
+          ],
+          "multiSelect": false
+        }
+      ]
+    }
+  },
+  "plan": {
+    "hook_event_name": "PermissionRequest",
+    "tool_name": "ExitPlanMode",
+    "tool_input": {
+      "plan": "1. Say the word \"hello\" first.\n2. Then reply with the single word \"done\".\n",
+      "planFilePath": "/w/project/e1-plans/plan.md"
+    }
+  }
+}

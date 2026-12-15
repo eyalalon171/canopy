@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { TYPE_GAP_MS, TYPE_PIECE_CHARS, typePrompt, typingPieces } from './typing';
+import {
+  SEND_CONFIRM_MS,
+  sendPrompt,
+  TYPE_GAP_MS,
+  TYPE_PIECE_CHARS,
+  typePrompt,
+  typingPieces,
+} from './typing';
 
 describe('typingPieces', () => {
   it('cuts a prompt into pieces of at most 128 characters, in order', () => {
@@ -58,5 +65,62 @@ describe('typePrompt', () => {
     };
     expect(await typePrompt(write, 'c'.repeat(300), { wait: () => Promise.resolve() })).toBe(false);
     expect(log).toEqual(['c'.repeat(128)]);
+  });
+});
+
+// Sprint 7.2 (P7, P1 (a)): a card's prompt, typed, then Enter, confirmed by the session's next prompt.
+describe('sendPrompt', () => {
+  const noWait = { wait: () => Promise.resolve() };
+
+  it('types it in pieces, presses Enter once, and is done when the prompt came', async () => {
+    const written: string[] = [];
+    const checks: number[] = [];
+    const outcome = await sendPrompt(
+      (d) => written.push(d) > 0,
+      'Go on\nwith the tests',
+      (ms) => {
+        checks.push(ms);
+        return Promise.resolve(true);
+      },
+      noWait,
+    );
+    expect(outcome).toBe('sent');
+    expect(written).toEqual(['Go on\nwith the tests', '\r']);
+    expect(checks).toEqual([SEND_CONFIRM_MS]);
+  });
+
+  it('presses Enter once more when no prompt came in 2 s, and says typed when none came again', async () => {
+    const written: string[] = [];
+    const answers = [false, true];
+    expect(
+      await sendPrompt(
+        (d) => written.push(d) > 0,
+        'hi',
+        () => Promise.resolve(answers.shift() ?? false),
+        noWait,
+      ),
+    ).toBe('sent');
+    expect(written).toEqual(['hi', '\r', '\r']);
+    written.length = 0;
+    expect(
+      await sendPrompt(
+        (d) => written.push(d) > 0,
+        'hi',
+        () => Promise.resolve(false),
+        noWait,
+      ),
+    ).toBe('typed');
+    expect(written).toEqual(['hi', '\r', '\r']);
+  });
+
+  it('stops when the session is gone', async () => {
+    expect(
+      await sendPrompt(
+        () => false,
+        'hi',
+        () => Promise.resolve(true),
+        noWait,
+      ),
+    ).toBe('gone');
   });
 });

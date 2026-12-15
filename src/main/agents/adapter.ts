@@ -1,7 +1,7 @@
 import type { TurnRecord } from '../../shared/activity';
 import type { ConversationStart, PlanLimits, SessionLink, SessionUsage } from '../../shared/api';
 import type { FirstRunFix } from '../../shared/first-run';
-import type { FlyEvent } from '../../shared/fly'; // sprint 7.1
+import type { FlyChoice, FlyDialog, FlyEvent, FlyRule } from '../../shared/fly'; // sprint 7.1; 7.2
 
 /**
  * The boundary between Canopy and a coding agent (ADR 0004). Everything agent-specific — the command, its
@@ -152,6 +152,23 @@ export interface AgentMessage {
   readonly canopy?: boolean;
 }
 
+/**
+ * A dialog a waiting hook holds open for Fly's answer (sprint 7.2, P2; ADR 0026), as the adapter read it. Main names a
+ * card and a choice and never builds a reply: `reply` does, for a choice this request offers only.
+ */
+export interface AgentRequest {
+  readonly dialog: FlyDialog;
+  /** The exact request (P8): the same key the dialog's `fly` event carried. */
+  readonly key: string;
+  /** A permission prompt's session rules (P4). */
+  readonly rules: readonly FlyRule[];
+  /** The hook's output for `choice`, or undefined when the request doesn't offer it. */
+  reply(choice: FlyChoice): string | undefined;
+}
+
+/** How a prompt sent from Fly went (sprint 7.2, P7): submitted, typed but not submitted, or the session went first. */
+export type SendOutcome = 'sent' | 'typed' | 'gone';
+
 /** Follows one running session's signals. */
 export interface SessionWatcher {
   /** A payload from the hook socket that `sessionOf` matched to this session. */
@@ -222,6 +239,24 @@ export interface AgentAdapter {
   typeInput(write: (data: string) => boolean, text: string): Promise<boolean>;
   /** Canopy's id for the session a payload from the socket belongs to, or undefined if it isn't this adapter's. */
   sessionOf(payload: Readonly<Record<string, unknown>>): string | undefined;
+  /**
+   * Sprint 7.2 (P3): whether a payload is the answering hook's, which waits on its connection for main's reply, and
+   * the session's secret it carries (the session API's, ADR 0021). Undefined for every other payload. An adapter
+   * whose agent can't be answered by a hook leaves it out.
+   */
+  answering?(payload: Readonly<Record<string, unknown>>): { readonly secret: string } | undefined;
+  /** Sprint 7.2 (P2): the request an answering hook's payload holds, or undefined when Fly can't answer it. */
+  answerRequest?(payload: Readonly<Record<string, unknown>>): AgentRequest | undefined;
+  /**
+   * Sprint 7.2 (P7): types `text` as `typeInput` does, then submits it as the user would, and confirms it by
+   * `submitted`, which answers whether the session took a prompt of the user's within `ms` (P1 (a): Enter, then once
+   * more after 2 s with none). Only for the user's own prompt from a card, in the window.
+   */
+  sendInput?(
+    write: (data: string) => boolean,
+    text: string,
+    submitted: (ms: number) => Promise<boolean>,
+  ): Promise<SendOutcome>;
   /**
    * Starts following a session whose process is `pid`, holding conversation `conversationId` (by default Canopy's
    * id, as for a new session). The state starts as `idle`.

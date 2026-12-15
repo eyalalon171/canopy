@@ -1,6 +1,6 @@
 /**
- * How Canopy types a prompt into Claude's input (sprint 5.17, P1), unsent: a prompt the user sends themselves. No
- * imports. T5-55 removed its send and T5-41's Enter check, and e1's `prompt-sent` that measured them: since sprint 5.21
+ * How Canopy types a prompt into Claude's input (sprint 5.17, P1), unsent: a prompt the user sends themselves; and,
+ * since sprint 7.2, the prompt the user sends from a Fly card, submitted and confirmed (`sendPrompt`). No imports. T5-55 removed its send and T5-41's Enter check, and e1's `prompt-sent` that measured them: since sprint 5.21
  * an ask's first command is Claude's launch prompt, and nothing typed is sent.
  *
  * Measured on Claude Code 2.1.345 (sprint 5.17 Log): a read of more than about 800 characters is taken as a paste. An
@@ -48,4 +48,35 @@ export async function typePrompt(
     if (!write(piece)) return false;
   }
   return true;
+}
+
+/** How long a prompt sent from Fly waits for its `UserPromptSubmit` before one more Enter (sprint 7.2, P1 (a)). */
+export const SEND_CONFIRM_MS = 2000;
+
+/**
+ * Sprint 7.2 (P7): a prompt the user sent from a *turn ended* card in Fly, typed as `typePrompt` types it, then Enter,
+ * confirmed by the session's next prompt of the user's (`submitted`). With none within `SEND_CONFIRM_MS`, Enter once
+ * more; with none again, it stays typed and unsent, and the card says so. The maintainer's pick from P1 (a)'s counts on
+ * 2.1.347 (sprint 7.2 Log): typed in pieces and Enter 10 ms after, 20 of 20 reached the session on the first Enter,
+ * each exact and once, after at least 5 s idle. A paste is never used: a long one reaches Claude as
+ * `<pasted_content>`, material rather than the user's request.
+ */
+export async function sendPrompt(
+  write: (data: string) => boolean,
+  text: string,
+  submitted: (ms: number) => Promise<boolean>,
+  options: { readonly wait?: (ms: number) => Promise<void> } = {},
+): Promise<'sent' | 'typed' | 'gone'> {
+  const wait =
+    options.wait ??
+    ((ms: number) =>
+      new Promise<void>((resolve) => {
+        setTimeout(resolve, ms);
+      }));
+  if (!(await typePrompt(write, text, { wait }))) return 'gone';
+  await wait(TYPE_GAP_MS);
+  if (!write('\r')) return 'gone';
+  if (await submitted(SEND_CONFIRM_MS)) return 'sent';
+  if (!write('\r')) return 'gone';
+  return (await submitted(SEND_CONFIRM_MS)) ? 'sent' : 'typed';
 }

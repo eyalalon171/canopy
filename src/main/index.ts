@@ -483,6 +483,7 @@ const sessions = new Sessions(
       usageStore?.ledger.state(sessionId, state, Date.now());
       if (state === 'turn_ended') remember(turnEnded(sessionId));
       fly?.queue.state(sessionId, state); // 7.1, P4
+      fly?.answers.state(sessionId, state); // 7.2, P12: a dialog gone closes its waiting hook
     },
     usage: (sessionId, usage, limits, pullRequestUrl) => {
       pullRequests.record(sessionId, pullRequestUrl);
@@ -527,7 +528,8 @@ const sessions = new Sessions(
     },
     // 7.1, P3: a dialog the session waits on, or a task it made or finished.
     fly: (sessionId, event) => {
-      if (event.type === 'dialog') fly?.queue.dialog(sessionId, event.dialog);
+      if (event.type === 'dialog')
+        fly?.queue.dialog(sessionId, event.dialog, event.request); // 7.2, P8: with its request
       else if (event.type === 'turn-start') {
         // 7.7, P12: what started the turn, for Fly's detail; memory only.
         fly?.feed.turnStart(sessionId, {
@@ -546,8 +548,14 @@ const sessions = new Sessions(
         fly?.queue.activity(sessionId);
       }
     },
+    // 7.2 (P3): an answering hook waits for Fly's answer; with no Fly yet, it gets none.
+    waiting: (sessionId, request, waiter) => {
+      if (fly === undefined) waiter.reply();
+      else fly.answers.waiting(sessionId, request, waiter);
+    },
     prompt: (sessionId, text) => {
       send(CHANNELS.prompt, { sessionId, text });
+      fly?.answers.prompted(sessionId); // 7.2, P7: a card's prompt is confirmed by it
       sessionApi.directory.prompt(sessionId, text); // 5.4
       remember(saved?.prompted(sessionId, text, Date.now()));
       void canopySession?.store.prompted(sessionId).catch(keptFailed); // 7.3
@@ -569,6 +577,7 @@ const sessions = new Sessions(
       asks?.ended(exit.sessionId); // 5.11
       firstCommands.sessionEnded(exit.sessionId); // 5.17
       fly?.queue.ended(exit.sessionId); // 7.1
+      fly?.answers.ended(exit.sessionId); // 7.2
       fly?.feed.forget(exit.sessionId);
       setupAsks.delete(exit.sessionId); // T5-63
       sessionLinks.ended(exit.sessionId);
@@ -1731,9 +1740,13 @@ async function main(): Promise<void> {
 
   startupStep = 'opening the hook socket';
   const runDir = join(app.getPath('userData'), 'run');
-  hooks = await listenForHooks(join(runDir, `hooks-${String(process.pid)}.sock`), (payload) => {
-    sessions.hook(payload);
-  });
+  hooks = await listenForHooks(
+    join(runDir, `hooks-${String(process.pid)}.sock`),
+    (payload, connection) => {
+      // 7.2 (P3): an answering hook's payload waits for Fly's answer; every other is a report.
+      if (!sessions.answering(payload, connection)) sessions.hook(payload);
+    },
+  );
   // 5.4: the session API's socket, beside the hooks'.
   startupStep = 'opening the session API socket';
   await sessionApi.listen(join(runDir, `api-${String(process.pid)}.sock`), {
@@ -1865,6 +1878,9 @@ async function main(): Promise<void> {
     },
     fromOurWindow,
     send,
+    // 7.2: a session's state for the race rule, and a card's prompt sent into it.
+    state: (sessionId) => sessions.stateOf(sessionId),
+    sendInput: (sessionId, text, submitted) => sessions.sendInput(sessionId, text, submitted),
     session: (sessionId) => {
       const entry = sessionApi.directory.list().find((s) => s.id === sessionId);
       return entry === undefined

@@ -47,7 +47,8 @@ export type FlyDialog =
  * adapter reads a hook's field (ADR 0004).
  */
 export type FlyEvent =
-  | { readonly type: 'dialog'; readonly dialog: FlyDialog }
+  // Sprint 7.2 (P8): with the exact request it shows, as the adapter keys it.
+  | { readonly type: 'dialog'; readonly dialog: FlyDialog; readonly request?: string }
   | { readonly type: 'task'; readonly done: boolean; readonly subject: string }
   // Sprint 7.7 (P12): a turn opened, and the questions the user answered in it.
   | ({ readonly type: 'turn-start' } & FlyTurnOpened)
@@ -100,6 +101,13 @@ export interface FlyCard {
   readonly reply?: string;
   /** The dialog's text was over `FLY_DIALOG_MAX` and was cut: the card says so and offers *Open*. */
   readonly cut?: true;
+  /**
+   * Sprint 7.2 (P8): the exact request a *needs you* card shows, as its adapter keys it (the tool and its whole
+   * input), so an answer names what it was given for.
+   */
+  readonly request?: string;
+  /** Sprint 7.2 (P2): what the card can be answered with now; absent when no hook waits for it, which has *Open* only. */
+  readonly offer?: FlyOffer;
 }
 
 /** Who gave an answer a feed line records (P6): the user's *Confirm* or *Decline*, or a semi-auto lead's run. */
@@ -149,6 +157,8 @@ export interface FlySnapshot {
    * session id; a session whose turn Canopy didn't see open has none.
    */
   readonly starts: Readonly<Record<string, readonly FlyTurnStart[]>>;
+  /** Sprint 7.2 (P12): the answering hooks waiting now, and when the oldest began; none when nothing waits. */
+  readonly hooks?: FlyHooksWaiting;
 }
 
 /** How many of a session's turns Fly keeps what started (P12): the open one and the ones a card may still show. */
@@ -161,4 +171,120 @@ export function isFlyCardId(value: unknown): value is string {
     value.length <= 300 &&
     /^(needs|ended|setup|ask|held|queued):[A-Za-z0-9:_-]+$/.test(value)
   );
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Sprint 7.2: answering from Fly. A card's dialog is answered by a hook's reply (the Fly brief, rule (b)), and a *turn
+// ended* card takes the next prompt. The window names a card, the request it showed and a choice; main checks each, and
+// the adapter builds the reply (ADR 0004, ADR 0007).
+
+/** A session rule a permission card offers (P4): the suggestion's index in the request, and its words. */
+export interface FlyRule {
+  readonly index: number;
+  readonly text: string;
+}
+
+/** What a card can be answered with (P2), while its hook waits. */
+export interface FlyOffer {
+  /** The exact request it is offered for (P8): the window sends it back with its answer. */
+  readonly request: string;
+  /** A permission prompt's suggestions, each a choice of its own, applied in the session's scope only (P4). */
+  readonly rules: readonly FlyRule[];
+}
+
+/** One question's answer (P5): the options picked, by label, and any typed text. */
+export interface FlyQuestionAnswer {
+  readonly picks: readonly string[];
+  readonly typed?: string;
+}
+
+/** A choice the window sends (P9); main checks it against what the card offered. */
+export type FlyChoice =
+  | { readonly kind: 'allow' }
+  | { readonly kind: 'deny' }
+  | { readonly kind: 'rule'; readonly index: number }
+  | { readonly kind: 'answers'; readonly answers: readonly FlyQuestionAnswer[] }
+  | { readonly kind: 'approve' }
+  | { readonly kind: 'approve-edits' }
+  | { readonly kind: 'keep-planning'; readonly feedback: string };
+
+/** An answer's or a prompt's outcome (P8): refused with why, or sent. A prompt may be typed and not sent (P1 (a)). */
+export type FlyAnswerResult =
+  { readonly ok: true } | { readonly ok: false; readonly reason: string };
+export type FlySendResult =
+  { readonly ok: true; readonly sent: boolean } | { readonly ok: false; readonly reason: string };
+
+/** The answering hooks waiting (P12). */
+export interface FlyHooksWaiting {
+  readonly count: number;
+  /** When the oldest began to wait, in ms since the epoch. */
+  readonly since: number;
+}
+
+/** The longest prompt a card sends (P9), in UTF-8 bytes: the cap of 5.11's `start_session`. */
+export const FLY_SEND_MAX_BYTES = 8 * 1024;
+
+/** The longest typed answer to one question (P5), in characters. */
+export const FLY_TYPED_MAX = 2000;
+
+/** The longest feedback on a plan (P6), in UTF-8 bytes. */
+export const FLY_FEEDBACK_MAX_BYTES = 8 * 1024;
+
+/** How many options a question may have picked, and questions a card may answer: more than any dialog shows. */
+const FLY_PICKS_MAX = 50;
+
+/** A text's length in UTF-8 bytes, in main and the window alike. */
+export function utf8Bytes(text: string): number {
+  return new TextEncoder().encode(text).length;
+}
+
+/** Plain text (P9): a string with no control characters but a new line or a tab. */
+export function isPlainText(value: unknown, maxBytes: number): value is string {
+  return (
+    typeof value === 'string' &&
+    utf8Bytes(value) <= maxBytes &&
+    // eslint-disable-next-line no-control-regex
+    !/[\u0000-\u0008\u000b-\u001f\u007f]/.test(value)
+  );
+}
+
+/** A request key as an adapter makes them (P8): short and of plain characters. */
+export function isFlyRequest(value: unknown): value is string {
+  return typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
+}
+
+/** The shape of a choice the window sent (P9); whether the card offered it is main's check. */
+export function isFlyChoice(value: unknown): value is FlyChoice {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const v = value as Record<string, unknown>;
+  switch (v['kind']) {
+    case 'allow':
+    case 'deny':
+    case 'approve':
+    case 'approve-edits':
+      return Object.keys(v).length === 1;
+    case 'rule':
+      return (
+        Number.isInteger(v['index']) && (v['index'] as number) >= 0 && (v['index'] as number) < 100
+      );
+    case 'keep-planning':
+      return isPlainText(v['feedback'], FLY_FEEDBACK_MAX_BYTES) && v['feedback'].trim() !== '';
+    case 'answers': {
+      const answers = v['answers'];
+      if (!Array.isArray(answers) || answers.length === 0 || answers.length > FLY_PICKS_MAX)
+        return false;
+      return answers.every((a: unknown) => {
+        if (typeof a !== 'object' || a === null) return false;
+        const { picks, typed } = a as Record<string, unknown>;
+        return (
+          Array.isArray(picks) &&
+          picks.length <= FLY_PICKS_MAX &&
+          picks.every((p) => isPlainText(p, 4 * FLY_TYPED_MAX)) &&
+          (typed === undefined || isPlainText(typed, 4 * FLY_TYPED_MAX))
+        );
+      });
+    }
+    default:
+      return false;
+  }
 }

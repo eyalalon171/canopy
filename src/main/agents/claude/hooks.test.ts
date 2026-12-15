@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  ANSWER_COMMAND,
+  ANSWER_TIMEOUT_S,
   API_BRIDGE_COMMAND,
   API_SECRET_ENV,
   API_SOCKET_ENV,
@@ -58,6 +60,25 @@ describe('buildHookSettings', () => {
         { hooks: [{ type: 'command', command: FORWARD_COMMAND, async: true }] },
       ]);
     }
+  });
+
+  // Sprint 7.2 (P3): with the API's secret, PermissionRequest also runs the answering hook, synchronous, for a day.
+  it('adds the answering hook beside the forwarder only for a session with the API (sprint 7.2)', () => {
+    expect(JSON.stringify(settings)).not.toContain('canopy_answer');
+    expect(buildHookSettings(undefined, ['sessions']).hooks['PermissionRequest']).toEqual([
+      {
+        matcher: '*',
+        hooks: [
+          { type: 'command', command: FORWARD_COMMAND, async: true },
+          { type: 'command', command: ANSWER_COMMAND, timeout: ANSWER_TIMEOUT_S },
+        ],
+      },
+    ]);
+    expect(ANSWER_TIMEOUT_S).toBe(86_400);
+    // Every other event stays one async forwarder.
+    expect(buildHookSettings(undefined, ['sessions']).hooks['PreToolUse']).toEqual(
+      settings.hooks['PreToolUse'],
+    );
   });
 
   it('matches every tool for events that take a matcher', () => {

@@ -16,7 +16,8 @@ import type {
 } from '../shared/api';
 import type { TurnRecord } from '../shared/activity';
 import type { FlyEvent } from '../shared/fly'; // sprint 7.1
-import type { AgentAdapter, SessionWatcher } from './agents';
+import type { AgentAdapter, AgentRequest, SendOutcome, SessionWatcher } from './agents';
+import type { HookConnection, HookWaiter } from './hook-listener'; // sprint 7.2
 import { PtySession } from './pty-session';
 
 /** Where a session's output and changes go: the window, in the app. */
@@ -45,6 +46,11 @@ export interface SessionSink {
   turn(sessionId: string, record: TurnRecord): void;
   /** What Fly shows beyond the state (sprint 7.1, P3): a dialog that waits, a task made or done. */
   fly(sessionId: string, event: FlyEvent): void;
+  /**
+   * Sprint 7.2 (P3): an answering hook of a running session waits for Fly's answer to `request`. The sink replies on
+   * `waiter`, or closes it with no decision.
+   */
+  waiting?(sessionId: string, request: AgentRequest, waiter: HookWaiter): void;
   exit(exit: SessionExit): void;
 }
 
@@ -52,6 +58,8 @@ export interface SessionSink {
 export interface SessionSecrets {
   issue(sessionId: string): string;
   forget(sessionId: string): void;
+  /** Whether `secret` is the session's current one (sprint 7.2: the answering hook carries it too). */
+  verify(sessionId: string, secret: string): boolean;
 }
 
 interface Running {
@@ -290,6 +298,58 @@ export class Sessions {
   hook(payload: Readonly<Record<string, unknown>>): void {
     const sessionId = this.adapter.sessionOf(payload);
     if (sessionId !== undefined) this.#running.get(sessionId)?.watcher.hook(payload);
+  }
+
+  /**
+   * Sprint 7.2 (P3): an answering hook's payload. Held for Fly's answer when it is a running session's, carries that
+   * session's secret and asks what Fly can answer; any other is answered at once with no decision, which leaves the
+   * dialog to the terminal. Never passed to the watcher: the forwarder beside it reports the same request. False when
+   * the payload isn't an answering hook's.
+   */
+  answering(payload: Readonly<Record<string, unknown>>, connection: HookConnection): boolean {
+    const answering = this.adapter.answering?.(payload);
+    if (answering === undefined) return false;
+    const waiter = connection.hold();
+    const sessionId = this.adapter.sessionOf(payload);
+    const request = this.adapter.answerRequest?.(payload);
+    if (
+      sessionId === undefined ||
+      !this.#running.has(sessionId) ||
+      this.secrets?.verify(sessionId, answering.secret) !== true ||
+      request === undefined ||
+      this.sink.waiting === undefined
+    ) {
+      waiter.reply();
+      return true;
+    }
+    this.sink.waiting(sessionId, request, waiter);
+    return true;
+  }
+
+  /**
+   * Sprint 7.2 (P7): the user's prompt from a Fly card, typed, submitted and confirmed by `submitted`, as its adapter
+   * sends one. `gone` when the session isn't running or ended first, or its adapter can't send.
+   */
+  sendInput(
+    sessionId: string,
+    text: string,
+    submitted: (ms: number) => Promise<boolean>,
+  ): Promise<SendOutcome> {
+    const session = this.#running.get(sessionId);
+    if (session === undefined || this.adapter.sendInput === undefined) {
+      return Promise.resolve('gone');
+    }
+    const write = (data: string): boolean => {
+      if (this.#running.get(sessionId) !== session) return false;
+      session.pty.write(data);
+      return true;
+    };
+    return this.adapter.sendInput(write, text, submitted);
+  }
+
+  /** Sprint 7.2 (P8): a running session's state now, or undefined when it isn't running. */
+  stateOf(sessionId: string): SessionState | undefined {
+    return this.#running.get(sessionId)?.state;
   }
 
   /** Keys for a session's agent; dropped while it is held (sprint 5.21), since nothing reads them yet. */
