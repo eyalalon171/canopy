@@ -4854,6 +4854,99 @@ button.plan-start-place:hover:not(:disabled) {
   background: var(--button-primary-hover);
 }
 
+/* Sprint 7.2: a card's answer, under its dialog or reply. */
+.fly-answer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line-strong);
+}
+
+/* A question's answer is its whole body: no second divider under what started it. */
+.fly-started + .fly-answer {
+  border-top: none;
+  margin-top: 0;
+  padding-top: 0;
+}
+
+.fly-answer-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.fly-answer .primary {
+  background: var(--button-primary);
+  color: var(--text-strong);
+}
+
+.fly-answer .primary:hover:not(:disabled) {
+  background: var(--button-primary-hover);
+}
+
+.fly-answer-rule {
+  text-align: left;
+}
+
+.fly-answer-question {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  border: none;
+  margin: 0 0 6px;
+  padding: 0;
+  width: 100%;
+}
+
+.fly-answer-question legend {
+  margin-bottom: 4px;
+}
+
+.fly-answer-question legend > span {
+  display: block;
+}
+
+.fly-answer-option {
+  text-align: left;
+}
+
+.fly-answer-option.picked {
+  background: var(--bg-selected);
+  color: var(--text-strong);
+  outline: 1px solid var(--accent);
+}
+
+.fly-answer-typed,
+.fly-answer-text {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--bg-input);
+  color: var(--text);
+  border: 1px solid var(--line-input);
+  border-radius: 3px;
+  padding: 5px 7px;
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.fly-answer-text {
+  resize: vertical;
+  min-height: 3.2em;
+}
+
+.fly-answer-outcome {
+  color: var(--warning);
+}
+
+.fly-hooks {
+  color: var(--text-muted);
+}
+
 /* P12: what started the item's turn, above it. */
 .fly-started {
   margin-bottom: 12px;

@@ -105,6 +105,17 @@
 #             2026-12-14 measured on 2.1.347 (sprint 7.7, P12; `pnpm e1 checks`' `fly-answers`); the response's
 #             `questions` and `annotations`, which Canopy never reads, left out
 #   flybig    a Write prompt whose input is over 64 KiB, for Fly's cut card (sprint 7.1, P4)
+#   flymulti  a several-select question, Red, Green or Blue, as `flyquestion` (sprint 7.2, P1 (d)'s second)
+#   Sprint 7.2: with Canopy's answering hook in its --settings (PermissionRequest's second handler), each fly dialog
+#             also runs that hook in the background, as Claude Code runs it beside the dialog, and acts on its reply
+#             as P1's trials measured on 2.1.347 (sprint 7.2 Log): an allow, PostToolUse 0.2 s after it; a question's
+#             answers, PostToolUse 15 ms after with them as `tool_response.answers`; a plan's approval, PostToolUse
+#             40 ms after; a permission's deny, Stop 1.4 s after with no PostToolUse; a plan's deny (keep planning),
+#             the plan asked for again 2.8 s after (PreToolUse). The registry goes busy with the reply, as with a
+#             terminal's answer (the trial didn't log it). The reply is printed (`fly answer: <behavior> <each permission
+#             update as mode-or-type:destination, or -> <answers JSON>`). A
+#             dialog answered in the terminal first (`allow`, `escape`, `flyanswer`) ignores a reply after it, and
+#             the hook keeps running: Claude Code ended it only at SessionEnd (P1 (d)), so Canopy closes it
 #   flytasks  a task made and finished: TaskCreated and TaskCompleted inside the task tools' own calls (P2 (e)), and
 #             prints `task tools: <CLAUDE_CODE_ENABLE_TODO_TOOLS>`
 #   apifile <tool> <file>  the same as `api`, its arguments read from a file: a terminal's line holds at most 1,024 bytes, so an
@@ -183,6 +194,10 @@ if [ -n "$settings" ]; then
 process.stdout.write(s.hooks.Stop[0].hooks[0].command)' "$settings")
   start_command=$(node -e 'const s = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
 process.stdout.write(s.hooks.SessionStart[0].hooks[0].command)' "$settings")
+  # Sprint 7.2: Canopy's answering hook, when its settings give one.
+  answer_command=$(node -e 'const s = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+const h = s.hooks.PermissionRequest && s.hooks.PermissionRequest[0].hooks[1];
+process.stdout.write((h && h.command) || "")' "$settings")
 fi
 export CLAUDE_CODE_MESSAGING_SOCKET="/tmp/cc-socks/$$.sock"
 
@@ -216,6 +231,43 @@ hook() {
   esac
   [ "$1" = Stop ] && turn="$turn,\"last_assistant_message\":\"$FAKE_REPLY\""
   printf '{"session_id":"%s","hook_event_name":"%s"%s%s}' "$session" "$1" "${2:-}" "$turn" | sh -c "$command"
+}
+
+# Sprint 7.2: the dialog that waits now, so a reply to one the terminal answered is ignored (see the top).
+dialog_file="${TMPDIR:-/tmp}/canopy-fake-dialog-$$"
+dialogs=0
+
+# Runs the answering hook beside a dialog with its payload ($1: the dialog's kind, $2: the extra fields), then acts on
+# the reply in the order measured (see the top).
+answer_hook() {
+  [ -n "${answer_command:-}" ] || return 0
+  dialogs=$((dialogs + 1))
+  mine="$1-$dialogs"
+  printf '%s' "$mine" > "$dialog_file"
+  (
+    turn=""
+    [ -n "$prompt_id" ] && turn=",\"prompt_id\":\"$prompt_id\""
+    out=$(printf '{"session_id":"%s","hook_event_name":"PermissionRequest"%s%s}' "$session" "$2" "$turn" | sh -c "$answer_command")
+    [ -n "$out" ] || exit 0
+    [ "$(cat "$dialog_file" 2>/dev/null)" = "$mine" ] || exit 0
+    rm -f "$dialog_file"
+    set -- "$1" $(printf '%s' "$out" | node -e 'let t = ""; process.stdin.on("data", (d) => (t += d)).on("end", () => {
+const d = JSON.parse(t).hookSpecificOutput.decision;
+const i = d.updatedInput || {};
+const mode = (d.updatedPermissions || []).map((p) => (p.mode || p.type) + ":" + p.destination).join(",");
+process.stdout.write([d.behavior, Buffer.from(JSON.stringify(i.answers || {})).toString("base64"), mode || "-"].join(" "));
+})')
+    answers=$(printf '%s' "$3" | node -e 'let t = ""; process.stdin.on("data", (d) => (t += d)).on("end", () => process.stdout.write(Buffer.from(t, "base64").toString()))')
+    echo "fly answer: $2 $4 $answers"
+    status busy
+    case "$1-$2" in
+      ask-allow) sleep 0.2; hook PostToolUse ',"tool_name":"Bash"' ;;
+      ask-deny) sleep 1.4; hook Stop ;;
+      question-allow) hook PostToolUse ",\"tool_name\":\"AskUserQuestion\",\"tool_response\":{\"answers\":$answers}" ;;
+      plan-allow) hook PostToolUse ',"tool_name":"ExitPlanMode"' ;;
+      plan-deny) sleep 2.8; hook PreToolUse ',"tool_name":"ExitPlanMode","tool_input":{}' ;;
+    esac
+  ) &
 }
 
 # What the session was launched with, shown at start (sprint 5.4).
@@ -311,7 +363,7 @@ fi
 # message's turn is replayed by inbox.ts, in the order measured there.
 node "$(dirname "$0")/inbox.ts" "$CLAUDE_CODE_MESSAGING_SOCKET" "$session" "$$" "$registry" "$hook_command" &
 inbox_pid=$!
-trap 'kill "$inbox_pid" 2>/dev/null' EXIT
+trap 'kill "$inbox_pid" 2>/dev/null; rm -f "$dialog_file"' EXIT
 i=0
 while [ ! -S "$CLAUDE_CODE_MESSAGING_SOCKET" ] && [ $i -lt 50 ]; do sleep 0.05; i=$((i + 1)); done
 
@@ -354,8 +406,9 @@ run_line() {
       return 1 ;;
     work) status busy; prompted 'work on the fake task' ;;
     ask) status waiting; hook PermissionRequest ',"tool_name":"Bash"' ;;
-    escape) status idle ;;
-    allow) hook PostToolUse ',"tool_name":"Bash"' ;;
+    # 7.2: an answer in the terminal ends the dialog, so a reply from Canopy after it does nothing.
+    escape) rm -f "$dialog_file"; status idle ;;
+    allow) rm -f "$dialog_file"; hook PostToolUse ',"tool_name":"Bash"' ;;
     done) hook Stop; statusline_reply ;;
     later) (sleep 1.5; hook Stop) & ;;
     busy) status busy ;;
@@ -478,20 +531,33 @@ process.stdout.write("allowed: "+((s.permissions&&s.permissions.allow)||[]).join
     flyask)
       status waiting
       hook PreToolUse ',"tool_name":"Bash","tool_input":{"command":"touch b3.txt","description":"Create empty file b3.txt"}'
-      hook PermissionRequest ',"tool_name":"Bash","tool_input":{"command":"touch b3.txt","description":"Create empty file b3.txt"},"permission_suggestions":[{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"touch:*"}],"behavior":"allow","destination":"session"},{"type":"setMode","mode":"acceptEdits","destination":"session"}]' ;;
+      ask='"tool_name":"Bash","tool_input":{"command":"touch b3.txt","description":"Create empty file b3.txt"},"permission_suggestions":[{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"touch:*"}],"behavior":"allow","destination":"session"},{"type":"setMode","mode":"acceptEdits","destination":"session"}]'
+      hook PermissionRequest ",$ask"
+      answer_hook ask ",$ask" ;;
     flyquestion)
       status waiting
       q='"tool_input":{"questions":[{"question":"Which colour?","header":"Colour","options":[{"label":"Red","description":"Choose red"},{"label":"Blue","description":"Choose blue"}],"multiSelect":false}]}'
       hook PreToolUse ",\"tool_name\":\"AskUserQuestion\",$q"
-      hook PermissionRequest ",\"tool_name\":\"AskUserQuestion\",$q" ;;
+      hook PermissionRequest ",\"tool_name\":\"AskUserQuestion\",$q"
+      answer_hook question ",\"tool_name\":\"AskUserQuestion\",$q" ;;
+    # 7.2: a question picked from two several-select ones, as `flyquestion` (P1 (d)'s second question).
+    flymulti)
+      status waiting
+      q='"tool_input":{"questions":[{"question":"Which colours?","header":"Colours","options":[{"label":"Red","description":"Choose red"},{"label":"Green","description":"Choose green"},{"label":"Blue","description":"Choose blue"}],"multiSelect":true}]}'
+      hook PreToolUse ",\"tool_name\":\"AskUserQuestion\",$q"
+      hook PermissionRequest ",\"tool_name\":\"AskUserQuestion\",$q"
+      answer_hook question ",\"tool_name\":\"AskUserQuestion\",$q" ;;
     flyanswer)
+      rm -f "$dialog_file"
       status busy
       hook PostToolUse ',"tool_name":"AskUserQuestion","tool_response":{"answers":{"Which colour?":"Red"}}' ;;
     flyplan)
       # The payload names the plan's file too, which Canopy never reads (ADR 0003): a made-up path here.
       status waiting
       hook PreToolUse ',"tool_name":"ExitPlanMode","tool_input":{}'
-      hook PermissionRequest ',"tool_name":"ExitPlanMode","tool_input":{"plan":"# Plan\n\nCreate d.txt containing hi.","planFilePath":"/fake/plans/never-read.md"}' ;;
+      plan='"tool_name":"ExitPlanMode","tool_input":{"plan":"# Plan\n\nCreate d.txt containing hi.","planFilePath":"/fake/plans/never-read.md"}'
+      hook PermissionRequest ",$plan"
+      answer_hook plan ",$plan" ;;
     flybig)
       # A Write over 64 KiB: Fly cuts its card (P4). Built by node, as a terminal line can't carry it.
       status waiting

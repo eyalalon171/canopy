@@ -4,6 +4,8 @@
  */
 
 import {
+  ANSWER_COMMAND,
+  ANSWER_TIMEOUT_S,
   API_SECRET_ENV,
   apiAllowRules,
   DENIED_TOOLS,
@@ -35,11 +37,10 @@ export const OBSERVED_EVENTS: readonly string[] = [...MATCHER_EVENTS, ...PLAIN_E
 
 export * from './commands';
 
-interface Handler {
-  type: 'command';
-  command: string;
-  async: true;
-}
+type Handler =
+  | { type: 'command'; command: string; async: true }
+  // Sprint 7.2 (P3): the answering hook, synchronous, with its own timeout.
+  | { type: 'command'; command: string; timeout: number };
 
 interface MatcherGroup {
   matcher?: string;
@@ -71,6 +72,16 @@ export function buildHookSettings(
     hooks[event] = [{ matcher: '*', hooks: [event === 'SessionStart' ? start : handler] }];
   }
   for (const event of PLAIN_EVENTS) hooks[event] = [{ hooks: [handler] }];
+  // Sprint 7.2 (P3): a session with the API's secret gets the answering hook beside its forwarder, the one hook that
+  // waits for main.
+  if (apiTools.length > 0) {
+    hooks['PermissionRequest'] = [
+      {
+        matcher: '*',
+        hooks: [handler, { type: 'command', command: ANSWER_COMMAND, timeout: ANSWER_TIMEOUT_S }],
+      },
+    ];
+  }
   return {
     hooks,
     ...(statusLine === undefined ? {} : { statusLine }),

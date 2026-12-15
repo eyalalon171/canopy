@@ -51,6 +51,8 @@ import {
 import { Inline, Markdown } from './markdown';
 import { ArtifactBadge, ContextBar, PullRequestBadge } from './session-badges';
 import { WaitingPanel, type WaitingAnswers } from './WaitingPanel';
+import { FlyAnswer } from './FlyAnswer'; // 7.2
+import { hooksLine } from './fly-answer'; // 7.2
 import { doneOutOfView, withSeen, type Waiting, type WaitingSession } from './waiting';
 
 interface Repo {
@@ -199,7 +201,8 @@ function ClaudeCardBody({ card }: { readonly card: FlyCard }) {
           <div className="fly-card-title">{dialog.tool}</div>
           <pre className="fly-code">{dialog.input}</pre>
           {cut}
-          {offers.length > 0 && (
+          {/* 7.2: with an answer, the offers are its buttons. */}
+          {offers.length > 0 && card.offer === undefined && (
             <div className="fly-offers">
               <span className="fly-offers-label">
                 Claude offers, with <em>don’t ask again</em>:
@@ -215,6 +218,8 @@ function ClaudeCardBody({ card }: { readonly card: FlyCard }) {
       );
     }
     case 'question':
+      // 7.2: with an answer, its options are the answer's own (FlyAnswer).
+      if (card.offer !== undefined) return <>{cut}</>;
       return (
         <>
           {dialog.questions.map((q, n) => (
@@ -357,6 +362,8 @@ interface DetailProps {
   readonly now: number;
   readonly answers: WaitingAnswers;
   readonly folded: boolean;
+  /** 7.2: whether its answer's keys apply (Fly shows the inbox). */
+  readonly active: boolean;
   readonly onOpen: () => void;
   readonly onMarkSeen: () => void;
   readonly onNotYet: () => void;
@@ -371,6 +378,7 @@ function Detail({
   now,
   answers,
   folded,
+  active,
   onOpen,
   onMarkSeen,
   onNotYet,
@@ -399,7 +407,10 @@ function Detail({
       <div className="fly-detail-body">
         <Started start={start} />
         {item.kind === 'claude' ? (
-          <ClaudeCardBody card={item.card} />
+          <>
+            <ClaudeCardBody card={item.card} />
+            <FlyAnswer card={item.card} active={active && session !== undefined} />
+          </>
         ) : (
           <WaitingPanel
             item={item.item}
@@ -945,6 +956,12 @@ export function FlyView({
             </>
           )}
         </span>
+        {/* 7.2 (P12): the answering hooks that wait, and the oldest's wait. */}
+        {hooksLine(fly.hooks, now) !== undefined && (
+          <span className="fly-sub fly-hooks" data-testid="fly-hooks">
+            {hooksLine(fly.hooks, now)}
+          </span>
+        )}
         <span className="fly-switch" role="group" aria-label="View">
           <button
             type="button"
@@ -1107,6 +1124,7 @@ export function FlyView({
                   now={now}
                   answers={answers}
                   folded={laterIds.has(selected.id)}
+                  active={!hidden && !overview}
                   onOpen={() => {
                     openItem(selected);
                   }}

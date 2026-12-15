@@ -68,8 +68,8 @@ export interface FlyQueueDeps {
 
 export class FlyQueue {
   readonly #cards = new Map<string, FlyCard>();
-  /** A dialog reported just before the *needs you* that shows it (the adapter reports it first). */
-  readonly #pending = new Map<string, FlyDialog>();
+  /** A dialog reported just before the *needs you* that shows it (the adapter reports it first), with its request. */
+  readonly #pending = new Map<string, { dialog: FlyDialog; request?: string }>();
   /** *Later*: card id → its session. */
   readonly #later = new Map<string, string>();
   /**
@@ -110,22 +110,33 @@ export class FlyQueue {
     return back;
   }
 
-  #withDialog(card: FlyCard, dialog: FlyDialog): FlyCard {
+  #withDialog(card: FlyCard, dialog: FlyDialog, request?: string): FlyCard {
     const cut = cutDialog(dialog);
-    const rest: FlyCard = { id: card.id, sessionId: card.sessionId, kind: card.kind, at: card.at };
+    const rest: FlyCard = {
+      id: card.id,
+      sessionId: card.sessionId,
+      kind: card.kind,
+      at: card.at,
+      ...(request === undefined ? {} : { request }), // 7.2, P8
+    };
     return cut === undefined ? { ...rest, dialog } : { ...rest, dialog: cut, cut: true };
   }
 
-  /** The dialog a session waits on, as its adapter read it (P3). */
-  dialog(sessionId: string, dialog: FlyDialog): void {
+  /** The dialog a session waits on, as its adapter read it (P3), with the exact request it shows (7.2, P8). */
+  dialog(sessionId: string, dialog: FlyDialog, request?: string): void {
     const card = this.#of(sessionId, 'needs-you');
     if (card === undefined) {
-      this.#pending.set(sessionId, dialog);
+      this.#pending.set(sessionId, request === undefined ? { dialog } : { dialog, request });
       return;
     }
     // A question's `PermissionRequest` after its `PreToolUse`, or a new prompt while one waits: the latest is shown.
-    this.#cards.set(card.id, this.#withDialog(card, dialog));
+    this.#cards.set(card.id, this.#withDialog(card, dialog, request));
     this.deps.changed();
+  }
+
+  /** Sprint 7.2: a card by its id. */
+  card(id: string): FlyCard | undefined {
+    return this.#cards.get(id);
   }
 
   /** The session's state changed. */
@@ -144,9 +155,10 @@ export class FlyQueue {
           kind: 'needs-you',
           at: this.#now(),
         };
-        const dialog = this.#pending.get(sessionId);
+        const pending = this.#pending.get(sessionId);
         this.#pending.delete(sessionId);
-        const card = dialog === undefined ? base : this.#withDialog(base, dialog);
+        const card =
+          pending === undefined ? base : this.#withDialog(base, pending.dialog, pending.request);
         this.#cards.set(card.id, card);
         this.#back(sessionId);
         changed = true;

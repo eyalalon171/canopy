@@ -18,7 +18,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { createServer, type AddressInfo, type Server, type Socket } from 'node:net';
+import { connect, createServer, type AddressInfo, type Server, type Socket } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,6 +38,18 @@ import {
 // Sprint 5.6: the adapter's inbox post and its deny rules, run as shipped. Node's own modules only.
 import { DENIED_TOOLS } from '../../../src/main/agents/claude/commands.ts';
 import { postToInbox } from '../../../src/main/agents/claude/inbox.ts';
+// Sprint 7.2: Fly's answers as shipped: the answering hook, Canopy's listener, the adapter's replies and its send.
+// Their imports without an extension load through `resolve-ts.ts`.
+import { answerRequest } from '../../../src/main/agents/claude/answers.ts';
+import {
+  ANSWER_COMMAND,
+  ANSWER_TIMEOUT_S,
+  ENVELOPE_ANSWER_KEY,
+  ENVELOPE_SECRET_KEY,
+} from '../../../src/main/agents/claude/commands.ts';
+import { sendPrompt } from '../../../src/main/agents/claude/typing.ts';
+import { listenForHooks, type HookWaiter } from '../../../src/main/hook-listener.ts';
+import type { FlyChoice } from '../../../src/shared/fly.ts';
 // T1-18: the adapter's reading of the folder-trust prompt, run on the real output. It has no imports.
 import { showsTrustPrompt, TRUST_TAIL } from '../../../src/main/agents/claude/trust.ts';
 // T5-66: Canopy's own environment, arguments and runner for `gh`, as shipped. Node's own modules and types only.
@@ -55,7 +67,12 @@ import {
   type Scenario,
 } from './checks.ts';
 import { now } from './clock.ts';
-import { buildHookSettings, shellQuote, type HookSettings } from './hooks-config.ts';
+import {
+  buildHookSettings,
+  shellQuote,
+  withAnsweringHook,
+  type HookSettings,
+} from './hooks-config.ts';
 import type { Listener, ReceivedEvent } from './listener.ts';
 import { watchRegistry, type RegistryRecord } from './registry.ts';
 import { SCREEN, waitReady } from './scenarios.ts';
@@ -112,6 +129,11 @@ class Driver {
     writeFileSync(path, JSON.stringify(settings, null, 2));
     this.settingsPath = path;
     return path;
+  }
+
+  /** The harness's own hook socket, where its forwarder sends (sprint 7.2: Canopy's hook names the same variable). */
+  get hookSocket(): string {
+    return this.ctx.env[SOCKET_ENV] ?? '';
   }
 
   /** The run's folder, for files a scenario writes (sprint 5.3: its probe plugin). */
@@ -2003,7 +2025,280 @@ const DRIVES: Record<Scenario, Drive> = {
     const keysAfter = claudeJsonKeys();
     d.mark('keysAdded', JSON.stringify(keysAfter.filter((k) => !keysBefore.includes(k))));
   },
+
+  /**
+   * Sprint 7.2 (P10): Fly's answers, the shipped way, as P1 measured them on 2.1.347. Canopy's answering hook
+   * (`ANSWER_COMMAND`, a day's timeout) runs beside the scenario's forwarder; its socket is served by Canopy's own
+   * listener (`listenForHooks`), each reply is the adapter's (`answerRequest`), and each prompt is sent by `sendPrompt`.
+   * Session A, in `default` mode: a `touch` allowed with a session rule Claude offered (`addDirectories` and
+   * `setMode` for a `touch` in every saved run on 2.1.346–2.1.347; `setMode` is never picked here); a question answered with a pick and typed text; and while the question waits, one waiting hook's
+   * processes and CPU over a minute (P12). Session B, in `plan` mode: a plan sent back with feedback, then approved
+   * with edits accepted, after which its file is written with no prompt. In `fly-dialogs`' folder, trusted already;
+   * `~/.claude.json`'s keys, the folder's settings files and `~/.claude/plans/` are read before and after.
+   */
+  async 'fly-answer'(d) {
+    const folder = join(dirname(d.cwd), 'check-fly-dialogs');
+    for (const file of ['e1-answer-1.txt', 'e1-plan-done.txt']) {
+      rmSync(join(folder, file), { force: true });
+    }
+    rmSync(join(folder, PLANS_DIRECTORY), { recursive: true, force: true });
+    const settingsFiles = () =>
+      ['settings.json', 'settings.local.json']
+        .map((file) => {
+          try {
+            return readFileSync(join(folder, '.claude', file), 'utf8');
+          } catch {
+            return '';
+          }
+        })
+        .join('\0');
+    const settingsBefore = settingsFiles();
+    const keysBefore = claudeJsonKeys();
+    const userPlans = join(homedir(), '.claude', 'plans');
+    const userPlansBefore = filesIn(userPlans);
+
+    // The answering hook's own socket, short enough for a Unix socket's path, served as main serves it. Canopy's hook
+    // and the harness's forwarder both name `CANOPY_HOOK_SOCKET`: what isn't an answering hook goes on to the harness.
+    const dir = mkdtempSync(join(tmpdir(), 'e1a-'));
+    const held: Held[] = [];
+    const harness = d.hookSocket;
+    const listener = await listenForHooks(join(dir, 'a.sock'), (payload, connection) => {
+      const hook = payload['hook'];
+      if (payload[ENVELOPE_ANSWER_KEY] !== 1 || !isRecordValue(hook)) {
+        const onward = connect(harness, () => {
+          onward.end(`${JSON.stringify(payload)}\n`);
+        });
+        onward.on('error', () => undefined);
+        return;
+      }
+      held.push({
+        at: now(),
+        secret: payload[ENVELOPE_SECRET_KEY],
+        hook,
+        waiter: connection.hold(),
+      });
+    });
+    const secret = randomBytes(32).toString('hex');
+    try {
+      d.extraEnv = {
+        [SOCKET_ENV]: listener.socketPath,
+        [SESSION_ENV]: 'e1-fly-answer',
+        [API_SECRET_ENV]: secret,
+      };
+      d.writeSettings({}, (settings) => {
+        withAnsweringHook(settings, ANSWER_COMMAND, ANSWER_TIMEOUT_S);
+        settings['plansDirectory'] = PLANS_DIRECTORY;
+      });
+
+      /** The next answering hook for `tool` from `since` on. */
+      const heldFor = async (tool: string, since: number): Promise<Held> => {
+        const deadline = now() + TURN_TIMEOUT;
+        for (;;) {
+          const found = held.find((h) => h.at >= since && h.hook['tool_name'] === tool);
+          if (found !== undefined) return found;
+          if (now() > deadline) throw new Error(`no answering hook for ${tool}`);
+          await delay(50);
+        }
+      };
+      const sends: { outcome: string; exact: boolean }[] = [];
+      /** Sends `text` as a card's prompt is sent (P7). */
+      const send = async (session: PtySession, text: string): Promise<number> => {
+        const sentAt = now();
+        const submitted = (ms: number) =>
+          d
+            .hook((p) => p.hook_event_name === 'UserPromptSubmit', sentAt, ms)
+            .then(
+              () => true,
+              () => false,
+            );
+        const outcome = await sendPrompt(
+          (data) => {
+            session.press(data);
+            return session.exitedAt === undefined;
+          },
+          text,
+          submitted,
+        );
+        const ups = d
+          .eventsSince(sentAt)
+          .find((e) => e.payload.hook_event_name === 'UserPromptSubmit');
+        const prompt =
+          ups === undefined
+            ? undefined
+            : (ups.payload as unknown as Record<string, unknown>)['prompt'];
+        sends.push({ outcome, exact: prompt === text });
+        return sentAt;
+      };
+      const reply = (h: Held, choice: FlyChoice): number => {
+        const output = answerRequest(h.hook)?.reply(choice);
+        if (output === undefined) throw new Error(`no reply for ${JSON.stringify(choice)}`);
+        const at = now();
+        h.waiter.reply(output);
+        return at;
+      };
+
+      // Session A: a permission with a session rule, then a question, with one waiting hook's cost.
+      const id = randomUUID();
+      d.mark('id', id);
+      let launchedAt = now();
+      const a = d.launch(['--session-id', id, '--permission-mode', 'default'], 'A', {}, folder);
+      await d.ready(a, launchedAt, id);
+
+      const bashAt = await send(
+        a,
+        'Use the Bash tool to run exactly: touch e1-answer-1.txt. Reply with just the word done.',
+      );
+      d.mark('bashAt', bashAt);
+      const bash = await heldFor('Bash', bashAt);
+      const suggestions = bash.hook['permission_suggestions'];
+      const types = Array.isArray(suggestions)
+        ? suggestions.map((x) => (isRecordValue(x) ? String(x['type']) : ''))
+        : [];
+      d.mark('suggestionTypes', JSON.stringify(types));
+      // A rule for this session: Claude's own `addRules` if offered, else its `addDirectories`; never a mode.
+      const index = ['addRules', 'addDirectories'].map((t) => types.indexOf(t)).find((i) => i >= 0);
+      const offered = answerRequest(bash.hook)?.rules ?? [];
+      const rule = offered.find((r) => r.index === index);
+      d.mark('bashChoice', rule === undefined ? 'allow' : (types[rule.index] ?? ''));
+      d.mark('secretSent', bash.secret === secret ? 'yes' : 'no');
+      const bashRepliedAt = reply(
+        bash,
+        rule === undefined ? { kind: 'allow' } : { kind: 'rule', index: rule.index },
+      );
+      d.mark('bashRepliedAt', bashRepliedAt);
+      const bashStop = await d.hook((p) => p.hook_event_name === 'Stop', bashRepliedAt);
+      d.mark('bashStopAt', bashStop.at);
+      d.mark('file1', existsSync(join(folder, 'e1-answer-1.txt')) ? 'made' : 'missing');
+
+      const questionAt = await send(
+        a,
+        'Use the AskUserQuestion tool to ask me one question, "Which colour?", with the header "Colour" and two options, Red and Blue, each with a short description. Then reply with just my answer.',
+      );
+      d.mark('questionAt', questionAt);
+      const question = await heldFor('AskUserQuestion', questionAt);
+      // P12: the one hook waiting, its processes and their CPU over a minute.
+      const costBefore = answeringHookCost(a.pid);
+      await delay(60_000);
+      const costAfter = answeringHookCost(a.pid);
+      d.mark('hookProcesses', costAfter.count);
+      d.mark('hookCpuMs', costAfter.cpuMs - costBefore.cpuMs);
+      d.mark('hookRssKb', costAfter.rssKb);
+      d.mark('hookStillWaiting', question.waiter.closed ? 'no' : 'yes');
+      const questionRepliedAt = reply(question, {
+        kind: 'answers',
+        answers: [{ picks: ['Blue'], typed: 'a little darker' }],
+      });
+      d.mark('questionRepliedAt', questionRepliedAt);
+      const questionStop = await d.hook((p) => p.hook_event_name === 'Stop', questionRepliedAt);
+      d.mark('questionStopAt', questionStop.at);
+      await delay(1500);
+      await d.exit(a);
+
+      // Session B: a plan sent back with feedback, then approved with edits accepted.
+      const idB = randomUUID();
+      d.mark('idB', idB);
+      launchedAt = now();
+      const b = d.launch(['--session-id', idB, '--permission-mode', 'plan'], 'B', {}, folder);
+      await d.ready(b, launchedAt, idB);
+      const planAt = await send(
+        b,
+        'Make a one-line plan to create the file e1-plan-done.txt containing hi, and ask me to approve it. Use no tools but the plan file and ExitPlanMode.',
+      );
+      d.mark('planAt', planAt);
+      const first = await heldFor('ExitPlanMode', planAt);
+      const feedbackAt = reply(first, {
+        kind: 'keep-planning',
+        feedback: 'Add a first step: reply with the word ready.',
+      });
+      d.mark('feedbackAt', feedbackAt);
+      const again = await heldFor('ExitPlanMode', feedbackAt);
+      d.mark('replanAt', again.at);
+      const planInput = again.hook['tool_input'];
+      const planText = isRecordValue(planInput) ? planInput['plan'] : undefined;
+      d.mark(
+        'replanHasFeedback',
+        typeof planText === 'string' && /ready/i.test(planText) ? 'yes' : 'no',
+      );
+      const approvedAt = reply(again, { kind: 'approve-edits' });
+      d.mark('approvedAt', approvedAt);
+      const planStop = await d.hook((p) => p.hook_event_name === 'Stop', approvedAt);
+      d.mark('planStopAt', planStop.at);
+      d.mark('planFileMade', existsSync(join(folder, 'e1-plan-done.txt')) ? 'made' : 'missing');
+      d.mark(
+        'askedAfterApproval',
+        JSON.stringify(held.filter((h) => h.at > approvedAt).map((h) => h.hook['tool_name'])),
+      );
+      await delay(1500);
+      await d.exit(b);
+
+      d.mark('sends', JSON.stringify(sends));
+      d.mark('heldLeftOpen', held.filter((h) => !h.waiter.closed).length);
+    } finally {
+      await listener.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+    d.mark('settingsChanged', settingsFiles() === settingsBefore ? 'no' : 'yes');
+    d.mark('userPlansAdded', filesIn(userPlans).filter((f) => !userPlansBefore.includes(f)).length);
+    const keysAfter = claudeJsonKeys();
+    d.mark('keysAdded', JSON.stringify(keysAfter.filter((k) => !keysBefore.includes(k))));
+  },
 };
+
+/** An answering hook held open by the scenario's listener: its request, and the connection to reply on (7.2). */
+interface Held {
+  readonly at: number;
+  readonly secret: unknown;
+  readonly hook: Record<string, unknown>;
+  readonly waiter: HookWaiter;
+}
+
+/** What one waiting answering hook costs (sprint 7.2, P12): its processes under `claudePid`, their CPU and memory. */
+function answeringHookCost(claudePid: number): { count: number; cpuMs: number; rssKb: number } {
+  const out = spawnSync('ps', ['-A', '-o', 'pid=,ppid=,time=,rss=,command='], { encoding: 'utf8' });
+  const rows = out.stdout.split('\n').flatMap((line) => {
+    const m = /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(\d+)\s+(.*)$/.exec(line);
+    if (m === null) return [];
+    const [, pid, ppid, time, rss, command] = m;
+    return [
+      {
+        pid: Number(pid),
+        ppid: Number(ppid),
+        time: time ?? '',
+        rss: Number(rss),
+        command: command ?? '',
+      },
+    ];
+  });
+  const below = (roots: ReadonlySet<number>) => {
+    const found = new Set(roots);
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const r of rows) {
+        if (found.has(r.ppid) && !found.has(r.pid)) {
+          found.add(r.pid);
+          grew = true;
+        }
+      }
+    }
+    return found;
+  };
+  // The hook's `sh` carries the envelope's key in its command; its forks, `nc` and `sleep` are below it.
+  const session = below(new Set([claudePid]));
+  const roots = rows.filter((r) => session.has(r.pid) && r.command.includes(ENVELOPE_ANSWER_KEY));
+  const hook = below(new Set(roots.map((r) => r.pid)));
+  const mine = rows.filter((r) => hook.has(r.pid));
+  // `ps`' time: [[dd-]hh:]mm:ss.cc
+  const ms = (time: string) =>
+    time
+      .replace(/^(\d+)-/, (_m, days: string) => `${String(Number(days) * 24)}:`)
+      .split(':')
+      .reduce((total, part) => total * 60 + Number(part), 0) * 1000;
+  return {
+    count: mine.length,
+    cpuMs: Math.round(mine.reduce((total, r) => total + ms(r.time), 0)),
+    rssKb: mine.reduce((total, r) => total + r.rss, 0),
+  };
+}
 
 /** The folder `fly-plan`'s session saves its plan in, inside its own folder (T7-6). */
 const PLANS_DIRECTORY = 'e1-plans';

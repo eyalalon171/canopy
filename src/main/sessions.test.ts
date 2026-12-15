@@ -127,6 +127,7 @@ describe('Sessions', () => {
           return `secret-${id}`;
         },
         forget: (id) => forgotten.push(id),
+        verify: () => false, // 7.2
       },
     );
     const a = await sessions.start({ cwd: '/', cols: 80, rows: 24, name: 'app-5.4' });
@@ -365,5 +366,73 @@ describe('Sessions', () => {
     await sessions.start({ cwd: '/', cols: 80, rows: 24 });
     await sessions.stopAll();
     expect(log.exits).toHaveLength(2);
+  });
+});
+
+// Sprint 7.2 (P3): an answering hook's payload, held for Fly only for a running session with its own secret.
+describe('Sessions.answering (sprint 7.2)', () => {
+  function answeringAdapter() {
+    const adapter = fakeAdapter('read line');
+    return Object.assign(adapter, {
+      answering: (p: Readonly<Record<string, unknown>>) =>
+        p['answer'] === true ? { secret: String(p['secret']) } : undefined,
+      answerRequest: (p: Readonly<Record<string, unknown>>) =>
+        p['known'] === true
+          ? {
+              key: 'k',
+              dialog: { kind: 'plan' as const, plan: 'p' },
+              rules: [],
+              reply: () => undefined,
+            }
+          : undefined,
+    });
+  }
+
+  function held() {
+    const replies: (string | undefined)[] = [];
+    const waiter = {
+      replies,
+      reply: (o?: string) => replies.push(o),
+      closed: false,
+      onClose: () => undefined,
+    };
+    return { waiter, connection: { hold: () => waiter } };
+  }
+
+  it('hands a known request of a running session with its secret to the sink, and answers any other at once', async () => {
+    const adapter = answeringAdapter();
+    const { sink } = recorder();
+    const waits: string[] = [];
+    const sessions = new Sessions(
+      adapter,
+      { ...sink, waiting: (id: string) => waits.push(id) },
+      () => Promise.resolve('/bin/sh'),
+      {},
+      () => ({}),
+      { issue: () => 'good', forget: () => undefined, verify: (_id, s) => s === 'good' },
+    );
+    const a = await sessions.start({ cwd: '/', cols: 80, rows: 24 });
+    if (a.kind !== 'started') throw new Error('not started');
+    const base = { session_id: a.sessionId, answer: true, known: true };
+
+    const ok = held();
+    expect(sessions.answering({ ...base, secret: 'good' }, ok.connection)).toBe(true);
+    expect(waits).toEqual([a.sessionId]);
+    expect(ok.waiter.replies).toEqual([]);
+
+    for (const payload of [
+      { ...base, secret: 'bad' },
+      { ...base, secret: 'good', known: false },
+      { ...base, secret: 'good', session_id: 'not-running' },
+    ]) {
+      const refused = held();
+      expect(sessions.answering(payload, refused.connection)).toBe(true);
+      expect(refused.waiter.replies).toEqual([undefined]);
+    }
+    expect(waits).toEqual([a.sessionId]);
+
+    // A report is not an answering hook's: it goes on to the watcher.
+    expect(sessions.answering({ session_id: a.sessionId }, held().connection)).toBe(false);
+    await sessions.stop(a.sessionId);
   });
 });

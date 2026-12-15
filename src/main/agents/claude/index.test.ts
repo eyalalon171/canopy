@@ -18,6 +18,7 @@ import type { FlyEvent } from '../../../shared/fly'; // 7.1
 import type { ConversationStart, PlanLimits, SessionLink, SessionUsage } from '../../../shared/api';
 import type { AgentAdapter, AgentState, SessionWatcher } from '../adapter';
 import { createClaudeAdapter } from '.';
+import { requestKey } from './answers'; // 7.2
 import { apiMcpConfig } from './hooks';
 
 /**
@@ -132,6 +133,8 @@ describe('Claude adapter', () => {
         event: {
           type: 'dialog',
           dialog: { kind: 'permission', tool: 'Bash', input: '{\n  "command": "ls"\n}' },
+          // 7.2 (P8): the exact request it shows, keyed by its tool and input.
+          request: requestKey({ tool_name: 'Bash', tool_input: { command: 'ls' } }),
         },
         state: 'working',
       },

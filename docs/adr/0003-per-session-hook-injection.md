@@ -261,3 +261,12 @@ rule passes every criterion.
 - Sessions started outside Canopy show no state (brief decision 2).
 - Hooks only take effect after the folder-trust prompt is accepted. That prompt defaults to "No, exit", so Canopy
   must never answer it blindly (Phase 1).
+- *Amended 2026-12-15 (sprint [7.2](../sprints/phase-7/sprint-7.2-fly-answer.md), [ADR 0026](0026-answering-from-the-window.md)):
+  **one synchronous hook, which answers only what the user picked in *Fly*.** Each session with the session API's
+  secret gets a second `PermissionRequest` handler in its `--settings`, Canopy's answering hook (`timeout` 86 400 s).
+  It waits for main, which replies only with the user's choice from *Fly* for that exact request, built by the adapter:
+  `allow` or `deny`, an `updatedInput` with the question's answers or the plan as given, and `updatedPermissions` in
+  the session's scope only (never a settings file). Otherwise it replies with no decision and the dialog is the
+  terminal's, as before. Claude Code shows the dialog while the hook waits, an answer in the terminal wins, and the
+  hook keeps running until main closes it, its timeout, or `SessionEnd`. The state rule is unchanged: the answer's
+  `PostToolUse` or `Stop` moves the light as a terminal answer's does.

@@ -13,6 +13,7 @@ import type { ActivityRow } from './activity'; // sprint 5.19
 import type { PermissionMode, RepoPermissionMode, SetSpendFigureResult } from './project-settings'; // sprint 7.5
 import type { SpendMark } from './project-settings'; // T7-4
 import type { FlyLine, FlySnapshot } from './fly'; // sprint 7.1
+import type { FlyAnswerResult, FlyChoice, FlySendResult } from './fly'; // sprint 7.2
 
 /** Whether a second session on a repo gets a worktree: ask each time, always, or never (brief decision 4). */
 export type WorktreeChoice = 'ask' | 'always' | 'never';
@@ -1704,4 +1705,21 @@ export interface CanopyApi {
 /** T7-13: the IPC channel of a card's *Open* and *Mark seen*. */
 export const FLY_SEEN_CHANNELS = {
   seen: 'fly:seen',
+} as const;
+
+// Sprint 7.2: answering from Fly (ADR 0026). The window names a card, the request it showed and a choice, or a card
+// and the prompt typed on it; main checks each against the card (the race rule, P8) and never takes a hook reply or a
+// key sequence from the window (P9).
+
+export interface CanopyApi {
+  /** Answers a *needs you* card's dialog with `choice`, for the `request` it showed. Refused with why, and nothing sent. */
+  flyAnswer(cardId: string, request: string, choice: FlyChoice): Promise<FlyAnswerResult>;
+  /** Sends the next prompt from a *turn ended* card: typed, submitted and confirmed, or typed and not sent. */
+  flySendPrompt(cardId: string, text: string): Promise<FlySendResult>;
+}
+
+/** Sprint 7.2: the IPC channels of Fly's answers. */
+export const FLY_ANSWER_CHANNELS = {
+  answer: 'fly:answer',
+  send: 'fly:send',
 } as const;

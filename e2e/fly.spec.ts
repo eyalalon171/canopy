@@ -8,13 +8,25 @@
  * built app, its own app data and the fake `claude`, which replays the hooks measured on 2.1.346 and 2.1.347.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
+import type { CanopyApi } from '../src/shared/api';
 import { launchCanopy } from './app';
+
+/** Sprint 7.2: the window's answer calls, as a spec makes them itself, past the window's own checks. */
+type FlyCalls = Pick<CanopyApi, 'flyAnswer' | 'flySendPrompt'>;
 
 /** An element's widths, as a spec's types (no DOM library) see it. */
 interface Wide {
@@ -148,8 +160,15 @@ test('the inbox puts what blocks first; keys select, fold and open; a message br
     await expect(row('Session 2').locator('.fly-row-summary')).toContainText('Bash:');
     // The detail: the whole request, its suggestions, and what started its turn (P12).
     await expect(detail.locator('.fly-code')).toContainText('"command": "touch b3.txt"');
-    await expect(detail).toContainText('Allow Bash(touch:*) (session)');
-    await expect(detail).toContainText('Switch this session to acceptEdits (session)');
+    // Sprint 7.2: its suggestions are the answer's buttons, each for this session only.
+    await expect(
+      detail.getByRole('button', {
+        name: "Allow, and don't ask again this session: Bash(touch:*)",
+      }),
+    ).toBeVisible();
+    await expect(
+      detail.getByRole('button', { name: 'Allow, and accept edits this session' }),
+    ).toBeVisible();
     await expect(detail.getByRole('region', { name: 'What started it' })).toContainText(
       'You askedwork on the fake task',
     );
@@ -219,10 +238,15 @@ test('a question, a plan and a cut request show whole in the detail, with what w
     await expect(detail.locator('.fly-pill')).toHaveText('Question');
     await expect(detail).toContainText('Colour');
     await expect(detail).toContainText('Which colour?');
-    await expect(detail.locator('.fly-options li')).toHaveText([
-      '○ Red · Choose red',
-      '○ Blue · Choose blue',
-    ]);
+    // Sprint 7.2: the options are the answer's, one list.
+    await expect(detail.getByRole('radio')).toHaveCount(2);
+    await expect(
+      detail.getByRole('radio', { name: 'Red · Choose red', exact: true }),
+    ).toBeVisible();
+    await expect(
+      detail.getByRole('radio', { name: 'Blue · Choose blue', exact: true }),
+    ).toBeVisible();
+    await expect(detail.locator('.fly-options')).toHaveCount(0);
     const started = detail.getByRole('region', { name: 'What started it' });
     await expect(started.locator('.fly-asked')).toHaveText('pick a colour for the header');
     await closeFly();
@@ -815,6 +839,202 @@ test.describe("the selection across a reopen, Later while nothing else waits, an
       expect((box?.y ?? 0) + (box?.height ?? 0)).toBeGreaterThan(
         ((await rail.locator('.rail-foot .settings-button').last().boundingBox())?.y ?? 0) + 1,
       );
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+// Sprint 7.2: answering from Fly (ADR 0026). The fake runs Canopy's answering hook beside each dialog and acts on its
+// reply in the order P1 measured on 2.1.347, printing what it got (`fly answer: …`).
+test.describe('answers from Fly (sprint 7.2)', () => {
+  test('a permission rule, a several-select answer with typed text and a plan approval, each from Fly; the light leaves needs you', async () => {
+    const repo = makeRepo('fly-answers');
+    const data = dataWith('data-answers', [repoEntry(repo, 'fly-answers')]);
+    const { app, page } = await launchCanopy({
+      data,
+      pick: repo,
+      claudeConfigDir: join(work, 'claude-config-answers'),
+    });
+    const { session, terminal, type, flyButton, fly, detail, closeFly } = helpers(page);
+    try {
+      await page.getByRole('button', { name: 'New session in fly-answers' }).click();
+      await expect(terminal('s1')).toContainText('fake agent ready');
+
+      // A permission, its first suggestion picked by its key: one session rule, no settings file (P4).
+      await type('s1', 'work');
+      await type('s1', 'flyask');
+      await expect(session('s1')).toHaveAttribute('data-light', 'needs_you');
+      await flyButton.click();
+      await expect(detail.locator('[data-fly-request]')).toBeVisible();
+      // P12: the hook that waits, in the header.
+      await expect(fly.getByTestId('fly-hooks')).toHaveText(
+        '1 hook waits for an answer · the oldest under a minute',
+      );
+      await page.keyboard.press('1');
+      await expect(session('s1')).toHaveAttribute('data-light', 'working', { timeout: 3000 });
+      await expect(fly.getByTestId('fly-hooks')).toHaveCount(0);
+      await closeFly();
+      await expect(terminal('s1')).toContainText('fly answer: allow addRules:session');
+
+      // A several-select question: two picks by key and a typed answer, sent as one (P5).
+      await type('s1', 'flymulti');
+      await flyButton.click();
+      await expect(detail.getByRole('checkbox', { name: 'Blue' })).toBeVisible();
+      await page.keyboard.press('1');
+      await page.keyboard.press('3');
+      await expect(detail.getByRole('checkbox', { name: 'Red' })).toHaveAttribute(
+        'aria-checked',
+        'true',
+      );
+      await detail.getByRole('textbox', { name: 'Your own answer: Which colours?' }).fill('Teal');
+      await detail.getByRole('button', { name: 'Answer' }).click();
+      await expect(session('s1')).toHaveAttribute('data-light', 'working', { timeout: 3000 });
+      await closeFly();
+      await expect(terminal('s1')).toContainText(
+        'fly answer: allow - {"Which colours?":"Red, Blue, Teal"}',
+      );
+
+      // A plan approved with edits accepted, for this session only (P6).
+      await type('s1', 'flyplan');
+      await flyButton.click();
+      await expect(detail.getByRole('button', { name: 'Approve, and accept edits' })).toBeVisible();
+      await page.keyboard.press('e');
+      await expect(session('s1')).toHaveAttribute('data-light', 'working', { timeout: 3000 });
+      await closeFly();
+      await expect(terminal('s1')).toContainText('fly answer: allow acceptEdits:session');
+    } finally {
+      await app.close();
+    }
+  });
+
+  test("a deny and a plan's feedback from Fly; the terminal's answer first leaves a click after it refused", async () => {
+    const repo = makeRepo('fly-race');
+    const data = dataWith('data-race', [repoEntry(repo, 'fly-race')]);
+    const { app, page } = await launchCanopy({
+      data,
+      pick: repo,
+      claudeConfigDir: join(work, 'claude-config-race'),
+    });
+    const { session, terminal, type, flyButton, detail, closeFly } = helpers(page);
+    try {
+      await page.getByRole('button', { name: 'New session in fly-race' }).click();
+      await expect(terminal('s1')).toContainText('fake agent ready');
+
+      // Keep planning, with the feedback typed after `p` (P6).
+      await type('s1', 'work');
+      await type('s1', 'flyplan');
+      await flyButton.click();
+      // Keys only once the card shows: a letter typed before it would be another choice's key.
+      await expect(detail.getByRole('button', { name: 'Keep planning' })).toBeVisible();
+      await page.keyboard.press('p');
+      await expect(
+        detail.getByRole('textbox', { name: 'What to change in the plan' }),
+      ).toBeFocused();
+      await page.keyboard.type('Add a test first');
+      // The draft stays across Fly closed and opened again.
+      await closeFly();
+      await flyButton.click();
+      await expect(detail.getByRole('textbox', { name: 'What to change in the plan' })).toHaveValue(
+        'Add a test first',
+      );
+      await detail.getByRole('button', { name: 'Keep planning' }).click();
+      await expect(session('s1')).toHaveAttribute('data-light', 'working', { timeout: 3000 });
+      await closeFly();
+      await expect(terminal('s1')).toContainText('fly answer: deny -');
+
+      // A permission denied by its key.
+      await type('s1', 'flyask');
+      await flyButton.click();
+      await expect(detail.getByRole('button', { name: 'Deny' })).toBeVisible();
+      await page.keyboard.press('d');
+      await expect(session('s1')).not.toHaveAttribute('data-light', 'needs_you', { timeout: 3000 });
+      await closeFly();
+      await expect(terminal('s1')).toContainText('fly answer: deny -');
+
+      // The race (P8): the card read, then the terminal answers first. The card goes within 2 s, and an answer sent
+      // for it after is refused in main, with nothing sent: the window's own click can no longer reach it.
+      await type('s1', 'flyask');
+      await flyButton.click();
+      const answer = detail.locator('[data-fly-request]');
+      await expect(answer).toBeVisible();
+      const cardId = (await detail.locator('[data-fly-card]').getAttribute('data-fly-card')) ?? '';
+      const request = (await answer.getAttribute('data-fly-request')) ?? '';
+      await closeFly();
+      await type('s1', 'allow');
+      await expect(session('s1')).toHaveAttribute('data-light', 'working');
+      await flyButton.click();
+      await expect(detail.locator(`[data-fly-card="${cardId}"]`)).toHaveCount(0, { timeout: 2000 });
+      const late = await page.evaluate(
+        ([id, key]) =>
+          (globalThis as unknown as { canopy: FlyCalls }).canopy.flyAnswer(id ?? '', key ?? '', {
+            kind: 'allow',
+          }),
+        [cardId, request],
+      );
+      expect(late).toEqual({
+        ok: false,
+        reason: 'This card is gone: it was answered or its session moved on.',
+      });
+      await closeFly();
+      await expect(terminal('s1')).not.toContainText('fly answer: allow');
+    } finally {
+      await app.close();
+    }
+  });
+
+  test("a turn-ended card's prompt reaches the session once; one over 8 KiB is refused in the window and in main", async () => {
+    const repo = makeRepo('fly-prompt');
+    const data = dataWith('data-prompt', [repoEntry(repo, 'fly-prompt')]);
+    const { app, page } = await launchCanopy({
+      data,
+      pick: repo,
+      claudeConfigDir: join(work, 'claude-config-prompt'),
+    });
+    const { session, terminal, type, flyButton, fly, detail } = helpers(page);
+    try {
+      await page.getByRole('button', { name: 'New session in fly-prompt' }).click();
+      await expect(terminal('s1')).toContainText('fake agent ready');
+      await page.getByRole('button', { name: 'New session in fly-prompt' }).click();
+      await expect(terminal('s2')).toContainText('fake agent ready');
+      // The turn ends while another session is selected, so it waits on the user (`later`: Stop 1.5 s on).
+      await type('s1', 'work');
+      await type('s1', 'later');
+      await session('s2').click();
+      await expect(session('s1')).toHaveAttribute('data-light', 'finished');
+      await flyButton.click();
+      await expect(detail.locator('.fly-pill')).toHaveText('Turn ended');
+
+      // Over 8 KiB: Send is off and says why; main refuses it too (P9).
+      const box = detail.getByRole('textbox', { name: 'Prompt to send' });
+      await box.fill('x'.repeat(8 * 1024 + 1));
+      await expect(detail.getByRole('button', { name: 'Send' })).toBeDisabled();
+      await expect(detail).toContainText('over the 8 KiB a card sends');
+      const cardId = (await detail.locator('[data-fly-card]').getAttribute('data-fly-card')) ?? '';
+      const big = await page.evaluate(
+        (id) =>
+          (globalThis as unknown as { canopy: FlyCalls }).canopy.flySendPrompt(
+            id,
+            'x'.repeat(9000),
+          ),
+        cardId,
+      );
+      expect(big).toMatchObject({ ok: false });
+
+      // `r` types in the box; Enter sends; the session works within 2 s, the prompt sent once (P7).
+      await box.fill('');
+      await page.locator('body').click({ position: { x: 1, y: 1 } });
+      await page.keyboard.press('r');
+      await expect(box).toBeFocused();
+      await page.keyboard.type('prompt hello from Fly');
+      await page.keyboard.press('Enter');
+      await expect(session('s1')).toHaveAttribute('data-light', 'working', { timeout: 2000 });
+      await expect(fly.locator('.fly-row .fly-pill')).toHaveCount(0);
+      // The fake keeps each prompt it got: the one session's file holds it once.
+      const conversations = join(work, 'claude-config-prompt', 'fake-conversations');
+      const [file] = readdirSync(conversations);
+      const prompts = readFileSync(join(conversations, file ?? ''), 'utf8').split('\n');
+      expect(prompts.filter((l) => l === 'hello from Fly')).toHaveLength(1);
     } finally {
       await app.close();
     }

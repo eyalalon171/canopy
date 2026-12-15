@@ -108,12 +108,19 @@
    session idle since its turn ended, which was never measured. The maintainer picks from the trial's counts: a send
    confirmed by its `UserPromptSubmit` (one more Enter, then *typed, not sent* with *Open*), or typed unsent with the
    Enter left to the user.
+   *Note, 2026-12-15 (sprint 7.2, maintainer):* **the confirmed send**, picked from P1 (a)'s counts: 20 of 20 typed
+   prompts reached an idle session on the first Enter, each exact and once. It is typed in pieces, never pasted: a 3 KiB
+   paste reached Claude as `<pasted_content>`. At most 8 KiB ([ADR 0026](../../adr/0026-answering-from-the-window.md)).
 6. **A permission card offers every choice the terminal offers,** "don't ask again" included, **and *Open*** to go
    to the session's terminal (maintainer).
    *Note, 2026-12-13 (maintainer):* amended. A hook can't give the terminal's own choices (the trial of 2026-12-11), so
    a card offers *Allow*, *Deny*, and each `permission_suggestions` rule as *don't ask again this session*, in the
    session's scope. The terminal's project-wide rule stays behind *Open*. No card switches a session to auto mode,
    which is 7.5's per-project mode.
+   *Note, 2026-12-15 (sprint 7.2):* as shipped ([ADR 0026](../../adr/0026-answering-from-the-window.md)). Each
+   suggestion is offered in words (*Allow, and don't ask again this session: Bash(touch:\*)*, *…allow access to
+   <folder> this session*, *…accept edits this session*); a `setMode` to any other mode isn't offered. On 2.1.346 and
+   2.1.347 a Bash `touch` is offered `addDirectories` and `setMode`, never `addRules` (every saved e1 run).
 7. **Fly comes before the phone** (maintainer). Phase 6 then carries Fly's queue, cards and answers over the
    network; its own cards and typed keys are replaced by Fly's.
 8. **Two sprints, watch then answer** (maintainer), in **a new Phase 7 — Fly**, run ahead of Phase 6, with no
@@ -169,6 +176,20 @@ at once and Fly types the measured keys. If neither works, that kind gets *Open*
 | 7.2 | `pnpm e1 checks` for each answered kind, after a Claude Code upgrade | PASS, or a FAIL that names the change before a user answers wrongly |
 
 A failed criterion triggers diagnosis and a discussion with the maintainer, not automatic abandonment.
+
+*Note, 2026-12-15 (sprint [7.2](../../sprints/phase-7/sprint-7.2-fly-answer.md), P1's verdicts on Claude Code
+2.1.347; [ADR 0026](../../adr/0026-answering-from-the-window.md)):*
+
+- **Every kind is answered by Canopy's answering hook** over the hook socket (the maintainer's pick), a synchronous
+  `PermissionRequest` hook of `sh` and `nc` that waits up to a day. Claude Code doesn't end it when the terminal
+  answers, so main closes each waiting hook once its request is gone, and *Fly*'s header counts those that wait. One
+  waiting hook is 2 processes, about 3.8 MB, and no measurable CPU over a minute (`pnpm e1 checks`' `fly-hook-cost`).
+- **A plan approval** takes *Approve* (the mode `default`), *Approve, and accept edits* (`acceptEdits` for the
+  session) and *Keep planning* with feedback; every approve passes the input as given, or the approval stays on
+  screen. A bare feedback message reached Claude as a tool's text, which it set aside: it is sent as the user's answer
+  from Canopy.
+- **A question** takes free text in `updatedInput.answers` (the terminal's *Other*), several picks for `multiSelect`,
+  and every question of a card in one reply.
 
 *Note, 2026-12-11 (sprint 7.1, opened and paused for the [leads brief](leads-design-brief.md); its worktree removed,
 its results kept here for 7.1's restart and for 7.2):*

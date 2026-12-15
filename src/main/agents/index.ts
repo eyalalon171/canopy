@@ -10,9 +10,11 @@ export type {
   AgentContext,
   AgentFirstRun,
   AgentMessage,
+  AgentRequest, // 7.2
   AgentState,
   LaunchOptions,
   LaunchSpec,
+  SendOutcome, // 7.2
   SessionEvents,
   SessionWatcher,
 } from './adapter';

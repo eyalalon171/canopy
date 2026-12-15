@@ -37,7 +37,9 @@ export type Transport =
 
 type Handler =
   | { type: 'http'; url: string; timeout: number }
-  | { type: 'command'; command: string; async: true };
+  | { type: 'command'; command: string; async: true }
+  // Sprint 7.2: Canopy's answering hook, synchronous, whose reply Claude Code reads.
+  | { type: 'command'; command: string; timeout: number };
 
 interface MatcherGroup {
   matcher?: string;
@@ -70,4 +72,13 @@ export function buildHookSettings(transports: Transport | readonly Transport[]):
 /** Quotes a string for a POSIX shell. */
 export function shellQuote(value: string): string {
   return `'${value.replaceAll("'", `'\\''`)}'`;
+}
+
+/**
+ * Sprint 7.2: adds Canopy's answering hook beside `PermissionRequest`'s own handlers, as the adapter's settings do
+ * (`src/main/agents/claude/hooks.ts`): a synchronous command, so Claude Code reads its reply, for at most `timeout`
+ * seconds. The only hook here that may answer.
+ */
+export function withAnsweringHook(settings: HookSettings, command: string, timeout: number): void {
+  settings.hooks['PermissionRequest']?.[0]?.hooks.push({ type: 'command', command, timeout });
 }
