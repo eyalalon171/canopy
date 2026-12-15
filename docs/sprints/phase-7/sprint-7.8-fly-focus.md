@@ -1,0 +1,142 @@
+---
+sprint: "7.8"
+phase: 7
+title: Fly focus — arrows through the overview, a pop-out, and a HUD
+status: planned
+planned: 2026-12-15
+opened:
+closed:
+branch: sprint-7.8-fly-focus
+base:
+depends_on: ["7.7", "7.2"]
+touches:
+  - src/renderer/src/FlyView.tsx       # the overview's focus, the pop-out, Enter, the Esc ladder
+  - src/renderer/src/fly-view.ts       # the shared focus, reopening on it
+  - src/renderer/src/fly-view.test.ts
+  - src/renderer/src/fly-focus.ts      # new: moving by position, the pop-out's side, the HUD's ring
+  - src/renderer/src/fly-focus.test.ts # new
+  - src/renderer/src/FlyHud.tsx        # new: the HUD, its readable centre and its ring
+  - src/renderer/src/FlyAnswer.tsx     # 7.2's answers, reused in the HUD's centre
+  - src/renderer/src/styles.css
+  - src/renderer/src/App.tsx           # where Fly was opened from; the terminal's host while live
+  - src/renderer/src/TerminalPane.tsx  # P8: the session's one terminal moved into the HUD and back
+  - src/renderer/src/terminal.ts
+  - e2e/fly.spec.ts
+  - tools/e1-harness/src/checks.ts     # P1: Claude's redraw after a resize, as measured
+  - tools/e1-harness/src/checks-run.ts
+  - tools/e1-harness/src/checks.test.ts
+  - docs/research/briefs/fly-inbox-design-brief.md # a note on decisions 6 and 8
+  - docs/guide.md
+issues: []
+---
+
+# Sprint 7.8 — Fly focus: arrows through the overview, a pop-out, and a HUD
+
+- **Phase:** 7 — Fly
+- **Artifact:** *Fly*'s overview driven by the keyboard: a focus moved by arrows, the focused session popping out over
+  its neighbours, a HUD (`Enter`) with one session's readable centre and every other session around it, the session's
+  own terminal on a key, and one Esc ladder back to where the user came from.
+- **Goal:** triage and supervise every session from the keyboard in *Fly*, without losing one's place.
+- **Seed:** the [Fly focus brief](../../research/briefs/fly-focus-design-brief.md) (2026-12-15, 4 rounds and one
+  spike), decisions 1–12; it amends the [Fly inbox brief](../../research/briefs/fly-inbox-design-brief.md)'s decisions 6
+  and 8.
+
+## Plan
+
+- [ ] **P1 The live terminal's trial, at the opening** (the brief's C5): with the real `claude` in a throwaway repo
+  under `canopy-e1/`, in the hidden built window, move a running session's terminal into a HUD-sized host and back ten
+  times, resized each way. It passes when no output is lost (its scrollback included), Claude's screen reads right after
+  each redraw, and it shows within 150 ms each way. The result and the numbers go in the Log; P8 is built only if it
+  passes (else the brief's deferral, and the rest ships). Claude's redraw after a resize gets a `pnpm e1 checks` check
+  (`CLAUDE.md` → *Once a sprint depends on what a trial measured*).
+- [ ] **P2 A focus in the overview, moved by position** (decision 2): one tile has a visible focus ring and a real focus
+  (a roving `tabindex`, announced by its session's label); ←↑→↓ focus the nearest tile in that direction, across repo
+  groups, and past the last tile it stays; a click focuses. With twelve sessions in three repos at 1280 × 800, any
+  session is focused from any other in four presses or fewer (C1).
+- [ ] **P3 The focused tile pops out** (decision 3): about twice its size, drawn over the tiles to its right and below,
+  opening left or up near the window's edge so it is never cut off. It shows the repo › branch, the plan item and
+  progress, context % and spend, the tool running, the last reply as Markdown elements, the plan's steps, and a waiting
+  dialog with 7.2's buttons, which a click answers and its keys don't (decision 8). Moving the focus moves no other
+  tile, by 0 px (C2).
+- [ ] **P4 One focus, kept** (decision 10): the session focused in the overview is the one whose item the inbox selects,
+  and the other way round; `v` and `i` keep it in view. Closing and reopening *Fly* shows the view it was left in on the
+  same focus, never the HUD or the live terminal (C4).
+- [ ] **P5 The HUD on `Enter`** (decisions 4 and 5): from the overview or the inbox, on the focused session: a 5 × 5
+  grid, the session in the 3 × 3 centre, the others in the ring in the overview's order, the nearest 16 when there are
+  more. ←/→ centre the previous or next session, ↑/↓ the previous or next repo's first; a click on a ring tile centres it.
+- [ ] **P6 The HUD's readable centre** (decision 5): the session's head as the pop-out's, its last three turns from
+  *Activity*'s rows (`activityRows`: the prompt, the tool calls in one line, the reply as Markdown elements) and the last
+  reply, updating as the session works, and a waiting dialog with 7.2's answers, whose keys answer there (decision 8).
+  No new `CanopyApi` call; a gap found is a named call checked in main.
+- [ ] **P7 The HUD counts as looking** (decision 7): a session put in the HUD's centre has its *turn ended* item marked
+  seen, as *Open* does; focusing a tile or its pop-out never does.
+- [ ] **P8 The live terminal on `t`** (decision 6, if P1 passed): the session's own terminal moves into the HUD's
+  centre, fitted to it, and takes the keys; **⌘Esc** gives it back to the readable centre, plain Esc reaching Claude.
+  Leaving the HUD returns it to the workspace fitted to its pane there; never a second xterm.
+- [ ] **P9 The Esc ladder** (decision 11, C3): live terminal → (⌘Esc) HUD → (Esc) the overview on the same focus → (Esc)
+  the workspace, on the session and tab the user opened *Fly* from; Canopy's drawer, when open, closes first. `o` opens
+  the focused session instead.
+- [ ] **P10 The workspace keeps its place** (accepted default, C4): after a round trip through *Fly* with no live
+  terminal, the session shows the same tab at the same scroll, and its terminal was not resized or redrawn.
+- [ ] **P11 No animation** (decision 9): the focus, the pop-out, the HUD and each view switch are instant.
+- [ ] **P12 The docs:** `docs/guide.md`'s *Fly* section with the keys; the Fly inbox brief's note on decisions 6 and 8;
+  the README's and the guide's screenshots taken again (`pnpm screenshots`).
+
+## Testing
+
+### Automated tests
+
+- [ ] `pnpm check` passes; the train's gate passes
+- [ ] `fly-focus.test.ts`: moving by position across groups of uneven rows; staying at the edges; the pop-out's side at
+  each edge; the ring's slots and the nearest 16 of 20
+- [ ] `fly-view.test.ts`: the shared focus between the overview and the inbox; reopening on the view and focus left,
+  never the HUD
+- [ ] `e2e/fly.spec.ts`, with the fake `claude`:
+  - C1: twelve sessions in three repos at 1280 × 800, every pair reached in four presses or fewer
+  - C2: every other tile's box unchanged, to the pixel, across a run of arrow presses with the pop-out open
+  - C3: each Esc of the ladder goes up one level, ending on the session and tab Fly was opened from
+  - C4: leaving and reopening Fly keeps its view and focus; the workspace's tab and scroll come back unchanged
+  - the HUD marks a *turn ended* item seen and the pop-out doesn't; a dialog's key answers in the HUD and not from the
+    pop-out
+  - each test of a fix run once with the fix taken out, failing (`CLAUDE.md`)
+- [ ] `pnpm e1 checks`: the new resize-redraw check passes on the installed Claude Code
+
+### Manual verification
+
+In the batch's manual-check row, once the batch is on `main`:
+
+- [ ] With the real `claude` in several sessions, the maintainer drives the overview by arrows only, opens the HUD with
+  `Enter`, steps through sessions with ←/→ and repos with ↑/↓, and answers a waiting permission in the HUD by its key
+- [ ] `t` in the HUD: the session's terminal, typeable, readable after its redraw; ⌘Esc back; Esc out of the HUD and
+  out of Fly lands on the session and tab Fly was opened from
+- [ ] After two weeks, the brief's success measures
+
+## Parallel work
+
+None planned yet; the next batch's lead names its neighbours. `FlyView.tsx`, `fly-view.ts`, `App.tsx` and
+`e2e/fly.spec.ts` are shared files most *Fly* work touches: a branch beside this one merges after it.
+
+## Open questions
+
+- None that block the opening; P1's result decides P8.
+
+## Log
+
+- 2026-12-15 — planned; seed: the [Fly focus brief](../../research/briefs/fly-focus-design-brief.md)
+
+## Close
+
+- **Outcome:**
+- **Tests:**
+- **Manual verification:**
+- **Decisions recorded:**
+- **Retro:**
+- **Deferred:**
+- **Deviations:**
+  ```yaml
+  - action:
+    target:
+    change:
+    rationale:
+  ```
+- **Next hint:**
