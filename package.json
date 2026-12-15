@@ -31,7 +31,7 @@
     "ci:local": "pnpm check && pnpm e2e",
     "ci:report": "node scripts/ci-report.ts",
     "test:timings": "vitest run --reporter=json --outputFile=test-results/unit.json && node scripts/unit-timings.ts test-results/unit.json",
-    "e1": "node tools/e1-harness/src/run.ts",
+    "e1": "node --import ./tools/e1-harness/src/resolve-ts.ts tools/e1-harness/src/run.ts",
     "transcript": "node tools/transcript/src/transcript.ts",
     "postinstall": "node scripts/fix-spawn-helper.ts && install-electron"
   },
