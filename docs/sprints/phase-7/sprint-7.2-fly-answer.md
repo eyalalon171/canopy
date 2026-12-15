@@ -2,10 +2,10 @@
 sprint: "7.2"
 phase: 7
 title: Fly — answer every session in place
-status: in-progress
+status: closed
 planned: 2026-12-10
 opened: 2026-12-15
-closed:
+closed: 2026-12-15
 branch: sprint-7.2-fly-answer
 base: main
 depends_on: ["7.1", "7.7"]
@@ -176,11 +176,11 @@ only, and its keys become a follow-up sprint after a trial; this sprint types no
 
 ### Automated tests
 - [ ] `pnpm check` passes locally, and the PR's gate (`pnpm ci:report`, or the train's in a batch)
-- [ ] Unit: the adapter's hook reply for each kind and choice, from the trial's fixtures; the race rule's refusals
+- [x] Unit: the adapter's hook reply for each kind and choice, from the trial's fixtures; the race rule's refusals
   (light left *needs you*, a different request, the card gone); `flyAnswer`'s and `flySendPrompt`'s checks in main (a
   choice not offered, text over 8 KiB); the synchronous hook returning at once with no decision when main isn't
   listening; the prompt's send as P1 (a) decided (a confirmed send's second Enter and its *typed, not sent*)
-- [ ] e2e (`e2e/fly.spec.ts`, the fake `claude` replaying sequences measured in 7.1's trial and this sprint's, in the
+- [x] e2e (`e2e/fly.spec.ts`, the fake `claude` replaying sequences measured in 7.1's trial and this sprint's, in the
   measured order):
   - **(brief)** an answer from Fly for each kind closes the dialog with that choice, and the light leaves *needs you*
     within 3 s;
@@ -190,9 +190,9 @@ only, and its keys become a follow-up sprint after a trial; this sprint types no
   - a session rule from a permission card, with no settings file written;
   - a question card with `multiSelect` and a typed answer;
   - a prompt over 8 KiB is refused in the window and in main
-- [ ] Each test of a fix is run once with the fix taken out, and fails (`CLAUDE.md`, sprint 2.12 retro); the race
+- [x] Each test of a fix is run once with the fix taken out, and fails (`CLAUDE.md`, sprint 2.12 retro); the race
   rule's e2e step is run that way
-- [ ] **(brief)** `pnpm e1 checks` passes with P10's scenarios on the installed Claude Code. After a Claude Code
+- [x] **(brief)** `pnpm e1 checks` passes with P10's scenarios on the installed Claude Code. After a Claude Code
   upgrade, it gives a PASS, or a FAIL that names the change.
 
 ### Manual verification
@@ -312,20 +312,55 @@ timeout with waiting hooks tracked (P12).
   0–10 ms of CPU in a minute, none left open. A Bash `touch` is never offered `addRules` (every saved run on 2.1.346
   and 2.1.347), so the check of a rule covering a second `touch` was dropped; the reply's shape for `addRules` is the
   unit tests'. The fixture is cut from the third run.
+- 2026-12-15 — **the close's checks:** typecheck, lint, Prettier and `vitest related` on the changed files (888
+  tests), and the e1 harness's tests (107). `vitest related` found `index.test.ts`'s dialog event missing the request
+  key this sprint added; fixed. The full `pnpm e2e`, alone through the batch's lock: 92 of 93. The one failure,
+  `canopy-session.spec.ts:157`, was a *Restart* that hadn't landed within 5 s. This sprint doesn't touch that step,
+  and the spec passed alone 3 of 3, so it is a flake, sent to the lead as a row.
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **Decisions recorded:**
-- **Retro:**
+- **Outcome:** *Fly* answers Claude's dialogs in place. Under each dialog in the detail pane are its answers, each
+  with its key: a permission prompt's *Allow*, *Deny* and session rules; a question's options, picks and typed text;
+  a plan's *Approve*, *Approve, and accept edits* and *Keep planning* with feedback. A *turn ended* card takes the
+  next prompt, typed in and confirmed by its `UserPromptSubmit`. Every answer goes back through Canopy's answering
+  hook, a synchronous `PermissionRequest` hook of `sh` and `nc` over the hook socket, with the session's API secret.
+  The adapter builds the reply, and main refuses one whose request is gone. Main closes a waiting hook as soon as its
+  request goes, and *Fly*'s header counts those that wait.
+- **Tests:** unit tests of the adapter's replies from P1's fixture, the hook with the real `sh` and `nc` (reply, no
+  decision, nothing listening, killed, Canopy quitting), the race rule's refusals, `flyAnswer`'s and
+  `flySendPrompt`'s checks, and the confirmed send. `e2e/fly.spec.ts` has three new tests and two changed ones,
+  against the fake `claude`'s answering hook. The race step was run with the rule taken out, and failed. The full
+  `pnpm e2e`: 92 of 93 passed, once, with 4 workers. `canopy-session.spec.ts:157` failed: an ended Canopy session's *Restart* from its menu hadn't changed the session within 5 s. That step is untouched by this sprint, and the spec passed alone three times in three runs, so it is a flake, passed to the lead as a row. `pnpm e1 checks --only fly-answer` gives five new checks, all passing on 2.1.347. The whole
+  `pnpm check` runs once, in the train's gate.
+- **Manual verification:** deferred to the batch's manual-check row, which the lead writes (`docs/workflow.md` →
+  *batch*). The steps went to Session 1 in the end message.
+- **Decisions recorded:** [ADR 0026](../../adr/0026-answering-from-the-window.md) (new); ADR 0006 and ADR 0003
+  amended; `CLAUDE.md`'s product rule; the Fly brief's notes on decisions 5 and 6, and P1's verdicts.
+- **Retro:** at the batch's retro.
 - **Deferred:**
+  - a rule's `addRules` covering a later call, checked live: on 2.1.346–2.1.347 no `touch` is offered one;
+  - *Yes, and use auto mode* and the terminal's project-wide rules, behind *Open*: no card switches a mode, and 7.5
+    owns that;
+  - a subagent's request (`agent_id`), behind *Open*.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: changed
+    target: P10, the permission's rule
+    change: the check applies Claude's `addRules` if offered, else `addDirectories`, and no longer checks a second `touch` ran with no request
+    rationale: a Bash `touch` is never offered `addRules` on 2.1.346-2.1.347 (every saved run), so that step could only WARN; the reply's shape for `addRules` is the unit tests'
+  - action: added
+    target: package.json's `e1` script, tools/e1-harness/src/resolve-ts.ts
+    change: a resolve hook loaded with `--import`, so `pnpm e1` loads the app's extensionless imports again
+    rationale: since 7.7 `pnpm e1` stopped at its first import, and P10 needs it; outside the boundary, named to the lead
+  - action: added
+    target: src/renderer/src/FlyAnswer.tsx, fly-answer.ts, styles.css, src/main/agents/index.ts
+    change: the answers' view in its own files beside FlyView.tsx, its styles, and the adapter's new exports
+    rationale: FlyView.tsx is shared with T7-16; keeping the answers out of it leaves that merge small
+  - action: dropped
+    target: P11, ADR 0021 amended; src/main/api/protocol.ts, src/main/pty-session.ts
+    change: untouched
+    rationale: the hook socket carries the answer (P1 (b)), so the session API gains no tool; the send uses the session's own writer
   ```
-- **Next hint:**
+- **Next hint:** 7.4's full-auto answers go through `FlyAnswers.answer` with a choice of the lead's; 6.3 carries
+  `flyAnswer` and `flySendPrompt` to the phone.
