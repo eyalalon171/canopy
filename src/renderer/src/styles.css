@@ -385,6 +385,29 @@ body,
   border-top: 1px solid var(--line);
 }
 
+/* T7-17: the plan's limits at the rail's foot, under its icons: a short label over a bar each. */
+.rail-usage {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 6px 10px;
+  border-top: 1px solid var(--line);
+  font-size: 10px;
+  color: var(--text-soft);
+}
+
+.rail-limit {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.rail-limit .usage-bar {
+  display: block;
+  width: 100%;
+}
+
 /* Sprint 1.7 (P1): the right border's handle, astride the line; it lights in the accent while hovered or dragged. */
 .sidebar-border {
   position: absolute;
