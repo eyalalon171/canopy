@@ -2,12 +2,12 @@
 sprint: "7.2"
 phase: 7
 title: Fly — answer every session in place
-status: planned
+status: in-progress
 planned: 2026-12-10
-opened:
+opened: 2026-12-15
 closed:
 branch: sprint-7.2-fly-answer
-base:
+base: main
 depends_on: ["7.1", "7.7"]
 touches:
   - src/main/fly/queue.ts
@@ -194,17 +194,29 @@ only, and its keys become a follow-up sprint after a trial; this sprint types no
 
 ## Parallel work
 
-This sprint starts after 7.1 merges.
+In Session 1's batch of 2026-12-15 (the lead's `plan-2026-12-15`), beside T7-16, T5-94 and the batch's other tasks,
+approved by the maintainer at the batch's start. The boundary, as the start prompt gives it:
 
-- **7.4 full-auto** answers through this sprint's answering (leads brief, decision 12): its shadow trial reads the
-  answering ADR. **7.5 project-settings** owns a session's permission mode, which is why no card here switches it.
-- **T5-67** (e1's no-token `prompt-typed`) re-measures typing in pieces; P10's prompt scenario sits beside it in
-  `tools/e1-harness/src/checks.ts`, and the second to merge keeps both.
-- **Phase 6's 6.3 phone-act** carries this sprint's answers to the phone afterwards (Fly brief, decision 7; the phone
-  brief's note of 2026-12-13).
-- **Files every branch adds to** (`docs/workflow.md`): `src/shared/api.ts`, `src/preload/index.ts` and
-  `src/main/index.ts`, each in a block of its own; `e2e/fake-agent/claude` and the Claude adapter keep other open
-  branches' sequences and code. The order goes in with `merge_after` once on the branch (ADR 0023).
+- **This sprint's own files** (no one else touches them this batch): `src/main/fly/`, the Claude adapter's answering
+  files (`src/main/agents/claude/hooks.ts`, `answers.ts`, `typing.ts`, `commands.ts`, `index.ts`),
+  `src/main/agents/adapter.ts`, `src/main/hook-listener.ts`, `src/main/pty-session.ts`, `src/main/sessions.ts`,
+  `src/main/api/protocol.ts`, `src/shared/fly.ts`, `e2e/fake-agent/claude`, `e2e/fly.spec.ts` beyond T7-16's block,
+  the e1 harness's `tools/e1-harness/src/checks.ts`, `checks-run.ts`, `checks.test.ts`, `checks.fixture.json` and
+  `hooks-config.ts`, and the ADRs and Fly brief this file names.
+- **Shared, a block of its own commented 7.2:** `src/main/index.ts`, `src/shared/api.ts` and `src/preload/index.ts`
+  (T5-94 adds there too).
+- **`FlyView.tsx` and `fly-view.ts` with T7-16, which merges first** (declared with `merge_after`: both edit them).
+  T7-16 messages what it changed; this sprint keeps its overview, *Later* and selection changes.
+- **The state rule** (`src/main/agents/claude/state.ts`): if it changes, `pnpm e1 analyze` on a saved run.
+- **The close** runs as a worker's (`docs/workflow.md` → *batch*): `pnpm typecheck`, `pnpm lint`,
+  `pnpm exec prettier --check` and `pnpm exec vitest related --run` on the changed files, the e1 harness's test files
+  by name, then the **full `pnpm e2e`**, since this sprint changes how every session's hooks run: alone, Session 1
+  told when it starts. Every heavy run goes through `lockf -k /tmp/canopy-batch-2026-12-15.lock <command>`, one at a
+  time. Then a push, `gate` kind check on the pushed head, and one message to Session 1 with the Changelog line,
+  follow-up rows and manual check. No roadmap rows or Changelog on this branch: the lead's.
+- **Later work:** 7.4 full-auto answers through this sprint's answering (leads brief, decision 12) and reads the
+  answering ADR; 7.5's per-project permission mode is why no card here switches a session's mode; Phase 6's 6.3
+  carries these answers to the phone.
 
 ## Open questions
 
@@ -224,6 +236,9 @@ This sprint starts after 7.1 merges.
 - 2026-12-14 — after 7.7 fly-inbox (the [Fly inbox brief](../../research/briefs/fly-inbox-design-brief.md)): its
   answers go into 7.7's detail pane, each with its key, not into a card; the Plan is checked against that brief at the
   opening
+- 2026-12-15 — opened (planned 2026-12-10), in Session 1's batch of 2026-12-15; seed: the Fly brief and the Fly inbox
+  brief. Claude Code is 2.1.347 (7.1's P2 ran on 2.1.346). Checked against the Fly inbox brief: the answers go into
+  the detail pane, each with its key shown on its button (its decision 8); the Plan's items hold as written
 
 ## Close
 
