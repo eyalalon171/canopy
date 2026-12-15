@@ -191,7 +191,9 @@ test('activity: a turn with its calls within 2 s of Stop, one row per call and p
   await soon(terminal('s1')).toContainText('api: repo act-repo');
   await type('s1', 'edit a.ts');
 
-  // Opened once, so it listens; the turn ends while it is hidden and shows within 2 s of the Stop.
+  // Opened once, so it listens; the turn ends while it is hidden and shows within 2 s of the Stop. The calls above were
+  // made before it listened, so it reads them from the store, which may be appending them just then (T4-39: once the
+  // turn showed with no calls; the order is forced in `src/main/activity/store.test.ts`).
   await activityButton.click();
   await soon(activity).toBeVisible();
   await activityButton.click();
@@ -279,12 +281,15 @@ test('activity: a turn with its calls within 2 s of Stop, one row per call and p
   await activityButton.click();
   await soon(activity.locator('.activity-window')).toHaveCount(6);
   await soon(activity.locator('.activity-call')).toHaveCount(6);
-  await soon(
-    activity
-      .locator('.activity-turn-head')
-      .filter({ hasText: 'Message from @the-Canopy-app:' })
-      .first(),
-  ).toBeVisible();
+  // T5-111: a notice's turn names its sender as Canopy does, from the row's `from` and `sender`; the user's names none.
+  const byApp = activity
+    .locator('.activity-turn-head')
+    .filter({ has: page.locator('.activity-by', { hasText: 'from the Canopy app' }) })
+    .first();
+  await soon(byApp).toBeVisible();
+  await soon(byApp.locator('.activity-by')).toHaveAttribute('data-from', 'message');
+  await soon(byApp.locator('.activity-prompt')).not.toContainText('Message from @');
+  await soon(turn.locator('.activity-by')).toHaveCount(0);
   await activity.getByRole('button', { name: 'Calls' }).click();
   await soon(activity.locator('.activity-call')).toHaveCount(0);
   await activity.getByRole('button', { name: 'Calls' }).click();

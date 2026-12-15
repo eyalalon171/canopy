@@ -1,4 +1,5 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -112,5 +113,36 @@ describe('ActivityStore (sprint 5.19, P5)', () => {
     expect(readFileSync(before, 'utf8')).toBe(newer);
     expect(await t.rows(dayOf(NOON - 2 * DAY))).toEqual([]);
     expect(t.warning).toContain('newer version');
+  });
+  it('reads a row whose flush is still appending it, never neither (T4-39)', async () => {
+    // The flake: the window read today's rows while a flush had taken them from those waiting but not yet appended
+    // them, so the calls a turn made were in neither place, and its block showed none. The append is held here.
+    let appending: () => void = () => undefined;
+    const called = new Promise<void>((resolve) => {
+      appending = resolve;
+    });
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const s = new ActivityStore(
+      dir,
+      () => now,
+      async (path, data, options) => {
+        appending();
+        await held;
+        await appendFile(path, data, options);
+      },
+    );
+    await s.load();
+    s.add(row('call-1', NOON));
+    const flushed = s.flush();
+    await called;
+    const read = s.rows(dayOf(NOON));
+    // Long enough for a read to finish on its own; then the append ends.
+    await Promise.race([read, new Promise((resolve) => setTimeout(resolve, 100))]);
+    release();
+    await flushed;
+    expect((await read).map((r) => r.id)).toEqual(['call-1']);
   });
 });

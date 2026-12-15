@@ -57,6 +57,12 @@ export class ActivityStore {
   constructor(
     private readonly dir: string,
     private readonly clock: () => number = Date.now,
+    /** How rows are appended to a day's file; a test holds it to meet the race in `rows`. */
+    private readonly append: (
+      path: string,
+      data: string,
+      options: { mode: number },
+    ) => Promise<void> = appendFile,
   ) {}
 
   get warning(): string | undefined {
@@ -110,8 +116,20 @@ export class ActivityStore {
     return [...days].sort().reverse();
   }
 
-  /** A day's rows, the last report of each id, newest first; none past keeping. */
-  async rows(day: string): Promise<ActivityRow[]> {
+  /**
+   * A day's rows, the last report of each id, newest first; none past keeping. Read between flushes, never during one
+   * (T4-39): a flush takes the waiting rows before its append ends, and a read in that gap found them in neither place.
+   */
+  rows(day: string): Promise<ActivityRow[]> {
+    const read = this.#flushing.catch(() => undefined).then(() => this.#rows(day));
+    this.#flushing = read.then(
+      () => undefined,
+      () => undefined,
+    );
+    return read;
+  }
+
+  async #rows(day: string): Promise<ActivityRow[]> {
     const since = this.clock() - ACTIVITY_DAYS * DAY_MS;
     if (day < oldestDay(this.clock())) return [];
     const byId = new Map<string, ActivityRow>();
@@ -149,7 +167,7 @@ export class ActivityStore {
       if (day < oldestDay(this.clock())) continue;
       if ((await this.#state(day)) === 'newer') continue;
       const lines = rows.map((r) => `${JSON.stringify(r)}\n`).join('');
-      await appendFile(this.#path(day), lines, { mode: 0o600 });
+      await this.append(this.#path(day), lines, { mode: 0o600 });
     }
   }
 
