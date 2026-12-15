@@ -159,7 +159,9 @@ export type CardMenuChoice = 'coordinator' | 'not-coordinator';
 /**
  * A running session's card menu (P3): *Make this the repo's lead*, or its undo on the lead's own card (sprint 5.18:
  * the coordinator is the lead, which gets its batch's events). T5-28: in every repo with an `origin`, batch or not,
- * since a batch exists only once a session is on a sprint or task branch. Undefined when it has nothing to offer.
+ * since a batch exists only once a session is on a sprint or task branch. T5-112: a stopped session's card offers only
+ * *No lead*, on the lead's own, so a closed lead can be cleared (main queues its notice, T5-108). Undefined when it has
+ * nothing to offer.
  */
 export function cardMenu(
   batches: BatchMap,
@@ -171,10 +173,11 @@ export function cardMenu(
   | readonly { readonly id: CardMenuChoice; readonly label: string; readonly enabled?: boolean }[]
   | undefined {
   const batch = batches.get(repoPath);
-  if (sessionId === undefined || !running || (batch === undefined && !origin)) return undefined;
-  return batch?.coordinator === sessionId
-    ? [{ id: 'not-coordinator', label: 'No lead — branches merge one at a time' }]
-    : [{ id: 'coordinator', label: "Make this the repo's lead — its batch's events come here" }];
+  if (sessionId === undefined) return undefined;
+  if (batch?.coordinator === sessionId)
+    return [{ id: 'not-coordinator', label: 'No lead — branches merge one at a time' }];
+  if (!running || (batch === undefined && !origin)) return undefined;
+  return [{ id: 'coordinator', label: "Make this the repo's lead — its batch's events come here" }];
 }
 
 /** P3: whether a session is its repo's coordinator. */
