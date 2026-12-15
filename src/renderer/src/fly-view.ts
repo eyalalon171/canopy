@@ -440,6 +440,38 @@ export function nextSelection(
   return after[0];
 }
 
+/**
+ * The row selected as Fly shows again (T7-15): the one selected when it closed, while it still waits and shows; else
+ * the first row. Undefined for an empty list.
+ */
+export function reopenSelection(
+  kept: string | undefined,
+  order: readonly string[],
+): string | undefined {
+  return kept !== undefined && order.includes(kept) ? kept : order[0];
+}
+
+/**
+ * The view the user picked (P5; T7-16): `auto` shows the inbox while something waits and the overview when nothing
+ * does; `overview` is `v`'s; `inbox` is asked for while nothing waits, to reach what *Later* holds.
+ */
+export type FlyMode = 'auto' | 'inbox' | 'overview';
+
+/** Whether Fly shows its overview (P5; T7-16), by the view picked and the counts the repo filter shows. */
+export function showsOverview(mode: FlyMode, queued: number, later: number): boolean {
+  if (mode === 'overview') return true;
+  if (queued > 0) return false;
+  return mode === 'auto' || later === 0;
+}
+
+/**
+ * The view once the counts changed (T7-16): an ask for the inbox lasts while nothing waits and *Later* holds
+ * something, so the overview shows by itself the next time the queue empties.
+ */
+export function settledMode(mode: FlyMode, queued: number, later: number): FlyMode {
+  return mode === 'inbox' && (queued > 0 || later === 0) ? 'auto' : mode;
+}
+
 /** The row `by` steps from the selected one (P8's `j`/`k`), held at the list's ends. */
 export function stepSelection(
   order: readonly string[],

@@ -35,7 +35,10 @@ import {
   progressOf,
   railBatch,
   railItem,
+  reopenSelection,
   sessionWhere,
+  settledMode,
+  showsOverview,
   startedBy,
   startOf,
   stepSelection,
@@ -43,6 +46,7 @@ import {
   summaryOf,
   tickerLines,
   type FlyItem,
+  type FlyMode,
 } from './fly-view';
 import { Inline, Markdown } from './markdown';
 import { ArtifactBadge, ContextBar, PullRequestBadge } from './session-badges';
@@ -759,8 +763,6 @@ function TickerLine({
   );
 }
 
-type FlyMode = 'inbox' | 'overview';
-
 export function FlyView({
   fly,
   waiting,
@@ -780,8 +782,9 @@ export function FlyView({
   const [laterOpen, setLaterOpen] = useState(false);
   // P7: Canopy's session's drawer, closed by default.
   const [drawerOpen, setDrawerOpen] = useState(false);
-  // P5: the overview, on `v` while things wait; it shows by itself when nothing does.
-  const [mode, setMode] = useState<FlyMode>('inbox');
+  // P5: the overview, on `v` while things wait; it shows by itself when nothing does, unless the inbox is asked for
+  // to reach what *Later* holds (T7-16).
+  const [mode, setMode] = useState<FlyMode>('auto');
   const plans = usePlans(hidden);
   const now = useNow(hidden);
   const { queue, later } = flyQueue(fly.cards, waiting, fly.later);
@@ -809,15 +812,24 @@ export function FlyView({
   const select = (id: string | undefined) => {
     setSelection({ id, order });
   };
-  // The first row is selected each time Fly opens.
+  // T7-15: Fly opens on the row selected when it closed, while that item still waits and shows; else on the first.
   const [wasHidden, setWasHidden] = useState(hidden);
+  const [kept, setKept] = useState<string>();
   if (wasHidden !== hidden) {
     setWasHidden(hidden);
-    if (!hidden) setSelection({ id: order[0], order });
+    if (hidden) setKept(selectedId);
+    else setSelection({ id: reopenSelection(kept, order), order });
   }
   const selected = rows.find((i) => i.id === selectedId);
 
-  const overview = mode === 'overview' || shownQueue.length === 0;
+  const settled = settledMode(mode, shownQueue.length, shownLater.length);
+  if (settled !== mode) setMode(settled);
+  const overview = showsOverview(settled, shownQueue.length, shownLater.length);
+  /** `i`, *Inbox*, *N later* (T7-16): the inbox, and *Later* open while nothing else waits or when asked for. */
+  const showInbox = (openLater: boolean) => {
+    setMode(shownQueue.length === 0 ? 'inbox' : 'auto');
+    if (openLater || shownQueue.length === 0) setLaterOpen(true);
+  };
   const canopy = sessions.find((s) => s.canopy === true && isRunning(s));
   const running = sessions.filter((s) => s.canopy !== true && isRunning(s));
   const shownRunning =
@@ -898,7 +910,7 @@ export function FlyView({
         setMode('overview');
         break;
       case 'i':
-        setMode('inbox');
+        showInbox(false);
         break;
       case 'c':
         if (canopy?.id === undefined) return;
@@ -928,7 +940,21 @@ export function FlyView({
         <h2>Fly</h2>
         <span className="fly-sub" data-testid="fly-waiting">
           {shownQueue.length} {shownQueue.length === 1 ? 'waits' : 'wait'} on you
-          {shownLater.length > 0 ? ` · ${String(shownLater.length)} later` : ''}
+          {shownLater.length > 0 && (
+            <>
+              {' · '}
+              <button
+                type="button"
+                className="fly-link"
+                title="Show what waits later"
+                onClick={() => {
+                  showInbox(true);
+                }}
+              >
+                {shownLater.length} later
+              </button>
+            </>
+          )}
         </span>
         {/* 7.2 (P12): the answering hooks that wait, and the oldest's wait. */}
         {hooksLine(fly.hooks, now) !== undefined && (
@@ -941,7 +967,7 @@ export function FlyView({
             type="button"
             aria-pressed={!overview}
             onClick={() => {
-              setMode('inbox');
+              showInbox(false);
             }}
           >
             Inbox <Key k="i" />
@@ -1003,8 +1029,7 @@ export function FlyView({
                       type="button"
                       className="fly-link"
                       onClick={() => {
-                        setMode('inbox');
-                        setLaterOpen(true);
+                        showInbox(true);
                       }}
                     >
                       {shownLater.length} later
@@ -1026,6 +1051,7 @@ export function FlyView({
         ) : (
           <>
             <section className="fly-inbox" aria-label="Waiting on you" ref={listRef}>
+              {groups.length === 0 && <p className="fly-empty">Nothing else waits on you.</p>}
               {groups.map((group) => (
                 <div key={group.repoPath ?? group.name} className="fly-group">
                   <h3 className="fly-repo-head">
