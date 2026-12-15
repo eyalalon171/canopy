@@ -31,6 +31,15 @@ const OFFERED_MODE = 'acceptEdits';
 /** The message Claude gets when the user denies a permission from Fly. */
 export const DENIED_MESSAGE = 'The user denied this from Canopy.';
 
+/**
+ * The message Claude gets with a plan sent back from Fly (P6), said as the user's answer. A deny's `message` reaches
+ * Claude as the tool's result: the e1 run of 2026-12-15 (2.1.347) sent the bare feedback, and Claude set it aside as
+ * text from a tool, not the user, and asked again with the same plan.
+ */
+export function planFeedback(feedback: string): string {
+  return `The user did not approve this plan. They answered from Canopy, the app this session runs in, and asked for this change:\n\n${feedback.trim()}`;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -179,7 +188,7 @@ export function answerRequest(hook: Readonly<Record<string, unknown>>): AgentReq
           isPlainText(choice.feedback, FLY_FEEDBACK_MAX_BYTES) &&
           choice.feedback.trim() !== ''
         ) {
-          return output({ behavior: 'deny', message: choice.feedback.trim() });
+          return output({ behavior: 'deny', message: planFeedback(choice.feedback) });
         }
         return undefined;
     }

@@ -2,7 +2,14 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import { answerRequest, DENIED_MESSAGE, offeredRules, requestKey, suggestionText } from './answers';
+import {
+  answerRequest,
+  DENIED_MESSAGE,
+  offeredRules,
+  planFeedback,
+  requestKey,
+  suggestionText,
+} from './answers';
 
 type Hook = Readonly<Record<string, unknown>>;
 type Fixture = Record<
@@ -165,7 +172,11 @@ describe('a plan approval (P6)', () => {
   it('keeps planning with the feedback as its message', () => {
     expect(
       decision(request?.reply({ kind: 'keep-planning', feedback: '  Add a step first. ' })),
-    ).toEqual({ behavior: 'deny', message: 'Add a step first.' });
+    ).toEqual({ behavior: 'deny', message: planFeedback('Add a step first.') });
+    // Said as the user's: a bare message was read as a tool's text (the e1 run of 2026-12-15).
+    expect(planFeedback(' Add a step first. ')).toMatch(
+      /^The user did not approve this plan\..*\n\nAdd a step first\.$/s,
+    );
     expect(request?.reply({ kind: 'keep-planning', feedback: '   ' })).toBeUndefined();
     expect(request?.reply({ kind: 'allow' })).toBeUndefined();
   });
