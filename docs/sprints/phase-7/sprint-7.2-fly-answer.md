@@ -317,6 +317,18 @@ timeout with waiting hooks tracked (P12).
   key this sprint added; fixed. The full `pnpm e2e`, alone through the batch's lock: 92 of 93. The one failure,
   `canopy-session.spec.ts:157`, was a *Restart* that hadn't landed within 5 s. This sprint doesn't touch that step,
   and the spec passed alone 3 of 3, so it is a flake, sent to the lead as a row.
+- 2026-12-15 — **the batch's train failed on Linux** (Ubuntu 24.04, `dash` as `sh`, OpenBSD's `nc`): 4 of
+  `hook-listener.test.ts`'s answering-hook tests timed out, and the branch left the train. Two causes, each found in
+  the gate's own image and each needed: `dash` gives a background job `/dev/null` as its stdin before the job's `<&0`,
+  so the hook sent no payload; and OpenBSD's `nc` stays open after a half-close while its input is open, so the hook
+  would have waited out its day. The hook now saves its stdin as fd 3 before the job, and main closes both ways once
+  the reply is out. In that image the file passes 21 of 21, and with either fix taken out the same 4 fail.
+- 2026-12-15 — **`canopy-session.spec.ts:157` was this branch's after all:** it failed in every full run with 7.2 and
+  not in the train without it. A light reads *exited* from `SessionEnd`, a moment before the process's exit reaches
+  the window, and the compact card's menu offers *Restart* only after that; the step right-clicked inside the gap, and
+  this sprint's fake, a little slower to exit, made it open every time under load. Found by recording the window's
+  steps in memory (logging to the console hid it). The step now waits for the header's "exited with code 0". Without
+  that wait it failed 4 full runs of 4; with it, and `origin/main` merged in, the full `pnpm e2e` passed 96 of 96.
 
 ## Close
 
@@ -331,8 +343,9 @@ timeout with waiting hooks tracked (P12).
   decision, nothing listening, killed, Canopy quitting), the race rule's refusals, `flyAnswer`'s and
   `flySendPrompt`'s checks, and the confirmed send. `e2e/fly.spec.ts` has three new tests and two changed ones,
   against the fake `claude`'s answering hook. The race step was run with the rule taken out, and failed. The full
-  `pnpm e2e`: 92 of 93 passed, once, with 4 workers. `canopy-session.spec.ts:157` failed: an ended Canopy session's *Restart* from its menu hadn't changed the session within 5 s. That step is untouched by this sprint, and the spec passed alone three times in three runs, so it is a flake, passed to the lead as a row. `pnpm e1 checks --only fly-answer` gives five new checks, all passing on 2.1.347. The whole
-  `pnpm check` runs once, in the train's gate.
+  `pnpm e2e`, after the train's Linux failure was fixed, `canopy-session.spec.ts:157`'s race made certain and
+  `origin/main` merged in: 96 of 96. `pnpm e1 checks --only fly-answer` gives five new checks, all passing on
+  2.1.347. The whole `pnpm check` runs once, in the train's gate.
 - **Manual verification:** deferred to the batch's manual-check row, which the lead writes (`docs/workflow.md` →
   *batch*). The steps went to Session 1 in the end message.
 - **Decisions recorded:** [ADR 0026](../../adr/0026-answering-from-the-window.md) (new); ADR 0006 and ADR 0003
@@ -357,6 +370,10 @@ timeout with waiting hooks tracked (P12).
     target: src/renderer/src/FlyAnswer.tsx, fly-answer.ts, styles.css, src/main/agents/index.ts
     change: the answers' view in its own files beside FlyView.tsx, its styles, and the adapter's new exports
     rationale: FlyView.tsx is shared with T7-16; keeping the answers out of it leaves that merge small
+  - action: added
+    target: e2e/canopy-session.spec.ts, the compact card's Restart step
+    change: waits for the header's "exited with code 0" before the right-click
+    rationale: the step raced the exit, and this sprint's fake lost it in every full run; outside the boundary, named to the lead
   - action: dropped
     target: P11, ADR 0021 amended; src/main/api/protocol.ts, src/main/pty-session.ts
     change: untouched
