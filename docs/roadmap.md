@@ -421,6 +421,8 @@ workflow as a per-repo plugin, 5.4 the session API, in that order.
 | T5-113 | A `plan-batch` skill in the `canopy` plugin, to plan the next batch: it reads the plan on the default branch and every open branch, the open PRs and the issues no row names, and gives one page of every open sprint, task, Deferred item and unscheduled issue (id, one line, size, what it waits on, any branch), then a suggested batch with why each item is in, the merge order from the files they share, and what's left out and why. It starts nothing: it waits for the user's go-ahead, then `/canopy:batch <ids>` starts the batch. A private artifact when the session has the artifacts tools, otherwise the same in the reply | 🟢 | maintainer (2026-12-15) | Done 2026-12-15, #190: `/canopy:plan-batch`, read-only, lists every open item and proposes the next batch with its merge order and what's left out, on a private page, ending with the `/canopy:batch` line to type; the `batch` skill's step 1 points to it | |
 | T5-114 | `join` (T5-59) replacing a closed lead with nothing left to merge still tells the old lead nothing, as *Make this the repo's lead* did before T5-109 | ⚪ | T5-109 (the batch of 2026-12-15) | Queue T5-109's notice for the old lead from `join` too; a unit test of it | |
 | T5-115 | On a selected stopped card in the full sidebar, the *N waiting* chip with *Reopen* and × squeezes the session's name to one letter at the default width ("S 1 waiting Reopen ×"); any queued message shows it | ⚪ | T5-112 (the batch of 2026-12-15) | Keep the name readable before the chip, looked at in the built app at the default and narrowest widths | |
+| T5-116 | Canopy's sessions, in every repo, ask the user with Claude Code's question tool (`AskUserQuestion`, the recommended option first) whenever the answer is one of a few choices (a yes or no, a pick, an OK to commit or merge), so *Fly* answers it in place with a key; an open question stays in text. Passed per session, never in the repo's files or the user's settings: a setting on by default, off per repo | ⚪ | maintainer (2026-12-15) | Trial `claude --append-system-prompt` in one session with and without the line: that it changes how Claude asks, and doesn't clash with a repo's own extra arguments; then ADR 0015 amended and the setting | |
+| T5-117 | `merge_after` keeps the branch it waits on as typed, and the train counts a wait as met only on an exact match with a batch's branch or item id (`#ready` in `src/main/batch/service.ts`), so a wait spelled otherwise (another case, a keyed plan's id without its key) leaves its branch never ready though its check passed; the build's refusal then says "no check on its pushed head, or it waits outside the batch", which wasn't the cause | ⚪ | a lead in another repo (2026-12-15) | Resolve `merge_after`'s target to the batch's branch when it's declared, or refuse a name that matches none; name the unmatched wait in the refusal; unit tests of a lower-case and a keyed id | |
 
 ### 6 — Phone
 
@@ -520,6 +522,10 @@ a sprint here.
 | Claude Code's `plan` and `dontAsk` modes in a repo's *Permission mode* (sprint 7.5) | Someone asks for one |
 
 ## Changelog
+
+### 2026-12-15 — T5-116 and T5-117 planned
+- add: T5-116 ⚪, Canopy's sessions in every repo ask with options when the answer is one of a few, passed per session (maintainer)
+- add: T5-117 ⚪, a `merge_after` spelled otherwise than its branch's item never counts as met
 
 ### 2026-12-15 — the batch of 2026-12-15 closed, without 7.2
 - reshape: 7.2 fly-answer stays 🟡 (#189), dropped from the train: its answering hook's tests time out on Linux, where the hook gets no reply through OpenBSD's `nc`; it merges on its own once fixed, with its rows and follow-ups (maintainer)
