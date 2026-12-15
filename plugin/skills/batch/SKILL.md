@@ -1,7 +1,7 @@
 ---
 name: batch
 description: Run a batch of sprints and tasks in Canopy as its lead — plan each one's boundary and order, start them all with one ask, answer what workers raise, write the batch's roadmap rows, gate the train Canopy builds once, merge it in order on the user's one yes, clean up with one ask, and run the batch's retro. Invoke it fresh for each batch. Needs Canopy's session API.
-argument-hint: "<id> [<id> …]   (sprints like 2.9, tasks like T2-16; none: propose from the plan)"
+argument-hint: "<id> [<id> …]   (sprints like 2.9, tasks like T2-16; none: propose from the plan, as /canopy:plan-batch does)"
 disable-model-invocation: true
 ---
 
@@ -36,7 +36,8 @@ hand.
 ## Steps
 
 1. **Plan.**
-   - The items: those given, or proposed from the plan (the Execution queue's next ones, open tasks no branch claims).
+   - The items: those given, or, with none, proposed from the plan as `/canopy:plan-batch` does (the Execution
+     queue's next ones, open tasks no branch claims), and taken on only with the user's yes.
      Each must be a row on the default branch as `origin` has it (`git fetch`, then `git show
      origin/<default>:<roadmap>`). **Rows that don't exist yet go to the default branch first**, through a plan PR as
      the repo plans; when every row exists, no plan PR is needed.

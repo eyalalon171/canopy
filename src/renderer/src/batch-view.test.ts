@@ -194,6 +194,7 @@ describe('cardMenu (T5-28)', () => {
     id: 'coordinator',
     label: "Make this the repo's lead — its batch's events come here",
   };
+  const noLead = { id: 'not-coordinator', label: 'No lead — branches merge one at a time' };
   it('offers the lead on a running card in a repo with an origin, batch or not', () => {
     const none: BatchMap = new Map();
     expect(cardMenu(none, '/w/app', 's-main', true, true)).toEqual([lead]);
@@ -202,13 +203,19 @@ describe('cardMenu (T5-28)', () => {
     expect(cardMenu(batches, '/w/app', 's-main', true, true)).toEqual([lead]);
   });
 
-  it('gives its undo on the lead’s own card, and nothing on a stopped or unnamed one', () => {
+  it('gives its undo on the lead’s own card, and nothing on an unnamed one', () => {
     const batches: BatchMap = new Map([['/w/app', { ...BATCH, coordinator: 's-main' }]]);
-    expect(cardMenu(batches, '/w/app', 's-main', true, true)).toEqual([
-      { id: 'not-coordinator', label: 'No lead — branches merge one at a time' },
-    ]);
+    expect(cardMenu(batches, '/w/app', 's-main', true, true)).toEqual([noLead]);
     expect(cardMenu(batches, '/w/app', 's-b', true, true)).toEqual([lead]);
-    expect(cardMenu(batches, '/w/app', 's-main', false, true)).toBeUndefined();
     expect(cardMenu(batches, '/w/app', undefined, true, true)).toBeUndefined();
+  });
+
+  it('offers only No lead on a stopped lead’s card, and nothing on another stopped card (T5-112)', () => {
+    const batches: BatchMap = new Map([['/w/app', { ...BATCH, coordinator: 's-main' }]]);
+    expect(cardMenu(batches, '/w/app', 's-main', false, true)).toEqual([noLead]);
+    // A lead kept in a repo whose `origin` went still gets its undo.
+    expect(cardMenu(batches, '/w/app', 's-main', false, false)).toEqual([noLead]);
+    expect(cardMenu(batches, '/w/app', 's-b', false, true)).toBeUndefined();
+    expect(cardMenu(new Map(), '/w/app', 's-main', false, true)).toBeUndefined();
   });
 });

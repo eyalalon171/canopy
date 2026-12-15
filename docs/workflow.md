@@ -47,13 +47,9 @@ A lesson from a retro goes in the skill when it holds for any repo, and here whe
   no `--`: `CLAUDE.md` → *Toolchain*), a push, and `gate` with `kind: check` on the pushed head. The whole
   `pnpm check` runs once, in the train's gate. In that batch six workers ran it about a dozen times between them,
   1.5 to 3 min each, and four at once queued about 14 min for the lock.
-- **A close that changed files under `tools/` names their tests** (maintainer, 2026-12-14, the third batch of
-  2026-12-14's retro): `pnpm exec vitest run <file>.test.ts` for each test beside a changed source, since
-  `vitest related` finds none there and exits 0 (T4-37). T7-6's close got "No affected test files found" for the e1
-  harness and named its three test files itself. Drop this once T4-37 makes `related` find them.
 - **A Markdown-only commit after a worker's passed check** (its sprint file's close, an ADR's status) **runs
-  `pnpm exec prettier --check` on the changed files alone** before its `gate` kind check (the same retro): 5.19's
-  ADR close ran a second whole `pnpm check` for it.
+  `pnpm exec prettier --check` on the changed files alone** before its `gate` kind check (maintainer, 2026-12-14,
+  the third batch of 2026-12-14's retro): 5.19's ADR close ran a second whole `pnpm check` for it.
 - **The lead decides in each boundary whether a worker runs the full `pnpm e2e`** (maintainer, 2026-12-12, the third
   batch): only for a change on a path every session takes (how a session starts, what a light means, found
   worktrees), and then one worker at a time, which the boundary says; otherwise the named specs alone, as the train's

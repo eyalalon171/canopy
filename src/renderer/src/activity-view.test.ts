@@ -7,8 +7,10 @@ import {
   CANOPY_REPO,
   firstSentence,
   inline,
+  senderNames,
   spendText,
   tookText,
+  turnStarter,
   type ActivityKind,
 } from './activity-view';
 
@@ -142,5 +144,49 @@ describe("the view's words", () => {
     expect(firstSentence('No stop here\nsecond')).toBe('No stop here');
     expect(firstSentence('v1.2 shipped. ok')).toBe('v1.2 shipped.');
     expect(inline({ a: 'x'.repeat(200) }, 20)).toHaveLength(20);
+  });
+});
+
+describe('who started a turn (T5-111)', () => {
+  const started = (from: TurnRow['from'], prompt: string, sender?: string): TurnRow => ({
+    ...turn('t', 's1', 0, 1),
+    prompt,
+    ...(from === undefined ? {} : { from }),
+    ...(sender === undefined ? {} : { sender }),
+  });
+
+  it("names a message's sender as Canopy does, and drops the log's own words for it from the prompt", () => {
+    const known = senderNames([{ ...turn('a', 's2', 0, 1), sessionName: 'Session 2' }]);
+    expect(
+      turnStarter(
+        started('message', 'Message from @Session-2: rebase on main', 'Session-2'),
+        known,
+      ),
+    ).toEqual({
+      label: 'from Session 2',
+      title: 'Started by a message from Session 2',
+      prompt: 'rebase on main',
+    });
+    expect(
+      turnStarter(
+        started('message', 'Message from @the-Canopy-app: You are now the lead', 'the-Canopy-app'),
+      ),
+    ).toMatchObject({ label: 'from the Canopy app', prompt: 'You are now the lead' });
+    // A session the rows don't name: its plain name, as the wrapper carried it.
+    expect(turnStarter(started('message', 'Message from @Gone-1: hi', 'Gone-1'))?.label).toBe(
+      'from Gone-1',
+    );
+    expect(turnStarter(started('message', 'Message from @session: hi'))?.label).toBe('a message');
+  });
+
+  it("names a task's and a subagent's turn, and none for the user's or a row from before 7.1", () => {
+    expect(turnStarter(started('task', 'A background task ended'))).toEqual({
+      label: 'background task',
+      title: 'Started by a background task’s end',
+      prompt: 'A background task ended',
+    });
+    expect(turnStarter(started('subagent', "A subagent's report"))?.label).toBe('subagent');
+    expect(turnStarter(started('user', 'fix the tests'))).toBeUndefined();
+    expect(turnStarter(started(undefined, 'Message from @x: old row'))).toBeUndefined();
   });
 });

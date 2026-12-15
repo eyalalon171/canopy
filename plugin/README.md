@@ -21,6 +21,7 @@ repo or to your Claude Code settings. A change applies to sessions started or re
 | `/canopy:interview` | A design interview before decision-dense work, ending in a written brief |
 | `/canopy:commit-message` | Drafts a commit message in the repo's format, after scanning for secrets |
 | `/canopy:batch` | In Canopy, runs a batch of sprints and tasks as its lead: plans each one's boundary, starts them all with one ask, writes the batch's rows, gates the train Canopy builds once, merges it in order on one yes, and cleans up with one ask |
+| `/canopy:plan-batch` | Proposes the next batch: lists every open sprint, task, deferred item and unscheduled issue, suggests a batch with why each item is in, its merge order and what's left out, as a private page when the session can publish one, and ends with the `/canopy:batch` line to type. Starts nothing |
 | `/canopy:worktree` | Outside Canopy, sets up worktrees so sprints and tasks run in parallel sessions; lists or removes them |
 
 **Type the `canopy:` prefix**, as in `/canopy:sprint-start 2.4`: it always reaches the plugin. Measured on Claude

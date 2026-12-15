@@ -74,6 +74,70 @@ export function activitySessions(rows: Iterable<ActivityRow>): { id: string; nam
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** A name in the plain characters a message's wrapper carries (main's `fly/feed.ts`): *Session 2* as *Session-2*. */
+function plainName(name: string): string {
+  return name.replace(/[^A-Za-z0-9._-]+/g, '-').slice(0, 80);
+}
+
+/** The Canopy app's notices, as their wrapper names the sender (main's `messages/center.ts`, `APP_NAME`). */
+const APP_NAME = 'the Canopy app';
+
+/** A turn the user didn't start (T5-111): a short label for its head, a longer one for its title, and its prompt. */
+export interface TurnStarter {
+  readonly label: string;
+  readonly title: string;
+  readonly prompt: string;
+}
+
+/**
+ * Who started a turn, from its `from` and `sender` (T5-110), when it wasn't the user: a message (with its sender as
+ * Canopy names it: the session's name the rows know, or *the Canopy app*), a background task's end, or a subagent's
+ * report. A message's prompt drops the `Message from @<sender>: ` the log keeps, as the label names it. Undefined for
+ * the user's turn, and for a row from before sprint 7.1, which has no `from`.
+ */
+export function turnStarter(
+  row: TurnRow,
+  known: ReadonlyMap<string, string> = new Map(),
+): TurnStarter | undefined {
+  switch (row.from) {
+    case undefined:
+    case 'user':
+      return undefined;
+    case 'message': {
+      const sender =
+        row.sender === undefined
+          ? undefined
+          : row.sender === plainName(APP_NAME)
+            ? APP_NAME
+            : (known.get(row.sender) ?? row.sender);
+      const prefix = /^Message from @[^:]*: /.exec(row.prompt);
+      return {
+        label: sender === undefined ? 'a message' : `from ${sender}`,
+        title:
+          sender === undefined ? 'Started by a message' : `Started by a message from ${sender}`,
+        prompt: prefix === null ? row.prompt : row.prompt.slice(prefix[0].length),
+      };
+    }
+    case 'task':
+      return {
+        label: 'background task',
+        title: 'Started by a background task’s end',
+        prompt: row.prompt,
+      };
+    case 'subagent':
+      return { label: 'subagent', title: 'Started by a subagent’s report', prompt: row.prompt };
+  }
+}
+
+/** The sessions' names the rows know, by the plain name a message's wrapper gives each, for `turnStarter`. */
+export function senderNames(rows: Iterable<ActivityRow>): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const row of rows) {
+    if (row.sessionName !== undefined) names.set(plainName(row.sessionName), row.sessionName);
+  }
+  return names;
+}
+
 /** `14:32`, local time. */
 export function clockTime(at: number): string {
   const d = new Date(at);

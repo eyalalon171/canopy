@@ -250,6 +250,36 @@ describe('preparePlanStart', () => {
     expect(viaStore.marks(linked)).toEqual({ added: [], dismissed: [] });
   });
 
+  it('starts in a worktree on the branch by its row’s spelling, for a repo listed through a link (T5-94)', async () => {
+    symlinkSync(paths.dir, join(paths.dir, 'via'));
+    const linked = join(paths.dir, 'via', 'app');
+    const viaStore = new RepoStore(join(paths.dir, 'data-via', 'repos.json'));
+    await viaStore.load();
+    await viaStore.add({ path: linked, name: 'app' });
+    const plans = { repoPlan: () => host.plans.repoPlan(paths.repo) } as unknown as PlansService;
+    const viaHost: PlanStartHost = { ...host, repos: () => viaStore, plans };
+    // git lists it by its real path; its row has the spelling Canopy made it by.
+    sh(
+      paths.repo,
+      'worktree',
+      'add',
+      '-q',
+      '-b',
+      'sprint-5.2-start-from-plan',
+      join(paths.dir, 'wt'),
+    );
+    const row = join(paths.dir, 'via', 'wt');
+    await viaStore.mark(linked, [row], 'added');
+    expect(
+      await preparePlanStart(viaHost, request({ repoPath: linked, place: 'existing' })),
+    ).toEqual({
+      kind: 'ready',
+      folder: row,
+      worktree: { path: row, name: 'wt', branch: 'sprint-5.2-start-from-plan' },
+    });
+    expect(viaStore.marks(linked)).toEqual({ added: [row], dismissed: [] });
+  });
+
   it('refuses an item not in the plan, leaving nothing behind', async () => {
     const base = sh(paths.repo, 'rev-parse', 'HEAD');
     expect(
