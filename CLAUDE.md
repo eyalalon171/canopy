@@ -144,6 +144,12 @@ file wins.
   with fixed arguments and the repo built from `origin`, once that repo's *Issues* is on; never a token read. The
   same CLI, the same way, checks whether a branch's pull request merged, for a session's `remove_worktree` (ADR 0020
   amended, sprint 5.11).
+- **A session's dialog is answered from *Fly* only with the user's choice** (ADR 0026, sprint 7.2). Canopy's one
+  synchronous hook, `PermissionRequest`'s answering hook, gets a reply only for the exact request the user answered
+  in the window, built by the adapter, and otherwise none; it carries the session's API secret, checked in main. A rule
+  it applies lasts for the session and is never written to a settings file, and no answer switches a session to auto
+  or bypass mode. **A card's prompt is typed into its session and sent with Enter**, at most 8 KiB, only while the
+  session waits for a prompt, and confirmed by its `UserPromptSubmit`.
 - **Links from the terminals open only as ADR 0019 allows** (maintainer, 2026-12-07, sprint 2.9 close): the window
   sends the text it found, never a resolved path; main sends `http` and `https` URLs to the browser, paths inside the
   session's folder to *Files*' own calls, and an existing regular file outside it to the editor. A drop types paths

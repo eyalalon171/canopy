@@ -482,7 +482,24 @@ session, with the sidebar back at its width.
 - **Canopy's session**, a drawer on the right that opens on *Canopy's session* or `c`:
   [Canopy's own session](#canopys-own-session)'s last reply and *Open*.
 
-*Open* takes you to the session's *Claude* tab (or *Setup*), where you answer a prompt. *Mark seen*, on a turn that
+**Answer it in Fly.** Under Claude's dialog, its answers (sprint 7.2):
+
+- a **permission prompt**: *Allow*, *Deny*, and each rule Claude suggests, worded as *Allow, and don't ask again this
+  session: …*. A rule lasts for that session only and is never written to a settings file;
+- a **question**: its options (several, when it takes several) and a box for your own words, sent together with
+  *Answer*;
+- a **plan**: *Approve*, *Approve, and accept edits* (the session then accepts edits without asking), or a few words
+  of what to change and *Keep planning*, which sends Claude back to plan with them;
+- a **turn that ended**: a box for your next prompt. Enter sends it, Shift+Enter starts a new line, and it holds at
+  most 8 KB. Canopy types it into the session and checks that it went; if it didn't, the card says so and the text
+  waits in the session's input box.
+
+An answer goes only to the request you saw: if it was answered in the terminal first, or the session moved on, Fly
+says so and sends nothing. What you type in a box stays there when you switch to another item and back. While Claude
+waits for an answer from Fly, Fly's header counts the waiting dialogs and how long the oldest has waited. The
+terminal's other choices, such as *Yes, and use auto mode*, are under *Open*.
+
+*Open* takes you to the session's *Claude* tab (or *Setup*), where you can answer any prompt. *Mark seen*, on a turn that
 ended, drops it as a look at the session would. *Not yet* moves an item to **Later**, folded under the queue, and
 *Back to the queue* returns it; an item in *Later* comes back on its own when its session does something new: it
 needs you again, a turn ends, or it makes a task. A turn's item goes once you look at the session; a turn a message, a
@@ -496,6 +513,10 @@ Every action has a key, shown beside it, and none works while you type in a text
 | `o` | *Open* |
 | `s` | *Mark seen* |
 | `l` | *Not yet* |
+| `a` / `d` | *Allow* / *Deny* a permission; *Answer* a question; *Approve* a plan |
+| `1`–`9` | the rule Claude suggests, or a question's option |
+| `e` / `p` | *Approve, and accept edits* / type what to change in a plan |
+| `r` | type a prompt on a turn that ended |
 | `v` / `i` | the overview / the inbox |
 | `c` | Canopy's session |
 | Esc | closes Canopy's session, then Fly |

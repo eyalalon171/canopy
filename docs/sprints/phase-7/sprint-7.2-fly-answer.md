@@ -116,10 +116,10 @@ only, and its keys become a follow-up sprint after a trial; this sprint types no
     mode isn't offered (*Decisions at planning*).
   - (d) **A typed answer:** whether `updatedInput.answers` takes free text for a question, as the terminal's *Other*
     does.
-- [ ] **P2 Answers in the Claude adapter** (ADR 0004). The dialog kinds, the choices each offers and each hook reply
+- [x] **P2 Answers in the Claude adapter** (ADR 0004). The dialog kinds, the choices each offers and each hook reply
   live in the adapter. Fly's queue in main names a card and a choice, and never builds a reply itself. A kind the
   adapter doesn't recognise keeps *Open* only.
-- [ ] **P3 The answering hook:**
+- [x] **P3 The answering hook:**
   - Canopy passes a synchronous `PermissionRequest` hook. It waits for main's reply over P1 (b)'s transport, and no
     other hook does.
   - The hook returns at once, with no decision, when Fly has nothing to say: Canopy isn't listening, or the session
@@ -130,39 +130,39 @@ only, and its keys become a follow-up sprint after a trial; this sprint types no
   - The hook is `sh` and `nc` only. Its payload's writer runs in the background with its stdin kept (`<&0`) and holds
     `nc`'s input open, a space every 5 s, so macOS's `nc` waits for main's reply; the hook ends when `nc` does, and
     the writer at its next write (P1 (b)).
-- [ ] **P4 Permission prompts:** the card offers *Allow*, *Deny* and each suggestion as a session rule (*Decisions at
+- [x] **P4 Permission prompts:** the card offers *Allow*, *Deny* and each suggestion as a session rule (*Decisions at
   planning*), with the rule's text as the suggestion gives it. A rule lands only in the session's scope, never in a
   settings file. *Open* stays, for the terminal's other choices.
-- [ ] **P5 Questions:** each question with its options. `multiSelect` allows several picks, and a typed answer is
+- [x] **P5 Questions:** each question with its options. `multiSelect` allows several picks, and a typed answer is
   offered as in *Decisions at planning*. A card with several questions sends them all in one answer.
-- [ ] **P6 Plan approvals:** the choices P1 (c) found a hook gives: *Approve* (`allow` with the input as given; the
+- [x] **P6 Plan approvals:** the choices P1 (c) found a hook gives: *Approve* (`allow` with the input as given; the
   session goes to `default`, as the terminal's *Yes, manually approve edits*), *Approve, and accept edits this session*
   (the same with a session `setMode` to `acceptEdits`), and *Keep planning* with typed feedback (`deny` with the
   feedback as its message; Claude revises and asks again). The terminal's *Yes, and use auto mode* stays behind *Open*
   (*Decisions at planning*). The plan's text is the payload's `plan`, as 7.1 shows it.
-- [ ] **P7 A prompt from a *turn ended* card,** sent as P1 (a) decided. It reaches the session once, and the card
+- [x] **P7 A prompt from a *turn ended* card,** sent as P1 (a) decided. It reaches the session once, and the card
   leaves when the turn starts. It is refused if the session isn't waiting for a prompt any more: a turn started, a
   message started one, or the session ended.
-- [ ] **P8 The race rule** (brief, accepted defaults). Each answer carries the exact request it was given for, matched
+- [x] **P8 The race rule** (brief, accepted defaults). Each answer carries the exact request it was given for, matched
   as T1-10 matches a `PermissionRequest` to its `PreToolUse` (the tool and its input). Main refuses an answer when:
   - the session's light has left *needs you*;
   - a different request now waits;
   - the card is gone.
 
   A refused answer is never sent, and the card says why. Every answer and every refusal is a line in 7.1's feed.
-- [ ] **P9 `CanopyApi`** (ADR 0007): `flyAnswer(cardId, request, choice)` and `flySendPrompt(cardId, text)`, each
+- [x] **P9 `CanopyApi`** (ADR 0007): `flyAnswer(cardId, request, choice)` and `flySendPrompt(cardId, text)`, each
   checked in main. The choice must be one the card offered, the typed text plain, and the prompt at most 8 KiB. The
   window names a card and a choice, never a hook reply or a key sequence.
-- [ ] **P10 `pnpm e1 checks`:** a scenario for each kind answered in place, which answers it the shipped way and checks
+- [x] **P10 `pnpm e1 checks`:** a scenario for each kind answered in place, which answers it the shipped way and checks
   Claude got that choice, and one for the card's prompt sent the shipped way. Short Haiku turns in a session pinned by
   flags. After a Claude Code upgrade, a FAIL names the change before a user answers wrongly.
-- [ ] **P12 Waiting hooks are tracked** (maintainer, 2026-12-15: a day's wait may cost resources, so it is watched).
+- [x] **P12 Waiting hooks are tracked** (maintainer, 2026-12-15: a day's wait may cost resources, so it is watched).
   Main holds each waiting hook's connection with its session, request and start time, and:
   - closes it with no decision as soon as its request is gone (the light left *needs you*, a different request, the
     session ended, the card gone), so no hook outlives its dialog;
   - shows how many hooks wait, and the oldest's age, in *Fly*'s header when any wait;
   - P10's check measures what one waiting hook holds: its processes, and their CPU time over a minute's wait.
-- [ ] **P11 Docs:**
+- [x] **P11 Docs:**
   - A new ADR (the next free number): answering sessions from the window. Which kinds are answered how, the hook's
     replies, the transport P1 (b) picked, how a card's prompt is sent, the race rule, and what's refused.
   - ADR 0006 or ADR 0021 amended, for the transport picked.
@@ -284,6 +284,34 @@ timeout with waiting hooks tracked (P12).
   - **(d) A typed answer.** `updatedInput.answers` takes free text: "Teal, which I typed myself" reached Claude as
     given. A `multiSelect` question took "Red, Blue", and two questions in one call took both answers in one reply.
     With the hook's reply due at 20 s, Enter in the terminal won ("Red"), and the hook's reply was ignored.
+- 2026-12-15 — **the build.** The adapter keys each request (sha256 of its tool and input), builds every reply and
+  offers each suggestion in words, never a `setMode` but `acceptEdits` nor a subagent's request (`answers.ts`). The
+  answering hook goes in `--settings` for a session with the API's secret; main holds its connection, checks the
+  secret, and closes it with no decision when its request is gone or Canopy quits (`hook-listener.ts`,
+  `sessions.ts`, `fly/answers.ts`). The window: each kind's answers under its dialog in the detail pane, each with its
+  key (`a`, `d`, `1`–`9`, `e`, `p`, `r`, none of T7-16's), a prompt box on a turn that ended, drafts kept across a
+  switch, the waiting hooks in the header (`FlyAnswer.tsx`). The look in the built app found a question's options
+  shown twice and a typed draft lost on a switch; both fixed. The fake `claude` runs the answering hook beside its
+  dialogs and acts on the reply in P1's measured order. The e2e's race step, run with the race rule taken out (no
+  card check, waiters left open), sent the late answer (`ok: true`) and failed, as it must.
+- 2026-12-15 — **P1 (d), read again:** in the trial's runs where the terminal answered first, the hook's connection
+  closed only at `SessionEnd`, not with the answer: Claude Code leaves the hook running. So P12's closing on the
+  light is what ends it, not the terminal.
+- 2026-12-15 — **`pnpm e1` didn't load on `main`:** since 7.7, `src/main/agents/claude/fly.ts` imports a value from
+  `../../../shared/fly` with no extension, which Node's own loader can't resolve. A resolve hook loaded with
+  `--import` (`tools/e1-harness/src/resolve-ts.ts`, the `e1` script) tries a missing relative import again as `.ts`.
+- 2026-12-15 — **P10, `pnpm e1 checks --only fly-answer`** on 2.1.347, Haiku, three runs, `~/.claude.json` at 89 keys
+  before and after each. The harness's forwarder reads `CANOPY_HOOK_SOCKET` too, so the scenario's listener passes
+  every line that isn't an answering hook on to the harness. **The first run failed `fly-answer-plan`:** *Keep
+  planning*'s bare message reached Claude as the tool's result, and Claude set it aside as text from a tool, not the
+  user, and asked again with the same plan. The message now says it is the user's answer from Canopy, and the next
+  run took the step in. Measured: each prompt sent from a card submitted on the first Enter and exact; a `touch`
+  allowed with Claude's `addDirectories` for the session, `PostToolUse` 190–246 ms after the reply, no settings file
+  and no key written; the question's "Blue, a little darker" in `tool_response.answers`; the plan approved with edits
+  accepted, `Stop` in `acceptEdits` and the file written with no request; one waiting hook 2 processes, about 3.8 MB,
+  0–10 ms of CPU in a minute, none left open. A Bash `touch` is never offered `addRules` (every saved run on 2.1.346
+  and 2.1.347), so the check of a rule covering a second `touch` was dropped; the reply's shape for `addRules` is the
+  unit tests'. The fixture is cut from the third run.
 
 ## Close
 

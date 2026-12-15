@@ -48,3 +48,12 @@ can't make a decision or disturb the session if Canopy isn't listening.
   `canopy_session`; a payload without it is dropped. Canopy's id is a UUID it made, so it needs no escaping.
 - Unix sockets mean the Windows port (deferred) needs a named pipe instead.
 - Revisit if Claude Code gains an async HTTP hook or a push channel for session state.
+- *Amended 2026-12-15 (sprint [7.2](../sprints/phase-7/sprint-7.2-fly-answer.md), [ADR 0026](0026-answering-from-the-window.md)):
+  **one hook answers, over the same socket.** A session with the session API's secret also runs Canopy's answering
+  hook beside `PermissionRequest`'s forwarder: synchronous, with a day's `timeout`, still `sh` and `nc` only. Its
+  envelope carries `canopy_session`, `canopy_secret` (the session's API secret, [ADR 0021](0021-session-api.md)) and
+  `canopy_answer: 1`. For that connection alone the socket is two-way: main holds it, checks the secret in constant
+  time, and writes the hook's reply (or nothing) and closes. Every other connection is as before, one JSON object in,
+  closed by main, and never answered. macOS's `nc` quits when its input ends, so the hook's writer stays in the
+  background with its stdin kept (`<&0`) and writes a space every 5 s until main closes; `nc` exits about 1 s after
+  (P1 (b), 2.1.347). With Canopy not listening, the hook prints nothing and exits 0 at once.
