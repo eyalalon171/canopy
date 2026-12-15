@@ -49,10 +49,11 @@ Items the user names in the arguments are in the batch unless something blocks t
    trial, something outside the repo, a deferred trigger) and its branch or PR, if any. Say which deferred items'
    triggers have fired, and which rows say the same thing twice.
 
-   **A row that isn't a session's work is listed apart, as the user's own**: one the plan gives to a person (an
-   owner column, a note), one only the user can do (send a message, hold a meeting, act in their own signed-in
-   browser or account), and one whose not-before date (a column, a note) is still ahead, with that date. None of them
-   goes in a batch.
+   **A row that isn't a session's work is listed apart, as the user's own**: one only the user can do (send a
+   message, hold a meeting, act in their own signed-in browser or account), whether the plan says so (an owner
+   column, a note) or the work does, and one whose not-before date (a column, a note) is still ahead, with that
+   date. None of them goes in a batch. **A row whose owner names a session for the work** ("the user, Claude runs
+   it") **is a session's**: the user's approval of a step or decision on the result becomes its manual check.
 
 3. **Suggest a batch.**
    - **What goes in**: the next of the Execution queue that nothing blocks, the faults found since the last batch
