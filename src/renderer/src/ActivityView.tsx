@@ -18,8 +18,11 @@ import {
   firstSentence,
   inline,
   pretty,
+  senderNames,
   spendText,
   tookText,
+  turnStarter,
+  type TurnStarter,
   type ActivityKind,
 } from './activity-view';
 import { folderName } from './model';
@@ -121,6 +124,7 @@ export function ActivityView({
     [rows, repo, sessionId, kinds],
   );
   const sessions = useMemo(() => activitySessions(rows.values()), [rows]);
+  const senders = useMemo(() => senderNames(rows.values()), [rows]);
   const repoName = (path: string | undefined) =>
     path === undefined ? 'Canopy' : (repos.find((r) => r.path === path)?.name ?? folderName(path));
   const toggle = (id: string) => {
@@ -226,6 +230,7 @@ export function ActivityView({
                 key={item.row.id}
                 row={item.row}
                 calls={item.calls}
+                starter={turnStarter(item.row, senders)}
                 repo={repoName(item.row.repoPath)}
                 open={open}
                 onToggle={toggle}
@@ -257,16 +262,20 @@ export function ActivityView({
 function TurnBlock({
   row,
   calls,
+  starter,
   repo,
   open,
   onToggle,
 }: {
   row: TurnRow;
   calls: readonly CallRow[];
+  /** Who started it, when the user didn't (T5-111). */
+  starter: TurnStarter | undefined;
   repo: string;
   open: ReadonlySet<string>;
   onToggle: (id: string) => void;
 }) {
+  const prompt = starter?.prompt ?? row.prompt;
   const opened = open.has(row.id);
   const [whole, setWhole] = useState<string>();
   useEffect(() => {
@@ -303,7 +312,12 @@ function TurnBlock({
         <span className="activity-session" title={repo}>
           {row.sessionName ?? 'Session'}
         </span>
-        <span className="activity-prompt">{row.prompt === '' ? '—' : row.prompt}</span>
+        {starter !== undefined && (
+          <span className="activity-tag activity-by" data-from={row.from} title={starter.title}>
+            {starter.label}
+          </span>
+        )}
+        <span className="activity-prompt">{prompt === '' ? '—' : prompt}</span>
         <span className="activity-meta">
           {tookText(row.endedAt - row.startedAt)}
           {row.spendUsd === undefined ? '' : ` · ${spendText(row.spendUsd)}`} ·{' '}
