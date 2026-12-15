@@ -22,6 +22,7 @@ import {
 import { keyedId } from '../../shared/plan';
 import { isPlanItemRef, isStartIn, type PlanItemRef } from '../../shared/start';
 import type { RepoStore } from '../repo-store';
+import { addWorktreeRow } from '../repos'; // T5-94
 import { deleteOnOrigin, gitRun, goneFromOrigin } from '../asks/remove-worktree'; // T5-82, T5-88
 import { originClash, type OriginWorld } from '../origin-branch'; // T5-82
 import { readSetupText, setupFile, setupPathProblem } from '../setup-script';
@@ -172,9 +173,14 @@ export async function preparePlanStart(
         return { kind: 'refused', reason: `No folder has ${found.branch} checked out.` };
       // The repo's own folder, by git's flag: git spells it by its real path, the list maybe through a link (T5-85).
       if (found.existing.main) return { kind: 'ready', folder: found.repoPath };
-      // A session in a worktree gives it a row in the sidebar (sprint 2.4, P8).
-      await store.mark(found.repoPath, [found.existing.path], 'added');
-      return { kind: 'ready', folder: found.existing.path, worktree: info(found.existing) };
+      // A session in a worktree gives it a row in the sidebar (sprint 2.4, P8), and starts in the spelling that row has
+      // (T5-94, as T5-92's asks): git's real path, in a repo listed through a link, would get a second row.
+      const folder = await addWorktreeRow(store, found.repoPath, found.existing.path);
+      return {
+        kind: 'ready',
+        folder,
+        worktree: { path: folder, name: basename(folder), branch: found.existing.branch },
+      };
     }
     case 'worktree': {
       if (found.existing !== undefined)

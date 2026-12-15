@@ -393,6 +393,19 @@ describe('a repo listed through a linked folder (T5-85)', () => {
     expect(store.marks(linked)).toEqual({ added: [folder], dismissed: [] });
   });
 
+  it('offers each worktree to New session in the spelling its row has (T5-94)', async () => {
+    await createWorktree(repo, 'fix', 'HEAD');
+    await createWorktree(repo, 'other', 'HEAD');
+    const folder = join(dir, 'via', 'app-fix');
+    expect(await addWorktreeRow(store, linked, folder)).toBe(folder);
+    const options = await worktreeOptions(store, linked);
+    // A marked one by its mark's spelling; an unmarked one, which has no row yet, by git's.
+    expect(options?.worktrees).toEqual([
+      { path: folder, name: 'app-fix', branch: 'fix' },
+      { path: join(dir, 'app-other'), name: 'app-other', branch: 'other' },
+    ]);
+  });
+
   it('still refuses a folder that is no worktree of the repo', async () => {
     mkdirSync(join(dir, 'elsewhere'));
     expect(await sessionFolder(store, linked, join(dir, 'via', 'elsewhere'))).toMatchObject({
