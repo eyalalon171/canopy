@@ -191,7 +191,9 @@ test('activity: a turn with its calls within 2 s of Stop, one row per call and p
   await soon(terminal('s1')).toContainText('api: repo act-repo');
   await type('s1', 'edit a.ts');
 
-  // Opened once, so it listens; the turn ends while it is hidden and shows within 2 s of the Stop.
+  // Opened once, so it listens; the turn ends while it is hidden and shows within 2 s of the Stop. The calls above were
+  // made before it listened, so it reads them from the store, which may be appending them just then (T4-39: once the
+  // turn showed with no calls; the order is forced in `src/main/activity/store.test.ts`).
   await activityButton.click();
   await soon(activity).toBeVisible();
   await activityButton.click();
