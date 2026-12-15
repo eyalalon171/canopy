@@ -89,6 +89,7 @@ The order sprints are worked in. Parallel sprints are fine; this is priority, no
 | 60 | [1.7 sidebar-width](sprints/phase-1/sprint-1.7-sidebar-width.md) | 🟢 | From T1-19 with T5-83 folded in, and the spike of 2026-12-13 (look F): the sidebar dragged from 150 to 360 px, kept across restarts; below 180 px each card has two lines, light, name and dot marks, then the context % and the merge label, with no worktree headings; the *asks you* pill a red dot at every width. In the batch of 2026-12-13 (third), merging before 7.3 and 7.6. Closed 2026-12-13, #132 |
 | 61 | [4.4 ci-diet](sprints/phase-4/sprint-4.4-ci-diet.md) | 🟢 | The next batch, before Phase 7 goes on (maintainer, 2026-12-13): the gate and the release run each test once where it counts, deterministic and in parallel; best alone in its batch or beside work that doesn't touch `e2e/`, such as T5-95. Done 2026-12-13 in the fifth batch of 2026-12-13 (#146) |
 | 62 | [7.7 fly-inbox](sprints/phase-7/sprint-7.7-fly-inbox.md) | 🟢 | From the [Fly inbox brief](research/briefs/fly-inbox-design-brief.md) (2026-12-14), with T7-11 folded in: *Fly* as an inbox of what waits, grouped by repo, a large detail pane and a context rail with the plan item, batch and train; the overview when nothing waits and on `v`; Canopy's session as a drawer; a one-line ticker for the feed; the sidebar folded to a rail of lights while *Fly* shows; keyboard first. After 7.1, before 7.2 (maintainer) |
+| 63 | [7.8 fly-focus](sprints/phase-7/sprint-7.8-fly-focus.md) | ⚪ | From the [Fly focus brief](research/briefs/fly-focus-design-brief.md) (2026-12-15): a focus in *Fly*'s overview moved by arrows by position, the focused tile popping out over its neighbours, a HUD on `Enter` with a readable centre and every other session around it, the session's own terminal on `t` (if the opening's trial passes), no animation, and one Esc ladder back to where the user came from. The next batch's lead item, before 7.4 full-auto |
 
 ## Phases
 
@@ -444,7 +445,8 @@ From the [Fly brief](research/briefs/fly-design-brief.md) and the [leads brief](
 7.3 leads and 7.6 modes (beside each other), then 7.1 fly-watch, 7.2 fly-answer and 7.4 full-auto, before Phase 6
 (maintainer, 2026-12-11; 7.6 split from 7.3, 2026-12-13), with 7.1 after 5.25 docked-asks and 5.19 activity too
 (2026-12-13), and 7.7 fly-inbox between 7.1 and 7.2 (2026-12-14, the [Fly inbox
-brief](research/briefs/fly-inbox-design-brief.md)). Their deferred items are in the briefs' Deferred piles.
+brief](research/briefs/fly-inbox-design-brief.md)), and 7.8 fly-focus after 7.2, before 7.4 (2026-12-15, the [Fly focus
+brief](research/briefs/fly-focus-design-brief.md)). Their deferred items are in the briefs' Deferred piles.
 
 | Sprint | Status | Focus |
 |---|---|---|
@@ -453,6 +455,7 @@ brief](research/briefs/fly-inbox-design-brief.md)). Their deferred items are in 
 | [7.1 fly-watch](sprints/phase-7/sprint-7.1-fly-watch.md) | 🟢 | The layout spike and the hook trial re-run; the *Fly* page: one queue across repos with *Not yet* and *Later*, the feed (from 5.19's turn records), last replies and plan progress, *Open* on each card, Canopy's items answered on their cards by 5.25's component; Fly's count replaces 5.25's pointer; Claude's task tools on by default; ADRs 0003 and 0015 amended |
 | [7.7 fly-inbox](sprints/phase-7/sprint-7.7-fly-inbox.md) | 🟢 | From the [Fly inbox brief](research/briefs/fly-inbox-design-brief.md): the inbox, the detail and the context rail; the overview; Canopy's drawer; the ticker; the sidebar's rail while *Fly* shows; keys; T7-11 folded in. Before 7.2 |
 | [7.2 fly-answer](sprints/phase-7/sprint-7.2-fly-answer.md) | 🟢 | Answers in place, each kind by a hook's reply; a permission prompt's Allow, Deny and session rules; a question's typed answer; prompts sent from a card; trials of the send and the transport at its opening; the race rule; the answering ADR; `pnpm e1 checks` per kind |
+| [7.8 fly-focus](sprints/phase-7/sprint-7.8-fly-focus.md) | ⚪ | Arrows through the overview by position, the focused tile popping out, a HUD with a readable centre and the session's own terminal on a key, the Esc ladder; the live terminal's trial at its opening. Next batch, before 7.4 |
 | 7.4 full-auto | ⚪ | A lead answers within the worktree limit (shadow first), escalating to Canopy's session and the user; its merge skips the one yes for a passed train (ADR 0024); the answering-for-the-user ADR. After 7.2. Not yet planned |
 | [7.5 project-settings](sprints/phase-7/sprint-7.5-project-settings.md) | 🟢 | A repo's permission mode (`--permission-mode` through the adapter) and its spend figure a day, with an *Activity* row past it; Canopy's own line in *Usage*; ADRs 0015 and 0017 amended |
 
@@ -532,6 +535,7 @@ a sprint here.
 - decided: a worker whose change may behave differently on Linux runs `pnpm ci:report --only linux --no-post` before *ready*; a test that fails in a worker's full run is the branch's until it fails without it (`docs/workflow.md` → *batch*)
 - add: T4-45 ⚪ (a rebuilt train's passed tree run again), T5-118 ⚪ (a dropped branch rejoins its batch)
 - add: the [Fly focus brief](research/briefs/fly-focus-design-brief.md), from `/canopy:interview` and one spike: a focus in *Fly*'s overview moved by arrows, the focused tile popping out, a HUD with a readable centre and the live terminal on a key, no animation, and the Esc ladder (maintainer)
+- add: 7.8 fly-focus ⚪ planned from it, the next batch's lead item, before 7.4 full-auto (maintainer)
 
 ### 2026-12-15 — sprint 7.2 close, the batch of 2026-12-15's last
 - done: 7.2 fly-answer 🟢 (#189). *Fly* answers Claude's dialogs in place, each choice with a key: a permission's *Allow*, *Deny* and session rules; a question's picks and typed text; a plan's *Approve*, *Approve, and accept edits* and *Keep planning* with feedback; a *turn ended* card's next prompt, confirmed by its `UserPromptSubmit`. Through Canopy's answering hook, a synchronous `PermissionRequest` hook over the hook socket with the session's API secret, which works with Linux's `dash` and OpenBSD `nc`; main refuses an answer whose request is gone and closes waiting hooks, which *Fly*'s header counts. ADR 0026; ADRs 0003 and 0006 amended; `CLAUDE.md`'s product rule; the Fly brief noted; `pnpm e1 checks` gets `fly-send`, `fly-answer-permission`, `fly-answer-question`, `fly-answer-plan` and `fly-hook-cost`, all PASS on Claude Code 2.1.347; `pnpm e1` runs again (a loader for imports with no extension, broken since 7.7)
