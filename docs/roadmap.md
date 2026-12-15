@@ -415,6 +415,7 @@ workflow as a per-repo plugin, 5.4 the session API, in that order.
 | T5-55 | Nothing sends typed text since sprint 5.21: `typePrompt`'s send path and its T5-41 Enter check (`src/main/agents/claude/typing.ts`, `sendCheck` in `src/main/sessions.ts`) and e1's `prompt-sent` have no caller | 🟢 | sprint 5.21 (2026-12-12) | Done 2026-12-12, #115: removed the send, T5-41's second Enter, `SendCheck`, the watcher's `waitsForInput` and e1's `prompt-sent`; typing a prompt unsent stays, for a failed setup | |
 | T5-56 | A merged branch's remote copy stays on `origin` after its PR merged and its worktree was removed with the branch deleted: `remove_worktrees` deletes only the local branch, and the third batch of 2026-12-12 left nine (T5-43 saw it too) | 🟢 | batch retro (2026-12-12) | Done 2026-12-12, #110: the cleanup ask (`remove_worktree`, each `remove_worktrees` row) has its own *Also delete its copy on origin* tick, off by default, offered when the last fetch left `origin/<branch>` at a merged commit; on *Confirm*, the user's own `git push --delete`, leased on that commit, so a copy pushed to since is kept (the maintainer's choice over GitHub's *Automatically delete head branches*). Also `GH_TELEMETRY=false` in `cliEnv`, for *Issues* and the merged-PR check: gh 2.106 sends telemetry by default (found by 4.3). ADRs 0005 and 0020 amended, `CLAUDE.md`'s network rule, the guide | |
 | T5-57 | Canopy tells the lead *merged (n of 7)* once per merge, seven notices in 41 s in the third batch of 2026-12-12, then *merged as tested* | 🟢 | batch retro (2026-12-12) | Done 2026-12-12, #115: one notice once the last branch merged, with the tree check's result; ADR 0024 amended | |
+| T5-113 | A `plan-batch` skill in the `canopy` plugin, to plan the next batch: it reads the plan on the default branch and every open branch, the open PRs and the issues no row names, and gives one page of every open sprint, task, Deferred item and unscheduled issue (id, one line, size, what it waits on, any branch), then a suggested batch with why each item is in, the merge order from the files they share, and what's left out and why. It starts nothing: it waits for the user's go-ahead, then `/canopy:batch <ids>` starts the batch. A private artifact when the session has the artifacts tools, otherwise the same in the reply | ⚪ | maintainer (2026-12-15) | `plugin/skills/plan-batch/SKILL.md`, worded for any repo, from the page made for the batch after 2026-12-14's fourth; the `batch` skill's step 1 with no ids points to it; the skill lists in `src/main/workflow-plugin.test.ts` (`SKILLS`), `plugin/README.md` and `docs/guide.md`; checked before its merge by planning the next batch from a session started with the branch's `plugin/`. In the next batch, as its eighth item (maintainer) | |
 
 ### 6 — Phone
 
@@ -513,6 +514,9 @@ a sprint here.
 | Claude Code's `plan` and `dontAsk` modes in a repo's *Permission mode* (sprint 7.5) | Someone asks for one |
 
 ## Changelog
+
+### 2026-12-15 — T5-113 planned
+- add: T5-113 ⚪, a `plan-batch` skill that proposes the next batch on one page and waits for the go-ahead (maintainer), in the next batch
 
 ### 2026-12-15 — the fourth batch of 2026-12-14's retro, and the walk of T4-36 and T4-40
 - add: `docs/batches/2026-12-14-4.md`, the fourth batch's retro: 6m56s from the last *ready* to the last merge, one gate
