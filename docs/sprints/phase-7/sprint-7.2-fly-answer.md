@@ -94,7 +94,7 @@ only, and its keys become a follow-up sprint after a trial; this sprint types no
 
 ## Plan
 
-- [ ] **P1 Trials, at the opening,** in one session pinned by its own `--settings` under `canopy-e1/`, real `claude`,
+- [x] **P1 Trials, at the opening,** in one session pinned by its own `--settings` under `canopy-e1/`, real `claude`,
   `~/.claude.json`'s keys listed before and after (`CLAUDE.md`). Each result goes in the Log, and the verdicts into the
   Fly brief as a dated note:
   - (a) **A card's prompt:** after a turn ended and the session sat idle at least 5 s, the text pasted and Enter
@@ -124,15 +124,22 @@ only, and its keys become a follow-up sprint after a trial; this sprint types no
     other hook does.
   - The hook returns at once, with no decision, when Fly has nothing to say: Canopy isn't listening, or the session
     has no card for it.
-  - The hook's timeout is set so that a wait ends with the dialog still answerable in the terminal (Open questions).
+  - The hook's timeout is a day, 86 400 s (maintainer, 2026-12-15, from P1 (b)): at its timeout Claude Code ends the
+    hook and the dialog stays answerable in the terminal, so a card answered within a day still lands.
   - An answer typed in the terminal closes the dialog, and the hook's later reply is ignored, as the trial found.
+  - The hook is `sh` and `nc` only. Its payload's writer runs in the background with its stdin kept (`<&0`) and holds
+    `nc`'s input open, a space every 5 s, so macOS's `nc` waits for main's reply; the hook ends when `nc` does, and
+    the writer at its next write (P1 (b)).
 - [ ] **P4 Permission prompts:** the card offers *Allow*, *Deny* and each suggestion as a session rule (*Decisions at
   planning*), with the rule's text as the suggestion gives it. A rule lands only in the session's scope, never in a
   settings file. *Open* stays, for the terminal's other choices.
 - [ ] **P5 Questions:** each question with its options. `multiSelect` allows several picks, and a typed answer is
   offered as in *Decisions at planning*. A card with several questions sends them all in one answer.
-- [ ] **P6 Plan approvals:** approve, and each other choice P1 (c) found a hook gives. The plan's text is the payload's
-  `plan`, as 7.1 shows it. *Open* stays.
+- [ ] **P6 Plan approvals:** the choices P1 (c) found a hook gives: *Approve* (`allow` with the input as given; the
+  session goes to `default`, as the terminal's *Yes, manually approve edits*), *Approve, and accept edits this session*
+  (the same with a session `setMode` to `acceptEdits`), and *Keep planning* with typed feedback (`deny` with the
+  feedback as its message; Claude revises and asks again). The terminal's *Yes, and use auto mode* stays behind *Open*
+  (*Decisions at planning*). The plan's text is the payload's `plan`, as 7.1 shows it.
 - [ ] **P7 A prompt from a *turn ended* card,** sent as P1 (a) decided. It reaches the session once, and the card
   leaves when the turn starts. It is refused if the session isn't waiting for a prompt any more: a turn started, a
   message started one, or the session ended.
@@ -149,6 +156,12 @@ only, and its keys become a follow-up sprint after a trial; this sprint types no
 - [ ] **P10 `pnpm e1 checks`:** a scenario for each kind answered in place, which answers it the shipped way and checks
   Claude got that choice, and one for the card's prompt sent the shipped way. Short Haiku turns in a session pinned by
   flags. After a Claude Code upgrade, a FAIL names the change before a user answers wrongly.
+- [ ] **P12 Waiting hooks are tracked** (maintainer, 2026-12-15: a day's wait may cost resources, so it is watched).
+  Main holds each waiting hook's connection with its session, request and start time, and:
+  - closes it with no decision as soon as its request is gone (the light left *needs you*, a different request, the
+    session ended, the card gone), so no hook outlives its dialog;
+  - shows how many hooks wait, and the oldest's age, in *Fly*'s header when any wait;
+  - P10's check measures what one waiting hook holds: its processes, and their CPU time over a minute's wait.
 - [ ] **P11 Docs:**
   - A new ADR (the next free number): answering sessions from the window. Which kinds are answered how, the hook's
     replies, the transport P1 (b) picked, how a card's prompt is sent, the race rule, and what's refused.
@@ -220,10 +233,8 @@ approved by the maintainer at the batch's start. The boundary, as the start prom
 
 ## Open questions
 
-- **The synchronous hook's timeout** (P3): Claude Code's default is 600 s, after which the hook's output is discarded.
-  Should the hook give up sooner, or wait longer, so a card answered after a long wait still lands? Decided from the
-  trial's finding on (b).
-- **The send of a card's prompt** (P1 (a)): the maintainer picks from the trial's counts.
+None open. Settled on 2026-12-15 from P1's counts (maintainer): the confirmed send, the hook socket, and a day's
+timeout with waiting hooks tracked (P12).
 
 ## Log
 
@@ -239,6 +250,40 @@ approved by the maintainer at the batch's start. The boundary, as the start prom
 - 2026-12-15 — opened (planned 2026-12-10), in Session 1's batch of 2026-12-15; seed: the Fly brief and the Fly inbox
   brief. Claude Code is 2.1.347 (7.1's P2 ran on 2.1.346). Checked against the Fly inbox brief: the answers go into
   the detail pane, each with its key shown on its button (its decision 8); the Plan's items hold as written
+- 2026-12-15 — **P1, the trials**, on Claude Code 2.1.347 with Haiku. One session at a time, pinned by its own
+  `--settings` (Canopy's own async forwarders, a synchronous `PermissionRequest` hook, `plansDirectory` inside the
+  folder) in the e1 harness's trusted `check-fly-dialogs` folder, `--permission-mode default` (`plan` for (c)). About
+  60 short turns. `~/.claude.json`'s top-level keys were the same 89 before and after every run, and
+  `~/.claude/plans/` gained no file.
+  - **(a) A card's prompt.** A probe first: a short prompt and a two-line one, each typed and pasted, all reached
+    `UserPromptSubmit` exact; a line feed typed inside the text is a new line, not Enter. **A 3 KiB paste reached Claude
+    as `<pasted_content>`**, which it took as material rather than a request; typed in Canopy's 128-character pieces
+    (`typing.ts`), the same text arrived exact. So a card's prompt is typed, never pasted. Then 20 tries after at
+    least 5 s idle (short, two-line, and every fifth about 1.7 KiB), typed and Enter 10 ms after: **20 of 20 reached
+    the session on the first Enter**, each exact and once, `UserPromptSubmit` 34–156 ms after the Enter. The confirmed
+    send on the same 20: 20 of 20 on the first Enter, its second Enter never needed. **The maintainer picked the
+    confirmed send.**
+  - **(b) The transport.** macOS's `nc` quits as soon as its input ends, dropping a reply (checked with no tokens),
+    and Linux's OpenBSD `nc` doesn't. So the hook's writer runs in the background and holds `nc`'s input open (a
+    space every 5 s, JSON whitespace) until main replies and closes: `nc` then exits about 1 s later, whether main ends
+    or destroys the connection. The first background form lost the payload, as `sh` gives a background job
+    `/dev/null` for stdin; `<&0` keeps it. Both ways, the hook socket with the API secret in its envelope and the API
+    socket with its first line, passed the same four cases: *allow* after 3 s (the dialog drawn meanwhile, the command
+    run 3.2 s after the request), *deny* at once (applied), no decision (the dialog stayed, and Enter in the terminal
+    ran it), and nothing listening (the same). With the hook's `timeout` at 5 s and the reply due at 8 s, Claude Code
+    ended the hook at 5.0 s, the dialog stayed answerable in the terminal, and the late reply did nothing. No writer
+    was left running after any run. Through the API socket the reply must be the hook's own JSON, not a JSON-RPC
+    response, so that one exchange would break ADR 0021's protocol. **The maintainer picked the hook socket**, and a
+    day's timeout with waiting hooks tracked (P12).
+  - **(c) A plan approval's choices.** 2.1.347's terminal offers *Yes, and use auto mode*, *Yes, manually approve
+    edits* and *Tell Claude what to change*. From the hook: `deny` with a message kept Claude planning, and it asked
+    again with the plan revised by the feedback; `allow` with the input as given approved, the mode `default`; the
+    same with a session `setMode` to `acceptEdits` approved, the mode `acceptEdits`, and a `Write` after it ran with no
+    request. **`allow` without `updatedInput` didn't close the approval**: the dialog stayed on screen. So every
+    approve passes the input as given.
+  - **(d) A typed answer.** `updatedInput.answers` takes free text: "Teal, which I typed myself" reached Claude as
+    given. A `multiSelect` question took "Red, Blue", and two questions in one call took both answers in one reply.
+    With the hook's reply due at 20 s, Enter in the terminal won ("Red"), and the hook's reply was ignored.
 
 ## Close
 
