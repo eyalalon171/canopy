@@ -69,12 +69,19 @@ async function pickFromNextMenu(app: ElectronApplication, label: string): Promis
     proto.popup = function (this: Electron.Menu, options?: Electron.PopupOptions) {
       if (own === undefined) Reflect.deleteProperty(proto, 'popup');
       else Object.defineProperty(proto, 'popup', own);
+      // T5-112: the menu's labels, for a test that checks what else it offered (`lastMenu`).
+      (globalThis as { canopyLastMenu?: string[] }).canopyLastMenu = this.items.map((i) => i.label);
       const item = this.items.find((i) => i.label === wanted);
       if (item === undefined) throw new Error(`no menu item ${wanted}`);
       (item.click as () => void)();
       options?.callback?.();
     };
   }, label);
+}
+
+/** The labels of the last menu `pickFromNextMenu` picked from (T5-112). */
+async function lastMenu(app: ElectronApplication): Promise<string[] | undefined> {
+  return app.evaluate(() => (globalThis as { canopyLastMenu?: string[] }).canopyLastMenu);
 }
 
 test.beforeAll(() => {
@@ -619,7 +626,7 @@ test('a lead adopts a branch started outside its batch, through an ask with its 
   await app.close();
 });
 
-test('a running card offers the lead in a repo with an origin and no batch (T5-28)', async () => {
+test('a running card offers the lead in a repo with an origin and no batch (T5-28), and its stopped card No lead (T5-112)', async () => {
   test.setTimeout(60_000);
   const repo = join(work, 'unled');
   const origin = join(work, 'unled-origin.git');
@@ -682,6 +689,30 @@ test('a running card offers the lead in a repo with an origin and no batch (T5-2
   await page.keyboard.type('api sessions');
   await page.keyboard.press('Enter');
   await expect(terminal).toContainText(/api: you repo=unled branch=main .* lead/);
+
+  // T5-112: the lead stops; its card keeps the mark, and its menu offers No lead and nothing else of the lead's,
+  // which clears it, the old lead's notice queued for it (T5-108). A prompt first, which saves the session, as a real
+  // lead has had: Canopy forgets a session that ends with none, and has no one to queue for.
+  const card = page.locator('.session[data-session-key="s1"]');
+  const mark = card.locator('.coordinator-mark');
+  await page.keyboard.type('prompt lead the batch');
+  await page.keyboard.press('Enter');
+  await expect(card).toHaveAttribute('data-light', 'working');
+  await page.keyboard.type('/exit');
+  await page.keyboard.press('Enter');
+  await expect(card).toHaveAttribute('data-light', 'exited');
+  await expect(mark).toBeVisible();
+  await pickFromNextMenu(app, 'No lead — branches merge one at a time');
+  await card.click({ button: 'right' });
+  await expect(mark).toHaveCount(0);
+  expect(await lastMenu(app)).toEqual([
+    'No lead — branches merge one at a time',
+    'Activity — its turns and calls',
+  ]);
+  const log = join(data, 'messages.json');
+  await expect
+    .poll(() => (existsSync(log) ? readFileSync(log, 'utf8') : ''), { timeout: 10_000 })
+    .toMatch(/"text": "The user picked No lead[^"]*",\s*"status": "queued"/);
 
   expect(problems).toEqual([]);
   await app.close();
