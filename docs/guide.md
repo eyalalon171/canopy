@@ -383,7 +383,8 @@ Canopy ships a Claude Code plugin with skills that keep a plan in [its format](p
 (a first roadmap for a repo with none, from what the repo has), `/canopy:task` (add, update, finish or list tasks),
 `/canopy:sprint-plan`, `/canopy:sprint-start`, `/canopy:sprint-resume`, `/canopy:sprint-close`, `/canopy:interview` (a
 design interview before decision-dense work), `/canopy:commit-message`, `/canopy:worktree` (parallel sessions in
-worktrees) and `/canopy:batch` (a [lead's batch](#a-leads-batch-merged-as-a-train)). They edit the roadmap and sprint
+worktrees), `/canopy:plan-batch` (a proposed next batch, read-only) and `/canopy:batch` (a
+[lead's batch](#a-leads-batch-merged-as-a-train)). They edit the roadmap and sprint
 files so the *Plans* view keeps reading them.
 
 Turn it on per repo in *Settings* → the repo's page → *Workflow plugin*. The repo's sessions started or reopened from
