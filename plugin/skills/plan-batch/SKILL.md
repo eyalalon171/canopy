@@ -22,6 +22,10 @@ Items the user names in the arguments are in the batch unless something blocks t
    - **The roadmap on the default branch**: `git show origin/<default>:<roadmap>`. Every open sprint (⚪ 🟡 ⏸ in the
      Execution queue and the phases' sprint tables), every open task (⚪ 🟡 ⏸), every `## Deferred` item with its
      trigger, and each sprint file it links (its `depends_on`, `touches`, size and *Parallel work*).
+   - **Every plan of the repo**, when it has several (conventions, *A repo with several plans*): in Canopy, the
+     `repos` tool lists the others as `morePlans` and `plan` reads one by `key`; outside it, the repo's instructions
+     name them. Read each as above, and name its items with its key (`ops-T1-3`) from here on, on the page and in the
+     `/canopy:batch` line.
    - **Every open sprint, task and planning branch**, local and remote (conventions, *Reading state means reading
      every open branch*): its rows (`git show <branch>:<roadmap>`), its sprint file if it has one, and what it
      changed (`git diff --stat origin/<default>...<branch>`). A row that exists only on a branch is marked with that
@@ -45,6 +49,11 @@ Items the user names in the arguments are in the batch unless something blocks t
    trial, something outside the repo, a deferred trigger) and its branch or PR, if any. Say which deferred items'
    triggers have fired, and which rows say the same thing twice.
 
+   **A row that isn't a session's work is listed apart, as the user's own**: one the plan gives to a person (an
+   owner column, a note), one only the user can do (send a message, hold a meeting, act in their own signed-in
+   browser or account), and one whose not-before date (a column, a note) is still ahead, with that date. None of them
+   goes in a batch.
+
 3. **Suggest a batch.**
    - **What goes in**: the next of the Execution queue that nothing blocks, the faults found since the last batch
      (a failed check, a flake the gate can hit), small items in the same files as a bigger one, and what the user
@@ -54,17 +63,22 @@ Items the user names in the arguments are in the batch unless something blocks t
      Two items in a few lines of one file may be **folded** into one; suggest it, and say what happens if the user
      says no.
    - **Merge order** from the files the items share: where two change one file, the later merges after the earlier,
-     and say which file and whether the conflict should be keep-both. An item that needs another's code is cut from
+     and say which file and whether the conflict should be keep-both. **A file built from others** (a generated
+     index, a lockfile, a bundled output) is never merged by hand: it is rebuilt from its sources after the merge,
+     or its changes go to one branch only (the lead's, when the repo's rules send it shared files); say which. An item that needs another's code is cut from
      that branch and rides right after it. An item whose fix makes the batch's own gate likelier to pass (a flake, a
      check the workers run) goes first; the biggest and slowest goes last of the workers; the lead's planning branch
      rides last of all.
    - **Load**: which item changes a path every session takes and needs the full end-to-end suite in its close, and
-     which spends tokens on trials. Say it, so the batch's boundaries can.
+     which spends tokens on trials. **Shared resources besides files**, too: the one browser the sessions drive, a
+     live service with a dated write window, a device, a quota. Two items that need one at the same time take turns,
+     or one waits for the next batch; a dated window the batch's dates miss leaves its item out. Say it, so the
+     batch's boundaries can.
    - **The manual checks**: each item's, gathered into the batch's one manual-check row, and any open walk or recheck
      that fits there instead of taking a session of its own.
    - **What's left out, and why**: each open item not in the batch with its reason in one line (blocked by an item,
-     needs a choice or an interview first, waits on something outside the repo, shares a file with an item in the
-     batch and is better after it, low). Group the ones that share a reason.
+     needs a choice or an interview first, waits on something outside the repo, shares a file or a resource with an
+     item in the batch and is better after it, the user's own, not before a date, low). Group the ones that share a reason.
    - **A batch already running** (`batch` names a lead with open branches): say so first, with its lead and
      branches. The suggestion is then for the batch after it, and leaves out what that one holds.
    - Keep the batch to what one lead can watch: when the repo's rules give no number, about eight items.
@@ -72,8 +86,8 @@ Items the user names in the arguments are in the batch unless something blocks t
 4. **Show it.** When the session has a tool that publishes a private page (an artifact), publish one: a heading
    with the date and the commit it read, the counts (open sprints, tasks, deferred items, unscheduled issues, open
    branches and PRs), the batch drawn as its train in merge order with each item's size, why each is in, the merge
-   order with what each step guards, what's left out, then every open sprint, task, issue and deferred item, the
-   batch's items marked. Keep it private; give the user its link. Without such a tool, give the same in the reply,
+   order with what each step guards, what's left out, the user's own rows, then every open sprint, task, issue and
+   deferred item, the batch's items marked. Keep it private; give the user its link. Without such a tool, give the same in the reply,
    as tables. Either way, nothing goes into the repo.
 
 5. **Ask for the go-ahead.** End with the exact line the user types to start it, the items in merge order:
