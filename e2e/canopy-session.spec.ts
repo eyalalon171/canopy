@@ -233,6 +233,9 @@ test("Canopy's session: pinned, running within 10 s, resumed after a relaunch, r
     await d.type(key, '/exit');
     await expect(d.canopyCard).toHaveAttribute('data-light', 'exited');
     await expect(d.canopyCard.getByRole('button', { name: 'Restart' })).toHaveCount(0);
+    // The light reads *exited* from SessionEnd, a moment before the process's exit reaches the window; the menu
+    // offers Restart only after that (`isRunning`), so the step waits for what the exit itself shows.
+    await expect(third.page.getByText('exited with code 0')).toBeVisible();
     await pickFromNextMenu(third.app, "Restart — resume Canopy's conversation");
     await d.canopyCard.click({ button: 'right' });
     await expect(d.canopyCard).not.toHaveAttribute('data-session-key', key);
