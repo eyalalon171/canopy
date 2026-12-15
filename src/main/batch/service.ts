@@ -118,6 +118,14 @@ export function leadNotice(how: LeadChange): string {
   return "The user picked No lead in Canopy's window: you are no longer this repo's lead, and lead nothing now.";
 }
 
+/**
+ * What the old lead is told when the user moves the mark to another session with the card's menu (T5-109): as *No
+ * lead* tells it (T5-108), so it doesn't go on leading. `name` the new lead's, as the sidebar shows it.
+ */
+export function leadMovedNotice(name: string | undefined): string {
+  return `The user made ${name ?? 'another session'} this repo's lead: you lead nothing now.`;
+}
+
 /** The longest a notice may be (sprint 5.18, P7). */
 export const NOTICE_MAX = 200;
 
@@ -574,8 +582,14 @@ export class BatchService {
       .find((m) => m.sessionId === sessionId && m.running === true && m.repoPath === repoPath);
     if (member === undefined) return false;
     if (!this.#batches.has(repoPath) && (await this.#base(repoPath)) === undefined) return false;
-    if (this.#trains.get(repoPath)?.lead === sessionId) return true;
+    const was = this.#trains.get(repoPath)?.lead;
+    if (was === sessionId) return true;
     await this.#setLead(repoPath, sessionId, member.name, 'marked');
+    // T5-109: the lead it took over from is told too, running or closed (queued for it), as *No lead* tells it.
+    if (was !== undefined)
+      await this.world.notify(was, leadMovedNotice(member.name)).catch((error: unknown) => {
+        console.error('Canopy: a notice to the old lead failed:', error);
+      });
     await this.check(repoPath);
     return true;
   }

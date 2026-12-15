@@ -8,7 +8,7 @@ import type { RepoBatch } from '../../shared/batch';
 import type { RepoPlan } from '../../shared/plan';
 import { gitExit, gitMaybe } from '../git';
 import { commit, sh, useTempRepo } from '../test-git';
-import { BatchService, leadLine, leadNotice, type BatchMember } from './service';
+import { BatchService, leadLine, leadMovedNotice, leadNotice, type BatchMember } from './service';
 import type { KeptBranch } from './store';
 
 const paths = useTempRepo();
@@ -1593,6 +1593,40 @@ describe("a lead's notices name the user (T5-108)", () => {
     expect(await f.service.setCoordinator(paths.repo, undefined)).toBe(true);
     expect(told(f, 's-main')).toEqual([MARKED_LEAD, CLEARED_LEAD]);
     expect(f.service.coordinatorOf(paths.repo)).toBeUndefined();
+  });
+
+  it('tells the old lead when the menu moves the mark to another session, queued when it is closed (T5-109)', async () => {
+    const f = setUp();
+    f.members.forEach((m, i) => (f.members[i] = { ...m, running: true }));
+    f.members.push({
+      sessionId: 's-new',
+      repoPath: paths.repo,
+      branch: 'main',
+      running: true,
+      name: 'Session 5',
+    });
+    await f.service.check();
+    expect(leadMovedNotice('Session 5')).toBe(
+      "The user made Session 5 this repo's lead: you lead nothing now.",
+    );
+    expect(leadMovedNotice(undefined)).toBe(
+      "The user made another session this repo's lead: you lead nothing now.",
+    );
+    expect(await f.service.setCoordinator(paths.repo, 's-main')).toBe(true);
+    f.members.forEach(
+      (m, i) => (f.members[i] = m.sessionId === 's-main' ? { ...m, running: false } : m),
+    );
+    expect(await f.service.setCoordinator(paths.repo, 's-new')).toBe(true);
+    expect(f.service.coordinatorOf(paths.repo)).toBe('s-new');
+    expect(told(f, 's-main')).toEqual([
+      MARKED_LEAD,
+      "The user made Session 5 this repo's lead: you lead nothing now.",
+    ]);
+    expect(told(f, 's-new')).toEqual([MARKED_LEAD]);
+    // Marked again on the same session: no one is told anything more.
+    expect(await f.service.setCoordinator(paths.repo, 's-new')).toBe(true);
+    expect(told(f, 's-main')).toHaveLength(2);
+    expectShortNotices(f);
   });
 
   it('marks and clears the lead when its notices fail, and throws nothing', async () => {
