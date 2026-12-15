@@ -6662,5 +6662,466 @@
     ],
     "registry": [],
     "statuses": []
+  },
+  "fly-answer": {
+    "source": "2026-12-15T06-47-45.870Z-checks",
+    "marks": [
+      {
+        "scenario": "fly-answer",
+        "key": "startAt",
+        "value": 0.0
+      },
+      {
+        "scenario": "fly-answer",
+        "key": "id",
+        "value": "2332e2c1-c18a-4d5f-b5a2-b319895ec4fe"
+      },
+      {
+        "scenario": "fly-answer",
+        "key": "bashAt",
+        "value": 2278.8
+      },
+      {
+        "scenario": "fly-answer",
+        "key": "suggestionTypes",
+        "value": "[\"addDirectories\",\"setMode\"]"
+      },
+      {
+        "scenario": "fly-answer",
+        "key": "bashChoice",
+        "value": "addDirectories"
+      },
+      {
+        "scenario": "fly-answer",
+        "key": "secretSent",
+        "value": "yes"
+      },
+      {
+        "scenario": "fly-answer",
+        "key": "bashRepliedAt",
+        "value": 3458.1
+      },
+      {
+        "scenario": "fly-answer",
+        "key": "bashStopAt",
+        "value": 4293.1
+      },
+      {
+        "scenario": "fly-answer",
+        "key": "file1",
+        "value": "made"
+      },
+      {
+        "scenario": "fly-answer",
+        "key": "questionAt",
+        "value": 4304.3
+      },
+      {
+        "scenario": "fly-answer",
+        "key": "hookProcesses",
+        "value": 2
+      },
+      {
+        "scenario": "fly-answer",
+        "key": "hookCpuMs",
+        "value": 0
+      },
+      {
+        "scenario": "fly-answer",
+        "key": "hookRssKb",
+        "value": 3824
+      },
+      {
+        "scenario": "fly-answer",
+        "key": "hookStillWaiting",
+        "value": "yes"
+      },
+      {
+        "scenario": "fly-answer",
+        "key": "questionRepliedAt",
+        "value": 65716.7
+      },
+      {
+        "scenario": "fly-answer",
+        "key": "questionStopAt",
+        "value": 66415.5
+      },
+      {
+        "scenario": "fly-answer",
+        "key": "idB",
+        "value": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234"
+      },
+      {
+        "scenario": "fly-answer",
+        "key": "planAt",
+        "value": 71192.1
+      },
+      {
+        "scenario": "fly-answer",
+        "key": "feedbackAt",
+        "value": 73690.3
+      },
+      {
+        "scenario": "fly-answer",
+        "key": "replanAt",
+        "value": 75579.9
+      },
+      {
+        "scenario": "fly-answer",
+        "key": "replanHasFeedback",
+        "value": "yes"
+      },
+      {
+        "scenario": "fly-answer",
+        "key": "approvedAt",
+        "value": 75637.2
+      },
+      {
+        "scenario": "fly-answer",
+        "key": "planStopAt",
+        "value": 77747.0
+      },
+      {
+        "scenario": "fly-answer",
+        "key": "planFileMade",
+        "value": "made"
+      },
+      {
+        "scenario": "fly-answer",
+        "key": "askedAfterApproval",
+        "value": "[]"
+      },
+      {
+        "scenario": "fly-answer",
+        "key": "sends",
+        "value": "[{\"outcome\":\"sent\",\"exact\":true},{\"outcome\":\"sent\",\"exact\":true},{\"outcome\":\"sent\",\"exact\":true}]"
+      },
+      {
+        "scenario": "fly-answer",
+        "key": "heldLeftOpen",
+        "value": 0
+      },
+      {
+        "scenario": "fly-answer",
+        "key": "settingsChanged",
+        "value": "no"
+      },
+      {
+        "scenario": "fly-answer",
+        "key": "userPlansAdded",
+        "value": 0
+      },
+      {
+        "scenario": "fly-answer",
+        "key": "keysAdded",
+        "value": "[]"
+      },
+      {
+        "scenario": "fly-answer",
+        "key": "endAt",
+        "value": 80425.8
+      }
+    ],
+    "events": [
+      {
+        "at": 358.9,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "2332e2c1-c18a-4d5f-b5a2-b319895ec4fe"
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 2372.6,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "2332e2c1-c18a-4d5f-b5a2-b319895ec4fe"
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 3462.3,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "2332e2c1-c18a-4d5f-b5a2-b319895ec4fe",
+          "tool_name": "Bash"
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 3468.5,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PermissionRequest",
+          "session_id": "2332e2c1-c18a-4d5f-b5a2-b319895ec4fe",
+          "tool_name": "Bash"
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 3647.6,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "2332e2c1-c18a-4d5f-b5a2-b319895ec4fe",
+          "tool_name": "Bash"
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 4293.1,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "2332e2c1-c18a-4d5f-b5a2-b319895ec4fe",
+          "permission_mode": "default"
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 4389.1,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "2332e2c1-c18a-4d5f-b5a2-b319895ec4fe"
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 5608.9,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "2332e2c1-c18a-4d5f-b5a2-b319895ec4fe",
+          "tool_name": "AskUserQuestion"
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 5659.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PermissionRequest",
+          "session_id": "2332e2c1-c18a-4d5f-b5a2-b319895ec4fe",
+          "tool_name": "AskUserQuestion"
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 11628.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Notification",
+          "session_id": "2332e2c1-c18a-4d5f-b5a2-b319895ec4fe"
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 65780.2,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "2332e2c1-c18a-4d5f-b5a2-b319895ec4fe",
+          "tool_name": "AskUserQuestion",
+          "tool_response": {
+            "answers": {
+              "Which colour?": "Blue, a little darker"
+            }
+          }
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 66415.5,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "2332e2c1-c18a-4d5f-b5a2-b319895ec4fe",
+          "permission_mode": "default"
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 68632.3,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd",
+          "session_id": "2332e2c1-c18a-4d5f-b5a2-b319895ec4fe"
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 69280.1,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234"
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 71290.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234"
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 72838.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234",
+          "tool_name": "Write"
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 72846.2,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234",
+          "tool_name": "Write"
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 73008.1,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234",
+          "tool_name": "ToolSearch"
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 73016.8,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234",
+          "tool_name": "ToolSearch"
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 73699.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234",
+          "tool_name": "ExitPlanMode"
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 73704.3,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PermissionRequest",
+          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234",
+          "tool_name": "ExitPlanMode"
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 75601.6,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234",
+          "tool_name": "Write"
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 75623.8,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234",
+          "tool_name": "Write"
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 75623.9,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234",
+          "tool_name": "ExitPlanMode"
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 75624.0,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PermissionRequest",
+          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234",
+          "tool_name": "ExitPlanMode"
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 75705.3,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234",
+          "tool_name": "ExitPlanMode"
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 77110.9,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234",
+          "tool_name": "Write"
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 77114.5,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234",
+          "tool_name": "Write"
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 77747.0,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234",
+          "permission_mode": "acceptEdits"
+        },
+        "tag": "fly-answer"
+      },
+      {
+        "at": 79969.1,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd",
+          "session_id": "6a7d3e9c-afbd-424d-aecf-bc0a33d67234"
+        },
+        "tag": "fly-answer"
+      }
+    ],
+    "registry": [],
+    "statuses": []
   }
 }

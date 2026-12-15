@@ -93,6 +93,8 @@ export const SCENARIOS = [
   'fly-dialogs',
   // T7-6: a plan approval, its plan file saved in the session's folder by `plansDirectory` in its own `--settings`.
   'fly-plan',
+  // Sprint 7.2: Fly's answers, the shipped way: the answering hook, Canopy's listener, the adapter's replies and send.
+  'fly-answer',
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -2300,6 +2302,145 @@ export const CHECKS: readonly Check[] = [
           'approving on its first choice ends plan mode: the turn ends in another mode',
           typeof mode === 'string' && mode !== 'plan',
           `Stop's permission_mode ${JSON.stringify(mode ?? null)}`,
+        ),
+      ];
+    },
+  },
+  // Sprint 7.2 (P10): Fly's answers, each sent the shipped way and read back from what Claude Code did with it.
+  {
+    name: 'fly-send',
+    scenario: 'fly-answer',
+    source: 'sprint 7.2 (P1 (a), P7), `src/main/agents/claude/typing.ts`',
+    why: "A card's prompt is typed in pieces and sent with Enter, confirmed by its `UserPromptSubmit` within 2 s, once and exactly as typed.",
+    score: (rec) => {
+      const sends = JSON.parse(str(rec, 'sends')) as { outcome: string; exact: boolean }[];
+      return [
+        ok(
+          'every prompt sent from a card was submitted, and reached Claude exactly',
+          sends.length >= 3 && sends.every((s) => s.outcome === 'sent' && s.exact),
+          JSON.stringify(sends),
+        ),
+      ];
+    },
+  },
+  {
+    name: 'fly-answer-permission',
+    scenario: 'fly-answer',
+    source: 'sprint 7.2 (P1 (b), P3, P4), ADR 0026',
+    why: 'Fly allows a permission through the answering hook, with a rule Claude offered for this session only: the tool runs, and no settings file is written.',
+    score: (rec) => {
+      const replied = num(rec, 'bashRepliedAt');
+      const post = hooks(
+        rec,
+        replied,
+        num(rec, 'bashStopAt') + 1,
+        (p) => p.hook_event_name === 'PostToolUse' && p.tool_name === 'Bash',
+      )[0];
+      const choice = str(rec, 'bashChoice');
+      return [
+        ok(
+          "the hook sent its request with the session's secret, and its reply ran the `touch` (`PostToolUse`)",
+          str(rec, 'secretSent') === 'yes' && post !== undefined && str(rec, 'file1') === 'made',
+          `secret ${str(rec, 'secretSent')}; ${post === undefined ? 'no PostToolUse' : `PostToolUse ${String(Math.round(post.at - replied))} ms after the reply`}; file ${str(rec, 'file1')}`,
+        ),
+        {
+          what: 'a rule Claude offered was applied for the session (none offered is a WARN)',
+          verdict: choice === 'allow' ? 'WARN' : 'PASS',
+          measured: `${choice}; offered ${str(rec, 'suggestionTypes')}`,
+        },
+        ok(
+          "nothing was written to the folder's settings files or as a new key of `~/.claude.json`",
+          str(rec, 'settingsChanged') === 'no' && str(rec, 'keysAdded') === '[]',
+          `settings changed: ${str(rec, 'settingsChanged')}; keys added: ${str(rec, 'keysAdded')}`,
+        ),
+      ];
+    },
+  },
+  {
+    name: 'fly-answer-question',
+    scenario: 'fly-answer',
+    source: 'sprint 7.2 (P1 (d), P5)',
+    why: "Fly answers a question through the answering hook, a pick and typed text in one answer, and Claude gets it as the terminal's own answer.",
+    score: (rec) => {
+      const replied = num(rec, 'questionRepliedAt');
+      const post = hooks(
+        rec,
+        replied,
+        num(rec, 'questionStopAt') + 1,
+        (p) => p.hook_event_name === 'PostToolUse' && p.tool_name === 'AskUserQuestion',
+      )[0];
+      const response = post === undefined ? undefined : payloadOf(post)['tool_response'];
+      const answers =
+        typeof response === 'object' && response !== null
+          ? (response as Record<string, unknown>)['answers']
+          : undefined;
+      return [
+        ok(
+          'its `PostToolUse` carries the answer: "Blue, a little darker" for "Which colour?"',
+          typeof answers === 'object' &&
+            answers !== null &&
+            (answers as Record<string, unknown>)['Which colour?'] === 'Blue, a little darker',
+          JSON.stringify(answers ?? null).slice(0, 160),
+        ),
+      ];
+    },
+  },
+  {
+    name: 'fly-answer-plan',
+    scenario: 'fly-answer',
+    source: 'sprint 7.2 (P1 (c), P6)',
+    why: "Fly's *Keep planning* sends the plan back with the user's words, and *Approve, and accept edits* ends plan mode in `acceptEdits` for the session, so the plan's edit runs with no request.",
+    score: (rec) => {
+      const stop = hooks(
+        rec,
+        num(rec, 'approvedAt'),
+        num(rec, 'planStopAt') + 1,
+        (p) => p.hook_event_name === 'Stop',
+      ).at(-1);
+      const mode = stop === undefined ? undefined : payloadOf(stop)['permission_mode'];
+      const asked = JSON.parse(str(rec, 'askedAfterApproval')) as string[];
+      return [
+        ok(
+          'the feedback brought a new plan, which took it in',
+          str(rec, 'replanHasFeedback') === 'yes',
+          `plan asked again ${String(Math.round(num(rec, 'replanAt') - num(rec, 'feedbackAt')))} ms after the feedback; it has the step: ${str(rec, 'replanHasFeedback')}`,
+        ),
+        ok(
+          'approved with edits accepted: the turn ends in `acceptEdits`, the file written with no request',
+          mode === 'acceptEdits' && str(rec, 'planFileMade') === 'made' && asked.length === 0,
+          `Stop's permission_mode ${JSON.stringify(mode ?? null)}; file ${str(rec, 'planFileMade')}; asked after: ${JSON.stringify(asked)}`,
+        ),
+        ok(
+          "no plan was saved to the user's `~/.claude/plans/`",
+          num(rec, 'userPlansAdded') === 0,
+          `${String(num(rec, 'userPlansAdded'))} added`,
+        ),
+      ];
+    },
+  },
+  {
+    name: 'fly-hook-cost',
+    scenario: 'fly-answer',
+    source: 'sprint 7.2 (P3, P12)',
+    why: 'A waiting answering hook may wait a day: over a minute it must stay open, few processes, and near no CPU; every hook is closed by the end.',
+    score: (rec) => {
+      const count = num(rec, 'hookProcesses');
+      const cpu = num(rec, 'hookCpuMs');
+      return [
+        ok(
+          'after a minute the hook still waits',
+          str(rec, 'hookStillWaiting') === 'yes',
+          str(rec, 'hookStillWaiting'),
+        ),
+        ok(
+          'it runs at most 6 processes, which used under 200 ms of CPU in the minute',
+          count > 0 && count <= 6 && cpu < 200,
+          `${String(count)} processes, ${String(cpu)} ms of CPU, ${String(num(rec, 'hookRssKb'))} KB resident`,
+        ),
+        ok(
+          'no answering hook is left open once the sessions exit',
+          num(rec, 'heldLeftOpen') === 0,
+          `${String(num(rec, 'heldLeftOpen'))} left open`,
         ),
       ];
     },

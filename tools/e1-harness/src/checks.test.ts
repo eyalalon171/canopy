@@ -1639,3 +1639,79 @@ describe('fly-plan (T7-6)', () => {
     ]);
   });
 });
+
+// Sprint 7.2 (P10): Fly's answers, the shipped way (fixture: the sprint's run on Claude Code 2.1.347, Haiku,
+// 2026-12-15, with the plan's feedback said as the user's).
+describe('fly-answer (sprint 7.2)', () => {
+  const setMark = (key: string, value: string | number) => (f: Fixture) => ({
+    ...f,
+    marks: f.marks.map((m) => (m.key === key ? { ...m, value } : m)),
+  });
+  const failedOn = (name: string, change: (f: Fixture) => Fixture = (f) => f) =>
+    failed(name, recordingOf('fly-answer', change));
+
+  it('passes on the real run: each prompt sent once, each kind answered, a waiting hook cheap', () => {
+    for (const name of [
+      'fly-send',
+      'fly-answer-permission',
+      'fly-answer-question',
+      'fly-answer-plan',
+      'fly-hook-cost',
+    ]) {
+      expect(failedOn(name)).toEqual([]);
+    }
+  });
+
+  it('fails when a prompt needed its typing confirmed and never was, or reached Claude changed', () => {
+    const sends = JSON.stringify([
+      { outcome: 'typed', exact: true },
+      { outcome: 'sent', exact: false },
+      { outcome: 'sent', exact: true },
+      { outcome: 'sent', exact: true },
+    ]);
+    expect(failedOn('fly-send', setMark('sends', sends))).toHaveLength(1);
+  });
+
+  it('fails when the reply ran nothing, the secret was missing, or a settings file was written', () => {
+    expect(failedOn('fly-answer-permission', setMark('secretSent', 'no'))).toHaveLength(1);
+    expect(failedOn('fly-answer-permission', setMark('settingsChanged', 'yes'))).toEqual([
+      "nothing was written to the folder's settings files or as a new key of `~/.claude.json`",
+    ]);
+  });
+
+  it('fails when the answer reached Claude other than given', () => {
+    const rec = (f: Fixture) => ({
+      ...f,
+      events: f.events.map((e) =>
+        e.payload.hook_event_name === 'PostToolUse' && e.payload.tool_name === 'AskUserQuestion'
+          ? {
+              ...e,
+              payload: { ...e.payload, tool_response: { answers: { 'Which colour?': 'Red' } } },
+            }
+          : e,
+      ),
+    });
+    expect(failedOn('fly-answer-question', rec)).toHaveLength(1);
+  });
+
+  it('fails as the first run did, the bare feedback set aside, or a plan approved that stays in plan mode', () => {
+    expect(failedOn('fly-answer-plan', setMark('replanHasFeedback', 'no'))).toEqual([
+      'the feedback brought a new plan, which took it in',
+    ]);
+    const planMode = (f: Fixture) => ({
+      ...f,
+      events: f.events.map((e) =>
+        e.payload.hook_event_name === 'Stop'
+          ? { ...e, payload: { ...e.payload, permission_mode: 'plan' } }
+          : e,
+      ),
+    });
+    expect(failedOn('fly-answer-plan', planMode)).toHaveLength(1);
+  });
+
+  it('fails when a waiting hook ended early, spun, or was left open', () => {
+    expect(failedOn('fly-hook-cost', setMark('hookStillWaiting', 'no'))).toHaveLength(1);
+    expect(failedOn('fly-hook-cost', setMark('hookCpuMs', 900))).toHaveLength(1);
+    expect(failedOn('fly-hook-cost', setMark('heldLeftOpen', 1))).toHaveLength(1);
+  });
+});
