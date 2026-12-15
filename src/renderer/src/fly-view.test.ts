@@ -20,6 +20,9 @@ import {
   plainText,
   progressOf,
   railBatch,
+  reopenSelection,
+  settledMode,
+  showsOverview,
   railItem,
   sessionWhere,
   startedBy,
@@ -312,6 +315,36 @@ describe('the selection (sprint 7.7, P2, P8)', () => {
     expect(stepSelection(['a', 'b'], 'a', -1)).toBe('a');
     expect(stepSelection(['a', 'b'], undefined, 1)).toBe('a');
     expect(stepSelection([], undefined, 1)).toBeUndefined();
+  });
+
+  it('keeps the row selected when Fly closed while it still shows, else the first (T7-15)', () => {
+    expect(reopenSelection('b', ['a', 'b', 'c'])).toBe('b');
+    expect(reopenSelection('b', ['a', 'c'])).toBe('a');
+    expect(reopenSelection(undefined, ['a', 'c'])).toBe('a');
+    expect(reopenSelection('b', [])).toBeUndefined();
+  });
+});
+
+describe('the inbox or the overview (sprint 7.7, P5; T7-16)', () => {
+  it('shows the overview on v, or by itself when nothing waits', () => {
+    expect(showsOverview('overview', 2, 0)).toBe(true);
+    expect(showsOverview('auto', 2, 0)).toBe(false);
+    expect(showsOverview('auto', 0, 0)).toBe(true);
+    expect(showsOverview('auto', 0, 1)).toBe(true);
+  });
+
+  it('shows the inbox asked for while nothing waits, when Later holds something', () => {
+    expect(showsOverview('inbox', 0, 1)).toBe(false);
+    expect(showsOverview('inbox', 1, 0)).toBe(false);
+    expect(showsOverview('inbox', 0, 0)).toBe(true);
+  });
+
+  it('drops the ask once something waits or Later is empty, so the overview comes back by itself', () => {
+    expect(settledMode('inbox', 0, 1)).toBe('inbox');
+    expect(settledMode('inbox', 1, 1)).toBe('auto');
+    expect(settledMode('inbox', 0, 0)).toBe('auto');
+    expect(settledMode('overview', 1, 0)).toBe('overview');
+    expect(settledMode('auto', 0, 1)).toBe('auto');
   });
 });
 

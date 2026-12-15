@@ -672,3 +672,151 @@ test('ten sessions and five waiting fit a 1280 px window; v and i switch views; 
     await app.close();
   }
 });
+
+test.describe("the selection across a reopen, Later while nothing else waits, and the rail's plan limits (T7-15, T7-16, T7-17)", () => {
+  test('Fly reopens on the row it closed on; N later shows the inbox with Later open though nothing else waits', async () => {
+    const repo = makeRepo('fly-later');
+    const data = dataWith('data-later', [repoEntry(repo, 'fly-later')]);
+    const { app, page } = await launchCanopy({
+      data,
+      pick: repo,
+      claudeConfigDir: join(work, 'claude-config-later'),
+    });
+    const { session, terminal, type, flyButton, flyCount, fly, row, detail, closeFly } =
+      helpers(page);
+    const overview = fly.getByRole('region', { name: 'Overview' });
+    const backToQueue = detail.getByRole('button', { name: 'Back to the queue' });
+    try {
+      await page.getByRole('button', { name: 'New session in fly-later' }).click();
+      await expect(terminal('s1')).toContainText('fake agent ready');
+      await page.getByRole('button', { name: 'New session in fly-later' }).click();
+      await expect(terminal('s2')).toContainText('fake agent ready');
+      // Session 3 is only switched to and back: selecting Session 1 would mark its turn seen.
+      await page.getByRole('button', { name: 'New session in fly-later' }).click();
+      await expect(terminal('s3')).toContainText('fake agent ready');
+      // Session 1's turn ends unseen (`later`: Stop 1.5 s on); Session 2 asks a permission.
+      await type('s1', 'work');
+      await type('s1', 'later');
+      await session('s2').click();
+      await expect(session('s1')).toHaveAttribute('data-light', 'finished');
+      await type('s2', 'flyask');
+      await expect(flyCount).toHaveText('2');
+
+      // T7-15: the second row selected, Fly closed, another session selected and back: it opens on that row again.
+      await flyButton.click();
+      await expect(row('Session 2')).toHaveAttribute('aria-pressed', 'true');
+      await page.keyboard.press('j');
+      await expect(row('Session 1')).toHaveAttribute('aria-pressed', 'true');
+      await closeFly();
+      await expect(fly).toBeHidden();
+      await session('s3').click();
+      await session('s2').click();
+      await flyButton.click();
+      await expect(row('Session 1')).toHaveAttribute('aria-pressed', 'true');
+      await expect(detail).toContainText('Done: the fake task is finished.');
+
+      // Session 1's item to *Later*; Session 2's prompt answered in its terminal: nothing else waits.
+      await page.keyboard.press('l');
+      await expect(row('Session 2')).toHaveAttribute('aria-pressed', 'true');
+      await page.keyboard.press('o');
+      await expect(fly).toBeHidden();
+      await type('s2', 'allow');
+      await expect(session('s2')).toHaveAttribute('data-light', 'working');
+      await expect(flyCount).toHaveCount(0);
+
+      // T7-16: the overview shows by itself; its *1 later* shows the inbox, Later open, its item selected.
+      await flyButton.click();
+      await expect(overview).toBeVisible();
+      await expect(fly.getByTestId('fly-waiting')).toHaveText('0 wait on you · 1 later');
+      await fly.locator('.fly-all-clear').getByRole('button', { name: '1 later' }).click();
+      await expect(overview).toHaveCount(0);
+      await expect(fly.getByRole('button', { name: /Later/ })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+      await expect(row('Session 1')).toHaveAttribute('aria-pressed', 'true');
+      await expect(backToQueue).toBeVisible();
+
+      // Closed and reopened with a switch between: as it was (T7-15).
+      await closeFly();
+      await session('s3').click();
+      await session('s2').click();
+      await flyButton.click();
+      await expect(row('Session 1')).toHaveAttribute('aria-pressed', 'true');
+      await expect(backToQueue).toBeVisible();
+
+      // `v` goes back to the overview; the header's *1 later*, and `i`, show the inbox again.
+      await page.keyboard.press('v');
+      await expect(overview).toBeVisible();
+      await fly.getByTestId('fly-waiting').getByRole('button', { name: '1 later' }).click();
+      await expect(row('Session 1')).toHaveAttribute('aria-pressed', 'true');
+      await page.keyboard.press('v');
+      await expect(overview).toBeVisible();
+      await page.keyboard.press('i');
+      await expect(row('Session 1')).toHaveAttribute('aria-pressed', 'true');
+
+      // *Back to the queue*: it waits again, in the inbox; marked seen, nothing is left and the overview is back.
+      await backToQueue.click();
+      await expect(fly.getByTestId('fly-waiting')).toHaveText('1 waits on you');
+      await page.keyboard.press('s');
+      await expect(flyCount).toHaveCount(0);
+      await expect(overview).toBeVisible();
+    } finally {
+      await app.close();
+    }
+  });
+
+  test("the rail shows the plan's limits, short, as the sidebar's footer has them, and none before any is reported (T7-17)", async () => {
+    const repo = makeRepo('fly-limits');
+    const data = dataWith('data-limits', [repoEntry(repo, 'fly-limits')]);
+    const { app, page } = await launchCanopy({
+      data,
+      pick: repo,
+      claudeConfigDir: join(work, 'claude-config-limits'),
+    });
+    const { terminal, type, flyButton, fly, closeFly } = helpers(page);
+    const rail = page.getByRole('complementary', { name: 'Sessions' });
+    const usage = rail.getByRole('group', { name: 'Plan usage' });
+    try {
+      await page.getByRole('button', { name: 'New session in fly-limits' }).click();
+      await expect(terminal('s1')).toContainText('fake agent ready');
+      // No limit reported yet: no bars, in the rail as in the footer.
+      await flyButton.click();
+      await expect(fly).toBeVisible();
+      await expect(rail.locator('.rail-light')).toHaveCount(1);
+      await expect(usage).toHaveCount(0);
+      await closeFly();
+      // A status line with both windows (65% and 9%, as the fake's `usage` reports them).
+      await type('s1', 'usage 20 0.1');
+      await expect(page.getByLabel('Plan usage').locator('.plan-limit')).toHaveCount(2);
+      await flyButton.click();
+      await expect(usage.locator('.rail-limit-text')).toHaveText(['5h 65%', 'wk 9%']);
+      await expect(usage.getByRole('meter', { name: '5-hour limit used' })).toHaveAttribute(
+        'aria-valuenow',
+        '65',
+      );
+      await expect(usage.getByRole('meter', { name: 'week limit used' })).toHaveAttribute(
+        'aria-valuenow',
+        '9',
+      );
+      // The full text on hover: what each is, and when it resets.
+      await expect(usage.locator('.rail-limit').first()).toHaveAttribute(
+        'title',
+        /^5-hour limit: 65% used · resets \S/,
+      );
+      await expect(usage.locator('.rail-limit').nth(1)).toHaveAttribute(
+        'title',
+        /^week limit: 9% used · resets \S/,
+      );
+      // Under the rail's icons, inside its 56 px.
+      const box = await usage.boundingBox();
+      const railBox = await rail.boundingBox();
+      expect(box?.width ?? 999).toBeLessThanOrEqual(railBox?.width ?? 0);
+      expect((box?.y ?? 0) + (box?.height ?? 0)).toBeGreaterThan(
+        ((await rail.locator('.rail-foot .settings-button').last().boundingBox())?.y ?? 0) + 1,
+      );
+    } finally {
+      await app.close();
+    }
+  });
+});

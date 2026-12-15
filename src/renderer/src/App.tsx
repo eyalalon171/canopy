@@ -153,6 +153,9 @@ function GoneMark() {
 
 /** How often the rows' ages are redrawn. */
 const AGE_TICK_MS = 30_000;
+
+/** T7-17: a plan limit's label on Fly's 56 px rail, as `limitParts` names them. */
+const RAIL_LIMIT: Readonly<Record<string, string>> = { '5-hour': '5h', week: 'wk' };
 /** Sprint 5.19 (P6): a session card's menu item that opens *Activity* filtered to it. */
 const ACTIVITY_ITEM = { id: 'activity', label: 'Activity — its turns and calls' } as const;
 
@@ -1456,7 +1459,26 @@ export function App() {
               );
             })}
           </div>
-          <div className="rail-foot">{footButtons(true)}</div>
+          <div className="rail-foot">
+            {footButtons(true)}
+            {/* T7-17: the plan's limits, short, as the full sidebar's footer has them; none while none is reported. */}
+            {limits.length > 0 && (
+              <div className="rail-usage" role="group" aria-label="Plan usage">
+                {limits.map((part) => (
+                  <span
+                    key={part.label}
+                    className="rail-limit"
+                    title={`${part.label} limit: ${String(part.percent)}% used · resets ${part.resets}`}
+                  >
+                    <span className="rail-limit-text">
+                      {RAIL_LIMIT[part.label] ?? part.label} {part.percent}%
+                    </span>
+                    <UsageBar percent={part.percent} label={`${part.label} limit used`} />
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
         </aside>
       )}
       <aside
