@@ -103,7 +103,9 @@ export async function listenForHooks(
           reply: (output) => {
             if (replied || closed) return;
             replied = true;
-            socket.end(output === undefined ? '' : `${output}\n`);
+            // Closed both ways once the reply is out: Linux's OpenBSD `nc` waits on with its input open after a
+            // half-close, and the hook's writer keeps that open (the train of 2026-12-15).
+            socket.end(output === undefined ? '' : `${output}\n`, () => socket.destroy());
           },
           get closed() {
             return closed;

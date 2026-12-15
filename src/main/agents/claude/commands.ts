@@ -94,11 +94,13 @@ export const ENVELOPE_SECRET_KEY = 'canopy_secret';
  *
  * Measured on 2.1.347 (sprint 7.2 Log, P1 (b)): macOS's `nc` quits as soon as its input ends, dropping the reply, so
  * the payload's writer holds `nc`'s input open with a space every 5 s (JSON whitespace) until Canopy replies and
- * closes; `nc` then exits within about 1 s. The writer runs in the background so the hook ends when `nc` does; it keeps
- * the hook's stdin (`<&0`: `sh` gives a background job `/dev/null` otherwise) and quits at its next write after that.
+ * closes; `nc` then exits within about 1 s. The writer runs in the background so the hook ends when `nc` does, and quits
+ * at its next write after that. It reads the hook's stdin as fd 3, saved before it starts: `sh` gives a background job
+ * `/dev/null` as its stdin, and Linux's `dash` does so before a `<&0` on the job, which then reads nothing (the train
+ * of 2026-12-15, on Ubuntu 24.04).
  * With nothing listening `nc` fails at once, prints nothing, and the hook exits 0: the dialog stays in the terminal.
  */
-export const ANSWER_COMMAND = `( { printf '{"${ENVELOPE_SESSION_KEY}":"%s","${ENVELOPE_SECRET_KEY}":"%s","${ENVELOPE_ANSWER_KEY}":1,"hook":' "$${SESSION_ENV}" "$${API_SECRET_ENV}"; cat; printf '}'; while sleep 5; do printf ' ' || exit 0; done; } <&0 & ) 2>/dev/null | nc -U "$${SOCKET_ENV}" 2>/dev/null; exit 0`;
+export const ANSWER_COMMAND = `( exec 3<&0; { printf '{"${ENVELOPE_SESSION_KEY}":"%s","${ENVELOPE_SECRET_KEY}":"%s","${ENVELOPE_ANSWER_KEY}":1,"hook":' "$${SESSION_ENV}" "$${API_SECRET_ENV}"; cat <&3; printf '}'; while sleep 5; do printf ' ' || exit 0; done; } & ) 2>/dev/null | nc -U "$${SOCKET_ENV}" 2>/dev/null; exit 0`;
 
 /**
  * How long the answering hook waits for Fly's answer, in seconds (maintainer, 2026-12-15, P3): a day. At its timeout
