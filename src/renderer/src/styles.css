@@ -4754,6 +4754,11 @@ button.plan-start-place:hover:not(:disabled) {
   padding: 16px;
 }
 
+/* T7-16: the inbox asked for while nothing else waits, above its *Later* fold. */
+.fly-inbox > .fly-empty {
+  padding: 8px 12px 0;
+}
+
 .fly-card-title {
   color: var(--text-heading);
   font-weight: 600;
