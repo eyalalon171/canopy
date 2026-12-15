@@ -143,15 +143,20 @@ export async function addWorktreeRow(
   repoPath: string,
   folder: string,
 ): Promise<string> {
-  const marks = store.marks(repoPath);
-  const marked = await findByPath(
-    [...(marks?.added ?? []), ...(marks?.dismissed ?? [])],
-    folder,
-    (p) => p,
-  );
-  const row = marked ?? folder;
+  const row = (await markedSpelling(store, repoPath, folder)) ?? folder;
   await store.mark(repoPath, [row], 'added');
   return row;
+}
+
+/** The spelling `folder` is marked by in the repo, added or dismissed, matched by real path; undefined if unmarked. */
+async function markedSpelling(
+  store: RepoStore,
+  repoPath: string,
+  folder: string,
+  real: (path: string) => Promise<string> = realPaths(),
+): Promise<string | undefined> {
+  const marks = store.marks(repoPath);
+  return findByPath([...(marks?.added ?? []), ...(marks?.dismissed ?? [])], folder, (p) => p, real);
 }
 
 /** A listed repo whose folder is there, or undefined. */
@@ -172,15 +177,23 @@ export async function worktreeOptions(
     baseFor(repo.path, rule),
     suggestName(repo.path),
   ]);
+  // T5-94: each in the spelling its row has, so a session *New session* starts in one joins that row, and the dialog
+  // sees the sessions running there.
+  const real = realPaths();
+  const linked = worktrees.filter((w) => !w.main && !w.bare);
+  const paths = await Promise.all(
+    linked.map(async (w) => (await markedSpelling(store, repo.path, w.path, real)) ?? w.path),
+  );
   return {
-    worktrees: worktrees
-      .filter((w) => !w.main && !w.bare)
-      .map((w) => ({
-        path: w.path,
-        name: basename(w.path),
+    worktrees: linked.map((w, i) => {
+      const path = paths[i] ?? w.path;
+      return {
+        path,
+        name: basename(path),
         branch: w.branch,
         ...(w.missing ? { missing: true as const } : {}),
-      })),
+      };
+    }),
     ...(base === undefined ? {} : { base }),
     suggestedName,
   };
