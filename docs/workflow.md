@@ -47,6 +47,15 @@ A lesson from a retro goes in the skill when it holds for any repo, and here whe
   no `--`: `CLAUDE.md` → *Toolchain*), a push, and `gate` with `kind: check` on the pushed head. The whole
   `pnpm check` runs once, in the train's gate. In that batch six workers ran it about a dozen times between them,
   1.5 to 3 min each, and four at once queued about 14 min for the lock.
+- **A worker whose change may behave differently on Linux runs the Linux check before *ready*** (maintainer,
+  2026-12-15, the batch of 2026-12-15's retro): a shell script, the hook transport, a socket's close, a CLI's output
+  read: `lockf -k /tmp/canopy-batch-<n>.lock pnpm ci:report --only linux --no-post`, which posts nothing. Its boundary
+  says so. In that batch 7.2's answering hook got no reply on Linux (dash's stdin for a background job, OpenBSD `nc`
+  after a half-close), and only the train's gate ran its tests there.
+- **A test that fails in a worker's full run is the branch's until it fails without it** (maintainer, 2026-12-15, the
+  batch of 2026-12-15's retro): passing alone is no evidence of a flake. The worker runs it in the full suite with its
+  change taken out before calling it one. In that batch 7.2 reported `canopy-session.spec.ts:157` as a flake, as it
+  passed alone 3 of 3; it failed in both full runs with 7.2 and in none without, a race 7.2's fake had made.
 - **A Markdown-only commit after a worker's passed check** (its sprint file's close, an ADR's status) **runs
   `pnpm exec prettier --check` on the changed files alone** before its `gate` kind check (maintainer, 2026-12-14,
   the third batch of 2026-12-14's retro): 5.19's ADR close ran a second whole `pnpm check` for it.
