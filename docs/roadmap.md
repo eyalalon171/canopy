@@ -520,6 +520,7 @@ brief](research/briefs/fly-focus-design-brief.md)). Their deferred items are in 
 | T7-31 | No e2e test covers *Fly*'s detail naming the sender (*From …*) on a *needs you* card a message's turn raised: the fake `claude` can't raise a dialog in a message's turn (T7-27) | ⚪ | T7-27 (the second batch of 2026-12-16) | A `hold`-then-`flyask` case in the fake's inbox, and the test | |
 | T7-32 | On Linux, T7-28's ⌘. leave key is Super+.; whether it arrives on a Linux desktop hasn't been checked | ⚪ | T7-28 (the second batch of 2026-12-16) | Check a real Super+. on a Linux desktop, or give Linux a leave key of its own | |
 | T7-33 | The rail marks only the HUD's centre (T7-24), not the overview's focus (T7-23) | ⚪ | T7-23 (the second batch of 2026-12-16) | Mark the overview's focus too, if the maintainer wants it after T4-50's walk | |
+| T7-34 | *Fly*'s waiting dialog was hard to answer in T4-50's walk (steps 6 and 7): the overview's grown tile shows T7-22's keycaps on its buttons, but only a click answers there (the Fly focus brief's decision 8); and in the HUD the dialog sat below the fold under the turns, with nothing saying there was more and no key to scroll | 🟡 | T4-50's walk (maintainer, 2026-12-16) | The grown tile's keys answer (decision 8 amended); the HUD's centre says *More above* and *More below*, `j` and `k` scroll it, and a dialog that opens is scrolled into view; e2e and unit tests, then the PR | |
 
 ### 8 — Projects
 
