@@ -75,6 +75,8 @@
   --pill-seen-text: #c4dfc2;
   --pill-background: rgb(55 148 255 / 22%);
   --pill-background-text: #cfe3ff;
+  /* The lead's mark in Fly's marks (T7-23), in its spike's amber */
+  --lead-mark: #e8c07a;
 
   /* Git status letters and names, as VS Code colours them */
   --git-modified: #e2c08d;
@@ -5863,7 +5865,7 @@ button.plan-start-place:hover:not(:disabled) {
 
 /* The lead's mark among a session's marks (T7-23), in the spike's amber. */
 .fly-lead {
-  color: #e8c07a;
+  color: var(--lead-mark);
   font-size: 11.5px;
   white-space: nowrap;
 }
