@@ -14,6 +14,7 @@ import type { PermissionMode, RepoPermissionMode, SetSpendFigureResult } from '.
 import type { SpendMark } from './project-settings'; // T7-4
 import type { FlyLine, FlySnapshot } from './fly'; // sprint 7.1
 import type { FlyAnswerResult, FlyChoice, FlySendResult } from './fly'; // sprint 7.2
+import type { FlyCardAction, FlyVia } from './fly'; // T7-20
 
 /** Whether a second session on a repo gets a worktree: ask each time, always, or never (brief decision 4). */
 export type WorktreeChoice = 'ask' | 'always' | 'never';
@@ -1218,6 +1219,8 @@ export const CHANNELS = {
   setSetupScript: 'repo:set-setup-script',
   // Start a plan (sprint 5.9)
   noPlanState: 'plans:no-plan-state',
+  // T7-20: a Fly card action, a row in Activity
+  flyLogAction: 'fly:log-action',
 } as const;
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1723,3 +1726,15 @@ export const FLY_ANSWER_CHANNELS = {
   answer: 'fly:answer',
   send: 'fly:send',
 } as const;
+
+// T7-20: each Fly card action a row in *Activity*. The window names the card, the action and how it was given, after the
+// action's own call answered; main writes what it did from its own record of that call.
+
+export interface CanopyApi {
+  /**
+   * Logs a card action, by key or click, once its own call (`flyAnswer`, `flySendPrompt`, `flySeen`, `flyNotYet`)
+   * answered; an *Open* that calls nothing in main right away. Resolves false, and logs nothing, for a card main
+   * doesn't know.
+   */
+  flyLogAction(cardId: string, action: FlyCardAction, via: FlyVia): Promise<boolean>;
+}

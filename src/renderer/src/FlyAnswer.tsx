@@ -7,6 +7,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import type { FlyCard, FlyChoice, FlyDialog, FlyOffer } from '../../shared/fly';
+import { choiceAction, type FlyVia } from '../../shared/fly'; // T7-20
 import {
   answersChoice,
   EMPTY_DRAFT,
@@ -131,11 +132,12 @@ function DialogAnswer({ card, dialog, offer, active }: DialogProps) {
   const [feedback, setFeedback] = useDraft(`${card.id}\n${offer.request}\nfeedback`, () => '');
   const feedbackRef = useRef<HTMLTextAreaElement>(null);
 
-  const send = (choice: FlyChoice) => {
+  const send = (choice: FlyChoice, via: FlyVia) => {
     if (busy) return;
     setBusy(true);
     setOutcome(undefined);
     void window.canopy.flyAnswer(card.id, offer.request, choice).then((result) => {
+      void window.canopy.flyLogAction(card.id, choiceAction(choice), via); // T7-20
       // On success the card goes; on a refusal it stays, saying why.
       setBusy(false);
       if (result.ok) dropDrafts(card.id);
@@ -154,19 +156,19 @@ function DialogAnswer({ card, dialog, offer, active }: DialogProps) {
   useAnswerKeys(active && !busy, (key) => {
     switch (dialog.kind) {
       case 'permission': {
-        if (key === 'a') send({ kind: 'allow' });
-        else if (key === 'd') send({ kind: 'deny' });
+        if (key === 'a') send({ kind: 'allow' }, 'key');
+        else if (key === 'd') send({ kind: 'deny' }, 'key');
         else {
           const index = NUMBER_KEYS.indexOf(key as (typeof NUMBER_KEYS)[number]);
           const rule = offer.rules[index];
           if (index < 0 || rule === undefined) return false;
-          send({ kind: 'rule', index: rule.index });
+          send({ kind: 'rule', index: rule.index }, 'key');
         }
         return true;
       }
       case 'question': {
         if (key === 'a') {
-          if (answered) send(answersChoice(drafts));
+          if (answered) send(answersChoice(drafts), 'key');
           return true;
         }
         const option = keys?.get(key);
@@ -175,8 +177,8 @@ function DialogAnswer({ card, dialog, offer, active }: DialogProps) {
         return true;
       }
       case 'plan':
-        if (key === 'a') send({ kind: 'approve' });
-        else if (key === 'e') send({ kind: 'approve-edits' });
+        if (key === 'a') send({ kind: 'approve' }, 'key');
+        else if (key === 'e') send({ kind: 'approve-edits' }, 'key');
         else if (key === 'p') feedbackRef.current?.focus();
         else return false;
         return true;
@@ -193,7 +195,7 @@ function DialogAnswer({ card, dialog, offer, active }: DialogProps) {
               className="primary"
               disabled={busy}
               onClick={() => {
-                send({ kind: 'allow' });
+                send({ kind: 'allow' }, 'click');
               }}
             >
               Allow <Key k="a" />
@@ -202,7 +204,7 @@ function DialogAnswer({ card, dialog, offer, active }: DialogProps) {
               type="button"
               disabled={busy}
               onClick={() => {
-                send({ kind: 'deny' });
+                send({ kind: 'deny' }, 'click');
               }}
             >
               Deny <Key k="d" />
@@ -215,7 +217,7 @@ function DialogAnswer({ card, dialog, offer, active }: DialogProps) {
               className="fly-answer-rule"
               disabled={busy}
               onClick={() => {
-                send({ kind: 'rule', index: rule.index });
+                send({ kind: 'rule', index: rule.index }, 'click');
               }}
             >
               {rule.text} <Key k={NUMBER_KEYS[n] ?? ''} />
@@ -277,7 +279,7 @@ function DialogAnswer({ card, dialog, offer, active }: DialogProps) {
                     setDrafts((all) => all.map((d, n) => (n === question ? { ...d, typed } : d)));
                   }}
                   onKeyDown={(event) => {
-                    if (event.key === 'Enter' && answered) send(answersChoice(drafts));
+                    if (event.key === 'Enter' && answered) send(answersChoice(drafts), 'key');
                   }}
                 />
               </fieldset>
@@ -290,7 +292,7 @@ function DialogAnswer({ card, dialog, offer, active }: DialogProps) {
               disabled={busy || !answered}
               title={answered ? undefined : 'Pick or type an answer to every question first'}
               onClick={() => {
-                send(answersChoice(drafts));
+                send(answersChoice(drafts), 'click');
               }}
             >
               Answer <Key k="a" />
@@ -309,7 +311,7 @@ function DialogAnswer({ card, dialog, offer, active }: DialogProps) {
               className="primary"
               disabled={busy}
               onClick={() => {
-                send({ kind: 'approve' });
+                send({ kind: 'approve' }, 'click');
               }}
             >
               Approve <Key k="a" />
@@ -318,7 +320,7 @@ function DialogAnswer({ card, dialog, offer, active }: DialogProps) {
               type="button"
               disabled={busy}
               onClick={() => {
-                send({ kind: 'approve-edits' });
+                send({ kind: 'approve-edits' }, 'click');
               }}
             >
               Approve, and accept edits <Key k="e" />
@@ -341,7 +343,7 @@ function DialogAnswer({ card, dialog, offer, active }: DialogProps) {
               type="button"
               disabled={busy || feedback.trim() === ''}
               onClick={() => {
-                send({ kind: 'keep-planning', feedback });
+                send({ kind: 'keep-planning', feedback }, 'click');
               }}
             >
               Keep planning <Key k="p" />
@@ -368,11 +370,12 @@ function PromptBox({ card, active }: { readonly card: FlyCard; readonly active: 
     return true;
   });
 
-  const send = () => {
+  const send = (via: FlyVia) => {
     if (busy || problem !== undefined) return;
     setBusy(true);
     setOutcome(undefined);
     void window.canopy.flySendPrompt(card.id, text).then((result) => {
+      void window.canopy.flyLogAction(card.id, 'reply', via); // T7-20
       setBusy(false);
       if (!result.ok) {
         setOutcome(result.reason);
@@ -402,7 +405,7 @@ function PromptBox({ card, active }: { readonly card: FlyCard; readonly active: 
         onKeyDown={(event) => {
           if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
           event.preventDefault();
-          send();
+          send('key');
         }}
       />
       <div className="fly-answer-row">
@@ -410,7 +413,9 @@ function PromptBox({ card, active }: { readonly card: FlyCard; readonly active: 
           type="button"
           className="primary"
           disabled={busy || problem !== undefined}
-          onClick={send}
+          onClick={() => {
+            send('click');
+          }}
         >
           Send
         </button>
