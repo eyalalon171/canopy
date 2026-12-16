@@ -286,8 +286,19 @@ test('the sidebar drags from 150 to 360 px, keeps its width, and takes the compa
     expect(await h.inside('s1', '.compact-detail .batch-chip')).toBe(true);
     expect(await h.inside('s1', '.compact-detail .usage-percent')).toBe(true);
 
-    // Past 180 the full look comes back, and at 360, the most, a drag further right stops there.
-    await h.dragBy(60);
+    // At 180 the full look comes back (T5-121): the context bar, its % and the age fit inside a worktree's card, the
+    // narrowest. They ran about 14 px past its edge.
+    await h.dragBy(30);
+    await page.mouse.up();
+    await expect(h.sidebar).toHaveAttribute('data-width', '180');
+    await expect(h.sidebar).not.toHaveClass(/compact/);
+    await expect(h.session('s1').locator('.session-detail .usage-bar')).toBeVisible();
+    expect(await h.inside('s1', '.session-detail .usage-percent')).toBe(true);
+    expect(await h.inside('s1', '.session-detail .session-usage')).toBe(true);
+    expect(await h.inside('s2', '.session-detail .session-usage')).toBe(true);
+
+    // Past 180, and at 360, the most, a drag further right stops there.
+    await h.dragBy(30);
     await page.mouse.up();
     await expect(h.sidebar).toHaveAttribute('data-width', '210');
     await expect(h.sidebar).not.toHaveClass(/compact/);

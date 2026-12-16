@@ -1543,8 +1543,15 @@ body,
 }
 
 .session-detail .session-usage {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   margin-left: auto;
+}
+
+/* T5-121: at the narrowest full width the bar gives way, so its % and the age stay inside the card. */
+.session-detail .session-usage .usage-bar {
+  flex: 0 1 56px;
+  min-width: 24px;
 }
 
 .session-age {
