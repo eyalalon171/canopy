@@ -199,6 +199,16 @@ workers joined no batch (T4-27).
   taken before its first batch, or whose batch has no branch left) is sent to the window as a batch with no branches
   and its `coordinator` alone, so the lead's card keeps its mark and its menu offers *No lead*.
 
+*Amended 2026-12-16 (T5-124, T5-125).* In a batch in another repo, two task branches with no commits of their own made
+a train no branch had merged read *2 of 4 merged*, and the lead's `gate` reports were refused as *already merging*.
+
+- **A car counts as merged only when it brings commits of its own**: its head is not in the base the train was built
+  on, and is in `origin/<default>` now, as a branch alone counts merged only once seen ahead (T5-33). A car at the
+  base's commit has nothing to merge: it never puts the train into *merging*, and the train is merged once its other
+  cars are. The count says so (*1 of 2 merged; 1 with nothing to merge*).
+- **A lead whose session is gone is dropped by every check of its repo**, its `batch` read's included, not only by a
+  check that finds a branch of its batch or a start's join.
+
 ## Alternatives considered
 
 - **Build the train in a worktree** (a checkout, `git merge` per branch). Rejected by P1: `merge-tree` and
