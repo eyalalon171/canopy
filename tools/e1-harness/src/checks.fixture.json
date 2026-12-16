@@ -7191,5 +7191,48 @@
     "events": [],
     "registry": [],
     "statuses": []
+  },
+  "resize-redraw": {
+    "source": "2026-12-16T05-35-36.071Z-checks",
+    "marks": [
+      {
+        "scenario": "resize-redraw",
+        "key": "restRedrawMs",
+        "value": "[3.7,3.5,2.9,4.4,6.8,3.1,2.7,9.3,13.6,10.5,4.8,3.7,3.7,2.7,9.1,13.3,3.7,9.3,4.4,4.9]"
+      },
+      {
+        "scenario": "resize-redraw",
+        "key": "restReadable",
+        "value": 20
+      },
+      {
+        "scenario": "resize-redraw",
+        "key": "streamTrips",
+        "value": 5
+      },
+      {
+        "scenario": "resize-redraw",
+        "key": "replyCount",
+        "value": 300
+      },
+      {
+        "scenario": "resize-redraw",
+        "key": "lost",
+        "value": "[23,83,143,203]"
+      },
+      {
+        "scenario": "resize-redraw",
+        "key": "keysAdded",
+        "value": "[]"
+      },
+      {
+        "scenario": "resize-redraw",
+        "key": "keyCount",
+        "value": 89
+      }
+    ],
+    "events": [],
+    "registry": [],
+    "statuses": []
   }
 }

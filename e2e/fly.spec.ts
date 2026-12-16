@@ -557,8 +557,10 @@ test('the detail names its repo and worktree and shows a reply as elements, whol
     const overview = fly.getByRole('region', { name: 'Overview' });
     const tile = overview.locator(`.fly-tile[data-session-key="${x}"]`);
     await expect(tile.locator('.fly-last-reply')).toHaveText('• item 40');
-    // A tile's click opens its session, as *Open* does.
-    await tile.locator('.fly-last-reply').click();
+    // The overview opens focused on it, its pop-out over it (7.8); the pop-out's double click opens the session, as a
+    // tile's does and *Open* does.
+    await expect(tile).toBeFocused();
+    await fly.locator(`.fly-popout[data-session-key="${x}"] .fly-session-head-title`).dblclick();
     await expect(fly).toBeHidden();
     await expect(page.locator('.session.selected')).toHaveAttribute('data-session-key', x);
   } finally {
@@ -1035,6 +1037,327 @@ test.describe('answers from Fly (sprint 7.2)', () => {
       const [file] = readdirSync(conversations);
       const prompts = readFileSync(join(conversations, file ?? ''), 'utf8').split('\n');
       expect(prompts.filter((l) => l === 'hello from Fly')).toHaveLength(1);
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+test.describe('the focus, the pop-out and the HUD (sprint 7.8)', () => {
+  /** A locator's box, as `fly-focus` reads one. */
+  interface Rect {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+  }
+  /** A tile's box, as `fly-focus.ts` reads one (its unit test proves the moves on this layout, C1). */
+  interface Box {
+    readonly key: string;
+    readonly x: number;
+    readonly y: number;
+    readonly w: number;
+    readonly h: number;
+  }
+  /** Every tile's box, in the overview's order. */
+  const boxesOf = (page: Page): Promise<Box[]> =>
+    page.locator('.fly-overview .fly-tile').evaluateAll((tiles) =>
+      tiles.map((tile) => {
+        const el = tile as unknown as {
+          getAttribute(name: string): string | null;
+          getBoundingClientRect(): { left: number; top: number; width: number; height: number };
+        };
+        const r = el.getBoundingClientRect();
+        return {
+          key: el.getAttribute('data-session-key') ?? '',
+          x: r.left,
+          y: r.top,
+          w: r.width,
+          h: r.height,
+        };
+      }),
+    );
+  const inside = (inner: Rect | null, outer: Rect | null): boolean =>
+    inner !== null &&
+    outer !== null &&
+    inner.x >= outer.x - 1 &&
+    inner.y >= outer.y - 1 &&
+    inner.x + inner.width <= outer.x + outer.width + 1 &&
+    inner.y + inner.height <= outer.y + outer.height + 1;
+
+  test('arrows move the focus by position, any of twelve sessions within five presses; no other tile moves; the pop-out opens over its neighbours, left at the edge, and its dialog answers by a click, not a key (C1, C2, P2, P3)', async () => {
+    const names = ['focus-a', 'focus-b', 'focus-c'];
+    const repos = names.map((name) => makeRepo(name));
+    const data = dataWith(
+      'data-focus',
+      repos.map((r, n) => repoEntry(r, names[n] ?? '')),
+    );
+    const { app, page } = await launchCanopy({
+      data,
+      pick: repos[0] ?? '',
+      claudeConfigDir: join(work, 'claude-config-focus'),
+    });
+    const { session, terminal, type, flyButton, fly } = helpers(page);
+    try {
+      await app.evaluate(({ BrowserWindow }) => {
+        BrowserWindow.getAllWindows()[0]?.setSize(1280, 800);
+      });
+      const keys: string[] = [];
+      for (const name of names.flatMap((r) => [r, r, r, r])) {
+        await page.getByRole('button', { name: `New session in ${name}` }).click();
+        keys.push((await page.locator('.session.selected').getAttribute('data-session-key')) ?? '');
+      }
+      for (const key of keys) await expect(terminal(key)).toContainText('fake agent ready');
+      const asking = keys[5] ?? '';
+      await type(asking, 'flyask');
+      await expect(session(asking)).toHaveAttribute('data-light', 'needs_you');
+
+      await flyButton.click();
+      await page.keyboard.press('v');
+      const overview = fly.getByRole('region', { name: 'Overview' });
+      const tile = (key: string) => overview.locator(`.fly-tile[data-session-key="${key}"]`);
+      const popout = overview.locator('.fly-popout');
+      await expect(overview.locator('.fly-tile')).toHaveCount(12);
+      // P4: the overview opens on the session whose item the inbox selected; P2: a real focus, named by its session.
+      await expect(tile(asking)).toBeFocused();
+      await expect(tile(asking)).toHaveAttribute('aria-label', 'Session 2');
+      await page.keyboard.press('ArrowUp');
+      await page.keyboard.press('ArrowLeft');
+      await expect(tile(keys[0] ?? '')).toBeFocused();
+      await expect(tile(keys[0] ?? '')).toHaveAttribute('aria-current', 'true');
+      await expect(tile(keys[0] ?? '')).toHaveAttribute('aria-label', 'Session 1');
+
+      // C1 (amended): a repo a row, four tiles each, at 1280 px: a 4 × 3 grid, whose farthest pair is five presses
+      // apart (`reach` in fly-focus.test.ts, on this layout).
+      const start = await boxesOf(page);
+      expect(new Set(start.map((b) => b.y)).size).toBe(3);
+      expect(start.filter((b) => b.y === start[0]?.y)).toHaveLength(4);
+      // The farthest pair by real keys: three right and two down, across the repo groups.
+      for (const k of ['ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowDown'])
+        await page.keyboard.press(k);
+      const last = keys[11] ?? '';
+      await expect(tile(last)).toBeFocused();
+      // Past the last tile it stays.
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('ArrowDown');
+      await expect(tile(last)).toBeFocused();
+
+      // P3: at the right edge it opens left, all of it in view, over the tile it pops out of (up is fly-focus.test.ts's,
+      // as twelve tiles leave room below).
+      await expect(popout).toHaveAttribute('data-session-key', last);
+      await expect(popout).toHaveAttribute('data-opens', 'left down');
+      expect(inside(await popout.boundingBox(), await overview.boundingBox())).toBe(true);
+      expect(inside(await tile(last).boundingBox(), await popout.boundingBox())).toBe(true);
+
+      // C2: a run of presses with the pop-out open moves no tile, to the pixel.
+      for (const k of [
+        'ArrowUp',
+        'ArrowLeft',
+        'ArrowLeft',
+        'ArrowUp',
+        'ArrowRight',
+        'ArrowDown',
+        'ArrowLeft',
+        'ArrowUp',
+        'ArrowLeft',
+        'ArrowLeft',
+      ]) {
+        await page.keyboard.press(k);
+        await expect(popout).toBeVisible();
+        expect(await boxesOf(page)).toEqual(start);
+      }
+      // Back at the top left: it opens right and down, about twice the tile's size.
+      await expect(tile(keys[0] ?? '')).toBeFocused();
+      await expect(popout).toHaveAttribute('data-opens', 'right down');
+      const first = start[0];
+      const box = await popout.boundingBox();
+      expect(box?.x).toBeCloseTo(first?.x ?? 0, 0);
+      expect(box?.y).toBeCloseTo(first?.y ?? 0, 0);
+      expect(box?.width).toBeCloseTo(2 * (first?.w ?? 0) + 8, 0);
+
+      // A click focuses a tile; it opens nothing.
+      await tile(keys[2] ?? '')
+        .locator('.fly-branch')
+        .click();
+      await expect(tile(keys[2] ?? '')).toBeFocused();
+      await expect(fly).toBeVisible();
+
+      // Decision 8: the pop-out shows the waiting dialog with its buttons; its key doesn't answer, a click does.
+      await tile(asking).locator('.fly-branch').click();
+      await expect(popout).toHaveAttribute('data-session-key', asking);
+      const allow = popout.getByRole('button', { name: 'Allow', exact: true });
+      await expect(allow).toBeVisible();
+      const pressed = Date.now();
+      await page.keyboard.press('a');
+      // A window that must pass: a key's answer reaches the session's light within it, as the click's below does.
+      await page.waitForTimeout(Math.max(0, pressed + 1000 - Date.now()));
+      await expect(session(asking)).toHaveAttribute('data-light', 'needs_you');
+      await allow.click();
+      await expect(session(asking)).not.toHaveAttribute('data-light', 'needs_you');
+      await expect(fly.getByTestId('fly-waiting')).toHaveText(/^0 wait/);
+    } finally {
+      await app.close();
+    }
+  });
+
+  test("Enter opens the HUD, which counts as looking and answers by key; t lends it the session's own terminal; each Esc goes up one level, to the session and tab Fly came from, whose terminal kept its size and scroll; Fly reopens on its view and focus (P4 to P10, C3, C4)", async () => {
+    const repoA = makeRepo('hud-a');
+    const repoB = makeRepo('hud-b');
+    const data = dataWith('data-hud', [repoEntry(repoA, 'hud-a'), repoEntry(repoB, 'hud-b')]);
+    const reply = ['## Summary', '', 'The **login form** posts to `/auth/login`.'].join('\n');
+    const { app, page } = await launchCanopy({
+      data,
+      pick: repoA,
+      claudeConfigDir: join(work, 'claude-config-hud'),
+      env: { CANOPY_FAKE_REPLY: JSON.stringify(reply).slice(1, -1) },
+    });
+    const { session, terminal, type, flyButton, fly, row } = helpers(page);
+    const pane = (key: string) => page.locator(`.session-terminal[data-session-key="${key}"]`);
+    const tab = (name: string | RegExp) =>
+      page.getByRole('tab', { name, exact: typeof name === 'string' });
+    try {
+      await app.evaluate(({ BrowserWindow }) => {
+        BrowserWindow.getAllWindows()[0]?.setSize(1280, 800);
+      });
+      const keys: string[] = [];
+      for (const name of ['hud-a', 'hud-a', 'hud-a', 'hud-b', 'hud-b']) {
+        await page.getByRole('button', { name: `New session in ${name}` }).click();
+        keys.push((await page.locator('.session.selected').getAttribute('data-session-key')) ?? '');
+      }
+      const [a1 = '', a2 = '', a3 = '', b1 = '', b2 = ''] = keys;
+      for (const key of keys) await expect(terminal(key)).toContainText('fake agent ready');
+      // a1 has scrollback; a2's turn ends unseen; b1 waits on a permission.
+      await type(a1, 'scroll');
+      await expect(terminal(a1)).toContainText('line 300');
+      // b1's turn opens (`work`), then waits on a permission in it, as a real turn does.
+      await type(b1, 'work');
+      await expect(session(b1)).toHaveAttribute('data-light', 'working');
+      await type(b1, 'flyask');
+      await expect(session(b1)).toHaveAttribute('data-light', 'needs_you');
+      await type(a2, 'work');
+      await type(a2, 'later');
+      // Fly is opened from a1, scrolled up in its terminal, on its Files tab.
+      await session(a1).locator('.session-select').click();
+      await pane(a1).hover();
+      const viewport = pane(a1).locator('.xterm-viewport');
+      const top = () =>
+        viewport.evaluate((el) => (el as unknown as { scrollTop: number }).scrollTop);
+      // xterm scrolls a few lines a wheel event: up until it has moved (as canopy.spec.ts's scrollback test).
+      for (let i = 0; i < 50 && (await top()) === 0; i++) await page.mouse.wheel(0, -1_000);
+      const scrolled = await viewport.evaluate(
+        (el) => (el as unknown as { scrollTop: number }).scrollTop,
+      );
+      const screen = pane(a1).locator('.xterm-screen');
+      const size = await screen.boundingBox();
+      await tab('Files').click();
+      await expect(session(a2)).toHaveAttribute('data-light', 'finished');
+
+      await flyButton.click();
+      const waiting = fly.getByTestId('fly-waiting');
+      await expect(waiting).toHaveText(/^2 wait/);
+      // P10: while Fly shows, the workspace under it keeps its terminals' size, though the sidebar folded to a rail.
+      await expect(page.locator('.sidebar')).toBeHidden();
+      expect((await screen.boundingBox())?.width).toBe(size?.width);
+
+      // P5 from the inbox: Enter on b1's row opens the HUD on b1, its dialog whole, and its key answers (decision 8).
+      await row('Session 1').click();
+      await page.keyboard.press('Enter');
+      const hud = fly.getByRole('group', { name: 'HUD' });
+      const centre = hud.locator('.fly-hud-centre');
+      await expect(centre).toHaveAttribute('data-session-key', b1);
+      await expect(centre).toHaveAttribute('aria-label', 'Session 1, in the centre');
+      await expect(hud.locator('.fly-hud-tile')).toHaveCount(4);
+      await expect(centre.getByRole('button', { name: 'Allow', exact: true })).toBeVisible();
+      // P6: the turn it waits in shows, open, with its prompt.
+      await expect(centre.locator('.fly-turn-open .fly-turn-prompt')).toContainText('work');
+      await expect(centre.locator('.fly-turn-open')).toContainText('Waits on you.');
+      await page.keyboard.press('a');
+      await expect(session(b1)).not.toHaveAttribute('data-light', 'needs_you');
+      // C3: Esc goes back to where the HUD was opened, the inbox, on the item left.
+      await page.keyboard.press('Escape');
+      await expect(hud).toHaveCount(0);
+      await expect(fly.locator('.fly-inbox')).toBeVisible();
+      await expect(row('Session 2')).toHaveAttribute('aria-pressed', 'true');
+
+      // P4: `v` shows the overview on the selected item's session; P7: the focus and its pop-out look at nothing.
+      await page.keyboard.press('v');
+      const overview = fly.getByRole('region', { name: 'Overview' });
+      const tile = (key: string) => overview.locator(`.fly-tile[data-session-key="${key}"]`);
+      await expect(tile(a2)).toBeFocused();
+      await expect(overview.locator('.fly-popout')).toHaveAttribute('data-session-key', a2);
+      // A window that must pass: a look would turn the light *seen* within it, as the HUD's does below.
+      await page.waitForTimeout(800);
+      await expect(session(a2)).toHaveAttribute('data-light', 'finished');
+      await expect(waiting).toHaveText(/^1 waits/);
+
+      // P5, P6, P7: Enter puts a2 in the centre: its turn readable (the prompt, the reply as elements), and looked at.
+      await page.keyboard.press('Enter');
+      await expect(centre).toHaveAttribute('data-session-key', a2);
+      await expect(session(a2)).toHaveAttribute('data-light', 'seen');
+      await expect(waiting).toHaveText(/^0 wait/);
+      const turn = centre.locator('.fly-turn').last();
+      await expect(turn.locator('.fly-turn-prompt')).toContainText('work');
+      await expect(turn.locator('.fly-reply h3')).toHaveText('Summary');
+      await expect(turn.locator('.fly-reply strong')).toHaveText('login form');
+      // ←/→ the previous or next session, held at the ends; ↑/↓ the previous or next repo's first; a ring tile's click.
+      await page.keyboard.press('ArrowRight');
+      await expect(centre).toHaveAttribute('data-session-key', a3);
+      await page.keyboard.press('ArrowDown');
+      await expect(centre).toHaveAttribute('data-session-key', b1);
+      await page.keyboard.press('ArrowDown');
+      await expect(centre).toHaveAttribute('data-session-key', b1);
+      await page.keyboard.press('ArrowUp');
+      await expect(centre).toHaveAttribute('data-session-key', a1);
+      await page.keyboard.press('ArrowLeft');
+      await expect(centre).toHaveAttribute('data-session-key', a1);
+      await hud.locator(`.fly-hud-tile[data-session-key="${b2}"]`).click();
+      await expect(centre).toHaveAttribute('data-session-key', b2);
+
+      // P8: `t` lends the centre b2's own terminal, never a second one; it takes the keys, and plain Esc is Claude's.
+      const xterms = await page.locator('.xterm').count();
+      await page.keyboard.press('t');
+      await expect(centre).toHaveClass(/live/);
+      await expect(centre.locator('.fly-hud-live .xterm')).toHaveCount(1);
+      await expect(pane(b2).locator('.xterm')).toHaveCount(0);
+      await expect(page.locator('.xterm')).toHaveCount(xterms);
+      await expect(centre.locator('.xterm-rows')).toContainText('fake agent ready');
+      await page.keyboard.type('work');
+      await page.keyboard.press('Enter');
+      await expect(session(b2)).toHaveAttribute('data-light', 'working');
+      await page.keyboard.press('Escape');
+      await expect(centre).toHaveClass(/live/);
+      // C3, the ladder: ⌘Esc to the readable centre, the terminal back in its pane; Esc to the overview on the same
+      // focus, the pop-out over its tile; Esc to the workspace, on the session and tab Fly was opened from.
+      await page.keyboard.press('Meta+Escape');
+      await expect(centre).not.toHaveClass(/live/);
+      await expect(pane(b2).locator('.xterm')).toHaveCount(1);
+      await page.keyboard.press('Escape');
+      await expect(hud).toHaveCount(0);
+      await expect(tile(b2)).toBeFocused();
+      const popout = overview.locator('.fly-popout');
+      await expect(popout).toHaveAttribute('data-session-key', b2);
+      expect(inside(await tile(b2).boundingBox(), await popout.boundingBox())).toBe(true);
+      await page.keyboard.press('Escape');
+      await expect(fly).toBeHidden();
+      await expect(page.locator('.session.selected')).toHaveAttribute('data-session-key', a1);
+      await expect(tab('Files')).toHaveAttribute('aria-selected', 'true');
+      // P10: its terminal as it was: the same size and scroll.
+      await tab(/Claude/).click();
+      expect((await screen.boundingBox())?.width).toBe(size?.width);
+      expect(
+        await viewport.evaluate((el) => (el as unknown as { scrollTop: number }).scrollTop),
+      ).toBe(scrolled);
+
+      // C4: Fly reopens on the view and focus it was left in; left from the HUD, never the HUD.
+      await flyButton.click();
+      await expect(tile(b2)).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(centre).toHaveAttribute('data-session-key', b2);
+      await fly.getByRole('button', { name: 'Close Fly' }).click();
+      await expect(fly).toBeHidden();
+      await flyButton.click();
+      await expect(hud).toHaveCount(0);
+      await expect(tile(b2)).toBeFocused();
     } finally {
       await app.close();
     }

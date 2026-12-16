@@ -397,6 +397,11 @@ test('screenshots of the window', async () => {
     await expect(fly.locator('.fly-row')).toHaveCount(3);
     await expect(fly.getByRole('region', { name: 'What started it' })).toBeVisible();
     await shot(page, 'fly');
+    // The HUD (sprint 7.8): `Enter` puts the selected item's session in the middle, its dialog answered by keys there.
+    await page.keyboard.press('Enter');
+    await expect(fly.getByRole('group', { name: 'HUD' })).toBeVisible();
+    await shot(page, 'fly-hud');
+    await page.keyboard.press('Escape');
     await fly.getByRole('button', { name: 'Close Fly' }).click();
 
     // Usage: a month of the demo's history, and today's sessions (sprint 2.8, P9).

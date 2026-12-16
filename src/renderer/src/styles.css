@@ -5263,6 +5263,8 @@ button.plan-start-place:hover:not(:disabled) {
 
 .fly-all-clear {
   position: absolute;
+  /* Sprint 7.8: above the overview, which is positioned for its pop-out. */
+  z-index: 1;
   top: 0;
   left: 0;
   right: 0;
@@ -5527,4 +5529,191 @@ button.plan-start-place:hover:not(:disabled) {
   font-size: 11px;
   color: var(--light-finished);
   border: 1px solid var(--light-finished);
+}
+
+/* Sprint 7.8 (the Fly focus brief): the overview's focus and pop-out, and the HUD. Nothing animates (decision 9). */
+
+.fly-overview {
+  position: relative;
+}
+
+.fly-tile.focused,
+.fly-tile:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* The pop-out is the focused tile's ring while it shows over it. */
+.fly-overview:has(.fly-popout) .fly-tile.focused {
+  outline: none;
+}
+
+/* The focused tile's pop-out: over the tiles to its right and below, which never move (decision 3). */
+.fly-popout {
+  position: absolute;
+  z-index: 3;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: auto;
+  padding: 10px 12px;
+  background: var(--bg-popover);
+  border: 2px solid var(--accent);
+  border-radius: 6px;
+  box-shadow: 0 6px 24px var(--shadow);
+  cursor: default;
+}
+
+.fly-popout-reply {
+  max-height: 11em;
+  overflow: hidden;
+}
+
+.fly-popout-dialog {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+
+.fly-session-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fly-session-head-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.fly-session-head-title .fly-branch {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fly-session-tool {
+  font-size: 12px;
+  color: var(--text-soft);
+}
+
+/* The HUD: a 5 × 5 grid, the session in its 3 × 3 centre, the others in the ring (decision 5). */
+.fly-hud {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-rows: repeat(5, minmax(0, 1fr)) auto;
+  gap: 8px;
+  padding: 12px 16px;
+  outline: none;
+}
+
+.fly-hud-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: 6px 8px;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.fly-hud-tile:hover {
+  background: var(--bg-hover);
+}
+
+.fly-hud-tile .fly-branch,
+.fly-hud-tile .fly-last-reply,
+.fly-hud-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fly-hud-centre {
+  grid-row: 2 / 5;
+  grid-column: 2 / 5;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--bg-panel);
+  border: 2px solid var(--accent);
+  border-radius: 6px;
+}
+
+.fly-hud-centre.live {
+  padding: 4px 0 0 8px;
+  background: var(--bg);
+}
+
+.fly-hud-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fly-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.fly-turn-prompt {
+  color: var(--text-bright);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.fly-turn-tools {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* The last turn draws no rule of its own: the card's, or nothing, follows it. */
+.fly-turn:last-child {
+  border-bottom: none;
+}
+
+.fly-hud-card {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+
+/* The session's own terminal, lent to the centre (P8). */
+.fly-hud-live {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.fly-hud-live .xterm-viewport,
+.fly-hud-live .xterm-scrollable-element {
+  background-color: var(--bg) !important;
+}
+
+.fly-hud-keys {
+  grid-row: 6;
+  grid-column: 1 / -1;
+  font-size: 12px;
+  color: var(--text-muted);
 }

@@ -110,6 +110,22 @@ export class PtySession {
     return lines.join('\n');
   }
 
+  /** Sprint 7.8: resizes the terminal, then the PTY, as Canopy's fit does when Fly lends a session's terminal. */
+  resize(cols: number, rows: number): void {
+    this.term.resize(cols, rows);
+    this.pty.resize(cols, rows);
+  }
+
+  /** Sprint 7.8: every line the terminal holds, its scrollback included, as plain text. */
+  text(): string {
+    const buffer = this.term.buffer.active;
+    const lines: string[] = [];
+    for (let row = 0; row < buffer.length; row++) {
+      lines.push(buffer.getLine(row)?.translateToString(true) ?? '');
+    }
+    return lines.join('\n');
+  }
+
   /** Types text, then presses Enter after a short pause (so the TUI doesn't treat Enter as part of a paste). */
   async type(text: string, enter = true): Promise<void> {
     this.pty.write(text);

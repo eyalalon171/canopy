@@ -8,7 +8,7 @@
  */
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
-import type { FlyCard, FlyLine, FlySnapshot, FlyTurnStart } from '../../shared/fly';
+import type { FlyLine, FlySnapshot, FlyTurnStart } from '../../shared/fly';
 import type { FlyCardAction, FlyVia } from '../../shared/fly'; // T7-20
 import type { RepoBatch } from '../../shared/batch';
 import { DONE_KEEP_MS, type DoneAsk } from '../../shared/modes';
@@ -28,12 +28,10 @@ import {
   flyItemSession,
   flyQueue,
   inboxGroups,
-  lastLine,
   nextSelection,
   overviewRepos,
   pillOf,
   placeText,
-  progressOf,
   railBatch,
   railItem,
   reopenSelection,
@@ -43,16 +41,19 @@ import {
   startedBy,
   startOf,
   stepSelection,
-  suggestionLines,
   summaryOf,
   tickerLines,
   type FlyItem,
   type FlyMode,
 } from './fly-view';
 import { Inline, Markdown } from './markdown';
-import { ArtifactBadge, ContextBar, PullRequestBadge } from './session-badges';
+import { ContextBar, PullRequestBadge } from './session-badges';
 import { WaitingPanel, type WaitingAnswers } from './WaitingPanel';
 import { FlyAnswer } from './FlyAnswer'; // 7.2
+import { ClaudeCardBody, TRAIN_WORD } from './FlyParts'; // 7.8
+import { FlyHud } from './FlyHud'; // 7.8
+import { Overview, tileBoxes } from './FlyOverview'; // 7.8
+import { arrowOf, hudStep, moveFocus } from './fly-focus'; // 7.8
 import { hooksLine } from './fly-answer'; // 7.2
 import { doneOutOfView, withSeen, type Waiting, type WaitingSession } from './waiting';
 
@@ -171,87 +172,6 @@ function useNow(hidden: boolean): number {
 export function time(at: number): string {
   const d = new Date(at);
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-}
-
-function ClaudeCardBody({ card }: { readonly card: FlyCard }) {
-  if (card.kind === 'turn-ended') {
-    return card.reply === undefined || card.reply === '' ? (
-      <p className="fly-note">Its turn ended with no reply.</p>
-    ) : (
-      <Markdown className="fly-reply" text={card.reply} />
-    );
-  }
-  if (card.kind === 'setup-failed') {
-    return (
-      <p className="fly-note">
-        Its setup script failed or couldn’t start. Its first command waits, typed and unsent.
-      </p>
-    );
-  }
-  const dialog = card.dialog;
-  const cut = card.cut === true && (
-    <p className="fly-note fly-cut">Cut at 64 KiB: Open shows it whole in its terminal.</p>
-  );
-  switch (dialog?.kind) {
-    case undefined:
-      return <p className="fly-note">It waits on you in its terminal.</p>;
-    case 'permission': {
-      const offers = suggestionLines(dialog.suggestions);
-      return (
-        <>
-          <div className="fly-card-title">{dialog.tool}</div>
-          <pre className="fly-code">{dialog.input}</pre>
-          {cut}
-          {/* 7.2: with an answer, the offers are its buttons. */}
-          {offers.length > 0 && card.offer === undefined && (
-            <div className="fly-offers">
-              <span className="fly-offers-label">
-                Claude offers, with <em>don’t ask again</em>:
-              </span>
-              <ul>
-                {offers.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </>
-      );
-    }
-    case 'question':
-      // 7.2: with an answer, its options are the answer's own (FlyAnswer).
-      if (card.offer !== undefined) return <>{cut}</>;
-      return (
-        <>
-          {dialog.questions.map((q, n) => (
-            <div key={n} className="fly-question">
-              {q.header !== undefined && <span className="fly-question-header">{q.header}</span>}
-              <div className="fly-card-title">{q.question}</div>
-              <ul className="fly-options">
-                {q.options.map((o) => (
-                  <li key={o.label}>
-                    <span aria-hidden="true">{q.multiSelect ? '☐ ' : '○ '}</span>
-                    {o.label}
-                    {o.description !== undefined && (
-                      <small className="fly-option-description"> · {o.description}</small>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-          {cut}
-        </>
-      );
-    case 'plan':
-      return (
-        <>
-          <div className="fly-card-title">A plan to approve</div>
-          <Markdown className="fly-plan" text={dialog.plan} />
-          {cut}
-        </>
-      );
-  }
 }
 
 /** What a key is for, on its button (P8). */
@@ -457,17 +377,6 @@ function Detail({
   );
 }
 
-const TRAIN_WORD: Readonly<Record<string, string>> = {
-  building: 'building',
-  conflict: 'conflict',
-  built: 'built',
-  gating: 'gating',
-  passed: 'passed',
-  failed: 'failed',
-  merging: 'merging',
-  merged: 'merged',
-};
-
 interface RailProps {
   readonly session: SessionEntry | undefined;
   readonly plans: readonly RepoPlan[];
@@ -602,131 +511,6 @@ function Rail({ session, plans, batch, asking, nameOf }: RailProps) {
   );
 }
 
-interface OverviewProps {
-  readonly repos: readonly Repo[];
-  readonly running: readonly SessionEntry[];
-  readonly plans: readonly RepoPlan[];
-  readonly batches: ReadonlyMap<string, RepoBatch>;
-  readonly spendMarks: ReadonlyMap<string, Spend>;
-  readonly replies: Readonly<Record<string, string>>;
-  readonly onOpen: (sessionId: string) => void;
-}
-
-/**
- * The overview (P5): every running session as a tile, under its repo, whose heading carries its batch's branches as
- * small bars and the train's state. A tile's click opens its session as *Open* does.
- */
-function Overview({ repos, running, plans, batches, spendMarks, replies, onOpen }: OverviewProps) {
-  const view = overviewRepos(repos, running, batches);
-  return (
-    <section className="fly-overview" aria-label="Overview">
-      {view.length === 0 && <p className="fly-empty">No session runs.</p>}
-      {view.map(({ repo, sessions, bars, train }) => (
-        <div key={repo.path} className="fly-repo">
-          <div className="fly-repo-head">
-            {repo.name}
-            <SpendMark repoName={repo.name} mark={spendMarks.get(repo.path)} />
-            <ModeChip repoName={repo.name} batch={batches.get(repo.path)} />
-            {bars.length > 0 && (
-              <span className="fly-bars" aria-label={`${repo.name}'s batch`}>
-                {bars.map((b) => (
-                  <i key={b.branch} className={`fly-state-${b.tone}`} title={b.label} />
-                ))}
-              </span>
-            )}
-            {train !== undefined && (
-              <span className="fly-train" title={train.reason}>
-                train {TRAIN_WORD[train.state] ?? train.state}
-              </span>
-            )}
-          </div>
-          <div className="fly-tiles">
-            {sessions.map((s) => {
-              const progress = progressOf(s, plans);
-              const line = lastLine(s.id === undefined ? undefined : replies[s.id]);
-              const parts = usageParts(s.usage);
-              const pr = s.usage?.pullRequest;
-              return (
-                <article
-                  key={s.key}
-                  className="fly-tile"
-                  aria-label={sessionLabel(s)}
-                  data-session-key={s.key}
-                  onClick={(event) => {
-                    if ((event.target as HTMLElement).closest('button') !== null) return;
-                    if (s.id !== undefined) onOpen(s.id);
-                  }}
-                >
-                  <div className="fly-session-top">
-                    <Light light={lightOf(s)} />
-                    <button
-                      type="button"
-                      className="fly-tile-name"
-                      title="Open this session"
-                      onClick={() => {
-                        if (s.id !== undefined) onOpen(s.id);
-                      }}
-                    >
-                      {sessionLabel(s)}
-                    </button>
-                    {s.branch !== undefined && <span className="fly-branch">{s.branch}</span>}
-                  </div>
-                  {progress !== undefined && (
-                    <span className="fly-progress">
-                      {progress.label}
-                      {progress.progress !== undefined && progress.progress.total > 0 && (
-                        <>
-                          <span className="fly-bar" aria-hidden="true">
-                            <i
-                              style={{
-                                width: `${String(
-                                  Math.round(
-                                    (100 * progress.progress.done) / progress.progress.total,
-                                  ),
-                                )}%`,
-                              }}
-                            />
-                          </span>
-                          {progress.progress.done}/{progress.progress.total}
-                        </>
-                      )}
-                      {progress.text !== undefined && (
-                        <span className="fly-progress-text">{progress.text}</span>
-                      )}
-                    </span>
-                  )}
-                  {line !== '' && (
-                    <span className="fly-last-reply" title={line}>
-                      {line}
-                    </span>
-                  )}
-                  {(parts?.contextPercent !== undefined ||
-                    pr !== undefined ||
-                    s.artifact !== undefined) && (
-                    <div className="fly-tile-marks">
-                      {parts?.contextPercent !== undefined && (
-                        <span className="fly-tile-context">
-                          <ContextBar parts={parts} />
-                        </span>
-                      )}
-                      {pr !== undefined && s.id !== undefined && (
-                        <PullRequestBadge sessionId={s.id} pr={pr} />
-                      )}
-                      {s.artifact !== undefined && s.id !== undefined && (
-                        <ArtifactBadge sessionId={s.id} artifact={s.artifact} />
-                      )}
-                    </div>
-                  )}
-                </article>
-              );
-            })}
-          </div>
-        </div>
-      ))}
-    </section>
-  );
-}
-
 /** One line of the ticker (P6): its time, its session and place, and what happened. */
 function TickerLine({
   line,
@@ -810,16 +594,29 @@ export function FlyView({
   const selectedId = nextSelection(selection.order, selection.id, order);
   if (selectedId !== selection.id || selection.order.join('\n') !== order.join('\n'))
     setSelection({ id: selectedId, order });
+  // Sprint 7.8 (P4): one focus, kept: the session focused in the overview is the selected item's, and the other way.
+  const [focusKey, setFocusKey] = useState<string>();
   const select = (id: string | undefined) => {
     setSelection({ id, order });
+    const row = rows.find((i) => i.id === id);
+    const key = row === undefined ? undefined : sessionOf(row)?.key;
+    if (key !== undefined) setFocusKey(key);
   };
+  // P5, P8: the HUD on a session, its live terminal, and the view it was opened from, which Esc goes back to.
+  const [hud, setHud] = useState<{
+    readonly centre: string;
+    readonly live: boolean;
+    readonly from: 'overview' | 'inbox';
+  }>();
   // T7-15: Fly opens on the row selected when it closed, while that item still waits and shows; else on the first.
   const [wasHidden, setWasHidden] = useState(hidden);
   const [kept, setKept] = useState<string>();
   if (wasHidden !== hidden) {
     setWasHidden(hidden);
-    if (hidden) setKept(selectedId);
-    else setSelection({ id: reopenSelection(kept, order), order });
+    if (hidden) {
+      setKept(selectedId);
+      setHud(undefined); // 7.8 (P4): Fly reopens on its view and focus, never the HUD or the live terminal
+    } else setSelection({ id: reopenSelection(kept, order), order });
   }
   const selected = rows.find((i) => i.id === selectedId);
 
@@ -830,6 +627,9 @@ export function FlyView({
   const showInbox = (openLater: boolean) => {
     setMode(shownQueue.length === 0 ? 'inbox' : 'auto');
     if (openLater || shownQueue.length === 0) setLaterOpen(true);
+    // 7.8 (P4): the focused session's item selected, when it has one.
+    const item = focusKey === undefined ? undefined : itemOf(focusKey);
+    if (item !== undefined) setSelection({ id: item.id, order });
   };
   const canopy = sessions.find((s) => s.canopy === true && isRunning(s));
   const running = sessions.filter((s) => s.canopy !== true && isRunning(s));
@@ -840,6 +640,38 @@ export function FlyView({
   const nameOf = (id: string) => {
     const s = byId.get(id);
     return s === undefined ? undefined : sessionLabel(s);
+  };
+
+  // Sprint 7.8: the overview's order, its focus (the first tile when the focused session is gone), and the HUD's.
+  const ordered = overviewRepos(repos, shownRunning, batches).flatMap((r) => r.sessions);
+  const focused = ordered.find((s) => s.key === focusKey) ?? ordered[0];
+  const itemOf = (key: string) => rows.find((i) => sessionOf(i)?.key === key);
+  /** P4: focuses a session, and selects its item in the inbox when it has one. */
+  const focusSession = (key: string) => {
+    setFocusKey(key);
+    const item = itemOf(key);
+    if (item !== undefined && (selected === undefined || sessionOf(selected)?.key !== key))
+      setSelection({ id: item.id, order });
+  };
+  /** P5: the HUD on the focused session (the selected item's, from the inbox). */
+  const openHud = (): boolean => {
+    const inboxKey = selected === undefined ? undefined : sessionOf(selected)?.key;
+    const key = overview ? focused?.key : (inboxKey ?? focused?.key);
+    if (key === undefined || !ordered.some((s) => s.key === key)) return false;
+    setHud({ centre: key, live: false, from: overview ? 'overview' : 'inbox' });
+    return true;
+  };
+  /** `v`, *Overview* (P4): the overview, on the session whose item the inbox selects. */
+  const showOverview = () => {
+    const key = !overview && selected !== undefined ? sessionOf(selected)?.key : undefined;
+    if (key !== undefined) setFocusKey(key);
+    setMode('overview');
+  };
+  /** P9: up one level, to the view the HUD was opened from, on the session it showed. */
+  const leaveHud = () => {
+    if (hud === undefined) return;
+    focusSession(hud.centre);
+    setHud(undefined);
   };
 
   // T7-20: each card action is logged in *Activity* once its own call answered, with the key or click that gave it.
@@ -866,6 +698,74 @@ export function FlyView({
     if (laterIds.has(item.id)) return;
     void window.canopy.flyNotYet(item.id).then(logged(item.id, 'not-yet', via));
   };
+  /** Sprint 7.8 (P9): `o` on the focused or centred session: its item's *Open* when it has one, else the session. */
+  const openSession = (key: string) => {
+    const item = itemOf(key);
+    if (item !== undefined) {
+      openItem(item, 'key');
+      return;
+    }
+    const id = ordered.find((s) => s.key === key)?.id;
+    if (id !== undefined) onOpen(id);
+  };
+  /** Sprint 7.8 (P7): the HUD's centre counts as looking, as *Open* does: its *turn ended* item is seen. */
+  const looked = (sessionId: string) => {
+    const card = fly.cards.find((c) => c.sessionId === sessionId && c.kind === 'turn-ended');
+    if (card !== undefined) void window.canopy.flySeen(card.id);
+    onMarkSeen(sessionId);
+  };
+  /**
+   * Sprint 7.8: the HUD's keys (P5, P8), and the overview's arrows, `o` and Enter (P2, P5, P9). True when the key was
+   * Fly's; the live terminal's keys are the session's.
+   */
+  const focusKeys = (event: KeyboardEvent): boolean => {
+    const direction = arrowOf(event.key);
+    if (hud !== undefined) {
+      if (hud.live) return false;
+      if (direction !== undefined) {
+        const steps = ordered.map((s) => ({ key: s.key, repo: s.repoPath }));
+        setHud({ ...hud, centre: hudStep(steps, hud.centre, direction) });
+        return true;
+      }
+      switch (event.key) {
+        case 't':
+          setHud({ ...hud, live: true });
+          return true;
+        case 'o':
+          openSession(hud.centre);
+          return true;
+        case 'v':
+          leaveHud();
+          showOverview();
+          return true;
+        case 'i':
+          leaveHud();
+          showInbox(false);
+          return true;
+        default:
+          return false;
+      }
+    }
+    if (event.key === 'Enter') {
+      // A button's own Enter stays the button's; an inbox row's opens the HUD on its item's session.
+      const target = event.target instanceof HTMLElement ? event.target : undefined;
+      const button = target?.closest('button, a, summary');
+      if (button !== null && button !== undefined && !button.classList.contains('fly-row'))
+        return false;
+      return openHud();
+    }
+    if (!overview) return false;
+    if (direction !== undefined) {
+      const to = moveFocus(tileBoxes(document), focused?.key, direction);
+      if (to !== undefined) focusSession(to);
+      return true;
+    }
+    if (event.key === 'o' && focused !== undefined) {
+      openSession(focused.key);
+      return true;
+    }
+    return false;
+  };
 
   // P8: the selected row scrolls into view.
   const listRef = useRef<HTMLDivElement>(null);
@@ -883,10 +783,18 @@ export function FlyView({
       if (inTextField(event.target)) return;
       event.preventDefault();
       if (drawerOpen) setDrawerOpen(false);
+      else if (hud !== undefined)
+        leaveHud(); // 7.8, P9
       else onClose();
       return;
     }
     if (inTextField(event.target)) return;
+    // Sprint 7.8: the HUD's keys and the overview's arrows first; in the HUD, the inbox's keys don't apply.
+    if (focusKeys(event)) {
+      event.preventDefault();
+      return;
+    }
+    if (hud !== undefined && event.key !== 'c') return;
     const inbox = !overview;
     switch (event.key) {
       case 'j':
@@ -912,7 +820,7 @@ export function FlyView({
         notYet(selected, 'key');
         break;
       case 'v':
-        setMode('overview');
+        showOverview();
         break;
       case 'i':
         showInbox(false);
@@ -981,7 +889,7 @@ export function FlyView({
             type="button"
             aria-pressed={overview}
             onClick={() => {
-              setMode('overview');
+              showOverview();
             }}
           >
             Overview <Key k="v" />
@@ -1022,7 +930,25 @@ export function FlyView({
         </button>
       </header>
       <div className="fly-body">
-        {overview ? (
+        {hud !== undefined ? (
+          <FlyHud
+            order={ordered}
+            repos={repos}
+            centre={hud.centre}
+            live={hud.live}
+            plans={plans}
+            replies={fly.replies}
+            cards={fly.cards}
+            starts={fly.starts}
+            onCentre={(key) => {
+              setHud({ ...hud, centre: key, live: false });
+            }}
+            onLive={(on) => {
+              setHud({ ...hud, live: on });
+            }}
+            onLooked={looked}
+          />
+        ) : overview ? (
           <>
             {shownQueue.length === 0 && (
               <p className="fly-all-clear">
@@ -1050,6 +976,10 @@ export function FlyView({
               batches={batches}
               spendMarks={spendMarks}
               replies={fly.replies}
+              cards={fly.cards}
+              focus={focused?.key}
+              active={!hidden}
+              onFocus={focusSession}
               onOpen={onOpen}
             />
           </>
