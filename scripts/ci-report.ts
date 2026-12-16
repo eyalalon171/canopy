@@ -35,7 +35,9 @@
  * Each status names the tree it checked (`tree <12 hex digits>`, sprint 4.4, P3): CI's run on a push to the default
  * branch stops when a `ci:local (Linux)` success names the pushed tree. When only Markdown changed since the last tree
  * both statuses passed on (or since `origin/<default>`, for a train or a branch never gated), macOS's install and
- * `pnpm check` stand for both, and both statuses are posted from it, saying so (P5); `--full` runs everything.
+ * `pnpm check` stand for both, and both statuses are posted from it, saying so (P5); `--full` runs everything. A
+ * train whose tree both statuses already passed on, posted to one of its branches' heads by the gate of an earlier
+ * train with the same tree (one rebuilt with nothing changed), runs the same way (T4-45).
  *
  * `--only macos|linux` runs one of the two. `--linux-platform amd64|arm64` picks the container's CPU (default this
  * machine's: arm64 natively on Apple silicon since sprint 4.4, P4; amd64 is GitHub's, emulated there). `--dry-run`
@@ -190,6 +192,21 @@ export interface PostedStatus {
   readonly description: string;
 }
 
+/**
+ * Why a run is `pnpm check` alone, posted as both statuses: only Markdown changed since `since` (sprint 4.4, P5), or
+ * the tree itself passed both statuses, as posted to `since`, a branch's head of an earlier train (T4-45).
+ */
+export interface Shortcut {
+  readonly kind: 'markdown' | 'passed';
+  readonly since: string;
+}
+
+/** What the plan and each status say of a shortcut, before what ran. */
+export function shortcutNote(shortcut: Shortcut): string {
+  const at = shortcut.since.slice(0, 7);
+  return shortcut.kind === 'markdown' ? `Markdown only since ${at}` : `tree passed on ${at}`;
+}
+
 /** Whether both statuses passed on `tree` among a commit's statuses: the gate checked it whole. */
 export function passedOn(statuses: readonly PostedStatus[], tree: string): boolean {
   const mark = treeMark(tree);
@@ -203,10 +220,22 @@ export function passedOn(statuses: readonly PostedStatus[], tree: string): boole
   );
 }
 
+/**
+ * The head of a train's branch whose statuses passed on `tree` (T4-45): the gate of an earlier train posted them to
+ * each of its branches' heads, so a train rebuilt from the same heads on the same base, a new commit with the same
+ * tree, finds its tree checked whole there. Undefined when none did.
+ */
+export function passedHead(
+  heads: readonly { readonly head: string; readonly statuses: readonly PostedStatus[] }[],
+  tree: string,
+): string | undefined {
+  return heads.find((h) => passedOn(h.statuses, tree))?.head;
+}
+
 export interface Options {
   /** Run on the repo's train and post to each of its branches' heads (sprint 5.18, P3). */
   readonly train: boolean;
-  /** Run everything even when only Markdown changed since the last tree that passed (sprint 4.4, P5). */
+  /** Run everything even when only Markdown changed since the last tree that passed (sprint 4.4, P5; T4-45). */
   readonly full: boolean;
   readonly dryRun: boolean;
   readonly noPost: boolean;
@@ -412,18 +441,28 @@ function statusesOf(sha: string, onGitHub: boolean): PostedStatus[] {
 }
 
 /**
- * The commit a Markdown-only run compares with (sprint 4.4, P5), when only Markdown changed since it: for a branch, its
- * newest commit before the head whose tree both statuses passed on, or else where it left `origin/<default>`; for a
- * train, `origin/<default>` itself. Undefined when anything else changed, and a full run is needed.
+ * Why a run can be `pnpm check` alone, or undefined when a full run is needed. For a train, first a head of its
+ * branches whose statuses passed on its tree (T4-45). Then the commit a Markdown-only run compares with (sprint 4.4,
+ * P5), when only Markdown changed since it: for a branch, its newest commit before the head whose tree both statuses
+ * passed on, or else where it left `origin/<default>`; for a train, `origin/<default>` itself.
  */
-function markdownSince(sha: string, train: boolean): string | undefined {
+function shortcutFor(
+  sha: string,
+  train: readonly TrainCar[] | undefined,
+  tree: string,
+): Shortcut | undefined {
   const main = `origin/${defaultBranch()}`;
+  const url = spawnSync('git', ['remote', 'get-url', 'origin'], { encoding: 'utf8' }).stdout;
+  const onGitHub = url.includes('github.com');
   let since: string | undefined;
-  if (train) {
+  if (train !== undefined) {
+    const passed = passedHead(
+      train.map((c) => ({ head: c.head, statuses: statusesOf(c.head, onGitHub) })),
+      tree,
+    );
+    if (passed !== undefined) return { kind: 'passed', since: passed };
     since = git('rev-parse', main).trim();
   } else {
-    const url = spawnSync('git', ['remote', 'get-url', 'origin'], { encoding: 'utf8' }).stdout;
-    const onGitHub = url.includes('github.com');
     const commits = git(
       'rev-list',
       `--max-count=${String(STATUS_READS + 1)}`,
@@ -440,7 +479,7 @@ function markdownSince(sha: string, train: boolean): string | undefined {
   const changed = git('diff', '--name-only', since, sha, '--')
     .split('\n')
     .filter((p) => p !== '');
-  return markdownOnly(changed) ? since : undefined;
+  return markdownOnly(changed) ? { kind: 'markdown', since } : undefined;
 }
 
 function isAlive(pid: number): boolean {
@@ -678,12 +717,12 @@ async function main(): Promise<number> {
   const sha = train?.commit ?? before.head;
   /** The tree each status names (sprint 4.4, P3): CI's run on a push to the default branch skips it when it passed. */
   const tree = git('rev-parse', `${sha}^{tree}`).trim();
-  // Sprint 4.4, P5: only Markdown changed since the last tree that passed, so macOS's `pnpm check` alone stands for
-  // both, and the e2e tests and the container are skipped.
+  // Sprint 4.4, P5: only Markdown changed since the last tree that passed, or (T4-45) a train's tree passed already,
+  // so macOS's `pnpm check` alone stands for both, and the e2e tests and the container are skipped.
   const markdown =
     options.full || options.linuxE2e || !options.macos
       ? undefined
-      : markdownSince(sha, train !== undefined);
+      : shortcutFor(sha, train?.cars, tree);
   /** The commits each status is posted to: the branch's head, or each train branch's. */
   const postTo = train === undefined ? [sha] : train.cars.map((c) => c.head);
   const named = train === undefined ? '' : `, train ${sha.slice(0, 7)}`;
@@ -751,9 +790,11 @@ async function main(): Promise<number> {
   const plan =
     markdown === undefined
       ? planOf(options)
-      : `only Markdown changed since ${markdown.slice(0, 7)}: macOS runs its install and pnpm check, posted as both statuses (--full runs everything)`;
+      : markdown.kind === 'markdown'
+        ? `only Markdown changed since ${markdown.since.slice(0, 7)}: macOS runs its install and pnpm check, posted as both statuses (--full runs everything)`
+        : `the train's tree passed both statuses on ${markdown.since.slice(0, 7)}: macOS runs its install and pnpm check, posted as both statuses (--full runs everything)`;
   const markdownNote = (detail: string): string =>
-    markdown === undefined ? detail : `Markdown only since ${markdown.slice(0, 7)}; ${detail}`;
+    markdown === undefined ? detail : `${shortcutNote(markdown)}; ${detail}`;
   if (options.dryRun) {
     const held = lockHeld();
     if (held !== undefined) console.log(`ci:report: would not run now: ${held}`);
