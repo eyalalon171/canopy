@@ -61,3 +61,23 @@ export function withUnsaved(
     detail: question.detail === undefined ? lost : `${lost} ${question.detail}`,
   };
 }
+
+/** T5-127: what a session's *Session ended* line in *Activity* says when nothing else marked its end. */
+export const OWN_EXIT = 'its process ended';
+/** T5-127: what it says for a session the quit ended, as T5-119 made a *Stop* "the user's Stop". */
+export const QUIT_CAUSE = 'Canopy quit';
+
+/**
+ * Marks each running session's end as the quit's (T5-127), before the quit stops them: a session whose end is already
+ * marked (a *Stop* or an ask under way) keeps its own cause.
+ */
+export function markQuit(causes: Map<string, string>, running: Iterable<string>): void {
+  for (const id of running) if (!causes.has(id)) causes.set(id, QUIT_CAUSE);
+}
+
+/** The cause of a session's end, taken from `causes` once its process exits: its own exit when none was marked. */
+export function takeCause(causes: Map<string, string>, sessionId: string): string {
+  const cause = causes.get(sessionId) ?? OWN_EXIT;
+  causes.delete(sessionId);
+  return cause;
+}
