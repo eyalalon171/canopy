@@ -52,7 +52,7 @@ issues: []
 - [ ] **P2 A focus in the overview, moved by position** (decision 2): one tile has a visible focus ring and a real focus
   (a roving `tabindex`, announced by its session's label); ←↑→↓ focus the nearest tile in that direction, across repo
   groups, and past the last tile it stays; a click focuses. With twelve sessions in three repos at 1280 × 800, any
-  session is focused from any other in four presses or fewer (C1).
+  session is focused from any other in five presses or fewer (C1, amended 2026-12-16: the grid's own distance).
 - [ ] **P3 The focused tile pops out** (decision 3): about twice its size, drawn over the tiles to its right and below,
   opening left or up near the window's edge so it is never cut off. It shows the repo › branch, the plan item and
   progress, context % and spend, the tool running, the last reply as Markdown elements, the plan's steps, and a waiting
@@ -92,7 +92,7 @@ issues: []
 - [ ] `fly-view.test.ts`: the shared focus between the overview and the inbox; reopening on the view and focus left,
   never the HUD
 - [ ] `e2e/fly.spec.ts`, with the fake `claude`:
-  - C1: twelve sessions in three repos at 1280 × 800, every pair reached in four presses or fewer
+  - C1: twelve sessions in three repos at 1280 × 800, every pair reached in five presses or fewer
   - C2: every other tile's box unchanged, to the pixel, across a run of arrow presses with the pop-out open
   - C3: each Esc of the ladder goes up one level, ending on the session and tab Fly was opened from
   - C4: leaving and reopening Fly keeps its view and focus; the workspace's tab and scroll come back unchanged
@@ -153,6 +153,8 @@ T5-115. Its boundary:
   window resize does. C5 as written fails during a turn; the decision on P8 went to the maintainer
 - 2026-12-16 — P8 is built as planned (maintainer): a move during a turn loses lines as a window resize does today;
   the e1 check records it after each Claude Code upgrade, and the guide says the transcript keeps every line
+- 2026-12-16 — C1 amended (maintainer): five presses or fewer, the grid's own distance. The overview has 4 tiles a
+  row at 1280 px (240 px columns), and any grid of 12 tiles is 5 presses corner to corner; decision 2 stands
 
 ## Close
 
