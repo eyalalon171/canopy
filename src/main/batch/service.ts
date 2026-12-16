@@ -231,6 +231,11 @@ export class BatchService {
   /** How many of each repo's train's branches have merged, as of its last check (P5). */
   readonly #mergedCars = new Map<string, number>();
   /**
+   * T5-124: each repo's train's cars with commits of their own over the base it was built on, by the train's commit. A
+   * car at the base's commit brings nothing, and has nothing to merge: it never counts as merged.
+   */
+  readonly #ownCars = new Map<string, { commit: string; cars: readonly TrainCar[] }>();
+  /**
    * Sessions an end ask of the repo's lead is ending (sprint 5.24, P7): their *ended* notices aren't sent, as the lead's
    * outcome names the branches waiting on them. In memory only.
    */
@@ -908,6 +913,15 @@ export class BatchService {
   }
 
   async #checkAll(only: string | undefined): Promise<void> {
+    // T5-125: a lead whose session is neither running nor saved any more is dropped first, in a repo with no batch
+    // branch too, which `#checkRepo` never sees: the `batch` read named a lead left over from the last batch, that
+    // `sessions` listed nowhere (2026-12-16).
+    const everyone = this.world.members();
+    for (const t of [...this.#trains.values()]) {
+      if (only !== undefined && only !== t.repoPath) continue;
+      if (!everyone.some((m) => m.sessionId === t.lead))
+        await this.#dropLead(t.repoPath, 'gone', false);
+    }
     // Sprint 5.18: a lead's own `plan-*` branch is in the batch too, and rides last in its train.
     const members = this.world
       .members()
@@ -1512,6 +1526,18 @@ export class BatchService {
     return 'built';
   }
 
+  /**
+   * *1 of 3 merged*, counting only the cars with commits of their own (T5-124), and naming the rest, which have nothing
+   * to merge.
+   */
+  #mergingReason(train: KeptTrain, carCount: number): string {
+    const merged = this.#mergedCars.get(train.repoPath) ?? 0;
+    const own = this.#ownCars.get(train.repoPath);
+    const ownCount = own !== undefined && own.commit === train.commit ? own.cars.length : carCount;
+    const empty = carCount - ownCount;
+    return `${String(merged)} of ${String(ownCount)} merged${empty > 0 ? `; ${String(empty)} with nothing to merge` : ''}`;
+  }
+
   #trainView(train: KeptTrain, facts: readonly BranchFacts[]): TrainView {
     const state = this.#trainState(train);
     const cars = this.#plannedCars(train, facts);
@@ -1532,7 +1558,7 @@ export class BatchService {
       gating: `gate running on ${at}`,
       passed: `gate passed on ${at}; merges in this order`,
       failed: `gate failed on ${at}`,
-      merging: `${String(this.#mergedCars.get(train.repoPath) ?? 0)} of ${String(cars.length)} merged`,
+      merging: this.#mergingReason(train, cars.length),
       merged: `merged as ${at}`,
     }[state];
     return {
@@ -1557,6 +1583,28 @@ export class BatchService {
     };
   }
 
+  /**
+   * T5-124: the cars of a built train with a commit of their own over the base it was built on (`baseSha`), kept per
+   * train commit. A train kept from before `baseSha` was kept counts every car as its own, as before.
+   */
+  async #ownCarsOf(
+    repoPath: string,
+    train: KeptTrain,
+    commit: string,
+    cars: readonly TrainCar[],
+  ): Promise<readonly TrainCar[]> {
+    const known = this.#ownCars.get(repoPath);
+    if (known?.commit === commit) return known.cars;
+    const { baseSha } = train;
+    const own: TrainCar[] = [];
+    for (const car of cars) {
+      if (baseSha === undefined || !(await this.#isAncestor(repoPath, car.head, baseSha)))
+        own.push(car);
+    }
+    this.#ownCars.set(repoPath, { commit, cars: own });
+    return own;
+  }
+
   /** Forgets the train out, keeping the lead and what it was told. */
   #resetTrain(train: Mutable<KeptTrain>): void {
     delete train.commit;
@@ -1570,6 +1618,7 @@ export class BatchService {
     delete train.merged;
     train.told = train.told.slice(-64);
     this.#mergedCars.delete(train.repoPath);
+    this.#ownCars.delete(train.repoPath);
   }
 
   /**
@@ -1737,14 +1786,17 @@ export class BatchService {
 
     const { commit, cars } = train;
     if (commit !== undefined && cars !== undefined && train.merged !== true) {
+      // T5-124: only a car with commits of its own merges. One at the base's commit is in the base from the start, and
+      // counted merged it put a train no branch had merged into *merging* before its gate (the batch of 2026-12-16).
+      const own = await this.#ownCarsOf(repoPath, train, commit, cars);
       const merged: string[] = [];
-      for (const car of cars) {
+      for (const car of own) {
         if (await this.#isAncestor(repoPath, car.head, base.sha)) merged.push(car.branch);
       }
       this.#mergedCars.set(repoPath, merged.length);
       // T5-57: no notice per merge (the third batch of 2026-12-12 sent seven in 41 s); the lead hears the train once,
       // after its last branch merged, with the tree check's result.
-      if (merged.length === cars.length) {
+      if (own.length > 0 && merged.length === own.length) {
         const check =
           run === undefined
             ? { kind: 'error' as const, message: "git isn't available" }
@@ -1757,7 +1809,7 @@ export class BatchService {
               : `Train merged; the tree check failed: ${check.message}.`;
         await this.#tellLead(train, `tree:${commit}`, text);
         train.merged = true;
-        this.#trainLanded.set(repoPath, cars.length); // sprint 5.24, P8
+        this.#trainLanded.set(repoPath, own.length); // sprint 5.24, P8; T5-124: the cars that merged
         if (run !== undefined) await dropTrainRef(run, repoPath, base.name);
         changed = true;
       } else if (merged.length > 0) {

@@ -2509,3 +2509,76 @@ describe('BatchService merge_after resolved as declared (T5-117)', () => {
     });
   });
 });
+
+// T5-124: a batch branch with no commits of its own, at the base's commit, counted as merged: its train read *2 of 4
+// merged* before any gate, and the lead's `gate` reports were refused as *already merging* (the batch of 2026-12-16).
+describe('BatchService train, a car with nothing to merge (T5-124)', () => {
+  it('keeps a train with a car at the base’s commit built, takes its gate, and merges once its own cars did', async () => {
+    const f = await setUpThree();
+    const a = pushFile(join(paths.dir, 'wt-a'), 'task-t1-1-a', 'a.ts', 'a\n');
+    const b = pushFile(join(paths.dir, 'wt-b'), 'task-t1-2-b', 'b.ts', 'b\n');
+    // T1-3 changes nothing: its pushed head is main's.
+    const wtC = join(paths.dir, 'wt-c');
+    sh(wtC, 'push', '-q', '-u', 'origin', 'task-t1-3-c');
+    const c = sh(wtC, 'rev-parse', 'HEAD');
+    expect(c).toBe(sh(paths.repo, 'rev-parse', 'origin/main'));
+    await f.service.report(paths.repo, 'task-t1-1-a', 'check', 'passed', a);
+    await f.service.report(paths.repo, 'task-t1-2-b', 'check', 'passed', b);
+    await f.service.report(paths.repo, 'task-t1-3-c', 'check', 'passed', c);
+
+    const built = f.service.trainOf(paths.repo);
+    expect(built).toMatchObject({
+      state: 'built',
+      cars: ['task-t1-1-a', 'task-t1-2-b', 'task-t1-3-c'],
+    });
+    const commit = built?.commit ?? '';
+    await f.service.check();
+    expect(f.service.trainOf(paths.repo)?.state).toBe('built'); // not *merging*
+    expect(
+      await f.service.trainReport(paths.repo, 's-main', 'gate', 'running', commit),
+    ).toMatchObject({ kind: 'ok' });
+    expect(f.service.trainOf(paths.repo)?.state).toBe('gating');
+    expect(
+      await f.service.trainReport(paths.repo, 's-main', 'gate', 'passed', commit),
+    ).toMatchObject({ kind: 'ok' });
+    expect(f.service.trainOf(paths.repo)?.state).toBe('passed');
+
+    mergeInOrder(['task-t1-1-a']);
+    await f.service.check();
+    expect(f.service.trainOf(paths.repo)).toMatchObject({
+      state: 'merging',
+      reason: '1 of 2 merged; 1 with nothing to merge',
+    });
+    const before = told(f, 's-main').length;
+    mergeInOrder(['task-t1-2-b']);
+    await f.service.check();
+    expect(f.service.trainOf(paths.repo)?.state).toBe('merged');
+    expect(told(f, 's-main').slice(before)).toEqual([
+      `Train merged as tested: \`origin/main\`'s tree is the train's (\`${commit.slice(0, 7)}\`).`,
+    ]);
+    expectShortNotices(f);
+  });
+});
+
+// T5-125: a lead whose session is gone was dropped only by a check of a repo with batch branches, or a start's join;
+// the `batch` read of a repo with none named it (2026-12-16).
+describe('BatchService a gone lead in a repo with no batch branch (T5-125)', () => {
+  it('drops the lead on the next check of its repo, and names none', async () => {
+    const f = setUp();
+    f.members.forEach((m, i) => (f.members[i] = { ...m, running: true }));
+    await f.service.check();
+    expect(await f.service.setCoordinator(paths.repo, 's-main')).toBe(true);
+    f.members.splice(0, 2); // no session on a batch branch: the repo's check never reaches `#checkRepo`
+    await f.service.check(paths.repo);
+    expect(f.service.coordinatorOf(paths.repo)).toBe('s-main'); // saved and running: still the lead
+
+    f.members.splice(0, 1); // gone altogether: neither running nor saved
+    f.notes.length = 0;
+    await f.service.check(paths.repo); // what the `batch` read runs first
+    expect(f.service.coordinatorOf(paths.repo)).toBeUndefined();
+    expect(f.service.leadOf(paths.repo)).toBeUndefined();
+    expect(f.service.all()).toEqual([]);
+    expect(f.sent.at(-1)).toEqual({ repoPath: paths.repo, base: '', baseSha: '', branches: [] });
+    expect(f.notes).toEqual(["The lead is gone: this repo's branches merge one at a time again."]);
+  });
+});
