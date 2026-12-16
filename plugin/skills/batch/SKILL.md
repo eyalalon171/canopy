@@ -49,6 +49,11 @@ hand.
    - **Load:** a prompt never asks a worker to load the machine. When the workers share one machine, every heavy run
      (the check, tests, builds, an app launch) goes one at a time, through a lock each prompt names (`lockf -k
      <lock file> <command>` or the repo's own), and a timing failure is reproduced with a forced order, never by load.
+     **A browser the sessions drive (Claude in Chrome, say) is shared by site, not as one resource**: several
+     sessions can drive it at once, and only two acting on the same site conflict. An item that drives it names in its
+     boundary the sites it acts on; two items on one site take turns (both boundaries say which goes first, and the
+     first tells the second with `message` when it's done there) or go in separate batches. A read-only call to the
+     same system's API, outside the browser, is no overlap.
    - **Order**: where two plainly share a file, the later one merges after the earlier (its boundary says so, and its
      session declares it with `merge_after`); where one needs another's code, it is cut from that branch and rides
      right after it.

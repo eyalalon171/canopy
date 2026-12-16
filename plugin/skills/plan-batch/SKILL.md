@@ -71,10 +71,15 @@ Items the user names in the arguments are in the batch unless something blocks t
      check the workers run) goes first; the biggest and slowest goes last of the workers; the lead's planning branch
      rides last of all.
    - **Load**: which item changes a path every session takes and needs the full end-to-end suite in its close, and
-     which spends tokens on trials. **Shared resources besides files**, too: the one browser the sessions drive, a
+     which spends tokens on trials. **Shared resources besides files**, too: a site a browser-driving item acts on, a
      live service with a dated write window, a device, a quota. Two items that need one at the same time take turns,
      or one waits for the next batch; a dated window the batch's dates miss leaves its item out. Say it, so the
      batch's boundaries can.
+   - **A browser is shared by site**: several sessions can drive one (Claude in Chrome, say) at once, and only two
+     acting on the same site conflict. For each item that drives it, name the sites it acts on (its row, its sprint
+     file, the code or the pages it works on), and check every pair of such items for a site in common. Two on one
+     site take turns, the order said in both boundaries, or split across batches; a read-only call to the same
+     system's API, outside the browser, is no overlap.
    - **The manual checks**: each item's, gathered into the batch's one manual-check row, and any open walk or recheck
      that fits there instead of taking a session of its own.
    - **What's left out, and why**: each open item not in the batch with its reason in one line (blocked by an item,
