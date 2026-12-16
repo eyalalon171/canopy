@@ -47,8 +47,9 @@ export interface KeptBranch {
   /** When it joined its repo's lead's batch (sprint 5.18): the order the lead's `start_sessions` gave. */
   readonly batchedAt?: number;
   /**
-   * Why the lead dropped it from the train (P6), and the head it was dropped on: a new head brings it back. `on` names
-   * the dropped branch it waits on, when that's why: it comes back with that branch.
+   * Why the lead dropped it from the train (P6), and the head it was dropped on: ready reported on a new head, or the
+   * lead's build naming it, brings it back (T5-118). `on` names the dropped branch it waits on, when that's why: it
+   * comes back with that branch.
    */
   readonly dropped?: { readonly why: string; readonly head: string; readonly on?: string };
 }

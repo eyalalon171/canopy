@@ -1022,6 +1022,27 @@ describe('BatchService stale lead (T5-59)', () => {
     expect(f.notes.at(-1)).toBe("Session 5 is now this repo's lead: its batch's events go to it.");
   });
 
+  it('tells the closed lead it gave way to the next asker, queued for it (T5-114)', async () => {
+    const f = setUpLeads();
+    await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
+    pushFile(join(paths.dir, 'wt-a'), 'task-t1-1-a', 'a.ts', 'a\n');
+    await f.service.check(paths.repo);
+    mergeOnOrigin('task-t1-1-a');
+    await f.service.check(paths.repo);
+    close(f, 's-main');
+    f.notices.length = 0;
+
+    expect(await f.service.join(paths.repo, 'task-t1-2-b', 's-new')).toBeUndefined();
+    expect(told(f, 's-main')).toEqual([
+      "Session 5 became this repo's lead by its own start ask, as you were closed with nothing left to merge: you lead nothing now.",
+    ]);
+    expect(told(f, 's-new')).toEqual([NEW_LEAD]);
+    // A start that joins the running lead's batch tells no one it lost the lead.
+    expect(await f.service.join(paths.repo, 'task-t1-1-a', 's-new')).toBeUndefined();
+    expect(told(f, 's-main')).toHaveLength(1);
+    expectShortNotices(f);
+  });
+
   it('keeps a closed lead with a branch still to merge, and a running one, and says why a start joins neither', async () => {
     const f = setUpLeads();
     await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
@@ -1282,6 +1303,81 @@ describe('BatchService train (sprint 5.18)', () => {
       cars: ['task-t1-1-a', 'task-t1-2-b'],
     });
     expectShortNotices(f);
+  });
+
+  // T5-118: in the batch of 2026-12-15, a commit of the dropped 7.2's, with no report, brought it back a minute after
+  // the next train's gate passed, and voided that train.
+  it('keeps a dropped branch out through a commit of its own, until it reports ready on a new head (T5-118)', async () => {
+    const f = await setUpTrain();
+    const wtB = join(paths.dir, 'wt-b');
+    const a = pushFile(join(paths.dir, 'wt-a'), 'task-t1-1-a', 'a.ts', 'a\n');
+    const b = pushFile(wtB, 'task-t1-2-b', 'b.ts', 'b\n');
+    await f.service.report(paths.repo, 'task-t1-1-a', 'check', 'passed', a);
+    await f.service.report(paths.repo, 'task-t1-2-b', 'check', 'passed', b);
+    await f.service.trainDrop(paths.repo, 's-main', 'T1-2', 'its Linux tests failed');
+    const train = f.service.trainOf(paths.repo);
+    expect(train).toMatchObject({ state: 'built', cars: ['task-t1-1-a'] });
+    const commit = train?.commit ?? '';
+    await f.service.trainReport(paths.repo, 's-main', 'gate', 'passed', commit);
+    expect(f.service.trainOf(paths.repo)?.state).toBe('passed');
+    f.notices.length = 0;
+
+    // Ready again on the head it was dropped on: still out.
+    await f.service.report(paths.repo, 'task-t1-2-b', 'check', 'passed', b);
+    // Its session commits a fix and pushes it, with no report: still out, and the passed train stands.
+    pushFile(wtB, 'task-t1-2-b', 'fix.ts', 'fix\n');
+    await f.service.check();
+    await f.service.check();
+    expect(f.service.trainOf(paths.repo)).toMatchObject({
+      state: 'passed',
+      commit,
+      cars: ['task-t1-1-a'],
+    });
+    expect(branch(f, 'task-t1-2-b')).toMatchObject({
+      state: 'working',
+      reason: 'dropped from the train: its Linux tests failed',
+    });
+    expect(told(f, 's-main')).toEqual([]);
+
+    // Ready on the new head: it rejoins, and the train is rebuilt with it.
+    const fixed = sh(wtB, 'rev-parse', 'HEAD');
+    await f.service.report(paths.repo, 'task-t1-2-b', 'check', 'passed', fixed);
+    expect(told(f, 's-main')[0]).toBe(
+      `Train \`${commit.slice(0, 7)}\` is void: T1-2 joined the batch. It's rebuilt once every branch is ready.`,
+    );
+    expect(f.service.trainOf(paths.repo)).toMatchObject({
+      state: 'built',
+      cars: ['task-t1-1-a', 'task-t1-2-b'],
+    });
+    expectShortNotices(f);
+  });
+
+  it('builds a dropped branch in when the lead names it, with the ones that waited on it (T5-118)', async () => {
+    const f = await setUpTrain();
+    const a = pushFile(join(paths.dir, 'wt-a'), 'task-t1-1-a', 'a.ts', 'a\n');
+    const b = pushFile(join(paths.dir, 'wt-b'), 'task-t1-2-b', 'b.ts', 'b\n');
+    await f.service.mergeAfter(paths.repo, 'task-t1-2-b', 'T1-1', 'uses its code');
+    await f.service.report(paths.repo, 'task-t1-1-a', 'check', 'passed', a);
+    await f.service.report(paths.repo, 'task-t1-2-b', 'check', 'passed', b);
+    await f.service.trainDrop(paths.repo, 's-main', 'T1-1', 'a flake, as it turned out');
+    expect(branch(f, 'task-t1-2-b')).toMatchObject({ state: 'working' });
+
+    // Named alone, it's a subset: T1-2, back with it, is left out.
+    expect(await f.service.trainBuild(paths.repo, 's-main', ['T1-1'])).toMatchObject({
+      kind: 'ok',
+      train: { state: 'built', cars: ['task-t1-1-a'], subset: true },
+    });
+    const both = await f.service.trainBuild(paths.repo, 's-main', ['T1-1', 'T1-2']);
+    expect(both).toMatchObject({
+      kind: 'ok',
+      train: { state: 'built', cars: ['task-t1-1-a', 'task-t1-2-b'] },
+    });
+    expect(both.kind === 'ok' ? both.train?.subset : undefined).toBeUndefined();
+    await f.service.check();
+    expect(f.service.trainOf(paths.repo)).toMatchObject({
+      state: 'built',
+      cars: ['task-t1-1-a', 'task-t1-2-b'],
+    });
   });
 
   it('T5-33: a branch cut from an unpushed main, with no commit of its own, is never merged and sends no merged', async () => {
@@ -2288,5 +2384,128 @@ describe('BatchService a lead with no batch, sent to the window (T5-93)', () => 
     expect(await f.service.setCoordinator(paths.repo, undefined)).toBe(true);
     expect(f.sent.at(-1)).toEqual({ repoPath: paths.repo, base: '', baseSha: '', branches: [] });
     expect(f.service.all()).toEqual([]);
+  });
+});
+
+// T5-117: a *merges after* spelled otherwise than its branch's item left its branch never ready, and the build's
+// refusal blamed its check.
+describe('BatchService merge_after resolved as declared (T5-117)', () => {
+  /** What a branch's *merges after* name, as last saved. */
+  const afterOf = (f: Fixture, name: string) =>
+    (f.saved.at(-1)?.find((k) => k.branch === name)?.after ?? []).map((a) => a.on);
+  /** A plan whose only rows are these tasks, for an id with no branch. */
+  const tasksPlan = (ids: readonly string[]) =>
+    ({
+      kind: 'plan',
+      repo: 'app',
+      path: 'docs/roadmap.md',
+      base: 'main',
+      branches: [],
+      phases: [],
+      sprints: [],
+      tasks: ids.map((id) => ({ row: { id }, branches: [] })),
+      deferred: [],
+      changelog: [],
+      problems: [],
+    }) as unknown as RepoPlan;
+
+  it('keeps a lower-case item as its branch names it, and the train builds in its order', async () => {
+    const f = await setUpTrain();
+    expect(await f.service.mergeAfter(paths.repo, 'task-t1-2-b', 't1-1', 'uses its code')).toEqual({
+      kind: 'ok',
+      on: 'T1-1',
+    });
+    // A branch name in another case is kept as its item too.
+    expect(
+      await f.service.mergeAfter(paths.repo, 'task-t1-2-b', 'TASK-T1-1-A', 'uses its code'),
+    ).toEqual({ kind: 'ok', on: 'T1-1' });
+    expect(afterOf(f, 'task-t1-2-b')).toEqual(['T1-1']);
+    const a = pushFile(join(paths.dir, 'wt-a'), 'task-t1-1-a', 'a.ts', 'a\n');
+    const b = pushFile(join(paths.dir, 'wt-b'), 'task-t1-2-b', 'b.ts', 'b\n');
+    await f.service.report(paths.repo, 'task-t1-2-b', 'check', 'passed', b);
+    await f.service.report(paths.repo, 'task-t1-1-a', 'check', 'passed', a);
+    expect(f.service.trainOf(paths.repo)).toMatchObject({
+      state: 'built',
+      cars: ['task-t1-1-a', 'task-t1-2-b'],
+    });
+    // Dropped in any case it was declared in.
+    expect(await f.service.mergeAfter(paths.repo, 'task-t1-2-b', 't1-1', undefined)).toEqual({
+      kind: 'ok',
+      on: 'T1-1',
+    });
+    expect(afterOf(f, 'task-t1-2-b')).toEqual([]);
+  });
+
+  it("keeps a keyed plan's id named without its key, as the batch's branch's item", async () => {
+    const f = await setUpTrain();
+    sh(
+      paths.repo,
+      'worktree',
+      'add',
+      '-q',
+      '-b',
+      'task-ops-t1-3-c',
+      join(paths.dir, 'wt-c'),
+      'main',
+    );
+    f.members.push({
+      sessionId: 's-c',
+      repoPath: paths.repo,
+      branch: 'task-ops-t1-3-c',
+      running: true,
+    });
+    await f.service.join(paths.repo, 'task-ops-t1-3-c', 's-main');
+    expect(await f.service.mergeAfter(paths.repo, 'task-t1-1-a', 'T1-3', 'its schema')).toEqual({
+      kind: 'ok',
+      on: 'ops-T1-3',
+    });
+    expect(await f.service.mergeAfter(paths.repo, 'task-t1-1-a', 'OPS-t1-3', 'its schema')).toEqual(
+      { kind: 'ok', on: 'ops-T1-3' },
+    );
+    const a = pushFile(join(paths.dir, 'wt-a'), 'task-t1-1-a', 'a.ts', 'a\n');
+    const b = pushFile(join(paths.dir, 'wt-b'), 'task-t1-2-b', 'b.ts', 'b\n');
+    const c = pushFile(join(paths.dir, 'wt-c'), 'task-ops-t1-3-c', 'c.ts', 'c\n');
+    await f.service.report(paths.repo, 'task-t1-1-a', 'check', 'passed', a);
+    await f.service.report(paths.repo, 'task-t1-2-b', 'check', 'passed', b);
+    await f.service.report(paths.repo, 'task-ops-t1-3-c', 'check', 'passed', c);
+    const cars = f.service.trainOf(paths.repo)?.cars ?? [];
+    expect(cars).toHaveLength(3);
+    expect(cars.indexOf('task-ops-t1-3-c')).toBeLessThan(cars.indexOf('task-t1-1-a'));
+  });
+
+  it('refuses a name that matches none, and the build names a wait outside the batch', async () => {
+    const f = await setUpTrain();
+    expect(await f.service.mergeAfter(paths.repo, 'task-t1-2-b', 'the API', 'x')).toEqual({
+      kind: 'error',
+      message:
+        'the API names no plan item or sprint or task branch of this repo: name it by its plan item (`T5-5`, `ops-T1-3`) or its branch.',
+    });
+    // With the plan read, an id needs its row; without it, a well-formed id is taken as written.
+    f.plan = tasksPlan(['T1-1', 'T1-2', 'T7-7']);
+    expect(await f.service.mergeAfter(paths.repo, 'task-t1-2-b', 'T9-9', 'x')).toMatchObject({
+      kind: 'error',
+    });
+    expect(await f.service.mergeAfter(paths.repo, 'task-t1-2-b', 't7-7', 'its socket')).toEqual({
+      kind: 'ok',
+      on: 'T7-7',
+    });
+    f.plan = undefined;
+    expect(await f.service.mergeAfter(paths.repo, 'task-t1-1-a', 't9-9', 'y')).toEqual({
+      kind: 'ok',
+      on: 'T9-9',
+    });
+    await f.service.mergeAfter(paths.repo, 'task-t1-1-a', 'T9-9', undefined);
+    expect(afterOf(f, 'task-t1-2-b')).toEqual(['T7-7']);
+
+    const b = pushFile(join(paths.dir, 'wt-b'), 'task-t1-2-b', 'b.ts', 'b\n');
+    await f.service.report(paths.repo, 'task-t1-2-b', 'check', 'passed', b);
+    expect(await f.service.trainBuild(paths.repo, 's-main', ['T1-2'])).toEqual({
+      kind: 'error',
+      message: "T1-2 isn't ready: it waits on T7-7 (its socket), outside the batch.",
+    });
+    expect(await f.service.trainBuild(paths.repo, 's-main', ['T1-1'])).toEqual({
+      kind: 'error',
+      message: "T1-1 isn't ready: no check passed on its head.",
+    });
   });
 });

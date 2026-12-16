@@ -120,10 +120,17 @@ export function leadNotice(how: LeadChange): string {
 
 /**
  * What the old lead is told when the user moves the mark to another session with the card's menu (T5-109): as *No
- * lead* tells it (T5-108), so it doesn't go on leading. `name` the new lead's, as the sidebar shows it.
+ * lead* tells it (T5-108), so it doesn't go on leading. `name` the new lead's, as the sidebar shows it. T5-114: with
+ * `start`, a session's own start ask took over from it, closed with nothing of its batch left to merge (`join`).
  */
-export function leadMovedNotice(name: string | undefined): string {
-  return `The user made ${name ?? 'another session'} this repo's lead: you lead nothing now.`;
+export function leadMovedNotice(
+  name: string | undefined,
+  how: 'marked' | 'start' = 'marked',
+): string {
+  const who = name ?? 'another session';
+  if (how === 'start')
+    return `${who} became this repo's lead by its own start ask, as you were closed with nothing left to merge: you lead nothing now.`;
+  return `The user made ${who} this repo's lead: you lead nothing now.`;
 }
 
 /** The longest a notice may be (sprint 5.18, P7). */
@@ -168,6 +175,17 @@ export type SemiAutoScope =
 /** A branch as a notice names it (sprint 5.18, P7): its item, else its name; never a session's id. */
 function named(branch: string): string {
   return itemOf(branch) ?? `\`${branch}\``;
+}
+
+/**
+ * An item id as its plan writes it, whatever its case (T5-117): `t5-117` is `T5-117`, `OPS-t1-3` is `ops-T1-3`;
+ * undefined when `text` isn't one.
+ */
+function canonicalId(text: string): string | undefined {
+  const m = /^(?:([a-z][a-z0-9]{0,9})-)?(t\d+-\d+|\d+(?:\.\d+)+)$/i.exec(text);
+  if (m === null) return undefined;
+  const id = (m[2] ?? '').toUpperCase();
+  return keyedId(id, m[1]?.toLowerCase());
 }
 
 /** The *clear* notice of a train of one: why it's this branch's turn. */
@@ -323,23 +341,102 @@ export class BatchService {
     if (kind === 'gate') kept.gate = { sha: head, result, at };
     else if (result === 'passed') kept.check = { sha: head, at };
     else delete kept.check;
+    // T5-118: ready on a new head brings a dropped branch back (and the ones it took with it); a commit alone doesn't.
+    if (result === 'passed' && kept.dropped?.on === undefined && kept.dropped?.head !== head)
+      delete kept.dropped;
     this.#save();
     await this.check(repoPath);
     return { kind: 'ok', sha: head };
   }
 
-  /** Declares (or, with `why` undefined, drops) that a branch merges after `on`, an item or branch (P3). */
+  /**
+   * Declares (or, with `why` undefined, drops) that a branch merges after `on`, an item or branch (P3). T5-117: `on` is
+   * resolved as it's declared, to a branch or item spelled as Canopy names it (another case, a keyed plan's id without
+   * its key), and a name that matches none is refused: the train counts a wait as met only on an exact match. Answers
+   * the name kept.
+   */
   async mergeAfter(
     repoPath: string,
     branch: string,
     on: string,
     why: string | undefined,
-  ): Promise<void> {
+  ): Promise<{ kind: 'ok'; on: string } | { kind: 'error'; message: string }> {
+    const target = await this.#afterTarget(repoPath, on);
+    if (target === undefined && why !== undefined)
+      return {
+        kind: 'error',
+        message: `${on} names no plan item or sprint or task branch of this repo: name it by its plan item (\`T5-5\`, \`ops-T1-3\`) or its branch.`,
+      };
     const kept = this.keptFor(repoPath, branch);
-    const others = kept.after.filter((a) => a.on !== on);
-    kept.after = why === undefined ? others : [...others, { on, why, at: this.world.now() }];
+    const others = kept.after.filter((a) => a.on !== on && a.on !== target);
+    kept.after =
+      why === undefined ? others : [...others, { on: target ?? on, why, at: this.world.now() }];
     this.#save();
     await this.check(repoPath);
+    return { kind: 'ok', on: target ?? on };
+  }
+
+  /**
+   * What a *merges after* names (T5-117): `on` itself when a branch or item matches it exactly, else the one branch
+   * (as its item) or plan item it names in another case, or, for a bare id, a keyed plan's item that is the only one
+   * with that id. An id with no branch is taken as its plan's item when that plan has its row, or when the plan isn't
+   * read. Undefined when it names none of those.
+   */
+  async #afterTarget(repoPath: string, on: string): Promise<string | undefined> {
+    const names = new Set(this.#batches.get(repoPath)?.branches.map((b) => b.branch) ?? []);
+    for (const ref of await this.#branchRefs(repoPath)) names.add(ref);
+    const items = new Set<string>();
+    for (const b of names) {
+      const item = itemOf(b);
+      if (item !== undefined) items.add(item);
+    }
+    if (names.has(on) || items.has(on)) return on;
+    const lower = on.toLowerCase();
+    const branch = [...names].find((b) => b.toLowerCase() === lower);
+    if (branch !== undefined) return shownBranch(branch);
+    const item = [...items].find((i) => i.toLowerCase() === lower);
+    if (item !== undefined) return item;
+    const id = canonicalId(on);
+    if (id === undefined) return undefined;
+    const split = splitKeyedId(id);
+    if (split === undefined) return undefined;
+    const plan = this.world.plan(repoPath, split.key);
+    const hasRow =
+      plan?.kind === 'plan' &&
+      (plan.sprints.some((r) => r.row.id === split.id) ||
+        plan.tasks.some((r) => r.row.id === split.id));
+    if (hasRow) return id;
+    if (split.key === undefined) {
+      // A keyed plan's item named without its key: the only branch whose item has that bare id.
+      const keyed = [...items].filter((i) => {
+        const s = splitKeyedId(i);
+        return s?.key !== undefined && s.id === split.id;
+      });
+      if (keyed.length === 1) return keyed[0];
+    }
+    return plan?.kind === 'plan' ? undefined : id;
+  }
+
+  /** The repo's sprint and task branches, local and `origin`'s, by name. */
+  async #branchRefs(repoPath: string): Promise<string[]> {
+    const refs = await this.world.git(repoPath, [
+      'for-each-ref',
+      '--format=%(refname)',
+      'refs/heads/sprint-*',
+      'refs/heads/task-*',
+      'refs/remotes/origin/sprint-*',
+      'refs/remotes/origin/task-*',
+    ]);
+    const found = new Set<string>();
+    for (const ref of (refs ?? '').split('\n')) {
+      const name = ref.startsWith('refs/heads/')
+        ? ref.slice('refs/heads/'.length)
+        : ref.startsWith('refs/remotes/origin/')
+          ? ref.slice('refs/remotes/origin/'.length)
+          : undefined;
+      if (name !== undefined && name !== '') found.add(name);
+    }
+    return [...found];
   }
 
   /** The user's hold (no *clear* until released) or put-ahead on a branch (P5). */
@@ -634,6 +731,7 @@ export class BatchService {
     if (asker?.repoPath !== repoPath)
       return 'a session of another repo asked for it, and only a session of this repo leads its batch';
     let lead = this.#trains.get(repoPath)?.lead;
+    let stale: string | undefined; // T5-114: a closed lead the asker takes over from
     if (lead !== undefined && lead !== askedBy) {
       const was = lead;
       // T5-91: a lead that's gone altogether gives way with no line of its own: the asker's *now this repo's lead*
@@ -650,11 +748,19 @@ export class BatchService {
         this.#toMerge(repoPath) === 0
       ) {
         await this.#dropLead(repoPath, 'closed', false); // T5-59: a stale lead
+        stale = lead;
         lead = undefined;
       }
     }
     if (lead === undefined) {
       await this.#setLead(repoPath, askedBy, asker.name, 'start'); // T5-105
+      // T5-114: the closed lead it took over from is told, queued for it, as T5-109 tells one the menu moved.
+      if (stale !== undefined)
+        await this.world
+          .notify(stale, leadMovedNotice(asker.name, 'start'))
+          .catch((error: unknown) => {
+            console.error('Canopy: a notice to the old lead failed:', error);
+          });
     } else if (lead !== askedBy) {
       const name =
         this.world.members().find((m) => m.sessionId === lead)?.name ?? 'another session';
@@ -1310,14 +1416,19 @@ export class BatchService {
 
   // Sprint 5.18 (ADR 0024): the lead's batch's train.
 
-  /** Why a branch of a batch is out of the train now: dropped on this head, or waiting on a branch that's dropped. */
+  /**
+   * Why a branch of a batch is out of the train now: dropped, or waiting on a branch that's dropped. T5-118: a drop
+   * holds whatever the branch's head does, until its session reports ready on a new head (`report`) or the lead builds
+   * it in by name (`trainBuild`): in the batch of 2026-12-15 a commit of 7.2's, with no report, brought it back a
+   * minute after the next train's gate passed, and voided that train.
+   */
   #droppedWhy(repoPath: string, kept: KeptBranch, head: string | undefined): string | undefined {
     const d = kept.dropped;
     if (d === undefined || head === undefined) return undefined;
     if (d.on !== undefined) {
       return this.#kept.get(key(repoPath, d.on))?.dropped === undefined ? undefined : d.why;
     }
-    return d.head === head ? d.why : undefined;
+    return d.why;
   }
 
   /** Whether a branch has a commit of its own: one neither `origin/<default>` nor the local default branch has (T5-33). */
@@ -1338,15 +1449,20 @@ export class BatchService {
     return Number(out?.trim() ?? '0') > 0;
   }
 
-  /** The branches of the batch still to merge: not merged, held or dropped. */
-  #live(facts: readonly BranchFacts[]): BranchFacts[] {
+  /** The branches of the batch still to merge: not merged, held or (unless `dropped`, T5-118) dropped. */
+  #live(facts: readonly BranchFacts[], dropped = false): BranchFacts[] {
     return facts.filter(
-      (f) => f.batched === true && !f.merged && !f.held && f.dropped === undefined,
+      (f) => f.batched === true && !f.merged && !f.held && (dropped || f.dropped === undefined),
     );
   }
 
   /** Whether a branch of the batch is ready (P4): a check on its pushed head, and nothing outside the batch to wait on. */
   #ready(f: BranchFacts, facts: readonly BranchFacts[]): boolean {
+    return this.#notReady(f, facts) === undefined;
+  }
+
+  /** Why a branch of the batch isn't ready, in words for the lead; undefined when it is (T5-117: each wait named). */
+  #notReady(f: BranchFacts, facts: readonly BranchFacts[]): string | undefined {
     const batched = new Set<string>();
     for (const b of facts) {
       if (b.batched !== true) continue;
@@ -1354,12 +1470,12 @@ export class BatchService {
       const item = itemOf(b.branch);
       if (item !== undefined) batched.add(item);
     }
-    return (
-      f.head !== undefined &&
-      checkedHead(f) &&
-      f.pushed === true &&
-      f.unmet.every((w) => batched.has(w.on))
-    );
+    if (f.head === undefined) return 'it has no head';
+    if (!checkedHead(f)) return 'no check passed on its head';
+    if (f.pushed !== true) return "its head isn't pushed";
+    const outside = f.unmet.filter((w) => !batched.has(w.on));
+    if (outside.length === 0) return undefined;
+    return `it waits on ${outside.map((w) => `${w.on} (${w.why})`).join(', ')}, outside the batch`;
   }
 
   /** The train's order for these branches of the batch (P2). */
@@ -1757,20 +1873,28 @@ export class BatchService {
       return { kind: 'error', message: 'The repo has no `origin` to merge into.' };
     const facts = this.#lastFacts.get(repoPath) ?? [];
     const live = this.#live(facts);
+    // T5-118: a dropped branch the lead names is built in, and comes back with the ones it took with it.
+    const open = names === undefined ? live : this.#live(facts, true);
     const picked: BranchFacts[] = [];
     for (const name of names ?? live.map((f) => f.branch)) {
-      const f = live.find((b) => b.branch === name || itemOf(b.branch) === name);
+      const f = open.find((b) => b.branch === name || itemOf(b.branch) === name);
       if (f === undefined)
         return { kind: 'error', message: `${name} isn't a branch of the batch still to merge.` };
-      if (!this.#ready(f, facts))
-        return {
-          kind: 'error',
-          message: `${named(f.branch)} isn't ready: no check on its pushed head, or it waits outside the batch.`,
-        };
+      const why = this.#notReady(f, facts);
+      if (why !== undefined)
+        return { kind: 'error', message: `${named(f.branch)} isn't ready: ${why}.` };
       if (!picked.includes(f)) picked.push(f);
     }
     if (picked.length === 0)
       return { kind: 'error', message: 'The batch has no branch to build a train from.' };
+    const back = new Set(picked.filter((f) => f.dropped !== undefined).map((f) => f.branch));
+    for (const b of back) delete this.keptFor(repoPath, b).dropped;
+    // What's still to merge once those are back, the ones waiting on them too: any the train leaves out makes a subset.
+    const comesBack = (f: BranchFacts) => {
+      const on = this.keptFor(repoPath, f.branch).dropped?.on;
+      return f.dropped === undefined || back.has(f.branch) || (on !== undefined && back.has(on));
+    };
+    const subset = this.#live(facts, true).some((f) => comesBack(f) && !picked.includes(f));
     const factOf = new Map(facts.map((f) => [f.branch, f]));
     const cars = this.#order(repoPath, picked).map((b) => ({
       branch: b,
@@ -1780,7 +1904,7 @@ export class BatchService {
       (this.#batches.get(repoPath)?.branches ?? []).map((b) => [b.branch, b.sessionIds]),
     );
     this.#resetTrain(train);
-    await this.#build(train, base, cars, picked.length < live.length, sessions);
+    await this.#build(train, base, cars, subset, sessions);
     this.#save();
     await this.check(repoPath);
     return { kind: 'ok', train: this.#trainViews.get(repoPath) };
@@ -1788,7 +1912,8 @@ export class BatchService {
 
   /**
    * The lead drops a branch from the train (P6), and with it the branches of the batch that wait on it; each one's
-   * session is told why, in one line. A dropped branch comes back with a new head.
+   * session is told why, in one line. A dropped branch comes back once it reports ready on a new head, or the lead
+   * builds it in by name (T5-118).
    */
   async trainDrop(
     repoPath: string,
@@ -2199,22 +2324,7 @@ export class BatchService {
     const item = splitKeyedId(on);
     if (item === undefined) return [];
     const found = new Set<string>();
-    const refs = await this.world.git(repoPath, [
-      'for-each-ref',
-      '--format=%(refname)',
-      'refs/heads/sprint-*',
-      'refs/heads/task-*',
-      'refs/remotes/origin/sprint-*',
-      'refs/remotes/origin/task-*',
-    ]);
-    for (const ref of (refs ?? '').split('\n')) {
-      const name = ref.startsWith('refs/heads/')
-        ? ref.slice('refs/heads/'.length)
-        : ref.startsWith('refs/remotes/origin/')
-          ? ref.slice('refs/remotes/origin/'.length)
-          : undefined;
-      if (name !== undefined && itemOf(name) === on) found.add(name);
-    }
+    for (const name of await this.#branchRefs(repoPath)) if (itemOf(name) === on) found.add(name);
     const plan = this.world.plan(repoPath, item.key);
     if (plan?.kind === 'plan') {
       const sprint = plan.sprints.find((r) => r.branches.length === 0 && r.row.id === item.id)?.row;
