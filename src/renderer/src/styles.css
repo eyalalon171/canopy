@@ -5660,6 +5660,11 @@ button.plan-start-place:hover:not(:disabled) {
   color: var(--text-muted);
 }
 
+/* The last turn draws no rule of its own: the card's, or nothing, follows it. */
+.fly-turn:last-child {
+  border-bottom: none;
+}
+
 .fly-hud-card {
   border-top: 1px solid var(--line);
   padding-top: 8px;

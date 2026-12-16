@@ -185,10 +185,14 @@ export function FlyHud({
 
   const reply = sessionId === undefined ? undefined : replies[sessionId];
   const open = sessionId === undefined ? undefined : starts[sessionId]?.at(-1);
-  const working = session !== undefined && lightOf(session) === 'working';
-  // The open turn's prompt, while it has no row of its own yet.
+  const light = session === undefined ? undefined : lightOf(session);
+  // The open turn's prompt, while it has no row of its own yet: it works, or waits on a dialog mid-turn.
   const opening =
-    working && open !== undefined && !turns.some((t) => t.id === open.turnId) ? open : undefined;
+    (light === 'working' || light === 'needs_you') &&
+    open !== undefined &&
+    !turns.some((t) => t.id === open.turnId)
+      ? open
+      : undefined;
   const shown = [...turns].reverse();
   return (
     <div className="fly-hud" role="group" aria-label="HUD" ref={root} tabIndex={-1}>
@@ -260,7 +264,7 @@ export function FlyHud({
                       </span>{' '}
                       {opening.prompt ?? ''}
                     </div>
-                    <p className="fly-note">Working…</p>
+                    <p className="fly-note">{light === 'working' ? 'Working…' : 'Waits on you.'}</p>
                   </article>
                 )}
               </div>

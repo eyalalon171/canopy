@@ -1229,6 +1229,9 @@ test.describe('the focus, the pop-out and the HUD (sprint 7.8)', () => {
       // a1 has scrollback; a2's turn ends unseen; b1 waits on a permission.
       await type(a1, 'scroll');
       await expect(terminal(a1)).toContainText('line 300');
+      // b1's turn opens (`work`), then waits on a permission in it, as a real turn does.
+      await type(b1, 'work');
+      await expect(session(b1)).toHaveAttribute('data-light', 'working');
       await type(b1, 'flyask');
       await expect(session(b1)).toHaveAttribute('data-light', 'needs_you');
       await type(a2, 'work');
@@ -1265,6 +1268,9 @@ test.describe('the focus, the pop-out and the HUD (sprint 7.8)', () => {
       await expect(centre).toHaveAttribute('aria-label', 'Session 1, in the centre');
       await expect(hud.locator('.fly-hud-tile')).toHaveCount(4);
       await expect(centre.getByRole('button', { name: 'Allow', exact: true })).toBeVisible();
+      // P6: the turn it waits in shows, open, with its prompt.
+      await expect(centre.locator('.fly-turn-open .fly-turn-prompt')).toContainText('work');
+      await expect(centre.locator('.fly-turn-open')).toContainText('Waits on you.');
       await page.keyboard.press('a');
       await expect(session(b1)).not.toHaveAttribute('data-light', 'needs_you');
       // C3: Esc goes back to where the HUD was opened, the inbox, on the item left.
