@@ -4,7 +4,8 @@
  * and follows the session as it works: its head, its last three turns from *Activity*'s rows (the prompt, the tools
  * in a line, the reply as Markdown elements), the last reply whole, and a waiting dialog with 7.2's answers, whose
  * keys answer here (decision 8). On `t` the session's own terminal moves into the centre, fitted to it and typeable;
- * ⌘Esc gives it back to the readable centre, as plain Esc belongs to Claude. Nothing animates (decision 9).
+ * ⌘. (T7-28; ⌘Esc where it arrives) or a click on its hint gives it back to the readable centre, as plain Esc belongs
+ * to Claude. Nothing animates (decision 9).
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
@@ -164,22 +165,16 @@ export function FlyHud({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live, centre]);
 
-  // ⌘Esc leaves the live terminal before xterm or Fly sees it; plain Esc reaches Claude.
+  // T7-28: ⌘. (or ⌘Esc, where it arrives) leaves the live terminal, caught in main before the page, xterm or Fly sees
+  // it: a real ⌘Esc never reached Canopy on a Mac. Plain Esc reaches Claude.
   useEffect(() => {
     if (!live) {
       root.current?.focus({ preventScroll: true });
       return;
     }
-    const listener = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || !event.metaKey) return;
-      event.preventDefault();
-      event.stopPropagation();
+    return window.canopy.onLeaveKey(() => {
       onLive(false);
-    };
-    document.addEventListener('keydown', listener, true);
-    return () => {
-      document.removeEventListener('keydown', listener, true);
-    };
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live]);
 
@@ -288,7 +283,16 @@ export function FlyHud({
       <footer className="fly-hud-keys" aria-label="Keys">
         {live ? (
           <span>
-            <kbd className="fly-key">⌘Esc</kbd> back to the readable view · keys go to the session
+            <button
+              type="button"
+              className="fly-hud-leave"
+              onClick={() => {
+                onLive(false);
+              }}
+            >
+              <kbd className="fly-key">⌘.</kbd> back to the readable view
+            </button>{' '}
+            · keys go to the session
           </span>
         ) : (
           <span>
