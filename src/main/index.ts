@@ -121,7 +121,7 @@ import { DEFAULT_SETTINGS, SettingsStore, type MachineCheck } from './settings-s
 import { CHANGES_POLL_ARG, checkedPollMs } from '../shared/changes-poll'; // T4-31
 import { namedIssues, type Issue } from '../shared/issues';
 import { isSessionNumber, labelFromPrompt, shownName } from '../shared/label';
-import { quitQuestion, withUnsaved } from './quit';
+import { markQuit, quitQuestion, takeCause, withUnsaved } from './quit';
 import { isUsageRange, UsageStore } from './usage-store';
 import { shellEnv, Shells } from './shells';
 import {
@@ -254,7 +254,10 @@ let usageStore: UsageStore | undefined;
 let activity: Activity | undefined;
 /** Fly's queue, feed and last replies, in memory (sprint 7.1); registered before any session starts. */
 let fly: Fly | undefined;
-/** Sprint 5.19 (P4): why a session is ending, when the window or an ask ended it, for its *Activity* line. */
+/**
+ * Sprint 5.19 (P4): why a session is ending, when the window, an ask or a quit (T5-127) ended it, for its *Activity*
+ * line.
+ */
 const endedBy = new Map<string, string>();
 
 /** Saving a session is best effort: a failed write never stops the session itself. */
@@ -568,8 +571,7 @@ const sessions = new Sessions(
     },
     exit: (exit) => {
       // 5.19, P4: logged while the session API still knows its name.
-      const by = endedBy.get(exit.sessionId) ?? 'its process ended';
-      endedBy.delete(exit.sessionId);
+      const by = takeCause(endedBy, exit.sessionId); // T5-127: a quit's own, a Stop's or an ask's
       windowAction('ended', `Session ended: ${by}`, exit.sessionId);
       running.delete(exit.sessionId);
       pullRequests.ended(exit.sessionId);
@@ -2119,6 +2121,7 @@ function requestQuit(): void {
       // Sessions still running are remembered as open, to offer reopening next time (sprint 1.5).
       await saved?.closing(running.keys(), Date.now()).catch(() => undefined);
       canopySession?.store.closing(); // 7.3
+      markQuit(endedBy, running.keys()); // T5-127: logged as Canopy's quit, not each process's own end
       await Promise.all([sessions.stopAll(), shells.endAll()]);
       await saved?.flush();
       await untitled?.flush().catch(() => undefined); // T2-33

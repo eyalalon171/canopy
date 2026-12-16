@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { quitQuestion, withUnsaved } from './quit';
+import { OWN_EXIT, QUIT_CAUSE, markQuit, quitQuestion, takeCause, withUnsaved } from './quit';
 
 describe('quitQuestion', () => {
   it('asks nothing when nothing would be interrupted', () => {
@@ -50,5 +50,19 @@ describe('withUnsaved', () => {
       detail:
         'Unsaved changes to “a.ts” are lost. You can reopen the session the next time you open Canopy.',
     });
+  });
+});
+
+describe('markQuit and takeCause (T5-127)', () => {
+  it("logs a quit's ends as Canopy's, keeping a Stop already under way, and a session's own exit as its own", () => {
+    const causes = new Map([['stopping', "the user's Stop"]]);
+    markQuit(causes, ['a', 'b', 'stopping']);
+    expect(takeCause(causes, 'a')).toBe(QUIT_CAUSE);
+    expect(takeCause(causes, 'b')).toBe('Canopy quit');
+    expect(takeCause(causes, 'stopping')).toBe("the user's Stop");
+    // Taken once: a later exit of the same id, or one never marked, is its process's own.
+    expect(takeCause(causes, 'a')).toBe(OWN_EXIT);
+    expect(takeCause(causes, 'other')).toBe('its process ended');
+    expect(causes.size).toBe(0);
   });
 });
