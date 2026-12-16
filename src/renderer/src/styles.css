@@ -161,6 +161,11 @@
   /* Activity (sprint 5.19, P1's look B): a turn's calls in the accent's tint, the window's lines in amber */
   --activity-call-bg: rgb(55 148 255 / 12%);
   --activity-window-bg: rgb(204 167 0 / 6%);
+
+  /* T7-22: Fly's keycaps, a green digit on a faint green wash with a green outline (the spike's D in green) */
+  --fly-key: #4ade80;
+  --fly-key-wash: rgb(74 222 128 / 14%);
+  --fly-key-line: rgb(74 222 128 / 55%);
 }
 
 * {
@@ -4622,9 +4627,9 @@ button.plan-start-place:hover:not(:disabled) {
     700 11px/1 ui-monospace,
     Menlo,
     monospace;
-  color: #4ade80;
-  background: rgb(74 222 128 / 14%);
-  border: 1px solid rgb(74 222 128 / 55%);
+  color: var(--fly-key);
+  background: var(--fly-key-wash);
+  border: 1px solid var(--fly-key-line);
   border-bottom-width: 2px;
   border-radius: 3px;
   padding: 2px 6px;
