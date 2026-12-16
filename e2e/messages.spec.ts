@@ -384,3 +384,74 @@ test('message names: Session N everywhere, an answer by the reply line, a tab wi
   });
   await closed;
 });
+
+/**
+ * T5-126: what waits for a closed session is counted on its card across a restart, on T4-47's walk's path (stopped,
+ * reopened, then `/exit`). The log is saved with its queue (`messages.json`), and the card's *N waiting* reads it on
+ * launch, as *Reopen* does. The walk's card had no chip as its sidebar was kept at 150 px: a compact card puts the count
+ * in its tooltip (sprint 1.7, P2).
+ */
+test('messages: a closed card keeps its N waiting across a relaunch', async () => {
+  const repo = join(work, 'repo-relaunch');
+  git(work, 'init', '-q', '-b', 'main', repo);
+  writeFileSync(join(repo, 'README.md'), 'test\n');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'first');
+  const data = join(workLink, 'data-relaunch');
+  mkdirSync(data);
+  writeFileSync(
+    join(data, 'repos.json'),
+    JSON.stringify({ version: 4, repos: [repoEntry(repo, 'repo-relaunch', 'never')] }),
+  );
+  const options = { data, pick: repo, claudeConfigDir: join(work, 'claude-config-relaunch') };
+  const quit = async (app: Awaited<ReturnType<typeof launchCanopy>>['app']) => {
+    const closed = app.waitForEvent('close');
+    await app.evaluate(({ app: electronApp }) => {
+      electronApp.quit();
+    });
+    await closed;
+  };
+
+  const first = await launchCanopy(options);
+  const page = first.page;
+  const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
+  const terminal = (key: string) =>
+    page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
+  const type = async (key: string, line: string) => {
+    await session(key).click();
+    await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
+    await page.keyboard.type(line);
+    await page.keyboard.press('Enter');
+  };
+  // Two sessions with a prompt each, so both are saved (ADR 0010); the second stopped, and sent two messages.
+  for (const key of ['s1', 's2']) {
+    await page.getByRole('button', { name: 'New session in repo-relaunch' }).click();
+    await soon(terminal(key)).toContainText('fake agent ready');
+    await type(key, `prompt work-${key}`);
+    await type(key, 'done');
+  }
+  await session('s2').click();
+  await session('s2').getByRole('button', { name: 'Stop' }).click();
+  await session('s2').getByRole('button', { name: 'Reopen' }).click();
+  const reopened = page.locator('.session.selected');
+  const key = (await reopened.getAttribute('data-session-key')) ?? '';
+  await soon(terminal(key)).toContainText('fake agent resumed');
+  await type(key, '/exit');
+  await soon(session(key).getByRole('button', { name: 'Reopen' })).toBeVisible();
+  for (const text of ['kept-first', 'kept-second'])
+    await type('s1', `api message ${JSON.stringify({ to: 'Session 2', text })}`);
+  await soon(session(key).locator('.messages-waiting')).toHaveText('2 waiting');
+  await quit(first.app);
+
+  // Back after a restart: both sessions closed, Session 2's card still counting its two.
+  const second = await launchCanopy(options);
+  const back = (n: number) =>
+    second.page.locator('.session', {
+      has: second.page.locator('.session-label', { hasText: `Session ${String(n)}` }),
+    });
+  await soon(second.page.locator('.session')).toHaveCount(2);
+  await soon(back(2)).toHaveAttribute('data-light', 'closed');
+  await soon(back(2).locator('.messages-waiting')).toHaveText('2 waiting');
+  await soon(back(1).locator('.messages-waiting')).toHaveCount(0);
+  await quit(second.app);
+});
