@@ -95,6 +95,8 @@ export const SCENARIOS = [
   'fly-plan',
   // Sprint 7.2: Fly's answers, the shipped way: the answering hook, Canopy's listener, the adapter's replies and send.
   'fly-answer',
+  // T5-116: the ask line, appended to the system prompt with `--append-system-prompt`. Four short turns.
+  'ask-line',
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -2120,6 +2122,14 @@ export const CHECKS: readonly Check[] = [
     why: "A repo's sessions start in its permission mode, passed after the user's extra arguments: each offered mode must start in that mode, the last of two flags must win, an unknown one must not start, and nothing may be saved to `~/.claude.json`.",
     score: scorePermissionMode,
   },
+  // T5-116: the ask line, appended to the system prompt as the adapter passes it.
+  {
+    name: 'ask-line',
+    scenario: 'ask-line',
+    source: 'T5-116, `src/main/agents/claude/args.ts`, ADR 0015',
+    why: "A repo's sessions get Canopy's ask line, so a question with a few answers comes as `AskUserQuestion`, which Fly answers with a key: the line must turn such a question into the tool, leave an open one in text, keep a repo's own appended prompt, and save nothing to `~/.claude.json`.",
+    score: scoreAskLine,
+  },
   // Sprint 7.1 (P12): what Fly's cards and feed read, with the adapter's own reading (`fly.ts`, types only).
   {
     name: 'fly-permission',
@@ -2850,6 +2860,58 @@ function scorePermissionMode(rec: ScenarioRecording): Assertion[] {
       `exit ${String(exit)}: ${str(rec, 'bogusScreen').slice(0, 160)}`,
     ),
   );
+  const added = JSON.parse(str(rec, 'keysAdded')) as string[];
+  const count = num(rec, 'keyCount');
+  out.push(
+    ok(
+      'no launch added a key to `~/.claude.json`',
+      count > 0 && added.length === 0,
+      added.length === 0 ? `${String(count)} keys, none added` : `added: ${added.join(', ')}`,
+    ),
+  );
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// T5-116: the ask line, from each launch's first turn.
+
+function scoreAskLine(rec: ScenarioRecording): Assertion[] {
+  const asked = (label: string) => str(rec, `asked:${label}`);
+  // A turn marks its options only when it asked with the tool, and its reply only once it ended.
+  const optional = (key: string) => {
+    const value = rec.marks.get(key);
+    return typeof value === 'string' ? value : '';
+  };
+  const reply = (label: string) => optional(`reply:${label}`);
+  const options = (label: string) => optional(`options:${label}`);
+  const out: Assertion[] = [
+    // What the line changes: a WARN when Claude asked with the tool without it too, as the task's first prompt did.
+    {
+      what: 'without the line, the same question comes in text',
+      verdict: asked('none') === 'text' ? 'PASS' : 'WARN',
+      measured: `${asked('none')}: ${asked('none') === 'tool' ? options('none') : reply('none')}`,
+    },
+    ok(
+      'with the line, a question with a few answers comes as `AskUserQuestion`',
+      asked('line') === 'tool',
+      `${asked('line')}: ${asked('line') === 'tool' ? options('line') : reply('line')}`,
+    ),
+    ok(
+      'with the line, an open question stays in text',
+      asked('open') === 'text',
+      `${asked('open')}: ${asked('open') === 'tool' ? options('open') : reply('open')}`,
+    ),
+    ok(
+      "beside a repo's own `--add-dir` and `--append-system-prompt`, the line still makes the question `AskUserQuestion`",
+      asked('extra') === 'tool',
+      `${asked('extra')}: ${options('extra')}`,
+    ),
+    ok(
+      "and the repo's own appended prompt still holds: the reply ends with its word",
+      /KIWI\W*$/.test(reply('extra')),
+      `reply "${reply('extra')}"`,
+    ),
+  ];
   const added = JSON.parse(str(rec, 'keysAdded')) as string[];
   const count = num(rec, 'keyCount');
   out.push(
