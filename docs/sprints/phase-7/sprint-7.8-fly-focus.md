@@ -2,12 +2,12 @@
 sprint: "7.8"
 phase: 7
 title: Fly focus — arrows through the overview, a pop-out, and a HUD
-status: planned
+status: in-progress
 planned: 2026-12-15
-opened:
+opened: 2026-12-16
 closed:
 branch: sprint-7.8-fly-focus
-base:
+base: origin/main
 depends_on: ["7.7", "7.2"]
 touches:
   - src/renderer/src/FlyView.tsx       # the overview's focus, the pop-out, Enter, the Esc ladder
@@ -113,8 +113,25 @@ In the batch's manual-check row, once the batch is on `main`:
 
 ## Parallel work
 
-None planned yet; the next batch's lead names its neighbours. `FlyView.tsx`, `fly-view.ts`, `App.tsx` and
-`e2e/fly.spec.ts` are shared files most *Fly* work touches: a branch beside this one merges after it.
+In the lead's batch of 2026-12-16 (Session 1's), approved by the maintainer at its start, beside T7-20, T5-116 and
+T5-115. Its boundary:
+
+- **Owns** `e2e/fly.spec.ts` and `e2e/app.ts` this batch. T5-116 owns `e2e/fake-agent/`: a change there is asked of
+  T5-116's session by message.
+- **T7-20** adds *Activity* logging of *Fly*'s card actions: its branch is merged into this one once its session says
+  it is ready, and the HUD's answers and keys log through its call, whose shape it sends early.
+- **The e1 check files** (`tools/e1-harness/src/checks.ts`, `checks-run.ts`, `checks.test.ts`,
+  `checks.fixture.json`): T5-116 adds its check first; this branch keeps both.
+- **`App.tsx` and `styles.css`:** T5-115 edits the sidebar card and merges first; keep both.
+- **`docs/guide.md`:** T5-116 adds a settings section; keep both.
+- **A `CanopyApi` call**, if one is needed, goes in a block of its own commented 7.8 at the end of `CanopyApi`, of
+  `CHANNELS` and of the preload's object.
+- **Stays out of** `src/main/batch/`, `scripts/`, `vitest.config.ts`, the Claude adapter and *Settings*.
+- **Tests:** `pnpm e2e e2e/fly.spec.ts` and any other spec the change reaches, not the full suite (the train's gate
+  runs it); every heavy run through `lockf -k /tmp/canopy-batch-2026-12-16.lock`. UI changes looked at in the built app
+  (hidden window, a temporary `CANOPY_USER_DATA_DIR`, no `ELECTRON_RENDERER_URL`), switching sessions and back;
+  `pnpm screenshots` for P12, through the lock.
+- **Merge order:** last of the workers, after T7-20, T5-116 and T5-115 (declared with `merge_after`).
 
 ## Open questions
 
@@ -123,6 +140,7 @@ None planned yet; the next batch's lead names its neighbours. `FlyView.tsx`, `fl
 ## Log
 
 - 2026-12-15 — planned; seed: the [Fly focus brief](../../research/briefs/fly-focus-design-brief.md)
+- 2026-12-16 — opened (planned 2026-12-15), in the lead's batch of 2026-12-16
 
 ## Close
 
