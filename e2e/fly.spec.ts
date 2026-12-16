@@ -1474,8 +1474,8 @@ test.describe("the HUD's leave key (T7-28)", () => {
         ({ BrowserWindow }, [code, mods]) => {
           const contents = BrowserWindow.getAllWindows()[0]?.webContents;
           const modifiers = mods as ('meta' | 'shift' | 'control' | 'alt')[];
-          contents?.sendInputEvent({ type: 'keyDown', keyCode: code as string, modifiers });
-          contents?.sendInputEvent({ type: 'keyUp', keyCode: code as string, modifiers });
+          contents?.sendInputEvent({ type: 'keyDown', keyCode: code, modifiers });
+          contents?.sendInputEvent({ type: 'keyUp', keyCode: code, modifiers });
         },
         [keyCode, modifiers] as const,
       );

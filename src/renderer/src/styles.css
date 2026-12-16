@@ -5729,6 +5729,6 @@ button.plan-start-place:hover:not(:disabled) {
 }
 
 .fly-hud-leave:hover {
+  background: none;
   color: var(--text-strong);
-  text-decoration: underline;
 }
