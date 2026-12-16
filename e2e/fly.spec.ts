@@ -1098,7 +1098,7 @@ test.describe('the focus, the pop-out and the HUD (sprint 7.8)', () => {
     inner.x + inner.width <= outer.x + outer.width + 1 &&
     inner.y + inner.height <= outer.y + outer.height + 1;
 
-  test('arrows move the focus by position, any of twelve sessions within five presses; the focused tile grows in place over no tile, left at the edge, and its dialog answers by a click, not a key (C1, C2 as amended by T7-25, P2, P3)', async () => {
+  test('arrows move the focus by position, any of twelve sessions within five presses; the focused tile grows in place over no tile, left at the edge, and its dialog answers by its key (T7-34) (C1, C2 as amended by T7-25, P2, P3)', async () => {
     const names = ['focus-a', 'focus-b', 'focus-c'];
     const repos = names.map((name) => makeRepo(name));
     const data = dataWith(
@@ -1202,19 +1202,92 @@ test.describe('the focus, the pop-out and the HUD (sprint 7.8)', () => {
       await expect(tile(keys[2] ?? '')).toBeFocused();
       await expect(fly).toBeVisible();
 
-      // Decision 8: the pop-out shows the waiting dialog with its buttons; its key doesn't answer, a click does.
+      // Decision 8 as amended (T7-34, T4-50's walk): the pop-out shows the waiting dialog with its buttons, and its key
+      // answers, as the keycap on its button says.
       await tile(asking).locator('.fly-branch').click();
       await expect(popout).toHaveAttribute('data-session-key', asking);
       const allow = popout.getByRole('button', { name: 'Allow', exact: true });
-      await expect(allow).toBeVisible();
-      const pressed = Date.now();
+      await expect(allow.locator('.fly-key')).toHaveText('a');
       await page.keyboard.press('a');
-      // A window that must pass: a key's answer reaches the session's light within it, as the click's below does.
-      await page.waitForTimeout(Math.max(0, pressed + 1000 - Date.now()));
-      await expect(session(asking)).toHaveAttribute('data-light', 'needs_you');
-      await allow.click();
       await expect(session(asking)).not.toHaveAttribute('data-light', 'needs_you');
       await expect(fly.getByTestId('fly-waiting')).toHaveText(/^0 wait/);
+    } finally {
+      await app.close();
+    }
+  });
+
+  test('the HUD centre scrolls a waiting dialog into view, says when text runs past its edges, and j and k scroll it (T7-34)', async () => {
+    const repo = makeRepo('hud-scroll');
+    const data = dataWith('data-hud-scroll', [repoEntry(repo, 'hud-scroll')]);
+    // A reply far taller than the centre, so the dialog under it opens below the fold, as in T4-50's walk.
+    const reply = Array.from(
+      { length: 60 },
+      (_, n) => `- line ${String(n + 1)} of a long reply`,
+    ).join('\\n');
+    const { app, page } = await launchCanopy({
+      data,
+      pick: repo,
+      claudeConfigDir: join(work, 'claude-config-hud-scroll'),
+      env: { CANOPY_FAKE_REPLY: reply },
+    });
+    const { session, terminal, type, flyButton, fly, row } = helpers(page);
+    try {
+      await app.evaluate(({ BrowserWindow }) => {
+        BrowserWindow.getAllWindows()[0]?.setSize(1280, 800);
+      });
+      await page.getByRole('button', { name: 'New session in hud-scroll' }).click();
+      await expect(terminal('s1')).toContainText('fake agent ready');
+      // Three turns: a finished turn keeps a few lines of its reply (as *Activity* does), the HUD its last three.
+      for (let n = 0; n < 3; n++) {
+        await type('s1', 'work');
+        await expect(session('s1')).toHaveAttribute('data-light', 'working');
+        await type('s1', 'done');
+        await expect(session('s1')).not.toHaveAttribute('data-light', 'working');
+      }
+      await type('s1', 'work');
+      await type('s1', 'flyask');
+      await expect(session('s1')).toHaveAttribute('data-light', 'needs_you');
+
+      await flyButton.click();
+      await row('Session 1').click();
+      await page.keyboard.press('Enter');
+      const centre = fly.getByRole('group', { name: 'HUD' }).locator('.fly-hud-centre');
+      const body = centre.locator('.fly-hud-body');
+      const allow = centre.getByRole('button', { name: 'Allow', exact: true });
+      await expect(centre.locator('.fly-reply')).toHaveCount(3);
+      // Opened on a waiting dialog, the centre shows its buttons, and says there is more above.
+      await expect(allow).toBeInViewport();
+      const inside = async () => {
+        const [b, a] = [await body.boundingBox(), await allow.boundingBox()];
+        return a !== null && b !== null && a.y >= b.y && a.y + a.height <= b.y + b.height + 1;
+      };
+      expect(await inside()).toBe(true);
+      const above = centre.locator('.fly-hud-more.above');
+      const below = centre.locator('.fly-hud-more.below');
+      await expect(above).toBeVisible();
+      await expect(above).toContainText('More above');
+      await expect(above.locator('.fly-key')).toHaveText('k');
+      // e2e has no DOM types: the element as its one field.
+      const top = () => body.evaluate((el) => (el as unknown as { scrollTop: number }).scrollTop);
+      const at = await top();
+      expect(at).toBeGreaterThan(0);
+      // k scrolls up; the line below comes, and the buttons leave; j scrolls back down.
+      for (let i = 0; i < 4; i++) await page.keyboard.press('k');
+      await expect.poll(top).toBeLessThan(at);
+      await expect(below).toBeVisible();
+      await expect(below).toContainText('More below');
+      await expect(below.locator('.fly-key')).toHaveText('j');
+      const up = await top();
+      await page.keyboard.press('j');
+      await expect.poll(top).toBeGreaterThan(up);
+      for (let i = 0; i < 40 && (await below.isVisible()); i++) await page.keyboard.press('j');
+      await expect(below).toBeHidden();
+      expect(await inside()).toBe(true);
+      // The foot names them, keycaps as its other keys.
+      await expect(fly.locator('.fly-hud-keys')).toContainText('scroll');
+      // Its key still answers.
+      await page.keyboard.press('a');
+      await expect(session('s1')).not.toHaveAttribute('data-light', 'needs_you');
     } finally {
       await app.close();
     }

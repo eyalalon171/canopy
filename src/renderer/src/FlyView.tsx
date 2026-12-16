@@ -54,7 +54,7 @@ import { ClaudeCardBody, TRAIN_WORD } from './FlyParts'; // 7.8
 import { FlyHud } from './FlyHud'; // 7.8
 import type { MessageMap } from './messages-view'; // T7-27
 import { Overview, overviewColumns } from './FlyOverview'; // 7.8
-import { arrowOf, hudStep, moveFocus, plainBoxes } from './fly-focus'; // 7.8
+import { arrowOf, hudStep, moveFocus, plainBoxes, scrollStep } from './fly-focus'; // 7.8; scrollStep, T7-34
 import { hooksLine } from './fly-answer'; // 7.2
 import { doneOutOfView, withSeen, type Waiting, type WaitingSession } from './waiting';
 
@@ -610,6 +610,8 @@ export function FlyView({
     if (key !== undefined) setFocusKey(key);
   };
   // P5, P8: the HUD on a session, its live terminal, and the view it was opened from, which Esc goes back to.
+  /** T7-34: the HUD centre's scrolling body, for `j` and `k`. */
+  const hudBody = useRef<HTMLDivElement>(null);
   const [hud, setHud] = useState<{
     readonly centre: string;
     readonly live: boolean;
@@ -747,6 +749,16 @@ export function FlyView({
         case 't':
           setHud({ ...hud, live: true });
           return true;
+        // T7-34 (maintainer): `j` and `k` scroll the centre, three lines a press, with no animation (decision 9).
+        case 'j':
+        case 'k': {
+          const body = hudBody.current;
+          if (body !== null) {
+            const step = scrollStep(Number.parseFloat(getComputedStyle(body).lineHeight));
+            body.scrollTop += event.key === 'j' ? step : -step;
+          }
+          return true;
+        }
         case 'o':
           openSession(hud.centre);
           return true;
@@ -971,6 +983,7 @@ export function FlyView({
               setHud({ ...hud, live: on });
             }}
             onLooked={looked}
+            bodyRef={hudBody}
           />
         ) : overview ? (
           <>
