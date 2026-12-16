@@ -193,6 +193,35 @@ test('messages: one repo delivered, another held for Deliver, a closed session a
   await send('s1', 'receiver-a', 'queued-second');
   await soon(session('s2').locator('.messages-waiting')).toHaveText('2 waiting');
   await session('s2').click();
+  // T5-115: selected, with *Reopen* and ×, its name shows whole at 240 px, the chip on a line of its own below it.
+  // At 180, the narrowest full width, *Reopen* is ↻ alone and the name keeps its first five characters.
+  // Runs in the window, as a string: the test's own types have no DOM.
+  const nameRoom = () =>
+    page.evaluate<{ shown: number; needs: number }>(`(() => {
+      const label = document.querySelector('.session[data-session-key="s2"] .session-label');
+      return { shown: label.clientWidth, needs: label.scrollWidth };
+    })()`);
+  await soon(page.locator('aside.sidebar')).toHaveAttribute('data-width', '240');
+  await soon(session('s2').getByRole('button', { name: 'Remove' })).toBeVisible();
+  const at240 = await nameRoom();
+  expect(at240.shown).toBeGreaterThanOrEqual(at240.needs);
+  const line = await session('s2').locator('.session-line').boundingBox();
+  const chip = await session('s2').locator('.messages-waiting').boundingBox();
+  expect(line !== null && chip !== null && chip.y >= line.y + line.height - 1).toBe(true);
+  const border = page.getByRole('separator', { name: 'Sidebar width' });
+  const edge = await border.boundingBox();
+  if (edge === null) throw new Error('no border');
+  await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(edge.x + edge.width / 2 - 60, edge.y + edge.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await soon(page.locator('aside.sidebar')).toHaveAttribute('data-width', '180');
+  await soon(session('s2').locator('.reopen-glyph')).toBeVisible();
+  await soon(session('s2').locator('.reopen-word')).toBeHidden();
+  // Five characters of "Session 2" and the ellipsis: about 7 px each at 13 px.
+  expect((await nameRoom()).shown).toBeGreaterThanOrEqual(40);
+  await border.dblclick();
+  await soon(page.locator('aside.sidebar')).toHaveAttribute('data-width', '240');
   await session('s2').getByRole('button', { name: 'Reopen' }).click();
   // Docked under the reopened session (sprint 5.25, P10), in place of 5.6's dialog.
   const ask = page.getByRole('region', { name: 'Messages wait for you' });
