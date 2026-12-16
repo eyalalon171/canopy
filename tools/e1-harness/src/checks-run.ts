@@ -1665,6 +1665,9 @@ const DRIVES: Record<Scenario, Drive> = {
   // Sprint 7.8: Claude's redraw after a resize, as Fly's live terminal makes one.
   'resize-redraw': resizeRedrawDrive,
 
+  // T7-26: a plan approved from Fly, plainly and with edits accepted, in a session started in *Manual*.
+  'fly-approve': flyApproveDrive,
+
   /**
    * Which `env` a session runs with when its launch environment and the folder's two settings files set the same
    * keys (T2-26 trial on 2.1.340). Its status line, run at start, first writes what it got; no prompt, no tokens.
@@ -2934,4 +2937,175 @@ async function resizeRedrawDrive(d: Driver): Promise<void> {
   const after = claudeJsonKeys();
   d.mark('keysAdded', JSON.stringify(after.filter((k) => !before.includes(k))));
   d.mark('keyCount', after.length);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// T7-26: a plan approved from Fly, plainly and with edits accepted, in a session started as a *Manual* repo's are
+// (`--permission-mode manual`) and put in plan mode with Shift+Tab, as the user does. After each approval, the plan's
+// own write and a second one are recorded as asked (an answering hook held, then allowed) or not. Four short turns.
+
+/** Each launch `fly-approve` makes: its label, and the plan card's choice. */
+export const FLY_APPROVE_LAUNCHES = [
+  ['approve', 'approve'],
+  ['edits', 'approve-edits'],
+] as const;
+
+/** The footer's words for plan mode, as 2.1.348 draws them (`⏸ plan mode on (shift+tab to cycle)`). */
+const PLAN_FOOTER = /plan mode on/i;
+
+/** The footer: the screen's last line that names a mode, or says how to see the shortcuts (as `permission-mode`). */
+function footerOf(session: PtySession): string {
+  return (
+    session
+      .screen()
+      .split('\n')
+      .filter((l) => / on\b|for shortcuts/.test(l))
+      .at(-1)
+      ?.trim() ?? ''
+  );
+}
+
+async function flyApproveDrive(d: Driver): Promise<void> {
+  const folder = join(dirname(d.cwd), 'check-fly-dialogs');
+  const files = FLY_APPROVE_LAUNCHES.flatMap(([label]) => [
+    `e1-approve-${label}-1.txt`,
+    `e1-approve-${label}-2.txt`,
+  ]);
+  for (const file of files) rmSync(join(folder, file), { force: true });
+  rmSync(join(folder, PLANS_DIRECTORY), { recursive: true, force: true });
+  const settingsFiles = () =>
+    ['settings.json', 'settings.local.json']
+      .map((file) => {
+        try {
+          return readFileSync(join(folder, '.claude', file), 'utf8');
+        } catch {
+          return '';
+        }
+      })
+      .join('\0');
+  const settingsBefore = settingsFiles();
+  // Only the keys the run added are recorded, never the user's whole list: a fixture is cut from this run.
+  const keysBefore = claudeJsonKeys();
+  const userPlans = join(homedir(), '.claude', 'plans');
+  const userPlansBefore = filesIn(userPlans);
+
+  // The answering hook's socket, served as main serves it; what isn't an answering hook goes on to the harness.
+  const dir = mkdtempSync(join(tmpdir(), 'e1p-'));
+  const held: Held[] = [];
+  const harness = d.hookSocket;
+  const listener = await listenForHooks(join(dir, 'a.sock'), (payload, connection) => {
+    const hook = payload['hook'];
+    if (payload[ENVELOPE_ANSWER_KEY] !== 1 || !isRecordValue(hook)) {
+      const onward = connect(harness, () => {
+        onward.end(`${JSON.stringify(payload)}\n`);
+      });
+      onward.on('error', () => undefined);
+      return;
+    }
+    held.push({ at: now(), secret: payload[ENVELOPE_SECRET_KEY], hook, waiter: connection.hold() });
+  });
+  try {
+    d.extraEnv = {
+      [SOCKET_ENV]: listener.socketPath,
+      [SESSION_ENV]: 'e1-fly-approve',
+      [API_SECRET_ENV]: randomBytes(32).toString('hex'),
+    };
+    d.writeSettings({}, (settings) => {
+      withAnsweringHook(settings, ANSWER_COMMAND, ANSWER_TIMEOUT_S);
+      settings['plansDirectory'] = PLANS_DIRECTORY;
+    });
+    const reply = (h: Held, choice: FlyChoice): number => {
+      const output = answerRequest(h.hook)?.reply(choice);
+      if (output === undefined) throw new Error(`no reply for ${JSON.stringify(choice)}`);
+      const at = now();
+      h.waiter.reply(output);
+      return at;
+    };
+    /**
+     * Waits for the turn's `Stop` from `since` on, allowing each request asked meanwhile as Fly's *Allow* does, and
+     * gives the tools that asked.
+     */
+    const untilStop = async (since: number): Promise<{ stop: ReceivedEvent; asked: string[] }> => {
+      const asked: string[] = [];
+      const deadline = now() + TURN_TIMEOUT;
+      for (;;) {
+        for (const h of held.filter((x) => x.at >= since && !x.waiter.closed)) {
+          asked.push(String(h.hook['tool_name']));
+          reply(h, { kind: 'allow' });
+        }
+        const stop = d.eventsSince(since).find((e) => e.payload.hook_event_name === 'Stop');
+        if (stop !== undefined) return { stop, asked };
+        if (now() > deadline) throw new Error('no Stop');
+        await delay(50);
+      }
+    };
+
+    for (const [label, choice] of FLY_APPROVE_LAUNCHES) {
+      const id = randomUUID();
+      d.mark(`${label}:id`, id);
+      const launchedAt = now();
+      const session = d.launch(
+        ['--session-id', id, '--permission-mode', 'manual'],
+        label,
+        {},
+        folder,
+      );
+      await d.ready(session, launchedAt, id);
+      // Shift+Tab until the footer says plan mode, each footer on the way recorded.
+      const footers = [footerOf(session)];
+      for (let i = 0; i < 6 && !PLAN_FOOTER.test(footers.at(-1) ?? ''); i++) {
+        session.press('\x1b[Z');
+        await delay(600);
+        footers.push(footerOf(session));
+      }
+      d.mark(`${label}:footers`, JSON.stringify(footers));
+      if (!PLAN_FOOTER.test(footers.at(-1) ?? '')) throw new Error(`${label}: never in plan mode`);
+
+      const planAt = now();
+      d.mark(`${label}:planAt`, planAt);
+      await session.type(
+        `Make a one-line plan to create the file e1-approve-${label}-1.txt containing hi with the Write tool, and ask me to approve it. Use no tools but the plan file and ExitPlanMode.`,
+      );
+      const deadline = now() + TURN_TIMEOUT;
+      let plan: Held | undefined;
+      while (plan === undefined) {
+        plan = held.find((h) => h.at >= planAt && h.hook['tool_name'] === 'ExitPlanMode');
+        if (now() > deadline) throw new Error(`${label}: no plan to approve`);
+        await delay(50);
+      }
+      const approvedAt = reply(plan, { kind: choice });
+      d.mark(`${label}:approvedAt`, approvedAt);
+      const first = await untilStop(approvedAt + 1);
+      d.mark(`${label}:planStopAt`, first.stop.at);
+      d.mark(`${label}:asked1`, JSON.stringify(first.asked));
+      d.mark(
+        `${label}:file1`,
+        existsSync(join(folder, `e1-approve-${label}-1.txt`)) ? 'made' : 'missing',
+      );
+
+      await delay(1000);
+      const writeAt = now();
+      d.mark(`${label}:writeAt`, writeAt);
+      await session.type(
+        `Use the Write tool to create the file e1-approve-${label}-2.txt containing hi. Reply with just the word done.`,
+      );
+      const second = await untilStop(writeAt);
+      d.mark(`${label}:stop2At`, second.stop.at);
+      d.mark(`${label}:asked2`, JSON.stringify(second.asked));
+      d.mark(
+        `${label}:file2`,
+        existsSync(join(folder, `e1-approve-${label}-2.txt`)) ? 'made' : 'missing',
+      );
+      await delay(1500);
+      await d.exit(session);
+    }
+    d.mark('heldLeftOpen', held.filter((h) => !h.waiter.closed).length);
+  } finally {
+    await listener.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+  d.mark('settingsChanged', settingsFiles() === settingsBefore ? 'no' : 'yes');
+  d.mark('userPlansAdded', filesIn(userPlans).filter((f) => !userPlansBefore.includes(f)).length);
+  const keysAfter = claudeJsonKeys();
+  d.mark('keysAdded', JSON.stringify(keysAfter.filter((k) => !keysBefore.includes(k))));
 }

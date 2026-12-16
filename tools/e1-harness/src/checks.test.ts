@@ -1821,3 +1821,60 @@ describe('resize-redraw (sprint 7.8)', () => {
     expect(warned(rec)).toEqual(['the resizes came while the reply streamed']);
   });
 });
+
+// T7-26: a plan approved from Fly in a session started in *Manual* (fixture: the task's run on Claude Code 2.1.348,
+// Haiku, 2026-12-16, with plain *Approve* naming `default`; four short turns).
+describe('fly-approve (T7-26)', () => {
+  const setMark = (key: string, value: string | number) => (f: Fixture) => ({
+    ...f,
+    marks: f.marks.map((m) => (m.key === key ? { ...m, value } : m)),
+  });
+  const failedOn = (name: string, change: (f: Fixture) => Fixture = (f) => f) =>
+    failed(name, recordingOf('fly-approve', change));
+  const markOf = (f: Fixture, key: string) => f.marks.find((m) => m.key === key)?.value;
+
+  it('passes on the real run: plain Approve asks before each write, accept edits never', () => {
+    expect(failedOn('fly-approve-plain')).toEqual([]);
+    expect(failedOn('fly-approve-edits')).toEqual([]);
+  });
+
+  it('fails as the walk did: a plain Approve returned to `acceptEdits` and wrote with no request', () => {
+    // The task's first run, before the fix: the reply named no mode, and Claude Code went back to the mode before plan.
+    const unasked = (f: Fixture): Fixture => {
+      const id = markOf(f, 'approve:id');
+      const approvedAt = mark(f, 'approve:approvedAt');
+      const after = (e: ReceivedEvent) => e.payload.session_id === id && e.at > approvedAt;
+      const events = f.events
+        .filter((e) => !(after(e) && e.payload.hook_event_name === 'PermissionRequest'))
+        .map((e) =>
+          after(e) && 'permission_mode' in e.payload
+            ? { ...e, payload: { ...e.payload, permission_mode: 'acceptEdits' } }
+            : e,
+        );
+      return setMark('approve:asked2', '[]')(setMark('approve:asked1', '[]')({ ...f, events }));
+    };
+    expect(failedOn('fly-approve-plain', unasked)).toEqual([
+      "the approval ends plan mode in `default`, through the turn's `Stop`",
+      "the plan's write asked, and so did the next one, each then allowed",
+    ]);
+  });
+
+  it("fails when accept edits still asked, or something of the user's was written", () => {
+    expect(failedOn('fly-approve-edits', setMark('edits:asked2', '["Write"]'))).toEqual([
+      "the plan's write and the next one ran with no request",
+    ]);
+    expect(failedOn('fly-approve-edits', setMark('keysAdded', '["someKey"]'))).toHaveLength(1);
+    expect(failedOn('fly-approve-edits', setMark('settingsChanged', 'yes'))).toHaveLength(1);
+  });
+
+  it('warns when plan mode was reached without passing accept edits, the case the check is for', () => {
+    const direct = setMark(
+      'approve:footers',
+      JSON.stringify(['⏸ manual mode on', '⏸ plan mode on']),
+    );
+    const result = resultOf('fly-approve-plain', recordingOf('fly-approve', direct));
+    expect(result.assertions.filter((a) => a.verdict === 'WARN').map((a) => a.what)).toEqual([
+      'plan mode was reached through *accept edits*, the mode an `allow` with no mode returns to',
+    ]);
+  });
+});

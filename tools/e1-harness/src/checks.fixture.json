@@ -7234,5 +7234,534 @@
     "events": [],
     "registry": [],
     "statuses": []
+  },
+  "fly-approve": {
+    "source": "2026-12-16T14-50-42.383Z-checks",
+    "marks": [
+      {
+        "scenario": "fly-approve",
+        "key": "startAt",
+        "value": 0.0
+      },
+      {
+        "scenario": "fly-approve",
+        "key": "approve:id",
+        "value": "72ddcaa1-7ed2-4648-abf6-44ab8821164b"
+      },
+      {
+        "scenario": "fly-approve",
+        "key": "approve:footers",
+        "value": "[\"⏸ manual mode on · ← for agents                                                                   ◐ medium · /effort\",\"⏵⏵ accept edits on (shift+tab to cycle) · ← for agents                                            ◐ medium · /effort\",\"⏸ plan mode on (shift+tab to cycle) · ← for agents                                                ◐ medium · /effort\"]"
+      },
+      {
+        "scenario": "fly-approve",
+        "key": "approve:planAt",
+        "value": 3450.4
+      },
+      {
+        "scenario": "fly-approve",
+        "key": "approve:approvedAt",
+        "value": 7216.2
+      },
+      {
+        "scenario": "fly-approve",
+        "key": "approve:planStopAt",
+        "value": 9934.3
+      },
+      {
+        "scenario": "fly-approve",
+        "key": "approve:asked1",
+        "value": "[\"Write\"]"
+      },
+      {
+        "scenario": "fly-approve",
+        "key": "approve:file1",
+        "value": "made"
+      },
+      {
+        "scenario": "fly-approve",
+        "key": "approve:writeAt",
+        "value": 10983.0
+      },
+      {
+        "scenario": "fly-approve",
+        "key": "approve:stop2At",
+        "value": 12894.6
+      },
+      {
+        "scenario": "fly-approve",
+        "key": "approve:asked2",
+        "value": "[\"Write\"]"
+      },
+      {
+        "scenario": "fly-approve",
+        "key": "approve:file2",
+        "value": "made"
+      },
+      {
+        "scenario": "fly-approve",
+        "key": "edits:id",
+        "value": "6bcd4f7d-17fa-42ee-85bd-05eb0129603c"
+      },
+      {
+        "scenario": "fly-approve",
+        "key": "edits:footers",
+        "value": "[\"⏸ manual mode on · ← for agents                                                                   ◐ medium · /effort\",\"⏵⏵ accept edits on (shift+tab to cycle) · ← for agents                                            ◐ medium · /effort\",\"⏸ plan mode on (shift+tab to cycle) · ← for agents                                                ◐ medium · /effort\"]"
+      },
+      {
+        "scenario": "fly-approve",
+        "key": "edits:planAt",
+        "value": 18892.7
+      },
+      {
+        "scenario": "fly-approve",
+        "key": "edits:approvedAt",
+        "value": 24695.5
+      },
+      {
+        "scenario": "fly-approve",
+        "key": "edits:planStopAt",
+        "value": 27176.5
+      },
+      {
+        "scenario": "fly-approve",
+        "key": "edits:asked1",
+        "value": "[]"
+      },
+      {
+        "scenario": "fly-approve",
+        "key": "edits:file1",
+        "value": "made"
+      },
+      {
+        "scenario": "fly-approve",
+        "key": "edits:writeAt",
+        "value": 28194.2
+      },
+      {
+        "scenario": "fly-approve",
+        "key": "edits:stop2At",
+        "value": 29794.7
+      },
+      {
+        "scenario": "fly-approve",
+        "key": "edits:asked2",
+        "value": "[]"
+      },
+      {
+        "scenario": "fly-approve",
+        "key": "edits:file2",
+        "value": "made"
+      },
+      {
+        "scenario": "fly-approve",
+        "key": "heldLeftOpen",
+        "value": 0
+      },
+      {
+        "scenario": "fly-approve",
+        "key": "settingsChanged",
+        "value": "no"
+      },
+      {
+        "scenario": "fly-approve",
+        "key": "userPlansAdded",
+        "value": 0
+      },
+      {
+        "scenario": "fly-approve",
+        "key": "keysAdded",
+        "value": "[]"
+      },
+      {
+        "scenario": "fly-approve",
+        "key": "endAt",
+        "value": 32483.0
+      }
+    ],
+    "events": [
+      {
+        "at": 337.3,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "72ddcaa1-7ed2-4648-abf6-44ab8821164b"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 3667.9,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "72ddcaa1-7ed2-4648-abf6-44ab8821164b",
+          "permission_mode": "plan"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 5584.3,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "72ddcaa1-7ed2-4648-abf6-44ab8821164b",
+          "tool_name": "Write",
+          "permission_mode": "plan"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 5595.3,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "72ddcaa1-7ed2-4648-abf6-44ab8821164b",
+          "tool_name": "Write",
+          "permission_mode": "plan"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 5744.6,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "72ddcaa1-7ed2-4648-abf6-44ab8821164b",
+          "tool_name": "ToolSearch",
+          "permission_mode": "plan"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 5746.6,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "72ddcaa1-7ed2-4648-abf6-44ab8821164b",
+          "tool_name": "ToolSearch",
+          "permission_mode": "plan"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 7157.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PermissionRequest",
+          "session_id": "72ddcaa1-7ed2-4648-abf6-44ab8821164b",
+          "tool_name": "ExitPlanMode",
+          "permission_mode": "plan"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 7158.6,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "72ddcaa1-7ed2-4648-abf6-44ab8821164b",
+          "tool_name": "ExitPlanMode",
+          "permission_mode": "plan"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 7285.3,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "72ddcaa1-7ed2-4648-abf6-44ab8821164b",
+          "tool_name": "ExitPlanMode",
+          "permission_mode": "default"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 8830.9,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "72ddcaa1-7ed2-4648-abf6-44ab8821164b",
+          "tool_name": "Write",
+          "permission_mode": "default"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 8841.6,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PermissionRequest",
+          "session_id": "72ddcaa1-7ed2-4648-abf6-44ab8821164b",
+          "tool_name": "Write",
+          "permission_mode": "default"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 8897.6,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "72ddcaa1-7ed2-4648-abf6-44ab8821164b",
+          "tool_name": "Write",
+          "permission_mode": "default"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 9934.3,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "72ddcaa1-7ed2-4648-abf6-44ab8821164b",
+          "permission_mode": "default"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 11197.3,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "72ddcaa1-7ed2-4648-abf6-44ab8821164b",
+          "permission_mode": "default"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 12313.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "72ddcaa1-7ed2-4648-abf6-44ab8821164b",
+          "tool_name": "Write",
+          "permission_mode": "default"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 12316.0,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PermissionRequest",
+          "session_id": "72ddcaa1-7ed2-4648-abf6-44ab8821164b",
+          "tool_name": "Write",
+          "permission_mode": "default"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 12367.3,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "72ddcaa1-7ed2-4648-abf6-44ab8821164b",
+          "tool_name": "Write",
+          "permission_mode": "default"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 12894.6,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "72ddcaa1-7ed2-4648-abf6-44ab8821164b",
+          "permission_mode": "default"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 15121.3,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd",
+          "session_id": "72ddcaa1-7ed2-4648-abf6-44ab8821164b"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 15773.0,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "6bcd4f7d-17fa-42ee-85bd-05eb0129603c"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 19111.8,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "6bcd4f7d-17fa-42ee-85bd-05eb0129603c",
+          "permission_mode": "plan"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 21542.0,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "6bcd4f7d-17fa-42ee-85bd-05eb0129603c",
+          "tool_name": "Write",
+          "permission_mode": "plan"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 21555.5,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "6bcd4f7d-17fa-42ee-85bd-05eb0129603c",
+          "tool_name": "Write",
+          "permission_mode": "plan"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 23175.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "6bcd4f7d-17fa-42ee-85bd-05eb0129603c",
+          "tool_name": "ToolSearch",
+          "permission_mode": "plan"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 23182.2,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "6bcd4f7d-17fa-42ee-85bd-05eb0129603c",
+          "tool_name": "ToolSearch",
+          "permission_mode": "plan"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 24639.1,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "6bcd4f7d-17fa-42ee-85bd-05eb0129603c",
+          "tool_name": "ExitPlanMode",
+          "permission_mode": "plan"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 24639.2,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PermissionRequest",
+          "session_id": "6bcd4f7d-17fa-42ee-85bd-05eb0129603c",
+          "tool_name": "ExitPlanMode",
+          "permission_mode": "plan"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 24752.9,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "6bcd4f7d-17fa-42ee-85bd-05eb0129603c",
+          "tool_name": "ExitPlanMode",
+          "permission_mode": "acceptEdits"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 26129.6,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "6bcd4f7d-17fa-42ee-85bd-05eb0129603c",
+          "tool_name": "Write",
+          "permission_mode": "acceptEdits"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 26140.6,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "6bcd4f7d-17fa-42ee-85bd-05eb0129603c",
+          "tool_name": "Write",
+          "permission_mode": "acceptEdits"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 27176.5,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "6bcd4f7d-17fa-42ee-85bd-05eb0129603c",
+          "permission_mode": "acceptEdits"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 28407.8,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "6bcd4f7d-17fa-42ee-85bd-05eb0129603c",
+          "permission_mode": "acceptEdits"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 29277.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "6bcd4f7d-17fa-42ee-85bd-05eb0129603c",
+          "tool_name": "Write",
+          "permission_mode": "acceptEdits"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 29286.1,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "6bcd4f7d-17fa-42ee-85bd-05eb0129603c",
+          "tool_name": "Write",
+          "permission_mode": "acceptEdits"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 29794.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "6bcd4f7d-17fa-42ee-85bd-05eb0129603c",
+          "permission_mode": "acceptEdits"
+        },
+        "tag": "fly-approve"
+      },
+      {
+        "at": 32031.8,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd",
+          "session_id": "6bcd4f7d-17fa-42ee-85bd-05eb0129603c"
+        },
+        "tag": "fly-approve"
+      }
+    ],
+    "registry": [],
+    "statuses": []
   }
 }
