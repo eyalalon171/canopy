@@ -1,7 +1,7 @@
 /**
  * Fly's focus as data (sprint 7.8, the Fly focus brief), apart from React: an arrow's move through the overview's
- * tiles by where they are, the side the focused tile's pop-out opens to, and the HUD's ring of sessions around its
- * centre.
+ * tiles by where they are, the cell the focused tile grows over (T7-25), what its turn asked (T7-23), and the HUD's
+ * ring of sessions around its centre.
  */
 
 /** A tile's box, as the window lays it out, in one coordinate space. */
@@ -112,29 +112,57 @@ export function reach(boxes: readonly Box[]): number {
   return most;
 }
 
-/** Where the pop-out goes: its top-left in the area's coordinates, and the sides it opened to. */
-export interface Placement {
-  readonly x: number;
-  readonly y: number;
-  readonly left: boolean;
-  readonly up: boolean;
+/** A plain box's pitch and the gap inside it (`plainBoxes`): whole pixels, well past `EPSILON`. */
+const CELL = 100;
+const CELL_GAP = 10;
+
+/**
+ * The overview's tiles at their places with no tile grown (T7-25): each repo's sessions in rows of `columns`, the repos
+ * one under another, a cell a box. The arrows move over these (decision 2), so the room a grown tile makes, which
+ * moves the tiles after it, never changes where an arrow goes: → is always the next tile in its row, ↓ the one under it.
+ */
+export function plainBoxes(groups: readonly (readonly string[])[], columns: number): Box[] {
+  const across = Math.max(1, Math.floor(columns));
+  const boxes: Box[] = [];
+  let row = 0;
+  for (const keys of groups) {
+    keys.forEach((key, n) => {
+      boxes.push({
+        key,
+        x: (n % across) * CELL,
+        y: (row + Math.floor(n / across)) * CELL,
+        w: CELL - CELL_GAP,
+        h: CELL - CELL_GAP,
+      });
+    });
+    row += Math.ceil(keys.length / across);
+  }
+  return boxes;
+}
+
+/** Where the focused tile grows (T7-25): its first row and column, CSS grid lines from 1, and its spans. */
+export interface GrownCell {
+  readonly row: number;
+  readonly column: number;
+  readonly rowSpan: number;
+  readonly columnSpan: number;
 }
 
 /**
- * The focused tile's pop-out (decision 3): from the tile's top-left, over the tiles to its right and below; left or up
- * instead when that side would leave the visible area, its far edge on the tile's, and never past the area's top or
- * left. `area` is the visible part, in the tile's coordinates.
+ * The focused tile's cell, grown in place (T7-25, spike B; the Fly focus brief's decision 3 as amended): from its own
+ * place over two columns and two rows, and the grid makes room. In the last column it grows left instead, so nothing
+ * goes past the grid's right edge; in a one-column grid it grows down only.
  */
-export function popoutPlacement(
-  tile: Box,
-  size: { readonly w: number; readonly h: number },
-  area: { readonly x: number; readonly y: number; readonly w: number; readonly h: number },
-): Placement {
-  const left = tile.x + size.w > area.x + area.w && tile.x + tile.w - size.w >= area.x;
-  const up = tile.y + size.h > area.y + area.h && tile.y + tile.h - size.h >= area.y;
-  const x = left ? tile.x + tile.w - size.w : tile.x;
-  const y = up ? tile.y + tile.h - size.h : tile.y;
-  return { x: Math.max(area.x, x), y: Math.max(area.y, y), left, up };
+export function grownCell(index: number, columns: number): GrownCell {
+  const across = Math.max(1, Math.floor(columns));
+  const columnSpan = Math.min(2, across);
+  const column = index % across;
+  return {
+    row: Math.floor(index / across) + 1,
+    column: Math.min(column, across - columnSpan) + 1,
+    rowSpan: 2,
+    columnSpan,
+  };
 }
 
 /** The HUD's grid: 5 × 5, the centre 3 × 3 (decision 5). */
@@ -238,4 +266,75 @@ export function withTurn<R extends { readonly id: string; readonly startedAt: nu
   return [row, ...rows.filter((r) => r.id !== row.id)]
     .sort((a, b) => b.startedAt - a.startedAt)
     .slice(0, max);
+}
+
+/** Who started a turn (`TurnFrom`), as the pop-out's turn names it. */
+type From = 'user' | 'message' | 'task' | 'subagent';
+
+/** What the pop-out shows of a session's latest turn (T7-23, spike 2's D): who asked what, and its tools. */
+export interface AskedTurn {
+  readonly from: From | undefined;
+  readonly sender?: string;
+  readonly prompt: string;
+  /** Its tools in a line (`toolsLine`); empty while the turn is open, as a turn's tools are known at its end. */
+  readonly tools: string;
+  readonly open: boolean;
+}
+
+/**
+ * The latest turn for the pop-out (T7-23): the open one while the session works or waits in it and *Activity* has no
+ * row for it yet, with its prompt as main kept it; else the newest row, with its prompt whole when main still has it,
+ * and its tools. Undefined with neither: nothing is guessed.
+ */
+export function askedOf(
+  starts:
+    | readonly {
+        readonly turnId: string;
+        readonly from: From;
+        readonly sender?: string;
+        readonly prompt?: string;
+      }[]
+    | undefined,
+  turns: readonly {
+    readonly id: string;
+    readonly prompt: string;
+    readonly from?: From;
+    readonly sender?: string;
+    readonly tools: readonly { readonly name: string; readonly count: number }[];
+    readonly calls: readonly { readonly name: string; readonly count: number }[];
+  }[],
+  inTurn: boolean,
+): AskedTurn | undefined {
+  const open = starts?.at(-1);
+  if (inTurn && open !== undefined && !turns.some((t) => t.id === open.turnId))
+    return {
+      from: open.from,
+      ...(open.sender === undefined ? {} : { sender: open.sender }),
+      prompt: open.prompt ?? '',
+      tools: '',
+      open: true,
+    };
+  const newest = turns[0];
+  if (newest === undefined) return undefined;
+  return {
+    from: newest.from,
+    ...(newest.sender === undefined ? {} : { sender: newest.sender }),
+    prompt: starts?.find((s) => s.turnId === newest.id)?.prompt ?? newest.prompt,
+    tools: toolsLine(newest.tools, newest.calls),
+    open: false,
+  };
+}
+
+/** Who asked, in a few words before the prompt (T7-23): *You asked*, a message's sender, or what else started it. */
+export function askedLabel(from: From | undefined, sender: string | undefined): string {
+  switch (from) {
+    case 'message':
+      return sender === undefined ? 'A message' : `From ${sender}`;
+    case 'task':
+      return 'A background task';
+    case 'subagent':
+      return 'A subagent';
+    default:
+      return 'You asked';
+  }
 }

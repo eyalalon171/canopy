@@ -23,7 +23,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 import type { CanopyApi } from '../src/shared/api';
-import { launchCanopy } from './app';
+import { launchCanopy, SHORT_READS } from './app';
 
 /** Sprint 7.2: the window's answer calls, as a spec makes them itself, past the window's own checks. */
 type FlyCalls = Pick<CanopyApi, 'flyAnswer' | 'flySendPrompt'>;
@@ -556,8 +556,9 @@ test('the detail names its repo and worktree and shows a reply as elements, whol
     await expect(session(x)).toHaveAttribute('data-light', 'seen');
     const overview = fly.getByRole('region', { name: 'Overview' });
     const tile = overview.locator(`.fly-tile[data-session-key="${x}"]`);
-    await expect(tile.locator('.fly-last-reply')).toHaveText('• item 40');
-    // The overview opens focused on it, its pop-out over it (7.8); the pop-out's double click opens the session, as a
+    // T7-25: the one tile is focused, so grown, and shows the reply whole in its pop-out, its last item among it.
+    await expect(tile.locator('.fly-popout-reply li').last()).toHaveText('item 40');
+    // The overview opens focused on it, its pop-out its own (7.8, T7-25); the pop-out's double click opens the session, as a
     // tile's does and *Open* does.
     await expect(tile).toBeFocused();
     await fly.locator(`.fly-popout[data-session-key="${x}"] .fly-session-head-title`).dblclick();
@@ -1077,6 +1078,18 @@ test.describe('the focus, the pop-out and the HUD (sprint 7.8)', () => {
         };
       }),
     );
+  /** Every pair of tiles that overlap by more than a pixel (T7-25: none is covered). */
+  const overlapping = (boxes: readonly Box[]): string[] =>
+    boxes.flatMap((a, n) =>
+      boxes
+        .slice(n + 1)
+        .filter(
+          (b) =>
+            Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 1 &&
+            Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 1,
+        )
+        .map((b) => `${a.key} over ${b.key}`),
+    );
   const inside = (inner: Rect | null, outer: Rect | null): boolean =>
     inner !== null &&
     outer !== null &&
@@ -1085,7 +1098,7 @@ test.describe('the focus, the pop-out and the HUD (sprint 7.8)', () => {
     inner.x + inner.width <= outer.x + outer.width + 1 &&
     inner.y + inner.height <= outer.y + outer.height + 1;
 
-  test('arrows move the focus by position, any of twelve sessions within five presses; no other tile moves; the pop-out opens over its neighbours, left at the edge, and its dialog answers by a click, not a key (C1, C2, P2, P3)', async () => {
+  test('arrows move the focus by position, any of twelve sessions within five presses; the focused tile grows in place over no tile, left at the edge, and its dialog answers by a click, not a key (C1, C2 as amended by T7-25, P2, P3)', async () => {
     const names = ['focus-a', 'focus-b', 'focus-c'];
     const repos = names.map((name) => makeRepo(name));
     const data = dataWith(
@@ -1128,10 +1141,12 @@ test.describe('the focus, the pop-out and the HUD (sprint 7.8)', () => {
       await expect(tile(keys[0] ?? '')).toHaveAttribute('aria-label', 'Session 1');
 
       // C1 (amended): a repo a row, four tiles each, at 1280 px: a 4 × 3 grid, whose farthest pair is five presses
-      // apart (`reach` in fly-focus.test.ts, on this layout).
-      const start = await boxesOf(page);
-      expect(new Set(start.map((b) => b.y)).size).toBe(3);
-      expect(start.filter((b) => b.y === start[0]?.y)).toHaveLength(4);
+      // apart (`reach` in fly-focus.test.ts, on this layout). T7-25: the arrows go by that plain grid, though the
+      // focused tile grows over four of its cells.
+      const plain = await boxesOf(page);
+      const w = plain.find((b) => b.key !== keys[0])?.w ?? 0;
+      expect(w).toBeGreaterThan(0);
+      expect(plain.filter((b) => b.w === w)).toHaveLength(11);
       // The farthest pair by real keys: three right and two down, across the repo groups.
       for (const k of ['ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowDown'])
         await page.keyboard.press(k);
@@ -1142,14 +1157,17 @@ test.describe('the focus, the pop-out and the HUD (sprint 7.8)', () => {
       await page.keyboard.press('ArrowDown');
       await expect(tile(last)).toBeFocused();
 
-      // P3: at the right edge it opens left, all of it in view, over the tile it pops out of (up is fly-focus.test.ts's,
-      // as twelve tiles leave room below).
+      // T7-25: at the right edge it grows left, all of it in view, and covers no tile.
       await expect(popout).toHaveAttribute('data-session-key', last);
-      await expect(popout).toHaveAttribute('data-opens', 'left down');
-      expect(inside(await popout.boundingBox(), await overview.boundingBox())).toBe(true);
-      expect(inside(await tile(last).boundingBox(), await popout.boundingBox())).toBe(true);
+      await expect(tile(last)).toHaveClass(/grown/);
+      const overviewBox = await overview.boundingBox();
+      const lastBox = await tile(last).boundingBox();
+      expect(inside(lastBox, overviewBox)).toBe(true);
+      expect(lastBox?.width).toBeCloseTo(2 * w + 8, 0);
+      expect(overlapping(await boxesOf(page))).toEqual([]);
 
-      // C2: a run of presses with the pop-out open moves no tile, to the pixel.
+      // C2 as amended (T7-25): a run of presses grows each focused tile in place and never covers another; only the
+      // tiles after it move.
       for (const k of [
         'ArrowUp',
         'ArrowLeft',
@@ -1164,16 +1182,18 @@ test.describe('the focus, the pop-out and the HUD (sprint 7.8)', () => {
       ]) {
         await page.keyboard.press(k);
         await expect(popout).toBeVisible();
-        expect(await boxesOf(page)).toEqual(start);
+        const boxes = await boxesOf(page);
+        expect(overlapping(boxes)).toEqual([]);
+        for (const b of boxes)
+          expect(b.x + b.w).toBeLessThanOrEqual((overviewBox?.x ?? 0) + (overviewBox?.width ?? 0));
       }
-      // Back at the top left: it opens right and down, about twice the tile's size.
+      // Back at the top left: it grows from the first tile's place, twice a tile wide.
       await expect(tile(keys[0] ?? '')).toBeFocused();
-      await expect(popout).toHaveAttribute('data-opens', 'right down');
-      const first = start[0];
+      const first = plain[0];
       const box = await popout.boundingBox();
       expect(box?.x).toBeCloseTo(first?.x ?? 0, 0);
       expect(box?.y).toBeCloseTo(first?.y ?? 0, 0);
-      expect(box?.width).toBeCloseTo(2 * (first?.w ?? 0) + 8, 0);
+      expect(box?.width).toBeCloseTo(2 * w + 8, 0);
 
       // A click focuses a tile; it opens nothing.
       await tile(keys[2] ?? '')
@@ -1358,6 +1378,263 @@ test.describe('the focus, the pop-out and the HUD (sprint 7.8)', () => {
       await flyButton.click();
       await expect(hud).toHaveCount(0);
       await expect(tile(b2)).toBeFocused();
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+test.describe("each session's status, time and lead in Fly, the focused tile in place, the HUD's rail mark (T7-23, T7-24, T7-25)", () => {
+  /** A tile's box. */
+  interface Box {
+    readonly key: string;
+    readonly x: number;
+    readonly y: number;
+    readonly w: number;
+    readonly h: number;
+  }
+  const boxesOf = (page: Page): Promise<Box[]> =>
+    page.locator('.fly-overview .fly-tile').evaluateAll((tiles) =>
+      tiles.map((tile) => {
+        const el = tile as unknown as {
+          getAttribute(name: string): string | null;
+          getBoundingClientRect(): { left: number; top: number; width: number; height: number };
+        };
+        const r = el.getBoundingClientRect();
+        return {
+          key: el.getAttribute('data-session-key') ?? '',
+          x: r.left,
+          y: r.top,
+          w: r.width,
+          h: r.height,
+        };
+      }),
+    );
+  /** Every pair of tiles that overlap by more than a pixel: none is covered (T7-25). */
+  const overlapping = (boxes: readonly Box[]): string[] =>
+    boxes.flatMap((a, n) =>
+      boxes
+        .slice(n + 1)
+        .filter(
+          (b) =>
+            Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 1 &&
+            Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 1,
+        )
+        .map((b) => `${a.key} over ${b.key}`),
+    );
+  /** The next native menu picks the item with this label (a card's menu, as `batch.spec.ts` picks one). */
+  const pickFromNextMenu = (app: Awaited<ReturnType<typeof launchCanopy>>['app'], label: string) =>
+    app.evaluate(({ Menu }, wanted) => {
+      const proto = Menu.prototype;
+      const own = Object.getOwnPropertyDescriptor(proto, 'popup');
+      proto.popup = function (this: Electron.Menu, options?: Electron.PopupOptions) {
+        if (own === undefined) Reflect.deleteProperty(proto, 'popup');
+        else Object.defineProperty(proto, 'popup', own);
+        const item = this.items.find((i) => i.label === wanted);
+        if (item === undefined) throw new Error(`no menu item ${wanted}`);
+        (item.click as () => void)();
+        options?.callback?.();
+      };
+    }, label);
+
+  test("a tile, the pop-out, the HUD's ring and its strip say each session's status and time and mark the lead; the rail marks the HUD's centre as it moves (T7-23, T7-24)", async () => {
+    const repoA = makeRepo('mark-a');
+    const repoB = makeRepo('mark-b');
+    // An `origin` on disk: a repo with one offers its sessions the lead's mark (batch-view.ts, `cardMenu`).
+    const origin = join(work, 'mark-origin.git');
+    git(work, 'init', '-q', '--bare', '-b', 'main', origin);
+    git(repoA, 'remote', 'add', 'origin', origin);
+    git(repoA, 'push', '-q', '-u', 'origin', 'main');
+    git(repoA, 'remote', 'set-head', 'origin', 'main');
+    const data = dataWith('data-mark', [repoEntry(repoA, 'mark-a'), repoEntry(repoB, 'mark-b')]);
+    const { app, page } = await launchCanopy({
+      data,
+      pick: repoA,
+      claudeConfigDir: join(work, 'claude-config-mark'),
+      env: SHORT_READS,
+    });
+    const { session, terminal, type, flyButton, fly } = helpers(page);
+    try {
+      // The window's clock, which each status line's time counts by, runs on and is moved on below.
+      await page.clock.install();
+      const keys: string[] = [];
+      for (const name of ['mark-a', 'mark-a', 'mark-b']) {
+        await page.getByRole('button', { name: `New session in ${name}` }).click();
+        keys.push((await page.locator('.session.selected').getAttribute('data-session-key')) ?? '');
+      }
+      const [a1 = '', a2 = '', b1 = ''] = keys;
+      for (const key of keys) await expect(terminal(key)).toContainText('fake agent ready');
+      // a1 is mark-a's lead, picked from its card as main records it; a2 works.
+      await pickFromNextMenu(app, "Make this the repo's lead — its batch's events come here");
+      await session(a1).click({ button: 'right' });
+      await expect(session(a1).locator('.coordinator-mark')).toBeVisible();
+      // Canopy's notice to its new lead is a turn of its own: a1 rests once it ends.
+      await expect(session(a1)).toHaveAttribute('data-light', 'finished');
+      await type(a2, 'work');
+      await expect(session(a2)).toHaveAttribute('data-light', 'working');
+
+      await flyButton.click();
+      await page.keyboard.press('v');
+      const overview = fly.getByRole('region', { name: 'Overview' });
+      const tile = (key: string) => overview.locator(`.fly-tile[data-session-key="${key}"]`);
+      // The overview opens on a1, the first, grown: its band says its status, and its marks the lead's.
+      await expect(tile(a1)).toHaveClass(/grown/);
+      await expect(tile(a1).locator('.fly-band')).toHaveText('● Finishednow');
+      await expect(tile(a1).locator('.fly-tile-marks .fly-lead')).toHaveText('📣 lead');
+      // A tile: its status and time under its name, its left edge in its light's colour; no lead's mark but the lead's.
+      await expect(tile(a2).locator('.fly-status')).toHaveText('Working · now');
+      await expect(tile(a2)).toHaveCSS('border-left-color', 'rgb(55, 148, 255)');
+      await expect(tile(a2).locator('.fly-lead')).toHaveCount(0);
+      await expect(tile(b1).locator('.fly-lead')).toHaveCount(0);
+      // Two minutes on, by the window's clock: the time follows.
+      await page.clock.fastForward('02:05');
+      await expect(tile(a2).locator('.fly-status')).toHaveText('Working · 2 min');
+
+      // The pop-out: a band in the sidebar's pill colour with the status and time; what was asked, from main.
+      await tile(a2).locator('.fly-status').click();
+      await expect(tile(a2)).toHaveClass(/grown/);
+      const band = tile(a2).locator('.fly-band');
+      await expect(band).toHaveText('● Working2 min');
+      await expect(band).toHaveCSS('background-color', 'rgb(31, 95, 168)');
+      await expect(tile(a2).locator('.fly-asked')).toHaveText('You asked work on the fake task');
+      // a1 a plain tile again: its status line, and the lead's mark at its foot.
+      await expect(tile(a1).locator('.fly-status')).toHaveText('Finished · 2 min');
+      await expect(tile(a1).locator('.fly-tile-marks .fly-lead')).toHaveText('📣 lead');
+      await tile(a1).locator('.fly-status').click();
+      await expect(tile(a1)).toHaveClass(/grown/);
+
+      // The HUD on a1: its strip tinted in its light's colour, with the status and the lead's mark; a2 in the ring
+      // with its status and time.
+      await page.keyboard.press('Enter');
+      const hud = fly.getByRole('group', { name: 'HUD' });
+      const centre = hud.locator('.fly-hud-centre');
+      await expect(centre).toHaveAttribute('data-session-key', a1);
+      // The centre counts as looking (decision 7): its light, and so its status, turns Seen.
+      await expect(centre.locator('.fly-hud-strip .fly-status')).toHaveText(/^Seen · /);
+      await expect(centre.locator('.fly-hud-strip .fly-lead')).toHaveText('📣 lead');
+      const ringA2 = hud.locator(`.fly-hud-tile[data-session-key="${a2}"]`);
+      await expect(ringA2.locator('.fly-status')).toHaveText('Working · 2 min');
+      await expect(ringA2).toHaveCSS('border-left-color', 'rgb(55, 148, 255)');
+      await expect(hud.locator('.fly-hud-strip')).toHaveCount(1);
+
+      // T7-24: the rail marks the centre's session, and the mark moves with ←/→ and ↑/↓; leaving the HUD clears it.
+      const rail = page.getByRole('complementary', { name: 'Sessions' });
+      const marked = rail.locator('.rail-light[aria-current="true"]');
+      await expect(marked).toHaveCount(1);
+      await expect(marked).toHaveAttribute('data-session-key', a1);
+      await expect(marked).toHaveClass(/centred/);
+      await page.keyboard.press('ArrowRight');
+      await expect(centre).toHaveAttribute('data-session-key', a2);
+      await expect(marked).toHaveAttribute('data-session-key', a2);
+      await page.keyboard.press('ArrowDown');
+      await expect(marked).toHaveAttribute('data-session-key', b1);
+      // The mark itself moves at once, as nothing in Fly animates (decision 9): read once, never waited for.
+      const background = (key: string) =>
+        rail.locator(`.rail-light[data-session-key="${key}"]`).evaluate(
+          (el) =>
+            (
+              globalThis as unknown as {
+                getComputedStyle(e: unknown): { backgroundColor: string };
+              }
+            ).getComputedStyle(el).backgroundColor,
+        );
+      expect(await background(b1)).toBe('rgb(61, 63, 71)');
+      expect(await background(a2)).toBe('rgba(0, 0, 0, 0)');
+      await page.keyboard.press('ArrowUp');
+      await expect(marked).toHaveAttribute('data-session-key', a1);
+      await expect(marked).toHaveCount(1);
+      await page.keyboard.press('Escape');
+      await expect(hud).toHaveCount(0);
+      await expect(marked).toHaveCount(0);
+    } finally {
+      await app.close();
+    }
+  });
+
+  test('the focused tile grows in place over two columns and two rows and covers no tile, at the right edge too, wide and narrow; the arrows go by the plain grid (T7-25)', async () => {
+    const repo = makeRepo('grow');
+    const data = dataWith('data-grow', [repoEntry(repo, 'grow')]);
+    const { app, page } = await launchCanopy({
+      data,
+      pick: repo,
+      claudeConfigDir: join(work, 'claude-config-grow'),
+    });
+    const { terminal, flyButton, fly } = helpers(page);
+    try {
+      await app.evaluate(({ BrowserWindow }) => {
+        BrowserWindow.getAllWindows()[0]?.setSize(1280, 800);
+      });
+      const keys: string[] = [];
+      for (let n = 0; n < 6; n++) {
+        await page.getByRole('button', { name: 'New session in grow' }).click();
+        keys.push((await page.locator('.session.selected').getAttribute('data-session-key')) ?? '');
+      }
+      for (const key of keys) await expect(terminal(key)).toContainText('fake agent ready');
+      await flyButton.click();
+      await page.keyboard.press('v');
+      const overview = fly.getByRole('region', { name: 'Overview' });
+      const tile = (key: string) => overview.locator(`.fly-tile[data-session-key="${key}"]`);
+      const key = (n: number) => keys[n] ?? '';
+
+      /** Focuses a tile by a click on its status line, or its band once it's grown. */
+      const focus = (k: string) => tile(k).locator('.fly-status, .fly-band').first().click();
+      /** Focuses each tile by a click: it alone grows, over `span` columns, inside the overview, covering none. */
+      const everyTile = async (span: number) => {
+        for (const k of keys) {
+          await focus(k);
+          await expect(tile(k)).toHaveClass(/grown/);
+          await expect(overview.locator('.fly-tile.grown')).toHaveCount(1);
+          const boxes = await boxesOf(page);
+          expect(overlapping(boxes)).toEqual([]);
+          const area = await overview.evaluate((el) => {
+            const e = el as unknown as {
+              getBoundingClientRect(): { left: number };
+              clientWidth: number;
+            };
+            return { left: e.getBoundingClientRect().left, width: e.clientWidth };
+          });
+          for (const b of boxes) {
+            expect(b.x).toBeGreaterThanOrEqual(area.left);
+            expect(b.x + b.w).toBeLessThanOrEqual(area.left + area.width + 1);
+          }
+          const w = boxes.find((b) => b.key !== k)?.w ?? 0;
+          expect(boxes.find((b) => b.key === k)?.w).toBeCloseTo(span * w + (span - 1) * 8, 0);
+        }
+      };
+
+      // 1280 px: four columns. The fourth tile grows left, and the third, covered no longer, goes to the next row.
+      await everyTile(2);
+      await focus(key(3));
+      const grown = await tile(key(3)).boundingBox();
+      const third = await tile(key(2)).boundingBox();
+      expect(third?.y ?? 0).toBeGreaterThan((grown?.y ?? 0) + 1);
+      // The arrows go by the plain grid: ← from the fourth is the third, wherever it went; ↓ from the second the sixth.
+      await page.keyboard.press('ArrowLeft');
+      await expect(tile(key(2))).toBeFocused();
+      await page.keyboard.press('ArrowLeft');
+      await page.keyboard.press('ArrowDown');
+      await expect(tile(key(5))).toBeFocused();
+
+      // Narrower, three columns: the third tile grows left.
+      await app.evaluate(({ BrowserWindow }) => {
+        BrowserWindow.getAllWindows()[0]?.setSize(1000, 800);
+      });
+      // The grid's columns, as the tiles' distinct left edges.
+      await expect
+        .poll(async () => new Set((await boxesOf(page)).map((b) => Math.round(b.x))).size)
+        .toBe(3);
+      await everyTile(2);
+      await focus(key(0));
+      await page.keyboard.press('ArrowRight');
+      await expect(tile(key(1))).toBeFocused();
+      await page.keyboard.press('ArrowDown');
+      await expect(tile(key(4))).toBeFocused();
+      await page.keyboard.press('ArrowLeft');
+      await expect(tile(key(3))).toBeFocused();
+      await page.keyboard.press('ArrowUp');
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('ArrowRight');
+      await expect(tile(key(2))).toBeFocused();
     } finally {
       await app.close();
     }

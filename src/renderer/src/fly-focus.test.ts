@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import {
   arrowOf,
+  askedLabel,
+  askedOf,
   cardOf,
+  grownCell,
   hudStep,
   moveFocus,
-  popoutPlacement,
+  plainBoxes,
   reach,
   RING_CELLS,
   ringOf,
@@ -91,56 +94,118 @@ describe('arrowOf', () => {
   });
 });
 
-describe('popoutPlacement', () => {
-  const area = { x: 0, y: 0, w: 1000, h: 600 };
-  const size = { w: 488, h: 300 };
+describe('plainBoxes (T7-25)', () => {
+  it("lays each repo's sessions in rows of the columns, the repos one under another", () => {
+    const boxes = plainBoxes([['a', 'b', 'c', 'd', 'e'], ['f'], ['g', 'h']], 4);
+    const at = (key: string) => {
+      const b = boxes.find((x) => x.key === key);
+      return [b?.x, b?.y];
+    };
+    expect(at('a')).toEqual([0, 0]);
+    expect(at('d')).toEqual([300, 0]);
+    expect(at('e')).toEqual([0, 100]);
+    expect(at('f')).toEqual([0, 200]);
+    expect(at('h')).toEqual([100, 300]);
+  });
 
-  it('opens right and down from the tile', () => {
-    expect(popoutPlacement({ key: 'a', x: 0, y: 0, w: W, h: H }, size, area)).toEqual({
-      x: 0,
-      y: 0,
-      left: false,
-      up: false,
+  it('moves as the plain grid does, whatever room a grown tile makes: → the next in its row, ↓ the one under it', () => {
+    const boxes = plainBoxes(
+      [
+        ['a', 'b', 'c', 'd', 'e', 'f'],
+        ['g', 'h'],
+      ],
+      4,
+    );
+    // From the last column, where the tile grows left and its neighbour moves down a row: → stays, ← is the neighbour.
+    expect(moveFocus(boxes, 'd', 'right')).toBe('d');
+    expect(moveFocus(boxes, 'd', 'left')).toBe('c');
+    expect(moveFocus(boxes, 'b', 'down')).toBe('f');
+    expect(moveFocus(boxes, 'd', 'down')).toBe('f');
+    expect(moveFocus(boxes, 'f', 'down')).toBe('h');
+    expect(moveFocus(boxes, 'g', 'up')).toBe('e');
+  });
+
+  it('reaches any of twelve sessions in three repos in five presses, as the plain layout (C1)', () => {
+    const groups = [0, 1, 2].map((g) => [0, 1, 2, 3].map((n) => `r${String(g)}s${String(n)}`));
+    expect(reach(plainBoxes(groups, 4))).toBe(5);
+    expect(reach(plainBoxes(groups, 4))).toBe(reach(layout([4, 4, 4], 4)));
+  });
+
+  it('takes one column for none or a fraction', () => {
+    expect(plainBoxes([['a', 'b']], 0).map((b) => b.y)).toEqual([0, 100]);
+  });
+});
+
+describe('grownCell (T7-25)', () => {
+  it('grows from its own place over two columns and two rows', () => {
+    expect(grownCell(0, 4)).toEqual({ row: 1, column: 1, rowSpan: 2, columnSpan: 2 });
+    expect(grownCell(5, 4)).toEqual({ row: 2, column: 2, rowSpan: 2, columnSpan: 2 });
+  });
+
+  it('grows left from the last column, so nothing passes the right edge', () => {
+    expect(grownCell(3, 4)).toEqual({ row: 1, column: 3, rowSpan: 2, columnSpan: 2 });
+    expect(grownCell(7, 4)).toEqual({ row: 2, column: 3, rowSpan: 2, columnSpan: 2 });
+    expect(grownCell(2, 3)).toEqual({ row: 1, column: 2, rowSpan: 2, columnSpan: 2 });
+  });
+
+  it('grows down only in one column', () => {
+    expect(grownCell(2, 1)).toEqual({ row: 3, column: 1, rowSpan: 2, columnSpan: 1 });
+    expect(grownCell(0, 0)).toEqual({ row: 1, column: 1, rowSpan: 2, columnSpan: 1 });
+  });
+});
+
+describe('askedOf (T7-23)', () => {
+  const row = (id: string, prompt: string, extra: object = {}) => ({
+    id,
+    prompt,
+    from: 'user' as const,
+    tools: [{ name: 'Read', count: 3 }],
+    calls: [{ name: 'gate', count: 1 }],
+    ...extra,
+  });
+
+  it('shows the open turn while the session is in it and Activity has no row for it, with no tools yet', () => {
+    const starts = [
+      { turnId: 't1', from: 'user' as const, prompt: 'first' },
+      { turnId: 't2', from: 'user' as const, prompt: 'Fix the parser\nand its test' },
+    ];
+    expect(askedOf(starts, [row('t1', 'first')], true)).toEqual({
+      from: 'user',
+      prompt: 'Fix the parser\nand its test',
+      tools: '',
+      open: true,
     });
   });
 
-  it('opens left near the right edge, its right edge on the tile’s', () => {
-    expect(popoutPlacement({ key: 'a', x: 744, y: 0, w: W, h: H }, size, area)).toEqual({
-      x: 744 + W - 488,
-      y: 0,
-      left: true,
-      up: false,
+  it('shows the newest row with its tools once the turn ended, its prompt whole when main still has it', () => {
+    const starts = [{ turnId: 't1', from: 'user' as const, prompt: 'Fix it\nwhole' }];
+    expect(askedOf(starts, [row('t1', 'Fix it')], false)).toEqual({
+      from: 'user',
+      prompt: 'Fix it\nwhole',
+      tools: 'Read ×3 · gate',
+      open: false,
     });
+    // An open start the session is no longer in (it rests) gives way to the newest row.
+    const open = [...starts, { turnId: 't2', from: 'user' as const, prompt: 'later' }];
+    expect(askedOf(open, [row('t1', 'Fix it')], false)?.open).toBe(false);
+    // Main kept nothing (a restart): the row's own first line.
+    expect(askedOf(undefined, [row('t1', 'Fix it')], true)?.prompt).toBe('Fix it');
   });
 
-  it('opens up near the bottom edge, its bottom edge on the tile’s', () => {
-    expect(popoutPlacement({ key: 'a', x: 248, y: 500, w: W, h: H }, size, area)).toEqual({
-      x: 248,
-      y: 500 + H - 300,
-      left: false,
-      up: true,
-    });
+  it("names a message's sender, and nothing without a turn", () => {
+    const starts = [{ turnId: 't3', from: 'message' as const, sender: 'Session 2' }];
+    expect(askedOf(starts, [], true)).toMatchObject({ from: 'message', sender: 'Session 2' });
+    expect(askedOf(undefined, [], true)).toBeUndefined();
+    expect(askedOf([], [], false)).toBeUndefined();
   });
 
-  it('opens left and up in the corner, and never past the area’s top or left', () => {
-    expect(popoutPlacement({ key: 'a', x: 744, y: 500, w: W, h: H }, size, area)).toMatchObject({
-      left: true,
-      up: true,
-    });
-    const tall = popoutPlacement({ key: 'a', x: 0, y: 100, w: W, h: H }, { w: 488, h: 700 }, area);
-    expect(tall.y).toBe(100);
-    expect(tall.up).toBe(false);
-  });
-
-  it('measures against the visible part of a scrolled area', () => {
-    expect(
-      popoutPlacement({ key: 'a', x: 0, y: 900, w: W, h: H }, size, {
-        x: 0,
-        y: 500,
-        w: 1000,
-        h: 600,
-      }),
-    ).toMatchObject({ up: true, y: 900 + H - 300 });
+  it('labels who asked', () => {
+    expect(askedLabel('user', undefined)).toBe('You asked');
+    expect(askedLabel(undefined, undefined)).toBe('You asked');
+    expect(askedLabel('message', 'Session 2')).toBe('From Session 2');
+    expect(askedLabel('message', undefined)).toBe('A message');
+    expect(askedLabel('task', undefined)).toBe('A background task');
+    expect(askedLabel('subagent', undefined)).toBe('A subagent');
   });
 });
 

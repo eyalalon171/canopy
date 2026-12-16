@@ -225,6 +225,8 @@ export function App() {
   /** Sprint 7.1 (P8): Fly, over the session pane as *Activity* is; kept mounted once opened, so it keeps its place. */
   const [flyOpen, setFlyOpen] = useState(false);
   const [flyMounted, setFlyMounted] = useState(false);
+  /** T7-24: the session in Fly's HUD's centre, which the rail marks as the sidebar marks the selected one. */
+  const [flyCentre, setFlyCentre] = useState<string>();
   /** A repo's message log, over the session pane as Plans is, opened from its row (sprint 5.6, P7). */
   const [messagesRepo, setMessagesRepo] = useState<string>();
   // Another view opened over it hides the repo's log until that view closes.
@@ -1449,11 +1451,13 @@ export function App() {
                   {lit.map((s) => {
                     const light = lightOf(s);
                     const label = sessionLabel(s);
+                    const centred = s.key === flyCentre; // T7-24
                     return (
                       <button
                         key={s.key}
                         type="button"
-                        className="rail-light"
+                        className={centred ? 'rail-light centred' : 'rail-light'}
+                        aria-current={centred ? 'true' : undefined}
                         data-session-key={s.key}
                         aria-label={`${label}, ${repo.name}: ${lightTitle(light)}`}
                         title={`${label} · ${repo.name}\n${lightTitle(light)}`}
@@ -2326,6 +2330,7 @@ export function App() {
             onClose={() => {
               setFlyOpen(false);
             }}
+            onHudCentre={setFlyCentre}
           />
         )}
         {activityMounted && (
