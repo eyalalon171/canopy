@@ -154,10 +154,12 @@ describe('a plan approval (P6)', () => {
   const request = answerRequest(hook('plan'));
   const input = fixture.plan.tool_input;
 
-  it('approves with the input as given, which closes the approval (P1 (c))', () => {
+  it('approves with the input as given, which closes the approval (P1 (c)), and names `default` (T7-26)', () => {
+    // With no mode, Claude Code returns to the mode before plan mode: `acceptEdits` after Shift+Tab from *Manual*.
     expect(decision(request?.reply({ kind: 'approve' }))).toEqual({
       behavior: 'allow',
       updatedInput: input,
+      updatedPermissions: [{ type: 'setMode', mode: 'default', destination: 'session' }],
     });
   });
 
