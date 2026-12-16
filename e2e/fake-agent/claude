@@ -106,6 +106,7 @@
 #             `questions` and `annotations`, which Canopy never reads, left out
 #   flybig    a Write prompt whose input is over 64 KiB, for Fly's cut card (sprint 7.1, P4)
 #   flymulti  a several-select question, Red, Green or Blue, as `flyquestion` (sprint 7.2, P1 (d)'s second)
+#   flytwo    two questions on one card, Which colour? and Which size?, as `flyquestion` (T7-22: T4-47's walk met one)
 #   Sprint 7.2: with Canopy's answering hook in its --settings (PermissionRequest's second handler), each fly dialog
 #             also runs that hook in the background, as Claude Code runs it beside the dialog, and acts on its reply
 #             as P1's trials measured on 2.1.347 (sprint 7.2 Log): an allow, PostToolUse 0.2 s after it; a question's
@@ -549,6 +550,13 @@ process.stdout.write("allowed: "+((s.permissions&&s.permissions.allow)||[]).join
     flymulti)
       status waiting
       q='"tool_input":{"questions":[{"question":"Which colours?","header":"Colours","options":[{"label":"Red","description":"Choose red"},{"label":"Green","description":"Choose green"},{"label":"Blue","description":"Choose blue"}],"multiSelect":true}]}'
+      hook PreToolUse ",\"tool_name\":\"AskUserQuestion\",$q"
+      hook PermissionRequest ",\"tool_name\":\"AskUserQuestion\",$q"
+      answer_hook question ",\"tool_name\":\"AskUserQuestion\",$q" ;;
+    # T7-22: AskUserQuestion's `questions` holds up to four, each as `flyquestion`'s; a card with two, as T4-47's walk met.
+    flytwo)
+      status waiting
+      q='"tool_input":{"questions":[{"question":"Which colour?","header":"Colour","options":[{"label":"Red","description":"Choose red"},{"label":"Blue","description":"Choose blue"}],"multiSelect":false},{"question":"Which size?","header":"Size","options":[{"label":"Small","description":"Choose small"},{"label":"Large","description":"Choose large"}],"multiSelect":false}]}'
       hook PreToolUse ",\"tool_name\":\"AskUserQuestion\",$q"
       hook PermissionRequest ",\"tool_name\":\"AskUserQuestion\",$q"
       answer_hook question ",\"tool_name\":\"AskUserQuestion\",$q" ;;
