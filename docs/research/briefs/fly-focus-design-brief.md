@@ -71,6 +71,10 @@ rail's lights with the neighbours peeking), motion of none, 120 or 200 ms, and a
 8. **Answer keys where the dialog shows whole** (maintainer): 7.2's keys answer in the inbox's detail and the HUD's
    centre; the pop-out shows the dialog and its buttons, which a click answers, but its keys don't, so scanning with
    arrows can't misfire.
+   *Amended 2026-12-16 (maintainer, T4-50's walk; T7-34):* the pop-out's keys answer too. Its buttons carried T7-22's
+   keycaps, which a press didn't honour, and the walk stalled on it; the arrows only move the focus, and the grown tile
+   shows the whole dialog and its session before a key answers it. The HUD's centre says when text runs past its top
+   or bottom edge, `j` and `k` scroll it, and a dialog that opens below the fold is scrolled into view (T7-34).
 9. **No animation** (maintainer): focus, the pop-out, the HUD and every view switch are instant.
 10. **One focus, kept** (maintainer): the session focused in the overview is the one whose item the inbox selects, and
     the other way round; `v`/`i` keep it in view. Reopening Fly shows the view it was left in (inbox or overview) on the
