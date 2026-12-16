@@ -1822,6 +1822,43 @@ test.describe("each session's status, time and lead in Fly, the focused tile in 
     }
   });
 
+  test("the pop-out says who asked: a message's sender as Canopy logged it, Session 2, with no wrapper, in the open turn and the ended one (T7-23 with T7-27)", async () => {
+    const repo = makeRepo('asked-repo');
+    const data = dataWith('data-asked', [repoEntry(repo, 'asked-repo')]);
+    const { app, page } = await launchCanopy({
+      data,
+      pick: repo,
+      claudeConfigDir: join(work, 'claude-config-asked'),
+    });
+    const { session, terminal, type, flyButton, fly } = helpers(page);
+    try {
+      await page.getByRole('button', { name: 'New session in asked-repo' }).click();
+      await expect(terminal('s1')).toContainText('fake agent ready');
+      await page.getByRole('button', { name: 'New session in asked-repo' }).click();
+      await expect(terminal('s2')).toContainText('fake agent ready');
+      // Session 2 messages Session 1, whose turn the message starts and holds working until the spec releases it.
+      const release = join(work, 'release-asked');
+      const text = `hold ${release}`;
+      await type('s2', `api message ${JSON.stringify({ to: 'Session 1', text })}`);
+      await expect(terminal('s2')).toContainText('status=delivered');
+      await expect(session('s1')).toHaveAttribute('data-light', 'working');
+
+      // Nothing waits: the overview, focused on Session 1, grown, its open turn's sender as main read it back.
+      await flyButton.click();
+      const tile = fly.locator('.fly-overview .fly-tile[data-session-key="s1"]');
+      await expect(tile).toHaveClass(/grown/);
+      await expect(tile.locator('.fly-asked-label')).toHaveText('From Session 2');
+      // The turn ends: its row from *Activity* names the sender as the window's copy of the log has it, and its
+      // prompt is the message's text, without the log's wrapper.
+      writeFileSync(release, '');
+      await expect(session('s1')).not.toHaveAttribute('data-light', 'working');
+      await expect(tile.locator('.fly-asked')).toHaveText(`From Session 2 ${text}`);
+      await expect(tile).not.toContainText('Session-2');
+    } finally {
+      await app.close();
+    }
+  });
+
   test('the focused tile grows in place over two columns and two rows and covers no tile, at the right edge too, wide and narrow; the arrows go by the plain grid (T7-25)', async () => {
     const repo = makeRepo('grow');
     const data = dataWith('data-grow', [repoEntry(repo, 'grow')]);

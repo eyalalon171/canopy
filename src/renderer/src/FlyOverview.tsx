@@ -15,7 +15,9 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import type { RepoBatch } from '../../shared/batch';
 import type { FlyCard, FlyTurnStart } from '../../shared/fly';
 import type { RepoPlan } from '../../shared/plan';
+import { messageSender } from '../../shared/message-sender';
 import type { SpendMark as Spend } from '../../shared/project-settings';
+import { turnStarter } from './activity-view';
 import { FlyAnswer } from './FlyAnswer';
 import { useTurns } from './FlyHud';
 import { askedLabel, askedOf, cardOf, grownCell } from './fly-focus';
@@ -34,6 +36,7 @@ import {
 } from './FlyParts';
 import { isLead, lastLine, overviewRepos, placeText, sessionWhere } from './fly-view';
 import { Light } from './Light';
+import type { MessageMap } from './messages-view';
 import { lightOf, sessionLabel, type SessionEntry } from './model';
 import { ModeChip } from './ModeViews';
 import { SpendMark } from './SpendMark';
@@ -66,6 +69,8 @@ interface Props {
   readonly starts: Readonly<Record<string, readonly FlyTurnStart[]>>;
   /** The time each status line counts from (T7-23). */
   readonly now: number;
+  /** The window's copy of the message log: a turn's sender is named as the sidebar names it (T7-27). */
+  readonly messages: MessageMap;
   /** The focused session's key. */
   readonly focus: string | undefined;
   /** Fly shows the overview: the focused tile takes the real focus and grows. */
@@ -84,6 +89,7 @@ export function Overview({
   cards,
   starts,
   now,
+  messages,
   focus,
   active,
   onFocus,
@@ -174,6 +180,7 @@ export function Overview({
                       starts={s.id === undefined ? undefined : starts[s.id]}
                       lead={isLead(s, batches)}
                       now={now}
+                      messages={messages}
                     />
                   )}
                 </Tile>
@@ -286,6 +293,7 @@ interface PopoutProps {
   readonly starts: readonly FlyTurnStart[] | undefined;
   readonly lead: boolean;
   readonly now: number;
+  readonly messages: MessageMap;
 }
 
 /**
@@ -293,10 +301,28 @@ interface PopoutProps {
  * progress and the tool its dialog waits on, what was asked with the turn's tools, the reply, the plan steps, a
  * waiting dialog with its buttons, and the marks with spend and the lead at its foot.
  */
-function PopoutBody({ session, place, plans, reply, card, starts, lead, now }: PopoutProps) {
-  const turns = useTurns(session.id);
+function PopoutBody({
+  session,
+  place,
+  plans,
+  reply,
+  card,
+  starts,
+  lead,
+  now,
+  messages,
+}: PopoutProps) {
+  // A message's turn without the log's `Message from @…: ` (T7-27's `turnStarter`), its sender as the sidebar names it.
+  const turns = useTurns(session.id).map((t) => ({
+    ...t,
+    prompt: turnStarter(t)?.prompt ?? t.prompt,
+  }));
   const light = lightOf(session);
   const asked = askedOf(starts, turns, light === 'working' || light === 'needs_you');
+  const sender =
+    asked?.sender === undefined || session.id === undefined
+      ? asked?.sender
+      : (messageSender(messages.values(), session.id, asked.sender) ?? asked.sender);
   const dialog = card !== undefined && card.kind === 'needs-you' && card.dialog !== undefined;
   return (
     <>
@@ -308,8 +334,7 @@ function PopoutBody({ session, place, plans, reply, card, starts, lead, now }: P
       </header>
       {asked !== undefined && (
         <div className="fly-asked">
-          <span className="fly-asked-label">{askedLabel(asked.from, asked.sender)}</span>{' '}
-          {asked.prompt}
+          <span className="fly-asked-label">{askedLabel(asked.from, sender)}</span> {asked.prompt}
         </div>
       )}
       {asked !== undefined && asked.tools !== '' && (

@@ -1003,6 +1003,7 @@ export function FlyView({
               cards={fly.cards}
               starts={fly.starts}
               now={now}
+              messages={messages}
               focus={focused?.key}
               active={!hidden}
               onFocus={focusSession}
