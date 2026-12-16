@@ -1169,14 +1169,6 @@ export function App() {
                 onClick={openSetup}
               />
             )}
-            {!compact && queued > 0 && (
-              <span
-                className="messages-waiting"
-                title="Messages sent while it was closed: you choose which to deliver when you reopen it"
-              >
-                {queued} waiting
-              </span>
-            )}
             {entry.canopy === true ? (
               // Sprint 7.3 (P2): no *Stop*; once it ended, *Restart*, which the next launch does on its own. In the
               // compact look it's in the card's right-click menu, as 1.7 puts a card's actions.
@@ -1209,12 +1201,17 @@ export function App() {
                   <button
                     type="button"
                     className="session-action"
+                    aria-label="Reopen"
                     title="Reopen this session's conversation in its folder"
                     onClick={() => {
                       reopen(entry);
                     }}
                   >
-                    Reopen
+                    {/* T5-115: ↻ alone at the narrowest full width, so the name keeps its room. */}
+                    <span className="reopen-word">Reopen</span>
+                    <span className="reopen-glyph" aria-hidden="true">
+                      ↻
+                    </span>
                   </button>
                 )}
                 <button
@@ -1274,6 +1271,16 @@ export function App() {
                 {parts !== undefined && <ContextBar parts={parts} />}
                 {detail.age !== undefined && <span className="session-age">{detail.age}</span>}
               </span>
+            </span>
+          )}
+          {/* T5-115: on a line of its own, as the marks below: beside the name, with *Reopen* and ×, it left one
+              letter of the name at 240 px. */}
+          {!compact && queued > 0 && (
+            <span
+              className="messages-waiting"
+              title="Messages sent while it was closed: you choose which to deliver when you reopen it"
+            >
+              {queued} waiting
             </span>
           )}
           {/* T5-17: on a line of its own, so the context bar keeps its % and age (picked from four). */}

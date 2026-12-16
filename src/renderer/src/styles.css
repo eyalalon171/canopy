@@ -687,6 +687,32 @@ body,
 }
 
 /*
+ * T5-115: the name's line is a container, so at the narrowest full width (180 px, a card about 100 px wide) Reopen
+ * shows ↻ alone, as small as the ×, and the name keeps its first characters.
+ */
+.session-line {
+  container: session-line / inline-size;
+}
+
+.reopen-glyph {
+  display: none;
+}
+
+@container session-line (max-width: 130px) {
+  .reopen-word {
+    display: none;
+  }
+
+  .reopen-glyph {
+    display: inline;
+  }
+
+  .session-line .session-action {
+    padding: 0 5px;
+  }
+}
+
+/*
  * A repo's worktrees (sprint 2.4, P8): each a row labelled by its branch, its sessions indented under it. One found
  * in git and not yet added is greyed, with Add and Dismiss.
  */
@@ -3523,8 +3549,10 @@ button.plan-start-place:hover:not(:disabled) {
   overflow-y: auto;
 }
 
+/* A line of its own on the card (T5-115), as the batch's and the lead's marks. */
 .messages-waiting {
-  flex: none;
+  align-self: flex-start;
+  margin-top: 1px;
   padding: 0 6px;
   border: 1px solid var(--message-waiting-line);
   border-radius: 8px;
