@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest';
 
 import {
   arrowOf,
+  cardOf,
   hudStep,
   moveFocus,
   popoutPlacement,
   reach,
   RING_CELLS,
   ringOf,
+  toolsLine,
+  withTurn,
   type Box,
 } from './fly-focus';
 
@@ -182,5 +185,59 @@ describe('hudStep', () => {
     expect(hudStep(order, 'b1', 'up')).toBe('a1');
     expect(hudStep(order, 'c1', 'down')).toBe('c1');
     expect(hudStep(order, 'a1', 'up')).toBe('a1');
+  });
+});
+
+describe('cardOf', () => {
+  const card = (
+    id: string,
+    sessionId: string,
+    kind: 'needs-you' | 'turn-ended' | 'setup-failed',
+    at: number,
+  ) => ({
+    id,
+    sessionId,
+    kind,
+    at,
+  });
+
+  it('takes what waits on the user before a turn that ended, the newest of each', () => {
+    const cards = [
+      card('e1', 's1', 'turn-ended', 5),
+      card('n1', 's1', 'needs-you', 1),
+      card('n2', 's1', 'needs-you', 3),
+      card('x', 's2', 'needs-you', 9),
+    ];
+    expect(cardOf(cards, 's1')?.id).toBe('n2');
+    expect(cardOf([card('e1', 's1', 'turn-ended', 5)], 's1')?.id).toBe('e1');
+    expect(cardOf(cards, 's3')).toBeUndefined();
+  });
+});
+
+describe('toolsLine', () => {
+  it('counts each tool past one, the calls last', () => {
+    expect(
+      toolsLine(
+        [
+          { name: 'Read', count: 3 },
+          { name: 'Edit', count: 1 },
+        ],
+        [{ name: 'message', count: 2 }],
+      ),
+    ).toBe('Read ×3 · Edit · message ×2');
+    expect(toolsLine([])).toBe('');
+  });
+});
+
+describe('withTurn', () => {
+  const turn = (id: string, startedAt: number, reply = '') => ({ id, startedAt, reply });
+
+  it('keeps the newest three, a row reported again in its place', () => {
+    let rows = [turn('a', 1), turn('b', 2), turn('c', 3)];
+    rows = withTurn(rows, turn('d', 4));
+    expect(rows.map((r) => r.id)).toEqual(['d', 'c', 'b']);
+    rows = withTurn(rows, turn('c', 3, 'later'));
+    expect(rows.map((r) => r.id)).toEqual(['d', 'c', 'b']);
+    expect(rows[1]?.reply).toBe('later');
   });
 });

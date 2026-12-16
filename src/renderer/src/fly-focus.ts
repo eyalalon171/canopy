@@ -199,3 +199,43 @@ export function hudStep(
   if (to === undefined) return centre;
   return order.find((s) => s.repo === to)?.key ?? centre;
 }
+
+/** What the pop-out and the HUD's centre need of a card: its session, kind and time. */
+interface SessionCard {
+  readonly sessionId: string;
+  readonly kind: 'needs-you' | 'turn-ended' | 'setup-failed';
+  readonly at: number;
+}
+
+/**
+ * A session's card for the pop-out and the HUD's centre (decisions 3 and 5): its newest that waits on the user (a
+ * dialog, a failed setup) before a turn that ended.
+ */
+export function cardOf<C extends SessionCard>(
+  cards: readonly C[],
+  sessionId: string,
+): C | undefined {
+  const own = cards.filter((c) => c.sessionId === sessionId).sort((a, b) => b.at - a.at);
+  return own.find((c) => c.kind !== 'turn-ended') ?? own[0];
+}
+
+/** A turn's tools in one line (decision 5): `Read ×3 · Edit · Bash ×2`, the session API's calls after them. */
+export function toolsLine(
+  tools: readonly { readonly name: string; readonly count: number }[],
+  calls: readonly { readonly name: string; readonly count: number }[] = [],
+): string {
+  return [...tools, ...calls]
+    .map((t) => (t.count > 1 ? `${t.name} ×${String(t.count)}` : t.name))
+    .join(' · ');
+}
+
+/** The HUD's turns (P6): a session's latest `max`, newest first, a row reported again replacing its older self. */
+export function withTurn<R extends { readonly id: string; readonly startedAt: number }>(
+  rows: readonly R[],
+  row: R,
+  max = 3,
+): R[] {
+  return [row, ...rows.filter((r) => r.id !== row.id)]
+    .sort((a, b) => b.startedAt - a.startedAt)
+    .slice(0, max);
+}
