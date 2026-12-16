@@ -1612,6 +1612,23 @@ test.describe("Fly's keys as green keycaps, and why Answer is dimmed (T7-22)", (
       await expect(terminal('s1')).toContainText(
         'fly answer: allow - {"Which colour?":"Red","Which size?":"Small"}',
       );
+
+      // The HUD's hint and its lent terminal's leave button (T7-28): the same green keycaps, before their words.
+      await flyButton.click();
+      await page.keyboard.press('v');
+      await page.keyboard.press('Enter');
+      const hud = fly.getByRole('group', { name: 'HUD' });
+      await expect(hud.locator('.fly-hud-centre')).toHaveAttribute('data-session-key', 's1');
+      const hint = hud.locator('.fly-hud-keys .fly-key');
+      await expect(hint.first()).toHaveText('←');
+      await expect(hint.first()).toHaveCSS('color', 'rgb(74, 222, 128)');
+      await page.keyboard.press('t');
+      const leave = hud.locator('.fly-hud-leave');
+      expect(await keyFirst(leave)).toBe(true);
+      await expect(leave.locator('.fly-key')).toHaveText('⌘.');
+      await expect(leave.locator('.fly-key')).toHaveCSS('color', 'rgb(74, 222, 128)');
+      await leave.click();
+      await expect(leave).toHaveCount(0);
     } finally {
       await app.close();
     }
