@@ -1760,3 +1760,64 @@ describe('ask-line (T5-116)', () => {
     expect(warned(rec)).toEqual(['without the line, the same question comes in text']);
   });
 });
+
+// Sprint 7.8: Claude's redraw after a resize (fixture: the sprint's run on Claude Code 2.1.348, 2026-12-16; one short
+// Haiku turn).
+describe('resize-redraw (sprint 7.8)', () => {
+  const setMark = (key: string, value: string | number) => (f: Fixture) => ({
+    ...f,
+    marks: f.marks.map((m) => (m.key === key ? { ...m, value } : m)),
+  });
+  const warned = (rec: ScenarioRecording) =>
+    resultOf('resize-redraw', rec)
+      .assertions.filter((a) => a.verdict === 'WARN')
+      .map((a) => a.what);
+
+  it('passes on the real run, whose four lines lost in five round trips are what P1 measured', () => {
+    const rec = recordingOf('resize-redraw');
+    expect(failed('resize-redraw', rec)).toEqual([]);
+    expect(warned(rec)).toEqual([]);
+  });
+
+  it('fails when the terminal loses more than two lines a round trip while it streams', () => {
+    const lost = JSON.stringify([23, 24, 83, 84, 143, 144, 203, 204, 263, 264, 280]);
+    expect(failed('resize-redraw', recordingOf('resize-redraw', setMark('lost', lost)))).toEqual([
+      'while it streams, the terminal loses at most 2 lines a round trip',
+    ]);
+  });
+
+  it('fails when a redraw at rest is slow or never comes, or the input box does not read after one', () => {
+    const slow = JSON.stringify([...Array<number>(19).fill(4), 151]);
+    expect(
+      failed('resize-redraw', recordingOf('resize-redraw', setMark('restRedrawMs', slow))),
+    ).toEqual(['at rest, Claude redraws within 150 ms of each of 20 resizes']);
+    const none = JSON.stringify([...Array<number>(19).fill(4), null]);
+    expect(
+      failed('resize-redraw', recordingOf('resize-redraw', setMark('restRedrawMs', none))),
+    ).toEqual(['at rest, Claude redraws within 150 ms of each of 20 resizes']);
+    expect(
+      failed('resize-redraw', recordingOf('resize-redraw', setMark('restReadable', 19))),
+    ).toEqual(['and its input box reads after every one']);
+  });
+
+  it('fails when the transcript lost a line, the run failed, or a key was added', () => {
+    expect(
+      failed('resize-redraw', recordingOf('resize-redraw', setMark('replyCount', 298))),
+    ).toEqual(['the transcript keeps every line of the reply']);
+    expect(
+      failed('resize-redraw', recordingOf('resize-redraw', setMark('keysAdded', '["someKey"]'))),
+    ).toEqual(['the launch added no key to `~/.claude.json`']);
+    const broken = (f: Fixture) => ({
+      ...f,
+      marks: [...f.marks, { scenario: 'resize-redraw', key: 'failed', value: 'timed out' }],
+    });
+    expect(failed('resize-redraw', recordingOf('resize-redraw', broken))).toEqual([
+      'the scenario ran',
+    ]);
+  });
+
+  it('warns when the resizes missed the stream', () => {
+    const rec = recordingOf('resize-redraw', setMark('streamTrips', 2));
+    expect(warned(rec)).toEqual(['the resizes came while the reply streamed']);
+  });
+});

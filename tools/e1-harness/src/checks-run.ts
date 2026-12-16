@@ -162,7 +162,7 @@ class Driver {
   launch(
     args: readonly string[],
     label: string,
-    size: { rows?: number } = {},
+    size: { rows?: number; cols?: number } = {},
     cwd = this.cwd,
   ): PtySession {
     const session = new PtySession({
@@ -1662,6 +1662,9 @@ const DRIVES: Record<Scenario, Drive> = {
   // T5-116: the ask line, appended to the system prompt.
   'ask-line': askLineDrive,
 
+  // Sprint 7.8: Claude's redraw after a resize, as Fly's live terminal makes one.
+  'resize-redraw': resizeRedrawDrive,
+
   /**
    * Which `env` a session runs with when its launch environment and the folder's two settings files set the same
    * keys (T2-26 trial on 2.1.340). Its status line, run at start, first writes what it got; no prompt, no tokens.
@@ -2825,6 +2828,109 @@ async function askLineDrive(d: Driver): Promise<void> {
     await delay(500);
   }
   spawnSync('git', ['checkout', '--', 'notes.txt'], { cwd: d.cwd });
+  const after = claudeJsonKeys();
+  d.mark('keysAdded', JSON.stringify(after.filter((k) => !before.includes(k))));
+  d.mark('keyCount', after.length);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Sprint 7.8: Claude's redraw after a resize. Fly's HUD lends a session's own terminal to its centre and back (P8),
+// which resizes it each way, as a window resize does. At rest, ten round trips between the workspace's size and the
+// HUD's, each way timed to Claude's first write after it; then the same round trips while a turn streams 300
+// numbered lines, whose lines the terminal holds after (its scrollback included) are counted against the reply's.
+// One short turn.
+
+/** The workspace's terminal at 1280 × 800, and the HUD's centre, as P1's trial measured them. */
+export const RESIZE_WORKSPACE = { cols: 131, rows: 49 } as const;
+export const RESIZE_HUD = { cols: 92, rows: 30 } as const;
+
+/** A turn whose reply is lines anyone can count. */
+export const RESIZE_TURN = 'Reply with the numbers 1 to 300, one per line, and nothing else.';
+
+/** The numbers a text shows on lines of their own, as Claude draws a reply's (`⏺ 1`, then `  2`). */
+export function numberedLines(text: string): Set<number> {
+  const found = new Set<number>();
+  for (const line of text.split('\n')) {
+    const match = /^\s*(?:⏺\s*)?(\d{1,3})\s*$/.exec(line);
+    if (match !== null) found.add(Number(match[1]));
+  }
+  return found;
+}
+
+async function resizeRedrawDrive(d: Driver): Promise<void> {
+  // Only the keys a launch added are recorded, never the user's whole list: a fixture is cut from this run.
+  const before = claudeJsonKeys();
+  const id = randomUUID();
+  const launchedAt = now();
+  const session = d.launch(['--session-id', id], 'resize', RESIZE_WORKSPACE);
+  // The time of Claude's first write after a resize, or undefined when none came within a second.
+  let firstWrite: ((at: number) => void) | undefined;
+  session.onOutput((_data, at) => {
+    firstWrite?.(at);
+    firstWrite = undefined;
+  });
+  const resizeTimed = (size: { readonly cols: number; readonly rows: number }) =>
+    new Promise<number | undefined>((resolve) => {
+      const at = now();
+      const timer = setTimeout(() => {
+        firstWrite = undefined;
+        resolve(undefined);
+      }, 1000);
+      firstWrite = (written) => {
+        clearTimeout(timer);
+        resolve(written - at);
+      };
+      session.resize(size.cols, size.rows);
+    });
+  try {
+    await d.ready(session, launchedAt, id);
+    const redraws: (number | null)[] = [];
+    let readable = 0;
+    for (let trip = 0; trip < 10; trip++) {
+      for (const size of [RESIZE_HUD, RESIZE_WORKSPACE]) {
+        const ms = await resizeTimed(size);
+        redraws.push(ms === undefined ? null : Math.round(ms * 10) / 10);
+        await delay(300);
+        if (SCREEN.ready.test(session.screen())) readable++;
+      }
+    }
+    d.mark('restRedrawMs', JSON.stringify(redraws));
+    d.mark('restReadable', readable);
+
+    // While it streams: a round trip every 300 ms from its fifth line until its `Stop`.
+    const typedAt = now();
+    // An object, as the hook sets it from a callback.
+    const turn: { stopped?: ReceivedEvent } = {};
+    const streaming = () => turn.stopped === undefined;
+    const stop = d
+      .hook((p) => p.hook_event_name === 'Stop', typedAt)
+      .then((event) => {
+        turn.stopped = event;
+        return event;
+      });
+    await session.type(RESIZE_TURN);
+    await session.waitForScreen((screen) => numberedLines(screen).has(5), TURN_TIMEOUT);
+    let trips = 0;
+    while (streaming()) {
+      session.resize(RESIZE_HUD.cols, RESIZE_HUD.rows);
+      await delay(150);
+      session.resize(RESIZE_WORKSPACE.cols, RESIZE_WORKSPACE.rows);
+      await delay(150);
+      if (streaming()) trips++;
+    }
+    const event = await stop;
+    await delay(1000);
+    const message = (event.payload as unknown as Record<string, unknown>)['last_assistant_message'];
+    const replied = numberedLines(typeof message === 'string' ? message : '');
+    const held = numberedLines(session.text());
+    d.mark('streamTrips', trips);
+    d.mark('replyCount', replied.size);
+    d.mark('lost', JSON.stringify([...replied].filter((n) => !held.has(n)).sort((a, b) => a - b)));
+    await d.exit(session);
+  } catch (error) {
+    d.mark('failed', error instanceof Error ? error.message : String(error));
+    session.kill('SIGKILL');
+  }
   const after = claudeJsonKeys();
   d.mark('keysAdded', JSON.stringify(after.filter((k) => !before.includes(k))));
   d.mark('keyCount', after.length);

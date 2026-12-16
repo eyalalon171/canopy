@@ -97,6 +97,8 @@ export const SCENARIOS = [
   'fly-answer',
   // T5-116: the ask line, appended to the system prompt with `--append-system-prompt`. Four short turns.
   'ask-line',
+  // Sprint 7.8: Claude's redraw after a resize, as Fly's live terminal makes one. One short turn.
+  'resize-redraw',
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -2130,6 +2132,14 @@ export const CHECKS: readonly Check[] = [
     why: "A repo's sessions get Canopy's ask line, so a question with a few answers comes as `AskUserQuestion`, which Fly answers with a key: the line must turn such a question into the tool, leave an open one in text, keep a repo's own appended prompt, and save nothing to `~/.claude.json`.",
     score: scoreAskLine,
   },
+  // Sprint 7.8: Claude's redraw after a resize, as Fly's HUD lends a session's terminal and gives it back.
+  {
+    name: 'resize-redraw',
+    scenario: 'resize-redraw',
+    source: 'sprint 7.8 (P1, P8), `src/renderer/src/terminal.ts`',
+    why: "Fly's HUD lends a session's own terminal to its centre and back, which resizes it each way: at rest Claude must redraw within 150 ms and its input box read after, and the transcript must keep every line of a reply. While Claude streams, a resize drops lines from the screen, as a window resize does: P1 measured at most two a round trip, and the sprint shipped with that, so more is a FAIL.",
+    score: scoreResizeRedraw,
+  },
   // Sprint 7.1 (P12): what Fly's cards and feed read, with the adapter's own reading (`fly.ts`, types only).
   {
     name: 'fly-permission',
@@ -2922,4 +2932,61 @@ function scoreAskLine(rec: ScenarioRecording): Assertion[] {
     ),
   );
   return out;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Sprint 7.8: Claude's redraw after a resize, at rest and while a turn streams.
+
+/** The most a redraw may take after a resize, each way (the brief's C5). */
+export const RESIZE_REDRAW_MS = 150;
+
+/** The most lines a round trip lost from the screen while Claude streamed, as P1 measured (8 in 7; 4 in 5 here). */
+export const RESIZE_LOST_PER_TRIP = 2;
+
+function scoreResizeRedraw(rec: ScenarioRecording): Assertion[] {
+  const failure = rec.marks.get('failed');
+  if (typeof failure === 'string') return [ok('the scenario ran', false, failure)];
+  const redraws = JSON.parse(str(rec, 'restRedrawMs')) as (number | null)[];
+  const slowest = redraws.reduce<number>((most, ms) => Math.max(most, ms ?? Infinity), 0);
+  const readable = num(rec, 'restReadable');
+  const trips = num(rec, 'streamTrips');
+  const replied = num(rec, 'replyCount');
+  const lost = JSON.parse(str(rec, 'lost')) as number[];
+  const added = JSON.parse(str(rec, 'keysAdded')) as string[];
+  const count = num(rec, 'keyCount');
+  return [
+    ok(
+      `at rest, Claude redraws within ${String(RESIZE_REDRAW_MS)} ms of each of 20 resizes`,
+      redraws.length === 20 && slowest <= RESIZE_REDRAW_MS,
+      `${String(redraws.length)} resizes, the slowest ${redraws.includes(null) ? 'never redrew' : `${String(slowest)} ms`}`,
+    ),
+    ok(
+      'and its input box reads after every one',
+      readable === redraws.length,
+      `${String(readable)} of ${String(redraws.length)}`,
+    ),
+    ok(
+      'the transcript keeps every line of the reply',
+      replied === 300,
+      `${String(replied)} of 300 lines`,
+    ),
+    // A check of a race asserts that it happened: the resizes must come while the reply streams.
+    {
+      what: 'the resizes came while the reply streamed',
+      verdict: trips >= 3 ? 'PASS' : 'WARN',
+      measured: `${String(trips)} round trips before its Stop`,
+    },
+    ok(
+      `while it streams, the terminal loses at most ${String(RESIZE_LOST_PER_TRIP)} lines a round trip`,
+      lost.length <= RESIZE_LOST_PER_TRIP * trips,
+      lost.length === 0
+        ? `all ${String(replied)} held`
+        : `${String(lost.length)} lost in ${String(trips)} (${lost.slice(0, 12).join(', ')}${lost.length > 12 ? ', …' : ''})`,
+    ),
+    ok(
+      'the launch added no key to `~/.claude.json`',
+      count > 0 && added.length === 0,
+      added.length === 0 ? `${String(count)} keys, none added` : `added: ${added.join(', ')}`,
+    ),
+  ];
 }
