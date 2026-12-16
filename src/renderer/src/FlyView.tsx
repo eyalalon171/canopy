@@ -174,7 +174,7 @@ export function time(at: number): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
-/** What a key is for, on its button (P8). */
+/** What a key is for, as a keycap before its button's text (P8, T7-22). */
 function Key({ k }: { readonly k: string }) {
   return (
     <kbd className="fly-key" aria-hidden="true">
@@ -347,7 +347,7 @@ function Detail({
           disabled={session === undefined}
           onClick={onOpen}
         >
-          {setup ? 'Open Setup' : 'Open'} <Key k="o" />
+          <Key k="o" /> {setup ? 'Open Setup' : 'Open'}
         </button>
         {ended && (
           <button
@@ -356,7 +356,7 @@ function Detail({
             disabled={session === undefined}
             onClick={onMarkSeen}
           >
-            Mark seen <Key k="s" />
+            <Key k="s" /> Mark seen
           </button>
         )}
         {folded ? (
@@ -369,7 +369,7 @@ function Detail({
             title="Later: it comes back by itself when its session does anything new"
             onClick={onNotYet}
           >
-            Not yet <Key k="l" />
+            <Key k="l" /> Not yet
           </button>
         )}
       </footer>
@@ -883,7 +883,7 @@ export function FlyView({
               showInbox(false);
             }}
           >
-            Inbox <Key k="i" />
+            <Key k="i" /> Inbox
           </button>
           <button
             type="button"
@@ -892,7 +892,7 @@ export function FlyView({
               showOverview();
             }}
           >
-            Overview <Key k="v" />
+            <Key k="v" /> Overview
           </button>
         </span>
         <label className="fly-filter">
@@ -923,7 +923,7 @@ export function FlyView({
             setDrawerOpen(!drawerOpen);
           }}
         >
-          Canopy’s session <Key k="c" />
+          <Key k="c" /> Canopy’s session
         </button>
         <button type="button" className="fly-close" aria-label="Close Fly" onClick={onClose}>
           ×
