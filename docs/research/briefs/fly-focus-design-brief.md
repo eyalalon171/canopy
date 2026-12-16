@@ -53,8 +53,12 @@ rail's lights with the neighbours peeking), motion of none, 120 or 200 ms, and a
    the reply as Markdown elements, the tool calls in a line), and a waiting dialog with 7.2's answers. In the HUD, ←/→
    step to the previous or next session, ↑/↓ to the previous or next repo; a click on a ring tile centres it.
 6. **The live terminal on a key** (maintainer): `t` moves the session's own terminal into the HUD's centre, resized to
-   it (Claude redraws), typeable; **⌘Esc** steps back to the readable centre, since Esc belongs to Claude (it
-   interrupts a turn). Leaving the HUD gives the terminal back to the workspace at its size there.
+   it (Claude redraws), typeable; **⌘.** steps back to the readable centre, since Esc belongs to Claude (it
+   interrupts a turn), and so does a click on the key's hint below it. Leaving the HUD gives the terminal back to the
+   workspace at its size there. *Amended 2026-12-16 (maintainer, T7-28): the key was ⌘Esc, which a real keystroke
+   never brought to Canopy on a Mac in T7-28's check (the ⌘ key arrived and the Escape didn't, in main, the page and
+   the menu alike), while ⌘., macOS's own cancel, did. Main catches the key in `before-input-event`, ahead of the page
+   and xterm, and takes ⌘Esc too where it arrives.*
 7. **The HUD counts as looking; focus doesn't** (maintainer): a session put in the HUD's centre marks its *turn ended*
    item seen, as *Open* does; moving focus over tiles, the pop-out included, never does.
 8. **Answer keys where the dialog shows whole** (maintainer): 7.2's keys answer in the inbox's detail and the HUD's
@@ -64,9 +68,9 @@ rail's lights with the neighbours peeking), motion of none, 120 or 200 ms, and a
 10. **One focus, kept** (maintainer): the session focused in the overview is the one whose item the inbox selects, and
     the other way round; `v`/`i` keep it in view. Reopening Fly shows the view it was left in (inbox or overview) on the
     same focus, never the HUD or the live terminal.
-11. **The Esc ladder** (maintainer): live terminal → (⌘Esc) the HUD → (Esc) the overview on the same focus → (Esc) the
-    workspace, on the session and tab the user came from; `o` opens the focused session instead. Canopy's drawer, when
-    open, closes first, as today.
+11. **The Esc ladder** (maintainer; ⌘. since T7-28, decision 6): live terminal → (⌘.) the HUD → (Esc) the overview
+    on the same focus → (Esc) the workspace, on the session and tab the user came from; `o` opens the focused session
+    instead. Canopy's drawer, when open, closes first, as today.
 12. **One sprint, the live terminal's trial at its opening** (maintainer): **7.8 fly-focus**, the next batch's lead
     item. The live terminal is built only if the trial passes C5; otherwise it is deferred with that trigger, and the
     rest ships.
