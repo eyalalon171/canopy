@@ -2,25 +2,43 @@
  * Fly's overview (sprint 7.7, P5; moved from `FlyView.tsx` by sprint 7.8): every running session as a tile under its
  * repo, whose heading carries its batch's branches as small bars and the train's state. Sprint 7.8 (the Fly focus
  * brief, decisions 2, 3 and 9) gives it a focus: one tile has a ring and the real focus (a roving `tabindex`), moved by
- * arrows by position (`fly-focus.ts`) or a click; a double click, or the tile's name, opens its session. The focused
- * tile pops out over its neighbours, which never move: twice its size, opening left or up near the edge, with its
- * session's head, last reply, plan steps and any dialog's buttons, which a click answers and its keys don't
- * (decision 8). Nothing animates.
+ * arrows by position (`fly-focus.ts`) or a click; a double click, or the tile's name, opens its session. T7-23 gives
+ * each tile its status and time under its name, its left edge in its light's colour and its marks, the lead's among
+ * them, at its foot (spike 2's tile D). T7-25 (spike B) grows the focused tile in place over two columns and two rows,
+ * and the grid makes room, so no tile is covered; it shows the pop-out (spike 2's D with C's band): a band in the
+ * sidebar's pill colour with the status and time, what was asked, the turn's tools, the reply, the plan steps and any
+ * dialog's buttons, which a click answers and its keys don't (decision 8), and the marks with spend and the lead at its
+ * foot. Nothing animates.
  */
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { RepoBatch } from '../../shared/batch';
-import type { FlyCard } from '../../shared/fly';
+import type { FlyCard, FlyTurnStart } from '../../shared/fly';
 import type { RepoPlan } from '../../shared/plan';
+import { messageSender } from '../../shared/message-sender';
 import type { SpendMark as Spend } from '../../shared/project-settings';
+import { turnStarter } from './activity-view';
 import { FlyAnswer } from './FlyAnswer';
-import { cardOf, popoutPlacement, type Box } from './fly-focus';
-import { ClaudeCardBody, PlanSteps, Reply, SessionHead, TRAIN_WORD } from './FlyParts';
-import { lastLine, overviewRepos, placeText, progressOf, sessionWhere } from './fly-view';
+import { useTurns } from './FlyHud';
+import { askedLabel, askedOf, cardOf, grownCell } from './fly-focus';
+import {
+  ClaudeCardBody,
+  litClass,
+  Marks,
+  PlanSteps,
+  Progress,
+  Reply,
+  SessionTitle,
+  StatusBand,
+  StatusLine,
+  TRAIN_WORD,
+  WaitsOn,
+} from './FlyParts';
+import { isLead, lastLine, overviewRepos, placeText, sessionWhere } from './fly-view';
 import { Light } from './Light';
-import { lightOf, sessionLabel, usageParts, type SessionEntry } from './model';
+import type { MessageMap } from './messages-view';
+import { lightOf, sessionLabel, type SessionEntry } from './model';
 import { ModeChip } from './ModeViews';
-import { ArtifactBadge, ContextBar, PullRequestBadge } from './session-badges';
 import { SpendMark } from './SpendMark';
 
 interface Repo {
@@ -28,23 +46,14 @@ interface Repo {
   readonly name: string;
 }
 
-/** The gap between tiles (`.fly-tiles`), which the pop-out spans to be two tiles wide. */
-const TILE_GAP = 8;
-
-/** The overview's tiles as boxes, in the page's coordinates, for an arrow's move (`moveFocus`). */
-export function tileBoxes(root: ParentNode): Box[] {
-  return [...root.querySelectorAll<HTMLElement>('.fly-overview .fly-tile[data-session-key]')].map(
-    (tile) => {
-      const r = tile.getBoundingClientRect();
-      return {
-        key: tile.dataset['sessionKey'] ?? '',
-        x: r.left,
-        y: r.top,
-        w: r.width,
-        h: r.height,
-      };
-    },
-  );
+/** The overview's columns, as its grids lay them out at the window's width (every repo's grid has the same). */
+export function overviewColumns(root: ParentNode): number {
+  const grid = root.querySelector<HTMLElement>('.fly-overview .fly-tiles');
+  if (grid === null) return 1;
+  const tracks = getComputedStyle(grid)
+    .gridTemplateColumns.split(' ')
+    .filter((t) => t !== '');
+  return Math.max(1, tracks.length);
 }
 
 interface Props {
@@ -56,9 +65,15 @@ interface Props {
   readonly replies: Readonly<Record<string, string>>;
   /** Main's cards, for the focused session's dialog. */
   readonly cards: readonly FlyCard[];
+  /** The turns as they opened, for what the focused session was asked (T7-23). */
+  readonly starts: Readonly<Record<string, readonly FlyTurnStart[]>>;
+  /** The time each status line counts from (T7-23). */
+  readonly now: number;
+  /** The window's copy of the message log: a turn's sender is named as the sidebar names it (T7-27). */
+  readonly messages: MessageMap;
   /** The focused session's key. */
   readonly focus: string | undefined;
-  /** Fly shows the overview: the focused tile takes the real focus and pops out. */
+  /** Fly shows the overview: the focused tile takes the real focus and grows. */
   readonly active: boolean;
   readonly onFocus: (key: string) => void;
   readonly onOpen: (sessionId: string) => void;
@@ -72,6 +87,9 @@ export function Overview({
   spendMarks,
   replies,
   cards,
+  starts,
+  now,
+  messages,
   focus,
   active,
   onFocus,
@@ -80,6 +98,23 @@ export function Overview({
   const view = overviewRepos(repos, running, batches);
   const section = useRef<HTMLElement>(null);
   const focused = running.find((s) => s.key === focus);
+
+  // T7-25: the grids' columns, for the cell the focused tile grows over; measured before the first paint and on a
+  // resize, as `repeat(auto-fill, …)` sets them by the width.
+  const [columns, setColumns] = useState(0);
+  useLayoutEffect(() => {
+    const area = section.current;
+    if (area === null) return;
+    const measure = () => {
+      setColumns(overviewColumns(area));
+    };
+    measure();
+    const resized = new ResizeObserver(measure);
+    resized.observe(area);
+    return () => {
+      resized.disconnect();
+    };
+  }, [view.length]);
 
   // The real focus follows the ring, so a screen reader names the session (the accepted default).
   useEffect(() => {
@@ -90,7 +125,7 @@ export function Overview({
     if (tile === null || tile === undefined) return;
     if (document.activeElement !== tile) tile.focus({ preventScroll: true });
     tile.scrollIntoView({ block: 'nearest' });
-  }, [active, focus]);
+  }, [active, focus, columns]);
 
   return (
     <section className="fly-overview" aria-label="Overview" ref={section}>
@@ -115,39 +150,45 @@ export function Overview({
             )}
           </div>
           <div className="fly-tiles">
-            {sessions.map((s) => (
-              <Tile
-                key={s.key}
-                session={s}
-                plans={plans}
-                reply={s.id === undefined ? undefined : replies[s.id]}
-                focused={s.key === focused?.key}
-                onFocus={() => {
-                  onFocus(s.key);
-                }}
-                onOpen={() => {
-                  if (s.id !== undefined) onOpen(s.id);
-                }}
-              />
-            ))}
+            {sessions.map((s, n) => {
+              const isFocused = s.key === focused?.key;
+              const reply = s.id === undefined ? undefined : replies[s.id];
+              return (
+                <Tile
+                  key={s.key}
+                  session={s}
+                  plans={plans}
+                  reply={reply}
+                  lead={isLead(s, batches)}
+                  now={now}
+                  focused={isFocused}
+                  grown={isFocused && active && columns > 0 ? grownCell(n, columns) : undefined}
+                  onFocus={() => {
+                    onFocus(s.key);
+                  }}
+                  onOpen={() => {
+                    if (s.id !== undefined) onOpen(s.id);
+                  }}
+                >
+                  {isFocused && active && columns > 0 && (
+                    <PopoutBody
+                      session={s}
+                      place={placeText(repo.name, sessionWhere(s))}
+                      plans={plans}
+                      reply={reply}
+                      card={s.id === undefined ? undefined : cardOf(cards, s.id)}
+                      starts={s.id === undefined ? undefined : starts[s.id]}
+                      lead={isLead(s, batches)}
+                      now={now}
+                      messages={messages}
+                    />
+                  )}
+                </Tile>
+              );
+            })}
           </div>
         </div>
       ))}
-      {active && focused !== undefined && (
-        <Popout
-          session={focused}
-          place={placeText(
-            repos.find((r) => r.path === focused.repoPath)?.name,
-            sessionWhere(focused),
-          )}
-          plans={plans}
-          reply={focused.id === undefined ? undefined : replies[focused.id]}
-          card={focused.id === undefined ? undefined : cardOf(cards, focused.id)}
-          onOpen={() => {
-            if (focused.id !== undefined) onOpen(focused.id);
-          }}
-        />
-      )}
     </section>
   );
 }
@@ -156,24 +197,51 @@ interface TileProps {
   readonly session: SessionEntry;
   readonly plans: readonly RepoPlan[];
   readonly reply: string | undefined;
+  readonly lead: boolean;
+  readonly now: number;
   readonly focused: boolean;
+  /** T7-25: focused while the overview shows, the cell it grows over; its pop-out is its children. */
+  readonly grown: ReturnType<typeof grownCell> | undefined;
   readonly onFocus: () => void;
   readonly onOpen: () => void;
+  readonly children: ReactNode;
 }
 
-/** One session's tile (7.7, P5): a click focuses it, a double click or its name opens it (the accepted default). */
-function Tile({ session: s, plans, reply, focused, onFocus, onOpen }: TileProps) {
-  const progress = progressOf(s, plans);
+/**
+ * One session's tile (7.7, P5; T7-23's look D): a click focuses it, a double click or its name opens it (the accepted
+ * default). Grown (T7-25), the same element holds the pop-out, so the focus stays on it as it grows.
+ */
+function Tile({
+  session: s,
+  plans,
+  reply,
+  lead,
+  now,
+  focused,
+  grown,
+  onFocus,
+  onOpen,
+  children,
+}: TileProps) {
   const line = lastLine(reply);
-  const parts = usageParts(s.usage);
-  const pr = s.usage?.pullRequest;
+  const classes = ['fly-tile', litClass(lightOf(s))];
+  if (focused) classes.push('focused');
+  if (grown !== undefined) classes.push('grown', 'fly-popout');
   return (
     <article
-      className={focused ? 'fly-tile focused' : 'fly-tile'}
+      className={classes.join(' ')}
       aria-label={sessionLabel(s)}
       aria-current={focused ? 'true' : undefined}
       tabIndex={focused ? 0 : -1}
       data-session-key={s.key}
+      style={
+        grown === undefined
+          ? undefined
+          : {
+              gridRow: `${String(grown.row)} / span ${String(grown.rowSpan)}`,
+              gridColumn: `${String(grown.column)} / span ${String(grown.columnSpan)}`,
+            }
+      }
       onClick={(event) => {
         if ((event.target as HTMLElement).closest('button') !== null) return;
         onFocus();
@@ -182,54 +250,35 @@ function Tile({ session: s, plans, reply, focused, onFocus, onOpen }: TileProps)
         if (event.target === event.currentTarget && !focused) onFocus();
       }}
       onDoubleClick={(event) => {
-        if ((event.target as HTMLElement).closest('button') !== null) return;
+        if ((event.target as HTMLElement).closest('button, textarea, input, a') !== null) return;
         onOpen();
       }}
     >
-      <div className="fly-session-top">
-        <Light light={lightOf(s)} />
-        <button type="button" className="fly-tile-name" title="Open this session" onClick={onOpen}>
-          {sessionLabel(s)}
-        </button>
-        {s.branch !== undefined && <span className="fly-branch">{s.branch}</span>}
-      </div>
-      {progress !== undefined && (
-        <span className="fly-progress">
-          {progress.label}
-          {progress.progress !== undefined && progress.progress.total > 0 && (
-            <>
-              <span className="fly-bar" aria-hidden="true">
-                <i
-                  style={{
-                    width: `${String(Math.round((100 * progress.progress.done) / progress.progress.total))}%`,
-                  }}
-                />
-              </span>
-              {progress.progress.done}/{progress.progress.total}
-            </>
-          )}
-          {progress.text !== undefined && (
-            <span className="fly-progress-text">{progress.text}</span>
-          )}
-        </span>
-      )}
-      {line !== '' && (
-        <span className="fly-last-reply" title={line}>
-          {line}
-        </span>
-      )}
-      {(parts?.contextPercent !== undefined || pr !== undefined || s.artifact !== undefined) && (
-        <div className="fly-tile-marks">
-          {parts?.contextPercent !== undefined && (
-            <span className="fly-tile-context">
-              <ContextBar parts={parts} />
+      {grown !== undefined ? (
+        children
+      ) : (
+        <>
+          <div className="fly-session-top">
+            <Light light={lightOf(s)} />
+            <button
+              type="button"
+              className="fly-tile-name"
+              title="Open this session"
+              onClick={onOpen}
+            >
+              {sessionLabel(s)}
+            </button>
+            {s.branch !== undefined && <span className="fly-branch">{s.branch}</span>}
+          </div>
+          <StatusLine session={s} now={now} />
+          <Progress session={s} plans={plans} />
+          {line !== '' && (
+            <span className="fly-last-reply" title={line}>
+              {line}
             </span>
           )}
-          {pr !== undefined && s.id !== undefined && <PullRequestBadge sessionId={s.id} pr={pr} />}
-          {s.artifact !== undefined && s.id !== undefined && (
-            <ArtifactBadge sessionId={s.id} artifact={s.artifact} />
-          )}
-        </div>
+          <Marks session={s} lead={lead} />
+        </>
       )}
     </article>
   );
@@ -241,73 +290,58 @@ interface PopoutProps {
   readonly plans: readonly RepoPlan[];
   readonly reply: string | undefined;
   readonly card: FlyCard | undefined;
-  readonly onOpen: () => void;
+  readonly starts: readonly FlyTurnStart[] | undefined;
+  readonly lead: boolean;
+  readonly now: number;
+  readonly messages: MessageMap;
 }
 
 /**
- * The focused tile's pop-out (decision 3), drawn over the tiles to its right and below, which never move: placed
- * after each render and on a scroll or a resize, from the tile's box and its own size (`popoutPlacement`).
+ * The grown tile's pop-out (decision 3 as amended; T7-23's D with C's band): the status band, the session's title,
+ * progress and the tool its dialog waits on, what was asked with the turn's tools, the reply, the plan steps, a
+ * waiting dialog with its buttons, and the marks with spend and the lead at its foot.
  */
-function Popout({ session, place, plans, reply, card, onOpen }: PopoutProps) {
-  const pop = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    // Its own parent, the overview's section: on a remount (back from the HUD) the section's ref isn't set yet when
-    // this runs, as a parent's ref is attached after its children's layout effects.
-    const element = pop.current;
-    const area = element?.parentElement;
-    if (element === null || area === null || area === undefined) return;
-    const place = () => {
-      const tile = area.querySelector<HTMLElement>(
-        `.fly-tile[data-session-key="${CSS.escape(session.key)}"]`,
-      );
-      if (tile === null) return;
-      const a = area.getBoundingClientRect();
-      const t = tile.getBoundingClientRect();
-      const box = {
-        key: session.key,
-        x: t.left - a.left + area.scrollLeft,
-        y: t.top - a.top + area.scrollTop,
-        w: t.width,
-        h: t.height,
-      };
-      const visible = {
-        x: area.scrollLeft,
-        y: area.scrollTop,
-        w: area.clientWidth,
-        h: area.clientHeight,
-      };
-      element.style.width = `${String(Math.min(2 * t.width + TILE_GAP, visible.w))}px`;
-      element.style.minHeight = `${String(Math.min(2 * t.height + TILE_GAP, visible.h))}px`;
-      element.style.maxHeight = `${String(visible.h)}px`;
-      const at = popoutPlacement(box, { w: element.offsetWidth, h: element.offsetHeight }, visible);
-      element.style.left = `${String(at.x)}px`;
-      element.style.top = `${String(at.y)}px`;
-      element.dataset['opens'] = `${at.left ? 'left' : 'right'} ${at.up ? 'up' : 'down'}`;
-    };
-    place();
-    area.addEventListener('scroll', place);
-    const resized = new ResizeObserver(place);
-    resized.observe(area);
-    resized.observe(element);
-    return () => {
-      area.removeEventListener('scroll', place);
-      resized.disconnect();
-    };
-  });
+function PopoutBody({
+  session,
+  place,
+  plans,
+  reply,
+  card,
+  starts,
+  lead,
+  now,
+  messages,
+}: PopoutProps) {
+  // A message's turn without the log's `Message from @…: ` (T7-27's `turnStarter`), its sender as the sidebar names it.
+  const turns = useTurns(session.id).map((t) => ({
+    ...t,
+    prompt: turnStarter(t)?.prompt ?? t.prompt,
+  }));
+  const light = lightOf(session);
+  const asked = askedOf(starts, turns, light === 'working' || light === 'needs_you');
+  const sender =
+    asked?.sender === undefined || session.id === undefined
+      ? asked?.sender
+      : (messageSender(messages.values(), session.id, asked.sender) ?? asked.sender);
   const dialog = card !== undefined && card.kind === 'needs-you' && card.dialog !== undefined;
   return (
-    <aside
-      ref={pop}
-      className="fly-popout"
-      aria-label={`${sessionLabel(session)}, focused`}
-      data-session-key={session.key}
-      onDoubleClick={(event) => {
-        if ((event.target as HTMLElement).closest('button, textarea, input') !== null) return;
-        onOpen();
-      }}
-    >
-      <SessionHead session={session} place={place} plans={plans} card={card} />
-      <Reply className="fly-reply fly-popout-reply" text={reply} />
+    <>
+      <StatusBand session={session} now={now} />
+      <header className="fly-session-head">
+        <SessionTitle session={session} place={place} />
+        <Progress session={session} plans={plans} />
+        <WaitsOn card={card} />
+      </header>
+      {asked !== undefined && (
+        <div className="fly-asked">
+          <span className="fly-asked-label">{askedLabel(asked.from, sender)}</span> {asked.prompt}
+        </div>
+      )}
+      {asked !== undefined && asked.tools !== '' && (
+        <div className="fly-turn-tools">{asked.tools}</div>
+      )}
+      {/* The reply is the last turn's: an open turn has none yet. */}
+      {asked?.open !== true && <Reply className="fly-reply fly-popout-reply" text={reply} />}
       <PlanSteps session={session} plans={plans} />
       {dialog && (
         <div className="fly-popout-dialog">
@@ -316,6 +350,7 @@ function Popout({ session, place, plans, reply, card, onOpen }: PopoutProps) {
           <FlyAnswer card={card} active={false} />
         </div>
       )}
-    </aside>
+      <Marks session={session} lead={lead} cost />
+    </>
   );
 }

@@ -6,7 +6,7 @@
  * fold stay across a switch. Keyboard first (P8), while focus isn't in a text field. Every text is shown as text, a
  * reply's Markdown built as elements (P3), never as HTML.
  */
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 
 import type { FlyLine, FlySnapshot, FlyTurnStart } from '../../shared/fly';
 import type { FlyCardAction, FlyVia } from '../../shared/fly'; // T7-20
@@ -53,8 +53,8 @@ import { FlyAnswer } from './FlyAnswer'; // 7.2
 import { ClaudeCardBody, TRAIN_WORD } from './FlyParts'; // 7.8
 import { FlyHud } from './FlyHud'; // 7.8
 import type { MessageMap } from './messages-view'; // T7-27
-import { Overview, tileBoxes } from './FlyOverview'; // 7.8
-import { arrowOf, hudStep, moveFocus } from './fly-focus'; // 7.8
+import { Overview, overviewColumns } from './FlyOverview'; // 7.8
+import { arrowOf, hudStep, moveFocus, plainBoxes } from './fly-focus'; // 7.8
 import { hooksLine } from './fly-answer'; // 7.2
 import { doneOutOfView, withSeen, type Waiting, type WaitingSession } from './waiting';
 
@@ -84,6 +84,8 @@ interface Props {
   /** Sprint 7.7 (P6): the ticker's *Activity →*, as *Activity*'s own button opens it. */
   readonly onOpenActivity: () => void;
   readonly onClose: () => void;
+  /** T7-24: the HUD's centred session, for the rail's mark; undefined while no HUD shows. */
+  readonly onHudCentre?: (key: string | undefined) => void;
 }
 
 /** Fly as main holds it, followed from the window's start: the button's count needs it before the page opens. */
@@ -566,6 +568,7 @@ export function FlyView({
   onMarkSeen,
   onOpenActivity,
   onClose,
+  onHudCentre,
 }: Props) {
   const [repoFilter, setRepoFilter] = useState<string>();
   const [laterOpen, setLaterOpen] = useState(false);
@@ -647,7 +650,8 @@ export function FlyView({
   };
 
   // Sprint 7.8: the overview's order, its focus (the first tile when the focused session is gone), and the HUD's.
-  const ordered = overviewRepos(repos, shownRunning, batches).flatMap((r) => r.sessions);
+  const tileGroups = overviewRepos(repos, shownRunning, batches);
+  const ordered = tileGroups.flatMap((r) => r.sessions);
   const focused = ordered.find((s) => s.key === focusKey) ?? ordered[0];
   const itemOf = (key: string) => rows.find((i) => sessionOf(i)?.key === key);
   /** P4: focuses a session, and selects its item in the inbox when it has one. */
@@ -671,6 +675,14 @@ export function FlyView({
     if (key !== undefined) setFocusKey(key);
     setMode('overview');
   };
+  // T7-24: the rail marks the HUD's centre, as the sidebar marks the selected session; nothing while no HUD shows.
+  // A layout effect, so the rail's mark moves in the same paint as the centre.
+  const hudCentre = hidden ? undefined : hud?.centre;
+  useLayoutEffect(() => {
+    onHudCentre?.(hudCentre);
+    // onHudCentre changes identity each render; the mark follows the centre.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hudCentre]);
   /** P9: up one level, to the view the HUD was opened from, on the session it showed. */
   const leaveHud = () => {
     if (hud === undefined) return;
@@ -760,7 +772,12 @@ export function FlyView({
     }
     if (!overview) return false;
     if (direction !== undefined) {
-      const to = moveFocus(tileBoxes(document), focused?.key, direction);
+      // T7-25: by the tiles' places with none grown, so the room the focused tile makes never moves an arrow's target.
+      const plain = plainBoxes(
+        tileGroups.map((g) => g.sessions.map((s) => s.key)),
+        overviewColumns(document),
+      );
+      const to = moveFocus(plain, focused?.key, direction);
       if (to !== undefined) focusSession(to);
       return true;
     }
@@ -944,6 +961,8 @@ export function FlyView({
             replies={fly.replies}
             cards={fly.cards}
             starts={fly.starts}
+            batches={batches}
+            now={now}
             messages={messages}
             onCentre={(key) => {
               setHud({ ...hud, centre: key, live: false });
@@ -982,6 +1001,9 @@ export function FlyView({
               spendMarks={spendMarks}
               replies={fly.replies}
               cards={fly.cards}
+              starts={fly.starts}
+              now={now}
+              messages={messages}
               focus={focused?.key}
               active={!hidden}
               onFocus={focusSession}

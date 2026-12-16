@@ -19,7 +19,8 @@ import type {
   RepoPlan,
 } from '../../shared/plan';
 import type { PlanItemRef } from '../../shared/start';
-import { folderName, type SessionEntry } from './model';
+import { LIGHT_NAMES } from './Light';
+import { ageText, folderName, type Light, type SessionEntry } from './model';
 import { inlinePieces } from './plans-view';
 import { waitingAt, waitingKey, waitingSession, type Waiting } from './waiting';
 
@@ -202,6 +203,28 @@ export function cardKind(card: FlyCard): string {
 export function sessionWhere(entry: SessionEntry): string | undefined {
   if (entry.canopy === true) return undefined;
   return entry.branch ?? (entry.detached ? 'detached' : folderName(entry.folder));
+}
+
+/**
+ * A session's status in words, with how long it has had it (T7-23): its light's name as the legend says it, and the
+ * time since the light changed, *Working · 2 min*; the name alone until the light was stamped.
+ */
+export function statusText(light: Light, since: number, now: number): string {
+  const name = LIGHT_NAMES[light];
+  return since === 0 ? name : `${name} · ${ageText(now - since)}`;
+}
+
+/**
+ * The session leads its repo's batch (T7-23): the train's lead, else the repo's lead as Canopy names it, as *Fly*'s
+ * rail reads it (`railBatch`).
+ */
+export function isLead(
+  session: { readonly id?: string; readonly repoPath: string },
+  batches: ReadonlyMap<string, RepoBatch>,
+): boolean {
+  if (session.id === undefined) return false;
+  const batch = batches.get(session.repoPath);
+  return (batch?.train?.lead ?? batch?.coordinator) === session.id;
 }
 
 /** A card's or a feed line's place (T7-7): `repo › worktree`, as the sidebar groups its sessions. */

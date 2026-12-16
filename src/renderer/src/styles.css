@@ -75,6 +75,8 @@
   --pill-seen-text: #c4dfc2;
   --pill-background: rgb(55 148 255 / 22%);
   --pill-background-text: #cfe3ff;
+  /* The lead's mark in Fly's marks (T7-23), in its spike's amber */
+  --lead-mark: #e8c07a;
 
   /* Git status letters and names, as VS Code colours them */
   --git-modified: #e2c08d;
@@ -5360,11 +5362,19 @@ button.plan-start-place:hover:not(:disabled) {
   flex-direction: column;
   gap: 4px;
   min-width: 0;
+  min-height: 96px;
   background: var(--bg-panel);
   border: 1px solid var(--line);
+  /* T7-23 (spike 2's tile D): its left edge in its light's colour. */
+  border-left: 3px solid var(--lit, var(--line));
   border-radius: 4px;
   padding: 7px 9px;
   cursor: pointer;
+}
+
+/* T7-23: the marks at the tile's foot. */
+.fly-tile .fly-tile-marks {
+  margin-top: auto;
 }
 
 .fly-tile:hover {
@@ -5567,26 +5577,70 @@ button.plan-start-place:hover:not(:disabled) {
   outline-offset: 1px;
 }
 
-/* The pop-out is the focused tile's ring while it shows over it. */
-.fly-overview:has(.fly-popout) .fly-tile.focused {
-  outline: none;
-}
-
-/* The focused tile's pop-out: over the tiles to its right and below, which never move (decision 3). */
-.fly-popout {
-  position: absolute;
-  z-index: 3;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
+/*
+ * T7-25 (spike B; decision 3 as amended): the focused tile grows in place over two columns and two rows, and the grid
+ * makes room, so no tile is covered. Its accent border is its ring; it scrolls past 70% of the window's height.
+ */
+.fly-tile.grown {
   gap: 8px;
+  max-height: 70vh;
   overflow: auto;
-  padding: 10px 12px;
+  padding: 0 12px 10px;
   background: var(--bg-popover);
   border: 2px solid var(--accent);
+  border-left: 5px solid var(--lit, var(--accent));
   border-radius: 6px;
   box-shadow: 0 6px 24px var(--shadow);
+  outline: none;
   cursor: default;
+}
+
+.fly-tile.grown:hover {
+  background: var(--bg-popover);
+}
+
+/* T7-23 (spike 2's C band): the status and its time across the pop-out's top, in the sidebar's pill colours. */
+.fly-band {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 -12px;
+  padding: 5px 12px;
+  border-radius: 0;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* Seen's pill is outlined: the band keeps the outline on the pop-out's own colour, so it hides what scrolls under. */
+.fly-band.light-pill-seen {
+  background: var(--bg-popover);
+}
+
+.fly-band-time {
+  font-weight: 400;
+  opacity: 0.85;
+}
+
+/* What the turn asked, before its tools and reply (T7-23, spike 2's D). */
+.fly-asked {
+  max-height: 6em;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--text-bright);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.fly-asked-label {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .fly-popout-reply {
@@ -5649,6 +5703,8 @@ button.plan-start-place:hover:not(:disabled) {
   color: var(--text);
   background: var(--bg-panel);
   border: 1px solid var(--line);
+  /* T7-23 (spike 2's HUD D): as the overview's tile, its left edge in its light's colour. */
+  border-left: 3px solid var(--lit, var(--line));
   border-radius: 4px;
   cursor: pointer;
 }
@@ -5677,6 +5733,33 @@ button.plan-start-place:hover:not(:disabled) {
   background: var(--bg-panel);
   border: 2px solid var(--accent);
   border-radius: 6px;
+}
+
+/* T7-23 (spike 2's HUD D): the centre's head, one strip tinted in its light's colour. */
+.fly-hud-strip {
+  flex: none;
+  margin: -10px -12px 0;
+  padding: 6px 12px;
+  border-radius: 4px 4px 0 0;
+  background: color-mix(in srgb, var(--lit, var(--line)) 18%, var(--bg-panel));
+  border-bottom: 1px solid color-mix(in srgb, var(--lit, var(--line)) 45%, transparent);
+}
+
+.fly-hud-strip-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.fly-hud-strip-line b {
+  color: var(--text-strong);
+  white-space: nowrap;
+}
+
+.fly-hud-strip .fly-tile-marks {
+  margin-left: auto;
 }
 
 .fly-hud-centre.live {
@@ -5740,6 +5823,74 @@ button.plan-start-place:hover:not(:disabled) {
   grid-column: 1 / -1;
   font-size: 12px;
   color: var(--text-muted);
+}
+
+/* T7-23: a light's colour for a tile's edge, its status line and the HUD's strip. */
+.fly-lit-starting {
+  --lit: var(--light-starting);
+}
+
+.fly-lit-working,
+.fly-lit-background {
+  --lit: var(--light-working);
+}
+
+.fly-lit-needs_you {
+  --lit: var(--light-needs-you);
+}
+
+.fly-lit-finished {
+  --lit: var(--light-finished);
+}
+
+.fly-lit-seen {
+  --lit: var(--light-seen);
+}
+
+.fly-lit-idle {
+  --lit: var(--light-idle);
+}
+
+.fly-lit-exited {
+  --lit: var(--light-exited);
+}
+
+.fly-lit-closed {
+  --lit: var(--light-closed);
+}
+
+/* A session's status and its time (T7-23), in its light's colour; exited's and closed's greys in the muted text's. */
+.fly-status {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lit, var(--text-soft));
+}
+
+.fly-status[data-light='exited'],
+.fly-status[data-light='closed'] {
+  color: var(--text-muted);
+}
+
+/* The lead's mark among a session's marks (T7-23), in the spike's amber. */
+.fly-lead {
+  color: var(--lead-mark);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+/* T7-24: the rail marks the HUD's centre, as the sidebar marks the selected session, and moves it at once (decision 9:
+   nothing animates), past every button's fade. */
+.sidebar-rail .rail-light {
+  transition: none;
+}
+
+.rail-light.centred {
+  background: var(--bg-selected-session);
+  box-shadow: inset 2px 0 0 var(--accent);
 }
 
 /* T7-28: the live terminal's hint is its mouse way out too; T7-22 restyles the keys. */

@@ -42,16 +42,23 @@ rail's lights with the neighbours peeking), motion of none, 120 or 200 ms, and a
    session while the others stay in view, about as often each.
 2. **A focus in the overview, moved by arrows by position** (maintainer): each arrow focuses the nearest tile in its
    direction, across repo groups; past the last tile it stays. The focused tile has a ring.
-3. **The focused tile pops out over its neighbours** (maintainer, spike A): about twice its size, drawn above the tiles
-   to its right and below, which never move; near the window's edge it opens left or up. It shows the session's repo ›
-   branch, plan item and progress, context % and spend, the tool it runs, the last reply (Markdown as elements, a few
-   paragraphs), the plan's steps, and any dialog waiting with 7.2's buttons.
+3. **The focused tile grows in place** (maintainer, spike A; amended 2026-12-16 by T7-25, spike B): over two columns and
+   two rows from its own place, and the grid makes room, so no tile is covered, though the tiles after it move; in the
+   last column it grows left, in a one-column grid down only. The arrows go by the tiles' places with none grown, so
+   the room it makes never changes where an arrow goes. It shows (T7-23, spike 2's D with C's band) a band in the
+   sidebar's pill colour with the status and its time, the session's repo › branch, plan item and progress, the tool its
+   dialog waits on, what was asked and the turn's tools, the last reply (Markdown as elements, a few paragraphs), the
+   plan's steps, any dialog waiting with 7.2's buttons, and at its foot context %, spend and the lead's mark. *Was:*
+   about twice its size, drawn above the tiles to its right and below, which never moved; near the window's edge it
+   opened left or up. In T4-47's walk (2026-12-16, step 8) it hid the neighbour beside it until the focus moved.
 4. **Enter opens the HUD on the focused session**, from the overview or the inbox (maintainer).
 5. **The HUD: a readable centre with every other session as a tile around it** (maintainer, spike 1): a 5 × 5 grid, the
    centre 3 × 3, the others in the ring in order, the nearest 16 when there are more (the rest stay the rail's lights).
-   The centre is live-updating and readable: the session's head as the pop-out's, its recent turns (the user's prompt,
-   the reply as Markdown elements, the tool calls in a line), and a waiting dialog with 7.2's answers. In the HUD, ←/→
-   step to the previous or next session, ↑/↓ to the previous or next repo; a click on a ring tile centres it.
+   The centre is live-updating and readable: the session's head (T7-23: one strip tinted in its light's colour, with
+   its status and time, name, place and marks; each ring tile has the overview tile's edge and status line), its recent
+   turns (the user's prompt, the reply as Markdown elements, the tool calls in a line), and a waiting dialog with 7.2's
+   answers. In the HUD, ←/→ step to the previous or next session, ↑/↓ to the previous or next repo; a click on a ring
+   tile centres it. The rail marks the centre's session as the sidebar marks the selected one (T7-24).
 6. **The live terminal on a key** (maintainer): `t` moves the session's own terminal into the HUD's centre, resized to
    it (Claude redraws), typeable; **⌘.** steps back to the readable centre, since Esc belongs to Claude (it
    interrupts a turn), and so does a click on the key's hint below it. Leaving the HUD gives the terminal back to the
@@ -94,7 +101,9 @@ For the 7.8 build, judged in its e2e tests and by the maintainer after a week of
 
 - **C1, reach:** with twelve sessions in three repos at 1280 × 800, any session is focused from any other in four arrow
   presses or fewer.
-- **C2, stillness:** moving the focus moves no tile but the focused one, by 0 px, measured in an e2e test.
+- **C2, stillness** (amended 2026-12-16, T7-25): moving the focus covers no tile, at the right edge too, measured in an
+  e2e test; the tiles after the focused one move to make it room. *Was:* moving the focus moves no tile but the focused
+  one, by 0 px.
 - **C3, the Esc ladder:** each step of decision 11 goes up exactly one level, none skipped or repeated.
 - **C4, place kept:** leaving and reopening Fly gives the same view and focus; the workspace's tab, scroll and terminal
   come back unchanged.

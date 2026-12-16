@@ -11,6 +11,7 @@ import {
   flyQueue,
   inboxGroups,
   inTicker,
+  isLead,
   lastLine,
   markdownBlocks,
   nextSelection,
@@ -27,6 +28,7 @@ import {
   sessionWhere,
   startedBy,
   startOf,
+  statusText,
   stepSelection,
   suggestionLines,
   inputLine,
@@ -638,5 +640,33 @@ describe('inputLine', () => {
     expect(inputLine('{\n  "query": "fly"\n}')).toBe('{ "query": "fly" }');
     // Cut past 64 KiB, it is no JSON: its text.
     expect(inputLine('{"command":"echo')).toBe('{"command":"echo');
+  });
+});
+
+describe("a session's status and its lead mark (T7-23)", () => {
+  it('names the light as the legend does, with the time since it changed', () => {
+    const now = 10 * 60_000;
+    expect(statusText('working', now - 2 * 60_000, now)).toBe('Working · 2 min');
+    expect(statusText('needs_you', now - 5_000, now)).toBe('Needs you · now');
+    expect(statusText('finished', now - 3 * 3_600_000, now + 0)).toBe('Finished · 3 h');
+    expect(statusText('idle', 0, now)).toBe('Idle');
+  });
+
+  it("marks the train's lead, else the repo's, and no one else", () => {
+    const batch = (extra: Partial<RepoBatch>) =>
+      ({ branches: [], ...extra }) as unknown as RepoBatch;
+    const batches = new Map([
+      ['/w/a', batch({ coordinator: 'lead-a' })],
+      [
+        '/w/b',
+        batch({ coordinator: 'old', train: { lead: 'lead-b' } as NonNullable<RepoBatch['train']> }),
+      ],
+    ]);
+    expect(isLead({ id: 'lead-a', repoPath: '/w/a' }, batches)).toBe(true);
+    expect(isLead({ id: 'other', repoPath: '/w/a' }, batches)).toBe(false);
+    expect(isLead({ id: 'lead-b', repoPath: '/w/b' }, batches)).toBe(true);
+    expect(isLead({ id: 'old', repoPath: '/w/b' }, batches)).toBe(false);
+    expect(isLead({ repoPath: '/w/a' }, batches)).toBe(false);
+    expect(isLead({ id: 'lead-a', repoPath: '/w/c' }, batches)).toBe(false);
   });
 });

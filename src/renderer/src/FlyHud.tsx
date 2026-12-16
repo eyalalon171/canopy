@@ -1,6 +1,8 @@
 /**
  * Fly's HUD (sprint 7.8, the Fly focus brief, decisions 5 to 7): one session in the 3 × 3 centre of a 5 × 5 grid, the
- * others in the ring around it in the overview's order, the nearest 16 when there are more. The centre is readable
+ * others in the ring around it in the overview's order, the nearest 16 when there are more. T7-23 (spike 2's HUD D)
+ * gives each ring tile the overview tile's edge and status line, and the centre's head one strip tinted in its light's
+ * colour, with its status and time, name, place and marks. The centre is readable
  * and follows the session as it works: its head, its last three turns from *Activity*'s rows (the prompt, the tools
  * in a line, the reply as Markdown elements), the last reply whole, and a waiting dialog with 7.2's answers, whose
  * keys answer here (decision 8). On `t` the session's own terminal moves into the centre, fitted to it and typeable;
@@ -11,13 +13,23 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import type { TurnRow } from '../../shared/activity';
 import { messageSender } from '../../shared/message-sender';
+import type { RepoBatch } from '../../shared/batch';
 import type { FlyCard, FlyTurnStart } from '../../shared/fly';
 import type { RepoPlan } from '../../shared/plan';
 import { FlyAnswer } from './FlyAnswer';
 import { turnStarter } from './activity-view';
 import { cardOf, RING_CELLS, ringOf, toolsLine, withTurn } from './fly-focus';
-import { ClaudeCardBody, PlanSteps, Reply, SessionHead } from './FlyParts';
-import { lastLine, placeText, sessionWhere } from './fly-view';
+import {
+  ClaudeCardBody,
+  litClass,
+  Marks,
+  PlanSteps,
+  Progress,
+  Reply,
+  StatusLine,
+  WaitsOn,
+} from './FlyParts';
+import { isLead, lastLine, placeText, sessionWhere } from './fly-view';
 import { Light } from './Light';
 import { lightOf, sessionLabel, type SessionEntry } from './model';
 import type { MessageMap } from './messages-view';
@@ -33,8 +45,11 @@ const TURNS = 3;
 /** How many days back the centre looks for them. */
 const DAYS_BACK = 7;
 
-/** A session's latest turns as *Activity* keeps them (P6), newest first, followed as rows come. */
-function useTurns(sessionId: string | undefined): readonly TurnRow[] {
+/**
+ * A session's latest turns as *Activity* keeps them (P6), newest first, followed as rows come; the overview's pop-out
+ * reads the newest (T7-23).
+ */
+export function useTurns(sessionId: string | undefined): readonly TurnRow[] {
   const [turns, setTurns] = useState<{
     readonly of: string | undefined;
     readonly rows: readonly TurnRow[];
@@ -103,6 +118,10 @@ interface Props {
   readonly replies: Readonly<Record<string, string>>;
   readonly cards: readonly FlyCard[];
   readonly starts: Readonly<Record<string, readonly FlyTurnStart[]>>;
+  /** For the lead's 📣 (T7-23). */
+  readonly batches: ReadonlyMap<string, RepoBatch>;
+  /** The time each status counts from (T7-23). */
+  readonly now: number;
   /** T7-27: the window's copy of the message log; a turn's sender is named as it names it. */
   readonly messages: MessageMap;
   readonly onCentre: (key: string) => void;
@@ -120,6 +139,8 @@ export function FlyHud({
   replies,
   cards,
   starts,
+  batches,
+  now,
   messages,
   onCentre,
   onLive,
@@ -206,7 +227,7 @@ export function FlyHud({
           <button
             key={key}
             type="button"
-            className="fly-hud-tile"
+            className={`fly-hud-tile ${litClass(lightOf(s))}`}
             style={{ gridRow: cell[0], gridColumn: cell[1] }}
             data-session-key={key}
             aria-label={`${sessionLabel(s)}: put in the centre`}
@@ -219,6 +240,8 @@ export function FlyHud({
               <b className="fly-hud-name">{sessionLabel(s)}</b>
             </span>
             <span className="fly-branch">{placeOf(s)}</span>
+            {/* T7-23: as the overview's tile, its status and time under its name. */}
+            <StatusLine session={s} now={now} />
             {line !== '' && <span className="fly-last-reply">{line}</span>}
           </button>
         );
@@ -234,7 +257,20 @@ export function FlyHud({
           <p className="fly-note">This session isn’t running.</p>
         ) : (
           <>
-            <SessionHead session={session} place={placeOf(session)} plans={plans} card={card} />
+            {/* T7-23 (spike 2's HUD D): the head one strip tinted in its light's colour. */}
+            <header className={`fly-session-head fly-hud-strip ${litClass(lightOf(session))}`}>
+              <div className="fly-hud-strip-line">
+                <Light light={lightOf(session)} />
+                <StatusLine session={session} now={now} />
+                <b>{sessionLabel(session)}</b>
+                <span className="fly-branch" title={placeOf(session)}>
+                  {placeOf(session)}
+                </span>
+                <Marks session={session} lead={isLead(session, batches)} cost />
+              </div>
+            </header>
+            <Progress session={session} plans={plans} />
+            <WaitsOn card={card} />
             <div className="fly-hud-body">
               <div className="fly-hud-turns" aria-label="Last turns">
                 {shown.length === 0 && opening === undefined && (
