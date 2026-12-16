@@ -1363,3 +1363,51 @@ test.describe('the focus, the pop-out and the HUD (sprint 7.8)', () => {
     }
   });
 });
+
+test.describe("a message's sender named as the sidebar names it (T7-27, T7-12)", () => {
+  test("the HUD names a message's sender as Canopy logged it, Session 2, not its wrapper's Session-2, in the open turn and the ended one", async () => {
+    const repo = makeRepo('sender-repo');
+    const data = dataWith('data-sender', [repoEntry(repo, 'sender-repo')]);
+    const { app, page } = await launchCanopy({
+      data,
+      pick: repo,
+      claudeConfigDir: join(work, 'claude-config-sender'),
+    });
+    const { session, terminal, type, flyButton, fly } = helpers(page);
+    try {
+      await page.getByRole('button', { name: 'New session in sender-repo' }).click();
+      await expect(terminal('s1')).toContainText('fake agent ready');
+      await page.getByRole('button', { name: 'New session in sender-repo' }).click();
+      await expect(terminal('s2')).toContainText('fake agent ready');
+
+      // Session 2 messages Session 1, whose turn the message starts and holds working until the spec releases it.
+      const release = join(work, 'release-sender');
+      const text = `hold ${release}`;
+      await type('s2', `api message ${JSON.stringify({ to: 'Session 1', text })}`);
+      await expect(terminal('s2')).toContainText('status=delivered');
+      await expect(session('s1')).toHaveAttribute('data-light', 'working');
+
+      // Nothing waits, so Fly shows the overview, focused on Session 1; Enter puts it in the HUD's centre.
+      await flyButton.click();
+      const overview = fly.getByRole('region', { name: 'Overview' });
+      await expect(overview.locator('.fly-tile[data-session-key="s1"]')).toBeFocused();
+      await page.keyboard.press('Enter');
+      const centre = fly.getByRole('group', { name: 'HUD' }).locator('.fly-hud-centre');
+      await expect(centre).toHaveAttribute('aria-label', 'Session 1, in the centre');
+      // The open turn: the sender main read back from its message log (the card's and the detail's too).
+      await expect(centre.locator('.fly-turn-open .fly-started-label')).toHaveText(
+        'From Session 2',
+      );
+
+      // The turn ends: its row, from *Activity*, names the sender the window reads back from its copy of the log.
+      writeFileSync(release, '');
+      await expect(centre.locator('.fly-turn-open')).toHaveCount(0);
+      await expect(centre.locator('.fly-turn .fly-started-label').last()).toHaveText(
+        'From Session 2',
+      );
+      await expect(centre).not.toContainText('Session-2');
+    } finally {
+      await app.close();
+    }
+  });
+});

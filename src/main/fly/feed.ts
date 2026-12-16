@@ -19,6 +19,7 @@ import {
   type FlyTurnOpened,
   type FlyTurnStart,
 } from '../../shared/fly';
+import { wrapperName } from '../../shared/message-sender';
 import { APP_NAME } from '../messages/center';
 
 /** What main knows of a session when a line is made. */
@@ -39,27 +40,22 @@ function whereOf(session: FeedSession): string | undefined {
   return session.folder === undefined ? undefined : basename(session.folder);
 }
 
-/** A name in the plain characters an agent's message wrapper allows (`inbox.ts`): *Session 2* arrives as *Session-2*. */
-function plainName(name: string): string {
-  return name.replace(/[^A-Za-z0-9._-]+/g, '-').slice(0, 80);
-}
-
-/** How many senders' names the feed remembers to show a turn's sender as Canopy names it. */
-const SENDERS_MAX = 200;
-
 /**
- * A message's sender as Canopy names it (T7-8): a turn's sender is the name its wrapper carried, in plain characters,
- * so a session's name is shown as the log named it (`known`, by plain name), and the app's notices as *the Canopy app*.
+ * A message's sender as Canopy names it (T7-8, T7-27): a turn's sender is the name its wrapper carried, in plain
+ * characters, so it is shown as Canopy's message log named it (`logged`, read by the receiver and that handle), and
+ * the app's notices as *the Canopy app*; one the log never had (T7-12) as the wrapper carried it.
  */
-export function senderName(sender: string, known?: ReadonlyMap<string, string>): string {
-  if (sender === plainName(APP_NAME)) return APP_NAME;
-  return known?.get(sender) ?? sender;
+export function senderName(sender: string, logged?: string): string {
+  if (logged !== undefined) return logged;
+  return sender === wrapperName(APP_NAME) ? APP_NAME : sender;
 }
 
 export interface FlyFeedDeps {
   /** A new line, for the window. */
   readonly added: (line: FlyLine) => void;
   readonly session: (sessionId: string) => FeedSession | undefined;
+  /** T7-27: the name Canopy's message log has for the sender of a message `receiverId` got under `handle`. */
+  readonly sender?: (receiverId: string, handle: string) => string | undefined;
   readonly now?: () => number;
   readonly newId?: () => string;
   readonly max?: number;
@@ -96,8 +92,6 @@ export class FlyFeed {
   readonly #starts = new Map<string, FlyTurnStart[]>();
   /** Turns already given a line: a record updated later (its spend) makes none again. */
   readonly #turns = new Set<string>();
-  /** The names messages were sent under, by their plain form (T7-8), newest last. */
-  readonly #senders = new Map<string, string>();
   readonly #now: () => number;
   readonly #newId: () => string;
   readonly #max: number;
@@ -122,6 +116,11 @@ export class FlyFeed {
     };
   }
 
+  /** A message's sender, as its wrapper named it, by the name Canopy logged (T7-27). */
+  #sender(sessionId: string, handle: string): string {
+    return senderName(handle, this.deps.sender?.(sessionId, handle));
+  }
+
   #add(line: FlyLine): void {
     this.#lines.unshift(line);
     if (this.#lines.length > this.#max) this.#lines.length = this.#max;
@@ -144,7 +143,7 @@ export class FlyFeed {
       ...this.#about(sessionId),
       text: turnText(record),
       ...(record.from === 'message' && record.sender !== undefined
-        ? { sender: senderName(record.sender, this.#senders) }
+        ? { sender: this.#sender(sessionId, record.sender) }
         : {}),
     });
   }
@@ -171,13 +170,6 @@ export class FlyFeed {
     const text = toUser ? first : `→ ${entry.to.name}: ${first}`;
     // The sender as the log names it: a notice from the Canopy app has no session of its own, nor a worktree.
     const app = entry.from.sessionId === CANOPY_SENDER;
-    const plain = plainName(entry.from.name);
-    this.#senders.delete(plain);
-    this.#senders.set(plain, entry.from.name);
-    if (this.#senders.size > SENDERS_MAX) {
-      const oldest = this.#senders.keys().next().value;
-      if (oldest !== undefined) this.#senders.delete(oldest);
-    }
     const where = app ? undefined : (entry.from.branch ?? this.#about(entry.from.sessionId).where);
     this.#add({
       id: this.#newId(),
@@ -225,7 +217,10 @@ export class FlyFeed {
 
   /** Sprint 7.7 (P12): a turn opened; the session's oldest kept start goes past `FLY_STARTS_MAX`. */
   turnStart(sessionId: string, opened: FlyTurnOpened): void {
-    const list = [...(this.#starts.get(sessionId) ?? []), { ...opened, answers: [] }];
+    // T7-27: a message's sender as the sidebar names it, for the card, the HUD and the detail.
+    const sender =
+      opened.sender === undefined ? {} : { sender: this.#sender(sessionId, opened.sender) };
+    const list = [...(this.#starts.get(sessionId) ?? []), { ...opened, ...sender, answers: [] }];
     this.#starts.set(sessionId, list.slice(-FLY_STARTS_MAX));
   }
 

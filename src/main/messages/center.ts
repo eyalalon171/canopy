@@ -24,6 +24,7 @@ import {
   type MessageParty,
 } from '../../shared/api';
 import { shownName } from '../../shared/label';
+import { messageSender } from '../../shared/message-sender';
 import type { AgentMessage } from '../agents';
 import { LoopGuard, loopNote } from './loop-guard';
 
@@ -133,6 +134,14 @@ export class MessageCenter {
   /** Every entry, newest first. */
   log(): MessageEntry[] {
     return [...this.#entries].reverse().map((e) => ({ ...e }));
+  }
+
+  /**
+   * Who sent the message `receiverId` was delivered under `handle`, its wrapper's plain form (T7-27): the name this
+   * log has for its sender, as the sidebar shows it, or undefined when it has none.
+   */
+  senderOf(receiverId: string, handle: string): string | undefined {
+    return messageSender(this.#entries, receiverId, handle);
   }
 
   /** The `message` tool: `callerId` sends `text` to the session `to` names. */

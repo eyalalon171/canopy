@@ -39,6 +39,8 @@ export interface FlyIpcDeps {
   readonly fromOurWindow: (event: IpcMainInvokeEvent | IpcMainEvent) => boolean;
   readonly send: (channel: string, ...args: unknown[]) => void;
   readonly session: (sessionId: string) => FeedSession | undefined;
+  /** T7-27: a message's sender as Canopy's message log names it, from the handle its wrapper carried. */
+  readonly sender?: (receiverId: string, handle: string) => string | undefined;
   /** The session a Canopy item waits on, by its key, or undefined when none waits (`FlyQueueDeps.canopyItem`). */
   readonly canopyItem: (key: string) => string | undefined;
   /** Sprint 7.2 (P8): a running session's state now. */
@@ -95,6 +97,7 @@ export function registerFly(deps: FlyIpcDeps): Fly {
       deps.send(FLY_CHANNELS.line, line);
     },
     session: deps.session,
+    ...(deps.sender === undefined ? {} : { sender: deps.sender }),
   });
   // 7.2: the answers, after the queue and the feed they read.
   const answers = new FlyAnswers({

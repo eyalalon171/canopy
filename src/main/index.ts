@@ -1910,6 +1910,8 @@ async function main(): Promise<void> {
             ...(entry.canopy === true ? { canopy: true } : {}),
           };
     },
+    // T7-27: a turn's sender as the sidebar names it, from the message log.
+    sender: (receiverId, handle) => messages?.center.senderOf(receiverId, handle),
     canopyItem: flyCanopyItem,
     // T7-20: a card action's row, in *Activity* only: the feed has its answers' own lines.
     logAction: (sessionId, text) => {
