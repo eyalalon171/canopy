@@ -9,6 +9,7 @@ import {
   type FlyChoice,
   type FlyDialog,
   type FlyHooksWaiting,
+  type FlyQuestion,
   type FlyQuestionAnswer,
 } from '../../shared/fly';
 
@@ -34,12 +35,32 @@ export function togglePick(
   return { ...draft, picks: multiSelect ? [...draft.picks, label] : [label] };
 }
 
-/** Whether every question has an answer (P5): a pick or typed text, the typed text within its cap. */
+/** Whether one question has an answer (P5): a pick or typed text, the typed text within its cap. */
+function draftAnswered(d: QuestionDraft): boolean {
+  return (d.picks.length > 0 || d.typed.trim() !== '') && d.typed.trim().length <= FLY_TYPED_MAX;
+}
+
+/** Whether every question has an answer (P5). */
 export function questionsAnswered(drafts: readonly QuestionDraft[], count: number): boolean {
   if (drafts.length !== count) return false;
-  return drafts.every(
-    (d) => (d.picks.length > 0 || d.typed.trim() !== '') && d.typed.trim().length <= FLY_TYPED_MAX,
-  );
+  return drafts.every(draftAnswered);
+}
+
+/**
+ * T7-22: beside a dimmed *Answer* on a card with several questions, the line naming each question still unanswered,
+ * by its header or else its text; undefined on a card of one question or once every one has an answer.
+ */
+export function unansweredLine(
+  questions: readonly FlyQuestion[],
+  drafts: readonly QuestionDraft[],
+): string | undefined {
+  if (questions.length < 2) return undefined;
+  const names = questions
+    .filter((_, n) => !draftAnswered(drafts[n] ?? EMPTY_DRAFT))
+    .map((q) => `“${q.header ?? q.question}”`);
+  if (names.length === 0) return undefined;
+  const last = names.pop() ?? '';
+  return `Still to answer: ${names.length === 0 ? last : `${names.join(', ')} and ${last}`}`;
 }
 
 /** The choice a question card sends (P5): every question in one answer. */
