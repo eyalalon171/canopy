@@ -15,6 +15,7 @@ import {
   LINUX_STORE_DIR,
   lockRefusal,
   markdownOnly,
+  passedHead,
   passedOn,
   MAC_STEPS,
   type MacRun,
@@ -30,6 +31,7 @@ import {
   refusal,
   type Outcome,
   scrubbedEnv,
+  shortcutNote,
   statusContext,
   treeMark,
   type TreeState,
@@ -570,6 +572,56 @@ group('ci:report --train, run on a real train (sprint 5.18, P3)', { timeout: 60_
     const refused = dryRun();
     expect(refused.status).toBe(1);
     expect(refused.out).toContain('not running: origin/task-t1-2-b is at');
+  });
+
+  it("counts a train's tree as passed when an earlier train with the same tree passed on a branch's head (T4-45)", async () => {
+    const { cars } = setUp();
+    const { repo } = paths;
+    /** A build at a given time: two builds of the same heads on the same base differ only by it. */
+    const build = async (date: string): Promise<{ commit: string; tree: string }> => {
+      const base = { name: 'main', sha: sh(repo, 'rev-parse', 'origin/main') };
+      const at = { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date };
+      const built = await buildTrain(
+        (folder, args, env) => gitExit(folder, args, { ...env, ...at }),
+        repo,
+        base,
+        cars,
+      );
+      if (built.kind !== 'built') throw new Error(built.kind);
+      return { commit: built.commit, tree: sh(repo, 'rev-parse', `${built.commit}^{tree}`) };
+    };
+    const first = await build('2026-12-15T10:00:00Z');
+    // The first train's gate posts both statuses to each branch's head, naming the train's tree.
+    const posted = ['darwin', 'linux'].map((platform) => ({
+      context: statusContext(platform as NodeJS.Platform),
+      state: 'success',
+      description: describe(
+        'success',
+        'pnpm check and pnpm e2e',
+        `4m02s, ${platform}, train ${first.commit.slice(0, 7)}`,
+        first.tree,
+      ),
+    }));
+    // Rebuilt later from the same heads on the same base: a new commit with the same tree, as in the batch of
+    // 2026-12-15 (5636b57 and a636500).
+    const second = await build('2026-12-15T10:05:00Z');
+    expect(second.commit).not.toBe(first.commit);
+    expect(second.tree).toBe(first.tree);
+
+    const [a, b] = cars.map((c) => c.head);
+    if (a === undefined || b === undefined) throw new Error('two cars');
+    // One head moved since and carries no status yet; the other still has the first gate's.
+    const heads = [
+      { head: a, statuses: [] },
+      { head: b, statuses: posted },
+    ];
+    expect(passedHead(heads, second.tree)).toBe(b);
+    expect(shortcutNote({ kind: 'passed', since: b })).toBe(`tree passed on ${b.slice(0, 7)}`);
+
+    // A train whose tree differs isn't counted, nor one whose gate failed on a platform.
+    expect(passedHead(heads, 'c'.repeat(40))).toBeUndefined();
+    const failed = posted.map((s, i) => (i === 1 ? { ...s, state: 'failure' } : s));
+    expect(passedHead([{ head: b, statuses: failed }], second.tree)).toBeUndefined();
   });
 
   it('runs pnpm check alone and posts both statuses when a branch changed only Markdown (sprint 4.4, P5)', () => {
