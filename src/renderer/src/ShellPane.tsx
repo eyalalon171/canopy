@@ -12,7 +12,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import type { OpenShellResult, SetupAnswer, SetupChange } from '../../shared/api';
 import { SetupDiff } from './SetupDiff'; // sprint 5.26
-import { openTerminal } from './terminal';
+import { openTerminal, refit, trackFit } from './terminal';
 import type { FilesTarget } from './terminal-linker';
 
 interface Props {
@@ -88,6 +88,7 @@ export function ShellPane({
       },
     });
     terminal.current = term;
+    const untrack = trackFit(fit); // sprint 7.8, P10
 
     let shellId: string | undefined;
     let disposed = false;
@@ -113,7 +114,7 @@ export function ShellPane({
       term.write(`\x1b[?25l\r\n${how}\r\n`);
     });
     const observer = new ResizeObserver(() => {
-      fit.fit();
+      refit(fit); // sprint 7.8, P10: held while Fly shows
     });
     observer.observe(element);
     const resize = term.onResize(({ cols, rows }) => {
@@ -165,6 +166,7 @@ export function ShellPane({
       disposed = true;
       take.current = undefined;
       terminal.current = undefined;
+      untrack();
       observer.disconnect();
       resize.dispose();
       input.dispose();

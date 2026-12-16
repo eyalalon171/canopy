@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useReducer, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useReducer, useState } from 'react';
 
 import type {
   FoundWorktrees,
@@ -76,6 +76,7 @@ import { PlansView, type PlansFocus } from './PlansView';
 import { withOptional } from '../../shared/optional';
 import { withStartIn, type PlanItemRef, type StartIn } from '../../shared/start';
 import { TerminalPane } from './TerminalPane';
+import { holdTerminals } from './terminal'; // sprint 7.8
 import { tabDropHandlers, type FilesTarget } from './terminal-linker';
 import { useChangeList } from './useChangeList';
 import { useGitHistory } from './useGitHistory';
@@ -906,6 +907,10 @@ export function App() {
   // Sprint 7.1 (P8): Fly's count is the one count of what waits, in place of 5.25's pointer: every card in its queue,
   // *Later* left out. T7-3's *done* lines out of view are the *✓ N* beside it, Fly's page counting as in view.
   const fly = useFly();
+  // Sprint 7.8 (P10): the workspace under Fly keeps its terminals' sizes, held before the sidebar folds to the rail.
+  useLayoutEffect(() => {
+    holdTerminals(flyOpen);
+  }, [flyOpen]);
   const flyCount = flyQueue(fly.cards, waiting, fly.later).queue.length;
   const doneChip = useDoneChip(
     doneAsks,

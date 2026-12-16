@@ -16,7 +16,7 @@ import { useEffect, useEffectEvent, useRef } from 'react';
 import type { StartSessionResult } from '../../shared/api';
 import type { PlanItemRef } from '../../shared/start';
 import { isShiftEnter, SHIFT_ENTER } from './keys';
-import { openTerminal } from './terminal';
+import { lendable, openTerminal, refit, trackFit } from './terminal';
 import type { FilesTarget } from './terminal-linker';
 
 interface Props {
@@ -144,6 +144,9 @@ export function TerminalPane({
       },
     });
     terminal.current = term;
+    // Sprint 7.8: its fits held while Fly shows (P10), and lent to the HUD (P8).
+    const untrack = trackFit(fit);
+    const unlend = lendable(sessionKey, term, fit, element);
 
     let disposed = false;
     // Output can arrive before startSession resolves with the id; hold it until then.
@@ -182,7 +185,7 @@ export function TerminalPane({
       return false;
     });
     const observer = new ResizeObserver(() => {
-      fit.fit();
+      refit(fit);
     });
     observer.observe(element);
     const resize = term.onResize(({ cols, rows }) => {
@@ -231,6 +234,8 @@ export function TerminalPane({
       disposed = true;
       clearTimeout(fallback);
       terminal.current = undefined;
+      untrack();
+      unlend();
       observer.disconnect();
       resize.dispose();
       input.dispose();
