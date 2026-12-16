@@ -1757,3 +1757,17 @@ export interface CanopyApi {
 export const ASK_WITH_OPTIONS_CHANNELS = {
   set: 'projects:set-ask-with-options',
 } as const;
+
+// T7-28: ⌘. leaves *Fly*'s lent terminal, and ⌘Esc where it arrives. Main catches either in `before-input-event`,
+// ahead of the page, xterm and the menu, and tells the window. A real ⌘Esc never reached Canopy on a Mac in T7-28's
+// check (T4-47's walk, 2026-12-16), which Playwright's key, sent straight into the page past main, never showed.
+
+export interface CanopyApi {
+  /** Calls `listener` each time ⌘. or ⌘Esc is pressed in the window, caught in main before the page sees it. */
+  onLeaveKey(listener: () => void): () => void;
+}
+
+/** T7-28: the IPC channel of the leave key. */
+export const LEAVE_KEY_CHANNELS = {
+  pressed: 'fly:leave-key',
+} as const;

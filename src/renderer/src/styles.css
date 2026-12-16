@@ -5866,3 +5866,18 @@ button.plan-start-place:hover:not(:disabled) {
   background: var(--bg-selected-session);
   box-shadow: inset 2px 0 0 var(--accent);
 }
+
+/* T7-28: the live terminal's hint is its mouse way out too; T7-22 restyles the keys. */
+.fly-hud-leave {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.fly-hud-leave:hover {
+  background: none;
+  color: var(--text-strong);
+}

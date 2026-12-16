@@ -1346,9 +1346,14 @@ test.describe('the focus, the pop-out and the HUD (sprint 7.8)', () => {
       await expect(session(b2)).toHaveAttribute('data-light', 'working');
       await page.keyboard.press('Escape');
       await expect(centre).toHaveClass(/live/);
-      // C3, the ladder: ⌘Esc to the readable centre, the terminal back in its pane; Esc to the overview on the same
+      // C3, the ladder: ⌘. (T7-28) to the readable centre, the terminal back in its pane; Esc to the overview on the same
       // focus, the pop-out over its tile; Esc to the workspace, on the session and tab Fly was opened from.
-      await page.keyboard.press('Meta+Escape');
+      // T7-28: ⌘. as a real key arrives, through main's input; Playwright's own key skips main.
+      await app.evaluate(({ BrowserWindow }) => {
+        const contents = BrowserWindow.getAllWindows()[0]?.webContents;
+        contents?.sendInputEvent({ type: 'keyDown', keyCode: '.', modifiers: ['meta'] });
+        contents?.sendInputEvent({ type: 'keyUp', keyCode: '.', modifiers: ['meta'] });
+      });
       await expect(centre).not.toHaveClass(/live/);
       await expect(pane(b2).locator('.xterm')).toHaveCount(1);
       await page.keyboard.press('Escape');
@@ -1378,6 +1383,192 @@ test.describe('the focus, the pop-out and the HUD (sprint 7.8)', () => {
       await flyButton.click();
       await expect(hud).toHaveCount(0);
       await expect(tile(b2)).toBeFocused();
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+// T7-26: a plain *Approve* names `default` for the session, so a session that reached plan mode through *accept
+// edits* asks again before each edit (the task's trial on 2.1.348). The fake prints the mode the reply named.
+test.describe('a plain Approve keeps the session asking (T7-26)', () => {
+  test('Approve, clicked or by its key, reaches the session as a `setMode` to `default`', async () => {
+    const repo = makeRepo('fly-approve');
+    const data = dataWith('data-approve', [repoEntry(repo, 'fly-approve')]);
+    const { app, page } = await launchCanopy({
+      data,
+      pick: repo,
+      claudeConfigDir: join(work, 'claude-config-approve'),
+    });
+    const { session, terminal, type, flyButton, detail, closeFly } = helpers(page);
+    try {
+      await page.getByRole('button', { name: 'New session in fly-approve' }).click();
+      await expect(terminal('s1')).toContainText('fake agent ready');
+
+      // By its key.
+      await type('s1', 'work');
+      await type('s1', 'flyplan');
+      await flyButton.click();
+      // Keys only once the card shows: a letter typed before it would be another choice's key.
+      await expect(detail.getByRole('button', { name: 'Approve', exact: true })).toBeVisible();
+      await page.keyboard.press('a');
+      await expect(session('s1')).toHaveAttribute('data-light', 'working', { timeout: 3000 });
+      await closeFly();
+      await expect(terminal('s1')).toContainText('fly answer: allow default:session');
+
+      // By a click.
+      await type('s1', 'flyplan');
+      await flyButton.click();
+      await detail.getByRole('button', { name: 'Approve', exact: true }).click();
+      await expect(session('s1')).toHaveAttribute('data-light', 'working', { timeout: 3000 });
+      await closeFly();
+      await expect(terminal('s1').getByText('fly answer: allow default:session')).toHaveCount(2);
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+test.describe("a message's sender named as the sidebar names it (T7-27, T7-12)", () => {
+  test("the HUD names a message's sender as Canopy logged it, Session 2, not its wrapper's Session-2, in the open turn and the ended one", async () => {
+    const repo = makeRepo('sender-repo');
+    const data = dataWith('data-sender', [repoEntry(repo, 'sender-repo')]);
+    const { app, page } = await launchCanopy({
+      data,
+      pick: repo,
+      claudeConfigDir: join(work, 'claude-config-sender'),
+    });
+    const { session, terminal, type, flyButton, fly } = helpers(page);
+    try {
+      await page.getByRole('button', { name: 'New session in sender-repo' }).click();
+      await expect(terminal('s1')).toContainText('fake agent ready');
+      await page.getByRole('button', { name: 'New session in sender-repo' }).click();
+      await expect(terminal('s2')).toContainText('fake agent ready');
+
+      // Session 2 messages Session 1, whose turn the message starts and holds working until the spec releases it.
+      const release = join(work, 'release-sender');
+      const text = `hold ${release}`;
+      await type('s2', `api message ${JSON.stringify({ to: 'Session 1', text })}`);
+      await expect(terminal('s2')).toContainText('status=delivered');
+      await expect(session('s1')).toHaveAttribute('data-light', 'working');
+
+      // Nothing waits, so Fly shows the overview, focused on Session 1; Enter puts it in the HUD's centre.
+      await flyButton.click();
+      const overview = fly.getByRole('region', { name: 'Overview' });
+      await expect(overview.locator('.fly-tile[data-session-key="s1"]')).toBeFocused();
+      await page.keyboard.press('Enter');
+      const centre = fly.getByRole('group', { name: 'HUD' }).locator('.fly-hud-centre');
+      await expect(centre).toHaveAttribute('aria-label', 'Session 1, in the centre');
+      // The open turn: the sender main read back from its message log (the card's and the detail's too).
+      await expect(centre.locator('.fly-turn-open .fly-started-label')).toHaveText(
+        'From Session 2',
+      );
+
+      // The turn ends: its row, from *Activity*, names the sender the window reads back from its copy of the log.
+      writeFileSync(release, '');
+      await expect(centre.locator('.fly-turn-open')).toHaveCount(0);
+      await expect(centre.locator('.fly-turn .fly-started-label').last()).toHaveText(
+        'From Session 2',
+      );
+      await expect(centre).not.toContainText('Session-2');
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+test.describe("the HUD's leave key (T7-28)", () => {
+  test("⌘., or ⌘Esc where it arrives, sent into the window as a real key arrives, through main's input, leaves the lent terminal before the page sees it, as a click on its hint does; plain Esc stays the session's", async () => {
+    const repo = makeRepo('leave-key');
+    const data = dataWith('data-leave-key', [repoEntry(repo, 'leave-key')]);
+    const { app, page } = await launchCanopy({
+      data,
+      pick: repo,
+      claudeConfigDir: join(work, 'claude-config-leave-key'),
+    });
+    const { terminal, flyButton, fly } = helpers(page);
+    const pane = (key: string) => page.locator(`.session-terminal[data-session-key="${key}"]`);
+    /** A key down and up as Electron sends one in, through `before-input-event` as a real key goes (T7-28). */
+    const press = (keyCode: string, modifiers: string[]) =>
+      app.evaluate(
+        ({ BrowserWindow }, [code, mods]) => {
+          const contents = BrowserWindow.getAllWindows()[0]?.webContents;
+          const modifiers = mods as ('meta' | 'shift' | 'control' | 'alt')[];
+          contents?.sendInputEvent({ type: 'keyDown', keyCode: code, modifiers });
+          contents?.sendInputEvent({ type: 'keyUp', keyCode: code, modifiers });
+        },
+        [keyCode, modifiers] as const,
+      );
+    try {
+      await page.getByRole('button', { name: 'New session in leave-key' }).click();
+      const key = (await page.locator('.session.selected').getAttribute('data-session-key')) ?? '';
+      await expect(terminal(key)).toContainText('fake agent ready');
+      // Every Escape and . key down the page itself sees, from here on.
+      await page.evaluate(() => {
+        /** The window, as a spec's types (no DOM library) see it. */
+        const seen = globalThis as unknown as {
+          keys: string[];
+          addEventListener(
+            type: 'keydown',
+            listener: (event: { key: string; metaKey: boolean }) => void,
+            capture: boolean,
+          ): void;
+        };
+        seen.keys = [];
+        seen.addEventListener(
+          'keydown',
+          (event) => {
+            if (event.key === 'Escape' || event.key === '.')
+              seen.keys.push(`${event.metaKey ? '⌘' : ''}${event.key}`);
+          },
+          true,
+        );
+      });
+      const keys = () => page.evaluate(() => (globalThis as unknown as { keys: string[] }).keys);
+
+      await flyButton.click();
+      await page.keyboard.press('v');
+      const tile = fly.locator(`.fly-overview .fly-tile[data-session-key="${key}"]`);
+      await expect(tile).toBeFocused();
+      await page.keyboard.press('Enter');
+      const hud = fly.getByRole('group', { name: 'HUD' });
+      const centre = hud.locator('.fly-hud-centre');
+      await expect(centre).toHaveAttribute('data-session-key', key);
+      const lend = async () => {
+        await page.keyboard.press('t');
+        await expect(centre).toHaveClass(/live/);
+        await expect(pane(key).locator('.xterm')).toHaveCount(0);
+      };
+      const givenBack = async () => {
+        await expect(centre).not.toHaveClass(/live/);
+        await expect(pane(key).locator('.xterm')).toHaveCount(1);
+      };
+      await lend();
+
+      // Plain Esc and . reach the page and the session, and the terminal stays lent.
+      await press('Escape', []);
+      await press('.', []);
+      await expect.poll(keys).toEqual(['Escape', '.']);
+      await expect(centre).toHaveClass(/live/);
+      // ⌘. is main's: the terminal goes back to its pane, and the page never saw the key.
+      await press('.', ['meta']);
+      await givenBack();
+      // ⌘Esc, where it arrives, the same.
+      await lend();
+      await press('Escape', ['meta']);
+      await givenBack();
+      expect(await keys()).toEqual(['Escape', '.']);
+      // The hint is the mouse's way out, and says the key.
+      await lend();
+      const leave = hud.getByRole('button', { name: '⌘. back to the readable view' });
+      await expect(leave.locator('kbd')).toHaveText('⌘.');
+      await leave.click();
+      await givenBack();
+      // Outside the lent terminal ⌘. does nothing: the HUD stays, and only plain Esc goes up a level.
+      await press('.', ['meta']);
+      await expect(centre).toHaveAttribute('data-session-key', key);
+      await press('Escape', []);
+      await expect(tile).toBeFocused();
     } finally {
       await app.close();
     }

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { wrapperName } from '../../../shared/message-sender';
 import { inboxContent, inboxLine, postToInbox, type InboxMessage } from './inbox';
 
 const MESSAGE: InboxMessage = {
@@ -152,5 +153,20 @@ describe('postToInbox', () => {
   it('rejects when no inbox listens there', async () => {
     dir = mkdtempSync(join(tmpdir(), 'cnp-inbox-'));
     await expect(postToInbox(join(dir, 'gone.sock'), MESSAGE)).rejects.toThrow();
+  });
+});
+
+describe("the wrapper's from-name (T7-27)", () => {
+  it("is the shared wrapperName, which Fly reads a message's sender back by", () => {
+    for (const name of [
+      'Session 2',
+      'fix: the HUD’s card',
+      '',
+      'the Canopy app',
+      'a'.repeat(120),
+    ]) {
+      const content = inboxContent({ ...MESSAGE, from: { ...MESSAGE.from, name } });
+      expect(/from-name="([^"]*)"/.exec(content)?.[1]).toBe(wrapperName(name));
+    }
   });
 });
