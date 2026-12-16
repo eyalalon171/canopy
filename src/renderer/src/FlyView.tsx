@@ -52,6 +52,7 @@ import { WaitingPanel, type WaitingAnswers } from './WaitingPanel';
 import { FlyAnswer } from './FlyAnswer'; // 7.2
 import { ClaudeCardBody, TRAIN_WORD } from './FlyParts'; // 7.8
 import { FlyHud } from './FlyHud'; // 7.8
+import type { MessageMap } from './messages-view'; // T7-27
 import { Overview, tileBoxes } from './FlyOverview'; // 7.8
 import { arrowOf, hudStep, moveFocus } from './fly-focus'; // 7.8
 import { hooksLine } from './fly-answer'; // 7.2
@@ -71,6 +72,8 @@ interface Props {
   readonly batches: ReadonlyMap<string, RepoBatch>;
   /** T7-4: the repos past their spend figure today, by folder. */
   readonly spendMarks: ReadonlyMap<string, Spend>;
+  /** T7-27: the window's copy of the message log, for a turn's sender as the sidebar names it. */
+  readonly messages: MessageMap;
   readonly hidden: boolean;
   /** Goes to the session: its Claude tab, where its dialog or its dock is, the two shown together. */
   readonly onOpen: (sessionId: string) => void;
@@ -556,6 +559,7 @@ export function FlyView({
   repos,
   batches,
   spendMarks,
+  messages,
   hidden,
   onOpen,
   onOpenSetup,
@@ -940,6 +944,7 @@ export function FlyView({
             replies={fly.replies}
             cards={fly.cards}
             starts={fly.starts}
+            messages={messages}
             onCentre={(key) => {
               setHud({ ...hud, centre: key, live: false });
             }}

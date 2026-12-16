@@ -2314,6 +2314,7 @@ export function App() {
             repos={model.repos}
             batches={batches}
             spendMarks={spendMarks}
+            messages={messages.log}
             hidden={!flyOpen}
             onOpen={showDockOf}
             onOpenSetup={showSetupOf}
