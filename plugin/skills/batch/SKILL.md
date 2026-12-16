@@ -75,7 +75,9 @@ hand.
      last, and starts no session in its worktree.
    - **One `start_sessions` call**, one entry per item: `item` its id, `where: new_worktree`, and `prompt` its start
      command (`/canopy:sprint-start <id>` or `/canopy:task start <id>`) followed, on the same line, by its boundary,
-     the branches it merges after, and "in <lead's name>'s batch, approved by the user at the batch's start". This
+     the branches it merges after, its follow-ups for the end message as rows **with no ids**, which the lead numbers
+     (two workers numbering their own pick the same next id), and "in <lead's name>'s batch, approved by the user at
+     the batch's start". This
      ask is the user's first *Confirm*: it shows every prompt and boundary, so each worker starts with no "go ahead?",
      and commits, pushes its own branch and opens its draft PR with no ask either. Merging, deleting a branch and
      removing a worktree still wait for the user.
@@ -116,12 +118,15 @@ hand.
      notices to the branches waiting on a session it ended; the ask's outcome names them instead. Any other ending
      still tells them.
    - Keep each worker's end message: its Changelog line, its follow-ups and its manual check.
-   - **At each *ready*, trial-merge the ready branches in train order** (`git merge-tree --write-tree`, nothing
-     written) and send the later branch of any conflict its fix at once: most are two blocks added at the same place,
-     to keep both. The train then builds with no stop. **Chain the trial as the train merges:** each step a commit
-     of the merged tree with both parents (`git commit-tree <tree> -p <previous step> -p <branch>`), never one; with
-     one, git doesn't see an earlier branch a later one already merged in, and names conflicts the train won't meet. A change a trial can't see (a shared type or method whose
-     meaning changed) is found by grepping the other branches for its callers.
+   - **At each *ready*, trial-merge the batch's branches in train order** (`git merge-tree --write-tree`, nothing
+     written): the ready ones at the pushed head their *ready* named, and the others at their local heads, committed
+     but not yet pushed. A repo's worktrees share their branches, so the lead's folder reads each worker's last commit
+     as `<branch>`, with no fetch; a worker's uncommitted work stays unseen. Send the later branch of any conflict its
+     fix at once, ready or not: most are two blocks added at the same place, to keep both. The train then builds with
+     no stop. **Chain the trial as the train merges:** each step a commit of the merged tree with both parents (`git
+     commit-tree <tree> -p <previous step> -p <branch>`), never one; with one, git doesn't see an earlier branch a
+     later one already merged in, and names conflicts the train won't meet. A change a trial can't see (a shared type
+     or method whose meaning changed) is found by grepping the other branches for its callers.
    - **A worker's notes for a branch that merges after it go to that branch's session** with `message`, not to the
      lead, who relays nothing.
    - Read the batch with `batch` and `train` (`action: read`) when asked where things stand; a notice already says
@@ -129,7 +134,8 @@ hand.
 
 4. **Close the batch's rows.** Once every worker reported ready (each sent its end message, and `train` shows the
    others ready), commit on `plan-<date>`: every item's row 🟢 (with its PR), one Changelog entry for the batch, the
-   follow-up rows (ids one more than the highest ever used), and the manual-check row's final text. Run the repo's
+   follow-up rows, numbered by the lead (ids one more than the highest ever used, on any branch), and the
+   manual-check row's final text. Run the repo's
    check, push, and report the branch ready with `gate` (`kind: check`, the pushed head, and `branch: plan-<date>`
    when the lead's session isn't on it). Canopy then builds the train. **Add the next batch's rows in this same
    close** when they're known, so the next batch starts with every row on the default branch and needs no plan PR.
