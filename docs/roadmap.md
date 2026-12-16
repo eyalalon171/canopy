@@ -520,7 +520,7 @@ brief](research/briefs/fly-focus-design-brief.md)). Their deferred items are in 
 | T7-31 | No e2e test covers *Fly*'s detail naming the sender (*From …*) on a *needs you* card a message's turn raised: the fake `claude` can't raise a dialog in a message's turn (T7-27) | ⚪ | T7-27 (the second batch of 2026-12-16) | A `hold`-then-`flyask` case in the fake's inbox, and the test | |
 | T7-32 | On Linux, T7-28's ⌘. leave key is Super+.; whether it arrives on a Linux desktop hasn't been checked | ⚪ | T7-28 (the second batch of 2026-12-16) | Check a real Super+. on a Linux desktop, or give Linux a leave key of its own | |
 | T7-33 | The rail marks only the HUD's centre (T7-24), not the overview's focus (T7-23) | ⚪ | T7-23 (the second batch of 2026-12-16) | Mark the overview's focus too, if the maintainer wants it after T4-50's walk | |
-| T7-34 | *Fly*'s waiting dialog was hard to answer in T4-50's walk (steps 6 and 7): the overview's grown tile shows T7-22's keycaps on its buttons, but only a click answers there (the Fly focus brief's decision 8); and in the HUD the dialog sat below the fold under the turns, with nothing saying there was more and no key to scroll | 🟡 | T4-50's walk (maintainer, 2026-12-16) | The grown tile's keys answer (decision 8 amended); the HUD's centre says *More above* and *More below*, `j` and `k` scroll it, and a dialog that opens is scrolled into view; e2e and unit tests, then the PR | |
+| T7-34 | *Fly*'s waiting dialog was hard to answer in T4-50's walk (steps 6 and 7): the overview's grown tile shows T7-22's keycaps on its buttons, but only a click answers there (the Fly focus brief's decision 8); and in the HUD the dialog sat below the fold under the turns, with nothing saying there was more and no key to scroll | 🟢 | T4-50's walk (maintainer, 2026-12-16) | Done 2026-12-16, #220: the overview's grown tile answers by key (the Fly focus brief's decision 8 amended); the HUD's centre says *More above* and *More below*, `j` and `k` scroll it three lines a press, and a waiting dialog is scrolled to its buttons as it opens and as the turns load; unit tests and a new `fly.spec.ts` test, each failing with the fix out | |
 
 ### 8 — Projects
 
@@ -568,6 +568,9 @@ a sprint here.
 | Claude Code's `plan` and `dontAsk` modes in a repo's *Permission mode* (sprint 7.5) | Someone asks for one |
 
 ## Changelog
+
+### 2026-12-16 — T7-34
+- fix: T7-34 🟢 (#220), from T4-50's walk: *Fly*'s grown tile answers by key, and the HUD's centre says and scrolls (`j`, `k`) what runs past its edges, a waiting dialog scrolled to its buttons; the Fly focus brief's decision 8 amended
 
 ### 2026-12-16 — the second batch of 2026-12-16's retro
 - meta: the second batch of 2026-12-16's retro (`docs/batches/2026-12-16-2.md`): one train, gated twice (the first failed on colours outside `:root`, which `vitest related` missed), *merged as tested*, 1h01m from the *Confirm* to the last merge, three asks and three held messages, no false notices
