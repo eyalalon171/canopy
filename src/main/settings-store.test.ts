@@ -218,10 +218,12 @@ describe('project settings (sprint 7.5, P1, P5)', () => {
     expect(read.projects).toEqual({
       permissionModes: { '/w/app': 'acceptEdits', '/w/site': 'manual' },
       spendFigures: { '/w/app': 12.5 },
+      askInText: {},
     });
     expect(settingsFromFile({ projects: 'nonsense' }).projects).toEqual({
       permissionModes: {},
       spendFigures: {},
+      askInText: {},
     });
   });
 
@@ -257,5 +259,31 @@ describe('project settings (sprint 7.5, P1, P5)', () => {
     expect(again.spendFigure('/w/app')).toBe(7.5);
     expect(await again.setSpendFigure('/w/app', null)).toBeUndefined();
     expect(again.spendFigure('/w/app')).toBeUndefined();
+  });
+});
+
+describe('Ask with options (T5-116)', () => {
+  it('reads the repos with it off from the file, dropping entries that aren’t one', () => {
+    const read = settingsFromFile({
+      projects: { askInText: { '/w/app': true, '/w/site': false, '/w/x': 'yes', rel: true } },
+    });
+    expect(read.projects.askInText).toEqual({ '/w/app': true });
+  });
+
+  it('is on by default, saves off, forgets it when on again, and keeps it across a relaunch', async () => {
+    const store = new SettingsStore(file, allow);
+    await store.load();
+    expect(store.askWithOptions('/w/app')).toBe(true);
+    expect(await store.setAskWithOptions('/w/app', false)).toBe(true);
+    expect(await store.setAskWithOptions('/w/app', 'off')).toBe(false);
+    expect(await store.setAskWithOptions('relative', false)).toBe(false);
+    expect(store.askWithOptions('/w/site')).toBe(true);
+    await store.flush();
+    const again = new SettingsStore(file, allow);
+    await again.load();
+    expect(again.askWithOptions('/w/app')).toBe(false);
+    expect(await again.setAskWithOptions('/w/app', true)).toBe(true);
+    expect(again.askWithOptions('/w/app')).toBe(true);
+    expect(again.settings.projects.askInText).toEqual({});
   });
 });

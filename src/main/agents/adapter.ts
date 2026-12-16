@@ -74,6 +74,12 @@ export interface LaunchOptions {
    * An adapter whose agent has none ignores it.
    */
   readonly taskTools?: boolean;
+  /**
+   * The session's repo has *Ask with options* on (T5-116): the adapter tells its agent, in fixed text of its own, to
+   * ask a question with a few answers with its question tool, which Fly answers with a key. An adapter whose agent has
+   * none ignores it.
+   */
+  readonly askWithOptions?: boolean;
 }
 
 /** What a session's watcher reports. */

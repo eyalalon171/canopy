@@ -3,7 +3,8 @@
  * `--permission-mode` (P1, P2), and its *Spend figure a day*, whose passing *Activity* logs once (P5, P6) and the
  * sidebar and *Fly* mark while it holds (T7-4); an edit typed while a save is on the way is kept (T7-9). Set in the
  * window and read in main, so tested across both (`CLAUDE.md` → *A value that crosses*). The built app, its own app
- * data and the fake `claude`, which shows any flag it doesn't know as `extra args:`.
+ * data and the fake `claude`, which shows any flag it doesn't know as `extra args:`. A repo's *Ask with options*
+ * (T5-116), whose line the fake shows as `appended:` by its first words and its count of lines.
  */
 import { execFileSync } from 'node:child_process';
 import {
@@ -163,6 +164,7 @@ test('a repo’s permission mode reaches its sessions, and its spend figure pass
     expect(saved.projects).toEqual({
       permissionModes: { [repo]: 'acceptEdits' },
       spendFigures: { [repo]: 0.25 },
+      askInText: {}, // T5-116
     });
     await page.getByRole('button', { name: 'Close Settings' }).click();
 
@@ -235,6 +237,98 @@ test('a repo’s permission mode reaches its sessions, and its spend figure pass
     await page.getByRole('button', { name: 'New session in ps-repo' }).click();
     await expect(terminal('s2')).toContainText('fake agent ready');
     await expect(terminal('s2')).not.toContainText('extra args');
+    expect(problems).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a repo’s Ask with options gives its sessions the ask line, with the user’s own appended prompt after it, until turned off (T5-116)', async () => {
+  test.setTimeout(30_000);
+  const repo = join(work, 'ask-repo');
+  execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+  const data = join(workLink, 'data-ask');
+  mkdirSync(data, { recursive: true });
+  writeFileSync(
+    join(data, 'repos.json'),
+    JSON.stringify({
+      version: 4,
+      repos: [
+        {
+          path: repo,
+          name: 'ask-repo',
+          worktrees: 'never',
+          found: 'show',
+          added: [],
+          dismissed: [],
+          collapsed: false,
+          collapsedGroups: [],
+          plan: { kind: 'none' },
+        },
+      ],
+    }),
+  );
+  // The user's own extra arguments carry an appended prompt of their own: `claude` keeps only the last such flag, so
+  // the adapter passes it after the line, in the one flag.
+  writeFileSync(
+    join(data, 'settings.json'),
+    JSON.stringify({
+      version: 1,
+      agents: { claude: { path: '', args: '--append-system-prompt=Brief.', taskTools: 'on' } },
+    }),
+  );
+
+  const { app, page } = await launchCanopy({
+    data,
+    pick: repo,
+    claudeConfigDir: join(work, 'claude-config-ask'),
+  });
+  const problems: string[] = [];
+  page.on('pageerror', (error) => problems.push(error.message));
+  const terminal = (key: string) =>
+    page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
+  const openRepoSettings = async () => {
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await page
+      .getByRole('navigation', { name: 'Settings pages' })
+      .getByRole('button', { name: 'ask-repo' })
+      .click();
+  };
+  const ask = page.getByLabel('Ask with options');
+  const askInText = () =>
+    (
+      JSON.parse(readFileSync(join(data, 'settings.json'), 'utf8')) as {
+        projects?: { askInText?: unknown };
+      }
+    ).projects?.askInText;
+
+  try {
+    // On by default: a session gets the line, the user's own prompt after it, and no extra argument for it.
+    await page.getByRole('button', { name: 'New session in ask-repo' }).click();
+    await expect(terminal('s1')).toContainText('fake agent ready');
+    await expect(terminal('s1')).toContainText(
+      /appended: Canopy shows your questions to the user\s+\(3 lines\)/,
+    );
+    await expect(terminal('s1')).not.toContainText('extra args');
+
+    // Off on the repo's page: saved in Canopy's settings, and the next session gets the user's arguments as they are.
+    await openRepoSettings();
+    await expect(ask).toBeChecked();
+    // A click, then the state: the box shows what main saved, once the settings come back.
+    await ask.click();
+    await expect(ask).not.toBeChecked();
+    await expect.poll(askInText).toEqual({ [repo]: true });
+    await page.getByRole('button', { name: 'Close Settings' }).click();
+    await page.getByRole('button', { name: 'New session in ask-repo' }).click();
+    await expect(terminal('s2')).toContainText('fake agent ready');
+    await expect(terminal('s2')).toContainText('extra args: --append-system-prompt=Brief.');
+    await expect(terminal('s2')).not.toContainText('appended:');
+
+    // On again: the entry goes.
+    await openRepoSettings();
+    await ask.click();
+    await expect(ask).toBeChecked();
+    await expect.poll(askInText).toEqual({});
     expect(problems).toEqual([]);
   } finally {
     await app.close();

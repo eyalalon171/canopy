@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { checkClaudeArgs, checkClaudePermissionMode, checkClaudePrompt } from './args';
+import {
+  checkClaudeArgs,
+  checkClaudePermissionMode,
+  checkClaudePrompt,
+  withAppendedLine,
+} from './args';
 
 describe('checkClaudeArgs', () => {
   it('allows flags that leave Canopy able to follow the session', () => {
@@ -71,5 +76,49 @@ describe('checkClaudePermissionMode (sprint 7.5, P2)', () => {
       expect(checkClaudePermissionMode(mode)).toBeUndefined();
     for (const mode of ['plan', 'dontAsk', 'bypassPermissions', 'default', 'bogus', ''])
       expect(checkClaudePermissionMode(mode)).toMatch(/isn't a permission mode/);
+  });
+});
+
+describe('withAppendedLine (T5-116)', () => {
+  const line = 'Ask with options.';
+
+  it("appends the line after the user's own arguments", () => {
+    expect(withAppendedLine(['--add-dir', '/a', '/b'], line)).toEqual([
+      '--add-dir',
+      '/a',
+      '/b',
+      '--append-system-prompt',
+      line,
+    ]);
+    expect(withAppendedLine([], line)).toEqual(['--append-system-prompt', line]);
+  });
+
+  it("keeps a user's own --append-system-prompt, after the line in the one flag", () => {
+    expect(
+      withAppendedLine(['--append-system-prompt', 'End with KIWI.', '--verbose'], line),
+    ).toEqual(['--verbose', '--append-system-prompt', `${line}\n\nEnd with KIWI.`]);
+    expect(withAppendedLine(['--append-system-prompt=End with KIWI.'], line)).toEqual([
+      '--append-system-prompt',
+      `${line}\n\nEnd with KIWI.`,
+    ]);
+  });
+
+  it('keeps only the last of several, as claude does', () => {
+    expect(
+      withAppendedLine(['--append-system-prompt', 'first', '--append-system-prompt=second'], line),
+    ).toEqual(['--append-system-prompt', `${line}\n\nsecond`]);
+  });
+
+  it('drops a trailing flag with no value, and leaves the file flag alone', () => {
+    expect(withAppendedLine(['--append-system-prompt'], line)).toEqual([
+      '--append-system-prompt',
+      line,
+    ]);
+    expect(withAppendedLine(['--append-system-prompt-file', '/p.txt'], line)).toEqual([
+      '--append-system-prompt-file',
+      '/p.txt',
+      '--append-system-prompt',
+      line,
+    ]);
   });
 });

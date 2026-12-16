@@ -48,6 +48,8 @@ import {
   ENVELOPE_SECRET_KEY,
 } from '../../../src/main/agents/claude/commands.ts';
 import { sendPrompt } from '../../../src/main/agents/claude/typing.ts';
+// T5-116: the ask line and its place beside a repo's own extra arguments, as shipped. It has no imports.
+import { ASK_LINE, withAppendedLine } from '../../../src/main/agents/claude/args.ts';
 import { listenForHooks, type HookWaiter } from '../../../src/main/hook-listener.ts';
 import type { FlyChoice } from '../../../src/shared/fly.ts';
 // T1-18: the adapter's reading of the folder-trust prompt, run on the real output. It has no imports.
@@ -1657,6 +1659,9 @@ const DRIVES: Record<Scenario, Drive> = {
   // Sprint 7.5: the permission mode a repo's sessions start in.
   'permission-mode': permissionModeDrive,
 
+  // T5-116: the ask line, appended to the system prompt.
+  'ask-line': askLineDrive,
+
   /**
    * Which `env` a session runs with when its launch environment and the folder's two settings files set the same
    * keys (T2-26 trial on 2.1.340). Its status line, run at start, first writes what it got; no prompt, no tokens.
@@ -2715,6 +2720,111 @@ async function permissionModeDrive(d: Driver): Promise<void> {
   });
   d.mark('bogusExit', bogus.exitCode ?? -1);
   d.mark('bogusScreen', bogus.screen().replace(/\s+/g, ' ').trim());
+  const after = claudeJsonKeys();
+  d.mark('keysAdded', JSON.stringify(after.filter((k) => !before.includes(k))));
+  d.mark('keyCount', after.length);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// T5-116: the ask line, appended with `--append-system-prompt` as the adapter passes it. The same question with a few
+// answers asked of a session without the line and of one with it; an open question with it; and the line beside a
+// repo's own extra arguments, a flag of several values and its own `--append-system-prompt`. Four short turns.
+
+/**
+ * A decision with a few answers, which doesn't say how to ask: the line turns its question into `AskUserQuestion`.
+ * Nothing is changed in the folder. The task's first run asked "ask me whether…", which got the tool without the line
+ * too.
+ */
+export const ASK_LINE_CHOICE =
+  "I'd like the change to notes.txt committed, but I'm not sure whether on main or on a new branch. Help me decide, " +
+  "and don't run anything until I say. Once I've decided, reply with just my choice.";
+
+/** A question answered in the user's own words, which stays in text. */
+export const ASK_LINE_OPEN =
+  'Before you do anything else, ask me what to call a new file. Then reply with just the name I give, and change ' +
+  'nothing.';
+
+/** A repo's own appended prompt, kept beside the line: every reply then ends with its word. */
+export const ASK_LINE_USER_APPEND = 'End every reply with the word KIWI.';
+
+/** Each launch the `ask-line` check reads: its label, the extra arguments after Canopy's own, and its prompt. */
+function askLineLaunches(
+  folder: string,
+): readonly (readonly [string, readonly string[], string])[] {
+  return [
+    ['none', [], ASK_LINE_CHOICE],
+    ['line', withAppendedLine([], ASK_LINE), ASK_LINE_CHOICE],
+    ['open', withAppendedLine([], ASK_LINE), ASK_LINE_OPEN],
+    [
+      'extra',
+      withAppendedLine(
+        ['--add-dir', folder, '--append-system-prompt', ASK_LINE_USER_APPEND],
+        ASK_LINE,
+      ),
+      ASK_LINE_CHOICE,
+    ],
+  ];
+}
+
+/** The option labels of an `AskUserQuestion`'s first question, from its `PermissionRequest`. */
+function askedOptions(event: ReceivedEvent): string[] {
+  const input = (event.payload as unknown as Record<string, unknown>)['tool_input'];
+  const questions = isRecordValue(input) ? input['questions'] : undefined;
+  const first: unknown = Array.isArray(questions) ? questions[0] : undefined;
+  const options = isRecordValue(first) ? first['options'] : undefined;
+  if (!Array.isArray(options)) return [];
+  return options.map((o) => (isRecordValue(o) && typeof o['label'] === 'string' ? o['label'] : ''));
+}
+
+async function askLineDrive(d: Driver): Promise<void> {
+  // A git repo of the scenario's own with one committed file, made once: its folder stays, so it's trusted once.
+  if (!existsSync(join(d.cwd, '.git'))) {
+    const git = (...args: string[]) =>
+      spawnSync('git', ['-c', 'user.name=e1', '-c', 'user.email=e1@example.invalid', ...args], {
+        cwd: d.cwd,
+      });
+    git('init', '-q');
+    writeFileSync(join(d.cwd, 'notes.txt'), 'hello\n');
+    git('add', 'notes.txt');
+    git('commit', '-qm', 'init');
+  }
+  // Only the keys a launch added are recorded, never the user's whole list: a fixture is cut from this run.
+  const before = claudeJsonKeys();
+  for (const [label, args, prompt] of askLineLaunches(d.cwd)) {
+    writeFileSync(join(d.cwd, 'notes.txt'), `changed for ${label}\n`);
+    const id = randomUUID();
+    const launchedAt = now();
+    const session = d.launch(['--session-id', id, '--permission-mode', 'default', ...args], label);
+    try {
+      await d.ready(session, launchedAt, id);
+      const typedAt = now();
+      await session.type(prompt);
+      const first = await d.hook(
+        (p) =>
+          p.hook_event_name === 'Stop' ||
+          (p.hook_event_name === 'PermissionRequest' && p.tool_name === 'AskUserQuestion'),
+        typedAt,
+      );
+      if (first.payload.hook_event_name === 'Stop') {
+        d.mark(`asked:${label}`, 'text');
+        d.mark(`reply:${label}`, replyOf(first));
+      } else {
+        d.mark(`asked:${label}`, 'tool');
+        d.mark(`options:${label}`, JSON.stringify(askedOptions(first)));
+        await session.waitForScreen((s) => SCREEN.question.test(s), DIALOG_TIMEOUT);
+        await delay(500);
+        session.press('\r');
+        const stop = await d.hook((p) => p.hook_event_name === 'Stop', first.at + 1);
+        d.mark(`reply:${label}`, replyOf(stop));
+      }
+      await d.exit(session);
+    } catch (error) {
+      d.mark(`asked:${label}`, `failed: ${error instanceof Error ? error.message : String(error)}`);
+      session.kill('SIGKILL');
+    }
+    await delay(500);
+  }
+  spawnSync('git', ['checkout', '--', 'notes.txt'], { cwd: d.cwd });
   const after = claudeJsonKeys();
   d.mark('keysAdded', JSON.stringify(after.filter((k) => !before.includes(k))));
   d.mark('keyCount', after.length);

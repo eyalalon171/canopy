@@ -1072,6 +1072,11 @@ export interface Settings {
   readonly projects: {
     readonly permissionModes: Readonly<Record<string, PermissionMode>>;
     readonly spendFigures: Readonly<Record<string, number>>;
+    /**
+     * T5-116: the repos with *Ask with options* off, by their folder: their sessions get no ask line. A repo not listed
+     * has it on, the default.
+     */
+    readonly askInText: Readonly<Record<string, true>>;
   };
 }
 
@@ -1738,3 +1743,17 @@ export interface CanopyApi {
    */
   flyLogAction(cardId: string, action: FlyCardAction, via: FlyVia): Promise<boolean>;
 }
+
+// T5-116: a repo's *Ask with options*, set on its settings page and checked in main by a listed repo's folder. On, its
+// sessions get the adapter's ask line, so a question with a few answers comes as the agent's question tool, which Fly
+// answers with a key; the line's text is the adapter's, never the window's.
+
+export interface CanopyApi {
+  /** Turns a repo's *Ask with options* on or off, for the sessions it starts or reopens next. Resolves false if refused. */
+  setRepoAskWithOptions(repoPath: string, on: boolean): Promise<boolean>;
+}
+
+/** T5-116: the IPC channel of a repo's *Ask with options*. */
+export const ASK_WITH_OPTIONS_CHANNELS = {
+  set: 'projects:set-ask-with-options',
+} as const;
