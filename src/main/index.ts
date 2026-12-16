@@ -201,6 +201,7 @@ import {
   type RestingLight,
 } from '../shared/api';
 import type { Ask } from '../shared/asks';
+import { stopAsked } from './stop-session'; // T7-20 (T5-119)
 
 // Development runs keep their data in `canopy-dev`, and tests and checks in a folder of their own, packaged or not
 // (sprint 1.2, P10; sprint 4.1, ADR 0016).
@@ -1300,23 +1301,37 @@ async function settingsInfo(): Promise<SettingsInfo> {
 }
 
 async function confirmStop(sessionId: string): Promise<boolean> {
-  if (window === undefined || !sessions.has(sessionId)) return false;
-  // Its shells end with it (sprint 2.1, P5, maintainer 2026-12-05).
-  const open = shells.ofSession(sessionId).length;
-  const { response } = await dialog.showMessageBox(window, {
-    type: 'question',
-    buttons: ['End Session', 'Cancel'],
-    defaultId: 0,
-    cancelId: 1,
-    message:
-      open === 0
-        ? 'End this session?'
-        : `End this session and its ${open === 1 ? 'shell' : `${String(open)} shells`}?`,
-    detail: 'Its conversation can be resumed later.',
+  const shown = window;
+  if (shown === undefined) return false;
+  // T5-119: the reason is set on *End Session*, before the stop, and taken back when the stop fails.
+  return stopAsked({
+    running: () => sessions.has(sessionId),
+    ask: async () => {
+      // Its shells end with it (sprint 2.1, P5, maintainer 2026-12-05).
+      const open = shells.ofSession(sessionId).length;
+      const { response } = await dialog.showMessageBox(shown, {
+        type: 'question',
+        buttons: ['End Session', 'Cancel'],
+        defaultId: 0,
+        cancelId: 1,
+        message:
+          open === 0
+            ? 'End this session?'
+            : `End this session and its ${open === 1 ? 'shell' : `${String(open)} shells`}?`,
+        detail: 'Its conversation can be resumed later.',
+      });
+      return response === 0;
+    },
+    mark: () => {
+      endedBy.set(sessionId, "the user's Stop"); // 5.19
+    },
+    unmark: () => {
+      endedBy.delete(sessionId);
+    },
+    stop: async () => {
+      await Promise.all([sessions.stop(sessionId), shells.endSession(sessionId)]);
+    },
   });
-  if (response !== 0) return false;
-  await Promise.all([sessions.stop(sessionId), shells.endSession(sessionId)]);
-  return true;
 }
 
 function registerIpc(): void {
@@ -1444,9 +1459,7 @@ function registerIpc(): void {
   });
   ipcMain.handle(CHANNELS.stopSession, async (event, sessionId: unknown) => {
     if (!fromOurWindow(event) || typeof sessionId !== 'string') return false;
-    const stopped = await confirmStop(sessionId);
-    if (stopped) endedBy.set(sessionId, "the user's Stop"); // 5.19
-    return stopped;
+    return confirmStop(sessionId); // T5-119: it sets the reason itself, before the stop
   });
   ipcMain.handle(CHANNELS.listSessions, async (event): Promise<SavedSessionList> => {
     if (!fromOurWindow(event) || saved === undefined) return { sessions: [] };
@@ -1898,6 +1911,10 @@ async function main(): Promise<void> {
           };
     },
     canopyItem: flyCanopyItem,
+    // T7-20: a card action's row, in *Activity* only: the feed has its answers' own lines.
+    logAction: (sessionId, text) => {
+      activity?.log.window('fly', text, { sessionId });
+    },
   });
   // sprint 5.19: *Activity*, loaded before any session starts; the session API's calls logged into it.
   await registerActivity({

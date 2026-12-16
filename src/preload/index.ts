@@ -385,6 +385,12 @@ const api: CanopyApi = {
       CanopyApi['flySendPrompt']
     >,
 
+  // T7-20: a Fly card action, a row in Activity.
+  flyLogAction: (cardId, action, via) =>
+    ipcRenderer.invoke(CHANNELS.flyLogAction, cardId, action, via) as ReturnType<
+      CanopyApi['flyLogAction']
+    >,
+
   // T5-116: a repo's Ask with options, checked in main.
   setRepoAskWithOptions: (repoPath, on) =>
     ipcRenderer.invoke(ASK_WITH_OPTIONS_CHANNELS.set, repoPath, on) as ReturnType<

@@ -9,6 +9,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import type { FlyCard, FlyLine, FlySnapshot, FlyTurnStart } from '../../shared/fly';
+import type { FlyCardAction, FlyVia } from '../../shared/fly'; // T7-20
 import type { RepoBatch } from '../../shared/batch';
 import { DONE_KEEP_MS, type DoneAsk } from '../../shared/modes';
 import type { RepoPlan } from '../../shared/plan';
@@ -841,25 +842,29 @@ export function FlyView({
     return s === undefined ? undefined : sessionLabel(s);
   };
 
-  const openItem = (item: FlyItem) => {
+  // T7-20: each card action is logged in *Activity* once its own call answered, with the key or click that gave it.
+  const logged = (id: string, action: FlyCardAction, via: FlyVia) => () =>
+    void window.canopy.flyLogAction(id, action, via);
+  const openItem = (item: FlyItem, via: FlyVia) => {
     const session = sessionOf(item);
     if (session?.id === undefined) return;
     // T7-13: a turn's card goes in main, as the window's *seen* light comes only once the session rests.
     if (item.kind === 'claude' && item.card.kind === 'turn-ended')
-      void window.canopy.flySeen(item.id);
+      void window.canopy.flySeen(item.id).then(logged(item.id, 'open', via));
+    else logged(item.id, 'open', via)();
     if (item.kind === 'claude' && item.card.kind === 'setup-failed') onOpenSetup(session.id);
     else onOpen(session.id);
   };
-  const markSeen = (item: FlyItem) => {
+  const markSeen = (item: FlyItem, via: FlyVia) => {
     const session = sessionOf(item);
     if (session?.id === undefined || item.kind !== 'claude' || item.card.kind !== 'turn-ended')
       return;
-    void window.canopy.flySeen(item.id); // T7-13: whatever the session does now
+    void window.canopy.flySeen(item.id).then(logged(item.id, 'seen', via)); // T7-13: whatever the session does now
     onMarkSeen(session.id);
   };
-  const notYet = (item: FlyItem) => {
+  const notYet = (item: FlyItem, via: FlyVia) => {
     if (laterIds.has(item.id)) return;
-    void window.canopy.flyNotYet(item.id);
+    void window.canopy.flyNotYet(item.id).then(logged(item.id, 'not-yet', via));
   };
 
   // P8: the selected row scrolls into view.
@@ -896,15 +901,15 @@ export function FlyView({
         break;
       case 'o':
         if (!inbox || selected === undefined) return;
-        openItem(selected);
+        openItem(selected, 'key');
         break;
       case 's':
         if (!inbox || selected === undefined) return;
-        markSeen(selected);
+        markSeen(selected, 'key');
         break;
       case 'l':
         if (!inbox || selected === undefined) return;
-        notYet(selected);
+        notYet(selected, 'key');
         break;
       case 'v':
         setMode('overview');
@@ -1126,13 +1131,13 @@ export function FlyView({
                   folded={laterIds.has(selected.id)}
                   active={!hidden && !overview}
                   onOpen={() => {
-                    openItem(selected);
+                    openItem(selected, 'click');
                   }}
                   onMarkSeen={() => {
-                    markSeen(selected);
+                    markSeen(selected, 'click');
                   }}
                   onNotYet={() => {
-                    notYet(selected);
+                    notYet(selected, 'click');
                   }}
                 />
               )}
