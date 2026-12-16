@@ -128,7 +128,9 @@ file wins.
   user clicks *Open in…* or ⌘-clicks a file outside the session's folder in a terminal (ADR 0019), `claude` with
   extra arguments its adapter checked and **a repo's permission mode** (sprint 7.5: `--permission-mode`, only
   `manual`, `acceptEdits` or `auto`, checked in main and by the adapter, after the extra arguments; never written to
-  Claude Code's settings), and a repo's setup script, which the user turned on for that repo, once in
+  Claude Code's settings), **a repo's *Ask with options*** (T5-116: on by default, the adapter's own fixed line by
+  `--append-system-prompt`, a user's own such flag kept after it in the one flag; main takes only a listed repo and a
+  boolean; never written to the repo's files or Claude Code's settings), and a repo's setup script, which the user turned on for that repo, once in
   each worktree Canopy makes (sprint 5.2), **only in the version the user trusted** (T5-63): a file that changed
   since runs nothing until the user, shown the change in the *Setup* tab, picks *Run once*, *Trust this version* or
   *Skip*, or trusts it on the repo's settings page, which runs nothing there (sprint 5.26); one trust runs every
