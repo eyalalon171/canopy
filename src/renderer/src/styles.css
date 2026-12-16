@@ -5776,6 +5776,30 @@ button.plan-start-place:hover:not(:disabled) {
   gap: 10px;
 }
 
+/* T7-34 (maintainer, T4-50's walk): the line that says text runs past the centre's edge, and which key scrolls to it. */
+.fly-hud-more {
+  flex: none;
+  margin: 0;
+  padding: 4px 0;
+  font-size: 12px;
+  color: var(--text-soft);
+  border-color: var(--line-strong);
+  border-style: dashed;
+  border-width: 0;
+}
+
+.fly-hud-more.above {
+  border-bottom-width: 1px;
+}
+
+.fly-hud-more.below {
+  border-top-width: 1px;
+}
+
+.fly-hud-more[aria-hidden='true'] {
+  visibility: hidden;
+}
+
 .fly-turn {
   display: flex;
   flex-direction: column;

@@ -338,3 +338,38 @@ export function askedLabel(from: From | undefined, sender: string | undefined): 
       return 'You asked';
   }
 }
+
+/** A scroller's place, as the HUD's centre reads it (T7-34). */
+export interface ScrollBox {
+  readonly scrollTop: number;
+  readonly clientHeight: number;
+  readonly scrollHeight: number;
+}
+
+/**
+ * Whether the HUD's centre has text past its top or its bottom edge (T7-34, maintainer): the cues that say so, which a
+ * waiting dialog below the fold hid in T4-50's walk. A pixel or two of rounding is no text.
+ */
+export function scrollCue(box: ScrollBox): { readonly above: boolean; readonly below: boolean } {
+  return {
+    above: box.scrollTop > 1,
+    below: box.scrollHeight - box.scrollTop - box.clientHeight > 1,
+  };
+}
+
+/** How far `j` and `k` scroll the HUD's centre (T7-34): three of its lines, or 60 px where its line height says none. */
+export function scrollStep(lineHeight: number): number {
+  return Number.isFinite(lineHeight) && lineHeight > 0 ? Math.round(lineHeight * 3) : 60;
+}
+
+/**
+ * How far to scroll the HUD's centre so a waiting dialog that opened shows (T7-34): its bottom in view, but never its
+ * top out of it, and nothing when it shows already. Both boxes in the window's coordinates.
+ */
+export function revealBy(
+  body: { readonly top: number; readonly bottom: number },
+  dialog: { readonly top: number; readonly bottom: number },
+): number {
+  if (dialog.bottom <= body.bottom) return 0;
+  return Math.max(0, Math.min(dialog.bottom - body.bottom, dialog.top - body.top));
+}

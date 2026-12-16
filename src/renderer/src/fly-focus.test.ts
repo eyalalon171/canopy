@@ -10,8 +10,11 @@ import {
   moveFocus,
   plainBoxes,
   reach,
+  revealBy,
   RING_CELLS,
   ringOf,
+  scrollCue,
+  scrollStep,
   toolsLine,
   withTurn,
   type Box,
@@ -304,5 +307,54 @@ describe('withTurn', () => {
     rows = withTurn(rows, turn('c', 3, 'later'));
     expect(rows.map((r) => r.id)).toEqual(['d', 'c', 'b']);
     expect(rows[1]?.reply).toBe('later');
+  });
+});
+
+describe('scrollCue (T7-34)', () => {
+  it('says whether text runs past the top or the bottom edge', () => {
+    expect(scrollCue({ scrollTop: 0, clientHeight: 300, scrollHeight: 300 })).toEqual({
+      above: false,
+      below: false,
+    });
+    expect(scrollCue({ scrollTop: 0, clientHeight: 300, scrollHeight: 700 })).toEqual({
+      above: false,
+      below: true,
+    });
+    expect(scrollCue({ scrollTop: 200, clientHeight: 300, scrollHeight: 700 })).toEqual({
+      above: true,
+      below: true,
+    });
+    expect(scrollCue({ scrollTop: 400, clientHeight: 300, scrollHeight: 700 })).toEqual({
+      above: true,
+      below: false,
+    });
+  });
+
+  it('takes a pixel of rounding for none', () => {
+    expect(scrollCue({ scrollTop: 0.5, clientHeight: 300, scrollHeight: 301 })).toEqual({
+      above: false,
+      below: false,
+    });
+  });
+});
+
+describe('scrollStep (T7-34)', () => {
+  it('is three lines, or 60 px with no line height', () => {
+    expect(scrollStep(22)).toBe(66);
+    expect(scrollStep(Number.NaN)).toBe(60);
+    expect(scrollStep(0)).toBe(60);
+  });
+});
+
+describe('revealBy (T7-34)', () => {
+  const body = { top: 100, bottom: 500 };
+  it('scrolls a dialog below the fold up until its bottom shows', () => {
+    expect(revealBy(body, { top: 450, bottom: 650 })).toBe(150);
+  });
+  it('never scrolls its top out of view', () => {
+    expect(revealBy(body, { top: 300, bottom: 900 })).toBe(200);
+  });
+  it('scrolls nothing when it shows already', () => {
+    expect(revealBy(body, { top: 200, bottom: 480 })).toBe(0);
   });
 });

@@ -346,8 +346,8 @@ function PopoutBody({
       {dialog && (
         <div className="fly-popout-dialog">
           <ClaudeCardBody card={card} />
-          {/* Decision 8: its buttons answer on a click; its keys don't, so arrows over tiles never misfire. */}
-          <FlyAnswer card={card} active={false} />
+          {/* Decision 8 as amended (T7-34): its buttons and its keys answer, as in the HUD; the arrows only move. */}
+          <FlyAnswer card={card} active />
         </div>
       )}
       <Marks session={session} lead={lead} cost />

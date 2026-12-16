@@ -7,9 +7,10 @@
  * in a line, the reply as Markdown elements), the last reply whole, and a waiting dialog with 7.2's answers, whose
  * keys answer here (decision 8). On `t` the session's own terminal moves into the centre, fitted to it and typeable;
  * ⌘. (T7-28; ⌘Esc where it arrives) or a click on its hint gives it back to the readable centre, as plain Esc belongs
- * to Claude. Nothing animates (decision 9).
+ * to Claude. Nothing animates (decision 9). T7-34 (maintainer, T4-50's walk): the centre says when text runs past its
+ * top or bottom edge, `j` and `k` scroll it, and a dialog that opens below the fold is scrolled into view.
  */
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import type { TurnRow } from '../../shared/activity';
 import { messageSender } from '../../shared/message-sender';
@@ -18,7 +19,7 @@ import type { FlyCard, FlyTurnStart } from '../../shared/fly';
 import type { RepoPlan } from '../../shared/plan';
 import { FlyAnswer } from './FlyAnswer';
 import { turnStarter } from './activity-view';
-import { cardOf, RING_CELLS, ringOf, toolsLine, withTurn } from './fly-focus';
+import { cardOf, revealBy, RING_CELLS, ringOf, scrollCue, toolsLine, withTurn } from './fly-focus';
 import {
   ClaudeCardBody,
   litClass,
@@ -128,6 +129,8 @@ interface Props {
   readonly onLive: (on: boolean) => void;
   /** The centred session was looked at (P7): its *turn ended* item, if any, is seen. */
   readonly onLooked: (sessionId: string) => void;
+  /** T7-34: the centre's scrolling body, which Fly's `j` and `k` scroll. */
+  readonly bodyRef: RefObject<HTMLDivElement | null>;
 }
 
 export function FlyHud({
@@ -145,6 +148,7 @@ export function FlyHud({
   onCentre,
   onLive,
   onLooked,
+  bodyRef,
 }: Props) {
   const session = order.find((s) => s.key === centre);
   const ring = ringOf(
@@ -207,6 +211,41 @@ export function FlyHud({
 
   const reply = sessionId === undefined ? undefined : replies[sessionId];
   const open = sessionId === undefined ? undefined : starts[sessionId]?.at(-1);
+
+  // T7-34: whether text runs past the centre's top or bottom edge, kept as it scrolls, resizes or gains a turn.
+  const [cue, setCue] = useState({ above: false, below: false });
+  const shows = !live && session !== undefined;
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!shows || body === null) return;
+    const update = () => {
+      const next = scrollCue(body);
+      setCue((was) => (was.above === next.above && was.below === next.below ? was : next));
+    };
+    update();
+    body.addEventListener('scroll', update, { passive: true });
+    const resized = new ResizeObserver(update);
+    resized.observe(body);
+    for (const child of body.children) resized.observe(child);
+    return () => {
+      body.removeEventListener('scroll', update);
+      resized.disconnect();
+    };
+  }, [bodyRef, shows, centre, card?.id, turns.length, reply]);
+
+  // T7-34: a dialog that opens, or a centre that changes to one waiting, is scrolled into view, its buttons with it;
+  // again as the session's turns arrive, which load after the HUD opens and push it down. A waiting session starts no
+  // turn, so this never moves what the user scrolled to read.
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const waiting = card?.kind === 'needs-you' ? card.id : undefined;
+  useLayoutEffect(() => {
+    const body = bodyRef.current;
+    // Its answer, the buttons, rather than the whole dialog, which can be taller than the centre.
+    const dialog = dialogRef.current;
+    const answer = dialog?.querySelector('.fly-answer') ?? dialog;
+    if (!shows || waiting === undefined || body === null || answer === null) return;
+    body.scrollTop += revealBy(body.getBoundingClientRect(), answer.getBoundingClientRect());
+  }, [bodyRef, shows, centre, waiting, turns.length]);
   const light = session === undefined ? undefined : lightOf(session);
   // The open turn's prompt, while it has no row of its own yet: it works, or waits on a dialog mid-turn.
   const opening =
@@ -271,7 +310,11 @@ export function FlyHud({
             </header>
             <Progress session={session} plans={plans} />
             <WaitsOn card={card} />
-            <div className="fly-hud-body">
+            {/* Their room is kept while empty, so the text never jumps as one comes or goes. */}
+            <p className="fly-hud-more above" aria-hidden={!cue.above}>
+              <kbd className="fly-key">k</kbd> More above
+            </p>
+            <div className="fly-hud-body" ref={bodyRef}>
               <div className="fly-hud-turns" aria-label="Last turns">
                 {shown.length === 0 && opening === undefined && (
                   <p className="fly-note">No turn yet.</p>
@@ -315,7 +358,7 @@ export function FlyHud({
               </div>
               <PlanSteps session={session} plans={plans} />
               {card !== undefined && (
-                <div className="fly-hud-card">
+                <div className="fly-hud-card" ref={dialogRef}>
                   {card.kind !== 'turn-ended' && <ClaudeCardBody card={card} />}
                   {/* Decision 8: the dialog shows whole here, and its keys answer. */}
                   <FlyAnswer card={card} active={!live} />
@@ -327,6 +370,9 @@ export function FlyHud({
                 </p>
               )}
             </div>
+            <p className="fly-hud-more below" aria-hidden={!cue.below}>
+              <kbd className="fly-key">j</kbd> More below
+            </p>
           </>
         )}
       </section>
@@ -349,7 +395,9 @@ export function FlyHud({
             <kbd className="fly-key">←</kbd>
             <kbd className="fly-key">→</kbd> session · <kbd className="fly-key">↑</kbd>
             <kbd className="fly-key">↓</kbd> repo · <kbd className="fly-key">t</kbd> its terminal ·{' '}
-            <kbd className="fly-key">o</kbd> open · <kbd className="fly-key">Esc</kbd> back
+            <kbd className="fly-key">j</kbd>
+            <kbd className="fly-key">k</kbd> scroll · <kbd className="fly-key">o</kbd> open ·{' '}
+            <kbd className="fly-key">Esc</kbd> back
           </span>
         )}
       </footer>
