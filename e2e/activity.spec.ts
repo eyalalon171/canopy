@@ -21,7 +21,7 @@ import { join } from 'node:path';
 
 import { expect, test, type ElectronApplication } from '@playwright/test';
 
-import { launchCanopy, soon } from './app';
+import { launchCanopy, soon, typeLine } from './app';
 
 let workLink = '';
 let work = '';
@@ -163,12 +163,7 @@ test('activity: a turn with its calls within 2 s of Stop, one row per call and p
   const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
   const terminal = (key: string) =>
     page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
-  const type = async (key: string, line: string) => {
-    await session(key).click();
-    await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
-    await page.keyboard.type(line);
-    await page.keyboard.press('Enter');
-  };
+  const type = (key: string, line: string) => typeLine(page, key, line);
   const activity = page.getByRole('region', { name: 'Activity' });
   const activityButton = page.getByRole('button', { name: 'Activity', exact: true });
   const asks = page.getByRole('region', { name: 'A session asks you' });
@@ -244,7 +239,10 @@ test('activity: a turn with its calls within 2 s of Stop, one row per call and p
   // The day's file: every call the server answered is one row, the turn's prompt kept to 200 characters, and one line
   // per window action.
   await expect
-    .poll(() => rowsIn(today).filter((r) => r['kind'] === 'window').length, { timeout: 5_000 })
+    .poll(() => rowsIn(today).filter((r) => r['kind'] === 'window').length, {
+      timeout: 5_000,
+      intervals: [100],
+    })
     .toBe(6);
   const rows = rowsIn(today);
   const calls = rows.filter((r) => r['kind'] === 'call');

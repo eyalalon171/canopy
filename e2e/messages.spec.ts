@@ -13,7 +13,7 @@ import { join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
-import { expectCardLabel, launchCanopy, soon, windowFrom } from './app';
+import { expectCardLabel, launchCanopy, soon, typeLine, windowFrom } from './app';
 
 let workLink = '';
 let work = '';
@@ -91,13 +91,7 @@ test('messages: one repo delivered, another held for Deliver, a closed session a
   const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
   const terminal = (key: string) =>
     page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
-  const type = async (key: string, line: string) => {
-    // Its row first: only the selected session's terminal shows.
-    await session(key).click();
-    await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
-    await page.keyboard.type(line);
-    await page.keyboard.press('Enter');
-  };
+  const type = (key: string, line: string) => typeLine(page, key, line);
   /** A session labelled by its first prompt, then idle again: a message may name it so (T5-23). */
   const labelled = async (key: string, label: string) => {
     await type(key, `prompt ${label}`);
@@ -108,16 +102,25 @@ test('messages: one repo delivered, another held for Deliver, a closed session a
     type(key, `api message ${JSON.stringify({ to, text })}`);
   const held = page.getByRole('region', { name: 'A message waits for you' });
 
-  // Two sessions in repo-a's folder and one in repo-b's, each labelled.
-  await page.getByRole('button', { name: 'New session in repo-a' }).click();
-  await soon(terminal('s1')).toContainText('fake agent ready');
-  await labelled('s1', 'sender-a');
-  await page.getByRole('button', { name: 'New session in repo-a' }).click();
-  await soon(terminal('s2')).toContainText('fake agent ready');
-  await labelled('s2', 'receiver-a');
-  await page.getByRole('button', { name: 'New session in repo-b' }).click();
-  await soon(terminal('s3')).toContainText('fake agent ready');
-  await labelled('s3', 'sender-b');
+  // Two sessions in repo-a's folder and one in repo-b's, started together so their starts overlap (T4-49), then each
+  // labelled, shown first: only the selected session's terminal shows.
+  for (const [key, repo] of [
+    ['s1', 'repo-a'],
+    ['s2', 'repo-a'],
+    ['s3', 'repo-b'],
+  ] as const) {
+    await page.getByRole('button', { name: `New session in ${repo}` }).click();
+    await soon(session(key)).toBeVisible();
+  }
+  for (const [key, label] of [
+    ['s1', 'sender-a'],
+    ['s2', 'receiver-a'],
+    ['s3', 'sender-b'],
+  ] as const) {
+    await session(key).click();
+    await soon(terminal(key)).toContainText('fake agent ready');
+    await labelled(key, label);
+  }
 
   // One repo: delivered at once, a turn in the receiver that doesn't relabel it, and a mark on its card until seen.
   // Sent to its label, it answers with the name each session goes by: Session N (T5-23).
@@ -236,21 +239,25 @@ test('messages: one repo delivered, another held for Deliver, a closed session a
   await soon(terminal(reopenedKey)).toContainText('fake agent resumed');
   await soon(terminal(reopenedKey)).toContainText('› Message from @Session-1: queued-first');
   // A window that must pass (sprint 4.4, P8), from the Deliver: longer than a delivery takes, and the declined one
-  // never comes.
-  await windowFrom(page, deliveredAt, 1000);
-  await soon(terminal(reopenedKey)).not.toContainText('queued-second');
-  await page.getByRole('tab', { name: /Messages/ }).click();
-  await soon(page.locator('.messages-pane .message-row[data-status="declined"]')).toContainText(
-    'queued-second',
-  );
-
-  // A message never labels its receiver: a session with no prompt yet, sent to by its id, keeps its number.
+  // never comes. The last part's session starts within it (T4-49), and the reopened one is shown again, its terminal
+  // drawn, before the window ends.
   await page.getByRole('button', { name: 'New session in repo-b' }).click();
   const inRepoB = page.locator(`.repo[data-repo="${repoB}"] .session`);
   await soon(inRepoB).toHaveCount(2);
   const fresh = inRepoB.last();
   const freshKey = (await fresh.getAttribute('data-session-key')) ?? '';
   await soon(terminal(freshKey)).toContainText('fake agent ready');
+  await session(reopenedKey).click();
+  await soon(terminal(reopenedKey)).toContainText('› Message from @Session-1: queued-first');
+  await windowFrom(page, deliveredAt, 1000);
+  await soon(terminal(reopenedKey)).not.toContainText('queued-second');
+  await page.getByRole('tab', { name: /Messages/ }).click();
+  await soon(page.locator('.messages-pane .message-row[data-status="declined"]')).toContainText(
+    'queued-second',
+  );
+  await page.getByRole('tab', { name: /Claude/ }).click();
+
+  // A message never labels its receiver: a session with no prompt yet, sent to by its id, keeps its number.
   await type(freshKey, 'api sessions');
   await soon(terminal(freshKey)).toContainText(/api: you .*? id=[0-9a-f-]{36}/);
   const own = /api: you [^\n]*? id=([0-9a-f-]{36})/.exec(

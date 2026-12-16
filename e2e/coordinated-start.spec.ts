@@ -22,7 +22,7 @@ import { basename, join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
-import { launchCanopy, soon, windowFrom } from './app';
+import { launchCanopy, soon, typeLine, windowFrom } from './app';
 
 let workLink = '';
 let work = '';
@@ -62,11 +62,11 @@ test('start_sessions: one ask, ticked rows started, each first command sent once
   const repo = join(work, 'batch-repo');
   git(work, 'init', '-q', '-b', 'main', repo);
   mkdirSync(join(repo, '.canopy'));
-  // A second of setup, long enough to see its mark; it fails on a branch named for it.
+  // A second of setup, long enough to see its mark; on a branch named for it, it fails at once (T4-49).
   const setupText = [
     '#!/bin/sh',
-    'sleep 1',
     'case "$(git branch --show-current)" in *fail*) echo "setup broke"; exit 1 ;; esac',
+    'sleep 1',
     'echo "setup done in $(basename "$PWD")"',
     '',
   ].join('\n');
@@ -104,19 +104,14 @@ test('start_sessions: one ask, ticked rows started, each first command sent once
   const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
   const terminal = (key: string) =>
     page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
-  const type = async (key: string, line: string) => {
-    await session(key).click();
-    await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
-    await page.keyboard.type(line);
-    await page.keyboard.press('Enter');
-  };
+  const type = (key: string, line: string) => typeLine(page, key, line);
   const asks = page.getByRole('region', { name: 'A session asks you' });
   const panel = page.locator('.shell-panel');
 
   try {
     // The asking session, in the repo's own folder.
     await page.getByRole('button', { name: 'New session in batch-repo' }).click();
-    await expect(terminal('s1')).toContainText('fake agent ready');
+    await soon(terminal('s1')).toContainText('fake agent ready');
 
     // One ask for three sessions, a row each, with its first command; nothing exists yet.
     const entries = ['task-t1-1-a', 'task-t1-2-b', 'task-t1-3-c'].map((branch) => ({
@@ -125,60 +120,60 @@ test('start_sessions: one ask, ticked rows started, each first command sent once
       prompt: `prompt build ${branch}`,
     }));
     await type('s1', `api start_sessions ${JSON.stringify({ sessions: entries })}`);
-    await expect(terminal('s1')).toContainText(
+    await soon(terminal('s1')).toContainText(
       "api: waiting for the user's OK in Canopy: Start 3 sessions",
     );
-    await expect(asks).toHaveCount(1);
+    await soon(asks).toHaveCount(1);
     const row = (branch: string) => asks.getByRole('checkbox', { name: `on ${branch}, from main` });
     // Sprint 5.25 (P4): each first command whole, in its own box.
     const commands = asks.locator('.first-command-text');
     for (const [n, e] of entries.entries()) {
-      await expect(row(e.branch)).toBeChecked();
-      await expect(commands.nth(n)).toHaveText(`prompt build ${e.branch}`);
+      await soon(row(e.branch)).toBeChecked();
+      await soon(commands.nth(n)).toHaveText(`prompt build ${e.branch}`);
     }
     // P7: the folders are named by the items' ids, as Start names them; by name, with no absolute path (5.25, P3).
-    await expect(asks).toContainText(`Folder: ${basename(repo)}-t1-1, in`);
-    await expect(asks).not.toContainText(repo);
+    await soon(asks).toContainText(`Folder: ${basename(repo)}-t1-1, in`);
+    await soon(asks).not.toContainText(repo);
     expect(existsSync(`${repo}-t1-1`)).toBe(false);
 
     // One unticked; one Confirm starts the other two.
     await row('task-t1-2-b').uncheck();
     await asks.getByRole('button', { name: 'Confirm 2 of 3' }).click();
-    await expect(asks).toHaveCount(0);
-    await expect(session('s2')).toBeVisible();
-    await expect(session('s3')).toBeVisible();
+    await soon(asks).toHaveCount(0);
+    await soon(session('s2')).toBeVisible();
+    await soon(session('s3')).toBeVisible();
 
     // While setup runs, the card says so, the Setup tab isn't shown, and the first command waits (P4, P5, P6): Claude
     // isn't started, and its terminal says why (5.21, P2).
     for (const key of ['s2', 's3']) {
-      await expect(session(key).locator('.setup-mark.running')).toHaveText('setting up');
-      await expect(terminal(key)).toContainText(
+      await soon(session(key).locator('.setup-mark.running')).toHaveText('setting up');
+      await soon(terminal(key)).toContainText(
         'starts with its first command once the setup script has passed',
       );
-      await expect(terminal(key)).not.toContainText('fake agent ready');
+      await soon(terminal(key)).not.toContainText('fake agent ready');
     }
-    await expect(panel).toHaveClass(/hidden/);
-    await expect(session('s2')).not.toHaveAttribute('data-light', 'working');
+    await soon(panel).toHaveClass(/hidden/);
+    await soon(session('s2')).not.toHaveAttribute('data-light', 'working');
 
     // Once it passed: each session's turn started by itself, the mark and the tab gone, the panel never opened.
     for (const [key, branch] of [
       ['s2', 'task-t1-1-a'],
       ['s3', 'task-t1-3-c'],
     ] as const) {
-      await expect(session(key)).toHaveAttribute('data-light', 'working', { timeout: 15_000 });
-      await expect(terminal(key)).toContainText(`prompt argument: prompt build ${branch}`);
-      await expect(terminal(key)).not.toContainText(`> prompt build ${branch}`);
-      await expect(session(key).locator('.setup-mark')).toHaveCount(0);
+      await soon(session(key)).toHaveAttribute('data-light', 'working', { timeout: 15_000 });
+      await soon(terminal(key)).toContainText(`prompt argument: prompt build ${branch}`);
+      await soon(terminal(key)).not.toContainText(`> prompt build ${branch}`);
+      await soon(session(key).locator('.setup-mark')).toHaveCount(0);
     }
-    await expect(panel).toHaveClass(/hidden/);
-    await expect(panel.getByRole('tab', { name: /^Setup/ })).toHaveCount(0);
+    await soon(panel).toHaveClass(/hidden/);
+    await soon(panel.getByRole('tab', { name: /^Setup/ })).toHaveCount(0);
     expect(git(`${repo}-t1-1`, 'branch', '--show-current').trim()).toBe('task-t1-1-a');
     expect(git(`${repo}-t1-3`, 'branch', '--show-current').trim()).toBe('task-t1-3-c');
     // The unticked row left nothing behind.
     expect(existsSync(`${repo}-t1-2`)).toBe(false);
     expect(git(repo, 'branch', '--list', 'task-t1-2-b').trim()).toBe('');
     // The asker heard each row's outcome.
-    await expect(terminal('s1')).toContainText(
+    await soon(terminal('s1')).toContainText(
       'Message from @the-Canopy-app: The user confirmed "Start 3',
     );
     // The fake shows a message's first line, as Claude Code does; the log keeps it whole.
@@ -196,19 +191,20 @@ test('start_sessions: one ask, ticked rows started, each first command sent once
       `api start_session ${JSON.stringify({ where: 'new_worktree', branch: 'task-t1-4-fail', prompt: 'prompt never sent' })}`,
     );
     await asks.getByRole('button', { name: 'Confirm' }).click();
-    await expect(session('s4')).toBeVisible();
-    await expect(session('s4').locator('.setup-mark.failed')).toHaveText('setup failed', {
+    await soon(session('s4')).toBeVisible();
+    await soon(session('s4').locator('.setup-mark.failed')).toHaveText('setup failed', {
       timeout: 15_000,
     });
-    await expect(panel).not.toHaveClass(/hidden/);
-    await expect(panel.getByRole('tab', { name: 'Setup · exit 1' })).toBeVisible();
-    await expect(terminal('s4')).toContainText('> prompt never sent');
-    await expect(terminal('s4')).not.toContainText('prompt argument:');
-    // A window that must pass (sprint 4.4, P8): no first command follows the failed setup.
-    await page.waitForTimeout(500);
-    await expect(session('s4')).not.toHaveAttribute('data-light', 'working');
+    const failedAt = Date.now();
+    await soon(panel).not.toHaveClass(/hidden/);
+    await soon(panel.getByRole('tab', { name: 'Setup · exit 1' })).toBeVisible();
+    await soon(terminal('s4')).toContainText('> prompt never sent');
+    await soon(terminal('s4')).not.toContainText('prompt argument:');
+    // A window that must pass (sprint 4.4, P8), from the failure: no first command follows the failed setup.
+    await windowFrom(page, failedAt, 500);
+    await soon(session('s4')).not.toHaveAttribute('data-light', 'working');
     // P4a: the asker is told, naming the session and its folder.
-    await expect(terminal('s1')).toContainText('had its setup script fail with exit code 1');
+    await soon(terminal('s1')).toContainText('had its setup script fail with exit code 1');
   } finally {
     await app.close();
   }

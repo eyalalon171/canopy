@@ -225,8 +225,31 @@ const CLASSIC_SCROLLBARS =
  */
 export async function expectCardLabel(card: Locator, label: string): Promise<void> {
   const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  await expect(card.locator('.session-select')).toHaveAttribute(
+  await soon(card.locator('.session-select')).toHaveAttribute(
     'title',
     new RegExp(`\\n${escaped}\\n`),
   );
+}
+
+/**
+ * Types a line into a session's terminal and sends it with Enter (T4-49). Only the selected session's terminal shows,
+ * so its row is clicked when it isn't the selected one, and its terminal when it hasn't the keyboard: a run of lines
+ * to one session takes one look each, where it took two clicks each (about 30 ms alone, more at 4 workers).
+ */
+export async function typeLine(page: Page, key: string, line: string): Promise<void> {
+  // Runs in the window, as a string: the test's own types have no DOM.
+  const before = await page.evaluate<{ selected: boolean; focused: boolean }>(`(() => {
+      const card = document.querySelector('.session[data-session-key=${JSON.stringify(key)}]');
+      const terminal = document.querySelector('.session-terminal[data-session-key=${JSON.stringify(key)}]');
+      return {
+        selected: card !== null && card.classList.contains('selected'),
+        focused: terminal !== null && terminal.contains(document.activeElement),
+      };
+    })()`);
+  if (!before.selected) await page.locator(`.session[data-session-key="${key}"]`).click();
+  if (!before.selected || !before.focused) {
+    await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
+  }
+  await page.keyboard.type(line);
+  await page.keyboard.press('Enter');
 }
