@@ -31,6 +31,7 @@ import {
   PROJECT_CHANNELS, // sprint 7.5
   ASK_WITH_OPTIONS_CHANNELS, // T5-116
   SPEND_CHANNELS, // T7-4
+  LEAVE_KEY_CHANNELS, // T7-28
   type MainStartRequest, // sprint 5.11
   type SessionRenamed, // sprint 5.11
   WORKTREE_REMOVED_CHANNEL, // T5-89
@@ -202,6 +203,7 @@ import {
 } from '../shared/api';
 import type { Ask } from '../shared/asks';
 import { stopAsked } from './stop-session'; // T7-20 (T5-119)
+import { isLeaveKey } from './leave-key'; // T7-28
 
 // Development runs keep their data in `canopy-dev`, and tests and checks in a folder of their own, packaged or not
 // (sprint 1.2, P10; sprint 4.1, ADR 0016).
@@ -2066,6 +2068,7 @@ async function main(): Promise<void> {
     ),
   );
   window = createWindow();
+  registerLeaveKey(window); // T7-28
   window.on('close', (event) => {
     if (quitting) return;
     event.preventDefault();
@@ -2782,5 +2785,17 @@ function registerAskWithOptions(): void {
     if (!listed || !(await settings.setAskWithOptions(repoPath, on))) return false;
     send(CHANNELS.settings, settings.settings);
     return true;
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// T7-28: ⌘. (or ⌘Esc, where it arrives), *Fly*'s key to leave its lent terminal, caught here before the page, xterm or
+// the menu sees it, and sent to the window, which leaves the terminal if one is lent and otherwise does nothing.
+
+function registerLeaveKey(win: BrowserWindow): void {
+  win.webContents.on('before-input-event', (event, input) => {
+    if (!isLeaveKey(input)) return;
+    event.preventDefault();
+    send(LEAVE_KEY_CHANNELS.pressed);
   });
 }

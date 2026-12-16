@@ -21,6 +21,7 @@ import {
   FLY_SEEN_CHANNELS, // T7-13
   FLY_ANSWER_CHANNELS, // sprint 7.2
   ASK_WITH_OPTIONS_CHANNELS, // T5-116
+  LEAVE_KEY_CHANNELS, // T7-28
   type CanopyApi,
 } from '../shared/api';
 import { changesPollFromArgv } from '../shared/changes-poll'; // T4-31
@@ -396,6 +397,9 @@ const api: CanopyApi = {
     ipcRenderer.invoke(ASK_WITH_OPTIONS_CHANNELS.set, repoPath, on) as ReturnType<
       CanopyApi['setRepoAskWithOptions']
     >,
+
+  // T7-28: ⌘. or ⌘Esc, caught in main before the page sees it.
+  onLeaveKey: (listener) => subscribe(LEAVE_KEY_CHANNELS.pressed, listener),
 };
 
 contextBridge.exposeInMainWorld('canopy', api);
