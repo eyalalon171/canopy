@@ -99,6 +99,8 @@ export const SCENARIOS = [
   'ask-line',
   // Sprint 7.8: Claude's redraw after a resize, as Fly's live terminal makes one. One short turn.
   'resize-redraw',
+  // T7-26: a plan approved from Fly in a session started in *Manual*, then the plan's write and another. Four turns.
+  'fly-approve',
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -2482,7 +2484,78 @@ export const CHECKS: readonly Check[] = [
       ];
     },
   },
+  // T7-26: a plan approved from Fly in a session started in *Manual* and put in plan mode with Shift+Tab.
+  {
+    name: 'fly-approve-plain',
+    scenario: 'fly-approve',
+    source: 'T7-26 (T4-47 step 18), ADR 0026',
+    why: "Fly's plain *Approve* leaves the session asking before each edit, as the terminal's *Yes, manually approve edits* does; only *Approve, and accept edits* writes with no request. No answer widens a session's mode.",
+    score: (rec) => flyApproveScore(rec, 'approve'),
+  },
+  {
+    name: 'fly-approve-edits',
+    scenario: 'fly-approve',
+    source: 'T7-26, sprint 7.2 (P6)',
+    why: "Fly's *Approve, and accept edits* ends plan mode in `acceptEdits` for the session: the plan's write and the next one run with no request. Nothing of the user's is written.",
+    score: (rec) => [
+      ...flyApproveScore(rec, 'edits'),
+      ok(
+        "nothing was written to the folder's settings files, as a new key of `~/.claude.json` or in `~/.claude/plans/`, and no answering hook was left open",
+        str(rec, 'settingsChanged') === 'no' &&
+          str(rec, 'keysAdded') === '[]' &&
+          num(rec, 'userPlansAdded') === 0 &&
+          num(rec, 'heldLeftOpen') === 0,
+        `settings changed: ${str(rec, 'settingsChanged')}; keys added: ${str(rec, 'keysAdded')}; plans added: ${String(num(rec, 'userPlansAdded'))}; left open: ${String(num(rec, 'heldLeftOpen'))}`,
+      ),
+    ],
+  },
 ];
+
+/**
+ * One `fly-approve` launch (T7-26): the mode the plan's approval left, from the `PostToolUse` of `ExitPlanMode` and the
+ * turn's `Stop`, and whether the plan's write and the next one asked. `approve` must end in `default` and ask twice,
+ * `edits` in `acceptEdits` and ask never. Plan mode reached through *accept edits* is the case: a WARN when it wasn't.
+ */
+function flyApproveScore(rec: ScenarioRecording, label: 'approve' | 'edits'): Assertion[] {
+  const id = str(rec, `${label}:id`);
+  const ofSession = (name: string, tool?: string) => (p: HookPayload) =>
+    p.session_id === id &&
+    p.hook_event_name === name &&
+    (tool === undefined || p.tool_name === tool);
+  const approvedAt = num(rec, `${label}:approvedAt`);
+  const exit = hooks(rec, approvedAt, undefined, ofSession('PostToolUse', 'ExitPlanMode'))[0];
+  const stop = hooks(rec, approvedAt, num(rec, `${label}:planStopAt`) + 1, ofSession('Stop')).at(
+    -1,
+  );
+  const modeOf = (e: ReceivedEvent | undefined) =>
+    e === undefined ? undefined : payloadOf(e)['permission_mode'];
+  const footers = JSON.parse(str(rec, `${label}:footers`)) as string[];
+  const throughEdits = footers.some((f) => /accept edits on/i.test(f));
+  const asked1 = JSON.parse(str(rec, `${label}:asked1`)) as string[];
+  const asked2 = JSON.parse(str(rec, `${label}:asked2`)) as string[];
+  const mode = label === 'approve' ? 'default' : 'acceptEdits';
+  const asks = label === 'approve';
+  const made = str(rec, `${label}:file1`) === 'made' && str(rec, `${label}:file2`) === 'made';
+  return [
+    {
+      what: 'plan mode was reached through *accept edits*, the mode an `allow` with no mode returns to',
+      verdict: throughEdits ? 'PASS' : 'WARN',
+      measured: footers.map((f) => f.split('·')[0]?.trim() ?? '').join(' → '),
+    },
+    ok(
+      `the approval ends plan mode in \`${mode}\`, through the turn's \`Stop\``,
+      modeOf(exit) === mode && modeOf(stop) === mode,
+      `ExitPlanMode's PostToolUse ${JSON.stringify(modeOf(exit) ?? null)}; Stop ${JSON.stringify(modeOf(stop) ?? null)}`,
+    ),
+    ok(
+      asks
+        ? "the plan's write asked, and so did the next one, each then allowed"
+        : "the plan's write and the next one ran with no request",
+      made && (asks ? asked1.length > 0 && asked2.length > 0 : asked1.length + asked2.length === 0),
+      `asked: ${JSON.stringify(asked1)} then ${JSON.stringify(asked2)}; files ${str(rec, `${label}:file1`)}, ${str(rec, `${label}:file2`)}`,
+    ),
+  ];
+}
 
 /** The word `canopy` asks its session to remember before a quit, and to recall after `--resume` (sprint 7.3). */
 export const CANOPY_WORD = 'PINECONE';

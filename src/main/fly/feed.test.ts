@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { TurnRecord } from '../../shared/activity';
 import type { MessageEntry } from '../../shared/api';
 import type { FlyLine } from '../../shared/fly';
+import { messageSender } from '../../shared/message-sender';
 import { FlyFeed, senderName, turnText } from './feed';
 
 function turn(id: string, extra: Partial<TurnRecord> = {}): TurnRecord {
@@ -183,20 +184,49 @@ describe('FlyFeed (sprint 7.1, P6)', () => {
     expect(senderName('canopy-lead')).toBe('canopy-lead');
   });
 
-  it("shows a turn's sender as the log named it: a message's sender, its name's spaces kept (T7-8)", () => {
-    const { f } = feed();
-    f.message({
-      id: 'm1',
-      at: 3,
-      from: { sessionId: 's2', name: 'Session 2', repoPath: '/w/repo' },
-      to: { sessionId: 's1', name: 'Session 1', repoPath: '/w/repo' },
-      text: 'please merge',
-      status: 'delivered',
+  it("shows a turn's sender as the message log named it, and one the log never had as its wrapper did (T7-8, T7-27, T7-12)", () => {
+    const log: MessageEntry[] = [
+      {
+        id: 'm1',
+        at: 3,
+        from: { sessionId: 's2', name: 'Session 2', repoPath: '/w/repo' },
+        to: { sessionId: 's1', name: 'Session 1', repoPath: '/w/repo' },
+        text: 'please merge',
+        status: 'delivered',
+      },
+    ];
+    const f = new FlyFeed({
+      added: () => undefined,
+      session: () => undefined,
+      sender: (receiverId, handle) => messageSender(log, receiverId, handle),
     });
     f.turn('s1', turn('t1', { from: 'message', sender: 'Session-2' }));
     expect(f.lines()[0]?.sender).toBe('Session 2');
+    // Never logged, as an ask's notice was to the feed (T7-12): the wrapper's name, the app's as Canopy names it.
     f.turn('s1', turn('t2', { from: 'message', sender: 'Session-9' }));
     expect(f.lines()[0]?.sender).toBe('Session-9');
+    f.turn('s1', turn('t3', { from: 'message', sender: 'the-Canopy-app' }));
+    expect(f.lines()[0]?.sender).toBe('the Canopy app');
+    // Another session got no message from Session 2: its handle isn't mapped from s1's.
+    f.turn('s3', turn('t4', { from: 'message', sender: 'Session-2' }));
+    expect(f.lines()[0]?.sender).toBe('Session-2');
+  });
+
+  it("names a turn's opening sender as the message log does, for the card, the HUD and the detail (T7-27)", () => {
+    const f = new FlyFeed({
+      added: () => undefined,
+      session: () => undefined,
+      sender: (receiverId, handle) =>
+        receiverId === 's1' && handle === 'Session-2' ? 'Session 2' : undefined,
+    });
+    f.turnStart('s1', { turnId: 't1', from: 'message', sender: 'Session-2' });
+    f.turnStart('s1', { turnId: 't2', from: 'message', sender: 'Session-9' });
+    f.turnStart('s1', { turnId: 't3', from: 'user', prompt: 'go' });
+    expect(f.starts()['s1']).toEqual([
+      { turnId: 't1', from: 'message', sender: 'Session 2', answers: [] },
+      { turnId: 't2', from: 'message', sender: 'Session-9', answers: [] },
+      { turnId: 't3', from: 'user', prompt: 'go', answers: [] },
+    ]);
   });
 });
 

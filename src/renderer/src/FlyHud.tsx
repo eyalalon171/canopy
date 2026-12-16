@@ -10,14 +10,17 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import type { TurnRow } from '../../shared/activity';
+import { messageSender } from '../../shared/message-sender';
 import type { FlyCard, FlyTurnStart } from '../../shared/fly';
 import type { RepoPlan } from '../../shared/plan';
 import { FlyAnswer } from './FlyAnswer';
+import { turnStarter } from './activity-view';
 import { cardOf, RING_CELLS, ringOf, toolsLine, withTurn } from './fly-focus';
 import { ClaudeCardBody, PlanSteps, Reply, SessionHead } from './FlyParts';
 import { lastLine, placeText, sessionWhere } from './fly-view';
 import { Light } from './Light';
 import { lightOf, sessionLabel, type SessionEntry } from './model';
+import type { MessageMap } from './messages-view';
 import { lendTerminal } from './terminal';
 
 interface Repo {
@@ -74,11 +77,11 @@ function useTurns(sessionId: string | undefined): readonly TurnRow[] {
   return turns.of === sessionId ? turns.rows : [];
 }
 
-/** Who started a turn, in a word for its head. */
-function startedBy(row: TurnRow): string {
+/** Who started a turn, in a word for its head: a message's sender as the sidebar names it (T7-27). */
+function startedBy(row: TurnRow, sender: (handle: string) => string): string {
   switch (row.from) {
     case 'message':
-      return row.sender === undefined ? 'A message' : `From ${row.sender}`;
+      return row.sender === undefined ? 'A message' : `From ${sender(row.sender)}`;
     case 'task':
       return 'A background task';
     case 'subagent':
@@ -100,6 +103,8 @@ interface Props {
   readonly replies: Readonly<Record<string, string>>;
   readonly cards: readonly FlyCard[];
   readonly starts: Readonly<Record<string, readonly FlyTurnStart[]>>;
+  /** T7-27: the window's copy of the message log; a turn's sender is named as it names it. */
+  readonly messages: MessageMap;
   readonly onCentre: (key: string) => void;
   readonly onLive: (on: boolean) => void;
   /** The centred session was looked at (P7): its *turn ended* item, if any, is seen. */
@@ -115,6 +120,7 @@ export function FlyHud({
   replies,
   cards,
   starts,
+  messages,
   onCentre,
   onLive,
   onLooked,
@@ -240,7 +246,15 @@ export function FlyHud({
                   return (
                     <article key={turn.id} className="fly-turn" data-turn={turn.id}>
                       <div className="fly-turn-prompt">
-                        <span className="fly-started-label">{startedBy(turn)}</span> {turn.prompt}
+                        <span className="fly-started-label">
+                          {startedBy(turn, (handle) =>
+                            sessionId === undefined
+                              ? handle
+                              : (messageSender(messages.values(), sessionId, handle) ?? handle),
+                          )}
+                        </span>{' '}
+                        {/* T7-27: a message's prompt without the `Message from @<handle>: ` the log keeps. */}
+                        {turnStarter(turn)?.prompt ?? turn.prompt}
                       </div>
                       {tools !== '' && <div className="fly-turn-tools">{tools}</div>}
                       {/* The newest turn's reply whole, as main holds it; older ones as *Activity* kept them. */}
