@@ -162,6 +162,7 @@ plugins=""
 mcp=""
 name=""
 first=""
+appended=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --session-id) session="$2"; shift 2 ;;
@@ -169,6 +170,9 @@ while [ $# -gt 0 ]; do
     --settings) settings="$2"; shift 2 ;;
     --mcp-config) mcp="$2"; shift 2 ;;
     -n|--name) name="$2"; shift 2 ;;
+    # T5-116: the system prompt's addition, Canopy's ask line and any of the user's own after it, in one argument:
+    # shown at start by its first words, so a test can see whether the session got it, apart from the extra arguments.
+    --append-system-prompt) appended="$2"; shift 2 ;;
     # A plugin loaded for this session (sprint 5.3): shown at start by its manifest's name, so a test can see that
     # Canopy passed its workflow plugin and that the folder is a plugin. Repeatable, as the real flag is (2.1.339).
     --plugin-dir) plugins="$plugins $(node -e 'try { process.stdout.write(JSON.parse(require("fs").readFileSync(process.argv[1] + "/.claude-plugin/plugin.json", "utf8")).name) } catch { process.stdout.write("(no manifest)") }' "$2")"; shift 2 ;;
@@ -275,6 +279,7 @@ launched_with() {
   [ -n "$extra" ] && echo "extra args:$extra"
   [ -n "$plugins" ] && echo "plugins:$plugins"
   [ -n "$name" ] && echo "name: $name"
+  [ -n "$appended" ] && echo "appended: $(printf '%s' "$appended" | head -c 40) ($(printf '%s' "$appended" | grep -c '') lines)"
   [ -n "$mcp" ] && echo "mcp: $(node -e 'process.stdout.write(Object.keys(JSON.parse(process.argv[1]).mcpServers).join(" "))' "$mcp")"
   return 0
 }

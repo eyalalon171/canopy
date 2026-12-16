@@ -29,6 +29,7 @@ import {
   MAIN_START_CHANNELS, // sprint 5.11
   MODE_CHANNELS, // sprint 7.6
   PROJECT_CHANNELS, // sprint 7.5
+  ASK_WITH_OPTIONS_CHANNELS, // T5-116
   SPEND_CHANNELS, // T7-4
   type MainStartRequest, // sprint 5.11
   type SessionRenamed, // sprint 5.11
@@ -879,6 +880,7 @@ async function startSessionAt(request: StartSessionRequest): Promise<StartSessio
     rows: request.rows,
     workflow: repos.workflow(request.repoPath),
     ...permissionModeFor(request.repoPath), // 7.5, P2
+    ...askWithOptionsFor(request.repoPath), // T5-116
     ...(name === undefined ? {} : { name }),
     ...(holds
       ? { hold: true as const }
@@ -1001,6 +1003,7 @@ async function reopenSession(request: ReopenSessionRequest): Promise<StartSessio
     resumeId: check.session.id,
     workflow: repos.workflow(check.session.repoPath),
     ...permissionModeFor(check.session.repoPath), // 7.5, P2
+    ...askWithOptionsFor(check.session.repoPath), // T5-116
     ...(name === undefined ? {} : { name }), // 5.4
     ...(check.session.conversationId === undefined
       ? {}
@@ -1994,6 +1997,7 @@ async function main(): Promise<void> {
   });
   registerModes(); // sprint 7.6
   registerProjects(); // sprint 7.5
+  registerAskWithOptions(); // T5-116
   registerSpendMarks(); // T7-4
   // The workflow plugin (sprint 5.3): a repo's choice, for its sessions started or reopened from then on.
   ipcMain.handle(CHANNELS.setWorkflowPlugin, async (event, path: unknown, on: unknown) => {
@@ -2737,4 +2741,24 @@ function registerSpendMarks(): void {
   spendMarks = spendMarksNow();
   ipcMain.handle(SPEND_CHANNELS.read, (event) => (fromOurWindow(event) ? spendMarks : []));
   scheduleSpendDay();
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// T5-116: a repo's *Ask with options*, on unless the user turned it off. The window sets it by a listed repo's folder;
+// the line itself is the adapter's own text.
+
+/** Whether a session started or reopened in `repoPath` gets the adapter's ask line. */
+function askWithOptionsFor(repoPath: string): { askWithOptions?: true } {
+  return settings?.askWithOptions(repoPath) === true ? { askWithOptions: true } : {};
+}
+
+function registerAskWithOptions(): void {
+  ipcMain.handle(ASK_WITH_OPTIONS_CHANNELS.set, async (event, repoPath: unknown, on: unknown) => {
+    if (!fromOurWindow(event) || typeof repoPath !== 'string' || settings === undefined)
+      return false;
+    const listed = (await repos?.list())?.some((r) => r.path === repoPath) ?? false;
+    if (!listed || !(await settings.setAskWithOptions(repoPath, on))) return false;
+    send(CHANNELS.settings, settings.settings);
+    return true;
+  });
 }

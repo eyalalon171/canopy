@@ -20,6 +20,7 @@ import {
   SPEND_CHANNELS, // T7-4
   FLY_SEEN_CHANNELS, // T7-13
   FLY_ANSWER_CHANNELS, // sprint 7.2
+  ASK_WITH_OPTIONS_CHANNELS, // T5-116
   type CanopyApi,
 } from '../shared/api';
 import { changesPollFromArgv } from '../shared/changes-poll'; // T4-31
@@ -382,6 +383,12 @@ const api: CanopyApi = {
   flySendPrompt: (cardId, text) =>
     ipcRenderer.invoke(FLY_ANSWER_CHANNELS.send, cardId, text) as ReturnType<
       CanopyApi['flySendPrompt']
+    >,
+
+  // T5-116: a repo's Ask with options, checked in main.
+  setRepoAskWithOptions: (repoPath, on) =>
+    ipcRenderer.invoke(ASK_WITH_OPTIONS_CHANNELS.set, repoPath, on) as ReturnType<
+      CanopyApi['setRepoAskWithOptions']
     >,
 };
 

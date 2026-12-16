@@ -19,6 +19,7 @@ import type { ConversationStart, PlanLimits, SessionLink, SessionUsage } from '.
 import type { AgentAdapter, AgentState, SessionWatcher } from '../adapter';
 import { createClaudeAdapter } from '.';
 import { requestKey } from './answers'; // 7.2
+import { ASK_LINE } from './args'; // T5-116
 import { apiMcpConfig } from './hooks';
 
 /**
@@ -276,6 +277,49 @@ describe('Claude adapter', () => {
         '--session-id',
         SESSION,
       ]);
+  });
+
+  it("appends the ask line only when asked, with a user's own after it, before the mode and prompt (T5-116)", () => {
+    const settings = join(dir, `claude-${SESSION}.json`);
+    expect(
+      adapter.launch(
+        SESSION,
+        {},
+        {
+          extraArgs: ['--append-system-prompt', 'Be brief.', '--model', 'opus'],
+          askWithOptions: true,
+          permissionMode: 'auto',
+          prompt: 'Start the task.',
+        },
+      ).args,
+    ).toEqual([
+      '--settings',
+      settings,
+      '--session-id',
+      SESSION,
+      '--model',
+      'opus',
+      '--append-system-prompt',
+      `${ASK_LINE}\n\nBe brief.`,
+      '--permission-mode',
+      'auto',
+      '--',
+      'Start the task.',
+    ]);
+    // Off, the user's own arguments pass as they are, and no line.
+    expect(
+      adapter.launch(SESSION, {}, { extraArgs: ['--append-system-prompt', 'Be brief.'] }).args,
+    ).toEqual([
+      '--settings',
+      settings,
+      '--session-id',
+      SESSION,
+      '--append-system-prompt',
+      'Be brief.',
+    ]);
+    expect(adapter.launch(SESSION, {}, { askWithOptions: false }).args).not.toContain(
+      '--append-system-prompt',
+    );
   });
 
   it("passes on the user's own status line, with its padding and refresh, for the session's folder", () => {

@@ -96,6 +96,8 @@ export interface StartOptions {
   readonly hold?: true;
   /** The permission mode its repo's sessions start in (sprint 7.5, P2); none passes the user's own default. */
   readonly permissionMode?: string;
+  /** Its repo has *Ask with options* on (T5-116): the adapter adds its ask line. */
+  readonly askWithOptions?: true;
 }
 
 /** A held session (sprint 5.21, P2): what its launch needs, and who waits for it to launch or end. */
@@ -210,6 +212,7 @@ export class Sessions {
       // 5.21 (P1, P5): the first prompt belongs to a new conversation's launch only.
       ...(prompt === undefined || options.resumeId !== undefined ? {} : { prompt }),
       ...(options.permissionMode === undefined ? {} : { permissionMode: options.permissionMode }), // 7.5
+      ...(options.askWithOptions === true ? { askWithOptions: true } : {}), // T5-116
       // 7.1 (P10): read at the launch itself, a held session's included.
       ...(this.launchSettings().taskTools === true ? { taskTools: true } : {}),
     });
