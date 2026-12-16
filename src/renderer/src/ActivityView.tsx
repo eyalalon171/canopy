@@ -438,8 +438,8 @@ function WindowLine({ row }: { row: WindowRow }) {
     <li className="activity-window" data-action={row.action}>
       <span className="activity-time">{clockTime(row.at)}</span>
       <span>
-        {/* Sprint 7.5 (P6): a spend figure passed is Canopy's own line, not the window's. */}
-        {row.action === 'spend' ? 'Spend' : 'Window'} · {row.text}
+        {/* Sprint 7.5 (P6): a spend figure passed is Canopy's own line, not the window's; T7-20: a Fly card's action. */}
+        {row.action === 'spend' ? 'Spend' : row.action === 'fly' ? 'Fly' : 'Window'} · {row.text}
         {row.sessionName === undefined || row.text.includes(row.sessionName)
           ? ''
           : ` (${row.sessionName})`}

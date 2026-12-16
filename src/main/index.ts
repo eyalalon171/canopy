@@ -1908,6 +1908,10 @@ async function main(): Promise<void> {
           };
     },
     canopyItem: flyCanopyItem,
+    // T7-20: a card action's row, in *Activity* only: the feed has its answers' own lines.
+    logAction: (sessionId, text) => {
+      activity?.log.window('fly', text, { sessionId });
+    },
   });
   // sprint 5.19: *Activity*, loaded before any session starts; the session API's calls logged into it.
   await registerActivity({

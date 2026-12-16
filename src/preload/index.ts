@@ -383,6 +383,12 @@ const api: CanopyApi = {
     ipcRenderer.invoke(FLY_ANSWER_CHANNELS.send, cardId, text) as ReturnType<
       CanopyApi['flySendPrompt']
     >,
+
+  // T7-20: a Fly card action, a row in Activity.
+  flyLogAction: (cardId, action, via) =>
+    ipcRenderer.invoke(CHANNELS.flyLogAction, cardId, action, via) as ReturnType<
+      CanopyApi['flyLogAction']
+    >,
 };
 
 contextBridge.exposeInMainWorld('canopy', api);

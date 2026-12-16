@@ -288,3 +288,51 @@ export function isFlyChoice(value: unknown): value is FlyChoice {
       return false;
   }
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// T7-20: each card action a row in *Activity*. The window names the card, the action and how it was given, once the
+// action's own call answered; main words what it did from its own record of that call, never from the window.
+
+/** A card's action as the window gave it. */
+export type FlyCardAction =
+  | 'open'
+  | 'seen'
+  | 'not-yet'
+  | 'allow'
+  | 'deny'
+  | 'rule'
+  | 'answer'
+  | 'keep-planning'
+  | 'approve'
+  | 'approve-edits'
+  | 'reply';
+
+/** How the user gave it: a key of Fly's, or a click. */
+export type FlyVia = 'key' | 'click';
+
+const FLY_CARD_ACTIONS: ReadonlySet<string> = new Set<FlyCardAction>([
+  'open',
+  'seen',
+  'not-yet',
+  'allow',
+  'deny',
+  'rule',
+  'answer',
+  'keep-planning',
+  'approve',
+  'approve-edits',
+  'reply',
+]);
+
+export function isFlyCardAction(value: unknown): value is FlyCardAction {
+  return typeof value === 'string' && FLY_CARD_ACTIONS.has(value);
+}
+
+export function isFlyVia(value: unknown): value is FlyVia {
+  return value === 'key' || value === 'click';
+}
+
+/** The action a choice is, as a row names it. */
+export function choiceAction(choice: FlyChoice): FlyCardAction {
+  return choice.kind === 'answers' ? 'answer' : choice.kind;
+}
