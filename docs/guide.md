@@ -479,7 +479,11 @@ session, with the sidebar back at its width.
   Canopy's notes to you and what you or a semi-auto lead did in the window), and *Activity →* for the rest.
 - **The overview**, when nothing waits on you or you press `v`: every session by repo, with its light, its
   plan item's progress, its last reply's last line and its context and pull request badges, and each repo's mode, spend
-  and train. Click a session to go to it.
+  and train. One session has the focus, which the arrow keys move to the nearest tile in that direction, across repos;
+  a click focuses a tile, and a double click goes to its session. The focused tile pops out over its neighbours, never
+  moving them: where it is, its plan item and progress, context and spend, the tool it waits on, its last reply whole,
+  its plan's steps, and a waiting dialog with its buttons, which a click answers (its keys don't: a look at a tile
+  answers nothing). The overview and the inbox share the focus: `v` and `i` keep it on the same session.
 - **Canopy's session**, a drawer on the right that opens on *Canopy's session* or `c`:
   [Canopy's own session](#canopys-own-session)'s last reply and *Open*.
 
@@ -506,12 +510,31 @@ ended, drops it as a look at the session would. *Not yet* moves an item to **Lat
 needs you again, a turn ends, or it makes a task. A turn's item goes once you look at the session; a turn a message, a
 background task or a subagent started makes none. Selecting an item marks nothing seen.
 
+**The HUD.** `Enter`, in the overview or the inbox, puts the focused session in the middle of a 5 × 5 grid, the
+other sessions around it in the overview's order (the nearest 16 when there are more). The middle shows its last three
+turns (what you asked, the tools it called, Claude's reply), its plan's steps and a waiting dialog, whose keys answer
+there. ←/→ put the previous or next session in the middle, ↑/↓ the previous or next repo's first; a click on one
+around it does the same. Putting a session in the middle is a look at it: a turn that ended there is marked seen.
+
+![The HUD: the session waiting on a permission in the middle, its dialog with its keys; the other sessions around it](images/fly-hud.png)
+
+`t` brings the session's own terminal into the middle, to type in as in its pane; Esc there goes to Claude, and **⌘Esc**
+gives the terminal back. While Claude writes, a terminal's move can drop a line or two from the screen, as resizing the
+window does; the session's transcript keeps every line.
+
+Each Esc goes up one level: the HUD back to where you opened it, on the same session; the overview or the inbox to
+the session and tab you opened Fly from, its terminal as you left it. Fly opens again on the view and the session it
+was left on, never in the HUD.
+
 Every action has a key, shown beside it, and none works while you type in a text field:
 
 | Key | Does |
 |---|---|
 | `j` / `k` or ↓ / ↑ | the next or previous item |
-| `o` | *Open* |
+| ←↑→↓ | in the overview, the focus to the nearest session that way; in the HUD, the next or previous session (←/→) or repo (↑/↓) |
+| `Enter` | the focused session in the HUD |
+| `t` | in the HUD, the session's terminal; ⌘Esc gives it back |
+| `o` | *Open*; in the overview or the HUD, the focused session |
 | `s` | *Mark seen* |
 | `l` | *Not yet* |
 | `a` / `d` | *Allow* / *Deny* a permission; *Answer* a question; *Approve* a plan |
@@ -520,7 +543,7 @@ Every action has a key, shown beside it, and none works while you type in a text
 | `r` | type a prompt on a turn that ended |
 | `v` / `i` | the overview / the inbox |
 | `c` | Canopy's session |
-| Esc | closes Canopy's session, then Fly |
+| Esc | closes Canopy's session, then the HUD, then Fly |
 
 *Show the repo* narrows the inbox, the overview and the ticker to one repo; Canopy's own lines show under every repo.
 Esc or *Close Fly* goes back to the session you were in.

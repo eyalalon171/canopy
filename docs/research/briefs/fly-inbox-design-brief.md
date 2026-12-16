@@ -64,11 +64,17 @@ Two static pages, private, with sample data of twelve sessions in three repos an
    plan item and progress, last line, **context %, PR or MR badge and artifact badge** (each only when it has one,
    from the parts the sidebar's cards use), and each repo's batch bar and train state by its heading. It is what Fly
    shows when nothing waits, and a second view a key toggles while things wait.
+   *Amended 2026-12-16 by the [Fly focus brief](fly-focus-design-brief.md) (sprint 7.8):* the overview is driven by
+   keys too. A focus the arrows move by position, a pop-out of the focused tile, and the HUD on `Enter`.
 7. **Canopy's session is a drawer** (maintainer), closed by default, opened by a header button or a key. Its asks and
    any reply that waits on the user come into the list like any session's.
 8. **Keyboard first** (maintainer): `j`/`k` move through the list, `o` opens, `s` marks a turn seen, `l` is *Not
    yet*, `c` opens Canopy's drawer, a key toggles the overview, and from 7.2 each answer has its key, shown on its
    button. The focused row is always visible; the mouse still does everything.
+   *Amended 2026-12-16 by the [Fly focus brief](fly-focus-design-brief.md) (sprint 7.8):* the keys reach past the
+   inbox: the arrows in the overview and the HUD, `Enter` for the HUD, `t` for a session's live terminal, and an Esc
+   ladder that goes up one level at a time. An answer's key works where its dialog shows whole (the detail, the HUD),
+   not from a tile's pop-out.
 9. **The sidebar folds to a rail while Fly shows** (maintainer, spike 3): about 56 px, with Fly's button at the top
    and then each repo's sessions as their lights, under the repo's short name. A light's tooltip names its session,
    and a click opens it, which leaves Fly as *Open* does. Leaving Fly brings the sidebar back at its own width (1.7);
