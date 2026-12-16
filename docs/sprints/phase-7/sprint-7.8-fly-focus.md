@@ -141,6 +141,18 @@ T5-115. Its boundary:
 
 - 2026-12-15 — planned; seed: the [Fly focus brief](../../research/briefs/fly-focus-design-brief.md)
 - 2026-12-16 — opened (planned 2026-12-15), in the lead's batch of 2026-12-16
+- 2026-12-16 — P1's trial (C5), Claude Code 2.1.348 with Haiku in a throwaway repo under `canopy-e1/`, the hidden
+  built window at 1280 × 800: the session's xterm element moved into a 734 × 456 host (92 × 30) and back to its pane
+  (131 × 49), fitted each way. **At rest**, after a 150-line reply, ten round trips lost nothing, and the screen read
+  right after each redraw (screenshots); it showed in 5.6–16.3 ms (median 12 ms into the HUD, 8 ms back), and
+  Claude's redraw arrived 4–20 ms after the fit. **During a turn** streaming 300 lines, seven round trips lost 8 lines,
+  in pairs about every 67 (1044–1045, 1110–1111, …), though the transcript has them all; **a plain window resize at the
+  same cadence lost the same kind of pairs** (2028–2029, 2095–2096, …), and a turn with no resize lost none: the loss is
+  Claude Code's redraw on a change of height while it streams, which the workspace meets today on any window resize,
+  not the move's. Each grow back also leaves about 15 lines of Claude's last screen again in the scrollback, as a
+  window resize does. C5 as written fails during a turn; the decision on P8 went to the maintainer
+- 2026-12-16 — P8 is built as planned (maintainer): a move during a turn loses lines as a window resize does today;
+  the e1 check records it after each Claude Code upgrade, and the guide says the transcript keeps every line
 
 ## Close
 
