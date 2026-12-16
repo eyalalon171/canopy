@@ -1575,6 +1575,86 @@ test.describe("the HUD's leave key (T7-28)", () => {
   });
 });
 
+test.describe("Fly's keys as green keycaps, and why Answer is dimmed (T7-22)", () => {
+  test('each key is a green keycap before its text; a card of two questions names the one unanswered', async () => {
+    const repo = makeRepo('fly-keys');
+    const data = dataWith('data-keys', [repoEntry(repo, 'fly-keys')]);
+    const { app, page } = await launchCanopy({
+      data,
+      pick: repo,
+      claudeConfigDir: join(work, 'claude-config-keys'),
+    });
+    const { session, terminal, type, flyButton, fly, detail, closeFly } = helpers(page);
+    /** Whether the button's first node is its keycap, with no text before it. */
+    const keyFirst = (button: ReturnType<Page['locator']>) =>
+      button.evaluate((b) => {
+        // A text node has no className: the keycap must come before any of the button's text.
+        const first = (b as unknown as { firstChild: { className?: unknown } | null }).firstChild;
+        return first?.className === 'fly-key';
+      });
+    try {
+      await page.getByRole('button', { name: 'New session in fly-keys' }).click();
+      await expect(terminal('s1')).toContainText('fake agent ready');
+      await type('s1', 'work');
+      await type('s1', 'flytwo');
+      await expect(session('s1')).toHaveAttribute('data-light', 'needs_you');
+      await flyButton.click();
+      const red = detail.getByRole('radio', { name: 'Red' });
+      const small = detail.getByRole('radio', { name: 'Small' });
+      const answer = detail.getByRole('button', { name: 'Answer' });
+      await expect(small).toBeVisible();
+
+      // The keycap comes first, on an option, on Answer and in the view's switch; green digit, wash and outline.
+      for (const button of [red, small, answer, fly.getByRole('button', { name: 'Inbox' })])
+        expect(await keyFirst(button)).toBe(true);
+      await expect(small.locator('.fly-key')).toHaveText('3');
+      const key = red.locator('.fly-key');
+      await expect(key).toHaveCSS('color', 'rgb(74, 222, 128)');
+      await expect(key).toHaveCSS('background-color', 'rgba(74, 222, 128, 0.14)');
+      await expect(key).toHaveCSS('border-top-color', 'rgba(74, 222, 128, 0.55)');
+      await expect(key).toHaveCSS('border-bottom-width', '2px');
+
+      // Nothing picked: Answer is dimmed and the line names both questions; one picked, the other; both, none.
+      const missing = detail.locator('.fly-answer-missing');
+      await expect(answer).toBeDisabled();
+      await expect(missing).toHaveText('Still to answer: “Colour” and “Size”');
+      await page.keyboard.press('1');
+      await expect(red).toHaveAttribute('aria-checked', 'true');
+      await page.keyboard.press('a');
+      await expect(missing).toHaveText('Still to answer: “Size”');
+      await expect(session('s1')).toHaveAttribute('data-light', 'needs_you');
+      await page.keyboard.press('3');
+      await expect(missing).toHaveCount(0);
+      await expect(answer).toBeEnabled();
+      await page.keyboard.press('a');
+      await expect(session('s1')).toHaveAttribute('data-light', 'working', { timeout: 3000 });
+      await closeFly();
+      await expect(terminal('s1')).toContainText(
+        'fly answer: allow - {"Which colour?":"Red","Which size?":"Small"}',
+      );
+
+      // The HUD's hint and its lent terminal's leave button (T7-28): the same green keycaps, before their words.
+      await flyButton.click();
+      await page.keyboard.press('v');
+      await page.keyboard.press('Enter');
+      const hud = fly.getByRole('group', { name: 'HUD' });
+      await expect(hud.locator('.fly-hud-centre')).toHaveAttribute('data-session-key', 's1');
+      const hint = hud.locator('.fly-hud-keys .fly-key');
+      await expect(hint.first()).toHaveText('←');
+      await expect(hint.first()).toHaveCSS('color', 'rgb(74, 222, 128)');
+      await page.keyboard.press('t');
+      const leave = hud.locator('.fly-hud-leave');
+      expect(await keyFirst(leave)).toBe(true);
+      await expect(leave.locator('.fly-key')).toHaveText('⌘.');
+      await expect(leave.locator('.fly-key')).toHaveCSS('color', 'rgb(74, 222, 128)');
+      await leave.click();
+      await expect(leave).toHaveCount(0);
+    } finally {
+      await app.close();
+    }
+  });
+});
+
 test.describe("each session's status, time and lead in Fly, the focused tile in place, the HUD's rail mark (T7-23, T7-24, T7-25)", () => {
   /** A tile's box. */
   interface Box {

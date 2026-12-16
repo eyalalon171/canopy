@@ -16,6 +16,7 @@ import {
   promptProblem,
   questionsAnswered,
   togglePick,
+  unansweredLine,
   type QuestionDraft,
 } from './fly-answer';
 
@@ -49,7 +50,7 @@ function dropDrafts(cardId: string): void {
   for (const key of [...DRAFTS.keys()]) if (key.startsWith(`${cardId}\n`)) DRAFTS.delete(key);
 }
 
-/** What a key is for, on its button. */
+/** What a key is for, as a keycap before its button's or choice's text (T7-22). */
 function Key({ k }: { readonly k: string }) {
   return (
     <kbd className="fly-key" aria-hidden="true">
@@ -198,7 +199,7 @@ function DialogAnswer({ card, dialog, offer, active }: DialogProps) {
                 send({ kind: 'allow' }, 'click');
               }}
             >
-              Allow <Key k="a" />
+              <Key k="a" /> Allow
             </button>
             <button
               type="button"
@@ -207,7 +208,7 @@ function DialogAnswer({ card, dialog, offer, active }: DialogProps) {
                 send({ kind: 'deny' }, 'click');
               }}
             >
-              Deny <Key k="d" />
+              <Key k="d" /> Deny
             </button>
           </div>
           {offer.rules.slice(0, NUMBER_KEYS.length).map((rule, n) => (
@@ -220,7 +221,7 @@ function DialogAnswer({ card, dialog, offer, active }: DialogProps) {
                 send({ kind: 'rule', index: rule.index }, 'click');
               }}
             >
-              {rule.text} <Key k={NUMBER_KEYS[n] ?? ''} />
+              <Key k={NUMBER_KEYS[n] ?? ''} /> {rule.text}
             </button>
           ))}
           <Outcome text={outcome} />
@@ -228,6 +229,7 @@ function DialogAnswer({ card, dialog, offer, active }: DialogProps) {
       );
     case 'question': {
       let number = 0;
+      const missing = unansweredLine(dialog.questions, drafts); // T7-22
       return (
         <div className="fly-answer" aria-label="Answer" data-fly-request={offer.request}>
           {dialog.questions.map((q, question) => {
@@ -255,6 +257,7 @@ function DialogAnswer({ card, dialog, offer, active }: DialogProps) {
                         pick(question, o.label);
                       }}
                     >
+                      {key !== undefined && <Key k={key} />}
                       <span aria-hidden="true">
                         {q.multiSelect ? (on ? '☑' : '☐') : on ? '◉' : '○'}
                       </span>{' '}
@@ -262,7 +265,6 @@ function DialogAnswer({ card, dialog, offer, active }: DialogProps) {
                       {o.description !== undefined && (
                         <small className="fly-option-description"> · {o.description}</small>
                       )}
-                      {key !== undefined && <Key k={key} />}
                     </button>
                   );
                 })}
@@ -295,8 +297,13 @@ function DialogAnswer({ card, dialog, offer, active }: DialogProps) {
                 send(answersChoice(drafts), 'click');
               }}
             >
-              Answer <Key k="a" />
+              <Key k="a" /> Answer
             </button>
+            {missing !== undefined && (
+              <span className="fly-answer-missing" role="status">
+                {missing}
+              </span>
+            )}
           </div>
           <Outcome text={outcome} />
         </div>
@@ -314,7 +321,7 @@ function DialogAnswer({ card, dialog, offer, active }: DialogProps) {
                 send({ kind: 'approve' }, 'click');
               }}
             >
-              Approve <Key k="a" />
+              <Key k="a" /> Approve
             </button>
             <button
               type="button"
@@ -323,7 +330,7 @@ function DialogAnswer({ card, dialog, offer, active }: DialogProps) {
                 send({ kind: 'approve-edits' }, 'click');
               }}
             >
-              Approve, and accept edits <Key k="e" />
+              <Key k="e" /> Approve, and accept edits
             </button>
           </div>
           <textarea
@@ -346,7 +353,7 @@ function DialogAnswer({ card, dialog, offer, active }: DialogProps) {
                 send({ kind: 'keep-planning', feedback }, 'click');
               }}
             >
-              Keep planning <Key k="p" />
+              <Key k="p" /> Keep planning
             </button>
           </div>
           <Outcome text={outcome} />

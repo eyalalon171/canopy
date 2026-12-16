@@ -8,6 +8,7 @@ import {
   promptProblem,
   questionsAnswered,
   togglePick,
+  unansweredLine,
 } from './fly-answer';
 
 describe("a question card's answer (sprint 7.2, P5)", () => {
@@ -29,6 +30,24 @@ describe("a question card's answer (sprint 7.2, P5)", () => {
       kind: 'answers',
       answers: [{ picks: ['Blue'] }, { picks: [], typed: 'Large-ish' }],
     });
+  });
+
+  it('names the questions still unanswered on a card of several (T7-22)', () => {
+    const questions = [
+      { question: 'Which colour?', header: 'Colour', options: [], multiSelect: false },
+      { question: 'Which size?', options: [], multiSelect: false },
+      { question: 'Which shape?', header: 'Shape', options: [], multiSelect: false },
+    ];
+    const blue = { picks: ['Blue'], typed: '' };
+    expect(unansweredLine(questions, [])).toBe(
+      'Still to answer: “Colour”, “Which size?” and “Shape”',
+    );
+    expect(unansweredLine(questions, [blue, EMPTY_DRAFT, { picks: [], typed: ' ' }])).toBe(
+      'Still to answer: “Which size?” and “Shape”',
+    );
+    expect(unansweredLine(questions, [blue, blue, EMPTY_DRAFT])).toBe('Still to answer: “Shape”');
+    expect(unansweredLine(questions, [blue, blue, blue])).toBeUndefined();
+    expect(unansweredLine(questions.slice(0, 1), [])).toBeUndefined();
   });
 
   it('numbers every question’s options in turn, the first nine', () => {
