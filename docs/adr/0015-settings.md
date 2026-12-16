@@ -255,6 +255,28 @@ Claude Code's own settings.
   (`agents.claude.taskTools`) is *On for Canopy's sessions*, the default, or *Use when present*, which sets nothing.
   Either way a value the user's own environment already has is passed through unchanged, `0` included. Read at each
   launch, so it reaches sessions started after the change. No version change.
+- *Amended 2026-12-16 (T5-116, maintainer 2026-12-15): a repo's *Ask with options*.* Each repo's page has *Sessions* →
+  *Ask with options*, on by default, kept in `settings.json` under `projects.askInText` only for a repo the user turned
+  it off for (keyed by its folder; any value but `true`, or a relative key, is dropped on read). No version change.
+  - **What it may do:** while on, every session Canopy starts or reopens in that repo, its worktrees and its lead
+    included, gets one line appended to Claude Code's system prompt with `--append-system-prompt`: ask a question with
+    a few answers (a yes or no, a pick, an OK to commit, push or merge) with Claude Code's `AskUserQuestion`, the
+    recommended option first, so *Fly* answers it in place with a key, and an open question in text. The line is the
+    Claude adapter's own fixed text (`ASK_LINE` in `src/main/agents/claude/args.ts`): the window sends only the repo's
+    folder and on or off, and no text of the window's, the repo's or a session's reaches it. Canopy's own session
+    belongs to no repo and never gets it. A change applies to sessions started or reopened after it.
+  - **Checked twice:** main takes only a listed repo's folder and a boolean; the adapter adds its line only when its
+    launch says so, and passes no other text.
+  - **Beside the user's extra arguments:** `claude` keeps only the last `--append-system-prompt` it's given (the task's
+    opening trial on 2.1.348, both orders and the `=` form; the same for two `--append-system-prompt-file`, while one
+    of each applies both). So the adapter takes a `--append-system-prompt` out of the extra arguments and passes its
+    text after the line in the one flag, after the rest of the extra arguments and before the permission mode and a
+    first prompt's `--`; a user's `--append-system-prompt-file` stays as it is. With the setting off, the extra
+    arguments pass unchanged.
+  - **Not a Claude Code setting:** nothing is written to the repo's files or to the user's or the repo's settings, and
+    the trial found nothing saved to `~/.claude.json`. `pnpm e1 checks`' `ask-line` re-measures that the line turns a
+    question with a few answers into `AskUserQuestion` (and that without it the same question came in text), leaves an
+    open question in text, and keeps a user's own appended prompt beside it.
 
 ## Alternatives considered
 
