@@ -90,3 +90,38 @@ export function checkClaudePrompt(prompt: string): string | undefined {
     return `The prompt is one word, which \`claude\` could read as a command of its own (\`claude ${prompt}\`): say what to do in a few words.`;
   return undefined;
 }
+
+/**
+ * T5-116: the line every session of a repo with *Ask with options* on gets, appended to Claude Code's system prompt
+ * with `--append-system-prompt`, so a question with a few answers comes as `AskUserQuestion`, which *Fly* answers in
+ * place with a key. Fixed text of the adapter's: nothing from the window or the repo reaches it.
+ */
+export const ASK_LINE =
+  'Canopy shows your questions to the user as cards they answer with one key. Whenever the answer is one of a few ' +
+  'choices (a yes or no, a pick between options, an OK to commit, push or merge), ask with the AskUserQuestion tool, ' +
+  "the recommended option first, rather than in text. Ask an open question, whose answer is in the user's own " +
+  'words, in text.';
+
+const APPEND = '--append-system-prompt';
+
+/**
+ * The user's extra arguments with `line` appended to the system prompt (T5-116). `claude` keeps only the last
+ * `--append-system-prompt` it's given (the task's opening trial on 2.1.348, both orders and the `=` form), so a user's
+ * own is taken out and its text passed after the line, in the one flag, after the rest of their arguments. A user's
+ * `--append-system-prompt-file` is left as it is: `claude` applies it beside the flag (the same trial).
+ */
+export function withAppendedLine(extraArgs: readonly string[], line: string): string[] {
+  const rest: string[] = [];
+  let own: string | undefined;
+  for (let i = 0; i < extraArgs.length; i += 1) {
+    const arg = extraArgs[i] ?? '';
+    if (arg === APPEND) {
+      // With no value after it, `claude` would refuse it: it is dropped with the rest.
+      if (i + 1 < extraArgs.length) own = extraArgs[i + 1];
+      i += 1;
+    } else if (arg.startsWith(`${APPEND}=`)) own = arg.slice(APPEND.length + 1);
+    else rest.push(arg);
+  }
+  const text = own === undefined || own.trim() === '' ? line : `${line}\n\n${own}`;
+  return [...rest, APPEND, text];
+}

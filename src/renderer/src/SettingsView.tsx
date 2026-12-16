@@ -562,6 +562,26 @@ function ProjectFields({ repo, settings }: { readonly repo: Repo; readonly setti
           )}
         </span>
       </div>
+      {/* T5-116: the ask line, on unless turned off for this repo. */}
+      <div className="settings-field">
+        <label htmlFor="repo-ask-with-options">Ask with options</label>
+        <input
+          id="repo-ask-with-options"
+          type="checkbox"
+          checked={settings.projects.askInText[repo.path] !== true}
+          onChange={(event) => {
+            void window.canopy.setRepoAskWithOptions(repo.path, event.target.checked);
+          }}
+        />
+        <span className="settings-help">
+          This repo&apos;s sessions ask a question with a few answers (a yes or no, a pick, an OK to
+          commit or merge) as Claude Code&apos;s question, the recommended option first, so{' '}
+          <em>Fly</em> answers it with a key; an open question stays in text. Canopy adds one line
+          to the session&apos;s system prompt with <code>--append-system-prompt</code>, from the
+          next session started or reopened. Nothing is written to the repo or your Claude Code
+          settings.
+        </span>
+      </div>
       <div className="settings-field">
         <label htmlFor="repo-spend-figure">Spend figure a day</label>
         <input

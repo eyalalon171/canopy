@@ -555,6 +555,12 @@ give, chosen in *Settings → General*.
     `--permission-mode`: *Your default* (none passed, so your own Claude Code default), *Manual*, *Accept edits* or
     *Auto*. It wins over a `--permission-mode` in *Claude*'s extra arguments, and applies to sessions started or
     reopened from then on. Canopy's own session belongs to no repo and starts in your default.
+  - **Sessions → Ask with options**: on by default. The repo's sessions get one line added to Claude's system prompt
+    with `--append-system-prompt`, so a question with a few answers (a yes or no, a pick, an OK to commit or merge)
+    comes as Claude Code's question, the recommended option first, which [Fly](#fly) answers with a key; an open
+    question stays in text. An `--append-system-prompt` of your own in *Claude*'s extra arguments is kept, after
+    Canopy's line. Off, nothing is added. It applies to sessions started or reopened from then on; nothing is written
+    to the repo.
   - **Sessions → Spend figure a day**: dollars a day. When the repo's spend today passes it, *Activity* logs it once
     ([Activity](#activity)); nothing else changes. Empty for none.
 

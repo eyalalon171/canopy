@@ -48,7 +48,8 @@ export const DEFAULT_SETTINGS: Settings = {
   // Sprint 7.6 (P2): manual until the user changes it; a repo with no mode of its own takes the default.
   modes: { default: 'manual', repos: {} },
   // Sprint 7.5 (P1, P5): no repo has a permission mode or a spend figure of its own until the user sets one.
-  projects: { permissionModes: {}, spendFigures: {} },
+  // T5-116: every repo has *Ask with options* on until the user turns it off.
+  projects: { permissionModes: {}, spendFigures: {}, askInText: {} },
 };
 
 export const SETTING_KEYS: readonly SettingKey[] = [
@@ -237,7 +238,11 @@ function projectsFromFile(data: Readonly<Record<string, unknown>>): Settings['pr
     if (path.startsWith('/') && checked.ok && checked.value !== undefined)
       spendFigures[path] = checked.value;
   }
-  return { permissionModes, spendFigures };
+  // T5-116: a repo with *Ask with options* off is kept as `true`; any other entry is dropped, so the repo has it on.
+  const askInText: Record<string, true> = {};
+  for (const [path, value] of Object.entries(field('askInText')))
+    if (path.startsWith('/') && value === true) askInText[path] = true;
+  return { permissionModes, spendFigures, askInText };
 }
 
 /**
@@ -417,6 +422,23 @@ export class SettingsStore {
       checked.value === undefined ? others : { ...others, [repoPath]: checked.value };
     await this.#saveProjects({ ...this.#settings.projects, spendFigures });
     return undefined;
+  }
+
+  /** T5-116: whether a repo's sessions get the ask line, by its folder: on unless the user turned it off. */
+  askWithOptions(repoPath: string): boolean {
+    return this.#settings.projects.askInText[repoPath] !== true;
+  }
+
+  /**
+   * T5-116: turns a repo's *Ask with options* on or off; on forgets the entry. The folder is one main checked is a
+   * listed repo. False when `on` isn't a boolean.
+   */
+  async setAskWithOptions(repoPath: string, on: unknown): Promise<boolean> {
+    if (typeof on !== 'boolean' || !repoPath.startsWith('/')) return false;
+    const others = without(this.#settings.projects.askInText, repoPath);
+    const askInText = on ? others : { ...others, [repoPath]: true as const };
+    await this.#saveProjects({ ...this.#settings.projects, askInText });
+    return true;
   }
 
   async #saveProjects(projects: Settings['projects']): Promise<void> {

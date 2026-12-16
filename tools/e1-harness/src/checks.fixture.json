@@ -7123,5 +7123,73 @@
     ],
     "registry": [],
     "statuses": []
+  },
+  "ask-line": {
+    "source": "2026-12-16T04-58-19.802Z-checks",
+    "marks": [
+      {
+        "scenario": "ask-line",
+        "key": "asked:none",
+        "value": "text"
+      },
+      {
+        "scenario": "ask-line",
+        "key": "reply:none",
+        "value": "I'd commit it on a new branch.\n\n- **New branch:** `main` is the default branch and the one PRs target, so a branch keeps this change reviewable and lets you open a PR before it lands. It also leaves `"
+      },
+      {
+        "scenario": "ask-line",
+        "key": "asked:line",
+        "value": "tool"
+      },
+      {
+        "scenario": "ask-line",
+        "key": "options:line",
+        "value": "[\"New branch (Recommended)\",\"main\"]"
+      },
+      {
+        "scenario": "ask-line",
+        "key": "reply:line",
+        "value": "New branch"
+      },
+      {
+        "scenario": "ask-line",
+        "key": "asked:open",
+        "value": "text"
+      },
+      {
+        "scenario": "ask-line",
+        "key": "reply:open",
+        "value": "What would you like to call the new file?"
+      },
+      {
+        "scenario": "ask-line",
+        "key": "asked:extra",
+        "value": "tool"
+      },
+      {
+        "scenario": "ask-line",
+        "key": "options:extra",
+        "value": "[\"New branch (Recommended)\",\"Directly on main\"]"
+      },
+      {
+        "scenario": "ask-line",
+        "key": "reply:extra",
+        "value": "New branch. KIWI"
+      },
+      {
+        "scenario": "ask-line",
+        "key": "keysAdded",
+        "value": "[]"
+      },
+      {
+        "scenario": "ask-line",
+        "key": "keyCount",
+        "value": 89
+      }
+    ],
+    "events": [],
+    "registry": [],
+    "statuses": []
   }
 }

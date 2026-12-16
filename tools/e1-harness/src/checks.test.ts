@@ -1715,3 +1715,48 @@ describe('fly-answer (sprint 7.2)', () => {
     expect(failedOn('fly-hook-cost', setMark('heldLeftOpen', 1))).toHaveLength(1);
   });
 });
+
+// T5-116: the ask line (fixture: the task's run on Claude Code 2.1.348, 2026-12-16; four short Haiku turns).
+describe('ask-line (T5-116)', () => {
+  const setMark = (key: string, value: string | number) => (f: Fixture) => ({
+    ...f,
+    marks: f.marks.map((m) => (m.key === key ? { ...m, value } : m)),
+  });
+  const warned = (rec: ScenarioRecording) =>
+    resultOf('ask-line', rec)
+      .assertions.filter((a) => a.verdict === 'WARN')
+      .map((a) => a.what);
+
+  it('passes on the real run: text without the line, the tool with it, an open question in text', () => {
+    const rec = recordingOf('ask-line');
+    expect(failed('ask-line', rec)).toEqual([]);
+    expect(warned(rec)).toEqual([]);
+  });
+
+  it('fails when the line leaves the question in text, or turns an open one into the tool', () => {
+    expect(failed('ask-line', recordingOf('ask-line', setMark('asked:line', 'text')))).toEqual([
+      'with the line, a question with a few answers comes as `AskUserQuestion`',
+    ]);
+    expect(failed('ask-line', recordingOf('ask-line', setMark('asked:open', 'tool')))).toEqual([
+      'with the line, an open question stays in text',
+    ]);
+  });
+
+  it("fails when a repo's own arguments lose the line or their own appended prompt, or a key was added", () => {
+    expect(failed('ask-line', recordingOf('ask-line', setMark('asked:extra', 'text')))).toEqual([
+      "beside a repo's own `--add-dir` and `--append-system-prompt`, the line still makes the question `AskUserQuestion`",
+    ]);
+    expect(
+      failed('ask-line', recordingOf('ask-line', setMark('reply:extra', 'New branch.'))),
+    ).toEqual(["and the repo's own appended prompt still holds: the reply ends with its word"]);
+    expect(
+      failed('ask-line', recordingOf('ask-line', setMark('keysAdded', '["someKey"]'))),
+    ).toEqual(['no launch added a key to `~/.claude.json`']);
+  });
+
+  it('warns, not fails, when Claude asked with the tool without the line too', () => {
+    const rec = recordingOf('ask-line', setMark('asked:none', 'tool'));
+    expect(failed('ask-line', rec)).toEqual([]);
+    expect(warned(rec)).toEqual(['without the line, the same question comes in text']);
+  });
+});

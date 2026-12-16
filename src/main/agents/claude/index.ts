@@ -7,7 +7,13 @@ import { chmod, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { AgentAdapter, AgentContext, SessionEvents, SessionWatcher } from '../adapter';
-import { checkClaudeArgs, checkClaudePermissionMode, checkClaudePrompt } from './args';
+import {
+  ASK_LINE,
+  checkClaudeArgs,
+  checkClaudePermissionMode,
+  checkClaudePrompt,
+  withAppendedLine,
+} from './args';
 import { publishedArtifact } from './artifacts';
 import { conversationStart } from './conversation';
 import { claudeFirstRun } from './first-run';
@@ -398,7 +404,10 @@ export function createClaudeAdapter(options: ClaudeAdapterOptions = {}): AgentAd
           settingsPath,
           sessionId,
           launchOptions.resume,
-          launchOptions.extraArgs,
+          // T5-116: the ask line, with a user's own `--append-system-prompt` after it in the one flag.
+          launchOptions.askWithOptions === true
+            ? withAppendedLine(launchOptions.extraArgs ?? [], ASK_LINE)
+            : launchOptions.extraArgs,
           launchOptions.workflow === true ? workflowPlugin : undefined,
           {
             ...(withApi === undefined ? {} : { mcpConfig: apiMcpConfig() }),
