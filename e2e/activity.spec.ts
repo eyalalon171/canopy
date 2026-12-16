@@ -3,7 +3,8 @@
  * file a day in the data folder's `activity/`. A turn shows within 2 s of its Stop with the calls it made under it;
  * every call the server answered is one row; each action the window takes (a session started or ended, a lead marked,
  * an ask confirmed or declined) is one line; a day older than 30 is gone at launch, and a long prompt is kept to 200
- * characters. The built app, its own app data and the fake `claude`.
+ * characters. Each *Fly* card action is a line too, with the key or click that gave it and what main did (T7-20). The
+ * built app, its own app data and the fake `claude`.
  */
 import { execFileSync } from 'node:child_process';
 import {
@@ -310,4 +311,112 @@ test('activity: a turn with its calls within 2 s of Stop, one row per call and p
   ]);
 
   expect(problems).toEqual([]);
+});
+
+test('activity: each Fly card action is a line, by key or click, with what main did (T7-20)', async () => {
+  const repo = join(work, 'fly-repo');
+  git(work, 'init', '-q', '-b', 'main', repo);
+  writeFileSync(join(repo, 'README.md'), 'test\n');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'first');
+  const data = join(workLink, 'data-fly');
+  mkdirSync(data, { recursive: true });
+  writeFileSync(
+    join(data, 'repos.json'),
+    JSON.stringify({
+      version: 4,
+      repos: [
+        {
+          path: repo,
+          name: 'fly-repo',
+          worktrees: 'never',
+          found: 'show',
+          added: [],
+          dismissed: [],
+          collapsed: false,
+          collapsedGroups: [],
+          plan: { kind: 'none' },
+        },
+      ],
+    }),
+  );
+  const today = join(data, 'activity', `${dayOf(Date.now())}.jsonl`);
+  const { app, page } = await launchCanopy({
+    data,
+    pick: repo,
+    claudeConfigDir: join(work, 'claude-config-fly'),
+  });
+  const problems: string[] = [];
+  page.on('pageerror', (error) => problems.push(error.message));
+  const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
+  const pane = (key: string) => page.locator(`.session-terminal[data-session-key="${key}"]`);
+  const type = async (key: string, line: string) => {
+    await session(key).click();
+    await pane(key).click();
+    await page.keyboard.type(line);
+    await page.keyboard.press('Enter');
+  };
+  const flyButton = page.locator('.sidebar .fly-button');
+  const fly = page.getByRole('region', { name: 'Fly' });
+  const detail = fly.getByRole('region', { name: 'Selected' });
+  const closeFly = () => fly.getByRole('button', { name: 'Close Fly' }).click();
+  const flyRows = () =>
+    rowsIn(today).filter((r) => r['kind'] === 'window' && r['action'] === 'fly');
+  try {
+    await page.getByRole('button', { name: 'New session in fly-repo' }).click();
+    await soon(pane('s1').locator('.xterm-rows')).toContainText('fake agent ready');
+    await page.getByRole('button', { name: 'New session in fly-repo' }).click();
+    await soon(pane('s2').locator('.xterm-rows')).toContainText('fake agent ready');
+
+    // A permission opened by a click: the window shows the session, and main does nothing more; the terminal answers.
+    await type('s1', 'work');
+    await type('s1', 'flyask');
+    await soon(session('s1')).toHaveAttribute('data-light', 'needs_you');
+    await flyButton.click();
+    await soon(detail.locator('[data-fly-request]')).toBeVisible();
+    await detail.getByRole('button', { name: 'Open', exact: true }).click();
+    await soon(page.locator('.session.selected')).toHaveAttribute('data-session-key', 's1');
+    await type('s1', 'allow');
+    await soon(session('s1')).toHaveAttribute('data-light', 'working');
+
+    // Another allowed by its key: the hook answered. Second, as the fake ends an answered tool 0.2 s after.
+    await type('s1', 'flyask');
+    await soon(session('s1')).toHaveAttribute('data-light', 'needs_you');
+    await flyButton.click();
+    // Keys only once the card shows: a letter typed before it would be another choice's key.
+    await soon(detail.locator('[data-fly-request]')).toBeVisible();
+    await page.keyboard.press('a');
+    await soon(session('s1')).toHaveAttribute('data-light', 'working', { timeout: 3000 });
+    await closeFly();
+
+    // A turn that ended unseen, put off by its key: the card in *Later*.
+    await type('s1', 'later');
+    await session('s2').click();
+    await soon(session('s1')).toHaveAttribute('data-light', 'finished');
+    await flyButton.click();
+    await soon(detail.locator('.fly-pill')).toHaveText('Turn ended');
+    await page.keyboard.press('l');
+    await soon(fly.getByTestId('fly-waiting')).toContainText('1 later');
+    await closeFly();
+
+    // One line each in the day's file, in order, about Session 1.
+    await expect.poll(() => flyRows().length, { timeout: 5_000 }).toBe(3);
+    expect(flyRows().map((r) => [r['sessionName'], r['text']])).toEqual([
+      ['Session 1', 'Open (by click) on a needs you card: the window showed the session'],
+      ['Session 1', 'Allow (by key) on a needs you card: the hook answered'],
+      ['Session 1', 'Not yet (by key) on a turn ended card: the card put in Later'],
+    ]);
+
+    // The view names them *Fly*, newest first.
+    await page.getByRole('button', { name: 'Activity', exact: true }).click();
+    const activity = page.getByRole('region', { name: 'Activity' });
+    await soon(activity.locator('.activity-window[data-action="fly"]')).toHaveText([
+      /Fly · Not yet \(by key\) on a turn ended card: the card put in Later \(Session 1\)/,
+      /Fly · Allow \(by key\)/,
+      /Fly · Open \(by click\)/,
+    ]);
+    expect(problems).toEqual([]);
+  } finally {
+    await app.close();
+  }
 });

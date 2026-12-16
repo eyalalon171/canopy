@@ -1,27 +1,32 @@
 /**
  * Fly and the window (sprint 7.1, P9; ADR 0007): the window reads the queue, the feed and the last replies, follows
  * their changes, and sends *Not yet*, *pick* and a turn-ended card's *Open* or *Mark seen* (T7-13) by a card's id,
- * checked here. It names no path and runs nothing.
+ * checked here; and its word on each card action, for *Activity* (T7-20). It names no path and runs nothing.
  */
 import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron';
 
 import {
+  CHANNELS,
   FLY_ANSWER_CHANNELS,
   FLY_CHANNELS,
   FLY_SEEN_CHANNELS,
   type SessionState,
 } from '../../shared/api';
 import {
+  choiceAction,
   FLY_SEND_MAX_BYTES,
+  isFlyCardAction,
   isFlyCardId,
   isFlyChoice,
   isFlyRequest,
+  isFlyVia,
   isPlainText,
   type FlyAnswerResult,
   type FlySendResult,
   type FlySnapshot,
 } from '../../shared/fly';
 import type { SendOutcome } from '../agents';
+import { FlyActions } from './actions';
 import { FlyAnswers } from './answers';
 import { FlyFeed, type FeedSession } from './feed';
 import { FlyQueue } from './queue';
@@ -44,6 +49,8 @@ export interface FlyIpcDeps {
     text: string,
     submitted: (ms: number) => Promise<boolean>,
   ) => Promise<SendOutcome>;
+  /** T7-20: a card action's row in *Activity*, about its session. */
+  readonly logAction: (sessionId: string, text: string) => void;
 }
 
 export interface Fly {
@@ -99,19 +106,49 @@ export function registerFly(deps: FlyIpcDeps): Fly {
       feed.window(text, { sessionId }, 'you');
     },
   });
+  // T7-20: what each call on a card did, for the row the window's word on it writes.
+  const actions = new FlyActions({
+    about: (id) => {
+      const card = queue.card(id);
+      if (card !== undefined) return { sessionId: card.sessionId, kind: card.kind };
+      const sessionId = deps.canopyItem(id);
+      return sessionId === undefined
+        ? undefined
+        : { sessionId, kind: id.slice(0, id.indexOf(':')) };
+    },
+    log: deps.logAction,
+  });
   deps.handle(FLY_CHANNELS.read, (event): FlySnapshot | undefined =>
     deps.fromOurWindow(event) ? { ...queueNow(), feed: feed.lines() } : undefined,
   );
-  deps.handle(FLY_CHANNELS.notYet, (event, id: unknown) =>
-    deps.fromOurWindow(event) && isFlyCardId(id) ? queue.notYet(id) : false,
-  );
+  deps.handle(FLY_CHANNELS.notYet, (event, id: unknown) => {
+    if (!deps.fromOurWindow(event) || !isFlyCardId(id)) return false;
+    const about = actions.about(id);
+    const put = queue.notYet(id);
+    actions.did(
+      id,
+      about,
+      ['not-yet'],
+      put ? 'the card put in Later' : 'nothing put off: it was in Later',
+    );
+    return put;
+  });
   deps.handle(FLY_CHANNELS.pick, (event, id: unknown) =>
     deps.fromOurWindow(event) && isFlyCardId(id) ? queue.pick(id) : false,
   );
   // T7-13: a turn-ended card's *Open* and *Mark seen*, by the card's id; the queue refuses any other kind.
-  deps.handle(FLY_SEEN_CHANNELS.seen, (event, id: unknown) =>
-    deps.fromOurWindow(event) && isFlyCardId(id) ? queue.seen(id) : false,
-  );
+  deps.handle(FLY_SEEN_CHANNELS.seen, (event, id: unknown) => {
+    if (!deps.fromOurWindow(event) || !isFlyCardId(id)) return false;
+    const about = actions.about(id);
+    const dropped = queue.seen(id);
+    actions.did(
+      id,
+      about,
+      ['open', 'seen'],
+      dropped ? 'the card dropped, its turn seen' : 'nothing dropped: it isn’t a turn’s card',
+    );
+    return dropped;
+  });
   // 7.2 (P9): a card, the request it showed and a choice; a card and its prompt. Each checked here and in `answers`.
   deps.handle(
     FLY_ANSWER_CHANNELS.answer,
@@ -120,7 +157,15 @@ export function registerFly(deps: FlyIpcDeps): Fly {
       if (!isFlyCardId(cardId) || !isFlyRequest(request) || !isFlyChoice(choice)) {
         return { ok: false, reason: 'That isn’t an answer Fly takes.' };
       }
-      return answers.answer(cardId, request, choice);
+      const about = actions.about(cardId);
+      const result = answers.answer(cardId, request, choice);
+      actions.did(
+        cardId,
+        about,
+        [choiceAction(choice)],
+        result.ok ? 'the hook answered' : `refused: ${result.reason}`,
+      );
+      return result;
     },
   );
   deps.handle(
@@ -130,11 +175,28 @@ export function registerFly(deps: FlyIpcDeps): Fly {
       if (!isFlyCardId(cardId) || typeof text !== 'string') {
         return { ok: false, reason: 'That isn’t a prompt Fly sends.' };
       }
-      if (!isPlainText(text.replace(/\r\n?/g, '\n'), FLY_SEND_MAX_BYTES)) {
-        return { ok: false, reason: 'The prompt is over 8 KiB, or holds a control character.' };
-      }
-      return answers.send(cardId, text);
+      const about = actions.about(cardId);
+      const result: FlySendResult = !isPlainText(text.replace(/\r\n?/g, '\n'), FLY_SEND_MAX_BYTES)
+        ? { ok: false, reason: 'The prompt is over 8 KiB, or holds a control character.' }
+        : await answers.send(cardId, text);
+      actions.did(
+        cardId,
+        about,
+        ['reply'],
+        !result.ok
+          ? `refused: ${result.reason}`
+          : result.sent
+            ? 'the prompt sent'
+            : 'the prompt typed, not sent',
+      );
+      return result;
     },
+  );
+  // T7-20: the window's word on a card action, once its own call answered: a row in *Activity*.
+  deps.handle(CHANNELS.flyLogAction, (event, cardId: unknown, action: unknown, via: unknown) =>
+    deps.fromOurWindow(event) && isFlyCardId(cardId) && isFlyCardAction(action) && isFlyVia(via)
+      ? actions.logged(cardId, action, via)
+      : false,
   );
   return { queue, feed, answers, changed };
 }
