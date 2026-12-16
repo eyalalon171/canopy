@@ -1364,6 +1364,46 @@ test.describe('the focus, the pop-out and the HUD (sprint 7.8)', () => {
   });
 });
 
+// T7-26: a plain *Approve* names `default` for the session, so a session that reached plan mode through *accept
+// edits* asks again before each edit (the task's trial on 2.1.348). The fake prints the mode the reply named.
+test.describe('a plain Approve keeps the session asking (T7-26)', () => {
+  test('Approve, clicked or by its key, reaches the session as a `setMode` to `default`', async () => {
+    const repo = makeRepo('fly-approve');
+    const data = dataWith('data-approve', [repoEntry(repo, 'fly-approve')]);
+    const { app, page } = await launchCanopy({
+      data,
+      pick: repo,
+      claudeConfigDir: join(work, 'claude-config-approve'),
+    });
+    const { session, terminal, type, flyButton, detail, closeFly } = helpers(page);
+    try {
+      await page.getByRole('button', { name: 'New session in fly-approve' }).click();
+      await expect(terminal('s1')).toContainText('fake agent ready');
+
+      // By its key.
+      await type('s1', 'work');
+      await type('s1', 'flyplan');
+      await flyButton.click();
+      // Keys only once the card shows: a letter typed before it would be another choice's key.
+      await expect(detail.getByRole('button', { name: 'Approve', exact: true })).toBeVisible();
+      await page.keyboard.press('a');
+      await expect(session('s1')).toHaveAttribute('data-light', 'working', { timeout: 3000 });
+      await closeFly();
+      await expect(terminal('s1')).toContainText('fly answer: allow default:session');
+
+      // By a click.
+      await type('s1', 'flyplan');
+      await flyButton.click();
+      await detail.getByRole('button', { name: 'Approve', exact: true }).click();
+      await expect(session('s1')).toHaveAttribute('data-light', 'working', { timeout: 3000 });
+      await closeFly();
+      await expect(terminal('s1').getByText('fly answer: allow default:session')).toHaveCount(2);
+    } finally {
+      await app.close();
+    }
+  });
+});
+
 test.describe("a message's sender named as the sidebar names it (T7-27, T7-12)", () => {
   test("the HUD names a message's sender as Canopy logged it, Session 2, not its wrapper's Session-2, in the open turn and the ended one", async () => {
     const repo = makeRepo('sender-repo');

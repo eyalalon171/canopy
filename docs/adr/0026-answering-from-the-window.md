@@ -53,11 +53,15 @@ the terminal answers (it ran on until `SessionEnd`), which is why main closes it
 - **A question:** `allow` with the questions as given plus `answers`, each question's text to its answer: the picks
   (one, or several for `multiSelect`) and typed text (at most 2,000 characters, plain), joined with ", ". A card with
   several questions answers them all at once.
-- **A plan approval:** *Approve* (`allow` with the input as given; the session goes to `default`); *Approve, and accept
-  edits* (the same, with a session `setMode` to `acceptEdits`); *Keep planning* (`deny`, with the user's feedback in a
-  message that says it is the user's answer from Canopy). `allow` without `updatedInput` leaves the approval on
-  screen, so every approve passes the input. *Yes, and use auto mode* stays behind *Open*: a session's mode is the
-  repo's ([ADR 0015](0015-settings.md), sprint 7.5).
+- **A plan approval:** *Approve* (`allow` with the input as given, and a session `setMode` to `default`, the
+  terminal's *Yes, manually approve edits*); *Approve, and accept edits* (the same, with `acceptEdits` in its place);
+  *Keep planning* (`deny`, with the user's feedback in a message that says it is the user's answer from Canopy).
+  `allow` without `updatedInput` leaves the approval on screen, so every approve passes the input. *Yes, and use auto
+  mode* stays behind *Open*: a session's mode is the repo's ([ADR 0015](0015-settings.md), sprint 7.5). *Amended
+  2026-12-16 (T7-26):* *Approve* names `default`. An `allow` with no mode returns the session to the mode it had before
+  plan mode, and Shift+Tab from *Manual* passes *accept edits* on the way there, so a *Manual* session wrote with no
+  request after *Approve* (T4-47's walk; the task's trial on 2.1.348). P1's trial had started its session in plan
+  mode, where the mode before was `default`. Naming the mode only ever narrows it.
 
 **The race rule.** The adapter keys a request by its tool and its whole input (sha256, as T1-10 matches a
 `PermissionRequest` to its `PreToolUse`), and a card carries the key of the request it shows. Main refuses an answer,
@@ -97,6 +101,7 @@ or a path. Main checks each value's shape, then the race rule.
   main that held a connection would keep a dialog's hook alive until its day ran out; P12's count and `fly-hook-cost`
   watch for that.
 - After a Claude Code upgrade, `pnpm e1 checks`' `fly-answer` scenario re-measures each reply, the send and the
-  hook's cost (`fly-send`, `fly-answer-permission`, `fly-answer-question`, `fly-answer-plan`, `fly-hook-cost`).
+  hook's cost (`fly-send`, `fly-answer-permission`, `fly-answer-question`, `fly-answer-plan`, `fly-hook-cost`), and
+  `fly-approve` each approval's mode in a session started in *Manual* (`fly-approve-plain`, `fly-approve-edits`; T7-26).
 - Revisit if Claude Code gains a way to answer a dialog without a hook (an API on the session), or ends a hook when the
   terminal answers.

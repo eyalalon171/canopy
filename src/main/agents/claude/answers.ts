@@ -7,8 +7,8 @@
  * - a question (`AskUserQuestion`): `allow` with `updatedInput`, the questions as given plus `answers`, each question's
  *   text to a string. A typed answer is taken as given; a multi-select's picks are joined with ", " (P1 (d));
  * - a plan approval (`ExitPlanMode`): `allow` with `updatedInput`, the input as given (without it the approval stays
- *   on screen, P1 (c)), the session going to `default`; the same with a session `setMode` to `acceptEdits`; or `deny`
- *   with the user's feedback as its message, which keeps Claude planning.
+ *   on screen, P1 (c)), and a session `setMode` to `default`; the same with `acceptEdits` in its place; or `deny` with
+ *   the user's feedback as its message, which keeps Claude planning.
  * A suggestion that would switch the session to any other mode (auto, bypass) is never offered: a session's mode is
  * its repo's (sprint 7.5).
  */
@@ -27,6 +27,14 @@ import { flyDialog } from './fly';
 
 /** The one mode a card may switch a session to (P4, P6): accepting edits, never auto or bypass. */
 const OFFERED_MODE = 'acceptEdits';
+
+/**
+ * The mode a plain *Approve* puts a session in (T7-26): the terminal's *Yes, manually approve edits*. Named, as an
+ * `allow` with no mode returns the session to the mode it had before plan mode: the task's trial on 2.1.348, in a
+ * session started in *Manual* and put in plan mode with Shift+Tab, which passes `acceptEdits` on the way, wrote twice
+ * with no request. It never widens a mode.
+ */
+const APPROVED_MODE = 'default';
 
 /** The message Claude gets when the user denies a permission from Fly. */
 export const DENIED_MESSAGE = 'The user denied this from Canopy.';
@@ -175,12 +183,12 @@ export function answerRequest(hook: Readonly<Record<string, unknown>>): AgentReq
         return output({ behavior: 'allow', updatedInput: { ...input, answers } });
       }
       case 'plan':
-        if (choice.kind === 'approve') return output({ behavior: 'allow', updatedInput: input });
-        if (choice.kind === 'approve-edits') {
+        if (choice.kind === 'approve' || choice.kind === 'approve-edits') {
+          const mode = choice.kind === 'approve' ? APPROVED_MODE : OFFERED_MODE;
           return output({
             behavior: 'allow',
             updatedInput: input,
-            updatedPermissions: [{ type: 'setMode', mode: OFFERED_MODE, destination: 'session' }],
+            updatedPermissions: [{ type: 'setMode', mode, destination: 'session' }],
           });
         }
         if (
