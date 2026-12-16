@@ -39,7 +39,13 @@ export interface BatchModel extends AdoptModel {
     result: ReportResult,
     sha: string,
   ): Promise<{ kind: 'ok'; sha: string } | { kind: 'error'; message: string }>;
-  mergeAfter(repoPath: string, branch: string, on: string, why: string | undefined): Promise<void>;
+  /** T5-118 (T5-117): answers the name kept, resolved as declared, or why a name that matches none is refused. */
+  mergeAfter(
+    repoPath: string,
+    branch: string,
+    on: string,
+    why: string | undefined,
+  ): Promise<{ kind: 'ok'; on: string } | { kind: 'error'; message: string }>;
   /** Sprint 5.18: the repo's lead, its train, and the lead's calls on it. */
   coordinatorOf(repoPath: string): string | undefined;
   trainOf(repoPath: string): TrainView | undefined;
@@ -400,13 +406,20 @@ async function mergeAfter(
   if (!drop && (after === mine.branch || after === itemOf(mine.branch))) {
     return { kind: 'error', message: "That's your own branch." };
   }
-  await world.batch.mergeAfter(mine.repoPath, mine.branch, after, drop ? undefined : reason);
+  // T5-118 (T5-117): the name as Canopy resolved it, or its refusal.
+  const kept = await world.batch.mergeAfter(
+    mine.repoPath,
+    mine.branch,
+    after,
+    drop ? undefined : reason,
+  );
+  if (kept.kind === 'error') return kept;
   const now = world.batch.batchOf(mine.repoPath)?.branches.find((b) => b.branch === mine.branch);
   return {
     kind: 'ok',
     value: {
       branch: mine.branch,
-      ...(drop ? { dropped: after } : { mergesAfter: after, reason }),
+      ...(drop ? { dropped: kept.on } : { mergesAfter: kept.on, reason }),
       ...(now === undefined ? {} : { state: now.state, reason: now.reason, after: now.after }),
     },
   };

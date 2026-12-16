@@ -57,7 +57,10 @@ The sprint's opening trial (P1, git 2.54.0) measured what a train needs:
     nothing itself. The next build starts once that branch is ready again.
   - **The lead builds a part** (`train`, `build` with branches named) for a bisect, and **drops a branch**
     (`train`, `drop`, with a reason its session is told). A branch that waits on a dropped one drops with it. A new
-    head brings a dropped branch back.
+    head brings a dropped branch back. *Amended 2026-12-16 (T5-118):* once its session reports ready on a new head
+    (`gate`, kind `check`), or once the lead builds it in by name; a commit alone doesn't. In the batch of 2026-12-15
+    a dropped branch's own commit, with no report, brought it back a minute after the next train's gate passed, and
+    voided that train.
 - **The gate.** The lead runs the repo's gate on the train's commit and reports it with `gate` on that commit
   (`running`, `passed`, `failed`). Canopy runs no new command: in this repo the gate is `pnpm ci:report --train`,
   which posts its statuses to each branch's pushed head and refuses when a head on `origin` moved since the build.

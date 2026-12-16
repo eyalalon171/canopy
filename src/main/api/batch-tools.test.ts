@@ -109,7 +109,7 @@ function world(): { world: BatchToolsWorld; calls: Calls } {
     },
     mergeAfter: (...args) => {
       calls.after.push(args);
-      return Promise.resolve();
+      return Promise.resolve({ kind: 'ok', on: args[2] }); // T5-118 (T5-117): the name kept
     },
   };
   return {
