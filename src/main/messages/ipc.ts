@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron';
 
+import { clip, firstLine } from '../../shared/activity';
 import { MESSAGE_CHANNELS, type MessageEntry, type MessageLog } from '../../shared/api';
 import type { AgentMessage } from '../agents';
 import { MessageCenter, type MessageSession, type MessageWorld } from './center';
@@ -28,6 +29,29 @@ export interface MessageDeps {
   readonly deliver: (sessionId: string, inbox: string, message: AgentMessage) => Promise<void>;
   /** T5-131: a repo's lead and its batch's sessions, for the loop guard. */
   readonly leadsBatch: MessageWorld['leadsBatch'];
+  /** T7-44: the user's *Deliver* or *Decline* on a held message, for *Activity*'s Window rows. */
+  readonly answered?: (answer: HeldAnswer) => void;
+}
+
+/** T7-44: the user's answer on a held message, for *Activity*: as an ask's, about its sender. */
+export interface HeldAnswer {
+  readonly action: 'confirm' | 'decline';
+  readonly sessionId: string;
+  readonly repoPath: string;
+  readonly text: string;
+}
+
+/** How much of a held message's first line *Activity*'s row keeps. */
+const HELD_SNIPPET = 80;
+
+/**
+ * T7-44: *Activity*'s line for the user's *Deliver* or *Decline* on a held message: the pair, why it was held (the
+ * loop guard's note, or another repo), and the message's first line.
+ */
+export function heldAnswerText(entry: MessageEntry, action: 'confirm' | 'decline'): string {
+  const why = entry.note ?? 'held from another repo';
+  const words = clip(firstLine(entry.text), HELD_SNIPPET);
+  return `${action === 'confirm' ? 'Deliver' : 'Decline'}: ${entry.from.name}'s message to ${entry.to.name} (${why}): "${words}"`;
 }
 
 export interface Messages {
@@ -73,13 +97,31 @@ export async function registerMessages(deps: MessageDeps): Promise<Messages> {
     const warning = store.warning;
     return { entries: center.log(), ...(warning === undefined ? {} : { warning }) };
   });
+  // T7-44: each answer that took is a Window row, written from the entry as it was held (its note goes with it).
+  const held = (id: string) => center.log().find((e) => e.id === id && e.status === 'held');
+  const answered = (entry: MessageEntry | undefined, action: 'confirm' | 'decline'): void => {
+    if (entry === undefined) return;
+    deps.answered?.({
+      action,
+      sessionId: entry.from.sessionId,
+      repoPath: entry.from.repoPath,
+      text: heldAnswerText(entry, action),
+    });
+  };
   deps.handle(MESSAGE_CHANNELS.deliver, async (event, id: unknown) => {
     if (!deps.fromOurWindow(event) || typeof id !== 'string') return false;
-    return center.deliverHeld(id);
+    const entry = held(id);
+    // Logged at the click: a held entry's *Deliver* takes before its delivery is tried.
+    const done = center.deliverHeld(id);
+    answered(entry, 'confirm');
+    return done;
   });
   deps.handle(MESSAGE_CHANNELS.decline, (event, id: unknown) => {
     if (!deps.fromOurWindow(event) || typeof id !== 'string') return false;
-    return center.declineHeld(id);
+    const entry = held(id);
+    const done = center.declineHeld(id);
+    if (done) answered(entry, 'decline');
+    return done;
   });
   deps.handle(
     MESSAGE_CHANNELS.answerQueued,
