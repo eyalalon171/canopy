@@ -14,6 +14,7 @@ import {
   RING_CELLS,
   ringOf,
   scrollCue,
+  scrollOf,
   scrollStep,
   toolsLine,
   withTurn,
@@ -89,11 +90,31 @@ describe('moveFocus', () => {
   });
 });
 
+/** A key press as a `KeyboardEvent` gives it. */
+const press = (key: string, shiftKey = false) => ({ key, shiftKey });
+
 describe('arrowOf', () => {
   it('names the arrows and nothing else', () => {
-    expect(arrowOf('ArrowUp')).toBe('up');
-    expect(arrowOf('ArrowRight')).toBe('right');
-    expect(arrowOf('j')).toBeUndefined();
+    expect(arrowOf(press('ArrowUp'))).toBe('up');
+    expect(arrowOf(press('ArrowRight'))).toBe('right');
+    expect(arrowOf(press('j'))).toBeUndefined();
+  });
+
+  it('leaves every Shift+arrow alone, so none moves the focus (T7-36)', () => {
+    for (const key of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'])
+      expect(arrowOf(press(key, true))).toBeUndefined();
+  });
+});
+
+describe('scrollOf (T7-36)', () => {
+  it('scrolls on Shift+↑ and Shift+↓ only', () => {
+    expect(scrollOf(press('ArrowUp', true))).toBe('up');
+    expect(scrollOf(press('ArrowDown', true))).toBe('down');
+    expect(scrollOf(press('ArrowUp'))).toBeUndefined();
+    expect(scrollOf(press('ArrowLeft', true))).toBeUndefined();
+    // T7-34's keys no longer scroll: they move the inbox's selection.
+    expect(scrollOf(press('j'))).toBeUndefined();
+    expect(scrollOf(press('K', true))).toBeUndefined();
   });
 });
 
