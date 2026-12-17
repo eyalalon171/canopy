@@ -2,10 +2,10 @@
 sprint: "7.4"
 phase: 7
 title: Full-auto — the lead merges a passed train, and proposes answers in shadow
-status: in-progress
+status: closed
 planned: 2026-12-17
 opened: 2026-12-17
-closed:
+closed: 2026-12-17
 branch: sprint-7.4-full-auto
 base: main
 depends_on: ["7.2", "7.6", "7.8"]
@@ -330,7 +330,8 @@ T4-59, T7-43, T7-44 (with T5-130), T5-54, T7-41, T7-42 and T5-120. The boundary,
 - **P1 (a)'s real merge:** a throwaway GitHub repo on the maintainer's account to merge a PR in, or no real merge until
   this repo's first full-auto batch. Asked at the opening.
 - **This repo's own mode** (`docs/workflow.md` → *batch*): stay *Semi-auto*, or start batches *Full-auto* once 7.4 has
-  run one. Asked at the close.
+  run one. Asked at the close. *Settled 2026-12-17 (maintainer): Semi-auto for now*, switched only after a full-auto
+  batch has run here and its merge was checked.
 
 ## Log
 
