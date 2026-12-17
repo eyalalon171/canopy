@@ -27,6 +27,7 @@ import {
 import { shownName } from '../../shared/label';
 import { messageSender } from '../../shared/message-sender';
 import type { AgentMessage } from '../agents';
+import type { DirectoryEntry } from '../api/directory';
 import { BATCH_LOOP_LIMIT, LoopGuard, LOOP_LIMIT, loopNote } from './loop-guard';
 
 /** The most a message may carry, in UTF-8 bytes. */
@@ -44,6 +45,27 @@ export interface MessageSession {
   readonly branch?: string;
   /** Canopy's own session (sprint 7.3): it belongs to no repo; its messages go at once, both ways. */
   readonly canopy?: true;
+}
+
+/**
+ * The running sessions as the rules read them, from the session API's directory: every session it lists but one whose
+ * light is *exited* (T4-59). Its agent reported its end (`SessionEnd`), and the window showed the card exited at once,
+ * while its process, and so the directory's entry, lasts until the PTY's exit comes later. A message or notice in that
+ * gap, such as the *No lead* the user picks on that card, is queued for its reopening, as it is once the exit came:
+ * posted, it reached an inbox about to close, and stayed *pending* for a session that no longer ran.
+ */
+export function runningSessions(entries: readonly DirectoryEntry[]): MessageSession[] {
+  return entries
+    .filter((s) => s.state !== 'exited')
+    .map((s) => ({
+      id: s.id,
+      repoPath: s.repoPath,
+      ...(s.name === undefined ? {} : { name: s.name }),
+      ...(s.label === undefined ? {} : { label: s.label }),
+      ...(s.number === undefined ? {} : { number: s.number }), // 5.10
+      ...(s.branch === undefined ? {} : { branch: s.branch }),
+      ...(s.canopy === true ? { canopy: true as const } : {}), // 7.3, P3
+    }));
 }
 
 /** What the rules read and do, from main. */
@@ -354,6 +376,14 @@ export class MessageCenter {
         this.#guard.delivered(entry.from.sessionId, entry.to.sessionId);
       this.changed(entry);
     } catch (error) {
+      // T4-59: the receiver ended while it was handed over (`ended` passes over an entry in `#posting`): it waits for
+      // the reopening as every other entry `ended` queued, rather than staying pending for a session that's gone.
+      if (!this.world.running().some((s) => s.id === entry.to.sessionId)) {
+        entry.status = 'queued';
+        delete entry.note;
+        this.changed(entry);
+        return;
+      }
       this.note(
         entry,
         `its inbox didn't take it: ${error instanceof Error ? error.message : String(error)}`,

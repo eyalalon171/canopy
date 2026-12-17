@@ -162,6 +162,7 @@ import { SessionLinks } from './session-links';
 import { findWorkflowPlugin, loadWorkflowSkills } from './workflow-plugin'; // T5-134: its skills
 import { startupFailure } from './startup-failure';
 import { registerMessages, type MessageDeps, type Messages } from './messages/ipc'; // sprint 5.6
+import { runningSessions } from './messages/center'; // T4-59
 import { UntitledKeeper } from './untitled'; // T2-33
 import type { ApiClosedSession, MessageAnswer } from './api/tools'; // sprint 5.6
 import { registerBatch, type Batch } from './batch/ipc'; // sprint 5.7
@@ -2286,16 +2287,7 @@ function messageDeps(): MessageDeps {
       if (channel === MESSAGE_CHANNELS.changed) flyMessage(args[0] as MessageEntry);
     },
     file: join(app.getPath('userData'), 'messages.json'),
-    running: () =>
-      sessionApi.directory.list().map((s) => ({
-        id: s.id,
-        repoPath: s.repoPath,
-        ...(s.name === undefined ? {} : { name: s.name }),
-        ...(s.label === undefined ? {} : { label: s.label }),
-        ...(s.number === undefined ? {} : { number: s.number }), // 5.10
-        ...(s.branch === undefined ? {} : { branch: s.branch }),
-        ...(s.canopy === true ? { canopy: true as const } : {}), // 7.3, P3
-      })),
+    running: () => runningSessions(sessionApi.directory.list()), // T4-59: a card shown exited is not running
     saved: () =>
       (saved?.list() ?? []).map((s) => ({
         id: s.id,
