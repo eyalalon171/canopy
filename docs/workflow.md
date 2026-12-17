@@ -19,6 +19,10 @@ A lesson from a retro goes in the skill when it holds for any repo, and here whe
     its sprint or task, at the end of `CanopyApi`, of `CHANNELS` and of the preload's object, and its imports in one
     place in `main/index.ts`; the second to merge keeps both blocks. 5.1's merge with 1.6 and 2.9 conflicted only
     there.
+  - **`src/renderer/src/styles.css` too** (the second batch of 2026-12-17's retro): a branch puts its rules beside the
+    rules of the component it changes, and its `:root` variables beside their kin, never at the file's end; a boundary
+    names any two branches that style one component, as a chain. In that batch T7-41, T7-42, T5-120 and 7.4 each
+    appended a block at the end, and two of them needed a keep-both fix the chain hadn't named.
   - **Shared files to give an owner** in the boundary: `e2e/` and its helpers (`e2e/app.ts`), and `src/shared/api.ts`
     (maintainer, 2026-12-06, sprint 4.2 retro: 4.1 and 4.2 both edited the e2e launch code, which neither split
     named, and the merge had a code conflict). **The e2e fake `claude` too** (`e2e/fake-agent/`; maintainer,
