@@ -253,7 +253,11 @@ file wins.
   tests over theirs. A test over budget is made faster, or its sprint says why it needs the time. The suite runs 4
   workers here and 2 on GitHub's runners; a spec keeps its temporary folders, data folders and sockets its own. A fixed
   wait in a spec is a window that must pass or a race-maker, and says which; anything else waits for the state, and
-  a spec that waits out main's 10 s reads shortens them (`SHORT_READS` in `e2e/app.ts`). **An e2e test of a hover or key-held effect asserts the effect itself in the DOM**
+  a spec that waits out main's 10 s reads shortens them (`SHORT_READS` in `e2e/app.ts`). **A new key Canopy depends on is pressed
+  for real once, and its e2e test sends it through main** (maintainer, 2026-12-17, T4-52): Playwright's key skips macOS
+  and main's `before-input-event`, so T7-28's ⌘Esc passed its tests for a sprint while a real one never reached Canopy.
+  The test sends the key with `webContents.sendInputEvent`, and the batch's walk presses it on a real keyboard.
+  **An e2e test of a hover or key-held effect asserts the effect itself in the DOM**
   (maintainer, 2026-12-07, sprint 2.9 retro), not only that the click works: 2.9's first link test passed while the ⌘
   underline never showed, which only the screenshot look caught. **A test of a fix is run once with the fix taken out,
   and must fail** (maintainer, 2026-12-09, sprint 2.12 retro): 2.12's first e2e test of the artifact watch passed
