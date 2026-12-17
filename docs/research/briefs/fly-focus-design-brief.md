@@ -75,6 +75,10 @@ rail's lights with the neighbours peeking), motion of none, 120 or 200 ms, and a
    keycaps, which a press didn't honour, and the walk stalled on it; the arrows only move the focus, and the grown tile
    shows the whole dialog and its session before a key answers it. The HUD's centre says when text runs past its top
    or bottom edge, `j` and `k` scroll it, and a dialog that opens below the fold is scrolled into view (T7-34).
+   *Amended 2026-12-17 (maintainer, #228; T7-36):* Shift+↑ and Shift+↓ scroll the HUD's centre and the pop-out, in
+   place of `j` and `k`, which move the inbox's selection; no Shift+arrow moves the focus. The pop-out scrolls under
+   its band, says what runs past its edges and scrolls a dialog that opens below its fold into view, as the centre
+   does, and a question card's answer row stays at the foot of either (T7-30).
 9. **No animation** (maintainer): focus, the pop-out, the HUD and every view switch are instant.
 10. **One focus, kept** (maintainer): the session focused in the overview is the one whose item the inbox selects, and
     the other way round; `v`/`i` keep it in view. Reopening Fly shows the view it was left in (inbox or overview) on the

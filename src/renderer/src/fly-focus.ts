@@ -15,8 +15,18 @@ export interface Box {
 
 export type Direction = 'left' | 'right' | 'up' | 'down';
 
-/** The arrow key's direction, or undefined for any other key. */
-export function arrowOf(key: string): Direction | undefined {
+/** A key press as `arrowOf` and `scrollOf` read it: a `KeyboardEvent`'s key and Shift. */
+export interface KeyPress {
+  readonly key: string;
+  readonly shiftKey: boolean;
+}
+
+/**
+ * The arrow key's direction, or undefined for any other key. A Shift+arrow is no arrow here (T7-36): Shift+↑ and
+ * Shift+↓ scroll (`scrollOf`), and none of them moves the focus.
+ */
+export function arrowOf({ key, shiftKey }: KeyPress): Direction | undefined {
+  if (shiftKey) return undefined;
   switch (key) {
     case 'ArrowLeft':
       return 'left';
@@ -339,7 +349,7 @@ export function askedLabel(from: From | undefined, sender: string | undefined): 
   }
 }
 
-/** A scroller's place, as the HUD's centre reads it (T7-34). */
+/** A scroller's place, as the HUD's centre and the grown tile read it (T7-34, T7-36). */
 export interface ScrollBox {
   readonly scrollTop: number;
   readonly clientHeight: number;
@@ -347,8 +357,9 @@ export interface ScrollBox {
 }
 
 /**
- * Whether the HUD's centre has text past its top or its bottom edge (T7-34, maintainer): the cues that say so, which a
- * waiting dialog below the fold hid in T4-50's walk. A pixel or two of rounding is no text.
+ * Whether the HUD's centre, or the overview's grown tile (T7-36), has text past its top or its bottom edge (T7-34,
+ * maintainer): the cues that say so, which a waiting dialog below the fold hid in T4-50's walk. A pixel or two of
+ * rounding is no text.
  */
 export function scrollCue(box: ScrollBox): { readonly above: boolean; readonly below: boolean } {
   return {
@@ -357,14 +368,29 @@ export function scrollCue(box: ScrollBox): { readonly above: boolean; readonly b
   };
 }
 
-/** How far `j` and `k` scroll the HUD's centre (T7-34): three of its lines, or 60 px where its line height says none. */
+/**
+ * The way Shift+↑ or Shift+↓ scrolls the HUD's centre and the overview's grown tile (T7-36, in place of T7-34's `j`
+ * and `k`, which move the inbox's selection), or undefined for any other key.
+ */
+export function scrollOf({ key, shiftKey }: KeyPress): 'up' | 'down' | undefined {
+  if (!shiftKey) return undefined;
+  if (key === 'ArrowUp') return 'up';
+  if (key === 'ArrowDown') return 'down';
+  return undefined;
+}
+
+/**
+ * How far Shift+↑ and Shift+↓ scroll the HUD's centre and the grown tile (T7-34, T7-36): three of its lines, or 60 px
+ * where its line height says none.
+ */
 export function scrollStep(lineHeight: number): number {
   return Number.isFinite(lineHeight) && lineHeight > 0 ? Math.round(lineHeight * 3) : 60;
 }
 
 /**
- * How far to scroll the HUD's centre so a waiting dialog that opened shows (T7-34): its bottom in view, but never its
- * top out of it, and nothing when it shows already. Both boxes in the window's coordinates.
+ * How far to scroll the HUD's centre, or the grown tile (T7-36), so a waiting dialog that opened shows (T7-34): its
+ * bottom in view, but never its top out of it, and nothing when it shows already. Both boxes in the window's
+ * coordinates.
  */
 export function revealBy(
   body: { readonly top: number; readonly bottom: number },

@@ -36,8 +36,8 @@ import {
   railItem,
   reopenSelection,
   sessionWhere,
-  settledMode,
-  showsOverview,
+  openingView,
+  railMark,
   startedBy,
   startOf,
   stepSelection,
@@ -54,7 +54,7 @@ import { ClaudeCardBody, TRAIN_WORD } from './FlyParts'; // 7.8
 import { FlyHud } from './FlyHud'; // 7.8
 import type { MessageMap } from './messages-view'; // T7-27
 import { Overview, overviewColumns } from './FlyOverview'; // 7.8
-import { arrowOf, hudStep, moveFocus, plainBoxes, scrollStep } from './fly-focus'; // 7.8; scrollStep, T7-34
+import { arrowOf, hudStep, moveFocus, plainBoxes, scrollOf, scrollStep } from './fly-focus'; // 7.8; T7-34; T7-36
 import { hooksLine } from './fly-answer'; // 7.2
 import { doneOutOfView, withSeen, type Waiting, type WaitingSession } from './waiting';
 
@@ -84,8 +84,11 @@ interface Props {
   /** Sprint 7.7 (P6): the ticker's *Activity →*, as *Activity*'s own button opens it. */
   readonly onOpenActivity: () => void;
   readonly onClose: () => void;
-  /** T7-24: the HUD's centred session, for the rail's mark; undefined while no HUD shows. */
-  readonly onHudCentre?: (key: string | undefined) => void;
+  /**
+   * T7-24, T7-33: the session the rail marks: the HUD's centre, else the overview's focused tile; undefined in the
+   * inbox and while Fly is closed.
+   */
+  readonly onRailMark?: (key: string | undefined) => void;
 }
 
 /** Fly as main holds it, followed from the window's start: the button's count needs it before the page opens. */
@@ -177,6 +180,16 @@ function useNow(hidden: boolean): number {
 export function time(at: number): string {
   const d = new Date(at);
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+/**
+ * Shift+↑ and Shift+↓ on the HUD's centre or the overview's grown tile (T7-36; T7-34's `j` and `k` before it): three
+ * of its lines a press, with no animation (decision 9).
+ */
+function scrollBody(body: HTMLElement | null, way: 'up' | 'down'): void {
+  if (body === null) return;
+  const step = scrollStep(Number.parseFloat(getComputedStyle(body).lineHeight));
+  body.scrollTop += way === 'down' ? step : -step;
 }
 
 /** What a key is for, as a keycap before its button's text (P8, T7-22). */
@@ -568,15 +581,16 @@ export function FlyView({
   onMarkSeen,
   onOpenActivity,
   onClose,
-  onHudCentre,
+  onRailMark,
 }: Props) {
   const [repoFilter, setRepoFilter] = useState<string>();
   const [laterOpen, setLaterOpen] = useState(false);
   // P7: Canopy's session's drawer, closed by default.
   const [drawerOpen, setDrawerOpen] = useState(false);
-  // P5: the overview, on `v` while things wait; it shows by itself when nothing does, unless the inbox is asked for
-  // to reach what *Later* holds (T7-16).
-  const [mode, setMode] = useState<FlyMode>('auto');
+  // P5, T7-35: the inbox or the overview, changed only by the user's keys and buttons. `picked` is the last view the
+  // user picked, which Fly reopens on; `mode` is the one showing, set as Fly opens and on each pick.
+  const [picked, setPicked] = useState<FlyMode>();
+  const [mode, setMode] = useState<FlyMode>();
   const plans = usePlans(hidden);
   const now = useNow(hidden);
   const { queue, later } = flyQueue(fly.cards, waiting, fly.later);
@@ -610,8 +624,10 @@ export function FlyView({
     if (key !== undefined) setFocusKey(key);
   };
   // P5, P8: the HUD on a session, its live terminal, and the view it was opened from, which Esc goes back to.
-  /** T7-34: the HUD centre's scrolling body, for `j` and `k`. */
+  /** T7-34: the HUD centre's scrolling body, for Shift+↑ and Shift+↓ (T7-36; `j` and `k` before). */
   const hudBody = useRef<HTMLDivElement>(null);
+  /** T7-36: the overview's grown tile's scrolling body, which Shift+↑ and Shift+↓ scroll as they do the HUD's centre. */
+  const popoutBody = useRef<HTMLDivElement>(null);
   const [hud, setHud] = useState<{
     readonly centre: string;
     readonly live: boolean;
@@ -625,16 +641,24 @@ export function FlyView({
     if (hidden) {
       setKept(selectedId);
       setHud(undefined); // 7.8 (P4): Fly reopens on its view and focus, never the HUD or the live terminal
-    } else setSelection({ id: reopenSelection(kept, order), order });
+    } else {
+      setSelection({ id: reopenSelection(kept, order), order });
+      setMode(undefined); // T7-35: chosen again below, as Fly opens
+    }
   }
   const selected = rows.find((i) => i.id === selectedId);
 
-  const settled = settledMode(mode, shownQueue.length, shownLater.length);
-  if (settled !== mode) setMode(settled);
-  const overview = showsOverview(settled, shownQueue.length, shownLater.length);
+  // T7-35: the view is chosen as Fly opens, and then only a pick changes it.
+  const view = mode ?? openingView(picked, shownQueue.length);
+  if (mode === undefined) setMode(view);
+  const overview = view === 'overview';
+  const pick = (next: FlyMode) => {
+    setPicked(next);
+    setMode(next);
+  };
   /** `i`, *Inbox*, *N later* (T7-16): the inbox, and *Later* open while nothing else waits or when asked for. */
   const showInbox = (openLater: boolean) => {
-    setMode(shownQueue.length === 0 ? 'inbox' : 'auto');
+    pick('inbox');
     if (openLater || shownQueue.length === 0) setLaterOpen(true);
     // 7.8 (P4): the focused session's item selected, when it has one.
     const item = focusKey === undefined ? undefined : itemOf(focusKey);
@@ -675,16 +699,16 @@ export function FlyView({
   const showOverview = () => {
     const key = !overview && selected !== undefined ? sessionOf(selected)?.key : undefined;
     if (key !== undefined) setFocusKey(key);
-    setMode('overview');
+    pick('overview');
   };
-  // T7-24: the rail marks the HUD's centre, as the sidebar marks the selected session; nothing while no HUD shows.
-  // A layout effect, so the rail's mark moves in the same paint as the centre.
-  const hudCentre = hidden ? undefined : hud?.centre;
+  // T7-24, T7-33: the rail marks the HUD's centre, else the overview's focused tile, as the sidebar marks the selected
+  // session; nothing in the inbox. A layout effect, so the rail's mark moves in the same paint as the centre or focus.
+  const marked = railMark(hidden, view, hud?.centre, focused?.key);
   useLayoutEffect(() => {
-    onHudCentre?.(hudCentre);
-    // onHudCentre changes identity each render; the mark follows the centre.
+    onRailMark?.(marked);
+    // onRailMark changes identity each render; the mark follows the centre or focus.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hudCentre]);
+  }, [marked]);
   /** P9: up one level, to the view the HUD was opened from, on the session it showed. */
   const leaveHud = () => {
     if (hud === undefined) return;
@@ -737,9 +761,15 @@ export function FlyView({
    * Fly's; the live terminal's keys are the session's.
    */
   const focusKeys = (event: KeyboardEvent): boolean => {
-    const direction = arrowOf(event.key);
+    // T7-36: a Shift+arrow is no arrow, so it never moves the focus; Shift+↑ and Shift+↓ scroll.
+    const direction = arrowOf(event);
+    const scroll = scrollOf(event);
     if (hud !== undefined) {
       if (hud.live) return false;
+      if (scroll !== undefined) {
+        scrollBody(hudBody.current, scroll);
+        return true;
+      }
       if (direction !== undefined) {
         const steps = ordered.map((s) => ({ key: s.key, repo: s.repoPath }));
         setHud({ ...hud, centre: hudStep(steps, hud.centre, direction) });
@@ -749,16 +779,6 @@ export function FlyView({
         case 't':
           setHud({ ...hud, live: true });
           return true;
-        // T7-34 (maintainer): `j` and `k` scroll the centre, three lines a press, with no animation (decision 9).
-        case 'j':
-        case 'k': {
-          const body = hudBody.current;
-          if (body !== null) {
-            const step = scrollStep(Number.parseFloat(getComputedStyle(body).lineHeight));
-            body.scrollTop += event.key === 'j' ? step : -step;
-          }
-          return true;
-        }
         case 'o':
           openSession(hud.centre);
           return true;
@@ -783,6 +803,10 @@ export function FlyView({
       return openHud();
     }
     if (!overview) return false;
+    if (scroll !== undefined) {
+      scrollBody(popoutBody.current, scroll);
+      return true;
+    }
     if (direction !== undefined) {
       // T7-25: by the tiles' places with none grown, so the room the focused tile makes never moves an arrow's target.
       const plain = plainBoxes(
@@ -828,6 +852,8 @@ export function FlyView({
       return;
     }
     if (hud !== undefined && event.key !== 'c') return;
+    // T7-36: a Shift+arrow never moves the inbox's selection either.
+    if (event.shiftKey && event.key.startsWith('Arrow')) return;
     const inbox = !overview;
     switch (event.key) {
       case 'j':
@@ -1021,12 +1047,13 @@ export function FlyView({
               active={!hidden}
               onFocus={focusSession}
               onOpen={onOpen}
+              bodyRef={popoutBody}
             />
           </>
         ) : (
           <>
             <section className="fly-inbox" aria-label="Waiting on you" ref={listRef}>
-              {groups.length === 0 && <p className="fly-empty">Nothing else waits on you.</p>}
+              {groups.length === 0 && <p className="fly-empty">Nothing waits on you.</p>}
               {groups.map((group) => (
                 <div key={group.repoPath ?? group.name} className="fly-group">
                   <h3 className="fly-repo-head">

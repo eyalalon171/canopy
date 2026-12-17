@@ -475,24 +475,17 @@ export function reopenSelection(
 }
 
 /**
- * The view the user picked (P5; T7-16): `auto` shows the inbox while something waits and the overview when nothing
- * does; `overview` is `v`'s; `inbox` is asked for while nothing waits, to reach what *Later* holds.
+ * Fly's two views (P5; T7-35): the inbox of what waits, or the overview of every session. Only the user's keys and
+ * buttons change it (`i`, `v`, leaving the HUD); something starting to wait, or the inbox emptying, never does.
  */
-export type FlyMode = 'auto' | 'inbox' | 'overview';
-
-/** Whether Fly shows its overview (P5; T7-16), by the view picked and the counts the repo filter shows. */
-export function showsOverview(mode: FlyMode, queued: number, later: number): boolean {
-  if (mode === 'overview') return true;
-  if (queued > 0) return false;
-  return mode === 'auto' || later === 0;
-}
+export type FlyMode = 'inbox' | 'overview';
 
 /**
- * The view once the counts changed (T7-16): an ask for the inbox lasts while nothing waits and *Later* holds
- * something, so the overview shows by itself the next time the queue empties.
+ * The view Fly opens on (T7-35): the one the user last picked, kept while Fly is closed; before any pick, the inbox
+ * when something waits and the overview when nothing does.
  */
-export function settledMode(mode: FlyMode, queued: number, later: number): FlyMode {
-  return mode === 'inbox' && (queued > 0 || later === 0) ? 'auto' : mode;
+export function openingView(picked: FlyMode | undefined, queued: number): FlyMode {
+  return picked ?? (queued > 0 ? 'inbox' : 'overview');
 }
 
 /** The row `by` steps from the selected one (P8's `j`/`k`), held at the list's ends. */
@@ -869,4 +862,19 @@ export function startedBy(start: FlyTurnStart): string | undefined {
     case 'subagent':
       return 'a subagent’s report';
   }
+}
+
+/**
+ * The session the rail marks (T7-24, T7-33): the HUD's centre while the HUD shows, else the overview's focused tile;
+ * none in the inbox or while Fly is closed.
+ */
+export function railMark(
+  hidden: boolean,
+  view: FlyMode,
+  hudCentre: string | undefined,
+  focused: string | undefined,
+): string | undefined {
+  if (hidden) return undefined;
+  if (hudCentre !== undefined) return hudCentre;
+  return view === 'overview' ? focused : undefined;
 }

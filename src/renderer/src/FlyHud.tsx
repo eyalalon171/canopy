@@ -8,7 +8,8 @@
  * keys answer here (decision 8). On `t` the session's own terminal moves into the centre, fitted to it and typeable;
  * ⌘. (T7-28; ⌘Esc where it arrives) or a click on its hint gives it back to the readable centre, as plain Esc belongs
  * to Claude. Nothing animates (decision 9). T7-34 (maintainer, T4-50's walk): the centre says when text runs past its
- * top or bottom edge, `j` and `k` scroll it, and a dialog that opens below the fold is scrolled into view.
+ * top or bottom edge, `j` and `k` scroll it, and a dialog that opens below the fold is scrolled into view. T7-36: Shift+↑
+ * and Shift+↓ scroll it in their place, as they do the overview's grown tile, which shares its cues and its reveal.
  */
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
@@ -95,6 +96,81 @@ export function useTurns(sessionId: string | undefined): readonly TurnRow[] {
   return turns.of === sessionId ? turns.rows : [];
 }
 
+/** The keycap of Shift+↑ (`up`) or Shift+↓, which scroll the HUD's centre and the grown tile (T7-36). */
+export function ScrollKey({ up = false }: { readonly up?: boolean }) {
+  return (
+    <kbd className="fly-key" title={up ? 'Shift+↑' : 'Shift+↓'}>
+      {up ? '⇧↑' : '⇧↓'}
+    </kbd>
+  );
+}
+
+/** Text runs past neither edge. */
+const NO_CUE = { above: false, below: false } as const;
+
+/**
+ * Whether text runs past a scroller's top or bottom edge (T7-34's `scrollCue`), kept as it scrolls, resizes, or its
+ * text grows or changes: the HUD's centre, and the overview's grown tile (T7-36). Nothing while `on` is false.
+ */
+export function useScrollCue(
+  bodyRef: RefObject<HTMLElement | null>,
+  on: boolean,
+): { readonly above: boolean; readonly below: boolean } {
+  const [cue, setCue] = useState<{ readonly above: boolean; readonly below: boolean }>(NO_CUE);
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!on || body === null) {
+      setCue(NO_CUE);
+      return;
+    }
+    const update = () => {
+      const next = scrollCue(body);
+      setCue((was) => (was.above === next.above && was.below === next.below ? was : next));
+    };
+    const resized = new ResizeObserver(update);
+    const watch = () => {
+      resized.observe(body);
+      for (const child of body.children) resized.observe(child);
+    };
+    // A turn, a reply or a dialog that comes or goes: its new children are watched too.
+    const changed = new MutationObserver(() => {
+      watch();
+      update();
+    });
+    watch();
+    changed.observe(body, { childList: true, subtree: true, characterData: true });
+    update();
+    body.addEventListener('scroll', update, { passive: true });
+    return () => {
+      body.removeEventListener('scroll', update);
+      changed.disconnect();
+      resized.disconnect();
+    };
+  }, [bodyRef, on]);
+  return cue;
+}
+
+/**
+ * A waiting dialog scrolled into view as it opens (T7-34; the grown tile's too, T7-36): its answer, the buttons, rather
+ * than the whole dialog, which can be taller than the scroller (T7-30: a question card's answer row stays at the
+ * scroller's foot, `styles.css`). Again as `moved` changes, as the turns that load after it push it down. `waiting` is
+ * the waiting card's id while it shows; a waiting session starts no turn, so this never moves what the user scrolled to.
+ */
+export function useRevealDialog(
+  bodyRef: RefObject<HTMLElement | null>,
+  dialogRef: RefObject<HTMLElement | null>,
+  waiting: string | undefined,
+  moved: string,
+): void {
+  useLayoutEffect(() => {
+    const body = bodyRef.current;
+    const dialog = dialogRef.current;
+    const answer = dialog?.querySelector('.fly-answer') ?? dialog;
+    if (waiting === undefined || body === null || answer === null) return;
+    body.scrollTop += revealBy(body.getBoundingClientRect(), answer.getBoundingClientRect());
+  }, [bodyRef, dialogRef, waiting, moved]);
+}
+
 /** Who started a turn, in a word for its head: a message's sender as the sidebar names it (T7-27). */
 function startedBy(row: TurnRow, sender: (handle: string) => string): string {
   switch (row.from) {
@@ -131,7 +207,7 @@ interface Props {
   readonly onLive: (on: boolean) => void;
   /** The centred session was looked at (P7): its *turn ended* item, if any, is seen. */
   readonly onLooked: (sessionId: string) => void;
-  /** T7-34: the centre's scrolling body, which Fly's `j` and `k` scroll. */
+  /** T7-34: the centre's scrolling body, which Fly's Shift+↑ and Shift+↓ scroll (T7-36). */
   readonly bodyRef: RefObject<HTMLDivElement | null>;
 }
 
@@ -216,39 +292,14 @@ export function FlyHud({
   const open = sessionId === undefined ? undefined : starts[sessionId]?.at(-1);
 
   // T7-34: whether text runs past the centre's top or bottom edge, kept as it scrolls, resizes or gains a turn.
-  const [cue, setCue] = useState({ above: false, below: false });
   const shows = !live && session !== undefined;
-  useEffect(() => {
-    const body = bodyRef.current;
-    if (!shows || body === null) return;
-    const update = () => {
-      const next = scrollCue(body);
-      setCue((was) => (was.above === next.above && was.below === next.below ? was : next));
-    };
-    update();
-    body.addEventListener('scroll', update, { passive: true });
-    const resized = new ResizeObserver(update);
-    resized.observe(body);
-    for (const child of body.children) resized.observe(child);
-    return () => {
-      body.removeEventListener('scroll', update);
-      resized.disconnect();
-    };
-  }, [bodyRef, shows, centre, card?.id, turns.length, reply]);
+  const cue = useScrollCue(bodyRef, shows);
 
   // T7-34: a dialog that opens, or a centre that changes to one waiting, is scrolled into view, its buttons with it;
-  // again as the session's turns arrive, which load after the HUD opens and push it down. A waiting session starts no
-  // turn, so this never moves what the user scrolled to read.
+  // again as the session's turns arrive, which load after the HUD opens and push it down.
   const dialogRef = useRef<HTMLDivElement>(null);
-  const waiting = card?.kind === 'needs-you' ? card.id : undefined;
-  useLayoutEffect(() => {
-    const body = bodyRef.current;
-    // Its answer, the buttons, rather than the whole dialog, which can be taller than the centre.
-    const dialog = dialogRef.current;
-    const answer = dialog?.querySelector('.fly-answer') ?? dialog;
-    if (!shows || waiting === undefined || body === null || answer === null) return;
-    body.scrollTop += revealBy(body.getBoundingClientRect(), answer.getBoundingClientRect());
-  }, [bodyRef, shows, centre, waiting, turns.length]);
+  const waiting = shows && card?.kind === 'needs-you' ? card.id : undefined;
+  useRevealDialog(bodyRef, dialogRef, waiting, `${centre}\n${String(turns.length)}`);
   const light = session === undefined ? undefined : lightOf(session);
   // The open turn's prompt, while it has no row of its own yet: it works, or waits on a dialog mid-turn.
   const opening =
@@ -321,7 +372,7 @@ export function FlyHud({
             <WaitsOn card={card} />
             {/* Their room is kept while empty, so the text never jumps as one comes or goes. */}
             <p className="fly-hud-more above" aria-hidden={!cue.above}>
-              <kbd className="fly-key">k</kbd> More above
+              <ScrollKey up /> More above
             </p>
             <div className="fly-hud-body" ref={bodyRef}>
               <div className="fly-hud-turns" aria-label="Last turns">
@@ -380,7 +431,7 @@ export function FlyHud({
               )}
             </div>
             <p className="fly-hud-more below" aria-hidden={!cue.below}>
-              <kbd className="fly-key">j</kbd> More below
+              <ScrollKey /> More below
             </p>
           </>
         )}
@@ -404,8 +455,8 @@ export function FlyHud({
             <kbd className="fly-key">←</kbd>
             <kbd className="fly-key">→</kbd> session · <kbd className="fly-key">↑</kbd>
             <kbd className="fly-key">↓</kbd> repo · <kbd className="fly-key">t</kbd> its terminal ·{' '}
-            <kbd className="fly-key">j</kbd>
-            <kbd className="fly-key">k</kbd> scroll · <kbd className="fly-key">o</kbd> open ·{' '}
+            <ScrollKey up />
+            <ScrollKey /> scroll · <kbd className="fly-key">o</kbd> open ·{' '}
             <kbd className="fly-key">Esc</kbd> back
           </span>
         )}
