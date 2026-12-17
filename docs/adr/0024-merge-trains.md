@@ -222,6 +222,26 @@ just after a start's *Confirm* listed only the branches whose sessions had start
   as *starting* in `batch` and `train` until each joins, and its *Semi-auto* tick as the batch's mode until the start
   ended. In memory only: nothing it holds is a fact a later check needs.
 
+*Amended 2026-12-17 (sprint [7.4](../sprints/phase-7/sprint-7.4-full-auto.md), [ADR 0027](0027-answering-for-the-user.md), the leads brief's decision 4).*
+A semi-auto batch still waited on the user's one yes for its merge, the step a lead does in the same order every
+time.
+
+- **A third mode, full-auto**, chosen from the start ask's menu (*Manual*, *Semi-auto*, *Full-auto*), kept as
+  `mode: full-auto` in the batch's `trains` entry (still version 1). It is semi-auto, plus `merge` below and
+  `propose` ([ADR 0027](0027-answering-for-the-user.md)), and ends as semi-auto does.
+- **`merge`**, a session-API tool on the allow list, merges a full-auto batch's passed train. It is refused unless
+  the caller is the batch's running lead, the batch is full-auto (in manual and semi-auto: "ask the user once to
+  merge"), no merge of the train runs, the train passed, `origin/<default>` is still its base after a fetch, and
+  each car's head on `origin` is the one it was built from. It answers at once and runs in the background: in the
+  train's order, for each car with commits of its own, its one open pull request at the built head is found through
+  the user's own `gh` or `glab` ([ADR 0020](0020-reading-issues.md), amended), a draft marked ready, an `UNKNOWN`
+  mergeability read again up to five times 2 s apart, then merged with a merge commit at that head and read merged;
+  `git fetch origin` follows, and Canopy's check runs after each car. The first failure stops it and the lead is
+  told which car and why; a switch to manual stops it before the next car. After the last, one notice names the
+  cars in order and the tree check runs as before: *merged as tested*, or the paths that differ.
+- **The *passed* notice by mode**: in full-auto it says to call `merge` with no question; otherwise to ask the user
+  once.
+
 ## Alternatives considered
 
 - **Build the train in a worktree** (a checkout, `git merge` per branch). Rejected by P1: `merge-tree` and

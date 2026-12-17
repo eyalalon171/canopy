@@ -6,16 +6,34 @@
  * the lead's asks dock.
  */
 
-export type Mode = 'manual' | 'semi-auto';
+export type Mode = 'manual' | 'semi-auto' | 'full-auto';
+
+/**
+ * A batch's mode as its train keeps it (sprint 7.4, P3): absent is manual. Full-auto covers all that semi-auto does,
+ * and its lead's `merge` of a passed train and `propose` on its workers' dialogs.
+ */
+export type BatchMode = Exclude<Mode, 'manual'>;
 
 /** A repo's own mode: one of the modes, or the global default. */
 export type RepoMode = 'default' | Mode;
 
-export const MODES: readonly Mode[] = ['manual', 'semi-auto'];
+export const MODES: readonly Mode[] = ['manual', 'semi-auto', 'full-auto'];
 
 export function isMode(value: unknown): value is Mode {
-  return value === 'manual' || value === 'semi-auto';
+  return value === 'manual' || value === 'semi-auto' || value === 'full-auto';
 }
+
+/** Sprint 7.4: a mode a batch keeps on its train. */
+export function isBatchMode(value: unknown): value is BatchMode {
+  return value === 'semi-auto' || value === 'full-auto';
+}
+
+/** Sprint 7.4: each mode as the window names it. */
+export const MODE_LABELS: Readonly<Record<Mode, string>> = {
+  manual: 'Manual',
+  'semi-auto': 'Semi-auto',
+  'full-auto': 'Full-auto',
+};
 
 export function isRepoMode(value: unknown): value is RepoMode {
   return value === 'default' || isMode(value);
@@ -28,6 +46,45 @@ export function presetMode(repoMode: RepoMode | undefined, globalDefault: Mode):
 
 /** The id of the start ask's *Semi-auto for this batch* tick (P3). */
 export const SEMI_AUTO_CHOICE = 'semi-auto';
+
+/**
+ * Sprint 7.4 (P3; P2's look D): the start ask's mode is a menu, sent as two of its choices: semi-auto ticks
+ * `SEMI_AUTO_CHOICE`, full-auto ticks both, manual neither. So a window that sends only the first still means semi-auto.
+ */
+export const FULL_AUTO_CHOICE = 'full-auto';
+
+/** Sprint 7.4: the mode a start ask's confirmed choices name. */
+export function modeOfChoices(choices: ReadonlySet<string>): Mode {
+  if (choices.has(FULL_AUTO_CHOICE)) return 'full-auto';
+  return choices.has(SEMI_AUTO_CHOICE) ? 'semi-auto' : 'manual';
+}
+
+/** Sprint 7.4: the choices a mode ticks, the other way round. */
+export function choicesOfMode(mode: Mode): string[] {
+  if (mode === 'full-auto') return [SEMI_AUTO_CHOICE, FULL_AUTO_CHOICE];
+  return mode === 'semi-auto' ? [SEMI_AUTO_CHOICE] : [];
+}
+
+/** Sprint 7.4 (P2's look D): the band's table, what the lead does with no *Confirm*, and the modes that let it. */
+export const MODE_TABLE: readonly { readonly text: string; readonly modes: readonly Mode[] }[] = [
+  {
+    text: 'removes its merged worktrees and deletes their merged branches',
+    modes: ['semi-auto', 'full-auto'],
+  },
+  { text: 'ends, restarts and adopts its workers', modes: ['semi-auto', 'full-auto'] },
+  {
+    text: 'merges the passed train, in order, with merge commits',
+    modes: ['full-auto'],
+  },
+  {
+    text: "proposes answers on its workers' dialogs (you still answer)",
+    modes: ['full-auto'],
+  },
+];
+
+/** Sprint 7.4: what no mode covers, under the table. */
+export const MODES_STILL =
+  'A new item’s start and any other session’s ask still wait for your Confirm; no dialog is answered for you.';
 
 /** The tick's label, in the ask and the docs. */
 export const SEMI_AUTO_LABEL = 'Semi-auto for this batch';

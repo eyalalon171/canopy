@@ -36,6 +36,7 @@ import {
 } from './rule';
 import type { KeptBranch, KeptTrain } from './store';
 import { buildTrain, dropTrainRef, treeCheck, type GitRun, type TrainCar } from './train';
+import type { BatchMode, Mode } from '../../shared/modes'; // sprint 7.4
 
 /**
  * What a session reports with `gate`: a run starting, its outcome, or (sprint 5.22, P7) a *running* report withdrawn,
@@ -89,6 +90,11 @@ export interface BatchWorld {
    * *Activity*: `text` its line, as `leadLine` words it.
    */
   leadChanged?(repoPath: string, sessionId: string, text: string): void;
+  /**
+   * Sprint 7.4 (P7): merges one car of a full-auto train through the user's own CLI (`issues/merge.ts`), for the
+   * lead's `merge`; undefined where Canopy can't merge.
+   */
+  mergeCar?(repoPath: string, car: TrainCar): Promise<{ ok: true } | { ok: false; reason: string }>;
 }
 
 /** How a repo's lead changed, for its *Activity* line: the card's menu, the session's own start ask, or *No lead*. */
@@ -235,6 +241,8 @@ export class BatchService {
   readonly #lastFacts = new Map<string, readonly BranchFacts[]>();
   /** How many of each repo's train's branches have merged, as of its last check (P5). */
   readonly #mergedCars = new Map<string, number>();
+  /** Sprint 7.4 (P7): the repos whose train a full-auto lead's `merge` merges now. */
+  readonly #mergeRuns = new Set<string>();
   /**
    * T5-124: each repo's train's cars with commits of their own over the base it was built on, by the train's commit. A
    * car at the base's commit brings nothing, and has nothing to merge: it never counts as merged.
@@ -254,7 +262,7 @@ export class BatchService {
    */
   readonly #starting = new Map<
     string,
-    { readonly lead: string; names: string[]; readonly semiAuto?: boolean }
+    { readonly lead: string; names: string[]; readonly mode?: Mode }
   >();
   /** The ownership warnings sent (P2), once per session, file and other branch: kept in memory only. */
   readonly #warned = new Set<string>();
@@ -566,30 +574,30 @@ export class BatchService {
   // with the batch: once none of its branches is left, its lead goes, or the user sets it to manual.
 
   /**
-   * A repo's batch's mode (P3, P6): semi-auto only from the user's tick at its start. T5-133: while a confirmed start
-   * that carried the tick starts its sessions, the tick: the mode it sets once they started.
+   * A repo's batch's mode (P3, P6): semi-auto (7.4: or full-auto) only from the user's choice at its start. T5-133:
+   * while a confirmed start that carried the choice starts its sessions, that choice: the mode it sets once they started.
    */
-  modeOf(repoPath: string): 'manual' | 'semi-auto' {
-    const tick = this.#starting.get(repoPath)?.semiAuto;
-    if (tick !== undefined) return tick ? 'semi-auto' : 'manual';
+  modeOf(repoPath: string): Mode {
+    const chosen = this.#starting.get(repoPath)?.mode;
+    if (chosen !== undefined) return chosen;
     return this.#trains.get(repoPath)?.mode ?? 'manual';
   }
 
   /**
    * T5-133: the user confirmed `caller`'s start of plan items in its repo, which join its batch as their sessions
-   * start: `names` are the confirmed rows' branches (or items, when a branch isn't named yet), and `semiAuto` the
+   * start: `names` are the confirmed rows' branches (or items, when a branch isn't named yet), and `mode` the
    * ask's tick, when it carried one. Kept until `startEnded`; each name goes as its branch joins.
    */
   startConfirmed(
     repoPath: string,
     caller: string,
     names: readonly string[],
-    semiAuto: boolean | undefined,
+    mode: Mode | undefined,
   ): void {
     this.#starting.set(repoPath, {
       lead: caller,
       names: [...new Set(names)],
-      ...(semiAuto === undefined ? {} : { semiAuto }),
+      ...(mode === undefined ? {} : { mode }),
     });
     const view = this.#trainViews.get(repoPath);
     if (view?.state === 'building')
@@ -661,19 +669,21 @@ export class BatchService {
   }
 
   /**
-   * The user ticked *Semi-auto for this batch* on `caller`'s confirmed start (P3): its batch is semi-auto, kept in
+   * The user chose semi-auto (7.4: or full-auto) on `caller`'s confirmed start (P3): its batch keeps that mode, in
    * `batch.json`, once the start made `caller` the lead and a branch joined. False otherwise, and nothing changes.
    */
-  async setSemiAuto(repoPath: string, caller: string): Promise<boolean> {
+  async setMode(repoPath: string, caller: string, mode: BatchMode): Promise<boolean> {
     const train = this.#trains.get(repoPath);
     if (train?.lead !== caller || !this.#hasBatch(repoPath)) return false;
-    if (train.mode !== 'semi-auto') {
-      train.mode = 'semi-auto';
+    if (train.mode !== mode) {
+      train.mode = mode;
       this.#save();
       const name = this.world.members().find((m) => m.sessionId === caller)?.name;
       this.world.note?.(
         repoPath,
-        `This batch is semi-auto, as the user ticked at its start: ${name ?? 'its lead'}'s asks about it run with no Confirm.`,
+        mode === 'semi-auto'
+          ? `This batch is semi-auto, as the user chose at its start: ${name ?? 'its lead'}'s asks about it run with no Confirm.`
+          : `This batch is full-auto, as the user chose at its start: ${name ?? 'its lead'}'s asks about it run with no Confirm, it merges the passed train, and it proposes answers on its workers' dialogs, which the user still answers.`,
       );
     }
     await this.check(repoPath);
@@ -699,7 +709,7 @@ export class BatchService {
     return true;
   }
 
-  /** *All to manual* (P5): every semi-auto batch. */
+  /** *All to manual* (P5): every semi-auto (7.4: and full-auto) batch. */
   async allToManual(): Promise<void> {
     for (const repoPath of [...this.#trains.keys()]) await this.setManual(repoPath);
   }
@@ -711,7 +721,8 @@ export class BatchService {
    */
   semiAutoCovers(caller: string, repoPath: string, scope: SemiAutoScope): boolean {
     const train = this.#trains.get(repoPath);
-    if (train?.mode !== 'semi-auto' || train.lead !== caller || !this.#runs(caller)) return false;
+    // Sprint 7.4 (P3): full-auto covers all that semi-auto does.
+    if (train?.mode === undefined || train.lead !== caller || !this.#runs(caller)) return false;
     const own = (branch: string | undefined): boolean =>
       branch !== undefined &&
       (branch === train.planBranch ||
@@ -743,6 +754,177 @@ export class BatchService {
   }
 
   /** Drops a batch's semi-auto, and tells its lead `why` (P6). */
+  // Sprint 7.4 (P7; ADR 0024, amended): a full-auto batch's lead merges its passed train with `merge`.
+
+  /**
+   * The lead's `merge` (P7): checked at the call, then run with no further yes, as the user's full-auto choice at the
+   * batch's start allows. Refused unless `caller` is the running lead of a full-auto batch whose train passed and is
+   * unchanged (each car's head on `origin` the one it was built from, and `origin/<default>` its base), and no merge of
+   * it runs already. Then, in the train's order, each car with commits of its own (T5-124) is merged by `mergeCar`,
+   * through the user's own CLI, with `git fetch origin` after each and a check, so the merge watch sees it, tells the
+   * other branches and, after the last, compares the trees (ADR 0024). The call answers at once; the first car that
+   * fails stops it, and the lead and the repo's log are told which and why.
+   */
+  async mergeTrain(
+    repoPath: string,
+    caller: string,
+  ): Promise<{ kind: 'ok'; cars: string[] } | { kind: 'error'; message: string }> {
+    const refuse = (message: string) => ({ kind: 'error', message }) as const;
+    const world = this.world;
+    if (world.mergeCar === undefined) return refuse("Canopy can't merge here.");
+    const mergeOne = (car: TrainCar) =>
+      world.mergeCar?.(repoPath, car) ??
+      Promise.resolve({ ok: false, reason: 'no merge' } as const);
+    const train = this.#trains.get(repoPath);
+    if (train === undefined || train.lead !== caller || !this.#runs(caller)) {
+      return refuse("Only the running lead of this repo's batch merges its train.");
+    }
+    if (train.mode !== 'full-auto') {
+      return refuse(
+        "This batch isn't full-auto: ask the user once to merge, in the train's order, as its passed notice says.",
+      );
+    }
+    if (this.#mergeRuns.has(repoPath)) {
+      return refuse('A merge of this train runs already: its outcome comes as a notice.');
+    }
+    const view = this.#trainViews.get(repoPath);
+    const { commit, cars, baseSha } = train;
+    if (this.#trainState(train) !== 'passed' || commit === undefined || cars === undefined) {
+      return refuse(`The train hasn't passed: ${view?.reason ?? 'no train built'}.`);
+    }
+    this.#mergeRuns.add(repoPath);
+    try {
+      await this.world.git(repoPath, ['fetch', 'origin', '--quiet']);
+      const base = this.#batches.get(repoPath)?.base ?? 'main';
+      const at = async (ref: string) =>
+        (await this.world.git(repoPath, ['rev-parse', '--verify', '--quiet', ref]))?.trim();
+      if (baseSha !== undefined && (await at(`refs/remotes/origin/${base}`)) !== baseSha) {
+        this.#mergeRuns.delete(repoPath);
+        return refuse(
+          `\`origin/${base}\` moved since the train was built on \`${short(baseSha)}\`: build it again (\`train\` build), gate it, then merge.`,
+        );
+      }
+      for (const car of cars) {
+        const now = await at(`refs/remotes/origin/${car.branch}`);
+        if (now !== car.head) {
+          this.#mergeRuns.delete(repoPath);
+          return refuse(
+            `${named(car.branch)}'s head on origin is ${now === undefined ? 'gone' : `\`${short(now)}\``}, not \`${short(car.head)}\` as the train was built: build it again, gate it, then merge.`,
+          );
+        }
+      }
+      const own = await this.#ownCarsOf(repoPath, train, commit, cars);
+      void this.#mergeCars(repoPath, train, own, mergeOne).finally(() => {
+        this.#mergeRuns.delete(repoPath);
+      });
+      return { kind: 'ok', cars: own.map((c) => c.branch) };
+    } catch (error) {
+      this.#mergeRuns.delete(repoPath);
+      throw error;
+    }
+  }
+
+  /**
+   * Sprint 7.4 (P5): the session as a worker of a full-auto batch, whose dialogs its lead is sent: running, not
+   * Canopy's own, on one of the batch's branches, and not the lead, which runs. Undefined otherwise: its dialogs stay
+   * the user's alone.
+   */
+  fullAutoWorker(sessionId: string):
+    | {
+        repoPath: string;
+        name: string;
+        branch: string;
+        folder: string;
+        lead: { id: string; name: string };
+      }
+    | undefined {
+    const member = this.world
+      .members()
+      .find((m) => m.sessionId === sessionId && m.running === true);
+    if (member === undefined || member.canopy === true) return undefined;
+    const { branch, folder } = member;
+    if (branch === undefined || folder === undefined) return undefined;
+    const train = this.#trains.get(member.repoPath);
+    if (train?.mode !== 'full-auto' || train.lead === sessionId || !this.#runs(train.lead))
+      return undefined;
+    if (!this.#isBatched(member.repoPath, branch)) return undefined;
+    const leadName =
+      this.world.members().find((m) => m.sessionId === train.lead)?.name ?? 'the lead';
+    return {
+      repoPath: member.repoPath,
+      name: member.name ?? 'A worker',
+      branch,
+      folder,
+      lead: { id: train.lead, name: leadName },
+    };
+  }
+
+  /** Sprint 7.4 (P5): whether `caller` is the running lead of a full-auto batch. */
+  isFullAutoLead(caller: string): boolean {
+    return (
+      this.#runs(caller) &&
+      [...this.#trains.values()].some((t) => t.lead === caller && t.mode === 'full-auto')
+    );
+  }
+
+  /** Whether a `merge` of the repo's train runs now (P7). */
+  merging(repoPath: string): boolean {
+    return this.#mergeRuns.has(repoPath);
+  }
+
+  async #mergeCars(
+    repoPath: string,
+    train: KeptTrain,
+    cars: readonly TrainCar[],
+    mergeOne: (car: TrainCar) => Promise<{ ok: true } | { ok: false; reason: string }>,
+  ): Promise<void> {
+    const done: string[] = [];
+    for (const car of cars) {
+      // Stopped between cars when the user set the batch to manual (P3's criterion: within 2 s, nothing more merges).
+      if (this.#trains.get(repoPath)?.mode !== 'full-auto') {
+        await this.#mergeStopped(repoPath, train, car, done, 'the user set the batch to manual');
+        return;
+      }
+      let result: { ok: true } | { ok: false; reason: string };
+      try {
+        result = await mergeOne(car);
+      } catch (error) {
+        result = { ok: false, reason: error instanceof Error ? error.message : String(error) };
+      }
+      if (!result.ok) {
+        await this.#mergeStopped(repoPath, train, car, done, result.reason);
+        return;
+      }
+      done.push(named(car.branch));
+      await this.world.git(repoPath, ['fetch', 'origin', '--quiet']);
+      if (done.length < cars.length) await this.check(repoPath);
+    }
+    const text =
+      done.length === 0
+        ? 'Merge done: no car had anything to merge.'
+        : `Merged ${done.join(', ')} in that order, each with a merge commit and \`git fetch origin\` after it. Canopy compares the trees next.`;
+    this.world.note?.(repoPath, `The lead's merge (full-auto): ${text}`);
+    await this.world.notify(train.lead, text).catch((error: unknown) => {
+      console.error('Canopy: a notice to the lead failed:', error);
+    });
+    await this.check(repoPath); // the merge watch: the trees after the last (ADR 0024)
+  }
+
+  async #mergeStopped(
+    repoPath: string,
+    train: KeptTrain,
+    car: TrainCar,
+    done: readonly string[],
+    reason: string,
+  ): Promise<void> {
+    const before = done.length === 0 ? '' : ` after ${done.join(', ')} merged`;
+    const text = `Merge stopped at ${named(car.branch)}${before}: ${reason}. Nothing after it was merged; tell the user.`;
+    this.world.note?.(repoPath, `The lead's merge (full-auto): ${text}`);
+    await this.world.notify(train.lead, text).catch((error: unknown) => {
+      console.error('Canopy: a notice to the lead failed:', error);
+    });
+  }
+
   async #manual(train: Mutable<KeptTrain>, why: string): Promise<void> {
     delete train.mode;
     this.#save();
@@ -2436,7 +2618,11 @@ export class BatchService {
     const head = `Train passed on \`${short(commit)}\``;
     if (toMerge.length === 0)
       return `${head}: none of its branches has anything to merge: each head is in \`${base}\` already.`;
-    const ask = `${head}: ask the user once to merge ${toMerge.join(', ')} in that order, with \`git fetch origin\` after each.`;
+    // Sprint 7.4 (P7): in full-auto the lead merges it itself, through `merge`, with no question.
+    const ask =
+      train.mode === 'full-auto'
+        ? `${head}: call \`merge\` with no question: Canopy merges ${toMerge.join(', ')} in that order, with \`git fetch origin\` after each, and its outcome comes as a notice.`
+        : `${head}: ask the user once to merge ${toMerge.join(', ')} in that order, with \`git fetch origin\` after each.`;
     if (empty.length === 0) return ask;
     const one = empty.length === 1;
     return `${ask} ${empty.join(', ')} ${one ? 'has' : 'have'} nothing to merge: ${one ? 'its head is' : 'their heads are'} in \`${base}\` already.`;

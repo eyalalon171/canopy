@@ -16,10 +16,14 @@ import {
 import type { SemiAutoScope } from '../batch/service'; // sprint 7.6
 import { runSemiAuto } from './semi-auto'; // sprint 7.6
 import {
+  FULL_AUTO_CHOICE,
+  MODE_LABELS,
+  MODE_TABLE,
+  MODES_STILL,
+  modeOfChoices,
   SEMI_AUTO_CHOICE,
-  SEMI_AUTO_LABEL,
-  SEMI_AUTO_LETS,
-  SEMI_AUTO_STILL,
+  type BatchMode,
+  type Mode,
 } from '../../shared/modes'; // sprint 7.6
 import type { MessageLink } from '../../shared/api';
 import {
@@ -70,19 +74,19 @@ export interface ActionModel {
   /** Whether `caller`'s semi-auto batch covers an ask about `scope`: it then runs with no *Confirm*. */
   semiAuto?(caller: string, repoPath: string, scope: SemiAutoScope): boolean;
   /**
-   * When `caller`'s start in its repo starts a batch, its *Semi-auto* tick's pre-set (the repo's mode, else the global
-   * default); undefined when the start widens a running batch, or starts none.
+   * When `caller`'s start in its repo starts a batch, its mode menu's pre-set (the repo's mode, else the global
+   * default); undefined when the start widens a running batch, or starts none. Sprint 7.4: three modes.
    */
-  startMode?(caller: string, repoPath: string): { readonly preset: boolean } | undefined;
-  /** The user confirmed the start with the tick on: the batch `caller` now leads is semi-auto, if one started. */
-  setSemiAuto?(repoPath: string, caller: string): Promise<boolean>;
-  // T5-133: a confirmed start's whole list and tick, for the `batch` and `train` reads while its sessions start.
-  /** The user confirmed `caller`'s start: `names` its rows' branches (or items), `semiAuto` its tick when it had one. */
+  startMode?(caller: string, repoPath: string): { readonly preset: Mode } | undefined;
+  /** The user confirmed the start in `mode`: the batch `caller` now leads keeps it, if one started (7.4: either). */
+  setMode?(repoPath: string, caller: string, mode: BatchMode): Promise<boolean>;
+  // T5-133: a confirmed start's whole list and mode, for the `batch` and `train` reads while its sessions start.
+  /** The user confirmed `caller`'s start: `names` its rows' branches (or items), `mode` its menu's when it had one. */
   startConfirmed?(
     repoPath: string,
     caller: string,
     names: readonly string[],
-    semiAuto: boolean | undefined,
+    mode: Mode | undefined,
   ): void;
   /** That start's sessions all started, or failed. */
   startEnded?(repoPath: string, caller: string): void;
@@ -410,9 +414,10 @@ async function startSession(
 }
 
 /**
- * Sprint 7.6 (P3): a start that starts the caller's batch carries the *Semi-auto for this batch* tick, pre-set from the
- * repo's mode, else the global default, in the amber band with what it lets the lead do. Confirmed with it on, the
- * batch the caller now leads is semi-auto, and the outcome says so. A start that widens a running batch carries none.
+ * Sprint 7.6 (P3): a start that starts the caller's batch carries its mode, pre-set from the repo's mode, else the
+ * global default, in a band with what it lets the lead do. Confirmed in semi-auto or full-auto, the batch the caller
+ * now leads keeps that mode, and the outcome says so. A start that widens a running batch carries none. Sprint 7.4
+ * (P3; P2's look D): a menu of the three modes, sent as two choices (`modeOfChoices`), and a table.
  */
 function withModeTick(actions: ActionModel, me: DirectoryEntry, spec: AskSpec): AskSpec {
   const mode = actions.startMode?.(me.id, me.repoPath);
@@ -421,16 +426,24 @@ function withModeTick(actions: ActionModel, me: DirectoryEntry, spec: AskSpec): 
     ...spec,
     choices: [
       ...(spec.choices ?? []),
-      { id: SEMI_AUTO_CHOICE, label: SEMI_AUTO_LABEL, on: mode.preset },
+      {
+        id: SEMI_AUTO_CHOICE,
+        label: MODE_LABELS['semi-auto'],
+        on: mode.preset !== 'manual',
+      },
+      { id: FULL_AUTO_CHOICE, label: MODE_LABELS['full-auto'], on: mode.preset === 'full-auto' },
     ],
-    band: { choice: SEMI_AUTO_CHOICE, lets: SEMI_AUTO_LETS, still: SEMI_AUTO_STILL },
+    band: { semi: SEMI_AUTO_CHOICE, full: FULL_AUTO_CHOICE, rows: MODE_TABLE, still: MODES_STILL },
     act: async (choices, how) => {
       const outcome = await spec.act(choices, how);
-      if (!choices.has(SEMI_AUTO_CHOICE)) return outcome;
-      const semi = (await actions.setSemiAuto?.(me.repoPath, me.id)) === true;
-      const line = semi
-        ? "Your batch is semi-auto, by the user's tick: your asks about it (removing its merged worktrees with their branches, ending its sessions, starting a worker again, adopt) run with no Confirm, and each outcome comes as a notice. A new item's start and the merge still ask."
-        : 'The user ticked semi-auto, but no branch joined a batch you lead: it stays manual.';
+      const chosen = modeOfChoices(choices);
+      if (chosen === 'manual') return outcome;
+      const kept = (await actions.setMode?.(me.repoPath, me.id, chosen)) === true;
+      const line = !kept
+        ? `The user chose ${chosen}, but no branch joined a batch you lead: it stays manual.`
+        : chosen === 'semi-auto'
+          ? "Your batch is semi-auto, by the user's choice: your asks about it (removing its merged worktrees with their branches, ending its sessions, starting a worker again, adopt) run with no Confirm, and each outcome comes as a notice. A new item's start and the merge still ask."
+          : "Your batch is full-auto, by the user's choice: your asks about it (removing its merged worktrees with their branches, ending its sessions, starting a worker again, adopt) run with no Confirm, and each outcome comes as a notice. Once its train passed, call `merge` with no question: Canopy merges each car in order. A worker's dialog within the limit reaches you as a notice: `propose` an answer or pass; the user still answers. A new item's start still asks.";
       return outcome === undefined ? line : `${outcome}\n${line}`;
     },
   };
@@ -441,7 +454,7 @@ function withModeTick(actions: ActionModel, me: DirectoryEntry, spec: AskSpec): 
 
 /**
  * A start that joins `me`'s batch, told to the batch as it's confirmed: the ticked rows' branches (or items), from
- * `names`, and its *Semi-auto* tick when it carries one; and told again once its sessions started or failed.
+ * `names`, and its mode when it carries one (sprint 7.4: three); and told again once its sessions started or failed.
  */
 function whileStarting(
   actions: ActionModel,
@@ -453,8 +466,8 @@ function whileStarting(
   return {
     ...spec,
     act: async (choices, how) => {
-      const semiAuto = ticked ? choices.has(SEMI_AUTO_CHOICE) : undefined;
-      actions.startConfirmed?.(me.repoPath, me.id, names(choices), semiAuto);
+      const mode = ticked ? modeOfChoices(choices) : undefined;
+      actions.startConfirmed?.(me.repoPath, me.id, names(choices), mode);
       try {
         return await spec.act(choices, how);
       } finally {

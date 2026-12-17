@@ -25,6 +25,7 @@ import { PlanSourceField } from './PlanSourceField';
 import { IssuesField } from './IssuesField';
 import { WorkflowPluginField } from './WorkflowPluginField';
 import { RepoStartInFields, SetupScriptField, START_IN_CHOICES } from './RepoStartFields';
+import { ShadowSettings, useShadow } from './ShadowCount'; // sprint 7.4, P6
 
 export type SettingsPage = 'general' | 'terminal' | 'claude' | `repo:${string}`;
 
@@ -46,6 +47,7 @@ const WORKTREE_CHOICES: readonly { value: WorktreeChoice; label: string }[] = [
 const MODE_CHOICES: readonly { value: Mode; label: string }[] = [
   { value: 'manual', label: 'Manual' },
   { value: 'semi-auto', label: 'Semi-auto' },
+  { value: 'full-auto', label: 'Full-auto' }, // sprint 7.4
 ];
 
 const FOUND_CHOICES: readonly { value: FoundWorktrees; label: string }[] = [
@@ -120,6 +122,7 @@ export function SettingsView({
 }: Props) {
   const [errors, setErrors] = useState<Errors>({});
   const root = useRef<HTMLDivElement>(null);
+  const shadow = useShadow(); // sprint 7.4, P6: each repo's count
 
   useEffect(() => {
     root.current?.focus();
@@ -222,7 +225,7 @@ export function SettingsView({
               k="modes.default"
               label="A batch's mode starts as"
               options={MODE_CHOICES}
-              help="What a batch's start ask pre-sets its Semi-auto tick to; you choose at each start. In a semi-auto batch its lead removes merged worktrees with their branches, ends its sessions, starts a worker again and adopts a branch with no Confirm. Each repo can change it on its own page."
+              help="What a batch's start ask pre-sets its mode to; you choose at each start. In a semi-auto batch its lead removes merged worktrees with their branches, ends its sessions, starts a worker again and adopts a branch with no Confirm. Full-auto adds the merge of a passed train, and the lead's proposals on its workers' dialogs, which you still answer. Each repo can change it on its own page."
             />
             <h4>Open in…</h4>
             <SelectField
@@ -419,10 +422,12 @@ export function SettingsView({
                 ))}
               </select>
               <span className="settings-help">
-                What this repo&apos;s batch start pre-sets its Semi-auto tick to; you choose at each
+                What this repo&apos;s batch start pre-sets its mode menu to; you choose at each
                 start.
               </span>
             </div>
+            {/* Sprint 7.4 (P6): the lead's proposals, counted against the criteria for real answering. */}
+            <ShadowSettings view={shadow[repo.path]} />
             {/* Sprint 5.12 (P3): where Canopy's notices go, picked from a session card's right-click menu. */}
             <div className="settings-field">
               <span className="settings-label">The batch&apos;s lead</span>

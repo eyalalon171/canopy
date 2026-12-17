@@ -97,6 +97,10 @@ or a path. Main checks each value's shape, then the race rule.
 
 - The user answers a session's dialogs and next prompt from *Fly*, as from its terminal. 7.4's full-auto answers
   and 6.3's phone go through the same calls.
+- *Noted 2026-12-17 (sprint [7.4](../sprints/phase-7/sprint-7.4-full-auto.md), [ADR 0027](0027-answering-for-the-user.md)):*
+  a full-auto lead's proposal shows on a card and answers nothing; the user's answer goes through this ADR's calls
+  unchanged, and is counted against the proposal. Real answering by a lead, when it comes, goes through the same
+  answering hook and its race rule.
 - A session's `--settings` holds one synchronous hook, which only answers when Canopy's window gives a choice. A bug in
   main that held a connection would keep a dialog's hook alive until its day ran out; P12's count and `fly-hook-cost`
   watch for that.

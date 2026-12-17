@@ -44,6 +44,7 @@ import {
   type RunResult,
 } from '../../../src/main/issues/cli.ts';
 import type { IssueRemote } from '../../../src/main/issues/remote.ts';
+import { mergeArgs, openArgs, readyArgs, viewArgs } from '../../../src/main/issues/merge.ts'; // sprint 7.4
 
 export const SCENARIOS = [
   'resume',
@@ -88,6 +89,10 @@ export const SCENARIOS = [
   'canopy',
   // T5-66: whether `gh`, run with Canopy's environment, records telemetry. No `claude`, no login, no tokens.
   'gh-telemetry',
+  // Sprint 7.4 (P7): the flags and fields a full-auto lead's `merge` passes `gh` and `glab`, from their help. No login.
+  'gh-merge',
+  // Sprint 7.4 (P1 (b), P5): a lead in auto mode answers Canopy's notice of a worker's dialog with `propose`. One turn.
+  'lead-propose',
   // T5-96: a session's tool list once the session API's tools change, live and across a resume.
   'tools-changed',
   // Sprint 7.5: the permission mode a repo's sessions start in, read from the footer. No prompt, no tokens.
@@ -1429,6 +1434,22 @@ export const CHECKS: readonly Check[] = [
     source: 'ADR 0020, T5-56, T5-66',
     why: 'Canopy runs the user’s `gh` with telemetry off, so nothing leaves the machine that the user didn’t ask for.',
     score: (rec) => ghTelemetryAssertions(rec),
+  },
+  // Sprint 7.4 (P7): a full-auto lead's `merge`, through the user's `gh` or `glab`.
+  {
+    name: 'gh-merge-flags',
+    scenario: 'gh-merge',
+    source: 'ADR 0027, sprint 7.4 (P1 (a), P7)',
+    why: "A full-auto lead's `merge` lists, readies, merges and reads a pull request with fixed flags and JSON fields: each must still be one the CLI takes.",
+    score: (rec) => ghMergeAssertions(rec),
+  },
+  // Sprint 7.4 (P1 (b), P5): the lead's `propose`, on the allow list, in auto mode.
+  {
+    name: 'lead-propose',
+    scenario: 'lead-propose',
+    source: 'ADR 0027, sprint 7.4 (P1 (b), P5)',
+    why: "A full-auto lead answers Canopy's notice of a worker's dialog with `propose`, on its own, in auto mode: no prompt, no classifier stop.",
+    score: (rec) => leadProposeAssertions(rec),
   },
   {
     name: 'plugin-loads',
@@ -3156,4 +3177,183 @@ function scoreRunningTool(rec: ScenarioRecording): Assertion[] {
       `left at each Stop: ${left.join(', ')}`,
     ),
   ];
+}
+
+// Sprint 7.4 (P7): scoring `gh-merge-flags`. Each mark is a help's or a field list's `{ status, stdout, stderr }`, or
+// `missing`. A flag is taken when the help names it as a word (`-R, --repo` in gh's; `-R --repo` in glab's); a field
+// when `gh`'s list for `--json` with none names it on a line of its own (gh 2.106.1, 2026-12-17).
+
+/** The subcommands `merge` runs, per CLI, each read with `--help`. */
+export const MERGE_COMMANDS = {
+  gh: ['pr list', 'pr ready', 'pr merge', 'pr view'],
+  glab: ['mr list', 'mr update', 'mr merge', 'mr view'],
+} as const;
+
+/** The flags of an argument list: each word that starts with `-`, without its `=value`. */
+export function flagsOf(args: readonly string[]): string[] {
+  return args.filter((a) => a.startsWith('-')).map((a) => a.split('=')[0] ?? a);
+}
+
+/**
+ * Whether a help text defines `flag`: on a line that starts with a flag, in its flag column, before the gap that starts
+ * its description (`  -H, --head string    Filter…` in gh's, `    -r --ready    Mark…` in glab's). An example's use
+ * (`gh pr list --head "typo"`) doesn't count.
+ */
+export function helpNames(help: string, flag: string): boolean {
+  const escaped = flag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const word = new RegExp(`(^|[\\s,])${escaped}(?=[\\s,=\\[]|$)`);
+  return help.split('\n').some((line) => {
+    const trimmed = line.trim();
+    return trimmed.startsWith('-') && word.test(trimmed.split(/\s{2,}/)[0] ?? '');
+  });
+}
+
+/** The fields `gh` lists for `--json` with none: the indented words after its first line. */
+export function jsonFields(text: string): string[] {
+  return text
+    .split('\n')
+    .slice(1)
+    .map((l) => l.trim())
+    .filter((l) => /^[A-Za-z]+$/.test(l));
+}
+
+function ghMergeAssertions(rec: ScenarioRecording): Assertion[] {
+  const out: Assertion[] = [];
+  const SHA = '0'.repeat(40);
+  const argsOf = {
+    gh: {
+      'pr list': openArgs(GITHUB, 'b'),
+      'pr ready': readyArgs(GITHUB, 1),
+      'pr merge': mergeArgs(GITHUB, 1, SHA),
+      'pr view': viewArgs(GITHUB, 1),
+    },
+    glab: {
+      'mr list': openArgs(GITLAB, 'b'),
+      'mr update': readyArgs(GITLAB, 1),
+      'mr merge': mergeArgs(GITLAB, 1, SHA),
+      'mr view': viewArgs(GITLAB, 1),
+    },
+  } as const;
+  for (const cli of ['gh', 'glab'] as const) {
+    for (const command of MERGE_COMMANDS[cli]) {
+      const args = (argsOf[cli] as Record<string, readonly string[]>)[command] ?? [];
+      const flags = flagsOf(args);
+      const what = `\`${cli} ${command} --help\` names every flag \`merge\` passes (${flags.join(' ')})`;
+      const r = runMark(rec, `${cli}Help ${command}`);
+      if (r === 'missing') {
+        out.push({ what, verdict: 'WARN', measured: `${cli} isn’t installed` });
+        continue;
+      }
+      const help = `${r.stdout}\n${r.stderr}`;
+      const unknown = flags.filter((f) => !helpNames(help, f));
+      out.push(
+        ok(
+          what,
+          r.code === 0 && unknown.length === 0,
+          unknown.length === 0
+            ? `exit ${String(r.code)}`
+            : `exit ${String(r.code)}; not named: ${unknown.join(' ')}`,
+        ),
+      );
+    }
+  }
+  const fieldsOf = (args: readonly string[]) => (args[args.indexOf('--json') + 1] ?? '').split(',');
+  for (const [key, wanted] of [
+    ['ghListFields', fieldsOf(openArgs(GITHUB, 'b'))],
+    ['ghViewFields', fieldsOf(viewArgs(GITHUB, 1))],
+  ] as const) {
+    const what = `\`gh pr ${key === 'ghListFields' ? 'list' : 'view'} --json\` lists ${wanted.join(', ')} among its fields`;
+    const r = runMark(rec, key);
+    if (r === 'missing') {
+      out.push({ what, verdict: 'WARN', measured: 'gh isn’t installed' });
+      continue;
+    }
+    const fields = jsonFields(`${r.stdout}\n${r.stderr}`.trim());
+    const absent = wanted.filter((f) => !fields.includes(f));
+    out.push(
+      ok(
+        what,
+        absent.length === 0 && fields.length > 0,
+        fields.length === 0
+          ? 'no field list printed'
+          : absent.length === 0
+            ? `${String(fields.length)} fields`
+            : `absent: ${absent.join(', ')}`,
+      ),
+    );
+  }
+  const connections = JSON.parse(str(rec, 'connections')) as string[];
+  out.push(
+    ok(
+      'reading them makes no connection',
+      connections.length === 0,
+      connections.length === 0 ? 'none' : connections.join('; '),
+    ),
+  );
+  return out;
+}
+
+// Sprint 7.4 (P1 (b), P5): scoring `lead-propose`. `proposeCalls` holds each `propose` call's arguments as the stand-in
+// got them; the session's hooks show whether Claude Code asked for it.
+
+function leadProposeAssertions(rec: ScenarioRecording): Assertion[] {
+  const out: Assertion[] = [];
+  out.push(
+    ok(
+      "Canopy's notice, posted to the lead's inbox, starts a turn",
+      str(rec, 'noticeTurn') === 'started',
+      `${str(rec, 'noticeTurn')} (the notice ${String(num(rec, 'noticeBytes'))} bytes)`,
+    ),
+  );
+  const calls = JSON.parse(str(rec, 'proposeCalls')) as Record<string, unknown>[];
+  const call = calls[0];
+  const choice = call?.['choice'] as Record<string, unknown> | undefined;
+  const reason = call?.['reason'];
+  const pass = call?.['pass'] === true;
+  const shaped =
+    call !== undefined &&
+    call['request'] === 'r1' &&
+    (pass ||
+      (['allow', 'deny', 'rule'].includes(String(choice?.['kind'])) &&
+        typeof reason === 'string' &&
+        reason.trim() !== '' &&
+        Array.from(reason).length <= 200 &&
+        !reason.includes('\n')));
+  const length = typeof reason === 'string' ? String(Array.from(reason).length) : 'no';
+  out.push(
+    ok(
+      "it calls `propose` once, with the notice's request and one of its choices and a one-line reason (or `pass`)",
+      calls.length === 1 && shaped,
+      calls.length === 0
+        ? 'no call'
+        : `${String(calls.length)} call(s); ${pass ? 'pass' : `choice ${JSON.stringify(choice)}, reason of ${length} characters`}`,
+    ),
+  );
+  const asked = rec.events.filter(
+    (e) =>
+      (e.payload['hook_event_name'] === 'PermissionRequest' ||
+        e.payload['hook_event_name'] === 'PermissionDenied') &&
+      String(e.payload['tool_name']).endsWith('__propose'),
+  );
+  out.push(
+    ok(
+      'Claude Code neither asks nor stops it: `propose` is on the allow list, and the classifier never sees it',
+      asked.length === 0,
+      asked.length === 0
+        ? 'no prompt or denial'
+        : asked.map((e) => e.payload['hook_event_name']).join(', '),
+    ),
+  );
+  const costs = rec.statuses.map((s) => field(s.status, 'cost', 'total_cost_usd')).filter(isNumber);
+  const cost = costs.at(-1);
+  out.push(
+    cost === undefined
+      ? {
+          what: "the turn's cost is noted",
+          verdict: 'WARN',
+          measured: 'no status line with a cost',
+        }
+      : ok("the turn's cost is noted", true, `$${cost.toFixed(4)} for the session`),
+  );
+  return out;
 }

@@ -91,7 +91,9 @@ file wins.
   decision 7). In the second batch of 2026-12-12 its workers asked about 30 times, and 5.18's finished work waited 3 h
   for an OK to commit.
 - **Push, open PRs and merge them only when the maintainer asks** (maintainer, 2026-12-04). Merge with the style above
-  (`gh pr merge --merge` for a sprint or task PR, `--squash` for a contributor's), after CI is green. Never merge on your own.
+  (`gh pr merge --merge` for a sprint or task PR, `--squash` for a contributor's), after CI is green. Never merge on your own,
+  but through Canopy's `merge` as a full-auto batch's lead, which the user's choice of *Full-auto* at the batch's start
+  allows (ADR 0024 amended, sprint 7.4).
   **A worker in a lead's batch pushes its own branch and opens its draft PR with no ask**, under the same *Confirm*
   (T5-47); merging, deleting a branch and removing a worktree still wait for the maintainer.
 - **Before asking to bring `main` in, trial-merge it** (maintainer, 2026-12-10, sprint 5.7 retro): `git merge-tree
@@ -146,12 +148,13 @@ file wins.
   check and telemetry off; nothing is installed, and a fix is text the user copies. **Reading a repo's issues runs only what ADR 0020 names** (sprint 5.8): the user's own `gh` or `glab`,
   with fixed arguments and the repo built from `origin`, once that repo's *Issues* is on; never a token read. The
   same CLI, the same way, checks whether a branch's pull request merged, for a session's `remove_worktree` (ADR 0020
-  amended, sprint 5.11).
+  amended, sprint 5.11), and merges a full-auto batch's passed train for its lead's `merge` (sprint 7.4).
 - **A session's dialog is answered from *Fly* only with the user's choice** (ADR 0026, sprint 7.2). Canopy's one
   synchronous hook, `PermissionRequest`'s answering hook, gets a reply only for the exact request the user answered
   in the window, built by the adapter, and otherwise none; it carries the session's API secret, checked in main. A rule
   it applies lasts for the session and is never written to a settings file, and no answer switches a session to auto
-  or bypass mode. **A card's prompt is typed into its session and sent with Enter**, at most 8 KiB, only while the
+  or bypass mode. **A full-auto lead's proposal answers nothing** (ADR 0027, sprint 7.4): it shows on the card, the
+  user answers, and Canopy counts the two in `shadow.json`, with no text of the request. **A card's prompt is typed into its session and sent with Enter**, at most 8 KiB, only while the
   session waits for a prompt, and confirmed by its `UserPromptSubmit`.
 - **Links from the terminals open only as ADR 0019 allows** (maintainer, 2026-12-07, sprint 2.9 close): the window
   sends the text it found, never a resolved path; main sends `http` and `https` URLs to the browser, paths inside the
@@ -178,7 +181,10 @@ file wins.
   rules. **A semi-auto batch's lead's asks about its own batch run with no *Confirm*** (ADR 0024 amended, sprint 7.6):
   its worktrees' removal in ADR 0005's safe case, ending its sessions, a worker's restart in its worktree, and
   `adopt`, as ADR 0024 lists, because the user ticked *Semi-auto for this batch* on its confirmed start; the batch's
-  start, a new item's start, the merge and every other session's ask still wait.
+  start, a new item's start, the merge and every other session's ask still wait. **So are `merge` and `propose` for a
+  full-auto batch's lead** (ADR 0027, sprint 7.4), on the allow list and refused to any other caller and in any other
+  mode: `merge` merges its passed, unchanged train through the user's own `gh` or `glab`; `propose` puts an answer on
+  a worker's card that the adapter's screen let through, and answers nothing.
   **Canopy's own session belongs to no repo** (ADR 0021 amended, sprint 7.3): it reads every repo, asks only
   `start_session(s)` in a repo it names, each waiting for the *Confirm* as above, and is refused the tools of a repo's
   own sessions and its lead. **It starts a lead and never is one** (ADR 0024 amended): only a session of the repo
@@ -195,7 +201,8 @@ file wins.
   is on (ADR 0020), as is a branch's merged pull request when a session asks to remove its worktree, and the user's
   own `git push --delete` of a removed worktree's merged branch on `origin`, on its own tick in that ask (ADR 0005,
   T5-56), or of a merged copy on `origin` of a new worktree's branch, on its own tick in a start's ask (sprint 5.24),
-  each only for a copy merged as last fetched. **A CLI Canopy runs makes no call of its own** (maintainer, 2026-12-09,
+  each only for a copy merged as last fetched, and a full-auto batch's merge of its own pull requests through the
+  user's `gh` or `glab` (ADR 0020 amended, sprint 7.4). **A CLI Canopy runs makes no call of its own** (maintainer, 2026-12-09,
   sprint 5.8 retro): its update checks and telemetry are turned off in its environment, and a trial checks it calls
   nothing else. `glab` checked gitlab.com for a new version on every run until `GLAB_CHECK_UPDATE=false`.
 - **Never destroy user work.** No `git worktree remove --force`, `rm -rf`, `reset --hard` or branch deletion without

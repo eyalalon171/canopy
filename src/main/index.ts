@@ -209,6 +209,9 @@ import { FLY_RUNNING_CHANNELS } from '../shared/api'; // T7-21
 import { RunningTools } from './fly/running'; // T7-21
 // T5-120: Canopy's own session's *New conversation*.
 import { CANOPY_NEW_CONVERSATION_CHANNELS } from '../shared/api';
+// Sprint 7.4: full-auto (the mode menu, `merge`, `propose` and the shadow count).
+import type { Mode } from '../shared/modes';
+import { mergeCar } from './issues/merge';
 
 // Development runs keep their data in `canopy-dev`, and tests and checks in a folder of their own, packaged or not
 // (sprint 1.2, P10; sprint 4.1, ADR 0016).
@@ -1784,6 +1787,12 @@ async function main(): Promise<void> {
     closed: closedSessions, // 5.6
     message: sendMessage, // 5.6
     batch: () => batch?.service, // 5.7
+    // 7.4, P5: a full-auto lead's proposal, kept by Fly's shadow.
+    propose: (caller, args) =>
+      fly?.shadow?.propose(caller, args) ?? {
+        kind: 'error',
+        message: 'Canopy takes no proposals here.',
+      },
     actions: () =>
       asks === undefined
         ? undefined
@@ -1803,11 +1812,11 @@ async function main(): Promise<void> {
             semiAuto: (caller, repoPath, scope) =>
               batch?.service.semiAutoCovers(caller, repoPath, scope) ?? false,
             startMode: (caller, repoPath) => startMode(caller, repoPath),
-            setSemiAuto: async (repoPath, caller) =>
-              (await batch?.service.setSemiAuto(repoPath, caller)) ?? false,
+            setMode: async (repoPath, caller, mode) =>
+              (await batch?.service.setMode(repoPath, caller, mode)) ?? false,
             // T5-133: a confirmed start's whole list and tick, for the reads while its sessions start.
-            startConfirmed: (repoPath, caller, names, semiAuto) =>
-              batch?.service.startConfirmed(repoPath, caller, names, semiAuto),
+            startConfirmed: (repoPath, caller, names, mode) =>
+              batch?.service.startConfirmed(repoPath, caller, names, mode),
             startEnded: (repoPath, caller) => batch?.service.startEnded(repoPath, caller),
           }, // 5.11
   });
@@ -1936,6 +1945,19 @@ async function main(): Promise<void> {
     logAction: (sessionId, text) => {
       activity?.log.window('fly', text, { sessionId });
     },
+    // 7.4 (P5, P6): a full-auto worker's dialogs to its lead, as notices; the count in `shadow.json`.
+    shadow: {
+      worker: (sessionId) => batch?.service.fullAutoWorker(sessionId),
+      fullAutoLead: (caller) => batch?.service.isFullAutoLead(caller) === true,
+      notify: async (sessionId, text) => {
+        await messages?.center.notify(sessionId, text);
+      },
+      log: (repoPath, text) => messages?.center.tellUser(repoPath, text),
+      file: join(app.getPath('userData'), 'shadow.json'),
+    },
+  });
+  await fly.shadow?.load().catch((error: unknown) => {
+    console.error('Canopy: could not load shadow.json:', error);
   });
   // sprint 5.19: *Activity*, loaded before any session starts; the session API's calls logged into it.
   await registerActivity({
@@ -2008,6 +2030,25 @@ async function main(): Promise<void> {
       windowAction('lead', text, sessionId, repoPath); // 5.19, P4; its words by how (T5-103, T5-105)
     },
     run: gitExit, // 5.18, P2: the train is built from git objects
+    // 7.4, P7: a full-auto lead's merge, only for a repo whose *Issues* is on (ADR 0020, amended), through the
+    // user's own CLI.
+    mergeCar: async (repoPath, car) => {
+      if ((await repos?.get(repoPath))?.issues !== true) {
+        return {
+          ok: false,
+          reason: "the repo's Issues setting is off, so Canopy runs no `gh` or `glab` for it",
+        };
+      }
+      const remote = await originRemote(repoPath);
+      if (remote === undefined) return { ok: false, reason: "`origin` isn't on GitHub or GitLab" };
+      return mergeCar(remote, car, {
+        find: findExecutable,
+        run: runCli,
+        env: process.env,
+        platform: process.platform,
+        wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      });
+    },
   });
   batch.service.start(e2eReadMs);
   // 5.11: the asks sessions make, each waiting for the user's *Confirm*; the outcome goes as a notice from Canopy.
@@ -2661,15 +2702,15 @@ async function startCanopySession(cols: number, rows: number): Promise<StartSess
 // Sprint 7.6: the modes. A batch's start tick is pre-set from the repo's mode, else the global default (P3); the window
 // sets a repo's own mode (P2) and drops a batch, or everything, to manual (P5).
 
-/** A start's *Semi-auto* tick (P3): its pre-set when `caller`'s start in `repoPath` starts a batch, else undefined. */
-function startMode(caller: string, repoPath: string): { readonly preset: boolean } | undefined {
+/** A start's mode (P3; 7.4: a menu of three): its pre-set when `caller`'s start in `repoPath` starts a batch. */
+function startMode(caller: string, repoPath: string): { readonly preset: Mode } | undefined {
   const service = batch?.service;
   if (service === undefined || !service.startsBatch(repoPath, caller)) return undefined;
   const mode = presetMode(
     settings?.repoMode(repoPath),
     settings?.settings.modes.default ?? 'manual',
   );
-  return { preset: mode === 'semi-auto' };
+  return { preset: mode };
 }
 
 function registerModes(): void {

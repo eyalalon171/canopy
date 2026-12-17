@@ -12,6 +12,7 @@ import type { KeyedPlanPath, PlanSource, PlanSprint, RepoPlan } from '../../shar
 import type { DirectoryEntry } from './directory';
 import { BATCH_TOOLS, callBatchTool, type BatchModel } from './batch-tools'; // sprint 5.7
 import { ACTION_TOOLS, callActionTool, type ActionModel } from './action-tools'; // sprint 5.11
+import { PROPOSE_TOOL } from './propose-tool'; // sprint 7.4
 
 /** A repo Canopy knows, as the API needs it. */
 export interface ApiRepo {
@@ -58,6 +59,11 @@ export interface ApiModel {
   batch?(): BatchModel | undefined;
   /** The asks and what the action tools act with (sprint 5.11); undefined until they're loaded. */
   actions?(): ActionModel | undefined;
+  /** Sprint 7.4 (P5): a full-auto lead's proposal on a worker's dialog (`FlyShadow.propose`). */
+  propose?(
+    caller: string,
+    args: Readonly<Record<string, unknown>>,
+  ): { kind: 'ok'; value: unknown } | { kind: 'error'; message: string };
 }
 
 /** An MCP tool, as `tools/list` describes it. */
@@ -146,6 +152,7 @@ export const TOOLS: readonly ToolDefinition[] = [
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   },
   ...BATCH_TOOLS, // sprint 5.7
+  PROPOSE_TOOL, // sprint 7.4, P5
   ...ACTION_TOOLS, // sprint 5.11
 ];
 
@@ -380,6 +387,8 @@ const NOT_FOR_CANOPY: ReadonlySet<string> = new Set([
   'merge_after',
   'show',
   'rename_session',
+  'merge', // sprint 7.4: a full-auto lead's
+  'propose',
 ]);
 
 /** Why Canopy's own session may not call `name` so, or undefined when it may. `train` only reads for it. */
@@ -417,6 +426,13 @@ export async function callTool(
       return plan(model, args);
     case 'message':
       return model.message(caller, args['to'], args['text']);
+    case 'propose': // sprint 7.4, P5
+      return (
+        model.propose?.(caller, args) ?? {
+          kind: 'error',
+          message: 'Canopy takes no proposals here.',
+        }
+      );
     default:
       return (
         callBatchTool(

@@ -240,6 +240,10 @@ Measured on Claude Code 2.1.340 (sprint 5.4's P1 trial and its e1 checks, `sessi
   the server logs every `tools/call` it answers to *Activity*: the caller, the tool, its arguments, its result,
   *ok*, *error* or *refused*, and how long it took. The log is the user's: no tool returns it, and the tools and the
   allow list are unchanged.
+- *Amended 2026-12-17 (sprint [7.4](../sprints/phase-7/sprint-7.4-full-auto.md), [ADR 0027](0027-answering-for-the-user.md)):* **two tools for a
+  full-auto batch's lead, both on the allow list.** `merge` merges its passed train ([ADR 0024](0024-merge-trains.md),
+  amended); `propose` offers an answer to a worker's dialog Canopy sent it as a notice, shown on the card and
+  answering nothing. Each is refused to any other caller, Canopy's own session included, and in any other mode.
 
 ## Alternatives considered
 

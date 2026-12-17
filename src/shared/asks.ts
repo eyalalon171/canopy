@@ -3,6 +3,7 @@
  * window until the user confirms or declines it. Main keeps the list; the window shows it, as Fly will later (Fly
  * brief, decision 9), so its shape is the session, what will happen and the choices, not a one-off dialog.
  */
+import type { Mode } from './modes'; // sprint 7.4
 
 export type AskKind =
   | 'start_session'
@@ -67,12 +68,14 @@ export interface Ask {
   /** Sprint 5.24, P2: a long text shown in full under its label, folded as a first command is (an adopt's boundary). */
   readonly text?: { readonly label: string; readonly body: string };
   /**
-   * Sprint 7.6, P3: one of `choices` shown in an amber band above *Confirm*, with what it lets the asker do and what it
-   * never covers: a batch's *Semi-auto for this batch* tick.
+   * Sprint 7.6, P3: a batch's mode, shown in a band above *Confirm* with what it lets the asker do and what it never
+   * covers. Sprint 7.4 (P3; P2's look D): a menu of the three modes, sent as two of `choices`, `semi` for semi-auto and
+   * both for full-auto (`modeOfChoices`), and a table of what each mode lets the lead do with no *Confirm*.
    */
   readonly band?: {
-    readonly choice: string;
-    readonly lets: readonly string[];
+    readonly semi: string;
+    readonly full: string;
+    readonly rows: readonly { readonly text: string; readonly modes: readonly Mode[] }[];
     readonly still: string;
   };
   /** When it was asked, in ms since the epoch. */

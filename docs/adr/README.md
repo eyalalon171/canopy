@@ -52,3 +52,4 @@ Not for: choices a later refactor can undo cheaply, style, or anything the code 
 | [0024](0024-merge-trains.md) | A lead's batch merges as a train | Accepted |
 | [0025](0025-activity.md) | Activity: every turn, session-API call and window action, kept on this machine | Accepted |
 | [0026](0026-answering-from-the-window.md) | Answering a session from the window | Accepted |
+| [0027](0027-answering-for-the-user.md) | Answering for the user: the screen, shadow proposals and the count | Accepted |

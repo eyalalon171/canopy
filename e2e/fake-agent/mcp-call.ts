@@ -7,7 +7,8 @@
  * Prints what a test reads, one line each: `api: you repo=… branch=… light=… name=… item=… id=… label="…"` per session,
  * `api: plan repo=… sprints=…` for a plan, `api: repo …` per repo, `api: message to=… status=…` for a message (sprint
  * 5.6), `api: gate branch=… state=…` for a gate and `api: batch <branch>=<state> …` for a batch (sprint 5.7),
- * `api: waiting for …` for an action tool's ask (sprint 5.11), `api: train state=… commit=… cars=…` for a train
+ * `api: waiting for …` for an action tool's ask (sprint 5.11), `api: merge cars=…` for a full-auto lead's merge (sprint
+ * 7.4), `api: train state=… commit=… cars=…` for a train
  * (sprint 5.18), or `api error: …`. A session line ends with ` lead`, and a batch's with `lead=<name>`, for the
  * repo's lead (T5-100).
  *
@@ -108,6 +109,8 @@ function show(message: Response): void {
     // Sprint 5.18: the `train` tool's answer.
     cars?: string[];
     commit?: string;
+    // Sprint 7.4 (P7): the `merge` tool's answer.
+    merging?: string[];
   };
   if (value.sessions !== undefined) {
     for (const s of value.sessions) {
@@ -119,6 +122,8 @@ function show(message: Response): void {
     }
   } else if (value.waiting !== undefined) {
     console.log(`api: waiting for ${value.waiting}`);
+  } else if (value.merging !== undefined) {
+    console.log(`api: merge cars=${value.merging.join(',')}`); // sprint 7.4, P7
   } else if (value.kept !== undefined) {
     console.log(`api: gate branch=${value.branch ?? ''} state=${value.state ?? '-'}`);
   } else if (value.status !== undefined && value.to !== undefined) {

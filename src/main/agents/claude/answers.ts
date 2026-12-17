@@ -24,6 +24,7 @@ import {
 } from '../../../shared/fly';
 import type { AgentRequest } from '../adapter';
 import { flyDialog } from './fly';
+import { screenRequest } from './screen'; // sprint 7.4
 
 /** The one mode a card may switch a session to (P4, P6): accepting edits, never auto or bypass. */
 const OFFERED_MODE = 'acceptEdits';
@@ -201,5 +202,6 @@ export function answerRequest(hook: Readonly<Record<string, unknown>>): AgentReq
         return undefined;
     }
   };
-  return { dialog, key, rules, reply };
+  // Sprint 7.4 (P4): the screen reads the same payload, the request alone.
+  return { dialog, key, rules, reply, screen: (worktree) => screenRequest(hook, worktree) };
 }

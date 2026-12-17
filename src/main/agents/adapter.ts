@@ -170,7 +170,17 @@ export interface AgentRequest {
   readonly rules: readonly FlyRule[];
   /** The hook's output for `choice`, or undefined when the request doesn't offer it. */
   reply(choice: FlyChoice): string | undefined;
+  /**
+   * Sprint 7.4 (P4; ADR 0027): whether the request is inside the limit a full-auto batch's lead may propose an answer
+   * for, from the request alone, for a session whose worktree is `worktree`; outside with a reason. An adapter with
+   * none keeps every dialog the user's alone.
+   */
+  screen?(worktree: string): RequestScreen;
 }
+
+/** Sprint 7.4 (P4): a request's screen, inside the limit or outside it with why. */
+export type RequestScreen =
+  { readonly inside: true } | { readonly inside: false; readonly reason: string };
 
 /** How a prompt sent from Fly went (sprint 7.2, P7): submitted, typed but not submitted, or the session went first. */
 export type SendOutcome = 'sent' | 'typed' | 'gone';

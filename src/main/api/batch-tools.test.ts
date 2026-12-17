@@ -572,3 +572,43 @@ describe('train adopt in a semi-auto batch (sprint 7.6, P4)', () => {
     expect(JSON.stringify(read)).toContain('"mode":"semi-auto"');
   });
 });
+
+describe('merge (sprint 7.4, P7)', () => {
+  it('passes the caller and its repo to the train’s merge, takes no arguments, and says where the outcome comes', async () => {
+    const { world: w } = world();
+    const calls: unknown[][] = [];
+    const batch: BatchModel = {
+      ...(w.batch as BatchModel),
+      mergeTrain: (...args) => {
+        calls.push(args);
+        return Promise.resolve(
+          args[1] === 'lead'
+            ? { kind: 'ok', cars: ['sprint-5.7-merge-order'] }
+            : {
+                kind: 'error',
+                message: "Only the running lead of this repo's batch merges its train.",
+              },
+        );
+      },
+    };
+    const lead: BatchToolsWorld = { ...w, batch };
+    expect(await call(lead, 'lead', 'merge', {})).toEqual({
+      kind: 'ok',
+      value: {
+        merging: ['sprint-5.7-merge-order'],
+        note: 'Merging in this order; the outcome comes as a notice from Canopy.',
+      },
+    });
+    expect(calls).toEqual([['/w/canopy', 'lead']]);
+    expect(await refusal(call(lead, 'me', 'merge', {}))).toBe(
+      "Only the running lead of this repo's batch merges its train.",
+    );
+    expect(await refusal(call(lead, 'lead', 'merge', { repo: 'x' }))).toBe(
+      '`merge` takes no arguments.',
+    );
+    expect(await refusal(call(w, 'lead', 'merge', {}))).toBe("Canopy can't merge here.");
+    expect(BATCH_TOOLS.find((t) => t.name === 'merge')?.inputSchema).toMatchObject({
+      additionalProperties: false,
+    });
+  });
+});

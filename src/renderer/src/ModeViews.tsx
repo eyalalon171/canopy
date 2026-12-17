@@ -7,6 +7,8 @@
  *   every repo's own mode and the global default to manual.
  * - `DoneDock`: the asks a semi-auto batch's lead made that ran with no *Confirm* (P4), one line each in the *CANOPY*
  *   frame where its asks dock, the last three, each kept for a minute, with no buttons, and a link to the repo's log.
+ *
+ * Sprint 7.4 (P3): a full-auto batch's chip is orchid, *full-auto* (compact `F`), and *All to manual* counts it too.
  */
 import { useEffect, useState } from 'react';
 
@@ -14,9 +16,9 @@ import type { RepoBatch } from '../../shared/batch';
 import { DONE_KEEP_MS, doneFor, type DoneAsk } from '../../shared/modes';
 import { CanopyFrame } from './CanopyFrame';
 
-/** The repos whose batch is semi-auto. */
+/** The repos whose batch is semi-auto (7.4: or full-auto). */
 export function semiAutoRepos(batches: ReadonlyMap<string, RepoBatch>): string[] {
-  return [...batches.values()].filter((b) => b.train?.mode === 'semi-auto').map((b) => b.repoPath);
+  return [...batches.values()].filter((b) => b.train?.mode !== undefined).map((b) => b.repoPath);
 }
 
 /**
@@ -32,10 +34,12 @@ export function ModeChip({
   batch: RepoBatch | undefined;
   compact?: boolean;
 }) {
-  if (batch?.train?.mode !== 'semi-auto') return null;
+  const mode = batch?.train?.mode;
+  if (batch === undefined || mode === undefined) return null;
+  const full = mode === 'full-auto'; // sprint 7.4
   const open = async () => {
     const chosen = await window.canopy.popupMenu([
-      { id: 'info', label: `${repoName}’s batch: semi-auto, set at its start`, enabled: false },
+      { id: 'info', label: `${repoName}’s batch: ${mode}, set at its start`, enabled: false },
       { id: 'manual', label: 'Manual for this batch' },
     ]);
     if (chosen === 'manual') await window.canopy.setBatchManual(batch.repoPath);
@@ -43,15 +47,19 @@ export function ModeChip({
   return (
     <button
       type="button"
-      className={compact ? 'mode-chip compact' : 'mode-chip'}
-      aria-label={`${repoName}’s batch is semi-auto`}
-      title="This batch is semi-auto: its lead’s cleanup, ends, restarts and adoptions run with no Confirm. Click for Manual."
+      className={['mode-chip', compact ? 'compact' : '', full ? 'full-auto' : ''].join(' ').trim()}
+      aria-label={`${repoName}’s batch is ${mode}`}
+      title={
+        full
+          ? 'This batch is full-auto: its lead’s cleanup, ends, restarts and adoptions run with no Confirm, it merges the passed train, and it proposes answers you still give. Click for Manual.'
+          : 'This batch is semi-auto: its lead’s cleanup, ends, restarts and adoptions run with no Confirm. Click for Manual.'
+      }
       onClick={(event) => {
         event.stopPropagation();
         void open();
       }}
     >
-      {compact ? 'A' : 'semi-auto'}
+      {compact ? (full ? 'F' : 'A') : mode}
     </button>
   );
 }
@@ -62,14 +70,15 @@ export function ModeChip({
  */
 export function AllToManual({ count, compact = false }: { count: number; compact?: boolean }) {
   if (count === 0) return null;
-  const many = count === 1 ? '1 batch semi-auto' : `${String(count)} batches semi-auto`;
+  // Sprint 7.4: full-auto batches count too.
+  const many = count === 1 ? '1 batch in auto' : `${String(count)} batches in auto`;
   const what =
     "every batch, every repo's own mode and the default to manual: asks wait for your Confirm";
   return (
     <div
       className={compact ? 'all-manual compact' : 'all-manual'}
       role="region"
-      aria-label="Semi-auto batches"
+      aria-label="Batches in auto"
     >
       {!compact && <span>{many}</span>}
       <button

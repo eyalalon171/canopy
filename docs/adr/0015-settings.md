@@ -286,6 +286,9 @@ Claude Code's own settings.
   kept after it in the one flag. Main takes only a boolean, through the generic setting call, and the window sends no
   text; it applies from the session's next start (a launch, *Restart* or *New conversation*). Nothing is written to its
   folder, the user's settings or `~/.claude.json`. No version change: a file without it reads as on.
+- *Amended 2026-12-17 (sprint [7.4](../sprints/phase-7/sprint-7.4-full-auto.md)): a third mode.* `modes.default` and `modes.repos` take `full-auto`
+  too, and the start ask's mode is a menu of the three, which they pre-set. A repo's page also shows its shadow count
+  ([ADR 0027](0027-answering-for-the-user.md)), read-only. No version change.
 
 ## Alternatives considered
 

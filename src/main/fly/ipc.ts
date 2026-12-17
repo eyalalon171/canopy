@@ -30,6 +30,7 @@ import { FlyActions } from './actions';
 import { FlyAnswers } from './answers';
 import { FlyFeed, type FeedSession } from './feed';
 import { FlyQueue } from './queue';
+import { FlyShadow, type FlyShadowDeps } from './shadow'; // sprint 7.4
 
 export interface FlyIpcDeps {
   readonly handle: (
@@ -53,6 +54,8 @@ export interface FlyIpcDeps {
   ) => Promise<SendOutcome>;
   /** T7-20: a card action's row in *Activity*, about its session. */
   readonly logAction: (sessionId: string, text: string) => void;
+  /** Sprint 7.4 (P5, P6): the shadow's own deps; none, and no dialog goes to a lead. */
+  readonly shadow?: Omit<FlyShadowDeps, 'changed' | 'state' | 'cardRequest'>;
 }
 
 export interface Fly {
@@ -62,6 +65,8 @@ export interface Fly {
   readonly answers: FlyAnswers;
   /** Sends the queue again: a last reply changed, which no card did. */
   readonly changed: () => void;
+  /** Sprint 7.4 (P5, P6): full-auto workers' dialogs sent to their lead, its proposals, and the count. */
+  readonly shadow?: FlyShadow;
 }
 
 /** How long the window's copy of the queue may lag a burst of changes: one send for them all. */
@@ -82,6 +87,7 @@ export function registerFly(deps: FlyIpcDeps): Fly {
       replies: feed.replies(),
       starts: feed.starts(), // 7.7, P12
       ...(hooks === undefined ? {} : { hooks }),
+      ...(shadow === undefined ? {} : { shadow: shadow.views() }), // 7.4, P6
     };
   };
   const changed = () => {
@@ -99,8 +105,20 @@ export function registerFly(deps: FlyIpcDeps): Fly {
     session: deps.session,
     ...(deps.sender === undefined ? {} : { sender: deps.sender }),
   });
+  // 7.4 (P5, P6): the shadow, before the answers that tell it of each hook.
+  const shadow =
+    deps.shadow === undefined
+      ? undefined
+      : new FlyShadow({
+          ...deps.shadow,
+          changed,
+          state: deps.state,
+          cardRequest: (sessionId) =>
+            queue.cards().find((c) => c.kind === 'needs-you' && c.sessionId === sessionId)?.request,
+        });
   // 7.2: the answers, after the queue and the feed they read.
   const answers = new FlyAnswers({
+    ...(shadow === undefined ? {} : { shadow }), // 7.4
     changed,
     state: deps.state,
     card: (id) => queue.card(id),
@@ -201,5 +219,5 @@ export function registerFly(deps: FlyIpcDeps): Fly {
       ? actions.logged(cardId, action, via)
       : false,
   );
-  return { queue, feed, answers, changed };
+  return { queue, feed, answers, changed, ...(shadow === undefined ? {} : { shadow }) };
 }

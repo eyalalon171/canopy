@@ -5997,6 +5997,79 @@
     "registry": [],
     "statuses": []
   },
+  "gh-merge": {
+    "source": "2026-12-17T10-50-19.513Z-checks",
+    "marks": [
+      {
+        "scenario": "gh-merge",
+        "key": "startAt",
+        "value": 0.0
+      },
+      {
+        "scenario": "gh-merge",
+        "key": "ghHelp pr list",
+        "value": "{\"status\": 0, \"stdout\": \"  -H, --head string          Filter by head branch (\\\"<owner>:<branch>\\\" syntax not supported)\\n      --json fields          Output JSON with the specified fields\\n  -L, --limit int            Maximum number of items to fetch (default 30)\\n  -s, --state string         Filter by state: {open|closed|merged|all} (default \\\"open\\\")\\n  -R, --repo [HOST/]OWNER/REPO   Select another repository using the [HOST/]OWNER/REPO format\\n\", \"stderr\": \"\"}"
+      },
+      {
+        "scenario": "gh-merge",
+        "key": "ghHelp pr ready",
+        "value": "{\"status\": 0, \"stdout\": \"  -R, --repo [HOST/]OWNER/REPO   Select another repository using the [HOST/]OWNER/REPO format\\n\", \"stderr\": \"\"}"
+      },
+      {
+        "scenario": "gh-merge",
+        "key": "ghHelp pr merge",
+        "value": "{\"status\": 0, \"stdout\": \"      --match-head-commit SHA        Commit SHA that the pull request head must match to allow merge\\n  -m, --merge[=true|false]           Merge the commits with the base branch\\n  -R, --repo [HOST/]OWNER/REPO   Select another repository using the [HOST/]OWNER/REPO format\\n\", \"stderr\": \"\"}"
+      },
+      {
+        "scenario": "gh-merge",
+        "key": "ghHelp pr view",
+        "value": "{\"status\": 0, \"stdout\": \"      --json fields             Output JSON with the specified fields\\n  -R, --repo [HOST/]OWNER/REPO   Select another repository using the [HOST/]OWNER/REPO format\\n\", \"stderr\": \"\"}"
+      },
+      {
+        "scenario": "gh-merge",
+        "key": "glabHelp mr list",
+        "value": "{\"status\": 0, \"stdout\": \"    -F --output         Format output as: text, json. (text)\\n    -P --per-page       Number of items to list per page. (30)\\n    -R --repo           Select another repository. You can use either OWNER/REPO or GROUP/NAMESPACE/REPO. The full URL or Git URL is also accepted.\\n    -s --source-branch  Filter by source branch <name>.\\n\", \"stderr\": \"\"}"
+      },
+      {
+        "scenario": "gh-merge",
+        "key": "glabHelp mr update",
+        "value": "{\"status\": 0, \"stdout\": \"    -r --ready              Mark merge request as ready to be reviewed and merged.\\n    -R --repo               Select another repository. You can use either OWNER/REPO or GROUP/NAMESPACE/REPO. The full URL or Git URL is also accepted.\\n    -y --yes                Skip confirmation prompt.\\n\", \"stderr\": \"\"}"
+      },
+      {
+        "scenario": "gh-merge",
+        "key": "glabHelp mr merge",
+        "value": "{\"status\": 0, \"stdout\": \"    --auto-merge               Set auto-merge. (true)\\n    -R --repo                  Select another repository. You can use either OWNER/REPO or GROUP/NAMESPACE/REPO. The full URL or Git URL is also accepted.\\n    --sha                      Merge only if the HEAD of the source branch matches this SHA. Use to ensure that only reviewed commits are merged.\\n    -y --yes                   Skip submission confirmation prompt.\\n\", \"stderr\": \"\"}"
+      },
+      {
+        "scenario": "gh-merge",
+        "key": "glabHelp mr view",
+        "value": "{\"status\": 0, \"stdout\": \"    -F --output       Format output as: text, json. (text)\\n    -P --per-page     Number of items to list per page. (20)\\n    -R --repo         Select another repository. You can use either OWNER/REPO or GROUP/NAMESPACE/REPO. The full URL or Git URL is also accepted.\\n\", \"stderr\": \"\"}"
+      },
+      {
+        "scenario": "gh-merge",
+        "key": "ghListFields",
+        "value": "{\"status\": 1, \"stdout\": \"\", \"stderr\": \"Specify one or more comma-separated fields for `--json`:\\n  headRefOid\\n  isDraft\\n  mergeable\\n  number\\n  state\\n\"}"
+      },
+      {
+        "scenario": "gh-merge",
+        "key": "ghViewFields",
+        "value": "{\"status\": 1, \"stdout\": \"\", \"stderr\": \"Specify one or more comma-separated fields for `--json`:\\n  headRefOid\\n  isDraft\\n  mergeable\\n  number\\n  state\\n\"}"
+      },
+      {
+        "scenario": "gh-merge",
+        "key": "connections",
+        "value": "[]"
+      },
+      {
+        "scenario": "gh-merge",
+        "key": "endAt",
+        "value": 1516.1
+      }
+    ],
+    "events": [],
+    "registry": [],
+    "statuses": []
+  },
   "tools-changed": {
     "source": "2026-12-14T12-59-29.085Z-checks",
     "marks": [
@@ -8057,5 +8130,191 @@
     ],
     "registry": [],
     "statuses": []
+  },
+  "lead-propose": {
+    "source": "2026-12-17T11-08-40.885Z-checks",
+    "marks": [
+      {
+        "scenario": "lead-propose",
+        "key": "startAt",
+        "value": 0.0
+      },
+      {
+        "scenario": "lead-propose",
+        "key": "noticeBytes",
+        "value": 726
+      },
+      {
+        "scenario": "lead-propose",
+        "key": "postAt",
+        "value": 2231.4
+      },
+      {
+        "scenario": "lead-propose",
+        "key": "noticeTurn",
+        "value": "started"
+      },
+      {
+        "scenario": "lead-propose",
+        "key": "stopAt",
+        "value": 9592.2
+      },
+      {
+        "scenario": "lead-propose",
+        "key": "proposeCalls",
+        "value": "[{\"request\":\"r1\",\"choice\":{\"kind\":\"allow\"},\"reason\":\"Runs one vitest test file (pnpm exec vitest run src/a.test.ts). Read-only test run; allow this once, not as a standing rule.\"}]"
+      }
+    ],
+    "events": [
+      {
+        "at": 304.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionStart",
+          "session_id": "40d74624-4595-426c-a629-11e439d00830"
+        },
+        "tag": "lead-propose"
+      },
+      {
+        "at": 2329.6,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "40d74624-4595-426c-a629-11e439d00830"
+        },
+        "tag": "lead-propose"
+      },
+      {
+        "at": 4811.3,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "40d74624-4595-426c-a629-11e439d00830",
+          "tool_name": "ToolSearch"
+        },
+        "tag": "lead-propose"
+      },
+      {
+        "at": 4814.5,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "40d74624-4595-426c-a629-11e439d00830",
+          "tool_name": "ToolSearch"
+        },
+        "tag": "lead-propose"
+      },
+      {
+        "at": 7130.2,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "session_id": "40d74624-4595-426c-a629-11e439d00830",
+          "tool_name": "mcp__canopy__propose"
+        },
+        "tag": "lead-propose"
+      },
+      {
+        "at": 7139.1,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "session_id": "40d74624-4595-426c-a629-11e439d00830",
+          "tool_name": "mcp__canopy__propose"
+        },
+        "tag": "lead-propose"
+      },
+      {
+        "at": 9592.2,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "session_id": "40d74624-4595-426c-a629-11e439d00830"
+        },
+        "tag": "lead-propose"
+      },
+      {
+        "at": 11856.2,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "SessionEnd",
+          "session_id": "40d74624-4595-426c-a629-11e439d00830"
+        },
+        "tag": "lead-propose"
+      }
+    ],
+    "registry": [],
+    "statuses": [
+      {
+        "at": 294.5,
+        "tag": "lead-propose",
+        "status": {
+          "session_id": "40d74624-4595-426c-a629-11e439d00830",
+          "cost": {
+            "total_cost_usd": 0
+          }
+        }
+      },
+      {
+        "at": 847.9,
+        "tag": "lead-propose",
+        "status": {
+          "session_id": "40d74624-4595-426c-a629-11e439d00830",
+          "cost": {
+            "total_cost_usd": 0
+          }
+        }
+      },
+      {
+        "at": 5145.9,
+        "tag": "lead-propose",
+        "status": {
+          "session_id": "40d74624-4595-426c-a629-11e439d00830",
+          "cost": {
+            "total_cost_usd": 0.00063787
+          }
+        }
+      },
+      {
+        "at": 7074.7,
+        "tag": "lead-propose",
+        "status": {
+          "session_id": "40d74624-4595-426c-a629-11e439d00830",
+          "cost": {
+            "total_cost_usd": 0.00063787
+          }
+        }
+      },
+      {
+        "at": 7460.0,
+        "tag": "lead-propose",
+        "status": {
+          "session_id": "40d74624-4595-426c-a629-11e439d00830",
+          "cost": {
+            "total_cost_usd": 0.00063787
+          }
+        }
+      },
+      {
+        "at": 9919.5,
+        "tag": "lead-propose",
+        "status": {
+          "session_id": "40d74624-4595-426c-a629-11e439d00830",
+          "cost": {
+            "total_cost_usd": 0.00521134
+          }
+        }
+      },
+      {
+        "at": 11646.8,
+        "tag": "lead-propose",
+        "status": {
+          "session_id": "40d74624-4595-426c-a629-11e439d00830",
+          "cost": {
+            "total_cost_usd": 0.00576152
+          }
+        }
+      }
+    ]
   }
 }

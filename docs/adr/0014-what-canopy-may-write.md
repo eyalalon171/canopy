@@ -61,6 +61,9 @@ each checked in main (`src/main/files.ts`).
   linked worktree's `.git` is a file naming its git folder in the main checkout, outside the worktree's folder, which
   the inside rule already refuses. The rule still takes the user's own saves, or a window a script took over, in the
   rest of the folder: what it keeps out is `.git`.
+- *Amended 2026-12-17 (sprint [7.4](../sprints/phase-7/sprint-7.4-full-auto.md)):* main writes `shadow.json` in Canopy's own data folder
+  ([ADR 0008](0008-app-data-on-disk.md), amended) when the user answers a card a lead proposed on. Nothing in a
+  repo's folder.
 
 ## Alternatives considered
 

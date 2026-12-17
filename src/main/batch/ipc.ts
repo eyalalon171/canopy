@@ -8,7 +8,7 @@ import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron';
 import { BATCH_CHANNELS } from '../../shared/api';
 import type { RepoBatch } from '../../shared/batch';
 import type { RepoPlan } from '../../shared/plan';
-import { BatchService, type BatchMember } from './service';
+import { BatchService, type BatchMember, type BatchWorld } from './service';
 import { BatchStore, type KeptBranch, type KeptTrain } from './store';
 import type { GitRun } from './train';
 
@@ -34,6 +34,8 @@ export interface BatchDeps {
   readonly leadChanged?: (repoPath: string, sessionId: string, text: string) => void;
   /** Git with its exit code (`gitExit`), which building a train needs (sprint 5.18, P2). */
   readonly run: GitRun;
+  /** Sprint 7.4 (P7): one car of a full-auto train merged through the user's own CLI. */
+  readonly mergeCar?: BatchWorld['mergeCar'];
 }
 
 export interface Batch {
@@ -68,6 +70,7 @@ export async function registerBatch(deps: BatchDeps): Promise<Batch> {
       note: deps.note,
       ...(deps.leadChanged === undefined ? {} : { leadChanged: deps.leadChanged }), // 5.19
       run: deps.run, // 5.18, P2
+      ...(deps.mergeCar === undefined ? {} : { mergeCar: deps.mergeCar }), // 7.4, P7
     },
     kept.branches,
     kept.trains,

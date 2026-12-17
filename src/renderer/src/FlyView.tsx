@@ -10,6 +10,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 're
 
 import type { FlyLine, FlySnapshot, FlyTurnStart } from '../../shared/fly';
 import type { FlyCardAction, FlyVia } from '../../shared/fly'; // T7-20
+import type { ShadowView } from '../../shared/shadow'; // sprint 7.4
 import type { RepoBatch } from '../../shared/batch';
 import { DONE_KEEP_MS, type DoneAsk } from '../../shared/modes';
 import type { RepoPlan } from '../../shared/plan';
@@ -59,6 +60,7 @@ import { Overview, overviewColumns } from './FlyOverview'; // 7.8
 import { arrowOf, hudStep, moveFocus, plainBoxes, scrollOf, scrollStep } from './fly-focus'; // 7.8; T7-34; T7-36
 import { hooksLine } from './fly-answer'; // 7.2
 import { doneOutOfView, withSeen, type Waiting, type WaitingSession } from './waiting';
+import { ShadowRail } from './ShadowCount'; // sprint 7.4, P6
 
 interface Repo {
   readonly path: string;
@@ -405,13 +407,16 @@ interface RailProps {
   readonly batch: RepoBatch | undefined;
   readonly asking: ReadonlySet<string>;
   readonly nameOf: (sessionId: string) => string | undefined;
+  /** Sprint 7.4 (P6): the session's repo's shadow count, and its name for the tooltip. */
+  readonly shadow?: ShadowView | undefined;
+  readonly repoName?: string | undefined;
 }
 
 /**
  * The context rail (P4): the selected session's plan item with its steps, its batch with each branch's state, the lead,
  * the mode and the train's state, then its PR, context and spend. A session in no batch, or on no plan item, says so.
  */
-function Rail({ session, plans, batch, asking, nameOf }: RailProps) {
+function Rail({ session, plans, batch, asking, nameOf, shadow, repoName }: RailProps) {
   if (session === undefined || session.canopy === true) {
     return (
       <aside className="fly-rail" aria-label="Context">
@@ -511,6 +516,7 @@ function Rail({ session, plans, batch, asking, nameOf }: RailProps) {
             )}
           </>
         )}
+        {shadow !== undefined && <ShadowRail repoName={repoName ?? 'This repo'} view={shadow} />}
       </section>
       <section className="fly-rail-part" aria-label="Session">
         <h4>Session</h4>
@@ -1161,6 +1167,12 @@ export function FlyView({
                 }
                 asking={asking}
                 nameOf={nameOf}
+                shadow={
+                  selectedSession === undefined ? undefined : fly.shadow?.[selectedSession.repoPath]
+                }
+                repoName={
+                  selectedSession === undefined ? undefined : repoName(selectedSession.repoPath)
+                }
               />
             )}
           </>

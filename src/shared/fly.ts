@@ -7,6 +7,7 @@
  */
 
 import type { TurnFrom, WindowAction } from './activity';
+import type { FlyLead, ShadowView } from './shadow'; // sprint 7.4: the lead's word on a card, the count
 
 /** The longest text of a Claude dialog's card, in characters, before it is cut and offers *Open* (P4). */
 export const FLY_DIALOG_MAX = 64 * 1024;
@@ -161,6 +162,8 @@ export interface FlySnapshot {
   readonly starts: Readonly<Record<string, readonly FlyTurnStart[]>>;
   /** Sprint 7.2 (P12): the answering hooks waiting now, and when the oldest began; none when nothing waits. */
   readonly hooks?: FlyHooksWaiting;
+  /** Sprint 7.4 (P6): each repo's shadow count, by its folder; none before a lead proposed in it. */
+  readonly shadow?: Readonly<Record<string, ShadowView>>;
 }
 
 /** How many of a session's turns Fly keeps what started (P12): the open one and the ones a card may still show. */
@@ -192,6 +195,8 @@ export interface FlyOffer {
   readonly request: string;
   /** A permission prompt's suggestions, each a choice of its own, applied in the session's scope only (P4). */
   readonly rules: readonly FlyRule[];
+  /** Sprint 7.4 (P5): a full-auto worker's dialog and its lead: sent, proposed, passed, or outside the limit. */
+  readonly lead?: FlyLead;
 }
 
 /** One question's answer (P5): the options picked, by label, and any typed text. */

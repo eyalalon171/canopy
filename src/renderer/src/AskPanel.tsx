@@ -10,11 +10,14 @@
  * Claude tab now, on Fly's cards later (7.1).
  *
  * Sprint 7.6 (P3; P1's look): a batch's start carries *Semi-auto for this batch* in an amber band above *Confirm*, with
- * what it lets the lead do with no *Confirm* and what it never covers.
+ * what it lets the lead do with no *Confirm* and what it never covers. Sprint 7.4 (P3; P2's look D): a menu of the three
+ * modes and a table of what each lets the lead do, the chosen column washed; the band amber in semi-auto, orchid in
+ * full-auto.
  */
 import { useState } from 'react';
 
 import type { Ask, AskRow } from '../../shared/asks';
+import { MODE_LABELS, MODES, type Mode } from '../../shared/modes'; // sprint 7.4
 
 interface Props {
   readonly ask: Ask;
@@ -47,12 +50,18 @@ function repoOf(path: string): string {
 export function AskPanel({ ask, onConfirm, onDecline }: Props) {
   const [on, setOn] = useState<ReadonlySet<string>>(() => startTicks(ask));
   const [answered, setAnswered] = useState(false);
-  const toggle = (id: string, checked: boolean) => {
+  // Sprint 7.4: several at once, as the mode menu sets two choices in one change.
+  const setMany = (changes: readonly (readonly [string, boolean])[]) => {
     const next = new Set(on);
-    if (checked) next.add(id);
-    else next.delete(id);
+    for (const [id, checked] of changes) {
+      if (checked) next.add(id);
+      else next.delete(id);
+    }
     kept.set(ask.id, next);
     setOn(next);
+  };
+  const toggle = (id: string, checked: boolean) => {
+    setMany([[id, checked]]);
   };
   const ticked = ask.rows.filter((r) => on.has(r.id)).length;
   return (
@@ -77,7 +86,7 @@ export function AskPanel({ ask, onConfirm, onDecline }: Props) {
         </ol>
       )}
       {ask.choices
-        .filter((choice) => choice.id !== ask.band?.choice)
+        .filter((choice) => choice.id !== ask.band?.semi && choice.id !== ask.band?.full)
         .map((choice) => (
           <label key={choice.id} className="ask-choice">
             <input
@@ -92,7 +101,7 @@ export function AskPanel({ ask, onConfirm, onDecline }: Props) {
         ))}
       <Details lines={ask.notes} />
       {/* Sprint 7.6, P3: the batch's mode, in its band. */}
-      {ask.band !== undefined && <ModeBand ask={ask} on={on} onToggle={toggle} />}
+      {ask.band !== undefined && <ModeBand ask={ask} on={on} onSet={setMany} />}
       <div className="ask-buttons">
         <button
           type="button"
@@ -167,39 +176,77 @@ function RowItem({
   );
 }
 
-/** Sprint 7.6 (P3): the band's tick, what it lets the asker do with no *Confirm*, and what it never covers. */
+/**
+ * Sprint 7.6 (P3): the batch's mode, what it lets the asker do with no *Confirm*, and what it never covers. Sprint 7.4
+ * (P2's look D): a menu of the three modes, sent as the band's two choices (semi-auto ticks `semi`, full-auto both), and
+ * a table of what each mode lets the lead do, the chosen column washed.
+ */
 function ModeBand({
   ask,
   on,
-  onToggle,
+  onSet,
 }: {
   readonly ask: Ask;
   readonly on: ReadonlySet<string>;
-  readonly onToggle: (id: string, checked: boolean) => void;
+  readonly onSet: (changes: readonly (readonly [string, boolean])[]) => void;
 }) {
   const band = ask.band;
-  const choice = ask.choices.find((c) => c.id === band?.choice);
-  if (band === undefined || choice === undefined) return null;
+  if (band === undefined) return null;
+  const mode: Mode = on.has(band.full) ? 'full-auto' : on.has(band.semi) ? 'semi-auto' : 'manual';
+  const choose = (next: Mode) => {
+    onSet([
+      [band.semi, next !== 'manual'],
+      [band.full, next === 'full-auto'],
+    ]);
+  };
   return (
-    <div className={on.has(choice.id) ? 'mode-band on' : 'mode-band'}>
+    <div className={mode === 'manual' ? 'mode-band' : `mode-band on ${mode}`} data-mode={mode}>
       <label className="mode-band-tick">
-        <input
-          type="checkbox"
-          checked={on.has(choice.id)}
+        {ask.caller.name}&apos;s batch&apos;s mode{' '}
+        <select
+          aria-label="This batch's mode"
+          value={mode}
           onChange={(event) => {
-            onToggle(choice.id, event.target.checked);
+            choose(event.target.value as Mode);
           }}
-        />{' '}
-        {choice.label}
+        >
+          {MODES.map((m) => (
+            <option key={m} value={m}>
+              {MODE_LABELS[m]}
+            </option>
+          ))}
+        </select>
       </label>
-      <ul className="mode-band-lets">
-        {band.lets.map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-      </ul>
-      <p className="mode-band-still">
-        …with no Confirm, {ask.caller.name} asking. {band.still}
-      </p>
+      <table className="mode-table">
+        <thead>
+          <tr>
+            <th>The lead, with no Confirm</th>
+            {MODES.map((m) => (
+              <th key={m} className={m === mode ? 'chosen' : undefined}>
+                {MODE_LABELS[m]}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {band.rows.map((row) => (
+            <tr key={row.text}>
+              <td>{row.text}</td>
+              {MODES.map((m) => (
+                <td
+                  key={m}
+                  className={[row.modes.includes(m) ? 'yes' : 'no', m === mode ? 'chosen' : '']
+                    .join(' ')
+                    .trim()}
+                >
+                  {row.modes.includes(m) ? '✓' : '–'}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mode-band-still">{band.still}</p>
     </div>
   );
 }
