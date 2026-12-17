@@ -159,7 +159,7 @@ import type { PlansService } from './plans/service';
 import { PullRequestLinks } from './pull-requests';
 import { SessionLinks } from './session-links';
 // The workflow plugin (sprint 5.3)
-import { findWorkflowPlugin } from './workflow-plugin';
+import { findWorkflowPlugin, loadWorkflowSkills } from './workflow-plugin'; // T5-134: its skills
 import { startupFailure } from './startup-failure';
 import { registerMessages, type MessageDeps, type Messages } from './messages/ipc'; // sprint 5.6
 import { UntitledKeeper } from './untitled'; // T2-33
@@ -1805,6 +1805,8 @@ async function main(): Promise<void> {
     resourcesPath: process.resourcesPath,
     mainDir: fileURLToPath(new URL('.', import.meta.url)),
   });
+  // T5-134: its skills, which the session API checks a `/canopy:` first command against and lists in its instructions.
+  loadWorkflowSkills(workflowPlugin);
   startupStep = "preparing Claude Code's hooks";
   await adapter.prepare({
     runDir,

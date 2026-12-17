@@ -8,11 +8,21 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { findWorkflowPlugin, MANIFEST, workflowPluginDir } from './workflow-plugin';
+import {
+  findWorkflowPlugin,
+  frontmatter,
+  MANIFEST,
+  nearestSkills,
+  readSkills,
+  unknownSkill,
+  useOf,
+  workflowPluginDir,
+  type PluginSkill,
+} from './workflow-plugin';
 
 describe('workflowPluginDir', () => {
   it("is in a packaged app's resources, and in the repo's plugin/ when unpackaged", () => {
@@ -144,5 +154,113 @@ describe("the workflow plugin's files", () => {
       const text = readFileSync(join(plugin, file), 'utf8');
       for (const rule of own) expect(text, `${file} ${String(rule)}`).not.toMatch(rule);
     }
+  });
+});
+
+// T5-134 (#222, #223): the plugin's skills, read from its SKILL.md files.
+describe("the plugin's skills (T5-134)", () => {
+  const made: string[] = [];
+  afterEach(() => {
+    for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("reads a SKILL.md's frontmatter: one-line values, quotes taken off, nothing without the closing ---", () => {
+    expect(
+      frontmatter(
+        '---\nname: plan-init\ndescription: Start a plan: for a repo. More.\nargument-hint: "[path]"\ndisable-model-invocation: true\n---\n\nname: body\n',
+      ),
+    ).toEqual({
+      name: 'plan-init',
+      description: 'Start a plan: for a repo. More.',
+      'argument-hint': '[path]',
+      'disable-model-invocation': 'true',
+    });
+    expect(frontmatter('---\nname: x\n')).toEqual({});
+    expect(frontmatter('name: x\n---\n')).toEqual({});
+  });
+
+  it("takes a description's first clause as its use", () => {
+    expect(useOf('Open a sprint — or start one. Reads the plan.')).toBe('Open a sprint');
+    expect(useOf('Resume an open sprint. Then more — and more.')).toBe('Resume an open sprint');
+    expect(useOf("List tasks (Canopy's plan format).")).toBe("List tasks (Canopy's plan format)");
+    expect(useOf('')).toBe('');
+  });
+
+  it('reads every skill of the plugin Canopy ships, each with its use, and which only a first command runs', () => {
+    const dir = resolve(__dirname, '..', '..', 'plugin');
+    const skills = readSkills(dir);
+    const folders = readdirSync(join(dir, 'skills')).filter((f) =>
+      existsSync(join(dir, 'skills', f, 'SKILL.md')),
+    );
+    expect(skills.map((s) => s.name)).toEqual([...folders].sort((a, b) => a.localeCompare(b)));
+    for (const skill of skills) expect(skill.use).not.toBe('');
+    expect(skills.find((s) => s.name === 'plan-init')).toMatchObject({
+      use: 'Start a plan for a repo that has none',
+      manual: true,
+    });
+    expect(skills.find((s) => s.name === 'task')?.manual).toBe(false);
+  });
+
+  it("names a skill by its frontmatter's name, else its folder, and leaves out a folder with no SKILL.md", () => {
+    const dir = mkdtempSync(join(tmpdir(), 'canopy-skills-'));
+    made.push(dir);
+    for (const [folder, text] of [
+      ['one', '---\nname: first\ndescription: Do one. More.\n---\n'],
+      ['two', '---\ndescription: Do two\n---\n'],
+    ] as const) {
+      mkdirSync(join(dir, 'skills', folder), { recursive: true });
+      writeFileSync(join(dir, 'skills', folder, 'SKILL.md'), text);
+    }
+    mkdirSync(join(dir, 'skills', 'empty'));
+    expect(readSkills(dir)).toEqual([
+      { name: 'first', use: 'Do one', manual: false },
+      { name: 'two', use: 'Do two', manual: false },
+    ]);
+    expect(readSkills(join(dir, 'nowhere'))).toEqual([]);
+  });
+
+  const skills: PluginSkill[] = [
+    'batch',
+    'commit-message',
+    'interview',
+    'plan-batch',
+    'plan-init',
+    'sprint-close',
+    'sprint-plan',
+    'sprint-resume',
+    'sprint-start',
+    'task',
+    'worktree',
+  ].map((name) => ({ name, use: '', manual: false }));
+
+  it.each([
+    ['/canopy:plan init', ['plan-init']],
+    ['/canopy:plan_init', ['plan-init']],
+    ['/canopy:PlanInit docs/roadmap.md', ['plan-init']],
+    ['/canopy:sprint start 1.2', ['sprint-start']],
+    ['/canopy:tasks start T1-1', ['task']],
+    ['/canopy:worktre T1-1', ['worktree']],
+    ['/canopy:commit', ['commit-message']],
+    ['/canopy:plan', ['plan-batch', 'plan-init']],
+    ['/canopy:deploy now', []],
+    ['/canopy:a', []],
+  ])('names the skill %s most likely meant', (prompt, near) => {
+    expect(nearestSkills(prompt, skills)).toEqual(near);
+  });
+
+  it('refuses only a /canopy: name none of the skills has, and checks nothing with no skills read', () => {
+    expect(unknownSkill('/canopy:task start T1-1', skills)).toBeUndefined();
+    expect(unknownSkill('  /canopy:batch T1-1', skills)).toBeUndefined();
+    expect(unknownSkill('fix /canopy:nothing', skills)).toBeUndefined();
+    expect(unknownSkill(42, skills)).toBeUndefined();
+    expect(unknownSkill('/canopy:plan init', [])).toBeUndefined();
+    expect(unknownSkill('/canopy:deploy now', skills)).toBe(
+      "`/canopy:deploy` is none of Canopy's workflow skills, and its session would stop on Claude Code's Unknown command: nothing was asked. The skills: " +
+        skills.map((s) => `\`/canopy:${s.name}\``).join(', ') +
+        '.',
+    );
+    expect(unknownSkill('/canopy:plan', skills)).toContain(
+      'Did you mean `/canopy:plan-batch` or `/canopy:plan-init`?',
+    );
   });
 });

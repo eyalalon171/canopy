@@ -683,6 +683,98 @@ describe("Canopy's own session's starts (sprint 7.3)", () => {
   });
 });
 
+describe('a `/canopy:` first command names a skill of the plugin (T5-134, #222)', () => {
+  const skills = ['batch', 'plan-batch', 'plan-init', 'sprint-plan', 'sprint-start', 'task'].map(
+    (name) => ({ name, use: `Use ${name}`, manual: false }),
+  );
+  function skillSetup(workflow: boolean) {
+    const s = setup();
+    s.sessions.push(
+      entry('canopy', 'Canopy', {
+        repoPath: '/data/canopy-session',
+        folder: '/data/canopy-session',
+        branch: undefined,
+        canopy: true,
+      }),
+    );
+    const world: ActionToolsWorld = {
+      ...s.world,
+      skills,
+      repos: () =>
+        Promise.resolve([{ name: 'app', path: paths.repo, plan: { kind: 'none' }, workflow }]),
+    };
+    const as = (caller: string) => (name: string, args: Record<string, unknown>) =>
+      callActionTool(world, caller, name, args) ?? Promise.reject(new Error('no tool'));
+    return { ...s, canopy: as('canopy'), lead: as('lead') };
+  }
+  const names =
+    'The skills: `/canopy:batch`, `/canopy:plan-batch`, `/canopy:plan-init`, `/canopy:sprint-plan`, `/canopy:sprint-start`, `/canopy:task`.';
+
+  it("refuses an unknown name for Canopy's own session, naming the nearest skill, and asks nothing", async () => {
+    const { canopy, asks } = skillSetup(true);
+    expect(
+      await canopy('start_session', { repo: 'app', where: 'folder', prompt: '/canopy:plan init' }),
+    ).toEqual({
+      kind: 'error',
+      message: `\`/canopy:plan\` is none of Canopy's workflow skills, and its session would stop on Claude Code's Unknown command: nothing was asked. Did you mean \`/canopy:plan-init\`? ${names}`,
+    });
+    expect(asks.list()).toEqual([]);
+  });
+
+  it("refuses one entry of a repo session's start_sessions, and the batch with it", async () => {
+    const { lead, asks } = skillSetup(true);
+    expect(
+      await lead('start_sessions', {
+        sessions: [
+          { item: 'T1-1', where: 'new_worktree', prompt: '/canopy:task start T1-1' },
+          { item: 'T1-2', where: 'new_worktree', prompt: '/canopy:tasks start T1-2' },
+          { item: 'T1-3', where: 'new_worktree', prompt: '/canopy:sprint 1.2' },
+        ],
+      }),
+    ).toEqual({
+      kind: 'error',
+      message: expect.stringMatching(
+        /^Nothing was asked; fix these and ask again:\nEntry 2: `\/canopy:tasks` is none of .* Did you mean `\/canopy:task`\? .*\nEntry 3: `\/canopy:sprint` is none of .* Did you mean `\/canopy:sprint-plan` or `\/canopy:sprint-start`\? /s,
+      ) as unknown,
+    });
+    expect(asks.list()).toEqual([]);
+  });
+
+  it('asks a known skill, and any prompt that names none', async () => {
+    const { lead, asks } = skillSetup(true);
+    expect(
+      await lead('start_session', {
+        item: 'T1-1',
+        where: 'new_worktree',
+        prompt: '/canopy:plan-init docs/roadmap.md',
+      }),
+    ).toMatchObject({ kind: 'ok' });
+    expect(
+      await lead('start_session', { item: 'T1-2', where: 'new_worktree', prompt: 'fix the typo' }),
+    ).toMatchObject({ kind: 'ok' });
+    expect(asks.list()).toHaveLength(2);
+  });
+
+  it("checks nothing in a repo whose Workflow plugin is off: its sessions get no plugin of Canopy's", async () => {
+    const { lead, canopy, asks } = skillSetup(false);
+    expect(
+      await lead('start_session', {
+        item: 'T1-1',
+        where: 'new_worktree',
+        prompt: '/canopy:mine x',
+      }),
+    ).toMatchObject({ kind: 'ok' });
+    expect(asks.list()).toHaveLength(1);
+    // Canopy's own session is refused there for the plugin, as before.
+    expect(
+      await canopy('start_session', { repo: 'app', where: 'folder', prompt: '/canopy:plan init' }),
+    ).toMatchObject({
+      kind: 'error',
+      message: expect.stringContaining('Workflow plugin is off') as unknown,
+    });
+  });
+});
+
 describe('modes (sprint 7.6)', () => {
   const items = { sessions: [{ item: 'T1-1', prompt: 'build it now' }] };
 
