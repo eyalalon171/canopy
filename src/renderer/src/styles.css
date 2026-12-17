@@ -166,6 +166,8 @@
   --fly-key: #4ade80;
   --fly-key-wash: rgb(74 222 128 / 14%);
   --fly-key-line: rgb(74 222 128 / 55%);
+  /* T7-42: the stripe of the HUD ring's repo divider. */
+  --fly-hud-divider-stripe: rgb(255 255 255 / 2.5%);
 }
 
 * {
@@ -6151,7 +6153,7 @@ button.plan-start-place:hover:not(:disabled) {
   background: repeating-linear-gradient(
     135deg,
     transparent 0 6px,
-    rgb(255 255 255 / 2.5%) 6px 12px
+    var(--fly-hud-divider-stripe) 6px 12px
   );
   border: 1px solid var(--line);
 }
