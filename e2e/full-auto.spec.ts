@@ -353,14 +353,130 @@ test('a full-auto worker’s dialog: the lead’s proposal on the card, the user
     await type('s2', 'flyquestion');
     await soon(session('s2')).toHaveAttribute('data-light', 'needs_you');
     await page.locator('.sidebar .fly-button').click();
-    await soon(fly.locator('.fly-row')).toHaveCount(1, { timeout: 5000 });
-    await fly.locator('.fly-row').click();
+    // The only card is selected on its own: no click, which once met the row remounting (a follow-up row).
+    await soon(fly.locator('.fly-row.selected')).toHaveCount(1, { timeout: 5000 });
+    await soon(detail).toContainText('Which colour?');
     await soon(fly.getByLabel('Shadow count')).toContainText('Shadow: 100.0%1/50');
     await expect(fly.getByLabel('Shadow count')).toHaveAttribute(
       'title',
       /^shadow, shadow: 1 of 1 proposals matched \(100\.0%\), 0 outside, since \d{4}-\d\d-\d\d\. .*not yet \(2 of 4\)\.$/,
     );
     expect(JSON.stringify(counted())).not.toContain('touch');
+    expect(problems).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+// Sprint 7.4 (P3, P4, P5): a worker's push is outside the lead's limit: no notice to the lead, and its card says so and
+// is the user's. Then *All to manual*: within 2 s, `propose` and `merge` are refused. (The brief's criterion.)
+test('a full-auto worker’s push is the user’s alone, and All to manual refuses propose and merge (7.4)', async () => {
+  const repo = join(work, 'outside');
+  const origin = join(work, 'outside-origin.git');
+  git(work, 'init', '-q', '-b', 'main', repo);
+  cpSync(join(ROOT, 'src/main/plans/fixture/docs'), join(repo, 'docs'), { recursive: true });
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'plan');
+  git(work, 'init', '-q', '--bare', '-b', 'main', origin);
+  git(repo, 'remote', 'add', 'origin', origin);
+  git(repo, 'push', '-q', '-u', 'origin', 'main');
+  git(repo, 'remote', 'set-head', 'origin', 'main');
+  const data = join(workLink, 'data-outside');
+  mkdirSync(data);
+  writeFileSync(
+    join(data, 'repos.json'),
+    JSON.stringify({
+      version: 4,
+      repos: [
+        {
+          path: repo,
+          name: 'outside',
+          worktrees: 'ask',
+          found: 'add',
+          added: [],
+          dismissed: [],
+          collapsed: false,
+          collapsedGroups: [],
+          plan: { kind: 'canopy', path: 'docs/roadmap.md' },
+        },
+      ],
+    }),
+  );
+  const { app, page } = await launchCanopy({
+    data,
+    pick: repo,
+    claudeConfigDir: join(work, 'claude-config-outside'),
+    env: SHORT_READS,
+  });
+  const problems: string[] = [];
+  page.on('pageerror', (error) => problems.push(error.message));
+  const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
+  const pane = (key: string) => page.locator(`.session-terminal[data-session-key="${key}"]`);
+  const terminal = (key: string) => pane(key).locator('.xterm-rows');
+  const type = async (key: string, line: string) => {
+    await session(key).click();
+    await pane(key).click();
+    await page.keyboard.type(line);
+    await page.keyboard.press('Enter');
+  };
+  const api = (key: string, tool: string, args: unknown) =>
+    type(key, `api ${tool} ${JSON.stringify(args)}`);
+  const asks = page.getByRole('region', { name: 'A session asks you' });
+  const fly = page.getByRole('region', { name: 'Fly' });
+  const detail = fly.getByRole('region', { name: 'Selected' });
+  const toLead = () => {
+    const file = join(data, 'messages.json');
+    if (!existsSync(file)) return [];
+    const { messages } = JSON.parse(readFileSync(file, 'utf8')) as {
+      messages: { to: { name: string }; text: string }[];
+    };
+    return messages.filter((m) => m.to.name === 'Session 1' && m.text.includes('waits on'));
+  };
+
+  try {
+    await page.getByRole('button', { name: 'New session in outside' }).click();
+    await soon(terminal('s1')).toContainText('fake agent ready');
+    await api('s1', 'start_sessions', {
+      sessions: [{ item: 'T1-6', where: 'new_worktree', prompt: 'where am I' }],
+    });
+    await soon(asks).toHaveCount(1);
+    await page.getByRole('combobox', { name: "This batch's mode" }).selectOption('full-auto');
+    await asks.getByRole('button', { name: /^Confirm/ }).click();
+    await soon(terminal('s2')).toContainText('cwd:', { timeout: 20_000 });
+
+    // The push: on the card as outside, the lead told nothing.
+    await type('s2', 'work');
+    await type('s2', 'flypush');
+    await soon(session('s2')).toHaveAttribute('data-light', 'needs_you');
+    await page.locator('.sidebar .fly-button').click();
+    await fly.getByRole('button', { name: 'Inbox' }).click();
+    await soon(fly.locator('.fly-row')).toHaveCount(1, { timeout: 5000 });
+    await fly.locator('.fly-row').click();
+    await soon(detail.locator('.fly-lead-line.outside')).toContainText('Outside the lead’s limit:');
+    await expect(detail.locator('.fly-lead-line.outside')).toContainText('Not sent to the lead.');
+    await expect(detail.locator('.fly-lead-proposed')).toHaveCount(0);
+    // A window that must pass: a notice would be sent at once, with the card.
+    await page.waitForTimeout(1000);
+    expect(toLead()).toEqual([]);
+    await fly.getByRole('button', { name: 'Close Fly' }).click();
+
+    // A proposal on it is refused (the lead was never sent it).
+    await api('s1', 'propose', { request: 'r1', choice: { kind: 'allow' }, reason: 'a push' });
+    await soon(terminal('s1')).toContainText('api error:');
+
+    // All to manual: within 2 s, `propose` and `merge` are refused as not full-auto.
+    await page
+      .getByRole('region', { name: 'Batches in auto' })
+      .getByRole('button', { name: 'All to manual' })
+      .click();
+    const at = Date.now();
+    await api('s1', 'merge', {});
+    await soon(terminal('s1')).toContainText("api error: This batch isn't full-auto");
+    await api('s1', 'propose', { request: 'r1', pass: true });
+    await soon(terminal('s1')).toContainText(
+      'api error: Only the running lead of a full-auto batch proposes answers.',
+    );
+    expect(Date.now() - at).toBeLessThan(2000 + 3000); // 2 s, and the two typed calls' own time
     expect(problems).toEqual([]);
   } finally {
     await app.close();

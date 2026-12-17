@@ -103,6 +103,7 @@
 #             mcp__canopy__<tool> around it (sprint 5.19, measured below)
 #   apilater <tool> [<arguments JSON>]  the same as `api`, 1.5 s from now, as `later` (so the test can look away first:
 #             T7-3's semi-auto run while another session is selected). A test's own way in, a race-maker of the order
+#   flypush   `flyask` for `git push origin HEAD`, outside a full-auto lead's limit (sprint 7.4, P4)
 #   flyask, flyquestion, flyplan  a permission prompt (Bash, with its suggestions), a question (AskUserQuestion), a
 #             plan approval (ExitPlanMode): PreToolUse, then PermissionRequest with the tool's input, as measured on
 #             2.1.346 (sprint 7.1, P2); the registry waiting. `allow` or `escape` ends it as `ask`'s
@@ -562,6 +563,13 @@ process.stdout.write("allowed: "+((s.permissions&&s.permissions.allow)||[]).join
       status waiting
       hook PreToolUse ',"tool_name":"Bash","tool_input":{"command":"touch b3.txt","description":"Create empty file b3.txt"}'
       ask='"tool_name":"Bash","tool_input":{"command":"touch b3.txt","description":"Create empty file b3.txt"},"permission_suggestions":[{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"touch:*"}],"behavior":"allow","destination":"session"},{"type":"setMode","mode":"acceptEdits","destination":"session"}]'
+      hook PermissionRequest ",$ask"
+      answer_hook ask ",$ask" ;;
+    # Sprint 7.4 (P4): a permission prompt as `flyask`'s, for a push, which the screen keeps outside the lead's limit.
+    flypush)
+      status waiting
+      hook PreToolUse ',"tool_name":"Bash","tool_input":{"command":"git push origin HEAD","description":"Push the branch"}'
+      ask='"tool_name":"Bash","tool_input":{"command":"git push origin HEAD","description":"Push the branch"},"permission_suggestions":[{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"git push:*"}],"behavior":"allow","destination":"session"}]'
       hook PermissionRequest ",$ask"
       answer_hook ask ",$ask" ;;
     flyquestion)
