@@ -9,7 +9,7 @@ import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron';
 
 import { MESSAGE_CHANNELS, type MessageEntry, type MessageLog } from '../../shared/api';
 import type { AgentMessage } from '../agents';
-import { MessageCenter, type MessageSession } from './center';
+import { MessageCenter, type MessageSession, type MessageWorld } from './center';
 import { MessageStore } from './store';
 
 export interface MessageDeps {
@@ -26,6 +26,8 @@ export interface MessageDeps {
   readonly repoName: (repoPath: string) => Promise<string>;
   readonly inboxOf: (sessionId: string) => string | undefined;
   readonly deliver: (sessionId: string, inbox: string, message: AgentMessage) => Promise<void>;
+  /** T5-131: a repo's lead and its batch's sessions, for the loop guard. */
+  readonly leadsBatch: MessageWorld['leadsBatch'];
 }
 
 export interface Messages {
@@ -52,6 +54,7 @@ export async function registerMessages(deps: MessageDeps): Promise<Messages> {
       repoName: deps.repoName,
       inboxOf: deps.inboxOf,
       deliver: deps.deliver,
+      leadsBatch: deps.leadsBatch, // T5-131
       now: Date.now,
       newId: randomUUID,
       changed: (entry) => {

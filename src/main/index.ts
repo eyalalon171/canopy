@@ -2304,6 +2304,17 @@ function messageDeps(): MessageDeps {
       adapter.deliver === undefined
         ? Promise.reject(new Error(`${adapter.name} takes no messages`))
         : adapter.deliver(inbox, message),
+    // T5-131: a lead and the sessions on its batch's branches, from the batch service's reads, for the loop guard.
+    leadsBatch: (repoPath) => {
+      const lead = batch?.service.coordinatorOf(repoPath);
+      if (lead === undefined) return undefined;
+      const workers = (batch?.service.batchOf(repoPath)?.branches ?? [])
+        .filter((b) => b.batched === true)
+        .flatMap((b) => b.sessionIds)
+        .filter((id) => id !== lead);
+      return { lead, workers };
+    },
+    // T5-131 ends.
   };
 }
 
