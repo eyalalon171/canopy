@@ -333,7 +333,7 @@ export function FlyHud({
           return (
             <div
               key={`repo:${entry.repo}`}
-              className="fly-hud-repo"
+              className="fly-hud-divider"
               style={style}
               data-repo={entry.repo}
             >

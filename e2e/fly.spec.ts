@@ -2450,7 +2450,7 @@ test.describe("the HUD's ring keeps each session in a fixed slot (T7-42)", () =>
         [b2]: '3/5',
       };
       expect(await slots()).toEqual(fixed);
-      const dividers = hud.locator('.fly-hud-repo');
+      const dividers = hud.locator('.fly-hud-divider');
       await expect(dividers).toHaveCount(2);
       await expect(dividers.nth(0)).toHaveAttribute(
         'style',

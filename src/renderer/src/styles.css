@@ -6022,7 +6022,7 @@ button.plan-start-place:hover:not(:disabled) {
 
 /* T7-42 (#241's variant D): the HUD ring's fixed slots. A repo's divider cell, the centred session's socket with an
    accent bar and arrow on the edge facing the centre, and a page's last cell. */
-.fly-hud-repo,
+.fly-hud-divider,
 .fly-hud-more-cell,
 .fly-hud-socket {
   display: flex;
@@ -6037,7 +6037,7 @@ button.plan-start-place:hover:not(:disabled) {
   color: var(--text-soft);
 }
 
-.fly-hud-repo {
+.fly-hud-divider {
   padding: 6px 10px;
   background: repeating-linear-gradient(
     135deg,
@@ -6047,7 +6047,7 @@ button.plan-start-place:hover:not(:disabled) {
   border: 1px solid var(--line);
 }
 
-.fly-hud-repo b,
+.fly-hud-divider b,
 .fly-hud-more-cell b {
   overflow: hidden;
   text-overflow: ellipsis;
