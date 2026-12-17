@@ -1,9 +1,18 @@
-import { appendFileSync, existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
 import { commit, sh, useTempRepo } from '../test-git';
+import { copyLocalFiles } from '../worktree-local-files';
 import { listWorktrees } from '../worktrees';
 import { ranBy, type AskHow } from './list';
 import {
@@ -277,6 +286,103 @@ describe('remove_worktree: ignored files the repo’s own folder holds the same 
     if (typeof spec === 'string') throw new Error(spec);
     appendFileSync(join(folder, 'runs', 'top.log'), 'three\n');
     await expect(spec.act(new Set())).rejects.toThrow('(runs/)');
+    expect(existsSync(folder)).toBe(true);
+  });
+});
+
+/** A fixture value of the test's own, which no ask may show (T5-54). */
+const VALUE = 'FIXTURE_VALUE_NEVER_SHOWN';
+
+/**
+ * A merged worktree whose commit ignores `patterns`, with the repo folder's `.env` and `.claude/settings.local.json`
+ * copied in as a new worktree gets them (T5-54).
+ */
+async function withLocalCopies(patterns: string[]): Promise<string> {
+  const folder = worktree(true);
+  sh(folder, 'config', 'core.excludesFile', '/dev/null');
+  writeFileSync(join(folder, '.gitignore'), patterns.join('\n') + '\n');
+  sh(folder, 'add', '.gitignore');
+  sh(folder, 'commit', '-q', '-m', 'ignore');
+  sh(paths.repo, 'update-ref', 'refs/remotes/origin/main', sh(folder, 'rev-parse', 'HEAD'));
+  mkdirSync(join(paths.repo, '.claude'));
+  writeFileSync(join(paths.repo, '.claude', 'settings.local.json'), `{"v":"${VALUE}"}`);
+  writeFileSync(join(paths.repo, '.env'), `A=${VALUE}`);
+  expect((await copyLocalFiles(paths.repo, folder)).sort()).toEqual([
+    '.claude/settings.local.json',
+    '.env',
+  ]);
+  return folder;
+}
+
+/** Every line an ask shows or tells, joined. */
+function shown(spec: Exclude<Awaited<ReturnType<typeof removeAsk>>, string>): string {
+  return [spec.title, ...spec.details, ...(spec.notes ?? [])].join('\n');
+}
+
+describe('remove_worktree: a changed copy of a local file (T5-54)', () => {
+  it('takes unchanged copies as the same as the repo folder’s', async () => {
+    await withLocalCopies(['.env', '.claude/']);
+    const checked = await checkRemovable(world().w, paths.repo, BRANCH);
+    if (typeof checked === 'string') throw new Error(checked);
+    expect(checked.differing).toEqual([]);
+    expect([...checked.copies].sort()).toEqual(['.claude/', '.env']);
+  });
+
+  it('names changed copies in view, never their content, and removes them on Confirm, the repo folder’s kept', async () => {
+    const folder = await withLocalCopies(['.env', '.claude/']);
+    // The ignored `.claude/` holds another file too, the same in both folders: only the settings are named.
+    for (const root of [folder, paths.repo])
+      writeFileSync(join(root, '.claude', 'notes.md'), 'same');
+    appendFileSync(join(folder, '.env'), `\nB=${VALUE}`);
+    writeFileSync(join(folder, '.claude', 'settings.local.json'), `{"v":"${VALUE}","w":1}`);
+    const checked = await checkRemovable(world().w, paths.repo, BRANCH);
+    if (typeof checked === 'string') throw new Error(checked);
+    expect([...checked.differing].sort()).toEqual(['.claude/settings.local.json', '.env']);
+    const spec = await removeAsk(world().w, { name: 'app', path: paths.repo }, BRANCH);
+    if (typeof spec === 'string') throw new Error(spec);
+    expect(spec.differing.length).toBe(2);
+    expect(spec.details.join('\n')).toContain(
+      'Changed here, and different from the repo’s own folder:',
+    );
+    expect(spec.details.join('\n')).toContain('Decline keeps them.');
+    expect(spec.title).toContain('differ from the repo folder’s');
+    expect(shown(spec)).not.toContain(VALUE);
+    const outcome = await spec.act(new Set());
+    expect(outcome).not.toContain(VALUE);
+    expect(existsSync(folder)).toBe(false);
+    expect(readFileSync(join(paths.repo, '.env'), 'utf8')).toBe(`A=${VALUE}`);
+    expect(readFileSync(join(paths.repo, '.claude', 'settings.local.json'), 'utf8')).toBe(
+      `{"v":"${VALUE}"}`,
+    );
+  });
+
+  it('names one under an ignored settings path too, not only under an ignored folder', async () => {
+    const folder = await withLocalCopies(['.env', '.claude/settings.local.json']);
+    writeFileSync(join(folder, '.claude', 'settings.local.json'), '{}');
+    const checked = await checkRemovable(world().w, paths.repo, BRANCH);
+    if (typeof checked === 'string') throw new Error(checked);
+    expect(checked.differing).toEqual(['.claude/settings.local.json']);
+  });
+
+  it('still refuses a local file the repo folder lacks, and anything else in `.claude/` that differs', async () => {
+    const folder = await withLocalCopies(['.env*', '.claude/']);
+    writeFileSync(join(folder, '.env.only-here'), 'x');
+    expect(await checkRemovable(world().w, paths.repo, BRANCH)).toContain('(.env.only-here)');
+    rmSync(join(folder, '.env.only-here'));
+    writeFileSync(join(folder, '.claude', 'other.json'), 'x');
+    expect(await checkRemovable(world().w, paths.repo, BRANCH)).toContain('(.claude/)');
+  });
+
+  it('removes nothing on Confirm when another copy changed while the ask waited', async () => {
+    const folder = await withLocalCopies(['.env', '.claude/']);
+    appendFileSync(join(folder, '.env'), '\nB=2');
+    const spec = await removeAsk(world().w, { name: 'app', path: paths.repo }, BRANCH);
+    if (typeof spec === 'string') throw new Error(spec);
+    expect(spec.differing).toEqual(['.env']);
+    writeFileSync(join(folder, '.claude', 'settings.local.json'), '{}');
+    await expect(spec.act(new Set())).rejects.toThrow(
+      '.claude/settings.local.json changed in the worktree on',
+    );
     expect(existsSync(folder)).toBe(true);
   });
 });
