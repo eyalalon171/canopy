@@ -8,9 +8,17 @@
  * and the grid makes room, so no tile is covered; it shows the pop-out (spike 2's D with C's band): a band in the
  * sidebar's pill colour with the status and time, what was asked, the turn's tools, the reply, the plan steps and any
  * dialog's buttons, which a click answers and its keys don't (decision 8), and the marks with spend and the lead at its
- * foot. Nothing animates.
+ * foot. Nothing animates. T7-36: under its band the pop-out scrolls by Shift+↑ and Shift+↓, says when text runs past
+ * its top or bottom edge as the HUD's centre does, and scrolls a dialog that opens below its fold into view.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 
 import type { RepoBatch } from '../../shared/batch';
 import type { FlyCard, FlyTurnStart } from '../../shared/fly';
@@ -19,7 +27,7 @@ import { messageSender } from '../../shared/message-sender';
 import type { SpendMark as Spend } from '../../shared/project-settings';
 import { turnStarter } from './activity-view';
 import { FlyAnswer } from './FlyAnswer';
-import { useTurns } from './FlyHud';
+import { ScrollKey, useRevealDialog, useScrollCue, useTurns } from './FlyHud';
 import { askedLabel, askedOf, cardOf, grownCell } from './fly-focus';
 import {
   ClaudeCardBody,
@@ -77,6 +85,8 @@ interface Props {
   readonly active: boolean;
   readonly onFocus: (key: string) => void;
   readonly onOpen: (sessionId: string) => void;
+  /** T7-36: the grown tile's scrolling body, which Fly's Shift+↑ and Shift+↓ scroll. */
+  readonly bodyRef: RefObject<HTMLDivElement | null>;
 }
 
 export function Overview({
@@ -94,6 +104,7 @@ export function Overview({
   active,
   onFocus,
   onOpen,
+  bodyRef,
 }: Props) {
   const view = overviewRepos(repos, running, batches);
   const section = useRef<HTMLElement>(null);
@@ -181,6 +192,7 @@ export function Overview({
                       lead={isLead(s, batches)}
                       now={now}
                       messages={messages}
+                      bodyRef={bodyRef}
                     />
                   )}
                 </Tile>
@@ -294,6 +306,7 @@ interface PopoutProps {
   readonly lead: boolean;
   readonly now: number;
   readonly messages: MessageMap;
+  readonly bodyRef: RefObject<HTMLDivElement | null>;
 }
 
 /**
@@ -311,6 +324,7 @@ function PopoutBody({
   lead,
   now,
   messages,
+  bodyRef,
 }: PopoutProps) {
   // A message's turn without the log's `Message from @…: ` (T7-27's `turnStarter`), its sender as the sidebar names it.
   const turns = useTurns(session.id).map((t) => ({
@@ -324,33 +338,51 @@ function PopoutBody({
       ? asked?.sender
       : (messageSender(messages.values(), session.id, asked.sender) ?? asked.sender);
   const dialog = card !== undefined && card.kind === 'needs-you' && card.dialog !== undefined;
+  // T7-36: the HUD's cues and its reveal, under the band.
+  const cue = useScrollCue(bodyRef, true);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useRevealDialog(bodyRef, dialogRef, dialog ? card.id : undefined, String(turns.length));
+  // The cues take room only while the body scrolls, so a pop-out that fits keeps its size.
+  const scrolls = cue.above || cue.below;
   return (
     <>
       <StatusBand session={session} now={now} />
-      <header className="fly-session-head">
-        <SessionTitle session={session} place={place} />
-        <Progress session={session} plans={plans} />
-        <WaitsOn card={card} />
-      </header>
-      {asked !== undefined && (
-        <div className="fly-asked">
-          <span className="fly-asked-label">{askedLabel(asked.from, sender)}</span> {asked.prompt}
-        </div>
+      {scrolls && (
+        <p className="fly-hud-more fly-popout-more above" aria-hidden={!cue.above}>
+          <ScrollKey up /> More above
+        </p>
       )}
-      {asked !== undefined && asked.tools !== '' && (
-        <div className="fly-turn-tools">{asked.tools}</div>
+      <div className="fly-popout-body" ref={bodyRef}>
+        <header className="fly-session-head">
+          <SessionTitle session={session} place={place} />
+          <Progress session={session} plans={plans} />
+          <WaitsOn card={card} />
+        </header>
+        {asked !== undefined && (
+          <div className="fly-asked">
+            <span className="fly-asked-label">{askedLabel(asked.from, sender)}</span> {asked.prompt}
+          </div>
+        )}
+        {asked !== undefined && asked.tools !== '' && (
+          <div className="fly-turn-tools">{asked.tools}</div>
+        )}
+        {/* The reply is the last turn's: an open turn has none yet. */}
+        {asked?.open !== true && <Reply className="fly-reply fly-popout-reply" text={reply} />}
+        <PlanSteps session={session} plans={plans} />
+        {dialog && (
+          <div className="fly-popout-dialog" ref={dialogRef}>
+            <ClaudeCardBody card={card} />
+            {/* Decision 8 as amended (T7-34): its buttons and its keys answer, as in the HUD; the arrows only move. */}
+            <FlyAnswer card={card} active />
+          </div>
+        )}
+        <Marks session={session} lead={lead} cost />
+      </div>
+      {scrolls && (
+        <p className="fly-hud-more fly-popout-more below" aria-hidden={!cue.below}>
+          <ScrollKey /> More below
+        </p>
       )}
-      {/* The reply is the last turn's: an open turn has none yet. */}
-      {asked?.open !== true && <Reply className="fly-reply fly-popout-reply" text={reply} />}
-      <PlanSteps session={session} plans={plans} />
-      {dialog && (
-        <div className="fly-popout-dialog">
-          <ClaudeCardBody card={card} />
-          {/* Decision 8 as amended (T7-34): its buttons and its keys answer, as in the HUD; the arrows only move. */}
-          <FlyAnswer card={card} active />
-        </div>
-      )}
-      <Marks session={session} lead={lead} cost />
     </>
   );
 }

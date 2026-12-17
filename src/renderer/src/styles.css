@@ -5579,12 +5579,13 @@ button.plan-start-place:hover:not(:disabled) {
 
 /*
  * T7-25 (spike B; decision 3 as amended): the focused tile grows in place over two columns and two rows, and the grid
- * makes room, so no tile is covered. Its accent border is its ring; it scrolls past 70% of the window's height.
+ * makes room, so no tile is covered. Its accent border is its ring; past 70% of the window's height its body scrolls
+ * under its band (T7-36, `.fly-popout-body`).
  */
 .fly-tile.grown {
   gap: 8px;
   max-height: 70vh;
-  overflow: auto;
+  overflow: hidden;
   padding: 0 12px 10px;
   background: var(--bg-popover);
   border: 2px solid var(--accent);
@@ -5799,6 +5800,43 @@ button.plan-start-place:hover:not(:disabled) {
 .fly-hud-more[aria-hidden='true'] {
   visibility: hidden;
 }
+
+/*
+ * T7-36: the grown tile's body scrolls under its band, by Shift+↑ and Shift+↓, between the HUD's *More above* and
+ * *More below* lines, which take room only while it scrolls.
+ */
+.fly-popout-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fly-popout-more {
+  padding: 2px 0;
+}
+
+/*
+ * T7-30: a question card's answer row, *Answer* and its "Still to answer" line, stays at the scroller's foot while the
+ * card shows, so why *Answer* is dimmed needs no scroll; it scrolls to its own place under the last question.
+ */
+.fly-hud-card .fly-answer-question ~ .fly-answer-row,
+.fly-popout-dialog .fly-answer-question ~ .fly-answer-row {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  align-self: stretch;
+  padding: 6px 0;
+  background: var(--bg-panel);
+  border-top: 1px solid var(--line);
+}
+
+.fly-popout-dialog .fly-answer-question ~ .fly-answer-row {
+  background: var(--bg-popover);
+}
+/* end T7-36 */
 
 .fly-turn {
   display: flex;

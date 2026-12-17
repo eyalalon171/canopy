@@ -54,7 +54,7 @@ import { ClaudeCardBody, TRAIN_WORD } from './FlyParts'; // 7.8
 import { FlyHud } from './FlyHud'; // 7.8
 import type { MessageMap } from './messages-view'; // T7-27
 import { Overview, overviewColumns } from './FlyOverview'; // 7.8
-import { arrowOf, hudStep, moveFocus, plainBoxes, scrollStep } from './fly-focus'; // 7.8; scrollStep, T7-34
+import { arrowOf, hudStep, moveFocus, plainBoxes, scrollOf, scrollStep } from './fly-focus'; // 7.8; T7-34; T7-36
 import { hooksLine } from './fly-answer'; // 7.2
 import { doneOutOfView, withSeen, type Waiting, type WaitingSession } from './waiting';
 
@@ -177,6 +177,16 @@ function useNow(hidden: boolean): number {
 export function time(at: number): string {
   const d = new Date(at);
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+/**
+ * Shift+↑ and Shift+↓ on the HUD's centre or the overview's grown tile (T7-36; T7-34's `j` and `k` before it): three
+ * of its lines a press, with no animation (decision 9).
+ */
+function scrollBody(body: HTMLElement | null, way: 'up' | 'down'): void {
+  if (body === null) return;
+  const step = scrollStep(Number.parseFloat(getComputedStyle(body).lineHeight));
+  body.scrollTop += way === 'down' ? step : -step;
 }
 
 /** What a key is for, as a keycap before its button's text (P8, T7-22). */
@@ -610,8 +620,10 @@ export function FlyView({
     if (key !== undefined) setFocusKey(key);
   };
   // P5, P8: the HUD on a session, its live terminal, and the view it was opened from, which Esc goes back to.
-  /** T7-34: the HUD centre's scrolling body, for `j` and `k`. */
+  /** T7-34: the HUD centre's scrolling body, for Shift+↑ and Shift+↓ (T7-36; `j` and `k` before). */
   const hudBody = useRef<HTMLDivElement>(null);
+  /** T7-36: the overview's grown tile's scrolling body, which Shift+↑ and Shift+↓ scroll as they do the HUD's centre. */
+  const popoutBody = useRef<HTMLDivElement>(null);
   const [hud, setHud] = useState<{
     readonly centre: string;
     readonly live: boolean;
@@ -737,9 +749,15 @@ export function FlyView({
    * Fly's; the live terminal's keys are the session's.
    */
   const focusKeys = (event: KeyboardEvent): boolean => {
-    const direction = arrowOf(event.key);
+    // T7-36: a Shift+arrow is no arrow, so it never moves the focus; Shift+↑ and Shift+↓ scroll.
+    const direction = arrowOf(event);
+    const scroll = scrollOf(event);
     if (hud !== undefined) {
       if (hud.live) return false;
+      if (scroll !== undefined) {
+        scrollBody(hudBody.current, scroll);
+        return true;
+      }
       if (direction !== undefined) {
         const steps = ordered.map((s) => ({ key: s.key, repo: s.repoPath }));
         setHud({ ...hud, centre: hudStep(steps, hud.centre, direction) });
@@ -749,16 +767,6 @@ export function FlyView({
         case 't':
           setHud({ ...hud, live: true });
           return true;
-        // T7-34 (maintainer): `j` and `k` scroll the centre, three lines a press, with no animation (decision 9).
-        case 'j':
-        case 'k': {
-          const body = hudBody.current;
-          if (body !== null) {
-            const step = scrollStep(Number.parseFloat(getComputedStyle(body).lineHeight));
-            body.scrollTop += event.key === 'j' ? step : -step;
-          }
-          return true;
-        }
         case 'o':
           openSession(hud.centre);
           return true;
@@ -783,6 +791,10 @@ export function FlyView({
       return openHud();
     }
     if (!overview) return false;
+    if (scroll !== undefined) {
+      scrollBody(popoutBody.current, scroll);
+      return true;
+    }
     if (direction !== undefined) {
       // T7-25: by the tiles' places with none grown, so the room the focused tile makes never moves an arrow's target.
       const plain = plainBoxes(
@@ -828,6 +840,8 @@ export function FlyView({
       return;
     }
     if (hud !== undefined && event.key !== 'c') return;
+    // T7-36: a Shift+arrow never moves the inbox's selection either.
+    if (event.shiftKey && event.key.startsWith('Arrow')) return;
     const inbox = !overview;
     switch (event.key) {
       case 'j':
@@ -1021,6 +1035,7 @@ export function FlyView({
               active={!hidden}
               onFocus={focusSession}
               onOpen={onOpen}
+              bodyRef={popoutBody}
             />
           </>
         ) : (

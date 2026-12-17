@@ -1216,7 +1216,7 @@ test.describe('the focus, the pop-out and the HUD (sprint 7.8)', () => {
     }
   });
 
-  test('the HUD centre scrolls a waiting dialog into view, says when text runs past its edges, and j and k scroll it (T7-34)', async () => {
+  test('the HUD centre scrolls a waiting dialog into view, says when text runs past its edges, and Shift+↑ and Shift+↓ scroll it (T7-34, T7-36)', async () => {
     const repo = makeRepo('hud-scroll');
     const data = dataWith('data-hud-scroll', [repoEntry(repo, 'hud-scroll')]);
     // A reply far taller than the centre, so the dialog under it opens below the fold, as in T4-50's walk.
@@ -1266,21 +1266,22 @@ test.describe('the focus, the pop-out and the HUD (sprint 7.8)', () => {
       const below = centre.locator('.fly-hud-more.below');
       await expect(above).toBeVisible();
       await expect(above).toContainText('More above');
-      await expect(above.locator('.fly-key')).toHaveText('k');
+      await expect(above.locator('.fly-key')).toHaveText('⇧↑');
       // e2e has no DOM types: the element as its one field.
       const top = () => body.evaluate((el) => (el as unknown as { scrollTop: number }).scrollTop);
       const at = await top();
       expect(at).toBeGreaterThan(0);
-      // k scrolls up; the line below comes, and the buttons leave; j scrolls back down.
-      for (let i = 0; i < 4; i++) await page.keyboard.press('k');
+      // Shift+↑ scrolls up; the line below comes, and the buttons leave; Shift+↓ scrolls back down (T7-36).
+      for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowUp');
       await expect.poll(top).toBeLessThan(at);
       await expect(below).toBeVisible();
       await expect(below).toContainText('More below');
-      await expect(below.locator('.fly-key')).toHaveText('j');
+      await expect(below.locator('.fly-key')).toHaveText('⇧↓');
       const up = await top();
-      await page.keyboard.press('j');
+      await page.keyboard.press('Shift+ArrowDown');
       await expect.poll(top).toBeGreaterThan(up);
-      for (let i = 0; i < 40 && (await below.isVisible()); i++) await page.keyboard.press('j');
+      for (let i = 0; i < 40 && (await below.isVisible()); i++)
+        await page.keyboard.press('Shift+ArrowDown');
       await expect(below).toBeHidden();
       expect(await inside()).toBe(true);
       // The foot names them, keycaps as its other keys.
@@ -2016,6 +2017,182 @@ test.describe("each session's status, time and lead in Fly, the focused tile in 
       await page.keyboard.press('ArrowRight');
       await page.keyboard.press('ArrowRight');
       await expect(tile(key(2))).toBeFocused();
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+test.describe('Shift+↑ and Shift+↓ scroll the grown tile and the HUD, and move no focus; a two-question card keeps its answer row in view (T7-36, T7-30)', () => {
+  test('the grown tile and the HUD\'s centre scroll by Shift+↑/↓ sent through main, say what runs past their edges, and keep the focus; j and k no longer scroll; plain arrows still move; the answer row and its "Still to answer" stay in the HUD at 1280×800', async () => {
+    const repo = makeRepo('shift-scroll');
+    const data = dataWith('data-shift-scroll', [repoEntry(repo, 'shift-scroll')]);
+    // A reply far taller than the grown tile and the centre, so both scroll, and the dialog opens below their fold.
+    const reply = Array.from(
+      { length: 60 },
+      (_, n) => `- line ${String(n + 1)} of a long reply`,
+    ).join('\\n');
+    const { app, page } = await launchCanopy({
+      data,
+      pick: repo,
+      claudeConfigDir: join(work, 'claude-config-shift-scroll'),
+      env: { CANOPY_FAKE_REPLY: reply },
+    });
+    const { session, terminal, type, flyButton, fly, row } = helpers(page);
+    /**
+     * Shift+↑ or Shift+↓ (or another Shift+arrow) as a real key arrives: sent into the window through main's input,
+     * as `CLAUDE.md` asks of a new key Canopy depends on (T4-52), not Playwright's key, which skips it.
+     */
+    const shift = (keyCode: 'Up' | 'Down' | 'Left' | 'Right') =>
+      app.evaluate(({ BrowserWindow }, code) => {
+        const contents = BrowserWindow.getAllWindows()[0]?.webContents;
+        contents?.sendInputEvent({ type: 'keyDown', keyCode: code, modifiers: ['shift'] });
+        contents?.sendInputEvent({ type: 'keyUp', keyCode: code, modifiers: ['shift'] });
+      }, keyCode);
+    // e2e has no DOM types: the element as its one field.
+    const scrollTop = (el: ReturnType<Page['locator']>) =>
+      el.evaluate((e) => (e as unknown as { scrollTop: number }).scrollTop);
+    /** The page's height, which a `setSize` changes a moment after it returns. */
+    const height = () =>
+      page.evaluate(() => (globalThis as unknown as { innerHeight: number }).innerHeight);
+    /** Whether `inner`'s box lies inside `outer`'s, to a pixel. */
+    const within = async (
+      inner: ReturnType<Page['locator']>,
+      outer: ReturnType<Page['locator']>,
+    ): Promise<boolean> => {
+      const [i, o] = [await inner.boundingBox(), await outer.boundingBox()];
+      return i !== null && o !== null && i.y >= o.y - 1 && i.y + i.height <= o.y + o.height + 1;
+    };
+    try {
+      await app.evaluate(({ BrowserWindow }) => {
+        BrowserWindow.getAllWindows()[0]?.setSize(1280, 800);
+      });
+      // Two sessions: the second is where a plain arrow goes, and where a Shift+arrow must not.
+      for (const key of ['s1', 's2']) {
+        await page.getByRole('button', { name: 'New session in shift-scroll' }).click();
+        await expect(terminal(key)).toContainText('fake agent ready');
+      }
+      // Three turns, as T7-34's test: the HUD keeps their replies, the pop-out the last; then a card of two questions.
+      for (let n = 0; n < 3; n++) {
+        await type('s1', 'work');
+        await expect(session('s1')).toHaveAttribute('data-light', 'working');
+        await type('s1', 'done');
+        await expect(session('s1')).not.toHaveAttribute('data-light', 'working');
+      }
+      await type('s1', 'work');
+      await type('s1', 'flytwo');
+      await expect(session('s1')).toHaveAttribute('data-light', 'needs_you');
+
+      // The overview, on s1, in a window short enough that its grown tile (70% of its height) can't hold the card: its
+      // tile grows, and its dialog, below the fold, is scrolled into view.
+      await app.evaluate(({ BrowserWindow }) => {
+        BrowserWindow.getAllWindows()[0]?.setSize(1280, 600);
+      });
+      // The reveal runs as the dialog shows, so the window has its new height first.
+      await expect.poll(height).toBeLessThan(700);
+      await flyButton.click();
+      await row('Session 1').click();
+      await page.keyboard.press('v');
+      const tile = fly.locator('.fly-overview .fly-tile.grown');
+      await expect(tile).toHaveAttribute('data-session-key', 's1');
+      const popout = tile.locator('.fly-popout-body');
+      const answer = tile.getByRole('button', { name: 'Answer' });
+      await expect(answer).toBeVisible();
+      await expect.poll(() => scrollTop(popout)).toBeGreaterThan(0);
+      expect(await within(answer, popout)).toBe(true);
+      const tileAbove = tile.locator('.fly-popout-more.above');
+      const tileBelow = tile.locator('.fly-popout-more.below');
+      await expect(tileAbove).toBeVisible();
+      await expect(tileAbove).toContainText('More above');
+      await expect(tileAbove.locator('.fly-key')).toHaveText('⇧↑');
+      /** The focus stays on s1's tile, the real focus with it. */
+      const focusStays = async () => {
+        await expect(tile).toHaveAttribute('data-session-key', 's1');
+        expect(
+          await tile.evaluate(
+            (t) =>
+              (t as unknown as { ownerDocument: { activeElement: unknown } }).ownerDocument
+                .activeElement === t,
+          ),
+        ).toBe(true);
+      };
+
+      // Shift+→, then Shift+↑, which scrolls the tile up, and the line below comes: once it has scrolled, the key before
+      // it was handled too, and the focus is still on s1. Shift+←, then Shift+↓ back down, the same.
+      const at = await scrollTop(popout);
+      await shift('Right');
+      await shift('Up');
+      await expect.poll(() => scrollTop(popout)).toBeLessThan(at);
+      await focusStays();
+      await expect(tileBelow).toBeVisible();
+      await expect(tileBelow.locator('.fly-key')).toHaveText('⇧↓');
+      const up = await scrollTop(popout);
+      await shift('Left');
+      await shift('Down');
+      await expect.poll(() => scrollTop(popout)).toBeGreaterThan(up);
+      await focusStays();
+      // A plain arrow still moves the focus, and back.
+      await page.keyboard.press('ArrowRight');
+      await expect(tile).toHaveAttribute('data-session-key', 's2');
+      await page.keyboard.press('ArrowLeft');
+      await expect(tile).toHaveAttribute('data-session-key', 's1');
+
+      // The HUD on s1, at 1280 × 800 (T7-30): the answer row and its "Still to answer" line show in the centre.
+      await app.evaluate(({ BrowserWindow }) => {
+        BrowserWindow.getAllWindows()[0]?.setSize(1280, 800);
+      });
+      await expect.poll(height).toBeGreaterThan(700);
+      await page.keyboard.press('Enter');
+      const centre = fly.getByRole('group', { name: 'HUD' }).locator('.fly-hud-centre');
+      const body = centre.locator('.fly-hud-body');
+      await expect(centre).toHaveAttribute('data-session-key', 's1');
+      await expect(centre.locator('.fly-reply')).toHaveCount(3);
+      const answerRow = centre.locator('.fly-answer-row');
+      const missing = centre.locator('.fly-answer-missing');
+      await expect(missing).toHaveText('Still to answer: “Colour” and “Size”');
+      await expect.poll(() => within(answerRow, body)).toBe(true);
+      expect(await within(missing, body)).toBe(true);
+      await expect(centre.locator('.fly-hud-more.above .fly-key')).toHaveText('⇧↑');
+      await expect(fly.locator('.fly-hud-keys')).toContainText('⇧↑⇧↓ scroll');
+
+      // Shift+→, then Shift+↑, which scrolls the centre; it stays on s1, and the answer row stays at its foot.
+      // Shift+←, then Shift+↓ back, the same.
+      const hudAt = await scrollTop(body);
+      expect(hudAt).toBeGreaterThan(0);
+      await shift('Right');
+      await shift('Up');
+      await expect.poll(() => scrollTop(body)).toBeLessThan(hudAt);
+      await expect(centre).toHaveAttribute('data-session-key', 's1');
+      expect(await within(answerRow, body)).toBe(true);
+      const hudUp = await scrollTop(body);
+      await shift('Left');
+      await shift('Down');
+      await expect.poll(() => scrollTop(body)).toBeGreaterThan(hudUp);
+      await expect(centre).toHaveAttribute('data-session-key', 's1');
+      // j and k scroll it no longer (T7-34's keys before T7-36): j, then Shift+↑, ends a step above where it was, and
+      // k, then Shift+↓, a step below; from above the foot, so a j that scrolled would show.
+      await shift('Up');
+      await expect.poll(() => scrollTop(body)).toBeLessThan(hudAt);
+      const mid = await scrollTop(body);
+      await page.keyboard.press('j');
+      await shift('Up');
+      await expect.poll(() => scrollTop(body)).toBeLessThan(mid);
+      const higher = await scrollTop(body);
+      await page.keyboard.press('k');
+      await shift('Down');
+      await expect.poll(() => scrollTop(body)).toBeGreaterThan(higher);
+      // A plain arrow still moves the centre.
+      await page.keyboard.press('ArrowRight');
+      await expect(centre).toHaveAttribute('data-session-key', 's2');
+      await page.keyboard.press('ArrowLeft');
+      await expect(centre).toHaveAttribute('data-session-key', 's1');
+
+      // Its keys still answer: one question, the line names the other, both, and it goes.
+      await page.keyboard.press('1');
+      await expect(missing).toHaveText('Still to answer: “Size”');
+      await page.keyboard.press('3');
+      await page.keyboard.press('a');
+      await expect(session('s1')).not.toHaveAttribute('data-light', 'needs_you');
     } finally {
       await app.close();
     }
