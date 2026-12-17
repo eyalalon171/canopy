@@ -220,8 +220,10 @@ export const ACTION_TOOLS: readonly ToolDefinition[] = [
       'checks first and refuses, with the reason, a worktree with anything uncommitted or untracked (a tracked file ' +
       'marked skip-worktree or assume-unchanged included), a branch not ' +
       'merged into the default branch (its head in origin/<default>, or a merged pull request in a repo with Issues ' +
-      'on), or ignored files beyond rebuildable ones and those the main folder holds with the same content. Then it ' +
-      "waits for the user's Confirm in Canopy's window: " +
+      'on), or ignored files beyond rebuildable ones and those the main folder holds with the same content. A copy ' +
+      "of the main folder's .claude/settings.local.json or a top-level .env* that changed there is named in the ask " +
+      "instead, by path, for the user to decide, and that ask waits for the user's Confirm even in a semi-auto " +
+      "batch. Then it waits for the user's Confirm in Canopy's window: " +
       'sessions running there end, the checks run again (refused, the sessions stay ended), the worktree is ' +
       'removed without force, and the branch is kept unless the user ' +
       "ticks its deletion; so is its copy on origin, which has a tick of its own when it's merged. This answers " +
@@ -541,7 +543,10 @@ async function removeWorktree(
   const spec = await removeAsk(found.actions.remove, found.repo, args['branch']);
   if (typeof spec === 'string') return { kind: 'error', message: spec };
   const branch = typeof args['branch'] === 'string' ? args['branch'].trim() : '';
-  return ask(found.actions, found.me, spec, { kind: 'remove', branches: [branch] }); // 7.6, P4
+  // T5-54: a changed local copy is the user's to decide, so no semi-auto batch runs it with no Confirm.
+  const scope: SemiAutoScope | undefined =
+    spec.differing.length > 0 ? undefined : { kind: 'remove', branches: [branch] };
+  return ask(found.actions, found.me, spec, scope); // 7.6, P4
 }
 
 async function endSession(
@@ -800,7 +805,10 @@ async function removeWorktrees(
       rows: rows.map((r) => r.row),
       act: (choices, how) => actOnRows(title, rows, choices, how),
     },
-    { kind: 'remove', branches: entries.map((e) => e.branch) },
+    // T5-54: a changed local copy in any row keeps the whole ask waiting for the user's Confirm.
+    entries.some((e) => e.differing.length > 0)
+      ? undefined
+      : { kind: 'remove', branches: entries.map((e) => e.branch) },
   ); // sprint 7.6, P4
 }
 

@@ -82,6 +82,17 @@ since a folder that ignores itself with a `.gitignore` of `*` (a virtualenv, and
 is listed by git with its own entries, `.venv/.gitignore` among them. Until then every cleanup in a Python repo was
 refused.
 
+*Note, 2026-12-17 (T5-54, maintainer):* a new worktree gets copies of the main folder's `.claude/settings.local.json`
+and top-level `.env*` ([ADR 0009](0009-creating-worktrees.md), amended), which its session may change. Step 2 still
+compares each with the main folder's byte for byte, and an unchanged copy is removed with the worktree as above. **A
+copy that changed** (a regular file in both folders, other bytes) **isn't refused: the ask names it in view, by path,
+as different from the main folder's, for the user to decide.** *Confirm* removes it with the worktree, the main
+folder's staying as it is; *Decline* keeps everything. Such an ask waits for the user's *Confirm* even in a semi-auto
+batch, alone or as a row of `remove_worktrees`, whose title names it: the batch's tick covers the safe case only. On
+*Confirm* the checks run again, and a copy that changed since the ask, and wasn't named, refuses the removal. Nothing
+from the files is shown, logged or sent. Any other local file the main folder lacks, or holds as another kind, and
+anything else in an ignored `.claude/` that differs, is refused as before.
+
 ## Alternatives considered
 
 - **`git worktree remove --force` after a merge check** — loses ignored and untracked files.

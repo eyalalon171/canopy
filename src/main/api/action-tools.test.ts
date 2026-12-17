@@ -891,6 +891,32 @@ describe('modes (sprint 7.6)', () => {
     expect(asks.done().map((d) => d.title)).toEqual(['End 2 sessions']);
   });
 
+  it('keeps a removal with a changed local copy waiting for Confirm, alone or in a batch (T5-54)', async () => {
+    const folder = worktree('task-t1-9-z');
+    sh(folder, 'config', 'core.excludesFile', '/dev/null');
+    writeFileSync(join(folder, '.gitignore'), '.env\n');
+    sh(folder, 'add', '.gitignore');
+    sh(folder, 'commit', '-q', '-m', 'ignore');
+    sh(paths.repo, 'merge', '-q', '--no-edit', sh(folder, 'rev-parse', 'HEAD'));
+    sh(paths.repo, 'update-ref', 'refs/remotes/origin/main', sh(paths.repo, 'rev-parse', 'main'));
+    // Fixture values of the test's own: the worktree's copy changed.
+    writeFileSync(join(paths.repo, '.env'), 'A=1');
+    writeFileSync(join(folder, '.env'), 'A=2');
+    const { call, asks, world } = setup();
+    const scopes: unknown[] = [];
+    (world.actions as ActionModel).semiAuto = (_caller, _repo, scope) => {
+      scopes.push(scope);
+      return true;
+    };
+    await call('remove_worktree', { branch: 'task-t1-9-z' });
+    await call('remove_worktrees', { branches: ['task-t1-9-z'] });
+    expect(scopes).toEqual([]);
+    expect(asks.list().map((a) => a.kind)).toEqual(['remove_worktree', 'remove_worktrees']);
+    expect(asks.list()[1]?.rows[0]?.title).toContain('its .env differs from the repo folder’s');
+    expect(asks.done()).toEqual([]);
+    expect(existsSync(folder)).toBe(true);
+  });
+
   it('tells main a session it ended ran with no Confirm, by `end_session` and by a removal (T5-104)', async () => {
     const folder = worktree('task-t1-9-z');
     sh(paths.repo, 'merge', '-q', '--no-edit', sh(folder, 'rev-parse', 'HEAD'));

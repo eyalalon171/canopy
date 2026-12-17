@@ -100,6 +100,15 @@ must be predictable, must never overwrite anything, and must not reach the netwo
   - **Checked:** once linked, the worktree must be on the branch asked for, with nothing in `git status`. A repo's own
     `post-checkout` hook, say, can leave files that a session would then commit. When it isn't, the start is refused
     with what was found, and the worktree is left as git made it: nothing is removed, and it shows as found.
+  - *Amended 2026-12-17 (T5-54, maintainer):* **copied, not linked.** The same files, by the same rules (a regular
+    file in the repo's folder, a path git ignores in the new worktree, nothing at it), are copied by the system's copy
+    call with nothing at the path allowed (`COPYFILE_EXCL`), keeping the file's mode, so a `.env` of `0600` stays
+    private. A worktree's session can then change its own local settings (Claude Code writes a *don't ask again* rule
+    there) without changing the main folder's, at the cost of drift, which removal names: [ADR
+    0005](0005-worktree-removal-safety.md)'s check compares each copy with the main folder's byte for byte, and a copy
+    that changed is named in the removal's ask, by path, for the user to decide. Canopy never shows, logs or sends a
+    value from these files: the copy moves bytes Canopy never holds, and removal compares bytes it never shows.
+    Worktrees made before keep their links, which removal still takes (T5-58).
 
 ADR 0008's "nothing is written inside the user's repos" is about Canopy's own data and still holds: Canopy stores
 nothing in a repo. The worktree folder, the branch and `.git/worktrees/` are git's, made at the user's request.
@@ -124,8 +133,8 @@ nothing in a repo. The worktree folder, the branch and `.git/worktrees/` are git
 
 - Worktrees sit beside the repo and stay until the user removes them (by hand, or with Phase 3's removal). A repo
   used with many sessions gathers sibling folders; that is the cost of never deleting anything in Phase 1.
-- A new worktree has no `node_modules`, `.env` or other ignored files: the per-repo setup script and linked local
-  files come in Phase 3 (brief decision 4).
+- A new worktree has no `node_modules`, `.env` or other ignored files: the per-repo setup script and the copied local
+  files (T5-45, T5-54) came later (brief decision 4).
 - Claude Code asks to trust each new folder; the user answers in the terminal (T1-1).
 - Sprint 1.5 (resume) must save each session's folder, since a session may run in a worktree.
 - Revisit if users want worktrees somewhere else (a per-repo folder setting), or ask Canopy to fetch first.
