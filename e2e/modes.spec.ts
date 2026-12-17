@@ -5,7 +5,8 @@
  * logged in the repo's *Messages* (P4). Another session's ask still waits. *Manual for this batch* and *All to manual*
  * make the next ask wait (P5). One that ran while another session is selected points from the sidebar's top (T7-3).
  * The built app, its own app data and the fake `claude`; the tick crosses from the window
- * to main and back (CLAUDE.md, sprint 5.18 retro).
+ * to main and back (CLAUDE.md, sprint 5.18 retro). Sprint 7.4: the tick is now the band's menu of three modes; its
+ * full-auto is `full-auto.spec.ts`'s.
  */
 import { execFileSync } from 'node:child_process';
 import {
@@ -150,9 +151,10 @@ function drive(page: Page) {
   const api = (key: string, tool: string, args: unknown) =>
     type(key, `api ${tool} ${JSON.stringify(args)}`);
   const asks = page.getByRole('region', { name: 'A session asks you' });
-  const tick = page.getByRole('checkbox', { name: 'Semi-auto for this batch' });
+  // Sprint 7.4: the start ask's mode is a menu (P2's look D), in place of 7.6's tick.
+  const tick = page.getByRole('combobox', { name: "This batch's mode" });
   const chip = page.getByRole('button', { name: /’s batch is semi-auto$/ });
-  const allManual = page.getByRole('region', { name: 'Semi-auto batches' });
+  const allManual = page.getByRole('region', { name: 'Batches in auto' });
   const done = page.getByRole('region', { name: 'Done in semi-auto' });
   return { session, terminal, type, api, asks, tick, chip, allManual, done };
 }
@@ -198,11 +200,11 @@ test('a semi-auto batch: one Confirm to start, its lead’s ends and cleanup wit
     await expect(asks).toHaveCount(1);
     const band = asks.locator('.mode-band');
     await expect(band).toContainText(
-      'remove its merged worktrees and delete their merged branches',
+      'removes its merged worktrees and deletes their merged branches',
     );
-    await expect(band).toContainText('the merge and any other session’s ask still wait');
-    await expect(tick).not.toBeChecked();
-    await tick.check();
+    await expect(band).toContainText('any other session’s ask still wait');
+    await expect(tick).toHaveValue('manual');
+    await tick.selectOption('semi-auto');
     await asks.getByRole('button', { name: /^Confirm/ }).click();
     await expect(terminal('s2')).toContainText('cwd:', { timeout: 20_000 });
     await expect(terminal('s3')).toContainText('cwd:', { timeout: 20_000 });
@@ -211,7 +213,7 @@ test('a semi-auto batch: one Confirm to start, its lead’s ends and cleanup wit
     const logged = () => (existsSync(log) ? readFileSync(log, 'utf8') : '');
     await expect
       .poll(logged, { timeout: 20_000 })
-      .toContain("Your batch is semi-auto, by the user's tick");
+      .toContain("Your batch is semi-auto, by the user's choice");
 
     // The tick crossed to main: kept in batch.json, and back on the repo row and the sidebar's top.
     const kept = join(data, 'batch.json');
@@ -219,7 +221,7 @@ test('a semi-auto batch: one Confirm to start, its lead’s ends and cleanup wit
       .poll(() => (existsSync(kept) ? readFileSync(kept, 'utf8') : ''), { timeout: 20_000 })
       .toMatch(/"mode": ?"semi-auto"/);
     await expect(chip).toBeVisible();
-    await expect(allManual).toContainText('1 batch semi-auto');
+    await expect(allManual).toContainText('1 batch in auto');
 
     // Another session's ask still waits, whatever the batch's mode.
     await type('s1', 'api sessions');
@@ -304,12 +306,12 @@ test('the default pre-sets the tick, and All to manual sets everything to manual
     await api('s1', 'start_sessions', {
       sessions: [{ item: 'T1-6', where: 'new_worktree', prompt: 'where am I' }],
     });
-    await expect(tick).toBeChecked();
+    await expect(tick).toHaveValue('semi-auto');
     await asks.getByRole('button', { name: /^Confirm/ }).click();
     await expect(terminal('s2')).toContainText('cwd:', { timeout: 20_000 });
     await expect(chip).toBeVisible({ timeout: 20_000 });
     await expect(chip).toHaveText('semi-auto');
-    await expect(allManual).toContainText('1 batch semi-auto');
+    await expect(allManual).toContainText('1 batch in auto');
 
     // Sprint 1.7's compact look, below 180 px: the chip one letter, All to manual the button alone; both still work.
     const border = page.getByRole('separator', { name: 'Sidebar width' });
@@ -317,7 +319,7 @@ test('the default pre-sets the tick, and All to manual sets everything to manual
     for (let i = 0; i < 7; i++) await page.keyboard.press('ArrowLeft');
     await expect(page.locator('aside.sidebar')).toHaveClass(/compact/);
     await expect(chip).toHaveText('A');
-    await expect(allManual).not.toContainText('1 batch semi-auto');
+    await expect(allManual).not.toContainText('1 batch in auto');
     await expect(allManual.getByRole('button', { name: 'All to manual' })).toHaveText('All manual');
 
     // All to manual: the batch, and the default.
@@ -356,7 +358,7 @@ test('a done line that ran out of view is a ✓ on Fly’s button, read in Fly�
       's1',
       `api start_sessions ${JSON.stringify({ sessions: [{ item: 'T1-6', where: 'new_worktree', prompt: 'where am I' }] })}`,
     );
-    await expect(tick).toBeChecked();
+    await expect(tick).toHaveValue('semi-auto');
     await asks.getByRole('button', { name: /^Confirm/ }).click();
     await expect(terminal('s2')).toContainText('cwd:', { timeout: 20_000 });
     await type('s1', 'api sessions');

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { BatchStore, isKeptBranch, type KeptBranch } from './store';
+import { BatchStore, isKeptBranch, isKeptTrain, type KeptBranch } from './store';
 
 const KEPT: KeptBranch = {
   repoPath: '/w/canopy',
@@ -63,5 +63,17 @@ describe('isKeptBranch', () => {
     // T5-129: the train's commit a car rode in with nothing to merge.
     expect(isKeptBranch({ ...KEPT, nothingToMerge: 'abe' })).toBe(true);
     expect(isKeptBranch({ ...KEPT, nothingToMerge: true })).toBe(false);
+  });
+});
+
+// Sprint 7.4 (P3): a train keeps full-auto as it keeps semi-auto; `batch.json` stays version 1.
+describe('isKeptTrain', () => {
+  const TRAIN = { repoPath: '/w/app', lead: 's-lead', told: [] };
+  it('takes no mode, semi-auto or full-auto, and nothing else', () => {
+    expect(isKeptTrain(TRAIN)).toBe(true);
+    expect(isKeptTrain({ ...TRAIN, mode: 'semi-auto' })).toBe(true);
+    expect(isKeptTrain({ ...TRAIN, mode: 'full-auto' })).toBe(true);
+    expect(isKeptTrain({ ...TRAIN, mode: 'manual' })).toBe(false);
+    expect(isKeptTrain({ ...TRAIN, mode: 'turbo' })).toBe(false);
   });
 });

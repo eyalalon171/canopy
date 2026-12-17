@@ -2017,11 +2017,11 @@ describe('BatchService modes (sprint 7.6)', () => {
 
   it('is semi-auto only from the lead with a batch, kept in batch.json, and read by the window (P3, P6)', async () => {
     const f = setUpModes();
-    expect(await f.service.setSemiAuto(paths.repo, 's-main')).toBe(false); // no batch yet
+    expect(await f.service.setMode(paths.repo, 's-main', 'semi-auto')).toBe(false); // no batch yet
     await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
-    expect(await f.service.setSemiAuto(paths.repo, 's-new')).toBe(false); // not the lead
+    expect(await f.service.setMode(paths.repo, 's-new', 'semi-auto')).toBe(false); // not the lead
     expect(f.service.modeOf(paths.repo)).toBe('manual');
-    expect(await f.service.setSemiAuto(paths.repo, 's-main')).toBe(true);
+    expect(await f.service.setMode(paths.repo, 's-main', 'semi-auto')).toBe(true);
     expect(f.service.modeOf(paths.repo)).toBe('semi-auto');
     expect(f.service.trainOf(paths.repo)?.mode).toBe('semi-auto');
     expect(f.service.batchOf(paths.repo)?.train?.mode).toBe('semi-auto');
@@ -2043,11 +2043,27 @@ describe('BatchService modes (sprint 7.6)', () => {
     expect(saved.modeOf(paths.repo)).toBe('semi-auto');
   });
 
+  it('keeps full-auto as semi-auto is, and covers the same asks (7.4, P3)', async () => {
+    const f = setUpModes();
+    await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
+    expect(await f.service.setMode(paths.repo, 's-main', 'full-auto')).toBe(true);
+    expect(f.service.modeOf(paths.repo)).toBe('full-auto');
+    expect(f.service.batchOf(paths.repo)?.train?.mode).toBe('full-auto');
+    expect(f.service.semiAutoCovers('s-main', paths.repo, { kind: 'adopt' })).toBe(true);
+    expect(
+      f.service.semiAutoCovers('s-main', paths.repo, { kind: 'remove', branches: ['task-t1-1-a'] }),
+    ).toBe(true);
+    expect(f.service.semiAutoCovers('s-new', paths.repo, { kind: 'adopt' })).toBe(false); // not the lead
+    expect(await f.service.setManual(paths.repo)).toBe(true);
+    expect(f.service.modeOf(paths.repo)).toBe('manual');
+    expect(f.service.semiAutoCovers('s-main', paths.repo, { kind: 'adopt' })).toBe(false);
+  });
+
   it('covers the lead’s asks about its own batch only (P4)', async () => {
     const f = setUpModes();
     await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
     expect(f.service.semiAutoCovers('s-main', paths.repo, { kind: 'adopt' })).toBe(false); // manual
-    await f.service.setSemiAuto(paths.repo, 's-main');
+    await f.service.setMode(paths.repo, 's-main', 'semi-auto');
     const covers = (caller: string, scope: Parameters<BatchService['semiAutoCovers']>[2]) =>
       f.service.semiAutoCovers(caller, paths.repo, scope);
 
@@ -2074,7 +2090,7 @@ describe('BatchService modes (sprint 7.6)', () => {
   it('keeps an ended worker’s branch in the batch while its worktree is there: its removal needs no Confirm (T5-95)', async () => {
     const f = setUpModes();
     await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
-    await f.service.setSemiAuto(paths.repo, 's-main');
+    await f.service.setMode(paths.repo, 's-main', 'semi-auto');
     const covers = () =>
       f.service.semiAutoCovers('s-main', paths.repo, {
         kind: 'remove',
@@ -2102,7 +2118,7 @@ describe('BatchService modes (sprint 7.6)', () => {
   it('keeps a merged worker’s branch in the batch once its session ended, while its worktree is there (T5-99)', async () => {
     const f = setUpModes();
     await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
-    await f.service.setSemiAuto(paths.repo, 's-main');
+    await f.service.setMode(paths.repo, 's-main', 'semi-auto');
     pushFile(join(paths.dir, 'wt-a'), 'task-t1-1-a', 'a.ts', 'a\n');
     await f.service.check();
     mergeOnOrigin('task-t1-1-a');
@@ -2135,7 +2151,7 @@ describe('BatchService modes (sprint 7.6)', () => {
   it('drops to manual on the user’s switch, at once, and tells the lead once (P5, P6)', async () => {
     const f = setUpModes();
     await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
-    await f.service.setSemiAuto(paths.repo, 's-main');
+    await f.service.setMode(paths.repo, 's-main', 'semi-auto');
     f.notices.length = 0;
     const manual = f.service.setManual(paths.repo);
     // At once: before the check that follows it finishes.
@@ -2151,7 +2167,7 @@ describe('BatchService modes (sprint 7.6)', () => {
   it('sets every batch to manual with All to manual (P5)', async () => {
     const f = setUpModes();
     await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
-    await f.service.setSemiAuto(paths.repo, 's-main');
+    await f.service.setMode(paths.repo, 's-main', 'semi-auto');
     await f.service.allToManual();
     expect(f.service.modeOf(paths.repo)).toBe('manual');
   });
@@ -2159,7 +2175,7 @@ describe('BatchService modes (sprint 7.6)', () => {
   it('ends with the batch: its last branch gone, or its lead gone (P3)', async () => {
     const f = setUpModes();
     await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
-    await f.service.setSemiAuto(paths.repo, 's-main');
+    await f.service.setMode(paths.repo, 's-main', 'semi-auto');
     f.notices.length = 0;
     // The worker's session is removed with its worktree: its branch leaves the batch, and so does the mode, with the
     // lead (T5-93).
@@ -2180,7 +2196,7 @@ describe('BatchService modes (sprint 7.6)', () => {
 
     // A lead that goes takes its batch's mode with it.
     await f.service.join(paths.repo, 'task-t1-2-b', 's-main');
-    await f.service.setSemiAuto(paths.repo, 's-main');
+    await f.service.setMode(paths.repo, 's-main', 'semi-auto');
     expect(await f.service.setCoordinator(paths.repo, undefined)).toBe(true);
     expect(f.service.modeOf(paths.repo)).toBe('manual');
   });
@@ -2623,7 +2639,7 @@ describe('BatchService reads while a confirmed start starts (T5-133)', () => {
   it('answers from the whole confirmed list and its tick until the start ended', async () => {
     const f = setUp();
     f.members.forEach((m, i) => (f.members[i] = { ...m, running: true }));
-    f.service.startConfirmed(paths.repo, 's-main', ['task-t1-1-a', 'T1-2'], true);
+    f.service.startConfirmed(paths.repo, 's-main', ['task-t1-1-a', 'T1-2'], 'semi-auto');
     expect(f.service.modeOf(paths.repo)).toBe('semi-auto'); // the tick, before any branch joined
     expect(f.service.startingOf(paths.repo)).toEqual({
       lead: 's-main',
@@ -2644,13 +2660,13 @@ describe('BatchService reads while a confirmed start starts (T5-133)', () => {
     // Once the start ended, the mode is the batch's own: semi-auto only if the tick was set on it.
     f.service.startEnded(paths.repo, 's-main');
     expect(f.service.modeOf(paths.repo)).toBe('manual');
-    expect(await f.service.setSemiAuto(paths.repo, 's-main')).toBe(true);
+    expect(await f.service.setMode(paths.repo, 's-main', 'semi-auto')).toBe(true);
     expect(f.service.modeOf(paths.repo)).toBe('semi-auto');
   });
 
   it('keeps the batch’s mode for a start with no tick, and forgets a start that never joined', async () => {
     const f = await setUpTrain();
-    await f.service.setSemiAuto(paths.repo, 's-main');
+    await f.service.setMode(paths.repo, 's-main', 'semi-auto');
     f.service.startConfirmed(paths.repo, 's-main', ['T1-3'], undefined);
     expect(f.service.modeOf(paths.repo)).toBe('semi-auto');
     expect(f.service.trainOf(paths.repo)?.reason).toBe('0 of 3 ready; 1 still starting');

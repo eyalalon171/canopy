@@ -36,6 +36,7 @@ import {
 } from './rule';
 import type { KeptBranch, KeptTrain } from './store';
 import { buildTrain, dropTrainRef, treeCheck, type GitRun, type TrainCar } from './train';
+import type { BatchMode, Mode } from '../../shared/modes'; // sprint 7.4
 
 /**
  * What a session reports with `gate`: a run starting, its outcome, or (sprint 5.22, P7) a *running* report withdrawn,
@@ -254,7 +255,7 @@ export class BatchService {
    */
   readonly #starting = new Map<
     string,
-    { readonly lead: string; names: string[]; readonly semiAuto?: boolean }
+    { readonly lead: string; names: string[]; readonly mode?: Mode }
   >();
   /** The ownership warnings sent (P2), once per session, file and other branch: kept in memory only. */
   readonly #warned = new Set<string>();
@@ -566,30 +567,30 @@ export class BatchService {
   // with the batch: once none of its branches is left, its lead goes, or the user sets it to manual.
 
   /**
-   * A repo's batch's mode (P3, P6): semi-auto only from the user's tick at its start. T5-133: while a confirmed start
-   * that carried the tick starts its sessions, the tick: the mode it sets once they started.
+   * A repo's batch's mode (P3, P6): semi-auto (7.4: or full-auto) only from the user's choice at its start. T5-133:
+   * while a confirmed start that carried the choice starts its sessions, that choice: the mode it sets once they started.
    */
-  modeOf(repoPath: string): 'manual' | 'semi-auto' {
-    const tick = this.#starting.get(repoPath)?.semiAuto;
-    if (tick !== undefined) return tick ? 'semi-auto' : 'manual';
+  modeOf(repoPath: string): Mode {
+    const chosen = this.#starting.get(repoPath)?.mode;
+    if (chosen !== undefined) return chosen;
     return this.#trains.get(repoPath)?.mode ?? 'manual';
   }
 
   /**
    * T5-133: the user confirmed `caller`'s start of plan items in its repo, which join its batch as their sessions
-   * start: `names` are the confirmed rows' branches (or items, when a branch isn't named yet), and `semiAuto` the
+   * start: `names` are the confirmed rows' branches (or items, when a branch isn't named yet), and `mode` the
    * ask's tick, when it carried one. Kept until `startEnded`; each name goes as its branch joins.
    */
   startConfirmed(
     repoPath: string,
     caller: string,
     names: readonly string[],
-    semiAuto: boolean | undefined,
+    mode: Mode | undefined,
   ): void {
     this.#starting.set(repoPath, {
       lead: caller,
       names: [...new Set(names)],
-      ...(semiAuto === undefined ? {} : { semiAuto }),
+      ...(mode === undefined ? {} : { mode }),
     });
     const view = this.#trainViews.get(repoPath);
     if (view?.state === 'building')
@@ -661,19 +662,21 @@ export class BatchService {
   }
 
   /**
-   * The user ticked *Semi-auto for this batch* on `caller`'s confirmed start (P3): its batch is semi-auto, kept in
+   * The user chose semi-auto (7.4: or full-auto) on `caller`'s confirmed start (P3): its batch keeps that mode, in
    * `batch.json`, once the start made `caller` the lead and a branch joined. False otherwise, and nothing changes.
    */
-  async setSemiAuto(repoPath: string, caller: string): Promise<boolean> {
+  async setMode(repoPath: string, caller: string, mode: BatchMode): Promise<boolean> {
     const train = this.#trains.get(repoPath);
     if (train?.lead !== caller || !this.#hasBatch(repoPath)) return false;
-    if (train.mode !== 'semi-auto') {
-      train.mode = 'semi-auto';
+    if (train.mode !== mode) {
+      train.mode = mode;
       this.#save();
       const name = this.world.members().find((m) => m.sessionId === caller)?.name;
       this.world.note?.(
         repoPath,
-        `This batch is semi-auto, as the user ticked at its start: ${name ?? 'its lead'}'s asks about it run with no Confirm.`,
+        mode === 'semi-auto'
+          ? `This batch is semi-auto, as the user chose at its start: ${name ?? 'its lead'}'s asks about it run with no Confirm.`
+          : `This batch is full-auto, as the user chose at its start: ${name ?? 'its lead'}'s asks about it run with no Confirm, it merges the passed train, and it proposes answers on its workers' dialogs, which the user still answers.`,
       );
     }
     await this.check(repoPath);
@@ -699,7 +702,7 @@ export class BatchService {
     return true;
   }
 
-  /** *All to manual* (P5): every semi-auto batch. */
+  /** *All to manual* (P5): every semi-auto (7.4: and full-auto) batch. */
   async allToManual(): Promise<void> {
     for (const repoPath of [...this.#trains.keys()]) await this.setManual(repoPath);
   }
@@ -711,7 +714,8 @@ export class BatchService {
    */
   semiAutoCovers(caller: string, repoPath: string, scope: SemiAutoScope): boolean {
     const train = this.#trains.get(repoPath);
-    if (train?.mode !== 'semi-auto' || train.lead !== caller || !this.#runs(caller)) return false;
+    // Sprint 7.4 (P3): full-auto covers all that semi-auto does.
+    if (train?.mode === undefined || train.lead !== caller || !this.#runs(caller)) return false;
     const own = (branch: string | undefined): boolean =>
       branch !== undefined &&
       (branch === train.planBranch ||

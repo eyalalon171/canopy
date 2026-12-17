@@ -19,6 +19,7 @@
 import type { CheckRecord, GateRecord } from './rule';
 import type { TrainCar } from './train';
 import { VersionedFile } from '../json-file';
+import { isBatchMode, type BatchMode } from '../../shared/modes'; // sprint 7.4
 
 export const BATCH_VERSION = 1;
 
@@ -100,9 +101,10 @@ export interface KeptTrain {
   readonly planBranch?: string;
   /**
    * Sprint 7.6 (P3): the batch's mode, set by the user's tick on its start ask: semi-auto lets its lead's asks about
-   * the batch run with no *Confirm*. Absent is manual.
+   * the batch run with no *Confirm*. Absent is manual. Sprint 7.4 (P3): or full-auto, which also lets its lead `merge`
+   * a passed train and `propose` answers; `batch.json` stays version 1, as the field stays optional.
    */
-  readonly mode?: 'semi-auto';
+  readonly mode?: BatchMode;
   /**
    * T5-93: a branch joined the lead's batch since it became the lead. Once none of its branches is left (and its own
    * `plan-*` merged), the batch is done and the lead stops being the repo's lead.
@@ -186,7 +188,7 @@ export function isKeptTrain(value: unknown): value is KeptTrain {
     (t['check'] === undefined || isCheck(t['check'])) &&
     (t['merged'] === undefined || typeof t['merged'] === 'boolean') &&
     optionalString(t['planBranch']) &&
-    (t['mode'] === undefined || t['mode'] === 'semi-auto') && // sprint 7.6
+    (t['mode'] === undefined || isBatchMode(t['mode'])) && // sprint 7.6; 7.4: full-auto too
     (t['joined'] === undefined || typeof t['joined'] === 'boolean') && // T5-93
     strings(t['told'])
   );

@@ -544,7 +544,7 @@ export interface RailBatch {
   readonly branches: readonly RailBranch[];
   /** The lead's name, when the batch has one. */
   readonly lead?: string;
-  readonly mode: 'semi-auto' | 'manual';
+  readonly mode: 'manual' | 'semi-auto' | 'full-auto'; // sprint 7.4: full-auto too
   /** The train's state and why, when the repo has a lead's batch. */
   readonly train?: { readonly state: string; readonly reason: string };
 }
@@ -601,7 +601,7 @@ export function railBatch(
   return {
     branches,
     ...(leadName === undefined ? {} : { lead: leadName }),
-    mode: train?.mode === 'semi-auto' ? 'semi-auto' : 'manual',
+    mode: train?.mode ?? 'manual', // sprint 7.4
     ...(train === undefined ? {} : { train: { state: train.state, reason: train.reason } }),
   };
 }

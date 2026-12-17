@@ -46,6 +46,7 @@ const WORKTREE_CHOICES: readonly { value: WorktreeChoice; label: string }[] = [
 const MODE_CHOICES: readonly { value: Mode; label: string }[] = [
   { value: 'manual', label: 'Manual' },
   { value: 'semi-auto', label: 'Semi-auto' },
+  { value: 'full-auto', label: 'Full-auto' }, // sprint 7.4
 ];
 
 const FOUND_CHOICES: readonly { value: FoundWorktrees; label: string }[] = [
@@ -222,7 +223,7 @@ export function SettingsView({
               k="modes.default"
               label="A batch's mode starts as"
               options={MODE_CHOICES}
-              help="What a batch's start ask pre-sets its Semi-auto tick to; you choose at each start. In a semi-auto batch its lead removes merged worktrees with their branches, ends its sessions, starts a worker again and adopts a branch with no Confirm. Each repo can change it on its own page."
+              help="What a batch's start ask pre-sets its mode to; you choose at each start. In a semi-auto batch its lead removes merged worktrees with their branches, ends its sessions, starts a worker again and adopts a branch with no Confirm. Full-auto adds the merge of a passed train, and the lead's proposals on its workers' dialogs, which you still answer. Each repo can change it on its own page."
             />
             <h4>Open in…</h4>
             <SelectField

@@ -2,6 +2,7 @@
  * A batch's merge order as main works it out and the window and the session API show it (sprint 5.7, ADR 0023), and a
  * lead's batch merged as a train (sprint 5.18, ADR 0024).
  */
+import type { BatchMode } from './modes'; // sprint 7.4
 
 /**
  * A branch's state. *ready* (sprint 5.18) is a branch of a lead's batch with a check passed on its pushed head, which
@@ -46,8 +47,8 @@ export interface TrainView {
   };
   /** One line saying why it's in this state. */
   readonly reason: string;
-  /** Sprint 7.6 (P3, P6): the batch's mode, the user's tick on its start ask; absent is manual. */
-  readonly mode?: 'semi-auto';
+  /** Sprint 7.6 (P3, P6): the batch's mode, the user's tick on its start ask; absent is manual. 7.4: or full-auto. */
+  readonly mode?: BatchMode;
 }
 
 /** Something a branch waits on: an item or branch, and why. */

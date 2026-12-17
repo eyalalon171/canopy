@@ -166,6 +166,14 @@
   --fly-key: #4ade80;
   --fly-key-wash: rgb(74 222 128 / 14%);
   --fly-key-line: rgb(74 222 128 / 55%);
+
+  /*
+   * Sprint 7.4 (P2's look): full-auto in orchid, its band and the repo's chip; the table's chosen column washed; the
+   * lead's proposal in its own gold (--lead-mark), a ring on the proposed button
+   */
+  --mode-full: #c586c0;
+  --mode-full-band-bg: rgb(197 134 192 / 9%);
+  --mode-chosen-bg: rgb(255 255 255 / 6%);
 }
 
 * {
@@ -4226,7 +4234,7 @@ button.plan-start-place:hover:not(:disabled) {
   cursor: default;
 }
 
-/* *N batches semi-auto · All to manual*, under *Add repository…* while one is (P5). */
+/* *N batches in auto · All to manual*, under *Add repository…* while one is (P5; 7.4: full-auto too). */
 .all-manual {
   display: flex;
   align-items: center;
@@ -6018,4 +6026,59 @@ button.plan-start-place:hover:not(:disabled) {
 
 .fly-hud-running .fly-running-tool {
   color: var(--text-strong);
+}
+
+/* ------------------------------------------------------------------------------------------------------------------ */
+/* Sprint 7.4: full-auto (P2's look: D for the mode, B for the proposal, C for the count). */
+
+/* The start ask's mode: a menu and a table, the band orchid in full-auto (amber in semi-auto, as 7.6's). */
+.mode-band:not(.on) {
+  border-left-color: var(--line-input);
+  background: none;
+}
+
+.mode-band.full-auto {
+  border-left-color: var(--mode-full);
+  background: var(--mode-full-band-bg);
+}
+
+.mode-band-tick select {
+  margin-left: 4px;
+  font-weight: 400;
+}
+
+.mode-table {
+  margin: 4px 0 2px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.mode-table th,
+.mode-table td {
+  padding: 1px 10px 1px 4px;
+  color: var(--text-soft);
+  text-align: left;
+}
+
+.mode-table th {
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+.mode-table td.yes {
+  color: var(--mode-done);
+}
+
+.mode-table td.no {
+  color: var(--text-faint);
+}
+
+.mode-table .chosen {
+  background: var(--mode-chosen-bg);
+}
+
+/* The repo's chip in full-auto. */
+.repo-row .mode-chip.full-auto {
+  border-color: var(--mode-full);
+  color: var(--mode-full);
 }

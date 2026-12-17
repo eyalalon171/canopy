@@ -5,12 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Ask } from '../../shared/asks';
 import { AskList, MAX_ASKS_PER_SESSION, ranBy, type AskHow } from '../asks/list';
-import {
-  SEMI_AUTO_CHOICE,
-  SEMI_AUTO_LABEL,
-  SEMI_AUTO_LETS,
-  SEMI_AUTO_STILL,
-} from '../../shared/modes'; // sprint 7.6
+import { FULL_AUTO_CHOICE, MODE_TABLE, MODES_STILL, SEMI_AUTO_CHOICE } from '../../shared/modes'; // sprint 7.6; 7.4: the menu
 import { shownFolder } from '../asks/shown-path';
 import { expectTrimmed } from '../asks/test-text';
 import { gitRun, linksInto, type RemoveWorld } from '../asks/remove-worktree';
@@ -778,27 +773,51 @@ describe('a `/canopy:` first command names a skill of the plugin (T5-134, #222)'
 describe('modes (sprint 7.6)', () => {
   const items = { sessions: [{ item: 'T1-1', prompt: 'build it now' }] };
 
-  it('puts the Semi-auto tick on a start that makes a batch, pre-set, in its band (P3)', async () => {
+  it('puts the mode menu on a start that makes a batch, pre-set, in its band (P3; 7.4: three modes)', async () => {
     const { call, asks, notices, world } = setup();
     const actions = world.actions as ActionModel;
     const set: string[] = [];
     actions.startMode = (caller, repoPath) =>
-      caller === 'lead' && repoPath === paths.repo ? { preset: true } : undefined;
-    actions.setSemiAuto = (repoPath, caller) => {
-      set.push(`${repoPath} ${caller}`);
+      caller === 'lead' && repoPath === paths.repo ? { preset: 'semi-auto' } : undefined;
+    actions.setMode = (repoPath, caller, mode) => {
+      set.push(`${repoPath} ${caller} ${mode}`);
       return Promise.resolve(true);
     };
     await call('start_sessions', items);
     const ask = only(asks);
-    expect(ask.choices).toEqual([{ id: SEMI_AUTO_CHOICE, label: SEMI_AUTO_LABEL, on: true }]);
+    expect(ask.choices).toEqual([
+      { id: SEMI_AUTO_CHOICE, label: 'Semi-auto', on: true },
+      { id: FULL_AUTO_CHOICE, label: 'Full-auto', on: false },
+    ]);
     expect(ask.band).toEqual({
-      choice: SEMI_AUTO_CHOICE,
-      lets: SEMI_AUTO_LETS,
-      still: SEMI_AUTO_STILL,
+      semi: SEMI_AUTO_CHOICE,
+      full: FULL_AUTO_CHOICE,
+      rows: MODE_TABLE,
+      still: MODES_STILL,
     });
     await asks.confirm(ask.id, ['row-1', SEMI_AUTO_CHOICE]);
-    expect(set).toEqual([`${paths.repo} lead`]);
-    expect(notices.at(-1)?.[1]).toContain("Your batch is semi-auto, by the user's tick");
+    expect(set).toEqual([`${paths.repo} lead semi-auto`]);
+    expect(notices.at(-1)?.[1]).toContain("Your batch is semi-auto, by the user's choice");
+  });
+
+  it('keeps full-auto when both are on, pre-set from full-auto, and tells the lead to merge and propose (7.4, P3)', async () => {
+    const { call, asks, notices, world } = setup();
+    const actions = world.actions as ActionModel;
+    const set: string[] = [];
+    actions.startMode = () => ({ preset: 'full-auto' });
+    actions.setMode = (_repoPath, _caller, mode) => {
+      set.push(mode);
+      return Promise.resolve(true);
+    };
+    await call('start_sessions', items);
+    const ask = only(asks);
+    expect(ask.choices.map((c) => c.on)).toEqual([true, true]);
+    await asks.confirm(ask.id, ['row-1', SEMI_AUTO_CHOICE, FULL_AUTO_CHOICE]);
+    expect(set).toEqual(['full-auto']);
+    const said = notices.at(-1)?.[1] ?? '';
+    expect(said).toContain("Your batch is full-auto, by the user's choice");
+    expect(said).toContain('call `merge` with no question');
+    expect(said).toContain('`propose`');
   });
 
   it('leaves the batch manual when the tick is off, and offers none when the start widens a batch (P3)', async () => {
@@ -806,8 +825,8 @@ describe('modes (sprint 7.6)', () => {
     const actions = world.actions as ActionModel;
     let starts = true;
     const set: string[] = [];
-    actions.startMode = () => (starts ? { preset: false } : undefined);
-    actions.setSemiAuto = (repoPath) => {
+    actions.startMode = () => (starts ? { preset: 'manual' } : undefined);
+    actions.setMode = (repoPath) => {
       set.push(repoPath);
       return Promise.resolve(true);
     };
@@ -830,11 +849,11 @@ describe('modes (sprint 7.6)', () => {
     const { call, asks, done, world } = setup();
     const actions = world.actions as ActionModel;
     const heard: string[] = [];
-    actions.startMode = (caller) => (caller === 'lead' ? { preset: false } : undefined);
-    actions.setSemiAuto = () => Promise.resolve(true);
-    actions.startConfirmed = (repoPath, caller, names, semiAuto) =>
+    actions.startMode = (caller) => (caller === 'lead' ? { preset: 'manual' } : undefined);
+    actions.setMode = () => Promise.resolve(true);
+    actions.startConfirmed = (repoPath, caller, names, mode) =>
       heard.push(
-        `confirmed ${repoPath} ${caller} [${names.join(', ')}] ${String(semiAuto)} after ${String(done.length)}`,
+        `confirmed ${repoPath} ${caller} [${names.join(', ')}] ${String(mode)} after ${String(done.length)}`,
       );
     actions.startEnded = (repoPath, caller) =>
       heard.push(`ended ${repoPath} ${caller} after ${String(done.length)}`);
@@ -849,7 +868,7 @@ describe('modes (sprint 7.6)', () => {
     // Row 2 unticked: only row 1 starts.
     await asks.confirm(ask.id, ['row-1', SEMI_AUTO_CHOICE]);
     expect(heard).toEqual([
-      `confirmed ${paths.repo} lead [${String(branches[0])}] true after 0`,
+      `confirmed ${paths.repo} lead [${String(branches[0])}] semi-auto after 0`,
       `ended ${paths.repo} lead after ${String(done.length)}`,
     ]);
     expect(done.length).toBeGreaterThan(0);

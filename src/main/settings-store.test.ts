@@ -156,7 +156,9 @@ describe('modes (sprint 7.6, P2)', () => {
   it('starts manual, takes a mode as the default, and refuses anything else', () => {
     expect(DEFAULT_SETTINGS.modes).toEqual({ default: 'manual', repos: {} });
     expect(checkValue('modes.default', 'semi-auto')).toEqual({ ok: true, value: 'semi-auto' });
-    expect(checkValue('modes.default', 'full-auto')).toMatchObject({ ok: false });
+    // Sprint 7.4 (P3): full-auto is a mode too.
+    expect(checkValue('modes.default', 'full-auto')).toEqual({ ok: true, value: 'full-auto' });
+    expect(checkValue('modes.default', 'turbo')).toMatchObject({ ok: false });
   });
 
   it('reads each repo’s own mode from the file, dropping entries that aren’t one', () => {

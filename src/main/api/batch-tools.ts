@@ -27,6 +27,7 @@ import { itemOf } from '../batch/rule';
 import type { ReportResult, SemiAutoScope } from '../batch/service';
 import { runSemiAuto } from './semi-auto'; // sprint 7.6
 import type { DirectoryEntry } from './directory';
+import type { Mode } from '../../shared/modes'; // sprint 7.4
 import type { ApiRepo, ToolAnswer, ToolDefinition } from './tools';
 
 /** What the tools need of the batch (`BatchService`); sprint 5.24 (P1): the adopt ask's check and act. */
@@ -72,7 +73,7 @@ export interface BatchModel extends AdoptModel {
   /** Sprint 5.24 (P5): the repo's lead and the name it's shown by. */
   leadOf(repoPath: string): { id: string; name?: string } | undefined;
   /** Sprint 7.6 (P4, P6): the batch's mode, and whether its semi-auto covers a lead's ask. */
-  modeOf?(repoPath: string): 'manual' | 'semi-auto';
+  modeOf?(repoPath: string): Mode; // sprint 7.4: or full-auto
   /** T5-133: a confirmed start's branches (or items) still starting, not in the batch yet, and its asker. */
   startingOf?(repoPath: string): { lead: string; names: readonly string[] } | undefined;
   semiAutoCovers?(caller: string, repoPath: string, scope: SemiAutoScope): boolean;

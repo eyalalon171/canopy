@@ -206,6 +206,8 @@ import { stopAsked } from './stop-session'; // T7-20 (T5-119)
 import { isLeaveKey } from './leave-key'; // T7-28
 import { FLY_RUNNING_CHANNELS } from '../shared/api'; // T7-21
 import { RunningTools } from './fly/running'; // T7-21
+// Sprint 7.4: full-auto (the mode menu, `merge`, `propose` and the shadow count).
+import type { Mode } from '../shared/modes';
 
 // Development runs keep their data in `canopy-dev`, and tests and checks in a folder of their own, packaged or not
 // (sprint 1.2, P10; sprint 4.1, ADR 0016).
@@ -1800,11 +1802,11 @@ async function main(): Promise<void> {
             semiAuto: (caller, repoPath, scope) =>
               batch?.service.semiAutoCovers(caller, repoPath, scope) ?? false,
             startMode: (caller, repoPath) => startMode(caller, repoPath),
-            setSemiAuto: async (repoPath, caller) =>
-              (await batch?.service.setSemiAuto(repoPath, caller)) ?? false,
+            setMode: async (repoPath, caller, mode) =>
+              (await batch?.service.setMode(repoPath, caller, mode)) ?? false,
             // T5-133: a confirmed start's whole list and tick, for the reads while its sessions start.
-            startConfirmed: (repoPath, caller, names, semiAuto) =>
-              batch?.service.startConfirmed(repoPath, caller, names, semiAuto),
+            startConfirmed: (repoPath, caller, names, mode) =>
+              batch?.service.startConfirmed(repoPath, caller, names, mode),
             startEnded: (repoPath, caller) => batch?.service.startEnded(repoPath, caller),
           }, // 5.11
   });
@@ -2626,15 +2628,15 @@ async function startCanopySession(cols: number, rows: number): Promise<StartSess
 // Sprint 7.6: the modes. A batch's start tick is pre-set from the repo's mode, else the global default (P3); the window
 // sets a repo's own mode (P2) and drops a batch, or everything, to manual (P5).
 
-/** A start's *Semi-auto* tick (P3): its pre-set when `caller`'s start in `repoPath` starts a batch, else undefined. */
-function startMode(caller: string, repoPath: string): { readonly preset: boolean } | undefined {
+/** A start's mode (P3; 7.4: a menu of three): its pre-set when `caller`'s start in `repoPath` starts a batch. */
+function startMode(caller: string, repoPath: string): { readonly preset: Mode } | undefined {
   const service = batch?.service;
   if (service === undefined || !service.startsBatch(repoPath, caller)) return undefined;
   const mode = presetMode(
     settings?.repoMode(repoPath),
     settings?.settings.modes.default ?? 'manual',
   );
-  return { preset: mode === 'semi-auto' };
+  return { preset: mode };
 }
 
 function registerModes(): void {
