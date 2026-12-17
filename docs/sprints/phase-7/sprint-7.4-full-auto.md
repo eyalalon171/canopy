@@ -354,6 +354,16 @@ T4-59, T7-43, T7-44 (with T5-130), T5-54, T7-41, T7-42 and T5-120. The boundary,
   which the runs hold for Edit (`file_path`, `old_string`, `new_string`, `replace_all`), NotebookEdit
   (`notebook_path`, `cell_id`, `edit_mode`, `new_source`), Read (`file_path`), Write (`file_path`, `content`) and Bash
   (`command`, `description`).
+- 2026-12-17 — **P2, the look**: a static page on the window's own `styles.css`, three questions of four variants
+  each, dark, rendered with Playwright's cached Chromium and handed over as a private artifact. The maintainer picked:
+  - **the mode choice: D**, a menu (*This batch's mode*: *Manual*, *Semi-auto*, *Full-auto*) in the band, and a table
+    of what each mode lets the lead do with no *Confirm* (cleans up; ends, restarts and adopts; merges the passed
+    train; proposes answers), the chosen column washed; the band amber for semi-auto and orchid for full-auto;
+  - **the proposal: B**, a gold ring and a *lead* badge on the proposed button, and one line under the buttons with
+    the lead's name and its reason; a pass, *Session 1 left this to you.*; outside the limit, *Outside the lead's
+    limit: … Not sent to the lead.*; sent and not yet answered, *◌ with Session 1*;
+  - **the count: C**, a figure on *Fly*'s rail under the repo (matched share, and proposals of 50) with the criteria
+    in its tooltip, and the whole count with the four criteria on the repo's *Settings* page.
 
 ## Close
 
