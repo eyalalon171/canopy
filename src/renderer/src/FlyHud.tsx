@@ -1,6 +1,6 @@
 /**
  * Fly's HUD (sprint 7.8, the Fly focus brief, decisions 5 to 7): one session in the 3 × 3 centre of a 5 × 5 grid, the
- * others in the ring around it in the overview's order, the nearest 16 when there are more. T7-23 (spike 2's HUD D)
+ * others in the ring around it in fixed slots (T7-42, below). T7-23 (spike 2's HUD D)
  * gives each ring tile the overview tile's edge and status line, and the centre's head one strip tinted in its light's
  * colour, with its status and time, name, place and marks. The centre is readable
  * and follows the session as it works: its head, its last three turns from *Activity*'s rows (the prompt, the tools
@@ -12,6 +12,9 @@
  * and Shift+↓ scroll it in their place, as they do the overview's grown tile, which shares its cues and its reveal.
  * T7-41 (#240, the spike's B): a ring tile's foot has the first two of its sidebar card's other marks as pills and `+N`
  * for the rest; the centre has its repo's line above its head, and its pills in a strip at its foot.
+ * T7-42 (#241's variant D): every session keeps a fixed slot in the ring, in the sidebar's order, each repo opened by a
+ * divider cell; the centred session's slot is an empty socket pointing at the centre, and past the ring's cells it
+ * turns in fixed pages.
  */
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
@@ -22,7 +25,16 @@ import type { FlyCard, FlyTurnStart } from '../../shared/fly';
 import type { RepoPlan } from '../../shared/plan';
 import { FlyAnswer } from './FlyAnswer';
 import { turnStarter } from './activity-view';
-import { cardOf, revealBy, RING_CELLS, ringOf, scrollCue, toolsLine, withTurn } from './fly-focus';
+import {
+  cardOf,
+  revealBy,
+  RING_CELLS,
+  ringOf,
+  scrollCue,
+  toolsLine,
+  towardCentre, // T7-42
+  withTurn,
+} from './fly-focus';
 import {
   ClaudeCardBody,
   litClass,
@@ -254,7 +266,7 @@ export function FlyHud({
 }: Props) {
   const session = order.find((s) => s.key === centre);
   const ring = ringOf(
-    order.map((s) => s.key),
+    order.map((s) => ({ key: s.key, repo: s.repoPath })),
     centre,
   );
   const byKey = new Map(order.map((s) => [s.key, s]));
@@ -351,10 +363,69 @@ export function FlyHud({
         };
   return (
     <div className="fly-hud" role="group" aria-label="HUD" ref={root} tabIndex={-1}>
-      {ring.map((key, n) => {
-        const s = byKey.get(key);
+      {ring.map((entry, n) => {
         const cell = RING_CELLS[n];
-        if (s === undefined || cell === undefined) return null;
+        if (cell === undefined) return null;
+        const style = { gridRow: cell[0], gridColumn: cell[1] };
+        // T7-42: a repo's divider, the page's last cell, and the cells a page leaves empty.
+        if (entry.kind === 'repo') {
+          const name = repos.find((r) => r.path === entry.repo)?.name ?? entry.repo;
+          return (
+            <div
+              key={`repo:${entry.repo}`}
+              className="fly-hud-divider"
+              style={style}
+              data-repo={entry.repo}
+            >
+              <b title={name}>{name}</b>
+              <span className="fly-hud-cell-sub">
+                {entry.continued ? 'continued · ' : ''}
+                {entry.count === 1 ? '1 session' : `${String(entry.count)} sessions`} ·{' '}
+                <kbd className="fly-key">↑</kbd>
+                <kbd className="fly-key">↓</kbd> repo
+              </span>
+            </div>
+          );
+        }
+        if (entry.kind === 'more')
+          return (
+            <div key="more" className="fly-hud-more-cell" style={style}>
+              <b>+{entry.rest} more</b>
+              <span>
+                ring {entry.page} of {entry.pages}
+              </span>
+              <span className="fly-hud-cell-sub">
+                <kbd className="fly-key">←</kbd>
+                <kbd className="fly-key">→</kbd> past its ends turns it
+              </span>
+            </div>
+          );
+        if (entry.kind === 'empty') return <div key={`empty:${String(n)}`} style={style} />;
+        const key = entry.key;
+        const s = byKey.get(key);
+        if (s === undefined) return null;
+        if (entry.centre) {
+          const toward = towardCentre(cell);
+          return (
+            <div
+              key={key}
+              className={`fly-hud-socket to-${toward.edge}`}
+              style={style}
+              data-session-key={key}
+              aria-label={`${sessionLabel(s)}'s place: in the centre`}
+            >
+              <span className="fly-session-top">
+                <Light light={lightOf(s)} />
+                <b className="fly-hud-name">{sessionLabel(s)}</b>
+              </span>
+              <span className="fly-hud-cell-sub">in the centre</span>
+              <span className="fly-hud-socket-bar" aria-hidden />
+              <span className="fly-hud-socket-arrow" aria-hidden>
+                {toward.arrow}
+              </span>
+            </div>
+          );
+        }
         const line = lastLine(s.id === undefined ? undefined : replies[s.id]);
         const ringPills = marksOf(s); // T7-41
         return (
@@ -362,7 +433,7 @@ export function FlyHud({
             key={key}
             type="button"
             className={`fly-hud-tile ${litClass(lightOf(s))}`}
-            style={{ gridRow: cell[0], gridColumn: cell[1] }}
+            style={style}
             data-session-key={key}
             aria-label={`${sessionLabel(s)}: put in the centre`}
             onClick={() => {

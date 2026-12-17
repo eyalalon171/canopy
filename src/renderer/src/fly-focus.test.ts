@@ -13,12 +13,15 @@ import {
   revealBy,
   RING_CELLS,
   ringOf,
+  ringPages,
   scrollCue,
   scrollOf,
   scrollStep,
   toolsLine,
+  towardCentre,
   withTurn,
   type Box,
+  type RingCell,
 } from './fly-focus';
 
 const W = 240;
@@ -233,22 +236,78 @@ describe('askedOf (T7-23)', () => {
   });
 });
 
-describe('ringOf', () => {
-  const keys = (n: number) => Array.from({ length: n }, (_, i) => `s${String(i)}`);
+describe('ringOf (T7-42)', () => {
+  /** `n` sessions of each repo, keyed `<repo><n>` from 1. */
+  const sessions = (...repos: readonly (readonly [string, number])[]) =>
+    repos.flatMap(([repo, n]) =>
+      Array.from({ length: n }, (_, i) => ({ key: `${repo}${String(i + 1)}`, repo })),
+    );
+  /** A ring's cells in a word each: `[a]` a divider, `[a…]` one continued, `*a1` the socket, `+3 1/2` the last cell. */
+  const show = (cells: readonly RingCell[]) =>
+    cells.map((c) => {
+      switch (c.kind) {
+        case 'repo':
+          return c.continued ? `[${c.repo}…]` : `[${c.repo}]`;
+        case 'session':
+          return c.centre ? `*${c.key}` : c.key;
+        case 'more':
+          return `+${String(c.rest)} ${String(c.page)}/${String(c.pages)}`;
+        default:
+          return '';
+      }
+    });
 
-  it('has every other session in the overview’s order while they fit', () => {
-    expect(ringOf(keys(5), 's2')).toEqual(['s0', 's1', 's3', 's4']);
+  it('keeps every session in its slot, the centred one a socket, each repo opened by a divider', () => {
+    const order = sessions(['a', 3], ['b', 2]);
+    expect(show(ringOf(order, 'a2'))).toEqual(['[a]', 'a1', '*a2', 'a3', '[b]', 'b1', 'b2']);
+    expect(show(ringOf(order, 'b1'))).toEqual(['[a]', 'a1', 'a2', 'a3', '[b]', '*b1', 'b2']);
+    expect(ringOf(order, 'a1')[0]).toEqual({ kind: 'repo', repo: 'a', count: 3, continued: false });
     expect(RING_CELLS).toHaveLength(16);
   });
 
-  it('keeps the 16 nearest in order when there are more', () => {
-    const ring = ringOf(keys(20), 's0');
-    expect(ring).toEqual(keys(17).slice(1));
-    const middle = ringOf(keys(20), 's10');
-    expect(middle).toHaveLength(16);
-    expect(middle[0]).toBe('s2');
-    expect(middle.at(-1)).toBe('s18');
-    expect(middle).not.toContain('s10');
+  it('fills all 16 cells on one page while they fit', () => {
+    const order = sessions(['a', 7], ['b', 7]);
+    expect(ringOf(order, 'b7')).toHaveLength(16);
+    expect(ringPages(order)).toHaveLength(1);
+  });
+
+  it('cuts more into fixed pages of 15 and a last cell, a repo cut short under its divider again', () => {
+    const order = sessions(['a', 10], ['b', 8]);
+    const first = show(ringOf(order, 'a1'));
+    expect(first).toHaveLength(16);
+    expect(first.slice(0, 3)).toEqual(['[a]', '*a1', 'a2']);
+    expect(first.slice(11, 16)).toEqual(['[b]', 'b1', 'b2', 'b3', '+5 1/2']);
+    // The pages hold still as the centre moves on its page, and the next page goes on with b.
+    const plain = (cells: readonly RingCell[]) => show(cells).map((c) => c.replace('*', ''));
+    expect(plain(ringOf(order, 'b3'))).toEqual(plain(ringOf(order, 'a1')));
+    expect(show(ringOf(order, 'b3'))[14]).toBe('*b3');
+    expect(show(ringOf(order, 'b4'))).toEqual([
+      '[b…]',
+      '*b4',
+      'b5',
+      'b6',
+      'b7',
+      'b8',
+      ...Array.from({ length: 9 }, () => ''),
+      '+13 2/2',
+    ]);
+  });
+
+  it('never leaves a divider in a page’s last cell', () => {
+    // 13 of a fill cells 1 to 14; b's divider would be the 15th, so b starts the next page.
+    const pages = ringPages(sessions(['a', 13], ['b', 3]));
+    expect(pages.map((p) => show(p).length)).toEqual([14, 4]);
+    expect(show(pages[1] ?? [])[0]).toBe('[b]');
+  });
+
+  it('shows the first page when the centre runs nowhere', () => {
+    expect(show(ringOf(sessions(['a', 2]), 'gone'))).toEqual(['[a]', 'a1', 'a2']);
+  });
+});
+
+describe('towardCentre (T7-42)', () => {
+  it('points each ring cell’s socket at the centre', () => {
+    expect(RING_CELLS.map((c) => towardCentre(c).arrow).join('')).toBe('↘↓↓↓↙←←←↖↑↑↑↗→→→');
   });
 });
 
@@ -261,11 +320,11 @@ describe('hudStep', () => {
     { key: 'c2', repo: 'c' },
   ];
 
-  it('steps to the previous or next session, held at the ends', () => {
+  it('steps to the previous or next session, round the ring at the ends (T7-42)', () => {
     expect(hudStep(order, 'a2', 'right')).toBe('b1');
     expect(hudStep(order, 'b1', 'left')).toBe('a2');
-    expect(hudStep(order, 'a1', 'left')).toBe('a1');
-    expect(hudStep(order, 'c2', 'right')).toBe('c2');
+    expect(hudStep(order, 'a1', 'left')).toBe('c2');
+    expect(hudStep(order, 'c2', 'right')).toBe('a1');
   });
 
   it('steps to the previous or next repo’s first session, held at the ends', () => {

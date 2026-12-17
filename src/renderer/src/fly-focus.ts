@@ -1,7 +1,7 @@
 /**
  * Fly's focus as data (sprint 7.8, the Fly focus brief), apart from React: an arrow's move through the overview's
  * tiles by where they are, the cell the focused tile grows over (T7-25), what its turn asked (T7-23), and the HUD's
- * ring of sessions around its centre.
+ * ring of sessions around its centre, each in a fixed slot (T7-42).
  */
 
 /** A tile's box, as the window lays it out, in one coordinate space. */
@@ -198,29 +198,102 @@ export const RING_CELLS: readonly (readonly [number, number])[] = [
   [2, 1],
 ];
 
-/**
- * The sessions in the HUD's ring (decision 5): every other session in the overview's order, the 16 nearest to the
- * centre in that order when there are more, which then keep that order. Clockwise from the top-left, in `RING_CELLS`.
- */
-export function ringOf(order: readonly string[], centre: string): string[] {
-  const at = order.indexOf(centre);
-  const others = order.map((key, n) => ({ key, n })).filter(({ key }) => key !== centre);
-  if (others.length <= RING_CELLS.length) return others.map((o) => o.key);
-  const kept = [...others]
-    .sort((a, b) => Math.abs(a.n - at) - Math.abs(b.n - at) || a.n - b.n)
-    .slice(0, RING_CELLS.length);
-  return kept.sort((a, b) => a.n - b.n).map((o) => o.key);
-}
-
 /** A session in the HUD's order: its key, and its repo's. */
 export interface HudSession {
   readonly key: string;
   readonly repo: string;
 }
 
+/** One of the HUD ring's cells (T7-42, #241's variant D), in `RING_CELLS`' order. */
+export type RingCell =
+  /** A repo's divider, opening its stretch of the ring; `continued` on a page that goes on with a repo cut short. */
+  | {
+      readonly kind: 'repo';
+      readonly repo: string;
+      readonly count: number;
+      readonly continued: boolean;
+    }
+  /** A session's own slot: its tile, or the socket when it is the centre's. */
+  | { readonly kind: 'session'; readonly key: string; readonly centre: boolean }
+  /** The last cell of a page, when the ring has more than one: how many sessions the other pages hold. */
+  | { readonly kind: 'more'; readonly rest: number; readonly page: number; readonly pages: number }
+  | { readonly kind: 'empty' };
+
 /**
- * The session an arrow puts in the HUD's centre (decision 5): ←/→ the previous or next in the overview's order, ↑/↓
- * the previous or next repo's first. Held at the ends.
+ * The HUD ring's pages (T7-42): every session in the sidebar's order, each repo opened by a divider. One page while
+ * it all fits in `RING_CELLS`; otherwise fixed pages of one cell fewer, for the *more* cell. A repo cut short goes on
+ * on the next page under its divider again (maintainer, 2026-12-17), and a divider never takes a page's last cell.
+ * Only the sessions themselves change the pages, never where the centre is.
+ */
+export function ringPages(order: readonly HudSession[]): RingCell[][] {
+  const counts = new Map<string, number>();
+  for (const s of order) counts.set(s.repo, (counts.get(s.repo) ?? 0) + 1);
+  const divider = (repo: string, continued: boolean): RingCell => ({
+    kind: 'repo',
+    repo,
+    count: counts.get(repo) ?? 0,
+    continued,
+  });
+  const fits = order.length + counts.size <= RING_CELLS.length;
+  const size = fits ? RING_CELLS.length : RING_CELLS.length - 1;
+  const pages: RingCell[][] = [];
+  let page: RingCell[] = [];
+  let last: string | undefined;
+  for (const s of order) {
+    const opens = s.repo !== last;
+    if (page.length === size || (opens && page.length === size - 1)) {
+      pages.push(page);
+      page = [];
+    }
+    if (opens || page.length === 0) page.push(divider(s.repo, !opens));
+    page.push({ kind: 'session', key: s.key, centre: false });
+    last = s.repo;
+  }
+  if (page.length > 0) pages.push(page);
+  return pages;
+}
+
+/**
+ * The HUD's ring (T7-42, #241's variant D): the page of `ringPages` the centre is on, its slot the socket. With more
+ * than one page, it is filled to one cell short and its last cell says how many sessions the others hold.
+ */
+export function ringOf(order: readonly HudSession[], centre: string): RingCell[] {
+  const pages = ringPages(order);
+  const on = Math.max(
+    0,
+    pages.findIndex((p) => p.some((c) => c.kind === 'session' && c.key === centre)),
+  );
+  const cells: RingCell[] = (pages[on] ?? []).map((c) =>
+    c.kind === 'session' && c.key === centre ? { ...c, centre: true } : c,
+  );
+  if (pages.length <= 1) return cells;
+  const shown = cells.filter((c) => c.kind === 'session').length;
+  while (cells.length < RING_CELLS.length - 1) cells.push({ kind: 'empty' });
+  cells.push({ kind: 'more', rest: order.length - shown, page: on + 1, pages: pages.length });
+  return cells;
+}
+
+/** Where the HUD's centre lies from a ring cell (T7-42): the socket's edge that faces it, and its arrow. */
+export function towardCentre([row, column]: readonly [number, number]): {
+  readonly edge:
+    'top' | 'bottom' | 'left' | 'right' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+  readonly arrow: string;
+} {
+  const last = HUD_SIZE;
+  if (row === 1 && column === 1) return { edge: 'bottom-right', arrow: '↘' };
+  if (row === 1 && column === last) return { edge: 'bottom-left', arrow: '↙' };
+  if (row === last && column === last) return { edge: 'top-left', arrow: '↖' };
+  if (row === last && column === 1) return { edge: 'top-right', arrow: '↗' };
+  if (row === 1) return { edge: 'bottom', arrow: '↓' };
+  if (row === last) return { edge: 'top', arrow: '↑' };
+  if (column === last) return { edge: 'left', arrow: '←' };
+  return { edge: 'right', arrow: '→' };
+}
+
+/**
+ * The session an arrow puts in the HUD's centre (decision 5): ←/→ the previous or next in the sidebar's order, round
+ * the ring from the last to the first and back (T7-42, maintainer, 2026-12-17); ↑/↓ the previous or next repo's
+ * first, held at the ends.
  */
 export function hudStep(
   order: readonly HudSession[],
@@ -229,8 +302,9 @@ export function hudStep(
 ): string {
   const at = order.findIndex((s) => s.key === centre);
   if (at < 0) return order[0]?.key ?? centre;
-  if (direction === 'left') return order[Math.max(0, at - 1)]?.key ?? centre;
-  if (direction === 'right') return order[Math.min(order.length - 1, at + 1)]?.key ?? centre;
+  const n = order.length;
+  if (direction === 'left') return order[(at - 1 + n) % n]?.key ?? centre;
+  if (direction === 'right') return order[(at + 1) % n]?.key ?? centre;
   const repos = [...new Set(order.map((s) => s.repo))];
   const r = repos.indexOf(order[at]?.repo ?? '');
   const to = repos[direction === 'up' ? r - 1 : r + 1];

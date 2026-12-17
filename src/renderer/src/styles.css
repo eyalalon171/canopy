@@ -166,6 +166,8 @@
   --fly-key: #4ade80;
   --fly-key-wash: rgb(74 222 128 / 14%);
   --fly-key-line: rgb(74 222 128 / 55%);
+  /* T7-42: the stripe of the HUD ring's repo divider. */
+  --fly-hud-divider-stripe: rgb(255 255 255 / 2.5%);
 }
 
 * {
@@ -6127,4 +6129,152 @@ button.plan-start-place:hover:not(:disabled) {
 .fly-rail-context .usage-bar,
 .fly-tile-context .usage-bar {
   width: 44px;
+}
+
+/* T7-42 (#241's variant D): the HUD ring's fixed slots. A repo's divider cell, the centred session's socket with an
+   accent bar and arrow on the edge facing the centre, and a page's last cell. */
+.fly-hud-divider,
+.fly-hud-more-cell,
+.fly-hud-socket {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 4px;
+  font-size: 12px;
+  color: var(--text-soft);
+}
+
+.fly-hud-divider {
+  padding: 6px 10px;
+  background: repeating-linear-gradient(
+    135deg,
+    transparent 0 6px,
+    var(--fly-hud-divider-stripe) 6px 12px
+  );
+  border: 1px solid var(--line);
+}
+
+.fly-hud-divider b,
+.fly-hud-more-cell b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--text-bright);
+}
+
+.fly-hud-cell-sub {
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+.fly-hud-more-cell {
+  align-items: center;
+  text-align: center;
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+}
+
+.fly-hud-socket {
+  position: relative;
+  align-items: center;
+  border: 1px dashed var(--line-dialog);
+  color: var(--text-muted);
+}
+
+.fly-hud-socket .fly-session-top {
+  max-width: 100%;
+  padding: 0 14px;
+}
+
+.fly-hud-socket .fly-hud-name {
+  color: var(--text-soft);
+}
+
+.fly-hud-socket-bar {
+  position: absolute;
+  background: var(--accent);
+  border-radius: 2px;
+}
+
+.fly-hud-socket-arrow {
+  position: absolute;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--accent);
+}
+
+.fly-hud-socket.to-bottom .fly-hud-socket-bar,
+.fly-hud-socket.to-top .fly-hud-socket-bar {
+  left: 30%;
+  right: 30%;
+  height: 3px;
+}
+
+.fly-hud-socket.to-left .fly-hud-socket-bar,
+.fly-hud-socket.to-right .fly-hud-socket-bar {
+  top: 25%;
+  bottom: 25%;
+  width: 3px;
+}
+
+.fly-hud-socket.to-bottom-left .fly-hud-socket-bar,
+.fly-hud-socket.to-bottom-right .fly-hud-socket-bar,
+.fly-hud-socket.to-top-left .fly-hud-socket-bar,
+.fly-hud-socket.to-top-right .fly-hud-socket-bar {
+  width: 22px;
+  height: 3px;
+}
+
+.fly-hud-socket[class*='to-bottom'] .fly-hud-socket-bar {
+  bottom: -1px;
+}
+
+.fly-hud-socket[class*='to-bottom'] .fly-hud-socket-arrow {
+  bottom: 5px;
+}
+
+.fly-hud-socket[class*='to-top'] .fly-hud-socket-bar {
+  top: -1px;
+}
+
+.fly-hud-socket[class*='to-top'] .fly-hud-socket-arrow {
+  top: 5px;
+}
+
+.fly-hud-socket.to-left .fly-hud-socket-bar,
+.fly-hud-socket[class*='-left'] .fly-hud-socket-bar {
+  left: -1px;
+}
+
+.fly-hud-socket.to-left .fly-hud-socket-arrow,
+.fly-hud-socket[class*='-left'] .fly-hud-socket-arrow {
+  left: 6px;
+}
+
+.fly-hud-socket.to-right .fly-hud-socket-bar,
+.fly-hud-socket[class*='-right'] .fly-hud-socket-bar {
+  right: -1px;
+}
+
+.fly-hud-socket.to-right .fly-hud-socket-arrow,
+.fly-hud-socket[class*='-right'] .fly-hud-socket-arrow {
+  right: 6px;
+}
+
+.fly-hud-socket.to-bottom .fly-hud-socket-arrow,
+.fly-hud-socket.to-top .fly-hud-socket-arrow {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.fly-hud-socket.to-left .fly-hud-socket-arrow,
+.fly-hud-socket.to-right .fly-hud-socket-arrow {
+  top: 50%;
+  transform: translateY(-50%);
 }
