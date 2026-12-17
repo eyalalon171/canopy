@@ -411,17 +411,39 @@ T4-59, T7-43, T7-44 (with T5-130), T5-54, T7-41, T7-42 and T5-120. The boundary,
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **Decisions recorded:**
-- **Retro:**
-- **Deferred:**
+- **Outcome:** full-auto is a third mode, chosen from the start ask's menu. Its lead merges a passed, unchanged train
+  with `merge` through the user's own `gh` or `glab`, in order with a fetch after each, and proposes answers to its
+  workers' in-limit dialogs with `propose`. A proposal shows on the card and answers nothing; the user's answers are
+  counted per repo in `shadow.json` against the brief's four criteria, shown on *Fly*'s rail and the repo's
+  *Settings*. A dialog the adapter's screen keeps outside reaches the user alone.
+- **Tests:** in the batch's worker close: `pnpm typecheck`, `pnpm lint` and `prettier --check` on every changed file
+  (the fake's two shell scripts have no parser), `vitest related` 732 passed in 40 files; the Linux check
+  (`ci:report --only linux --no-post`) passed on `f4d992a`, 1843 tests; the whole `pnpm e2e`, 115 passed, this
+  sprint's three tests each under 8 s. `pnpm e1 checks` ran `gh-merge-flags` and `lead-propose`, both PASS. The
+  train's gate is the lead's.
+- **Manual verification:** waits for the batch's manual-check row, in a build of `main` (the three checks under
+  *Testing*).
+- **Decisions recorded:** [ADR 0027](../../adr/0027-answering-for-the-user.md); ADRs 0024, 0021, 0020, 0015, 0008
+  and 0014 amended, 0026 noted; the leads brief's dated notes.
+- **Retro:** the e1 trial earned its tokens: the notice's bare `propose` read to a fresh lead as no tool at all, which
+  every unit and e2e test missed, as the fake `claude` calls tools by name. A notice that asks for a tool names the
+  tool's server. The skill's fresh read found four lines still saying every merge waits for the user.
+- **Deferred:** real answering, once a repo's count meets the criteria; Canopy's session in answering (the leads
+  brief's Deferred pile); *Fly*'s row remounting under a click (a follow-up row).
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: narrowed
+    target: Testing, e2e "a full-auto batch of two ... merges both cars in order"
+    change: the e2e merges one car through the fake gh; two cars in order, a car with nothing to merge skipped and a
+      stop at the first failure are unit tests of the batch service
+    rationale: the e2e's GitHub stand-in serves one origin; the order is the service's, tested there with a fake CLI
+  - action: narrowed
+    target: Testing, e2e "merge in a semi-auto batch is refused"
+    change: the e2e refuses `merge` after All to manual; the semi-auto refusal, the same check, is a unit test
+    rationale: one refusal path, "isn't full-auto", covers both modes
+  - action: added
+    target: src/main/fly/notice.ts
+    change: the notice's text moved out of shadow.ts
+    rationale: Node's type stripping, which the e1 harness runs on, can't load shadow.ts's imports
   ```
-- **Next hint:**
+- **Next hint:** 8.1 words reads 7.4's strings; real answering waits on a repo's count.
