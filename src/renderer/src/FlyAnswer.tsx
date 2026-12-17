@@ -8,6 +8,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import type { FlyCard, FlyChoice, FlyDialog, FlyOffer } from '../../shared/fly';
 import { choiceAction, type FlyVia } from '../../shared/fly'; // T7-20
+import { sameChoice, type FlyLead } from '../../shared/shadow'; // sprint 7.4, P5
 import {
   answersChoice,
   EMPTY_DRAFT,
@@ -116,6 +117,73 @@ export function FlyAnswer({ card, active }: Props) {
   return <DialogAnswer card={card} dialog={card.dialog} offer={card.offer} active={active} />;
 }
 
+// Sprint 7.4 (P5, P2's look B): the lead's proposal on a full-auto worker's card. The proposed button gets a gold ring
+// and a *lead* badge, and one line under the row says why; the buttons and keys are unchanged, and the user answers.
+
+/** Whether the lead proposed `choice` on this card. */
+function proposes(lead: FlyLead | undefined, choice: FlyChoice, dialog: FlyDialog): boolean {
+  return lead?.kind === 'proposed' && sameChoice(lead.choice, choice, dialog);
+}
+
+/** Whether the lead's proposal picks `label` in question `question`. */
+function proposesPick(lead: FlyLead | undefined, question: number, label: string): boolean {
+  return (
+    lead?.kind === 'proposed' &&
+    lead.choice.kind === 'answers' &&
+    lead.choice.answers[question]?.picks.includes(label) === true
+  );
+}
+
+/** The *lead* badge on a proposed button. */
+function LeadBadge({ on }: { readonly on: boolean }) {
+  // Read as the button's last word: *Allow lead*.
+  return on ? (
+    <>
+      {' '}
+      <span className="fly-lead-badge" title="The lead’s proposal">
+        lead
+      </span>
+    </>
+  ) : null;
+}
+
+/** The line under the row: the lead's reason, a pass, outside the limit, or still with the lead. */
+function LeadLine({ lead }: { readonly lead: FlyLead | undefined }) {
+  if (lead === undefined) return null;
+  switch (lead.kind) {
+    case 'proposed':
+      return (
+        <p className="fly-lead-line proposed" role="note">
+          <b>{lead.lead}:</b> {lead.reason}
+        </p>
+      );
+    case 'passed':
+      return (
+        <p className="fly-lead-line passed" role="note">
+          {lead.lead} left this to you.
+        </p>
+      );
+    case 'outside':
+      return (
+        <p className="fly-lead-line outside" role="note">
+          Outside the lead’s limit: {lead.reason}. Not sent to the lead.
+        </p>
+      );
+    case 'waiting':
+      return (
+        <p className="fly-lead-line waiting" role="note">
+          ◌ with {lead.lead}
+        </p>
+      );
+  }
+}
+
+/** A button's class with the ring when the lead proposed it. */
+function ringed(base: string | undefined, on: boolean): string | undefined {
+  if (!on) return base;
+  return base === undefined ? 'fly-lead-proposed' : `${base} fly-lead-proposed`;
+}
+
 interface DialogProps {
   readonly card: FlyCard;
   readonly dialog: FlyDialog;
@@ -132,6 +200,7 @@ function DialogAnswer({ card, dialog, offer, active }: DialogProps) {
   );
   const [feedback, setFeedback] = useDraft(`${card.id}\n${offer.request}\nfeedback`, () => '');
   const feedbackRef = useRef<HTMLTextAreaElement>(null);
+  const lead = offer.lead; // 7.4, P5
 
   const send = (choice: FlyChoice, via: FlyVia) => {
     if (busy) return;
@@ -193,37 +262,45 @@ function DialogAnswer({ card, dialog, offer, active }: DialogProps) {
           <div className="fly-answer-row">
             <button
               type="button"
-              className="primary"
+              className={ringed('primary', proposes(lead, { kind: 'allow' }, dialog))}
               disabled={busy}
               onClick={() => {
                 send({ kind: 'allow' }, 'click');
               }}
             >
               <Key k="a" /> Allow
+              <LeadBadge on={proposes(lead, { kind: 'allow' }, dialog)} />
             </button>
             <button
               type="button"
+              className={ringed(undefined, proposes(lead, { kind: 'deny' }, dialog))}
               disabled={busy}
               onClick={() => {
                 send({ kind: 'deny' }, 'click');
               }}
             >
               <Key k="d" /> Deny
+              <LeadBadge on={proposes(lead, { kind: 'deny' }, dialog)} />
             </button>
           </div>
-          {offer.rules.slice(0, NUMBER_KEYS.length).map((rule, n) => (
-            <button
-              key={rule.index}
-              type="button"
-              className="fly-answer-rule"
-              disabled={busy}
-              onClick={() => {
-                send({ kind: 'rule', index: rule.index }, 'click');
-              }}
-            >
-              <Key k={NUMBER_KEYS[n] ?? ''} /> {rule.text}
-            </button>
-          ))}
+          <LeadLine lead={lead} />
+          {offer.rules.slice(0, NUMBER_KEYS.length).map((rule, n) => {
+            const on = proposes(lead, { kind: 'rule', index: rule.index }, dialog);
+            return (
+              <button
+                key={rule.index}
+                type="button"
+                className={ringed('fly-answer-rule', on)}
+                disabled={busy}
+                onClick={() => {
+                  send({ kind: 'rule', index: rule.index }, 'click');
+                }}
+              >
+                <Key k={NUMBER_KEYS[n] ?? ''} /> {rule.text}
+                <LeadBadge on={on} />
+              </button>
+            );
+          })}
           <Outcome text={outcome} />
         </div>
       );
@@ -245,13 +322,17 @@ function DialogAnswer({ card, dialog, offer, active }: DialogProps) {
                 {q.options.map((o) => {
                   const key = NUMBER_KEYS[number++];
                   const on = draft.picks.includes(o.label);
+                  const proposed = proposesPick(lead, question, o.label); // 7.4, P5
                   return (
                     <button
                       key={o.label}
                       type="button"
                       role={q.multiSelect ? 'checkbox' : 'radio'}
                       aria-checked={on}
-                      className={on ? 'fly-answer-option picked' : 'fly-answer-option'}
+                      className={ringed(
+                        on ? 'fly-answer-option picked' : 'fly-answer-option',
+                        proposed,
+                      )}
                       disabled={busy}
                       onClick={() => {
                         pick(question, o.label);
@@ -265,6 +346,7 @@ function DialogAnswer({ card, dialog, offer, active }: DialogProps) {
                       {o.description !== undefined && (
                         <small className="fly-option-description"> · {o.description}</small>
                       )}
+                      <LeadBadge on={proposed} />
                     </button>
                   );
                 })}
@@ -305,6 +387,7 @@ function DialogAnswer({ card, dialog, offer, active }: DialogProps) {
               </span>
             )}
           </div>
+          <LeadLine lead={lead} />
           <Outcome text={outcome} />
         </div>
       );
@@ -333,6 +416,7 @@ function DialogAnswer({ card, dialog, offer, active }: DialogProps) {
               <Key k="e" /> Approve, and accept edits
             </button>
           </div>
+          <LeadLine lead={lead} />
           <textarea
             ref={feedbackRef}
             className="fly-answer-text"

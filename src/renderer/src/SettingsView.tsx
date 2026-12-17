@@ -25,6 +25,7 @@ import { PlanSourceField } from './PlanSourceField';
 import { IssuesField } from './IssuesField';
 import { WorkflowPluginField } from './WorkflowPluginField';
 import { RepoStartInFields, SetupScriptField, START_IN_CHOICES } from './RepoStartFields';
+import { ShadowSettings, useShadow } from './ShadowCount'; // sprint 7.4, P6
 
 export type SettingsPage = 'general' | 'terminal' | 'claude' | `repo:${string}`;
 
@@ -121,6 +122,7 @@ export function SettingsView({
 }: Props) {
   const [errors, setErrors] = useState<Errors>({});
   const root = useRef<HTMLDivElement>(null);
+  const shadow = useShadow(); // sprint 7.4, P6: each repo's count
 
   useEffect(() => {
     root.current?.focus();
@@ -412,10 +414,12 @@ export function SettingsView({
                 ))}
               </select>
               <span className="settings-help">
-                What this repo&apos;s batch start pre-sets its Semi-auto tick to; you choose at each
+                What this repo&apos;s batch start pre-sets its mode menu to; you choose at each
                 start.
               </span>
             </div>
+            {/* Sprint 7.4 (P6): the lead's proposals, counted against the criteria for real answering. */}
+            <ShadowSettings view={shadow[repo.path]} />
             {/* Sprint 5.12 (P3): where Canopy's notices go, picked from a session card's right-click menu. */}
             <div className="settings-field">
               <span className="settings-label">The batch&apos;s lead</span>

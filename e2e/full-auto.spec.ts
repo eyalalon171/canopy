@@ -222,3 +222,147 @@ test('a full-auto batch: chosen on the start ask, its lead merges the passed tra
     await app.close();
   }
 });
+
+// Sprint 7.4 (P5, P6): a worker's permission prompt inside the lead's limit reaches the lead as a notice; its
+// `propose` shows on the card in the window, the user answers there, and the answer counts once in `shadow.json`. A
+// value that crosses (CLAUDE.md): made through the API, shown in the window, answered from it, counted in main.
+test('a full-auto worker’s dialog: the lead’s proposal on the card, the user’s answer counted once (7.4)', async () => {
+  test.setTimeout(120_000);
+  const repo = join(work, 'shadow');
+  const origin = join(work, 'shadow-origin.git');
+  git(work, 'init', '-q', '-b', 'main', repo);
+  cpSync(join(ROOT, 'src/main/plans/fixture/docs'), join(repo, 'docs'), { recursive: true });
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'plan');
+  git(work, 'init', '-q', '--bare', '-b', 'main', origin);
+  git(repo, 'remote', 'add', 'origin', origin);
+  git(repo, 'push', '-q', '-u', 'origin', 'main');
+  git(repo, 'remote', 'set-head', 'origin', 'main');
+  const data = join(workLink, 'data-shadow');
+  mkdirSync(data);
+  writeFileSync(
+    join(data, 'repos.json'),
+    JSON.stringify({
+      version: 4,
+      repos: [
+        {
+          path: repo,
+          name: 'shadow',
+          worktrees: 'ask',
+          found: 'add',
+          added: [],
+          dismissed: [],
+          collapsed: false,
+          collapsedGroups: [],
+          plan: { kind: 'canopy', path: 'docs/roadmap.md' },
+        },
+      ],
+    }),
+  );
+  const { app, page } = await launchCanopy({
+    data,
+    pick: repo,
+    claudeConfigDir: join(work, 'claude-config-shadow'),
+    env: SHORT_READS,
+  });
+  const problems: string[] = [];
+  page.on('pageerror', (error) => problems.push(error.message));
+  const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
+  const pane = (key: string) => page.locator(`.session-terminal[data-session-key="${key}"]`);
+  const terminal = (key: string) => pane(key).locator('.xterm-rows');
+  const type = async (key: string, line: string) => {
+    await session(key).click();
+    await pane(key).click();
+    await page.keyboard.type(line);
+    await page.keyboard.press('Enter');
+  };
+  const api = (key: string, tool: string, args: unknown) =>
+    type(key, `api ${tool} ${JSON.stringify(args)}`);
+  const asks = page.getByRole('region', { name: 'A session asks you' });
+  const fly = page.getByRole('region', { name: 'Fly' });
+  const detail = fly.getByRole('region', { name: 'Selected' });
+  const counted = () => {
+    const file = join(data, 'shadow.json');
+    return existsSync(file)
+      ? (JSON.parse(readFileSync(file, 'utf8')) as { repos: Record<string, unknown[]> })
+      : undefined;
+  };
+
+  try {
+    // A full-auto batch of one worker.
+    await page.getByRole('button', { name: 'New session in shadow' }).click();
+    await soon(terminal('s1')).toContainText('fake agent ready');
+    await api('s1', 'start_sessions', {
+      sessions: [{ item: 'T1-6', where: 'new_worktree', prompt: 'where am I' }],
+    });
+    await soon(asks).toHaveCount(1);
+    await page.getByRole('combobox', { name: "This batch's mode" }).selectOption('full-auto');
+    await asks.getByRole('button', { name: /^Confirm/ }).click();
+    await soon(terminal('s2')).toContainText('cwd:', { timeout: 20_000 });
+
+    // The worker's permission prompt (a `touch` in its own worktree): inside the limit, sent to the lead.
+    await type('s2', 'work');
+    await type('s2', 'flyask');
+    await soon(session('s2')).toHaveAttribute('data-light', 'needs_you');
+    await soon(terminal('s1')).toContainText('waits on a permission prompt for Bash, inside your', {
+      timeout: 20_000,
+    });
+    await page.locator('.sidebar .fly-button').click();
+    await fly.getByRole('button', { name: 'Inbox' }).click();
+    await fly
+      .locator('.fly-row', { has: page.locator('.fly-row-name', { hasText: /Session 2|T1-6/ }) })
+      .first()
+      .click();
+    await soon(detail.locator('.fly-lead-line.waiting')).toHaveText('◌ with Session 1');
+
+    // The lead's proposal, through the session API: on the card, a ring and a badge on Allow, and its reason.
+    await fly.getByRole('button', { name: 'Close Fly' }).click();
+    await api('s1', 'propose', {
+      request: 'r1',
+      choice: { kind: 'allow' },
+      reason: 'creates an empty file in its own worktree',
+    });
+    await soon(terminal('s1')).toContainText('Shown on the card');
+    await soon(session('s2')).toHaveAttribute('data-light', 'needs_you'); // nothing answered
+    await page.locator('.sidebar .fly-button').click();
+    const allow = detail.getByRole('button', { name: 'Allow lead', exact: true });
+    await soon(allow).toHaveClass(/fly-lead-proposed/);
+    await expect(allow.locator('.fly-lead-badge')).toHaveText('lead');
+    await expect(detail.locator('.fly-lead-line.proposed')).toHaveText(
+      'Session 1: creates an empty file in its own worktree',
+    );
+    expect(counted()).toBeUndefined();
+
+    // The user's answer, from the window: sent to the session, and counted once, matched.
+    await allow.click();
+    await soon(session('s2')).toHaveAttribute('data-light', 'working', { timeout: 3000 });
+    await expect
+      .poll(() => counted()?.repos[repo])
+      .toEqual([
+        expect.objectContaining({
+          kind: 'permission',
+          tool: 'Bash',
+          proposed: 'allow',
+          answered: 'allow',
+          outcome: 'matched',
+        }),
+      ]);
+    await fly.getByRole('button', { name: 'Close Fly' }).click();
+    await soon(terminal('s2')).toContainText('fly answer: allow');
+    // The rail shows the selected card's repo's count: a question's card next, with 1 of 50 matched.
+    await type('s2', 'flyquestion');
+    await soon(session('s2')).toHaveAttribute('data-light', 'needs_you');
+    await page.locator('.sidebar .fly-button').click();
+    await soon(fly.locator('.fly-row')).toHaveCount(1, { timeout: 5000 });
+    await fly.locator('.fly-row').click();
+    await soon(fly.getByLabel('Shadow count')).toContainText('Shadow: 100.0%1/50');
+    await expect(fly.getByLabel('Shadow count')).toHaveAttribute(
+      'title',
+      /^shadow, shadow: 1 of 1 proposals matched \(100\.0%\), 0 outside, since \d{4}-\d\d-\d\d\. .*not yet \(2 of 4\)\.$/,
+    );
+    expect(JSON.stringify(counted())).not.toContain('touch');
+    expect(problems).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});

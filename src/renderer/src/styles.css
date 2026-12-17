@@ -6082,3 +6082,105 @@ button.plan-start-place:hover:not(:disabled) {
   border-color: var(--mode-full);
   color: var(--mode-full);
 }
+
+/* The lead's proposal on a worker's card (P5, look B): a gold ring and a *lead* badge on the proposed button, one line. */
+.fly-lead-proposed {
+  box-shadow: 0 0 0 2px var(--lead-mark);
+}
+
+.fly-lead-badge {
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px solid var(--lead-mark);
+  border-radius: 7px;
+  color: var(--lead-mark);
+  font-size: 10px;
+  line-height: 14px;
+}
+
+.fly-lead-line {
+  margin: 6px 0;
+  color: var(--text-soft);
+  font-size: 12px;
+}
+
+.fly-lead-line b {
+  color: var(--lead-mark);
+  font-weight: 600;
+}
+
+.fly-lead-line.passed {
+  color: var(--text-muted);
+}
+
+.fly-lead-line.passed::before {
+  content: '◇ ';
+  color: var(--lead-mark);
+}
+
+.fly-lead-line.outside {
+  color: var(--text-muted);
+}
+
+.fly-lead-line.waiting {
+  color: var(--text-faint);
+}
+
+/* The shadow count (P6, look C): the rail's figure, and the whole count on the repo's settings page. */
+.fly-rail-shadow {
+  color: var(--lead-mark);
+  font-variant-numeric: tabular-nums;
+}
+
+.fly-rail-shadow small {
+  margin-left: 4px;
+  color: var(--text-faint);
+}
+
+.shadow-count-grid {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  gap: 4px 18px;
+  align-items: baseline;
+  justify-content: start;
+  margin: 6px 0;
+}
+
+.shadow-count-fig {
+  color: var(--text-heading);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.shadow-count-label {
+  color: var(--text-dim);
+  font-size: 11.5px;
+}
+
+.shadow-criteria {
+  margin: 6px 0 0;
+  padding: 0;
+  font-size: 12px;
+  list-style: none;
+}
+
+.shadow-criteria li {
+  margin: 2px 0;
+  color: var(--text-soft);
+}
+
+.shadow-criteria li.met::before {
+  content: '✓ ';
+  color: var(--mode-done);
+}
+
+.shadow-criteria li.unmet::before {
+  content: '○ ';
+  color: var(--text-faint);
+}
+
+.shadow-ready {
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
