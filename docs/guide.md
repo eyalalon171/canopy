@@ -336,10 +336,11 @@ session* instead, which takes you to it.
 
 ### The setup script
 
-A new worktree has none of the repo's untracked files. Canopy links two kinds into each worktree it makes, before
+A new worktree has none of the repo's untracked files. Canopy copies two kinds into each worktree it makes, before
 anything runs there: the repo folder's `.claude/settings.local.json` (your local Claude Code settings for the repo,
-such as its permissions) and its top-level `.env*` files, each only where git ignores it, so a change in one shows in
-all. It then checks that the new worktree is clean and on its branch. Anything else, such as `node_modules`, is for a
+such as its permissions) and its top-level `.env*` files, each only where git ignores it and with its mode kept, so a
+session can change its worktree's copy without changing yours. When a worktree is removed, a copy that changed there
+is named in the ask, by path, for you to decide; Canopy never shows what's in it. Canopy then checks that the new worktree is clean and on its branch. Anything else, such as `node_modules`, is for a
 script of the repo's own that gets a new worktree ready: *Settings* → the repo's page → *Setup script*, with its path
 in the repo (`.canopy/setup.sh` by default). It must be an executable file with a `#!` line (`chmod +x`).
 
@@ -808,7 +809,7 @@ until you change it). Neither does anything on its own.
   you tick the deletion of a removed worktree's branch on `origin`, or of a merged copy on `origin` of a branch a
   session asks to start.
 - **Change your repo behind your back.** *Changes* only reads. The git that Canopy runs itself only reads, apart
-  from creating a worktree and its branch (with links to the repo folder's ignored `.env*` files and
+  from creating a worktree and its branch (with copies of the repo folder's ignored `.env*` files and
 `.claude/settings.local.json`), or checking out an existing branch in one, and removing a merged, clean
   worktree (and its branch, and its copy on `origin`, each if you tick it), each when you ask or confirm a session's
   request. A [setup script](#the-setup-script) runs only if you turn it on for that repo, and only in the version
