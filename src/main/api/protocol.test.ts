@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import type { RepoPlan } from '../../shared/plan';
@@ -10,10 +12,12 @@ import {
   METHOD_NOT_FOUND,
   parametersHint,
   PARSE_ERROR,
+  skillsInstructions,
   unknownArguments,
   type JsonRpcResponse,
 } from './protocol';
 import type { BatchModel } from './batch-tools';
+import { readSkills } from '../workflow-plugin'; // T5-134
 import { callTool, TOOLS, type ApiModel, type ApiRepo } from './tools';
 
 const SESSIONS: DirectoryEntry[] = [
@@ -193,6 +197,46 @@ describe('answerLine: MCP', () => {
     // Sprint 7.6 (P6): a semi-auto batch's lead's asks run with no Confirm; a start, the merge and others' still wait.
     expect(instructions).toContain('in a semi-auto batch its lead');
     expect(instructions).toContain("the merge and any other session's ask still wait");
+  });
+
+  it("lists the plugin's skills, read from its SKILL.md files, in every session's instructions (T5-134, #223)", async () => {
+    const skills = readSkills(join(__dirname, '..', '..', '..', 'plugin'));
+    expect(skills.length).toBeGreaterThan(0);
+    const opened = async (caller: string) => {
+      const response = await answerLine(
+        JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }),
+        caller,
+        {
+          ...model,
+          sessions: () => [
+            ...SESSIONS,
+            {
+              id: 'canopy',
+              repoPath: '/d',
+              folder: '/d',
+              branch: undefined,
+              name: 'Canopy',
+              state: 'idle',
+              startedAt: 3,
+              canopy: true,
+            },
+          ],
+        },
+        skills,
+      );
+      return (response as { result: { instructions: string } }).result.instructions;
+    };
+    for (const instructions of [await opened('me'), await opened('canopy')]) {
+      expect(instructions.endsWith(skillsInstructions(skills))).toBe(true);
+      for (const skill of skills) expect(instructions).toContain(`\`/canopy:${skill.name}\``);
+    }
+    const list = skillsInstructions(skills);
+    expect(list).toContain(
+      '`/canopy:plan-init` (first command only): Start a plan for a repo that has none;',
+    );
+    expect(list).toContain('`/canopy:task`: Add, start, update, finish or list one-off tasks');
+    expect(list).toContain('never from a `message` to a running session');
+    expect(skillsInstructions([])).toBe('');
   });
 
   it('answers no notification, and pings', async () => {

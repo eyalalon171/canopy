@@ -39,6 +39,7 @@ import {
   type StartWorld,
 } from '../asks/start-session';
 import { takenNames, type DirectoryEntry } from './directory';
+import { unknownSkill, workflowSkills, type PluginSkill } from '../workflow-plugin'; // T5-134
 import { findRepo, type ApiRepo, type ToolAnswer, type ToolDefinition } from './tools';
 
 /** What the action tools need from main. */
@@ -101,6 +102,8 @@ export interface ActionToolsWorld {
   readonly actions: ActionModel | undefined;
   sessions(): readonly DirectoryEntry[];
   repos(): Promise<readonly ApiRepo[]>;
+  /** T5-134: the workflow plugin's skills a `/canopy:` first command is checked against; those Canopy read by default. */
+  readonly skills?: readonly PluginSkill[];
 }
 
 const ACTS = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
@@ -364,7 +367,9 @@ async function startSession(
   const repo = findRepo(all, wanted ?? me.repoPath);
   if (typeof repo === 'string') return { kind: 'error', message: repo };
   if (repo.missing === true) return { kind: 'error', message: `${repo.name}'s folder is gone.` };
-  const plugin = pluginProblem(me, repo, args['prompt']); // 7.3, P4
+  const plugin =
+    pluginProblem(me, repo, args['prompt']) ?? // 7.3, P4
+    skillProblem(world, repo, args['prompt']); // T5-134
   if (plugin !== undefined) return { kind: 'error', message: plugin };
   const second = secondLead(actions, repo, args['prompt']); // T5-100
   if (second !== undefined) return { kind: 'error', message: `Nothing was asked: ${second}` };
@@ -427,6 +432,17 @@ function pluginProblem(me: DirectoryEntry, repo: ApiRepo, prompt: unknown): stri
   if (me.canopy !== true || typeof prompt !== 'string') return undefined;
   if (!prompt.trim().startsWith('/canopy:') || repo.workflow === true) return undefined;
   return `${repo.name}'s Workflow plugin is off, so ${prompt.trim().split(/\s/)[0] ?? ''} wouldn't run there: nothing was asked. The user turns it on in Canopy's Settings.`;
+}
+
+/**
+ * T5-134 (#222): why `prompt` wouldn't run in `repo`, whose sessions get Canopy's workflow plugin: a `/canopy:` name
+ * none of its skills has, refused for every caller with the nearest skill. Its session would start, then stop on
+ * Claude Code's `Unknown command` with nothing telling the asker. A repo with the plugin off isn't checked: its sessions
+ * get no plugin of Canopy's, and Canopy's own session is refused there already (`pluginProblem`).
+ */
+function skillProblem(world: ActionToolsWorld, repo: ApiRepo, prompt: unknown): string | undefined {
+  if (repo.workflow !== true) return undefined;
+  return unknownSkill(prompt, world.skills ?? workflowSkills());
 }
 
 /**
@@ -598,7 +614,9 @@ async function startSessions(
       problems.push(`${at}: ${typeof repo === 'string' ? repo : `${repo.name}'s folder is gone.`}`);
       continue;
     }
-    const plugin = pluginProblem(me, repo, e['prompt']); // 7.3, P4
+    const plugin =
+      pluginProblem(me, repo, e['prompt']) ?? // 7.3, P4
+      skillProblem(world, repo, e['prompt']); // T5-134
     if (plugin !== undefined) {
       problems.push(`${at}: ${plugin}`);
       continue;

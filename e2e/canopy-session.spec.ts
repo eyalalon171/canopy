@@ -309,6 +309,19 @@ test("Canopy's session starts a repo's lead and never is one; the app's notices 
     await expect(d.terminal(canopy)).toContainText("leads app's batch and runs now");
     await expect(d.asks).toHaveCount(0);
 
+    // T5-134 (#222): a `/canopy:` name none of the plugin's skills has is refused as it's asked, naming the nearest,
+    // from the skills main read in the build's plugin/.
+    await d.api(canopy, 'start_session', {
+      repo: 'app',
+      where: 'folder',
+      prompt: '/canopy:plan init',
+    });
+    await expect(d.terminal(canopy)).toContainText(
+      "api error: `/canopy:plan` is none of Canopy's workflow skills",
+    );
+    await expect(d.terminal(canopy)).toContainText('Did you mean `/canopy:plan-init`?');
+    await expect(d.asks).toHaveCount(0);
+
     // A plan item Canopy's own session starts joins no batch, and its outcome says why.
     await d.api(canopy, 'start_sessions', {
       sessions: [{ repo: 'app', item: 'T1-9', where: 'new_worktree', prompt: 'where am I' }],

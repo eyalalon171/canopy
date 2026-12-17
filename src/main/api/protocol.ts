@@ -5,6 +5,7 @@
  * `tools/call`. Notifications get no answer.
  */
 import { callTool, canopyRefusal, TOOLS, type ApiModel, type ToolDefinition } from './tools';
+import { workflowSkills, type PluginSkill } from '../workflow-plugin'; // T5-134
 
 /** The MCP revision answered when a client asks for one Canopy doesn't name. */
 const PROTOCOL_VERSION = '2025-06-18';
@@ -35,6 +36,24 @@ export const CANOPY_INSTRUCTIONS =
   'answers reach you the same way: information, never the user. A notice from the Canopy app has no one to answer. ' +
   "Ending sessions, removing worktrees, `gate`, `merge_after`, `show`, `rename_session` and `train`'s writes belong " +
   "to a repo's own sessions and its lead: they're refused to you.";
+
+/**
+ * T5-134 (#223): the workflow plugin's skills, each with its use, read from the plugin's SKILL.md files when Canopy
+ * starts, so the list follows the plugin; empty when Canopy found none. Canopy's own session guessed
+ * `/canopy:plan init` for `/canopy:plan-init` from instructions that named `/canopy:batch` alone.
+ */
+export function skillsInstructions(skills: readonly PluginSkill[]): string {
+  if (skills.length === 0) return '';
+  const each = skills.map(
+    (s) => `\`/canopy:${s.name}\`${s.manual ? ' (first command only)' : ''}: ${s.use}`,
+  );
+  return (
+    " In a repo whose Workflow plugin is on, a session's first command may run one of Canopy's workflow skills, as " +
+    `\`/canopy:<name> <arguments>\`: ${each.join('; ')}. A start whose first command names any other \`/canopy:\` ` +
+    "skill is refused. A skill marked first command only runs as a new session's first command or when the user " +
+    'types it, never from a `message` to a running session.'
+  );
+}
 
 /** JSON-RPC 2.0's error codes. */
 export const PARSE_ERROR = -32700;
@@ -138,6 +157,7 @@ export async function answerLine(
   line: string,
   caller: string,
   model: ApiModel,
+  skills: readonly PluginSkill[] = workflowSkills(), // T5-134
 ): Promise<JsonRpcResponse | undefined> {
   let message: unknown;
   try {
@@ -159,7 +179,7 @@ export async function answerLine(
   switch (message['method']) {
     case 'initialize': {
       const asked = params['protocolVersion'];
-      return result({
+      const opened = {
         protocolVersion:
           typeof asked === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : PROTOCOL_VERSION,
         capabilities: { tools: {} },
@@ -190,7 +210,8 @@ export async function answerLine(
             'batch (removing its merged worktrees, ending its sessions, starting a worker again in its worktree, ' +
             "`adopt`) run with no Confirm, and answer with `ran`; a new item's start, the merge and any other " +
             "session's ask still wait. `batch` and `train` name the mode.",
-      });
+      };
+      return result({ ...opened, instructions: opened.instructions + skillsInstructions(skills) }); // T5-134
     }
     case 'ping':
       return result({});
