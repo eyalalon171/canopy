@@ -100,7 +100,13 @@ export function ShadowSettings({ view }: { readonly view: ShadowView | undefined
           <span className="shadow-count-label">matched ({shareText(view)})</span>
           <span className="shadow-count-label">outside the limit</span>
           <span className="shadow-count-label">
-            {view.first === undefined ? 'no proposal yet' : `since ${day(view.first)}`}
+            {view.first === undefined ? (
+              'no proposal yet'
+            ) : (
+              <>
+                since <span className="shadow-count-date">{day(view.first)}</span>
+              </>
+            )}
           </span>
         </div>
         <ul className="shadow-criteria">

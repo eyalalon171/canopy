@@ -6157,6 +6157,11 @@ button.plan-start-place:hover:not(:disabled) {
   font-size: 11.5px;
 }
 
+/* The date of the first proposal stays on one line: it wrapped at its hyphen. */
+.shadow-count-date {
+  white-space: nowrap;
+}
+
 .shadow-criteria {
   margin: 6px 0 0;
   padding: 0;
