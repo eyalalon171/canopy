@@ -46,6 +46,8 @@ import {
   tickerLines,
   type FlyItem,
   type FlyMode,
+  sessionMarks, // T7-41
+  type SessionMark, // T7-41
 } from './fly-view';
 import { Inline, Markdown } from './markdown';
 import { ContextBar, PullRequestBadge } from './session-badges';
@@ -91,6 +93,8 @@ interface Props {
    * inbox and while Fly is closed.
    */
   readonly onRailMark?: (key: string | undefined) => void;
+  /** T7-41: how many deliveries to a session the user hasn't seen, the sidebar card's *✉ N new*. */
+  readonly unseen: (sessionId: string) => number;
 }
 
 /** Fly as main holds it, followed from the window's start: the button's count needs it before the page opens. */
@@ -588,6 +592,7 @@ export function FlyView({
   onOpenActivity,
   onClose,
   onRailMark,
+  unseen,
 }: Props) {
   const [repoFilter, setRepoFilter] = useState<string>();
   const [laterOpen, setLaterOpen] = useState(false);
@@ -600,6 +605,9 @@ export function FlyView({
   const plans = usePlans(hidden);
   const now = useNow(hidden);
   const { queue, later } = flyQueue(fly.cards, waiting, fly.later);
+  // T7-41: each session's marks as its sidebar card shows them, for the overview's tiles and the HUD.
+  const marksOf = (s: SessionEntry): readonly SessionMark[] =>
+    sessionMarks(s, { batches, waiting, unseen });
   const byId = new Map(sessions.filter((s) => s.id !== undefined).map((s) => [s.id, s]));
   const sessionOf = (item: FlyItem) => byId.get(flyItemSession(item));
   const repoName = (path: string | undefined) => repos.find((r) => r.path === path)?.name;
@@ -1016,6 +1024,9 @@ export function FlyView({
             }}
             onLooked={looked}
             bodyRef={hudBody}
+            marksOf={marksOf}
+            spendMarks={spendMarks}
+            onOpenSetup={onOpenSetup}
           />
         ) : overview ? (
           <>
@@ -1054,6 +1065,8 @@ export function FlyView({
               onFocus={focusSession}
               onOpen={onOpen}
               bodyRef={popoutBody}
+              marksOf={marksOf}
+              onOpenSetup={onOpenSetup}
             />
           </>
         ) : (

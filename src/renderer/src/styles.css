@@ -166,6 +166,8 @@
   --fly-key: #4ade80;
   --fly-key-wash: rgb(74 222 128 / 14%);
   --fly-key-line: rgb(74 222 128 / 55%);
+  /* T7-42: the stripe of the HUD ring's repo divider. */
+  --fly-hud-divider-stripe: rgb(255 255 255 / 2.5%);
 
   /*
    * Sprint 7.4 (P2's look): full-auto in orchid, its band and the repo's chip; the table's chosen column washed; the
@@ -6026,6 +6028,263 @@ button.plan-start-place:hover:not(:disabled) {
 
 .fly-hud-running .fly-running-tool {
   color: var(--text-strong);
+}
+
+/*
+ * T7-41 (#240, picked from a spike: its B): every mark a session's sidebar card shows, on Fly's tiles and HUD, as an
+ * outlined pill of the batch chip's shape, in the sidebar mark's own colour (`sessionMarks`). The overview's tile and
+ * pop-out put them first in their foot's row, which wraps; a ring tile shows two and `+N`; the HUD's centre has its
+ * repo's line above its head and its pills in a strip at its foot.
+ */
+.fly-mark {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 6px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 14px;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+/* The sidebar's setup mark is a bare line of text; as a pill it keeps its colour and its ⚙ or ⚠. */
+.fly-mark.setup-mark,
+.fly-mark.batch-mark {
+  padding: 0 6px;
+  border: 1px solid currentColor;
+  font-size: 10px;
+}
+
+.fly-mark-asks {
+  color: var(--light-needs-you);
+}
+
+.fly-mark-asks::before {
+  content: '● ';
+}
+
+.fly-mark-more {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+
+/* A ring tile's foot: one row, two pills and `+N`, cut at the tile's edge. */
+.fly-hud-tile-marks {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-top: auto;
+  overflow: hidden;
+}
+
+/* The HUD centre's repo line, above its tinted head, across the centre's top. */
+.fly-hud-centre .fly-hud-repo {
+  flex: none;
+  margin: -10px -12px 0;
+  padding: 5px 12px 4px;
+  border-bottom: 1px solid var(--line);
+  border-radius: 4px 4px 0 0;
+  background: var(--bg-nav);
+}
+
+.fly-hud-repo + .fly-hud-strip {
+  margin-top: -8px;
+  border-radius: 0;
+}
+
+/* The HUD centre's pills, in a strip across its foot. */
+.fly-hud-foot {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  margin: 0 -12px -10px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 4px 4px;
+  background: var(--bg-nav);
+}
+
+/* #240: the batch's mode in Fly's repo headings, as the sidebar's repo row draws it, not a default button. */
+.fly-repo-head .mode-chip {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid var(--mode-semi);
+  border-radius: 8px;
+  background: none;
+  color: var(--mode-semi);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 14px;
+  text-transform: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* #240: the context bar on Fly's tiles, and on its inbox's rail, had no width, so it drew as its tick alone. */
+.fly-rail-context .usage-bar,
+.fly-tile-context .usage-bar {
+  width: 44px;
+}
+
+/* T7-42 (#241's variant D): the HUD ring's fixed slots. A repo's divider cell, the centred session's socket with an
+   accent bar and arrow on the edge facing the centre, and a page's last cell. */
+.fly-hud-divider,
+.fly-hud-more-cell,
+.fly-hud-socket {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 4px;
+  font-size: 12px;
+  color: var(--text-soft);
+}
+
+.fly-hud-divider {
+  padding: 6px 10px;
+  background: repeating-linear-gradient(
+    135deg,
+    transparent 0 6px,
+    var(--fly-hud-divider-stripe) 6px 12px
+  );
+  border: 1px solid var(--line);
+}
+
+.fly-hud-divider b,
+.fly-hud-more-cell b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--text-bright);
+}
+
+.fly-hud-cell-sub {
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+.fly-hud-more-cell {
+  align-items: center;
+  text-align: center;
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+}
+
+.fly-hud-socket {
+  position: relative;
+  align-items: center;
+  border: 1px dashed var(--line-dialog);
+  color: var(--text-muted);
+}
+
+.fly-hud-socket .fly-session-top {
+  max-width: 100%;
+  padding: 0 14px;
+}
+
+.fly-hud-socket .fly-hud-name {
+  color: var(--text-soft);
+}
+
+.fly-hud-socket-bar {
+  position: absolute;
+  background: var(--accent);
+  border-radius: 2px;
+}
+
+.fly-hud-socket-arrow {
+  position: absolute;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--accent);
+}
+
+.fly-hud-socket.to-bottom .fly-hud-socket-bar,
+.fly-hud-socket.to-top .fly-hud-socket-bar {
+  left: 30%;
+  right: 30%;
+  height: 3px;
+}
+
+.fly-hud-socket.to-left .fly-hud-socket-bar,
+.fly-hud-socket.to-right .fly-hud-socket-bar {
+  top: 25%;
+  bottom: 25%;
+  width: 3px;
+}
+
+.fly-hud-socket.to-bottom-left .fly-hud-socket-bar,
+.fly-hud-socket.to-bottom-right .fly-hud-socket-bar,
+.fly-hud-socket.to-top-left .fly-hud-socket-bar,
+.fly-hud-socket.to-top-right .fly-hud-socket-bar {
+  width: 22px;
+  height: 3px;
+}
+
+.fly-hud-socket[class*='to-bottom'] .fly-hud-socket-bar {
+  bottom: -1px;
+}
+
+.fly-hud-socket[class*='to-bottom'] .fly-hud-socket-arrow {
+  bottom: 5px;
+}
+
+.fly-hud-socket[class*='to-top'] .fly-hud-socket-bar {
+  top: -1px;
+}
+
+.fly-hud-socket[class*='to-top'] .fly-hud-socket-arrow {
+  top: 5px;
+}
+
+.fly-hud-socket.to-left .fly-hud-socket-bar,
+.fly-hud-socket[class*='-left'] .fly-hud-socket-bar {
+  left: -1px;
+}
+
+.fly-hud-socket.to-left .fly-hud-socket-arrow,
+.fly-hud-socket[class*='-left'] .fly-hud-socket-arrow {
+  left: 6px;
+}
+
+.fly-hud-socket.to-right .fly-hud-socket-bar,
+.fly-hud-socket[class*='-right'] .fly-hud-socket-bar {
+  right: -1px;
+}
+
+.fly-hud-socket.to-right .fly-hud-socket-arrow,
+.fly-hud-socket[class*='-right'] .fly-hud-socket-arrow {
+  right: 6px;
+}
+
+.fly-hud-socket.to-bottom .fly-hud-socket-arrow,
+.fly-hud-socket.to-top .fly-hud-socket-arrow {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.fly-hud-socket.to-left .fly-hud-socket-arrow,
+.fly-hud-socket.to-right .fly-hud-socket-arrow {
+  top: 50%;
+  transform: translateY(-50%);
 }
 
 /* ------------------------------------------------------------------------------------------------------------------ */

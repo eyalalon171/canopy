@@ -19,10 +19,18 @@ import type {
   RepoPlan,
 } from '../../shared/plan';
 import type { PlanItemRef } from '../../shared/start';
+import { batchBranch, chipClass, chipText, waitingMark } from './batch-view'; // T7-41
 import { LIGHT_NAMES } from './Light';
-import { ageText, folderName, type Light, type SessionEntry } from './model';
+import {
+  ageText,
+  folderName,
+  setupMark, // T7-41
+  type Light,
+  type SessionEntry,
+  type SetupMark, // T7-41
+} from './model';
 import { inlinePieces } from './plans-view';
-import { waitingAt, waitingKey, waitingSession, type Waiting } from './waiting';
+import { waitingAt, waitingFor, waitingKey, waitingSession, type Waiting } from './waiting';
 
 /** One card of the queue: one of Claude's (main's), or one of Canopy's items, drawn as 5.25's dock draws it. */
 export type FlyItem =
@@ -877,4 +885,100 @@ export function railMark(
   if (hidden) return undefined;
   if (hudCentre !== undefined) return hudCentre;
   return view === 'overview' ? focused : undefined;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// T7-41 (#240, spike variant B): every mark a session's sidebar card shows, as outlined pills at a Fly tile's foot.
+
+/** One of a session's marks in *Fly* (T7-41): its words, the class that colours it, and its tooltip. */
+export interface SessionMark {
+  readonly kind: 'chip' | 'asks' | 'gone' | 'waits' | 'setup' | 'messages';
+  readonly text: string;
+  /** The pill's own classes: the sidebar's (`batch-chip gating`, `setup-mark failed`), so it reads the same. */
+  readonly className: string;
+  readonly title: string;
+}
+
+/** What the sidebar's card knows of a session beyond its entry: what waits on the user, and messages unseen. */
+export interface MarkSources {
+  readonly batches: ReadonlyMap<string, RepoBatch>;
+  readonly waiting: readonly Waiting[];
+  /** The card's *✉ N new* (`useMessages`' `unseen`). */
+  readonly unseen: (sessionId: string) => number;
+}
+
+const SETUP_WORDS: Readonly<Record<SetupMark['kind'], string>> = {
+  running: 'setting up',
+  asks: 'setup changed', // T5-63
+  failed: 'setup failed',
+};
+
+/**
+ * A session's marks as its sidebar card has them (T7-41), in the spike's order: the merge chip (its train's label
+ * where it rides one), *asks you*, *folder gone*, what its branch waits on, the setup mark and new messages. The wait
+ * is left out while the chip already says `needs main`. None for a session that has none.
+ */
+export function sessionMarks(session: SessionEntry, from: MarkSources): SessionMark[] {
+  const marks: SessionMark[] = [];
+  const inBatch = batchBranch(from.batches, session.repoPath, session.branch);
+  const chip =
+    inBatch === undefined
+      ? undefined
+      : chipText(inBatch.branch, inBatch.batch.base, inBatch.batch.train);
+  if (inBatch !== undefined && chip !== undefined) {
+    marks.push({
+      kind: 'chip',
+      text: chip,
+      className: `batch-chip ${chipClass(inBatch.branch, inBatch.batch.train)}`,
+      title: inBatch.branch.reason,
+    });
+  }
+  if (waitingFor(from.waiting, session.id).length > 0) {
+    marks.push({
+      kind: 'asks',
+      text: 'asks you',
+      className: 'fly-mark-asks',
+      title: 'Asks you: something waits for your answer',
+    });
+  }
+  if (session.gone) {
+    marks.push({
+      kind: 'gone',
+      text: 'folder gone',
+      className: 'session-gone',
+      title: 'Its folder is gone from the disk',
+    });
+  }
+  const wait = inBatch === undefined ? undefined : waitingMark(inBatch.branch, inBatch.batch.base);
+  if (
+    inBatch !== undefined &&
+    wait !== undefined &&
+    !(chip !== undefined && inBatch.branch.state === 'needs-main')
+  ) {
+    marks.push({
+      kind: 'waits',
+      text: wait,
+      className: `batch-mark ${inBatch.branch.state}`,
+      title: inBatch.branch.reason,
+    });
+  }
+  const setup = setupMark(session);
+  if (setup !== undefined) {
+    marks.push({
+      kind: 'setup',
+      text: SETUP_WORDS[setup.kind],
+      className: `setup-mark ${setup.kind}`,
+      title: 'Its setup script: click to see its Setup tab',
+    });
+  }
+  const fresh = session.id === undefined ? 0 : from.unseen(session.id);
+  if (fresh > 0) {
+    marks.push({
+      kind: 'messages',
+      text: `✉ ${String(fresh)} new`,
+      className: 'messages-new',
+      title: 'Messages delivered since you last looked at it',
+    });
+  }
+  return marks;
 }
