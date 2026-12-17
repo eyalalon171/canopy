@@ -824,6 +824,48 @@ describe('modes (sprint 7.6)', () => {
     expect(only(asks).choices).toEqual([]);
   });
 
+  // T5-133: a `batch` or `train` read just after the Confirm listed only the sessions started so far, and the mode
+  // before the tick applied: the batch hears the whole confirmed list and its tick before any session starts.
+  it('tells the batch the confirmed rows and tick before the starts, and once they ended (T5-133)', async () => {
+    const { call, asks, done, world } = setup();
+    const actions = world.actions as ActionModel;
+    const heard: string[] = [];
+    actions.startMode = (caller) => (caller === 'lead' ? { preset: false } : undefined);
+    actions.setSemiAuto = () => Promise.resolve(true);
+    actions.startConfirmed = (repoPath, caller, names, semiAuto) =>
+      heard.push(
+        `confirmed ${repoPath} ${caller} [${names.join(', ')}] ${String(semiAuto)} after ${String(done.length)}`,
+      );
+    actions.startEnded = (repoPath, caller) =>
+      heard.push(`ended ${repoPath} ${caller} after ${String(done.length)}`);
+    await call('start_sessions', {
+      sessions: [
+        { item: 'T1-1', prompt: 'build it now' },
+        { item: 'T1-2', prompt: 'build it now' },
+      ],
+    });
+    const ask = only(asks);
+    const branches = ask.rows.map((r) => /on (\S+),/.exec(r.title)?.[1]);
+    // Row 2 unticked: only row 1 starts.
+    await asks.confirm(ask.id, ['row-1', SEMI_AUTO_CHOICE]);
+    expect(heard).toEqual([
+      `confirmed ${paths.repo} lead [${String(branches[0])}] true after 0`,
+      `ended ${paths.repo} lead after ${String(done.length)}`,
+    ]);
+    expect(done.length).toBeGreaterThan(0);
+
+    // A start that widens a batch carries no tick: the batch keeps its mode.
+    actions.startMode = () => undefined;
+    heard.length = 0;
+    const before = done.length;
+    await call('start_session', { item: 'T1-3', prompt: 'build it now' });
+    await asks.confirm(only(asks).id, []);
+    expect(heard).toEqual([
+      `confirmed ${paths.repo} lead [T1-3] undefined after ${String(before)}`,
+      `ended ${paths.repo} lead after ${String(done.length)}`,
+    ]);
+  });
+
   it('runs an ask its semi-auto batch covers with no Confirm, and says so (P4)', async () => {
     const { call, asks, notices, hows, world, done } = setup();
     const actions = world.actions as ActionModel;

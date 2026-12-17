@@ -60,5 +60,8 @@ describe('isKeptBranch', () => {
     expect(isKeptBranch(KEPT)).toBe(true);
     expect(isKeptBranch({ ...KEPT, gate: { sha: 'a', result: 'maybe', at: 1 } })).toBe(false);
     expect(isKeptBranch({ ...KEPT, told: [1] })).toBe(false);
+    // T5-129: the train's commit a car rode in with nothing to merge.
+    expect(isKeptBranch({ ...KEPT, nothingToMerge: 'abe' })).toBe(true);
+    expect(isKeptBranch({ ...KEPT, nothingToMerge: true })).toBe(false);
   });
 });

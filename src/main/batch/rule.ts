@@ -47,8 +47,10 @@ export interface BranchFacts {
   readonly head?: string;
   /** The default branch's tip, as `origin` had it at the last fetch, is in the head. */
   readonly hasMain: boolean;
-  /** Seen ahead of the default branch once, and in it now. */
+  /** Seen ahead of the default branch once, and in it now; or a car of a merged train with nothing to merge. */
   readonly merged: boolean;
+  /** T5-129: merged as a car of its train with no commit of its own: it had nothing to merge. */
+  readonly nothingToMerge?: boolean;
   /** The last gate its session reported. */
   readonly gate?: GateRecord;
   /** The last check its session reported as passed. */
@@ -134,6 +136,13 @@ function outsideWaits(b: BranchFacts, batched: ReadonlySet<string>): readonly Wa
   return b.unmet.filter((w) => !batched.has(w.on));
 }
 
+/** What a merged branch's line says: merged, or in it with nothing of its own to merge (T5-129). */
+function mergedReason(b: BranchFacts, base: string): string {
+  return b.nothingToMerge === true
+    ? `nothing to merge: its head is in ${base}, and its train merged`
+    : `merged into ${base}`;
+}
+
 /** A branch of a lead's batch (sprint 5.18, P4): its state, from its check, its push and the train. */
 function batchedState(
   b: BranchFacts,
@@ -141,7 +150,7 @@ function batchedState(
   batched: ReadonlySet<string>,
 ): { state: BatchState; reason: string } {
   const { base, train } = input;
-  if (b.merged) return { state: 'merged', reason: `merged into ${base}` };
+  if (b.merged) return { state: 'merged', reason: mergedReason(b, base) };
   if (b.held) return { state: 'held', reason: 'held by the user: out of the train until released' };
   const { head } = b;
   if (head === undefined) return { state: 'working', reason: 'its branch is gone' };
@@ -224,7 +233,7 @@ export function trainOrder(members: readonly TrainMember[]): string[] {
 
 /** A branch's own state, before the order: everything but *clear* among branches ready together. */
 function ownState(b: BranchFacts, base: string): { state: BatchState; reason: string } {
-  if (b.merged) return { state: 'merged', reason: `merged into ${base}` };
+  if (b.merged) return { state: 'merged', reason: mergedReason(b, base) };
   if (b.held) return { state: 'held', reason: 'held by the user: no clear until released' };
   const { gate, head } = b;
   if (head === undefined) return { state: 'working', reason: 'its branch is gone' };

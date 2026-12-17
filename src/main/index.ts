@@ -1796,6 +1796,10 @@ async function main(): Promise<void> {
             startMode: (caller, repoPath) => startMode(caller, repoPath),
             setSemiAuto: async (repoPath, caller) =>
               (await batch?.service.setSemiAuto(repoPath, caller)) ?? false,
+            // T5-133: a confirmed start's whole list and tick, for the reads while its sessions start.
+            startConfirmed: (repoPath, caller, names, semiAuto) =>
+              batch?.service.startConfirmed(repoPath, caller, names, semiAuto),
+            startEnded: (repoPath, caller) => batch?.service.startEnded(repoPath, caller),
           }, // 5.11
   });
   const api = sessionApi.agentContext();

@@ -52,6 +52,11 @@ export interface KeptBranch {
    * comes back with that branch.
    */
   readonly dropped?: { readonly why: string; readonly head: string; readonly on?: string };
+  /**
+   * T5-129: the train's commit it rode in with no commit of its own over the train's base (T5-124). Once that train
+   * merged it reads as merged while its head is in the default branch: it had nothing to merge, and isn't *working*.
+   */
+  readonly nothingToMerge?: string;
 }
 
 /** The pair that stopped a train's build, and the heads it was found on (sprint 5.18, P2). */
@@ -204,7 +209,8 @@ export function isKeptBranch(value: unknown): value is KeptBranch {
     Array.isArray(b['told']) &&
     b['told'].every((t) => typeof t === 'string') &&
     optionalNumber(b['batchedAt']) &&
-    isDropped(b['dropped'])
+    isDropped(b['dropped']) &&
+    optionalString(b['nothingToMerge'])
   );
 }
 
