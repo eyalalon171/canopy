@@ -25,6 +25,7 @@ import {
   type TurnStarter,
   type ActivityKind,
 } from './activity-view';
+import type { MessageMap } from './messages-view';
 import { folderName } from './model';
 
 /** Opening the view filtered to one session (P6), from its card's menu; `at` makes each opening count. */
@@ -50,11 +51,14 @@ export function ActivityView({
   repos,
   hidden,
   focus,
+  messages,
   onClose,
 }: {
   repos: readonly Repo[];
   hidden: boolean;
   focus: ActivityFocus | undefined;
+  /** T5-130: the window's copy of the message log, which names a message's sender as Canopy does. */
+  messages: MessageMap;
   onClose: () => void;
 }) {
   const [rows, setRows] = useState<ReadonlyMap<string, ActivityRow>>(new Map());
@@ -230,7 +234,7 @@ export function ActivityView({
                 key={item.row.id}
                 row={item.row}
                 calls={item.calls}
-                starter={turnStarter(item.row, senders)}
+                starter={turnStarter(item.row, senders, messages.values())}
                 repo={repoName(item.row.repoPath)}
                 open={open}
                 onToggle={toggle}

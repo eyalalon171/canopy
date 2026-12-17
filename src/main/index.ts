@@ -2314,6 +2314,10 @@ function messageDeps(): MessageDeps {
       return { lead, workers };
     },
     // T5-131 ends.
+    // T7-44: the user's *Deliver* or *Decline* on a held message, a Window row as an ask's answer is.
+    answered: (answer) => {
+      windowAction(answer.action, answer.text, answer.sessionId, answer.repoPath);
+    },
   };
 }
 
