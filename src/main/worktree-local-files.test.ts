@@ -1,10 +1,11 @@
-// T5-45: a new worktree gets links to the repo folder's local files, and is checked clean and on its branch; with real
-// git in temporary repos.
+// T5-45: a new worktree gets the repo folder's local files, and is checked clean and on its branch; with real git in
+// temporary repos. Copies since T5-54, compared by bytes: every file here is the test's own fixture.
 import {
+  appendFileSync,
+  chmodSync,
   lstatSync,
   mkdirSync,
   readFileSync,
-  readlinkSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -14,7 +15,7 @@ import { describe, expect, it } from 'vitest';
 
 import { commit, sh, useTempRepo } from './test-git';
 import { checkoutWorktree, createWorktree } from './worktrees';
-import { checkNewWorktree, linkLocalFiles, localFiles } from './worktree-local-files';
+import { checkNewWorktree, copyLocalFiles, isLocalFile, localFiles } from './worktree-local-files';
 
 const paths = useTempRepo();
 
@@ -33,39 +34,64 @@ function setUp(patterns: string[], files: Record<string, string>): void {
   }
 }
 
-function isLinkTo(path: string, target: string): boolean {
-  return lstatSync(path).isSymbolicLink() && readlinkSync(path) === target;
+/** Whether `path` is a regular file of its own, not a link, with `original`'s bytes and mode. */
+function isCopyOf(path: string, original: string): boolean {
+  const [a, b] = [lstatSync(path), lstatSync(original)];
+  return (
+    a.isFile() &&
+    a.ino !== b.ino &&
+    (a.mode & 0o777) === (b.mode & 0o777) &&
+    readFileSync(path).equals(readFileSync(original))
+  );
 }
 
-describe('a new worktree’s local files (T5-45)', () => {
-  it('links the local settings and each .env* the repo ignores, by absolute path', async () => {
+describe('a new worktree’s local files (T5-45; copies since T5-54)', () => {
+  it('copies the local settings and each .env* the repo ignores, keeping each file’s mode', async () => {
     setUp(['.claude/settings.local.json', '.env*'], {
       '.claude/settings.local.json': '{"permissions":{}}',
       '.env': 'A=1',
       '.env.local': 'B=2',
     });
+    chmodSync(join(paths.repo, '.env'), 0o600);
+    chmodSync(join(paths.repo, '.env.local'), 0o640);
     const result = await createWorktree(paths.repo, 'feat', 'HEAD');
     const folder = join(paths.dir, 'app-feat');
     expect(result).toEqual({ kind: 'created', path: folder, branch: 'feat' });
     for (const file of ['.claude/settings.local.json', '.env', '.env.local'])
-      expect(isLinkTo(join(folder, file), join(paths.repo, file)), file).toBe(true);
-    // One source of truth: the worktree reads the repo folder's file.
-    expect(readFileSync(join(folder, '.env'), 'utf8')).toBe('A=1');
+      expect(isCopyOf(join(folder, file), join(paths.repo, file)), file).toBe(true);
+    expect(lstatSync(join(folder, '.env')).mode & 0o777).toBe(0o600);
     expect(sh(folder, 'status', '--porcelain')).toBe('');
   });
 
-  it('links under an ignored .claude/ folder pattern too', async () => {
+  it('lets the worktree change its copy without changing the repo folder’s', async () => {
+    setUp(['.env'], { '.env': 'A=1' });
+    expect(await createWorktree(paths.repo, 'feat', 'HEAD')).toMatchObject({ kind: 'created' });
+    appendFileSync(join(paths.dir, 'app-feat', '.env'), 'B=2');
+    expect(readFileSync(join(paths.repo, '.env'), 'utf8')).toBe('A=1');
+  });
+
+  it('copies under an ignored .claude/ folder pattern too', async () => {
     setUp(['.claude/', '.env'], { '.claude/settings.local.json': '{}' });
     expect(await createWorktree(paths.repo, 'feat', 'HEAD')).toMatchObject({ kind: 'created' });
-    const link = join(paths.dir, 'app-feat', '.claude/settings.local.json');
-    expect(isLinkTo(link, join(paths.repo, '.claude/settings.local.json'))).toBe(true);
+    const copy = join(paths.dir, 'app-feat', '.claude/settings.local.json');
+    expect(isCopyOf(copy, join(paths.repo, '.claude/settings.local.json'))).toBe(true);
+  });
+
+  it('never replaces a file already at the path', async () => {
+    setUp(['.env'], { '.env': 'A=1' });
+    sh(paths.repo, 'branch', 'side');
+    const folder = join(paths.dir, 'app-side');
+    sh(paths.repo, 'worktree', 'add', '-q', folder, 'side');
+    writeFileSync(join(folder, '.env'), 'the worktree’s own');
+    expect(await copyLocalFiles(paths.repo, folder)).toEqual([]);
+    expect(readFileSync(join(folder, '.env'), 'utf8')).toBe('the worktree’s own');
   });
 
   it('leaves out a file the repo does not ignore, so the tree stays clean', async () => {
     setUp(['.env'], { '.env': 'A=1', '.env.local': 'B=2', '.claude/settings.local.json': '{}' });
     expect(await createWorktree(paths.repo, 'feat', 'HEAD')).toMatchObject({ kind: 'created' });
     const folder = join(paths.dir, 'app-feat');
-    expect(isLinkTo(join(folder, '.env'), join(paths.repo, '.env'))).toBe(true);
+    expect(isCopyOf(join(folder, '.env'), join(paths.repo, '.env'))).toBe(true);
     expect(() => lstatSync(join(folder, '.env.local'))).toThrow();
     expect(() => lstatSync(join(folder, '.claude'))).toThrow();
   });
@@ -80,7 +106,7 @@ describe('a new worktree’s local files (T5-45)', () => {
     expect(readFileSync(example, 'utf8')).toBe('.env.example');
   });
 
-  it('links only regular files, never a link or a folder of the repo’s', async () => {
+  it('copies only regular files, never a link or a folder of the repo’s', async () => {
     setUp(['.env*'], { '.env': 'A=1' });
     mkdirSync(join(paths.repo, '.env.d'));
     symlinkSync('/somewhere/else', join(paths.repo, '.env.elsewhere'));
@@ -93,17 +119,22 @@ describe('a new worktree’s local files (T5-45)', () => {
     const folder = join(paths.dir, 'app-side');
     sh(paths.repo, 'worktree', 'add', '-q', folder, 'side');
     writeFileSync(join(folder, '.claude'), 'a file');
-    expect(await linkLocalFiles(paths.repo, folder)).toEqual([]);
+    expect(await copyLocalFiles(paths.repo, folder)).toEqual([]);
     expect(readFileSync(join(folder, '.claude'), 'utf8')).toBe('a file');
   });
 
-  it('links into a worktree that checks out an existing branch', async () => {
+  it('copies into a worktree that checks out an existing branch', async () => {
     setUp(['.env'], { '.env': 'A=1' });
     sh(paths.repo, 'branch', 'task-t1-2-x');
     const result = await checkoutWorktree(paths.repo, 'task-t1-2-x');
     expect(result).toMatchObject({ kind: 'created', branch: 'task-t1-2-x' });
     const folder = join(paths.dir, 'app-task-t1-2-x');
-    expect(isLinkTo(join(folder, '.env'), join(paths.repo, '.env'))).toBe(true);
+    expect(isCopyOf(join(folder, '.env'), join(paths.repo, '.env'))).toBe(true);
+  });
+
+  it('names the local files removal compares on their own (T5-54)', () => {
+    expect(['.claude/settings.local.json', '.env', '.env.local'].every(isLocalFile)).toBe(true);
+    expect(['sub/.env', '.claude/settings.json', 'env', '.claude'].some(isLocalFile)).toBe(false);
   });
 });
 

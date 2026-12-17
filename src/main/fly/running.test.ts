@@ -1,4 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterEach, describe, expect, it } from 'vitest';
 
 import type { FlyRunning } from '../../shared/fly';
 import { RunningTools, shownTool } from './running';
@@ -15,6 +19,54 @@ describe('shownTool (T7-21)', () => {
     expect(shownTool({ tool: 'Read', path: '/etc/hosts' }, '/w/repo')).toEqual({ tool: 'Read' });
     expect(shownTool({ tool: 'Grep', path: '/w/repo' }, '/w/repo')).toEqual({ tool: 'Grep' });
     expect(shownTool({ tool: 'Read', path: '/w/repo/a.ts' }, undefined)).toEqual({ tool: 'Read' });
+  });
+
+  describe('a folder reached through a link (T7-43)', () => {
+    let base: string | undefined;
+    afterEach(() => {
+      if (base !== undefined) rmSync(base, { recursive: true, force: true });
+      base = undefined;
+    });
+
+    /** `base/real/repo` with a file in it, `base/linked` a link to `base/real`, and `base/other` beside them. */
+    function linked() {
+      base = realpathSync(mkdtempSync(join(tmpdir(), 'canopy-running-')));
+      mkdirSync(join(base, 'real', 'repo', 'src'), { recursive: true });
+      writeFileSync(join(base, 'real', 'repo', 'src', 'a.ts'), '');
+      mkdirSync(join(base, 'other'));
+      writeFileSync(join(base, 'other', 'b.ts'), '');
+      symlinkSync(join(base, 'real'), join(base, 'linked'));
+      return { real: join(base, 'real', 'repo'), viaLink: join(base, 'linked', 'repo'), base };
+    }
+
+    it('keeps the path of a file inside the folder, whichever side goes through the link', () => {
+      const f = linked();
+      // macOS's case: the folder Canopy keeps goes through `/var`, the hook names `/private/var`.
+      expect(shownTool({ tool: 'Write', path: join(f.real, 'src', 'a.ts') }, f.viaLink)).toEqual({
+        tool: 'Write',
+        text: join('src', 'a.ts'),
+      });
+      expect(shownTool({ tool: 'Edit', path: join(f.viaLink, 'src', 'a.ts') }, f.real)).toEqual({
+        tool: 'Edit',
+        text: join('src', 'a.ts'),
+      });
+      // A `Write` of a file not on disk yet, in a folder that isn't either.
+      expect(shownTool({ tool: 'Write', path: join(f.real, 'new', 'c.ts') }, f.viaLink)).toEqual({
+        tool: 'Write',
+        text: join('new', 'c.ts'),
+      });
+    });
+
+    it('still shows no path for a file outside it, or for the folder itself', () => {
+      const f = linked();
+      expect(shownTool({ tool: 'Read', path: join(f.base, 'other', 'b.ts') }, f.viaLink)).toEqual({
+        tool: 'Read',
+      });
+      expect(shownTool({ tool: 'Read', path: join(f.base, 'linked', 'x.ts') }, f.viaLink)).toEqual({
+        tool: 'Read',
+      });
+      expect(shownTool({ tool: 'Grep', path: f.real }, f.viaLink)).toEqual({ tool: 'Grep' });
+    });
   });
 
   it('keeps a command, cut to one line, and the subagent mark', () => {

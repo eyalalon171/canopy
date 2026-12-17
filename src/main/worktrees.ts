@@ -235,7 +235,7 @@ export type CreateResult =
   | { readonly kind: 'refused'; readonly reason: string };
 
 /**
- * A worktree just made at `folder`, readied (T5-45, ADR 0009 amended): the repo folder's local files linked in, then
+ * A worktree just made at `folder`, readied (T5-45, ADR 0009 amended): the repo folder's local files copied in (T5-54), then
  * checked clean and on `branch`. Refused when it isn't, the reason naming the folder, which is left as git made it.
  */
 async function ready(repoPath: string, folder: string, branch: string): Promise<CreateResult> {

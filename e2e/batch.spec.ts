@@ -700,6 +700,8 @@ test('a running card offers the lead in a repo with an origin and no batch (T5-2
   await expect(card).toHaveAttribute('data-light', 'working');
   await page.keyboard.type('/exit');
   await page.keyboard.press('Enter');
+  // T4-59: the card shows exited from the fake's SessionEnd, before its process's exit reaches main; the notice is
+  // queued either way, as main's messages count no session whose light is exited (`runningSessions`, unit-tested).
   await expect(card).toHaveAttribute('data-light', 'exited');
   await expect(mark).toBeVisible();
   await pickFromNextMenu(app, 'No lead — branches merge one at a time');

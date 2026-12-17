@@ -10,6 +10,9 @@
  * 3. no ignored files beyond the rebuildable ones, links back to the repo's own folder, and copies that folder holds
  *    with the same content (ADR 0005's step 2: only a file the main folder lacks or has with different content is the
  *    worktree's own; T5-46). Compared byte for byte, a folder entry by entry and a link by its target, never followed.
+ *    A copy of the local files a new worktree gets (`.claude/settings.local.json`, a top-level `.env*`: T5-54) that
+ *    changed here, a regular file in both folders, isn't refused: the ask names it, never its content, for the user
+ *    to decide, and such an ask waits for the user's *Confirm* even in a semi-auto batch.
  *
  * Anything else is refused: ADR 0005's file-by-file carry-over stays Phase 3's. On *Confirm* the sessions running there
  * end, then the checks run again (T5-61; refused, the sessions stay ended), and `git worktree remove` runs without
@@ -30,6 +33,7 @@ import type { AskChoice } from '../../shared/asks';
 import { git, GitError } from '../git';
 import { ranBy, type AskHow, type AskSpec } from './list';
 import { shownFolder } from './shown-path';
+import { isLocalFile, LOCAL_SETTINGS } from '../worktree-local-files';
 import type { Worktree } from '../worktrees';
 
 /**
@@ -112,6 +116,8 @@ interface Removable {
   readonly inBase: boolean;
   /** Ignored entries the repo's own folder holds with the same content: removed with the worktree. */
   readonly copies: readonly string[];
+  /** T5-54: copies of the local files changed here, and different from the repo folder's: the user decides. */
+  readonly differing: readonly string[];
   /** `origin/<branch>`, when the last fetch left one. */
   readonly remote: OriginCopy | undefined;
 }
@@ -129,6 +135,11 @@ export interface RemoveEntry {
   /** Its ticks, each off: *delete the branch*, and *delete its copy on origin* when it has a merged one (T5-56). */
   readonly choices: readonly AskChoice[];
   /**
+   * T5-54: its copies of the local files that changed and differ from the repo folder's, named in view: an ask with
+   * any waits for the user's *Confirm*, even in a semi-auto batch.
+   */
+  readonly differing: readonly string[];
+  /**
    * Ends the sessions there, checks again, removes it and, by the ids of the choices left on, its branch and its copy
    * on `origin`: the outcome. `how` its ask ran goes to each session it ends (T5-104).
    */
@@ -145,7 +156,7 @@ export async function checkRemove(
   if (branch === '') return 'Name the worktree by its branch: `branch`.';
   const checked = await checkRemovable(world, repo.path, branch);
   if (typeof checked === 'string') return checked;
-  const { folder } = checked;
+  const { folder, differing } = checked;
   const running = await world.running(folder);
   const { remote } = checked;
   const choices: AskChoice[] = [
@@ -167,12 +178,21 @@ export async function checkRemove(
       : [
           `Ends first: ${running.map((s) => s.name).join(', ')}, running there. The checks then run again, and if one fails the worktree is kept and ${running.length === 1 ? 'it stays' : 'they stay'} ended.`,
         ];
+  // T5-54: named in view, by path only, for the user to decide; a batch's row shows only its title.
+  const one = differing.length === 1;
+  const changed =
+    differing.length === 0
+      ? []
+      : [
+          `Changed here, and different from the repo’s own folder: ${differing.join(', ')}. Confirm removes ${one ? 'this copy' : 'these copies'} with the worktree, and the repo folder’s ${one ? 'stays' : 'stay'} as ${one ? 'it is' : 'they are'}; Decline keeps ${one ? 'it' : 'them'}.`,
+        ];
   return {
     branch,
     folder,
-    title: `${repo.name}’s worktree on ${branch} (${basename(folder)})${running.length === 0 ? '' : ` · ends ${running.map((s) => s.name).join(', ')}`}`,
+    title: `${repo.name}’s worktree on ${branch} (${basename(folder)})${running.length === 0 ? '' : ` · ends ${running.map((s) => s.name).join(', ')}`}${differing.length === 0 ? '' : ` · its ${differing.join(', ')} ${one ? 'differs' : 'differ'} from the repo folder’s`}`,
     choices,
-    details: [`Folder: ${shownFolder(folder)}`, ...ends],
+    differing,
+    details: [`Folder: ${shownFolder(folder)}`, ...changed, ...ends],
     notes: [
       `Its branch is merged: ${checked.merged}. Nothing uncommitted, and no files only it has beyond rebuildable ones.`,
       ...(checked.copies.length === 0
@@ -197,6 +217,12 @@ export async function checkRemove(
       if (typeof again === 'string') throw new Error(`${again}${stays}`);
       if (again.folder !== folder || again.head !== checked.head)
         throw new Error(`the worktree on ${branch} changed while the ask waited.${stays}`);
+      // T5-54: only the changed copies the ask named are removed; one that changed since is asked again.
+      const since = again.differing.filter((p) => !differing.includes(p));
+      if (since.length > 0)
+        throw new Error(
+          `${since.join(', ')} changed in the worktree on ${branch} while the ask waited, and ${since.length === 1 ? 'differs' : 'differ'} from the repo’s own folder: ask again for the user to decide.${stays}`,
+        );
       const removed = await world.git(repo.path, [
         'worktree',
         'remove',
@@ -224,15 +250,19 @@ export const REMOVE_NOTES: readonly string[] = [
   'Removed with git worktree remove, never forced.',
 ];
 
-/** The ask for `remove_worktree`, or why the worktree can't be removed. */
+/**
+ * The ask for `remove_worktree`, or why the worktree can't be removed; `differing` its changed local copies (T5-54),
+ * which keep it waiting for the user's *Confirm*.
+ */
 export async function removeAsk(
   world: RemoveWorld,
   repo: { readonly name: string; readonly path: string },
   branchArg: unknown,
-): Promise<AskSpec | string> {
+): Promise<(AskSpec & { readonly differing: readonly string[] }) | string> {
   const entry = await checkRemove(world, repo, branchArg);
   if (typeof entry === 'string') return entry;
   return {
+    differing: entry.differing,
     kind: 'remove_worktree',
     title: `Remove ${entry.title}`,
     details: entry.details,
@@ -303,12 +333,33 @@ export async function checkRemovable(
   if (!ignored.ok) return `git ls-files failed in ${folder}: ${ignored.error}`;
   const kept: string[] = [];
   const copies: string[] = [];
+  const differing: string[] = [];
   for (const entry of ignored.out.split('\0').filter((e) => e !== '')) {
     if (rebuildable(entry)) continue;
     const path = entry.replace(/\/$/, '');
     if (await world.linksInto(`${folder}/${path}`, repoPath)) continue;
-    if (await sameIn(join(folder, path), join(repoPath, path))) copies.push(entry);
-    else kept.push(entry);
+    // T5-54: the local files at or under this entry are compared on their own, and the rest of it as before.
+    const local = localAt(path);
+    const rest =
+      local.includes(path) ||
+      (await sameIn(
+        join(folder, path),
+        join(repoPath, path),
+        new Set(local.map((l) => join(folder, l))),
+      ));
+    if (!rest) {
+      kept.push(entry);
+      continue;
+    }
+    let same = true;
+    for (const l of local) {
+      const state = await compareLocal(join(folder, l), join(repoPath, l));
+      // git may list both a folder and the file in it: each named once.
+      if (state === 'differs' && !differing.includes(l)) differing.push(l);
+      else if (state === 'own' && !kept.includes(l)) kept.push(l);
+      if (state === 'differs' || state === 'own') same = false;
+    }
+    if (same) copies.push(entry);
   }
   if (kept.length > 0)
     return `The worktree on ${branch} has ignored files the repo’s own folder lacks or holds with different content (${listed(kept)}): move or remove them first.`;
@@ -327,7 +378,7 @@ export async function checkRemovable(
       ? undefined
       : { sha, merged: sha === tree.head || (await isAncestor(world, repoPath, sha, base.sha)) };
 
-  return { folder, head: tree.head, merged, base: base.name, inBase, copies, remote };
+  return { folder, head: tree.head, merged, base: base.name, inBase, copies, differing, remote };
 }
 
 /** `deleteOnOrigin`'s outcomes when origin no longer has the copy: deleted by the push, or gone before it (T5-88). */
@@ -449,6 +500,31 @@ async function onDisk(path: string): Promise<boolean> {
   }
 }
 
+/** T5-54: the local files a new worktree gets at or under the ignored entry `path` (no trailing `/`). */
+function localAt(path: string): string[] {
+  if (isLocalFile(path)) return [path];
+  return LOCAL_SETTINGS.startsWith(`${path}/`) ? [LOCAL_SETTINGS] : [];
+}
+
+/**
+ * T5-54: a local file in the worktree against the repo folder's: `absent` here, the `same` (as `sameIn` says),
+ * `differs` (a regular file in both, other bytes: a copy changed here), or the worktree's `own` (the repo folder has
+ * none, or another kind). Compared byte for byte; the bytes go nowhere else.
+ */
+async function compareLocal(
+  copy: string,
+  original: string,
+): Promise<'absent' | 'same' | 'differs' | 'own'> {
+  if (!(await onDisk(copy))) return 'absent';
+  if (await sameIn(copy, original)) return 'same';
+  try {
+    const [a, b] = await Promise.all([lstat(copy), lstat(original)]);
+    return a.isFile() && b.isFile() ? 'differs' : 'own';
+  } catch {
+    return 'own';
+  }
+}
+
 /** Whether an ignored entry is one a build or install makes again, or lies inside one. */
 export function rebuildable(entry: string): boolean {
   const parts = entry.replace(/\/$/, '').split('/');
@@ -482,10 +558,15 @@ export async function linksInto(path: string, folder: string): Promise<boolean> 
 /**
  * Whether `copy` (in the worktree) is the same as `original` (in the repo's own folder): a file with the same bytes, a
  * link with the same target, a link that resolves to the original itself, as a worktree Canopy made links its local
- * files (T5-45, T5-58), and a folder whose every entry is the same, rebuildable ones aside. Follows a link only to
- * see whether it is the original; anything else (a socket, a missing original, a read that fails) is not the same.
+ * files (T5-45, T5-58), and a folder whose every entry is the same, rebuildable ones and `skip` (paths under `copy`,
+ * compared on their own: T5-54) aside. Follows a link only to see whether it is the original; anything else (a socket,
+ * a missing original, a read that fails) is not the same.
  */
-export async function sameIn(copy: string, original: string): Promise<boolean> {
+export async function sameIn(
+  copy: string,
+  original: string,
+  skip: ReadonlySet<string> = new Set(),
+): Promise<boolean> {
   try {
     const [a, b] = await Promise.all([lstat(copy), lstat(original)]);
     if (a.isSymbolicLink() && (await realpath(copy)) === (await realpath(original))) return true;
@@ -497,8 +578,8 @@ export async function sameIn(copy: string, original: string): Promise<boolean> {
     }
     if (a.isDirectory() && b.isDirectory()) {
       for (const name of await readdir(copy)) {
-        if (rebuildable(name)) continue;
-        if (!(await sameIn(join(copy, name), join(original, name)))) return false;
+        if (rebuildable(name) || skip.has(join(copy, name))) continue;
+        if (!(await sameIn(join(copy, name), join(original, name), skip))) return false;
       }
       return true;
     }

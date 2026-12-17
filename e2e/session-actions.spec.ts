@@ -14,6 +14,7 @@ import {
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
@@ -222,8 +223,8 @@ test('remove_worktree refuses a dirty worktree, ends its sessions before checkin
     await soon(asks).toHaveCount(0);
   };
 
-  // Local settings in the repo's folder, which a worktree Canopy makes links (T5-45): its removal must still go through
-  // (T5-58).
+  // Local settings in the repo's folder (the test's own fixture), which a worktree Canopy makes gets a copy of (T5-45,
+  // T5-54): its removal must still go through (T5-58), and names the copy once it changed (T5-54).
   writeFileSync(join(repo, '.gitignore'), '.claude/settings.local.json\n');
   git(repo, 'add', '.gitignore');
   git(repo, 'commit', '-q', '-m', 'ignore local settings');
@@ -240,7 +241,9 @@ test('remove_worktree refuses a dirty worktree, ends its sessions before checkin
     'Start a session in a new worktree of rm-repo',
   );
   await soon(terminal('s3')).toContainText('fake agent ready');
-  expect(lstatSync(join(folder, '.claude', 'settings.local.json')).isSymbolicLink()).toBe(true);
+  const settings = join(folder, '.claude', 'settings.local.json');
+  expect(lstatSync(settings).isFile()).toBe(true);
+  expect(readFileSync(settings, 'utf8')).toBe('{}\n');
   await soon(page.getByRole('region', { name: 'A session asks you' })).toHaveCount(0);
 
   // end_session: the other session in its repo ends after Confirm, as the sidebar's Stop ends it.
@@ -313,12 +316,17 @@ test('remove_worktree refuses a dirty worktree, ends its sessions before checkin
   await soon(terminal('s1')).toContainText(`rm-repo-${branch} ended first, and stays ended.`);
   expect(existsSync(folder)).toBe(true);
 
-  // Removed, asked again: no session runs there now. The folder goes, the branch stays, and its copy on origin goes on
-  // its tick.
+  // Removed, asked again: no session runs there now. Its local settings changed there, as a session's "don't ask
+  // again" writes them: the ask names the copy, for the user to decide (T5-54). The folder goes, the copy with it and
+  // the repo folder's kept, the branch stays, and its copy on origin goes on its tick.
   rmSync(join(folder, 'late.txt'));
+  writeFileSync(settings, '{"permissions":{"allow":["Bash(ls)"]}}\n');
   await type('s1', `api remove_worktree {"branch":"${branch}"}`);
   await soon(asks).toContainText(`Remove rm-repo’s worktree on ${branch}`);
   await soon(asks).not.toContainText('Ends first');
+  await soon(asks).toContainText(
+    'Changed here, and different from the repo’s own folder: .claude/settings.local.json.',
+  );
   const onOrigin = asks.getByRole('checkbox', {
     name: /^Also delete its copy on origin with git push --delete/,
   });
@@ -335,6 +343,7 @@ test('remove_worktree refuses a dirty worktree, ends its sessions before checkin
   await expect.poll(() => existsSync(folder)).toBe(false);
   expect(git(repo, 'branch', '--list', '--format=%(refname:short)', branch).trim()).toBe(branch);
   expect(git(origin, 'branch', '--list', branch).trim()).toBe('');
+  expect(readFileSync(join(repo, '.claude', 'settings.local.json'), 'utf8')).toBe('{}\n');
 
   await app.close();
 });

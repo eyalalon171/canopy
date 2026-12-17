@@ -421,3 +421,116 @@ test('activity: each Fly card action is a line, by key or click, with what main 
     await app.close();
   }
 });
+
+test("activity: the user's Deliver and Decline on a held message are Window lines; a message's turn names its sender from the log (T7-44, T5-130)", async () => {
+  test.setTimeout(60_000);
+  const repo = join(work, 'held-repo');
+  git(work, 'init', '-q', '-b', 'main', repo);
+  writeFileSync(join(repo, 'README.md'), 'test\n');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'first');
+  const data = join(workLink, 'data-held');
+  mkdirSync(data, { recursive: true });
+  writeFileSync(
+    join(data, 'repos.json'),
+    JSON.stringify({
+      version: 4,
+      repos: [
+        {
+          path: repo,
+          name: 'held-repo',
+          worktrees: 'never',
+          found: 'show',
+          added: [],
+          dismissed: [],
+          collapsed: false,
+          collapsedGroups: [],
+          plan: { kind: 'none' },
+        },
+      ],
+    }),
+  );
+  const today = join(data, 'activity', `${dayOf(Date.now())}.jsonl`);
+  const { app, page } = await launchCanopy({
+    data,
+    pick: repo,
+    claudeConfigDir: join(work, 'claude-config-held'),
+  });
+  const problems: string[] = [];
+  page.on('pageerror', (error) => problems.push(error.message));
+  const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
+  const terminal = (key: string) =>
+    page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
+  const type = (key: string, line: string) => typeLine(page, key, line);
+  const send = (from: string, to: string, text: string) =>
+    type(from, `api message ${JSON.stringify({ to, text })}`);
+  const held = page.getByRole('region', { name: 'A message waits for you' });
+  const answers = () =>
+    rowsIn(today).filter(
+      (r) => r['kind'] === 'window' && (r['action'] === 'confirm' || r['action'] === 'decline'),
+    );
+  try {
+    for (const key of ['s1', 's2', 's3']) {
+      await page.getByRole('button', { name: 'New session in held-repo' }).click();
+      await session(key).click();
+      await soon(terminal(key)).toContainText('fake agent ready');
+    }
+    // A sender named apart from its handle: the message's wrapper carries *loop-sender*, Canopy's log *loop sender*.
+    await type('s2', 'api rename_session {"name":"loop sender"}');
+    await soon(session('s2').locator('.session-label')).toHaveText('loop sender');
+
+    // Three wakes with no turn from the user, then the loop guard holds the fourth: declined, nothing posted.
+    await send('s2', 'Session 1', 'one');
+    await soon(terminal('s2')).toContainText('api: message to=Session 1 status=delivered');
+    await send('s1', 'loop sender', 'two');
+    await soon(terminal('s1')).toContainText('api: message to=loop sender status=delivered');
+    await send('s2', 'Session 1', 'three');
+    // Its second *delivered*: a fourth sent before the third's delivery would be the second wake's, and go.
+    await soon(terminal('s2')).toHaveText(
+      /to=Session 1 status=delivered[\s\S]*to=Session 1 status=delivered/,
+    );
+    await send('s2', 'Session 1', 'four, then\na second line');
+    await soon(terminal('s2')).toContainText('status=held');
+    await session('s1').click();
+    await soon(held).toContainText('four, then');
+    await held.getByRole('button', { name: 'Decline' }).click();
+    await soon(held).toHaveCount(0);
+
+    // A *Decline* starts no count again: the fifth is held too, and delivered.
+    await send('s2', 'Session 1', 'five');
+    await session('s1').click();
+    await soon(held).toContainText('five');
+    await held.getByRole('button', { name: 'Deliver' }).click();
+    await soon(terminal('s1')).toContainText('› Message from @loop-sender: five');
+
+    // T5-130: another session named to the same handle after it, so the rows' newest name for *loop-sender* is
+    // *loop:sender*; only the message log knows who sent the fifth.
+    await type('s3', 'api rename_session {"name":"loop:sender"}');
+    await soon(session('s3').locator('.session-label')).toHaveText('loop:sender');
+
+    // T7-44: one Window line each in the day's file, about the sender, naming the pair, why, and the message.
+    const why =
+      'held by the loop guard: loop sender and Session 1 woke each other 3 times without you';
+    await expect.poll(() => answers().length, { timeout: 5_000 }).toBe(2);
+    expect(answers().map((r) => [r['action'], r['sessionName'], r['text']])).toEqual([
+      [
+        'decline',
+        'loop sender',
+        `Decline: loop sender's message to Session 1 (${why}): "four, then"`,
+      ],
+      ['confirm', 'loop sender', `Deliver: loop sender's message to Session 1 (${why}): "five"`],
+    ]);
+
+    // The view shows them, newest first; and the fifth's turn in Session 1 names its sender as the log does (T5-130).
+    await page.getByRole('button', { name: 'Activity', exact: true }).click();
+    const activity = page.getByRole('region', { name: 'Activity' });
+    await soon(
+      activity.locator('.activity-window').filter({ hasText: /Window · (Deliver|Decline):/ }),
+    ).toHaveText([/Window · Deliver: .*"five"/, /Window · Decline: .*"four, then"/]);
+    const fifth = activity.locator('.activity-turn').filter({ hasText: 'five' });
+    await soon(fifth.locator('.activity-by')).toHaveText('from loop sender');
+    expect(problems).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});

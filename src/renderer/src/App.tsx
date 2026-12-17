@@ -2376,6 +2376,7 @@ export function App() {
             repos={model.repos}
             hidden={!activityOpen}
             focus={activityFocus}
+            messages={messages.log}
             onClose={() => {
               setActivityOpen(false);
             }}
