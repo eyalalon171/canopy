@@ -66,15 +66,24 @@ Items the user names in the arguments are in the batch unless something blocks t
    - **Merge order** from the files the items share: where two change one file, the later merges after the earlier,
      and say which file and whether the conflict should be keep-both. **A file built from others** (a generated
      index, a lockfile, a bundled output) is never merged by hand: it is rebuilt from its sources after the merge,
-     or its changes go to one branch only (the lead's, when the repo's rules send it shared files); say which. An item that needs another's code is cut from
-     that branch and rides right after it. An item whose fix makes the batch's own gate likelier to pass (a flake, a
-     check the workers run) goes first; the biggest and slowest goes last of the workers; the lead's planning branch
+     or its changes go to one branch only (the lead's, when the repo's rules send it shared files); say which. An
+     item that needs another's code is cut from that branch and rides right after it. **Items that each add to the
+     end of one shared file** (a block appended to one test file, say) are named a chain, in their merge order, so
+     their boundaries say it from the start: each merges in the pushed head of the one before it before its own
+     *ready*. An item whose fix makes the batch's own gate likelier to pass (a flake, a check the workers run) goes
+     first; the biggest and slowest goes last of the workers; the lead's planning branch
      rides last of all.
    - **Load**: which item changes a path every session takes and needs the full end-to-end suite in its close, and
      which spends tokens on trials. **Shared resources besides files**, too: a site a browser-driving item acts on, a
      live service with a dated write window, a device, a quota. Two items that need one at the same time take turns,
      or one waits for the next batch; a dated window the batch's dates miss leaves its item out. Say it, so the
      batch's boundaries can.
+   - **The gate**: a batch whose items change only documentation may take the repo's lighter gate for it, when the
+     repo's rules name one, **only after grepping the tests for each path the items will change** (its name and its
+     folder), data files included: any hit means a test reads it, and the batch takes the full gate. Say which, with
+     the grep's hits.
+   - **A read-only item** (an audit, a trace, a count) changes nothing in the repo: mark it so, since it commits
+     nothing, opens no PR and sends its result to the lead (`/canopy:batch`, step 1).
    - **A browser is shared by site**: several sessions can drive one (Claude in Chrome, say) at once, and only two
      acting on the same site conflict. For each item that drives it, name the sites it acts on (its row, its sprint
      file, the code or the pages it works on), and check every pair of such items for a site in common. Two on one

@@ -120,7 +120,13 @@ same, with these differences:
      X, sees Y"). Delete it for a doc-only sprint.
    - **Parallel work:** fill it when other work is open at the same time (always in worktree mode); otherwise delete
      it. Name what it runs beside, what it stays out of, which shared files it owns, the merge order, and **the other
-     work's tests that drive what this one reshapes**: whoever merges second rewrites them. **In Canopy, each branch
+     work's tests that drive what this one reshapes**: whoever merges second rewrites them. **A sprint that drives a
+     browser names the sites it acts on**: two items on one site take turns, both boundaries saying which goes
+     first: the second waits for the first one's `message` before acting there, and the first sends it once it's done
+     there; a read-only call to
+     the same system's API, outside the browser, is no overlap. **In a chain** (branches that each add to the end of
+     one shared file), name the branch before this one and the one after: this one merges in the pushed head of the one
+     before it, keeping both sides, before its own *ready*. **In Canopy, each branch
      the merge order puts first is declared** with Canopy's `merge_after` tool (`mcp__canopy__merge_after`: `after`
      the item or branch, `reason` the shared file or overlap), once this session is on the sprint's branch, so Canopy
      keeps the order. A `depends_on` needs none: Canopy reads it from the file. Without the tool, the section says the
