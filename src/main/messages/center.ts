@@ -9,8 +9,9 @@
  * - for a session that isn't running, it's queued, and the user chooses on reopening it (decision 11);
  * - to and from Canopy's own session, it goes at once (sprint 7.3, P3): the user is talking to it, and it asks nothing
  *   without a *Confirm*;
- * - between two sessions that woke each other more than `LOOP_LIMIT` times with no turn from the user in either, it's
- *   held for *Deliver* by the loop guard (sprint 7.3, P5), whatever the rules above say.
+ * - between two sessions that woke each other `LOOP_LIMIT` times with no turn from the user in either, it's held for
+ *   *Deliver* by the loop guard (sprint 7.3, P5), whatever the rules above say; between a repo's lead and a worker of
+ *   its own batch, either way, only after `BATCH_LOOP_LIMIT` (T5-131).
  *
  * A message never answers a prompt: Claude Code holds one that arrives while a permission prompt or a question waits,
  * and hands it over after the user answers (P1); `inbox-post` checks that after every upgrade. Canopy keeps no hold
@@ -26,7 +27,7 @@ import {
 import { shownName } from '../../shared/label';
 import { messageSender } from '../../shared/message-sender';
 import type { AgentMessage } from '../agents';
-import { LoopGuard, loopNote } from './loop-guard';
+import { BATCH_LOOP_LIMIT, LoopGuard, LOOP_LIMIT, loopNote } from './loop-guard';
 
 /** The most a message may carry, in UTF-8 bytes. */
 export const MESSAGE_MAX_BYTES = 8 * 1024;
@@ -63,6 +64,17 @@ export interface MessageWorld {
   changed(entry: MessageEntry): void;
   /** Saves the whole log. */
   save(entries: readonly MessageEntry[]): Promise<void>;
+  /**
+   * T5-131: a repo's lead and the sessions on its batch's branches, as the batch service last read them; undefined when
+   * the repo has no lead. The loop guard holds a lead and its worker later than any other pair.
+   */
+  leadsBatch(repoPath: string): LeadsBatch | undefined;
+}
+
+/** T5-131: a repo's lead and the sessions of its batch, running or saved, the lead left out. */
+export interface LeadsBatch {
+  readonly lead: string;
+  readonly workers: readonly string[];
 }
 
 /** What `message` answers the sending session. */
@@ -174,7 +186,7 @@ export class MessageCenter {
     // Sprint 7.3: to or from Canopy's own session, no repo's rule applies (P3); the loop guard does (P5).
     const otherRepo =
       found.repoPath !== caller.repoPath && caller.canopy !== true && found.canopy !== true;
-    const looping = this.#guard.holds(caller.id, found.id);
+    const looping = this.#guard.holds(caller.id, found.id, this.loopLimit(caller, found));
     const entry: Mutable<MessageEntry> = {
       id: this.world.newId(),
       at: this.world.now(),
@@ -371,6 +383,18 @@ export class MessageCenter {
    */
   userTurn(sessionId: string): void {
     this.#guard.userTurn(sessionId);
+  }
+
+  /**
+   * T5-131: the loop guard's count for two sessions: `BATCH_LOOP_LIMIT` for a repo's lead and a worker of its own batch,
+   * either way, and `LOOP_LIMIT` for every other pair, two workers of one batch included.
+   */
+  private loopLimit(a: MessageSession, b: MessageSession): number {
+    if (a.repoPath !== b.repoPath) return LOOP_LIMIT;
+    const batch = this.world.leadsBatch(a.repoPath);
+    if (batch === undefined) return LOOP_LIMIT;
+    const worker = a.id === batch.lead ? b.id : b.id === batch.lead ? a.id : undefined;
+    return worker !== undefined && batch.workers.includes(worker) ? BATCH_LOOP_LIMIT : LOOP_LIMIT;
   }
 
   /** Whether `sessionId` is Canopy's own session, running now (sprint 7.3). */

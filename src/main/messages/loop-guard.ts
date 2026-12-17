@@ -7,6 +7,9 @@
  *   at its delivery. One posted while the receiver is mid-turn joins that turn rather than starting one, and counts
  *   all the same: the guard holds no later than it should.
  * - **Every pair counts on its own**, both directions together, leads and Canopy's own session included.
+ * - **A lead and a worker of its own batch** are held only after `BATCH_LOOP_LIMIT` wakes (T5-131, maintainer,
+ *   2026-12-17): trading a conflict's fix, they wake each other more than 3 times as the batch's work, not a loop. Every
+ *   other pair, two workers of one batch included, keeps `LOOP_LIMIT`.
  * - **A turn from the user** in either session starts the pair's count again: a prompt the adapter reports as the
  *   user's, never a message, a subagent's hand-back or a background task's end (`isUserPrompt`). So does the user's
  *   *Deliver* of a message between them.
@@ -17,6 +20,12 @@
 
 /** How many wakes between two sessions, with no turn from the user in either, before their next message is held. */
 export const LOOP_LIMIT = 3;
+
+/**
+ * T5-131: how many for a repo's lead and a worker of its own batch, either way. In the second batch of 2026-12-16 a lead
+ * and a worker trading a conflict's fix woke each other 3 times, and 3 of the lead's 10 messages waited for *Deliver*.
+ */
+export const BATCH_LOOP_LIMIT = 10;
 
 /** A pair's key: the two ids in order, so A→B and B→A count together. */
 function pairOf(a: string, b: string): string {
@@ -37,9 +46,9 @@ export class LoopGuard {
     return this.#wakes.get(pairOf(a, b)) ?? 0;
   }
 
-  /** Whether the next message between `a` and `b` is held. */
-  holds(a: string, b: string): boolean {
-    return this.wakes(a, b) >= LOOP_LIMIT;
+  /** Whether the next message between `a` and `b` is held: `limit` is `BATCH_LOOP_LIMIT` for a lead and its worker. */
+  holds(a: string, b: string, limit: number = LOOP_LIMIT): boolean {
+    return this.wakes(a, b) >= limit;
   }
 
   /** A turn from the user in `sessionId`: every pair with it starts again. */

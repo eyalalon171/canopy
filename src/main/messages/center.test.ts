@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import type { MessageEntry } from '../../shared/api';
 import type { AgentMessage } from '../agents';
-import { MessageCenter, MESSAGE_MAX_BYTES, type MessageSession, type MessageWorld } from './center';
+import {
+  MessageCenter,
+  MESSAGE_MAX_BYTES,
+  type LeadsBatch,
+  type MessageSession,
+  type MessageWorld,
+} from './center';
 
 interface Fake {
   readonly world: MessageWorld;
@@ -14,6 +20,8 @@ interface Fake {
   readonly saves: (readonly MessageEntry[])[];
   /** The next post's failure, if any. */
   fail: Error | undefined;
+  /** T5-131: each repo's lead and its batch's sessions. */
+  readonly batches: Map<string, LeadsBatch>;
 }
 
 const ME: MessageSession = {
@@ -49,6 +57,7 @@ function fake(): Fake {
     changes: [],
     saves: [],
     fail: undefined,
+    batches: new Map(),
     world: {
       running: () => f.running,
       saved: () => f.saved,
@@ -68,6 +77,7 @@ function fake(): Fake {
         f.saves.push(entries);
         return Promise.resolve();
       },
+      leadsBatch: (repoPath) => f.batches.get(repoPath),
     },
   };
   return f;
@@ -575,5 +585,82 @@ describe('MessageCenter: the loop guard (sprint 7.3, P5)', () => {
     expect(await center.send('canopy-session', 'me', 'four')).toMatchObject({
       value: { status: 'held' },
     });
+  });
+});
+
+describe("MessageCenter: the loop guard and a lead's own batch (T5-131)", () => {
+  const WORKER: MessageSession = { id: 'worker', name: 'canopy-t5-9', repoPath: '/w/canopy' };
+
+  function batchFake(): Fake {
+    const f = fake();
+    f.running.push(WORKER);
+    f.inboxes.set('me', '/tmp/cc-socks/1.sock');
+    f.inboxes.set('worker', '/tmp/cc-socks/4.sock');
+    // `me` leads the repo's batch; `peer` and `worker` are on its branches.
+    f.batches.set('/w/canopy', { lead: 'me', workers: ['peer', 'worker'] });
+    return f;
+  }
+
+  async function wake(center: MessageCenter, a: string, b: string, times: number): Promise<void> {
+    for (let n = 0; n < times; n++) {
+      const answer = await center.send(
+        n % 2 === 0 ? a : b,
+        n % 2 === 0 ? b : a,
+        `ping ${String(n)}`,
+      );
+      expect(answer).toMatchObject({ value: { status: 'delivered' } });
+    }
+  }
+
+  it('holds a lead and its worker only after 10 wakes, either way, and says 10', async () => {
+    const f = batchFake();
+    const center = new MessageCenter(f.world);
+    await wake(center, 'me', 'peer', 10);
+    expect(await center.send('peer', 'me', 'eleven')).toMatchObject({
+      value: { status: 'held' },
+    });
+    expect(center.log()[0]?.note).toBe(
+      'held by the loop guard: Fix the flaky link test and canopy-5.6 woke each other 10 times without you',
+    );
+    expect(await center.send('me', 'peer', 'the lead too')).toMatchObject({
+      value: { status: 'held' },
+    });
+  });
+
+  it("starts the lead's pair again on a user's turn, as any pair's", async () => {
+    const f = batchFake();
+    const center = new MessageCenter(f.world);
+    await wake(center, 'worker', 'me', 10);
+    center.userTurn('worker');
+    await wake(center, 'worker', 'me', 10);
+    expect(await center.send('worker', 'me', 'eleven')).toMatchObject({
+      value: { status: 'held' },
+    });
+  });
+
+  it('keeps 3 for two workers of one batch, a lead and a session outside its batch, and a repo with no lead', async () => {
+    const f = batchFake();
+    f.running.push({ id: 'other', name: 'canopy-t5-8', repoPath: '/w/canopy' });
+    f.inboxes.set('other', '/tmp/cc-socks/5.sock');
+    const center = new MessageCenter(f.world);
+    await wake(center, 'peer', 'worker', 3);
+    expect(await center.send('worker', 'peer', 'four')).toMatchObject({
+      value: { status: 'held' },
+    });
+    await wake(center, 'me', 'other', 3);
+    expect(await center.send('other', 'me', 'four')).toMatchObject({ value: { status: 'held' } });
+
+    f.batches.clear();
+    const later = new MessageCenter(f.world);
+    await wake(later, 'me', 'peer', 3);
+    expect(await later.send('peer', 'me', 'four')).toMatchObject({ value: { status: 'held' } });
+  });
+
+  it('holds at once a pair whose worker left the batch after 3 wakes', async () => {
+    const f = batchFake();
+    const center = new MessageCenter(f.world);
+    await wake(center, 'me', 'worker', 5);
+    f.batches.set('/w/canopy', { lead: 'me', workers: ['peer'] });
+    expect(await center.send('worker', 'me', 'six')).toMatchObject({ value: { status: 'held' } });
   });
 });

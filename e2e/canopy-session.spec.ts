@@ -4,7 +4,8 @@
  * offers *Restart* once it ended. It starts a repo's lead and never is one (P4): its `start_session` of
  * `/canopy:batch` in a repo's folder waits for the user's *Confirm*, the session started there becomes the lead by its
  * own `start_sessions`, and a plan item Canopy's session starts joins no batch. Two sessions that keep waking each
- * other get their next message held by the loop guard until a turn from the user (P5). The app's notices are signed
+ * other get their next message held by the loop guard until a turn from the user (P5), a lead and its own batch's
+ * worker only after 10 wakes (T5-131). The app's notices are signed
  * *the Canopy app* (P6). The built app, its own app data and the fake `claude`, which replays only measured sequences.
  */
 import { execFileSync } from 'node:child_process';
@@ -23,7 +24,7 @@ import { join } from 'node:path';
 
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 
-import { launchCanopy, ROOT } from './app';
+import { launchCanopy, ROOT, SHORT_READS, typeLine } from './app';
 
 let workLink = '';
 let work = '';
@@ -255,6 +256,7 @@ test("Canopy's session starts a repo's lead and never is one; the app's notices 
     pick: repo,
     claudeConfigDir: join(work, 'claude-config-lead'),
     canopySession: true,
+    env: SHORT_READS, // T5-131: the batch's check, which says the worker's branch is in the lead's batch
   });
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
@@ -298,6 +300,32 @@ test("Canopy's session starts a repo's lead and never is one; the app's notices 
         expect.objectContaining({ sessionId: 'canopy', name: 'the Canopy app' }),
       );
     }).toPass({ timeout: 10_000 });
+
+    // T5-131: the lead and its own batch's worker wake each other 10 times before the loop guard holds them, read from
+    // the batch service once its check has the worker's branch. Both ways count together (the unit tests send each
+    // way), so the lead sends all eleven, with no switch between them.
+    await d.type(lead, 'api sessions');
+    await expect(d.terminal(lead)).toContainText('branch=task-t1-6-', { timeout: 10_000 });
+    const rows = (await d.terminal(lead).textContent()) ?? '';
+    const workerId = /branch=task-t1-6-\S* .*? id=(\S+)/.exec(rows)?.[1] ?? '';
+    expect(workerId).not.toBe('');
+    await d.api(lead, 'batch', {});
+    await expect(d.terminal(lead)).toContainText(/api: batch .*task-t1-6-/, { timeout: 10_000 });
+    for (let n = 1; n <= 11; n++) {
+      await typeLine(
+        page,
+        lead,
+        `api message ${JSON.stringify({ to: workerId, text: `round ${String(n)}` })}`,
+      );
+      await expect(() => {
+        expect(messageLog(data).find((m) => m.text === `round ${String(n)}`)?.status).toBe(
+          n <= 10 ? 'delivered' : 'held',
+        );
+      }).toPass({ timeout: 10_000, intervals: [50] });
+    }
+    expect(messageLog(data).find((m) => m.text === 'round 11')?.note).toMatch(
+      /^held by the loop guard: .+ and .+ woke each other 10 times without you$/,
+    );
 
     // Asked again while that lead runs, it's refused, naming the lead, and nothing waits in the window (T5-100).
     await d.api(canopy, 'start_session', {
