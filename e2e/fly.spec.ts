@@ -3,9 +3,10 @@
  * the user's ended turns are rows of the inbox, read from the hooks main forwards (7.1's P3, P4), grouped by repo with
  * what blocks first (7.7's P1); the selected one shows large in the detail, with what started its turn (P2, P12) and
  * its Markdown as elements (P3), beside the context rail (P4). *Not yet* folds one into *Later* until its session does
- * anything new (7.1's P5); the ticker has the latest lines that matter (P6); the overview shows when nothing waits
- * (P5); Canopy's session is a drawer (P7); every action has a key (P8); the sidebar folds to a rail of lights (P9). The
- * built app, its own app data and the fake `claude`, which replays the hooks measured on 2.1.346 and 2.1.347.
+ * anything new (7.1's P5); the ticker has the latest lines that matter (P6); the overview of every session shows on
+ * `v`, and only the user's keys change the view (P5, T7-35); Canopy's session is a drawer (P7); every action has a
+ * key (P8); the sidebar folds to a rail of lights (P9). The built app, its own app data and the fake `claude`, which
+ * replays the hooks measured on 2.1.346 and 2.1.347.
  */
 import { execFileSync } from 'node:child_process';
 import {
@@ -235,6 +236,8 @@ test('a question, a plan and a cut request show whole in the detail, with what w
     await type('s1', 'prompt pick a colour for the header');
     await type('s1', 'flyquestion');
     await flyButton.click();
+    // T7-35: opened before its card, Fly may show the overview, and stays there until `i`; picked, the inbox stays.
+    await fly.getByRole('button', { name: 'Inbox' }).click();
     await expect(detail.locator('.fly-pill')).toHaveText('Question');
     await expect(detail).toContainText('Colour');
     await expect(detail).toContainText('Which colour?');
@@ -391,10 +394,12 @@ test("Canopy's session is a drawer on c; a Canopy item is answered in the detail
     await fly.getByRole('button', { name: /Canopy’s session/ }).click();
     await expect(drawer).toBeVisible();
 
-    // The filter narrows the inbox: fly-b has nothing waiting, so its overview shows; it stays across Usage, Plans
-    // and a session, as the drawer does.
+    // The filter narrows the inbox: fly-b has nothing waiting, and the inbox stays, saying so (T7-35); `v` shows
+    // fly-b's overview. The filter stays across Usage, Plans and a session, as the drawer and the view do.
     await fly.getByLabel('Show the repo').selectOption(repoB);
     await expect(row('Session 1')).toHaveCount(0);
+    await expect(fly.locator('.fly-inbox')).toContainText('Nothing waits on you.');
+    await fly.getByRole('button', { name: 'Overview' }).click();
     await expect(
       fly.getByRole('region', { name: 'Overview' }).locator('.fly-repo-head'),
     ).toHaveText([/^fly-b/]);
@@ -406,16 +411,17 @@ test("Canopy's session is a drawer on c; a Canopy item is answered in the detail
     await session(b).click();
     await flyButton.click();
     await expect(fly.getByLabel('Show the repo')).toHaveValue(repoB);
-    await expect(row('Session 1')).toHaveCount(0);
+    await expect(fly.getByRole('region', { name: 'Overview' })).toBeVisible();
     await expect(drawer).toBeVisible();
     await fly.getByLabel('Show the repo').selectOption('');
 
-    // Answered in the detail, through 5.25's call: it leaves, and the count with it; the overview shows.
+    // Answered in the detail, through 5.25's call: it leaves, and the count with it; the inbox stays (T7-35).
+    await fly.getByRole('button', { name: 'Inbox' }).click();
     await row('Session 1').click();
     await detail.getByRole('button', { name: 'Deliver' }).click();
     await expect(row('Session 1')).toHaveCount(0);
     await expect(flyCount).toHaveCount(0);
-    await expect(fly.getByRole('region', { name: 'Overview' })).toBeVisible();
+    await expect(fly.locator('.fly-inbox')).toContainText('Nothing waits on you.');
 
     // The drawer's Open goes to Canopy's session.
     await drawer.getByRole('button', { name: 'Open' }).click();
@@ -547,13 +553,15 @@ test('the detail names its repo and worktree and shows a reply as elements, whol
     await expect(rail).toContainText('On no plan item.');
     await expect(rail).toContainText('In no batch.');
 
-    // *Mark seen* on `s`: the item goes, the light turns Seen as a look would (T7-10); with nothing left, the
-    // overview shows, its tile with the reply's last line.
+    // *Mark seen* on `s`: the item goes, the light turns Seen as a look would (T7-10); with nothing left, the inbox
+    // stays (T7-35), and `v` shows the overview, its tile with the reply's last line.
     await expect(detail.getByRole('button', { name: 'Mark seen' })).toBeVisible();
     await page.keyboard.press('s');
     await expect(row('Session 1')).toHaveCount(0);
     await expect(flyCount).toHaveCount(0);
     await expect(session(x)).toHaveAttribute('data-light', 'seen');
+    await expect(fly.locator('.fly-inbox')).toContainText('Nothing waits on you.');
+    await page.keyboard.press('v');
     const overview = fly.getByRole('region', { name: 'Overview' });
     const tile = overview.locator(`.fly-tile[data-session-key="${x}"]`);
     // T7-25: the one tile is focused, so grown, and shows the reply whole in its pop-out, its last item among it.
@@ -751,7 +759,8 @@ test.describe("the selection across a reopen, Later while nothing else waits, an
       await expect(session('s2')).toHaveAttribute('data-light', 'working');
       await expect(flyCount).toHaveCount(0);
 
-      // T7-16: the overview shows by itself; its *1 later* shows the inbox, Later open, its item selected.
+      // No view picked yet and nothing waits: Fly opens on the overview (T7-35); its *1 later* shows the inbox, Later
+      // open, its item selected (T7-16).
       await flyButton.click();
       await expect(overview).toBeVisible();
       await expect(fly.getByTestId('fly-waiting')).toHaveText('0 wait on you · 1 later');
@@ -782,12 +791,13 @@ test.describe("the selection across a reopen, Later while nothing else waits, an
       await page.keyboard.press('i');
       await expect(row('Session 1')).toHaveAttribute('aria-pressed', 'true');
 
-      // *Back to the queue*: it waits again, in the inbox; marked seen, nothing is left and the overview is back.
+      // *Back to the queue*: it waits again, in the inbox; marked seen, nothing is left, and the inbox stays (T7-35).
       await backToQueue.click();
       await expect(fly.getByTestId('fly-waiting')).toHaveText('1 waits on you');
       await page.keyboard.press('s');
       await expect(flyCount).toHaveCount(0);
-      await expect(overview).toBeVisible();
+      await expect(fly.locator('.fly-inbox')).toContainText('Nothing waits on you.');
+      await expect(overview).toHaveCount(0);
     } finally {
       await app.close();
     }
@@ -869,6 +879,9 @@ test.describe('answers from Fly (sprint 7.2)', () => {
       await type('s1', 'flyask');
       await expect(session('s1')).toHaveAttribute('data-light', 'needs_you');
       await flyButton.click();
+      // T7-35: the light can turn before Fly's card comes, and Fly opened before it shows the overview until `i`;
+      // picked, the inbox stays for the test's later opens.
+      await fly.getByRole('button', { name: 'Inbox' }).click();
       await expect(detail.locator('[data-fly-request]')).toBeVisible();
       // P12: the hook that waits, in the header.
       await expect(fly.getByTestId('fly-hooks')).toHaveText(
@@ -919,7 +932,7 @@ test.describe('answers from Fly (sprint 7.2)', () => {
       pick: repo,
       claudeConfigDir: join(work, 'claude-config-race'),
     });
-    const { session, terminal, type, flyButton, detail, closeFly } = helpers(page);
+    const { session, terminal, type, flyButton, fly, detail, closeFly } = helpers(page);
     try {
       await page.getByRole('button', { name: 'New session in fly-race' }).click();
       await expect(terminal('s1')).toContainText('fake agent ready');
@@ -928,6 +941,8 @@ test.describe('answers from Fly (sprint 7.2)', () => {
       await type('s1', 'work');
       await type('s1', 'flyplan');
       await flyButton.click();
+      // T7-35: opened before its card, Fly may show the overview, and stays there until `i`; picked, the inbox stays.
+      await fly.getByRole('button', { name: 'Inbox' }).click();
       // Keys only once the card shows: a letter typed before it would be another choice's key.
       await expect(detail.getByRole('button', { name: 'Keep planning' })).toBeVisible();
       await page.keyboard.press('p');
@@ -951,7 +966,11 @@ test.describe('answers from Fly (sprint 7.2)', () => {
       await flyButton.click();
       await expect(detail.getByRole('button', { name: 'Deny' })).toBeVisible();
       await page.keyboard.press('d');
-      await expect(session('s1')).not.toHaveAttribute('data-light', 'needs_you', { timeout: 3000 });
+      // The fake ends a denied permission's turn 1.4 s on (`ask-deny`); the terminal's line below was already there
+      // from the plan's deny, so the turn's end is waited for, or its Stop would end the next ask's turn too.
+      await expect(session('s1')).not.toHaveAttribute('data-light', /^(needs_you|working)$/, {
+        timeout: 3000,
+      });
       await closeFly();
       await expect(terminal('s1')).toContainText('fly answer: deny -');
 
@@ -1006,6 +1025,8 @@ test.describe('answers from Fly (sprint 7.2)', () => {
       await session('s2').click();
       await expect(session('s1')).toHaveAttribute('data-light', 'finished');
       await flyButton.click();
+      // T7-35: the light can turn before Fly's card comes, and Fly opened before it shows the overview until `i`.
+      await fly.getByRole('button', { name: 'Inbox' }).click();
       await expect(detail.locator('.fly-pill')).toHaveText('Turn ended');
 
       // Over 8 KiB: Send is off and says why; main refuses it too (P9).
@@ -1249,6 +1270,8 @@ test.describe('the focus, the pop-out and the HUD (sprint 7.8)', () => {
       await expect(session('s1')).toHaveAttribute('data-light', 'needs_you');
 
       await flyButton.click();
+      // T7-35: the light can turn before Fly's card comes, and Fly opened before it shows the overview until `i`.
+      await fly.getByRole('button', { name: 'Inbox' }).click();
       await row('Session 1').click();
       await page.keyboard.press('Enter');
       const centre = fly.getByRole('group', { name: 'HUD' }).locator('.fly-hud-centre');
@@ -1347,6 +1370,8 @@ test.describe('the focus, the pop-out and the HUD (sprint 7.8)', () => {
       await expect(session(a2)).toHaveAttribute('data-light', 'finished');
 
       await flyButton.click();
+      // T7-35: the light can turn before Fly's card comes, and Fly opened before it shows the overview until `i`.
+      await fly.getByRole('button', { name: 'Inbox' }).click();
       const waiting = fly.getByTestId('fly-waiting');
       await expect(waiting).toHaveText(/^2 wait/);
       // P10: while Fly shows, the workspace under it keeps its terminals' size, though the sidebar folded to a rail.
@@ -1474,7 +1499,7 @@ test.describe('a plain Approve keeps the session asking (T7-26)', () => {
       pick: repo,
       claudeConfigDir: join(work, 'claude-config-approve'),
     });
-    const { session, terminal, type, flyButton, detail, closeFly } = helpers(page);
+    const { session, terminal, type, flyButton, fly, detail, closeFly } = helpers(page);
     try {
       await page.getByRole('button', { name: 'New session in fly-approve' }).click();
       await expect(terminal('s1')).toContainText('fake agent ready');
@@ -1483,6 +1508,8 @@ test.describe('a plain Approve keeps the session asking (T7-26)', () => {
       await type('s1', 'work');
       await type('s1', 'flyplan');
       await flyButton.click();
+      // T7-35: opened before its card, Fly may show the overview, and stays there until `i`; picked, the inbox stays.
+      await fly.getByRole('button', { name: 'Inbox' }).click();
       // Keys only once the card shows: a letter typed before it would be another choice's key.
       await expect(detail.getByRole('button', { name: 'Approve', exact: true })).toBeVisible();
       await page.keyboard.press('a');
@@ -1673,6 +1700,8 @@ test.describe("Fly's keys as green keycaps, and why Answer is dimmed (T7-22)", (
       await type('s1', 'flytwo');
       await expect(session('s1')).toHaveAttribute('data-light', 'needs_you');
       await flyButton.click();
+      // T7-35: the light can turn before Fly's card comes, and Fly opened before it shows the overview until `i`.
+      await fly.getByRole('button', { name: 'Inbox' }).click();
       const red = detail.getByRole('radio', { name: 'Red' });
       const small = detail.getByRole('radio', { name: 'Small' });
       const answer = detail.getByRole('button', { name: 'Answer' });
@@ -1862,7 +1891,8 @@ test.describe("each session's status, time and lead in Fly, the focused tile in 
       await expect(ringA2).toHaveCSS('border-left-color', 'rgb(55, 148, 255)');
       await expect(hud.locator('.fly-hud-strip')).toHaveCount(1);
 
-      // T7-24: the rail marks the centre's session, and the mark moves with ←/→ and ↑/↓; leaving the HUD clears it.
+      // T7-24: the rail marks the centre's session, and the mark moves with ←/→ and ↑/↓; leaving the HUD for the
+      // overview leaves it on the focused tile, the centre's session (T7-33).
       const rail = page.getByRole('complementary', { name: 'Sessions' });
       const marked = rail.locator('.rail-light[aria-current="true"]');
       await expect(marked).toHaveCount(1);
@@ -1890,7 +1920,9 @@ test.describe("each session's status, time and lead in Fly, the focused tile in 
       await expect(marked).toHaveCount(1);
       await page.keyboard.press('Escape');
       await expect(hud).toHaveCount(0);
-      await expect(marked).toHaveCount(0);
+      await expect(tile(a1)).toHaveClass(/grown/);
+      await expect(marked).toHaveAttribute('data-session-key', a1);
+      await expect(marked).toHaveCount(1);
     } finally {
       await app.close();
     }
@@ -2017,6 +2049,109 @@ test.describe("each session's status, time and lead in Fly, the focused tile in 
       await page.keyboard.press('ArrowRight');
       await page.keyboard.press('ArrowRight');
       await expect(tile(key(2))).toBeFocused();
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+test.describe("Fly's view changes only on the user's keys; the rail marks the overview's focus (T7-35, T7-33)", () => {
+  test('something that starts waiting leaves the overview showing, an emptied inbox stays, Fly reopens on the view picked and the HUD goes back to the view it came from; the rail marks the focused tile as the arrows move', async () => {
+    const repo = makeRepo('fly-stays');
+    const data = dataWith('data-stays', [repoEntry(repo, 'fly-stays')]);
+    const { app, page } = await launchCanopy({
+      data,
+      pick: repo,
+      claudeConfigDir: join(work, 'claude-config-stays'),
+    });
+    const { terminal, flyButton, fly, row, closeFly } = helpers(page);
+    const overview = fly.getByRole('region', { name: 'Overview' });
+    const inbox = fly.locator('.fly-inbox');
+    const waits = fly.getByTestId('fly-waiting');
+    const hud = fly.getByRole('group', { name: 'HUD' });
+    const rail = page.getByRole('complementary', { name: 'Sessions' });
+    const marked = rail.locator('.rail-light[aria-current="true"]');
+    /** Types a line into a session's terminal while Fly covers it, as its own pane would send it. */
+    const send = (id: string, line: string) =>
+      page.evaluate(
+        ([to, data]) => {
+          (globalThis as unknown as { canopy: Pick<CanopyApi, 'write'> }).canopy.write(
+            to ?? '',
+            data ?? '',
+          );
+        },
+        [id, `${line}\r`],
+      );
+    try {
+      for (const key of ['s1', 's2']) {
+        await page.getByRole('button', { name: 'New session in fly-stays' }).click();
+        await expect(terminal(key)).toContainText('fake agent ready');
+      }
+      // The fake's first line names its session's id, which the terminal's own pane writes to.
+      const ready = (await terminal('s2').textContent()) ?? '';
+      const s2 = /fake agent ready \(session ([0-9a-f-]{36})\)/.exec(ready)?.[1] ?? '';
+      expect(s2).not.toBe('');
+
+      // Nothing waits and nothing was picked: the overview, its first tile focused and marked on the rail (T7-33).
+      await flyButton.click();
+      await expect(overview).toBeVisible();
+      await expect(marked).toHaveCount(1);
+      await expect(marked).toHaveAttribute('data-session-key', 's1');
+      await expect(marked).toHaveClass(/centred/);
+      await page.keyboard.press('ArrowRight');
+      await expect(overview.locator('.fly-tile[data-session-key="s2"]')).toHaveClass(/grown/);
+      await expect(marked).toHaveAttribute('data-session-key', 's2');
+      await page.keyboard.press('ArrowLeft');
+      await expect(marked).toHaveAttribute('data-session-key', 's1');
+
+      // Session 2 asks while the overview shows: the count says so, and the overview stays.
+      await send(s2, 'flyask');
+      await expect(waits).toHaveText('1 waits on you');
+      await expect(overview).toBeVisible();
+      await expect(marked).toHaveAttribute('data-session-key', 's1');
+
+      // `i`: the inbox, which the rail marks nothing in; answered, it empties and stays, saying nothing waits.
+      await page.keyboard.press('i');
+      await expect(row('Session 2')).toHaveAttribute('aria-pressed', 'true');
+      await expect(marked).toHaveCount(0);
+      await send(s2, 'allow');
+      await expect(waits).toHaveText('0 wait on you');
+      await expect(inbox).toContainText('Nothing waits on you.');
+      await expect(overview).toHaveCount(0);
+
+      // Closed and reopened, Fly shows the view last picked: the inbox, then, after `v`, the overview.
+      await closeFly();
+      await flyButton.click();
+      await expect(inbox).toContainText('Nothing waits on you.');
+      await page.keyboard.press('v');
+      await expect(overview).toBeVisible();
+      await closeFly();
+      await flyButton.click();
+      await expect(overview).toBeVisible();
+      await expect(marked).toHaveAttribute('data-session-key', 's1');
+
+      // The HUD goes back to the view it came from: the overview, then the inbox.
+      await page.keyboard.press('Enter');
+      await expect(hud).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(hud).toHaveCount(0);
+      await expect(overview).toBeVisible();
+      await page.keyboard.press('i');
+      await expect(inbox).toBeVisible();
+      await page.keyboard.press('Enter');
+      await expect(hud).toBeVisible();
+      await expect(marked).toHaveAttribute('data-session-key', 's1');
+      await page.keyboard.press('Escape');
+      await expect(hud).toHaveCount(0);
+      await expect(inbox).toContainText('Nothing waits on you.');
+      await expect(marked).toHaveCount(0);
+
+      // Closed, the rail marks nothing.
+      await page.keyboard.press('v');
+      await expect(marked).toHaveCount(1);
+      await closeFly();
+      await expect(fly).toBeHidden();
+      await expect(rail).toHaveCount(0);
     } finally {
       await app.close();
     }

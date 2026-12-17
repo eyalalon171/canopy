@@ -22,8 +22,8 @@ import {
   progressOf,
   railBatch,
   reopenSelection,
-  settledMode,
-  showsOverview,
+  openingView,
+  railMark,
   railItem,
   sessionWhere,
   startedBy,
@@ -327,26 +327,25 @@ describe('the selection (sprint 7.7, P2, P8)', () => {
   });
 });
 
-describe('the inbox or the overview (sprint 7.7, P5; T7-16)', () => {
-  it('shows the overview on v, or by itself when nothing waits', () => {
-    expect(showsOverview('overview', 2, 0)).toBe(true);
-    expect(showsOverview('auto', 2, 0)).toBe(false);
-    expect(showsOverview('auto', 0, 0)).toBe(true);
-    expect(showsOverview('auto', 0, 1)).toBe(true);
+describe('the inbox or the overview (sprint 7.7, P5; T7-35)', () => {
+  it('opens on the view last picked, whatever waits', () => {
+    expect(openingView('overview', 3)).toBe('overview');
+    expect(openingView('inbox', 0)).toBe('inbox');
   });
 
-  it('shows the inbox asked for while nothing waits, when Later holds something', () => {
-    expect(showsOverview('inbox', 0, 1)).toBe(false);
-    expect(showsOverview('inbox', 1, 0)).toBe(false);
-    expect(showsOverview('inbox', 0, 0)).toBe(true);
+  it('opens before any pick on the inbox when something waits, else on the overview', () => {
+    expect(openingView(undefined, 1)).toBe('inbox');
+    expect(openingView(undefined, 0)).toBe('overview');
   });
+});
 
-  it('drops the ask once something waits or Later is empty, so the overview comes back by itself', () => {
-    expect(settledMode('inbox', 0, 1)).toBe('inbox');
-    expect(settledMode('inbox', 1, 1)).toBe('auto');
-    expect(settledMode('inbox', 0, 0)).toBe('auto');
-    expect(settledMode('overview', 1, 0)).toBe('overview');
-    expect(settledMode('auto', 0, 1)).toBe('auto');
+describe('the rail’s mark (T7-24, T7-33)', () => {
+  it("marks the HUD's centre, else the overview's focused tile, and nothing in the inbox or while Fly is closed", () => {
+    expect(railMark(false, 'overview', 'hud', 'tile')).toBe('hud');
+    expect(railMark(false, 'inbox', 'hud', 'tile')).toBe('hud');
+    expect(railMark(false, 'overview', undefined, 'tile')).toBe('tile');
+    expect(railMark(false, 'inbox', undefined, 'tile')).toBeUndefined();
+    expect(railMark(true, 'overview', 'hud', 'tile')).toBeUndefined();
   });
 });
 

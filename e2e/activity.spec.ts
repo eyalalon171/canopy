@@ -371,6 +371,9 @@ test('activity: each Fly card action is a line, by key or click, with what main 
     await type('s1', 'flyask');
     await soon(session('s1')).toHaveAttribute('data-light', 'needs_you');
     await flyButton.click();
+    // T7-35: the light can turn before Fly's card comes, and Fly opened before it shows the overview until a pick;
+    // the inbox picked holds for this test's later opens.
+    await fly.getByRole('button', { name: 'Inbox' }).click();
     await soon(detail.locator('[data-fly-request]')).toBeVisible();
     await detail.getByRole('button', { name: 'Open', exact: true }).click();
     await soon(page.locator('.session.selected')).toHaveAttribute('data-session-key', 's1');

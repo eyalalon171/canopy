@@ -36,8 +36,8 @@ import {
   railItem,
   reopenSelection,
   sessionWhere,
-  settledMode,
-  showsOverview,
+  openingView,
+  railMark,
   startedBy,
   startOf,
   stepSelection,
@@ -84,8 +84,11 @@ interface Props {
   /** Sprint 7.7 (P6): the ticker's *Activity →*, as *Activity*'s own button opens it. */
   readonly onOpenActivity: () => void;
   readonly onClose: () => void;
-  /** T7-24: the HUD's centred session, for the rail's mark; undefined while no HUD shows. */
-  readonly onHudCentre?: (key: string | undefined) => void;
+  /**
+   * T7-24, T7-33: the session the rail marks: the HUD's centre, else the overview's focused tile; undefined in the
+   * inbox and while Fly is closed.
+   */
+  readonly onRailMark?: (key: string | undefined) => void;
 }
 
 /** Fly as main holds it, followed from the window's start: the button's count needs it before the page opens. */
@@ -578,15 +581,16 @@ export function FlyView({
   onMarkSeen,
   onOpenActivity,
   onClose,
-  onHudCentre,
+  onRailMark,
 }: Props) {
   const [repoFilter, setRepoFilter] = useState<string>();
   const [laterOpen, setLaterOpen] = useState(false);
   // P7: Canopy's session's drawer, closed by default.
   const [drawerOpen, setDrawerOpen] = useState(false);
-  // P5: the overview, on `v` while things wait; it shows by itself when nothing does, unless the inbox is asked for
-  // to reach what *Later* holds (T7-16).
-  const [mode, setMode] = useState<FlyMode>('auto');
+  // P5, T7-35: the inbox or the overview, changed only by the user's keys and buttons. `picked` is the last view the
+  // user picked, which Fly reopens on; `mode` is the one showing, set as Fly opens and on each pick.
+  const [picked, setPicked] = useState<FlyMode>();
+  const [mode, setMode] = useState<FlyMode>();
   const plans = usePlans(hidden);
   const now = useNow(hidden);
   const { queue, later } = flyQueue(fly.cards, waiting, fly.later);
@@ -637,16 +641,24 @@ export function FlyView({
     if (hidden) {
       setKept(selectedId);
       setHud(undefined); // 7.8 (P4): Fly reopens on its view and focus, never the HUD or the live terminal
-    } else setSelection({ id: reopenSelection(kept, order), order });
+    } else {
+      setSelection({ id: reopenSelection(kept, order), order });
+      setMode(undefined); // T7-35: chosen again below, as Fly opens
+    }
   }
   const selected = rows.find((i) => i.id === selectedId);
 
-  const settled = settledMode(mode, shownQueue.length, shownLater.length);
-  if (settled !== mode) setMode(settled);
-  const overview = showsOverview(settled, shownQueue.length, shownLater.length);
+  // T7-35: the view is chosen as Fly opens, and then only a pick changes it.
+  const view = mode ?? openingView(picked, shownQueue.length);
+  if (mode === undefined) setMode(view);
+  const overview = view === 'overview';
+  const pick = (next: FlyMode) => {
+    setPicked(next);
+    setMode(next);
+  };
   /** `i`, *Inbox*, *N later* (T7-16): the inbox, and *Later* open while nothing else waits or when asked for. */
   const showInbox = (openLater: boolean) => {
-    setMode(shownQueue.length === 0 ? 'inbox' : 'auto');
+    pick('inbox');
     if (openLater || shownQueue.length === 0) setLaterOpen(true);
     // 7.8 (P4): the focused session's item selected, when it has one.
     const item = focusKey === undefined ? undefined : itemOf(focusKey);
@@ -687,16 +699,16 @@ export function FlyView({
   const showOverview = () => {
     const key = !overview && selected !== undefined ? sessionOf(selected)?.key : undefined;
     if (key !== undefined) setFocusKey(key);
-    setMode('overview');
+    pick('overview');
   };
-  // T7-24: the rail marks the HUD's centre, as the sidebar marks the selected session; nothing while no HUD shows.
-  // A layout effect, so the rail's mark moves in the same paint as the centre.
-  const hudCentre = hidden ? undefined : hud?.centre;
+  // T7-24, T7-33: the rail marks the HUD's centre, else the overview's focused tile, as the sidebar marks the selected
+  // session; nothing in the inbox. A layout effect, so the rail's mark moves in the same paint as the centre or focus.
+  const marked = railMark(hidden, view, hud?.centre, focused?.key);
   useLayoutEffect(() => {
-    onHudCentre?.(hudCentre);
-    // onHudCentre changes identity each render; the mark follows the centre.
+    onRailMark?.(marked);
+    // onRailMark changes identity each render; the mark follows the centre or focus.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hudCentre]);
+  }, [marked]);
   /** P9: up one level, to the view the HUD was opened from, on the session it showed. */
   const leaveHud = () => {
     if (hud === undefined) return;
@@ -1041,7 +1053,7 @@ export function FlyView({
         ) : (
           <>
             <section className="fly-inbox" aria-label="Waiting on you" ref={listRef}>
-              {groups.length === 0 && <p className="fly-empty">Nothing else waits on you.</p>}
+              {groups.length === 0 && <p className="fly-empty">Nothing waits on you.</p>}
               {groups.map((group) => (
                 <div key={group.repoPath ?? group.name} className="fly-group">
                   <h3 className="fly-repo-head">
