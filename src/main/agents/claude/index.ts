@@ -20,6 +20,7 @@ import { claudeFirstRun } from './first-run';
 import { editedPath } from './edits';
 import { flyEvent } from './fly'; // sprint 7.1
 import { postToInbox } from './inbox';
+import { RunningTools } from './running'; // T7-21
 import { showsTrustPrompt, TRUST_TAIL } from './trust';
 import { TurnTracker } from './turns';
 import { sendPrompt, typePrompt } from './typing';
@@ -100,6 +101,8 @@ class ClaudeWatcher implements SessionWatcher {
   private started = false;
   /** Its turns, for *Activity* (sprint 5.19, P2). */
   private readonly turns: TurnTracker;
+  /** T7-21: the tools its open turn runs now, for Fly. */
+  private readonly running: RunningTools;
 
   constructor(
     /** The conversation it holds now (Claude Code's `session_id`). */
@@ -114,12 +117,17 @@ class ClaudeWatcher implements SessionWatcher {
     /** Where the session compacts, if its settings or Canopy's environment override it (sprint 2.11, P9; T2-26). */
     private readonly override: number | undefined,
   ) {
+    this.running = new RunningTools((calls) => {
+      this.events.fly({ type: 'running', calls });
+    });
     this.turns = new TurnTracker((record) => {
+      this.running.close(); // T7-21: a turn's record means it ended
       this.events.turn(record);
     });
     this.turns.conversation = conversation;
     // Sprint 7.7 (P12): what started each turn, for Fly's detail.
     this.turns.started = (opened) => {
+      this.running.open(); // T7-21
       this.events.fly({ type: 'turn-start', ...opened });
     };
   }
@@ -167,6 +175,7 @@ class ClaudeWatcher implements SessionWatcher {
       this.turns.newConversation(hook.session_id);
     }
     this.turns.hook(hook);
+    this.running.hook(hook); // T7-21: after the turn's own, which opens and ends it
     // An edit about to happen (sprint 5.12, P2), for the ownership warning.
     const edited = editedPath(hook);
     if (edited !== undefined) this.events.edit(edited);

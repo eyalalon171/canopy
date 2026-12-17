@@ -22,6 +22,7 @@ import {
   FLY_ANSWER_CHANNELS, // sprint 7.2
   ASK_WITH_OPTIONS_CHANNELS, // T5-116
   LEAVE_KEY_CHANNELS, // T7-28
+  FLY_RUNNING_CHANNELS, // T7-21
   type CanopyApi,
 } from '../shared/api';
 import { changesPollFromArgv } from '../shared/changes-poll'; // T4-31
@@ -400,6 +401,11 @@ const api: CanopyApi = {
 
   // T7-28: ⌘. or ⌘Esc, caught in main before the page sees it.
   onLeaveKey: (listener) => subscribe(LEAVE_KEY_CHANNELS.pressed, listener),
+
+  // T7-21: the tools each session runs now, kept in main for the open turn only.
+  flyRunning: () =>
+    ipcRenderer.invoke(FLY_RUNNING_CHANNELS.read) as ReturnType<CanopyApi['flyRunning']>,
+  onFlyRunning: (listener) => subscribe(FLY_RUNNING_CHANNELS.changed, listener),
 };
 
 contextBridge.exposeInMainWorld('canopy', api);

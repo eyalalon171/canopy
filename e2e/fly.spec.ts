@@ -2021,3 +2021,60 @@ test.describe("each session's status, time and lead in Fly, the focused tile in 
     }
   });
 });
+
+test.describe("the tool a session runs now, in the pop-out's band and the HUD's head (T7-21, #226)", () => {
+  test('a call shows from its PreToolUse to its PostToolUse, a path inside the folder relative to it; the tools line takes over once the turn ends', async () => {
+    const repo = makeRepo('running-repo');
+    const data = dataWith('data-running', [repoEntry(repo, 'running-repo')]);
+    const { app, page } = await launchCanopy({
+      data,
+      pick: repo,
+      claudeConfigDir: join(work, 'claude-config-running'),
+    });
+    const { session, terminal, type, flyButton, fly, closeFly } = helpers(page);
+    try {
+      await page.getByRole('button', { name: 'New session in running-repo' }).click();
+      await expect(terminal('s1')).toContainText('fake agent ready');
+      // The turn opens, reads a file in its folder and one outside it, and runs a command: all three running.
+      await type('s1', 'work');
+      await expect(session('s1')).toHaveAttribute('data-light', 'working');
+      await type('s1', `tool Read {"file_path":"${join(repo, 'src', 'a.ts')}"}`);
+      await type('s1', 'tool Read {"file_path":"/etc/hosts"}');
+      await type('s1', 'tool Bash {"command":"pnpm test --run"}');
+
+      await flyButton.click();
+      const popout = fly.locator('.fly-popout[data-session-key="s1"]');
+      const band = popout.locator('.fly-band .fly-running');
+      // The newest started, and how many more run beside it; each in the band's tooltip, the outside path left out.
+      await expect(band).toHaveText('Bashpnpm test --run+2');
+      await expect(band.locator('.fly-running-text')).toHaveText('pnpm test --run');
+      await expect(band).toHaveAttribute('title', 'Read: src/a.ts\nRead\nBash: pnpm test --run');
+      // While the turn is open, no tools line yet.
+      await expect(popout.locator('.fly-turn-tools')).toHaveCount(0);
+
+      // The HUD's head says the same, on a line of its strip.
+      await page.keyboard.press('Enter');
+      const strip = fly.locator('.fly-hud-centre[data-session-key="s1"] .fly-hud-strip');
+      await expect(strip.locator('.fly-hud-running .fly-running')).toHaveText(
+        'Bashpnpm test --run+2',
+      );
+      await page.keyboard.press('Escape');
+      await closeFly();
+
+      // The command ends: the band names the newest call still running.
+      await type('s1', 'tooldone');
+      await flyButton.click();
+      await expect(band).toHaveText('Read+1');
+      await closeFly();
+
+      // The turn ends with a call still running (an Esc sends no hook): nothing runs, and the tools line takes over.
+      await type('s1', 'done');
+      await expect(session('s1')).not.toHaveAttribute('data-light', 'working');
+      await flyButton.click();
+      await expect(fly.locator('.fly-turn-tools').first()).toHaveText('Read ×2 · Bash');
+      await expect(fly.locator('.fly-running')).toHaveCount(0);
+    } finally {
+      await app.close();
+    }
+  });
+});

@@ -15,6 +15,7 @@ import type { SpendMark } from './project-settings'; // T7-4
 import type { FlyLine, FlySnapshot } from './fly'; // sprint 7.1
 import type { FlyAnswerResult, FlyChoice, FlySendResult } from './fly'; // sprint 7.2
 import type { FlyCardAction, FlyVia } from './fly'; // T7-20
+import type { FlyRunning } from './fly'; // T7-21
 
 /** Whether a second session on a repo gets a worktree: ask each time, always, or never (brief decision 4). */
 export type WorktreeChoice = 'ask' | 'always' | 'never';
@@ -1770,4 +1771,21 @@ export interface CanopyApi {
 /** T7-28: the IPC channel of the leave key. */
 export const LEAVE_KEY_CHANNELS = {
   pressed: 'fly:leave-key',
+} as const;
+
+// T7-21 (#226): the tools each session runs now, for *Fly*'s pop-out band and the HUD's head while its turn is open.
+// Main keeps them in memory for the open turn only, and sends a session's whole list each time it changes; a path is
+// relative to the session's folder, and one outside it is left out.
+
+export interface CanopyApi {
+  /** Every session's running tools now; a session with none isn't listed. */
+  flyRunning(): Promise<readonly FlyRunning[]>;
+  /** Calls `listener` with a session's running tools each time they change; none once its turn ends. */
+  onFlyRunning(listener: (running: FlyRunning) => void): Unsubscribe;
+}
+
+/** T7-21: the IPC channels of the running tools. */
+export const FLY_RUNNING_CHANNELS = {
+  read: 'fly:running-read',
+  changed: 'fly:running',
 } as const;

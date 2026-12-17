@@ -5931,3 +5931,53 @@ button.plan-start-place:hover:not(:disabled) {
   background: none;
   color: var(--text-strong);
 }
+
+/* T7-21 (#226): the tool a session runs now, in the pop-out's band and on a line of the HUD's head strip. */
+.fly-running {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.fly-band .fly-running {
+  flex: 1;
+  justify-content: flex-end;
+}
+
+.fly-running-tool {
+  flex: none;
+  font-weight: 600;
+}
+
+.fly-running-agent {
+  flex: none;
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.fly-running-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 11px;
+}
+
+.fly-running-more {
+  flex: none;
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.fly-hud-running .fly-running {
+  flex: 1;
+  color: var(--text-soft);
+}
+
+.fly-hud-running .fly-running-tool {
+  color: var(--text-strong);
+}

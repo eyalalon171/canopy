@@ -3,8 +3,11 @@
  * centre show (moved from `FlyView.tsx`), and a session's head and plan steps, the pop-out's and the HUD's (the Fly
  * focus brief, decisions 3 and 5). T7-23 splits the head into its parts (the status and its time, the title, the
  * progress, the marks with the lead's 📣), which a tile, the pop-out and the HUD each lay out in their own look. Every text is shown as text, a reply's Markdown built as elements, never as HTML.
+ * T7-21 (#226) adds the tool a session runs now, which the pop-out's band and the HUD's head show while its turn is open.
  */
-import type { FlyCard } from '../../shared/fly';
+import { useEffect, useState } from 'react';
+
+import type { FlyCard, FlyRunningTool } from '../../shared/fly';
 import type { RepoPlan } from '../../shared/plan';
 import { progressOf, railItem, statusText, suggestionLines } from './fly-view';
 import { Light, LIGHT_NAMES } from './Light';
@@ -155,15 +158,19 @@ export function StatusLine({
 export function StatusBand({
   session,
   now,
+  running = [],
 }: {
   readonly session: SessionEntry;
   readonly now: number;
+  /** T7-21: the tools its open turn runs now. */
+  readonly running?: readonly FlyRunningTool[];
 }) {
   const light = lightOf(session);
   return (
     <div className={`fly-band light-pill-${light}`} data-light={light}>
       <span className="fly-band-status">● {LIGHT_NAMES[light]}</span>
       {session.since !== 0 && <span className="fly-band-time">{ageText(now - session.since)}</span>}
+      <RunningTool tools={running} />
     </div>
   );
 }
@@ -321,4 +328,59 @@ export function Reply({
 }) {
   if (text === undefined || text.trim() === '') return null;
   return <Markdown className={className} text={text} />;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// T7-21 (#226): the tool a session runs now, while its turn is open. Main sends each session's whole list as it
+// changes, and none once the turn ends, when the turn's tools line takes over.
+
+/** A session's running tools, oldest first, followed as main sends them; none for no session. */
+export function useRunning(sessionId: string | undefined): readonly FlyRunningTool[] {
+  const [running, setRunning] = useState<{
+    readonly of: string | undefined;
+    readonly tools: readonly FlyRunningTool[];
+  }>({ of: undefined, tools: [] });
+  useEffect(() => {
+    if (sessionId === undefined) return;
+    const run = { live: true, heard: false };
+    const off = window.canopy.onFlyRunning((r) => {
+      if (r.sessionId !== sessionId) return;
+      run.heard = true;
+      setRunning({ of: sessionId, tools: r.tools });
+    });
+    void window.canopy.flyRunning().then((all) => {
+      // A change heard meanwhile is newer than this read.
+      if (!run.live || run.heard) return;
+      setRunning({ of: sessionId, tools: all.find((r) => r.sessionId === sessionId)?.tools ?? [] });
+    });
+    return () => {
+      run.live = false;
+      off();
+    };
+  }, [sessionId]);
+  return running.of === sessionId ? running.tools : [];
+}
+
+/** A running tool in a few words, for a tooltip: `Bash: pnpm test`. */
+export function runningText(tool: FlyRunningTool): string {
+  const where = tool.agent === true ? ' (in a subagent)' : '';
+  return tool.text === undefined ? `${tool.tool}${where}` : `${tool.tool}${where}: ${tool.text}`;
+}
+
+/**
+ * The tool a session runs now, the newest started (#226): its name, and its command or path, cut to one line; how many
+ * more run beside it. Nothing while none runs.
+ */
+export function RunningTool({ tools }: { readonly tools: readonly FlyRunningTool[] }) {
+  const tool = tools.at(-1);
+  if (tool === undefined) return null;
+  const more = tools.length - 1;
+  return (
+    <span className="fly-running" title={tools.map(runningText).join('\n')}>
+      <span className="fly-running-tool">{tool.tool}</span>
+      {tool.agent === true && <span className="fly-running-agent">subagent</span>}
+      {tool.text !== undefined && <code className="fly-running-text">{tool.text}</code>}
+      {more > 0 && <span className="fly-running-more">+{more}</span>}
+    </span>
+  );
 }

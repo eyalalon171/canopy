@@ -27,7 +27,9 @@ import {
   PlanSteps,
   Progress,
   Reply,
+  RunningTool, // T7-21
   StatusLine,
+  useRunning, // T7-21
   WaitsOn,
 } from './FlyParts';
 import { isLead, lastLine, placeText, sessionWhere } from './fly-view';
@@ -161,6 +163,7 @@ export function FlyHud({
   const sessionId = session?.id;
   const card = sessionId === undefined ? undefined : cardOf(cards, sessionId);
   const turns = useTurns(sessionId);
+  const running = useRunning(sessionId); // T7-21
   const root = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
 
@@ -307,6 +310,12 @@ export function FlyHud({
                 </span>
                 <Marks session={session} lead={isLead(session, batches)} cost />
               </div>
+              {/* T7-21: the tool its open turn runs now, on a line of its own. */}
+              {running.length > 0 && (
+                <div className="fly-hud-strip-line fly-hud-running">
+                  <RunningTool tools={running} />
+                </div>
+              )}
             </header>
             <Progress session={session} plans={plans} />
             <WaitsOn card={card} />

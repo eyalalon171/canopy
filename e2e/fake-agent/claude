@@ -71,6 +71,12 @@
 #             `/var/…`), then PostToolUse 10 ms later. Measured on 2.1.345 (sprint 5.12 Log: `pnpm e1 checks`'
 #             `edit-paths`, PostToolUse 9 to 17 ms after; `Write` and `NotebookEdit` the same way, the latter with
 #             `notebook_path`). The file isn't written
+#   tool <name> <input JSON>  a tool call the turn starts and leaves running (T7-21): PreToolUse with its own
+#             `tool_use_id` (`fake-tool-<pid>-<n>`) and its input; `tooldone` sends the PostToolUse of the newest one
+#             still running. Measured in the saved e1 runs of 2026-12-06 to 2026-12-16 (2.1.336–2.1.348; `pnpm e1
+#             checks`' `running-tool`): PreToolUse and PostToolUse each carry the call's `tool_use_id`, and a call's
+#             PostToolUse comes when it ends (a `sleep 10` Bash's 11.3 s after its PreToolUse in the `dialogs` run of
+#             2026-12-06). The real one's input carries more fields (a Bash's `description`), which Canopy never reads
 #   usage <percent> <dollars>  the status line after a reply, with that context use and cost (the shape of `done`'s).
 #             Its tokens are the % of a 1M model's default auto-compact window, about 392k: 39247 tokens at 10% in
 #             T1-12's run on 2.1.339, so the compaction tick sits where a real session's would (sprint 2.11)
@@ -218,6 +224,9 @@ last_json=""
 # in the real one; a counter here), and `Stop` carries the reply as `last_assistant_message`.
 prompt_id=""
 prompts_sent=0
+# T7-21: the calls `tool` started and `tooldone` hasn't ended, newest first, each `<id>:<tool>`.
+tools_started=0
+tools_running=""
 # T7-8: a spec may give its own reply, already escaped for a JSON string (a Markdown one, say).
 FAKE_REPLY="${CANOPY_FAKE_REPLY:-Done: the fake task is finished. Nothing else changed.}"
 
@@ -488,6 +497,21 @@ process.stdout.write("allowed: "+((s.permissions&&s.permissions.allow)||[]).join
       hook SessionStart ',"source":"resume"'
       statusline_resumed ;;
     prompt\ *) prompted "${line#prompt }" ;;
+    tool\ *)
+      # T7-21: a call left running, as measured above.
+      rest="${line#tool }"
+      tool="${rest%% *}"
+      input="${rest#"$tool"}"
+      input="${input# }"
+      [ -n "$input" ] || input='{}'
+      tools_started=$((tools_started + 1))
+      id="fake-tool-$$-$tools_started"
+      tools_running="$id:$tool $tools_running"
+      hook PreToolUse ",\"tool_name\":\"$tool\",\"tool_use_id\":\"$id\",\"tool_input\":$input" ;;
+    tooldone)
+      newest="${tools_running%% *}"
+      tools_running="${tools_running#"$newest" }"
+      [ -n "$newest" ] && hook PostToolUse ",\"tool_name\":\"${newest#*:}\",\"tool_use_id\":\"${newest%%:*}\"" ;;
     edit\ *)
       file="$(pwd -P)/${line#edit }"
       hook PreToolUse ",\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"$file\",\"old_string\":\"a\",\"new_string\":\"b\"}"

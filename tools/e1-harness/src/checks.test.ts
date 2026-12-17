@@ -1878,3 +1878,73 @@ describe('fly-approve (T7-26)', () => {
     ]);
   });
 });
+
+describe('running-tool (T7-21)', () => {
+  const failedOn = (change: (f: Fixture) => Fixture = (f) => f) =>
+    failed('running-tool', recordingOf('running-tool', change));
+  const events = (f: Fixture, keep: (e: ReceivedEvent) => boolean) => ({
+    ...f,
+    events: f.events.filter(keep),
+  });
+  const id = (e: ReceivedEvent) => (e.payload as { tool_use_id?: string }).tool_use_id;
+
+  it('passes on the real run: ids pair, a command and a path show, two at once, a subagent marked', () => {
+    expect(failedOn()).toEqual([]);
+    const result = resultOf('running-tool', recordingOf('running-tool'));
+    expect(result.assertions.every((a) => a.verdict === 'PASS')).toBe(true);
+  });
+
+  it('fails when a hook lost its tool_use_id, or a call of its own outlived its turn', () => {
+    const noId = (f: Fixture): Fixture => ({
+      ...f,
+      events: f.events.map((e) =>
+        e.payload.hook_event_name === 'PostToolUse' && e.payload.tool_name === 'Read'
+          ? { ...e, payload: { ...e.payload, tool_use_id: undefined } }
+          : e,
+      ),
+    });
+    // With no id its PostToolUse ends nothing, so the Read is left running at its Stop too.
+    expect(failedOn(noId)).toEqual([
+      'every `PreToolUse` and `PostToolUse` carries its `tool_use_id`, and each `PostToolUse` pairs with a `PreToolUse` by it',
+      "each of the session's own calls' `PostToolUse` came before its turn's `Stop`: nothing of its own was left running",
+    ]);
+    // The first turn's Bash with no PostToolUse: left running at its Stop.
+    const bash = (f: Fixture) =>
+      f.events.find(
+        (e) => e.payload.hook_event_name === 'PreToolUse' && e.payload.tool_name === 'Bash',
+      );
+    const unended = (f: Fixture) => {
+      const pre = bash(f);
+      return events(
+        f,
+        (e) =>
+          !(e.payload.hook_event_name === 'PostToolUse' && pre !== undefined && id(e) === id(pre)),
+      );
+    };
+    expect(failedOn(unended)).toEqual([
+      "each of the session's own calls' `PostToolUse` came before its turn's `Stop`: nothing of its own was left running",
+    ]);
+  });
+
+  it('warns when the two calls ran one after the other, the case the check is for', () => {
+    // The second turn's first Bash ends before its second starts.
+    const serial = (f: Fixture): Fixture => {
+      const start = mark(f, 'turn2At');
+      const [a, b] = f.events.filter(
+        (e) => e.at > start && e.payload.hook_event_name === 'PreToolUse',
+      );
+      const endA = f.events.find(
+        (e) => e.payload.hook_event_name === 'PostToolUse' && a !== undefined && id(e) === id(a),
+      );
+      return {
+        ...f,
+        events: f.events.map((e) => (e === endA && b !== undefined ? { ...e, at: b.at - 1 } : e)),
+      };
+    };
+    const result = resultOf('running-tool', recordingOf('running-tool', serial));
+    expect(result.assertions.filter((a) => a.verdict !== 'PASS').map((a) => a.what)).toEqual([
+      'two Bash calls made at once show together',
+    ]);
+    expect(result.verdict).toBe('WARN');
+  });
+});

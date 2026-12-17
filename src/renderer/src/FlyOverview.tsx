@@ -33,6 +33,7 @@ import {
   StatusLine,
   TRAIN_WORD,
   WaitsOn,
+  useRunning, // T7-21
 } from './FlyParts';
 import { isLead, lastLine, overviewRepos, placeText, sessionWhere } from './fly-view';
 import { Light } from './Light';
@@ -324,9 +325,10 @@ function PopoutBody({
       ? asked?.sender
       : (messageSender(messages.values(), session.id, asked.sender) ?? asked.sender);
   const dialog = card !== undefined && card.kind === 'needs-you' && card.dialog !== undefined;
+  const running = useRunning(session.id); // T7-21
   return (
     <>
-      <StatusBand session={session} now={now} />
+      <StatusBand session={session} now={now} running={running} />
       <header className="fly-session-head">
         <SessionTitle session={session} place={place} />
         <Progress session={session} plans={plans} />
