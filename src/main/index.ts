@@ -1784,6 +1784,12 @@ async function main(): Promise<void> {
     closed: closedSessions, // 5.6
     message: sendMessage, // 5.6
     batch: () => batch?.service, // 5.7
+    // 7.4, P5: a full-auto lead's proposal, kept by Fly's shadow.
+    propose: (caller, args) =>
+      fly?.shadow?.propose(caller, args) ?? {
+        kind: 'error',
+        message: 'Canopy takes no proposals here.',
+      },
     actions: () =>
       asks === undefined
         ? undefined
@@ -1936,6 +1942,19 @@ async function main(): Promise<void> {
     logAction: (sessionId, text) => {
       activity?.log.window('fly', text, { sessionId });
     },
+    // 7.4 (P5, P6): a full-auto worker's dialogs to its lead, as notices; the count in `shadow.json`.
+    shadow: {
+      worker: (sessionId) => batch?.service.fullAutoWorker(sessionId),
+      fullAutoLead: (caller) => batch?.service.isFullAutoLead(caller) === true,
+      notify: async (sessionId, text) => {
+        await messages?.center.notify(sessionId, text);
+      },
+      log: (repoPath, text) => messages?.center.tellUser(repoPath, text),
+      file: join(app.getPath('userData'), 'shadow.json'),
+    },
+  });
+  await fly.shadow?.load().catch((error: unknown) => {
+    console.error('Canopy: could not load shadow.json:', error);
   });
   // sprint 5.19: *Activity*, loaded before any session starts; the session API's calls logged into it.
   await registerActivity({

@@ -24,6 +24,7 @@ import {
 } from '../../shared/fly';
 import type { AgentRequest, SendOutcome } from '../agents';
 import type { HookWaiter } from '../hook-listener';
+import type { FlyShadow } from './shadow'; // sprint 7.4
 
 /** The states in which a session waits for the user's next prompt (P7). */
 const TAKES_PROMPT: ReadonlySet<SessionState> = new Set(['turn_ended', 'idle']);
@@ -46,6 +47,8 @@ export interface FlyAnswersDeps {
   ) => Promise<SendOutcome>;
   /** A feed line of the user's own answer or its refusal. */
   readonly line: (sessionId: string, text: string) => void;
+  /** Sprint 7.4 (P5, P6): a full-auto worker's dialogs, sent to its lead and counted. */
+  readonly shadow?: FlyShadow;
   readonly now?: () => number;
 }
 
@@ -117,9 +120,15 @@ export class FlyAnswers {
     this.#waiting.set(sessionId, [...(this.#waiting.get(sessionId) ?? []), waiting]);
     // The hook ended first (its timeout, or the dialog answered in the terminal), or main replied.
     waiter.onClose(() => {
-      if (this.#remove(sessionId, waiting)) this.deps.changed();
+      if (this.#remove(sessionId, waiting)) {
+        this.deps.shadow?.closed(sessionId, request.key); // 7.4, P6: answered in the terminal, or gone
+        this.deps.changed();
+      }
     });
-    if (!waiter.closed) this.deps.changed();
+    if (!waiter.closed) {
+      this.deps.shadow?.waiting(sessionId, request); // 7.4, P5: to a full-auto worker's lead
+      this.deps.changed();
+    }
   }
 
   /** Closes the session's waiting hooks with no decision (P12): their dialog is gone. */
@@ -145,7 +154,9 @@ export class FlyAnswers {
   offer(sessionId: string, request: string | undefined): FlyOffer | undefined {
     if (request === undefined) return undefined;
     const waiting = this.#waiting.get(sessionId)?.find((w) => w.request.key === request);
-    return waiting === undefined ? undefined : { request, rules: waiting.request.rules };
+    if (waiting === undefined) return undefined;
+    const lead = this.deps.shadow?.lead(sessionId, request); // 7.4, P5
+    return { request, rules: waiting.request.rules, ...(lead === undefined ? {} : { lead }) };
   }
 
   /** The hooks waiting now, and the oldest's start (P12); undefined when none wait. */
@@ -175,6 +186,7 @@ export class FlyAnswers {
     }
     const reply = waiting.request.reply(choice);
     if (reply === undefined) return refuse('That isn’t a choice this card offers.');
+    this.deps.shadow?.answered(card.sessionId, request, choice); // 7.4, P6: counted before the hook closes
     waiting.waiter.reply(reply);
     this.#remove(card.sessionId, waiting);
     this.deps.line(card.sessionId, `Answered from Fly: ${choiceText(choice, waiting.request)}`);

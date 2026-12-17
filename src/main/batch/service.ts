@@ -824,6 +824,49 @@ export class BatchService {
     }
   }
 
+  /**
+   * Sprint 7.4 (P5): the session as a worker of a full-auto batch, whose dialogs its lead is sent: running, not
+   * Canopy's own, on one of the batch's branches, and not the lead, which runs. Undefined otherwise: its dialogs stay
+   * the user's alone.
+   */
+  fullAutoWorker(sessionId: string):
+    | {
+        repoPath: string;
+        name: string;
+        branch: string;
+        folder: string;
+        lead: { id: string; name: string };
+      }
+    | undefined {
+    const member = this.world
+      .members()
+      .find((m) => m.sessionId === sessionId && m.running === true);
+    if (member === undefined || member.canopy === true) return undefined;
+    const { branch, folder } = member;
+    if (branch === undefined || folder === undefined) return undefined;
+    const train = this.#trains.get(member.repoPath);
+    if (train?.mode !== 'full-auto' || train.lead === sessionId || !this.#runs(train.lead))
+      return undefined;
+    if (!this.#isBatched(member.repoPath, branch)) return undefined;
+    const leadName =
+      this.world.members().find((m) => m.sessionId === train.lead)?.name ?? 'the lead';
+    return {
+      repoPath: member.repoPath,
+      name: member.name ?? 'A worker',
+      branch,
+      folder,
+      lead: { id: train.lead, name: leadName },
+    };
+  }
+
+  /** Sprint 7.4 (P5): whether `caller` is the running lead of a full-auto batch. */
+  isFullAutoLead(caller: string): boolean {
+    return (
+      this.#runs(caller) &&
+      [...this.#trains.values()].some((t) => t.lead === caller && t.mode === 'full-auto')
+    );
+  }
+
   /** Whether a `merge` of the repo's train runs now (P7). */
   merging(repoPath: string): boolean {
     return this.#mergeRuns.has(repoPath);
