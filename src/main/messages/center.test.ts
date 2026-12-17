@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import type { MessageEntry } from '../../shared/api';
 import type { AgentMessage } from '../agents';
+import { SessionDirectory } from '../api/directory';
 import {
   MessageCenter,
   MESSAGE_MAX_BYTES,
+  runningSessions,
   type LeadsBatch,
   type MessageSession,
   type MessageWorld,
@@ -662,5 +664,111 @@ describe("MessageCenter: the loop guard and a lead's own batch (T5-131)", () => 
     await wake(center, 'me', 'worker', 5);
     f.batches.set('/w/canopy', { lead: 'me', workers: ['peer'] });
     expect(await center.send('worker', 'me', 'six')).toMatchObject({ value: { status: 'held' } });
+  });
+});
+
+describe('MessageCenter: a session whose card shows exited before its process ends (T4-59)', () => {
+  const LEAD = { repoPath: '/w/unled', folder: '/w/unled', branch: 'main', number: 1 };
+
+  /** Main's world as `index.ts` builds it: the running sessions read from the session API's own directory. */
+  function directoryWorld(): { f: Fake; directory: SessionDirectory; world: MessageWorld } {
+    const f = fake();
+    const directory = new SessionDirectory(() => 1);
+    directory.started('lead', LEAD);
+    f.inboxes.set('lead', '/tmp/cc-socks/9.sock');
+    f.saved.push({ id: 'lead', repoPath: '/w/unled', branch: 'main', number: 1 });
+    return {
+      f,
+      directory,
+      world: { ...f.world, running: () => runningSessions(directory.list()) },
+    };
+  }
+
+  it("queues a notice sent after its SessionEnd and before its process's exit, and posts nothing", async () => {
+    const { f, directory, world } = directoryWorld();
+    const center = new MessageCenter(world);
+    directory.state('lead', 'working');
+    await center.notify('lead', 'You lead the batch.');
+    expect(center.log()[0]).toMatchObject({ status: 'delivered' });
+
+    // The order T4-59's gate met: `SessionEnd` set the light (the window shows the card exited), and the user picked
+    // *No lead* on it before the PTY's exit dropped the session from the directory.
+    directory.state('lead', 'exited');
+    await center.notify('lead', 'The user picked No lead.');
+    expect(center.log()[0]).toMatchObject({ to: { sessionId: 'lead' }, status: 'queued' });
+    expect(f.posted).toHaveLength(1);
+
+    // The exit comes after, and changes nothing.
+    directory.ended('lead');
+    center.ended('lead');
+    expect(center.log()[0]?.status).toBe('queued');
+  });
+
+  it('queues a message from another session in that gap too, and refuses the ended session as a sender', async () => {
+    const { f, directory, world } = directoryWorld();
+    directory.started('peer', {
+      repoPath: '/w/unled',
+      folder: '/w/unled-2',
+      branch: 'task-t1-1-x',
+    });
+    const center = new MessageCenter(world);
+    directory.state('lead', 'exited');
+    expect(await center.send('peer', 'lead', 'merged')).toMatchObject({
+      kind: 'ok',
+      value: { status: 'queued' },
+    });
+    expect(await center.send('lead', 'peer', 'hi')).toMatchObject({ kind: 'error' });
+    expect(f.posted).toEqual([]);
+  });
+
+  it('queues a notice whose receiver ended while it was handed over, once the post fails', async () => {
+    const f = fake();
+    let refuse: (error: Error) => void = () => undefined;
+    let posting: () => void = () => undefined;
+    const posted = new Promise<void>((resolve) => {
+      posting = resolve;
+    });
+    const center = new MessageCenter({
+      ...f.world,
+      deliver: () =>
+        new Promise<void>((_resolve, reject) => {
+          refuse = reject;
+          posting();
+        }),
+    });
+    const notice = center.notify('peer', 'Clear to merge.');
+    await posted;
+    // The exit lands while the post waits on the closing inbox: `ended` passes over an entry being handed over.
+    f.running.splice(f.running.indexOf(PEER), 1);
+    f.saved.push(PEER);
+    center.ended('peer');
+    expect(center.log()[0]?.status).toBe('pending');
+    refuse(new Error('connect ECONNREFUSED'));
+    await notice;
+    expect(center.log()[0]).toMatchObject({ status: 'queued' });
+    expect(center.log()[0]).not.toHaveProperty('note');
+  });
+});
+
+describe('runningSessions (T4-59)', () => {
+  it("reads the directory's sessions as the rules need them, leaving out one whose light is exited", () => {
+    const directory = new SessionDirectory(() => 1);
+    directory.started('a', {
+      repoPath: '/w/r',
+      folder: '/w/r',
+      branch: 'main',
+      name: 'n',
+      label: 'l',
+      number: 2,
+    });
+    directory.started('b', { repoPath: '/w/r', folder: '/w/r-2', branch: undefined });
+    directory.started('c', { repoPath: '/c', folder: '/c', branch: undefined, canopy: true });
+    expect(runningSessions(directory.list())).toEqual([
+      { id: 'a', repoPath: '/w/r', name: 'n', label: 'l', number: 2, branch: 'main' },
+      { id: 'b', repoPath: '/w/r' },
+      { id: 'c', repoPath: '/c', canopy: true },
+    ]);
+    directory.state('b', 'exited');
+    expect(runningSessions(directory.list()).map((s) => s.id)).toEqual(['a', 'c']);
   });
 });
