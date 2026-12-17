@@ -81,6 +81,10 @@ change once released. The files hold folder paths, which are personal, and must 
   with the same `id` replaces the earlier one when read, and a line that doesn't parse is skipped. A file without the
   version line is set aside as `.corrupt-<time>`; a newer version is left alone. Day files older than 30 days are
   deleted at launch and at a new day's first write.
+- *Amended 2026-12-17 (sprint [7.4](../sprints/phase-7/sprint-7.4-full-auto.md), [ADR 0027](0027-answering-for-the-user.md)):* `shadow.json`,
+  version 1, a versioned file as the others: per repo folder, the newest 2,000 records of a full-auto lead's
+  proposals, each its time, kind, tool, the proposed and answered choices as indices, and the outcome. No path but the
+  repo's key, and no text of a session's.
 
 ## Alternatives considered
 

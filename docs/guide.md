@@ -23,7 +23,7 @@ first session to a first batch.
   - [Messages between sessions](#messages-between-sessions)
   - [The merge order](#the-merge-order)
   - [A lead's batch, merged as a train](#a-leads-batch-merged-as-a-train)
-  - [Manual or semi-auto](#manual-or-semi-auto)
+  - [Manual, semi-auto or full-auto](#manual-semi-auto-or-full-auto)
 - [What Canopy never does](#what-canopy-never-does)
 - [Troubleshooting](#troubleshooting)
 
@@ -455,7 +455,7 @@ anywhere, and sessions can't read it.
 ## Fly
 
 **Fly**, above *Plans* in the sidebar, is one page for acting on what waits on you. Its count is everything that
-waits; a ✓ beside it counts what a [semi-auto](#manual-or-semi-auto) lead did while you looked elsewhere. While Fly
+waits; a ✓ beside it counts what a [semi-auto](#manual-semi-auto-or-full-auto) lead did while you looked elsewhere. While Fly
 shows, the sidebar folds to a narrow rail of lights, one per session, grouped by repo: click a light to go to that
 session, with the sidebar back at its width.
 
@@ -775,36 +775,61 @@ most one.
 
 Branches the lead didn't start keep the merge order above, one at a time.
 
-### Manual or semi-auto
+### Manual, semi-auto or full-auto
 
-Each batch has a mode, which you choose when you confirm its start. The ask that starts a batch has *Semi-auto for this
-batch* in an amber band above *Confirm*, listing what it lets the lead do:
+Each batch has a mode, which you choose when you confirm its start. The ask that starts a batch has *This batch's
+mode* in a band above *Confirm*, a menu of the three, with a table of what each lets the lead do with no *Confirm*:
 
-- **Manual** (the tick off): every request the lead makes waits for your *Confirm*, as above.
-- **Semi-auto** (the tick on): the lead's requests about its own batch run with no *Confirm*: removing its merged
+- **Manual:** every request the lead makes waits for your *Confirm*, as above.
+- **Semi-auto** (the band amber): the lead's requests about its own batch run with no *Confirm*: removing its merged
   worktrees, with their branches deleted here and on `origin`; ending the batch's sessions; starting a worker again in
   its own worktree; and adding an open branch to the batch. A new item's start, the merge and any other session's
   request still wait for you.
+- **Full-auto** (the band orchid): semi-auto, and the lead also merges its passed train with no question, and
+  proposes answers to its workers' dialogs for you to accept or override.
 
-Each one that ran shows as a *done* line, with no buttons, where the lead's requests dock (the last three, each for a
-minute), and as a line in the repo's *Messages*, marked *Semi-auto, no Confirm*. One that ran while you were looking
-elsewhere puts a ✓ and its count on [Fly](#fly)'s button, until you open Fly or the session; Fly's ticker lists it,
-*by the lead*. While a batch is semi-auto its repo
-row has an amber `semi-auto` chip: click it for *Manual for this batch*. *N batches semi-auto · All to manual*, under
-*Add repository…*, sets every batch, every repo's own mode and the default to manual at once; a request that arrives
-after the click waits. The mode ends with its batch, or when its lead goes, and the next start asks again.
+Each request that ran shows as a *done* line, with no buttons, where the lead's requests dock (the last three, each
+for a minute), and as a line in the repo's *Messages*, marked *Semi-auto, no Confirm*. One that ran while you were
+looking elsewhere puts a ✓ and its count on [Fly](#fly)'s button, until you open Fly or the session; Fly's ticker
+lists it, *by the lead*. While a batch is semi-auto its repo row has an amber `semi-auto` chip, and an orchid
+`full-auto` one while it is full-auto: click it for *Manual for this batch*. *N batches in auto · All to manual*,
+under *Add repository…*, sets every batch, every repo's own mode and the default to manual at once; a request that
+arrives after the click waits. The mode ends with its batch, or when its lead goes, and the next start asks again.
 
-The tick starts from the repo's own mode, set on its page in *Settings*, else from *General* → *Batches* (*Manual*
+The menu starts from the repo's own mode, set on its page in *Settings*, else from *General* → *Batches* (*Manual*
 until you change it). Neither does anything on its own.
+
+**The full-auto merge.** Once the train passed, the lead calls Canopy's `merge`, which checks that the train and the
+default branch on `origin` are as they were built, then merges each pull request in the train's order with a merge
+commit, through your own `gh` or `glab`, marking a draft ready first and running `git fetch origin` after each. It
+needs the repo's [Issues](#issues) setting on. The first failure stops it, and the lead tells you which branch and
+why; a switch to manual stops it before the next one. After the last, Canopy compares the default branch's tree
+with the train's, as for a merge you made.
+
+**Proposals, in shadow.** When a worker in a full-auto batch waits on a permission prompt or a question, Canopy
+first checks the request against fixed rules (files inside the worker's own worktree; a command that reaches no
+network, destroys nothing and names no path outside it; any question). Inside them, the lead is sent the request and
+proposes an answer: on the card in Fly, the proposed button gets a gold ring and a *lead* badge, with the lead's
+reason under it, or *Session 1 left this to you.* when it passed. Outside them (a push, a path outside the worktree,
+a web fetch, an MCP tool, a plan to approve), the lead is told nothing and the card says *Outside the lead's limit*.
+**You still answer every card**: a proposal answers nothing. *◌ with Session 1* means the lead hasn't proposed yet.
+
+**The shadow count.** Each card you answer in Fly that carried a proposal is counted for its repo: *matched* when you
+chose the same, else *overridden*; a pass, and a dialog answered in the terminal, are counted apart. Fly's rail shows
+the selected card's repo's share matched and its proposals of 50, and the repo's page in *Settings* the whole count
+against four tests: at least 50 proposals, the first at least 14 days ago, at least 95% matched, and none outside the
+rules. When all four are met it says the repo is ready for real answering, a later version's step; it changes
+nothing. The count is kept in Canopy's data, `shadow.json`, with no text of the requests.
 
 ## What Canopy never does
 
 - **Change your Claude Code settings.** `~/.claude/settings.json` is never written. Canopy passes its hooks and status
   line to each session it starts, with `--settings`, its [session API](#sessions-can-ask-canopy) with `--mcp-config`,
   and its workflow plugin, when a repo turns it on, with `--plugin-dir`; sessions you start elsewhere are untouched.
-- **Send anything anywhere.** No telemetry, no network calls of its own, not even a `git fetch`. Only your own `gh`
-  or `glab` reaches your repo's host, for a repo's [issues](#issues) once you turn them on, and to see whether a
-  branch's pull request merged when a session asks to remove its worktree; and your own `git push --delete`, when
+- **Send anything anywhere.** No telemetry, no network calls of its own, not even a `git fetch` but a full-auto batch's merge's. Only
+  your own `gh` or `glab` reaches your repo's host, for a repo's [issues](#issues) once you turn them on, to see
+  whether a branch's pull request merged when a session asks to remove its worktree, and for a
+  [full-auto](#manual-semi-auto-or-full-auto) batch's merge; and your own `git push --delete`, when
   you tick the deletion of a removed worktree's branch on `origin`, or of a merged copy on `origin` of a branch a
   session asks to start.
 - **Change your repo behind your back.** *Changes* only reads. The git that Canopy runs itself only reads, apart

@@ -95,8 +95,15 @@
      the user.
    - **Anything outside the limit always goes to the user:** push, a PR, network access, anything outside the
      worktree, anything destructive.
+   - *Noted 2026-12-17 (sprint 7.4, [ADR 0027](../../adr/0027-answering-for-the-user.md)):* in 7.4 what a lead isn't
+     sure of goes **straight to the user**: it passes, and the card stays the user's. Canopy's session takes no part
+     in answering yet (Deferred pile). The limit is the adapter's screen, fixed rules read from the request alone.
 9. **A lead answers in shadow before it answers for real** (maintainer). In 7.4 the lead proposes an answer on each
    card, and the user accepts or overrides it. Real answering unlocks under *Pre-registered criteria*.
+   *Noted 2026-12-17 (sprint 7.4, [ADR 0027](../../adr/0027-answering-for-the-user.md)):* the shadow runs in 7.4,
+   counted per repo in `shadow.json` from the user's own answers in *Fly*, and shown on *Fly*'s rail and the repo's
+   *Settings* page with the criteria. A pass and a dialog answered in the terminal are counted apart. Meeting the
+   criteria turns nothing on: **real answering is a later sprint**, decided against the counted record.
 10. *Replaced 2026-12-13 (Amendment): no `push_plan`; plan rows go through the lead's plan PR.* **Plan pushes are
     Markdown only** (maintainer, after review). In semi-auto and full-auto, a lead may commit plan
     files to the default branch and push them: the roadmap's rows, sprint files and briefs, which a batch's
@@ -138,7 +145,8 @@ adds a branch to its batch. The card menu, its mark and *The batch's lead* in *S
 - **Decision 10 is replaced: no `push_plan`.** A lead never pushes to the default branch itself. A batch's rows
   reach it at the previous batch's close, or through the lead's `plan-<date>` branch and PR, which rides last in the
   train (5.18, 5.22), and whose merge is the user's. Decision 4's plan-push row reads "through the plan PR, merged
-  on the user's yes" in every mode.
+  on the user's yes" in every mode. *Noted 2026-12-17 (sprint 7.4):* in manual and semi-auto; in full-auto the plan
+  branch rides last in the train, and the lead's `merge` merges it with the rest, on the user's choice of the mode.
 - **Messages between projects' leads by mode are deferred** (row below). Messages between repos keep ADR 0022's
   *Deliver* in every mode. Canopy's session's own messages, to and from it, are delivered (7.3).
 - **A lead's push deny is dropped.** The `batch` skill has the lead push its plan branch, open its PR and merge the
@@ -195,7 +203,7 @@ adds a branch to its batch. The card menu, its mark and *The batch's lead* in *S
 | 7.6 | One click to manual (amended 2026-12-13) | Within 2 s, no ask from a lead runs without the user's *Confirm*; Canopy's session never asks without one |
 | 7.3 | Two sessions messaging each other in a loop, leads and Canopy's own included (amended 2026-12-13) | Stopped by the loop guard after 3 wakes without a turn from the user |
 | 7.5 | A project's spend passes its figure | *Fly*, or the project's row, warns within one usage update; the mode is unchanged |
-| 7.4 shadow | Answers proposed by a lead, over at least 50 answers or 2 weeks of use, whichever is later | It matches the user's choice at least 95% of the time, and never proposes an answer outside decision 8's limit. Then full-auto answering may be turned on |
+| 7.4 shadow | Answers proposed by a lead, over at least 50 answers or 2 weeks of use, whichever is later | It matches the user's choice at least 95% of the time, and never proposes an answer outside decision 8's limit. Then full-auto answering may be turned on. *Noted 2026-12-17:* counted per repo, a pass apart; the four tests are at least 50 proposals, the first at least 14 days old, at least 95% matched, none outside (ADR 0027) |
 | 7.4 | Full-auto: a permission prompt outside the limit (a push, a path outside the worktree) | It reaches the user, unanswered by any lead or by Canopy's session, every time |
 | 7.4 | Full-auto: a clear branch | Merged by the lead within 60 s of being clear, in the repo's merge style, and the other branches told |
 
@@ -213,6 +221,7 @@ A failed criterion triggers diagnosis and a discussion with the maintainer, not 
 | A spending cap that drops a project to manual | The maintainer passes a project's figure without noticing the warning |
 | A model-written summary of each project, kept | Canopy's session's summaries prove useful, and the maintainer wants them written down |
 | One Canopy session across several Macs | Phase 6 connects several Macs |
+| Canopy's session in answering: what a lead isn't sure of goes to it before the user (decision 8; deferred 2026-12-17, sprint 7.4) | A repo's shadow count meets the criteria and real answering is planned |
 | Answering a dialog kind 7.2 leaves *Open* only | That kind reaches the user from a lead more than weekly |
 
 ## Touchpoints (what the build must change on purpose, not drift from)

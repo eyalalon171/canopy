@@ -74,6 +74,15 @@ The P1 and P2 trials (sprint 5.8 Log, `gh` 2.106.1 and `glab` 1.131.0) measured 
   merged into the default branch at the branch's head (`headRefOid`, or `glab`'s `sha`, with `target_branch`). A
   failed or unreadable answer counts as not merged, and the refusal says why. Nothing of it is kept. `glab`'s fields
   are from GitLab's API reference; only `gh` was tried live.
+- *Amended 2026-12-17 (sprint [7.4](../sprints/phase-7/sprint-7.4-full-auto.md), [ADR 0024](0024-merge-trains.md) amended):* **a full-auto
+  batch's merge.** For a repo with *Issues* on only, with the same environment and `-R` URL, its lead's `merge` runs,
+  per car: `gh pr list --head <branch> --state open --json number,headRefOid,isDraft,mergeable -L 5`, `gh pr ready <n>`
+  for a draft, `gh pr merge <n> --merge --match-head-commit <sha>` and `gh pr view <n> --json state`; or `glab mr list
+  --source-branch <branch> -F json -P 5`, `glab mr update <iid> --ready`, `glab mr merge <iid> --sha <sha>
+  --auto-merge=false --yes` and `glab mr view <iid> -F json`. Fixed arguments; exit codes and fields are read, never
+  the text. The user's choice of *Full-auto* at the batch's start is what allows them. `gh`'s were trialled in a
+  throwaway repo (sprint 7.4, P1 (a)); `pnpm e1 checks`' `gh-merge-flags` re-reads each flag and field from the
+  installed CLIs' help.
 
 ## Alternatives considered
 

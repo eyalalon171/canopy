@@ -277,6 +277,9 @@ Claude Code's own settings.
     the trial found nothing saved to `~/.claude.json`. `pnpm e1 checks`' `ask-line` re-measures that the line turns a
     question with a few answers into `AskUserQuestion` (and that without it the same question came in text), leaves an
     open question in text, and keeps a user's own appended prompt beside it.
+- *Amended 2026-12-17 (sprint [7.4](../sprints/phase-7/sprint-7.4-full-auto.md)): a third mode.* `modes.default` and `modes.repos` take `full-auto`
+  too, and the start ask's mode is a menu of the three, which they pre-set. A repo's page also shows its shadow count
+  ([ADR 0027](0027-answering-for-the-user.md)), read-only. No version change.
 
 ## Alternatives considered
 
