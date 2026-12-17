@@ -208,6 +208,7 @@ import { FLY_RUNNING_CHANNELS } from '../shared/api'; // T7-21
 import { RunningTools } from './fly/running'; // T7-21
 // Sprint 7.4: full-auto (the mode menu, `merge`, `propose` and the shadow count).
 import type { Mode } from '../shared/modes';
+import { mergeCar } from './issues/merge';
 
 // Development runs keep their data in `canopy-dev`, and tests and checks in a folder of their own, packaged or not
 // (sprint 1.2, P10; sprint 4.1, ADR 0016).
@@ -2007,6 +2008,25 @@ async function main(): Promise<void> {
       windowAction('lead', text, sessionId, repoPath); // 5.19, P4; its words by how (T5-103, T5-105)
     },
     run: gitExit, // 5.18, P2: the train is built from git objects
+    // 7.4, P7: a full-auto lead's merge, only for a repo whose *Issues* is on (ADR 0020, amended), through the
+    // user's own CLI.
+    mergeCar: async (repoPath, car) => {
+      if ((await repos?.get(repoPath))?.issues !== true) {
+        return {
+          ok: false,
+          reason: "the repo's Issues setting is off, so Canopy runs no `gh` or `glab` for it",
+        };
+      }
+      const remote = await originRemote(repoPath);
+      if (remote === undefined) return { ok: false, reason: "`origin` isn't on GitHub or GitLab" };
+      return mergeCar(remote, car, {
+        find: findExecutable,
+        run: runCli,
+        env: process.env,
+        platform: process.platform,
+        wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      });
+    },
   });
   batch.service.start(e2eReadMs);
   // 5.11: the asks sessions make, each waiting for the user's *Confirm*; the outcome goes as a notice from Canopy.

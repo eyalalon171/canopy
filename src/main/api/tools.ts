@@ -380,6 +380,7 @@ const NOT_FOR_CANOPY: ReadonlySet<string> = new Set([
   'merge_after',
   'show',
   'rename_session',
+  'merge', // sprint 7.4: a full-auto lead's
 ]);
 
 /** Why Canopy's own session may not call `name` so, or undefined when it may. `train` only reads for it. */

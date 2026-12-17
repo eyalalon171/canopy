@@ -10,6 +10,7 @@ import { gitExit, gitMaybe } from '../git';
 import { commit, sh, useTempRepo } from '../test-git';
 import { BatchService, leadLine, leadMovedNotice, leadNotice, type BatchMember } from './service';
 import type { KeptBranch } from './store';
+import type { TrainCar } from './train';
 
 const paths = useTempRepo();
 
@@ -30,6 +31,8 @@ interface Fixture {
   now: number;
   /** T5-108: every notice is refused, as by a message log that fails. */
   failNotices?: boolean;
+  /** Sprint 7.4 (P7): merges one car for the lead's `merge`, as the user's CLI would. */
+  mergeCar?: (car: TrainCar) => Promise<{ ok: true } | { ok: false; reason: string }>;
 }
 
 /** The repo with a bare `origin` holding `main`, and worktrees on two task branches cut from it. */
@@ -76,6 +79,8 @@ function setUp(kept: readonly KeptBranch[] = []): Fixture {
       note: (_repo, text) => fixture.notes.push(text),
       leadChanged: (repo, sessionId, text) => fixture.leads.push([repo, sessionId, text]), // 5.19
       run: gitExit, // sprint 5.18
+      mergeCar: (_repo, car) =>
+        fixture.mergeCar?.(car) ?? Promise.resolve({ ok: false, reason: 'no CLI' }), // 7.4, P7
     },
     kept,
   );
@@ -2698,5 +2703,119 @@ describe('BatchService a gone lead in a repo with no batch branch (T5-125)', () 
     expect(f.service.all()).toEqual([]);
     expect(f.sent.at(-1)).toEqual({ repoPath: paths.repo, base: '', baseSha: '', branches: [] });
     expect(f.notes).toEqual(["The lead is gone: this repo's branches merge one at a time again."]);
+  });
+});
+
+// Sprint 7.4 (P7): a full-auto lead's `merge` of its passed train.
+describe('BatchService merge (sprint 7.4, P7)', () => {
+  /** The train of both task branches built and passed, in a full-auto batch; answers its commit. */
+  async function passedTrain(f: Fixture): Promise<string> {
+    expect(await f.service.setMode(paths.repo, 's-main', 'full-auto')).toBe(true);
+    const a = pushFile(join(paths.dir, 'wt-a'), 'task-t1-1-a', 'a.ts', 'a\n');
+    const b = pushFile(join(paths.dir, 'wt-b'), 'task-t1-2-b', 'b.ts', 'b\n');
+    await f.service.report(paths.repo, 'task-t1-1-a', 'check', 'passed', a);
+    await f.service.report(paths.repo, 'task-t1-2-b', 'check', 'passed', b);
+    const commit = f.service.trainOf(paths.repo)?.commit ?? '';
+    await f.service.trainReport(paths.repo, 's-main', 'gate', 'passed', commit);
+    expect(f.service.trainOf(paths.repo)?.state).toBe('passed');
+    return commit;
+  }
+
+  /** Waits until the merge that runs ends. */
+  async function settled(f: Fixture): Promise<void> {
+    for (let i = 0; i < 200 && f.service.merging(paths.repo); i++) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    expect(f.service.merging(paths.repo)).toBe(false);
+  }
+
+  it('merges the passed train in order, with a fetch and a check after each, and tells the lead', async () => {
+    const f = await setUpTrain();
+    const commit = await passedTrain(f);
+    expect(told(f, 's-main').at(-1)).toBe(
+      `Train passed on \`${commit.slice(0, 7)}\`: call \`merge\` with no question: Canopy merges T1-1, T1-2 in that order, with \`git fetch origin\` after each, and its outcome comes as a notice.`,
+    );
+    const order: string[] = [];
+    f.mergeCar = (car) => {
+      order.push(car.branch);
+      mergeInOrder([car.branch]);
+      return Promise.resolve({ ok: true });
+    };
+    expect(await f.service.mergeTrain(paths.repo, 's-a')).toMatchObject({ kind: 'error' });
+    expect(await f.service.mergeTrain(paths.repo, 's-main')).toEqual({
+      kind: 'ok',
+      cars: ['task-t1-1-a', 'task-t1-2-b'],
+    });
+    expect(await f.service.mergeTrain(paths.repo, 's-main')).toEqual({
+      kind: 'error',
+      message: 'A merge of this train runs already: its outcome comes as a notice.',
+    });
+    await settled(f);
+    expect(order).toEqual(['task-t1-1-a', 'task-t1-2-b']);
+    await f.service.check();
+    expect(f.service.trainOf(paths.repo)?.state).toBe('merged');
+    expect(told(f, 's-main')).toContain(
+      'Merged T1-1, T1-2 in that order, each with a merge commit and `git fetch origin` after it. Canopy compares the trees next.',
+    );
+    expect(told(f, 's-main').at(-1)).toMatch(/^Train merged as tested/);
+    expectShortNotices(f);
+  });
+
+  it('is refused in a semi-auto batch, before the gate passed, and when a head moved on origin', async () => {
+    const f = await setUpTrain();
+    await f.service.setMode(paths.repo, 's-main', 'semi-auto');
+    expect(await f.service.mergeTrain(paths.repo, 's-main')).toEqual({
+      kind: 'error',
+      message:
+        "This batch isn't full-auto: ask the user once to merge, in the train's order, as its passed notice says.",
+    });
+    await f.service.setMode(paths.repo, 's-main', 'full-auto');
+    expect(await f.service.mergeTrain(paths.repo, 's-main')).toMatchObject({
+      kind: 'error',
+      message: expect.stringMatching(/^The train hasn't passed: /) as unknown,
+    });
+    await passedTrain(f);
+    pushFile(join(paths.dir, 'wt-b'), 'task-t1-2-b', 'b2.ts', 'b2\n');
+    expect(await f.service.mergeTrain(paths.repo, 's-main')).toMatchObject({
+      kind: 'error',
+      message: expect.stringMatching(
+        /^T1-2's head on origin is `[0-9a-f]{7}`, not `[0-9a-f]{7}`/,
+      ) as unknown,
+    });
+    expect(f.service.merging(paths.repo)).toBe(false);
+  });
+
+  it('stops at the first car that fails', async () => {
+    const f = await setUpTrain();
+    await passedTrain(f);
+    f.mergeCar = (car) => {
+      if (car.branch === 'task-t1-2-b')
+        return Promise.resolve({ ok: false, reason: '#8 conflicts with its base' });
+      mergeInOrder([car.branch]);
+      return Promise.resolve({ ok: true });
+    };
+    await f.service.mergeTrain(paths.repo, 's-main');
+    await settled(f);
+    expect(told(f, 's-main').at(-1)).toBe(
+      'Merge stopped at T1-2 after T1-1 merged: #8 conflicts with its base. Nothing after it was merged; tell the user.',
+    );
+    expect(f.notes.at(-1)).toMatch(/^The lead's merge \(full-auto\): Merge stopped at T1-2/);
+  });
+
+  it('merges nothing more once the user set the batch to manual', async () => {
+    const g = await setUpTrain();
+    await passedTrain(g);
+    const merged: string[] = [];
+    g.mergeCar = async (car) => {
+      merged.push(car.branch);
+      await g.service.setManual(paths.repo); // the user's *All to manual* while the first merges
+      return { ok: true };
+    };
+    await g.service.mergeTrain(paths.repo, 's-main');
+    await settled(g);
+    expect(merged).toEqual(['task-t1-1-a']);
+    expect(told(g, 's-main').at(-1)).toMatch(
+      /^Merge stopped at T1-2 after T1-1 merged: the user set the batch to manual\./,
+    );
   });
 });

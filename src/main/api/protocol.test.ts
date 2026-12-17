@@ -261,6 +261,7 @@ describe('answerLine: MCP', () => {
       'gate',
       'merge_after',
       'train',
+      'merge', // sprint 7.4, P7
       'start_session',
       'start_sessions',
       'remove_worktree',

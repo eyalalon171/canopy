@@ -9,6 +9,16 @@
 #   - logged-out: gh's own words on stderr, nothing on stdout, exit 4;
 #   - offline: what gh printed when the host's name couldn't be looked up, exit 1.
 # Without CANOPY_FAKE_GH it answers as logged out.
+#
+# Sprint 7.4 (P7): a full-auto lead's `merge`, as measured on gh 2.106.1 (sprint 7.4 Log, P1 (a)):
+#   gh pr list -R <url> --head <branch> --state open --json number,headRefOid,isDraft,mergeable -L 5
+#   gh pr ready <n> -R <url>
+#   gh pr merge <n> -R <url> --merge --match-head-commit <sha>
+#   gh pr view <n> -R <url> --json state
+# The folder holds `origin` (a bare repo's path), `prs` (a line `<n> <branch>` per pull request), `draft-<n>` for a
+# draft, and `unknown-<n>` holding how many lists read its mergeable state as UNKNOWN first. A merge checks the head
+# (exit 1, as gh's "Head branch was modified"), merges the branch into `main` with a merge commit in a clone of its
+# own, pushes it, and writes `merged-<n>`, as GitHub's own merge does. It exits 0 with no output, as gh did.
 # `gh --version` (sprint 4.3, P1 (c), measured on 2.106.1), for the first-run checks: whatever the mode.
 if [ "${1:-}" = --version ]; then
   echo 'gh version 2.106.1 (2026-12-03)'
@@ -43,6 +53,70 @@ case "$1 $2" in
   else
     echo "GraphQL: Could not resolve to an issue or pull request with the number of $3. (repository.issue)" >&2
     exit 1
+  fi
+  ;;
+"pr list")
+  head=''
+  while [ $# -gt 0 ]; do
+    [ "$1" = --head ] && head="$2"
+    shift
+  done
+  printf '['
+  sep=''
+  while read -r n branch; do
+    [ "$branch" = "$head" ] || continue
+    [ -f "$dir/merged-$n" ] && continue
+    sha=$(git --git-dir="$(cat "$dir/origin")" rev-parse "refs/heads/$branch")
+    draft=false
+    [ -f "$dir/draft-$n" ] && draft=true
+    mergeable=MERGEABLE
+    if [ -f "$dir/unknown-$n" ]; then
+      left=$(cat "$dir/unknown-$n")
+      if [ "$left" -gt 0 ]; then
+        mergeable=UNKNOWN
+        echo $((left - 1)) >"$dir/unknown-$n"
+      fi
+    fi
+    printf '%s{"headRefOid":"%s","isDraft":%s,"mergeable":"%s","number":%s}' "$sep" "$sha" "$draft" "$mergeable" "$n"
+    sep=','
+  done <"$dir/prs"
+  printf ']\n'
+  ;;
+"pr ready")
+  rm -f "$dir/draft-$3"
+  echo "✓ Pull request #$3 is marked as \"ready for review\"" >&2
+  ;;
+"pr merge")
+  n="$3"
+  sha=''
+  while [ $# -gt 0 ]; do
+    [ "$1" = --match-head-commit ] && sha="$2"
+    shift
+  done
+  branch=$(awk -v n="$n" '$1 == n { print $2 }' "$dir/prs")
+  origin=$(cat "$dir/origin")
+  if [ -f "$dir/draft-$n" ]; then
+    echo "X Pull request #$n is still a draft" >&2
+    exit 1
+  fi
+  if [ "$(git --git-dir="$origin" rev-parse "refs/heads/$branch")" != "$sha" ]; then
+    echo "X Pull request #$n was not merged: Head branch was modified. Review and try the merge again." >&2
+    exit 1
+  fi
+  forge="$dir/forge"
+  [ -d "$forge" ] || git clone -q "$origin" "$forge"
+  git -C "$forge" fetch -q origin
+  git -C "$forge" checkout -q -B main origin/main
+  git -C "$forge" -c user.name=GitHub -c user.email=noreply@example.com \
+    merge -q --no-ff "origin/$branch" -m "Merge pull request #$n from $branch" || exit 1
+  git -C "$forge" push -q origin main || exit 1
+  touch "$dir/merged-$n"
+  ;;
+"pr view")
+  if [ -f "$dir/merged-$3" ]; then
+    echo '{"state":"MERGED"}'
+  else
+    echo '{"state":"OPEN"}'
   fi
   ;;
 *)

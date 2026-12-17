@@ -18,6 +18,9 @@ import {
   SCENARIOS,
   scoreChecks,
   telemetryCommands,
+  flagsOf, // sprint 7.4
+  helpNames,
+  jsonFields,
   type MarkRecord,
   type ScenarioRecording,
 } from './checks.ts';
@@ -1946,5 +1949,70 @@ describe('running-tool (T7-21)', () => {
       'two Bash calls made at once show together',
     ]);
     expect(result.verdict).toBe('WARN');
+  });
+});
+
+// Sprint 7.4 (P7): the flags and fields a full-auto lead's `merge` passes (fixture: the sprint's run on gh 2.106.1 and
+// glab 1.131.0, 2026-12-17, signed out; each help cut to the flag lines the check reads, each field list to its fields).
+describe('gh-merge-flags', () => {
+  const setMark = (f: Fixture, key: string, value: string): Fixture => ({
+    ...f,
+    marks: f.marks.map((m) => (m.key === key ? { ...m, value } : m)),
+  });
+  const help = (stdout: string) => JSON.stringify({ status: 0, stdout, stderr: '' });
+
+  it('passes on the real run', () => {
+    expect(resultOf('gh-merge-flags', recordingOf('gh-merge')).verdict).toBe('PASS');
+  });
+
+  it('fails on a flag gone from a help, or named only in an example, a field gone, or a connection', () => {
+    const gone = recordingOf('gh-merge', (f) =>
+      setMark(
+        f,
+        'ghHelp pr merge',
+        help('  -m, --merge   Merge the commits\n  $ gh pr merge 1 --match-head-commit abc\n'),
+      ),
+    );
+    expect(failed('gh-merge-flags', gone)).toEqual([
+      '`gh pr merge --help` names every flag `merge` passes (-R --merge --match-head-commit)',
+    ]);
+    const field = recordingOf('gh-merge', (f) =>
+      setMark(
+        f,
+        'ghListFields',
+        JSON.stringify({ status: 1, stdout: '', stderr: 'Specify fields:\n  number\n  state\n' }),
+      ),
+    );
+    expect(
+      resultOf('gh-merge-flags', field).assertions.find((a) => a.verdict === 'FAIL'),
+    ).toMatchObject({
+      measured: 'absent: headRefOid, isDraft, mergeable',
+    });
+    const called = recordingOf('gh-merge', (f) =>
+      setMark(f, 'connections', JSON.stringify(['CONNECT api.github.com:443 HTTP/1.1'])),
+    );
+    expect(failed('gh-merge-flags', called)).toEqual(['reading them makes no connection']);
+  });
+
+  it('warns when a CLI isn’t installed', () => {
+    const rec = recordingOf('gh-merge', (f) => setMark(f, 'glabHelp mr merge', 'missing'));
+    expect(resultOf('gh-merge-flags', rec).verdict).toBe('WARN');
+  });
+
+  it('reads flags from the flag column of gh’s and glab’s helps, and the fields after the first line', () => {
+    expect(flagsOf(['pr', 'merge', '7', '-R', 'u', '--merge', '--auto-merge=false'])).toEqual([
+      '-R',
+      '--merge',
+      '--auto-merge',
+    ]);
+    expect(helpNames('  -m, --merge[=true|false]   Merge', '--merge')).toBe(true);
+    expect(helpNames('    -y --yes                Skip', '--yes')).toBe(true);
+    expect(helpNames('    -y --yes                Skip', '-y')).toBe(true);
+    expect(helpNames('      --match-head-commit SHA   Commit', '--merge')).toBe(false);
+    expect(helpNames('  $ gh pr list --head "typo"', '--head')).toBe(false);
+    expect(jsonFields('Specify one or more fields for `--json`:\n  number\n  state\n')).toEqual([
+      'number',
+      'state',
+    ]);
   });
 });

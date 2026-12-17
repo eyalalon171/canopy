@@ -206,10 +206,13 @@ export async function answerLine(
             'repo whose lead runs is refused. ' +
             '`gate` `withdrawn` takes back a running report. ' +
             // Sprint 7.6 (P6): the batch's mode.
-            "A batch's mode is the user's, ticked at its start: in a semi-auto batch its lead's asks about its own " +
+            "A batch's mode is the user's, chosen at its start: in a semi-auto batch its lead's asks about its own " +
             'batch (removing its merged worktrees, ending its sessions, starting a worker again in its worktree, ' +
             "`adopt`) run with no Confirm, and answer with `ran`; a new item's start, the merge and any other " +
-            "session's ask still wait. `batch` and `train` name the mode.",
+            "session's ask still wait. `batch` and `train` name the mode. " +
+            // Sprint 7.4 (P7): full-auto.
+            'A full-auto batch is semi-auto, and its lead also merges its passed train with `merge`, with no ' +
+            "question: in the train's order, through the user's own `gh` or `glab`; the outcome comes as a notice.",
       };
       return result({ ...opened, instructions: opened.instructions + skillsInstructions(skills) }); // T5-134
     }

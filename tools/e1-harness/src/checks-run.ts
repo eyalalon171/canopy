@@ -60,6 +60,7 @@ import {
   ARTIFACT_TITLE,
   CANOPY_WORD,
   GITHUB,
+  MERGE_COMMANDS, // sprint 7.4
   PROBE_PARAMS,
   PROMPT_ARGUMENT_SKILLS,
   SETTINGS_ENV,
@@ -1641,6 +1642,8 @@ const DRIVES: Record<Scenario, Drive> = {
   issues: issuesDrive,
   // T5-66: `gh`'s telemetry with Canopy's environment.
   'gh-telemetry': ghTelemetryDrive,
+  // Sprint 7.4 (P7): the flags and fields a full-auto lead's `merge` passes `gh` and `glab`.
+  'gh-merge': ghMergeDrive,
   // Sprint 5.3: the workflow plugin.
   ...PLUGIN_DRIVES,
 
@@ -2616,6 +2619,69 @@ async function ghTelemetryDrive(d: Driver): Promise<void> {
     await run('versionLog', ['--version'], env);
     // A sender that outlives its `gh` would connect after it exits.
     await delay(2000);
+    d.mark('connections', JSON.stringify(connections));
+  } finally {
+    proxy.close();
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Sprint 7.4 (P7): whether `gh` and `glab` still take every flag and JSON field a full-auto lead's `merge` passes them
+ * (`src/main/issues/merge.ts`'s own argument lists), read from their help and from `gh`'s list of `--json` fields,
+ * which it prints for `--json` with none. Signed out, in temporary config folders, under Canopy's environment, through
+ * a local proxy that refuses all and notes each connection: nothing leaves the machine, no repo is touched, and the
+ * merge itself is never run (P1 (a) measured it in a throwaway repo).
+ */
+async function ghMergeDrive(d: Driver): Promise<void> {
+  const folder = mkdtempSync(join(tmpdir(), 'canopy-e1-gh-merge-'));
+  const connections: string[] = [];
+  const proxy = createServer((socket) => {
+    socket.on('error', () => undefined);
+    socket.once('data', (data: Buffer) => {
+      connections.push(data.toString('latin1').split('\r\n')[0] ?? '');
+      socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
+    });
+  });
+  try {
+    await new Promise<void>((done) => proxy.listen(0, '127.0.0.1', done));
+    const url = `http://127.0.0.1:${String((proxy.address() as AddressInfo).port)}`;
+    const env: Record<string, string> = {};
+    for (const [key, value] of Object.entries(process.env))
+      if (value !== undefined && !GH_TELEMETRY_DROPPED.has(key) && !key.startsWith('GLAB_'))
+        env[key] = value;
+    Object.assign(env, {
+      GH_CONFIG_DIR: join(folder, 'gh'),
+      XDG_STATE_HOME: join(folder, 'state'),
+      GLAB_CONFIG_DIR: join(folder, 'glab'),
+      HTTPS_PROXY: url,
+      https_proxy: url,
+      HTTP_PROXY: url,
+      http_proxy: url,
+      GH_PROMPT_DISABLED: '1',
+    });
+    const canopy = cliEnv(env);
+    const run = async (key: string, cli: 'gh' | 'glab', args: readonly string[]) => {
+      const r = await runCli(cli, args, { env: canopy, timeoutMs: 30_000 });
+      d.mark(
+        key,
+        r.failed === 'missing'
+          ? 'missing'
+          : JSON.stringify({ status: r.code, stdout: r.stdout, stderr: r.stderr }),
+      );
+      d.log(`${key}: ${r.failed ?? `exit ${String(r.code)}`}`);
+    };
+    for (const [name, cli] of [
+      ['gh', 'gh'],
+      ['glab', 'glab'],
+    ] as const) {
+      for (const command of MERGE_COMMANDS[cli]) {
+        await run(`${name}Help ${command}`, cli, [...command.split(' '), '--help']);
+      }
+    }
+    await run('ghListFields', 'gh', ['pr', 'list', '-R', GITHUB.repoUrl, '--json']);
+    await run('ghViewFields', 'gh', ['pr', 'view', '1', '-R', GITHUB.repoUrl, '--json']);
+    await delay(1000);
     d.mark('connections', JSON.stringify(connections));
   } finally {
     proxy.close();

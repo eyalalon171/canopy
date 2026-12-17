@@ -74,6 +74,11 @@ export interface BatchModel extends AdoptModel {
   leadOf(repoPath: string): { id: string; name?: string } | undefined;
   /** Sprint 7.6 (P4, P6): the batch's mode, and whether its semi-auto covers a lead's ask. */
   modeOf?(repoPath: string): Mode; // sprint 7.4: or full-auto
+  /** Sprint 7.4 (P7): a full-auto lead's merge of its passed train; absent where Canopy can't merge. */
+  mergeTrain?(
+    repoPath: string,
+    caller: string,
+  ): Promise<{ kind: 'ok'; cars: string[] } | { kind: 'error'; message: string }>;
   /** T5-133: a confirmed start's branches (or items) still starting, not in the batch yet, and its asker. */
   startingOf?(repoPath: string): { lead: string; names: readonly string[] } | undefined;
   semiAutoCovers?(caller: string, repoPath: string, scope: SemiAutoScope): boolean;
@@ -218,6 +223,20 @@ export const BATCH_TOOLS: readonly ToolDefinition[] = [
       },
       additionalProperties: false,
     },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  },
+  // Sprint 7.4 (P7; ADR 0024, amended): a full-auto batch's lead merges its passed train itself.
+  {
+    name: 'merge',
+    description:
+      "A full-auto batch's lead merges its passed train (sprint 7.4): its branches with commits of their own, in the " +
+      "train's order, each pull request marked ready if a draft and merged with a merge commit at the head the train " +
+      "was built from, through the user's own `gh` or `glab`, with `git fetch origin` after each; Canopy then " +
+      "compares `origin`'s tree with the train's. Refused unless you are the running lead of a full-auto batch whose " +
+      'train passed and is unchanged on `origin`, and no merge of it runs; in a manual or semi-auto batch, ask the ' +
+      'user once to merge instead. Answers at once with the branches it merges; the outcome, or the first branch ' +
+      'that stopped it and why, comes as a notice.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   },
 ];
@@ -601,6 +620,33 @@ async function train(
   return { kind: 'ok', value: { dropped: answer.dropped, train: batch.trainOf(me.repoPath) } };
 }
 
+/** Sprint 7.4 (P7): the full-auto lead's `merge`, in its own repo. */
+async function merge(
+  world: BatchToolsWorld,
+  caller: string,
+  args: Readonly<Record<string, unknown>>,
+): Promise<ToolAnswer> {
+  const batch = world.batch;
+  if (batch === undefined) return { kind: 'error', message: NO_BATCH };
+  if (Object.keys(args).length > 0)
+    return { kind: 'error', message: '`merge` takes no arguments.' };
+  const me = world.sessions().find((s) => s.id === caller);
+  if (me === undefined) return { kind: 'error', message: "Canopy doesn't know this session." };
+  if (batch.mergeTrain === undefined) return { kind: 'error', message: "Canopy can't merge here." };
+  const answer = await batch.mergeTrain(me.repoPath, caller);
+  if (answer.kind === 'error') return answer;
+  return {
+    kind: 'ok',
+    value: {
+      merging: answer.cars,
+      note:
+        answer.cars.length === 0
+          ? 'No branch has anything to merge.'
+          : 'Merging in this order; the outcome comes as a notice from Canopy.',
+    },
+  };
+}
+
 /** Runs a batch tool; undefined when `name` isn't one. */
 export function callBatchTool(
   world: BatchToolsWorld,
@@ -617,6 +663,8 @@ export function callBatchTool(
       return mergeAfter(world, caller, args);
     case 'train':
       return train(world, caller, args); // sprint 5.18
+    case 'merge':
+      return merge(world, caller, args); // sprint 7.4, P7
     default:
       return undefined;
   }
