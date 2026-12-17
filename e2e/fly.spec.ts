@@ -2091,6 +2091,8 @@ test.describe('Shift+↑ and Shift+↓ scroll the grown tile and the HUD, and mo
       // The reveal runs as the dialog shows, so the window has its new height first.
       await expect.poll(height).toBeLessThan(700);
       await flyButton.click();
+      // The inbox by its key, as only the user's keys change the view (T7-35), to select s1, which the overview focuses.
+      await page.keyboard.press('i');
       await row('Session 1').click();
       await page.keyboard.press('v');
       const tile = fly.locator('.fly-overview .fly-tile.grown');
