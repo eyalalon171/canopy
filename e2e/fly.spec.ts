@@ -2396,6 +2396,113 @@ test.describe("the tool a session runs now, in the pop-out's band and the HUD's 
   });
 });
 
+test.describe("every mark a session's sidebar card shows, as pills on Fly's tiles and HUD (T7-41, #240)", () => {
+  test("a branch's chip and wait, asks you and new messages on the overview's tiles, two and +N on a ring tile, the HUD centre's repo line and foot; the tile's context bar has its width", async () => {
+    // Two sessions on task branches in worktrees of a repo with an `origin` on disk, as `batch.spec.ts` makes them.
+    const repo = makeRepo('pills');
+    const origin = join(work, 'pills-origin.git');
+    git(work, 'init', '-q', '--bare', '-b', 'main', origin);
+    git(repo, 'remote', 'add', 'origin', origin);
+    git(repo, 'push', '-q', '-u', 'origin', 'main');
+    git(repo, 'remote', 'set-head', 'origin', 'main');
+    const wtA = join(work, 'pills-a');
+    const wtB = join(work, 'pills-b');
+    git(repo, 'worktree', 'add', '-q', '-b', 'task-t1-1-a', wtA, 'main');
+    git(repo, 'worktree', 'add', '-q', '-b', 'task-t1-2-b', wtB, 'main');
+    const commitIn = (cwd: string, file: string): string => {
+      writeFileSync(join(cwd, file), `${file}\n`);
+      git(cwd, 'add', file);
+      git(cwd, 'commit', '-q', '-m', file);
+      return execFileSync('git', ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8' }).trim();
+    };
+    const data = dataWith('data-pills', [
+      { ...repoEntry(repo, 'pills'), worktrees: 'ask', added: [wtA, wtB] },
+    ]);
+    const { app, page } = await launchCanopy({
+      data,
+      pick: repo,
+      claudeConfigDir: join(work, 'claude-config-pills'),
+      env: SHORT_READS,
+    });
+    const { session, terminal, type, flyButton, fly } = helpers(page);
+    try {
+      await page.getByRole('button', { name: 'Start a session in task-t1-1-a' }).click();
+      await expect(terminal('s1')).toContainText('fake agent ready');
+      await page.getByRole('button', { name: 'Start a session in task-t1-2-b' }).click();
+      await expect(terminal('s2')).toContainText('fake agent ready');
+      // A reply gives s2 its context %.
+      await type('s2', 'work');
+      await type('s2', 'done');
+      await expect(session('s2').locator('.usage-percent')).toHaveText('10%');
+
+      // Both gates: A clear and first, B waiting its turn behind it, as the sidebar shows them.
+      const a = commitIn(wtA, 'a.ts');
+      git(wtA, 'push', '-q', 'origin', 'task-t1-1-a');
+      const b = commitIn(wtB, 'b.ts');
+      await type('s1', `api gate ${JSON.stringify({ result: 'passed', commit: a })}`);
+      await expect(terminal('s1')).toContainText('state=clear');
+      await type('s2', `api gate ${JSON.stringify({ result: 'passed', commit: b })}`);
+      await expect(session('s2').locator('.batch-mark')).toHaveText('waits on T1-1 to merge');
+
+      // s2 messages s1, which isn't selected: s1's card has ✉ 1 new. Then s2 asks to start a session: it asks you.
+      const s1Name = await session('s1').locator('.session-label').innerText();
+      await type('s2', `api message ${JSON.stringify({ to: s1Name, text: 'hello' })}`);
+      await expect(terminal('s2')).toContainText('status=delivered');
+      await expect(session('s1').locator('.messages-new')).toHaveText('✉ 1 new');
+      const args = join(work, 'pills-start.json');
+      writeFileSync(args, JSON.stringify({ where: 'folder', prompt: 'look around' }));
+      await type('s2', `apifile start_session ${args}`);
+      await expect(terminal('s2')).toContainText("api: waiting for the user's OK in Canopy");
+      await expect(session('s2').locator('.asks-dot')).toBeVisible();
+
+      // The overview: each tile's foot has its card's marks as pills, in the sidebar's order and words, first.
+      await flyButton.click();
+      await page.keyboard.press('v');
+      const overview = fly.getByRole('region', { name: 'Overview' });
+      const tile = (key: string) => overview.locator(`.fly-tile[data-session-key="${key}"]`);
+      const pills = (key: string) => tile(key).locator('.fly-tile-marks .fly-mark');
+      await expect(pills('s1')).toHaveText(['1 · clear', '✉ 1 new']);
+      await expect(pills('s2')).toHaveText(['2 · waits', 'asks you', 'waits on T1-1 to merge']);
+      // Outlined pills in their own colours: the wait, a bare line on the card, gets the chip's outline here.
+      const wait = pills('s2').nth(2);
+      await expect(wait).toHaveCSS('border-top-width', '1px');
+      await expect(wait).toHaveCSS('border-top-color', 'rgb(215, 186, 74)');
+      await expect(pills('s2').nth(1)).toHaveCSS('color', 'rgb(241, 76, 76)');
+      // The pills come before the context bar, in the one row; the bar has its width, not only its tick (#240).
+      await expect(
+        tile('s2').locator('.fly-tile-marks > .fly-mark + .fly-tile-context'),
+      ).toHaveCount(1);
+      await expect(tile('s2').locator('.fly-tile-context .usage-bar')).toHaveCSS('width', '44px');
+
+      // The HUD on s1: its repo's line above its head, its pills at its foot; s2 in the ring, two pills and +1.
+      await tile('s1').click({ position: { x: 4, y: 4 } });
+      await expect(tile('s1')).toHaveClass(/grown/);
+      await page.keyboard.press('Enter');
+      const hud = fly.getByRole('group', { name: 'HUD' });
+      const centre = hud.locator('.fly-hud-centre');
+      await expect(centre).toHaveAttribute('data-session-key', 's1');
+      const line = centre.locator('.fly-hud-repo');
+      await expect(line).toContainText('pills');
+      await expect(line.locator('.fly-bars i')).toHaveCount(2);
+      await expect(line.locator('.fly-train')).toHaveCount(0);
+      // The line comes first, above the tinted head.
+      await expect(centre.locator('> :first-child')).toHaveClass(/fly-hud-repo/);
+      await expect(centre.locator('.fly-hud-foot .fly-mark')).toHaveText(['1 · clear', '✉ 1 new']);
+      const ring = hud.locator('.fly-hud-tile[data-session-key="s2"]');
+      await expect(ring.locator('.fly-mark')).toHaveText(['2 · waits', 'asks you']);
+      await expect(ring.locator('.fly-mark-more')).toHaveText('+1');
+      await expect(ring.locator('.fly-mark-more')).toHaveAttribute(
+        'title',
+        'waits on T1-1 to merge',
+      );
+      // In the ring, itself a button, no pill is a button.
+      await expect(ring.locator('button')).toHaveCount(0);
+    } finally {
+      await app.close();
+    }
+  });
+});
+
 test.describe("the HUD's ring keeps each session in a fixed slot (T7-42)", () => {
   test('each session keeps its slot in the sidebar’s order as the centre moves, each repo opened by a divider, the centre’s slot a socket pointing at it; ←/→ go round the ring', async () => {
     const repoA = makeRepo('ring-a');
