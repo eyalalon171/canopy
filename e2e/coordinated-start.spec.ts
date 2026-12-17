@@ -259,12 +259,7 @@ test('a changed setup script asks, showing the change, before it runs (T5-63)', 
   const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
   const terminal = (key: string) =>
     page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
-  const type = async (key: string, line: string) => {
-    await session(key).click();
-    await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
-    await page.keyboard.type(line);
-    await page.keyboard.press('Enter');
-  };
+  const type = (key: string, line: string) => typeLine(page, key, line);
   const asks = page.getByRole('region', { name: 'A session asks you' });
   const setupAsk = page.getByRole('region', { name: 'The setup script changed' });
   const panel = page.locator('.shell-panel');
@@ -274,7 +269,11 @@ test('a changed setup script asks, showing the change, before it runs (T5-63)', 
       's1',
       `api start_session ${JSON.stringify({ where: 'new_worktree', branch, prompt })}`,
     );
-    await asks.getByRole('button', { name: 'Confirm' }).click();
+    // Each click waits for its target with `soon`: a click's own looks, after its first 270 ms, come every 500 ms, and
+    // the ask, drawn about 300 ms after the line, was clicked at 800 ms (T4-54).
+    const confirm = asks.getByRole('button', { name: 'Confirm' });
+    await soon(confirm).toBeVisible();
+    await confirm.click();
     await soon(asks).toHaveCount(0);
   };
 
@@ -309,6 +308,7 @@ test('a changed setup script asks, showing the change, before it runs (T5-63)', 
 
     // The next one asks again; Trust this version keeps it.
     await start('task-t1-2-trust', 'prompt two');
+    await soon(session('s3').locator('.setup-mark.asks')).toBeVisible();
     await session('s3').locator('.setup-mark.asks').click();
     await setupAsk.getByRole('button', { name: 'Trust this version' }).click();
     await soon(terminal('s3')).toContainText('prompt argument: prompt two', { timeout: 15_000 });
@@ -323,6 +323,7 @@ test('a changed setup script asks, showing the change, before it runs (T5-63)', 
     // Skip: nothing runs, the tab says so, and the first command is typed, not sent; the asker is told.
     writeFileSync(script, '#!/bin/sh\necho "setup v3"\n');
     await start('task-t1-4-skip', 'prompt four');
+    await soon(session('s5').locator('.setup-mark.asks')).toBeVisible();
     await session('s5').locator('.setup-mark.asks').click();
     await setupAsk.getByRole('button', { name: 'Skip' }).click();
     await soon(panel.getByRole('tab', { name: 'Setup · skipped' })).toBeVisible();

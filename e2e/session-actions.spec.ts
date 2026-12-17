@@ -23,7 +23,7 @@ import { basename, join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
-import { expectCardLabel, launchCanopy, ROOT } from './app';
+import { expectCardLabel, launchCanopy, ROOT, soon, typeLine } from './app';
 
 let workLink = '';
 let work = '';
@@ -210,14 +210,16 @@ test('start_session: nothing until Confirm, nothing left by Decline, a session t
 });
 
 test('remove_worktree refuses a dirty worktree, ends its sessions before checking again, and removes a merged one, keeping its branch; end_session ends another', async () => {
-  const { repo, app, page, session, terminal, type, asks } = await launchOn('rm-repo');
+  const { repo, app, page, session, terminal, asks } = await launchOn('rm-repo');
+  // One look per line, where each took two clicks (T4-54).
+  const type = (key: string, line: string) => typeLine(page, key, line);
   const branch = 'task-t8-done';
   const folder = join(work, `rm-repo-${branch}`);
   const confirmed = async (line: string, title: string) => {
     await type('s1', line);
-    await expect(asks).toContainText(title);
+    await soon(asks).toContainText(title);
     await asks.getByRole('button', { name: 'Confirm' }).click();
-    await expect(asks).toHaveCount(0);
+    await soon(asks).toHaveCount(0);
   };
 
   // Local settings in the repo's folder, which a worktree Canopy makes links (T5-45): its removal must still go through
@@ -229,28 +231,28 @@ test('remove_worktree refuses a dirty worktree, ends its sessions before checkin
   writeFileSync(join(repo, '.claude', 'settings.local.json'), '{}\n');
 
   await page.getByRole('button', { name: 'New session in rm-repo' }).click();
-  await expect(terminal('s1')).toContainText('fake agent ready');
+  await soon(terminal('s1')).toContainText('fake agent ready');
   // A second session, in the repo's folder; then a third, in a new worktree whose work gets merged.
   await confirmed('api start_session {}', 'Start a session in rm-repo’s own folder');
-  await expect(terminal('s2')).toContainText('fake agent ready');
+  await soon(terminal('s2')).toContainText('fake agent ready');
   await confirmed(
     `api start_session ${JSON.stringify({ where: 'new_worktree', branch })}`,
     'Start a session in a new worktree of rm-repo',
   );
-  await expect(terminal('s3')).toContainText('fake agent ready');
+  await soon(terminal('s3')).toContainText('fake agent ready');
   expect(lstatSync(join(folder, '.claude', 'settings.local.json')).isSymbolicLink()).toBe(true);
-  await expect(page.getByRole('region', { name: 'A session asks you' })).toHaveCount(0);
+  await soon(page.getByRole('region', { name: 'A session asks you' })).toHaveCount(0);
 
   // end_session: the other session in its repo ends after Confirm, as the sidebar's Stop ends it.
   await type('s1', 'api end_session {"session":"Session 2"}');
-  await expect(terminal('s1')).toContainText(
+  await soon(terminal('s1')).toContainText(
     "api: waiting for the user's OK in Canopy: End Session 2",
   );
-  await expect(asks).toContainText('Its shells end with it.');
-  await expect(session('s2')).not.toHaveAttribute('data-light', 'exited');
+  await soon(asks).toContainText('Its shells end with it.');
+  await soon(session('s2')).not.toHaveAttribute('data-light', 'exited');
   await asks.getByRole('button', { name: 'Confirm' }).click();
-  await expect(session('s2')).toHaveAttribute('data-light', 'exited');
-  await expect(terminal('s1')).toContainText(
+  await soon(session('s2')).toHaveAttribute('data-light', 'exited');
+  await soon(terminal('s1')).toContainText(
     'Message from @the-Canopy-app: The user confirmed: Session 2 is ended.',
   );
 
@@ -260,27 +262,27 @@ test('remove_worktree refuses a dirty worktree, ends its sessions before checkin
   git(folder, 'commit', '-q', '-m', 'work');
   writeFileSync(join(folder, 'notes.txt'), 'mine\n');
   await type('s1', `api remove_worktree {"branch":"${branch}"}`);
-  await expect(terminal('s1')).toContainText(
+  await soon(terminal('s1')).toContainText(
     'api error: The worktree on task-t8-done has uncommitted or untracked',
   );
-  await expect(asks).toHaveCount(0);
+  await soon(asks).toHaveCount(0);
 
   // Clean by git status, but a tracked file's edit hidden from it with skip-worktree: refused, naming it (T5-60).
   rmSync(join(folder, 'notes.txt'));
   git(folder, 'update-index', '--skip-worktree', 'work.txt');
   writeFileSync(join(folder, 'work.txt'), 'edited, hidden from git status\n');
   await type('s1', `api remove_worktree {"branch":"${branch}"}`);
-  await expect(terminal('s1')).toContainText(
+  await soon(terminal('s1')).toContainText(
     'api error: The worktree on task-t8-done has tracked files git status doesn’t check, marked skip-worktree or assume-unchanged (work.txt)',
   );
-  await expect(asks).toHaveCount(0);
+  await soon(asks).toHaveCount(0);
   git(folder, 'update-index', '--no-skip-worktree', 'work.txt');
   git(folder, 'checkout', '--', 'work.txt');
 
   // Clean, but not merged: refused too.
   git(repo, 'update-ref', 'refs/remotes/origin/main', git(repo, 'rev-parse', 'main').trim());
   await type('s1', `api remove_worktree {"branch":"${branch}"}`);
-  await expect(terminal('s1')).toContainText('api error: task-t8-done isn’t merged');
+  await soon(terminal('s1')).toContainText('api error: task-t8-done isn’t merged');
 
   // Its branch pushed to a bare origin (T5-56): the copy there gets a tick of its own.
   const origin = join(work, 'rm-origin.git');
@@ -292,10 +294,10 @@ test('remove_worktree refuses a dirty worktree, ends its sessions before checkin
   // Confirm.
   git(repo, 'update-ref', 'refs/remotes/origin/main', git(folder, 'rev-parse', 'HEAD').trim());
   await type('s1', `api remove_worktree {"branch":"${branch}"}`);
-  await expect(asks).toContainText(`Remove rm-repo’s worktree on ${branch}`);
+  await soon(asks).toContainText(`Remove rm-repo’s worktree on ${branch}`);
   // Named after its branch, as a session in a worktree is (sprint 5.14, P2).
-  await expect(asks).toContainText(`Ends first: rm-repo-${branch}, running there.`);
-  await expect(
+  await soon(asks).toContainText(`Ends first: rm-repo-${branch}, running there.`);
+  await soon(
     asks.getByRole('checkbox', {
       name: `Also delete the branch ${branch} (only if its head is in origin/main)`,
     }),
@@ -305,31 +307,31 @@ test('remove_worktree refuses a dirty worktree, ends its sessions before checkin
   // refuses, with the reason; the session stays ended and the folder stays (T5-61).
   writeFileSync(join(folder, 'late.txt'), 'written while the ask waited\n');
   await asks.getByRole('button', { name: 'Confirm' }).click();
-  await expect(asks).toHaveCount(0);
-  await expect(session('s3')).toHaveAttribute('data-light', 'exited');
-  await expect(terminal('s1')).toContainText('but it failed: The worktree on task-t8-done has');
-  await expect(terminal('s1')).toContainText(`rm-repo-${branch} ended first, and stays ended.`);
+  await soon(asks).toHaveCount(0);
+  await soon(session('s3')).toHaveAttribute('data-light', 'exited');
+  await soon(terminal('s1')).toContainText('but it failed: The worktree on task-t8-done has');
+  await soon(terminal('s1')).toContainText(`rm-repo-${branch} ended first, and stays ended.`);
   expect(existsSync(folder)).toBe(true);
 
   // Removed, asked again: no session runs there now. The folder goes, the branch stays, and its copy on origin goes on
   // its tick.
   rmSync(join(folder, 'late.txt'));
   await type('s1', `api remove_worktree {"branch":"${branch}"}`);
-  await expect(asks).toContainText(`Remove rm-repo’s worktree on ${branch}`);
-  await expect(asks).not.toContainText('Ends first');
+  await soon(asks).toContainText(`Remove rm-repo’s worktree on ${branch}`);
+  await soon(asks).not.toContainText('Ends first');
   const onOrigin = asks.getByRole('checkbox', {
     name: /^Also delete its copy on origin with git push --delete/,
   });
-  await expect(onOrigin).not.toBeChecked();
+  await soon(onOrigin).not.toBeChecked();
   await onOrigin.check();
   expect(git(origin, 'branch', '--list', '--format=%(refname:short)', branch).trim()).toBe(branch);
   expect(existsSync(folder)).toBe(true);
   await asks.getByRole('button', { name: 'Confirm' }).click();
-  await expect(asks).toHaveCount(0);
-  await expect(terminal('s1')).toContainText(
+  await soon(asks).toHaveCount(0);
+  await soon(terminal('s1')).toContainText(
     'Message from @the-Canopy-app: The user confirmed: the worktree',
   );
-  await expect(terminal('s1')).toContainText('Its copy on origin is deleted.');
+  await soon(terminal('s1')).toContainText('Its copy on origin is deleted.');
   await expect.poll(() => existsSync(folder)).toBe(false);
   expect(git(repo, 'branch', '--list', '--format=%(refname:short)', branch).trim()).toBe(branch);
   expect(git(origin, 'branch', '--list', branch).trim()).toBe('');
