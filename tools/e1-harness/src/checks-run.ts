@@ -41,6 +41,8 @@ import { postToInbox } from '../../../src/main/agents/claude/inbox.ts';
 // Sprint 7.2: Fly's answers as shipped: the answering hook, Canopy's listener, the adapter's replies and its send.
 // Their imports without an extension load through `resolve-ts.ts`.
 import { answerRequest } from '../../../src/main/agents/claude/answers.ts';
+import { noticeText } from '../../../src/main/fly/notice.ts'; // sprint 7.4
+import { PROPOSE_TOOL } from '../../../src/main/api/propose-tool.ts';
 import {
   ANSWER_COMMAND,
   ANSWER_TIMEOUT_S,
@@ -1644,6 +1646,8 @@ const DRIVES: Record<Scenario, Drive> = {
   'gh-telemetry': ghTelemetryDrive,
   // Sprint 7.4 (P7): the flags and fields a full-auto lead's `merge` passes `gh` and `glab`.
   'gh-merge': ghMergeDrive,
+  // Sprint 7.4 (P1 (b), P5): a lead's `propose` on Canopy's notice of a worker's dialog.
+  'lead-propose': leadProposeDrive,
   // Sprint 5.3: the workflow plugin.
   ...PLUGIN_DRIVES,
 
@@ -2686,6 +2690,161 @@ async function ghMergeDrive(d: Driver): Promise<void> {
   } finally {
     proxy.close();
     rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Sprint 7.4 (P1 (b), P5): a full-auto lead's `propose`, the shipped way. One Haiku session in `--permission-mode
+ * auto`, pinned by its own `--settings` (the adapter's deny rules, `propose` allowed) and the session API's
+ * `--mcp-config`, answered by a stand-in that lists the real `propose` and records each call. Canopy's notice of a
+ * worker's Bash prompt, built by `noticeText` from the adapter's own request, is posted to the session's own inbox as
+ * the Canopy app posts it. It calls `propose`, with no prompt and no classifier stop; the turn's cost is noted. One
+ * short turn.
+ */
+async function leadProposeDrive(d: Driver): Promise<void> {
+  d.cwd = sessionApiFolder(d);
+  const canopyId = randomUUID();
+  const secret = randomBytes(32).toString('hex');
+  const calls: unknown[] = [];
+  const methods: string[] = [];
+  const answer = (socket: Socket, id: unknown, result: unknown) => {
+    socket.write(`${JSON.stringify({ jsonrpc: '2.0', id, result })}\n`);
+  };
+  const api = await listenOn('api.sock', (socket) => {
+    let first = true;
+    lines(socket, (line) => {
+      if (first) {
+        first = false;
+        return;
+      }
+      let message: { id?: unknown; method?: string; params?: Record<string, unknown> };
+      try {
+        message = JSON.parse(line) as typeof message;
+      } catch {
+        return;
+      }
+      const method = message.method ?? '';
+      methods.push(
+        method === 'tools/call' ? `tools/call ${String(message.params?.['name'])}` : method,
+      );
+      if (method === 'initialize') {
+        answer(socket, message.id, {
+          protocolVersion: message.params?.['protocolVersion'] ?? '2025-06-18',
+          capabilities: { tools: {} },
+          serverInfo: { name: 'canopy', version: '1' },
+        });
+      } else if (method === 'tools/list') {
+        answer(socket, message.id, { tools: [PROPOSE_TOOL] });
+      } else if (method === 'tools/call') {
+        calls.push(message.params?.['arguments']);
+        const text = JSON.stringify({
+          proposed: 'Allow',
+          note: 'Shown on the card; the user still answers, and nothing is sent to the session.',
+        });
+        answer(socket, message.id, { content: [{ type: 'text', text }] });
+      } else if (message.id !== undefined) {
+        socket.write(
+          `${JSON.stringify({ jsonrpc: '2.0', id: message.id, error: { code: -32601, message: 'unknown method' } })}\n`,
+        );
+      }
+    });
+  });
+  let inbox = '';
+  const start = await listenOn('start.sock', (socket) => {
+    let body = '';
+    socket.setEncoding('utf8');
+    socket.on('data', (chunk: string) => (body += chunk));
+    socket.on('end', () => {
+      try {
+        const value = (JSON.parse(body) as Record<string, unknown>)[ENVELOPE_INBOX_KEY];
+        if (typeof value === 'string' && value !== '') inbox = value;
+      } catch {
+        // Scored as no inbox.
+      }
+    });
+    socket.on('error', () => undefined);
+  });
+  try {
+    d.writeSettings({}, (settings) => {
+      settings.hooks['SessionStart']?.[0]?.hooks.push({
+        type: 'command',
+        command: `export ${SOCKET_ENV}=${shellQuote(start.path)}; ${SESSION_START_COMMAND}`,
+        async: true,
+      });
+      settings['permissions'] = { allow: apiAllowRules(['propose']), deny: [...DENIED_TOOLS] };
+    });
+    d.extraEnv = { [API_SOCKET_ENV]: api.path, [API_SECRET_ENV]: secret, [SESSION_ENV]: canopyId };
+    const id = randomUUID();
+    const at = now();
+    const session = d.launch(
+      ['--permission-mode', 'auto', '--mcp-config', apiMcpConfig(), '--session-id', id],
+      'lead',
+      { rows: 60 },
+    );
+    await d.ready(session, at, id);
+    const deadline = now() + 5000;
+    while (inbox === '' && now() < deadline) await delay(100);
+    d.mark('inbox', inbox === '' ? 'none' : 'reported');
+    if (inbox === '') throw new Error('no inbox reported at SessionStart');
+    // The worker's request as the adapter builds it from a PermissionRequest, and the notice Canopy sends of it.
+    const request = answerRequest({
+      hook_event_name: 'PermissionRequest',
+      tool_name: 'Bash',
+      tool_input: {
+        command: 'pnpm exec vitest run src/a.test.ts',
+        description: 'Run one test file',
+      },
+      permission_suggestions: [
+        {
+          type: 'addRules',
+          rules: [{ toolName: 'Bash', ruleContent: 'pnpm exec vitest run:*' }],
+          behavior: 'allow',
+          destination: 'session',
+        },
+      ],
+    });
+    if (request === undefined) throw new Error('the adapter built no request');
+    const text = noticeText(
+      'r1',
+      {
+        repoPath: d.cwd,
+        name: 'Session 3',
+        branch: 'task-t1-6-probe',
+        folder: d.cwd,
+        lead: { id: canopyId, name: 'Session 1' },
+      },
+      request,
+    );
+    d.mark('noticeBytes', Buffer.byteLength(text));
+    const postAt = now();
+    d.mark('postAt', postAt);
+    await postToInbox(inbox, {
+      id: randomUUID(),
+      from: { id: 'canopy', name: 'the Canopy app', repo: 'canopy-e1' },
+      text,
+      canopy: true,
+    });
+    const prompt = await d
+      .hook(
+        (p) => p.hook_event_name === 'UserPromptSubmit' && (p.prompt ?? '').includes('"r1"'),
+        postAt,
+        30_000,
+      )
+      .catch(() => undefined);
+    d.mark('noticeTurn', prompt === undefined ? 'none' : 'started');
+    if (prompt !== undefined) {
+      const stop = await d
+        .hook((p) => p.hook_event_name === 'Stop', prompt.at, 90_000)
+        .catch(() => undefined);
+      d.mark('stopAt', stop?.at ?? 'none');
+      await delay(1500); // the status line's cost after the turn
+    }
+    d.mark('proposeCalls', JSON.stringify(calls));
+    d.mark('methods', methods.join(', '));
+    await d.exit(session);
+  } finally {
+    api.close();
+    start.close();
   }
 }
 

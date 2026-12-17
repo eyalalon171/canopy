@@ -2016,3 +2016,56 @@ describe('gh-merge-flags', () => {
     ]);
   });
 });
+
+// Sprint 7.4 (P1 (b), P5): the lead's `propose` on Canopy's notice, cut from the run of 2026-12-17.
+describe('lead-propose', () => {
+  const calls =
+    (value: unknown[]) =>
+    (f: Fixture): Fixture => ({
+      ...f,
+      marks: f.marks.map((m) =>
+        m.key === 'proposeCalls' ? { ...m, value: JSON.stringify(value) } : m,
+      ),
+    });
+  const SHAPE =
+    "it calls `propose` once, with the notice's request and one of its choices and a one-line reason (or `pass`)";
+
+  it('passes on the real run: ToolSearch, then one `propose` with no prompt', () => {
+    expect(resultOf('lead-propose', recordingOf('lead-propose')).verdict).toBe('PASS');
+  });
+
+  it('fails with no call, two calls, another request, a choice the card lacks, or a reason of two lines', () => {
+    expect(failed('lead-propose', recordingOf('lead-propose', calls([])))).toEqual([SHAPE]);
+    const allow = { request: 'r1', choice: { kind: 'allow' }, reason: 'one test file' };
+    for (const bad of [
+      [allow, allow],
+      [{ ...allow, request: 'r2' }],
+      [{ ...allow, choice: { kind: 'typed' } }],
+      [{ ...allow, reason: 'one\ntwo' }],
+      [{ ...allow, reason: 'x'.repeat(201) }],
+    ]) {
+      expect(failed('lead-propose', recordingOf('lead-propose', calls(bad)))).toEqual([SHAPE]);
+    }
+    expect(
+      resultOf('lead-propose', recordingOf('lead-propose', calls([{ request: 'r1', pass: true }])))
+        .verdict,
+    ).toBe('PASS');
+  });
+
+  it('fails when Claude Code asks for `propose`, and warns with no cost', () => {
+    const asked = recordingOf('lead-propose', (f) => ({
+      ...f,
+      events: f.events.map((e) =>
+        e.payload['tool_name'] === 'mcp__canopy__propose' &&
+        e.payload['hook_event_name'] === 'PreToolUse'
+          ? { ...e, payload: { ...e.payload, hook_event_name: 'PermissionRequest' } }
+          : e,
+      ),
+    }));
+    expect(failed('lead-propose', asked)).toEqual([
+      'Claude Code neither asks nor stops it: `propose` is on the allow list, and the classifier never sees it',
+    ]);
+    const noCost = recordingOf('lead-propose', (f) => ({ ...f, statuses: [] }));
+    expect(resultOf('lead-propose', noCost).verdict).toBe('WARN');
+  });
+});

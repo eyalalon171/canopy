@@ -91,6 +91,8 @@ export const SCENARIOS = [
   'gh-telemetry',
   // Sprint 7.4 (P7): the flags and fields a full-auto lead's `merge` passes `gh` and `glab`, from their help. No login.
   'gh-merge',
+  // Sprint 7.4 (P1 (b), P5): a lead in auto mode answers Canopy's notice of a worker's dialog with `propose`. One turn.
+  'lead-propose',
   // T5-96: a session's tool list once the session API's tools change, live and across a resume.
   'tools-changed',
   // Sprint 7.5: the permission mode a repo's sessions start in, read from the footer. No prompt, no tokens.
@@ -1440,6 +1442,14 @@ export const CHECKS: readonly Check[] = [
     source: 'ADR 0027, sprint 7.4 (P1 (a), P7)',
     why: "A full-auto lead's `merge` lists, readies, merges and reads a pull request with fixed flags and JSON fields: each must still be one the CLI takes.",
     score: (rec) => ghMergeAssertions(rec),
+  },
+  // Sprint 7.4 (P1 (b), P5): the lead's `propose`, on the allow list, in auto mode.
+  {
+    name: 'lead-propose',
+    scenario: 'lead-propose',
+    source: 'ADR 0027, sprint 7.4 (P1 (b), P5)',
+    why: "A full-auto lead answers Canopy's notice of a worker's dialog with `propose`, on its own, in auto mode: no prompt, no classifier stop.",
+    score: (rec) => leadProposeAssertions(rec),
   },
   {
     name: 'plugin-loads',
@@ -3279,6 +3289,71 @@ function ghMergeAssertions(rec: ScenarioRecording): Assertion[] {
       connections.length === 0,
       connections.length === 0 ? 'none' : connections.join('; '),
     ),
+  );
+  return out;
+}
+
+// Sprint 7.4 (P1 (b), P5): scoring `lead-propose`. `proposeCalls` holds each `propose` call's arguments as the stand-in
+// got them; the session's hooks show whether Claude Code asked for it.
+
+function leadProposeAssertions(rec: ScenarioRecording): Assertion[] {
+  const out: Assertion[] = [];
+  out.push(
+    ok(
+      "Canopy's notice, posted to the lead's inbox, starts a turn",
+      str(rec, 'noticeTurn') === 'started',
+      `${str(rec, 'noticeTurn')} (the notice ${String(num(rec, 'noticeBytes'))} bytes)`,
+    ),
+  );
+  const calls = JSON.parse(str(rec, 'proposeCalls')) as Record<string, unknown>[];
+  const call = calls[0];
+  const choice = call?.['choice'] as Record<string, unknown> | undefined;
+  const reason = call?.['reason'];
+  const pass = call?.['pass'] === true;
+  const shaped =
+    call !== undefined &&
+    call['request'] === 'r1' &&
+    (pass ||
+      (['allow', 'deny', 'rule'].includes(String(choice?.['kind'])) &&
+        typeof reason === 'string' &&
+        reason.trim() !== '' &&
+        Array.from(reason).length <= 200 &&
+        !reason.includes('\n')));
+  const length = typeof reason === 'string' ? String(Array.from(reason).length) : 'no';
+  out.push(
+    ok(
+      "it calls `propose` once, with the notice's request and one of its choices and a one-line reason (or `pass`)",
+      calls.length === 1 && shaped,
+      calls.length === 0
+        ? 'no call'
+        : `${String(calls.length)} call(s); ${pass ? 'pass' : `choice ${JSON.stringify(choice)}, reason of ${length} characters`}`,
+    ),
+  );
+  const asked = rec.events.filter(
+    (e) =>
+      (e.payload['hook_event_name'] === 'PermissionRequest' ||
+        e.payload['hook_event_name'] === 'PermissionDenied') &&
+      String(e.payload['tool_name']).endsWith('__propose'),
+  );
+  out.push(
+    ok(
+      'Claude Code neither asks nor stops it: `propose` is on the allow list, and the classifier never sees it',
+      asked.length === 0,
+      asked.length === 0
+        ? 'no prompt or denial'
+        : asked.map((e) => e.payload['hook_event_name']).join(', '),
+    ),
+  );
+  const costs = rec.statuses.map((s) => field(s.status, 'cost', 'total_cost_usd')).filter(isNumber);
+  const cost = costs.at(-1);
+  out.push(
+    cost === undefined
+      ? {
+          what: "the turn's cost is noted",
+          verdict: 'WARN',
+          measured: 'no status line with a cost',
+        }
+      : ok("the turn's cost is noted", true, `$${cost.toFixed(4)} for the session`),
   );
   return out;
 }
