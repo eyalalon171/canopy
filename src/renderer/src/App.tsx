@@ -2335,6 +2335,7 @@ export function App() {
               setFlyOpen(false);
             }}
             onRailMark={setFlyMark}
+            unseen={messages.unseen} // T7-41
           />
         )}
         {activityMounted && (

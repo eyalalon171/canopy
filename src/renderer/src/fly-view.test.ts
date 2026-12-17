@@ -25,6 +25,7 @@ import {
   openingView,
   railMark,
   railItem,
+  sessionMarks, // T7-41
   sessionWhere,
   startedBy,
   startOf,
@@ -37,7 +38,7 @@ import {
   withLine,
   type FlyItem,
 } from './fly-view';
-import type { RepoBatch } from '../../shared/batch';
+import type { BatchBranch, RepoBatch } from '../../shared/batch';
 import type { SessionEntry } from './model';
 import type { Waiting } from './waiting';
 
@@ -667,5 +668,135 @@ describe("a session's status and its lead mark (T7-23)", () => {
     expect(isLead({ id: 'old', repoPath: '/w/b' }, batches)).toBe(false);
     expect(isLead({ repoPath: '/w/a' }, batches)).toBe(false);
     expect(isLead({ id: 'lead-a', repoPath: '/w/c' }, batches)).toBe(false);
+  });
+});
+
+describe("a session's marks as its sidebar card shows them, for Fly's pills (T7-41)", () => {
+  const branch = (over: Partial<BatchBranch> = {}): BatchBranch => ({
+    branch: 'task-t1-2-b',
+    item: 'T1-2',
+    state: 'working',
+    waitsOn: [],
+    reason: 'why it is so',
+    sessionIds: ['s2'],
+    after: [],
+    held: false,
+    ahead: false,
+    ...over,
+  });
+  const batches = (b: BatchBranch, train?: RepoBatch['train']): ReadonlyMap<string, RepoBatch> =>
+    new Map([
+      [
+        '/w/app',
+        {
+          repoPath: '/w/app',
+          base: 'main',
+          baseSha: 'a'.repeat(40),
+          branches: [b],
+          ...(train === undefined ? {} : { train }),
+        },
+      ],
+    ]);
+  const entry = (extra: Partial<SessionEntry> = {}) =>
+    ({
+      id: 's2',
+      repoPath: '/w/app',
+      folder: '/w/app-b',
+      branch: 'task-t1-2-b',
+      gone: false,
+      shells: [],
+      ...extra,
+    }) as unknown as SessionEntry;
+  const none = { batches: new Map(), waiting: [], unseen: () => 0 };
+  const texts = (marks: readonly { readonly text: string }[]) => marks.map((m) => m.text);
+
+  it('has none for a session with none, and none for a branch still worked on', () => {
+    expect(sessionMarks(entry(), none)).toEqual([]);
+    expect(sessionMarks(entry(), { ...none, batches: batches(branch()) })).toEqual([]);
+  });
+
+  it("puts the chip first, in batch-view's words and colour, then what the branch waits on", () => {
+    const waits = branch({
+      state: 'waiting',
+      place: 2,
+      waitsOn: [{ on: 'T1-1', why: 'merge order' }] as BatchBranch['waitsOn'],
+    });
+    const marks = sessionMarks(entry(), { ...none, batches: batches(waits) });
+    expect(texts(marks)).toEqual(['2 · waits', 'waits on T1-1 to merge']);
+    expect(marks.map((m) => m.className)).toEqual(['batch-chip waiting', 'batch-mark waiting']);
+    expect(marks[0]?.title).toBe('why it is so');
+  });
+
+  it('says needs main once, in the chip', () => {
+    const marks = sessionMarks(entry(), {
+      ...none,
+      batches: batches(branch({ state: 'needs-main', place: 1 })),
+    });
+    expect(texts(marks)).toEqual(['1 · needs main']);
+    expect(marks[0]?.className).toBe('batch-chip needs-main');
+  });
+
+  it("shows a ready branch's train label, as the sidebar's chip does", () => {
+    const marks = sessionMarks(entry(), {
+      ...none,
+      batches: batches(branch({ state: 'ready', place: 3, batched: true }), {
+        state: 'gating',
+        lead: 'lead',
+        cars: [],
+        reason: '',
+      }),
+    });
+    expect(texts(marks)).toEqual(['3 · gating']);
+    expect(marks[0]?.className).toBe('batch-chip gating');
+  });
+
+  it('adds asks you, folder gone, the setup mark and new messages, in that order after the chip', () => {
+    const waiting: Waiting[] = [
+      { kind: 'ask', ask: { id: 'a1', at: 1, caller: { sessionId: 's2' } } as unknown as Ask },
+    ];
+    const marks = sessionMarks(
+      entry({
+        gone: true,
+        shells: [{ key: 'sh', setup: true }] as unknown as SessionEntry['shells'],
+      }),
+      {
+        batches: batches(branch({ state: 'clear', place: 1 })),
+        waiting,
+        unseen: (id) => (id === 's2' ? 2 : 0),
+      },
+    );
+    expect(texts(marks)).toEqual(['1 · clear', 'asks you', 'folder gone', 'setting up', '✉ 2 new']);
+    expect(marks.map((m) => m.kind)).toEqual(['chip', 'asks', 'gone', 'setup', 'messages']);
+  });
+
+  it("names a setup script that changed or failed as the sidebar's card does, and none once it passed", () => {
+    const setup = (shell: object) =>
+      texts(
+        sessionMarks(
+          entry({
+            shells: [{ key: 'sh', setup: true, ...shell }] as unknown as SessionEntry['shells'],
+          }),
+          none,
+        ),
+      );
+    expect(setup({ asks: true })).toEqual(['setup changed']);
+    expect(setup({ ended: 1 })).toEqual(['setup failed']);
+    expect(setup({ ended: 0 })).toEqual([]);
+    expect(setup({ skipped: true })).toEqual([]);
+  });
+
+  it('counts asks only for its own session, and messages only for a session with an id', () => {
+    const waiting: Waiting[] = [
+      { kind: 'ask', ask: { id: 'a1', at: 1, caller: { sessionId: 's9' } } as unknown as Ask },
+    ];
+    expect(sessionMarks(entry(), { ...none, waiting, unseen: () => 1 }).map((m) => m.kind)).toEqual(
+      ['messages'],
+    );
+    expect(
+      sessionMarks({ ...entry(), id: undefined } as unknown as SessionEntry, {
+        ...none,
+        unseen: () => 1,
+      }),
+    ).toEqual([]);
   });
 });
