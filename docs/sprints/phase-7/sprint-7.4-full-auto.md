@@ -2,12 +2,12 @@
 sprint: "7.4"
 phase: 7
 title: Full-auto — the lead merges a passed train, and proposes answers in shadow
-status: planned
+status: in-progress
 planned: 2026-12-17
-opened:
+opened: 2026-12-17
 closed:
 branch: sprint-7.4-full-auto
-base:
+base: main
 depends_on: ["7.2", "7.6", "7.8"]
 touches:
   - src/shared/modes.ts
@@ -285,8 +285,33 @@ changes files this sprint names, and 7.4 opens only after its train merged:
 - **T7-35 and T7-36** change *Fly*'s view (`fly-view.ts`, `FlyView.tsx`), beside P5's proposal in `FlyAnswer.tsx`.
 - **T7-21** reports a session's running tool through the adapter (`src/main/agents/`), beside P4's screen.
 
-The opening re-reads each of these as merged. **8.1 words** waits on this sprint, as 7.4's strings feed its words
-table.
+All five merged before the opening (#234, #236, #237, #238, #239; `origin/main` at `8b0659b`), and the opening
+re-reads each as merged. **8.1 words** waits on this sprint, as 7.4's strings feed its words table.
+
+**Opened in the second batch of 2026-12-17** (lead: Session 1, its branch `plan-2026-12-17-6`; semi-auto), beside
+T4-59, T7-43, T7-44 (with T5-130), T5-54, T7-41, T7-42 and T5-120. The boundary, as the batch's start gave it:
+
+- **Scope:** this file's Plan and `touches`.
+- **Merge order:** last of the workers, after **T5-120** (declared with `merge_after`), which also changes
+  `src/main/settings-store.ts`, `src/renderer/src/SettingsView.tsx` and `src/shared/api.ts`: both blocks are kept at
+  any conflict. 7.4's own additions go in blocks of their own, commented 7.4, at the end of `CanopyApi`, `CHANNELS`,
+  the preload's object and `main/index.ts`'s imports.
+- **Owned here:** `e2e/app.ts`, `e2e/fake-agent/` (`claude` and `gh`) and the e1 check lists
+  (`tools/e1-harness/src/checks.ts`, `checks-run.ts`, `checks.test.ts`, `checks.fixture.json`). Another worker that
+  needs a change there messages this session.
+- **Beside:** T7-41 and T7-42 change *Fly*'s overview and HUD (and may touch `styles.css`, which P2's look also
+  changes: both blocks kept); T7-43 changes `src/main/fly/running.ts`; T4-59 and T7-44 `src/main/messages/center.ts`.
+  None of them is in 7.4's `touches`.
+- **Trials** spend tokens: the saved `pnpm e1 checks` runs are read first; a trial never writes `~/.claude.json` or a
+  settings file; a `gh` merge trial runs only in a throwaway repo under `canopy-e1/` with a local bare `origin`, never
+  this repo's `origin`.
+- **Close:** `pnpm typecheck`, `pnpm lint`, `pnpm exec prettier --check` and `pnpm exec vitest related --run` on every
+  file changed; the Linux check (`pnpm ci:report --only linux --no-post`, a CLI's output read); then the whole
+  `pnpm e2e` once, as how a start is asked changes, only after T5-54's session says its whole run is done. Every heavy
+  run through `lockf -k /tmp/canopy-batch-2026-12-17-2.lock <command>`, one at a time; never `pnpm check`,
+  `ci:report` (but that Linux run) or `ci:local`. Then a push and `gate` kind `check` on the pushed head.
+- **End message to the lead:** the sprint's row text, a Changelog line, follow-ups as rows with no ids, its manual
+  checks. No roadmap row is committed here.
 
 ## Open questions
 
@@ -301,6 +326,8 @@ table.
   the amendment of 2026-12-13, the criteria for 7.4) and the Execution queue's row 45. The maintainer's six choices
   at planning are above. Evidence for the merge choice was read from a saved transcript (T5-11, 2026-12-09), so no
   new trial was run.
+- 2026-12-17 — opened (planned 2026-12-17) in the second batch of 2026-12-17, on `main` at `8b0659b`, after
+  the batch of 2026-12-17's train merged; declared `merge_after` T5-120.
 
 ## Close
 
