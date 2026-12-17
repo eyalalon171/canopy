@@ -328,6 +328,32 @@ T4-59, T7-43, T7-44 (with T5-130), T5-54, T7-41, T7-42 and T5-120. The boundary,
   new trial was run.
 - 2026-12-17 — opened (planned 2026-12-17) in the second batch of 2026-12-17, on `main` at `8b0659b`, after
   the batch of 2026-12-17's train merged; declared `merge_after` T5-120.
+- 2026-12-17 — **P1 (a), the merge's CLI**, on `gh` 2.106.1, in the maintainer's private throwaway repo for manual
+  checks (asked at the opening: a real merge, on a base branch of its own there; the open question is settled), each
+  call as Canopy runs one (`execFile`, `cliEnv`, `-R`, no TTY, a temporary folder as its cwd), through a local proxy
+  that logged every host: 17 calls, each to `api.github.com` alone; `~/.claude.json`'s keys unchanged.
+  - `pr list --head <b> --state open --json number,headRefOid,mergeable,mergeStateStatus,isDraft,state` prints a
+    JSON array, `[]` once the branch's PR merged. **`mergeable` read `UNKNOWN` straight after another PR merged into
+    the same base** (two of two), then `CONFLICTING` or `MERGEABLE` about 2 s later: a train's second car meets it
+    every time.
+  - `pr merge <n> --merge --match-head-commit <sha>`: **exit 0 and no output** on success (about 4.5 s); **exit 0
+    with `! Pull request … was already merged`** on stderr for one merged before; exit 1 with `GraphQL: Head branch
+    was modified` when the head isn't `<sha>`, `GraphQL: Pull Request is still a draft` for a draft, `X Pull request …
+    is not mergeable: the merge commit cannot be cleanly created` on a conflict, and `GraphQL: Could not resolve to a
+    PullRequest` for none. A merge with `mergeable` still `UNKNOWN` went through.
+  - So P7 reads exit codes and the PR's state, never the text: it merges with `--match-head-commit` (the car's head
+    as built, so a head moved since is refused by GitHub itself), reads an `UNKNOWN` again, and after each merge
+    reads `pr view <n> --json state,mergeCommit` (`MERGED`). **A draft car can't merge**, so a draft is marked ready
+    first, `pr ready <n>` (exit 0; its `mergeable` then read `UNKNOWN` too), as the lead marked each of the batch of
+    2026-12-17's cars 3 s before merging it (#234 to #239's timelines).
+  - `glab` 1.131.0, from `glab mr merge --help` only (no GitLab repo to merge in): `mr merge <iid> -R <repo> --sha
+    <sha> --auto-merge=false --yes`, as `--auto-merge` is on by default while a pipeline runs.
+- 2026-12-17 — **P1 (c), what the screen sees**, from the saved `pnpm e1 checks` runs alone, so no trial: a
+  `PermissionRequest` carries `cwd`, `tool_name`, `tool_input` and `permission_mode` (and `mcp_server` for an MCP
+  tool, `agent_id` and `agent_type` for a subagent's); its `tool_input` is its `PreToolUse`'s (`permission-order`),
+  which the runs hold for Edit (`file_path`, `old_string`, `new_string`, `replace_all`), NotebookEdit
+  (`notebook_path`, `cell_id`, `edit_mode`, `new_source`), Read (`file_path`), Write (`file_path`, `content`) and Bash
+  (`command`, `description`).
 
 ## Close
 
