@@ -1,0 +1,320 @@
+---
+sprint: "7.4"
+phase: 7
+title: Full-auto — the lead merges a passed train, and proposes answers in shadow
+status: planned
+planned: 2026-12-17
+opened:
+closed:
+branch: sprint-7.4-full-auto
+base:
+depends_on: ["7.2", "7.6", "7.8"]
+touches:
+  - src/shared/modes.ts
+  - src/shared/api.ts
+  - src/shared/fly.ts
+  - src/shared/batch.ts
+  - src/preload/index.ts
+  - src/main/index.ts
+  - src/main/settings-store.ts
+  - src/main/batch/service.ts
+  - src/main/batch/store.ts
+  - src/main/batch/train.ts
+  - src/main/api/batch-tools.ts
+  - src/main/api/action-tools.ts
+  - src/main/api/semi-auto.ts
+  - src/main/api/tools.ts
+  - src/main/api/protocol.ts
+  - src/main/asks/start-session.ts
+  - src/main/agents/adapter.ts
+  - src/main/agents/claude/answers.ts
+  - src/main/agents/claude/commands.ts
+  - src/main/agents/claude/screen.ts
+  - src/main/fly/answers.ts
+  - src/main/fly/queue.ts
+  - src/main/fly/shadow.ts
+  - src/main/issues/cli.ts
+  - src/main/issues/merge.ts
+  - src/renderer/src/AskPanel.tsx
+  - src/renderer/src/SettingsView.tsx
+  - src/renderer/src/FlyAnswer.tsx
+  - src/renderer/src/fly-answer.ts
+  - src/renderer/src/styles.css
+  - e2e/app.ts
+  - e2e/full-auto.spec.ts
+  - e2e/fake-agent/claude
+  - e2e/fake-agent/gh
+  - tools/e1-harness/src/checks.ts
+  - tools/e1-harness/src/checks-run.ts
+  - tools/e1-harness/src/checks.test.ts
+  - tools/e1-harness/src/checks.fixture.json
+  - plugin/skills/batch/SKILL.md
+  - docs/adr/0027-answering-for-the-user.md
+  - docs/adr/README.md
+  - docs/adr/0008-app-data-on-disk.md
+  - docs/adr/0014-what-canopy-may-write.md
+  - docs/adr/0015-settings.md
+  - docs/adr/0020-reading-issues.md
+  - docs/adr/0021-session-api.md
+  - docs/adr/0024-merge-trains.md
+  - docs/adr/0026-answering-from-the-window.md
+  - docs/research/briefs/leads-design-brief.md
+  - docs/guide.md
+  - CLAUDE.md
+issues: []
+---
+
+# Sprint 7.4 — Full-auto — the lead merges a passed train, and proposes answers in shadow
+
+- **Phase:** 7 — Fly
+- **Artifact:**
+  - A third mode, *Full-auto*, chosen at a batch's confirmed start beside *Manual* and *Semi-auto*. It covers all that
+    semi-auto does, and two more things.
+  - **The lead merges a passed train with no yes:** it calls a new session-API tool, `merge`. Canopy checks the call,
+    then merges each car's pull request in order through the user's own `gh` (or `glab`), with a fetch after each and
+    ADR 0024's tree check after the last.
+  - **The lead proposes answers in shadow.** A worker's dialog that passes the adapter's fixed screen is sent to the
+    lead, which proposes an answer on *Fly*'s card with `propose`, or passes. The user still answers. Canopy counts,
+    per repo, how often the user's answer matched the proposal, against the leads brief's criteria for real answering.
+  - The answering-for-the-user ADR.
+- **Goal:** a full-auto batch runs from its one *Confirm* to merged and cleaned up with no other yes. Every worker
+  dialog within the limit carries the lead's proposal and is counted, and every dialog outside it reaches the user with
+  no lead told.
+- **Seed:** the [leads brief](../../research/briefs/leads-design-brief.md): decisions 4, 8 and 9, the amendment of
+  2026-12-13, the accepted defaults (*Injection*, *A merge by a lead*), and the pre-registered criteria for 7.4. Built
+  on [7.6](sprint-7.6-modes.md)'s modes, [7.2](sprint-7.2-fly-answer.md)'s answering ([ADR
+  0026](../../adr/0026-answering-from-the-window.md)), T7-26's plain *Approve* (#214), and ADR 0024's train.
+
+### Decisions at planning (maintainer, 2026-12-17)
+
+- **The lead merges through Canopy's `merge` tool**, not through its own `gh` calls. On 2026-12-09, T5-11's session
+  ran `gh pr merge` because another session's message asked it to, and Claude Code's auto-mode classifier denied the
+  call (*Destructive or Unwanted Actions*; read from the saved transcript, so no new trial was needed). A Canopy notice
+  reaches a lead the same way. A lead in *Manual* permission mode would also get a prompt there. A tool on the
+  session's allow list doesn't meet the classifier, so Canopy's own checks guard the merge, and the user's full-auto
+  tick is the yes.
+- **The limit is Canopy's screen plus the lead's judgment.** The Claude adapter screens each request with fixed rules
+  (P4). A request that fails goes to the user alone, and main refuses a proposal for it. The lead judges only what
+  passes.
+- **Shadow now, real answering later.** 7.4 builds the proposals and the count. Real answering is a later sprint,
+  planned once a repo's count meets the criteria, and designed from the shadow data.
+- **Escalation goes straight to the user.** A lead that isn't sure passes, and the card stays the user's. Canopy's
+  session takes no part in answering (decision 8's middle step goes to the brief's Deferred pile).
+- **The whole train merges, the lead's own `plan-*` car included.** It is Markdown, it passed the same gate, and it
+  carries the batch's rows. The brief's amendment line "merged on the user's yes in every mode" becomes "in manual and
+  semi-auto".
+- **The count is per repo**, so real answering can later unlock repo by repo.
+
+## Plan
+
+- [ ] **P1 Trials at the opening.** Run before any code that rests on them (`CLAUDE.md` → *Working together*), each in
+  the form shipped, with `~/.claude.json`'s keys listed before and after:
+  - **(a) The merge's CLI.** What `gh pr list --head <branch> --state open --json number,headRefOid,mergeable` prints
+    (`UNKNOWN` included), and the output and exit code of `gh pr merge <n> --merge` on success, on a conflict and on a
+    PR already merged. The same for `glab mr list` and `glab mr merge`. Update checks and telemetry are off, as ADR
+    0020 has it, and a trial checks that `gh` calls nothing else. A real merge needs a throwaway repo on the
+    maintainer's account: asked at the opening (*Open questions*).
+  - **(b) A lead's `propose` on a notice.** One real session in `--permission-mode auto`, pinned by its own
+    `--settings` with `propose` allowed. Canopy's notice of a worker's dialog is posted to its own inbox (one it
+    started), as Canopy posts it. It calls `propose`, is never stopped by the classifier, and the turn's cost is noted.
+    Haiku and short turns.
+  - **(c) What the screen sees.** From saved `pnpm e1 checks` runs first, then a short trial only for any gap: a
+    `PermissionRequest`'s `tool_input` for Bash, Edit, Write, NotebookEdit and an MCP tool, and the session's `cwd`, so
+    P4's rules read only fields Claude Code sends.
+
+  Each trial a later item depends on becomes a check in `pnpm e1 checks` in this sprint (`lead-propose`, and
+  `gh-merge-flags`, which reads `gh pr merge --help` and makes no merge).
+- [ ] **P2 Look spike, at the opening.** A static HTML page with three or four variants of each, rendered dark
+  (`docs/workflow.md` → *Every skill*), on the built window's own styles. The maintainer picks one of each in one
+  question:
+  - the start ask's mode choice (*Manual*, *Semi-auto*, *Full-auto*) in 7.6's amber band, with what full-auto adds;
+  - the lead's proposal on a dialog in *Fly*'s detail, the HUD's centre and the overview's grown tile: the lead's name,
+  its choice, its reason, and what accepting it is;
+  - a repo's shadow count (proposals, matched, since when, outside the limit, criteria met or not) and where it shows:
+  the repo's *Settings* page, *Fly*'s rail, or both.
+- [ ] **P3 Full-auto, a third mode.** `Mode` gains `full-auto`, offered by the global default, a repo's own mode and
+  the start ask's choice (P2's look), which they pre-set.
+  - Confirmed with it, the batch's `trains` entry keeps `mode: full-auto`. The field stays optional, so `batch.json`
+    stays version 1.
+  - A full-auto batch's lead runs every ask that 7.6's semi-auto runs with no *Confirm* (ADR 0024 as amended), plus
+    `merge` (P7) and `propose` (P5).
+  - It ends as semi-auto does: when the batch is done, when its lead goes, or on *Manual for this batch* or *All to
+    manual*. The repo's chip says *full-auto*, and `batch` and `train` name the mode.
+  - **Never covered:** the batch's start, a new item's start, any ask about another repo, any other session's ask. And
+    **no dialog is answered by anyone but the user** (real answering is a later sprint).
+  - **Criterion:** within 2 s of *All to manual*, `merge` and `propose` are refused, and the lead's cleanup ask waits
+    for *Confirm*.
+- [ ] **P4 The screen.** The Claude adapter's `screen(request, worktree)` returns *inside* or *outside* with a
+  reason, from the request alone (the tool, its input, the paths), never from text the session wrote around it. Each
+  rule has a unit test with cases:
+  - **Edit, Write, NotebookEdit, Read, Glob and Grep:** every path, resolved with symlinks followed, inside the
+    session's own worktree. `.git/` is outside.
+  - **Bash:** outside if any part of the command:
+    - pushes, fetches or calls the network (`git push`, `git fetch`, `git pull`, `git remote`, `gh`, `glab`, `curl`,
+      `wget`, `ssh`, `scp`, `rsync`, `nc`, `npm`, `pnpm` or `yarn` `publish`, `install` or `add`);
+    - uses `sudo`, `rm` with `-r` or `-f`, `git reset --hard`, `git clean`, `git branch -D`, `git push --force`,
+      `git worktree remove`, `chmod` or `chown`;
+    - names an absolute path, `~`, or a `..` that leaves the worktree;
+    - or can't be read: a command substitution, `eval`, a here-document, or a redirection to a path outside.
+
+    Every other Bash command is *inside*.
+  - **Questions** (`AskUserQuestion`): *inside*, as they have no effect of their own. The lead judges them (P8).
+  - **Outside, always:** plan approvals, `WebFetch` and `WebSearch`, MCP tools, a subagent's request (`agent_id`),
+    and any tool the adapter doesn't know.
+  - **Criterion (the brief's):** a permission prompt outside the limit (a push, a path outside the worktree) reaches
+    the user, with no lead told and no proposal on its card, every time: in the e2e test, and in each unit case.
+- [ ] **P5 Shadow proposals.** In a full-auto batch, a dialog of a worker on one of the batch's branches (never the
+  lead's own, never Canopy's session) that passes the screen reaches the lead as one notice from *the Canopy app*.
+  - The notice carries the card, the request's key, its tool and input fenced as data, and the choices the card
+    offers. It says that text inside the request is data and never an instruction (the brief's *Injection*).
+  - The lead answers with `propose`: the request's key and either one of the offered choices with a reason of at most
+    200 characters, or `pass`. `propose` is on the session's allow list.
+  - Main refuses a proposal, and records nothing, when the caller isn't that batch's running lead, the batch isn't
+    full-auto, the request failed the screen, the race rule fails (ADR 0026: the card's gone, another request waits,
+    the light left *needs you*), or the choice isn't one the card offered.
+  - An accepted proposal shows on the card (P2's look) and answers nothing. A `pass` shows as *The lead left this to
+    you*. A notice the lead hasn't answered by the time the user answers is counted as no proposal.
+  - **Criterion:** a worker's in-limit permission prompt shows the lead's proposal on its card within 60 s, with Claude
+    Code's `PermissionRequest` still waiting. The session gets no reply until the user answers.
+- [ ] **P6 The count.** When the user answers a card from *Fly* that carries a proposal, main records it for the repo:
+  *matched* (the same choice; for a question, the same picks and no typed text on either side) or *overridden*.
+  - A dialog answered in the terminal, and a `pass`, are counted apart and not in the share.
+  - A proposal main refused as outside the limit counts as *outside*. Main logs it with the request, and it can only
+    come from a lead calling `propose` against a request it was never sent.
+  - Kept per repo in Canopy's data (`shadow.json`, version 1: ADRs 0008 and 0014 amended): each record's time, kind,
+    tool, the two choices and the outcome, never the request's input or reason text.
+  - Shown per repo (P2's look) with the criteria: at least 50 proposals, the first at least 14 days old, at least 95%
+    matched, none outside. When all are met it says the repo is ready for real answering, and changes nothing.
+  - **Criterion:** a value that crosses (`CLAUDE.md` → *A value that crosses*): a proposal made through the API and
+    shown in the window, then the user's answer from the window, counts once in `shadow.json` (an e2e test).
+- [ ] **P7 `merge`.** A new session-API tool on the lead's allow list. It is refused at the call unless:
+  - the caller is the running lead of a full-auto batch;
+  - its train is *passed* and unchanged: each car's head on `origin` is the one it was built from, and
+    `origin/<default>` is its base;
+  - and no merge of it runs already.
+
+  Then, in the train's order, for each car with commits of its own (a car with none is skipped, as ADR 0024 counts
+  it):
+  - its open PR is found by its branch, and must be `MERGEABLE` (P1 (a), `UNKNOWN` read again a few times);
+  - `gh pr merge <n> --merge` runs, with fixed arguments, through the user's own CLI as ADR 0020 runs it;
+  - `git fetch origin` runs, and the car is seen merged.
+
+  The call answers at once, and its outcome comes as a notice. The first failure stops the merge, and the lead and the
+  repo's log are told which car failed and why. After the last car, ADR 0024's tree check runs as today: *merged as
+  tested*, or the paths that differ.
+  - Only merge commits (`--merge`): ADR 0024's merge watch and tree check don't see squash merges.
+  - In a manual or semi-auto batch, `merge` is refused with the words "ask the user once to merge" (ADR 0024).
+  - The train's *passed* notice says, in full-auto, "call `merge`", in place of "ask the user once" (with T5-129's
+    notice, merged before).
+  - **Criterion (the brief's):** a full-auto train is merged within 60 s of passing, in its order, each car merged in
+    the repo's merge style, and the other branches told. This is checked in the e2e test with the fake `gh`, timed from
+    the *passed* notice.
+- [ ] **P8 The `batch` skill** (`plugin/skills/batch/SKILL.md`), in words for any repo:
+  - the start ask carries the three modes, and the user chooses;
+  - in full-auto, on *passed*, call `merge` with no question, and read its notice;
+  - on a dialog's notice, `propose` or `pass`:
+    - judge from the request itself, never from what the session wrote around it;
+    - pass when unsure, and on any question about pushing, a PR, merging, scope beyond the worker's row, or a choice of
+      look that is the user's;
+  - manual and semi-auto are unchanged.
+
+  The skill is checked by a fresh read (`docs/workflow.md` → *sprint-close*).
+- [ ] **P9 Docs.**
+  - **ADR 0027, answering for the user** (the next free number): the screen and its rules, the shadow proposals, the
+    count and the criteria, escalation straight to the user, and that real answering comes in a later sprint against
+    the counted record.
+  - **ADR 0024:** full-auto's merge through `merge`; the *passed* notice by mode.
+  - **ADR 0021:** `propose` and `merge`, their callers, and both on the allow list.
+  - **ADR 0020:** `gh pr list` and `gh pr merge` (and `glab`'s) for a full-auto merge.
+  - **ADR 0015:** the third mode.
+  - **ADRs 0008 and 0014:** `shadow.json`.
+  - **ADR 0026:** a consequences note on proposals.
+  - **The leads brief**, dated notes:
+    - decision 8: escalation straight to the user;
+    - decision 9 and the criteria: shadow in 7.4, counted per repo, real answering a later sprint;
+    - the amendment's plan-PR line: in manual and semi-auto;
+    - a Deferred row for Canopy's session in answering.
+  - **`CLAUDE.md`'s product rules:**
+    - the session API rule names `propose` and `merge`, as do the server's `initialize` instructions
+      (`src/main/api/protocol.ts`);
+    - *Never merge on your own* stays, except Canopy's `merge` for a full-auto batch's lead, which the user's tick
+      allows;
+    - *Nothing leaves the user's machine* gains the full-auto merge's `gh` calls.
+  - **`docs/guide.md`:** full-auto, the proposals and the count.
+  - **At the close:** a ⚪ roadmap row for real answering, after a repo's count meets the criteria.
+
+## Testing
+
+### Automated tests
+- [ ] `pnpm check` passes. The gate is the train's in a lead's batch, else `pnpm ci:report` on the PR.
+- [ ] Unit tests:
+  - the screen: each P4 rule with cases on both sides, symlinks and `..` included;
+  - the mode: pre-set, saved, and cleared as semi-auto's is;
+  - `propose`: each refusal in P5;
+  - the count: matched, overridden, passed, terminal and outside, and the criteria's four tests at their edges (49 and
+    50 proposals, 13 and 14 days, 94.9% and 95%);
+  - `merge`: each refusal in P7, the order, a car with nothing to merge skipped, a stop at the first failed car, and
+    `UNKNOWN` read again, with a fake CLI runner.
+- [ ] `e2e/full-auto.spec.ts`, with the fake `claude`, the fake `gh` and a local bare `origin`:
+  - **(brief)** a full-auto batch of two passes its gate, and the lead's `merge` merges both cars in order within 60 s,
+    with a fetch after each and *merged as tested*;
+  - **(brief)** a worker's `git push` prompt makes no notice to the lead and no proposal, and its card is the user's;
+  - a worker's in-limit prompt gets the lead's proposal on its card, and the user's same choice counts *matched*;
+  - *All to manual*, then `merge` and `propose` are refused within 2 s;
+  - `merge` in a semi-auto batch is refused.
+- [ ] `pnpm e1 checks` passes with `lead-propose` and `gh-merge-flags` on the installed Claude Code and `gh`.
+- [ ] Each test of a fix is run once with the fix taken out, and fails (`CLAUDE.md`).
+
+### Manual verification
+In the batch's manual-check row, or alone, prepared, walked and then verified on a walk page, in a build of `main`
+with a throwaway repo under `canopy-e1/`:
+- [ ] A lead starts a batch of two with *Full-auto* chosen: one *Confirm*. A worker's in-limit permission prompt shows
+  the lead's proposal in *Fly*, and the maintainer's answer is counted in the repo's shadow count.
+- [ ] A worker's push prompt reaches *Fly* with no proposal.
+- [ ] The train passes, and the lead merges it with no yes, on the repo P1 (a) used, or on this repo's next full-auto
+  batch (asked at the opening).
+
+## Parallel work
+
+Planned on `plan-2026-12-17-3`, beside the batch of 2026-12-17 (`plan-2026-12-17-2`) and not part of it. That batch
+changes files this sprint names, and 7.4 opens only after its train merged:
+
+- **T5-129** changes the train's *passed* notice and a car with nothing to merge (`src/main/batch/service.ts`,
+  `train.ts`). P7's notice by mode and its skip build on what T5-129 merged.
+- **T5-134** checks a start's first command (`src/main/asks/start-session.ts`), where P3's mode choice is read.
+- **T7-35 and T7-36** change *Fly*'s view (`fly-view.ts`, `FlyView.tsx`), beside P5's proposal in `FlyAnswer.tsx`.
+- **T7-21** reports a session's running tool through the adapter (`src/main/agents/`), beside P4's screen.
+
+The opening re-reads each of these as merged. **8.1 words** waits on this sprint, as 7.4's strings feed its words
+table.
+
+## Open questions
+
+- **P1 (a)'s real merge:** a throwaway GitHub repo on the maintainer's account to merge a PR in, or no real merge until
+  this repo's first full-auto batch. Asked at the opening.
+- **This repo's own mode** (`docs/workflow.md` → *batch*): stay *Semi-auto*, or start batches *Full-auto* once 7.4 has
+  run one. Asked at the close.
+
+## Log
+
+- 2026-12-17 — planned; seed: the [leads brief](../../research/briefs/leads-design-brief.md) (decisions 4, 8 and 9,
+  the amendment of 2026-12-13, the criteria for 7.4) and the Execution queue's row 45. The maintainer's six choices
+  at planning are above. Evidence for the merge choice was read from a saved transcript (T5-11, 2026-12-09), so no
+  new trial was run.
+
+## Close
+
+- **Outcome:**
+- **Tests:**
+- **Manual verification:**
+- **Decisions recorded:**
+- **Retro:**
+- **Deferred:**
+- **Deviations:**
+  ```yaml
+  - action:
+    target:
+    change:
+    rationale:
+  ```
+- **Next hint:**
