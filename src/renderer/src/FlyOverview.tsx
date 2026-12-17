@@ -9,7 +9,9 @@
  * sidebar's pill colour with the status and time, what was asked, the turn's tools, the reply, the plan steps and any
  * dialog's buttons, which a click answers and its keys don't (decision 8), and the marks with spend and the lead at its
  * foot. Nothing animates. T7-36: under its band the pop-out scrolls by Shift+↑ and Shift+↓, says when text runs past
- * its top or bottom edge as the HUD's centre does, and scrolls a dialog that opens below its fold into view.
+ * its top or bottom edge as the HUD's centre does, and scrolls a dialog that opens below its fold into view. T7-41 (#240,
+ * the spike's B): a tile's foot, and the pop-out's, put every other mark of its sidebar card before its marks, as
+ * outlined pills (`sessionMarks`).
  */
 import {
   type RefObject,
@@ -35,20 +37,25 @@ import {
   Marks,
   PlanSteps,
   Progress,
+  RepoLine, // T7-41
   Reply,
   SessionTitle,
   StatusBand,
   StatusLine,
-  TRAIN_WORD,
   WaitsOn,
   useRunning, // T7-21
 } from './FlyParts';
-import { isLead, lastLine, overviewRepos, placeText, sessionWhere } from './fly-view';
+import {
+  isLead,
+  lastLine,
+  overviewRepos,
+  placeText,
+  sessionWhere,
+  type SessionMark, // T7-41
+} from './fly-view';
 import { Light } from './Light';
 import type { MessageMap } from './messages-view';
 import { lightOf, sessionLabel, type SessionEntry } from './model';
-import { ModeChip } from './ModeViews';
-import { SpendMark } from './SpendMark';
 
 interface Repo {
   readonly path: string;
@@ -88,6 +95,10 @@ interface Props {
   readonly onOpen: (sessionId: string) => void;
   /** T7-36: the grown tile's scrolling body, which Fly's Shift+↑ and Shift+↓ scroll. */
   readonly bodyRef: RefObject<HTMLDivElement | null>;
+  /** T7-41: a session's marks as its sidebar card shows them (`sessionMarks`). */
+  readonly marksOf: (session: SessionEntry) => readonly SessionMark[];
+  /** T7-41: the setup pill's click, to the session's *Setup* tab. */
+  readonly onOpenSetup: (sessionId: string) => void;
 }
 
 export function Overview({
@@ -106,6 +117,8 @@ export function Overview({
   onFocus,
   onOpen,
   bodyRef,
+  marksOf,
+  onOpenSetup,
 }: Props) {
   const view = overviewRepos(repos, running, batches);
   const section = useRef<HTMLElement>(null);
@@ -142,29 +155,24 @@ export function Overview({
   return (
     <section className="fly-overview" aria-label="Overview" ref={section}>
       {view.length === 0 && <p className="fly-empty">No session runs.</p>}
-      {view.map(({ repo, sessions, bars, train }) => (
+      {view.map(({ repo, sessions, ...line }) => (
         <div key={repo.path} className="fly-repo">
-          <div className="fly-repo-head">
-            {repo.name}
-            <SpendMark repoName={repo.name} mark={spendMarks.get(repo.path)} />
-            <ModeChip repoName={repo.name} batch={batches.get(repo.path)} />
-            {bars.length > 0 && (
-              <span className="fly-bars" aria-label={`${repo.name}'s batch`}>
-                {bars.map((b) => (
-                  <i key={b.branch} className={`fly-state-${b.tone}`} title={b.label} />
-                ))}
-              </span>
-            )}
-            {train !== undefined && (
-              <span className="fly-train" title={train.reason}>
-                train {TRAIN_WORD[train.state] ?? train.state}
-              </span>
-            )}
-          </div>
+          <RepoLine
+            view={{ repo, ...line }}
+            batch={batches.get(repo.path)}
+            spend={spendMarks.get(repo.path)}
+          />
           <div className="fly-tiles">
             {sessions.map((s, n) => {
               const isFocused = s.key === focused?.key;
               const reply = s.id === undefined ? undefined : replies[s.id];
+              const pills = marksOf(s); // T7-41
+              const openSetup =
+                s.id === undefined
+                  ? undefined
+                  : () => {
+                      if (s.id !== undefined) onOpenSetup(s.id);
+                    };
               return (
                 <Tile
                   key={s.key}
@@ -172,6 +180,8 @@ export function Overview({
                   plans={plans}
                   reply={reply}
                   lead={isLead(s, batches)}
+                  pills={pills}
+                  onOpenSetup={openSetup}
                   now={now}
                   focused={isFocused}
                   grown={isFocused && active && columns > 0 ? grownCell(n, columns) : undefined}
@@ -191,6 +201,8 @@ export function Overview({
                       card={s.id === undefined ? undefined : cardOf(cards, s.id)}
                       starts={s.id === undefined ? undefined : starts[s.id]}
                       lead={isLead(s, batches)}
+                      pills={pills}
+                      onOpenSetup={openSetup}
                       now={now}
                       messages={messages}
                       bodyRef={bodyRef}
@@ -211,6 +223,9 @@ interface TileProps {
   readonly plans: readonly RepoPlan[];
   readonly reply: string | undefined;
   readonly lead: boolean;
+  /** T7-41: its sidebar card's other marks, as pills at its foot. */
+  readonly pills: readonly SessionMark[];
+  readonly onOpenSetup: (() => void) | undefined;
   readonly now: number;
   readonly focused: boolean;
   /** T7-25: focused while the overview shows, the cell it grows over; its pop-out is its children. */
@@ -229,6 +244,8 @@ function Tile({
   plans,
   reply,
   lead,
+  pills,
+  onOpenSetup,
   now,
   focused,
   grown,
@@ -290,7 +307,7 @@ function Tile({
               {line}
             </span>
           )}
-          <Marks session={s} lead={lead} />
+          <Marks session={s} lead={lead} pills={pills} onOpenSetup={onOpenSetup} />
         </>
       )}
     </article>
@@ -305,6 +322,8 @@ interface PopoutProps {
   readonly card: FlyCard | undefined;
   readonly starts: readonly FlyTurnStart[] | undefined;
   readonly lead: boolean;
+  readonly pills: readonly SessionMark[];
+  readonly onOpenSetup: (() => void) | undefined;
   readonly now: number;
   readonly messages: MessageMap;
   readonly bodyRef: RefObject<HTMLDivElement | null>;
@@ -323,6 +342,8 @@ function PopoutBody({
   card,
   starts,
   lead,
+  pills,
+  onOpenSetup,
   now,
   messages,
   bodyRef,
@@ -378,7 +399,7 @@ function PopoutBody({
             <FlyAnswer card={card} active />
           </div>
         )}
-        <Marks session={session} lead={lead} cost />
+        <Marks session={session} lead={lead} cost pills={pills} onOpenSetup={onOpenSetup} />
       </div>
       {scrolls && (
         <p className="fly-hud-more fly-popout-more below" aria-hidden={!cue.below}>

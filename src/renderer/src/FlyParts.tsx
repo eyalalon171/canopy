@@ -4,12 +4,23 @@
  * focus brief, decisions 3 and 5). T7-23 splits the head into its parts (the status and its time, the title, the
  * progress, the marks with the lead's 📣), which a tile, the pop-out and the HUD each lay out in their own look. Every text is shown as text, a reply's Markdown built as elements, never as HTML.
  * T7-21 (#226) adds the tool a session runs now, which the pop-out's band and the HUD's head show while its turn is open.
+ * T7-41 (#240, the spike's B) adds every other mark a session's sidebar card shows, as outlined pills before the marks,
+ * and the repo's line, which the overview's repo heading and the HUD's centre share.
  */
 import { useEffect, useState } from 'react';
 
+import type { RepoBatch } from '../../shared/batch'; // T7-41
 import type { FlyCard, FlyRunningTool } from '../../shared/fly';
 import type { RepoPlan } from '../../shared/plan';
-import { progressOf, railItem, statusText, suggestionLines } from './fly-view';
+import type { SpendMark as Spend } from '../../shared/project-settings'; // T7-41
+import {
+  progressOf,
+  railItem,
+  statusText,
+  suggestionLines,
+  type OverviewRepo, // T7-41
+  type SessionMark, // T7-41
+} from './fly-view';
 import { Light, LIGHT_NAMES } from './Light';
 import { Inline, Markdown } from './markdown';
 import {
@@ -20,7 +31,9 @@ import {
   type Light as LightState,
   type SessionEntry,
 } from './model';
+import { ModeChip } from './ModeViews'; // T7-41
 import { ArtifactBadge, ContextBar, PullRequestBadge } from './session-badges';
+import { SpendMark } from './SpendMark'; // T7-41
 
 /** A Claude card's body (sprint 7.7, P2): its reply, its setup's failure, or its dialog whole. */
 export function ClaudeCardBody({ card }: { readonly card: FlyCard }) {
@@ -231,23 +244,30 @@ export function Progress({
 }
 
 /**
- * A session's marks (T7-23, tile D): its context %, its spend where `cost` asks for it, the lead's 📣, its PR and its
- * artifact; nothing when it has none.
+ * A session's marks (T7-23, tile D): T7-41's pills first (`pills`), then its context %, its spend where `cost` asks for
+ * it, the lead's 📣, its PR and its artifact, in one row that wraps; nothing when it has none.
  */
 export function Marks({
   session,
   lead,
   cost = false,
+  pills = [],
+  onOpenSetup,
 }: {
   readonly session: SessionEntry;
   readonly lead: boolean;
   readonly cost?: boolean;
+  /** T7-41: the marks the sidebar's card shows beside these (`sessionMarks`). */
+  readonly pills?: readonly SessionMark[];
+  /** T7-41: the setup pill's click, to the session's *Setup* tab. */
+  readonly onOpenSetup?: (() => void) | undefined;
 }) {
   const parts = usageParts(session.usage);
   const pr = session.usage?.pullRequest;
   const spend = cost ? parts?.cost : undefined;
   const artifact = session.id === undefined ? undefined : session.artifact;
   if (
+    pills.length === 0 &&
     parts?.contextPercent === undefined &&
     spend === undefined &&
     !lead &&
@@ -257,6 +277,7 @@ export function Marks({
     return null;
   return (
     <div className="fly-tile-marks">
+      <MarkPills marks={pills} onOpenSetup={onOpenSetup} />
       {parts?.contextPercent !== undefined && (
         <span className="fly-tile-context">
           <ContextBar parts={parts} />
@@ -382,5 +403,99 @@ export function RunningTool({ tools }: { readonly tools: readonly FlyRunningTool
       {tool.text !== undefined && <code className="fly-running-text">{tool.text}</code>}
       {more > 0 && <span className="fly-running-more">+{more}</span>}
     </span>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// T7-41 (#240, the spike's B): a session's marks as outlined pills, and its repo's line.
+
+/**
+ * A session's marks as outlined pills, the chip's shape, in their own colours (T7-41). With `max`, the first `max` and
+ * `+N` for the rest, named in its tooltip (the HUD's ring). The setup pill is a button to the *Setup* tab where
+ * `onOpenSetup` is given; in the ring, itself a button, every pill is a span.
+ */
+export function MarkPills({
+  marks,
+  max,
+  onOpenSetup,
+}: {
+  readonly marks: readonly SessionMark[];
+  readonly max?: number;
+  readonly onOpenSetup?: (() => void) | undefined;
+}) {
+  if (marks.length === 0) return null;
+  const shown = max === undefined ? marks : marks.slice(0, max);
+  const rest = marks.slice(shown.length);
+  return (
+    <>
+      {shown.map((mark) =>
+        mark.kind === 'setup' && onOpenSetup !== undefined ? (
+          <button
+            key={mark.kind}
+            type="button"
+            className={`fly-mark ${mark.className}`}
+            data-mark={mark.kind}
+            title={mark.title}
+            onClick={(event) => {
+              event.stopPropagation();
+              onOpenSetup();
+            }}
+          >
+            {mark.text}
+          </button>
+        ) : (
+          <span
+            key={mark.kind}
+            className={`fly-mark ${mark.className}`}
+            data-mark={mark.kind}
+            title={mark.title}
+          >
+            {mark.text}
+          </span>
+        ),
+      )}
+      {rest.length > 0 && (
+        <span className="fly-mark-more" title={rest.map((m) => m.text).join('\n')}>
+          +{rest.length}
+        </span>
+      )}
+    </>
+  );
+}
+
+/**
+ * A repo's line (sprint 7.7's overview heading; T7-41 moves it here for the HUD's centre too): its name, the spend
+ * mark, the batch's mode, its branches as small bars and the train's state.
+ */
+export function RepoLine({
+  view,
+  batch,
+  spend,
+  className = 'fly-repo-head',
+}: {
+  readonly view: Pick<OverviewRepo<unknown>, 'repo' | 'bars' | 'train'>;
+  readonly batch: RepoBatch | undefined;
+  readonly spend: Spend | undefined;
+  readonly className?: string;
+}) {
+  const { repo, bars, train } = view;
+  return (
+    <div className={className}>
+      {repo.name}
+      <SpendMark repoName={repo.name} mark={spend} />
+      <ModeChip repoName={repo.name} batch={batch} />
+      {bars.length > 0 && (
+        <span className="fly-bars" aria-label={`${repo.name}'s batch`}>
+          {bars.map((b) => (
+            <i key={b.branch} className={`fly-state-${b.tone}`} title={b.label} />
+          ))}
+        </span>
+      )}
+      {train !== undefined && (
+        <span className="fly-train" title={train.reason}>
+          train {TRAIN_WORD[train.state] ?? train.state}
+        </span>
+      )}
+    </div>
   );
 }
