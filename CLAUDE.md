@@ -306,7 +306,10 @@ file wins.
 - **Spike before deciding** when an answer is easier to react to than to describe (UI layout, a status signal's
   behaviour): a throwaway prototype in the scratchpad, never merged. **A UI spike is a static HTML page** with a
   switcher for each choice, rendered to screenshots with Playwright's Chromium (maintainer, 2026-12-06, sprint 2.6
-  retro): 2.6's four choices were settled in one question that way. **A look question offers three or four variants from
+  retro): 2.6's four choices were settled in one question that way. **The page goes to the maintainer as a private
+  artifact** when the session has the artifacts tools (maintainer, 2026-12-17), unless they ask otherwise or the spike
+  needs the machine; the screenshots are Claude's own look before handing it over. The batch of 2026-12-17's two Fly
+  spikes were first handed over as local files, and the maintainer stopped the question to ask for artifacts. **A look question offers three or four variants from
   the start** (maintainer, 2026-12-09, sprint 2.12 retro): 2.12's badge was first asked between two, and a second round
   of four was needed. **When the repo's Playwright wants a Chromium that isn't cached, the spike points `executablePath`
   at a cached one** rather than downloading (maintainer, 2026-12-06, sprint 2.8 retro). **A Playwright script that looks
