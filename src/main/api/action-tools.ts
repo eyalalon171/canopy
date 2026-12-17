@@ -75,6 +75,16 @@ export interface ActionModel {
   startMode?(caller: string, repoPath: string): { readonly preset: boolean } | undefined;
   /** The user confirmed the start with the tick on: the batch `caller` now leads is semi-auto, if one started. */
   setSemiAuto?(repoPath: string, caller: string): Promise<boolean>;
+  // T5-133: a confirmed start's whole list and tick, for the `batch` and `train` reads while its sessions start.
+  /** The user confirmed `caller`'s start: `names` its rows' branches (or items), `semiAuto` its tick when it had one. */
+  startConfirmed?(
+    repoPath: string,
+    caller: string,
+    names: readonly string[],
+    semiAuto: boolean | undefined,
+  ): void;
+  /** That start's sessions all started, or failed. */
+  startEnded?(repoPath: string, caller: string): void;
 }
 
 /** Sprint 5.24 (P7): ends a session for `caller`, and the line naming who waited on it when the lead asked. */
@@ -383,7 +393,13 @@ async function startSession(
     where === 'worktree' && typeof args['branch'] === 'string' && repo.path === me.repoPath
       ? ({ kind: 'restart', branches: [args['branch'].trim()] } as const)
       : undefined;
-  return ask(actions, me, joins ? withModeTick(actions, me, spec) : spec, restart);
+  const item = typeof args['item'] === 'string' ? args['item'].trim() : '';
+  return ask(
+    actions,
+    me,
+    joins ? whileStarting(actions, me, () => [item], withModeTick(actions, me, spec)) : spec,
+    restart,
+  );
 }
 
 /**
@@ -409,6 +425,34 @@ function withModeTick(actions: ActionModel, me: DirectoryEntry, spec: AskSpec): 
         ? "Your batch is semi-auto, by the user's tick: your asks about it (removing its merged worktrees with their branches, ending its sessions, starting a worker again, adopt) run with no Confirm, and each outcome comes as a notice. A new item's start and the merge still ask."
         : 'The user ticked semi-auto, but no branch joined a batch you lead: it stays manual.';
       return outcome === undefined ? line : `${outcome}\n${line}`;
+    },
+  };
+}
+
+// T5-133: a `batch` or `train` read just after a start's *Confirm* listed only the sessions started so far, and the
+// mode before the tick applied (both batches of 2026-12-16): the batch hears the confirmed list and tick first.
+
+/**
+ * A start that joins `me`'s batch, told to the batch as it's confirmed: the ticked rows' branches (or items), from
+ * `names`, and its *Semi-auto* tick when it carries one; and told again once its sessions started or failed.
+ */
+function whileStarting(
+  actions: ActionModel,
+  me: DirectoryEntry,
+  names: (choices: ReadonlySet<string>) => readonly string[],
+  spec: AskSpec,
+): AskSpec {
+  const ticked = spec.choices?.some((c) => c.id === SEMI_AUTO_CHOICE) === true;
+  return {
+    ...spec,
+    act: async (choices, how) => {
+      const semiAuto = ticked ? choices.has(SEMI_AUTO_CHOICE) : undefined;
+      actions.startConfirmed?.(me.repoPath, me.id, names(choices), semiAuto);
+      try {
+        return await spec.act(choices, how);
+      } finally {
+        actions.startEnded?.(me.repoPath, me.id);
+      }
     },
   };
 }
@@ -671,7 +715,19 @@ async function startSessions(
     rows: rows.map((r) => r.row),
     act: (choices, how) => actOnRows(title, rows, choices, how),
   };
-  return ask(actions, me, joins ? withModeTick(actions, me, spec) : spec, restarts);
+  // T5-133: the ticked rows whose branches join the caller's batch.
+  const joining = (choices: ReadonlySet<string>): string[] =>
+    entries.flatMap(({ entry, repoPath }, n) =>
+      choices.has(rowId(n)) && entry.joinsBatch === true && repoPath === me.repoPath
+        ? [entry.branch ?? '']
+        : [],
+    );
+  return ask(
+    actions,
+    me,
+    joins ? whileStarting(actions, me, joining, withModeTick(actions, me, spec)) : spec,
+    restarts,
+  );
 }
 
 /** `remove_worktrees` (sprint 5.17, P7a): each checked as `remove_worktree` checks one, or the batch is refused. */

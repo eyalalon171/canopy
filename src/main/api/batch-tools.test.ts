@@ -207,6 +207,62 @@ describe('the batch tools', () => {
     });
   });
 
+  // T5-133: a read just after a start's Confirm listed only the branches whose sessions had started.
+  it('lists a confirmed start’s rows still starting, and its asker as the lead before any joined (T5-133)', async () => {
+    const { world: w } = world();
+    const starting = { lead: 'lead', names: ['task-t1-4-x', 'T1-5'] };
+    const why =
+      "its session is starting, from the user's confirmed start: it joins the batch once it runs";
+    const rows = [
+      { branch: 'task-t1-4-x', state: 'starting', reason: why },
+      { item: 'T1-5', state: 'starting', reason: why },
+    ];
+    const both: BatchToolsWorld = {
+      ...w,
+      batch: { ...(w.batch as BatchModel), startingOf: () => starting, modeOf: () => 'semi-auto' },
+    };
+    expect(await call(both, 'me', 'batch', {})).toMatchObject({
+      value: { mode: 'semi-auto', starting: rows },
+    });
+    expect(await call(both, 'lead', 'train', {})).toMatchObject({
+      value: { mode: 'semi-auto', starting: rows, you: 'lead' },
+    });
+
+    // Before any branch joined: no batch and no train yet, and no lead but the start's asker.
+    const before: BatchToolsWorld = {
+      ...both,
+      batch: {
+        ...(both.batch as BatchModel),
+        batchOf: () => undefined,
+        trainOf: () => undefined,
+        leadOf: () => undefined,
+      },
+    };
+    expect(await call(before, 'me', 'batch', {})).toEqual({
+      kind: 'ok',
+      value: {
+        repo: 'canopy',
+        lead: { id: 'lead', name: 'Session 1' },
+        mode: 'semi-auto',
+        branches: rows,
+        note: "The user confirmed the batch's start: its branches join as their sessions start.",
+      },
+    });
+    expect(await call(before, 'lead', 'train', {})).toEqual({
+      kind: 'ok',
+      value: {
+        repo: 'canopy',
+        state: 'building',
+        lead: 'lead',
+        cars: [],
+        reason: '0 of 2 ready; 2 still starting',
+        mode: 'semi-auto',
+        starting: rows,
+        you: 'lead',
+      },
+    });
+  });
+
   it("reports a gate for the caller's own branch only", async () => {
     const { world: w, calls } = world();
     expect(await call(w, 'me', 'gate', { result: 'passed', commit: 'abc1234' })).toMatchObject({

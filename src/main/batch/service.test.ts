@@ -2560,6 +2560,108 @@ describe('BatchService train, a car with nothing to merge (T5-124)', () => {
   });
 });
 
+// T5-129: the train's *passed* notice asked the user to merge a car with nothing to merge, which has no pull request,
+// and such a car read *working* after its train merged, in the batch and once the batch had dissolved (T4-50's trial).
+describe('BatchService train, its notice and a car with nothing to merge (T5-129)', () => {
+  it('names only the cars to merge, and reads the empty car merged once the train did, in the batch and after', async () => {
+    const f = await setUpThree();
+    const a = pushFile(join(paths.dir, 'wt-a'), 'task-t1-1-a', 'a.ts', 'a\n');
+    const wtB = join(paths.dir, 'wt-b');
+    sh(wtB, 'push', '-q', '-u', 'origin', 'task-t1-2-b'); // T1-2 changes nothing
+    const b = sh(wtB, 'rev-parse', 'HEAD');
+    const c = pushFile(join(paths.dir, 'wt-c'), 'task-t1-3-c', 'c.ts', 'c\n');
+    await f.service.report(paths.repo, 'task-t1-1-a', 'check', 'passed', a);
+    await f.service.report(paths.repo, 'task-t1-2-b', 'check', 'passed', b);
+    await f.service.report(paths.repo, 'task-t1-3-c', 'check', 'passed', c);
+    const commit = f.service.trainOf(paths.repo)?.commit ?? '';
+    await f.service.trainReport(paths.repo, 's-main', 'gate', 'passed', commit);
+    expect(told(f, 's-main').at(-1)).toBe(
+      `Train passed on \`${commit.slice(0, 7)}\`: ask the user once to merge T1-1, T1-3 in that order, with \`git fetch origin\` after each. T1-2 has nothing to merge: its head is in \`main\` already.`,
+    );
+
+    mergeInOrder(['task-t1-1-a', 'task-t1-3-c']);
+    await f.service.check();
+    expect(f.service.trainOf(paths.repo)?.state).toBe('merged');
+    // From the check that saw the train merge: merged with the others, never *working*.
+    expect(branch(f, 'task-t1-2-b')).toMatchObject({
+      state: 'merged',
+      reason: 'nothing to merge: its head is in main, and its train merged',
+    });
+    expect(branch(f, 'task-t1-1-a').state).toBe('merged');
+    await f.service.check();
+    expect(branch(f, 'task-t1-2-b').state).toBe('merged');
+
+    // The batch dissolved (its lead cleared): a train of one now, still merged.
+    await f.service.setCoordinator(paths.repo, undefined);
+    await f.service.check();
+    expect(branch(f, 'task-t1-2-b')).toMatchObject({ state: 'merged' });
+    expect(branch(f, 'task-t1-2-b').batched).toBeUndefined();
+    expectShortNotices(f);
+  });
+
+  it('says so when no car has anything to merge', async () => {
+    const f = await setUpTrain();
+    for (const [wt, name] of [
+      ['wt-a', 'task-t1-1-a'],
+      ['wt-b', 'task-t1-2-b'],
+    ] as const) {
+      const at = join(paths.dir, wt);
+      sh(at, 'push', '-q', '-u', 'origin', name);
+      await f.service.report(paths.repo, name, 'check', 'passed', sh(at, 'rev-parse', 'HEAD'));
+    }
+    const commit = f.service.trainOf(paths.repo)?.commit ?? '';
+    await f.service.trainReport(paths.repo, 's-main', 'gate', 'passed', commit);
+    expect(told(f, 's-main').at(-1)).toBe(
+      `Train passed on \`${commit.slice(0, 7)}\`: none of its branches has anything to merge: each head is in \`main\` already.`,
+    );
+  });
+});
+
+// T5-133: a `batch` or `train` read just after a start's Confirm listed only the branches whose sessions had started,
+// and the mode before the user's tick applied (both batches of 2026-12-16).
+describe('BatchService reads while a confirmed start starts (T5-133)', () => {
+  it('answers from the whole confirmed list and its tick until the start ended', async () => {
+    const f = setUp();
+    f.members.forEach((m, i) => (f.members[i] = { ...m, running: true }));
+    f.service.startConfirmed(paths.repo, 's-main', ['task-t1-1-a', 'T1-2'], true);
+    expect(f.service.modeOf(paths.repo)).toBe('semi-auto'); // the tick, before any branch joined
+    expect(f.service.startingOf(paths.repo)).toEqual({
+      lead: 's-main',
+      names: ['task-t1-1-a', 'T1-2'],
+    });
+
+    await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
+    expect(f.service.startingOf(paths.repo)).toEqual({ lead: 's-main', names: ['T1-2'] });
+    expect(f.service.trainOf(paths.repo)).toMatchObject({
+      state: 'building',
+      reason: '0 of 2 ready; 1 still starting',
+    });
+    // A branch joins by its item too.
+    await f.service.join(paths.repo, 'task-t1-2-b', 's-main');
+    expect(f.service.startingOf(paths.repo)).toBeUndefined();
+    expect(f.service.trainOf(paths.repo)?.reason).toBe('0 of 2 ready');
+
+    // Once the start ended, the mode is the batch's own: semi-auto only if the tick was set on it.
+    f.service.startEnded(paths.repo, 's-main');
+    expect(f.service.modeOf(paths.repo)).toBe('manual');
+    expect(await f.service.setSemiAuto(paths.repo, 's-main')).toBe(true);
+    expect(f.service.modeOf(paths.repo)).toBe('semi-auto');
+  });
+
+  it('keeps the batch’s mode for a start with no tick, and forgets a start that never joined', async () => {
+    const f = await setUpTrain();
+    await f.service.setSemiAuto(paths.repo, 's-main');
+    f.service.startConfirmed(paths.repo, 's-main', ['T1-3'], undefined);
+    expect(f.service.modeOf(paths.repo)).toBe('semi-auto');
+    expect(f.service.trainOf(paths.repo)?.reason).toBe('0 of 3 ready; 1 still starting');
+    f.service.startEnded(paths.repo, 's-other'); // not its asker: nothing
+    expect(f.service.startingOf(paths.repo)?.names).toEqual(['T1-3']);
+    f.service.startEnded(paths.repo, 's-main'); // its session failed to start
+    expect(f.service.startingOf(paths.repo)).toBeUndefined();
+    expect(f.service.trainOf(paths.repo)?.reason).toBe('0 of 2 ready');
+  });
+});
+
 // T5-125: a lead whose session is gone was dropped only by a check of a repo with batch branches, or a start's join;
 // the `batch` read of a repo with none named it (2026-12-16).
 describe('BatchService a gone lead in a repo with no batch branch (T5-125)', () => {

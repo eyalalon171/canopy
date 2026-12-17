@@ -20,6 +20,7 @@
  */
 import type { RepoBatch, TrainView } from '../../shared/batch';
 import { shownName } from '../../shared/label';
+import { branchItem } from '../../shared/plan';
 import { adoptAsk, type AdoptModel } from '../asks/adopt';
 import type { AskList } from '../asks/list';
 import { itemOf } from '../batch/rule';
@@ -72,6 +73,8 @@ export interface BatchModel extends AdoptModel {
   leadOf(repoPath: string): { id: string; name?: string } | undefined;
   /** Sprint 7.6 (P4, P6): the batch's mode, and whether its semi-auto covers a lead's ask. */
   modeOf?(repoPath: string): 'manual' | 'semi-auto';
+  /** T5-133: a confirmed start's branches (or items) still starting, not in the batch yet, and its asker. */
+  startingOf?(repoPath: string): { lead: string; names: readonly string[] } | undefined;
   semiAutoCovers?(caller: string, repoPath: string, scope: SemiAutoScope): boolean;
   trainReport(
     repoPath: string,
@@ -96,7 +99,8 @@ export const BATCH_TOOLS: readonly ToolDefinition[] = [
     name: 'batch',
     description:
       "Reads a repo's merge order as Canopy keeps it: each open sprint and task branch with a session, its state " +
-      '(working, gating, waiting, needs-main, clear, held, merged), its place, what it waits on and why, its last gate ' +
+      "(working, gating, waiting, needs-main, ready, clear, held, merged; starting for a confirmed start's branch whose session " +
+      'is on its way), its place, what it waits on and why, its last gate ' +
       "and what it declared it merges after, and the repo's lead, if it has one, even with no branch yet. Your own " +
       'repo unless you name another. A branch is clear when its gate ' +
       'passed on its head, nothing it waits on is unmerged, and main hasn\'t moved since; "clear" is information: ' +
@@ -252,6 +256,18 @@ function text(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
 }
 
+/** T5-133: a confirmed start's rows still starting, as `batch` and `train` list them beside the batch's branches. */
+function startingRows(
+  starting: { readonly names: readonly string[] } | undefined,
+): Record<string, unknown>[] {
+  return (starting?.names ?? []).map((name) => ({
+    ...(branchItem(name) === undefined ? { item: name } : { branch: name }),
+    state: 'starting',
+    reason:
+      "its session is starting, from the user's confirmed start: it joins the batch once it runs",
+  }));
+}
+
 async function readBatch(
   world: BatchToolsWorld,
   caller: string,
@@ -278,9 +294,13 @@ async function readBatch(
   await world.batch.check(repo.path);
   const batch = world.batch.batchOf(repo.path);
   const names = new Map(world.sessions().map((s) => [s.id, shownName(s)]));
+  // T5-133: a start the user confirmed, whose sessions are still starting: its rows, and its asker as the lead.
+  const starting = world.batch.startingOf?.(repo.path);
+  const stillStarting = startingRows(starting);
   // Sprint 5.24 (P5): who leads, so a session needn't call `train` to know. T5-100: named with no branches too, as a
   // lead picked in the window before its batch is (T5-28), so no session reads an empty batch as a repo with no lead.
-  const lead = world.batch.leadOf(repo.path);
+  const lead =
+    world.batch.leadOf(repo.path) ?? (starting === undefined ? undefined : { id: starting.lead });
   const led =
     lead === undefined
       ? {}
@@ -301,11 +321,13 @@ async function readBatch(
       value: {
         repo: repo.name,
         ...led,
-        branches: [],
+        branches: stillStarting,
         note:
-          lead === undefined
-            ? 'No batch: no open sprint or task branch with a session, or no origin to merge into.'
-            : 'No branch in the batch yet: the repo has a lead, and its batch has no open sprint or task branch with a session.',
+          stillStarting.length > 0
+            ? "The user confirmed the batch's start: its branches join as their sessions start."
+            : lead === undefined
+              ? 'No batch: no open sprint or task branch with a session, or no origin to merge into.'
+              : 'No branch in the batch yet: the repo has a lead, and its batch has no open sprint or task branch with a session.',
       },
     };
   }
@@ -325,6 +347,7 @@ async function readBatch(
         })),
         sessionIds: undefined,
       })),
+      ...(stillStarting.length > 0 ? { starting: stillStarting } : {}),
     },
   };
 }
@@ -464,19 +487,30 @@ async function train(
     if (typeof repo === 'string') return { kind: 'error', message: repo };
     await batch.check(repo.path);
     const view = batch.trainOf(repo.path);
+    // T5-133: a confirmed start's rows still starting, and its tick as the mode.
+    const starting = batch.startingOf?.(repo.path);
+    const stillStarting = startingRows(starting);
+    const mode = batch.modeOf?.(repo.path) ?? view?.mode ?? 'manual';
+    const lead = view?.lead ?? starting?.lead;
     return {
       kind: 'ok',
       value:
-        view === undefined
+        view === undefined && starting === undefined
           ? {
               repo: repo.name,
               note: 'No train: the repo has no lead, or its lead started no batch.',
             }
           : {
               repo: repo.name,
-              ...view,
-              mode: view.mode ?? 'manual', // sprint 7.6, P6
-              ...(view.lead === caller ? { you: 'lead' } : {}),
+              ...(view ?? {
+                state: 'building',
+                lead,
+                cars: [],
+                reason: `0 of ${String(stillStarting.length)} ready; ${String(stillStarting.length)} still starting`,
+              }),
+              mode, // sprint 7.6, P6
+              ...(stillStarting.length > 0 ? { starting: stillStarting } : {}),
+              ...(lead === caller ? { you: 'lead' } : {}),
             },
     };
   }

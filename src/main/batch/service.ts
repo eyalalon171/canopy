@@ -214,6 +214,11 @@ function worktreeBranches(porcelain: string): Set<string> {
   return branches;
 }
 
+/** T5-133: a branch by its plan item, else its name; an item as itself: how a start's row is matched to its branch. */
+function nameOf(branchOrItem: string): string {
+  return itemOf(branchOrItem) ?? branchOrItem;
+}
+
 function key(repoPath: string, branch: string): string {
   return `${repoPath}\u0000${branch}`;
 }
@@ -242,6 +247,15 @@ export class BatchService {
   readonly #quietEnds = new Set<string>();
   /** Repos whose lead's train finished merging in this check (sprint 5.24, P8): the train's one *bring main in*. */
   readonly #trainLanded = new Map<string, number>();
+  /**
+   * T5-133: each repo's start the user confirmed, while its sessions start: the asker, the confirmed rows' branches
+   * (or items) not joined yet, and the *Semi-auto* tick when the ask carried one. In memory only: a read in that time
+   * answers from the whole list and the tick, not only the branches that joined so far.
+   */
+  readonly #starting = new Map<
+    string,
+    { readonly lead: string; names: string[]; readonly semiAuto?: boolean }
+  >();
   /** The ownership warnings sent (P2), once per session, file and other branch: kept in memory only. */
   readonly #warned = new Set<string>();
   /** `origin/<default>` at each repo's last check (P3a), in memory: a move between two checks is the event. */
@@ -551,9 +565,87 @@ export class BatchService {
   // Sprint 7.6: the batch's mode (P3, P4, P5). Set by the user's tick on its start ask, kept on its train, and gone
   // with the batch: once none of its branches is left, its lead goes, or the user sets it to manual.
 
-  /** A repo's batch's mode (P3, P6): semi-auto only from the user's tick at its start. */
+  /**
+   * A repo's batch's mode (P3, P6): semi-auto only from the user's tick at its start. T5-133: while a confirmed start
+   * that carried the tick starts its sessions, the tick: the mode it sets once they started.
+   */
   modeOf(repoPath: string): 'manual' | 'semi-auto' {
+    const tick = this.#starting.get(repoPath)?.semiAuto;
+    if (tick !== undefined) return tick ? 'semi-auto' : 'manual';
     return this.#trains.get(repoPath)?.mode ?? 'manual';
+  }
+
+  /**
+   * T5-133: the user confirmed `caller`'s start of plan items in its repo, which join its batch as their sessions
+   * start: `names` are the confirmed rows' branches (or items, when a branch isn't named yet), and `semiAuto` the
+   * ask's tick, when it carried one. Kept until `startEnded`; each name goes as its branch joins.
+   */
+  startConfirmed(
+    repoPath: string,
+    caller: string,
+    names: readonly string[],
+    semiAuto: boolean | undefined,
+  ): void {
+    this.#starting.set(repoPath, {
+      lead: caller,
+      names: [...new Set(names)],
+      ...(semiAuto === undefined ? {} : { semiAuto }),
+    });
+    const view = this.#trainViews.get(repoPath);
+    if (view?.state === 'building')
+      this.#trainViews.set(repoPath, { ...view, reason: this.#buildingReason(repoPath, view) });
+  }
+
+  /** T5-133: the confirmed start's sessions all started, or failed: reads answer from the batch alone again. */
+  startEnded(repoPath: string, caller: string): void {
+    if (this.#starting.get(repoPath)?.lead !== caller) return;
+    this.#starting.delete(repoPath);
+    const view = this.#trainViews.get(repoPath);
+    if (view?.state === 'building')
+      this.#trainViews.set(repoPath, { ...view, reason: this.#buildingReason(repoPath, view) });
+  }
+
+  /**
+   * T5-133: a confirmed start's branches still starting in the repo, not yet in its batch, with its asker; undefined
+   * when none is starting.
+   */
+  startingOf(repoPath: string): { lead: string; names: readonly string[] } | undefined {
+    const starting = this.#starting.get(repoPath);
+    if (starting === undefined) return undefined;
+    const known = new Set(
+      (this.#batches.get(repoPath)?.branches ?? [])
+        .filter((b) => b.batched === true)
+        .map((b) => nameOf(b.branch)),
+    );
+    const names = starting.names.filter((n) => !known.has(nameOf(n)));
+    return names.length === 0 ? undefined : { lead: starting.lead, names };
+  }
+
+  /** T5-133: a branch of a confirmed start joined, or was turned away: it is no longer starting. */
+  #startedOne(repoPath: string, branch: string): void {
+    const starting = this.#starting.get(repoPath);
+    if (starting === undefined) return;
+    starting.names = starting.names.filter((n) => nameOf(n) !== nameOf(branch));
+  }
+
+  /**
+   * The train's *building* line: how many of its branches are ready, and (T5-133) how many of a confirmed start's
+   * still start. `facts` are the repo's at its last check.
+   */
+  #buildingReason(
+    repoPath: string,
+    view: Pick<TrainView, 'cars'>,
+    facts: readonly BranchFacts[] = this.#lastFacts.get(repoPath) ?? [],
+  ): string {
+    const live = this.#live(facts);
+    const count = live.filter((f) => this.#ready(f, facts)).length;
+    const known = new Set([...view.cars, ...live.map((f) => f.branch)].map(nameOf));
+    const starting = (this.#starting.get(repoPath)?.names ?? []).filter(
+      (n) => !known.has(nameOf(n)),
+    );
+    const total = live.length + starting.length;
+    const line = `${String(count)} of ${String(total)} ready`;
+    return starting.length === 0 ? line : `${line}; ${String(starting.length)} still starting`;
   }
 
   /**
@@ -728,6 +820,14 @@ export class BatchService {
    * start's outcome (T5-59), or undefined once it joined.
    */
   async join(repoPath: string, branch: string, askedBy: string): Promise<string | undefined> {
+    try {
+      return await this.#join(repoPath, branch, askedBy);
+    } finally {
+      this.#startedOne(repoPath, branch); // T5-133
+    }
+  }
+
+  async #join(repoPath: string, branch: string, askedBy: string): Promise<string | undefined> {
     if (!inBatch(branch)) return "it isn't a sprint or task branch";
     // Sprint 7.3 (P4): only a session of the repo joins its batch or becomes its lead; Canopy's own never does.
     const asker = this.world.members().find((m) => m.sessionId === askedBy);
@@ -1073,7 +1173,8 @@ export class BatchService {
         kept.told = kept.told.filter((t) => t !== 'merged');
         changedKept = true;
       }
-      merged.set(branch, kept.seenAhead && inBase);
+      // T5-129: a car its train merged with nothing of its own to merge reads merged too, not *working*.
+      merged.set(branch, inBase && (kept.seenAhead || kept.nothingToMerge !== undefined));
       hasMain.set(branch, await this.#isAncestor(repoPath, base.sha, head));
     }
 
@@ -1114,6 +1215,7 @@ export class BatchService {
         ...(dropped === undefined ? {} : { dropped }),
         hasMain: hasMain.get(branch) ?? false,
         merged: merged.get(branch) ?? false,
+        ...(merged.get(branch) === true && !kept.seenAhead ? { nothingToMerge: true } : {}),
         ...(kept.gate === undefined ? {} : { gate: kept.gate }),
         ...(kept.check === undefined ? {} : { check: kept.check }),
         markdownSinceGate,
@@ -1127,6 +1229,15 @@ export class BatchService {
     this.#unmet.set(repoPath, new Map(facts.map((f) => [f.branch, f.unmet])));
     // Sprint 5.18: the lead's batch's train moves on (P2, P4, P5) before the states are worked out.
     if (await this.#stepTrain(repoPath, base, facts, sessions)) changedKept = true;
+    // T5-129: a car the train merged with nothing to merge reads merged from the check that saw the train merge.
+    for (const [i, f] of facts.entries()) {
+      const kept = this.keptFor(repoPath, f.branch);
+      if (f.merged || kept.nothingToMerge === undefined || kept.seenAhead || f.head === undefined)
+        continue;
+      if (!(await this.#isAncestor(repoPath, f.head, base.sha))) continue;
+      facts[i] = { ...f, merged: true, nothingToMerge: true };
+      merged.set(f.branch, true);
+    }
     const kt = this.#trains.get(repoPath);
     const verdicts = workOut({
       base: base.name,
@@ -1541,12 +1652,11 @@ export class BatchService {
   #trainView(train: KeptTrain, facts: readonly BranchFacts[]): TrainView {
     const state = this.#trainState(train);
     const cars = this.#plannedCars(train, facts);
-    const live = this.#live(facts);
     const at = train.commit === undefined ? '' : short(train.commit);
     const base = this.#batches.get(train.repoPath)?.base ?? 'main';
     const conflict = train.conflict;
     const reason = {
-      building: `${String(live.filter((f) => this.#ready(f, facts)).length)} of ${String(live.length)} ready`,
+      building: this.#buildingReason(train.repoPath, { cars }, facts),
       conflict:
         conflict === undefined
           ? 'conflict'
@@ -1809,6 +1919,12 @@ export class BatchService {
               : `Train merged; the tree check failed: ${check.message}.`;
         await this.#tellLead(train, `tree:${commit}`, text);
         train.merged = true;
+        // T5-129: a car with nothing to merge, still at the head it rode in at, is done with the others.
+        const ownBranches = new Set(own.map((c) => c.branch));
+        for (const car of cars) {
+          if (ownBranches.has(car.branch) || factOf.get(car.branch)?.head !== car.head) continue;
+          this.keptFor(repoPath, car.branch).nothingToMerge = commit;
+        }
         this.#trainLanded.set(repoPath, own.length); // sprint 5.24, P8; T5-124: the cars that merged
         if (run !== undefined) await dropTrainRef(run, repoPath, base.name);
         changed = true;
@@ -2288,12 +2404,11 @@ export class BatchService {
     this.#save();
     await this.check(repoPath);
     const state = this.#trainState(train);
-    const order = (train.cars ?? []).map((c) => named(c.branch)).join(', ');
     if (state === 'passed') {
       await this.#tellLead(
         train,
         `passed:${commit}`,
-        `Train passed on \`${short(commit)}\`: ask the user once to merge ${order} in that order, with \`git fetch origin\` after each.`,
+        await this.#passedText(repoPath, train, commit),
       );
     } else if (state === 'failed') {
       await this.#tellLead(
@@ -2304,6 +2419,27 @@ export class BatchService {
     }
     this.#save();
     return { kind: 'ok', sha: commit };
+  }
+
+  /**
+   * The lead's *passed* notice (P4): the cars to merge, in order. T5-129: only those with commits of their own over the
+   * train's base (T5-124); the rest are named as having nothing to merge, as they have no pull request to merge.
+   */
+  async #passedText(repoPath: string, train: KeptTrain, commit: string): Promise<string> {
+    const cars = train.cars ?? [];
+    const own = new Set(
+      (await this.#ownCarsOf(repoPath, train, commit, cars)).map((c) => c.branch),
+    );
+    const base = this.#batches.get(repoPath)?.base ?? 'main';
+    const toMerge = cars.filter((c) => own.has(c.branch)).map((c) => named(c.branch));
+    const empty = cars.filter((c) => !own.has(c.branch)).map((c) => named(c.branch));
+    const head = `Train passed on \`${short(commit)}\``;
+    if (toMerge.length === 0)
+      return `${head}: none of its branches has anything to merge: each head is in \`${base}\` already.`;
+    const ask = `${head}: ask the user once to merge ${toMerge.join(', ')} in that order, with \`git fetch origin\` after each.`;
+    if (empty.length === 0) return ask;
+    const one = empty.length === 1;
+    return `${ask} ${empty.join(', ')} ${one ? 'has' : 'have'} nothing to merge: ${one ? 'its head is' : 'their heads are'} in \`${base}\` already.`;
   }
 
   /** The sprints this branch's sprint file says it depends on, that haven't merged. */

@@ -209,6 +209,19 @@ a train no branch had merged read *2 of 4 merged*, and the lead's `gate` reports
 - **A lead whose session is gone is dropped by every check of its repo**, its `batch` read's included, not only by a
   check that finds a branch of its batch or a start's join.
 
+*Amended 2026-12-17 (T5-129, T5-133).* The *passed* notice asked the user to merge a car with nothing to merge, which
+has no pull request, and such a car read *working* once its train merged, in the batch and after it dissolved. Reads
+just after a start's *Confirm* listed only the branches whose sessions had started, under the mode before the tick.
+
+- **The *passed* notice names only the cars with commits of their own**, in order, and says the rest have nothing to
+  merge, their heads in the default branch already.
+- **A car with nothing to merge reads merged once its train merged**, from the check that saw the train merge, while
+  its head is still the one it rode in at; it stays merged once the batch dissolved, and is cleaned up with the other
+  merged cars.
+- **A confirmed start that joins the lead's batch is known to the batch at once**: its ticked rows' branches, shown
+  as *starting* in `batch` and `train` until each joins, and its *Semi-auto* tick as the batch's mode until the start
+  ended. In memory only: nothing it holds is a fact a later check needs.
+
 ## Alternatives considered
 
 - **Build the train in a worktree** (a checkout, `git merge` per branch). Rejected by P1: `merge-tree` and
