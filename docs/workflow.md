@@ -43,7 +43,9 @@ A lesson from a retro goes in the skill when it holds for any repo, and here whe
   refuses when a branch's head on `origin` moved since the build. One run at a time, behind the same lock.
 - **A worker never runs `pnpm ci:report` or `pnpm ci:local`**: its close is `pnpm typecheck`, `pnpm lint`,
   `pnpm exec prettier --check` on the files it changed and `pnpm exec vitest related --run` on them (maintainer,
-  2026-12-14, the batch of 2026-12-14's retro), then the e2e specs its boundary names (`pnpm e2e e2e/<name>.spec.ts`,
+  2026-12-14, the batch of 2026-12-14's retro), **every file it changed, stylesheets, fixtures and JSON
+  included, never a list cut to `.ts` and `.tsx`** (the batch of 2026-12-17, T4-53: T7-22's and T7-23's closes passed
+  `related` only their `.ts`/`.tsx` files, so `styles.test.ts` never ran and the train's first gate failed on it), then the e2e specs its boundary names (`pnpm e2e e2e/<name>.spec.ts`,
   no `--`: `CLAUDE.md` → *Toolchain*), a push, and `gate` with `kind: check` on the pushed head. The whole
   `pnpm check` runs once, in the train's gate. In that batch six workers ran it about a dozen times between them,
   1.5 to 3 min each, and four at once queued about 14 min for the lock.
