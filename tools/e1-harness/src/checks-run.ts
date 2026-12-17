@@ -1668,6 +1668,9 @@ const DRIVES: Record<Scenario, Drive> = {
   // T7-26: a plan approved from Fly, plainly and with edits accepted, in a session started in *Manual*.
   'fly-approve': flyApproveDrive,
 
+  // T7-21: the tool a turn runs now: in a row, at once, and in a subagent.
+  'running-tool': runningToolDrive,
+
   /**
    * Which `env` a session runs with when its launch environment and the folder's two settings files set the same
    * keys (T2-26 trial on 2.1.340). Its status line, run at start, first writes what it got; no prompt, no tokens.
@@ -3108,4 +3111,55 @@ async function flyApproveDrive(d: Driver): Promise<void> {
   d.mark('userPlansAdded', filesIn(userPlans).filter((f) => !userPlansBefore.includes(f)).length);
   const keysAfter = claudeJsonKeys();
   d.mark('keysAdded', JSON.stringify(keysAfter.filter((k) => !keysBefore.includes(k))));
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// T7-21 (#226): the tool a turn runs now, for Fly's pop-out band and the HUD's head. Three short turns in one launch:
+// a Bash command then a Read, two Bash calls at once, and a foreground subagent's Bash call. In `check-background`'s
+// folder, trusted already, as `edit-paths` is; `acceptEdits`, and any Bash prompt approved by `turn`.
+
+async function runningToolDrive(d: Driver): Promise<void> {
+  const folder = join(dirname(d.cwd), 'check-background');
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, 'e1-running.txt'), 'running\n');
+  const id = randomUUID();
+  d.mark('id', id);
+  const launchedAt = now();
+  const session = d.launch(
+    ['--session-id', id, '--permission-mode', 'acceptEdits'],
+    'A',
+    {},
+    folder,
+  );
+  d.mark('pid', session.pid);
+  await d.ready(session, launchedAt, id);
+  const prompts = [
+    'Use the Bash tool to run `sleep 2 && echo e1-running`. Then use the Read tool to read e1-running.txt. Use no other tools. Reply with just the word done.',
+    'In one message, make two Bash tool calls at once, in parallel: `sleep 2 && echo e1-par-a` and `sleep 2 && echo e1-par-b`. Use no other tools. Reply with just the word done.',
+    'Use the Agent tool once, with run_in_background set to false so you wait for it, and a general-purpose agent whose whole task is to run the Bash command `sleep 1 && echo e1-agent-running` and report its output. Use no other tools. Reply with just the word done.',
+  ];
+  for (const [n, prompt] of prompts.entries()) {
+    const { typedAt, stop } = await d.turn(session, prompt);
+    d.mark(`turn${String(n + 1)}At`, typedAt);
+    d.mark(`turn${String(n + 1)}StopAt`, stop.at);
+    await delay(1000);
+  }
+  // On 2.1.351 the agent ran in the background though asked not to (this check's first run, 2026-12-17): its report
+  // wakes the session for a turn of its own, and an `/exit` before that ends waits on it. Waited for, when it ran so.
+  const lastStop = d
+    .eventsSince(launchedAt)
+    .filter((e) => e.payload.hook_event_name === 'Stop')
+    .at(-1);
+  const background = (lastStop?.payload.background_tasks ?? []).some((t) => t.type === 'subagent');
+  d.mark('agentInBackground', background ? 'yes' : 'no');
+  if (background && lastStop !== undefined) {
+    const woke = await d
+      .hook((p) => p.hook_event_name === 'UserPromptSubmit', lastStop.at + 1, 60_000)
+      .catch(() => undefined);
+    if (woke !== undefined)
+      await d.hook((p) => p.hook_event_name === 'Stop', woke.at, 60_000).catch(() => undefined);
+    await delay(1000);
+  }
+  await d.exit(session);
+  rmSync(join(folder, 'e1-running.txt'), { force: true });
 }

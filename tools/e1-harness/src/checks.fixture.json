@@ -7763,5 +7763,299 @@
     ],
     "registry": [],
     "statuses": []
+  },
+  "running-tool": {
+    "source": "2026-12-17T07-24-01.753Z-checks",
+    "marks": [
+      {
+        "scenario": "running-tool",
+        "key": "startAt",
+        "value": 0.0
+      },
+      {
+        "scenario": "running-tool",
+        "key": "turn1At",
+        "value": 2238.3
+      },
+      {
+        "scenario": "running-tool",
+        "key": "turn1StopAt",
+        "value": 6137.7
+      },
+      {
+        "scenario": "running-tool",
+        "key": "turn2At",
+        "value": 7149.7
+      },
+      {
+        "scenario": "running-tool",
+        "key": "turn2StopAt",
+        "value": 11136.7
+      },
+      {
+        "scenario": "running-tool",
+        "key": "turn3At",
+        "value": 12150.7
+      },
+      {
+        "scenario": "running-tool",
+        "key": "turn3StopAt",
+        "value": 15948.8
+      },
+      {
+        "scenario": "running-tool",
+        "key": "agentInBackground",
+        "value": "yes"
+      }
+    ],
+    "events": [
+      {
+        "at": 2491.0,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "running-1"
+        },
+        "tag": "running-tool"
+      },
+      {
+        "at": 3378.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "tool_name": "Bash",
+          "tool_use_id": "toolu_01HGkcsRfrAVqWJFCwEKns3Z",
+          "tool_input": {
+            "command": "sleep 2 && echo e1-running"
+          },
+          "session_id": "running-1"
+        },
+        "tag": "running-tool"
+      },
+      {
+        "at": 3661.0,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "tool_name": "Read",
+          "tool_use_id": "toolu_01VbvPWXkqpg2FKAKsVCgpX5",
+          "tool_input": {
+            "file_path": "/private/tmp/canopy-e1/check-background/e1-running.txt"
+          },
+          "session_id": "running-1"
+        },
+        "tag": "running-tool"
+      },
+      {
+        "at": 3673.3,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "tool_name": "Read",
+          "tool_use_id": "toolu_01VbvPWXkqpg2FKAKsVCgpX5",
+          "tool_input": {
+            "file_path": "/private/tmp/canopy-e1/check-background/e1-running.txt"
+          },
+          "session_id": "running-1"
+        },
+        "tag": "running-tool"
+      },
+      {
+        "at": 5533.9,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "tool_name": "Bash",
+          "tool_use_id": "toolu_01HGkcsRfrAVqWJFCwEKns3Z",
+          "tool_input": {
+            "command": "sleep 2 && echo e1-running"
+          },
+          "session_id": "running-1"
+        },
+        "tag": "running-tool"
+      },
+      {
+        "at": 6137.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "background_tasks": [],
+          "session_id": "running-1"
+        },
+        "tag": "running-tool"
+      },
+      {
+        "at": 7372.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "running-1"
+        },
+        "tag": "running-tool"
+      },
+      {
+        "at": 8197.9,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "tool_name": "Bash",
+          "tool_use_id": "toolu_01TgRVXX4CNGkrrEZzUCrVrw",
+          "tool_input": {
+            "command": "sleep 2 && echo e1-par-a"
+          },
+          "session_id": "running-1"
+        },
+        "tag": "running-tool"
+      },
+      {
+        "at": 8410.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "tool_name": "Bash",
+          "tool_use_id": "toolu_01GpmmhZJCdigJZbwt2fzeWq",
+          "tool_input": {
+            "command": "sleep 2 && echo e1-par-b"
+          },
+          "session_id": "running-1"
+        },
+        "tag": "running-tool"
+      },
+      {
+        "at": 10307.5,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "tool_name": "Bash",
+          "tool_use_id": "toolu_01TgRVXX4CNGkrrEZzUCrVrw",
+          "tool_input": {
+            "command": "sleep 2 && echo e1-par-a"
+          },
+          "session_id": "running-1"
+        },
+        "tag": "running-tool"
+      },
+      {
+        "at": 10451.9,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "tool_name": "Bash",
+          "tool_use_id": "toolu_01GpmmhZJCdigJZbwt2fzeWq",
+          "tool_input": {
+            "command": "sleep 2 && echo e1-par-b"
+          },
+          "session_id": "running-1"
+        },
+        "tag": "running-tool"
+      },
+      {
+        "at": 11136.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "background_tasks": [],
+          "session_id": "running-1"
+        },
+        "tag": "running-tool"
+      },
+      {
+        "at": 12377.6,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "running-1"
+        },
+        "tag": "running-tool"
+      },
+      {
+        "at": 13965.8,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "tool_name": "Agent",
+          "tool_use_id": "toolu_011wa9TYB3xFgsNmJxnS3n5v",
+          "session_id": "running-1"
+        },
+        "tag": "running-tool"
+      },
+      {
+        "at": 13978.8,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "tool_name": "Agent",
+          "tool_use_id": "toolu_011wa9TYB3xFgsNmJxnS3n5v",
+          "session_id": "running-1"
+        },
+        "tag": "running-tool"
+      },
+      {
+        "at": 14866.7,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PreToolUse",
+          "tool_name": "Bash",
+          "tool_use_id": "toolu_01PAsPsj1iiFamkM1L7bc1XX",
+          "agent_id": "ace960a3a289b416e",
+          "tool_input": {
+            "command": "sleep 1 && echo e1-agent-running"
+          },
+          "session_id": "running-1"
+        },
+        "tag": "running-tool"
+      },
+      {
+        "at": 15926.0,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "PostToolUse",
+          "tool_name": "Bash",
+          "tool_use_id": "toolu_01PAsPsj1iiFamkM1L7bc1XX",
+          "agent_id": "ace960a3a289b416e",
+          "tool_input": {
+            "command": "sleep 1 && echo e1-agent-running"
+          },
+          "session_id": "running-1"
+        },
+        "tag": "running-tool"
+      },
+      {
+        "at": 15948.8,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "background_tasks": [
+            {
+              "type": "subagent",
+              "status": "running"
+            }
+          ],
+          "session_id": "running-1"
+        },
+        "tag": "running-tool"
+      },
+      {
+        "at": 16737.4,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "UserPromptSubmit",
+          "session_id": "running-1"
+        },
+        "tag": "running-tool"
+      },
+      {
+        "at": 17471.6,
+        "transport": "command",
+        "payload": {
+          "hook_event_name": "Stop",
+          "background_tasks": [],
+          "session_id": "running-1"
+        },
+        "tag": "running-tool"
+      }
+    ],
+    "registry": [],
+    "statuses": []
   }
 }

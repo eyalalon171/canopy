@@ -52,7 +52,9 @@ export type FlyEvent =
   | { readonly type: 'task'; readonly done: boolean; readonly subject: string }
   // Sprint 7.7 (P12): a turn opened, and the questions the user answered in it.
   | ({ readonly type: 'turn-start' } & FlyTurnOpened)
-  | { readonly type: 'answers'; readonly answers: readonly FlyAnswer[] };
+  | { readonly type: 'answers'; readonly answers: readonly FlyAnswer[] }
+  // T7-21: the tools the session runs now, all of them each time; none once the turn ends.
+  | { readonly type: 'running'; readonly calls: readonly FlyRunningCall[] };
 
 /** The longest prompt Fly keeps for *You asked* (P12), as long as a dialog's text. */
 export const FLY_PROMPT_MAX = FLY_DIALOG_MAX;
@@ -335,4 +337,45 @@ export function isFlyVia(value: unknown): value is FlyVia {
 /** The action a choice is, as a row names it. */
 export function choiceAction(choice: FlyChoice): FlyCardAction {
   return choice.kind === 'answers' ? 'answer' : choice.kind;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// T7-21 (#226): the tool a session runs now, for the pop-out's band and the HUD's head while its turn is open. The
+// adapter reads it from the turn's `PreToolUse` and `PostToolUse` (ADR 0004); main keeps it in memory for the open turn
+// only, and makes a path relative to the session's folder or leaves it out.
+
+/** The longest text a running tool shows, in characters, before its `…`. */
+export const FLY_RUNNING_TEXT_MAX = 120;
+
+/** How many of a session's running tools main keeps: more than a turn runs at once. */
+export const FLY_RUNNING_MAX = 16;
+
+/** A tool call as the adapter reports it: a command's first line, cut, or the absolute path it names. */
+export interface FlyRunningCall {
+  readonly tool: string;
+  readonly command?: string;
+  readonly path?: string;
+  /** Made inside one of the turn's subagents. */
+  readonly agent?: true;
+}
+
+/** A running tool as the window shows it: its name, and a command or a path inside the session's folder. */
+export interface FlyRunningTool {
+  readonly tool: string;
+  readonly text?: string;
+  readonly agent?: true;
+}
+
+/** A session's running tools, oldest first, as main sends them each time they change; none when its turn ended. */
+export interface FlyRunning {
+  readonly sessionId: string;
+  readonly tools: readonly FlyRunningTool[];
+}
+
+/** A text cut to one line of at most `max` characters, with `…` where anything was left out. */
+export function oneLine(text: string, max = FLY_RUNNING_TEXT_MAX): string {
+  const trimmed = text.trim();
+  const first = trimmed.split('\n', 1)[0]?.trimEnd() ?? '';
+  const shown = first.length < trimmed.length ? `${first} …` : first;
+  return shown.length > max ? `${shown.slice(0, max - 1)}…` : shown;
 }

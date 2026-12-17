@@ -15,6 +15,9 @@ import { conversationStart } from '../../../src/main/agents/claude/conversation.
 import { editedPath } from '../../../src/main/agents/claude/edits.ts';
 // Sprint 7.1: Fly's reading of a dialog, a task and a turn's start, as the adapter reads them. Type imports only.
 import { flyDialog, flyEvent, turnFrom } from '../../../src/main/agents/claude/fly.ts';
+// T7-21: the running tools as the adapter follows them, its `shared/fly` import through `resolve-ts.ts`.
+import { RunningTools } from '../../../src/main/agents/claude/running.ts';
+import type { FlyRunningCall } from '../../../src/shared/fly.ts';
 import type { ReceivedEvent, ReceivedStatus } from './listener.ts';
 import type { RegistryRecord } from './registry.ts';
 import {
@@ -101,6 +104,8 @@ export const SCENARIOS = [
   'resize-redraw',
   // T7-26: a plan approved from Fly in a session started in *Manual*, then the plan's write and another. Four turns.
   'fly-approve',
+  // T7-21: the tool a turn runs now, from its `PreToolUse` and `PostToolUse`: in a row, at once, in a subagent. Three turns.
+  'running-tool',
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -2509,6 +2514,14 @@ export const CHECKS: readonly Check[] = [
       ),
     ],
   },
+  // T7-21: the tool a session runs now, for Fly's pop-out band and the HUD's head.
+  {
+    name: 'running-tool',
+    scenario: 'running-tool',
+    source: 'T7-21 (#226), ADR 0003',
+    why: "Fly shows the tool a turn runs now from its `PreToolUse` to its `PostToolUse`, paired by `tool_use_id`: a Bash command, a path, calls at once and a subagent's.",
+    score: (rec) => scoreRunningTool(rec),
+  },
 ];
 
 /**
@@ -3060,6 +3073,87 @@ function scoreResizeRedraw(rec: ScenarioRecording): Assertion[] {
       'the launch added no key to `~/.claude.json`',
       count > 0 && added.length === 0,
       added.length === 0 ? `${String(count)} keys, none added` : `added: ${added.join(', ')}`,
+    ),
+  ];
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// T7-21: the tool a turn runs now, replayed through the adapter's own `RunningTools` in the order the hooks arrived.
+
+/** What the adapter's running tools showed over one turn's hooks: every list it reported, and what was left. */
+function replayRunning(turn: readonly ReceivedEvent[]): {
+  readonly shown: readonly (readonly FlyRunningCall[])[];
+  readonly left: readonly FlyRunningCall[];
+} {
+  const shown: (readonly FlyRunningCall[])[] = [];
+  const running = new RunningTools((calls) => shown.push(calls));
+  running.open();
+  for (const e of turn) {
+    if (e.payload.hook_event_name === 'Stop') break;
+    running.hook(e.payload);
+  }
+  return { shown, left: shown.at(-1) ?? [] };
+}
+
+function scoreRunningTool(rec: ScenarioRecording): Assertion[] {
+  const failure = rec.marks.get('failed');
+  if (typeof failure === 'string') return [ok('the scenario ran', false, failure)];
+  const turnOf = (n: number) =>
+    hooks(rec, num(rec, `turn${String(n)}At`), num(rec, `turn${String(n)}StopAt`) + 1);
+  const turns = [turnOf(1), turnOf(2), turnOf(3)];
+  const calls = turns.flat().filter((e) => /^(Pre|Post)ToolUse/.test(e.payload.hook_event_name));
+  const idOf = (e: ReceivedEvent) => payloadOf(e)['tool_use_id'];
+  const preIds = new Set(
+    calls.filter((e) => e.payload.hook_event_name === 'PreToolUse').map((e) => idOf(e)),
+  );
+  const unpaired = calls.filter(
+    (e) => e.payload.hook_event_name !== 'PreToolUse' && !preIds.has(idOf(e)),
+  );
+  const [one, two, three] = turns.map((t) => replayRunning(t));
+  const seen = (r: typeof one) => r?.shown.flat() ?? [];
+  const command = seen(one).find((c) => c.tool === 'Bash')?.command;
+  const path = seen(one).find((c) => c.tool === 'Read')?.path;
+  const most = Math.max(
+    0,
+    ...(two?.shown.map((l) => l.filter((c) => c.tool === 'Bash').length) ?? []),
+  );
+  const agentCalls = turns[2]?.filter((e) => typeof e.payload.agent_id === 'string') ?? [];
+  const agentShown = seen(three).filter((c) => c.agent === true);
+  // A background subagent's call can start in the turn and outlive its Stop (2.1.351): the turn's end clears it.
+  const left = [one, two, three].map(
+    (r) =>
+      r?.left
+        .filter((c) => c.agent !== true)
+        .map((c) => c.tool)
+        .join('+') || '-',
+  );
+  const background = rec.marks.get('agentInBackground');
+  return [
+    ok(
+      'every `PreToolUse` and `PostToolUse` carries its `tool_use_id`, and each `PostToolUse` pairs with a `PreToolUse` by it',
+      calls.length > 0 && calls.every((e) => typeof idOf(e) === 'string') && unpaired.length === 0,
+      `${String(calls.length)} hooks, ${String(calls.filter((e) => typeof idOf(e) !== 'string').length)} without an id, ${String(unpaired.length)} unpaired`,
+    ),
+    ok(
+      "the adapter shows a Bash call's command and a Read's absolute path while each runs",
+      command === 'sleep 2 && echo e1-running' && path?.endsWith('/e1-running.txt') === true,
+      `${JSON.stringify(command ?? null)}, ${JSON.stringify(path ?? null)}`,
+    ),
+    // A check of a race asserts that it happened: the two calls must have run at once.
+    {
+      what: 'two Bash calls made at once show together',
+      verdict: most >= 2 ? 'PASS' : 'WARN',
+      measured: `at most ${String(most)} at once`,
+    },
+    ok(
+      "a subagent's calls carry `agent_id` inside the open turn, and show marked as a subagent's",
+      agentCalls.length > 0 && agentShown.some((c) => c.tool === 'Bash'),
+      `${String(agentCalls.length)} hooks with agent_id; shown: ${agentShown.map((c) => c.tool).join(', ') || 'none'}; the agent ran ${background === 'yes' ? 'in the background' : 'in the foreground'}`,
+    ),
+    ok(
+      "each of the session's own calls' `PostToolUse` came before its turn's `Stop`: nothing of its own was left running",
+      left.every((l) => l === '-'),
+      `left at each Stop: ${left.join(', ')}`,
     ),
   ];
 }

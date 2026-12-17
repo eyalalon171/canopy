@@ -204,6 +204,8 @@ import {
 import type { Ask } from '../shared/asks';
 import { stopAsked } from './stop-session'; // T7-20 (T5-119)
 import { isLeaveKey } from './leave-key'; // T7-28
+import { FLY_RUNNING_CHANNELS } from '../shared/api'; // T7-21
+import { RunningTools } from './fly/running'; // T7-21
 
 // Development runs keep their data in `canopy-dev`, and tests and checks in a folder of their own, packaged or not
 // (sprint 1.2, P10; sprint 4.1, ADR 0016).
@@ -535,6 +537,10 @@ const sessions = new Sessions(
     },
     // 7.1, P3: a dialog the session waits on, or a task it made or finished.
     fly: (sessionId, event) => {
+      if (event.type === 'running') {
+        runningTools.set(sessionId, event.calls); // T7-21: memory only, for the open turn
+        return;
+      }
       if (event.type === 'dialog')
         fly?.queue.dialog(sessionId, event.dialog, event.request); // 7.2, P8: with its request
       else if (event.type === 'turn-start') {
@@ -2028,6 +2034,7 @@ async function main(): Promise<void> {
   registerProjects(); // sprint 7.5
   registerAskWithOptions(); // T5-116
   registerSpendMarks(); // T7-4
+  registerFlyRunning(); // T7-21
   // The workflow plugin (sprint 5.3): a repo's choice, for its sessions started or reopened from then on.
   ipcMain.handle(CHANNELS.setWorkflowPlugin, async (event, path: unknown, on: unknown) => {
     if (!fromOurWindow(event) || typeof path !== 'string' || typeof on !== 'boolean') return false;
@@ -2815,4 +2822,21 @@ function registerLeaveKey(win: BrowserWindow): void {
     event.preventDefault();
     send(LEAVE_KEY_CHANNELS.pressed);
   });
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// T7-21 (#226): the tools each session runs now, from its adapter, kept in memory for its open turn only and sent to
+// the window as each changes. A path is shown relative to the session's folder, and one outside it not at all.
+
+const runningTools = new RunningTools(
+  (sessionId) => folders.get(sessionId) ?? saved?.get(sessionId)?.folder,
+  (running) => {
+    send(FLY_RUNNING_CHANNELS.changed, running);
+  },
+);
+
+function registerFlyRunning(): void {
+  ipcMain.handle(FLY_RUNNING_CHANNELS.read, (event) =>
+    fromOurWindow(event) ? runningTools.all() : [],
+  );
 }

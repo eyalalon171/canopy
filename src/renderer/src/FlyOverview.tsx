@@ -41,6 +41,7 @@ import {
   StatusLine,
   TRAIN_WORD,
   WaitsOn,
+  useRunning, // T7-21
 } from './FlyParts';
 import { isLead, lastLine, overviewRepos, placeText, sessionWhere } from './fly-view';
 import { Light } from './Light';
@@ -338,6 +339,7 @@ function PopoutBody({
       ? asked?.sender
       : (messageSender(messages.values(), session.id, asked.sender) ?? asked.sender);
   const dialog = card !== undefined && card.kind === 'needs-you' && card.dialog !== undefined;
+  const running = useRunning(session.id); // T7-21
   // T7-36: the HUD's cues and its reveal, under the band.
   const cue = useScrollCue(bodyRef, true);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -346,7 +348,7 @@ function PopoutBody({
   const scrolls = cue.above || cue.below;
   return (
     <>
-      <StatusBand session={session} now={now} />
+      <StatusBand session={session} now={now} running={running} />
       {scrolls && (
         <p className="fly-hud-more fly-popout-more above" aria-hidden={!cue.above}>
           <ScrollKey up /> More above

@@ -156,6 +156,20 @@ describe('Claude adapter', () => {
     ]);
   });
 
+  // T7-21: the tools the open turn runs, from its PreToolUse and PostToolUse; none once it ends, and none after.
+  it('reports the running tools while the turn is open, and none once it ends', () => {
+    const running = () =>
+      flies.flatMap((f) => (f.event.type === 'running' ? [f.event.calls.map((c) => c.tool)] : []));
+    hook('PreToolUse', { tool_name: 'Bash', tool_use_id: 'b0', tool_input: { command: 'ls' } });
+    hook('UserPromptSubmit', { prompt: 'Run it' });
+    hook('PreToolUse', { tool_name: 'Bash', tool_use_id: 'b1', tool_input: { command: 'ls' } });
+    hook('PreToolUse', { tool_name: 'Read', tool_use_id: 'r1', tool_input: { file_path: '/w/a' } });
+    hook('PostToolUse', { tool_name: 'Bash', tool_use_id: 'b1' });
+    hook('Stop', { last_assistant_message: 'done' });
+    hook('PreToolUse', { tool_name: 'Bash', tool_use_id: 'b2', agent_id: 'a1' });
+    expect(running()).toEqual([['Bash'], ['Bash', 'Read'], ['Read'], []]);
+  });
+
   // Sprint 5.12, P2: an edit's path at its PreToolUse, for the ownership warning; a read's is not an edit.
   it('passes on the path an Edit, Write or NotebookEdit is about to change, and nothing else', () => {
     hook('UserPromptSubmit', { prompt: 'Edit it' });
