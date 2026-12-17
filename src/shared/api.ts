@@ -1079,6 +1079,13 @@ export interface Settings {
      */
     readonly askInText: Readonly<Record<string, true>>;
   };
+  /**
+   * T5-120: Canopy's own session, which belongs to no repo. With `askWithOptions` (on by default) it gets the adapter's
+   * ask line, as a repo's sessions do with T5-116's *Ask with options*.
+   */
+  readonly canopySession: {
+    readonly askWithOptions: boolean;
+  };
 }
 
 /** One setting, by its place in `Settings`, and the value it takes. */
@@ -1098,6 +1105,7 @@ export interface SettingValues {
   'plans.sprintsStartIn': StartIn;
   'plans.tasksStartIn': StartIn;
   'modes.default': Mode; // sprint 7.6, P2
+  'canopySession.askWithOptions': boolean; // T5-120
 }
 
 export type SettingKey = keyof SettingValues;
@@ -1788,4 +1796,21 @@ export interface CanopyApi {
 export const FLY_RUNNING_CHANNELS = {
   read: 'fly:running-read',
   changed: 'fly:running',
+} as const;
+
+// T5-120: Canopy's own session's *New conversation*, on its card. Main ends the running one, after the user's yes, and
+// the next start, which the window asks for at once, is a new conversation that the next launch resumes in its place.
+// The window names no conversation: main keeps which one is resumed.
+
+export interface CanopyApi {
+  /**
+   * Makes Canopy's session start a new conversation next: a running one ends first, once the user confirms. Resolves
+   * true when the window should start it again, false when the user cancelled or it's off in this run.
+   */
+  newCanopyConversation(): Promise<boolean>;
+}
+
+/** T5-120: the IPC channel of Canopy's session's *New conversation*. */
+export const CANOPY_NEW_CONVERSATION_CHANNELS = {
+  start: 'canopy-session:new-conversation',
 } as const;

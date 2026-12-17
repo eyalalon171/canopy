@@ -703,16 +703,20 @@ body,
   container: session-line / inline-size;
 }
 
-.reopen-glyph {
+/* T5-120: Canopy's card's *New conversation* the same way: *New* while there's room, else a + alone. */
+.reopen-glyph,
+.new-conversation-glyph {
   display: none;
 }
 
 @container session-line (max-width: 130px) {
-  .reopen-word {
+  .reopen-word,
+  .new-conversation-word {
     display: none;
   }
 
-  .reopen-glyph {
+  .reopen-glyph,
+  .new-conversation-glyph {
     display: inline;
   }
 

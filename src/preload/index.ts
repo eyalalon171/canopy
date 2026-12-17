@@ -23,6 +23,7 @@ import {
   ASK_WITH_OPTIONS_CHANNELS, // T5-116
   LEAVE_KEY_CHANNELS, // T7-28
   FLY_RUNNING_CHANNELS, // T7-21
+  CANOPY_NEW_CONVERSATION_CHANNELS, // T5-120
   type CanopyApi,
 } from '../shared/api';
 import { changesPollFromArgv } from '../shared/changes-poll'; // T4-31
@@ -406,6 +407,12 @@ const api: CanopyApi = {
   flyRunning: () =>
     ipcRenderer.invoke(FLY_RUNNING_CHANNELS.read) as ReturnType<CanopyApi['flyRunning']>,
   onFlyRunning: (listener) => subscribe(FLY_RUNNING_CHANNELS.changed, listener),
+
+  // T5-120: Canopy's session's New conversation; main asks the user and keeps which conversation is resumed.
+  newCanopyConversation: () =>
+    ipcRenderer.invoke(CANOPY_NEW_CONVERSATION_CHANNELS.start) as ReturnType<
+      CanopyApi['newCanopyConversation']
+    >,
 };
 
 contextBridge.exposeInMainWorld('canopy', api);

@@ -50,6 +50,8 @@ export const DEFAULT_SETTINGS: Settings = {
   // Sprint 7.5 (P1, P5): no repo has a permission mode or a spend figure of its own until the user sets one.
   // T5-116: every repo has *Ask with options* on until the user turns it off.
   projects: { permissionModes: {}, spendFigures: {}, askInText: {} },
+  // T5-120: Canopy's own session gets the ask line until the user turns it off.
+  canopySession: { askWithOptions: true },
 };
 
 export const SETTING_KEYS: readonly SettingKey[] = [
@@ -68,6 +70,7 @@ export const SETTING_KEYS: readonly SettingKey[] = [
   'plans.sprintsStartIn',
   'plans.tasksStartIn',
   'modes.default', // sprint 7.6
+  'canopySession.askWithOptions', // T5-120
 ];
 
 export function isSettingKey(value: unknown): value is SettingKey {
@@ -162,6 +165,11 @@ export function checkValue<K extends SettingKey>(key: K, value: unknown): Checke
       // Sprint 7.6, P2.
       case 'modes.default':
         return isMode(value) ? { ok: true, value } : { ok: false, reason: 'Unknown mode.' };
+      // T5-120.
+      case 'canopySession.askWithOptions':
+        return typeof value === 'boolean'
+          ? { ok: true, value }
+          : { ok: false, reason: 'Must be on or off.' };
     }
     return { ok: false, reason: 'Unknown setting.' };
   })();

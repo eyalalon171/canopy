@@ -5,8 +5,9 @@
  * `/canopy:batch` in a repo's folder waits for the user's *Confirm*, the session started there becomes the lead by its
  * own `start_sessions`, and a plan item Canopy's session starts joins no batch. Two sessions that keep waking each
  * other get their next message held by the loop guard until a turn from the user (P5), a lead and its own batch's
- * worker only after 10 wakes (T5-131). The app's notices are signed
- * *the Canopy app* (P6). The built app, its own app data and the fake `claude`, which replays only measured sequences.
+ * worker only after 10 wakes (T5-131). The app's notices are signed *the Canopy app* (P6). It gets the ask line unless
+ * Settings turns it off, and its card's *New conversation* starts it fresh, the next launch resuming the new one
+ * (T5-120). The built app, its own app data and the fake `claude`, which replays only measured sequences.
  */
 import { execFileSync } from 'node:child_process';
 import {
@@ -243,6 +244,92 @@ test("Canopy's session: pinned, running within 10 s, resumed after a relaunch, r
     await expect(d.canopyCard).toHaveAttribute('data-light', 'idle', { timeout: 10_000 });
   } finally {
     await third.app.close();
+  }
+});
+
+test("Canopy's session: the ask line, off in Settings; New conversation starts it fresh, and the next launch resumes the new one (T5-120)", async () => {
+  test.setTimeout(120_000);
+  const repo = join(work, 'fresh');
+  git(work, 'init', '-q', '-b', 'main', repo);
+  const data = join(workLink, 'data-fresh');
+  reposFile(data, repo, 'fresh', false);
+  const claudeConfigDir = join(work, 'claude-config-fresh');
+  const conversationOf = async (terminal: ReturnType<ReturnType<typeof driver>['terminal']>) =>
+    /fake agent ready \(session ([0-9a-f-]+)\)/.exec(await terminal.innerText())?.[1] ?? '';
+
+  const first = await launchCanopy({ data, pick: repo, claudeConfigDir, canopySession: true });
+  let fresh: string;
+  try {
+    const { page, app } = first;
+    const d = driver(page);
+    await expect(d.canopyCard).toBeVisible({ timeout: 10_000 });
+    const key = await d.canopyKey();
+    await d.session(key).click();
+    // On by default: the adapter's ask line, as a repo's sessions get it (T5-116), in its own flag.
+    await expect(d.terminal(key)).toContainText(
+      /appended: Canopy shows your questions to the user\s+\(1 lines\)/,
+    );
+    const old = await conversationOf(d.terminal(key));
+    expect(old).not.toBe('');
+    await d.type(key, 'prompt hello from the user');
+    await d.type(key, 'done');
+    await expect(d.canopyCard).toHaveAttribute('data-light', 'seen');
+
+    // Off on Settings' Claude page: saved in Canopy's settings, for its next start.
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await page
+      .getByRole('navigation', { name: 'Settings pages' })
+      .getByRole('button', { name: 'Claude', exact: true })
+      .click();
+    const ask = page.getByLabel('Ask with options');
+    await expect(ask).toBeChecked();
+    await ask.click();
+    await expect(ask).not.toBeChecked();
+    await expect
+      .poll(
+        () =>
+          (
+            JSON.parse(readFileSync(join(data, 'settings.json'), 'utf8')) as {
+              canopySession?: { askWithOptions?: unknown };
+            }
+          ).canopySession?.askWithOptions,
+      )
+      .toBe(false);
+    await page.getByRole('button', { name: 'Close Settings' }).click();
+
+    // New conversation, on the running card: asked first, then a new card in a new conversation, with no ask line.
+    await d.session(key).click();
+    await d.canopyCard.getByRole('button', { name: 'New conversation' }).click();
+    await expect(d.canopyCard).not.toHaveAttribute('data-session-key', key);
+    const next = await d.canopyKey();
+    await expect(d.canopyCard).toHaveClass(/selected/);
+    await expect(d.terminal(next)).toContainText('fake agent ready');
+    fresh = await conversationOf(d.terminal(next));
+    expect(fresh).not.toBe('');
+    expect(fresh).not.toBe(old);
+    await expect(d.terminal(next)).not.toContainText('appended:');
+    expect(
+      await app.evaluate(() => (globalThis as unknown as { __asked: string[] }).__asked),
+    ).toContain('Start a new conversation with Canopy?');
+    await expect(page.locator('.canopy-pinned .session')).toHaveCount(1);
+    await d.type(next, 'prompt a new start');
+    await d.type(next, 'done');
+    await expect(d.canopyCard).toHaveAttribute('data-light', 'seen');
+  } finally {
+    await first.app.close();
+  }
+
+  // The next launch resumes the new conversation, not the old one.
+  const second = await launchCanopy({ data, pick: repo, claudeConfigDir, canopySession: true });
+  try {
+    const d = driver(second.page);
+    await expect(d.canopyCard).toBeVisible({ timeout: 10_000 });
+    const key = await d.canopyKey();
+    await d.session(key).click();
+    await expect(d.terminal(key)).toContainText(`fake agent resumed (session ${fresh})`);
+    await expect(d.terminal(key)).toContainText('earlier: a new start');
+  } finally {
+    await second.app.close();
   }
 });
 
