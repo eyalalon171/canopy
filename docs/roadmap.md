@@ -283,6 +283,8 @@ script, left out of 2.4's Settings, moved to sprint 5.2 (maintainer, 2026-12-08)
 | T4-56 | `coordinated-start.spec.ts:61` and `session-actions.spec.ts:114` run 7.4–7.7 s alone at 4 workers, close to the 8 s budget and likely over in a full gate (T4-54) | ⚪ | T4-54 (the batch of 2026-12-17) | `soon` before each click on a target still being drawn; `typeLine` in `:114` (`launchOn`'s `type` still clicks twice per line) | |
 | T4-57 | A Playwright click on a target not drawn yet looks again only every 500 ms after its first 270 ms, the backoff `soon` was made for (T4-35), and most specs click an ask's *Confirm* without waiting for it first (T4-54) | ⚪ | T4-54 (the batch of 2026-12-17) | A helper in `e2e/app.ts` that waits with `soon` and then clicks, used for an ask's *Confirm* across the specs; low | |
 | T4-58 | `fly.spec.ts`'s deny test typed its next `flyask` before the denied turn's `Stop` (the fake's `ask-deny`, 1.4 s later), which then ended that ask's turn; T7-35 made it wait for the turn's end, but the race can't be forced, so the fix's test can't be run failing (T7-35) | ⚪ | T7-35 (the batch of 2026-12-17) | A way in `e2e/fake-agent/` to hold `ask-deny`'s `Stop` until a step says, so the race is certain; low | |
+| T4-59 | `batch.spec.ts:629` failed the batch of 2026-12-17's first train gate, under the full suite's load: the *No lead* notice for a lead that had just exited was `pending`, not `queued`, as main still counted the session running (`center.ts`' `running()`) after the window showed its card *exited*; it passed 3 of 3 alone on the same commit and in the second gate | ⚪ | the batch of 2026-12-17's gate | Find where main drops an exited session from `running()` against the light, make the spec wait for that state (or the order certain), and run the fix's test with the fix out | |
+| T4-60 | Over the 8 s e2e budget at 4 workers in the batch of 2026-12-17's gates, beyond the documented ones: `canopy-session.spec.ts:249` (10.0 s and 8.6 s), `activity.spec.ts:314` (9.0 s), `batch.spec.ts:98` (8.8 s), and `coordinated-start.spec.ts:218` again (8.2 s in the first gate, under 8 in the second, after T4-54) | ⚪ | the batch of 2026-12-17's gate | Make each faster, or say why it needs the time; with T4-56 | |
 
 ### 5 — Plans
 
@@ -535,6 +537,8 @@ brief](research/briefs/fly-focus-design-brief.md)). Their deferred items are in 
 | T7-38 | A window resize that pushes a waiting dialog below the fold doesn't reveal it again, in the HUD or the grown tile: the reveal runs on the dialog's arrival and as turns load (T7-36) | ⚪ | T7-36 (the batch of 2026-12-17) | Reveal on a resize too, while the dialog waits | |
 | T7-39 | A background subagent's calls after its turn's `Stop` show nowhere in *Fly*: on Claude Code 2.1.351 Haiku ran an `Agent` call in the background though asked not to (T7-21's `running-tool` run) | ⚪ | T7-21 (the batch of 2026-12-17) | Decide whether the HUD shows a running call while the light is *background* | |
 | T7-40 | *Fly*'s running line names a tool and a Bash command or a path only (T7-21); an `Agent`'s description or a `Grep`'s pattern could say more | ⚪ | T7-21 (the batch of 2026-12-17) | Decide which inputs are worth a line | |
+| T7-41 | *Fly*'s overview tiles and HUD lack marks a session's sidebar card shows: its merge chip, what its branch waits on, the setup mark, new messages, *asks you* and *folder gone*; and the HUD's centre lacks its repo's line ([#240](https://github.com/eyalalon171/canopy/issues/240)) | ⚪ | #240 (maintainer, 2026-12-17) | Picked from a spike: every new mark an outlined pill in the tile's foot row, the HUD ring's tiles two and `+N`, the HUD centre its repo's line above its head and its pills at its foot; with the two look bugs the issue names (`.mode-chip` in Fly's repo heading, the tile context bar's width) | |
+| T7-42 | The HUD's ring is laid out again each time the centre moves (`ringOf`, `RING_CELLS`), so sessions lose their places around it ([#241](https://github.com/eyalalon171/canopy/issues/241)) | ⚪ | #241 (maintainer, 2026-12-17) | Picked from a spike: fixed slots in the sidebar's order, a divider cell opening each repo that ↑/↓ land on, the centred session's slot an empty socket with an arrow to the centre, fixed pages past the ring's cells; decide whether ←/→ wrap | |
 
 ### 8 — Projects
 
@@ -582,6 +586,11 @@ a sprint here.
 | Claude Code's `plan` and `dontAsk` modes in a repo's *Permission mode* (sprint 7.5) | Someone asks for one |
 
 ## Changelog
+
+### 2026-12-17 — after the batch of 2026-12-17
+- add: T4-59 ⚪, the first train gate's one failure, a race in `batch.spec.ts:629`; T4-60 ⚪, four e2e tests over budget in the gates
+- add: T7-41 ⚪ (#240) and T7-42 ⚪ (#241), *Fly*'s missing marks and a HUD ring with fixed slots, each picked from a spike
+- meta: `CLAUDE.md`: a UI spike goes to the maintainer as a private artifact; the batch's retro in `docs/batches/2026-12-17.md`
 
 ### 2026-12-17 — the batch of 2026-12-17 closed
 - reshape: T4-53 🟢 (#231), `vitest related` follows `new URL(<literal>, import.meta.url)` to a path beside or above a test; the plugin's first unit test; the styles miss was the closes' list of files (`docs/workflow.md` → batch)
