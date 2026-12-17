@@ -23,33 +23,54 @@ function filesUnder(folder: string): string[] {
 }
 
 /**
+ * A path a test builds from its own module's URL and one string literal: `new URL('styles.css', import.meta.url)`, or
+ * `new URL('../fixture/', import.meta.url)` (T4-53). A variable or a template in its place leaves it out.
+ */
+const URL_PATH = /\bnew URL\(\s*(?:'([^'\n]*)'|"([^"\n]*)")\s*,\s*import\.meta\.url\s*,?\s*\)/g;
+
+/**
+ * The files a test at `id` reads from disk, as its code names them: each quoted file name that exists in the test's
+ * own folder (T4-37), and each path it builds from its own folder and literals (`join`, `resolve`: T4-43; `new URL`:
+ * T4-53): a file as itself, and a folder as every file under it, unless the folder holds the test (a repo's root, a
+ * source folder), which would make every change lead to it.
+ */
+export function filesReadBy(code: string, id: string): string[] {
+  const folder = dirname(id);
+  const files = new Set<string>();
+  for (const [, name = ''] of code.matchAll(/['"`]([\w.-]+\.\w+)['"`]/g)) {
+    const file = join(folder, name);
+    if (existsSync(file) && statSync(file).isFile()) files.add(file);
+  }
+  const built = [
+    ...[...code.matchAll(BUILT_PATH)].map(([, args = '']) =>
+      [...args.matchAll(/'([^']*)'|"([^"]*)"/g)].map((m) => m[1] ?? m[2] ?? ''),
+    ),
+    ...[...code.matchAll(URL_PATH)].map((m) => [m[1] ?? m[2] ?? '']),
+  ];
+  for (const parts of built) {
+    const path = resolve(folder, ...parts);
+    if (!existsSync(path)) continue;
+    if (statSync(path).isFile()) {
+      files.add(path);
+    } else if (relative(path, folder).startsWith('..')) {
+      for (const file of filesUnder(path)) files.add(file);
+    }
+  }
+  return [...files];
+}
+
+/**
  * `vitest related` finds a test through the module graph, so a file the test reads from disk (a fixture, or a source
  * read as text) never leads to it: a changed `checks.fixture.json` found "No affected test files" (T4-37). This adds
- * each file a test names by a quoted literal, and that exists in the test's own folder, as a watched file of the test,
- * which `related` walks as an edge. A path the test builds from its own folder and literals (T4-43) counts too: a file
- * as itself, and a folder as every file under it, unless the folder holds the test (a repo's root, a source folder),
- * which would make every change lead to it. The test's code is unchanged.
+ * each file `filesReadBy` names as a watched file of the test, which `related` walks as an edge. The test's code is
+ * unchanged.
  */
 function readFilesAsEdges(): Plugin {
   return {
     name: 'canopy:read-files-as-edges',
     transform(code, id) {
       if (!id.endsWith('.test.ts')) return null;
-      const folder = dirname(id);
-      for (const [, name = ''] of code.matchAll(/['"`]([\w.-]+\.\w+)['"`]/g)) {
-        const file = join(folder, name);
-        if (existsSync(file) && statSync(file).isFile()) this.addWatchFile(file);
-      }
-      for (const [, args = ''] of code.matchAll(BUILT_PATH)) {
-        const parts = [...args.matchAll(/'([^']*)'|"([^"]*)"/g)].map((m) => m[1] ?? m[2] ?? '');
-        const path = resolve(folder, ...parts);
-        if (!existsSync(path)) continue;
-        if (statSync(path).isFile()) {
-          this.addWatchFile(path);
-        } else if (relative(path, folder).startsWith('..')) {
-          for (const file of filesUnder(path)) this.addWatchFile(file);
-        }
-      }
+      for (const file of filesReadBy(code, id)) this.addWatchFile(file);
       return null;
     },
   };
