@@ -216,6 +216,11 @@ export type Action =
       readonly type: 'canopyRequested';
       readonly folder: string;
       readonly name: string;
+      /**
+       * T5-120: its card's *New conversation*, after main ended the running one: its card is replaced even while its
+       * exit is still on the way.
+       */
+      readonly fresh?: true;
     }
   | {
       /** T5-89: a removed worktree's ended sessions, which main forgot: their cards go, as each one's *Remove*. */
@@ -820,7 +825,7 @@ export function reduce(model: Model, action: Action): Model {
 
     case 'canopyRequested': {
       const old = model.sessions.find((s) => s.canopy === true);
-      if (old !== undefined && isRunning(old)) return model;
+      if (old !== undefined && isRunning(old) && action.fresh !== true) return model;
       const key = `s${String(model.nextKey)}`;
       const entry: SessionEntry = {
         key,

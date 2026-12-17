@@ -87,6 +87,25 @@ describe("Canopy's own session (sprint 7.3, P2)", () => {
     expect((await loaded()).next()).toEqual({ kind: 'new' });
   });
 
+  it('starts new after the user’s New conversation, then resumes the new one, not the old (T5-120)', async () => {
+    const store = await loaded();
+    await store.started('a', false);
+    await store.prompted('a');
+    await store.conversation('a', 'b');
+    store.conversationStarted('a');
+    // Saved at once: a quit before the new one starts doesn't resume the old one either.
+    await store.fresh();
+    await store.flush();
+    expect((await loaded()).next()).toEqual({ kind: 'new' });
+    expect(store.next()).toEqual({ kind: 'new' });
+    // The old one's end changes nothing more; the new one is kept in its place.
+    await store.exited('a');
+    await store.started('c', false);
+    await store.prompted('c');
+    await store.flush();
+    expect((await loaded()).next()).toEqual({ kind: 'resume', id: 'c' });
+  });
+
   it('ignores another session, and reads a file it can’t as a new session', async () => {
     const store = await loaded();
     await store.started('a', false);

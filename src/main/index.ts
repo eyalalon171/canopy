@@ -206,6 +206,8 @@ import { stopAsked } from './stop-session'; // T7-20 (T5-119)
 import { isLeaveKey } from './leave-key'; // T7-28
 import { FLY_RUNNING_CHANNELS } from '../shared/api'; // T7-21
 import { RunningTools } from './fly/running'; // T7-21
+// T5-120: Canopy's own session's *New conversation*.
+import { CANOPY_NEW_CONVERSATION_CHANNELS } from '../shared/api';
 
 // Development runs keep their data in `canopy-dev`, and tests and checks in a folder of their own, packaged or not
 // (sprint 1.2, P10; sprint 4.1, ADR 0016).
@@ -2543,6 +2545,41 @@ async function registerCanopySession(): Promise<void> {
       return startCanopySession(cols, rows);
     },
   );
+  // T5-120: *New conversation* on its card.
+  ipcMain.handle(CANOPY_NEW_CONVERSATION_CHANNELS.start, async (event): Promise<boolean> => {
+    if (!fromOurWindow(event)) return false;
+    return newCanopyConversation();
+  });
+}
+
+/**
+ * T5-120: Canopy's session starts a new conversation next. A running one ends first, once the user said yes: its
+ * conversation stays with Claude Code, and `/resume` in the new one finds it. Resolves once it has ended, so the
+ * window's start that follows starts the new one rather than finding it running.
+ */
+async function newCanopyConversation(): Promise<boolean> {
+  if (canopySession === undefined) return false;
+  const { store } = canopySession;
+  const runningId = store.runningId;
+  if (runningId === undefined || !sessions.has(runningId)) {
+    await store.fresh().catch(keptFailed);
+    return true;
+  }
+  const shown = window;
+  if (shown === undefined) return false;
+  const { response } = await dialog.showMessageBox(shown, {
+    type: 'question',
+    buttons: ['New Conversation', 'Cancel'],
+    defaultId: 0,
+    cancelId: 1,
+    message: 'Start a new conversation with Canopy?',
+    detail: 'This one ends, and stays with Claude Code: /resume in the new one finds it.',
+  });
+  if (response !== 0 || !sessions.has(runningId)) return response === 0;
+  endedBy.set(runningId, "the user's New conversation"); // 5.19: its *Activity* line
+  await store.fresh().catch(keptFailed);
+  await Promise.all([sessions.stop(runningId), shells.endSession(runningId)]);
+  return true;
 }
 
 function isSize(value: unknown): value is number {
@@ -2588,6 +2625,8 @@ async function startCanopySession(cols: number, rows: number): Promise<StartSess
     cols,
     rows,
     name: CANOPY_SESSION_NAME,
+    // T5-120: the ask line, as a repo's sessions get it, unless the user turned it off for Canopy's session.
+    ...(settings?.settings.canopySession.askWithOptions === true ? { askWithOptions: true } : {}),
     ...(next.kind === 'resume'
       ? {
           resumeId: next.id,

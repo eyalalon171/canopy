@@ -7,7 +7,8 @@
  * when it switched to another (`/clear`, `/resume`), and whether that conversation can be resumed. It can once the
  * user prompted it, as a saved session can (ADR 0010): before that, `--resume` finds no conversation and exits. So the
  * next launch resumes it with `--resume`, the only session Canopy reopens with no click (ADR 0010, amended), or starts
- * a new one. A resume that ends before its conversation started (the conversation is gone) isn't tried again.
+ * a new one. A resume that ends before its conversation started (the conversation is gone) isn't tried again. The
+ * user's *New conversation* on its card (T5-120) makes the next start a new one, which the launch after resumes.
  *
  * The folder holds nothing Canopy writes: Claude Code keeps the conversation in its own folders.
  */
@@ -153,6 +154,18 @@ export class CanopySessionStore {
     this.#running = undefined;
     if (this.#closing || running.started || this.#kept?.id !== id || !this.#kept.resumable) return;
     this.#kept.resumable = false;
+    await this.#save();
+  }
+
+  /**
+   * T5-120: the user's *New conversation*: the next start is a new session, which is kept in this one's place once it
+   * starts. Saved at once, so a quit before that start doesn't resume this one either. The running one's end that
+   * follows changes nothing more.
+   */
+  async fresh(): Promise<void> {
+    const kept = this.#kept;
+    if (kept === undefined || (!kept.resumable && kept.conversationId === undefined)) return;
+    this.#kept = { version: VERSION, id: kept.id, resumable: false };
     await this.#save();
   }
 

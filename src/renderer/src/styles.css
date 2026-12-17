@@ -6019,3 +6019,18 @@ button.plan-start-place:hover:not(:disabled) {
 .fly-hud-running .fly-running-tool {
   color: var(--text-strong);
 }
+
+/* T5-120: Canopy's card's *New conversation*: *New* while the card has room beside its name, else a + alone. */
+.new-conversation-glyph {
+  display: none;
+}
+
+@container session-line (max-width: 130px) {
+  .new-conversation-word {
+    display: none;
+  }
+
+  .new-conversation-glyph {
+    display: inline;
+  }
+}
