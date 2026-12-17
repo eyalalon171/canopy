@@ -186,8 +186,9 @@ file wins.
   repo reaches its receiver only after the user's *Deliver* in the window, and one for a closed session waits for the
   user's choice on reopening it. The inbox a session reports is kept in memory. **Canopy's own session's messages go
   both ways with no *Deliver***, and **the loop guard** holds the next message between two sessions that woke each
-  other 3 times with no turn of the user's, until the user's *Deliver* or turn (ADR 0022 amended, sprint 7.3). The
-  app's own notices are signed *the Canopy app*, which no one can answer.
+  other 3 times with no turn of the user's, until the user's *Deliver* or turn (ADR 0022 amended, sprint 7.3); a repo's
+  lead and a worker of its own batch, either way, only after 10 (maintainer, 2026-12-17, T5-131). The app's own
+  notices are signed *the Canopy app*, which no one can answer.
 - **Nothing leaves the user's machine.** No telemetry, no network calls except those the user asks for (e.g. git push),
   and a repo's open issues, read through the user's own `gh` or `glab` while *Plans* shows, once its *Issues* setting
   is on (ADR 0020), as is a branch's merged pull request when a session asks to remove its worktree, and the user's

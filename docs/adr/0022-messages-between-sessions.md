@@ -138,6 +138,13 @@ The sprint's opening trial (P1, real `claude` 2.1.340) measured the inbox by rel
     `UserPromptSubmit` whose prompt isn't a message, a notice or an agent's report, sprint 7.3's P1) starts the count
     again, as does the user's *Deliver*. The app's notices don't count. It applies to every session, leads and
     Canopy's own included. The count is kept in memory: a restart starts it again.
+- *Amended 2026-12-17 (T5-131, maintainer):* **a repo's lead and a worker of its own batch are held by the loop guard
+  only after 10 wakes**, either way, superseding 7.3's 3 for that pair alone. Trading a conflict's fix is the batch's
+  work, not a loop: in the second batch of 2026-12-16 a lead and a worker woke each other 3 times that way, and 3 of
+  the lead's 10 messages waited for *Deliver*, twice while the train waited on them. Every other pair keeps 3: two
+  workers of one batch, a lead and a session outside its batch, and Canopy's own session. A worker is a session on a
+  branch of the lead's batch, as Canopy's batch check last read it; one that leaves the batch is counted against 3
+  from then on, its count kept. A turn of the user's and *Deliver* start the count again, as for any pair.
 
 ## Alternatives considered
 
