@@ -45,7 +45,10 @@ and its lead. Nothing it asks for happens before your *Confirm*.
 
 It runs in a folder of its own inside Canopy's data, and picks up its conversation when Canopy starts again, with no
 click. The first time, Claude Code asks once whether to trust that folder. It has no *Stop*; if it ends, its card
-offers *Restart*, in its right-click menu when the sidebar is narrow.
+offers *Restart*, in its right-click menu when the sidebar is narrow. *New conversation* on its card (or in that menu)
+starts it fresh, after asking when it runs: the next launch picks up the new conversation, and the old one stays with
+Claude Code, where `/resume` finds it. `/clear` in it starts over too. It asks a question with a few answers as one
+[Fly](#fly) answers with a key, unless *Settings* → *Claude* → *Canopy's session* → *Ask with options* is off.
 
 ## Repos, sessions and worktrees
 
@@ -569,6 +572,9 @@ give, chosen in *Settings → General*.
   - **Task tools**: *On for Canopy's sessions* (the default) starts them with `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`, so
     Claude keeps a task list, and a new task brings a [Fly](#fly) item back from *Later*. *Use when present* sets
     nothing. Either way a value already in your own environment is passed through as it is, `0` included.
+  - **Canopy's session → Ask with options**: on by default. [Canopy's own session](#canopys-own-session) belongs to
+    no repo, so this is its own: it gets the same line as a repo's sessions with their *Ask with options* (below), from
+    its next start.
 - **A page per repo**: where its second session runs, whether worktrees made outside Canopy are shown greyed,
   added at once, or not shown, its
   [setup script](#the-setup-script), its [plan source](#plans), whether its sessions load the

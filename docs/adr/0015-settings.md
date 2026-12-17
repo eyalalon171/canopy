@@ -264,7 +264,8 @@ Claude Code's own settings.
     recommended option first, so *Fly* answers it in place with a key, and an open question in text. The line is the
     Claude adapter's own fixed text (`ASK_LINE` in `src/main/agents/claude/args.ts`): the window sends only the repo's
     folder and on or off, and no text of the window's, the repo's or a session's reaches it. Canopy's own session
-    belongs to no repo and never gets it. A change applies to sessions started or reopened after it.
+    belongs to no repo and never gets it from a repo's setting: it has its own (T5-120, below). A change applies to
+    sessions started or reopened after it.
   - **Checked twice:** main takes only a listed repo's folder and a boolean; the adapter adds its line only when its
     launch says so, and passes no other text.
   - **Beside the user's extra arguments:** `claude` keeps only the last `--append-system-prompt` it's given (the task's
@@ -277,6 +278,14 @@ Claude Code's own settings.
     the trial found nothing saved to `~/.claude.json`. `pnpm e1 checks`' `ask-line` re-measures that the line turns a
     question with a few answers into `AskUserQuestion` (and that without it the same question came in text), leaves an
     open question in text, and keeps a user's own appended prompt beside it.
+- *Amended 2026-12-17 (T5-120, maintainer 2026-12-17): Canopy's own session's *Ask with options*.* Canopy's own
+  session ([ADR 0021](0021-session-api.md), amended in sprint 7.3) belongs to no repo, though its questions reach
+  *Fly* as a repo's sessions' do. *Claude* → *Canopy's session* → *Ask with options*
+  (`canopySession.askWithOptions`), an app-wide setting on by default, gives it the same line the same way: the
+  adapter's fixed `ASK_LINE`, appended with `--append-system-prompt`, a user's own such flag in the extra arguments
+  kept after it in the one flag. Main takes only a boolean, through the generic setting call, and the window sends no
+  text; it applies from the session's next start (a launch, *Restart* or *New conversation*). Nothing is written to its
+  folder, the user's settings or `~/.claude.json`. No version change: a file without it reads as on.
 - *Amended 2026-12-17 (sprint [7.4](../sprints/phase-7/sprint-7.4-full-auto.md)): a third mode.* `modes.default` and `modes.repos` take `full-auto`
   too, and the start ask's mode is a menu of the three, which they pre-set. A repo's page also shows its shadow count
   ([ADR 0027](0027-answering-for-the-user.md)), read-only. No version change.

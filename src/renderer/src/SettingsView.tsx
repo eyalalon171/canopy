@@ -315,6 +315,14 @@ export function SettingsView({
               ]}
               help="On sets CLAUDE_CODE_ENABLE_TODO_TOOLS=1 for each session Canopy starts, so Fly’s feed shows each task Claude makes and finishes. Use when present leaves it as your environment has it. A value you set yourself is always kept."
             />
+            {/* T5-120: Canopy's own session belongs to no repo, so its ask line is set here, on by default. */}
+            <h4>Canopy’s session</h4>
+            <CheckField
+              {...field}
+              k="canopySession.askWithOptions"
+              label="Ask with options"
+              help="Canopy’s own session asks a question with a few answers (a yes or no, a pick, an OK to go ahead) as Claude Code’s question, the recommended option first, so Fly answers it with a key; an open question stays in text. Canopy adds one line to its system prompt with --append-system-prompt, from its next start. A repo’s sessions follow the repo’s own setting."
+            />
           </>
         )}
         {repo !== undefined && (

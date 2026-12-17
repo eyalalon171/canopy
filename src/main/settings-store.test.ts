@@ -289,3 +289,23 @@ describe('Ask with options (T5-116)', () => {
     expect(again.settings.projects.askInText).toEqual({});
   });
 });
+
+describe('Canopy’s session’s Ask with options (T5-120)', () => {
+  it('is on by default, saved off and kept across a relaunch; a value that isn’t on or off is refused or dropped', async () => {
+    expect(DEFAULT_SETTINGS.canopySession.askWithOptions).toBe(true);
+    expect(settingsFromFile({ canopySession: { askWithOptions: 'no' } }).canopySession).toEqual({
+      askWithOptions: true,
+    });
+    const store = new SettingsStore(file, allow);
+    await store.load();
+    expect(await store.set('canopySession.askWithOptions', 'off')).toEqual({
+      kind: 'refused',
+      reason: 'Must be on or off.',
+    });
+    expect((await store.set('canopySession.askWithOptions', false)).kind).toBe('saved');
+    await store.flush();
+    const again = new SettingsStore(file, allow);
+    await again.load();
+    expect(again.settings.canopySession.askWithOptions).toBe(false);
+  });
+});

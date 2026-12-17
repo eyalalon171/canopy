@@ -1001,17 +1001,28 @@ export function App() {
   const restartCanopy = () => {
     if (canopyInfo !== undefined) dispatch({ type: 'canopyRequested', ...canopyInfo });
   };
+  // T5-120: a new conversation for Canopy's session. Main ends the running one once the user says yes, and makes its
+  // next start a new one; the card is then replaced, and its terminal starts it.
+  const newCanopyConversation = async () => {
+    const info = canopyInfo;
+    if (info === undefined || !(await window.canopy.newCanopyConversation())) return;
+    dispatch({ type: 'canopyRequested', ...info, fresh: true });
+  };
   // Sprint 1.7 (P2): the compact card's menu: its own actions (*Stop*, or *Reopen* and *Remove*), which would cut its
   // name on the card, the lead's items, its branch's place in the merge order, and what its worktree's heading offered
   // (a new session there, *Hide*), as the heading isn't shown.
   const compactMenu = async (entry: SessionEntry): Promise<void> => {
     // Sprint 7.3 (P2): Canopy's own card has no *Stop*, and *Restart* once it ended.
     if (entry.canopy === true) {
-      if (isRunning(entry) || canopyInfo === undefined) return;
+      if (canopyInfo === undefined) return;
       const chosen = await window.canopy.popupMenu([
-        { id: 'restart', label: "Restart — resume Canopy's conversation" },
+        ...(isRunning(entry)
+          ? []
+          : [{ id: 'restart', label: "Restart — resume Canopy's conversation" }]),
+        { id: 'new', label: 'New conversation — start Canopy’s session fresh' }, // T5-120
       ]);
       if (chosen === 'restart') restartCanopy();
+      if (chosen === 'new') void newCanopyConversation();
       return;
     }
     const repo = model.repos.find((r) => r.path === entry.repoPath);
@@ -1180,19 +1191,41 @@ export function App() {
               />
             )}
             {entry.canopy === true ? (
-              // Sprint 7.3 (P2): no *Stop*; once it ended, *Restart*, which the next launch does on its own. In the
-              // compact look it's in the card's right-click menu, as 1.7 puts a card's actions.
+              // Sprint 7.3 (P2): no *Stop*; once it ended, *Restart*, which the next launch does on its own; T5-120: *New
+              // conversation*, ended or not. In the compact look they're in the card's right-click menu, as 1.7 puts a
+              // card's actions.
               !compact &&
-              !isRunning(entry) &&
               canopyInfo !== undefined && (
-                <button
-                  type="button"
-                  className="session-action"
-                  title="Start Canopy's session again, resuming its conversation"
-                  onClick={restartCanopy}
-                >
-                  Restart
-                </button>
+                <>
+                  {!isRunning(entry) && (
+                    <button
+                      type="button"
+                      className="session-action"
+                      aria-label="Restart"
+                      title="Start Canopy's session again, resuming its conversation"
+                      onClick={restartCanopy}
+                    >
+                      {/* T5-120: ↻ alone at the narrowest width, as T5-115's *Reopen*, beside *New*. */}
+                      <span className="reopen-word">Restart</span>
+                      <span className="reopen-glyph" aria-hidden="true">
+                        ↻
+                      </span>
+                    </button>
+                  )}
+                  {/* T5-120: a fresh conversation, which the next launch resumes; /clear still works too. */}
+                  <button
+                    type="button"
+                    className="session-action"
+                    aria-label="New conversation"
+                    title="Start Canopy's session in a new conversation, which the next launch resumes. The old one stays with Claude Code: /resume finds it."
+                    onClick={() => void newCanopyConversation()}
+                  >
+                    <span className="new-conversation-word">New</span>
+                    <span className="new-conversation-glyph" aria-hidden="true">
+                      +
+                    </span>
+                  </button>
+                </>
               )
             ) : /* Sprint 1.7 (P2): in the compact look these are in the card's right-click menu. */
             compact ? null : isRunning(entry) ? (
