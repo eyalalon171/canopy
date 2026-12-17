@@ -18,8 +18,12 @@ whether to overwrite or stop.
 `batched`) closes the same, with these differences, as `/canopy:task` → *In a lead's batch* says for a task:
 
 - **Step 2 is skipped**: the default branch comes in only when Canopy tells the session to (a conflict in the train).
-- **Step 4 runs the repo's check and the end-to-end tests its Testing names**, never the whole suite, and no gate:
-  the train's gate runs once, for the whole batch.
+- **Step 4 runs the repo's check and the end-to-end tests its boundary names** (copied into *Parallel work*), and no
+  gate: the train's gate runs once, for the whole batch. The whole suite only when the boundary says so (a change on
+  a path every session takes, one worker at a time); otherwise never.
+- **In a chain** (its boundary names the branch before it, each adding to the end of one shared file), it merges in
+  that branch's pushed head, keeping both sides, before its own *ready*, once that branch's session says it's pushed;
+  and it tells the branch after it the same way.
 - **It commits, pushes its own branch and opens its draft PR with no ask**: the user's *Confirm* at the batch's start
   covers them. Merging, deleting a branch and removing a worktree still wait for the user, and a real choice is still
   asked.
@@ -29,9 +33,10 @@ whether to overwrite or stop.
   that needs the batch merged, or a build of the default branch, goes to the lead for the batch's manual-check row,
   and the Close says so.
 - **Step 14 becomes:** commit, push, open the draft PR, then report it ready with Canopy's `gate` tool (`kind:
-  check`, `result: passed`, `commit` the pushed head), and send the lead one message: a Changelog line, the rows it
-  should add or change (the sprint's 🟢, its Deviations, follow-ups) and the manual check, if one waits until the
-  batch has merged. The lead gates the train and asks the user for the merge.
+  check`, `result: passed`, `commit` the pushed head; without that report the branch is never ready, and the train
+  never builds), and send the lead one message: a Changelog line, the rows it should add or change (the sprint's 🟢,
+  its Deviations, and its follow-ups as rows with no ids, which the lead numbers) and the manual check, if one waits
+  until the batch has merged. The lead gates the train and asks the user for the merge.
 
 ## Steps
 

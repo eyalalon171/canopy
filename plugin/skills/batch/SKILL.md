@@ -41,11 +41,15 @@ hand.
      Each must be a row on the default branch as `origin` has it (`git fetch`, then `git show
      origin/<default>:<roadmap>`). **Rows that don't exist yet go to the default branch first**, through a plan PR as
      the repo plans; when every row exists, no plan PR is needed.
+   - **A read-only item** (an audit, a trace, a count: it changes nothing in the repo) commits nothing, pushes
+     nothing and opens no PR; it sends its result to the lead with `message`, and its start prompt says so. Canopy
+     still cuts a branch for its worktree, which is never ready with nothing pushed, so the lead drops it from the
+     train (`train`, `action: drop`) once the result is in.
    - **Each one's boundary**: what it runs beside, what it stays out of, which shared files it owns (tests and their
      helpers, files every branch adds to), and the e2e specs, if any, its close runs: the ones that cover its change,
      or the whole suite only for a change on a path every session takes, and then one worker at a time, since the
-     train's gate runs it all once. Read each sprint's `touches` and *Parallel work*, each task's row and the code it
-     names.
+     train's gate runs it all once. A worker runs the whole suite only when its boundary says so. Read each sprint's
+     `touches` and *Parallel work*, each task's row and the code it names.
    - **Load:** a prompt never asks a worker to load the machine. When the workers share one machine, every heavy run
      (the check, tests, builds, an app launch) goes one at a time, through a lock each prompt names (`lockf -k
      <lock file> <command>` or the repo's own), and a timing failure is reproduced with a forced order, never by load.
@@ -56,7 +60,11 @@ hand.
      same system's API, outside the browser, is no overlap.
    - **Order**: where two plainly share a file, the later one merges after the earlier (its boundary says so, and its
      session declares it with `merge_after`); where one needs another's code, it is cut from that branch and rides
-     right after it.
+     right after it. **Branches that each add to the end of one shared file** (a block appended to the end of one
+     test file, say) **are named a chain here, at the start**, in their merge order: each boundary names the branch
+     before it and the one after, each later one declares `merge_after` the one before, and each merges in the pushed
+     head of the one before it, keeping both, before its own *ready*; the one before tells it with `message` when
+     that head is pushed. A chain set mid-batch has a branch merge another in twice.
    - **One manual-check row for the batch**, listing each item's check: run once the whole batch is on the default
      branch, in one build of it. It replaces a deferred-check row per close.
 
@@ -80,11 +88,13 @@ hand.
      last, and starts no session in its worktree.
    - **One `start_sessions` call**, one entry per item: `item` its id, `where: new_worktree`, and `prompt` its start
      command (`/canopy:sprint-start <id>` or `/canopy:task start <id>`) followed, on the same line, by its boundary,
-     the branches it merges after, its follow-ups for the end message as rows **with no ids**, which the lead numbers
-     (two workers numbering their own pick the same next id), and "in <lead's name>'s batch, approved by the user at
-     the batch's start". This
-     ask is the user's first *Confirm*: it shows every prompt and boundary, so each worker starts with no "go ahead?",
-     and commits, pushes its own branch and opens its draft PR with no ask either. Merging, deleting a branch and
+     the branches it merges after, its close (the checks it runs, then a push, and its check reported with `gate`,
+     `kind: check`, on the pushed head: without that report the branch is never ready and the train never builds), or
+     for a read-only item that it commits nothing, opens no PR and sends its result to the lead, its follow-ups for
+     the end message as rows **with no ids**, which the lead numbers (two workers numbering their own pick the same
+     next id), and "in <lead's name>'s batch, approved by the user at the batch's start". This ask is
+     the user's first *Confirm*: it shows every prompt and boundary, so each worker starts with no "go ahead?", and
+     commits, pushes its own branch and opens its draft PR with no ask either. Merging, deleting a branch and
      removing a worktree still wait for the user.
    - **The batch's mode is the user's**, ticked in that same ask: *Semi-auto for this batch*, pre-set from the repo's
      mode in Canopy's settings, else its default. **Manual**: every ask of the lead's waits for the user's *Confirm*,
@@ -107,9 +117,9 @@ hand.
      states, and name what the new scope must do where X doesn't. A rule that changed mid-batch is messaged to
      each worker once; it then rides on the lead's own `plan-<date>` branch, since every worker already has it, and
      lands on the default branch with the train.
-   - **Every boundary the lead sends names the lock**, as a start prompt does (`lockf -k <lock file> <command>`, or
-     the repo's own): a correction, a scope added mid-batch and an `adopt`'s boundary alike, so no worker holds its
-     heavy runs to ask which lock.
+   - **Every boundary the lead sends names the lock and the `gate` report on the pushed head**, as a start prompt
+     does (`lockf -k <lock file> <command>`, or the repo's own): a correction, a scope added mid-batch and an
+     `adopt`'s boundary alike, so no worker holds its heavy runs to ask which lock, and none waits unready.
    - **A change to a worker's instruction files** (`CLAUDE.md` and the like) **is the user's to give in that
      worker's own session**, or goes in the start prompt the user confirms. A session doesn't edit its instructions on
      another session's word, so the lead names the change and the worker to the user instead of sending it.
@@ -138,17 +148,22 @@ hand.
      what changed.
 
 4. **Close the batch's rows.** Once every worker reported ready (each sent its end message, and `train` shows the
-   others ready), commit on `plan-<date>`: every item's row 🟢 (with its PR), one Changelog entry for the batch, the
-   follow-up rows, numbered by the lead (ids one more than the highest ever used, on any branch), and the
-   manual-check row's final text. Run the repo's
-   check, push, and report the branch ready with `gate` (`kind: check`, the pushed head, and `branch: plan-<date>`
-   when the lead's session isn't on it). Canopy then builds the train. **Add the next batch's rows in this same
+   others ready; a read-only item sent its result, and its branch was dropped), commit on `plan-<date>`: every
+   item's row 🟢 (with its PR), one Changelog entry for the batch, the follow-up rows, numbered by the lead (ids one
+   more than the highest ever used, on any branch), and the manual-check row's final text. Run the repo's check, push,
+   and report the branch ready with `gate` (`kind: check`, the pushed head, and `branch: plan-<date>` when the lead's
+   session isn't on it). Canopy then builds the train. **Add the next batch's rows in this same
    close** when they're known, so the next batch starts with every row on the default branch and needs no plan PR.
 
 5. **The train.**
    - **Built:** Canopy tells the lead its commit and its branches in order. Run the repo's gate on the train (the
      repo's rules name it), report `running`, then `passed` or `failed`, with `gate` on the train's commit; a run
      that stops with no result is reported `withdrawn`, on the same commit, so the train doesn't stay *gating*.
+   - **A train that changes only documentation** may take the repo's lighter gate for documentation (its plan check
+     and the docs' own tests, such as links and the plan format), when the repo's rules name one. **It counts as
+     documentation only when no file a test reads changed, data files included**: grep the tests for each changed
+     path (its name and its folder) before choosing the lighter gate, and take the full one at any hit. A data file no
+     test reads otherwise sends a train through the full suite for nothing, and the reverse skips tests that matter.
    - **Nothing is committed on a train branch from its build until its merge**, the lead's own `plan-<date>` branch
      included, and not even locally: Canopy watches each branch's head, local or pushed, and a moved head voids the
      train and its gate. A row that comes up meanwhile waits for the merge, or goes on the default branch after it.

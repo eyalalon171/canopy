@@ -115,8 +115,10 @@ valid id.
 Several sprints and tasks may be open at once, each on its own branch. Reading the plan's state means the default
 branch plus every unmerged `sprint-*` and `task-*` branch, and every planning branch (a lead's `plan-<date>`, which
 carries planned sprints and rows until it merges), local and remote, a keyed plan's included
-(`git show <branch>:<path>`). A branch is merged when its PR is (`gh pr list --state merged --head <branch>`);
-`git branch --merged` misses squash merges, so use it only when `gh` isn't available, and say so.
+(`git show <branch>:<path>`). A branch is merged when its PR is: `gh pr list --state merged --head <branch>` on
+github.com, `glab mr list --merged --source-branch <branch>` on GitLab, with the CLI for the host of `origin`
+(`git remote get-url origin`). `git branch --merged` misses squash merges, so use it only when neither CLI is
+available, and say so.
 
 **Each sprint or task edits only its own roadmap rows**, so merges conflict only in the Changelog and shared tables,
 where both sides are kept.

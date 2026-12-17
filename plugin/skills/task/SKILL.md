@@ -74,9 +74,18 @@ its start prompt says so, or when Canopy's `batch` tool (`mcp__canopy__batch`) s
 - **That *Confirm* also covers its commits, the pushes of its own branch and its draft PR**: it makes them with no
   ask. Merging, deleting a branch and removing a worktree still wait for the user.
 - **It edits no roadmap row and no Changelog**: the lead writes them on its own branch, which merges last. Its
-  follow-ups, a Changelog line and its manual check go to the lead in one message at the end.
+  follow-ups (as rows with no ids, which the lead numbers: two workers numbering their own pick the same next id), a
+  Changelog line and its manual check go to the lead in one message at the end.
+- **A read-only task** (an audit, a trace, a count: its start prompt says it changes nothing in the repo) commits
+  nothing, pushes nothing and opens no PR: it sends its result to the lead with `message`, in place of `close`, and
+  the lead drops its branch from the train.
+- **In a chain** (its boundary names the branch before it, each adding to the end of one shared file), it merges in
+  that branch's pushed head, keeping both sides, before its own *ready*, once that branch's session says it's pushed;
+  and it tells the branch after it the same way.
 - **It runs no gate of its own and doesn't bring the default branch in**, unless Canopy tells it to (a conflict in the
-  train). The lead gates the whole batch once, on the train Canopy builds.
+  train). The lead gates the whole batch once, on the train Canopy builds. Its close reports its own check with
+  `gate` (`kind: check`) on its pushed head: without that report its branch is never ready, and the train never
+  builds.
 - **Something across branches** (a file another owns, a conflict, a dependency) goes to the lead in one message of at
   most five lines: what was seen, the evidence, the effect on the batch, a proposal, who must decide.
 
@@ -106,7 +115,8 @@ lacks) → say so and ask.
 4. **The other open work** (the `worktree` skill, steps 3 and 7), read-only:
    - every worktree (`git worktree list --porcelain`) and its uncommitted work (`git -C <wt> status --short`);
    - every open sprint and task branch, local and remote (merged means its PR merged: `gh pr list --state merged
-     --head <branch>`), with a sprint's `touches` or `git diff --stat origin/<default>...<branch>`;
+     --head <branch>`, or on GitLab `glab mr list --merged --source-branch <branch>`), with a sprint's `touches` or
+     `git diff --stat origin/<default>...<branch>`;
    - this branch's own commits: `git log --oneline origin/<default>..HEAD`. A commit already in `origin/<default>` is
      not the task's, and the branch that brought it has merged: no reason to stack on it or merge after it;
    - the Claude Code sessions running in the repo's folders. **In Canopy**, its `sessions` tool
@@ -120,7 +130,10 @@ lacks) → say so and ask.
    can't check before it runs.
 
    Then the boundary: the files the task is likely to touch (from its row and the code), each one an open branch or a
-   running session also touches, which side owns each shared file, and where the task goes in the merge order. Keep
+   running session also touches, which side owns each shared file, and where the task goes in the merge order. **A
+   task that drives a browser names the sites it acts on**: two items on one site take turns, both boundaries saying
+   which goes first: the second waits for the first one's `message` before acting there, and the first sends it once
+   it's done there. A read-only call to the same system's API, outside the browser, is no overlap. Keep
    it: `close` puts it in the PR's description. **In Canopy** (its `merge_after` tool answers:
    `mcp__canopy__merge_after`, loaded with `ToolSearch` if it's deferred), declare each branch the task merges after,
    with `after` the item or branch and `reason` the shared file or overlap: Canopy keeps the order from there.
@@ -148,15 +161,16 @@ retro. Asking for `close` is the user's ask to commit, push and open the PR; **n
 
 1. `git fetch origin`; every change in `git status --short` and `git log --oneline origin/<default>..HEAD` belongs to
    the task. Its row isn't 🟡 (the lead marks it), and that's expected.
-2. The repo's check passes, with its output, then the end-to-end tests its boundary names, if any; never the whole
-   suite, which the train's gate runs. Scan the diff for secrets and personal data.
+2. The repo's check passes, with its output, then the end-to-end tests its boundary names, if any. The whole suite
+   only when the boundary says so (a change on a path every session takes, one worker at a time); otherwise never,
+   since the train's gate runs it. Scan the diff for secrets and personal data.
 3. Commit the work (`/canopy:commit-message`), push with `-u`, and open a draft PR (step 4 below), with no roadmap
    change.
 4. **Report it ready** with Canopy's `gate` tool: `kind: check`, `result: passed`, `commit` the pushed head. Canopy
    puts the branch in the train once every branch of the batch is ready.
 5. **One message to the lead** (`mcp__canopy__message`): a Changelog line for the task (with its PR), its follow-ups
-   as new rows to add, and its manual check, if any. Then stop: the lead gates the train and asks the user for the
-   merge, and Canopy tells you if you must act (a conflict in the train, or a drop).
+   as new rows to add, with no ids (the lead numbers them), and its manual check, if any. Then stop: the lead gates
+   the train and asks the user for the merge, and Canopy tells you if you must act (a conflict in the train, or a drop).
 
 Outside a batch, the steps are these:
 
