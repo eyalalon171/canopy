@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ActivityRow, CallRow, TurnRow, WindowRow } from '../../shared/activity';
+import type { MessageEntry } from '../../shared/api';
 import {
   activityItems,
   activitySessions,
@@ -177,6 +178,46 @@ describe('who started a turn (T5-111)', () => {
       'from Gone-1',
     );
     expect(turnStarter(started('message', 'Message from @session: hi'))?.label).toBe('a message');
+  });
+
+  it("T5-130: names a message's sender from the message log, as Fly does, before the rows' own names", () => {
+    const entry = (id: string, to: string, name: string, at: number): MessageEntry => ({
+      id,
+      at,
+      from: { sessionId: `from-${id}`, name, repoPath: '/r/other' },
+      to: { sessionId: to, name: 'Session 1', repoPath: '/r/app' },
+      text: 'rebase on main',
+      status: 'delivered',
+      settledAt: at,
+    });
+    const row = started('message', 'Message from @Session-2: rebase on main', 'Session-2');
+    // A sender the rows never logged, in another repo: only the message log names it.
+    expect(turnStarter(row, new Map(), [entry('m1', 's1', 'Session 2', 5)])?.label).toBe(
+      'from Session 2',
+    );
+    // The log wins over the rows, and its newest message delivered to this session under that handle.
+    const rows = new Map([['Session-2', 'Session-2']]);
+    expect(
+      turnStarter(row, rows, [
+        entry('m1', 's1', 'Session 2', 5),
+        entry('m2', 's1', 'Session?2', 9),
+        entry('m3', 'other', 'Session_2', 20),
+      ])?.title,
+    ).toBe('Started by a message from Session?2');
+    // Nothing delivered to this session under that handle: the rows' name, then the handle.
+    expect(turnStarter(row, rows, [entry('m3', 'other', 'Session 2', 20)])?.label).toBe(
+      'from Session-2',
+    );
+  });
+
+  it('T5-130: knows the newest name the rows give a handle, whatever their order', () => {
+    const named = (id: string, at: number, sessionName: string) => ({
+      ...turn(id, id, at, at + 1),
+      sessionName,
+    });
+    const rows = [named('b', 20, 'loop:sender'), named('a', 10, 'loop sender')];
+    expect(senderNames(rows).get('loop-sender')).toBe('loop:sender');
+    expect(senderNames([...rows].reverse()).get('loop-sender')).toBe('loop:sender');
   });
 
   it("names a task's and a subagent's turn, and none for the user's or a row from before 7.1", () => {
