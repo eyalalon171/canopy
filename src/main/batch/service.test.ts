@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -75,7 +75,6 @@ function setUp(kept: readonly KeptBranch[] = []): Fixture {
         fixture.notices.push({ to, text });
         return Promise.resolve();
       },
-      realpath: (path) => realpath(path).catch(() => undefined),
       note: (_repo, text) => fixture.notes.push(text),
       leadChanged: (repo, sessionId, text) => fixture.leads.push([repo, sessionId, text]), // 5.19
       run: gitExit, // sprint 5.18
@@ -728,6 +727,30 @@ describe('BatchService ownership warnings (sprint 5.12, P2)', () => {
     expect(told(f, 's-2')).toEqual([expect.stringContaining("`src/a.ts` is in 1.1's `touches`")]);
     await f.service.edited('s-main', join(paths.repo, 'src/shared/z.ts'));
     expect(told(f, 's-main')).toEqual([expect.stringContaining("`src/shared/z.ts` is in 1.2's")]);
+  });
+
+  it('reads an edit through a linked folder, whichever side goes through the link (T7-52)', async () => {
+    const f = setUpSprints();
+    await f.service.check();
+    // `linked` is a link to the folder the worktrees are in, as macOS's `/var` is to `/private/var`.
+    const linked = join(paths.dir, 'linked');
+    symlinkSync(paths.dir, linked);
+    // The session's folder through the link, the edit by its real path: still its own file, and 1.2's.
+    const s1 = f.members.find((m) => m.sessionId === 's-1');
+    Object.assign(s1 ?? {}, { folder: join(linked, 'wt-1') });
+    await f.service.edited('s-1', join(paths.dir, 'wt-1', 'src/b.ts'));
+    expect(told(f, 's-1')).toEqual([expect.stringContaining("`src/b.ts` is in 1.2's `touches`")]);
+    // A file not on disk yet, in a folder that isn't either.
+    await f.service.edited('s-1', join(paths.dir, 'wt-1', 'src/shared/new/y.ts'));
+    expect(told(f, 's-1')).toEqual([
+      expect.stringContaining("`src/b.ts` is in 1.2's `touches`"),
+      expect.stringContaining("`src/shared/new/y.ts` is in 1.2's `touches`"),
+    ]);
+    // The folder by its real path, the edit through the link; and another worktree's file, outside the folder.
+    await f.service.edited('s-2', join(linked, 'wt-2', 'src/a.ts'));
+    expect(told(f, 's-2')).toEqual([expect.stringContaining("`src/a.ts` is in 1.1's `touches`")]);
+    await f.service.edited('s-2', join(linked, 'wt-1', 'src/a.ts'));
+    expect(told(f, 's-2')).toHaveLength(1);
   });
 
   it('finds the owner of a sprint with a deeper id (5.15): `sprint-1.2.1-c` is 1.2.1, not 1.2', async () => {
