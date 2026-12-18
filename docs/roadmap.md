@@ -313,7 +313,8 @@ script, left out of 2.4's Settings, moved to sprint 5.2 (maintainer, 2026-12-08)
 | T4-80 | A walk's checks wait for its end: the user marks each step, and Claude checks only when asked | 🟢 | T4-69's walk (the batch of 2026-12-18); no class | Done by sprint 4.5, 2026-12-18, #273 | |
 | T4-81 | The second batch of 2026-12-18's manual checks: T4-69's steps 13–31 walked watched with sprint 4.5's tools, a stop made on purpose, and a step's text fixed mid-walk | 🟢 | the second batch of 2026-12-18 | Done 2026-12-18, the first watched walk: 18 of 19 steps passed (step 14 failed, T7-61); the stop came three ways and *Retry* cleared it; the fix republished `steps.json` alone and kept all 19 of the user's marks; T4-82 for the watcher's gaps | |
 | T4-82 | `pnpm walk watch`'s gaps in T4-81's walk: (a) a prompt Claude Code queued mid-turn printed no line, so Claude stopped the walk at step 24 for a hold line that had arrived; (b) a list that gains its first item prints `removed` (`after`, `told`); (c) its `step` lines count from its own matches, not the page's marks, so from step 25 they named the wrong step and none came for step 32's fail; (d) a turn row Canopy appends again with only its spend changed prints as *(again)*, two or three times a turn | ⚪ | T4-81's walk; no class | Each fixed with a test cut from the walk's data folder: the queued prompt's transcript entry, a list's first item, the marks read from the page's data or passed in, and a line again only when a field it shows changed | |
-| T4-83 | Release v0.6.0: the version bumped, `pnpm screenshots` run and its images checked, the `v0.6.0` tag pushed, the draft release read and published, and a build downloaded in a browser and opened from the Finder | 🟡 | maintainer | The tag's run makes the draft release; the maintainer reads and publishes it, and opens a browser download | |
+| T4-83 | Release v0.6.0: the version bumped, `pnpm screenshots` run and its images checked, the `v0.6.0` tag pushed, the draft release read and published, and a build downloaded in a browser and opened from the Finder | 🟡 | maintainer | The `v0.6.0` tag's first run failed both builds on T4-84; once that is on `main`, the tag moves to it and runs again, and the maintainer reads and publishes the draft and opens a browser download | |
+| T4-84 | The files test's reread of an open file (T4-33) waited 2 s, but a packaged build reads every 3 s, ignoring the test's interval (T4-31): `v0.6.0`'s tag run failed it on both builds, as only the tag's run drives a packaged app | 🟡 | `v0.6.0`'s tag run; no class | A packaged run waits 4 s; failed without the fix and passed 3 of 3 with it against a local packaged build; merged without `pnpm ci:report` (maintainer, 2026-12-18), the tag's run being its check | |
 
 ### 5 — Plans
 
@@ -687,6 +688,7 @@ Bug classes: a kind of fault that came back in more than one follow-up, each wit
 ## Changelog
 
 ### 2026-12-18 — v0.6.0 started
+- T4-84 🟡: `v0.6.0`'s tag run failed both builds on the files test's 2 s reread, which a packaged build's 3 s read can't meet; a packaged run waits 4 s
 - T4-83 🟡, v0.6.0: the version bumped; the README's screenshots taken again at 2x on any display (`launchCanopy`'s `scale`), as a 1x screen had made them at half size
 
 ### 2026-12-18 — the follow-ups brief and its batch

@@ -1302,7 +1302,9 @@ test('files: a tree of the session’s folder, edits saved with ⌘S, and new, r
   // Changed on disk with no edits: reloaded in place. With edits: a bar, and Reload takes the disk's version. Each
   // is seen within 2 s, at the short interval: the second change comes straight after a read saw the first, so a
   // 3 s interval always misses it (T4-33).
-  const reread = { timeout: 2_000 };
+  // A packaged build ignores the test's interval (T4-31) and reads every 3 s, so there each waits one whole read and
+  // a margin (T4-84): v0.6.0's tag run failed both builds at 2 s.
+  const reread = { timeout: PACKAGED === '' ? 2_000 : 4_000 };
   writeFileSync(join(filesRepo, 'src', 'app.ts'), 'const c = 3;\n');
   await soon(editor.locator('.view-lines')).toContainText(/const\s+c\s+=\s+3;/, reread);
   await editor.locator('.view-lines').click();
