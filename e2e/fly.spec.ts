@@ -1047,7 +1047,10 @@ test.describe('answers from Fly (sprint 7.2)', () => {
 
       // `r` types in the box; Enter sends; the session works within 2 s, the prompt sent once (P7).
       await box.fill('');
-      await page.locator('body').click({ position: { x: 1, y: 1 } });
+      // Out of the box, so `r` is Fly's key. T4-63: not a click at the window's corner, where the rail's Fly button
+      // sits while Fly shows, and its click closed Fly.
+      await box.blur();
+      await expect(box).not.toBeFocused();
       await page.keyboard.press('r');
       await expect(box).toBeFocused();
       await page.keyboard.type('prompt hello from Fly');
@@ -1131,7 +1134,7 @@ test.describe('the focus, the pop-out and the HUD (sprint 7.8)', () => {
       pick: repos[0] ?? '',
       claudeConfigDir: join(work, 'claude-config-focus'),
     });
-    const { session, terminal, type, flyButton, fly } = helpers(page);
+    const { session, terminal, type, flyButton, flyCount, fly } = helpers(page);
     try {
       await app.evaluate(({ BrowserWindow }) => {
         BrowserWindow.getAllWindows()[0]?.setSize(1280, 800);
@@ -1145,6 +1148,9 @@ test.describe('the focus, the pop-out and the HUD (sprint 7.8)', () => {
       const asking = keys[5] ?? '';
       await type(asking, 'flyask');
       await expect(session(asking)).toHaveAttribute('data-light', 'needs_you');
+      // T4-63: its card in Fly's queue before Fly opens, as the light can turn first (T7-35): opened on nothing
+      // waiting, Fly shows the overview, which `v` keeps, focused on the first tile.
+      await soon(flyCount).toHaveText('1');
 
       await flyButton.click();
       await page.keyboard.press('v');
