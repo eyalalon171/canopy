@@ -2688,3 +2688,133 @@ test.describe("the HUD's ring keeps each session in a fixed slot (T7-42)", () =>
     }
   });
 });
+
+test.describe("Fly's keys in every view, and its own key in main (T7-58, T7-59)", () => {
+  test("each view has its strip of keys, the reply box keeps r's keycap; ⌘⇧F, sent in as a real key arrives, through main's input, opens Fly from a focused terminal and goes back to the session, as Window → Fly does, and the page never sees it", async () => {
+    const repo = makeRepo('fly-own-key');
+    const data = dataWith('data-own-key', [repoEntry(repo, 'fly-own-key')]);
+    const { app, page } = await launchCanopy({
+      data,
+      pick: repo,
+      claudeConfigDir: join(work, 'claude-config-own-key'),
+    });
+    const { session, terminal, type, fly, detail } = helpers(page);
+    const mac = process.platform === 'darwin';
+    const label = mac ? '⌘⇧F' : 'Ctrl+Shift+F';
+    /** Fly's key down and up as Electron sends one in, through `before-input-event` as a real key goes (T4-52). */
+    const flyKey = () =>
+      app.evaluate(({ BrowserWindow }, onMac) => {
+        const contents = BrowserWindow.getAllWindows()[0]?.webContents;
+        const modifiers: ('meta' | 'shift' | 'control')[] = [onMac ? 'meta' : 'control', 'shift'];
+        contents?.sendInputEvent({ type: 'keyDown', keyCode: 'F', modifiers });
+        contents?.sendInputEvent({ type: 'keyUp', keyCode: 'F', modifiers });
+      }, mac);
+    try {
+      await page.getByRole('button', { name: 'New session in fly-own-key' }).click();
+      await soon(terminal('s1')).toContainText('fake agent ready');
+      await page.getByRole('button', { name: 'New session in fly-own-key' }).click();
+      await soon(terminal('s2')).toContainText('fake agent ready');
+      // s1's turn ends while s2 is selected, so its reply box waits in Fly (`later`: Stop 1.5 s on).
+      await type('s1', 'work');
+      await type('s1', 'later');
+      await session('s2').click();
+      await soon(session('s1')).toHaveAttribute('data-light', 'finished');
+      // Every F key down the page itself sees, from here on.
+      await page.evaluate(() => {
+        /** The window, as a spec's types (no DOM library) see it. */
+        const seen = globalThis as unknown as {
+          fKeys: string[];
+          addEventListener(
+            type: 'keydown',
+            listener: (event: { key: string; code: string }) => void,
+            capture: boolean,
+          ): void;
+        };
+        seen.fKeys = [];
+        seen.addEventListener(
+          'keydown',
+          (event) => {
+            if (event.code === 'KeyF' || event.key.toLowerCase() === 'f')
+              seen.fKeys.push(event.key);
+          },
+          true,
+        );
+      });
+      const fKeys = () => page.evaluate(() => (globalThis as unknown as { fKeys: string[] }).fKeys);
+
+      // T7-59: from s2's focused terminal, the key opens Fly, and the page never saw it.
+      await page.locator('.session-terminal[data-session-key="s2"] .xterm-helper-textarea').focus();
+      await flyKey();
+      await soon(fly).toBeVisible();
+      expect(await fKeys()).toEqual([]);
+
+      // T7-58: the inbox's strip; the reply box's `r` keycap stays while it holds text.
+      await fly.getByRole('button', { name: 'Inbox' }).click();
+      await soon(detail.locator('.fly-pill')).toHaveText('Turn ended');
+      const strip = fly.locator('.fly-view-keys');
+      await soon(strip).toContainText('jk or ↑↓ select');
+      await soon(strip).toContainText('Enter its HUD');
+      await soon(strip).toContainText('o open');
+      await soon(strip).toContainText('v overview');
+      await soon(strip).toContainText(`Esc or ${label} back to the session`);
+      // No Canopy's session runs here, so `c` isn't named.
+      await soon(strip).not.toContainText('Canopy’s session');
+      await soon(strip.locator('.fly-key').first()).toHaveCSS('color', 'rgb(74, 222, 128)');
+      const box = detail.getByRole('textbox', { name: 'Prompt to send' });
+      const reply = detail.locator('.fly-reply-key .fly-key');
+      await soon(reply).toHaveText('r');
+      await soon(reply).toBeVisible();
+      await box.fill('not sent');
+      await soon(reply).toBeVisible();
+      await box.fill('');
+      await box.blur();
+      await page.keyboard.press('r');
+      await soon(box).toBeFocused();
+      await box.blur();
+
+      // The overview's strip, in the same place.
+      await page.keyboard.press('v');
+      await soon(fly.locator('.fly-overview')).toBeVisible();
+      await soon(strip).toContainText('←→↑↓ session');
+      await soon(strip).toContainText('⇧↑⇧↓ scroll');
+      await soon(strip).toContainText('i inbox');
+      await soon(strip).not.toContainText('select');
+
+      // The HUD's own strip, with `i`, `v` and the key; the views' strip goes while it shows.
+      await page.keyboard.press('Enter');
+      const hud = fly.getByRole('group', { name: 'HUD' });
+      await soon(hud.locator('.fly-hud-centre')).toBeVisible();
+      await soon(strip).toHaveCount(0);
+      const keys = fly.locator('.fly-hud-keys');
+      await soon(keys).toContainText('i inbox · v overview');
+      await soon(keys).toContainText(`Esc back · ${label} to the session`);
+
+      // From the HUD, the key goes straight back to the session that was selected, s2, its terminal in its pane.
+      await flyKey();
+      await soon(fly).toBeHidden();
+      await soon(session('s2')).toHaveClass(/selected/);
+      await soon(page.locator('.session-terminal[data-session-key="s2"] .xterm')).toBeVisible();
+      // One press, one toggle: again, Fly opens; again, it goes.
+      await flyKey();
+      await soon(fly).toBeVisible();
+      await flyKey();
+      await soon(fly).toBeHidden();
+      expect(await fKeys()).toEqual([]);
+
+      // Window → Fly, the mouse's way: the same command, with the key it shows.
+      const clickFly = () =>
+        app.evaluate(({ Menu }) => {
+          const window = Menu.getApplicationMenu()?.items.find((i) => i.label === 'Window');
+          const item = window?.submenu?.items.find((i) => i.label === 'Fly');
+          item?.click();
+          return item?.accelerator;
+        });
+      expect(await clickFly()).toBe(mac ? 'Cmd+Shift+F' : 'Ctrl+Shift+F');
+      await soon(fly).toBeVisible();
+      await clickFly();
+      await soon(fly).toBeHidden();
+    } finally {
+      await app.close();
+    }
+  });
+});

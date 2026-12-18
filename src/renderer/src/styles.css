@@ -4655,6 +4655,7 @@ button.plan-start-place:hover:not(:disabled) {
   border-radius: 3px;
   padding: 2px 6px;
   margin-right: 3px;
+  white-space: nowrap; /* T7-59: Ctrl+Shift+F stays one cap */
 }
 
 .fly-answer-missing {
@@ -4662,6 +4663,16 @@ button.plan-start-place:hover:not(:disabled) {
   font-size: 12px;
 }
 /* end T7-22 */
+
+/* T7-58: the inbox's and the overview's keys, in a strip at their foot above the ticker, as the HUD's in its grid. */
+.fly-view-keys {
+  flex: none;
+  padding: 5px 14px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+/* end T7-58 */
 
 .fly-link {
   background: none;

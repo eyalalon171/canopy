@@ -486,7 +486,7 @@ function PromptBox({ card, active }: { readonly card: FlyCard; readonly active: 
         ref={ref}
         className="fly-answer-text"
         aria-label="Prompt to send"
-        placeholder="Reply to it: Enter sends, Shift+Enter adds a line (r to type here)"
+        placeholder="Reply to it: Enter sends, Shift+Enter adds a line"
         rows={2}
         value={text}
         disabled={busy}
@@ -510,6 +510,10 @@ function PromptBox({ card, active }: { readonly card: FlyCard; readonly active: 
         >
           Send
         </button>
+        {/* T7-58: `r`'s keycap stays while the box holds text, where the placeholder named it before. */}
+        <span className="fly-note fly-reply-key">
+          <Key k="r" /> types here
+        </span>
         {tooBig && <span className="fly-note fly-cut">{problem}</span>}
       </div>
       <Outcome text={outcome} />
