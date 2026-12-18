@@ -980,3 +980,67 @@ describe('modes (sprint 7.6)', () => {
     expect(scopes).toHaveLength(3);
   });
 });
+
+// T5-102: a `/canopy:batch` start while the repo's lead is closed with branches of its batch to merge is refused too.
+describe('a /canopy:batch start beside a closed lead (T5-102)', () => {
+  function closedSetup(closed: { name: string; left: number } | undefined) {
+    const s = setup();
+    const actions = s.world.actions;
+    if (actions === undefined) throw new Error('no actions');
+    const world: ActionToolsWorld = {
+      ...s.world,
+      actions: {
+        ...actions,
+        runningLead: () => undefined,
+        closedLead: (repoPath) => (repoPath === paths.repo ? closed : undefined),
+      },
+      repos: () =>
+        Promise.resolve([
+          { name: 'app', path: paths.repo, plan: { kind: 'none' }, workflow: true },
+        ]),
+    };
+    const lead = (name: string, args: Record<string, unknown>) =>
+      callActionTool(world, 'lead', name, args) ?? Promise.reject(new Error('no tool'));
+    return { ...s, lead };
+  }
+
+  it('refuses it, naming the closed lead and its branches left, and asks nothing', async () => {
+    const { lead, asks } = closedSetup({ name: 'Session 4', left: 2 });
+    const why =
+      "Session 4 leads app's batch and is closed with 2 branches of it still to merge, and a second session for a batch would lead nothing until they merge. Ask the user, who can reopen Session 4, or pick *No lead* on its card first.";
+    expect(await lead('start_session', { where: 'folder', prompt: '/canopy:batch T1-1' })).toEqual({
+      kind: 'error',
+      message: `Nothing was asked: ${why}`,
+    });
+    expect(
+      await lead('start_sessions', {
+        sessions: [{ where: 'folder', prompt: '/canopy:batch T1-9' }],
+      }),
+    ).toEqual({
+      kind: 'error',
+      message: `Nothing was asked; fix these and ask again:\nEntry 1: ${why}`,
+    });
+    expect(asks.list()).toEqual([]);
+  });
+
+  it('says one branch in the singular', async () => {
+    const { lead } = closedSetup({ name: 'Session 4', left: 1 });
+    expect(
+      await lead('start_session', { where: 'folder', prompt: '/canopy:batch T1-1' }),
+    ).toMatchObject({
+      kind: 'error',
+      message: expect.stringContaining('is closed with 1 branch of it still to merge') as unknown,
+    });
+  });
+
+  it('asks as before with no closed lead holding the batch, and for any other first command', async () => {
+    const free = closedSetup(undefined);
+    expect(
+      await free.lead('start_session', { where: 'folder', prompt: '/canopy:batch T1-1' }),
+    ).toMatchObject({ kind: 'ok' });
+    const held = closedSetup({ name: 'Session 4', left: 2 });
+    expect(
+      await held.lead('start_session', { where: 'folder', prompt: 'prompt hello there' }),
+    ).toMatchObject({ kind: 'ok' });
+  });
+});

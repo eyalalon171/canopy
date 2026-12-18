@@ -100,6 +100,12 @@ export interface BatchWorld {
 /** How a repo's lead changed, for its *Activity* line: the card's menu, the session's own start ask, or *No lead*. */
 export type LeadChange = 'marked' | 'start' | 'cleared';
 
+/** T5-142: each way a repo's lead changes, as `#changeLead` takes it. */
+type LeadMove =
+  | { readonly how: 'marked' | 'start'; readonly to: string; readonly name: string | undefined }
+  | { readonly how: 'cleared' | 'done' }
+  | { readonly how: 'gone'; readonly recheck?: boolean; readonly note?: boolean };
+
 /**
  * A lead's change as *Activity* says it: "marked" only for the card's menu, the user's click (T5-105); a session that
  * led by its own start ask says so; *No lead* names the button, as a *Confirm* line does (T5-103).
@@ -137,6 +143,19 @@ export function leadMovedNotice(
   if (how === 'start')
     return `${who} became this repo's lead by its own start ask, as you were closed with nothing left to merge: you lead nothing now.`;
   return `The user made ${who} this repo's lead: you lead nothing now.`;
+}
+
+/**
+ * What a lead is told when its batch is done (T5-93), naming the batch's own mode (T7-49: a full-auto batch's said
+ * semi-auto); a manual batch's names none.
+ */
+export function doneNotice(mode: BatchMode | undefined): string {
+  return `Your batch is done${mode === undefined ? '' : `, and its ${mode} with it`}: you are no longer this repo's lead. The next session to start plan items leads the next batch.`;
+}
+
+/** The log's line for a batch that's done (T5-93), its mode named as `doneNotice` names it (T7-49). */
+export function doneLine(name: string | undefined, mode: BatchMode | undefined): string {
+  return `This batch is done: ${name ?? 'its lead'} is no longer this repo's lead${mode === undefined ? '' : `, and its ${mode} ended with it`}.`;
 }
 
 /** The longest a notice may be (sprint 5.18, P7). */
@@ -531,6 +550,18 @@ export class BatchService {
     if (id === undefined) return undefined;
     const name = this.world.members().find((m) => m.sessionId === id)?.name;
     return { id, ...(name === undefined ? {} : { name }) };
+  }
+
+  /**
+   * T5-102: the repo's lead while it's closed with `left` branches of its batch still to merge, as of the last check, for
+   * a `/canopy:batch` start's refusal: such a start would lead nothing, as `join` turns its asks away. Undefined when the
+   * repo has no lead, its lead runs, or nothing of its batch is left, when a start's ask takes over (T5-59).
+   */
+  closedLead(repoPath: string): { id: string; name?: string; left: number } | undefined {
+    const lead = this.leadOf(repoPath);
+    if (lead === undefined || this.#runs(lead.id)) return undefined;
+    const left = this.#toMerge(repoPath);
+    return left === 0 ? undefined : { ...lead, left };
   }
 
   /**
@@ -941,16 +972,7 @@ export class BatchService {
    */
   async setCoordinator(repoPath: string, sessionId: string | undefined): Promise<boolean> {
     if (sessionId === undefined) {
-      const lead = this.#trains.get(repoPath)?.lead;
-      if (lead === undefined) return true;
-      // T5-103: *No lead* is a window action too, beside the mark.
-      const name = this.world.members().find((m) => m.sessionId === lead)?.name;
-      this.world.leadChanged?.(repoPath, lead, leadLine('cleared', name));
-      await this.#dropLead(repoPath, 'cleared');
-      // T5-108: the old lead is told, running or closed (queued for it), so it doesn't go on leading.
-      await this.world.notify(lead, leadNotice('cleared')).catch((error: unknown) => {
-        console.error('Canopy: a notice to the old lead failed:', error);
-      });
+      await this.#changeLead(repoPath, { how: 'cleared' });
       return true;
     }
     const member = this.world
@@ -958,38 +980,83 @@ export class BatchService {
       .find((m) => m.sessionId === sessionId && m.running === true && m.repoPath === repoPath);
     if (member === undefined) return false;
     if (!this.#batches.has(repoPath) && (await this.#base(repoPath)) === undefined) return false;
-    const was = this.#trains.get(repoPath)?.lead;
-    if (was === sessionId) return true;
-    await this.#setLead(repoPath, sessionId, member.name, 'marked');
-    // T5-109: the lead it took over from is told too, running or closed (queued for it), as *No lead* tells it.
-    if (was !== undefined)
-      await this.world.notify(was, leadMovedNotice(member.name)).catch((error: unknown) => {
-        console.error('Canopy: a notice to the old lead failed:', error);
-      });
+    if (this.#trains.get(repoPath)?.lead === sessionId) return true;
+    await this.#changeLead(repoPath, { how: 'marked', to: sessionId, name: member.name });
     await this.check(repoPath);
     return true;
   }
 
-  async #setLead(
-    repoPath: string,
-    sessionId: string,
-    name: string | undefined,
-    how: Exclude<LeadChange, 'cleared'>, // T5-105: the card's menu, or its own start ask
-  ): Promise<void> {
+  /**
+   * T5-142, the guard for the class `lead-change`: every change of a repo's lead goes through here, and here alone,
+   * which writes it and tells the old lead and the new one. The ways in: the card's mark (`marked`), *No lead*
+   * (`cleared`), a session's own start ask that `join` makes the lead (`start`, over a closed lead with nothing left to
+   * merge too, T5-59), the batch's end (`done`) and a lead whose session is gone (`gone`). `service.test.ts` checks that
+   * nothing else writes a lead, and what each way tells whom.
+   *
+   * - `marked`: the new lead is told the user picked it (T5-108), and the old one, running or closed (queued for it),
+   *   that it leads nothing now (T5-109). The train stays, its lead replaced.
+   * - `start`: the new lead is told it leads by its own start ask; a closed lead it takes over from is dropped with its
+   *   train first, and told who took over (T5-114).
+   * - `cleared`: the old lead is told, running or closed (queued for it), so it doesn't go on leading (T5-108).
+   * - `done`: the old lead is told while it runs, naming its batch's mode (T7-49), and the log says so.
+   * - `gone`: no one is told: the session is neither running nor saved. `note` false leaves the log's line to the
+   *   caller (T5-91), and `recheck` false runs no check from inside one.
+   */
+  async #changeLead(repoPath: string, move: LeadMove): Promise<void> {
     const train = this.#trains.get(repoPath);
-    if (train?.lead === sessionId) return;
-    if (train === undefined) this.#trains.set(repoPath, { repoPath, lead: sessionId, told: [] });
-    else train.lead = sessionId;
-    this.#save();
-    this.world.leadChanged?.(repoPath, sessionId, leadLine(how, name)); // 5.19, P4; T5-105
-    if (!this.#batches.has(repoPath)) this.#send(this.#noBatch(repoPath)); // T5-93: the window marks it
-    this.world.note?.(
-      repoPath,
-      `${name ?? sessionId} is now this repo's lead: its batch's events go to it.`,
-    );
-    // Sprint 5.24 (P6): the session is told too, whichever way it became the lead; T5-108: and how.
-    await this.world.notify(sessionId, leadNotice(how)).catch((error: unknown) => {
-      console.error('Canopy: a notice to the new lead failed:', error);
+    const old = train?.lead;
+    const nameOf = (id: string): string | undefined =>
+      this.world.members().find((m) => m.sessionId === id)?.name;
+    switch (move.how) {
+      case 'marked':
+      case 'start': {
+        if (old === move.to) return;
+        if (old !== undefined && move.how === 'start')
+          await this.#dropLead(repoPath, 'closed', false); // T5-59
+        const kept = this.#trains.get(repoPath);
+        if (kept === undefined) this.#trains.set(repoPath, { repoPath, lead: move.to, told: [] });
+        else kept.lead = move.to;
+        this.#save();
+        this.world.leadChanged?.(repoPath, move.to, leadLine(move.how, move.name)); // 5.19, P4; T5-105
+        if (!this.#batches.has(repoPath)) this.#send(this.#noBatch(repoPath)); // T5-93: the window marks it
+        this.world.note?.(
+          repoPath,
+          `${move.name ?? move.to} is now this repo's lead: its batch's events go to it.`,
+        );
+        // Sprint 5.24 (P6): the session is told too, whichever way it became the lead; T5-108: and how.
+        await this.#noticeLead(move.to, leadNotice(move.how), 'new lead');
+        // T5-109, T5-114: the lead it took over from is told too, running or closed (queued for it).
+        if (old !== undefined)
+          await this.#noticeLead(old, leadMovedNotice(move.name, move.how), 'old lead');
+        return;
+      }
+      case 'cleared': {
+        if (old === undefined) return;
+        // T5-103: *No lead* is a window action too, beside the mark.
+        this.world.leadChanged?.(repoPath, old, leadLine('cleared', nameOf(old)));
+        await this.#dropLead(repoPath, 'cleared');
+        await this.#noticeLead(old, leadNotice('cleared'), 'old lead');
+        return;
+      }
+      case 'done': {
+        if (old === undefined) return;
+        const mode = train?.mode;
+        const name = nameOf(old);
+        await this.#dropLead(repoPath, 'done', false, false);
+        if (this.#runs(old)) await this.#noticeLead(old, doneNotice(mode), 'lead');
+        this.world.note?.(repoPath, doneLine(name, mode));
+        return;
+      }
+      case 'gone':
+        await this.#dropLead(repoPath, 'gone', move.recheck ?? true, move.note ?? true);
+        return;
+    }
+  }
+
+  /** A notice to a lead, old or new (T5-142): a failure is logged, never thrown, so the change stands. */
+  async #noticeLead(sessionId: string, text: string, who: string): Promise<void> {
+    await this.world.notify(sessionId, text).catch((error: unknown) => {
+      console.error(`Canopy: a notice to the ${who} failed:`, error);
     });
   }
 
@@ -1018,13 +1085,13 @@ export class BatchService {
     if (asker?.repoPath !== repoPath)
       return 'a session of another repo asked for it, and only a session of this repo leads its batch';
     let lead = this.#trains.get(repoPath)?.lead;
-    let stale: string | undefined; // T5-114: a closed lead the asker takes over from
+    let stale: string | undefined; // T5-59: a closed lead with nothing left to merge, the asker takes over from
     if (lead !== undefined && lead !== askedBy) {
       const was = lead;
       // T5-91: a lead that's gone altogether gives way with no line of its own: the asker's *now this repo's lead*
       // says who leads, and a *lead is gone* in the same second read as news of a session that had left long before.
       if (!this.world.members().some((m) => m.sessionId === was))
-        await this.#dropLead(repoPath, 'gone', false, false);
+        await this.#changeLead(repoPath, { how: 'gone', recheck: false, note: false });
       // T5-93: a check ends a lead whose batch is done, running or closed, before the asker is turned away.
       await this.check(repoPath);
       lead = this.#trains.get(repoPath)?.lead;
@@ -1034,20 +1101,11 @@ export class BatchService {
         !this.#runs(lead) &&
         this.#toMerge(repoPath) === 0
       ) {
-        await this.#dropLead(repoPath, 'closed', false); // T5-59: a stale lead
-        stale = lead;
-        lead = undefined;
+        stale = lead; // T5-59: a stale lead, which `#changeLead` drops and tells (T5-114)
       }
     }
-    if (lead === undefined) {
-      await this.#setLead(repoPath, askedBy, asker.name, 'start'); // T5-105
-      // T5-114: the closed lead it took over from is told, queued for it, as T5-109 tells one the menu moved.
-      if (stale !== undefined)
-        await this.world
-          .notify(stale, leadMovedNotice(asker.name, 'start'))
-          .catch((error: unknown) => {
-            console.error('Canopy: a notice to the old lead failed:', error);
-          });
+    if (lead === undefined || lead === stale) {
+      await this.#changeLead(repoPath, { how: 'start', to: askedBy, name: asker.name }); // T5-105
     } else if (lead !== askedBy) {
       const name =
         this.world.members().find((m) => m.sessionId === lead)?.name ?? 'another session';
@@ -1202,7 +1260,7 @@ export class BatchService {
     for (const t of [...this.#trains.values()]) {
       if (only !== undefined && only !== t.repoPath) continue;
       if (!everyone.some((m) => m.sessionId === t.lead))
-        await this.#dropLead(t.repoPath, 'gone', false);
+        await this.#changeLead(t.repoPath, { how: 'gone', recheck: false });
     }
     // Sprint 5.18: a lead's own `plan-*` branch is in the batch too, and rides last in its train.
     const members = this.world
@@ -1297,7 +1355,7 @@ export class BatchService {
     const lead = this.#trains.get(repoPath)?.lead;
     if (lead !== undefined && !this.world.members().some((m) => m.sessionId === lead)) {
       // Sprint 5.18: the lead's session is neither running nor saved any more.
-      await this.#dropLead(repoPath, 'gone', false);
+      await this.#changeLead(repoPath, { how: 'gone', recheck: false });
     }
     const base = await this.#base(repoPath);
     if (base === undefined) {
@@ -1497,23 +1555,7 @@ export class BatchService {
           members.some((m) => m.sessionId === train.lead && m.branch === b)),
     );
     if (ownOpen) return false;
-    const semi = train.mode !== undefined;
-    const name = members.find((m) => m.sessionId === train.lead)?.name;
-    await this.#dropLead(repoPath, 'done', false, false);
-    if (this.#runs(train.lead)) {
-      await this.world
-        .notify(
-          train.lead,
-          `Your batch is done${semi ? ', and its semi-auto with it' : ''}: you are no longer this repo's lead. The next session to start plan items leads the next batch.`,
-        )
-        .catch((error: unknown) => {
-          console.error('Canopy: a notice to the lead failed:', error);
-        });
-    }
-    this.world.note?.(
-      repoPath,
-      `This batch is done: ${name ?? 'its lead'} is no longer this repo's lead${semi ? ', and its semi-auto ended with it' : ''}.`,
-    );
+    await this.#changeLead(repoPath, { how: 'done' });
     return true;
   }
 

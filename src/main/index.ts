@@ -1818,6 +1818,8 @@ async function main(): Promise<void> {
             startConfirmed: (repoPath, caller, names, mode) =>
               batch?.service.startConfirmed(repoPath, caller, names, mode),
             startEnded: (repoPath, caller) => batch?.service.startEnded(repoPath, caller),
+            // T5-102: a /canopy:batch start while the repo's lead is closed with branches to merge is refused too.
+            closedLead,
           }, // 5.11
   });
   const api = sessionApi.agentContext();
@@ -2628,6 +2630,14 @@ function runningLead(repoPath: string): string | undefined {
   const lead = batch?.service.leadOf(repoPath);
   if (lead === undefined || !sessionApi.directory.has(lead.id)) return undefined;
   return lead.name ?? 'Another session';
+}
+
+// T5-102: a closed lead with branches of its batch to merge.
+/** The name of `repoPath`'s lead while it's closed with branches of its batch to merge, and how many. */
+function closedLead(repoPath: string): { name: string; left: number } | undefined {
+  const lead = batch?.service.closedLead(repoPath);
+  if (lead === undefined || sessionApi.directory.has(lead.id)) return undefined;
+  return { name: lead.name ?? 'Another session', left: lead.left };
 }
 
 /**
