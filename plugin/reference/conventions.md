@@ -25,7 +25,7 @@ write it there without a yes.
 | **Default branch** | `git symbolic-ref --short refs/remotes/origin/HEAD`, else `main` or `master` | the one that exists |
 | **The check** run before calling work done | `CLAUDE.md`, `CONTRIBUTING.md`, `package.json` scripts, a `Makefile`, the CI config | ask |
 | **What CI runs, and when** | `.github/workflows/` or the repo's CI config | run the check before a PR is marked ready |
-| **The gate** a PR (or a batch's train) passes before its merge | `CLAUDE.md`, `CONTRIBUTING.md`, the CI config | the check on the PR's pushed head (or the train's commit), and the CI runs a push or a run on demand starts there |
+| **The gate** a PR (or a batch's train) passes before its merge | `CLAUDE.md`, `CONTRIBUTING.md`, the CI config | the whole check, end-to-end tests included, on the PR's pushed head (or the train's commit), and the CI runs a push or a run on demand starts there |
 | **Files every branch adds to** (a registry, an API list, a stylesheet, shared test helpers) | the repo's rules | the files most merged branches touched (`git log --name-only` of the last merges), named in each boundary with an owner |
 | **Commit messages** | `CONTRIBUTING.md`, `CLAUDE.md`, then the style of `git log --oneline -20` | the plan prefixes below, and the repo's style for the rest |
 | **Who commits, pushes and merges** | `CLAUDE.md` | commit only when the user asks; push, open PRs and merge only when asked; never merge on your own |

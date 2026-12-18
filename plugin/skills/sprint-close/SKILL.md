@@ -33,7 +33,8 @@ whether to overwrite or stop.
 - **Step 5 walks only the checks that need the sprint open and its branch** (the repo's rules may name them); one
   that needs the batch merged, or a build of the default branch, goes to the lead for the batch's manual-check row,
   and the Close says so.
-- **Step 14 becomes:** commit, push, open the draft PR, then report it ready with Canopy's `gate` tool (`kind:
+- **Step 14 becomes:** commit, push, open the draft PR (a close that adds only documentation after the passed check
+  runs the format check alone first: conventions, *A worker's close in a batch*), then report it ready with Canopy's `gate` tool (`kind:
   check`, `result: passed`, `commit` the pushed head; without that report the branch is never ready, and the train
   never builds), and send the lead one message: a Changelog line, the rows it should add or change (the sprint's 🟢,
   its Deviations, and its follow-ups as rows with no ids, which the lead numbers) and the manual check, if one waits
