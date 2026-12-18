@@ -5863,6 +5863,20 @@ button.plan-start-place:hover:not(:disabled) {
 }
 /* end T7-36 */
 
+/*
+ * T7-56 (the user's pick, the spike's B): a permission card in the HUD keeps its whole answer at the scroller's foot
+ * while the card shows, so the reveal can show its request from the top, and the request scrolls under the buttons.
+ */
+.fly-hud-whole .fly-answer {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  align-self: stretch;
+  padding: 6px 0;
+  background: var(--bg-panel);
+  border-top: 1px solid var(--line);
+}
+
 .fly-turn {
   display: flex;
   flex-direction: column;
@@ -6039,6 +6053,33 @@ button.plan-start-place:hover:not(:disabled) {
 .fly-hud-running .fly-running {
   flex: 1;
   color: var(--text-soft);
+}
+
+/*
+ * T7-57 (the user's pick, the spike's 2): who started the open turn and what they asked, cut to the line, before the
+ * tool it runs, which keeps its room.
+ */
+.fly-hud-running {
+  flex-wrap: nowrap;
+}
+
+.fly-hud-asked {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-bright);
+}
+
+.fly-hud-asked-label {
+  color: var(--text-soft);
+}
+
+.fly-hud-asked ~ .fly-running {
+  flex: 0 1 auto;
+  max-width: 45%;
+  min-width: 0;
 }
 
 .fly-hud-running .fly-running-tool {

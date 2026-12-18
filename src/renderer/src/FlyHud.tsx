@@ -19,9 +19,10 @@
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import type { TurnRow } from '../../shared/activity';
-import { senderName } from '../../shared/message-sender';
+import type { MessageEntry } from '../../shared/api';
+import { senderName, wrapperName } from '../../shared/message-sender';
 import type { RepoBatch } from '../../shared/batch';
-import type { FlyCard, FlyTurnStart } from '../../shared/fly';
+import { FLY_PROMPT_MAX, oneLine, type FlyCard, type FlyTurnStart } from '../../shared/fly';
 import type { RepoPlan } from '../../shared/plan';
 import { FlyAnswer } from './FlyAnswer';
 import { FLY_KEY } from './fly-key-label'; // T7-59
@@ -184,6 +185,10 @@ export function useScrollCue(
  * T7-38, T4-63: and again as the scroller or what it holds changes size (a window resize, the cue lines that come once
  * it scrolls, a reply or a band that loads late), while the answer was in view before the change: a user who scrolled
  * it out of view keeps their place, until the next reveal.
+ *
+ * T7-61: a drag of the window's edge resizes it every frame, and each step's layout comes before the scroll event the
+ * last step's reveal queued, which then finds the answer below the fold again. A scroll event at the place a reveal
+ * scrolled to is the reveal's own, and leaves `inView` as it was; any other is the user's, or a clamp, and decides it.
  */
 export function useRevealDialog(
   bodyRef: RefObject<HTMLElement | null>,
@@ -193,11 +198,17 @@ export function useRevealDialog(
 ): void {
   /** The answer was in view after the last reveal or scroll. */
   const inView = useRef(false);
+  /** Where the last reveal scrolled to, until its scroll event comes (T7-61). */
+  const revealed = useRef<number | undefined>(undefined);
   useLayoutEffect(() => {
     const body = bodyRef.current;
     const answer = answerOf(dialogRef.current);
     if (waiting === undefined || body === null || answer === null) return;
-    body.scrollTop += revealBy(body.getBoundingClientRect(), answer.getBoundingClientRect());
+    const by = revealBy(body.getBoundingClientRect(), answer.getBoundingClientRect());
+    if (by > 0) {
+      body.scrollTop += by;
+      revealed.current = body.scrollTop;
+    }
     inView.current = true;
   }, [bodyRef, dialogRef, waiting, moved]);
   useEffect(() => {
@@ -215,9 +226,14 @@ export function useRevealDialog(
     const resized = () => {
       if (!inView.current) return;
       const by = below();
-      if (by >= 1) body.scrollTop += by;
+      if (by < 1) return;
+      body.scrollTop += by;
+      revealed.current = body.scrollTop;
     };
     const scrolled = () => {
+      const own = revealed.current;
+      revealed.current = undefined;
+      if (own !== undefined && Math.abs(body.scrollTop - own) < 1) return;
       inView.current = below() < 1;
     };
     const observer = new ResizeObserver(resized);
@@ -241,9 +257,36 @@ export function useRevealDialog(
   }, [bodyRef, dialogRef, waiting]);
 }
 
-/** A dialog's answer, its buttons, which the reveal shows rather than the whole dialog (T7-34). */
+/**
+ * A dialog's answer, its buttons, which the reveal shows rather than the whole dialog (T7-34). T7-56 (the user's pick,
+ * the spike's B): the HUD's permission card is revealed whole, from its top when it's taller than the body, as its
+ * answer stays at the body's foot (`styles.css`), so the request shows above the buttons.
+ */
 function answerOf(dialog: HTMLElement | null): Element | null {
+  if (dialog?.classList.contains(WHOLE) === true) return dialog;
   return dialog?.querySelector('.fly-answer') ?? dialog;
+}
+
+/** The class of a dialog the reveal shows whole (T7-56). */
+const WHOLE = 'fly-hud-whole';
+
+/** The open turn's ask in one line: a message's text, newest delivered to it from its sender, or the prompt (T7-57). */
+function askedText(
+  opening: Pick<FlyTurnStart, 'from' | 'sender' | 'prompt'>,
+  log: Iterable<MessageEntry>,
+  receiverId: string,
+): string {
+  if (opening.from !== 'message' || opening.sender === undefined)
+    return oneLine(opening.prompt ?? '', FLY_PROMPT_MAX);
+  let found: MessageEntry | undefined;
+  for (const entry of log) {
+    if (entry.status !== 'delivered' || entry.to.sessionId !== receiverId) continue;
+    if (entry.from.name !== opening.sender && wrapperName(entry.from.name) !== opening.sender)
+      continue;
+    if (found === undefined || (entry.settledAt ?? entry.at) >= (found.settledAt ?? found.at))
+      found = entry;
+  }
+  return found === undefined ? '' : oneLine(found.text, FLY_PROMPT_MAX);
 }
 
 /**
@@ -405,6 +448,10 @@ export function FlyHud({
       ? open
       : undefined;
   const shown = [...turns].reverse();
+  const asked =
+    opening === undefined || sessionId === undefined
+      ? ''
+      : askedText(opening, messages.values(), sessionId);
   // T7-41: the centre's repo line, as the overview's heading has it, and its marks as pills.
   const repoLine =
     session === undefined
@@ -548,9 +595,18 @@ export function FlyHud({
                 </span>
                 <Marks session={session} lead={isLead(session, batches)} cost />
               </div>
-              {/* T7-21: the tool its open turn runs now, on a line of its own. */}
-              {running.length > 0 && (
+              {/* T7-21: the tool its open turn runs now, on a line of its own; T7-57 (the user's pick, the spike's 2):
+                  after who started the turn and what they asked, cut to the line, as that sits above the view. */}
+              {(running.length > 0 || opening !== undefined) && (
                 <div className="fly-hud-strip-line fly-hud-running">
+                  {opening !== undefined && (
+                    <span className="fly-hud-asked" title={asked}>
+                      <span className="fly-hud-asked-label">
+                        {startedBy(opening, (named) => named)}:
+                      </span>{' '}
+                      {asked}
+                    </span>
+                  )}
                   <RunningTool tools={running} />
                 </div>
               )}
@@ -607,7 +663,12 @@ export function FlyHud({
               </div>
               <PlanSteps session={session} plans={plans} />
               {card !== undefined && (
-                <div className="fly-hud-card" ref={dialogRef}>
+                <div
+                  className={
+                    card.dialog?.kind === 'permission' ? `fly-hud-card ${WHOLE}` : 'fly-hud-card'
+                  }
+                  ref={dialogRef}
+                >
                   {card.kind !== 'turn-ended' && <ClaudeCardBody card={card} />}
                   {/* Decision 8: the dialog shows whole here, and its keys answer. */}
                   <FlyAnswer card={card} active={!live} />
