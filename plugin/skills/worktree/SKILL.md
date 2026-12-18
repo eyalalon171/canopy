@@ -1,6 +1,6 @@
 ---
 name: worktree
-description: Set up git worktrees so sprints and tasks run in parallel Claude sessions, one per worktree (reserve each id, cut its branch, link local files, install dependencies, draft who owns which files); list open work and worktrees; or remove a worktree after its merge. Doesn't open a sprint or start a task.
+description: Set up git worktrees so sprints and tasks run in parallel Claude sessions, one per worktree (reserve each id, cut its branch, copy local files, install dependencies, draft who owns which files); list open work and worktrees; or remove a worktree after its merge. Doesn't open a sprint or start a task.
 argument-hint: "<id> [slug] [<id> [slug] …] | list | remove <id>   (id: a sprint like 2.9, or a task like T2-16)"
 disable-model-invocation: true
 ---
@@ -40,7 +40,8 @@ comes from `$ARGUMENTS`, else from the planned sprint's branch name or a few wor
 |---|---|---|
 | Git branches, the default branch | yes | Creating the branch **reserves the id** everywhere. A branch can be checked out in only one worktree. |
 | Installed dependencies (`node_modules/`, a virtualenv, …) | no | Installed fresh in each worktree with the repo's install command. |
-| Local, untracked config (`.claude/settings.local.json`, `.env*`) | linked, if they exist | Symlinked to the main folder's copies: one source of truth. Never copied or printed. |
+| Claude Code's local settings (`.claude/settings.local.json`) | yes, without a copy | Claude Code reads the main folder's file from a linked worktree, beside any of the worktree's own, and saves a *don't ask again* rule there: a rule allowed in one worktree holds in every one. So nothing is copied or linked; a copy would only go stale. |
+| Local, untracked environment (`.env*`) | copied, if they exist | Each worktree gets its own copy, with its mode kept, so a change there leaves the main folder's as it is. Never printed. |
 | Dev servers, ports, app data folders | maybe | Two worktrees running the same server on one port, or one app's data folder, collide. Say which of the repo's commands do, and how the repo runs them side by side if it says. |
 | Lockfiles | merge | Two branches that change dependencies conflict here; the second to merge runs the install again rather than hand-merging it. |
 | Files every branch adds to (a registry of routes, an API list, the roadmap) | merge | Each branch adds its entries in a block of its own, commented with its sprint or task; the second to merge keeps both blocks. Each edits only its own roadmap rows, so conflicts stay in the Changelog. |
@@ -85,13 +86,15 @@ or its task row (`git show <branch>:<roadmap>`), PR state, and whether it has a 
 
 5. **Local files and dependencies**, for each new worktree:
    ```bash
-   [ -f <main>/.claude/settings.local.json ] && mkdir -p <wt>/.claude && ln -s <main>/.claude/settings.local.json <wt>/.claude/settings.local.json
-   for f in <main>/.env*; do [ -f "$f" ] && ln -s "$f" <wt>/; done
+   for f in <main>/.env*; do [ -f "$f" ] && [ ! -L "$f" ] && git -C <wt> check-ignore -q "$(basename "$f")" && cp -np "$f" <wt>/; done
    ```
+   Each regular `.env*` file is copied only where git ignores it in the worktree (a tracked `.env.example` stays the
+   branch's), never over a file already there, with its mode kept. `.claude/settings.local.json` is left alone: Claude Code reads the
+   main folder's from the worktree.
    Then the repo's install command in `<wt>`, with its lockfile frozen where the package manager allows it (for
    example `pnpm install --frozen-lockfile`, `npm ci`, `uv sync --frozen`). Ask when the repo doesn't say.
 
-6. **Verify** each (show the output): `git -C <wt> status --porcelain` is empty (the links must be ignored by git:
+6. **Verify** each (show the output): `git -C <wt> status --porcelain` is empty (the copies must be ignored by git:
    if they show, say so); `git -C <wt> branch --show-current` is the new branch. The repo's check isn't run here:
    each worktree's session runs it before its work is done, and running it in every new worktree costs most of the
    setup's time.
@@ -136,9 +139,10 @@ Run after the branch's PR is merged.
    (`gh pr list --state merged --head <branch>`). Not merged → stop and say so.
 2. `git -C <wt> status --porcelain` shows anything → stop and show it.
 3. **Files only this worktree has:** list untracked and ignored files (`git -C <wt> status --porcelain --ignored`)
-   that aren't rebuildable (installed dependencies, build output, caches) or links to the main folder. For each, ask
-   whether to copy it to the main folder first; if it exists there with different content, show the diff and ask.
-   Never overwrite silently.
+   that aren't rebuildable (installed dependencies, build output, caches), links to the main folder, or copies the
+   main folder holds with the same content (the `.env*` copied at setup). For each, ask whether to copy it to the main
+   folder first; if it exists there with different content, show the diff and ask (for a `.env*`, say that it differs,
+   never its content). Never overwrite silently.
 4. `git worktree remove <wt>`. Never `--force` without the user's explicit yes. Never `rm -rf` a worktree.
 5. Leave the branch (it records the work); ask before `git branch -d` (`-D` only for a squash-merged branch, which
    git doesn't see as merged).

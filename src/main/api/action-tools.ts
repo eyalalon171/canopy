@@ -230,7 +230,8 @@ export const ACTION_TOOLS: readonly ToolDefinition[] = [
       'on), or ignored files beyond rebuildable ones and those the main folder holds with the same content. A copy ' +
       "of the main folder's .claude/settings.local.json or a top-level .env* that changed there is named in the ask " +
       "instead, by path, for the user to decide, and that ask waits for the user's Confirm even in a semi-auto " +
-      "batch. Then it waits for the user's Confirm in Canopy's window: " +
+      "batch; a copy of the local settings the main folder's file only gained lines since goes with the worktree. " +
+      "Then it waits for the user's Confirm in Canopy's window: " +
       'sessions running there end, the checks run again (refused, the sessions stay ended), the worktree is ' +
       'removed without force, and the branch is kept unless the user ' +
       "ticks its deletion; so is its copy on origin, which has a tick of its own when it's merged. This answers " +
