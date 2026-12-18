@@ -4,6 +4,11 @@ The roadmap's Changelog entries past its newest 25, newest first (the follow-ups
 close moves each entry here as the roadmap's Changelog passes 25. Nothing reads this file but people and sessions
 looking something up.
 
+### 2026-12-15 — the batch of 2026-12-15
+- reshape: the batch of 2026-12-15, sprint 7.2 fly-answer 🟡 and six tasks 🟡 (T4-37, T5-113, T4-39, T5-94, T5-109, T5-112, T7-16), a train of eight with the lead's plan branch last; T7-15 folded into T7-16, T5-111 into T4-39, T4-41's walk into T4-42 (maintainer)
+- add: T4-42 ⚪, the batch's manual checks
+- add: T7-17 🟡, the 5-hour and week bars at the foot of *Fly*'s rail, folded into T7-16 mid-batch (maintainer)
+
 ### 2026-12-15 — T5-113 planned
 - add: T5-113 ⚪, a `plan-batch` skill that proposes the next batch on one page and waits for the go-ahead (maintainer), in the next batch
 

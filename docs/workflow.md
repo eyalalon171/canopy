@@ -99,12 +99,14 @@ the skills and `plugin/reference/conventions.md`; its sprint file's Log has the 
     `127.0.0.1`: `GET /sessions`, `/text?selector=<css>` and `/screenshot`, nothing else. Its shown window takes the
     user's real keys as a Terminal launch does, ⌘, and ⌘. included, and ⌘Esc arrives as neither (sprint 4.5's
     opening trial).
-  - **The events:** `pnpm walk watch <data folder> --steps <steps.json> --from <first step's id>` under the Monitor
-    tool, one line per new row of `activity/*.jsonl` (a turn's end, a call, a Window row; a turn's start is its
-    transcript's prompt), status in `messages.json`, field of `batch.json`, transcript event of `sessions.json`'s
-    sessions and Canopy's own, and `HEAD` or branch change of each repo and worktree; a `step` line names the next
-    open step a line passes or fails, which Claude checks before it marks it. At the Monitor's expiry it runs again
-    with `--since <HH:MM of its last line>`.
+  - **The events:** `pnpm walk watch <data folder> --steps <steps.json> --marks <marks.json> --from <first step's id>`
+    under the Monitor tool, one line per new row of `activity/*.jsonl` (a turn's end, a call, a Window row; a turn's
+    start is its transcript's prompt), status in `messages.json`, field of `batch.json`, transcript event of
+    `sessions.json`'s sessions and Canopy's own, and `HEAD` or branch change of each repo and worktree; a `step` line
+    names the next open step a line passes or fails, which Claude checks before it marks it. `--marks` is the page's
+    data, `{ "steps": {…}, "claude": {…} }`, which Claude saves after each `db_write` of a mark and each `db_list` of
+    the user's, so a `step` line names the page's next open step, once until its mark changes (T4-82, 2026-12-18);
+    `--steps` without it exits 2. At the Monitor's expiry it runs again with `--since <HH:MM of its last line>`.
   - **A stop:** `walk/failure` written, `pnpm walk notify "<step and what failed>"`, and the chat message.
   - **A step's text fixed mid-walk:** `db_list` of `steps`, `claude` and `walk` saved to a scratch file, `steps.json`
     edited and republished alone (`publish_files` with only it), the lists read again and compared, then
