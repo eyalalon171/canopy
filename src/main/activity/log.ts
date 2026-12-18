@@ -5,8 +5,6 @@
  * `ACTIVITY_CLIP`; each session's last turn keeps its whole reply here, in memory, until the session is forgotten.
  */
 import { randomUUID } from 'node:crypto';
-import { isAbsolute, relative } from 'node:path';
-
 import {
   clip,
   type ActivityRow,
@@ -15,6 +13,7 @@ import {
   type TurnRow,
   type WindowAction,
 } from '../../shared/activity';
+import { pathInside } from '../linked-paths';
 
 /** What main knows of a session when a row is made. */
 export interface ActivitySession {
@@ -47,11 +46,9 @@ export interface CallEntry {
   readonly ms: number;
 }
 
-/** A file a turn edited, relative to the session's folder; undefined when it's outside it. */
+/** A file a turn edited, relative to the session's folder, both resolved (T7-45); undefined when it's outside it. */
 export function insideFolder(path: string, folder: string | undefined): string | undefined {
-  if (folder === undefined) return undefined;
-  const rel = relative(folder, path);
-  return rel === '' || rel.startsWith('..') || isAbsolute(rel) ? undefined : rel;
+  return pathInside(path, folder);
 }
 
 export class ActivityLog {

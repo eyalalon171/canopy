@@ -13,9 +13,10 @@
  * - Outside always: a plan's approval, `WebFetch`, `WebSearch`, any MCP tool, a subagent's request and any tool not
  *   named here.
  */
-import { existsSync, realpathSync } from 'node:fs';
-import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
+import { existsSync } from 'node:fs';
+import { isAbsolute, resolve, sep } from 'node:path';
 
+import { realPath } from '../../linked-paths';
 import type { RequestScreen } from '../adapter';
 
 export type Screen = RequestScreen;
@@ -40,29 +41,6 @@ const FILE_TOOLS: Readonly<Record<string, { readonly key: string; readonly optio
   Grep: { key: 'path', optional: true },
 };
 
-/**
- * An absolute path as the system resolves it: step by step from the root, each link followed as it's met, so a `..`
- * after a link climbs from where the link leads, as the shell's does. Steps past the last that exists are kept as
- * named (a file about to be written).
- */
-function real(path: string): string {
-  let at: string = sep;
-  for (const step of path.split(/[/\\]+/)) {
-    if (step === '' || step === '.') continue;
-    if (step === '..') {
-      at = dirname(at);
-      continue;
-    }
-    const next = join(at, step);
-    try {
-      at = realpathSync(next);
-    } catch {
-      at = next;
-    }
-  }
-  return at;
-}
-
 /** Where `path` (absolute, real) is from `root` (real): inside it, in its `.git`, or outside it. */
 function place(path: string, root: string): 'inside' | 'git' | 'outside' {
   if (path !== root && !path.startsWith(root.endsWith(sep) ? root : root + sep)) return 'outside';
@@ -72,7 +50,7 @@ function place(path: string, root: string): 'inside' | 'git' | 'outside' {
 /** Why `path`, as a tool or a command names it from `cwd`, is outside `worktree`; undefined when it's inside. */
 function pathProblem(path: string, cwd: string, worktree: string): string | undefined {
   if (path.startsWith('~')) return `names ${path}, in the home folder`;
-  switch (place(real(isAbsolute(path) ? path : `${cwd}${sep}${path}`), real(worktree))) {
+  switch (place(realPath(isAbsolute(path) ? path : `${cwd}${sep}${path}`), realPath(worktree))) {
     case 'inside':
       return undefined;
     case 'git':
@@ -306,7 +284,7 @@ export function screenRequest(hook: Readonly<Record<string, unknown>>, worktree:
   const input = isRecord(hook['tool_input']) ? hook['tool_input'] : {};
   const cwdValue = hook['cwd'];
   const cwd = typeof cwdValue === 'string' && isAbsolute(cwdValue) ? cwdValue : worktree;
-  if (place(real(cwd), real(worktree)) !== 'inside') {
+  if (place(realPath(cwd), realPath(worktree)) !== 'inside') {
     return outside("the session's folder is outside its worktree");
   }
 

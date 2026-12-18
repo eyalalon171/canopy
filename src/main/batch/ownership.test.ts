@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { PlanSprint, RepoPlan } from '../../shared/plan';
-import { covers, ownershipText, relativeIn, sprintRowOf } from './ownership';
+import { covers, ownershipText, sprintRowOf } from './ownership';
 
 const sprint = (id: string, branch: string, touches?: string[]): PlanSprint => ({
   id,
@@ -24,17 +24,6 @@ describe('ownership (sprint 5.12)', () => {
     expect(covers(touches, 'docs/guide.md.bak')).toBe(false);
     expect(covers(touches, 'src/main/index.ts')).toBe(false);
     expect(covers(undefined, 'docs/guide.md')).toBe(false);
-  });
-
-  it('reads a path inside the session’s folder, as written or as the disk resolves it, and nothing outside', () => {
-    const folders = ['/tmp/wt', '/private/tmp/wt'];
-    expect(relativeIn(folders, '/tmp/wt/src/a.ts')).toBe('src/a.ts');
-    expect(relativeIn(folders, '/private/tmp/wt/src/a.ts')).toBe('src/a.ts');
-    expect(relativeIn(['/tmp/wt/'], '/tmp/wt/src/./b/../a.ts')).toBe('src/a.ts');
-    expect(relativeIn(folders, '/tmp/wt-other/src/a.ts')).toBeUndefined();
-    expect(relativeIn(folders, '/tmp/wt/../x/a.ts')).toBeUndefined();
-    expect(relativeIn(folders, '/tmp/wt')).toBeUndefined();
-    expect(relativeIn(folders, 'src/a.ts')).toBeUndefined();
   });
 
   it('finds a branch’s own sprint row: its branch’s copy first, else the default branch’s', () => {

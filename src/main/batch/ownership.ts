@@ -4,8 +4,6 @@
  * another branch's `touches` is warned, never blocked; none is warned when its own sprint's `touches` covers the file
  * too, an overlap both sprints' starts compared (maintainer, 2026-12-11).
  */
-import { posix } from 'node:path';
-
 import type { PlanSprint, RepoPlan } from '../../shared/plan';
 
 /**
@@ -18,23 +16,6 @@ export function sprintRowOf(plan: RepoPlan | undefined, branch: string): PlanSpr
   return (
     rows.find((r) => r.branches.includes(branch)) ?? rows.find((r) => r.branches.length === 0)
   )?.row;
-}
-
-/**
- * A path an edit names, relative to the session's folder, with `/` between its parts; undefined when it isn't inside
- * the folder. `folders` are the folder as the session knows it and as the disk resolves it (a `/tmp` that is
- * `/private/tmp`): an edit's path may be written either way.
- */
-export function relativeIn(folders: readonly string[], path: string): string | undefined {
-  if (!posix.isAbsolute(path)) return undefined;
-  const target = posix.normalize(path);
-  for (const folder of folders) {
-    const root = posix.normalize(folder).replace(/\/+$/, '');
-    if (root === '' || !target.startsWith(`${root}/`)) continue;
-    const relative = target.slice(root.length + 1);
-    if (relative !== '' && !relative.split('/').includes('..')) return relative;
-  }
-  return undefined;
 }
 
 /** Whether `touches` covers a file: it lists the file itself, or a folder (ending in `/`) the file is inside. */

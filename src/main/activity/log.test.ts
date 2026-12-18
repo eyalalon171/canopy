@@ -1,3 +1,7 @@
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import { ACTIVITY_CLIP, type ActivityRow, type TurnRecord } from '../../shared/activity';
@@ -177,5 +181,26 @@ describe('ActivityLog (sprint 5.19)', () => {
     expect(insideFolder('/r/ab/b.ts', '/r/a')).toBeUndefined();
     expect(insideFolder('/r/a', '/r/a')).toBeUndefined();
     expect(insideFolder('/r/a/b.ts', undefined)).toBeUndefined();
+    // T7-45: a name that starts with `..` is inside; a `..` that leaves the folder isn't.
+    expect(insideFolder('/r/a/..x', '/r/a')).toBe('..x');
+    expect(insideFolder('/r/a/../b.ts', '/r/a')).toBeUndefined();
+  });
+
+  it('reads a file inside a linked folder as inside, whichever side goes through the link (T7-45)', () => {
+    // `linked` is a link to the folder the repo is in, as macOS's `/var` is to `/private/var`.
+    const base = realpathSync(mkdtempSync(join(tmpdir(), 'canopy-activity-')));
+    try {
+      mkdirSync(join(base, 'real', 'repo', 'src'), { recursive: true });
+      writeFileSync(join(base, 'real', 'repo', 'src', 'a.ts'), '');
+      symlinkSync(join(base, 'real'), join(base, 'linked'));
+      const real = join(base, 'real', 'repo');
+      const viaLink = join(base, 'linked', 'repo');
+      expect(insideFolder(join(real, 'src', 'a.ts'), viaLink)).toBe(join('src', 'a.ts'));
+      expect(insideFolder(join(viaLink, 'src', 'a.ts'), real)).toBe(join('src', 'a.ts'));
+      expect(insideFolder(join(real, 'gone.ts'), viaLink)).toBe('gone.ts'); // a file since deleted
+      expect(insideFolder(join(base, 'real', 'other.ts'), viaLink)).toBeUndefined();
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
   });
 });
