@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 
 import type { ActivityRow, CallRow, TurnRow, WindowRow } from '../../shared/activity';
 import type { Repo } from '../../shared/api';
+import { knownSenders } from '../../shared/message-sender';
 import {
   activityItems,
   activitySessions,
@@ -18,7 +19,6 @@ import {
   firstSentence,
   inline,
   pretty,
-  senderNames,
   spendText,
   tookText,
   turnStarter,
@@ -128,7 +128,7 @@ export function ActivityView({
     [rows, repo, sessionId, kinds],
   );
   const sessions = useMemo(() => activitySessions(rows.values()), [rows]);
-  const senders = useMemo(() => senderNames(rows.values()), [rows]);
+  const senders = useMemo(() => knownSenders(rows.values()), [rows]);
   const repoName = (path: string | undefined) =>
     path === undefined ? 'Canopy' : (repos.find((r) => r.path === path)?.name ?? folderName(path));
   const toggle = (id: string) => {

@@ -19,8 +19,7 @@ import {
   type FlyTurnOpened,
   type FlyTurnStart,
 } from '../../shared/fly';
-import { wrapperName } from '../../shared/message-sender';
-import { APP_NAME } from '../messages/center';
+import { senderName } from '../../shared/message-sender';
 
 /** What main knows of a session when a line is made. */
 export interface FeedSession {
@@ -40,21 +39,14 @@ function whereOf(session: FeedSession): string | undefined {
   return session.folder === undefined ? undefined : basename(session.folder);
 }
 
-/**
- * A message's sender as Canopy names it (T7-8, T7-27): a turn's sender is the name its wrapper carried, in plain
- * characters, so it is shown as Canopy's message log named it (`logged`, read by the receiver and that handle), and
- * the app's notices as *the Canopy app*; one the log never had (T7-12) as the wrapper carried it.
- */
-export function senderName(sender: string, logged?: string): string {
-  if (logged !== undefined) return logged;
-  return sender === wrapperName(APP_NAME) ? APP_NAME : sender;
-}
-
 export interface FlyFeedDeps {
   /** A new line, for the window. */
   readonly added: (line: FlyLine) => void;
   readonly session: (sessionId: string) => FeedSession | undefined;
-  /** T7-27: the name Canopy's message log has for the sender of a message `receiverId` got under `handle`. */
+  /**
+   * T7-27: the sender of a message `receiverId` got under `handle`, as the shared `senderName` names it from Canopy's
+   * message log (T7-53); undefined with no log to read.
+   */
   readonly sender?: (receiverId: string, handle: string) => string | undefined;
   readonly now?: () => number;
   readonly newId?: () => string;
@@ -116,9 +108,12 @@ export class FlyFeed {
     };
   }
 
-  /** A message's sender, as its wrapper named it, by the name Canopy logged (T7-27). */
+  /**
+   * A message's sender, from the handle its wrapper carried: by the message log (T7-27), else as the shared
+   * `senderName` names it with nothing more (T7-8, T7-53).
+   */
   #sender(sessionId: string, handle: string): string {
-    return senderName(handle, this.deps.sender?.(sessionId, handle));
+    return this.deps.sender?.(sessionId, handle) ?? senderName(handle);
   }
 
   #add(line: FlyLine): void {

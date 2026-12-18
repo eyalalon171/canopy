@@ -19,7 +19,7 @@
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import type { TurnRow } from '../../shared/activity';
-import { messageSender } from '../../shared/message-sender';
+import { senderName } from '../../shared/message-sender';
 import type { RepoBatch } from '../../shared/batch';
 import type { FlyCard, FlyTurnStart } from '../../shared/fly';
 import type { RepoPlan } from '../../shared/plan';
@@ -245,8 +245,14 @@ function answerOf(dialog: HTMLElement | null): Element | null {
   return dialog?.querySelector('.fly-answer') ?? dialog;
 }
 
-/** Who started a turn, in a word for its head: a message's sender as the sidebar names it (T7-27). */
-function startedBy(row: TurnRow, sender: (handle: string) => string): string {
+/**
+ * Who started a turn, in a word for its head, open or ended: a message's sender as the sidebar names it (T7-27; the
+ * shared `senderName`, T7-53).
+ */
+function startedBy(
+  row: Pick<TurnRow, 'from' | 'sender'>,
+  sender: (handle: string) => string,
+): string {
   switch (row.from) {
     case 'message':
       return row.sender === undefined ? 'A message' : `From ${sender(row.sender)}`;
@@ -564,9 +570,10 @@ export function FlyHud({
                       <div className="fly-turn-prompt">
                         <span className="fly-started-label">
                           {startedBy(turn, (handle) =>
-                            sessionId === undefined
-                              ? handle
-                              : (messageSender(messages.values(), sessionId, handle) ?? handle),
+                            senderName(handle, {
+                              log: messages.values(),
+                              ...(sessionId === undefined ? {} : { receiverId: sessionId }),
+                            }),
                           )}
                         </span>{' '}
                         {/* T7-27: a message's prompt without the `Message from @<handle>: ` the log keeps. */}
@@ -584,8 +591,9 @@ export function FlyHud({
                 {opening !== undefined && (
                   <article className="fly-turn fly-turn-open">
                     <div className="fly-turn-prompt">
+                      {/* T7-53: worded as the ended turn's head, a task's or a subagent's no longer *You*. */}
                       <span className="fly-started-label">
-                        {opening.sender === undefined ? 'You' : `From ${opening.sender}`}
+                        {startedBy(opening, (named) => named)}
                       </span>{' '}
                       {opening.prompt ?? ''}
                     </div>

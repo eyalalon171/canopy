@@ -25,7 +25,7 @@ import {
   type MessageParty,
 } from '../../shared/api';
 import { shownName } from '../../shared/label';
-import { messageSender } from '../../shared/message-sender';
+import { APP_NAME, senderName } from '../../shared/message-sender';
 import type { AgentMessage } from '../agents';
 import type { DirectoryEntry } from '../api/directory';
 import { BATCH_LOOP_LIMIT, LoopGuard, LOOP_LIMIT, loopNote } from './loop-guard';
@@ -137,9 +137,6 @@ function party(session: MessageSession): MessageParty {
   };
 }
 
-/** What the app's own notices are signed with (sprint 7.3, P6), apart from Canopy's session's *Canopy*. */
-export const APP_NAME = 'the Canopy app';
-
 /**
  * The app itself, as a notice's sender (sprint 5.7, P4): in the receiver's repo, with no session to answer. Signed *the
  * Canopy app* since sprint 7.3 (P6).
@@ -171,11 +168,11 @@ export class MessageCenter {
   }
 
   /**
-   * Who sent the message `receiverId` was delivered under `handle`, its wrapper's plain form (T7-27): the name this
-   * log has for its sender, as the sidebar shows it, or undefined when it has none.
+   * Who sent the message `receiverId` was delivered under `handle`, its wrapper's plain form (T7-27): as the shared
+   * `senderName` names it from this log (T7-53), as the sidebar shows it.
    */
-  senderOf(receiverId: string, handle: string): string | undefined {
-    return messageSender(this.#entries, receiverId, handle);
+  senderOf(receiverId: string, handle: string): string {
+    return senderName(handle, { log: this.#entries, receiverId });
   }
 
   /** The `message` tool: `callerId` sends `text` to the session `to` names. */
