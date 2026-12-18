@@ -4204,6 +4204,13 @@ button.plan-start-place:hover:not(:disabled) {
   font-size: 12px;
 }
 
+/* T5-155: the repo's Issues is off, so a full-auto merge would stop: said plainly under the table. */
+.mode-band-issues {
+  margin: 4px 0 0;
+  color: var(--warning);
+  font-size: 12px;
+}
+
 .mode-band:not(.on) .mode-band-lets,
 .mode-band:not(.on) .mode-band-still {
   opacity: 0.6;

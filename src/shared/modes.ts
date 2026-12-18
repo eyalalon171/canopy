@@ -73,7 +73,7 @@ export const MODE_TABLE: readonly { readonly text: string; readonly modes: reado
   },
   { text: 'ends, restarts and adopts its workers', modes: ['semi-auto', 'full-auto'] },
   {
-    text: 'merges the passed train, in order, with merge commits',
+    text: 'merges the passed train, in order, with merge commits (needs the repo’s Issues on)', // T5-155
     modes: ['full-auto'],
   },
   {

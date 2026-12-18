@@ -77,6 +77,8 @@ export interface Ask {
     readonly full: string;
     readonly rows: readonly { readonly text: string; readonly modes: readonly Mode[] }[];
     readonly still: string;
+    /** T5-155: the plain line shown under the menu in full-auto while the repo's *Issues*, which its merge needs, is off. */
+    readonly issuesOff?: string;
   };
   /** When it was asked, in ms since the epoch. */
   readonly at: number;

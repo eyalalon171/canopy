@@ -14,7 +14,7 @@ import {
   type RowAction,
 } from '../asks/list';
 import type { SemiAutoScope } from '../batch/service'; // sprint 7.6
-import { runSemiAuto } from './semi-auto'; // sprint 7.6
+import { mergeIssuesLine, runSemiAuto } from './semi-auto'; // sprint 7.6; T5-155
 import {
   FULL_AUTO_CHOICE,
   MODE_LABELS,
@@ -71,8 +71,11 @@ export interface ActionModel {
   /** The name of the repo's lead when it runs now; undefined when it has none or it's closed. */
   runningLead?(repoPath: string): string | undefined;
   // Sprint 7.6 (P3, P4): the batch's mode.
-  /** Whether `caller`'s semi-auto batch covers an ask about `scope`: it then runs with no *Confirm*. */
-  semiAuto?(caller: string, repoPath: string, scope: SemiAutoScope): boolean;
+  /**
+   * Whether `caller`'s semi-auto batch covers an ask about `scope`: it then runs with no *Confirm*. T5-154: answers the
+   * batch's mode when it does, for the texts that name it, and undefined when it doesn't.
+   */
+  semiAuto?(caller: string, repoPath: string, scope: SemiAutoScope): BatchMode | undefined;
   /**
    * When `caller`'s start in its repo starts a batch, its mode menu's pre-set (the repo's mode, else the global
    * default); undefined when the start widens a running batch, or starts none. Sprint 7.4: three modes.
@@ -229,8 +232,8 @@ export const ACTION_TOOLS: readonly ToolDefinition[] = [
       'merged into the default branch (its head in origin/<default>, or a merged pull request in a repo with Issues ' +
       'on), or ignored files beyond rebuildable ones and those the main folder holds with the same content. A copy ' +
       "of the main folder's .claude/settings.local.json or a top-level .env* that changed there is named in the ask " +
-      "instead, by path, for the user to decide, and that ask waits for the user's Confirm even in a semi-auto " +
-      "batch; a copy of the local settings the main folder's file only gained lines since goes with the worktree. " +
+      "instead, by path, for the user to decide, and that ask waits for the user's Confirm even in a semi-auto or " +
+      "full-auto batch, and its answer says so; a copy of the local settings the main folder's file only gained lines since goes with the worktree. " +
       "Then it waits for the user's Confirm in Canopy's window: " +
       'sessions running there end, the checks run again (refused, the sessions stay ended), the worktree is ' +
       'removed without force, and the branch is kept unless the user ' +
@@ -362,12 +365,26 @@ export const ACTION_TOOLS: readonly ToolDefinition[] = [
 
 const NO_ASKS = "Canopy's asks aren't loaded.";
 
-/** The answer a tool gives once its ask waits: nothing has happened yet. */
-function asked(spec: AskSpec): { readonly waiting: string; readonly next: string } {
+/**
+ * The answer a tool gives once its ask waits: nothing has happened yet. T5-159: `held`, when the caller's batch would
+ * have run it with no *Confirm* but a worktree's local copy differs (T5-54), says why it waits after all: the batch's
+ * mode and each copy, as `<branch>: <path>`.
+ */
+function asked(
+  spec: AskSpec,
+  held?: { readonly mode: BatchMode; readonly copies: readonly string[] },
+): { readonly waiting: string; readonly next: string; readonly why?: string } {
   return {
     waiting: `the user's OK in Canopy: ${spec.title}`,
     next: 'Nothing happens unless the user confirms. The outcome comes later as a notice from Canopy.',
+    ...(held === undefined ? {} : { why: heldWhy(held.mode, held.copies) }),
   };
+}
+
+/** T5-159: why a lead's removal waits for the user in its semi-auto or full-auto batch: a local copy differs. */
+export function heldWhy(mode: BatchMode, copies: readonly string[]): string {
+  const one = copies.length === 1;
+  return `Your batch is ${mode}, but this ask waits for the user's Confirm: ${copies.join('; ')} ${one ? 'differs' : 'differ'} from the repo folder's, and a changed local copy is the user's to decide. Nothing ended your batch's mode.`;
 }
 
 async function startSession(
@@ -412,7 +429,14 @@ async function startSession(
   return ask(
     actions,
     me,
-    joins ? whileStarting(actions, me, () => [item], withModeTick(actions, me, spec)) : spec,
+    joins
+      ? whileStarting(
+          actions,
+          me,
+          () => [item],
+          withModeTick(actions, me, spec, repo.issues === true),
+        )
+      : spec,
     restart,
   );
 }
@@ -423,7 +447,12 @@ async function startSession(
  * now leads keeps that mode, and the outcome says so. A start that widens a running batch carries none. Sprint 7.4
  * (P3; P2's look D): a menu of the three modes, sent as two choices (`modeOfChoices`), and a table.
  */
-function withModeTick(actions: ActionModel, me: DirectoryEntry, spec: AskSpec): AskSpec {
+function withModeTick(
+  actions: ActionModel,
+  me: DirectoryEntry,
+  spec: AskSpec,
+  issues: boolean, // T5-155: the repo's *Issues*, which a full-auto merge needs
+): AskSpec {
   const mode = actions.startMode?.(me.id, me.repoPath);
   if (mode === undefined) return spec;
   return {
@@ -437,20 +466,39 @@ function withModeTick(actions: ActionModel, me: DirectoryEntry, spec: AskSpec): 
       },
       { id: FULL_AUTO_CHOICE, label: MODE_LABELS['full-auto'], on: mode.preset === 'full-auto' },
     ],
-    band: { semi: SEMI_AUTO_CHOICE, full: FULL_AUTO_CHOICE, rows: MODE_TABLE, still: MODES_STILL },
+    band: {
+      semi: SEMI_AUTO_CHOICE,
+      full: FULL_AUTO_CHOICE,
+      rows: MODE_TABLE,
+      still: MODES_STILL,
+      ...(issues ? {} : { issuesOff: ISSUES_OFF_BAND }), // T5-155
+    },
     act: async (choices, how) => {
       const outcome = await spec.act(choices, how);
       const chosen = modeOfChoices(choices);
       if (chosen === 'manual') return outcome;
       const kept = (await actions.setMode?.(me.repoPath, me.id, chosen)) === true;
-      const line = !kept
-        ? `The user chose ${chosen}, but no branch joined a batch you lead: it stays manual.`
-        : chosen === 'semi-auto'
-          ? "Your batch is semi-auto, by the user's choice: your asks about it (removing its merged worktrees with their branches, ending its sessions, starting a worker again, adopt) run with no Confirm, and each outcome comes as a notice. A new item's start and the merge still ask."
-          : "Your batch is full-auto, by the user's choice: your asks about it (removing its merged worktrees with their branches, ending its sessions, starting a worker again, adopt) run with no Confirm, and each outcome comes as a notice. Once its train passed, call `merge` with no question: Canopy merges each car in order. A worker's dialog within the limit reaches you as a notice: `propose` an answer or pass; the user still answers. A new item's start still asks.";
+      const line = keptLine(chosen, kept, issues);
       return outcome === undefined ? line : `${outcome}\n${line}`;
     },
   };
+}
+
+/** T5-155: the mode menu's plain line when the repo's *Issues* is off, shown under it in full-auto. */
+export const ISSUES_OFF_BAND =
+  'This repo’s Issues setting is off, so a full-auto merge would stop at its first pull request: turn Issues on in the repo’s settings before the merge, or choose semi-auto.';
+
+/**
+ * What the lead is told of its batch's mode once the user confirmed its start (sprint 7.6, P3; 7.4: full-auto): the
+ * mode the batch kept, which is the one chosen, or that it stays manual when no branch joined (`kept` false). T5-155:
+ * a full-auto batch's line says what its merge needs.
+ */
+export function keptLine(chosen: BatchMode, kept: boolean, issues: boolean): string {
+  if (!kept)
+    return `The user chose ${chosen}, but no branch joined a batch you lead: it stays manual.`;
+  const asks = `Your batch is ${chosen}, by the user's choice: your asks about it (removing its merged worktrees with their branches, ending its sessions, starting a worker again, adopt) run with no Confirm, and each outcome comes as a notice.`;
+  if (chosen === 'semi-auto') return `${asks} A new item's start and the merge still ask.`;
+  return `${asks} Once its train passed, call \`merge\` with no question: Canopy merges each car in order. ${mergeIssuesLine(issues)} A worker's dialog within the limit reaches you as a notice: \`propose\` an answer or pass; the user still answers. A new item's start still asks.`;
 }
 
 // T5-133: a `batch` or `train` read just after a start's *Confirm* listed only the sessions started so far, and the
@@ -540,19 +588,25 @@ async function callerAndRepo(
   return { me, repo, actions };
 }
 
+/**
+ * Makes the ask, or runs it now when the caller's semi-auto (or full-auto) batch covers `scope` (sprint 7.6, P4), in
+ * that batch's own mode (T5-154). `copies`, a removal's changed local copies (T5-54, as `<branch>: <path>`), keep it
+ * waiting for the user's *Confirm* all the same, and its answer says so (T5-159).
+ */
 function ask(
   actions: ActionModel,
   me: DirectoryEntry,
   spec: AskSpec,
   scope?: SemiAutoScope, // sprint 7.6, P4
+  copies: readonly string[] = [],
 ): ToolAnswer {
   const caller = { sessionId: me.id, name: shownName(me), repoPath: me.repoPath };
-  // Sprint 7.6 (P4): the caller's semi-auto batch covers it: it runs now, with no *Confirm*.
-  if (scope !== undefined && actions.semiAuto?.(me.id, me.repoPath, scope) === true)
-    return runSemiAuto(actions.asks, caller, spec);
+  const mode = scope === undefined ? undefined : actions.semiAuto?.(me.id, me.repoPath, scope);
+  if (mode !== undefined && copies.length === 0)
+    return runSemiAuto(actions.asks, caller, spec, mode);
   const added = actions.asks.add(caller, spec);
   if (added.kind === 'refused') return { kind: 'error', message: added.reason };
-  return { kind: 'ok', value: asked(spec) };
+  return { kind: 'ok', value: asked(spec, mode === undefined ? undefined : { mode, copies }) };
 }
 
 async function removeWorktree(
@@ -565,10 +619,15 @@ async function removeWorktree(
   const spec = await removeAsk(found.actions.remove, found.repo, args['branch']);
   if (typeof spec === 'string') return { kind: 'error', message: spec };
   const branch = typeof args['branch'] === 'string' ? args['branch'].trim() : '';
-  // T5-54: a changed local copy is the user's to decide, so no semi-auto batch runs it with no Confirm.
-  const scope: SemiAutoScope | undefined =
-    spec.differing.length > 0 ? undefined : { kind: 'remove', branches: [branch] };
-  return ask(found.actions, found.me, spec, scope); // 7.6, P4
+  // T5-54: a changed local copy is the user's to decide, so no semi-auto batch runs it with no Confirm; T5-159: and
+  // its answer names the copy.
+  return ask(
+    found.actions,
+    found.me,
+    spec,
+    { kind: 'remove', branches: [branch] },
+    spec.differing.map((p) => `${branch}: ${p}`),
+  ); // 7.6, P4
 }
 
 async function endSession(
@@ -770,7 +829,14 @@ async function startSessions(
   return ask(
     actions,
     me,
-    joins ? whileStarting(actions, me, joining, withModeTick(actions, me, spec)) : spec,
+    joins
+      ? whileStarting(
+          actions,
+          me,
+          joining,
+          withModeTick(actions, me, spec, all.find((r) => r.path === me.repoPath)?.issues === true),
+        )
+      : spec,
     restarts,
   );
 }
@@ -827,10 +893,9 @@ async function removeWorktrees(
       rows: rows.map((r) => r.row),
       act: (choices, how) => actOnRows(title, rows, choices, how),
     },
-    // T5-54: a changed local copy in any row keeps the whole ask waiting for the user's Confirm.
-    entries.some((e) => e.differing.length > 0)
-      ? undefined
-      : { kind: 'remove', branches: entries.map((e) => e.branch) },
+    { kind: 'remove', branches: entries.map((e) => e.branch) },
+    // T5-54: a changed local copy in any row keeps the whole ask waiting for the user's Confirm; T5-159: named.
+    entries.flatMap((e) => e.differing.map((p) => `${e.branch}: ${p}`)),
   ); // sprint 7.6, P4
 }
 

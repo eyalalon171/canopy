@@ -247,6 +247,12 @@ function ModeBand({
         </tbody>
       </table>
       <p className="mode-band-still">{band.still}</p>
+      {/* T5-155: a full-auto merge needs the repo's Issues on; said plainly when it's off. */}
+      {mode === 'full-auto' && band.issuesOff !== undefined && (
+        <p className="mode-band-issues" role="note">
+          {band.issuesOff}
+        </p>
+      )}
     </div>
   );
 }

@@ -9,7 +9,7 @@ import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron';
 
 import { ASK_CHANNELS, MODE_CHANNELS } from '../../shared/api';
 import type { Ask } from '../../shared/asks';
-import type { DoneAsk } from '../../shared/modes';
+import { MODE_LABELS, type BatchMode, type DoneAsk } from '../../shared/modes';
 import { AskList } from './list';
 
 export interface AskDeps {
@@ -44,9 +44,12 @@ export function answerText(ask: Ask, action: 'confirm' | 'decline', on: readonly
   return `${action === 'confirm' ? 'Confirm' : 'Decline'}: ${ask.title}${rows}, asked by ${ask.caller.name}`;
 }
 
-/** Sprint 7.6 (P4): the log's line for an ask that ran with no *Confirm*: marked semi-auto, with who asked. */
-export function doneLine(done: DoneAsk): string {
-  return `Semi-auto, no Confirm: ${done.name} asked "${done.title}". ${done.outcome}`;
+/**
+ * Sprint 7.6 (P4): the log's line for an ask that ran with no *Confirm*: marked with the mode of the batch that covered
+ * it (T5-154: a full-auto batch's said semi-auto), with who asked.
+ */
+export function doneLine(done: DoneAsk, mode: BatchMode): string {
+  return `${MODE_LABELS[mode]}, no Confirm: ${done.name} asked "${done.title}". ${done.outcome}`;
 }
 
 function isStringList(value: unknown): value is readonly string[] {
@@ -63,13 +66,13 @@ export function registerAsks(deps: AskDeps): AskList {
     },
     notify: deps.notify,
     // Sprint 7.6 (P4): an ask that ran with no *Confirm* is logged, and the window's *done* lines follow.
-    ran: (done: DoneAsk, all: readonly DoneAsk[]) => {
-      deps.log?.(done.repoPath, doneLine(done));
+    ran: (done: DoneAsk, all: readonly DoneAsk[], mode: BatchMode) => {
+      deps.log?.(done.repoPath, doneLine(done, mode));
       deps.answered?.({
         action: 'ran',
         sessionId: done.sessionId,
         repoPath: done.repoPath,
-        text: doneLine(done),
+        text: doneLine(done, mode),
       }); // 5.19
       deps.send(MODE_CHANNELS.doneChanged, all);
     },

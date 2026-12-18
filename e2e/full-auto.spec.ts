@@ -31,6 +31,24 @@ let work = '';
 /** The environment git and Canopy reach `origin` with: `git@github.com:` served from `work`. */
 let sshEnv: Record<string, string> = {};
 
+/** T5-154: the window's lines in today's *Activity* file, by the local day as main names it (as `modes.spec`'s). */
+function windowLines(data: string): string[] {
+  const d = new Date();
+  const two = (n: number) => String(n).padStart(2, '0');
+  const file = join(
+    data,
+    'activity',
+    `${String(d.getFullYear())}-${two(d.getMonth() + 1)}-${two(d.getDate())}.jsonl`,
+  );
+  if (!existsSync(file)) return [];
+  return readFileSync(file, 'utf8')
+    .split('\n')
+    .filter((line) => line.trim() !== '')
+    .map((line) => JSON.parse(line) as Record<string, unknown>)
+    .filter((row) => row['kind'] === 'window')
+    .map((row) => String(row['text']));
+}
+
 /** git with no user or system config, so the user's hooks or settings can't change a run. */
 function git(cwd: string, ...args: string[]): string {
   const config = join(work, 'gitconfig');
@@ -150,8 +168,9 @@ test('a full-auto batch: chosen on the start ask, its lead merges the passed tra
     await menu.selectOption('full-auto');
     await soon(asks.locator('.mode-band')).toHaveAttribute('data-mode', 'full-auto');
     await soon(asks.locator('.mode-band')).toContainText(
-      'merges the passed train, in order, with merge commits',
+      'merges the passed train, in order, with merge commits (needs the repo’s Issues on)',
     );
+    await soon(asks.locator('.mode-band-issues')).toHaveCount(0); // T5-155: Issues is on here
     await clickSoon(asks.getByRole('button', { name: /^Confirm/ }));
     await soon(terminal('s2')).toContainText('cwd:', { timeout: 20_000 });
     await poll(() => {
@@ -424,9 +443,21 @@ test('a full-auto worker’s push is the user’s alone, and All to manual refus
       sessions: [{ item: 'T1-6', where: 'new_worktree', prompt: 'where am I' }],
     });
     await soon(asks).toHaveCount(1);
-    await page.getByRole('combobox', { name: "This batch's mode" }).selectOption('full-auto');
+    // T5-155: this repo's Issues is off, so the menu says, in full-auto only, that its merge would stop.
+    const menu = page.getByRole('combobox', { name: "This batch's mode" });
+    await menu.selectOption('semi-auto');
+    await soon(asks.locator('.mode-band-issues')).toHaveCount(0);
+    await menu.selectOption('full-auto');
+    await soon(asks.locator('.mode-band-issues')).toHaveText(
+      'This repo’s Issues setting is off, so a full-auto merge would stop at its first pull request: turn Issues on in the repo’s settings before the merge, or choose semi-auto.',
+    );
     await clickSoon(asks.getByRole('button', { name: /^Confirm/ }));
     await soon(terminal('s2')).toContainText('cwd:', { timeout: 20_000 });
+    const log = join(data, 'messages.json');
+    const logged = () => (existsSync(log) ? readFileSync(log, 'utf8') : '');
+    await poll(logged, 20_000).toContain(
+      "The repo's Issues setting is off, so a full-auto `merge` would stop at its first pull request",
+    );
 
     // The push: on the card as outside, the lead told nothing.
     await type('s2', 'work');
@@ -447,6 +478,20 @@ test('a full-auto worker’s push is the user’s alone, and All to manual refus
     // A proposal on it is refused (the lead was never sent it).
     await api('s1', 'propose', { request: 'r1', choice: { kind: 'allow' }, reason: 'a push' });
     await soon(terminal('s1')).toContainText('api error:');
+
+    // T5-154 (class `mode-wording`): the full-auto lead's end of its worker runs with no Confirm, and every text of it
+    // names full-auto: the answer, the outcome's notice, the log's line and *Activity*'s cause.
+    const label = (await session('s2').locator('.session-label').textContent())?.trim() ?? '';
+    expect(label).not.toBe('');
+    await api('s1', 'end_session', { session: label });
+    await soon(terminal('s1')).toContainText('with no Confirm: End ');
+    await poll(logged, 20_000).toContain(
+      "Ran with no Confirm (your batch is full-auto, by the user's choice at its start): ",
+    );
+    await poll(logged).toContain('Full-auto, no Confirm:');
+    await poll(() => windowLines(data), 10_000).toContain("Session ended: a full-auto lead's ask");
+    expect(logged()).not.toContain('your batch is semi-auto');
+    expect(windowLines(data)).not.toContain("Session ended: a semi-auto lead's ask");
 
     // All to manual: within 2 s, `propose` and `merge` are refused as not full-auto.
     await page

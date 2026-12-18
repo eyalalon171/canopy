@@ -358,10 +358,13 @@ export async function startAsk(
           ],
     ...(entry.prompt === undefined ? {} : { prompt: entry.prompt }),
     choices,
-    // Sprint 7.6 (P4): a worker started again by a semi-auto batch's lead runs with no *Confirm*, and says so.
+    // Sprint 7.6 (P4): a worker started again by a semi-auto batch's lead runs with no *Confirm*, and says so; T5-154:
+    // a full-auto batch's too, by its own mode.
     act: async (on, how) => {
       const started = await entry.start(on.has(DELETE_ORIGIN));
-      return how === 'semi-auto' ? `${ranBy(how)}: ${started}.` : `The user confirmed ${started}.`;
+      return how === undefined || how === 'confirmed'
+        ? `The user confirmed ${started}.`
+        : `${ranBy(how)}: ${started}.`;
     },
   };
 }

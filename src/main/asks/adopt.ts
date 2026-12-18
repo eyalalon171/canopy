@@ -48,7 +48,7 @@ export const WORKER_RULES: readonly string[] = [
 /**
  * The one message the adopted branch's session gets (P3): the lead's boundary verbatim, then Canopy's rules. Since 7.6
  * (P4), an adoption in a semi-auto batch says it ran on the user's tick at the batch's start, which then covers the
- * worker's commits as the *Confirm* does.
+ * worker's commits as the *Confirm* does; T5-154: naming the batch's own mode, full-auto too.
  */
 export function handoverText(
   lead: string,
@@ -57,9 +57,9 @@ export function handoverText(
   how: AskHow = 'confirmed',
 ): string {
   const head =
-    how !== 'semi-auto'
+    how === 'confirmed'
       ? `The user confirmed: ${lead} adopted ${item} into its batch, which merges as a train. The lead's boundary:`
-      : `${lead} adopted ${item} into its batch, which merges as a train, with no Confirm: the user made the batch semi-auto at its start, and that covers this adoption. The lead's boundary:`;
+      : `${lead} adopted ${item} into its batch, which merges as a train, with no Confirm: the user made the batch ${how} at its start, and that covers this adoption. The lead's boundary:`;
   return [
     head,
     '',

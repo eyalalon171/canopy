@@ -533,43 +533,87 @@ describe('the batch tools', () => {
 });
 
 describe('train adopt in a semi-auto batch (sprint 7.6, P4)', () => {
-  it('adopts with no Confirm when the lead’s batch is semi-auto, and tells the worker so', async () => {
-    const { world: w, calls } = world();
-    const told: { to: string; text: string }[] = [];
-    const asks = new AskList({
-      now: () => 1,
-      newId: () => 'ask-1',
-      changed: () => undefined,
-      notify: (to, text) => {
-        told.push({ to, text });
-        return Promise.resolve();
-      },
+  // T5-154 (class `mode-wording`): a full-auto batch's adoption names full-auto, in the answer and the notice.
+  for (const mode of ['semi-auto', 'full-auto'] as const)
+    it(`adopts with no Confirm when the lead’s batch is ${mode}, and tells the worker so`, async () => {
+      const { world: w, calls } = world();
+      const told: { to: string; text: string }[] = [];
+      const asks = new AskList({
+        now: () => 1,
+        newId: () => 'ask-1',
+        changed: () => undefined,
+        notify: (to, text) => {
+          told.push({ to, text });
+          return Promise.resolve();
+        },
+      });
+      const covered: unknown[] = [];
+      const batch: BatchModel = {
+        ...(w.batch as BatchModel),
+        modeOf: () => mode,
+        semiAutoCovers: (...args) => {
+          covered.push(args);
+          return args[0] === 'lead' ? mode : undefined;
+        },
+      };
+      const lead: BatchToolsWorld = { ...w, batch, asks };
+      expect(
+        await call(lead, 'lead', 'train', { action: 'adopt', branch: 'T2-30', boundary: 'b' }),
+      ).toEqual({
+        kind: 'ok',
+        value: {
+          ran: 'with no Confirm: Adopt T2-30 into its batch',
+          next: `Your batch is ${mode}, by the user's choice at its start. The outcome comes as a notice from Canopy.`,
+        },
+      });
+      expect(covered).toEqual([['lead', '/w/canopy', { kind: 'adopt' }]]);
+      expect(asks.list()).toEqual([]);
+      await vi.waitFor(() => {
+        expect(told).toHaveLength(1);
+      });
+      const acted = calls.train.filter((c) => c[0] === 'adopt');
+      expect(acted).toHaveLength(1);
+      expect(String(acted[0]?.[5])).toContain(
+        `with no Confirm: the user made the batch ${mode} at its start`,
+      );
+      expect(told[0]?.text).toContain(ranBy(mode));
+      // The batch read names its mode.
+      const read = await call(lead, 'me', 'batch', {});
+      expect(JSON.stringify(read)).toContain(`"mode":"${mode}"`);
     });
-    const covered: unknown[] = [];
-    const batch: BatchModel = {
-      ...(w.batch as BatchModel),
-      modeOf: () => 'semi-auto',
-      semiAutoCovers: (...args) => {
-        covered.push(args);
-        return args[0] === 'lead';
-      },
+});
+
+// T5-155: a full-auto merge needs the repo's Issues on, and `batch` says so, plainly when it's off.
+describe('batch in a full-auto batch names the Issues its merge needs (T5-155)', () => {
+  for (const issues of [true, false]) {
+    it(`says the repo's Issues is ${issues ? 'on' : 'off'}`, async () => {
+      const { world: w } = world();
+      const full: BatchToolsWorld = {
+        ...w,
+        batch: { ...(w.batch as BatchModel), modeOf: () => 'full-auto' },
+        repos: () => Promise.resolve([{ ...REPO, issues }]),
+      };
+      const read = await call(full, 'me', 'batch', {});
+      expect(read).toMatchObject({
+        kind: 'ok',
+        value: {
+          mode: 'full-auto',
+          merge: issues
+            ? "A full-auto merge runs through the user's gh or glab, which needs the repo's Issues setting on: it is on."
+            : "The repo's Issues setting is off, so a full-auto `merge` would stop at its first pull request: ask the user to turn it on in the repo's settings before the merge.",
+        },
+      });
+    });
+  }
+
+  it('says nothing of Issues in a semi-auto batch', async () => {
+    const { world: w } = world();
+    const semi: BatchToolsWorld = {
+      ...w,
+      batch: { ...(w.batch as BatchModel), modeOf: () => 'semi-auto' },
     };
-    const lead: BatchToolsWorld = { ...w, batch, asks };
-    expect(
-      await call(lead, 'lead', 'train', { action: 'adopt', branch: 'T2-30', boundary: 'b' }),
-    ).toMatchObject({ kind: 'ok', value: { ran: 'with no Confirm: Adopt T2-30 into its batch' } });
-    expect(covered).toEqual([['lead', '/w/canopy', { kind: 'adopt' }]]);
-    expect(asks.list()).toEqual([]);
-    await vi.waitFor(() => {
-      expect(told).toHaveLength(1);
-    });
-    const acted = calls.train.filter((c) => c[0] === 'adopt');
-    expect(acted).toHaveLength(1);
-    expect(String(acted[0]?.[5])).toContain('with no Confirm');
-    expect(told[0]?.text).toContain(ranBy('semi-auto'));
-    // The batch read names its mode.
-    const read = await call(lead, 'me', 'batch', {});
-    expect(JSON.stringify(read)).toContain('"mode":"semi-auto"');
+    const read = await call(semi, 'me', 'batch', {});
+    expect(JSON.stringify(read)).not.toContain('"merge"');
   });
 });
 

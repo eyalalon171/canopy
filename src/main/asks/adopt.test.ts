@@ -36,6 +36,13 @@ describe('the adopt ask (sprint 5.24, P1 to P3)', () => {
       ...WORKER_RULES.map((r) => `- ${r}`),
     ]);
     expect(WORKER_RULES).toHaveLength(4);
+    // T5-154 (class `mode-wording`): an adoption with no Confirm names the batch's own mode, full-auto too.
+    for (const mode of ['semi-auto', 'full-auto'] as const) {
+      const head = handoverText('Session 2', '5.9', 'Own a.ts.', mode).split('\n')[0];
+      expect(head).toBe(
+        `Session 2 adopted 5.9 into its batch, which merges as a train, with no Confirm: the user made the batch ${mode} at its start, and that covers this adoption. The lead's boundary:`,
+      );
+    }
     // It stands in for a start prompt: the one notice longer than 200 characters.
     expect(text.length).toBeGreaterThan(200);
   });

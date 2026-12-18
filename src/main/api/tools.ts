@@ -25,6 +25,8 @@ export interface ApiRepo {
   readonly missing?: true;
   /** Its sessions load Canopy's workflow plugin (sprint 5.3); read by Canopy's own session's starts (sprint 7.3). */
   readonly workflow?: boolean;
+  /** Its *Issues* setting (ADR 0020), which a full-auto merge needs: said at a batch's start and in `batch` (T5-155). */
+  readonly issues?: boolean;
 }
 
 /** A session saved but not running (sprint 5.6): a message to it is queued. */

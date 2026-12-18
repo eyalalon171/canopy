@@ -2085,42 +2085,42 @@ describe('BatchService modes (sprint 7.6)', () => {
     expect(await f.service.setMode(paths.repo, 's-main', 'full-auto')).toBe(true);
     expect(f.service.modeOf(paths.repo)).toBe('full-auto');
     expect(f.service.batchOf(paths.repo)?.train?.mode).toBe('full-auto');
-    expect(f.service.semiAutoCovers('s-main', paths.repo, { kind: 'adopt' })).toBe(true);
+    expect(f.service.semiAutoCovers('s-main', paths.repo, { kind: 'adopt' })).toBe('full-auto');
     expect(
       f.service.semiAutoCovers('s-main', paths.repo, { kind: 'remove', branches: ['task-t1-1-a'] }),
-    ).toBe(true);
-    expect(f.service.semiAutoCovers('s-new', paths.repo, { kind: 'adopt' })).toBe(false); // not the lead
+    ).toBe('full-auto');
+    expect(f.service.semiAutoCovers('s-new', paths.repo, { kind: 'adopt' })).toBeUndefined(); // not the lead
     expect(await f.service.setManual(paths.repo)).toBe(true);
     expect(f.service.modeOf(paths.repo)).toBe('manual');
-    expect(f.service.semiAutoCovers('s-main', paths.repo, { kind: 'adopt' })).toBe(false);
+    expect(f.service.semiAutoCovers('s-main', paths.repo, { kind: 'adopt' })).toBeUndefined();
   });
 
   it('covers the lead’s asks about its own batch only (P4)', async () => {
     const f = setUpModes();
     await f.service.join(paths.repo, 'task-t1-1-a', 's-main');
-    expect(f.service.semiAutoCovers('s-main', paths.repo, { kind: 'adopt' })).toBe(false); // manual
+    expect(f.service.semiAutoCovers('s-main', paths.repo, { kind: 'adopt' })).toBeUndefined(); // manual
     await f.service.setMode(paths.repo, 's-main', 'semi-auto');
     const covers = (caller: string, scope: Parameters<BatchService['semiAutoCovers']>[2]) =>
       f.service.semiAutoCovers(caller, paths.repo, scope);
 
-    expect(covers('s-main', { kind: 'remove', branches: ['task-t1-1-a'] })).toBe(true);
-    expect(covers('s-main', remove)).toBe(false); // T1-2 isn't in the batch
-    expect(covers('s-main', { kind: 'restart', branches: ['task-t1-1-a'] })).toBe(true);
-    expect(covers('s-main', { kind: 'restart', branches: ['task-t1-2-b'] })).toBe(false);
-    expect(covers('s-main', { kind: 'end', sessionIds: ['s-a'] })).toBe(true);
-    expect(covers('s-main', { kind: 'end', sessionIds: ['s-a', 's-b'] })).toBe(false);
-    expect(covers('s-main', { kind: 'end', sessionIds: ['s-main'] })).toBe(false); // never the lead itself
-    expect(covers('s-main', { kind: 'adopt' })).toBe(true);
+    expect(covers('s-main', { kind: 'remove', branches: ['task-t1-1-a'] })).toBe('semi-auto');
+    expect(covers('s-main', remove)).toBeUndefined(); // T1-2 isn't in the batch
+    expect(covers('s-main', { kind: 'restart', branches: ['task-t1-1-a'] })).toBe('semi-auto');
+    expect(covers('s-main', { kind: 'restart', branches: ['task-t1-2-b'] })).toBeUndefined();
+    expect(covers('s-main', { kind: 'end', sessionIds: ['s-a'] })).toBe('semi-auto');
+    expect(covers('s-main', { kind: 'end', sessionIds: ['s-a', 's-b'] })).toBeUndefined();
+    expect(covers('s-main', { kind: 'end', sessionIds: ['s-main'] })).toBeUndefined(); // never the lead itself
+    expect(covers('s-main', { kind: 'adopt' })).toBe('semi-auto');
     // Another session, Canopy's own included, waits whatever it asks.
-    expect(covers('s-new', { kind: 'remove', branches: ['task-t1-1-a'] })).toBe(false);
-    expect(covers('s-new', { kind: 'adopt' })).toBe(false);
+    expect(covers('s-new', { kind: 'remove', branches: ['task-t1-1-a'] })).toBeUndefined();
+    expect(covers('s-new', { kind: 'adopt' })).toBeUndefined();
     // Another repo's batch is not this one.
-    expect(f.service.semiAutoCovers('s-main', '/elsewhere', { kind: 'adopt' })).toBe(false);
+    expect(f.service.semiAutoCovers('s-main', '/elsewhere', { kind: 'adopt' })).toBeUndefined();
     // A closed lead asks nothing.
     f.members.forEach(
       (m, i) => (f.members[i] = m.sessionId === 's-main' ? { ...m, running: false } : m),
     );
-    expect(covers('s-main', { kind: 'adopt' })).toBe(false);
+    expect(covers('s-main', { kind: 'adopt' })).toBeUndefined();
   });
 
   it('keeps an ended worker’s branch in the batch while its worktree is there: its removal needs no Confirm (T5-95)', async () => {
@@ -2138,7 +2138,7 @@ describe('BatchService modes (sprint 7.6)', () => {
       1,
     );
     await f.service.check();
-    expect(covers()).toBe(true);
+    expect(covers()).toBe('semi-auto');
     expect(branch(f, 'task-t1-1-a').batched).toBe(true);
     expect(f.service.modeOf(paths.repo)).toBe('semi-auto');
     expect(f.saved.at(-1)?.some((k) => k.branch === 'task-t1-1-a')).toBe(true);
@@ -2146,7 +2146,7 @@ describe('BatchService modes (sprint 7.6)', () => {
     // Once its worktree is removed, it leaves the batch, and the batch is done.
     sh(paths.repo, 'worktree', 'remove', join(paths.dir, 'wt-a'));
     await f.service.check();
-    expect(covers()).toBe(false);
+    expect(covers()).toBeUndefined();
     expect(f.service.modeOf(paths.repo)).toBe('manual');
     expect(f.saved.at(-1)?.some((k) => k.branch === 'task-t1-1-a')).toBe(false);
   });
@@ -2171,7 +2171,7 @@ describe('BatchService modes (sprint 7.6)', () => {
       1,
     );
     await f.service.check();
-    expect(covers()).toBe(true);
+    expect(covers()).toBe('semi-auto');
     expect(branch(f, 'task-t1-1-a').state).toBe('merged');
     expect(f.service.modeOf(paths.repo)).toBe('semi-auto');
     expect(f.service.coordinatorOf(paths.repo)).toBe('s-main');
@@ -2179,7 +2179,7 @@ describe('BatchService modes (sprint 7.6)', () => {
     // Once its worktree is removed, it leaves the batch, and the batch is done.
     sh(paths.repo, 'worktree', 'remove', join(paths.dir, 'wt-a'));
     await f.service.check();
-    expect(covers()).toBe(false);
+    expect(covers()).toBeUndefined();
     expect(f.service.modeOf(paths.repo)).toBe('manual');
     expect(f.saved.at(-1)?.some((k) => k.branch === 'task-t1-1-a')).toBe(false);
   });
@@ -2191,7 +2191,7 @@ describe('BatchService modes (sprint 7.6)', () => {
     f.notices.length = 0;
     const manual = f.service.setManual(paths.repo);
     // At once: before the check that follows it finishes.
-    expect(f.service.semiAutoCovers('s-main', paths.repo, { kind: 'adopt' })).toBe(false);
+    expect(f.service.semiAutoCovers('s-main', paths.repo, { kind: 'adopt' })).toBeUndefined();
     expect(await manual).toBe(true);
     expect(await f.service.setManual(paths.repo)).toBe(false);
     expect(told(f, 's-main')).toEqual([
@@ -2848,6 +2848,51 @@ describe('BatchService merge (sprint 7.4, P7)', () => {
     expect(told(g, 's-main').at(-1)).toMatch(
       /^Merge stopped at T1-2 after T1-1 merged: the user set the batch to manual\./,
     );
+  });
+  // T5-158: the second batch of 2026-12-18 ended *its semi-auto with it* after a merge that stopped on Issues, then
+  // passed. Nothing on the merge's path writes the mode: it stays full-auto to the batch's end, which says so.
+  it('ends a full-auto batch whose merge stopped, then passed, as full-auto (T5-158)', async () => {
+    const f = await setUpTrain();
+    await passedTrain(f);
+    let issues = false;
+    f.mergeCar = (car) => {
+      if (!issues)
+        return Promise.resolve({
+          ok: false,
+          reason: "the repo's Issues setting is off, so Canopy runs no `gh` or `glab` for it",
+        });
+      mergeInOrder([car.branch]);
+      return Promise.resolve({ ok: true });
+    };
+    await f.service.mergeTrain(paths.repo, 's-main');
+    await settled(f);
+    expect(told(f, 's-main').at(-1)).toMatch(/^Merge stopped at T1-1: the repo's Issues setting/);
+    expect(f.service.modeOf(paths.repo)).toBe('full-auto');
+
+    issues = true; // the user turned Issues on
+    expect(await f.service.mergeTrain(paths.repo, 's-main')).toMatchObject({ kind: 'ok' });
+    await settled(f);
+    await f.service.check();
+    expect(f.service.trainOf(paths.repo)?.state).toBe('merged');
+    expect(f.service.modeOf(paths.repo)).toBe('full-auto');
+
+    // The workers' sessions end and their worktrees go: the batch is done, and its end names full-auto.
+    for (const [id, wt] of [
+      ['s-a', 'wt-a'],
+      ['s-b', 'wt-b'],
+    ] as const) {
+      f.members.splice(
+        f.members.findIndex((m) => m.sessionId === id),
+        1,
+      );
+      sh(paths.repo, 'worktree', 'remove', join(paths.dir, wt));
+    }
+    f.notices.length = 0;
+    await f.service.check();
+    expect(f.service.coordinatorOf(paths.repo)).toBeUndefined();
+    expect(told(f, 's-main')).toEqual([doneNotice('full-auto')]);
+    expect(told(f, 's-main')[0]).toContain(', and its full-auto with it:');
+    expect(f.notes.at(-1)).toMatch(/, and its full-auto ended with it\.$/);
   });
 });
 

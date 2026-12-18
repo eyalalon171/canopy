@@ -1809,7 +1809,7 @@ async function main(): Promise<void> {
             runningLead, // 7.3, P4
             // 7.6, P3 and P4: the batch's mode.
             semiAuto: (caller, repoPath, scope) =>
-              batch?.service.semiAutoCovers(caller, repoPath, scope) ?? false,
+              batch?.service.semiAutoCovers(caller, repoPath, scope), // T5-154: its mode
             startMode: (caller, repoPath) => startMode(caller, repoPath),
             setMode: async (repoPath, caller, mode) =>
               (await batch?.service.setMode(repoPath, caller, mode)) ?? false,
