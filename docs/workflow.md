@@ -37,7 +37,7 @@ the skills and `plugin/reference/conventions.md`; its sprint file's Log has the 
 ## batch
 
 - **The train's gate is `pnpm ci:report --train`** (sprint 5.18, 2026-12-12), run by the lead once Canopy has built the train: it
-  runs on the train's commit as the plain `ci:report` runs on a branch's head, posts both statuses to every train
+  runs on the train's commit as the plain `ci:report` runs on a branch's head, posts its status to every train
   branch's pushed head, naming the train, and refuses when a branch's head on `origin` moved since the build.
 - **The lock** (maintainer, 2026-12-12 and 2026-12-13) is `/tmp/canopy-batch-<n>.lock`, `<n>` the batch's, named in every start prompt; every `pnpm check`,
   `test`, `typecheck`, `lint`, `e2e`, `build` or `dist`, every `vitest` run, the built app's launch and the lead's
@@ -51,16 +51,13 @@ the skills and `plugin/reference/conventions.md`; its sprint file's Log has the 
 - **A worker's close** (maintainer, 2026-12-14 to 2026-12-17; conventions, *A worker's close in a batch*) is `pnpm typecheck`, `pnpm lint`,
   `pnpm exec prettier --check` and `pnpm exec vitest related --run` on every file it changed, then the e2e specs its
   boundary names (`pnpm e2e e2e/<name>.spec.ts`, no `--`); never `pnpm check`, `ci:report` or `ci:local`. A change to
-  `vitest.config.ts` runs the whole unit suite. A change that may behave differently on Linux (a shell script, the
-  hook transport, a socket's close, a CLI's output read) also runs `pnpm ci:report --only linux --no-post`, which
-  posts nothing. A Markdown-only commit after its passed check runs `pnpm exec prettier --check` on the changed files.
+  `vitest.config.ts` runs the whole unit suite. Linux has no local run since T4-88 (2026-12-18, #274): a change that
+  may behave differently there (a shell script, the hook transport, a socket's close, a CLI's output read) says so in
+  its PR. A Markdown-only commit after its passed check runs `pnpm exec prettier --check` on the changed files.
 - **When Canopy looks wrong in a batch** (T4-21, T5-74), `pnpm transcript <data folder>` prints each session's prompts, answers and
   waiting questions (`CLAUDE.md` → *A manual check*).
 - **The lead stays in the main checkout on `main`**, which the maintainer's `pnpm dev` serves, and keeps its
   `plan-<date>` branch in a worktree of its own, named to Canopy with `train` `own` (sprint 5.22, 2026-12-12).
-- **The merge's Linux half**: one that fails only on Vitest timeouts in real-git tests the batch didn't change is run
-  again alone (`pnpm ci:report --train --only linux`) once the machine is less loaded, once (T4-14, T4-18, 2026-12-12); a second
-  timeout is a failure, reported with a task row.
 - **This repo's batches start with *Semi-auto* ticked** (maintainer, 2026-12-13), the repo's own mode in
   Canopy's *Settings*.
 - **A sprint in a batch that changes skills checks before its merge** `/canopy:sprint-resume` on its own branch and a
@@ -77,11 +74,12 @@ the skills and `plugin/reference/conventions.md`; its sprint file's Log has the 
 
 - **The gate is `pnpm ci:report`, run once, on the work, before the close** (maintainer, 2026-12-09 and 2026-12-12, T4-8, T5-27): the work pushed to the
   draft PR, `gate` `running`, and `pnpm ci:report` on the pushed head with a clean tree, which posts the
-  `ci:local (macOS)` and `ci:local (Linux)` statuses. Once both pass, the close is written with both statuses and
-  their times in **Tests**, committed and pushed, and `pnpm ci:report` run on it again: it is Markdown only, so the
-  script runs `pnpm check` alone and posts both statuses naming the close's tree. Then `gh pr ready`.
+  `ci:local (macOS)` status (its `ci:local (Linux)` went in T4-88, 2026-12-18). Once it passes, the close is written
+  with the status and its time in **Tests**, committed and pushed, and `pnpm ci:report` run on it again: it is
+  Markdown only, so the script runs `pnpm check` alone and posts the status naming the close's tree. Then
+  `gh pr ready`.
 - **A PR from a branch of this repo starts no GitHub job** (maintainer, 2026-12-05; `CLAUDE.md` → *Toolchain*): `gh pr checks <n>` shows the
-  two statuses, and green means both on the head commit. A run on demand is `gh workflow run CI`, `pnpm check` only.
+  status, and green means it passed on the head commit. A run on demand is `gh workflow run CI`, `pnpm check` only.
 - **A skills sprint's fresh read** (maintainer, 2026-12-12, sprint 5.23) passes `--plugin-dir <worktree>/plugin` and
   `--model claude-haiku-5-5`, under `env -u` for each `CANOPY_*` variable.
 - **A watched walk** (maintainer, 2026-12-18, sprint 4.5; the skill's step 5) uses `pnpm walk` (`tools/walk/`):
@@ -117,7 +115,7 @@ the skills and `plugin/reference/conventions.md`; its sprint file's Log has the 
 ## task
 
 - **The gate** is the same as a sprint's, and comes before the done row (maintainer, 2026-12-12, T5-27): the work pushed to the draft PR,
-  `pnpm ci:report` on that head, and only once both statuses pass, the 🟢 row and its Changelog line committed and
+  `pnpm ci:report` on that head, and only once its status passes, the 🟢 row and its Changelog line committed and
   pushed on `pnpm check` alone (`gate` with `kind: check`), then `gh pr ready`.
 
 ## worktree

@@ -63,7 +63,13 @@ Planning 4.1, and its trials, found:
     AppImage, and its job's flakes on GitHub's Ubuntu runner (an app that hung on quit, a drag a step short) stopped
     v0.6.0's second run after its Mac build had passed. `electron-builder.yml` keeps the AppImage target, so
     `pnpm dist --linux` still builds one, and the Linux job comes back when someone asks for it. The local gate's Linux
-    `pnpm check` and CI's Ubuntu job are #274's other part, not decided here.
+    `pnpm check` and CI's Ubuntu job are #274's other part, decided in T4-88's amendment below.
+  - *Amended 2026-12-18 (maintainer, T4-88, #274):* **the local gate is the Mac's alone.** `pnpm ci:report` runs
+    `pnpm check` and `pnpm e2e` on the Mac and posts `ci:local (macOS)`; its Ubuntu container's `pnpm check`, the
+    `ci:local (Linux)` status and `scripts/ci-linux/` went, and CI's run on a push to `main` stops on a
+    `ci:local (macOS)` success naming the pushed tree. CI's Ubuntu `pnpm check` stays for contributors' PRs, a run on
+    demand and a push to `main` the gate never saw. The platform branches in `src/` stay, and the maintainer's own work
+    no longer checks them on Linux; the container comes back from git history with a Linux release.
   - Only the upload job may write to the repository.
 - **Notices ship with the app** in `Resources/licenses/`:
   - Canopy's `LICENSE`;
