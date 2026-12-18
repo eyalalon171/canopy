@@ -30,6 +30,13 @@ describe('typingPieces', () => {
     expect(pieces.join('')).toBe(text);
   });
 
+  it('keeps the size and pause e1 measured as typed text, not a paste (T5-143): a change reruns `prompt-typed`', () => {
+    // e1's `prompt-typed` types an 8 KiB prompt with these into a real `claude` and reads its input box. Larger pieces
+    // or a shorter pause are a change of what it measured: run `pnpm e1 checks --only prompt-typed`, then move these.
+    expect(TYPE_PIECE_CHARS).toBe(128);
+    expect(TYPE_GAP_MS).toBe(10);
+  });
+
   it('gives a short prompt as one piece', () => {
     expect(typingPieces('/sprint-start 5.17')).toEqual(['/sprint-start 5.17']);
   });

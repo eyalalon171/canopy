@@ -50,6 +50,8 @@ import {
   ENVELOPE_SECRET_KEY,
 } from '../../../src/main/agents/claude/commands.ts';
 import { sendPrompt } from '../../../src/main/agents/claude/typing.ts';
+// T5-143: how main types a first command whose setup failed or was skipped, as shipped. It has no imports.
+import { typePrompt } from '../../../src/main/agents/claude/typing.ts';
 // T5-116: the ask line and its place beside a repo's own extra arguments, as shipped. It has no imports.
 import { ASK_LINE, withAppendedLine } from '../../../src/main/agents/claude/args.ts';
 import { listenForHooks, type HookWaiter } from '../../../src/main/hook-listener.ts';
@@ -1680,6 +1682,9 @@ const DRIVES: Record<Scenario, Drive> = {
 
   // T5-140: which local settings a session in a linked worktree reads, and where its *don't ask again* goes.
   'worktree-rules': worktreeRulesDrive,
+
+  // T5-143: a first command typed, not sent, after a failed or skipped setup. No prompt, no tokens.
+  'prompt-typed': promptTypedDrive,
 
   /**
    * Which `env` a session runs with when its launch environment and the folder's two settings files set the same
@@ -3499,4 +3504,122 @@ async function worktreeRulesDrive(d: Driver): Promise<void> {
   git(repo, 'tag', '-d', RULES_TAG);
   const keysAfter = claudeJsonKeys();
   d.mark('keysAdded', JSON.stringify(keysAfter.filter((k) => !keysBefore.includes(k))));
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// T5-143 (T5-67 folded in): an ask's first command typed, not sent, when its setup script failed or was skipped
+// (sprint 5.21, P3; T5-63), through the adapter's own `typePrompt`, in 128-character pieces on the registry entry's
+// first status, as main's `whenReady` fires. The same prompt in one write beside it, to show a paste is still met at
+// this size. Each session is killed with its prompt in the box: never submitted, no tokens.
+
+/** The terminal both sessions run in: wide and tall enough that the whole 8 KiB prompt shows in the input box. */
+const PROMPT_TYPED_SIZE = { cols: 200, rows: 100 } as const;
+
+async function promptTypedDrive(d: Driver): Promise<void> {
+  const text = promptTypedText();
+  await promptTyped(d, 'typed', text, (session) =>
+    typePrompt((data) => {
+      session.press(data);
+      return session.exitedAt === undefined;
+    }, text).then(() => undefined),
+  );
+  await promptTyped(d, 'atOnce', text, (session) => {
+    session.press(text);
+    return Promise.resolve();
+  });
+}
+
+/**
+ * Launches `claude`, writes `text` with `write` on its registry entry's first status, and marks what its input box
+ * shows once the screen settles: whether a paste's `[Pasted text` chip shows, whether the prompt shows whole from head
+ * to tail, and how many prompts the session submitted (none: nothing presses Enter). Then kills it, unsent.
+ */
+async function promptTyped(
+  d: Driver,
+  form: string,
+  text: string,
+  write: (session: PtySession) => Promise<void>,
+): Promise<void> {
+  const id = randomUUID();
+  const at = now();
+  const session = d.launch(['--session-id', id], form, PROMPT_TYPED_SIZE);
+  let stop: (() => void) | undefined;
+  const ready = new Promise<number>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      stop?.();
+      reject(new Error(`${form}: the registry entry never showed a status`));
+    }, 60_000);
+    stop = watchRegistry(
+      session.pid,
+      `${form}-ready`,
+      d.scenario,
+      (record) => {
+        if (record.status === 'missing') return;
+        clearTimeout(timer);
+        stop?.();
+        resolve(now());
+      },
+      20,
+    );
+  });
+  // waitReady accepts the folder-trust prompt on the scenario folder's first run; the write waits for the entry.
+  const [readyAt] = await Promise.all([
+    ready,
+    waitReady(session, (m) => {
+      d.log(m);
+    }),
+  ]);
+  const writing = write(session);
+  // The screen settles once the tail shows, or a paste's chip does; then a moment more for a late redraw.
+  await session
+    .waitForScreen((s) => squeeze(s).includes(PROMPT_TYPED_TAIL) || s.includes(PASTE_CHIP), 15_000)
+    .catch(() => undefined);
+  await writing;
+  await delay(1500);
+  const screen = session.screen();
+  d.mark(`${form}.pasted`, screen.includes(PASTE_CHIP) ? 'yes' : 'no');
+  d.mark(`${form}.shown`, shownWhole(screen, text));
+  d.mark(`${form}.prompts`, promptsSince(d, id, at));
+  d.mark(`${form}.writeMs`, Math.round(now() - readyAt));
+  session.kill('SIGTERM');
+  await session.waitForExit(10_000).catch(() => {
+    session.kill('SIGKILL');
+  });
+}
+
+/** What a paste leaves in Claude's input box (sprint 5.17's trial: 1,000 characters in one write). */
+const PASTE_CHIP = '[Pasted text';
+
+/** The words that open and close `promptTypedText`, so the input box's read can find each end. */
+const PROMPT_TYPED_HEAD = 'CANOPYTYPEDHEAD';
+const PROMPT_TYPED_TAIL = 'CANOPYTYPEDTAIL';
+
+/**
+ * One line of exactly 8 KiB, the ask's limit (`PROMPT_MAX_BYTES`): a head word, plain words, a tail word. Letters and
+ * spaces only, so no key in it means anything to Claude's input but itself.
+ */
+function promptTypedText(): string {
+  const words = ' alpha beta gamma delta epsilon zeta eta theta';
+  let body = `${PROMPT_TYPED_HEAD} only typed and never sent`;
+  const room = 8192 - PROMPT_TYPED_TAIL.length - 1;
+  while (body.length < room) body += words;
+  return `${body.slice(0, room).trimEnd().padEnd(room, 'x')} ${PROMPT_TYPED_TAIL}`;
+}
+
+/** The screen's text with every space, line break and box-drawing character taken out. */
+function squeeze(screen: string): string {
+  return screen.replace(/[\s\u2500-\u257f]/g, '');
+}
+
+/** Whether `text` shows whole in the screen, wrapped however the input box wraps it; or what shows of it. */
+function shownWhole(screen: string, text: string): string {
+  const shown = squeeze(screen);
+  const want = squeeze(text);
+  if (shown.includes(want)) return 'whole';
+  const head = shown.indexOf(PROMPT_TYPED_HEAD);
+  if (head === -1)
+    return `no head; tail ${shown.includes(PROMPT_TYPED_TAIL) ? 'shown' : 'not shown'}`;
+  let n = 0;
+  while (n < want.length && shown[head + n] === want[n]) n += 1;
+  return `${String(n)} of ${String(want.length)} characters from the head, then ${JSON.stringify(shown.slice(head + n, head + n + 40))}`;
 }

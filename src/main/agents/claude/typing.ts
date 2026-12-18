@@ -7,7 +7,8 @@
  * 8 KiB prompt written at once reached Claude as eight `<pasted_content>` blocks of about 1 KiB each, the size the
  * terminal hands over, and a plain 16-character tail. Claude treats pasted text as material, not as the user's own
  * words. Written in 128-character pieces 10 ms apart it stayed plain text, and still would if up to six pieces arrived
- * in one read.
+ * in one read. T5-143: e1's `prompt-typed` re-measures it with no send and no tokens, typing an 8 KiB prompt this way
+ * into a real `claude` and reading its input box, as a failed or skipped setup types an ask's first command.
  */
 
 /** Characters per piece (code points, so a piece never splits one). */
