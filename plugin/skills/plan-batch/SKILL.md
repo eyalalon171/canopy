@@ -21,7 +21,12 @@ Items the user names in the arguments are in the batch unless something blocks t
    its own, with no loops or shell variables, so each can be checked before it runs.
    - **The roadmap on the default branch**: `git show origin/<default>:<roadmap>`. Every open sprint (⚪ 🟡 ⏸ in the
      Execution queue and the phases' sprint tables), every open task (⚪ 🟡 ⏸), every `## Deferred` item with its
-     trigger, and each sprint file it links (its `depends_on`, `touches`, size and *Parallel work*).
+     trigger, each sprint file it links (its `depends_on`, `touches`, size and *Parallel work*), and `## Problems`,
+     when the repo keeps it: each bug class with its guard row (conventions, *Recording what happened*).
+   - **The follow-ups' history**: open follow-ups (rows a batch, a gate, a walk or a retro added) at each of the last
+     five batches, from the retros' counts where the repo keeps retros, else from the Changelog and its archive file
+     (each batch's close entry and the rows it added and closed); and each open follow-up passed over in 3 batches
+     or more, which is **ageing**.
    - **Every plan of the repo**, when it has several (conventions, *A repo with several plans*): in Canopy, the
      `repos` tool lists the others as `morePlans` and `plan` reads one by `key`; outside it, the repo's instructions
      name them. Read each as above, and name its items with its key (`ops-T1-3`) from here on, on the page and in the
@@ -47,7 +52,13 @@ Items the user names in the arguments are in the batch unless something blocks t
    one line of what it is, its size (S under half a day of a session's work, M about a day, L a sprint with opening
    trials, XL several sprints; a repo's own scale wins), what it waits on (another item, a choice of the user's, a
    trial, something outside the repo, a deferred trigger) and its branch or PR, if any. Say which deferred items'
-   triggers have fired, and which rows say the same thing twice.
+   triggers have fired, and which rows say the same thing twice. Mark each follow-up's class, an `⚪ unconfirmed` one
+   as such, and each ageing one with the batches it has waited.
+
+   **Then the follow-ups apart:** the open count over the last five batches (rising, flat or falling), each class
+   in `## Problems` with its open rows and its guard (open, done, or none: a class at its second row with no guard is
+   named as a gap), and the ageing follow-ups, each with what the batch's retro will ask of it (schedule, defer or
+   drop).
 
    **A row that isn't a session's work is listed apart, as the user's own**: one only the user can do (send a
    message, hold a meeting, act in their own signed-in browser or account), whether the plan says so (an owner
@@ -58,7 +69,8 @@ Items the user names in the arguments are in the batch unless something blocks t
 3. **Suggest a batch.**
    - **What goes in**: the next of the Execution queue that nothing blocks, the faults found since the last batch
      (a failed check, a flake the gate can hit), small items in the same files as a bigger one, and what the user
-     named. For each, **why it's in**, in one or two sentences: what it unblocks, what it fixes, why now.
+     named. **An open guard goes in ahead of more fixes in its class**: a fix in a class whose guard is open waits
+     for the guard, or rides in the same batch after it, folded into it where the two touch the same code. For each, **why it's in**, in one or two sentences: what it unblocks, what it fixes, why now.
    - **Read the code, not only the rows**: for each item, find the files it will change (`git grep` for the names its
      row and sprint file give, and read them). A row names what someone thought; the code says what the work touches.
      Two items in a few lines of one file may be **folded** into one; suggest it, and say what happens if the user
@@ -101,9 +113,11 @@ Items the user names in the arguments are in the batch unless something blocks t
 4. **Show it.** When the session has a tool that publishes a private page (an artifact), publish one: a heading
    with the date and the commit it read, the counts (open sprints, tasks, deferred items, unscheduled issues, open
    branches and PRs), the batch drawn as its train in merge order with each item's size, why each is in, the merge
-   order with what each step guards, what's left out, the user's own rows, then every open sprint, task, issue and
-   deferred item, the batch's items marked. Keep it private; give the user its link. Without such a tool, give the same in the reply,
-   as tables. Either way, nothing goes into the repo.
+   order with what each step guards, what's left out, the user's own rows, the follow-ups apart (their trend over
+   five batches, the classes with their guards, the ageing ones), then every open sprint, task, issue and deferred
+   item, the batch's items marked. Keep it private; give the user its link, and put the follow-ups' trend, the
+   classes with an open or missing guard and the ageing follow-ups in the reply too, in a few lines. Without such a
+   tool, give the same in the reply, as tables. Either way, nothing goes into the repo.
 
 5. **Ask for the go-ahead.** End with the exact line the user types to start it, the items in merge order:
    `/canopy:batch <id> <id> …`, and the folds and choices they can change first. **Start nothing**: no

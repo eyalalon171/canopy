@@ -5,7 +5,8 @@ argument-hint: "[<id> | name]"
 disable-model-invocation: true
 ---
 
-Close a sprint. First read `${CLAUDE_PLUGIN_ROOT}/reference/conventions.md` and follow it. Resolve the sprint the way
+Close a sprint. First read `${CLAUDE_PLUGIN_ROOT}/reference/conventions.md` and follow it; every row and Changelog
+line this close writes or sends follows its *Recording what happened*. Resolve the sprint the way
 `/canopy:sprint-resume` does (id or name, across open branches; nothing given → list and ask; a keyed id such as
 `ops-1.2` is a sprint of that plan, and every roadmap step below edits that plan's roadmap) and get onto its branch
 the same way (clean tree; if it's checked out in another worktree, close it there). If Close is already filled, ask
@@ -37,8 +38,9 @@ whether to overwrite or stop.
   runs the format check alone first: conventions, *A worker's close in a batch*), then report it ready with Canopy's `gate` tool (`kind:
   check`, `result: passed`, `commit` the pushed head; without that report the branch is never ready, and the train
   never builds), and send the lead one message: a Changelog line, the rows it should add or change (the sprint's 🟢,
-  its Deviations, and its follow-ups as rows with no ids, which the lead numbers) and the manual check, if one waits
-  until the batch has merged. The lead gates the train and asks the user for the merge.
+  its Deviations, and its follow-ups as rows with no ids, which the lead numbers, each with what was seen and where,
+  its class or `no class`, and whether it is unconfirmed) and the manual check, if one waits until the batch has
+  merged. The lead gates the train and asks the user for the merge.
 
 ## Steps
 
@@ -58,7 +60,8 @@ whether to overwrite or stop.
 
 3. **Plan vs commits.** `git log <default>..HEAD --oneline`. Checked items with no commit; commits that map to no
    item (propose adding them). For each unchecked item ask: done but not ticked, deferred, or dropped? A deferred
-   item becomes a roadmap task in its phase, a new sprint seed, or an issue — **nothing is silently dropped.**
+   item becomes a roadmap task in its phase, a new sprint seed, or an issue — **nothing is silently dropped.** One
+   that only waits on a condition becomes a `## Deferred` row with that trigger.
    **A ticked Testing item names a test for each of its clauses:** read it clause by clause and find each one's
    test; a clause with none gets one now, or is asked about.
 
@@ -137,16 +140,19 @@ whether to overwrite or stop.
      `drop` · `reorder` · `none`) / `target` / `change` / `rationale`. Nothing to change → a single `action: none`.
    - **Next hint:** optional one line, a change against the roadmap.
 
-10. **Apply to the roadmap:** this sprint's rows → 🟢 (sprints table and Execution queue); each Deviation; the step-3
-    rows; any task that pointed here (`🟡 → sprint <id>`) → 🟢; the phase → 🟢 if all its sprints are. Re-read the rows
+10. **Apply to the roadmap:** this sprint's rows → 🟢 (sprints table and Execution queue), each state cell replaced
+    with one line (its outcome and PR), never appended to; each Deviation; the step-3 rows, a follow-up among them
+    with what was seen and where, its class or `no class`, `⚪ unconfirmed` on one sighting, and a guard row beside
+    a class's second (conventions, *Bug classes*); any task that pointed here (`🟡 → sprint <id>`) → 🟢, a
+    follow-up's outcome word first; the phase → 🟢 if all its sprints are. Re-read the rows
     you touched: they must stay readable in Canopy's format.
 
-11. **Changelog**, at the top of `## Changelog`:
+11. **Changelog**, under the day's entry (conventions, *Recording what happened*): the top entry of `## Changelog`
+    when it is today's, else a new one above it, `### <today> — sprint <id> close`:
     ```markdown
-    ### <today> — sprint <id> close
-    - <action>: <one-line summary>
+    - sprint <id> close, <action>: <one-line summary>
     ```
-    One bullet per Deviation; `action: none` renders as `- no downstream changes`.
+    One bullet per Deviation; `action: none` renders as `- sprint <id> close: no downstream changes`.
 
 12. **Front matter:** `status: closed`, `closed: <today>`.
 

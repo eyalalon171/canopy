@@ -86,6 +86,7 @@ describe("the workflow plugin's files", () => {
     'plan-init', // sprint 5.9
     'batch', // sprint 5.18
     'plan-batch', // T5-113
+    'record', // sprint 5.27
   ];
 
   /** Every text file in the plugin, relative to it. */
@@ -258,6 +259,11 @@ describe("the plugin's skills (T5-134)", () => {
       manual: true,
     });
     expect(skills.find((s) => s.name === 'task')?.manual).toBe(false);
+    // Sprint 5.27: other skills and a session run it, not only a first command.
+    expect(skills.find((s) => s.name === 'record')).toMatchObject({
+      use: 'Record an event in the plan by its recording rules',
+      manual: false,
+    });
   });
 
   it("names a skill by its frontmatter's name, else its folder, and leaves out a folder with no SKILL.md", () => {
@@ -284,6 +290,7 @@ describe("the plugin's skills (T5-134)", () => {
     'interview',
     'plan-batch',
     'plan-init',
+    'record',
     'sprint-close',
     'sprint-plan',
     'sprint-resume',
@@ -299,6 +306,7 @@ describe("the plugin's skills (T5-134)", () => {
     ['/canopy:sprint start 1.2', ['sprint-start']],
     ['/canopy:tasks start T1-1', ['task']],
     ['/canopy:worktre T1-1', ['worktree']],
+    ['/canopy:recor a reply came to T1-2', ['record']], // sprint 5.27
     ['/canopy:commit', ['commit-message']],
     ['/canopy:plan', ['plan-batch', 'plan-init']],
     ['/canopy:deploy now', []],

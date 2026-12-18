@@ -36,6 +36,11 @@ hook payloads and status line JSON carry local folder and transcript paths.
   protocol, a security rule) → an ADR, written in the sprint that makes it.
 - **A decision-dense change to what Canopy is** → `/canopy:interview` first, then a brief.
 - **Bugs and requests from others** → GitHub Issues. They become roadmap rows only when the maintainer schedules them.
+- **What happened** goes in once, by the plugin's recording rules (`plugin/reference/conventions.md` → *Recording what
+  happened*; the follow-ups brief, sprint 5.27): a row holds current state, the Changelog the history, and an event
+  outside a skill is written with `/canopy:record`. **A bug class** (a kind of fault that came back) → a row in the
+  roadmap's `## Problems` with its guard row, its follow-ups naming it in `Source` as `class <slug>`. **A Changelog
+  entry past the newest 25** → `docs/changelog-archive.md`, moved by the lead at each batch's close.
 - **A change to the workflow** goes where it holds (maintainer, 2026-12-11, sprint 5.16): a step or lesson that
   holds for any repo in the plugin's skill in `plugin/skills/`, in the user's words, without this repo's names or
   dates; one that rests on this repo's tools or rules in `docs/workflow.md`, under its skill, dated. The skills stay

@@ -106,6 +106,15 @@ now (*Deferred*), but the code that reads a plan shouldn't assume there's only o
   history (branches, files, Changelog) and its plan; a separate `parent:` key in the sprint file, a second way to say
   what the id already says; a cap on depth, which would make a fourth level a problem for no reason.
 
+- *Noted 2026-12-18 (sprint [5.27](../sprints/phase-5/sprint-5.27-record.md), #224): two optional parts Canopy
+  doesn't read.* The workflow plugin's recording rules keep a `## Problems` section in the roadmap (a table of bug
+  classes: `Class`, `Cause`, `Guard`, `Status`) and move Changelog entries past the newest 25 to an archive file beside
+  the roadmap. An unknown section was already free and the archive is another file, so Canopy reads neither, a plan
+  with or without them reads the same (a test pins it), and the format stays version 1. A task names its class in its
+  `Source` cell as `class <slug>`, where only a `#<n>` names an issue. Done rows stay in the roadmap, since ids are
+  counted from it and *Plans*' done toggle reads them ([follow-ups brief](../research/briefs/followups-design-brief.md),
+  decision 9).
+
 ## Alternatives considered
 
 - **A format of Canopy's own, such as YAML or JSON** — easy to parse, but people and Claude would keep two plans, or

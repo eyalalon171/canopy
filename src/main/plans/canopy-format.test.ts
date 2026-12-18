@@ -114,6 +114,54 @@ describe('this repo’s plan', () => {
   });
 });
 
+// Sprint 5.27 (P3): the workflow plugin's `## Problems` section of bug classes, between Deferred and the Changelog,
+// is a section Canopy doesn't read. Its table must not end up in the Deferred pile, the tasks or the problems.
+describe('a roadmap with ## Problems (sprint 5.27)', () => {
+  const PROBLEMS = [
+    '## Problems',
+    '',
+    'Bug classes that came back, each with its guard.',
+    '',
+    '| Class | Cause | Guard | Status |',
+    '|---|---|---|---|',
+    '| `linked-paths` | A path is compared before it is resolved | T7-52 | 🟡 guard open |',
+    '| `e2e-budget` | An e2e test waits past its budget | none | ⚪ |',
+    '',
+    '| Id | Task | Status | Next step |',
+    '|---|---|---|---|',
+    '| T9-1 | a task-shaped row inside Problems | ⚪ | none |',
+    '',
+  ].join('\n');
+  const withProblems = ROADMAP.replace('\n## Changelog', `\n${PROBLEMS}\n## Changelog`);
+  /** A parsed plan with every line number taken out, since the section moves the Changelog down. */
+  const unlined = (value: unknown): unknown =>
+    JSON.parse(JSON.stringify(value, (key, v: unknown) => (key === 'line' ? undefined : v)));
+
+  it('reads the phases, sprints, tasks, Deferred and the first five Changelog entries as without it', () => {
+    expect(withProblems).not.toBe(ROADMAP);
+    expect(withProblems.indexOf('## Problems')).toBeGreaterThan(
+      withProblems.indexOf('## Deferred'),
+    );
+    expect(withProblems.indexOf('## Problems')).toBeLessThan(withProblems.indexOf('## Changelog'));
+    const before = parseRoadmap(ROADMAP, 'docs/roadmap.md');
+    const after = parseRoadmap(withProblems, 'docs/roadmap.md');
+    expect(after.problems).toEqual([]);
+    expect(unlined(after.phases)).toEqual(unlined(before.phases));
+    expect(unlined(after.sprints)).toEqual(unlined(before.sprints));
+    expect(unlined(after.tasks)).toEqual(unlined(before.tasks));
+    expect(unlined(after.deferred)).toEqual(unlined(before.deferred));
+    expect(unlined(after.changelog.slice(0, 5))).toEqual(unlined(before.changelog.slice(0, 5)));
+    expect(after.changelog.length).toBe(before.changelog.length);
+  });
+
+  it('reads no problem row as a task, a deferred item or a problem', () => {
+    const plan = parseRoadmap(withProblems, 'docs/roadmap.md');
+    expect(plan.tasks.find((t) => t.id === 'T9-1')).toBeUndefined();
+    expect(plan.deferred.some((d) => d.item.includes('linked-paths'))).toBe(false);
+    expect(plan.problems).toEqual([]);
+  });
+});
+
 describe('a broken row', () => {
   it('is one problem with its line, and the rest still reads', () => {
     // T2-16's row loses its status cell.

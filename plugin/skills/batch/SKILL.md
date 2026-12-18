@@ -173,8 +173,17 @@ hand.
 
 4. **Close the batch's rows.** Once every worker reported ready (each sent its end message, and `train` shows the
    others ready; a read-only item sent its result, and its branch was dropped), commit on `plan-<date>`: every
-   item's row 🟢 (with its PR), one Changelog entry for the batch, the follow-up rows, numbered by the lead (ids one
-   more than the highest ever used, on any branch), and the manual-check row's final text. Run the repo's check, push,
+   item's row 🟢 (with its PR), the batch's Changelog lines under the day's entry (a new one titled for the batch
+   when the top entry isn't today's), the follow-up rows, numbered by the lead (ids one
+   more than the highest ever used, on any branch), and the manual-check row's final text. **Every row and line
+   follows the conventions' *Recording what happened***: a state cell replaced with one line, never appended to; a
+   follow-up with what was seen and where, its class or `no class`, `⚪ unconfirmed` on one sighting, a closed one's
+   outcome word first; a guard row beside a class's second follow-up, and the class's row in `## Problems`; a row
+   that only waits on a condition in `## Deferred`. A worker's follow-up that lacks its evidence or class is asked of
+   that worker, in one message, before it's written. **Rotate the Changelog in the same commit**: the entries past
+   the newest 25 move to the archive file beside the roadmap (`changelog-archive.md`, unless the repo's rules name
+   another), newest first, on top of what it holds; a file that doesn't exist yet is made with a heading. Run the
+   repo's check, push,
    and report the branch ready with `gate` (`kind: check`, the pushed head, and `branch: plan-<date>` when the lead's
    session isn't on it). Canopy then builds the train. **Add the next batch's rows in this same
    close** when they're known, so the next batch starts with every row on the default branch and needs no plan PR.
@@ -244,6 +253,13 @@ hand.
      idle.
    - **Each failure with its cause** (code, a flaky test, load, tooling, process), and each surprise.
    - **The counts:** asks of the user, messages, and false or stale notices.
+   - **The follow-ups, counted:** those added in the batch, by source (a worker's end message, the gate, the walk,
+     the retro itself) and by class; the repeats (a second or later row in a class); the guards added; and the
+     outcomes of the follow-ups closed in the batch, with `no change`, `not reproduced` and `duplicate` counted apart
+     as false positives. Then the open follow-ups now, beside the last batches' counts where the retros keep them.
+   - **Each ageing follow-up, once**: a follow-up passed over in 3 batches (open while 3 batches started and closed
+     without it) is put to the user in one question, a row each: schedule it, defer it with a trigger (a `##
+     Deferred` row), or drop it (✖, with why). An answer already given in an earlier retro isn't asked again.
    - **Each finding goes where it holds:** a task row, a skill change, or the repo's workflow rules.
 
    Write it where the repo's rules say, and show the user a short summary.

@@ -14,6 +14,7 @@ repo or to your Claude Code settings. A change applies to sessions started or re
 |---|---|
 | `/canopy:plan-init` | Starts a plan for a repo that has none: reads what the repo has (README, docs, TODO notes, history, open issues), offers `/canopy:interview` first (recommended when the repo has little to plan from) and drafts from its brief, proposes phases and tasks, asks, and writes the roadmap after a yes. Commits nothing |
 | `/canopy:task` | Adds, starts, updates, finishes or lists one-off tasks in the roadmap; `start` reads a task's row, marks it 🟡 and weighs its size; `close` finishes a task worked on its own branch |
+| `/canopy:record` | Writes an event that happened outside another skill (a reply, a decision, a fault, something now owed) into the plan once: the row's state replaced, one Changelog line, a row for what is owed with its class. In a lead's batch a worker sends it to the lead instead |
 | `/canopy:sprint-plan` | Plans a sprint without starting it: its file and a ⚪ roadmap row, no branch |
 | `/canopy:sprint-start` | Opens a sprint, or starts a planned one: its file, its branch, its rows 🟡 |
 | `/canopy:sprint-resume` | Picks up an open sprint: progress against commits and CI, and the next step |
@@ -30,7 +31,9 @@ own command of the same name wins.
 
 ## Your repo's rules come first
 
-The skills keep the workflow: the plan's format, sprint files, branches, worktrees and the Changelog. How your repo
+The skills keep the workflow: the plan's format, sprint files, branches, worktrees and the Changelog, each event
+written once by the same recording rules (a row holds where an item stands, the Changelog what happened, a bug class
+that comes back gets a guard). How your repo
 is tested, how its commits are written, its default branch and who may push are your repo's rules. Each skill reads
 them from your `CLAUDE.md`, `AGENTS.md` or `CONTRIBUTING.md`. When a rule it needs isn't written down, it proposes
 one from what's in the repo, asks once, and offers to record the answer in `CLAUDE.md`. A repo with many such rules
