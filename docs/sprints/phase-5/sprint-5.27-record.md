@@ -2,10 +2,10 @@
 sprint: "5.27"
 phase: 5
 title: Record — one way to write what happened, bug classes with guards, and the plan kept small
-status: in-progress
+status: closed
 planned: 2026-12-18
 opened: 2026-12-18
-closed:
+closed: 2026-12-18
 branch: sprint-5.27-record
 base: main
 depends_on: []
@@ -176,17 +176,46 @@ train, its lead's `plan-2026-12-18` last. The boundary, as the start prompt gave
 
 ## Close
 
-- **Outcome:**
-- **Tests:**
-- **Manual verification:**
-- **Decisions recorded:**
-- **Retro:**
-- **Deferred:**
+- **Outcome:** the workflow plugin records each event once. `plugin/reference/conventions.md` → *Recording what
+  happened* holds the rules (a state cell replaced, about 300 characters; one Changelog line per event under the
+  day's entry; a follow-up's evidence, class and `⚪ unconfirmed`; an outcome word at close; a waiting row in
+  Deferred), `## Problems` with the guard rule, and the Changelog archive past the newest 25. `/canopy:record`
+  (`plugin/skills/record/SKILL.md`) writes an event outside a skill, or in a lead's batch sends it to the lead.
+  `task`, `sprint-close`, `sprint-start`, `batch` and `plan-batch` follow the rules; `batch`'s close rotates the
+  Changelog and its retro counts follow-ups and asks once about each ageing one; `plan-batch` shows the trend, the
+  classes and the ageing. `docs/plan-format.md` and ADR 0018 name the two parts Canopy doesn't read; `CLAUDE.md` →
+  *Where things go* names where a class and an archived entry go. P8's seed went to the lead in the end message.
+- **Tests:** on the worker's side, each through the batch's lock: `pnpm typecheck` 0, `pnpm lint` 0,
+  `pnpm exec prettier --check` on the 15 changed files 0, `pnpm exec vitest related --run` on them 0 (3 files, 75
+  tests), `pnpm e2e e2e/workflow-plugin.spec.ts` 1 passed (4.8 s). P3's test fails both its cases with the parser
+  changed (Log). The train's gate is the lead's.
+- **Manual verification:** the two checks before the merge passed in `q527-record` (Log). The third, a worker's
+  `/canopy:record` in a semi-auto batch, goes to the batch's manual-check row, walked after the merge (T4-69). The
+  brief's *Recording* criteria are read at the next three batches' retros and don't hold this close.
+- **Decisions recorded:** ADR 0018, noted 2026-12-18 (two optional parts Canopy doesn't read; format v1 unchanged).
+- **Retro:** the plan's mutation for P3 ("read `Problems` as tasks") can't fail: a table under `## Problems` has no
+  phase heading above it, so a parser reading it as a phase's tasks reads nothing. The run used the regression that
+  can happen (an unknown heading keeping the section before it). The trials found what reading missed: "a new entry
+  when the day has none for this work" gave one day two entries, which with a 25-entry archive would cut the
+  Changelog to about a day and a half at this repo's pace. The fresh read found four conflicts, three fixed here.
+  Durable candidates go to the lead's batch retro in the end message.
+- **Deferred:** two follow-ups, sent to the lead as rows with no ids: whether a class and its guard stand once a
+  row in it closes as a false positive; and the five-line cap on a message between sessions against the workers'
+  end messages.
 - **Deviations:**
   ```yaml
-  - action:
-    target:
-    change:
-    rationale:
+  - action: reshape
+    target: sprint 5.27
+    change: 🟢, its PR
+    rationale: P1 to P8 done; the lead writes the row on its plan branch
+  - action: add
+    target: "## Problems"
+    change: the eight classes of the brief's Terrain, with their guard rows (P8's seed, in the end message)
+    rationale: the roadmap is the lead's in a batch
+  - action: add
+    target: phase 5 tasks
+    change: two follow-ups (Deferred above), numbered by the lead
+    rationale: found by the manual check and the fresh read
   ```
-- **Next hint:**
+- **Next hint:** 5.28 merges this branch's pushed head before its *ready*, and moves the generic rules into the
+  skills on top of these.
