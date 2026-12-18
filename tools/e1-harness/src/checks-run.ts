@@ -1678,6 +1678,9 @@ const DRIVES: Record<Scenario, Drive> = {
   // T7-21: the tool a turn runs now: in a row, at once, and in a subagent.
   'running-tool': runningToolDrive,
 
+  // T5-140: which local settings a session in a linked worktree reads, and where its *don't ask again* goes.
+  'worktree-rules': worktreeRulesDrive,
+
   /**
    * Which `env` a session runs with when its launch environment and the folder's two settings files set the same
    * keys (T2-26 trial on 2.1.340). Its status line, run at start, first writes what it got; no prompt, no tokens.
@@ -3387,4 +3390,113 @@ async function runningToolDrive(d: Driver): Promise<void> {
   }
   await d.exit(session);
   rmSync(join(folder, 'e1-running.txt'), { force: true });
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// T5-140 (T4-61 step 24): a session in a linked worktree, as Canopy starts one. Its `/permissions`, filtered, before any
+// turn (no tokens); then one Bash prompt answered with *don't ask again*. Measured first on 2.1.352 (the task's trial,
+// 2026-12-18): both files' rules are listed, and the rule went to the repo folder's file, which it made when only the
+// worktree had one. A repo of its own in a stable folder, `check-worktree-rules`, its worktree beside it: the worktree's
+// trust prompt trusts the repo once, and a rerun adds nothing.
+
+/** The rule each folder's local settings hold at the start, by the file Canopy's copy was (`-copy`) or wasn't. */
+const RULES_REPO = 'Bash(touch e1-rule-repo.txt)';
+const RULES_COPY = 'Bash(touch e1-rule-copy.txt)';
+const RULES_TAG = 'e1-rules-probe';
+
+/** Local settings as Claude Code writes them, allowing `rule`. */
+function localRules(rule: string): string {
+  return JSON.stringify({ permissions: { allow: [rule] } }, null, 2) + '\n';
+}
+
+async function worktreeRulesDrive(d: Driver): Promise<void> {
+  const repo = d.cwd;
+  const wt = join(dirname(repo), 'check-worktree-rules-wt');
+  const git = (cwd: string, ...args: string[]) =>
+    spawnSync('git', ['-c', 'user.name=e1', '-c', 'user.email=e1@example.invalid', ...args], {
+      cwd,
+      encoding: 'utf8',
+    });
+  if (!existsSync(join(repo, '.git'))) {
+    git(repo, 'init', '-q', '-b', 'main');
+    writeFileSync(join(repo, '.gitignore'), '.claude/settings.local.json\n');
+    git(repo, 'add', '.gitignore');
+    git(repo, 'commit', '-q', '-m', 'ignore local settings');
+  }
+  if (!existsSync(wt)) {
+    git(repo, 'worktree', 'prune');
+    git(repo, 'worktree', 'add', '-q', '-B', 'e1-wt', wt);
+  }
+  git(repo, 'tag', '-d', RULES_TAG);
+  const repoFile = join(repo, '.claude', 'settings.local.json');
+  const copyFile = join(wt, '.claude', 'settings.local.json');
+  mkdirSync(dirname(repoFile), { recursive: true });
+  mkdirSync(dirname(copyFile), { recursive: true });
+  writeFileSync(repoFile, localRules(RULES_REPO));
+  writeFileSync(copyFile, localRules(RULES_COPY));
+
+  const keysBefore = claudeJsonKeys();
+  const id = randomUUID();
+  const launchedAt = now();
+  const session = d.launch(
+    ['--session-id', id, '--permission-mode', 'default'],
+    'A',
+    { rows: 50 },
+    wt,
+  );
+  await d.ready(session, launchedAt, id);
+
+  // `/permissions`, searched (`/`, then the text), so the user's own rules can't push these two off the screen. Esc
+  // clears the search, goes back, then closes (2.1.352): pressed until the panel is gone.
+  await session.type('/permissions');
+  await session.waitForScreen((s) => /Add a new rule/.test(s), 15_000);
+  await delay(1000);
+  session.press('/');
+  await delay(500);
+  session.press('e1-rule');
+  await delay(1500);
+  const listed = session.screen();
+  d.mark('listsRepo', listed.includes(RULES_REPO) ? 'yes' : 'no');
+  d.mark('listsCopy', listed.includes(RULES_COPY) ? 'yes' : 'no');
+  for (let i = 0; i < 5 && /⌕/.test(session.screen()); i++) {
+    session.press('\x1b');
+    await delay(800);
+  }
+  await session.waitForScreen((s) => SCREEN.ready.test(s) && !/⌕/.test(s), 10_000);
+  await delay(500);
+
+  const typedAt = now();
+  await session.type(
+    `Use the Bash tool to run exactly: git tag ${RULES_TAG}. Use no other tools. Reply with just the word done.`,
+  );
+  await session.waitForScreen(
+    (s) => SCREEN.permission.test(s) && /don.t ask again/.test(s),
+    DIALOG_TIMEOUT,
+  );
+  await delay(1000);
+  const option = session
+    .screen()
+    .split('\n')
+    .map((l) => l.replace(/^[\s❯]+/, '').trim())
+    .find((l) => /^\d\. Yes, and don.t ask again/.test(l));
+  d.mark('option', option ?? '');
+  if (option !== undefined) session.press(option.charAt(0));
+  await d.hook((p) => p.hook_event_name === 'Stop', typedAt).catch(() => undefined);
+  await delay(1000);
+
+  const inRepo = readFileSync(repoFile, 'utf8').includes('git tag');
+  const copyNow = readFileSync(copyFile, 'utf8');
+  const inCopy = copyNow.includes('git tag');
+  d.mark('ruleIn', inRepo && inCopy ? 'both' : inRepo ? 'repo' : inCopy ? 'worktree' : 'neither');
+  d.mark('copyChanged', copyNow === localRules(RULES_COPY) ? 'no' : 'yes');
+  d.mark(
+    'tagMade',
+    git(repo, 'rev-parse', '--verify', '--quiet', `refs/tags/${RULES_TAG}`).status === 0
+      ? 'yes'
+      : 'no',
+  );
+  await d.exit(session);
+  git(repo, 'tag', '-d', RULES_TAG);
+  const keysAfter = claudeJsonKeys();
+  d.mark('keysAdded', JSON.stringify(keysAfter.filter((k) => !keysBefore.includes(k))));
 }
