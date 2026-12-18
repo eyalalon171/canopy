@@ -342,7 +342,7 @@ test('a full-auto worker’s dialog: the lead’s proposal on the card, the user
     await page.locator('.sidebar .fly-button').click();
     await soon(fly.locator('.fly-row')).toHaveCount(1, { timeout: 5000 });
     await fly.locator('.fly-row').click();
-    await expect(fly.locator('.fly-row.selected')).toHaveCount(1);
+    await soon(fly.locator('.fly-row.selected')).toHaveCount(1);
     await soon(detail).toContainText('Which colour?');
     await soon(fly.getByLabel('Shadow count')).toContainText('Shadow: 100.0%1/50');
     await soon(fly.getByLabel('Shadow count')).toHaveAttribute(
@@ -350,7 +350,7 @@ test('a full-auto worker’s dialog: the lead’s proposal on the card, the user
       /^shadow, shadow: 1 of 1 proposals matched \(100\.0%\), 0 outside, since \d{4}-\d\d-\d\d\. .*not yet \(2 of 4\)\.$/,
     );
     expect(JSON.stringify(counted())).not.toContain('touch');
-    await expect(session('s2')).toHaveAttribute('data-light', 'needs_you'); // T4-64: still waiting on the question
+    await soon(session('s2')).toHaveAttribute('data-light', 'needs_you'); // T4-64: still waiting on the question
     expect(problems).toEqual([]);
   } finally {
     await app.close();
