@@ -26,8 +26,6 @@ export interface BatchDeps {
   readonly git: (folder: string, args: readonly string[]) => Promise<string | undefined>;
   /** Sends a notice from Canopy to a session (P4), through the message log. */
   readonly notify: (sessionId: string, text: string) => Promise<void>;
-  /** A folder as the disk resolves it (sprint 5.12, P2). */
-  readonly realpath: (path: string) => Promise<string | undefined>;
   /** A line from Canopy to the user on a repo's log (sprint 5.12, P3). */
   readonly note: (repoPath: string, text: string) => void;
   /** Sprint 5.19 (P4): a repo's lead changed, for *Activity*: its line, as `leadLine` words it (T5-103, T5-105). */
@@ -66,7 +64,6 @@ export async function registerBatch(deps: BatchDeps): Promise<Batch> {
         deps.send(BATCH_CHANNELS.changed, batch);
       },
       notify: deps.notify,
-      realpath: deps.realpath,
       note: deps.note,
       ...(deps.leadChanged === undefined ? {} : { leadChanged: deps.leadChanged }), // 5.19
       run: deps.run, // 5.18, P2
