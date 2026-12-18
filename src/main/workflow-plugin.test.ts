@@ -141,22 +141,81 @@ describe("the workflow plugin's files", () => {
   });
 
   it("holds none of this repo's own rules", () => {
-    const own: readonly RegExp[] = [
-      /\bpnpm (check|ci:local|e1|e2e|dev|dist)\b/, // this repo's scripts
-      /\bADRs? ?\d{4}|adr\/\d{4}/i, // its decision records by number
-      /\bmaintainer\b/i, // its CLAUDE.md's dated rules
-      /\bretro\)/, // "(…, sprint 2.4 retro)"
-      /CANOPY_/, // its environment variables
-      /\bsrc\/(main|renderer|shared|preload)\b|\be2e\/|tools\/e1-harness/, // its code
-      /\.claude\/commands/, // its own commands
-      /\/(Users|home)\/(?!<)/, // a real home folder
-    ];
-    for (const file of files()) {
-      const text = readFileSync(join(plugin, file), 'utf8');
-      for (const rule of own) expect(text, `${file} ${String(rule)}`).not.toMatch(rule);
-    }
+    const hits = files().flatMap((file) =>
+      ownWords(readFileSync(join(plugin, file), 'utf8')).map(
+        (hit) => `${file}:${String(hit.line)} ${hit.word}`,
+      ),
+    );
+    expect(hits).toEqual([]);
+  });
+
+  // Sprint 5.28 (#164): the guard finds a planted line of this repo's tools, and lets an example through.
+  it("names a line of this repo's tools or paths, and passes one marked as an example", () => {
+    expect(ownWords('Run the check.\nThen `pnpm ci:report` on the head.\n')).toEqual([
+      { line: 2, word: 'pnpm' },
+      { line: 2, word: 'ci:report' },
+    ]);
+    expect(
+      ownWords('a repo under `canopy-e1/`\nits `e2e/` specs\nthe `.canopy/setup.sh` script'),
+    ).toEqual([
+      { line: 1, word: 'canopy-e1' },
+      { line: 2, word: 'e2e/' },
+      { line: 3, word: '.canopy/' },
+    ]);
+    // Marked: "for example", "e.g." or "such as" on the line or the one before it, or a list of several
+    // tools' commands.
+    expect(ownWords('the install command, for example `pnpm install`')).toEqual([]);
+    expect(ownWords('the install command, for\nexample `pnpm install`')).toEqual([]);
+    expect(
+      ownWords(
+        'the lockfile frozen: `pnpm install --frozen-lockfile`, `npm ci`, `uv sync --frozen`',
+      ),
+    ).toEqual([]);
+    // What is never an example: a dated rule, the app's own environment, a real home folder.
+    expect(ownWords('for example, the maintainer said so')).toEqual([
+      { line: 1, word: 'maintainer' },
+    ]);
   });
 });
+
+/** Words that are this repo's own, never an example (sprint 5.3, T5-26). */
+const NEVER: readonly RegExp[] = [
+  /\bADRs? ?\d{4}|adr\/\d{4}/i, // its decision records by number
+  /\bmaintainer\b/i, // its CLAUDE.md's dated rules
+  /\bretro\)/, // "(…, sprint 2.4 retro)"
+  /CANOPY_\w*/, // its environment variables
+  /\.claude\/commands/, // its own commands
+  /\/(Users|home)\/(?!<)/, // a real home folder
+];
+
+/** This repo's tools and paths (sprint 5.28, #164): allowed only on a line marked as an example. */
+const OWN: readonly RegExp[] = [
+  /\bpnpm\b/, // its package manager and scripts
+  /\bci:(report|local)\b/, // its gate
+  /canopy-e1/, // its trial folders
+  /(?<![\w/])e2e\//, // its end-to-end tests
+  /\bsrc\/(main|renderer|shared|preload)\b|tools\/e1-harness/, // its code
+  /\.canopy\//, // its setup script
+  /\bdocs\/(batches|adr|sprints\/phase-\d)/, // its own docs
+];
+
+const EXAMPLE = /\bfor example\b|\be\.g\.|\bsuch as\b/i;
+
+/** A line that lists commands of several tools (`npm ci`, `uv sync`, …) is an example of each. */
+const severalTools = (line: string): boolean =>
+  new Set([...line.matchAll(/`([\w.-]+)[^`]*`/g)].map(([, tool]) => tool)).size >= 3;
+
+/** The words of this repo's own in a plugin file, each with its line (from 1). */
+function ownWords(text: string): { line: number; word: string }[] {
+  const lines = text.split('\n');
+  return lines.flatMap((line, i) => {
+    const marked = EXAMPLE.test(`${lines[i - 1] ?? ''} ${line}`) || severalTools(line);
+    return [...NEVER, ...(marked ? [] : OWN)].flatMap((rule) => {
+      const found = rule.exec(line);
+      return found === null ? [] : [{ line: i + 1, word: found[0] }];
+    });
+  });
+}
 
 // T5-134 (#222, #223): the plugin's skills, read from its SKILL.md files.
 describe("the plugin's skills (T5-134)", () => {

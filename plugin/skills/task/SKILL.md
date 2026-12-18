@@ -86,7 +86,8 @@ its start prompt says so, or when Canopy's `batch` tool (`mcp__canopy__batch`) s
 - **It edits no roadmap row and no Changelog**: the lead writes them on its own branch, which merges last. Its
   follow-ups (as rows with no ids, which the lead numbers: two workers numbering their own pick the same next id),
   each with what was seen and where, its class or `no class`, and whether it is unconfirmed (one sighting), a
-  Changelog line and its manual check go to the lead in one message at the end.
+  Changelog line and its manual check go to the lead in one message at the end, as long as they need (the one
+  message the five-line cap on messages doesn't cover).
 - **A read-only task** (an audit, a trace, a count: its start prompt says it changes nothing in the repo) commits
   nothing, pushes nothing and opens no PR: it sends its result to the lead with `message`, in place of `close`, and
   the lead drops its branch from the train.
@@ -174,9 +175,10 @@ retro. Asking for `close` is the user's ask to commit, push and open the PR; **n
 
 1. `git fetch origin`; every change in `git status --short` and `git log --oneline origin/<default>..HEAD` belongs to
    the task. Its row isn't 🟡 (the lead marks it), and that's expected.
-2. The repo's check passes, with its output, then the end-to-end tests its boundary names, if any. The whole suite
-   only when the boundary says so (a change on a path every session takes, one worker at a time); otherwise never,
-   since the train's gate runs it. Scan the diff for secrets and personal data.
+2. The repo's check passes, narrowed to the files it changed as conventions' *A worker's close in a batch* says, with
+   its output, then the end-to-end tests its boundary names, if any. The whole suite only when the boundary says so
+   (a change on a path every session takes, one worker at a time); otherwise never, since the train's gate runs it.
+   Scan the diff for secrets and personal data.
 3. Commit the work (`/canopy:commit-message`), push with `-u`, and open a draft PR (step 4 below), with no roadmap
    change.
 4. **Report it ready** with Canopy's `gate` tool: `kind: check`, `result: passed`, `commit` the pushed head. Canopy
