@@ -530,13 +530,22 @@ describe('the read tools', () => {
     });
   });
 
-  it('plan: refuses a repo it can’t name, one named twice, or one with no plan, with the reason', async () => {
+  it('plan: a repo with no plan source is an answer, not an error (T7-60)', async () => {
+    const answer = await call('plan', { repo: 'site' });
+    expect(answer.isError).toBeUndefined();
+    expect(JSON.parse(answer.text)).toEqual({
+      repo: 'site',
+      plan: { source: 'none' },
+      reason: "site has no plan source on: the user turns it on in Canopy's Settings.",
+    });
+  });
+
+  it('plan: refuses a repo it can’t name, or one named twice, with the reason', async () => {
     expect(await call('plan', { repo: 'nope' })).toEqual({
       text: "Canopy doesn't know a repo named nope. The repos tool lists the ones it knows.",
       isError: true,
     });
     expect((await call('plan', { repo: 'twin' })).text).toMatch(/More than one repo is named twin/);
-    expect((await call('plan', { repo: 'site' })).text).toMatch(/no plan source on/);
     expect(await call('plan', {})).toMatchObject({ isError: true });
     expect((await call('plan', { repo: '/b/twin' })).text).toMatch(/couldn't be read/);
   });

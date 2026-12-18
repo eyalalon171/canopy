@@ -218,6 +218,9 @@ test('activity: a turn with its calls within 2 s of Stop, one row per call and p
   await soon(terminal('s1')).toContainText('api: repo act-repo');
   await type('s1', 'api plan {"repo":"nowhere"}');
   await soon(terminal('s1')).toContainText("api error: Canopy doesn't know a repo named nowhere");
+  // T7-60: a repo with no plan source is an answer, not an error, as Activity draws it below.
+  await type('s1', 'api plan {"repo":"act-repo"}');
+  await soon(terminal('s1')).toContainText('act-repo has no plan source on');
 
   // Window actions: s1 marked the repo's lead from its card.
   await pickFromNextMenu(app, "Make this the repo's lead — its batch's events come here");
@@ -246,6 +249,7 @@ test('activity: a turn with its calls within 2 s of Stop, one row per call and p
     ['repos', 'ok'],
     ['repos', 'ok'],
     ['plan', 'error'],
+    ['plan', 'ok'],
     ['start_session', 'ok'],
     ['start_session', 'ok'],
   ]);
@@ -274,7 +278,11 @@ test('activity: a turn with its calls within 2 s of Stop, one row per call and p
   // `api` lines. Then the kinds filter, and yesterday read on asking.
   await activityButton.click();
   await soon(activity.locator('.activity-window')).toHaveCount(6);
-  await soon(activity.locator('.activity-call')).toHaveCount(6);
+  await soon(activity.locator('.activity-call')).toHaveCount(7);
+  // T7-60, newest first: the repo with no plan source is answered, not red; the bad argument's call stays an error.
+  const plans = activity.locator('.activity-call[data-call="plan"] .activity-outcome');
+  await soon(plans).toHaveText(['→ ok', '→ error']);
+  await soon(plans.first()).not.toHaveClass(/\berror\b/);
   // T5-111: a notice's turn names its sender as Canopy does, from the row's `from` and `sender`; the user's names none.
   const byApp = activity
     .locator('.activity-turn-head')

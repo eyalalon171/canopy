@@ -305,10 +305,16 @@ async function plan(model: ApiModel, args: Readonly<Record<string, unknown>>): P
   }
   const repo = findRepo(await model.repos(), wanted);
   if (typeof repo === 'string') return { kind: 'error', message: repo };
+  // T7-60: a repo with no plan source is an answer, not a failed call, as a plan that's missing is: in the shape
+  // `repos` gives it, so *Activity* draws it `ok`, not a red `error`. A bad argument above stays an error.
   if (repo.plan.kind === 'none') {
     return {
-      kind: 'error',
-      message: `${repo.name} has no plan source on: the user turns it on in Canopy's Settings.`,
+      kind: 'ok',
+      value: {
+        repo: repo.name,
+        plan: { source: 'none' },
+        reason: `${repo.name} has no plan source on: the user turns it on in Canopy's Settings.`,
+      },
     };
   }
   // Sprint 5.13: a plan other than the first, by its key.
