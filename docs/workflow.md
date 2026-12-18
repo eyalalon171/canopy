@@ -98,4 +98,3 @@ the skills and `plugin/reference/conventions.md`; its sprint file's Log has the 
   `/canopy:worktree`.
 - **Side by side:** `pnpm e2e` and a launch by hand use a temporary data folder and a hidden window (`CLAUDE.md` →
   *Never touch the maintainer's own Canopy*), so several worktrees run them at once. Never `pnpm dev`.
-- **A task in its worktree** runs `pnpm check` before calling it done, and is gated as *task* above.

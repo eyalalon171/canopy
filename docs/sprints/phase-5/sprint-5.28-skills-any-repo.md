@@ -207,7 +207,8 @@ the workers, before the lead's `plan-2026-12-18`.
   train's commit in a clean detached worktree, and CI where a run reaches it; proposed once and offered for the
   repo's rules), and `sprint-start`'s batch step says the draft PR opens at the close. Conventions' table of rules
   gains *The gate* and *Files every branch adds to*.
-- 2026-12-18 — **P3**: `docs/workflow.md` 188 → 99 lines, `CLAUDE.md` 438 → 373, its product rules unchanged.
+- 2026-12-18 — **P3**: `docs/workflow.md` 188 → 99 lines, `CLAUDE.md` 438 → 373, its product rules unchanged; 100 and
+  378 once 5.27 and T5-140 were merged in (5.27's *Where things go* bullet, T5-140's *worktree* lines).
 - 2026-12-18 — **P4**: `workflow-plugin.test.ts`'s guard now reads each plugin file by line and names `file:line`:
   `pnpm`, `ci:report`, `canopy-e1`, `e2e/`, this repo's code, `.canopy/` and its own docs fail outside a line marked
   as an example (`for example`, `e.g.` or `such as` on it or the line before, or three tools' commands); a dated
@@ -234,14 +235,16 @@ the workers, before the lead's `plan-2026-12-18`.
 - 2026-12-18 — 5.27's head `b24d856` merged in: one conflict in `conventions.md`, two sections added at one place,
   both kept; its new rules are all generic, so none moved. **P8**: T5-145 folded in by the lead; the five-line cap in
   `batch`'s Rules names the messages it covers and the worker's end message as its one exception.
+- 2026-12-18 — T5-140's head `87e4d7e` merged in, no conflict, its `worktree` skill and `docs/workflow.md` wording
+  kept; the stale K3 bullet, restored with that section, removed.
 
 ## Close
 
 - **Outcome:** the workflow rules any repo needs are in the plugin: `conventions.md` gains *A worker's close in a
   batch*, *The gate* and *Files every branch adds to* in its table of rules, and five rules every skill keeps;
   `batch`, `sprint-start`, `sprint-close` and `task` gain the lessons their steps need (the Log's review, rule by
-  rule). `docs/workflow.md` keeps only this repo's rules (188 → 99 lines), `CLAUDE.md` its own lessons and pointers
-  (438 → 373 lines, its product rules unchanged). `workflow-plugin.test.ts` guards the skills' words by line. T5-135's
+  rule). `docs/workflow.md` keeps only this repo's rules (188 → 100 lines, T5-140's merged in), `CLAUDE.md` its own lessons and pointers
+  (438 → 378 lines, 5.27's merged in; its product rules unchanged). `workflow-plugin.test.ts` guards the skills' words by line. T5-135's
   two gaps are closed (P7), and T5-145's (P8). In a throwaway Python repo, *quill*, `/canopy:task` started and closed a task with
   `uv run pytest` and GitHub found from the repo (P6). 5.27's head is merged in, keeping both.
 - **Tests:** the worker's close, through the batch's lock, on the 17 files changed since `origin/main` (5.27's
