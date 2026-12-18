@@ -19,7 +19,7 @@ import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { launchCanopy } from './app';
+import { clickSoon, launchCanopy, soon, typeLine } from './app';
 
 let workLink = '';
 let work = '';
@@ -105,12 +105,7 @@ function helpers(page: Page) {
   const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
   const terminal = (key: string) =>
     page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
-  const type = async (key: string, line: string) => {
-    await session(key).click();
-    await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
-    await page.keyboard.type(line);
-    await page.keyboard.press('Enter');
-  };
+  const type = (key: string, line: string) => typeLine(page, key, line);
   const asks = page.getByRole('region', { name: 'A session asks you' });
   /** Starts sessions in new worktrees on `branches` from s1's one `start_sessions` ask, confirmed. */
   const start = async (...branches: string[]) => {
@@ -120,8 +115,8 @@ function helpers(page: Page) {
       prompt: `prompt ${branch}`,
     }));
     await type('s1', `api start_sessions ${JSON.stringify({ sessions })}`);
-    await asks.getByRole('button', { name: 'Confirm' }).click();
-    await expect(asks).toHaveCount(0);
+    await clickSoon(asks.getByRole('button', { name: 'Confirm' }));
+    await soon(asks).toHaveCount(0);
   };
   return { session, terminal, start };
 }
@@ -141,25 +136,25 @@ test('one Trust this version runs every Setup tab waiting on the same text (P1)'
 
   try {
     await page.getByRole('button', { name: 'New session in trust-repo' }).click();
-    await expect(terminal('s1')).toContainText('fake agent ready');
+    await soon(terminal('s1')).toContainText('fake agent ready');
 
     // A pulled change, then a batch of two: both worktrees' setup asks, and neither runs.
     writeFileSync(script, version(2));
     await start('task-t1-1-a', 'task-t1-2-b');
-    await expect(session('s2').locator('.setup-mark.asks')).toHaveText('setup changed');
-    await expect(session('s3').locator('.setup-mark.asks')).toHaveText('setup changed');
+    await soon(session('s2').locator('.setup-mark.asks')).toHaveText('setup changed');
+    await soon(session('s3').locator('.setup-mark.asks')).toHaveText('setup changed');
     expect(ran('trust-repo-t1-1') || ran('trust-repo-t1-2')).toBe(false);
 
     // Trust in one runs both: the other's mark goes within 2 s, with no answer of its own, and each first command
     // follows once its setup passed.
     await session('s2').locator('.setup-mark.asks').click();
-    await expect(setupAsk.locator('.diff-view')).toContainText('version 2');
+    await soon(setupAsk.locator('.diff-view')).toContainText('version 2');
     await setupAsk.getByRole('button', { name: 'Trust this version' }).click();
-    await expect(session('s3').locator('.setup-mark.asks')).toHaveCount(0, { timeout: 2000 });
-    await expect(terminal('s2')).toContainText('prompt argument: prompt task-t1-1-a', {
+    await soon(session('s3').locator('.setup-mark.asks')).toHaveCount(0, { timeout: 2000 });
+    await soon(terminal('s2')).toContainText('prompt argument: prompt task-t1-1-a', {
       timeout: 15_000,
     });
-    await expect(terminal('s3')).toContainText('prompt argument: prompt task-t1-2-b', {
+    await soon(terminal('s3')).toContainText('prompt argument: prompt task-t1-2-b', {
       timeout: 15_000,
     });
     expect(ran('trust-repo-t1-1')).toBe(true);
@@ -190,68 +185,66 @@ test('the repo’s settings show the change and trust it, running nothing there 
   };
   const closeSettings = async () => {
     await page.getByRole('button', { name: 'Close Settings' }).click();
-    await expect(settings).toBeHidden();
+    await soon(settings).toBeHidden();
   };
 
   try {
     await page.getByRole('button', { name: 'New session in settings-repo' }).click();
-    await expect(terminal('s1')).toContainText('fake agent ready');
+    await soon(terminal('s1')).toContainText('fake agent ready');
 
     // Unchanged: trusted, and nothing else.
     await openRepoSettings();
-    await expect(status).toHaveText('Trusted');
-    await expect(change).toHaveCount(0);
+    await soon(status).toHaveText('Trusted');
+    await soon(change).toHaveCount(0);
     await closeSettings();
 
     // A pulled change; a worktree started now waits on it.
     writeFileSync(script, version(2));
     await start('task-t1-1-waits');
-    await expect(session('s2').locator('.setup-mark.asks')).toHaveText('setup changed');
+    await soon(session('s2').locator('.setup-mark.asks')).toHaveText('setup changed');
 
     // The settings page shows it, with the change from the trusted version.
     await openRepoSettings();
-    await expect(status).toHaveText('Changed since you trusted it');
-    await expect(change.locator('.diff-view')).toHaveAttribute('data-loaded', 'true');
-    await expect(change.locator('.diff-view')).toContainText('version 2');
+    await soon(status).toHaveText('Changed since you trusted it');
+    await soon(change.locator('.diff-view')).toHaveAttribute('data-loaded', 'true');
+    await soon(change.locator('.diff-view')).toContainText('version 2');
 
     // Changed again since the page read it: refused, and the new change shows.
     writeFileSync(script, version(3));
     await change.getByRole('button', { name: 'Trust this version' }).click();
-    await expect(settings.getByRole('alert')).toHaveText(
-      'It changed again; here is the new change.',
-    );
-    await expect(change.locator('.diff-view')).toContainText('version 3');
+    await soon(settings.getByRole('alert')).toHaveText('It changed again; here is the new change.');
+    await soon(change.locator('.diff-view')).toContainText('version 3');
     expect(trusted()).toBe(version(1));
 
     // The waiting tab showed version 2, so trusting version 3 leaves it waiting; it runs nothing here.
     await change.getByRole('button', { name: 'Trust this version' }).click();
-    await expect(status).toHaveText('Trusted');
-    await expect(change).toHaveCount(0);
+    await soon(status).toHaveText('Trusted');
+    await soon(change).toHaveCount(0);
     expect(trusted()).toBe(version(3));
     // A window that must pass (sprint 4.4, P8): the trust runs nothing in the waiting tab.
     await page.waitForTimeout(500);
     expect(ran('settings-repo-t1-1')).toBe(false);
     await closeSettings();
-    await expect(session('s2').locator('.setup-mark.asks')).toHaveText('setup changed');
+    await soon(session('s2').locator('.setup-mark.asks')).toHaveText('setup changed');
 
     // The next worktree's setup runs with no ask.
     await start('task-t1-2-runs');
-    await expect(terminal('s3')).toContainText('prompt argument: prompt task-t1-2-runs', {
+    await soon(terminal('s3')).toContainText('prompt argument: prompt task-t1-2-runs', {
       timeout: 15_000,
     });
-    await expect(session('s3').locator('.setup-mark.asks')).toHaveCount(0);
+    await soon(session('s3').locator('.setup-mark.asks')).toHaveCount(0);
     expect(ran('settings-repo-t1-2')).toBe(true);
 
     // A trust from the settings answers the tabs waiting on its text: back to version 2, which s2 showed.
     writeFileSync(script, version(2));
     await openRepoSettings();
-    await expect(status).toHaveText('Changed since you trusted it');
+    await soon(status).toHaveText('Changed since you trusted it');
     await change.getByRole('button', { name: 'Trust this version' }).click();
-    await expect(status).toHaveText('Trusted');
-    await expect(settings).toContainText('One waiting Setup tab runs it now.');
+    await soon(status).toHaveText('Trusted');
+    await soon(settings).toContainText('One waiting Setup tab runs it now.');
     await closeSettings();
-    await expect(session('s2').locator('.setup-mark.asks')).toHaveCount(0, { timeout: 2000 });
-    await expect(terminal('s2')).toContainText('prompt argument: prompt task-t1-1-waits', {
+    await soon(session('s2').locator('.setup-mark.asks')).toHaveCount(0, { timeout: 2000 });
+    await soon(terminal('s2')).toContainText('prompt argument: prompt task-t1-1-waits', {
       timeout: 15_000,
     });
     expect(ran('settings-repo-t1-1')).toBe(true);

@@ -8,9 +8,9 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { expect, test, type Page } from '@playwright/test';
+import { test, type Page } from '@playwright/test';
 
-import { launchCanopy, type Run } from './app';
+import { launchCanopy, type Run, soon } from './app';
 
 let work = '';
 let repo = '';
@@ -47,45 +47,43 @@ async function atTrustPrompt(name: string): Promise<Page> {
   const { page } = run;
   await page.getByRole('button', { name: 'Add repository…' }).click();
   await page.getByRole('button', { name: 'New session' }).click();
-  await expect(terminal(page, 's1').locator('.xterm-rows')).toContainText(
-    'Yes, I trust this folder',
-  );
+  await soon(terminal(page, 's1').locator('.xterm-rows')).toContainText('Yes, I trust this folder');
   return page;
 }
 
 test('needs you while the folder-trust prompt shows, idle once the folder is trusted (T1-18)', async () => {
   const page = await atTrustPrompt('yes');
-  await expect(session(page, 's1')).toHaveAttribute('data-light', 'needs_you');
+  await soon(session(page, 's1')).toHaveAttribute('data-light', 'needs_you');
   // A window that must pass (sprint 4.4, P8): it stays so, as nothing else comes while the prompt waits.
   await page.waitForTimeout(600);
-  await expect(session(page, 's1')).toHaveAttribute('data-light', 'needs_you');
+  await soon(session(page, 's1')).toHaveAttribute('data-light', 'needs_you');
 
   // Yes, I trust this folder: the session starts, and has had no turn yet.
   await terminal(page, 's1').click();
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
-  await expect(terminal(page, 's1').locator('.xterm-rows')).toContainText('fake agent ready');
-  await expect(session(page, 's1')).toHaveAttribute('data-light', 'idle');
+  await soon(terminal(page, 's1').locator('.xterm-rows')).toContainText('fake agent ready');
+  await soon(session(page, 's1')).toHaveAttribute('data-light', 'idle');
 
   // From there it is any session: a prompt works, and a second session in the folder, trusted now, never asks.
   await page.keyboard.type('work');
   await page.keyboard.press('Enter');
-  await expect(session(page, 's1')).toHaveAttribute('data-light', 'working');
+  await soon(session(page, 's1')).toHaveAttribute('data-light', 'working');
   await page.getByRole('button', { name: 'New session' }).click();
   const where = page.getByRole('dialog', { name: 'New session in trust-repo' });
   await where.getByRole('radio', { name: /repo's own folder/ }).check();
   await where.getByRole('button', { name: 'Start' }).click();
-  await expect(terminal(page, 's2').locator('.xterm-rows')).toContainText('fake agent ready');
-  await expect(session(page, 's2')).toHaveAttribute('data-light', 'idle');
+  await soon(terminal(page, 's2').locator('.xterm-rows')).toContainText('fake agent ready');
+  await soon(session(page, 's2')).toHaveAttribute('data-light', 'idle');
 });
 
 test('No, exit at the folder-trust prompt ends the session (T1-18)', async () => {
   const page = await atTrustPrompt('no');
-  await expect(session(page, 's1')).toHaveAttribute('data-light', 'needs_you');
+  await soon(session(page, 's1')).toHaveAttribute('data-light', 'needs_you');
   await terminal(page, 's1').click();
   await page.keyboard.press('Enter');
-  await expect(terminal(page, 's1').locator('.xterm-rows')).toContainText(
+  await soon(terminal(page, 's1').locator('.xterm-rows')).toContainText(
     "Claude Code didn't start because this folder isn't trusted.",
   );
-  await expect(session(page, 's1')).toHaveAttribute('data-light', 'exited');
+  await soon(session(page, 's1')).toHaveAttribute('data-light', 'exited');
 });

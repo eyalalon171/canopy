@@ -24,7 +24,7 @@ import { join } from 'node:path';
 
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 
-import { launchCanopy, ROOT, SHORT_READS } from './app';
+import { clickSoon, launchCanopy, poll, ROOT, SHORT_READS, soon, typeLine } from './app';
 
 let workLink = '';
 let work = '';
@@ -142,12 +142,7 @@ function drive(page: Page) {
   const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
   const terminal = (key: string) =>
     page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
-  const type = async (key: string, line: string) => {
-    await session(key).click();
-    await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
-    await page.keyboard.type(line);
-    await page.keyboard.press('Enter');
-  };
+  const type = (key: string, line: string) => typeLine(page, key, line);
   const api = (key: string, tool: string, args: unknown) =>
     type(key, `api ${tool} ${JSON.stringify(args)}`);
   const asks = page.getByRole('region', { name: 'A session asks you' });
@@ -190,63 +185,58 @@ test('a semi-auto batch: one Confirm to start, its lead’s ends and cleanup wit
   try {
     // The lead starts two plan items: one ask, with the tick in its band, off by default (Manual, P2).
     await page.getByRole('button', { name: 'New session in semi' }).click();
-    await expect(terminal('s1')).toContainText('fake agent ready');
+    await soon(terminal('s1')).toContainText('fake agent ready');
     await api('s1', 'start_sessions', {
       sessions: [
         { item: 'T1-6', where: 'new_worktree', prompt: 'where am I' },
         { item: 'T1-9', where: 'new_worktree', prompt: 'where am I' },
       ],
     });
-    await expect(asks).toHaveCount(1);
+    await soon(asks).toHaveCount(1);
     const band = asks.locator('.mode-band');
-    await expect(band).toContainText(
+    await soon(band).toContainText(
       'removes its merged worktrees and deletes their merged branches',
     );
-    await expect(band).toContainText('any other session’s ask still wait');
-    await expect(tick).toHaveValue('manual');
+    await soon(band).toContainText('any other session’s ask still wait');
+    await soon(tick).toHaveValue('manual');
     await tick.selectOption('semi-auto');
-    await asks.getByRole('button', { name: /^Confirm/ }).click();
-    await expect(terminal('s2')).toContainText('cwd:', { timeout: 20_000 });
-    await expect(terminal('s3')).toContainText('cwd:', { timeout: 20_000 });
+    await clickSoon(asks.getByRole('button', { name: /^Confirm/ }));
+    await soon(terminal('s2')).toContainText('cwd:', { timeout: 20_000 });
+    await soon(terminal('s3')).toContainText('cwd:', { timeout: 20_000 });
     // The fake shows a message's first line; the log keeps the outcome's last, the mode's.
     const log = join(data, 'messages.json');
     const logged = () => (existsSync(log) ? readFileSync(log, 'utf8') : '');
-    await expect
-      .poll(logged, { timeout: 20_000 })
-      .toContain("Your batch is semi-auto, by the user's choice");
+    await poll(logged, 20_000).toContain("Your batch is semi-auto, by the user's choice");
 
     // The tick crossed to main: kept in batch.json, and back on the repo row and the sidebar's top.
     const kept = join(data, 'batch.json');
-    await expect
-      .poll(() => (existsSync(kept) ? readFileSync(kept, 'utf8') : ''), { timeout: 20_000 })
-      .toMatch(/"mode": ?"semi-auto"/);
-    await expect(chip).toBeVisible();
-    await expect(allManual).toContainText('1 batch in auto');
+    await poll(() => (existsSync(kept) ? readFileSync(kept, 'utf8') : ''), 20_000).toMatch(
+      /"mode": ?"semi-auto"/,
+    );
+    await soon(chip).toBeVisible();
+    await soon(allManual).toContainText('1 batch in auto');
 
     // Another session's ask still waits, whatever the batch's mode.
     await type('s1', 'api sessions');
-    await expect(terminal('s1')).toContainText('name=', { timeout: 10_000 });
+    await soon(terminal('s1')).toContainText('name=', { timeout: 10_000 });
     const six = await nameOf(page, 's1', 'T1-6');
     const nine = await nameOf(page, 's1', 'T1-9');
     await api('s3', 'end_session', { session: six });
-    await expect(terminal('s3')).toContainText("api: waiting for the user's OK in Canopy");
+    await soon(terminal('s3')).toContainText("api: waiting for the user's OK in Canopy");
     await page.locator('.session[data-session-key="s3"]').click();
-    await expect(asks).toHaveCount(1);
-    await asks.getByRole('button', { name: 'Decline' }).click();
-    await expect(asks).toHaveCount(0);
+    await soon(asks).toHaveCount(1);
+    await clickSoon(asks.getByRole('button', { name: 'Decline' }));
+    await soon(asks).toHaveCount(0);
 
     // The lead's end of its worker runs with no Confirm, says so, and shows done under the lead (P4).
     await api('s1', 'end_sessions', { sessions: [nine] });
-    await expect(terminal('s1')).toContainText('with no Confirm: End 1 session');
-    await expect(terminal('s1')).toContainText(
-      'Message from @the-Canopy-app: Ran with no Confirm',
-      {
-        timeout: 20_000,
-      },
-    );
-    await expect(asks).toHaveCount(0);
-    await expect(done).toContainText('End 1 session');
-    await expect.poll(logged).toContain('Semi-auto, no Confirm:');
+    await soon(terminal('s1')).toContainText('with no Confirm: End 1 session');
+    await soon(terminal('s1')).toContainText('Message from @the-Canopy-app: Ran with no Confirm', {
+      timeout: 20_000,
+    });
+    await soon(asks).toHaveCount(0);
+    await soon(done).toContainText('End 1 session');
+    await poll(logged).toContain('Semi-auto, no Confirm:');
 
     // Its cleanup too: the ended worker's worktree, its branch deleted (P4's criterion, ADR 0005's safe case).
     const nineBranch = git(
@@ -256,17 +246,13 @@ test('a semi-auto batch: one Confirm to start, its lead’s ends and cleanup wit
       'refs/heads/task-t1-9-*',
     );
     await api('s1', 'remove_worktrees', { branches: [nineBranch] });
-    await expect(terminal('s1')).toContainText('with no Confirm: Remove 1 worktree');
-    await expect
-      .poll(() => git(repo, 'branch', '--list', nineBranch), { timeout: 20_000 })
-      .toBe('');
-    await expect(asks).toHaveCount(0);
+    await soon(terminal('s1')).toContainText('with no Confirm: Remove 1 worktree');
+    await poll(() => git(repo, 'branch', '--list', nineBranch), 20_000).toBe('');
+    await soon(asks).toHaveCount(0);
 
     // *Activity* says how each came about (T5-104, T5-105): the lead by its own start ask, not the card's "marked",
     // and the worker's end by the semi-auto lead's ask, not "a confirmed ask", which never happened.
-    await expect
-      .poll(() => windowLines(data), { timeout: 10_000 })
-      .toContain("Session ended: a semi-auto lead's ask");
+    await poll(() => windowLines(data), 10_000).toContain("Session ended: a semi-auto lead's ask");
     const lines = windowLines(data);
     expect(lines).toContain("Session 1 became this repo's lead by its own start ask");
     expect(lines.filter((l) => l.includes("marked this repo's lead"))).toEqual([]);
@@ -275,14 +261,14 @@ test('a semi-auto batch: one Confirm to start, its lead’s ends and cleanup wit
     // Manual for this batch: the next ask waits at once (P5).
     await pickFromNextMenu(app, 'Manual for this batch');
     await chip.click();
-    await expect(chip).toHaveCount(0, { timeout: 2000 });
-    await expect(allManual).toHaveCount(0);
+    await soon(chip).toHaveCount(0, { timeout: 2000 });
+    await soon(allManual).toHaveCount(0);
     await api('s1', 'end_session', { session: six });
-    await expect(terminal('s1')).toContainText("api: waiting for the user's OK in Canopy: End");
-    await expect(terminal('s1')).toContainText(
+    await soon(terminal('s1')).toContainText("api: waiting for the user's OK in Canopy: End");
+    await soon(terminal('s1')).toContainText(
       'Message from @the-Canopy-app: The user set your batch to manual',
     );
-    await expect(asks).toHaveCount(1);
+    await soon(asks).toHaveCount(1);
     expect(problems).toEqual([]);
   } finally {
     await app.close();
@@ -302,39 +288,39 @@ test('the default pre-sets the tick, and All to manual sets everything to manual
     await page.getByRole('button', { name: 'Close Settings' }).click();
 
     await page.getByRole('button', { name: 'New session in auto' }).click();
-    await expect(terminal('s1')).toContainText('fake agent ready');
+    await soon(terminal('s1')).toContainText('fake agent ready');
     await api('s1', 'start_sessions', {
       sessions: [{ item: 'T1-6', where: 'new_worktree', prompt: 'where am I' }],
     });
-    await expect(tick).toHaveValue('semi-auto');
-    await asks.getByRole('button', { name: /^Confirm/ }).click();
-    await expect(terminal('s2')).toContainText('cwd:', { timeout: 20_000 });
-    await expect(chip).toBeVisible({ timeout: 20_000 });
-    await expect(chip).toHaveText('semi-auto');
-    await expect(allManual).toContainText('1 batch in auto');
+    await soon(tick).toHaveValue('semi-auto');
+    await clickSoon(asks.getByRole('button', { name: /^Confirm/ }));
+    await soon(terminal('s2')).toContainText('cwd:', { timeout: 20_000 });
+    await soon(chip).toBeVisible({ timeout: 20_000 });
+    await soon(chip).toHaveText('semi-auto');
+    await soon(allManual).toContainText('1 batch in auto');
 
     // Sprint 1.7's compact look, below 180 px: the chip one letter, All to manual the button alone; both still work.
     const border = page.getByRole('separator', { name: 'Sidebar width' });
     await border.focus();
     for (let i = 0; i < 7; i++) await page.keyboard.press('ArrowLeft');
-    await expect(page.locator('aside.sidebar')).toHaveClass(/compact/);
-    await expect(chip).toHaveText('A');
-    await expect(allManual).not.toContainText('1 batch in auto');
-    await expect(allManual.getByRole('button', { name: 'All to manual' })).toHaveText('All manual');
+    await soon(page.locator('aside.sidebar')).toHaveClass(/compact/);
+    await soon(chip).toHaveText('A');
+    await soon(allManual).not.toContainText('1 batch in auto');
+    await soon(allManual.getByRole('button', { name: 'All to manual' })).toHaveText('All manual');
 
     // All to manual: the batch, and the default.
     await allManual.getByRole('button', { name: 'All to manual' }).click();
-    await expect(allManual).toHaveCount(0, { timeout: 2000 });
-    await expect(chip).toHaveCount(0);
+    await soon(allManual).toHaveCount(0, { timeout: 2000 });
+    await soon(chip).toHaveCount(0);
     await type('s1', 'api sessions');
-    await expect(terminal('s1')).toContainText('name=', { timeout: 10_000 });
+    await soon(terminal('s1')).toContainText('name=', { timeout: 10_000 });
     await api('s1', 'end_session', { session: await nameOf(page, 's1', 'T1-6') });
     // It waits, and nothing ran with no Confirm.
-    await expect(terminal('s1')).toContainText("api: waiting for the user's OK in Canopy: End");
-    await expect(asks).toHaveCount(1);
-    await expect(done).toHaveCount(0);
+    await soon(terminal('s1')).toContainText("api: waiting for the user's OK in Canopy: End");
+    await soon(asks).toHaveCount(1);
+    await soon(done).toHaveCount(0);
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
-    await expect(page.getByLabel("A batch's mode starts as")).toHaveValue('manual');
+    await soon(page.getByLabel("A batch's mode starts as")).toHaveValue('manual');
     expect(problems).toEqual([]);
   } finally {
     await app.close();
@@ -353,38 +339,38 @@ test('a done line that ran out of view is a ✓ on Fly’s button, read in Fly�
     await page.getByLabel("A batch's mode starts as").selectOption('semi-auto');
     await page.getByRole('button', { name: 'Close Settings' }).click();
     await page.getByRole('button', { name: 'New session in away' }).click();
-    await expect(terminal('s1')).toContainText('fake agent ready');
+    await soon(terminal('s1')).toContainText('fake agent ready');
     await type(
       's1',
       `api start_sessions ${JSON.stringify({ sessions: [{ item: 'T1-6', where: 'new_worktree', prompt: 'where am I' }] })}`,
     );
-    await expect(tick).toHaveValue('semi-auto');
-    await asks.getByRole('button', { name: /^Confirm/ }).click();
-    await expect(terminal('s2')).toContainText('cwd:', { timeout: 20_000 });
+    await soon(tick).toHaveValue('semi-auto');
+    await clickSoon(asks.getByRole('button', { name: /^Confirm/ }));
+    await soon(terminal('s2')).toContainText('cwd:', { timeout: 20_000 });
     await type('s1', 'api sessions');
-    await expect(terminal('s1')).toContainText('name=', { timeout: 10_000 });
+    await soon(terminal('s1')).toContainText('name=', { timeout: 10_000 });
     const six = await nameOf(page, 's1', 'T1-6');
 
     // The lead's end runs 1.5 s later, once the worker is selected: its dock is out of view, so Fly's button says so.
     await type('s1', `apilater end_sessions ${JSON.stringify({ sessions: [six] })}`);
     await session('s2').click();
-    await expect(doneChip).toHaveText('✓ 1', { timeout: 20_000 });
-    await expect(page.getByRole('button', { name: /^Fly:/ })).toHaveAccessibleName(
+    await soon(doneChip).toHaveText('✓ 1', { timeout: 20_000 });
+    await soon(page.getByRole('button', { name: /^Fly:/ })).toHaveAccessibleName(
       /1 done in semi-auto/,
     );
-    await expect(done).toHaveCount(0);
+    await soon(done).toHaveCount(0);
 
     // Fly's ticker has the line, marked as the lead's (sprint 7.7, P6); read there, the ✓ goes.
     await page.getByRole('button', { name: /^Fly:/ }).click();
     const line = fly.locator('.fly-ticker .fly-line', { hasText: 'End 1 session' });
-    await expect(line).toHaveCount(1);
-    await expect(line).toContainText('by the lead');
-    await expect(doneChip).toHaveCount(0);
+    await soon(line).toHaveCount(1);
+    await soon(line).toContainText('by the lead');
+    await soon(doneChip).toHaveCount(0);
 
     // Back on a session (its light on the sidebar's rail, sprint 7.7's P9), it doesn't come back while its minute lasts.
     await page.locator('.rail-light[data-session-key="s2"]').click();
-    await expect(fly).toBeHidden();
-    await expect(doneChip).toHaveCount(0);
+    await soon(fly).toBeHidden();
+    await soon(doneChip).toHaveCount(0);
     expect(problems).toEqual([]);
   } finally {
     await app.close();

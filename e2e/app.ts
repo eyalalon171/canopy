@@ -66,6 +66,28 @@ export function soon(target: Locator): ReturnType<typeof expect<Locator>> {
   );
 }
 
+/**
+ * Clicks a target still being drawn (T4-57, T4-68), such as an ask's *Confirm*: waits for it with `soon`, so it is seen
+ * within 100 ms of showing, then clicks it. A bare click on a target not there yet looks again only every 500 ms after
+ * its first 270 ms, as an assertion does. `eslint.config.js` flags a bare click on an ask's button.
+ */
+export async function clickSoon(target: Locator, timeout = 5_000): Promise<void> {
+  await soon(target).toBeVisible({ timeout });
+  await soon(target).toBeEnabled({ timeout });
+  await target.click();
+}
+
+/**
+ * `expect.poll` looking every 50 ms (T4-68): its own intervals are 100, 250 and 500 ms, then a look every second, so a
+ * file main writes 0.9 s in is seen near 1.85 s. `eslint.config.js` flags `expect.poll` in a spec.
+ */
+export function poll<T>(
+  read: () => T | Promise<T>,
+  timeout = 5_000,
+): ReturnType<typeof expect.poll<T>> {
+  return expect.poll(read, { intervals: [50], timeout });
+}
+
 /** Matchers looked up by name. */
 type Matchers = Record<string, unknown>;
 
@@ -233,23 +255,44 @@ export async function expectCardLabel(card: Locator, label: string): Promise<voi
 
 /**
  * Types a line into a session's terminal and sends it with Enter (T4-49). Only the selected session's terminal shows,
- * so its row is clicked when it isn't the selected one, and its terminal when it hasn't the keyboard: a run of lines
- * to one session takes one look each, where it took two clicks each (about 30 ms alone, more at 4 workers).
+ * so its row is clicked when it isn't the selected one or its terminal is hidden behind another tab (the row's click
+ * shows it, T4-68), and its terminal when it hasn't the keyboard, which a shown pane takes itself: a run of lines
+ * to one session takes one look each, where it took two clicks each (about 30 ms alone, more at 4 workers). Every spec
+ * types this way: `eslint.config.js` flags a spec's own `type` that clicks (T4-68).
  */
 export async function typeLine(page: Page, key: string, line: string): Promise<void> {
   // Runs in the window, as a string: the test's own types have no DOM.
-  const before = await page.evaluate<{ selected: boolean; focused: boolean }>(`(() => {
+  const before = await page.evaluate<{
+    selected: boolean;
+    shown: boolean;
+    focused: boolean;
+  }>(`(() => {
       const card = document.querySelector('.session[data-session-key=${JSON.stringify(key)}]');
       const terminal = document.querySelector('.session-terminal[data-session-key=${JSON.stringify(key)}]');
       return {
         selected: card !== null && card.classList.contains('selected'),
+        shown: terminal !== null && terminal.checkVisibility({ visibilityProperty: true }),
         focused: terminal !== null && terminal.contains(document.activeElement),
       };
     })()`);
-  if (!before.selected) await page.locator(`.session[data-session-key="${key}"]`).click();
-  if (!before.selected || !before.focused) {
-    await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
+  const shown = before.selected && before.shown;
+  let focused = shown && before.focused;
+  if (!shown) {
+    await page.locator(`.session[data-session-key="${key}"]`).click();
+    // The pane takes the keyboard itself once shown (`TerminalPane`), unless its session's panel has it: a frame or
+    // two, where a click on it took a look for its stability over two more (T4-68).
+    focused = await page
+      .waitForFunction(
+        `document.querySelector('.session-terminal[data-session-key=${JSON.stringify(key)}]')?.contains(document.activeElement) === true`,
+        undefined,
+        { polling: 'raf', timeout: 300 },
+      )
+      .then(
+        () => true,
+        () => false,
+      );
   }
+  if (!focused) await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
   await page.keyboard.type(line);
   await page.keyboard.press('Enter');
 }

@@ -11,9 +11,9 @@ import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { test, type ElectronApplication, type Page } from '@playwright/test';
 
-import { launchCanopy, ROOT, soon } from './app';
+import { launchCanopy, poll, ROOT, soon, typeLine } from './app';
 
 let workLink = '';
 let work = '';
@@ -91,13 +91,7 @@ test('the session API: each session reads the others through the server Canopy p
   const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
   const terminal = (p: Page, key: string) =>
     p.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
-  const type = async (p: Page, key: string, line: string) => {
-    // Its row first: only the selected session's terminal shows.
-    await p.locator(`.session[data-session-key="${key}"]`).click();
-    await p.locator(`.session-terminal[data-session-key="${key}"]`).click();
-    await p.keyboard.type(line);
-    await p.keyboard.press('Enter');
-  };
+  const type = (p: Page, key: string, line: string) => typeLine(p, key, line);
   const plans = page.getByRole('region', { name: 'Plans' });
 
   // A sprint started from the plan, in a new worktree on its branch: named after its item.
@@ -139,7 +133,11 @@ test('the session API: each session reads the others through the server Canopy p
   await soon(terminal(page, 's1')).toContainText('api: you repo=api-repo branch=sprint-1.3-notify');
   await soon(terminal(page, 's1')).toContainText('api: other repo=api-repo branch=main');
 
-  // The repos it knows, and a repo's plan by name.
+  // T2-30: the sprint's turn ends while the user looks at the other session. The API says *finished*, as the window
+  // does, and *seen* once the user looks at it.
+  await type(page, 's1', 'later');
+  await session('s2').locator('.session-select').click();
+  // Meanwhile, inside the fake's 1.5 s before that turn ends (T4-68): the repos it knows, and a repo's plan by name.
   await type(page, 's2', 'api repos');
   await soon(terminal(page, 's2')).toContainText('api: repo api-repo plan=canopy');
   await type(page, 's2', 'api plan {"repo":"api-repo"}');
@@ -148,11 +146,6 @@ test('the session API: each session reads the others through the server Canopy p
   await soon(terminal(page, 's2')).toContainText(
     "api error: Canopy doesn't know a repo named nowhere",
   );
-
-  // T2-30: the sprint's turn ends while the user looks at the other session. The API says *finished*, as the window
-  // does, and *seen* once the user looks at it.
-  await type(page, 's1', 'later');
-  await session('s2').locator('.session-select').click();
   await soon(session('s1')).toHaveAttribute('data-light', 'finished');
   await type(page, 's2', 'api sessions');
   await soon(terminal(page, 's2')).toContainText(
@@ -186,7 +179,7 @@ test('the session API: each session reads the others through the server Canopy p
       .match(/api: other [^\n]*?light=(\S+)/g)
       ?.at(-1);
   await type(page, 's2', 'api sessions');
-  await expect.poll(lastLight).toMatch(/light=seen$/);
+  await poll(lastLight).toMatch(/light=seen$/);
 
   // After a restart the sprint's session reopens with its name.
   await quit(first.app);

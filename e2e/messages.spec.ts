@@ -22,7 +22,7 @@ import { join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
-import { expectCardLabel, launchCanopy, soon, typeLine, windowFrom } from './app';
+import { clickSoon, expectCardLabel, launchCanopy, poll, soon, typeLine, windowFrom } from './app';
 
 let workLink = '';
 let work = '';
@@ -253,7 +253,7 @@ test('messages: one repo delivered, another held for Deliver, a closed session a
   const ask = page.getByRole('region', { name: 'Messages wait for you' });
   await soon(ask).toContainText('2 messages wait for Session 2');
   await ask.getByRole('checkbox', { name: /queued-second/ }).uncheck();
-  await ask.getByRole('button', { name: 'Deliver 1' }).click();
+  await clickSoon(ask.getByRole('button', { name: 'Deliver 1' }));
   const deliveredAt = Date.now();
   await soon(ask).toHaveCount(0);
   // The reopened session gets a new key; it's the selected one.
@@ -280,20 +280,18 @@ test('messages: one repo delivered, another held for Deliver, a closed session a
   );
   await page.getByRole('tab', { name: /Claude/ }).click();
   // T7-46, T7-51: the Stop, the reopening and the choice among the queued messages are each a Window row.
-  await expect
-    .poll(() =>
-      windowLines(data).filter(([, text]) =>
-        /the user's Stop|Session reopened|waited for/.test(text ?? ''),
-      ),
-    )
-    .toEqual([
-      ['ended', "Session ended: the user's Stop"],
-      ['started', 'Session reopened'],
-      [
-        'confirm',
-        'Messages that waited for Session 2, on reopening it: 1 message delivered, 1 message declined',
-      ],
-    ]);
+  await poll(() =>
+    windowLines(data).filter(([, text]) =>
+      /the user's Stop|Session reopened|waited for/.test(text ?? ''),
+    ),
+  ).toEqual([
+    ['ended', "Session ended: the user's Stop"],
+    ['started', 'Session reopened'],
+    [
+      'confirm',
+      'Messages that waited for Session 2, on reopening it: 1 message delivered, 1 message declined',
+    ],
+  ]);
 
   // A message never labels its receiver: a session with no prompt yet, sent to by its id, keeps its number.
   await type(freshKey, 'api sessions');
@@ -345,17 +343,12 @@ test('message names: Session N everywhere, an answer by the reply line, a tab wi
   const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
   const terminal = (key: string) =>
     page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
-  const type = async (key: string, line: string) => {
-    await session(key).click();
-    await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
-    await page.keyboard.type(line);
-    await page.keyboard.press('Enter');
-  };
+  const type = (key: string, line: string) => typeLine(page, key, line);
   const send = (key: string, to: string, text: string) =>
     type(key, `api message ${JSON.stringify({ to, text })}`);
   const newSession = async (key: string) => {
     await page.getByRole('button', { name: 'New session in repo-names' }).click();
-    await expect(terminal(key)).toContainText('fake agent ready');
+    await soon(terminal(key)).toContainText('fake agent ready');
   };
 
   // s1 labelled by a long first prompt, cut with `…`, and still Session 1 (T5-23); s2 with no prompt; s3 a bystander.
@@ -364,64 +357,64 @@ test('message names: Session N everywhere, an answer by the reply line, a tab wi
   await newSession('s1');
   await type('s1', 'prompt Tell the other canopy session through the message tool now');
   await expectCardLabel(session('s1'), label);
-  await expect(session('s1').locator('.session-label')).toHaveText(sender);
+  await soon(session('s1').locator('.session-label')).toHaveText(sender);
   await type('s1', 'done');
   await newSession('s2');
-  await expect(session('s2').locator('.session-label')).toHaveText('Session 2');
+  await soon(session('s2').locator('.session-label')).toHaveText('Session 2');
   await newSession('s3');
   await type('s3', 'prompt bystander');
   await type('s3', 'done');
 
   // The sessions tool calls s2 what the sidebar does, and a message finds it so.
   await type('s1', 'api sessions');
-  await expect(terminal('s1')).toContainText('name=Session 2 ');
+  await soon(terminal('s1')).toContainText('name=Session 2 ');
   const ownId = /api: you [^\n]*? id=([0-9a-f-]{36})/.exec(
     (await terminal('s1').textContent()) ?? '',
   )?.[1];
   expect(ownId).toBeDefined();
   await send('s1', 'Session 2', 'hello-session-2');
-  await expect(terminal('s1')).toContainText('api: message to=Session 2 status=delivered');
+  await soon(terminal('s1')).toContainText('api: message to=Session 2 status=delivered');
 
   // s2 reads the sender's name and the id to answer to; the answer by it arrives, signed Session 2.
   await session('s2').click();
-  await expect(terminal('s2')).toContainText('› Message from @Session-1: hello-session-2');
-  await expect(terminal('s2')).toContainText(`reply-to: ${ownId ?? ''}`);
+  await soon(terminal('s2')).toContainText('› Message from @Session-1: hello-session-2');
+  await soon(terminal('s2')).toContainText(`reply-to: ${ownId ?? ''}`);
   await send('s2', ownId ?? '', 'answer-from-2');
-  await expect(terminal('s2')).toContainText(`api: message to=${sender} status=delivered`);
+  await soon(terminal('s2')).toContainText(`api: message to=${sender} status=delivered`);
   await session('s1').click();
-  await expect(terminal('s1')).toContainText('› Message from @Session-2: answer-from-2');
+  await soon(terminal('s1')).toContainText('› Message from @Session-2: answer-from-2');
   // The bystander's message doesn't involve s1.
   await send('s3', 'Session 2', 'bystander-hello');
-  await expect(terminal('s3')).toContainText('status=delivered');
+  await soon(terminal('s3')).toContainText('status=delivered');
 
   // The repo's log: all three, oldest first, each under From → To.
   await page.getByRole('button', { name: 'Messages in repo-names' }).click();
   const log = page.getByRole('region', { name: 'Repo messages' });
   const rows = log.locator('.message-row');
-  await expect(rows).toHaveCount(3);
-  await expect(rows.nth(0).locator('.message-meta')).toContainText(`${sender} → Session 2`);
-  await expect(rows.nth(1).locator('.message-meta')).toContainText(`Session 2 → ${sender}`);
-  await expect(rows.nth(2).locator('.message-meta')).toContainText('Session 3 → Session 2');
+  await soon(rows).toHaveCount(3);
+  await soon(rows.nth(0).locator('.message-meta')).toContainText(`${sender} → Session 2`);
+  await soon(rows.nth(1).locator('.message-meta')).toContainText(`Session 2 → ${sender}`);
+  await soon(rows.nth(2).locator('.message-meta')).toContainText('Session 3 → Session 2');
   await log.getByRole('button', { name: 'Close messages' }).click();
 
   // s1's tab: only its two, sent on the right, received on the left, the newest in view.
   await session('s1').click();
   await page.getByRole('tab', { name: /Messages/ }).click();
   const own = page.locator('.messages-pane .message-row');
-  await expect(page.getByRole('region', { name: `Messages of ${sender}` })).toBeVisible();
-  await expect(own).toHaveCount(2);
-  await expect(own.nth(0)).toHaveAttribute('data-side', 'out');
-  await expect(own.nth(0).locator('.message-meta')).toContainText('to Session 2');
-  await expect(own.nth(1)).toHaveAttribute('data-side', 'in');
-  await expect(own.nth(1).locator('.message-meta')).toContainText('Session 2');
-  await expect(own.nth(1)).toBeInViewport();
+  await soon(page.getByRole('region', { name: `Messages of ${sender}` })).toBeVisible();
+  await soon(own).toHaveCount(2);
+  await soon(own.nth(0)).toHaveAttribute('data-side', 'out');
+  await soon(own.nth(0).locator('.message-meta')).toContainText('to Session 2');
+  await soon(own.nth(1)).toHaveAttribute('data-side', 'in');
+  await soon(own.nth(1).locator('.message-meta')).toContainText('Session 2');
+  await soon(own.nth(1)).toBeInViewport();
   // Another session's tab, then s1's again (a click on a session opens its *Claude* tab, T2-27): each its own.
   await session('s2').click();
   await page.getByRole('tab', { name: /Messages/ }).click();
-  await expect(page.locator('.messages-pane .message-row')).toHaveCount(3);
+  await soon(page.locator('.messages-pane .message-row')).toHaveCount(3);
   await session('s1').click();
   await page.getByRole('tab', { name: /Messages/ }).click();
-  await expect(page.locator('.messages-pane .message-row')).toHaveCount(2);
+  await soon(page.locator('.messages-pane .message-row')).toHaveCount(2);
 
   const closed = app.waitForEvent('close');
   await app.evaluate(({ app: electronApp }) => {
@@ -462,17 +455,14 @@ test('messages: a closed card keeps its N waiting across a relaunch', async () =
   const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
   const terminal = (key: string) =>
     page.locator(`.session-terminal[data-session-key="${key}"] .xterm-rows`);
-  const type = async (key: string, line: string) => {
-    await session(key).click();
-    await page.locator(`.session-terminal[data-session-key="${key}"]`).click();
-    await page.keyboard.type(line);
-    await page.keyboard.press('Enter');
-  };
+  const type = (key: string, line: string) => typeLine(page, key, line);
   // Two sessions with a prompt each, so both are saved (ADR 0010); the second stopped, and sent two messages.
   for (const key of ['s1', 's2']) {
     await page.getByRole('button', { name: 'New session in repo-relaunch' }).click();
     await soon(terminal(key)).toContainText('fake agent ready');
     await type(key, `prompt work-${key}`);
+    // Saved once the card takes the prompt as its label: a Stop before it leaves no card to reopen (T4-68).
+    await expectCardLabel(session(key), `work-${key}`);
     await type(key, 'done');
   }
   await session('s2').click();

@@ -14,7 +14,7 @@ import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { expectCardLabel, launchCanopy } from './app';
+import { clickSoon, expectCardLabel, launchCanopy, poll, soon, typeLine } from './app';
 
 let workLink = '';
 let work = '';
@@ -75,13 +75,7 @@ function helpers(page: Page) {
   const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
   const pane = (key: string) => page.locator(`.session-terminal[data-session-key="${key}"]`);
   const terminal = (key: string) => pane(key).locator('.xterm-rows');
-  const type = async (key: string, line: string) => {
-    // Its row first: only the selected session's terminal shows.
-    await session(key).click();
-    await pane(key).click();
-    await page.keyboard.type(line);
-    await page.keyboard.press('Enter');
-  };
+  const type = (key: string, line: string) => typeLine(page, key, line);
   // Sprint 7.1 (P8): Fly's count, and its card's *Open*, in place of 5.25's pointer and its *Show*.
   const flyCount = page.getByTestId('fly-count');
   const fly = page.getByRole('region', { name: 'Fly' });
@@ -128,10 +122,10 @@ test('an ask docks under the session that asked: Fly’s count, Open, frame, who
 
   try {
     await page.getByRole('button', { name: 'New session in dock-repo' }).click();
-    await expect(terminal('s1')).toContainText('fake agent ready');
+    await soon(terminal('s1')).toContainText('fake agent ready');
     const fullRows = await rows();
     await page.getByRole('button', { name: 'New session in dock-repo' }).click();
-    await expect(terminal('s2')).toContainText('fake agent ready');
+    await soon(terminal('s2')).toContainText('fake agent ready');
 
     // An 8 KiB first command (P4), one line of words: typed, it would pass a terminal's 1,024-byte line.
     const tail = ' TAIL-0123456789-END';
@@ -149,28 +143,28 @@ test('an ask docks under the session that asked: Fly’s count, Open, frame, who
       }),
     );
     await type('s1', `apifile start_sessions ${args}`);
-    await expect(terminal('s1')).toContainText("api: waiting for the user's OK in Canopy");
-    await expect(asks).toBeVisible();
+    await soon(terminal('s1')).toContainText("api: waiting for the user's OK in Canopy");
+    await soon(asks).toBeVisible();
 
     // Another session selected: the ask's dock is out of view; Fly counts it, and its card keeps the dot (P7, P8).
     await session('s2').click();
-    await expect(asks).toHaveCount(0);
-    await expect(flyCount).toHaveText('1');
-    await expect(session('s1').locator('.asks-dot')).toHaveAccessibleName('Asks you');
-    await expect(session('s2').locator('.asks-dot')).toHaveCount(0);
+    await soon(asks).toHaveCount(0);
+    await soon(flyCount).toHaveText('1');
+    await soon(session('s1').locator('.asks-dot')).toHaveAccessibleName('Asks you');
+    await soon(session('s2').locator('.asks-dot')).toHaveCount(0);
     await openFromFly('Session 1');
-    await expect(page.locator('.session.selected')).toHaveAttribute('data-session-key', 's1');
-    await expect(claudeTab).toHaveAttribute('aria-selected', 'true');
+    await soon(page.locator('.session.selected')).toHaveAttribute('data-session-key', 's1');
+    await soon(claudeTab).toHaveAttribute('aria-selected', 'true');
     // The card with its dot and the dock with the ask show together; Fly's page closes, its count stays (7.1, P8).
-    await expect(session('s1').locator('.asks-dot')).toBeVisible();
-    await expect(asks).toBeVisible();
-    await expect(fly).toBeHidden();
-    await expect(flyCount).toHaveText('1');
-    await expect(asks).toContainText('Start 3 sessions');
-    await expect(asks.locator('.canopy-frame-label')).toHaveText('Canopy');
+    await soon(session('s1').locator('.asks-dot')).toBeVisible();
+    await soon(asks).toBeVisible();
+    await soon(fly).toBeHidden();
+    await soon(flyCount).toHaveText('1');
+    await soon(asks).toContainText('Start 3 sessions');
+    await soon(asks.locator('.canopy-frame-label')).toHaveText('Canopy');
 
     // P6: outside the terminal's element, from the tab strip's bottom edge, the terminal below it.
-    await expect(
+    await soon(
       page.locator('.xterm').getByRole('region', { name: 'A session asks you' }),
     ).toHaveCount(0);
     const dock = page.locator('.waiting-dock');
@@ -182,9 +176,9 @@ test('an ask docks under the session that asked: Fly’s count, Open, frame, who
     expect(Math.abs(docked.y - (strip.y + strip.height))).toBeLessThanOrEqual(1);
     const term = (await pane('s1').boundingBox()) ?? { y: 0 };
     expect(term.y).toBeGreaterThanOrEqual(docked.y + docked.height - 1);
-    await expect(claudeTab).toHaveClass(/docked/);
+    await soon(claudeTab).toHaveClass(/docked/);
     // P5: pushed down, the terminal refits to fewer rows.
-    await expect.poll(rows).toBeLessThan(fullRows);
+    await poll(rows).toBeLessThan(fullRows);
 
     // P3: no absolute path in the panel's text, its folded details included.
     const text = (await asks.textContent()) ?? '';
@@ -192,15 +186,15 @@ test('an ask docks under the session that asked: Fly’s count, Open, frame, who
     expect(text).not.toContain(workLink);
     expect(text).not.toContain(homedir());
     expect(text).not.toMatch(ROOTED);
-    await expect(asks.locator('.ask-row-title').first()).toHaveText(
+    await soon(asks.locator('.ask-row-title').first()).toHaveText(
       /A new worktree dock-repo-task-a on task-a, from main/,
     );
 
     // P4: the whole command, its length, and its end once the box scrolls, with nothing else on the panel moved.
     const first = asks.locator('.first-command').first();
-    await expect(first.locator('.first-command-length')).toHaveText('8,192 characters');
+    await soon(first.locator('.first-command-length')).toHaveText('8,192 characters');
     const box = first.locator('.first-command-text');
-    await expect(box).toHaveText(long);
+    await soon(box).toHaveText(long);
     const before = await asks.getByRole('button', { name: 'Confirm' }).boundingBox();
     const boxBefore = await box.boundingBox();
     // The box scrolls, and its text ends with the tail: the tail shows once the box's bottom is reached. (This file is
@@ -222,35 +216,35 @@ test('an ask docks under the session that asked: Fly’s count, Open, frame, who
 
     // P5: a switch to another session and back keeps an unticked row unticked.
     await asks.getByRole('checkbox', { name: /task-b/ }).uncheck();
-    await expect(asks.getByRole('button', { name: 'Confirm 2 of 3' })).toBeVisible();
+    await soon(asks.getByRole('button', { name: 'Confirm 2 of 3' })).toBeVisible();
     await session('s2').click();
-    await expect(asks).toHaveCount(0);
+    await soon(asks).toHaveCount(0);
     await session('s1').click();
-    await expect(asks.getByRole('checkbox', { name: /task-b/ })).not.toBeChecked();
-    await expect(asks.getByRole('checkbox', { name: /task-a/ })).toBeChecked();
-    await expect(asks.getByRole('button', { name: 'Confirm 2 of 3' })).toBeVisible();
+    await soon(asks.getByRole('checkbox', { name: /task-b/ })).not.toBeChecked();
+    await soon(asks.getByRole('checkbox', { name: /task-a/ })).toBeChecked();
+    await soon(asks.getByRole('button', { name: 'Confirm 2 of 3' })).toBeVisible();
 
     // P5, P7: *Files* hides the dock; the Claude tab's dot stays, and Fly still counts it.
     await page.getByRole('tab', { name: /Files/ }).click();
-    await expect(asks).toHaveCount(0);
-    await expect(claudeTab.locator('.tab-dot')).toBeVisible();
-    await expect(flyCount).toHaveText('1');
+    await soon(asks).toHaveCount(0);
+    await soon(claudeTab.locator('.tab-dot')).toBeVisible();
+    await soon(flyCount).toHaveText('1');
     await claudeTab.click();
-    await expect(asks).toBeVisible();
+    await soon(asks).toBeVisible();
 
     // *Confirm* starts the ticked rows; the card's and the tab's dots go within 1 s.
-    await asks.getByRole('button', { name: 'Confirm 2 of 3' }).click();
-    await expect(asks).toHaveCount(0);
-    await expect(session('s1').locator('.asks-dot')).toHaveCount(0, { timeout: 1000 });
-    await expect(claudeTab.locator('.tab-dot')).toHaveCount(0, { timeout: 1000 });
-    await expect(page.locator('.session')).toHaveCount(4, { timeout: 15_000 });
+    await clickSoon(asks.getByRole('button', { name: 'Confirm 2 of 3' }));
+    await soon(asks).toHaveCount(0);
+    await soon(session('s1').locator('.asks-dot')).toHaveCount(0, { timeout: 1000 });
+    await soon(claudeTab.locator('.tab-dot')).toHaveCount(0, { timeout: 1000 });
+    await soon(page.locator('.session')).toHaveCount(4, { timeout: 15_000 });
     // Rows 1 and 3 started, in order; row 2, unticked, didn't. Row 1's Claude starts with its whole command.
-    await expect(session('s3')).toContainText('task-a');
-    await expect(session('s4')).toContainText('task-c');
+    await soon(session('s3')).toContainText('task-a');
+    await soon(session('s4')).toContainText('task-c');
     // Its start has scrolled off the screen; its end shows.
-    await expect(terminal('s3')).toContainText(`read the plan and${tail}`, { timeout: 15_000 });
-    await expect(terminal('s4')).toContainText('fake agent ready');
-    await expect(terminal('s4')).not.toContainText('prompt argument');
+    await soon(terminal('s3')).toContainText(`read the plan and${tail}`, { timeout: 15_000 });
+    await soon(terminal('s4')).toContainText('fake agent ready');
+    await soon(terminal('s4')).not.toContainText('prompt argument');
   } finally {
     await app.close();
   }
@@ -270,50 +264,50 @@ test('a held message for a closed session docks under it, and Deliver keeps it f
 
   try {
     await page.getByRole('button', { name: 'New session in held-a' }).click();
-    await expect(terminal('s1')).toContainText('fake agent ready');
+    await soon(terminal('s1')).toContainText('fake agent ready');
     await type('s1', 'prompt receiver-a');
     await expectCardLabel(session('s1'), 'receiver-a');
     await type('s1', 'done');
     await session('s1').getByRole('button', { name: 'Stop' }).click();
-    await expect(session('s1').getByRole('button', { name: 'Reopen' })).toBeVisible();
+    await soon(session('s1').getByRole('button', { name: 'Reopen' })).toBeVisible();
     await page.getByRole('button', { name: 'New session in held-b' }).click();
-    await expect(terminal('s2')).toContainText('fake agent ready');
+    await soon(terminal('s2')).toContainText('fake agent ready');
 
     await type(
       's2',
       `api message ${JSON.stringify({ to: 'receiver-a', text: 'held-for-closed' })}`,
     );
-    await expect(terminal('s2')).toContainText('status=held');
-    await expect(held).toHaveCount(0);
-    await expect(flyCount).toHaveText('1');
-    await expect(session('s1').locator('.asks-dot')).toHaveAccessibleName('Asks you');
+    await soon(terminal('s2')).toContainText('status=held');
+    await soon(held).toHaveCount(0);
+    await soon(flyCount).toHaveText('1');
+    await soon(session('s1').locator('.asks-dot')).toHaveAccessibleName('Asks you');
 
     // Fly's *Open* selects the session that isn't running; the message docks in its view, over its ended terminal.
     await openFromFly('Session 1');
-    await expect(page.locator('.session.selected')).toHaveAttribute('data-session-key', 's1');
-    await expect(held).toContainText('held-for-closed');
-    await expect(held).toContainText('Session 1 (held-b) → Session 1 (held-a)');
-    await expect(held).toContainText('isn’t running');
-    await expect(page.locator(`.repo[data-repo="${repoA}"] .repo-messages-held`)).toHaveText('1');
+    await soon(page.locator('.session.selected')).toHaveAttribute('data-session-key', 's1');
+    await soon(held).toContainText('held-for-closed');
+    await soon(held).toContainText('Session 1 (held-b) → Session 1 (held-a)');
+    await soon(held).toContainText('isn’t running');
+    await soon(page.locator(`.repo[data-repo="${repoA}"] .repo-messages-held`)).toHaveText('1');
 
     // *Deliver* queues it for the reopen, as `deliverHeld` does; the card counts it, and the dot goes.
     await held.getByRole('button', { name: 'Deliver' }).click();
-    await expect(held).toHaveCount(0);
-    await expect(session('s1').locator('.messages-waiting')).toHaveText('1 waiting');
-    await expect(session('s1').locator('.asks-dot')).toHaveCount(0, { timeout: 1000 });
-    await expect(flyCount).toHaveCount(0);
+    await soon(held).toHaveCount(0);
+    await soon(session('s1').locator('.messages-waiting')).toHaveText('1 waiting');
+    await soon(session('s1').locator('.asks-dot')).toHaveCount(0, { timeout: 1000 });
+    await soon(flyCount).toHaveCount(0);
 
     // Reopened, its queued message docks under it (P10), and nothing reaches Claude before the answer.
     await session('s1').getByRole('button', { name: 'Reopen' }).click();
     const queued = page.getByRole('region', { name: 'Messages wait for you' });
-    await expect(queued).toContainText('A message waits for Session 1');
+    await soon(queued).toContainText('A message waits for Session 1');
     const reopened = page.locator('.session.selected');
     const key = (await reopened.getAttribute('data-session-key')) ?? '';
-    await expect(terminal(key)).toContainText('fake agent resumed');
-    await expect(terminal(key)).not.toContainText('held-for-closed');
+    await soon(terminal(key)).toContainText('fake agent resumed');
+    await soon(terminal(key)).not.toContainText('held-for-closed');
     await queued.getByRole('button', { name: 'Deliver 1' }).click();
-    await expect(queued).toHaveCount(0);
-    await expect(terminal(key)).toContainText('held-for-closed');
+    await soon(queued).toHaveCount(0);
+    await soon(terminal(key)).toContainText('held-for-closed');
   } finally {
     await app.close();
   }
@@ -346,33 +340,33 @@ test('a changed setup script’s diff shows only in its own session’s view (T5
 
   try {
     await page.getByRole('button', { name: 'New session in setup-repo' }).click();
-    await expect(terminal('s1')).toContainText('fake agent ready');
+    await soon(terminal('s1')).toContainText('fake agent ready');
     writeFileSync(script, '#!/bin/sh\necho "setup v2 from a pull"\n');
     await type(
       's1',
       `api start_session ${JSON.stringify({ where: 'new_worktree', branch: 'task-t1-1-x', prompt: 'prompt go on' })}`,
     );
-    await asks.getByRole('button', { name: 'Confirm' }).click();
-    await expect(asks).toHaveCount(0);
+    await clickSoon(asks.getByRole('button', { name: 'Confirm' }));
+    await soon(asks).toHaveCount(0);
     await session('s2').locator('.setup-mark.asks').click();
-    await expect(setupAsk.locator('.diff-view')).toHaveAttribute('data-loaded', 'true');
-    await expect(setupAsk.locator('.diff-view')).toContainText('setup v2 from a pull');
-    await expect(setupAsk.getByRole('button', { name: 'Run once' })).toBeVisible();
+    await soon(setupAsk.locator('.diff-view')).toHaveAttribute('data-loaded', 'true');
+    await soon(setupAsk.locator('.diff-view')).toContainText('setup v2 from a pull');
+    await soon(setupAsk.getByRole('button', { name: 'Run once' })).toBeVisible();
 
     // Another session: neither the change nor its answers show over its view.
     await session('s1').click();
-    await expect(pane('s1')).toBeVisible();
-    await expect(page.getByText('setup v2 from a pull')).toBeHidden();
-    await expect(setupAsk.locator('.diff-view')).toBeHidden();
-    await expect(page.getByRole('button', { name: 'Run once' })).toBeHidden();
+    await soon(pane('s1')).toBeVisible();
+    await soon(page.getByText('setup v2 from a pull')).toBeHidden();
+    await soon(setupAsk.locator('.diff-view')).toBeHidden();
+    await soon(page.getByRole('button', { name: 'Run once' })).toBeHidden();
 
     // Back in its own session, both show again.
     await session('s2').click();
-    await expect(setupAsk.locator('.diff-view')).toBeVisible();
-    await expect(setupAsk.getByText('setup v2 from a pull').first()).toBeVisible();
-    await expect(setupAsk.getByRole('button', { name: 'Run once' })).toBeVisible();
-    await expect(setupAsk.getByRole('button', { name: 'Trust this version' })).toBeVisible();
-    await expect(setupAsk.getByRole('button', { name: 'Skip' })).toBeVisible();
+    await soon(setupAsk.locator('.diff-view')).toBeVisible();
+    await soon(setupAsk.getByText('setup v2 from a pull').first()).toBeVisible();
+    await soon(setupAsk.getByRole('button', { name: 'Run once' })).toBeVisible();
+    await soon(setupAsk.getByRole('button', { name: 'Trust this version' })).toBeVisible();
+    await soon(setupAsk.getByRole('button', { name: 'Skip' })).toBeVisible();
   } finally {
     await app.close();
   }

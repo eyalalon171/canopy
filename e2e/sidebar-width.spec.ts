@@ -12,7 +12,7 @@ import { join } from 'node:path';
 
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 
-import { launchCanopy } from './app';
+import { launchCanopy, poll, soon, typeLine } from './app';
 
 let workLink = '';
 let work = '';
@@ -98,13 +98,11 @@ async function menuOf(app: ElectronApplication, target: Locator): Promise<string
     };
   });
   await target.click({ button: 'right' });
-  await expect
-    .poll(() =>
-      app.evaluate(
-        () => (globalThis as unknown as { __menu?: string[] | undefined }).__menu !== undefined,
-      ),
-    )
-    .toBe(true);
+  await poll(() =>
+    app.evaluate(
+      () => (globalThis as unknown as { __menu?: string[] | undefined }).__menu !== undefined,
+    ),
+  ).toBe(true);
   return app.evaluate(
     () => (globalThis as unknown as { __menu?: string[] | undefined }).__menu ?? [],
   );
@@ -116,13 +114,7 @@ function helpers(page: Page) {
   const session = (key: string) => page.locator(`.session[data-session-key="${key}"]`);
   const pane = (key: string) => page.locator(`.session-terminal[data-session-key="${key}"]`);
   const terminal = (key: string) => pane(key).locator('.xterm-rows');
-  const type = async (key: string, line: string) => {
-    // Its row first: only the selected session's terminal shows.
-    await session(key).click();
-    await pane(key).click();
-    await page.keyboard.type(line);
-    await page.keyboard.press('Enter');
-  };
+  const type = (key: string, line: string) => typeLine(page, key, line);
   /** The shown terminal's drawn width: xterm sets it from its columns, so it changes only when it refits. */
   const drawn = async (key: string) =>
     (await pane(key).locator('.xterm-screen').boundingBox())?.width ?? 0;
@@ -191,73 +183,73 @@ test('the sidebar drags from 150 to 360 px, keeps its width, and takes the compa
   const heading = page.locator(`.worktree[data-worktree="${wtA}"] .worktree-row`);
 
   try {
-    await expect(h.sidebar).toHaveAttribute('data-width', '240');
+    await soon(h.sidebar).toHaveAttribute('data-width', '240');
     // A session in the worktree, with a reply (its context) and a gate (its branch's label), and one in the repo.
     await page.getByRole('button', { name: 'Start a session in task-t1-1-a' }).click();
-    await expect(h.terminal('s1')).toContainText('fake agent ready');
+    await soon(h.terminal('s1')).toContainText('fake agent ready');
     await h.type('s1', 'work');
     await h.type('s1', 'done');
-    await expect(h.session('s1').locator('.usage-percent')).toHaveText('10%');
+    await soon(h.session('s1').locator('.usage-percent')).toHaveText('10%');
     const a = commit(wtA, 'a.ts');
     git(wtA, 'push', '-q', 'origin', 'task-t1-1-a');
     await h.type('s1', `api gate ${JSON.stringify({ result: 'passed', commit: a })}`);
-    await expect(heading.locator('.batch-chip')).toHaveText('1 · clear');
+    await soon(heading.locator('.batch-chip')).toHaveText('1 · clear');
     await page.getByRole('button', { name: 'New session in app' }).click();
     // The repo asks where; its own folder is the default.
     await page
       .getByRole('dialog', { name: 'New session in app' })
       .getByRole('button', { name: 'Start' })
       .click();
-    await expect(h.terminal('s2')).toContainText('fake agent ready');
+    await soon(h.terminal('s2')).toContainText('fake agent ready');
 
     // P3 (T5-83): at 240, an asking card, selected so its *Stop* shows, has the red dot and its whole name.
     await h.type(
       's2',
       `api start_session ${JSON.stringify({ where: 'new_worktree', branch: 'task-t1-2-x', prompt: 'prompt go on' })}`,
     );
-    await expect(h.terminal('s2')).toContainText("api: waiting for the user's OK in Canopy");
+    await soon(h.terminal('s2')).toContainText("api: waiting for the user's OK in Canopy");
     const dot = h.session('s2').locator('.asks-dot');
-    await expect(dot).toBeVisible();
-    await expect(dot).toHaveAccessibleName('Asks you');
-    await expect(h.session('s2').locator('.session-action', { hasText: 'Stop' })).toBeVisible();
-    await expect(h.session('s2').locator('.session-label')).toHaveText('Session 2');
+    await soon(dot).toBeVisible();
+    await soon(dot).toHaveAccessibleName('Asks you');
+    await soon(h.session('s2').locator('.session-action', { hasText: 'Stop' })).toBeVisible();
+    await soon(h.session('s2').locator('.session-label')).toHaveText('Session 2');
     expect(await h.shown('s2')).toBe('Session 2'.length);
-    await expect(h.session('s2').locator('.asks-pill')).toHaveCount(0);
+    await soon(h.session('s2').locator('.asks-pill')).toHaveCount(0);
 
     // P1: the border shows it drags, and lights in the accent while hovered.
-    await expect(h.border).toHaveCSS('cursor', 'col-resize');
+    await soon(h.border).toHaveCSS('cursor', 'col-resize');
     await h.border.hover();
-    await expect.poll(() => page.evaluate<string>(BORDER_LINE)).not.toBe('rgba(0, 0, 0, 0)');
+    await poll(() => page.evaluate<string>(BORDER_LINE)).not.toBe('rgba(0, 0, 0, 0)');
 
     // P1: a drag to 160 px. The pane holds its width while the button is down, so the terminal doesn't refit on
     // each move; it refits once the drag ends, wider.
     const before = await h.drawn('s2');
     await h.dragBy(-80);
-    await expect(h.sidebar).toHaveAttribute('data-width', '160');
-    await expect(page.locator('.app')).toHaveClass(/resizing/);
+    await soon(h.sidebar).toHaveAttribute('data-width', '160');
+    await soon(page.locator('.app')).toHaveClass(/resizing/);
     expect(await h.drawn('s2')).toBe(before);
     await page.mouse.up();
-    await expect(page.locator('.app')).not.toHaveClass(/resizing/);
-    await expect.poll(() => h.drawn('s2')).toBeGreaterThan(before);
+    await soon(page.locator('.app')).not.toHaveClass(/resizing/);
+    await poll(() => h.drawn('s2')).toBeGreaterThan(before);
 
     // P2: the compact look. No worktree heading; each card two lines, the % and the label on the second.
-    await expect(h.sidebar).toHaveClass(/compact/);
-    await expect(heading).toHaveCount(0);
-    await expect(page.locator('.sidebar .worktree-row')).toHaveCount(0);
+    await soon(h.sidebar).toHaveClass(/compact/);
+    await soon(heading).toHaveCount(0);
+    await soon(page.locator('.sidebar .worktree-row')).toHaveCount(0);
     const line2 = h.session('s1').locator('.compact-detail');
-    await expect(line2.locator('.usage-percent')).toHaveText('10%');
-    await expect(line2.locator('.batch-chip')).toHaveText('1 · clear');
-    await expect(line2.locator('.batch-chip')).toHaveAttribute('title', /Right-click for/);
+    await soon(line2.locator('.usage-percent')).toHaveText('10%');
+    await soon(line2.locator('.batch-chip')).toHaveText('1 · clear');
+    await soon(line2.locator('.batch-chip')).toHaveAttribute('title', /Right-click for/);
     const one = await h.session('s1').locator('.session-line').boundingBox();
     const two = await line2.boundingBox();
     expect(one !== null && two !== null && two.y >= one.y + one.height - 1).toBe(true);
     expect(await h.inside('s1', '.compact-detail .batch-chip')).toBe(true);
-    await expect(h.session('s1').locator('.session-age')).toHaveCount(0);
-    await expect(h.session('s1').locator('.usage-bar')).toHaveCount(0);
-    await expect(h.session('s2').locator('.asks-dot')).toBeVisible();
+    await soon(h.session('s1').locator('.session-age')).toHaveCount(0);
+    await soon(h.session('s1').locator('.usage-bar')).toHaveCount(0);
+    await soon(h.session('s2').locator('.asks-dot')).toBeVisible();
     // The selected card's *Stop* is in its right-click menu, with its worktree heading's actions and its branch's.
-    await expect(h.session('s2')).toHaveClass(/selected/);
-    await expect(page.locator('.sidebar .session-action')).toHaveCount(0);
+    await soon(h.session('s2')).toHaveClass(/selected/);
+    await soon(page.locator('.sidebar .session-action')).toHaveCount(0);
     expect(await menuOf(app, h.session('s1'))).toEqual(
       expect.arrayContaining([
         'Stop — end this session',
@@ -269,18 +261,18 @@ test('the sidebar drags from 150 to 360 px, keeps its width, and takes the compa
     expect(await menuOf(app, h.session('s2'))).toEqual(
       expect.arrayContaining(['Stop — end this session', 'New session in app']),
     );
-    await expect(page.getByRole('button', { name: 'Add repository…' })).toHaveText('+ Add');
+    await soon(page.getByRole('button', { name: 'Add repository…' })).toHaveText('+ Add');
     // The repo's ✉ and + show on hover only.
     const plus = page.getByRole('button', { name: 'New session in app' });
-    await expect(plus).toBeHidden();
+    await soon(plus).toBeHidden();
     await page.locator('.repo-row').hover();
-    await expect(plus).toBeVisible();
+    await soon(plus).toBeVisible();
 
     // At 150, the least: a drag further left stops there. Each name shows at least five characters, and the label
     // stays inside its card.
     await h.dragBy(-200);
     await page.mouse.up();
-    await expect(h.sidebar).toHaveAttribute('data-width', '150');
+    await soon(h.sidebar).toHaveAttribute('data-width', '150');
     expect(await h.shown('s1')).toBeGreaterThanOrEqual(5);
     expect(await h.shown('s2')).toBeGreaterThanOrEqual(5);
     expect(await h.inside('s1', '.compact-detail .batch-chip')).toBe(true);
@@ -290,9 +282,9 @@ test('the sidebar drags from 150 to 360 px, keeps its width, and takes the compa
     // narrowest. They ran about 14 px past its edge.
     await h.dragBy(30);
     await page.mouse.up();
-    await expect(h.sidebar).toHaveAttribute('data-width', '180');
-    await expect(h.sidebar).not.toHaveClass(/compact/);
-    await expect(h.session('s1').locator('.session-detail .usage-bar')).toBeVisible();
+    await soon(h.sidebar).toHaveAttribute('data-width', '180');
+    await soon(h.sidebar).not.toHaveClass(/compact/);
+    await soon(h.session('s1').locator('.session-detail .usage-bar')).toBeVisible();
     expect(await h.inside('s1', '.session-detail .usage-percent')).toBe(true);
     expect(await h.inside('s1', '.session-detail .session-usage')).toBe(true);
     expect(await h.inside('s2', '.session-detail .session-usage')).toBe(true);
@@ -300,21 +292,21 @@ test('the sidebar drags from 150 to 360 px, keeps its width, and takes the compa
     // Past 180, and at 360, the most, a drag further right stops there.
     await h.dragBy(30);
     await page.mouse.up();
-    await expect(h.sidebar).toHaveAttribute('data-width', '210');
-    await expect(h.sidebar).not.toHaveClass(/compact/);
-    await expect(heading).toBeVisible();
+    await soon(h.sidebar).toHaveAttribute('data-width', '210');
+    await soon(h.sidebar).not.toHaveClass(/compact/);
+    await soon(heading).toBeVisible();
     await h.dragBy(400);
     await page.mouse.up();
-    await expect(h.sidebar).toHaveAttribute('data-width', '360');
+    await soon(h.sidebar).toHaveAttribute('data-width', '360');
 
     // Back to 160; a switch to the other session and back keeps the look.
     await h.dragBy(-200);
     await page.mouse.up();
-    await expect(h.sidebar).toHaveAttribute('data-width', '160');
+    await soon(h.sidebar).toHaveAttribute('data-width', '160');
     await h.session('s1').click();
     await h.session('s2').click();
-    await expect(h.sidebar).toHaveClass(/compact/);
-    await expect(heading).toHaveCount(0);
+    await soon(h.sidebar).toHaveClass(/compact/);
+    await soon(heading).toHaveCount(0);
     expect(problems).toEqual([]);
   } finally {
     await app.close();
@@ -324,15 +316,13 @@ test('the sidebar drags from 150 to 360 px, keeps its width, and takes the compa
   ({ app, page } = await launch());
   h = helpers(page);
   try {
-    await expect(h.sidebar).toHaveAttribute('data-width', '160');
-    await expect(h.sidebar).toHaveClass(/compact/);
+    await soon(h.sidebar).toHaveAttribute('data-width', '160');
+    await soon(h.sidebar).toHaveClass(/compact/);
     // A double-click puts back 240, with the full look, and keeps it.
     await h.border.dblclick();
-    await expect(h.sidebar).toHaveAttribute('data-width', '240');
-    await expect(h.sidebar).not.toHaveClass(/compact/);
-    await expect(page.getByRole('button', { name: 'Add repository…' })).toHaveText(
-      'Add repository…',
-    );
+    await soon(h.sidebar).toHaveAttribute('data-width', '240');
+    await soon(h.sidebar).not.toHaveClass(/compact/);
+    await soon(page.getByRole('button', { name: 'Add repository…' })).toHaveText('Add repository…');
     expect(await page.evaluate<string | null>(KEPT_WIDTH)).toBe('240');
   } finally {
     await app.close();

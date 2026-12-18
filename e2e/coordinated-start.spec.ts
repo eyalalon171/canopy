@@ -22,7 +22,7 @@ import { basename, join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
-import { launchCanopy, soon, typeLine, windowFrom } from './app';
+import { clickSoon, launchCanopy, poll, soon, typeLine, windowFrom } from './app';
 
 let workLink = '';
 let work = '';
@@ -138,7 +138,7 @@ test('start_sessions: one ask, ticked rows started, each first command sent once
 
     // One unticked; one Confirm starts the other two.
     await row('task-t1-2-b').uncheck();
-    await asks.getByRole('button', { name: 'Confirm 2 of 3' }).click();
+    await clickSoon(asks.getByRole('button', { name: 'Confirm 2 of 3' }));
     await soon(asks).toHaveCount(0);
     await soon(session('s2')).toBeVisible();
     await soon(session('s3')).toBeVisible();
@@ -178,11 +178,9 @@ test('start_sessions: one ask, ticked rows started, each first command sent once
     );
     // The fake shows a message's first line, as Claude Code does; the log keeps it whole.
     const log = join(data, 'messages.json');
-    await expect
-      .poll(() => (existsSync(log) ? readFileSync(log, 'utf8') : ''))
-      .toContain(
-        '2. A new worktree batch-repo-t1-2 on task-t1-2-b, from main: unticked by the user, nothing done.',
-      );
+    await poll(() => (existsSync(log) ? readFileSync(log, 'utf8') : '')).toContain(
+      '2. A new worktree batch-repo-t1-2 on task-t1-2-b, from main: unticked by the user, nothing done.',
+    );
 
     // A setup that fails: its tab opens with how it ended, the card says so, and Claude starts with no prompt and the
     // command typed, not sent (5.21, P3).
@@ -190,7 +188,7 @@ test('start_sessions: one ask, ticked rows started, each first command sent once
       's1',
       `api start_session ${JSON.stringify({ where: 'new_worktree', branch: 'task-t1-4-fail', prompt: 'prompt never sent' })}`,
     );
-    await asks.getByRole('button', { name: 'Confirm' }).click();
+    await clickSoon(asks.getByRole('button', { name: 'Confirm' }));
     await soon(session('s4')).toBeVisible();
     await soon(session('s4').locator('.setup-mark.failed')).toHaveText('setup failed', {
       timeout: 15_000,
@@ -273,7 +271,7 @@ test('a changed setup script asks, showing the change, before it runs (T5-63)', 
     // the ask, drawn about 300 ms after the line, was clicked at 800 ms (T4-54).
     const confirm = asks.getByRole('button', { name: 'Confirm' });
     await soon(confirm).toBeVisible();
-    await confirm.click();
+    await clickSoon(confirm);
     await soon(asks).toHaveCount(0);
   };
 
@@ -391,7 +389,7 @@ test('start_session with a plan item: its branch and folder named from the plan,
 
   try {
     await page.getByRole('button', { name: 'New session in item-repo' }).click();
-    await expect(terminal('s1')).toContainText('fake agent ready');
+    await soon(terminal('s1')).toContainText('fake agent ready');
     await session('s1').click();
     await page.locator('.session-terminal[data-session-key="s1"]').click();
     await page.keyboard.type(
@@ -400,17 +398,17 @@ test('start_session with a plan item: its branch and folder named from the plan,
     await page.keyboard.press('Enter');
 
     // The ask names the item, and the branch and folder main named from the plan.
-    await expect(asks).toContainText('For T1-1: Add line one to the file');
-    await expect(asks).toContainText('New branch task-t1-1-add-line-one');
-    await expect(asks).toContainText(`Folder: ${basename(repo)}-t1-1, in`);
+    await soon(asks).toContainText('For T1-1: Add line one to the file');
+    await soon(asks).toContainText('New branch task-t1-1-add-line-one');
+    await soon(asks).toContainText(`Folder: ${basename(repo)}-t1-1, in`);
     expect(existsSync(`${repo}-t1-1`)).toBe(false);
 
-    await asks.getByRole('button', { name: 'Confirm' }).click();
-    await expect(session('s2')).toBeVisible();
-    await expect(terminal('s2')).toContainText('prompt argument: prompt build item', {
+    await clickSoon(asks.getByRole('button', { name: 'Confirm' }));
+    await soon(session('s2')).toBeVisible();
+    await soon(terminal('s2')).toContainText('prompt argument: prompt build item', {
       timeout: 15_000,
     });
-    await expect(terminal('s2')).not.toContainText('> prompt build item');
+    await soon(terminal('s2')).not.toContainText('> prompt build item');
     expect(git(`${repo}-t1-1`, 'branch', '--show-current').trim()).toBe('task-t1-1-add-line-one');
   } finally {
     await app.close();
@@ -467,7 +465,7 @@ test('start_sessions on a branch name origin has, merged: the row’s tick delet
   const asks = page.getByRole('region', { name: 'A session asks you' });
   try {
     await page.getByRole('button', { name: 'New session in origin-repo' }).click();
-    await expect(terminal('s1')).toContainText('fake agent ready');
+    await soon(terminal('s1')).toContainText('fake agent ready');
     await session('s1').click();
     await page.locator('.session-terminal[data-session-key="s1"]').click();
     await page.keyboard.type(
@@ -476,14 +474,14 @@ test('start_sessions on a branch name origin has, merged: the row’s tick delet
     await page.keyboard.press('Enter');
 
     // The row names the clash, and its tick is off.
-    await expect(asks).toContainText(`origin has ${branch} already, merged (at ${sha})`);
+    await soon(asks).toContainText(`origin has ${branch} already, merged (at ${sha})`);
     const tick = asks.getByRole('checkbox', {
       name: `Also delete its copy on origin with git push --delete (merged, at ${sha})`,
     });
-    await expect(tick).not.toBeChecked();
+    await soon(tick).not.toBeChecked();
     await tick.check();
-    await asks.getByRole('button', { name: 'Confirm' }).click();
-    await expect(terminal('s2')).toContainText('cwd:', { timeout: 20_000 });
+    await clickSoon(asks.getByRole('button', { name: 'Confirm' }));
+    await soon(terminal('s2')).toContainText('cwd:', { timeout: 20_000 });
 
     expect(git(repo, 'ls-remote', 'origin', `refs/heads/${branch}`).trim()).toBe('');
     expect(git(`${repo}-t1-4`, 'branch', '--show-current').trim()).toBe(branch);
