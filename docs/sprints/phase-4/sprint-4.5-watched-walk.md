@@ -2,10 +2,10 @@
 sprint: "4.5"
 phase: 4
 title: Watched walk
-status: in-progress
+status: closed
 planned: 2026-12-18
 opened: 2026-12-18
-closed:
+closed: 2026-12-18
 branch: sprint-4.5-watched-walk
 base: main
 depends_on: []
@@ -96,10 +96,10 @@ issues: []
   unit test of its script
 
 ### Manual verification
-- [ ] P9: T4-69's steps 13–31, walked watched
-- [ ] One step made to fail on purpose stops the walk: the banner, the notification and the chat message all come, and
+- [ ] P9: T4-69's steps 13–31, walked watched (the batch's manual-check row, T4-81)
+- [ ] (T4-81) One step made to fail on purpose stops the walk: the banner, the notification and the chat message all come, and
   *retry* clears it
-- [ ] A step's text changed mid-walk keeps every mark, note and screenshot made before it
+- [ ] (T4-81) A step's text changed mid-walk keeps every mark, note and screenshot made before it
 
 ## Parallel work
 
@@ -168,3 +168,37 @@ All four settled at the opening (Log, 2026-12-18):
   after a failure as the explicit deferral with its follow-up among the close's, *the user marks only looks* in place
   of *asks only about looks*, the user's mark from what they saw, and the launch's `CANOPY_USER_DATA_DIR` named. Left:
   `CLAUDE.md`'s *run in a build or the `pnpm dev` command*, from before this sprint
+
+## Close
+
+- **Outcome:** `pnpm walk` in `tools/walk/` (`launch`, `watch`, `page`, `notify`), the walk page's template in
+  `tools/walk/page/`, the watched walk in `/canopy:sprint-close` step 5 in any repo's words, its means in
+  `docs/workflow.md` → *sprint-close* (and the batch's manual-check row walked watched, *batch*), and `CLAUDE.md`'s
+  manual-check and hidden-launch rules; the draft PR on this branch. P1 to P8 done; P9 is T4-81's.
+- **Tests:** in batch 9, the worker's narrowed check on every changed file, each through the batch's lock, 2026-12-18:
+  `pnpm typecheck` passed, `pnpm lint` passed (after the opening's spike scripts in `.look/` were deleted),
+  `pnpm exec prettier --check` passed, `pnpm exec vitest related --run` passed (149 files, 1973 tests: the change to
+  `package.json` and `tsconfig.json` relates every test), with `tools/walk`'s own 26 tests each under 1 s. No e2e spec:
+  nothing in `src/` or `e2e/` changed. The gate is the train's (`pnpm ci:report --train`), the lead's.
+- **Manual verification:** the opening's key trial and the launcher's own test passed (Log). P9 (T4-69's steps 13–31,
+  walked watched), the failure on purpose and the mid-walk text change are deferred to the batch's manual-check row,
+  T4-81, walked after the merge with the lead watching, in one `pnpm dist` build of `main`.
+- **Decisions recorded:** none. `pnpm walk` is a contributor's tool, as `pnpm transcript` is; Canopy reads nothing new.
+- **Retro:** nothing durable beyond the Log (maintainer). Surprises: Playwright's shown launch took the real keys as
+  a Terminal launch does; three fresh reads of the changed skill found five tensions with step 5's older bullets and
+  the repo's rules, the first read only three; the page's launcher reads needed DOM types, so `tools/walk/` has its
+  own `tsconfig.json`.
+- **Deferred:** P9 and the Testing section's manual checks → T4-81 (the lead's row).
+- **Deviations:**
+  ```yaml
+  - action: reshape
+    target: T4-69
+    change: stays paused after step 12 until T4-81 walks its steps 13–31 watched, on its data folder, then closes
+    rationale: P9 is the batch's manual-check row, walked after the merge with the lead watching
+  - action: reshape
+    target: T4-80
+    change: done by sprint 4.5 (the watched walk)
+    rationale: the sprint was planned from it (its row says → sprint 4.5)
+  ```
+- **Next hint:** T4-81 walks T4-69's steps 13–31 as the first watched walk: republish T4-69's page from the template
+  with the same step ids, so steps 1–12's marks stay.
