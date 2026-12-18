@@ -5,7 +5,8 @@ argument-hint: "add <what> | add #<issue> | start <id> | update <id> <change> | 
 ---
 
 Quick handling of one-off tasks in the repo's roadmap. First read `${CLAUDE_PLUGIN_ROOT}/reference/conventions.md`
-and follow it: the repo's own rules, where the roadmap is, and the format its rows keep. Then read the roadmap.
+and follow it: the repo's own rules, where the roadmap is, the format its rows keep, and *Recording what happened*,
+which every row and Changelog line below is written by. Then read the roadmap.
 Natural language is fine: `/canopy:task fix the typo in the README` is an `add`.
 
 **An `<id>` may be keyed** (`ops-T1-3`) in a repo with several plans: it names a task of that plan, whose roadmap every
@@ -49,6 +50,8 @@ Never stash or discard uncommitted work on your own.
    - More than ~2 steps or needs a running log → offer `/canopy:sprint-plan` instead. If declined, add it as a task
      anyway.
    - A deferred item whose trigger fired → move its row out of `## Deferred` into the phase's tasks.
+   - Work that only waits on a condition ("if it happens again", "when a repo needs it") → a `## Deferred` row with
+     that condition as its trigger, not a task.
    - A bug or request someone else might pick up → offer to open an issue too (`gh issue create`), and link it.
    - Otherwise → a row in its phase's **tasks** table. Phase from the content; ask only if it's genuinely ambiguous.
      A phase with no tasks table gets one under its heading, with the header `| Id | Task | Status | Next step |`
@@ -57,11 +60,18 @@ Never stash or discard uncommitted work on your own.
    (conventions, *A repo with several plans*). `Id` = `T<phase>-<n>`, `n` one more than the highest id ever used in
    that phase of that plan, on any branch (never reuse); `Task` one line; `Status` ⚪ (or 🟡 if started); `Next step` concrete; the repo's other columns
    (a source, a due date) filled where it has them.
+   **A follow-up** (found while doing other work) says what was seen and where (the test and its run, the walk's
+   step, the log line), names its class (`class <slug>` in `Source`, from `## Problems`) or says `no class`, and is
+   `⚪ unconfirmed` while it rests on one sighting. **When it is its class's second row**, or repeats a follow-up that
+   has `no class`, add its guard row beside it, and the class's row in `## Problems` if it has none, the section
+   itself only after asking (conventions, *Bug classes*); ask with `AskUserQuestion` when the class is unclear.
 4. Show the added row. Commit only if asked (the repo's prefix for plan changes; by default `task:` or `roadmap:`).
 
 ## update `<id>` `<change>`
 
-Edit the row: status, next step, due date, source. 🟡 needs a next step. If the task has grown (more steps, needs
+Edit the row: status, next step, due date, source. **A state cell is replaced, never appended to** (about 300
+characters: where it stands now), and the change gets one Changelog line under today's entry when it is an event (a
+reply, a decision, a finding), not a reword. 🟡 needs a next step. If the task has grown (more steps, needs
 notes), offer to promote it to a sprint (`/canopy:sprint-plan` seeded with the task). Show the changed row.
 
 ## In a lead's batch
@@ -74,7 +84,8 @@ its start prompt says so, or when Canopy's `batch` tool (`mcp__canopy__batch`) s
 - **That *Confirm* also covers its commits, the pushes of its own branch and its draft PR**: it makes them with no
   ask. Merging, deleting a branch and removing a worktree still wait for the user.
 - **It edits no roadmap row and no Changelog**: the lead writes them on its own branch, which merges last. Its
-  follow-ups (as rows with no ids, which the lead numbers: two workers numbering their own pick the same next id), a
+  follow-ups (as rows with no ids, which the lead numbers: two workers numbering their own pick the same next id),
+  each with what was seen and where, its class or `no class`, and whether it is unconfirmed (one sighting), a
   Changelog line and its manual check go to the lead in one message at the end.
 - **A read-only task** (an audit, a trace, a count: its start prompt says it changes nothing in the repo) commits
   nothing, pushes nothing and opens no PR: it sends its result to the lead with `message`, in place of `close`, and
@@ -146,8 +157,10 @@ lacks) → say so and ask.
 
 ## done `<id>`
 
-Status 🟢, next step "Done <date>" with a pointer (commit, PR). If it has a linked issue, offer to close it with a
-comment pointing at the commit or PR. If finishing it creates a follow-up, offer to add that. Done rows stay until a
+Status 🟢, next step one line: "Done <date>" with a pointer (commit, PR), **a follow-up's outcome word first**
+(`fixed`, `no change`, `not reproduced`, `duplicate of <id>`), and one Changelog line under today's entry. If it
+has a linked issue, offer to close it with a comment pointing at the commit or PR. If finishing it creates a
+follow-up, offer to add that, written as `add` says. Done rows stay until a
 tidy-up; nothing is deleted without the user's OK.
 
 A task on its own branch (`task-t<phase>-<n>-*`) is finished with `close` instead, since its row names the PR.
@@ -168,8 +181,9 @@ retro. Asking for `close` is the user's ask to commit, push and open the PR; **n
    change.
 4. **Report it ready** with Canopy's `gate` tool: `kind: check`, `result: passed`, `commit` the pushed head. Canopy
    puts the branch in the train once every branch of the batch is ready.
-5. **One message to the lead** (`mcp__canopy__message`): a Changelog line for the task (with its PR), its follow-ups
-   as new rows to add, with no ids (the lead numbers them), and its manual check, if any. Then stop: the lead gates
+5. **One message to the lead** (`mcp__canopy__message`): a Changelog line for the task (with its PR), the task's
+   outcome word when it is a follow-up, its follow-ups as new rows to add, with no ids (the lead numbers them), each
+   with what was seen and where, its class or `no class`, and whether it is unconfirmed, and its manual check, if any. Then stop: the lead gates
    the train and asks the user for the merge, and Canopy tells you if you must act (a conflict in the train, or a drop).
 
 Outside a batch, the steps are these:
@@ -203,9 +217,10 @@ Outside a batch, the steps are these:
    report the gate with its `gate` tool** (`mcp__canopy__gate`: `running` when it starts, then `result` passed or
    failed, `commit` the head it ran on); nothing else reports it.
 6. **Mark the row done in its own commit**, once the gate passed (so the row never says done before it did): 🟢,
-   next step "Done <date>, #<PR>: …", and any follow-up kept in the row's next step or offered as a new row on the
-   default branch (this branch edits only its own row). A Changelog line under a `<date> — <id>` heading: `reshape:
-   <id> 🟢, … (#<PR>)`. Commit (by default `roadmap: <id> done (#<PR>)`) and push. That push is the plan only: where
+   next step one line, "Done <date>, #<PR>: …", a follow-up's outcome word first (`fixed`, `no change`, `not
+   reproduced`, `duplicate of <id>`), and any follow-up offered as a new row on the default branch (this branch edits
+   only its own row), written as `add` says. One Changelog line under the day's entry (conventions, *Recording what
+   happened*): `reshape: <id> 🟢, … (#<PR>)`. Commit (by default `roadmap: <id> done (#<PR>)`) and push. That push is the plan only: where
    the repo lets such a push through on its check alone, run the check and report it with `gate` and `kind: check` on
    the new head; otherwise the gate runs again. Then mark the PR ready (`gh pr ready`), if it isn't yet.
 7. **Merge only when asked**, in the repo's merge style. **Before asking for it, read Canopy's `batch`** (in Canopy):

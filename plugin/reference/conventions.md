@@ -101,6 +101,8 @@ Canopy shows the plan in its *Plans* view, so a skill keeps every row readable. 
 - **A sprint cell** is the id and a slug, linked to its file when it has one: `[2.4 settings](sprints/phase-2/sprint-2.4-settings.md)`.
   The link is relative to the roadmap's folder.
 - **Changelog** entries are `### <YYYY-MM-DD> — <title>` with a list under each, newest first.
+- **Two optional parts Canopy doesn't read**, kept by the skills: a `## Problems` section of bug classes, and a
+  Changelog archive file beside the roadmap (*Recording what happened*, below).
 - **A sprint file** has front matter with `branch:`, a `## Plan` whose checkboxes (`- [ ]`, `- [x]`) count as its
   progress, and a `## Log` whose last top-level item is its latest news.
 - **Branches:** a sprint's is `sprint-<id>-<slug>`, a task's `task-<id in lower case>-<slug>` (`task-t2-16-wrap-files`);
@@ -124,11 +126,65 @@ available, and say so.
 where both sides are kept.
 
 **In a lead's batch** (`/canopy:batch`), **only the lead edits the roadmap**, on its own branch, which merges last:
-each item's 🟡 and 🟢 rows, the batch's one Changelog entry, the follow-up rows and the batch's manual-check row.
+each item's 🟡 and 🟢 rows, the batch's Changelog lines, the follow-up rows and the batch's manual-check row.
 Workers edit only their own sprint files and send the lead their rows and Changelog lines. **The user's *Confirm* at
 the batch's start covers each worker's commits, the pushes of its own branch and its draft PR**, which it makes with
 no ask; merging, deleting a branch and removing a worktree still wait for the user. Two branches changing
 neighbouring rows of a table conflict, and keeping both sides duplicates the rows.
+
+## Recording what happened
+
+**Every skill that writes a roadmap row or a Changelog line follows these rules**, and `/canopy:record` applies them
+to an event that happens outside a skill: a reply came, a decision was made, something is now owed. They keep the
+plan a session reads to what is true now, and each event written once.
+
+- **A row holds current state; the Changelog holds the history.** A state cell (a status's note, a task's `Next
+  step`, a sprint's `Notes` or `Focus`) is **replaced, never appended to**: a sentence or two, about 300 characters,
+  saying where the item stands and what comes next. How it got there goes in the Changelog. **A done row is one
+  line**: its outcome, the date and its pull request (`fixed: … Done <date>, #<PR>`).
+- **An event writes one Changelog line**, under the day's entry of its plan: the top entry when it is today's,
+  whatever its title, else a new `### <today> — <title>` entry above it. A skill that opens an entry of its own (a
+  sprint's open or close, a batch's close) does the same: its title only when it is the day's first. One entry a day,
+  its lines one per event, keeps the Changelog's entries to days. A row's new state and the line that says how it changed are the one
+  event; the same event is never a second line elsewhere in the Changelog.
+- **A follow-up says what was seen and where**: the test and its run, the walk's step, the log line, the review's
+  finding. It names **its class**, as `class <slug>` in its `Source` cell when the repo keeps `## Problems` (below),
+  or says `no class`. While it rests on one sighting its status is **`⚪ unconfirmed`**: a row whose fix would be
+  "only if it happens again" is written so, not as work to do. A second sighting, a reproduction or a failing test
+  makes it plain ⚪.
+- **A follow-up closes with an outcome word first**: `fixed`, `no change` (looked into, nothing to change), `not
+  reproduced` or `duplicate of <id>`, then its date and pull request. The last three are false positives, which a
+  batch's retro counts.
+- **A row that only waits on a condition** ("if it happens again", "when a repo needs it", "at the next upgrade")
+  goes to `## Deferred`, the condition as its trigger, not into the tasks. When the trigger fires, `/canopy:task add`
+  moves it back.
+
+### Bug classes: `## Problems`
+
+A repo may keep a `## Problems` section in its roadmap: **one table, a row per bug class**, a kind of fault that came
+back in more than one follow-up. Canopy's *Plans* doesn't read it (an unknown section is free); the skills do.
+
+| Class | Cause | Guard | Status |
+|---|---|---|---|
+| `stale-cache` | A cached value is read after the file it came from changed | T3-12 | 🟡 guard open |
+
+- **`Class`** is a short kebab-case slug, chosen when the class is written and never reused for another; **`Cause`**
+  one sentence; **`Guard`** its guard row's id, or `none`; **`Status`** a status mark: ⚪ while it has no guard row, 🟡
+  while its guard is open, 🟢 once the guard is done, ✖ when the class turned out not to be one.
+- **A follow-up names its class in its `Source` cell**, `class <slug>`, beside any issue there (`#12, class
+  stale-cache`). A repo with no `## Problems` gets the section, after asking, when its first class is written.
+- **A class's second follow-up is written with a guard row beside it**: a test, a lint rule or one shared helper
+  that would have caught this case and the next, not only this case's fix. A follow-up that repeats an earlier one
+  with `no class` makes the class: its row here, both follow-ups naming it, and the guard row.
+- **`/canopy:plan-batch` puts an open guard in the batch ahead of more fixes in its class.**
+
+### The Changelog archive
+
+**The Changelog keeps its newest 25 entries.** At a lead's batch close (`/canopy:batch`) the older ones move to an
+archive file beside the roadmap, `changelog-archive.md` unless the repo's rules name another: plain Markdown, the same
+`### <date> — <title>` entries, newest first, the ones just moved on top. Nothing reads it but a person or a session
+looking something up; Canopy's *Plans* doesn't. **Done rows stay in the roadmap**, one line each, since ids are
+counted from it and *Plans* lists done rows from it.
 
 ## Rules every skill keeps
 
